@@ -9,9 +9,9 @@ import pytest
 import uvicorn
 from playwright.sync_api import expect
 
-from duet.api.app import create_app
 from duet.listener.listening import SimulatedPianist
 from duet.repertoire.storage import MemoryStore
+from duet.studio.api.app import create_app
 from helpers import ROOT, SIMULATED_PIANIST, eventually, free_port
 
 

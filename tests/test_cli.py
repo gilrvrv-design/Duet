@@ -3,7 +3,7 @@ import json
 import mido
 import pytest
 
-from duet.cli import main
+from duet.studio.cli import main
 from helpers import ROOT
 
 

@@ -102,7 +102,7 @@ def test_wait_mode_needs_every_key_of_a_chord():
 def test_cli_wait_mode_and_grade(tmp_path, capsys):
     import mido
 
-    from duet.cli import main
+    from duet.studio.cli import main
 
     score = tmp_path / "s.json"
     score.write_text(SCORE.to_json())

@@ -11,9 +11,6 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
-from duet.api.context import Ctx, read_upload
-from duet.api.errors import Problem, composer_problems
-from duet.api.views import duet_view, summary_view
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.score import MAX_LEVEL, MIN_LEVEL, DuetScore
 from duet.orchestrator.performers import in_use, performers, repair_bots
@@ -22,6 +19,9 @@ from duet.repertoire import library
 from duet.songwriter.compose.service import revise
 from duet.songwriter.midi_io import read_midi, score_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
+from duet.studio.api.context import Ctx, read_upload
+from duet.studio.api.errors import Problem, composer_problems
+from duet.studio.api.views import duet_view, summary_view
 
 router = APIRouter()
 MIDI = "audio/midi"

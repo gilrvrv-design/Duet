@@ -5,11 +5,11 @@ import pytest
 import soundfile
 from fastapi.testclient import TestClient
 
-from duet.api import create_app
-from duet.api.codecs import default_codecs
 from duet.repertoire.storage import MemoryStore, SqliteStore
 from duet.songwriter.audio.fullmix import full_mix_available
 from duet.songwriter.midi_io import midi_to_score, score_to_midi_bytes
+from duet.studio.api import create_app
+from duet.studio.api.codecs import default_codecs
 from helpers import GOOD, ROOT, ScriptedComposer, eventually, make_score, synth
 
 EXAMPLE = (ROOT / "examples" / "rain-on-the-bottles.json").read_text()
@@ -341,7 +341,7 @@ def test_composer_failures_are_problems_not_crashes(error, code):
 
 
 def test_every_error_code_has_a_status():
-    from duet.api.errors import STATUS, Problem
+    from duet.studio.api.errors import STATUS, Problem
 
     assert all(400 <= status < 600 for status in STATUS.values())
     with pytest.raises(ValueError, match="unknown error code"):
@@ -415,7 +415,7 @@ def test_a_rigs_page_may_call_the_server_and_other_sites_may_not(client):
 
 def test_an_unexpected_error_is_still_a_problem(monkeypatch):
     """A bug answers as a problem (INTERNAL), like every other error."""
-    from duet.api.routes import system
+    from duet.studio.api.routes import system
 
     def broken():
         raise RuntimeError("a bug")

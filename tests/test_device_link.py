@@ -140,7 +140,7 @@ def test_performance_over_the_socket_lands_on_time(sim_device):
 
 
 def test_cli_play_on_device(sim_device, capsys):
-    from duet.cli import main
+    from duet.studio.cli import main
 
     _, url = sim_device
     score = ROOT / "tests" / "data" / "two-notes.json"

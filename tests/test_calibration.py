@@ -88,8 +88,8 @@ def test_profile_save_and_load(tmp_path):
 def test_cli_sweep_and_calibrate(tmp_path, capsys):
     import soundfile
 
-    from duet.cli import main
     from duet.music.score import load_score
+    from duet.studio.cli import main
 
     sweep = tmp_path / "sweep.json"
     assert main(["sweep", str(sweep)]) == 0

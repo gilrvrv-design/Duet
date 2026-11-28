@@ -5,10 +5,10 @@ from dataclasses import replace
 
 import pytest
 
-from duet.api.codecs import default_codecs, store_from_env
 from duet.repertoire.storage import MemoryStore, NotFound, SqliteStore
 from duet.songwriter.audio.notes import NoteEvent
 from duet.songwriter.audio.pipeline import Transcription
+from duet.studio.api.codecs import default_codecs, store_from_env
 from helpers import make_score
 
 

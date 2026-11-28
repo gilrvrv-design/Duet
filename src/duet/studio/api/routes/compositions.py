@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from duet.api.context import AppContext, Ctx
-from duet.api.errors import composer_problems
-from duet.api.views import duet_view
 from duet.progress import Progress
 from duet.repertoire.library import add_duet
 from duet.songwriter.compose import CompositionRequest, compose
+from duet.studio.api.context import AppContext, Ctx
+from duet.studio.api.errors import composer_problems
+from duet.studio.api.views import duet_view
 
 router = APIRouter()
 

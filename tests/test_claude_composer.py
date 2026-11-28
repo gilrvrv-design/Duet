@@ -81,8 +81,8 @@ def test_live_composition():
 def test_cli_compose(tmp_path, monkeypatch, capsys):
     import json
 
-    from duet import cli
     from duet.songwriter.compose import claude
+    from duet.studio import cli
 
     note = {"bar": 1, "beat": 1, "dur": 4, "pitch": "C5", "vel": 80}
     text = json.dumps(

@@ -121,7 +121,7 @@ def test_teach_me_this_song():
 def test_cli_teach(tmp_path, capsys):
     import soundfile
 
-    from duet.cli import main
+    from duet.studio.cli import main
     from helpers import synth
 
     wav = tmp_path / "song.wav"

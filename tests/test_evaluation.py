@@ -97,8 +97,8 @@ def test_prompt_pack_covers_every_level(monkeypatch):
 
 
 def test_cli_eval_with_baseline(tmp_path, monkeypatch, capsys):
-    from duet import cli
     from duet.songwriter.compose import claude
+    from duet.studio import cli
 
     class Stub(claude.ClaudeComposer):
         def __init__(self, model=None):

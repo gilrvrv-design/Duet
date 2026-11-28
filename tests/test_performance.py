@@ -1,6 +1,5 @@
 import pytest
 
-from duet.cli import main
 from duet.conductor.perform import State, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.score import load_score
@@ -8,6 +7,7 @@ from duet.orchestrator.performers import in_use
 from duet.orchestrator.plan import build_messages
 from duet.protocol import Home, MoveAt, StrikeAt, message_time_us
 from duet.rig_sim.rig import SimulatedRig
+from duet.studio.cli import main
 from helpers import ROOT, make_score
 
 BOTTLES = robot_profile()

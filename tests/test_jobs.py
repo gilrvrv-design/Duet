@@ -1,8 +1,8 @@
 import pytest
 
 from duet.errors import Problem
-from duet.jobs import JobRunner, job_view
 from duet.repertoire.storage import MemoryStore
+from duet.studio.jobs import JobRunner, job_view
 
 
 @pytest.fixture

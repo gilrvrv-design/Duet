@@ -8,10 +8,10 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from duet.api.context import Ctx
-from duet.api.errors import Problem
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.performers import in_use, repair_bots
+from duet.studio.api.context import Ctx
+from duet.studio.api.errors import Problem
 
 router = APIRouter()
 

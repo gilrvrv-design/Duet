@@ -1,5 +1,5 @@
 """Errors with stable codes (spec §6.3): what the API answers as problem details
-(duet.api.errors), and what a background job fails with. One kind of coded error for
+(duet.studio.api.errors), and what a background job fails with. One kind of coded error for
 both; every code is in ``STATUS``, the one place that decides its HTTP status.
 """
 

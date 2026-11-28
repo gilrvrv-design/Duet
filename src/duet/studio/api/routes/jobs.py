@@ -7,9 +7,9 @@ import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from duet.api.context import Ctx
-from duet.jobs import TERMINAL, job_view
 from duet.repertoire.storage import NotFound
+from duet.studio.api.context import Ctx
+from duet.studio.jobs import TERMINAL, job_view
 
 router = APIRouter()
 

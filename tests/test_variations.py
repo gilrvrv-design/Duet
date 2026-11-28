@@ -108,7 +108,7 @@ def test_easier_always_lowers_the_level_on_random_parts():
 
 
 def test_cli_vary(tmp_path, capsys):
-    from duet.cli import main
+    from duet.studio.cli import main
 
     out = tmp_path / "slow.json"
     example = str(ROOT / "examples" / "rain-on-the-bottles.json")

@@ -93,7 +93,7 @@ def test_prediction_of_the_first_answer_note():
 
 
 def test_cli_jam(capsys):
-    from duet.cli import main
+    from duet.studio.cli import main
 
     assert main(["jam", "--turns", "2"]) == 0
     out = capsys.readouterr().out

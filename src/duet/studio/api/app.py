@@ -1,4 +1,4 @@
-"""FastAPI application: wiring only (spec §6.1). Routes live in ``duet.api.routes``.
+"""FastAPI application: wiring only (spec §6.1). Routes live in ``duet.studio.api.routes``.
 
 Errors use RFC 9457 problem details with stable codes (spec §6.3).
 """
@@ -14,17 +14,17 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from duet import __version__
-from duet.api.codecs import store_from_env
-from duet.api.context import AppContext
-from duet.api.errors import Problem, problem_response
-from duet.api.routes import compositions, duets, jobs, learning, live, system, transcriptions
 from duet.conductor.live import KeyInputs, Practices, machine_inputs
-from duet.jobs import JobRunner
 from duet.music.score import LineUpError
 from duet.repertoire.library import seed_featured
 from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
+from duet.studio.api.codecs import store_from_env
+from duet.studio.api.context import AppContext
+from duet.studio.api.errors import Problem, problem_response
+from duet.studio.api.routes import compositions, duets, jobs, learning, live, system, transcriptions
+from duet.studio.jobs import JobRunner
 
 
 def _claude() -> Composer:

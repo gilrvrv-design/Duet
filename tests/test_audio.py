@@ -106,7 +106,7 @@ def test_long_files_are_refused_without_decoding_them_whole(tmp_path):
 
 
 def test_cli_transcribe(tmp_path, capsys):
-    from duet.cli import main
+    from duet.studio.cli import main
 
     wav = tmp_path / "hum.wav"
     soundfile.write(wav, synth(TUNE), SR)

@@ -111,7 +111,7 @@ def test_a_piece_in_d_is_moved_to_c_for_everyone():
 
 
 def test_cli_ensemble(tmp_path, capsys):
-    from duet.cli import main
+    from duet.studio.cli import main
 
     assert main(["ensemble", str(song(tmp_path)), "--robots", "bottles-v1,glock-v1", "--sim"]) == 0
     out = capsys.readouterr().out

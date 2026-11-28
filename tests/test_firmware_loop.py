@@ -330,7 +330,7 @@ def test_the_play_button_plays_without_the_hub():
 
 
 def test_cli_upload_and_play(capsys):
-    from duet.cli import main
+    from duet.studio.cli import main
 
     process, url = start_native()
     example = str(ROOT / "examples" / "rain-on-the-bottles.json")

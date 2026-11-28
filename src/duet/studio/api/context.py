@@ -11,13 +11,13 @@ from fastapi import Depends, Request, UploadFile
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
-from duet.api.errors import Problem
 from duet.conductor.live import Practices
-from duet.jobs import JobRunner, Work, job_view
 from duet.progress import no_progress
 from duet.repertoire.storage import Store
 from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
+from duet.studio.api.errors import Problem
+from duet.studio.jobs import JobRunner, Work, job_view
 from duet.teacher.learning import USER_PATTERN
 
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
