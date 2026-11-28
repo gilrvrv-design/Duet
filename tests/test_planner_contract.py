@@ -1,6 +1,6 @@
 """Contract test: the firmware's planner (duet_planner.cpp), which makes a song of a MIDI
 file on the device with no server, makes the same song as the Hub: read_midi, then
-repair_bots and compile_song for the rig's channels, command by command, to the last
+repair_bots and plan_file for the rig's channels, command by command, to the last
 bit of every float, and refuses what the Hub refuses."""
 
 import json
@@ -14,7 +14,7 @@ import pytest
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import Duo
 from duet.orchestrator.performers import in_use, repair_bots
-from duet.orchestrator.planfile import MAX_LINES, SongError, compile_song
+from duet.orchestrator.planfile import MAX_LINES, PlanError, plan_file
 from duet.rig_sim.rig import RIG_CHANNELS
 from duet.songwriter.midi_io import read_midi
 from helpers import ROOT
@@ -50,11 +50,11 @@ def hub(data: bytes, instrument: str) -> list[dict] | dict:
     """What `duet song` and the server make of the file for the rig."""
     try:
         result, robot, keyboard = repaired(data, instrument)
-        song = compile_song(result.score, robot, keyboard, RIG_CHANNELS)
+        song = plan_file(result.score, robot, keyboard, RIG_CHANNELS)
     except AssertionError as exc:
         assert str(exc).startswith(REPAIR_FAILED)
         return {"error": REPAIR_FAILED}
-    except SongError as exc:
+    except PlanError as exc:
         return {"error": str(exc)}
     return [json.loads(m.to_json()) for m in song.commands]
 

@@ -1,5 +1,5 @@
 """The plan: every part's timed messages, built from a song for the instruments
-(spec FR-S6). Times count from bar 1 beat 1 at 0; :meth:`Program.at` moves them."""
+(spec FR-S6). Times count from bar 1 beat 1 at 0; :meth:`Plan.at` moves them."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ class PlannedNote:
 
 
 @dataclass(frozen=True)
-class Program:
+class Plan:
     """Everything a performance sends, in time order, and which part each message is for."""
 
     messages: list[Message]
@@ -34,9 +34,9 @@ class Program:
     planned: list[PlannedNote]
     plans: dict[str, RobotPlan]  # bot part -> its carriage plan
 
-    def at(self, start_us: int) -> Program:
+    def at(self, start_us: int) -> Plan:
         """The same program with bar 1 beat 1 at ``start_us`` (it was built for 0)."""
-        return Program(
+        return Plan(
             [replace(m, t_us=message_time_us(m) + start_us) for m in self.messages],
             self.part_of,
             [replace(n, t_us=n.t_us + start_us) for n in self.planned],
@@ -50,11 +50,11 @@ def build_messages(
     instruments: Instruments = NO_OVERRIDES,
     start_steps: Mapping[str, int] | None = None,
     count_in: bool = True,
-) -> Program:
+) -> Plan:
     """Every part's messages: each bot part's moves and strikes, each human part's light
     cues (the first human part's lights also count everyone in). ``start_steps``: where
     each bot's carriage is now (default: home). Times count from bar 1 beat 1 at 0; see
-    :meth:`Program.at`."""
+    :meth:`Plan.at`."""
     start_steps = start_steps or {}
 
     def us(seconds: float) -> int:
@@ -97,7 +97,7 @@ def build_messages(
     messages = [replace(m, seq=i) for i, (_, m) in enumerate(tagged)]
     part_of = {i: part for i, (part, _) in enumerate(tagged)}
     planned.sort(key=lambda n: (n.t_us, n.part))
-    return Program(messages, part_of, planned, plans)
+    return Plan(messages, part_of, planned, plans)
 
 
 def _led_messages(cue: LedCue, us) -> list[Message]:

@@ -28,7 +28,7 @@ from duet.conductor.link.clock import ClockSync, SyncSample, best_sync
 from duet.conductor.link.limits import DeviceLimits, mismatches
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile
-from duet.orchestrator.planfile import CompiledSong
+from duet.orchestrator.planfile import PlanFile
 from duet.protocol import (
     CARRIAGE_STRIKER,
     PROTOCOL,
@@ -311,7 +311,7 @@ class DeviceGateway:
         self._call(self._ws.send(dataclasses.replace(msg, seq=wire).to_json()))
 
     # songs stored on the device ---------------------------------------------
-    def upload(self, slot: int, song: CompiledSong) -> None:
+    def upload(self, slot: int, song: PlanFile) -> None:
         """Store a compiled song (duet.orchestrator.planfile) in a slot on the device. Its times are
         song times, not Hub times, so it bypasses send(): no clock conversion."""
         wire = self._next_wire_seq()

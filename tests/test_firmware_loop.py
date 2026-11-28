@@ -31,7 +31,7 @@ from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
-from duet.orchestrator.planfile import CompiledSong, compile_song
+from duet.orchestrator.planfile import PlanFile, plan_file
 from duet.orchestrator.plans import HOME_STEPS
 from duet.protocol import Estop, Greet, Heartbeat, Home, MoveAt, StrikeAt, parse_message
 from duet.rig_sim.rig import RIG_CHANNELS
@@ -274,7 +274,7 @@ def check_song_timing(heard: list[tuple[int, int]], song) -> None:
 
 def example_song():
     score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
-    return compile_song(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
+    return plan_file(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
 
 
 def test_a_stored_song_plays_from_memory(device_url):
@@ -302,7 +302,7 @@ def test_bad_songs_and_plays_are_refused(device_url):
     try:
         bad = [StrikeAt(-1, 20000, ch=0)]  # before the song starts
         with pytest.raises(DeviceFault, match="bad song line"):
-            gateway.upload(0, CompiledSong("bad", bad))
+            gateway.upload(0, PlanFile("bad", bad))
     finally:
         gateway.close()
 

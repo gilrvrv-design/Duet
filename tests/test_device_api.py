@@ -2,7 +2,7 @@
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
-from duet.orchestrator.planfile import compile_song
+from duet.orchestrator.planfile import plan_file
 from duet.rig_sim.rig import RIG_CHANNELS
 from duet.songwriter.midi_io import score_to_midi_bytes
 from helpers import ROOT, eventually
@@ -81,8 +81,8 @@ def test_wifi_setup(device):
 
 def test_a_song_file_is_stored_through_the_api_and_plays(device):
     score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
-    song = compile_song(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
-    assert device.api("PUT", "/api/songs/7", song.song_file()) == (200, {"ok": True})
+    song = plan_file(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
+    assert device.api("PUT", "/api/songs/7", song.text()) == (200, {"ok": True})
     assert device.api("GET", "/api/songs")[1]["songs"] == [
         {"slot": 7, "title": "Rain on the Bottles"}
     ]
@@ -90,7 +90,7 @@ def test_a_song_file_is_stored_through_the_api_and_plays(device):
     wait_for_state(device, "playing")
     device.api("POST", "/api/stop")
 
-    broken = song.song_file().replace('"t_us":', '"t_us":-1', 1)  # line 2: before 0
+    broken = song.text().replace('"t_us":', '"t_us":-1', 1)  # line 2: before 0
     assert device.api("PUT", "/api/songs/7", broken) == (400, {"error": "bad song line 2"})
     assert device.api("DELETE", "/api/songs/7") == (200, {"ok": True})
     assert device.api("GET", "/api/songs")[1]["songs"] == []

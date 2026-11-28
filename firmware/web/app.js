@@ -257,7 +257,7 @@ async function storeSong(file, title) {
 
 // The optional planner module (docs/design/esp-first.md): MIDI files only where it is.
 function offerMidi(planner) {
-  $("song-file").accept = planner ? ".song,.txt,.mid,.midi" : ".song,.txt";
+  $("song-file").accept = planner ? ".plan,.txt,.mid,.midi" : ".plan,.txt";
   $("load-label").textContent = planner ? "Load a song or MIDI file" : "Load a song file";
   $("midi-hint").hidden = !planner;
 }
@@ -280,7 +280,7 @@ async function loadMidiFile(file) {
   await afterStore();
 }
 
-// A song file made by the Hub (duet song): its first line is its title.
+// A plan file made by the Hub (duet plan): its first line is its title.
 async function loadFile(input) {
   const [file] = input.files;
   input.value = "";  // the same file can be chosen again

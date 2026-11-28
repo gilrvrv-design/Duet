@@ -27,7 +27,7 @@ def test_the_page_shows_what_the_board_can_do(page, device):
     expect(missing.filter(has_text="lost at power-off")).to_have_count(1)  # no flash
     expect(missing.filter(has_text="No hardware emergency stop")).to_have_count(1)
     expect(abilities.filter(has_text="MIDI files are planned on the rig")).to_have_count(1)
-    expect(page.locator("#song-file")).to_have_attribute("accept", ".song,.txt,.mid,.midi")
+    expect(page.locator("#song-file")).to_have_attribute("accept", ".plan,.txt,.mid,.midi")
     expect(page.locator("#no-songs")).to_be_visible()
 
 
@@ -113,8 +113,8 @@ def test_a_refused_setting_says_why(page, device):
 
 def test_a_song_file_from_the_hub_goes_onto_the_rig(page, device, tmp_path):
     """No server and no planner needed: the Hub made the file (duet song)."""
-    song = tmp_path / "rain.song"
-    assert main(["song", str(ROOT / "examples" / "rain-on-the-bottles.json"), "-o", str(song)]) == 0
+    song = tmp_path / "rain.plan"
+    assert main(["plan", str(ROOT / "examples" / "rain-on-the-bottles.json"), "-o", str(song)]) == 0
     page.goto(device.http_url)
     expect(page.locator("#slot")).to_have_value("0")
     page.locator("#song-file").set_input_files(song)
@@ -127,7 +127,7 @@ def test_a_song_file_from_the_hub_goes_onto_the_rig(page, device, tmp_path):
 
 
 def test_a_broken_song_file_is_refused(page, device, tmp_path):
-    broken = tmp_path / "broken.song"
+    broken = tmp_path / "broken.plan"
     broken.write_text('{"title":"Broken"}\n{"type":"strike_at","seq":0,"ch":0,"t_us":-1}\n')
     page.goto(device.http_url)
     page.locator("#song-file").set_input_files(broken)
@@ -139,7 +139,7 @@ def test_without_the_planner_module_the_page_takes_song_files_only(page, basic_d
     page.goto(basic_device.http_url)
     missing = page.locator("#abilities li[data-missing]")
     expect(missing.filter(has_text="No MIDI planner installed")).to_have_count(1)
-    expect(page.locator("#song-file")).to_have_attribute("accept", ".song,.txt")
+    expect(page.locator("#song-file")).to_have_attribute("accept", ".plan,.txt")
     expect(page.get_by_text("Load a song file", exact=True)).to_be_visible()
 
 
@@ -168,8 +168,8 @@ def test_a_broken_midi_file_says_why(page, device, tmp_path):
 def test_storing_the_same_song_again_never_falls_back_to_slot_0(page, device, tmp_path):
     """Storing a song the rig already has, in the same slot, leaves the song list as it
     was; the next song must still go to a free slot, not to slot 0."""
-    song = tmp_path / "rain.song"
-    assert main(["song", str(EXAMPLE), "-o", str(song)]) == 0
+    song = tmp_path / "rain.plan"
+    assert main(["plan", str(EXAMPLE), "-o", str(song)]) == 0
     device.store_example(0)
     device.store_example(3)
     page.goto(device.http_url)

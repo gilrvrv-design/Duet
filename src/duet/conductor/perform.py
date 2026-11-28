@@ -19,7 +19,7 @@ from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, performers
-from duet.orchestrator.plan import PlannedNote, Program, build_messages
+from duet.orchestrator.plan import Plan, PlannedNote, build_messages
 from duet.orchestrator.plans import HOME_STEPS
 from duet.protocol import CHANNEL_KIND, Home, Message, MoveAt, StrikeAt, message_time_us
 
@@ -134,7 +134,7 @@ def _moving_bots(score: Song, instruments: Instruments) -> list[str]:
     return [p.part for p in performers(score, instruments) if isinstance(p, Bot) and p.moves]
 
 
-def _check_channels(program: Program, routes: Routes) -> None:
+def _check_channels(program: Plan, routes: Routes) -> None:
     """Every device a part is routed to drives what that part's messages need: a
     carriage for a bot's strikes, an LED strip for a person's cues."""
     needs: dict[str, set[str]] = {}
@@ -231,7 +231,7 @@ def _home_carriages(score, routes: Routes, instruments: Instruments, timeout_s: 
 def _schedule(
     score, perf: Performance, clock: Clock, instruments, start_steps, count_in, buffer_s,
     start_at_us,
-) -> Program:  # fmt: skip
+) -> Plan:  # fmt: skip
     """When the performance starts (after the count-in, and the carriages' way to their
     first notes), its messages at that time, and where each carriage ends up."""
     program = build_messages(
@@ -379,7 +379,7 @@ class _FollowTiming:
     physical: it is timed back from its own strike, never scaled; a strike waits for
     its carriage to arrive."""
 
-    def __init__(self, program: Program, follower: Follower) -> None:
+    def __init__(self, program: Plan, follower: Follower) -> None:
         self.program, self.follower = program, follower
         self.lead_of = _move_leads(program)
         self.arrival: dict[str, int] = {}  # part -> when its carriage reaches its target
@@ -399,7 +399,7 @@ class _FollowTiming:
         return replace(msg, t_us=t)
 
 
-def _move_leads(program: Program) -> dict[int, tuple[int, int]]:
+def _move_leads(program: Plan) -> dict[int, tuple[int, int]]:
     """For each move: (time of the strike it serves, how long before it the move
     starts). A move serves the next strike of the same bot."""
     leads, pending = {}, {}

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
-from duet.orchestrator.planfile import CompiledSong, compile_song
+from duet.orchestrator.planfile import PlanFile, plan_file
 from duet.rig_sim.rig import RIG_CHANNELS
 from helpers import ROOT
 
@@ -39,14 +39,14 @@ class NativeDevice:
         except urllib.error.HTTPError as refused:
             return refused.code, json.load(refused)
 
-    def store(self, slot: int, song: CompiledSong) -> None:
+    def store(self, slot: int, song: PlanFile) -> None:
         """Store a song through the device API, as the web app does."""
-        assert self.api("PUT", f"/api/songs/{slot}", song.song_file()) == (200, {"ok": True})
+        assert self.api("PUT", f"/api/songs/{slot}", song.text()) == (200, {"ok": True})
 
-    def store_example(self, slot: int) -> CompiledSong:
+    def store_example(self, slot: int) -> PlanFile:
         """Store examples/rain-on-the-bottles.json, compiled for the rig."""
         score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
-        song = compile_song(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
+        song = plan_file(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
         self.store(slot, song)
         return song
 

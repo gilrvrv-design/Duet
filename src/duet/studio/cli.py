@@ -34,7 +34,7 @@ from duet.orchestrator.performers import (
     repair_bots,
     score_problems,
 )
-from duet.orchestrator.planfile import SongError, check_slot, compile_song
+from duet.orchestrator.planfile import PlanError, check_slot, plan_file
 from duet.rig_sim.rig import RIG_CHANNELS, SimulatedRig
 from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
 from duet.songwriter.audio.io import AudioError
@@ -343,27 +343,27 @@ def describe(hello) -> str:
     return f"{hello.device_id} ({hello.board}: {features})"
 
 
-def cmd_song(args) -> int:
-    """Write a song file: the score made playable and compiled for the rig, for its web
-    page to load with no server (docs/device-api.md, "Song files")."""
+def cmd_plan(args) -> int:
+    """Write a plan file: the song made playable and planned for the rig, for its web
+    page to load with no server (docs/device-api.md, "Plan files")."""
     robot = _robot(args)
-    song = compile_song(_source(args, robot), robot, _keyboard(args), RIG_CHANNELS)
-    Path(args.out).write_text(song.song_file(), encoding="utf-8")
+    plan = plan_file(_source(args, robot), robot, _keyboard(args), RIG_CHANNELS)
+    Path(args.out).write_text(plan.text(), encoding="utf-8")
     print(
-        f"wrote {song.title!r} to {args.out}: {len(song.commands)} commands, "
-        f"{song.duration_s:.1f} s; load it on the rig's page"
+        f"wrote {plan.title!r} to {args.out}: {len(plan.commands)} commands, "
+        f"{plan.duration_s:.1f} s; load it on the rig's page"
     )
     return 0
 
 
 def cmd_upload(args) -> int:
-    """Store a song on the device, to play without the Hub (press its play button)."""
+    """Store a plan in the device's setlist, to play without the Hub (its play button)."""
     robot = _robot(args)
     score = _source(args, robot)
     slot = check_slot(args.slot)
     with DeviceGateway(args.device, profile=robot) as gateway:
         print(f"connected to {describe(gateway.hello)}")
-        song = compile_song(score, robot, _keyboard(args), gateway.channels)
+        song = plan_file(score, robot, _keyboard(args), gateway.channels)
         gateway.upload(slot, song)
         print(
             f"stored {song.title!r} in slot {slot}: {len(song.commands)} commands, "
@@ -684,10 +684,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_upload)
 
     p = sub.add_parser(
-        "song", help="write a song file for the rig's page to load", parents=[shared["source"]]
+        "plan", help="write a plan file for the rig's page to load", parents=[shared["source"]]
     )
-    p.add_argument("-o", "--out", required=True, help="the song file to write (say rain.song)")
-    p.set_defaults(func=cmd_song)
+    p.add_argument("-o", "--out", required=True, help="the plan file to write (say rain.plan)")
+    p.set_defaults(func=cmd_plan)
 
     p = sub.add_parser("device-sim", help="run a simulated rig device on a WebSocket")
     p.add_argument("--host", default="127.0.0.1")
@@ -701,7 +701,7 @@ def build_parser() -> argparse.ArgumentParser:
 # request); 1: it was tried and failed (the rig, the composer, a tool).
 FAILURES: tuple[tuple[type[Exception], int], ...] = (
     (LineUpError, 2),
-    (SongError, 2),
+    (PlanError, 2),
     (VariationError, 2),
     (AudioError, 2),
     (PitchError, 2),

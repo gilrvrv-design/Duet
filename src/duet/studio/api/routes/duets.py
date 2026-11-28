@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, ValidationError
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
 from duet.orchestrator.performers import in_use, performers, repair_bots
-from duet.orchestrator.planfile import SongError, compile_song
+from duet.orchestrator.planfile import PlanError, plan_file
 from duet.repertoire import library
 from duet.songwriter.compose.service import revise
 from duet.songwriter.midi_io import read_midi, score_to_midi_bytes
@@ -102,7 +102,7 @@ def duet_midi(ctx: Ctx, duet_id: str):
 
 @router.post("/v1/duets/{duet_id}/song")
 def duet_song(ctx: Ctx, duet_id: str, rig: RigIn):
-    """The duet as a song file for that rig (docs/device-api.md): repaired so its bots can
+    """The duet as a plan file for that rig (docs/device-api.md): repaired so its bots can
     play it, then compiled for the rig's channels. The rig's page stores it with
     PUT /api/songs/<k> and plays it with no server."""
     score = ctx.store.get("duet", duet_id).data
@@ -113,10 +113,10 @@ def duet_song(ctx: Ctx, duet_id: str, rig: RigIn):
     keyboard = keyboard_profile()
     try:
         playable = repair_bots(score, in_use(robot, keyboard)).score
-        song = compile_song(playable, robot, keyboard, rig.channels)
-    except SongError as exc:
+        song = plan_file(playable, robot, keyboard, rig.channels)
+    except PlanError as exc:
         raise Problem("SONG_INVALID", str(exc)) from exc
-    return Response(song.song_file(), media_type=SONG_FILE)
+    return Response(song.text(), media_type=SONG_FILE)
 
 
 @router.post("/v1/duets/{duet_id}/repair", status_code=201)
