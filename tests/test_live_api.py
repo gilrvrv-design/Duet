@@ -26,11 +26,11 @@ def client():
 
 
 def rain(client) -> str:
-    return client.get("/v1/duets", params={"q": "Rain on the Bottles"}).json()[0]["id"]
+    return client.get("/v1/songs", params={"q": "Rain on the Bottles"}).json()[0]["id"]
 
 
 def practise(client, device, **request) -> dict:
-    body = {"duet_id": rain(client), "rig": device.serial_url, "profile": "bottles-v1"}
+    body = {"song_id": rain(client), "rig": device.serial_url, "profile": "bottles-v1"}
     reply = client.post("/v1/live", json=body | request)
     assert reply.status_code == 201, reply.text
     return reply.json()
@@ -65,7 +65,7 @@ def test_one_practice_at_a_time_and_stop(client, device):
     first = practise(client, device, mode="play")
     busy = client.post(
         "/v1/live",
-        json={"duet_id": rain(client), "rig": device.serial_url, "profile": "bottles-v1",
+        json={"song_id": rain(client), "rig": device.serial_url, "profile": "bottles-v1",
               "mode": "play"},
     )  # fmt: skip
     assert busy.status_code == 409 and busy.json()["code"] == "PRACTICE_BUSY"
@@ -79,7 +79,7 @@ def test_one_practice_at_a_time_and_stop(client, device):
 
 def test_what_cannot_start_says_why(client, device):
     duet = rain(client)
-    base = {"duet_id": duet, "rig": device.serial_url, "profile": "bottles-v1"}
+    base = {"song_id": duet, "rig": device.serial_url, "profile": "bottles-v1"}
     no_input = client.post("/v1/live", json=base | {"mode": "follow"})
     assert no_input.status_code == 422 and no_input.json()["code"] == "LIVE_INVALID"
     assert PIANIST in no_input.json()["detail"]  # it says what it offers
@@ -91,7 +91,7 @@ def test_what_cannot_start_says_why(client, device):
 def test_a_rig_that_does_not_answer(client):
     started = client.post(
         "/v1/live",
-        json={"duet_id": rain(client), "rig": "tcp://127.0.0.1:9", "profile": "bottles-v1",
+        json={"song_id": rain(client), "rig": "tcp://127.0.0.1:9", "profile": "bottles-v1",
               "mode": "play"},
     ).json()  # fmt: skip
     failed = until_over(client, started["id"])

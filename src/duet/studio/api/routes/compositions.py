@@ -5,11 +5,11 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from duet.progress import Progress
-from duet.repertoire.library import add_duet
+from duet.repertoire.songs import add_song
 from duet.songwriter.compose import CompositionRequest, compose
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import composer_problems
-from duet.studio.api.views import duet_view
+from duet.studio.api.views import song_view
 
 router = APIRouter()
 
@@ -17,7 +17,7 @@ router = APIRouter()
 def run_composition(ctx: AppContext, request: CompositionRequest, progress: Progress) -> dict:
     with composer_problems():
         result = compose(request, ctx.composer_factory(), progress=progress, guard=ctx.guard)
-    record = add_duet(
+    record = add_song(
         ctx.store,
         result.score,
         source="composition",
@@ -26,7 +26,7 @@ def run_composition(ctx: AppContext, request: CompositionRequest, progress: Prog
         repairs=[f"{c.kind}: bar {c.bar} beat {c.beat:g}: {c.detail}" for c in result.repairs],
         warnings=result.warnings,
     )
-    return duet_view(record, ctx.guard)
+    return song_view(record, ctx.guard)
 
 
 @router.post("/v1/compositions", status_code=201)

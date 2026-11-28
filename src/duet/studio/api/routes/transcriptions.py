@@ -13,10 +13,10 @@ from pydantic import BaseModel, Field
 
 from duet.music.song import Level
 from duet.progress import Progress
-from duet.repertoire.library import add_duet
+from duet.repertoire.songs import add_song
 from duet.studio.api.context import AppContext, Ctx, read_upload
 from duet.studio.api.errors import Problem
-from duet.studio.api.views import duet_view, transcription_view
+from duet.studio.api.views import song_view, transcription_view
 
 router = APIRouter()
 Route = Literal["auto", "melody", "full"]
@@ -97,7 +97,7 @@ def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = 
     record = ctx.store.get("transcription", tid)
     title = options.title or Path(record.meta.get("filename") or "Transcribed duet").stem
     arrangement = arrange(record.data, difficulty=options.difficulty, title=title)
-    duet = add_duet(
+    duet = add_song(
         ctx.store,
         arrangement.score,
         source="transcription",
@@ -108,4 +108,4 @@ def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = 
         chords=arrangement.chords,
         retuning=[r.advice() for r in arrangement.retuning],
     )
-    return duet_view(duet, ctx.guard)
+    return song_view(duet, ctx.guard)

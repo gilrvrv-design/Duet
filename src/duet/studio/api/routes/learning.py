@@ -36,7 +36,7 @@ class Take(BaseModel):
 
 
 class PerformanceIn(Take):
-    duet_id: str
+    song_id: str
 
 
 class NextRequest(BaseModel):
@@ -69,7 +69,7 @@ def learned(store: Store, user: str | None, score: Song, report: Report) -> dict
 
 @router.post("/v1/users/{user}/performances", status_code=201)
 def add_performance(ctx: Ctx, user: UserId, body: PerformanceIn):
-    score = ctx.store.get("duet", body.duet_id).data
+    score = ctx.store.get("song", body.song_id).data
     report, view = graded(score, body)
     return {**view, **learned(ctx.store, user, score, report)}
 
@@ -106,7 +106,7 @@ def attempt_step(ctx: Ctx, lesson_id: str, n: int, take: Take):
         from duet.repertoire.storage import NotFound
 
         raise NotFound(f"lesson {lesson_id} has no step {n}")
-    score = ctx.store.get("duet", steps[n]["duet_id"]).data
+    score = ctx.store.get("song", steps[n]["song_id"]).data
     report, view = graded(score, take)
     lesson = learning.record_attempt(ctx.store, lesson_id, n, report)
     user = take.user or lesson.data.get("user")

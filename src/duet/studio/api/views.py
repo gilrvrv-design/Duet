@@ -11,13 +11,13 @@ from duet.teacher.pedagogy import SkillModel, current_step
 # What a duet record's meta may say, by who wrote it: the library, then each source.
 LINE_META = ("source", "featured", "version", "root", "parent", "forked_from", "visibility",
              "own_work", "instruction", "change")  # fmt: skip
-DUET_META = LINE_META + (
+SONG_META = LINE_META + (
     "explanation", "rounds", "repairs", "warnings",  # composition, MIDI
     "transcription", "transpose", "coverage_before", "coverage_after", "chords", "retuning",
 )  # fmt: skip
 
 
-def duet_view(record: Record, guard: CopyrightGuard) -> dict:
+def song_view(record: Record, guard: CopyrightGuard) -> dict:
     score: Song = record.data
     problems = score_problems(score)
     bots = set(score.parts_played_by("bot"))
@@ -38,7 +38,7 @@ def duet_view(record: Record, guard: CopyrightGuard) -> dict:
             for name, info in score.parts.items()
         },
         "copyright": guard.check(score).status,
-        **_meta(record, DUET_META),
+        **_meta(record, SONG_META),
     }
 
 

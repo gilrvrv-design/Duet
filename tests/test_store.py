@@ -23,28 +23,28 @@ def store(request, tmp_path):
 
 def test_add_get_update_delete(store):
     score = make_score(robot=[(1, 1, 1, "C5")])
-    record = store.add("duet", score, source="test")
-    again = store.get("duet", record.id)
+    record = store.add("song", score, source="test")
+    again = store.get("song", record.id)
     assert again.data == score and again.meta == {"source": "test"}
-    assert store.update_meta("duet", record.id, rounds=2).meta == {"source": "test", "rounds": 2}
-    assert store.get("duet", record.id).meta["rounds"] == 2
+    assert store.update_meta("song", record.id, rounds=2).meta == {"source": "test", "rounds": 2}
+    assert store.get("song", record.id).meta["rounds"] == 2
     with pytest.raises(NotFound):
         store.get("transcription", record.id)  # wrong kind
-    store.delete("duet", record.id)
+    store.delete("song", record.id)
     with pytest.raises(NotFound):
-        store.get("duet", record.id)
+        store.get("song", record.id)
     with pytest.raises(NotFound):
-        store.delete("duet", record.id)
+        store.delete("song", record.id)
 
 
 def test_same_id_in_two_kinds_never_collides(store):
     """A user may be called like a duet's id; neither record may overwrite the other."""
-    duet = store.add("duet", make_score(robot=[(1, 1, 1, "C5")]))
+    duet = store.add("song", make_score(robot=[(1, 1, 1, "C5")]))
     store.put("lesson", duet.id, {"steps": []})
-    assert store.get("duet", duet.id).data.events[0].pitch == 72
+    assert store.get("song", duet.id).data.events[0].pitch == 72
     assert store.get("lesson", duet.id).data == {"steps": []}
     store.delete("lesson", duet.id)
-    assert store.get("duet", duet.id)
+    assert store.get("song", duet.id)
 
 
 def test_records_are_copies(store):
@@ -97,8 +97,8 @@ def test_transcriptions_round_trip(store):
 
 def test_sqlite_survives_reopening(tmp_path):
     path = tmp_path / "keep.db"
-    record = sqlite(path).add("duet", make_score(robot=[(1, 1, 1, "E5")]))
-    assert sqlite(path).get("duet", record.id).data.events[0].pitch == 76
+    record = sqlite(path).add("song", make_score(robot=[(1, 1, 1, "E5")]))
+    assert sqlite(path).get("song", record.id).data.events[0].pitch == 76
 
 
 def test_sqlite_moves_records_from_the_first_schema(tmp_path):

@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from duet.music.song import Song
-from duet.repertoire.library import add_duet
+from duet.repertoire.songs import add_song
 from duet.repertoire.storage import NotFound, Record, Store
 from duet.teacher.grading import Report
 from duet.teacher.pedagogy import SkillModel, step_passes, teach_song
@@ -46,13 +46,13 @@ def create_lesson(
     title = Path(record.meta.get("filename") or "Your song").stem
     steps = []
     for step in teach_song(record.data, target_level, title).steps:
-        duet = add_duet(store, step.score, source="lesson", transcription=transcription_id)
+        duet = add_song(store, step.score, source="lesson", transcription=transcription_id)
         steps.append(
             {
                 "title": step.title,
                 "difficulty": step.difficulty,
                 "tempo_factor": step.tempo_factor,
-                "duet_id": duet.id,
+                "song_id": duet.id,
                 "passed": False,
             }
         )

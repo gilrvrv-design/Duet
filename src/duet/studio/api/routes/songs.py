@@ -1,4 +1,4 @@
-"""Duets and the library (spec §5.9)."""
+"""The repertoire: songs, their versions and forks, and search (spec §5.9)."""
 
 from __future__ import annotations
 
@@ -15,13 +15,13 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
 from duet.orchestrator.performers import in_use, performers, repair_bots
 from duet.orchestrator.planfile import PlanError, plan_file
-from duet.repertoire import library
+from duet.repertoire import songs as repertoire
 from duet.songwriter.compose.service import revise
 from duet.songwriter.midi_io import read_midi, score_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import Ctx, read_upload
 from duet.studio.api.errors import Problem, composer_problems
-from duet.studio.api.views import duet_view, summary_view
+from duet.studio.api.views import song_view, summary_view
 
 router = APIRouter()
 MIDI = "audio/midi"
@@ -44,8 +44,8 @@ class PublishIn(BaseModel):
     own_work: bool = False  # the user wrote this music or holds the rights
 
 
-@router.get("/v1/duets")
-def search_duets(
+@router.get("/v1/songs")
+def search_songs(
     ctx: Ctx,
     q: Annotated[str, Query(max_length=200)] = "",
     difficulty: Annotated[int | None, Query(ge=MIN_LEVEL, le=MAX_LEVEL)] = None,
@@ -54,21 +54,21 @@ def search_duets(
     public: bool | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
-    found = library.search(ctx.store, q, difficulty, max_bars, featured, public, limit)
+    found = repertoire.search(ctx.store, q, difficulty, max_bars, featured, public, limit)
     return [summary_view(r) for r in found]
 
 
-@router.post("/v1/duets", status_code=201)
-def create_duet(ctx: Ctx, score: dict):
+@router.post("/v1/songs", status_code=201)
+def create_song(ctx: Ctx, score: dict):
     try:
         parsed = Song.model_validate(score)
     except ValidationError as exc:
         raise Problem("SCORE_INVALID", str(exc)) from exc
     performers(parsed)  # every part has an instrument that its performer can play
-    return duet_view(library.add_duet(ctx.store, parsed, source="json"), ctx.guard)
+    return song_view(repertoire.add_song(ctx.store, parsed, source="json"), ctx.guard)
 
 
-@router.post("/v1/duets/import", status_code=201)
+@router.post("/v1/songs/import", status_code=201)
 async def import_midi(ctx: Ctx, file: Annotated[UploadFile, File()]):
     data = await read_upload(file)
     title = Path(file.filename or "imported").stem
@@ -78,34 +78,34 @@ async def import_midi(ctx: Ctx, file: Annotated[UploadFile, File()]):
             score, warnings = read_midi(data, title=title)
         except (OSError, EOFError, ValueError) as exc:
             raise Problem("MIDI_INVALID", f"cannot read MIDI: {exc}") from exc
-        record = library.add_duet(ctx.store, score, source="midi", warnings=warnings)
-        return duet_view(record, ctx.guard)
+        record = repertoire.add_song(ctx.store, score, source="midi", warnings=warnings)
+        return song_view(record, ctx.guard)
 
     return await run_in_threadpool(work)  # parsing must not block other requests
 
 
-@router.get("/v1/duets/{duet_id}")
-def get_duet(ctx: Ctx, duet_id: str):
-    return duet_view(ctx.store.get("duet", duet_id), ctx.guard)
+@router.get("/v1/songs/{song_id}")
+def get_song(ctx: Ctx, song_id: str):
+    return song_view(ctx.store.get("song", song_id), ctx.guard)
 
 
-@router.delete("/v1/duets/{duet_id}", status_code=204)
-def delete_duet(ctx: Ctx, duet_id: str):
-    ctx.store.delete("duet", duet_id)
+@router.delete("/v1/songs/{song_id}", status_code=204)
+def delete_song(ctx: Ctx, song_id: str):
+    ctx.store.delete("song", song_id)
     return Response(status_code=204)
 
 
-@router.get("/v1/duets/{duet_id}/midi")
-def duet_midi(ctx: Ctx, duet_id: str):
-    return Response(score_to_midi_bytes(ctx.store.get("duet", duet_id).data), media_type=MIDI)
+@router.get("/v1/songs/{song_id}/midi")
+def song_midi(ctx: Ctx, song_id: str):
+    return Response(score_to_midi_bytes(ctx.store.get("song", song_id).data), media_type=MIDI)
 
 
-@router.post("/v1/duets/{duet_id}/song")
-def duet_song(ctx: Ctx, duet_id: str, rig: RigIn):
+@router.post("/v1/songs/{song_id}/plan")
+def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
     """The duet as a plan file for that rig (docs/device-api.md): repaired so its bots can
     play it, then compiled for the rig's channels. The rig's page stores it with
     PUT /api/songs/<k> and plays it with no server."""
-    score = ctx.store.get("duet", duet_id).data
+    score = ctx.store.get("song", song_id).data
     try:
         robot = robot_profile(rig.profile)
     except (KeyError, TypeError) as exc:
@@ -119,17 +119,17 @@ def duet_song(ctx: Ctx, duet_id: str, rig: RigIn):
     return Response(song.text(), media_type=SONG_FILE)
 
 
-@router.post("/v1/duets/{duet_id}/repair", status_code=201)
-def repair_duet(ctx: Ctx, duet_id: str):
-    score = ctx.store.get("duet", duet_id).data
+@router.post("/v1/songs/{song_id}/repair", status_code=201)
+def repair_song(ctx: Ctx, song_id: str):
+    score = ctx.store.get("song", song_id).data
     result = repair_bots(score)
-    record = library.add_version(ctx.store, duet_id, result.score, source="repair")
-    return {**duet_view(record, ctx.guard), "changes": result.summary().splitlines()}
+    record = repertoire.add_version(ctx.store, song_id, result.score, source="repair")
+    return {**song_view(record, ctx.guard), "changes": result.summary().splitlines()}
 
 
-@router.post("/v1/duets/{duet_id}/variations", status_code=201)
-def create_variation(ctx: Ctx, duet_id: str, body: VariationIn, background: bool = False):
-    parent = ctx.store.get("duet", duet_id)
+@router.post("/v1/songs/{song_id}/variations", status_code=201)
+def create_variation(ctx: Ctx, song_id: str, body: VariationIn, background: bool = False):
+    parent = ctx.store.get("song", song_id)
 
     def work(progress):
         edit = None
@@ -142,24 +142,24 @@ def create_variation(ctx: Ctx, duet_id: str, body: VariationIn, background: bool
                 score, note = vary(parent.data, body.instruction, edit=edit)
         except VariationError as exc:
             raise Problem("VARIATION_INVALID", str(exc)) from exc
-        record = library.add_version(
-            ctx.store, duet_id, score, source="variation", instruction=body.instruction, change=note
+        record = repertoire.add_version(
+            ctx.store, song_id, score, source="variation", instruction=body.instruction, change=note
         )
-        return duet_view(record, ctx.guard)
+        return song_view(record, ctx.guard)
 
     return ctx.run_or_submit("variation", work, background)
 
 
-@router.get("/v1/duets/{duet_id}/versions")
-def duet_versions(ctx: Ctx, duet_id: str):
-    return [summary_view(r) for r in library.versions(ctx.store, duet_id)]
+@router.get("/v1/songs/{song_id}/versions")
+def song_versions(ctx: Ctx, song_id: str):
+    return [summary_view(r) for r in repertoire.versions(ctx.store, song_id)]
 
 
-@router.post("/v1/duets/{duet_id}/publish")
-def publish_duet(ctx: Ctx, duet_id: str, body: PublishIn | None = None):
+@router.post("/v1/songs/{song_id}/publish")
+def publish_song(ctx: Ctx, song_id: str, body: PublishIn | None = None):
     """Make a duet public (spec FR-B2, FR-C5, FR-A11)."""
     body = body or PublishIn()
-    record = ctx.store.get("duet", duet_id)
+    record = ctx.store.get("song", song_id)
     status = ctx.guard.check(record.data).status
     if status == "protected" and not body.own_work:
         raise Problem("COPYRIGHT_MATCH", "this melody matches a protected work")
@@ -170,12 +170,12 @@ def publish_duet(ctx: Ctx, duet_id: str, body: PublishIn | None = None):
             "arrangements of recordings can be shared only as your own work or a "
             "public-domain tune",
         )
-    record = ctx.store.update_meta("duet", duet_id, visibility="public", own_work=body.own_work)
-    return duet_view(record, ctx.guard)
+    record = ctx.store.update_meta("song", song_id, visibility="public", own_work=body.own_work)
+    return song_view(record, ctx.guard)
 
 
-@router.post("/v1/duets/{duet_id}/fork", status_code=201)
-def fork_duet(ctx: Ctx, duet_id: str):
-    original = ctx.store.get("duet", duet_id)
-    record = library.add_duet(ctx.store, original.data, source="fork", forked_from=duet_id)
-    return duet_view(record, ctx.guard)
+@router.post("/v1/songs/{song_id}/fork", status_code=201)
+def fork_song(ctx: Ctx, song_id: str):
+    original = ctx.store.get("song", song_id)
+    record = repertoire.add_song(ctx.store, original.data, source="fork", forked_from=song_id)
+    return song_view(record, ctx.guard)

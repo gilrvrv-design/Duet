@@ -46,32 +46,32 @@ def test_health_and_reachability(client):
 
 def test_duet_lifecycle(client):
     created = client.post(
-        "/v1/duets", content=EXAMPLE, headers={"content-type": "application/json"}
+        "/v1/songs", content=EXAMPLE, headers={"content-type": "application/json"}
     )
     assert created.status_code == 201
     duet = created.json()
     assert duet["playable"] and duet["bars"] == 4
-    assert client.get(f"/v1/duets/{duet['id']}").json()["score"] == duet["score"]
-    midi = client.get(f"/v1/duets/{duet['id']}/midi")
+    assert client.get(f"/v1/songs/{duet['id']}").json()["score"] == duet["score"]
+    midi = client.get(f"/v1/songs/{duet['id']}/midi")
     assert midi.headers["content-type"] == "audio/midi"
     assert len(midi_to_score(midi.content).events) == 13
-    assert client.delete(f"/v1/duets/{duet['id']}").status_code == 204
-    assert client.get(f"/v1/duets/{duet['id']}").status_code == 404
+    assert client.delete(f"/v1/songs/{duet['id']}").status_code == 204
+    assert client.get(f"/v1/songs/{duet['id']}").status_code == 404
 
 
 def test_invalid_score(client):
-    response = client.post("/v1/duets", json={"events": [{"part": "drums"}]})
+    response = client.post("/v1/songs", json={"events": [{"part": "drums"}]})
     assert response.status_code == 422 and response.json()["code"] == "SCORE_INVALID"
 
 
 def test_import_and_repair(client):
     hard = make_score(robot=[(1, 1, 0.5, "C5"), (1, 1.5, 0.5, "C6")])
     files = {"file": ("hard.mid", score_to_midi_bytes(hard), "audio/midi")}
-    duet = client.post("/v1/duets/import", files=files).json()
+    duet = client.post("/v1/songs/import", files=files).json()
     assert not duet["playable"] and duet["parts"]["robot"]["problems"]
-    fixed = client.post(f"/v1/duets/{duet['id']}/repair").json()
+    fixed = client.post(f"/v1/songs/{duet['id']}/repair").json()
     assert fixed["playable"] and fixed["parent"] == duet["id"] and fixed["changes"]
-    bad = client.post("/v1/duets/import", files={"file": ("x.mid", b"nope", "audio/midi")})
+    bad = client.post("/v1/songs/import", files={"file": ("x.mid", b"nope", "audio/midi")})
     assert bad.status_code == 422 and bad.json()["code"] == "MIDI_INVALID"
 
 
@@ -143,8 +143,8 @@ def test_background_composition_with_stream(client):
     assert [m["event"]["seq"] for m in messages if "event" in m] == list(range(len(stages)))
     final = messages[-1]["job"]
     assert final["state"] == "succeeded" and final["progress"] == 1.0
-    duet_id = final["result"]["id"]
-    assert client.get(f"/v1/duets/{duet_id}").json()["playable"]
+    song_id = final["result"]["id"]
+    assert client.get(f"/v1/songs/{song_id}").json()["playable"]
 
 
 def test_background_transcription_and_failure(client):
@@ -186,11 +186,11 @@ def take_for(score_dict, results_ok=True, user=None):
 
 def test_learning_endpoints(client):
     duet = client.post(
-        "/v1/duets", content=EXAMPLE, headers={"content-type": "application/json"}
+        "/v1/songs", content=EXAMPLE, headers={"content-type": "application/json"}
     ).json()
     assert client.get("/v1/users/ana/skills").json()["level"] == 1
     for _ in range(2):
-        body = {"duet_id": duet["id"], **take_for(duet["score"])}
+        body = {"song_id": duet["id"], **take_for(duet["score"])}
         result = client.post("/v1/users/ana/performances", json=body).json()
     assert result["accuracy"] == 1.0 and result["feedback"].startswith("You played 4 of 4")
     skills = client.get("/v1/users/ana/skills").json()
@@ -216,7 +216,7 @@ def test_lessons_from_a_transcription(client):
         "Level 2 at full speed",
     ]
     assert lesson["current_step"] == 0
-    step = client.get(f"/v1/duets/{lesson['steps'][0]['duet_id']}").json()
+    step = client.get(f"/v1/songs/{lesson['steps'][0]['song_id']}").json()
     bad = client.post(
         f"/v1/lessons/{lesson['id']}/steps/0/attempts", json=take_for(step["score"], False)
     ).json()
@@ -233,12 +233,12 @@ def test_lessons_from_a_transcription(client):
 
 
 def test_library_featured_search_versions_and_forks(client):
-    featured = client.get("/v1/duets?featured=true").json()
+    featured = client.get("/v1/songs?featured=true").json()
     assert [d["title"] for d in featured] == ["Rain on the Bottles"]
     original = featured[0]
     assert original["version"] == 1 and original["root"] == original["id"]
 
-    easier = client.post(f"/v1/duets/{original['id']}/variations", json={"instruction": "slower"})
+    easier = client.post(f"/v1/songs/{original['id']}/variations", json={"instruction": "slower"})
     assert easier.status_code == 201
     v2 = easier.json()
     assert (
@@ -246,32 +246,32 @@ def test_library_featured_search_versions_and_forks(client):
         and v2["parent"] == original["id"]
         and v2["change"].startswith("tempo 84")
     )
-    v3 = client.post(f"/v1/duets/{v2['id']}/variations", json={"instruction": "swap"}).json()
-    line = client.get(f"/v1/duets/{v3['id']}/versions").json()
+    v3 = client.post(f"/v1/songs/{v2['id']}/variations", json={"instruction": "swap"}).json()
+    line = client.get(f"/v1/songs/{v3['id']}/versions").json()
     assert [d["version"] for d in line] == [1, 2, 3]
     assert [d["instruction"] for d in line[1:]] == ["slower", "swap"]
 
-    fork = client.post(f"/v1/duets/{v2['id']}/fork").json()
+    fork = client.post(f"/v1/songs/{v2['id']}/fork").json()
     assert fork["version"] == 1 and fork["forked_from"] == v2["id"] and fork["root"] == fork["id"]
 
-    assert [d["title"] for d in client.get("/v1/duets?q=rain").json()][:1] == [
+    assert [d["title"] for d in client.get("/v1/songs?q=rain").json()][:1] == [
         "Rain on the Bottles"
     ]
-    assert client.get("/v1/duets?q=nothing-matches-this").json() == []
-    assert all(d["difficulty"] == 1 for d in client.get("/v1/duets?difficulty=1").json())
+    assert client.get("/v1/songs?q=nothing-matches-this").json() == []
+    assert all(d["difficulty"] == 1 for d in client.get("/v1/songs?difficulty=1").json())
 
 
 def test_variation_through_the_composer_and_errors(client):
-    duet = client.get("/v1/duets?featured=true").json()[0]
+    duet = client.get("/v1/songs?featured=true").json()[0]
     # The scripted composer answers with GOOD, so a free-form edit gives that duet back.
-    edited = client.post(f"/v1/duets/{duet['id']}/variations", json={"instruction": "add a bridge"})
+    edited = client.post(f"/v1/songs/{duet['id']}/variations", json={"instruction": "add a bridge"})
     assert edited.status_code == 201 and edited.json()["version"] == 2
     job = client.post(
-        f"/v1/duets/{duet['id']}/variations?background=true", json={"instruction": "easier"}
+        f"/v1/songs/{duet['id']}/variations?background=true", json={"instruction": "easier"}
     ).json()
     assert wait_for(client, job["id"])["state"] == "succeeded"
     assert (
-        client.post("/v1/duets/missing/variations", json={"instruction": "slower"}).status_code
+        client.post("/v1/songs/missing/variations", json={"instruction": "slower"}).status_code
         == 404
     )
 
@@ -284,13 +284,13 @@ def test_publishing_and_copyright(tmp_path):
     protected.write_text(json.dumps({"melodies": [{"title": "Invented Hit", "notes": notes}]}))
     client = make_client(MemoryStore(), guard=CopyrightGuard.load(protected))
 
-    duet = client.get("/v1/duets?featured=true").json()[0]
-    assert client.get(f"/v1/duets/{duet['id']}").json()["copyright"] == "protected"
-    blocked = client.post(f"/v1/duets/{duet['id']}/publish", json={})
+    duet = client.get("/v1/songs?featured=true").json()[0]
+    assert client.get(f"/v1/songs/{duet['id']}").json()["copyright"] == "protected"
+    blocked = client.post(f"/v1/songs/{duet['id']}/publish", json={})
     assert blocked.status_code == 422 and blocked.json()["code"] == "COPYRIGHT_MATCH"
-    ok = client.post(f"/v1/duets/{duet['id']}/publish", json={"own_work": True}).json()
+    ok = client.post(f"/v1/songs/{duet['id']}/publish", json={"own_work": True}).json()
     assert ok["visibility"] == "public"
-    assert [d["id"] for d in client.get("/v1/duets?public=true").json()] == [duet["id"]]
+    assert [d["id"] for d in client.get("/v1/songs?public=true").json()] == [duet["id"]]
 
     buffer = io.BytesIO()
     soundfile.write(
@@ -306,7 +306,7 @@ def test_publishing_and_copyright(tmp_path):
     ).json()
     arranged = client.post(f"/v1/transcriptions/{t['id']}/arrangements").json()
     assert (
-        client.post(f"/v1/duets/{arranged['id']}/publish").json()["code"] == "RIGHTS_NOT_CONFIRMED"
+        client.post(f"/v1/songs/{arranged['id']}/publish").json()["code"] == "RIGHTS_NOT_CONFIRMED"
     )
 
 
@@ -350,39 +350,39 @@ def test_every_error_code_has_a_status():
 
 def test_inputs_are_bounded(client):
     assert client.get("/v1/users/bad%20id/skills").status_code == 422
-    assert client.get("/v1/duets?limit=1000").status_code == 422
-    duet = client.get("/v1/duets?featured=true").json()[0]
-    too_many = {"duet_id": duet["id"], "played": [{"t_ms": 0, "pitch": 60}] * 20_001}
+    assert client.get("/v1/songs?limit=1000").status_code == 422
+    duet = client.get("/v1/songs?featured=true").json()[0]
+    too_many = {"song_id": duet["id"], "played": [{"t_ms": 0, "pitch": 60}] * 20_001}
     assert client.post("/v1/users/u1/performances", json=too_many).status_code == 422
-    negative = {"duet_id": duet["id"], "played": [{"t_ms": -5, "pitch": 60}]}
+    negative = {"song_id": duet["id"], "played": [{"t_ms": -5, "pitch": 60}]}
     assert client.post("/v1/users/u1/performances", json=negative).status_code == 422
 
 
 def test_a_user_named_like_a_duet_cannot_overwrite_it(client):
-    duet = client.get("/v1/duets?featured=true").json()[0]
-    take = {"duet_id": duet["id"], "played": [{"t_ms": 0, "pitch": 60}]}
+    duet = client.get("/v1/songs?featured=true").json()[0]
+    take = {"song_id": duet["id"], "played": [{"t_ms": 0, "pitch": 60}]}
     assert client.post(f"/v1/users/{duet['id']}/performances", json=take).status_code == 201
-    assert client.get(f"/v1/duets/{duet['id']}").json()["score"]["meta"]["title"]
+    assert client.get(f"/v1/songs/{duet['id']}").json()["score"]["meta"]["title"]
 
 
 def test_a_line_up_nobody_can_play_is_refused_before_it_is_stored(client):
     score = json.loads(EXAMPLE)
     score["parts"]["pianist"] = {"instrument": "bottles-v1", "performer": "human"}
-    refused = client.post("/v1/duets", json=score)
+    refused = client.post("/v1/songs", json=score)
     assert refused.status_code == 422 and refused.json()["code"] == "LINE_UP_INVALID"
     assert "Glass bottles cannot be played by a human" in refused.json()["detail"]
-    before = len(client.get("/v1/duets").json())
+    before = len(client.get("/v1/songs").json())
     score["parts"]["pianist"] = {"instrument": "kazoo", "performer": "human"}
-    assert client.post("/v1/duets", json=score).json()["code"] == "LINE_UP_INVALID"
-    assert len(client.get("/v1/duets").json()) == before
+    assert client.post("/v1/songs", json=score).json()["code"] == "LINE_UP_INVALID"
+    assert len(client.get("/v1/songs").json()) == before
 
 
 RIG = {"profile": "bottles-v1", "channels": {"carriage_striker": 0, "led_strip": 1}}
 
 
-def test_a_duet_becomes_a_song_for_the_rig(client):
-    featured = client.get("/v1/duets", params={"q": "Rain on the Bottles"}).json()[0]
-    reply = client.post(f"/v1/duets/{featured['id']}/song", json=RIG)
+def test_a_song_becomes_a_plan_for_the_rig(client):
+    featured = client.get("/v1/songs", params={"q": "Rain on the Bottles"}).json()[0]
+    reply = client.post(f"/v1/songs/{featured['id']}/plan", json=RIG)
     assert reply.status_code == 200 and reply.headers["content-type"].startswith("text/plain")
     lines = [json.loads(line) for line in reply.text.splitlines()]
     assert lines[0] == {"title": "Rain on the Bottles"}  # a song file (docs/device-api.md)
@@ -393,7 +393,7 @@ def test_a_duet_becomes_a_song_for_the_rig(client):
         ({"profile": "kazoo", "channels": {}}, "no carriage instrument 'kazoo'"),
         ({"profile": "bottles-v1", "channels": {}}, "led_strip"),  # no strip on that rig
     ]:
-        problem = client.post(f"/v1/duets/{featured['id']}/song", json=rig)
+        problem = client.post(f"/v1/songs/{featured['id']}/plan", json=rig)
         assert problem.status_code == 422 and problem.json()["code"] == "SONG_INVALID"
         assert says in problem.json()["detail"]
 
@@ -407,7 +407,7 @@ def test_a_rigs_page_may_call_the_server_and_other_sites_may_not(client):
         ("http://192.168.1.2.example.com", False),
     ]:
         preflight = client.options(
-            "/v1/duets",
+            "/v1/songs",
             headers={"Origin": origin, "Access-Control-Request-Method": "POST"},
         )
         assert (preflight.headers.get("access-control-allow-origin") == origin) is allowed

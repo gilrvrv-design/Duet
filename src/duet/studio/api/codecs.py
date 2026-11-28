@@ -15,7 +15,7 @@ def _same(value):
 
 def default_codecs() -> dict[str, Codec]:
     return {
-        "duet": (lambda s: s.to_dict(), Song.model_validate),
+        "song": (lambda s: s.to_dict(), Song.model_validate),
         "transcription": (lambda t: t.to_dict(), Transcription.from_dict),
         "skills": (lambda m: m.model_dump(mode="json"), SkillModel.model_validate),
         "job": (_same, _same),

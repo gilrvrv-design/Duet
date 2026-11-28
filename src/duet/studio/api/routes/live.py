@@ -17,7 +17,7 @@ router = APIRouter()
 
 
 class PracticeIn(BaseModel):
-    duet_id: str
+    song_id: str
     rig: str = Field(pattern=r"^(ws|tcp)://[^\s/]+:\d+$")  # the rig's link, as its page says
     profile: str = Field(min_length=1, max_length=64)  # the rig's carriage instrument
     mode: Literal["play", "wait", "follow"]
@@ -31,7 +31,7 @@ def live_inputs(ctx: Ctx):
 
 @router.post("/v1/live", status_code=201)
 def start_practice(ctx: Ctx, practice: PracticeIn):
-    score = ctx.store.get("duet", practice.duet_id).data
+    score = ctx.store.get("song", practice.song_id).data
     try:
         robot = robot_profile(practice.profile)
     except (KeyError, TypeError) as exc:

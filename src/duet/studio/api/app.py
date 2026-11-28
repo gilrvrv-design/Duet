@@ -16,14 +16,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from duet import __version__
 from duet.conductor.live import KeyInputs, Practices, machine_inputs
 from duet.music.song import LineUpError
-from duet.repertoire.library import seed_featured
+from duet.repertoire.songs import seed_featured
 from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.codecs import store_from_env
 from duet.studio.api.context import AppContext
 from duet.studio.api.errors import Problem, problem_response
-from duet.studio.api.routes import compositions, duets, jobs, learning, live, system, transcriptions
+from duet.studio.api.routes import compositions, jobs, learning, live, songs, system, transcriptions
 from duet.studio.jobs import JobRunner
 
 
@@ -101,6 +101,6 @@ def create_app(
     async def _not_found(_: Request, exc: NotFound):
         return problem_response(Problem("NOT_FOUND", str(exc.args[0])))
 
-    for module in (system, duets, compositions, transcriptions, learning, jobs, live):
+    for module in (system, songs, compositions, transcriptions, learning, jobs, live):
         app.include_router(module.router)
     return app

@@ -405,7 +405,7 @@ async function showLibrary(url) {
   }
   let duets;
   try {
-    duets = await server(url, `/v1/duets?limit=${LIBRARY_SIZE}`);
+    duets = await server(url, `/v1/songs?limit=${LIBRARY_SIZE}`);
   } catch (failure) {
     $("library-note").textContent = `The library on ${url} did not answer (${failure.message}).`;
     return;
@@ -438,7 +438,7 @@ async function putOnRig(url, duet) {
   };
   let file;
   try {
-    file = await server(url, `/v1/duets/${duet.id}/song`, { method: "POST", ...asJson(rig) });
+    file = await server(url, `/v1/songs/${duet.id}/plan`, { method: "POST", ...asJson(rig) });
   } catch (failure) {
     if (!failure.answered) {
       say(`${url} stopped answering.`);
@@ -505,7 +505,7 @@ async function startPractice() {
   const { url, duet } = state.practice;
   const mode = $("practice-mode").value;
   const wanted = {
-    duet_id: duet.id,
+    song_id: duet.id,
     rig: state.info.link,
     profile: state.info.hello.profile,
     mode,

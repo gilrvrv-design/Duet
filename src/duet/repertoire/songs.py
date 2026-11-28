@@ -11,13 +11,13 @@ from duet.music.song import Song
 from duet.orchestrator.performers import human_difficulty
 from duet.repertoire.storage import Record, Store, new_id
 
-KIND = "duet"
+KIND = "song"
 
 
-def add_duet(store: Store, score: Song, **meta) -> Record:
+def add_song(store: Store, score: Song, **meta) -> Record:
     """A new duet starts its own line (root) at version 1."""
-    duet_id = new_id(KIND)
-    return store.put(KIND, duet_id, score, root=duet_id, version=1, **meta)
+    song_id = new_id(KIND)
+    return store.put(KIND, song_id, score, root=song_id, version=1, **meta)
 
 
 def add_version(store: Store, parent_id: str, score: Song, **meta) -> Record:
@@ -33,8 +33,8 @@ def add_version(store: Store, parent_id: str, score: Song, **meta) -> Record:
     )
 
 
-def versions(store: Store, duet_id: str) -> list[Record]:
-    root = store.get(KIND, duet_id).meta.get("root", duet_id)
+def versions(store: Store, song_id: str) -> list[Record]:
+    root = store.get(KIND, song_id).meta.get("root", song_id)
     line = [r for r in store.list(KIND) if r.meta.get("root") == root]
     return sorted(line, key=lambda r: r.meta.get("version", 1))
 
@@ -47,7 +47,7 @@ def seed_featured(store: Store, examples_dir: Path | None) -> None:
         return
     for path in sorted(Path(examples_dir).glob("*.json")):
         score = Song.model_validate_json(path.read_text(encoding="utf-8"))
-        add_duet(store, score, source="example", featured=True)
+        add_song(store, score, source="example", featured=True)
 
 
 def search(
