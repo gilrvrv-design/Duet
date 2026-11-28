@@ -1,34 +1,34 @@
-#include "duet_executor.hpp"
+#include "duet_instruments.hpp"
 
 #include <cstdio>
 
 namespace duet {
 
-Executor::Executor(Hal& hal, Sink& sink, Channels channels, Config config)
+Instruments::Instruments(Hal& hal, Sink& sink, Channels channels, Config config)
     : hal_(hal), sink_(sink), channels_(channels), cfg_(config) {
   for (size_t i = 0; i < kDutySlots; ++i) duty_time_[i] = INT64_MIN / 2;
 }
 
-void Executor::ack(int64_t seq, const char* status) {
+void Instruments::ack(int64_t seq, const char* status) {
   char buf[kMaxMessage + 1];
   write_ack(buf, sizeof buf, seq, status);
   sink_.send(buf);
 }
 
-void Executor::fault(const char* code, const char* detail) {
+void Instruments::fault(const char* code, const char* detail) {
   char buf[192];
   write_fault(buf, sizeof buf, code, detail);
   sink_.send(buf);
   ++stats_.faults;
 }
 
-void Executor::report() {
+void Instruments::report() {
   char buf[128];
   write_telemetry(buf, sizeof buf, homed_, hal_.position(), queue_.size());
   sink_.send(buf);
 }
 
-void Executor::finish_homing() {
+void Instruments::finish_homing() {
   hal_.stop();
   hal_.set_position(0);
   homing_ = false;
@@ -37,12 +37,12 @@ void Executor::finish_homing() {
   report();
 }
 
-void Executor::on_oversize(int64_t now_us) {
+void Instruments::on_oversize(int64_t now_us) {
   last_message_us_ = now_us;
   ack(0, "error: message too long");  // the seq is unknown: the frame was cut
 }
 
-void Executor::on_message(const char* json, int64_t now_us) {
+void Instruments::on_message(const char* json, int64_t now_us) {
   Command c;
   if (!parse(json, c)) {
     last_message_us_ = now_us;
@@ -52,7 +52,7 @@ void Executor::on_message(const char* json, int64_t now_us) {
   on_command(c, now_us);
 }
 
-void Executor::on_command(const Command& c, int64_t now_us) {
+void Instruments::on_command(const Command& c, int64_t now_us) {
   last_message_us_ = now_us;
   switch (c.type) {
     case Type::Heartbeat:
@@ -94,7 +94,7 @@ void Executor::on_command(const Command& c, int64_t now_us) {
   ack(c.seq, "ok");
 }
 
-void Executor::start_homing(int64_t now_us) {
+void Instruments::start_homing(int64_t now_us) {
   queue_.clear();
   homed_ = false;
   homing_ = true;
@@ -107,16 +107,16 @@ void Executor::start_homing(int64_t now_us) {
   }
 }
 
-bool Executor::accepts(const Command& c) const {
+bool Instruments::accepts(const Command& c) const {
   return c.timed() && channels_.has(c.ch, c.channel_kind());
 }
 
-bool Executor::submit(const Command& c) {
+bool Instruments::submit(const Command& c) {
   if (estopped_ || !accepts(c)) return false;
   return queue_.push(c);
 }
 
-void Executor::quiet() {
+void Instruments::quiet() {
   queue_.clear();
   hal_.stop();
   hal_.solenoid(false);
@@ -124,27 +124,27 @@ void Executor::quiet() {
   silence();
 }
 
-void Executor::cancel() {
+void Instruments::cancel() {
   quiet();
   hal_.led_clear();  // a stopped song must not leave a key lit
   homing_ = false;
 }
 
-void Executor::estop() {
+void Instruments::estop() {
   estopped_ = true;  // latched until power cycle: safety first
   quiet();
 }
 
-void Executor::keepalive(int64_t now_us) { last_message_us_ = now_us; }
+void Instruments::keepalive(int64_t now_us) { last_message_us_ = now_us; }
 
-void Executor::silence() {
+void Instruments::silence() {
   if (!channels_.any(ChannelKind::MidiOut)) return;  // no MIDI port: nothing to silence
   for (uint8_t ch = 0; ch < 16; ++ch) hal_.midi(static_cast<uint8_t>(0xB0 | ch), 123, 0);
   for (uint16_t& n : notes_) n = 0;
   sounding_ = 0;
 }
 
-void Executor::poll(int64_t now_us) {
+void Instruments::poll(int64_t now_us) {
   if (pulse_end_us_ >= 0 && now_us >= pulse_end_us_) {
     hal_.solenoid(false);
     pulse_end_us_ = -1;
@@ -175,7 +175,7 @@ void Executor::poll(int64_t now_us) {
   }
 }
 
-void Executor::run(const Command& c, int64_t now_us) {
+void Instruments::run(const Command& c, int64_t now_us) {
   ++stats_.executed;
   switch (c.type) {
     case Type::MoveAt:
@@ -202,7 +202,7 @@ void Executor::run(const Command& c, int64_t now_us) {
   }
 }
 
-void Executor::move(const Command& c) {
+void Instruments::move(const Command& c) {
   if (!homed_) {
     fault("NOT_HOMED", "move before homing");
     return;
@@ -218,7 +218,7 @@ void Executor::move(const Command& c) {
   hal_.move_to(c.target_steps, c.v_max_mm_s * cfg_.steps_per_mm, c.a_max_mm_s2 * cfg_.steps_per_mm);
 }
 
-void Executor::strike(const Command& c, int64_t now_us) {
+void Instruments::strike(const Command& c, int64_t now_us) {
   if (!homed_) {
     fault("NOT_HOMED", "strike before homing");
     return;
@@ -237,7 +237,7 @@ void Executor::strike(const Command& c, int64_t now_us) {
   pulse_end_us_ = now_us + pulse;
 }
 
-bool Executor::duty_allows(int32_t pulse_us, int64_t now_us) {
+bool Instruments::duty_allows(int32_t pulse_us, int64_t now_us) {
   // The history holds kDutySlots strikes. If the slot we would overwrite is still inside
   // the window, older strikes there are no longer counted, so refuse: never undercount.
   if (now_us - duty_time_[duty_next_] < cfg_.duty_window_us) return false;

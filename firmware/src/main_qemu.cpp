@@ -11,7 +11,7 @@
 #include "identity.h"
 #include "rig.h"
 #include "duet_player.hpp"
-#include "duet_executor.hpp"
+#include "duet_instruments.hpp"
 #include "duet_report_hal.hpp"
 #include "serial_link.h"
 
@@ -27,9 +27,9 @@ class SerialSink : public duet::Sink {
 
 duet::ReportingHal hal([](const char* line) { Serial.println(line); });
 SerialSink link;
-duet::Executor executor(hal, link, BOARD_CHANNELS);
+duet::Instruments instruments(hal, link, BOARD_CHANNELS);
 duet::MemorySongStore songs;  // QEMU: songs in RAM; the rig keeps them in flash
-duet::Player player(executor, songs, link, IDENTITY);
+duet::Player player(instruments, songs, link, IDENTITY);
 
 }  // namespace
 

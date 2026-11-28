@@ -1,4 +1,4 @@
-// What the executor needs from the hardware. The ESP32 build implements it with real
+// What the instruments need from the hardware. The ESP32 build implements it with real
 // drivers; native tests implement it with a simulator.
 #pragma once
 #include <cstdint>

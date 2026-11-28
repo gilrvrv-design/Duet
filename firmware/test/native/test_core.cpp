@@ -9,7 +9,7 @@
 #include "rig.h"
 #include "duet_json.hpp"
 #include "duet_player.hpp"
-#include "duet_executor.hpp"
+#include "duet_instruments.hpp"
 #include "duet_features.hpp"
 #include "duet_midi.hpp"
 #include "duet_midi_planner.hpp"
@@ -80,41 +80,41 @@ static void test_queue_orders_by_time() {
   CHECK(small.push(c) && small.push(c) && !small.push(c));
 }
 
-static void run_until(Executor& ex, SimHal& hal, int64_t end_us) {
-  for (; hal.now_us <= end_us; hal.now_us += 100) ex.poll(hal.now_us);
+static void run_until(Instruments& instruments, SimHal& hal, int64_t end_us) {
+  for (; hal.now_us <= end_us; hal.now_us += 100) instruments.poll(hal.now_us);
 }
 
 static void test_home_move_strike() {
   SimHal hal;
   hal.place(5000);
   Capture out;
-  Executor ex(hal, out, kRig);
-  ex.on_message(R"({"type":"home","seq":1})", 0);
-  CHECK(!ex.homed());
-  run_until(ex, hal, 3000000);
-  CHECK(ex.homed() && hal.position() == 0);
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
+  CHECK(!instruments.homed());
+  run_until(instruments, hal, 3000000);
+  CHECK(instruments.homed() && hal.position() == 0);
   CHECK(out.has(R"({"type":"telemetry","seq":0,"homed":true,"position":0,"queued":0})"));
   int64_t t0 = hal.now_us;
   char msg[200];
   std::snprintf(msg, sizeof msg, R"({"type":"move_at","seq":2,"ch":0,"t_us":%lld,"target_steps":6400,"v_max_mm_s":500,"a_max_mm_s2":5000})", (long long)(t0 + 1000));
-  ex.on_message(msg, t0);
+  instruments.on_message(msg, t0);
   std::snprintf(msg, sizeof msg, R"({"type":"strike_at","seq":3,"ch":0,"t_us":%lld,"pulse_us":20000})", (long long)(t0 + 400000));
-  ex.on_message(msg, t0);
+  instruments.on_message(msg, t0);
   CHECK(out.has(R"("seq":2,"status":"ok")") && out.has(R"("seq":3,"status":"ok")"));
-  run_until(ex, hal, t0 + 500000);
+  run_until(instruments, hal, t0 + 500000);
   CHECK(hal.events.size() == 1 && hal.events[0].a == 6400);
   CHECK(hal.events[0].t_us >= t0 + 400000 && hal.events[0].t_us < t0 + 400200);
-  CHECK(ex.stats().faults == 0);
+  CHECK(instruments.stats().faults == 0);
 }
 
 static void test_strike_before_arrival_is_refused() {
   SimHal hal;
   Capture out;
-  Executor ex(hal, out, kRig);
-  ex.on_message(R"({"type":"home","seq":1})", 0);
-  ex.on_message(R"({"type":"move_at","seq":2,"ch":0,"t_us":1000,"target_steps":46000,"v_max_mm_s":500,"a_max_mm_s2":5000})", 0);
-  ex.on_message(R"({"type":"strike_at","seq":3,"ch":0,"t_us":200000,"pulse_us":20000})", 0);
-  run_until(ex, hal, 300000);
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
+  instruments.on_message(R"({"type":"move_at","seq":2,"ch":0,"t_us":1000,"target_steps":46000,"v_max_mm_s":500,"a_max_mm_s2":5000})", 0);
+  instruments.on_message(R"({"type":"strike_at","seq":3,"ch":0,"t_us":200000,"pulse_us":20000})", 0);
+  run_until(instruments, hal, 300000);
   CHECK(out.has("NOT_ARRIVED"));
   CHECK(hal.events.empty());
 }
@@ -122,43 +122,43 @@ static void test_strike_before_arrival_is_refused() {
 static void test_safety_rules() {
   SimHal hal;
   Capture out;
-  Executor ex(hal, out, kRig);
-  ex.on_message(R"({"type":"strike_at","seq":1,"ch":0,"t_us":10,"pulse_us":20000})", 0);
-  run_until(ex, hal, 1000);
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"strike_at","seq":1,"ch":0,"t_us":10,"pulse_us":20000})", 0);
+  run_until(instruments, hal, 1000);
   CHECK(out.has("NOT_HOMED"));
 
-  ex.on_message(R"({"type":"home","seq":2})", hal.now_us);
-  ex.on_message(R"({"type":"move_at","seq":3,"ch":0,"t_us":2000,"target_steps":99999,"v_max_mm_s":500,"a_max_mm_s2":5000})", hal.now_us);
-  run_until(ex, hal, 3000);
+  instruments.on_message(R"({"type":"home","seq":2})", hal.now_us);
+  instruments.on_message(R"({"type":"move_at","seq":3,"ch":0,"t_us":2000,"target_steps":99999,"v_max_mm_s":500,"a_max_mm_s2":5000})", hal.now_us);
+  run_until(instruments, hal, 3000);
   CHECK(out.has("SOFT_LIMIT"));
 
   // Watchdog: a long move, then silence from the Hub.
-  ex.on_message(R"({"type":"move_at","seq":4,"ch":0,"t_us":4000,"target_steps":46000,"v_max_mm_s":20,"a_max_mm_s2":5000})", hal.now_us);
-  run_until(ex, hal, 1200000);
-  CHECK(out.has("WATCHDOG") && !hal.is_moving() && !ex.homed());
+  instruments.on_message(R"({"type":"move_at","seq":4,"ch":0,"t_us":4000,"target_steps":46000,"v_max_mm_s":20,"a_max_mm_s2":5000})", hal.now_us);
+  run_until(instruments, hal, 1200000);
+  CHECK(out.has("WATCHDOG") && !hal.is_moving() && !instruments.homed());
 
   // Emergency stop latches and refuses new commands.
-  ex.on_message(R"({"type":"estop","seq":5})", hal.now_us);
-  ex.on_message(R"({"type":"home","seq":6})", hal.now_us);
-  CHECK(ex.estopped() && out.has(R"("seq":6,"status":"error: emergency stop")"));
-  ex.on_message("garbage", hal.now_us);
+  instruments.on_message(R"({"type":"estop","seq":5})", hal.now_us);
+  instruments.on_message(R"({"type":"home","seq":6})", hal.now_us);
+  CHECK(instruments.estopped() && out.has(R"("seq":6,"status":"error: emergency stop")"));
+  instruments.on_message("garbage", hal.now_us);
   CHECK(out.has("cannot parse"));
 }
 
 static void test_duty_cycle_limit() {
   SimHal hal;
   Capture out;
-  Executor ex(hal, out, kRig);
-  ex.on_message(R"({"type":"home","seq":1})", 0);
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
   char msg[160];
   // 50 ms pulses every 100 ms = 50% duty; the limit is 20% over 10 s (2 s on).
   for (int i = 0; i < 60; ++i) {
     std::snprintf(msg, sizeof msg, R"({"type":"strike_at","seq":%d,"ch":0,"t_us":%d,"pulse_us":50000})", i + 2, 1000 + i * 100000);
-    ex.on_message(msg, hal.now_us);
+    instruments.on_message(msg, hal.now_us);
   }
   for (; hal.now_us <= 6100000; hal.now_us += 100) {
-    if (hal.now_us % 500000 == 0) ex.on_message(R"({"type":"time_ping","seq":0,"t1":0})", hal.now_us);
-    ex.poll(hal.now_us);
+    if (hal.now_us % 500000 == 0) instruments.on_message(R"({"type":"time_ping","seq":0,"t1":0})", hal.now_us);
+    instruments.poll(hal.now_us);
   }
   CHECK(hal.events.size() == 40);  // 40 * 50 ms = 2 s
   CHECK(out.has("DUTY_CYCLE"));
@@ -169,17 +169,17 @@ static void test_duty_cannot_be_bypassed_with_short_pulses() {
   // only 256 strikes, the old check forgot the oldest strikes and let all of them fire.
   SimHal hal;
   Capture out;
-  Executor ex(hal, out, kRig);
-  ex.on_message(R"({"type":"home","seq":1})", 0);
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
   char msg[160];
   int64_t fired_on_us = 0;
   for (int i = 0; i < 1000; ++i) {
     int64_t t = 1000 + i * 10000LL;
     std::snprintf(msg, sizeof msg, R"({"type":"strike_at","seq":%d,"ch":0,"t_us":%lld,"pulse_us":5000})", i + 2, (long long)t);
     hal.now_us = t - 500;
-    ex.on_message(msg, hal.now_us);
+    instruments.on_message(msg, hal.now_us);
     size_t before = hal.events.size();
-    for (; hal.now_us <= t + 100; hal.now_us += 100) ex.poll(hal.now_us);
+    for (; hal.now_us <= t + 100; hal.now_us += 100) instruments.poll(hal.now_us);
     if (hal.events.size() > before) fired_on_us += 5000;
   }
   CHECK(fired_on_us <= 2000000);  // at most 20% of the 10 s window
@@ -190,9 +190,9 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
   {
     SimHal hal;
     Capture out;
-    Executor ex(hal, out, kRig);
+    Instruments instruments(hal, out, kRig);
     MemorySongStore store;
-    Player player(ex, store, out,
+    Player player(instruments, store, out,
                Identity{"duet-rig-1", "esp32-classic", "bottles-v1", kWifi | kPlayButton, kRig});
     player.greet();
     CHECK(out.sent.size() == 4);  // hello, then one message per channel
@@ -219,16 +219,16 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
   CHECK(write_channel(buf, sizeof buf, 0, RIG_CHANNELS[0], Config{}) <= int(kMaxMessage));
   SimHal hal;
   Capture out;
-  Executor ex(hal, out, kRig);
-  ex.on_oversize(0);
+  Instruments instruments(hal, out, kRig);
+  instruments.on_oversize(0);
   CHECK(out.has("error: message too long"));
 }
 
 static void test_time_ping() {
   SimHal hal;
   Capture out;
-  Executor ex(hal, out, kRig);
-  ex.on_message(R"({"type":"time_ping","seq":9,"t1":111})", 5555);
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"time_ping","seq":9,"t1":111})", 5555);
   CHECK(out.has(R"({"type":"time_pong","seq":9,"t1":111,"t2":5555,"t3":5555})"));
 }
 
@@ -237,9 +237,9 @@ static void test_time_ping() {
 struct Rig {
   SimHal hal;
   Capture out;
-  Executor ex{hal, out, kRig};
+  Instruments instruments{hal, out, kRig};
   MemorySongStore store;
-  Player player{ex, store, out, Identity{"duet-rig-1", "native", "bottles-v1", kPlayButton, kRig}};
+  Player player{instruments, store, out, Identity{"duet-rig-1", "native", "bottles-v1", kPlayButton, kRig}};
 
   void msg(const char* json) { player.on_message(json, hal.now_us); }
   void run_until(int64_t t_us) {
@@ -287,10 +287,10 @@ static void test_upload_then_play_from_memory() {
 
   r.msg(R"({"type":"play","seq":8,"slot":2})");
   CHECK(r.out.has(R"({"type":"ack","seq":8,"status":"ok"})") && r.player.playing());
-  while (!r.ex.homed() && r.hal.now_us < 3000000) r.run_until(r.hal.now_us);
+  while (!r.instruments.homed() && r.hal.now_us < 3000000) r.run_until(r.hal.now_us);
   int64_t homed_at = r.hal.now_us;
   r.run_until(5000000);
-  CHECK(r.ex.homed() && !r.player.playing());  // homed by itself, played, finished
+  CHECK(r.instruments.homed() && !r.player.playing());  // homed by itself, played, finished
   CHECK(r.strikes() == 1);
   const SimEvent* s = r.first_strike();
   CHECK(s && s->a == 6400);  // on the bottle the song moved to
@@ -357,7 +357,7 @@ static void test_a_stalled_upload_is_dropped() {
   CHECK(!r.store.has(0));
   // Timed commands are live commands again, not song lines.
   r.msg(R"({"type":"strike_at","seq":4,"ch":0,"t_us":99999999,"pulse_us":20000})");
-  CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"ok"})") && r.ex.queued() == 1);
+  CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"ok"})") && r.instruments.queued() == 1);
 }
 
 static void test_the_button_plays_the_next_song_and_stops() {
@@ -368,7 +368,7 @@ static void test_the_button_plays_the_next_song_and_stops() {
   CHECK(r.player.playing() && r.player.slot() == 1);
   r.run_until(r.hal.now_us + 200000);
   r.player.button(r.hal.now_us);  // a press while playing stops
-  CHECK(!r.player.playing() && r.ex.queued() == 0);
+  CHECK(!r.player.playing() && r.instruments.queued() == 0);
   bool cleared = false;
   for (auto& e : r.hal.events) cleared = cleared || e.kind[0] == 'c';
   CHECK(cleared);  // no key left lit
@@ -384,15 +384,15 @@ static void test_stop_clears_what_the_hub_queued() {
   r.hal.place(0);
   r.msg(R"({"type":"home","seq":1})");
   r.run_until(500000);
-  CHECK(r.ex.homed());
+  CHECK(r.instruments.homed());
   // A live performance: a move now and strikes later, from the Hub.
   r.msg(R"({"type":"move_at","seq":2,"ch":0,"t_us":600000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})");
   r.msg(R"({"type":"strike_at","seq":3,"ch":0,"t_us":2000000,"pulse_us":20000})");
   r.msg(R"({"type":"heartbeat","seq":0})");
   r.run_until(700000);
-  CHECK(r.ex.queued() == 1);
+  CHECK(r.instruments.queued() == 1);
   r.msg(R"({"type":"stop","seq":4})");  // the page stopped the practice
-  CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"ok"})") && r.ex.queued() == 0);
+  CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"ok"})") && r.instruments.queued() == 0);
   r.run_until(3000000);
   CHECK(r.strikes() == 0);  // nothing more plays
 }
@@ -406,7 +406,7 @@ static void test_no_watchdog_stop_while_playing_from_memory() {
   r.run_until(3000000);  // seconds with no Hub message, the carriage moving all along
   CHECK(r.hal.is_moving() && r.player.playing() && !r.out.has("WATCHDOG"));
   r.run_until(10000000);
-  CHECK(!r.player.playing() && r.hal.position() == 6400 && r.ex.homed());
+  CHECK(!r.player.playing() && r.hal.position() == 6400 && r.instruments.homed());
 }
 
 static void test_playing_from_memory_keeps_the_rig_safe() {
@@ -418,7 +418,7 @@ static void test_playing_from_memory_keeps_the_rig_safe() {
   r.msg(R"({"type":"play","seq":10,"slot":0})");
   CHECK(r.out.has(R"({"type":"ack","seq":10,"status":"error: already playing"})"));
   r.msg(R"({"type":"estop","seq":11})");
-  CHECK(!r.player.playing() && r.ex.estopped());
+  CHECK(!r.player.playing() && r.instruments.estopped());
   r.msg(R"({"type":"play","seq":12,"slot":0})");
   CHECK(r.out.has(R"({"type":"ack","seq":12,"status":"error: emergency stop"})"));
 }
@@ -426,15 +426,15 @@ static void test_playing_from_memory_keeps_the_rig_safe() {
 static void test_commands_must_name_a_channel_of_their_kind() {
   SimHal hal;
   Capture out;
-  Executor ex(hal, out, kRig);
-  ex.on_message(R"({"type":"strike_at","seq":1,"t_us":5,"pulse_us":20000})", 0);  // no ch
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"strike_at","seq":1,"t_us":5,"pulse_us":20000})", 0);  // no ch
   CHECK(out.has(R"({"type":"ack","seq":1,"status":"error: cannot parse"})"));
-  ex.on_message(R"({"type":"strike_at","seq":2,"ch":1,"t_us":5,"pulse_us":20000})", 0);
+  instruments.on_message(R"({"type":"strike_at","seq":2,"ch":1,"t_us":5,"pulse_us":20000})", 0);
   CHECK(out.has(R"({"type":"ack","seq":2,"status":"error: no such channel"})"));  // a strip
-  ex.on_message(R"({"type":"led_frame_at","seq":3,"ch":7,"t_us":5,"first":0,"count":1,"rgb":[1,2,3]})", 0);
+  instruments.on_message(R"({"type":"led_frame_at","seq":3,"ch":7,"t_us":5,"first":0,"count":1,"rgb":[1,2,3]})", 0);
   CHECK(out.has(R"({"type":"ack","seq":3,"status":"error: no such channel"})"));
-  ex.on_message(R"({"type":"led_frame_at","seq":4,"ch":1,"t_us":5,"first":0,"count":1,"rgb":[1,2,3]})", 0);
-  CHECK(out.has(R"({"type":"ack","seq":4,"status":"ok"})") && ex.queued() == 1);
+  instruments.on_message(R"({"type":"led_frame_at","seq":4,"ch":1,"t_us":5,"first":0,"count":1,"rgb":[1,2,3]})", 0);
+  CHECK(out.has(R"({"type":"ack","seq":4,"status":"ok"})") && instruments.queued() == 1);
 }
 
 static int midi_count(const SimHal& hal, int status_and_data1) {
@@ -446,14 +446,14 @@ static int midi_count(const SimHal& hal, int status_and_data1) {
 static void test_midi_notes_play_and_are_silenced_when_the_hub_goes_quiet() {
   SimHal hal;
   Capture out;
-  Executor ex(hal, out, kRig);
-  ex.on_message(R"({"type":"note_at","seq":1,"ch":2,"t_us":1000,"midi":0,"pitch":60,"vel":90})", 0);
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"note_at","seq":1,"ch":2,"t_us":1000,"midi":0,"pitch":60,"vel":90})", 0);
   CHECK(out.has(R"({"type":"ack","seq":1,"status":"ok"})"));  // no homing needed
   hal.now_us = 1000;
-  ex.poll(1000);
+  instruments.poll(1000);
   CHECK(midi_count(hal, 0x90 << 8 | 60) == 1);  // note on, MIDI channel 1
   // The note is held and the Hub goes silent: the watchdog stops everything.
-  for (hal.now_us = 1000; hal.now_us < 1'200'000; hal.now_us += 1000) ex.poll(hal.now_us);
+  for (hal.now_us = 1000; hal.now_us < 1'200'000; hal.now_us += 1000) instruments.poll(hal.now_us);
   CHECK(out.has("WATCHDOG"));
   CHECK(midi_count(hal, 0xB0 << 8 | 123) == 1);   // All Notes Off on MIDI channel 1...
   CHECK(midi_count(hal, 0xBF << 8 | 123) == 1);   // ...and on channel 16
@@ -462,23 +462,23 @@ static void test_midi_notes_play_and_are_silenced_when_the_hub_goes_quiet() {
 static void test_midi_notes_off_and_estop_and_boards_without_midi() {
   SimHal hal;
   Capture out;
-  Executor ex(hal, out, kRig);
-  ex.on_message(R"({"type":"note_at","seq":1,"ch":2,"t_us":0,"midi":3,"pitch":64,"vel":80})", 0);
-  ex.on_message(R"({"type":"note_at","seq":2,"ch":2,"t_us":5,"midi":3,"pitch":64,"vel":0})", 0);
-  ex.poll(10);
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"note_at","seq":1,"ch":2,"t_us":0,"midi":3,"pitch":64,"vel":80})", 0);
+  instruments.on_message(R"({"type":"note_at","seq":2,"ch":2,"t_us":5,"midi":3,"pitch":64,"vel":0})", 0);
+  instruments.poll(10);
   CHECK(midi_count(hal, 0x93 << 8 | 64) == 1 && midi_count(hal, 0x83 << 8 | 64) == 1);
   // A note released in time: silence for a whole second does not trip the watchdog.
-  for (hal.now_us = 10; hal.now_us < 2'000'000; hal.now_us += 1000) ex.poll(hal.now_us);
+  for (hal.now_us = 10; hal.now_us < 2'000'000; hal.now_us += 1000) instruments.poll(hal.now_us);
   CHECK(!out.has("WATCHDOG"));
-  ex.on_message(R"({"type":"estop","seq":3})", hal.now_us);
+  instruments.on_message(R"({"type":"estop","seq":3})", hal.now_us);
   CHECK(midi_count(hal, 0xB3 << 8 | 123) == 1);  // the e-stop silences MIDI too
-  ex.on_message(R"({"type":"note_at","seq":4,"ch":2,"t_us":0,"midi":0,"pitch":99,"vel":200})", 0);
+  instruments.on_message(R"({"type":"note_at","seq":4,"ch":2,"t_us":0,"midi":0,"pitch":99,"vel":200})", 0);
   CHECK(out.has(R"({"type":"ack","seq":4,"status":"error: cannot parse"})"));  // vel > 127
 
   static constexpr Channel kNoMidi[] = {{ChannelKind::CarriageStriker, 0}};
   SimHal hal2;
   Capture out2;
-  Executor plain(hal2, out2, Channels{kNoMidi, 1});
+  Instruments plain(hal2, out2, Channels{kNoMidi, 1});
   plain.on_message(R"({"type":"note_at","seq":5,"ch":2,"t_us":0,"midi":0,"pitch":60,"vel":90})", 0);
   CHECK(out2.has(R"({"type":"ack","seq":5,"status":"error: no such channel"})"));
   plain.on_message(R"({"type":"estop","seq":6})", 0);

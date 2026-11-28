@@ -7,7 +7,7 @@ The same tests run against two devices:
 - qemu: the compiled ESP32 image on Espressif's emulator (firmware/src/main_qemu.cpp).
   Runs when ``firmware/build/qemu-flash.bin`` and QEMU are there (see firmware/QEMU.md).
 
-Both use the firmware's own executor, framing and safety rules, with stubbed hardware
+Both use the firmware's own instruments, framing and safety rules, with stubbed hardware
 that always works (duet_report_hal.hpp): a carriage that always arrives, a solenoid and
 LED strip that report what they did as '#' lines. The Hub side is the real
 DeviceGateway and conductor, so this checks what unit tests on either side cannot:

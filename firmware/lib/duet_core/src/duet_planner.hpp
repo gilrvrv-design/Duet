@@ -14,7 +14,7 @@
 #include <string>
 
 #include "duet_channels.hpp"
-#include "duet_instruments.hpp"
+#include "duet_instrument_table.hpp"
 #include "duet_midi.hpp"
 
 namespace duet {

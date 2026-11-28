@@ -4,7 +4,7 @@
 #pragma once
 #include "duet_api.hpp"
 #include "duet_player.hpp"
-#include "duet_instruments.hpp"
+#include "duet_instrument_table.hpp"
 
 namespace duet {
 

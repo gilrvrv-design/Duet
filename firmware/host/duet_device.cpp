@@ -33,7 +33,7 @@
 #include "rig.h"
 #include "duet_api.hpp"
 #include "duet_player.hpp"
-#include "duet_executor.hpp"
+#include "duet_instruments.hpp"
 #include "duet_line_reader.hpp"
 #include "duet_report_hal.hpp"
 #include "http_server.hpp"
@@ -186,9 +186,9 @@ int main(int argc, char** argv) {
 
   duet::ReportingHal hal(report);
   SocketSink sink;
-  duet::Executor executor(hal, sink, BOARD_CHANNELS);
+  duet::Instruments instruments(hal, sink, BOARD_CHANNELS);
   duet::MemorySongStore songs;
-  duet::Player player(executor, songs, sink, IDENTITY);
+  duet::Player player(instruments, songs, sink, IDENTITY);
   duet::MemorySettingsStore settings;
   duet::Api api(player, settings);
   api.set_network(duet::Network::Setup);  // nothing saved yet
@@ -216,7 +216,7 @@ int main(int argc, char** argv) {
     if (console.open) FD_SET(STDIN_FILENO, &fds);
     if (client >= 0) FD_SET(client, &fds);
     int top = std::max({server, client, http.watch(fds)});
-    timeval wait{0, 100};  // poll the executor at least every 0.1 ms
+    timeval wait{0, 100};  // poll the instruments at least every 0.1 ms
     select(top + 1, &fds, nullptr, nullptr, &wait);
     hal.now_us = now_us();
 

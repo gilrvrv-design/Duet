@@ -40,7 +40,7 @@ constexpr const char* kind_name(ChannelKind kind) {
                                               : "midi_out";
 }
 
-// The executor drives one carriage: a board may have at most one carriage channel.
+// The instruments drive one carriage: a board may have at most one carriage channel.
 template <size_t N>
 constexpr bool at_most_one_carriage(const Channel (&channels)[N]) {
   size_t carriages = 0;

@@ -17,7 +17,7 @@
 #include "rig.h"
 #include "duet_api.hpp"
 #include "duet_player.hpp"
-#include "duet_executor.hpp"
+#include "duet_instruments.hpp"
 #include "flash_songs.h"
 #include "nvs_settings.h"
 #include "serial_link.h"
@@ -112,9 +112,9 @@ class Link : public duet::Sink {
 
 Esp32Hal hal;
 Link link;
-duet::Executor executor(hal, link, BOARD_CHANNELS);
+duet::Instruments instruments(hal, link, BOARD_CHANNELS);
 FlashSongStore songs;
-duet::Player player(executor, songs, link, IDENTITY);  // songs in flash, played without the Hub
+duet::Player player(instruments, songs, link, IDENTITY);  // songs in flash, played without the Hub
 NvsSettingsStore settings;
 duet::Api api(player, settings);
 #ifdef DUET_PLANNER
@@ -303,7 +303,7 @@ void loop() {
   leave_setup_network_once_joined();
   read_serial(player, now_us());
   read_play_button();
-  if (digitalRead(PIN_ESTOP) == LOW && !executor.estopped()) {
+  if (digitalRead(PIN_ESTOP) == LOW && !instruments.estopped()) {
     player.estop(now_us());  // also ends a song
   }
   player.poll(now_us());

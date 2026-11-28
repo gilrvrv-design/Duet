@@ -2,7 +2,7 @@
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Werror
 CORE := lib/duet_core/src
-SRCS := $(addprefix $(CORE)/,duet_protocol.cpp duet_executor.cpp duet_player.cpp duet_api.cpp duet_json.cpp duet_settings.cpp duet_midi.cpp duet_planner.cpp duet_midi_planner.cpp)
+SRCS := $(addprefix $(CORE)/,duet_protocol.cpp duet_instruments.cpp duet_player.cpp duet_api.cpp duet_json.cpp duet_settings.cpp duet_midi.cpp duet_planner.cpp duet_midi_planner.cpp)
 INC := -I$(CORE)
 
 .PHONY: test clean qemu-image device instruments

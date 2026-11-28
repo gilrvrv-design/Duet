@@ -4,23 +4,23 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "duet_executor.hpp"
+#include "duet_instruments.hpp"
 
 namespace duet {
 
 class LineReader {
  public:
-  // Feed one received character. A complete line goes to the target (an Executor or a
+  // Feed one received character. A complete line goes to the target (the instruments or a
   // Player); a line longer than a message can be is read to its end and refused whole,
   // never acted on in part.
   template <class Target>
-  void feed(char c, Target& executor, int64_t now_us) {
+  void feed(char c, Target& instruments, int64_t now_us) {
     if (c == '\n') {
       line_[len_] = '\0';
       if (too_long_) {
-        executor.on_oversize(now_us);
+        instruments.on_oversize(now_us);
       } else if (len_) {
-        executor.on_message(line_, now_us);
+        instruments.on_message(line_, now_us);
       }
       len_ = 0;
       too_long_ = false;

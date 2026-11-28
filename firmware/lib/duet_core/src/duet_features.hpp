@@ -1,4 +1,4 @@
-// What a board can do beyond the core, which every board has: the executor and its
+// What a board can do beyond the core, which every board has: the instruments and their
 // safety rules, the serial link, and songs (in RAM if the board has no flash storage).
 // A board lists its features in board.h; the device reports them in hello. The Hub
 // keeps the same list (duet.device.features); a contract test keeps them in step.

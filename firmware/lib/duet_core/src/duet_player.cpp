@@ -18,15 +18,15 @@ void Player::on_message(const char* json, int64_t now_us) {
   if (ok) {
     switch (c.type) {
       case Type::Song:
-        ex_.keepalive(now_us);
+        instruments_.keepalive(now_us);
         begin_upload(c, json, now_us);
         return;
       case Type::Play:
-        ex_.keepalive(now_us);
+        instruments_.keepalive(now_us);
         ack(c.seq, request_play(c.slot, now_us));
         return;
       case Type::Stop:
-        ex_.keepalive(now_us);
+        instruments_.keepalive(now_us);
         stop();
         ack(c.seq, Refusal::None);
         return;
@@ -39,21 +39,21 @@ void Player::on_message(const char* json, int64_t now_us) {
         break;
       default:
         if (c.timed() && playing()) {
-          ex_.keepalive(now_us);
+          instruments_.keepalive(now_us);
           ack(c.seq, Refusal::PlayingFromMemory);
           return;
         }
         break;
     }
   }
-  if (ok) ex_.on_command(c, now_us);  // parsed once
-  else ex_.on_message(json, now_us);  // the executor says it cannot be parsed
+  if (ok) instruments_.on_command(c, now_us);  // parsed once
+  else instruments_.on_message(json, now_us);  // the instruments say it cannot be parsed
 }
 
 void Player::estop(int64_t now_us) {
   stop();
-  ex_.keepalive(now_us);
-  ex_.estop();
+  instruments_.keepalive(now_us);
+  instruments_.estop();
 }
 
 void Player::greet() {
@@ -61,7 +61,7 @@ void Player::greet() {
   write_hello(buf, sizeof buf, id_);
   sink_.send(buf);
   for (size_t ch = 0; ch < id_.channels.count; ++ch) {
-    write_channel(buf, sizeof buf, static_cast<int>(ch), id_.channels.items[ch], ex_.config());
+    write_channel(buf, sizeof buf, static_cast<int>(ch), id_.channels.items[ch], instruments_.config());
     sink_.send(buf);
   }
 }
@@ -72,7 +72,7 @@ void Player::on_oversize(int64_t now_us) {
     if (--upload_left_ == 0) end_upload(Refusal::None);
     return;
   }
-  ex_.on_oversize(now_us);
+  instruments_.on_oversize(now_us);
 }
 
 // A song's title: optional; short, and no control characters (it is shown as one line).
@@ -122,7 +122,7 @@ Refusal Player::begin_song(int slot, const std::string& title) {
 bool Player::song_line(const char* json) {
   Command c;
   bool ok = ++song_lines_ <= kMaxSongLines && parse(json, c) && c.timed() && c.t_us >= 0 &&
-            c.t_us <= kMaxSongUs && ex_.accepts(c) && store_.append(json);
+            c.t_us <= kMaxSongUs && instruments_.accepts(c) && store_.append(json);
   song_bad_ = song_bad_ || !ok;
   return ok;
 }
@@ -169,7 +169,7 @@ void Player::begin_upload(const Command& c, const char* json, int64_t now_us) {
 }
 
 void Player::receive_line(const char* json, int64_t now_us) {
-  ex_.keepalive(now_us);
+  instruments_.keepalive(now_us);
   upload_last_us_ = now_us;
   song_line(json);
   if (--upload_left_ == 0) end_upload(Refusal::None);
@@ -194,7 +194,7 @@ Refusal Player::delete_song(int slot) {
 Refusal Player::request_play(int slot, int64_t now_us) {
   if (playing()) return Refusal::AlreadyPlaying;
   if (!store_.has(slot)) return Refusal::NoSong;
-  if (ex_.estopped()) return Refusal::EmergencyStop;
+  if (instruments_.estopped()) return Refusal::EmergencyStop;
   play(slot, now_us);
   return Refusal::None;
 }
@@ -208,7 +208,7 @@ void Player::play(int slot, int64_t now_us) {
   // Always home: a song is compiled from the home position, and the carriage may be
   // wherever the last song left it.
   state_ = State::Homing;
-  ex_.start_homing(now_us);
+  instruments_.start_homing(now_us);
 }
 
 void Player::start_song(int64_t now_us) {
@@ -236,7 +236,7 @@ void Player::feed(int64_t now_us) {
       have_next_ = true;
     }
     if (next_.t_us > now_us + kPlayLookaheadUs) return;
-    if (!ex_.submit(next_)) {
+    if (!instruments_.submit(next_)) {
       stop();
       fault("PLAY_FAILED", "a stored command was refused");
       return;
@@ -250,22 +250,22 @@ void Player::poll(int64_t now_us) {
     upload_left_ = 0;
     end_upload(Refusal::UploadStalled);
   }
-  if (state_ != State::Idle && ex_.estopped()) state_ = State::Idle;
+  if (state_ != State::Idle && instruments_.estopped()) state_ = State::Idle;
   if (state_ == State::Homing) {
-    ex_.keepalive(now_us);
-    if (ex_.homed()) {
+    instruments_.keepalive(now_us);
+    if (instruments_.homed()) {
       start_song(now_us);
-    } else if (!ex_.homing()) {
-      state_ = State::Idle;  // homing failed; the executor sent HOMING_TIMEOUT
+    } else if (!instruments_.homing()) {
+      state_ = State::Idle;  // homing failed; the instruments sent HOMING_TIMEOUT
     }
   } else if (state_ == State::Playing) {
-    ex_.keepalive(now_us);
+    instruments_.keepalive(now_us);
     feed(now_us);
     // feed() leaves no line pending only when the store has none left. The song ends
     // when its last move and strike have finished, not when they leave the queue.
-    if (state_ == State::Playing && !have_next_ && ex_.at_rest()) state_ = State::Idle;
+    if (state_ == State::Playing && !have_next_ && instruments_.at_rest()) state_ = State::Idle;
   }
-  ex_.poll(now_us);
+  instruments_.poll(now_us);
 }
 
 void Player::button(int64_t now_us) {
@@ -285,7 +285,7 @@ void Player::button(int64_t now_us) {
 void Player::stop() {
   state_ = State::Idle;
   have_next_ = false;
-  ex_.cancel();  // a stored song, or what the Hub has queued: the rig goes quiet
+  instruments_.cancel();  // a stored song, or what the Hub has queued: the rig goes quiet
 }
 
 void Player::ack(int64_t seq, Refusal why) {

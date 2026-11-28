@@ -1,7 +1,7 @@
 // The player (docs/design/components.md): plays a plan on the rig's own clock, streamed
 // by the Hub's conductor or stored on the rig and played without the Hub ("play from
 // memory"). Every message goes through here; anything that is not about stored plans
-// passes to the executor unchanged.
+// passes to the instruments unchanged.
 //
 //   {"type":"song","seq":S,"slot":k,"lines":N,"title":".."}  then N timed commands, t_us
 //       from 0. The title is optional (at most kMaxTitle bytes).
@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <string>
 
-#include "duet_executor.hpp"
+#include "duet_instruments.hpp"
 #include "duet_songs.hpp"
 
 namespace duet {
@@ -52,15 +52,15 @@ bool valid_song_title(const std::string& title);  // at most kMaxTitle bytes, on
 
 class Player {
  public:
-  Player(Executor& executor, SongStore& store, Sink& sink, const Identity& id)
-      : ex_(executor), store_(store), sink_(sink), id_(id) {}
+  Player(Instruments& instruments, SongStore& store, Sink& sink, const Identity& id)
+      : instruments_(instruments), store_(store), sink_(sink), id_(id) {}
 
   // What a new Hub hears first: hello (who the device is), then its channels. Sent when
   // a WebSocket connects, and on a serial link when the Hub asks ({"type":"greet"}).
   void greet();
   void on_message(const char* json, int64_t now_us);
   void on_oversize(int64_t now_us);
-  void poll(int64_t now_us);  // call every loop iteration, instead of executor.poll
+  void poll(int64_t now_us);  // call every loop iteration, instead of instruments.poll
   void button(int64_t now_us);  // the play button: next stored song, or stop
 
   Refusal request_play(int slot, int64_t now_us);  // play a stored song
@@ -79,12 +79,12 @@ class Player {
   bool writing_song() const { return writing_; }
 
   bool playing() const { return state_ != State::Idle; }
-  bool at_rest() const { return !playing() && ex_.at_rest(); }  // nothing moving or queued
-  bool estopped() const { return ex_.estopped(); }
+  bool at_rest() const { return !playing() && instruments_.at_rest(); }  // nothing moving or queued
+  bool estopped() const { return instruments_.estopped(); }
   const char* state_name() const;  // "idle", "homing" or "playing"
   int slot() const { return slot_; }  // the song playing or last played; -1 before any
   const SongStore& songs() const { return store_; }
-  const Config& config() const { return ex_.config(); }
+  const Config& config() const { return instruments_.config(); }
   const Identity& identity() const { return id_; }
 
  private:
@@ -99,7 +99,7 @@ class Player {
   void ack(int64_t seq, Refusal why);  // "ok", or "error: <why>"
   void fault(const char* code, const char* detail);
 
-  Executor& ex_;
+  Instruments& instruments_;
   SongStore& store_;
   Sink& sink_;
   Identity id_;

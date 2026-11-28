@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-#include "duet_executor.hpp"
+#include "duet_instruments.hpp"
 #include "duet_songs.hpp"
 #include "duet_features.hpp"
 #include "duet_json.hpp"
@@ -148,14 +148,14 @@ int main(int argc, char** argv) {
 
   SimHal hal;
   Print out;
-  Executor ex(hal, out, kRig);
+  Instruments instruments(hal, out, kRig);
   size_t next = 0;
   for (hal.now_us = start; hal.now_us <= last + 1000000; hal.now_us += 50) {
     while (next < inbox.size() && inbox[next].first <= hal.now_us)
-      ex.on_message(inbox[next++].second.c_str(), hal.now_us);
+      instruments.on_message(inbox[next++].second.c_str(), hal.now_us);
     if (heartbeat > 0 && (hal.now_us - start) % heartbeat == 0)
-      ex.on_message("{\"type\":\"heartbeat\",\"seq\":0}", hal.now_us);
-    ex.poll(hal.now_us);
+      instruments.on_message("{\"type\":\"heartbeat\",\"seq\":0}", hal.now_us);
+    instruments.poll(hal.now_us);
   }
   for (auto& e : hal.events) {
     if (e.kind[0] == 's')
@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
       std::printf("{\"event\":\"led\",\"t_us\":%" PRId64 ",\"first\":%d,\"count\":%d}\n", e.t_us,
                   e.a, e.b);
   }
-  const Stats& s = ex.stats();
+  const Stats& s = instruments.stats();
   std::printf("{\"event\":\"stats\",\"executed\":%u,\"late\":%u,\"faults\":%u}\n", s.executed,
               s.late, s.faults);
   return 0;
