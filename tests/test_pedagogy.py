@@ -1,7 +1,8 @@
 import pytest
 
-from duet.listening import Expected, Grade, Report
-from duet.pedagogy import SkillModel, current_step, note_features, step_passes, teach_song
+from duet.listener.listening import Expected
+from duet.teacher.grading import Grade, Report
+from duet.teacher.pedagogy import SkillModel, current_step, note_features, step_passes, teach_song
 from helpers import make_score
 
 

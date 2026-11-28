@@ -9,11 +9,11 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from duet.listening import Report
 from duet.music.score import DuetScore
-from duet.pedagogy import SkillModel, step_passes, teach_song
 from duet.repertoire.library import add_duet
 from duet.repertoire.storage import NotFound, Record, Store
+from duet.teacher.grading import Report
+from duet.teacher.pedagogy import SkillModel, step_passes, teach_song
 
 USER_PATTERN = r"^[A-Za-z0-9_.-]{1,64}$"  # user ids are path segments: keep them plain
 

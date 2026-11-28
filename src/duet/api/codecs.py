@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from duet.audio.pipeline import Transcription
 from duet.music.score import DuetScore
-from duet.pedagogy import SkillModel
 from duet.repertoire.storage import Codec, MemoryStore, SqliteStore, Store
+from duet.teacher.pedagogy import SkillModel
 
 
 def _same(value):

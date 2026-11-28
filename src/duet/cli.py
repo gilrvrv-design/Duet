@@ -26,7 +26,7 @@ from duet.instruments.profile import (
     robot_profile,
     save_profile_file,
 )
-from duet.listening import MidiKeys, SimulatedPianist
+from duet.listener.listening import MidiKeys, SimulatedPianist
 from duet.live import StoppableClock, Stopped, play_live, summary
 from duet.midi_io import read_midi, save_midi
 from duet.music.pitch import PitchError
@@ -179,7 +179,7 @@ def _heard(rig: SimulatedRig, bot: Bot) -> list[int]:
 def _live_keys(args):
     """A real pianist, where one was asked for (--mic or --midi-in), else None."""
     if args.mic is not None:
-        from duet.mic import microphone_keys  # sounddevice: only where it is installed
+        from duet.listener.mic import microphone_keys  # sounddevice: only where it is installed
 
         return microphone_keys(_robot(args), None if args.mic == "default" else args.mic)
     if args.midi_in:
@@ -268,7 +268,7 @@ def cmd_ensemble(args) -> int:
 def cmd_teach(args) -> int:
     """ "Teach me this song": a lesson path of duets from an audio recording."""
     from duet.audio.pipeline import transcribe_file
-    from duet.pedagogy import teach_song
+    from duet.teacher.pedagogy import teach_song
 
     title = Path(args.audio).stem
     path = teach_song(
@@ -320,7 +320,8 @@ def cmd_grade(args) -> int:
     """Grade a recorded MIDI performance of the pianist part against the score."""
     import mido
 
-    from duet.listening import PlayedNote, grade_take
+    from duet.listener.listening import PlayedNote
+    from duet.teacher.grading import grade_take
 
     score = read_score(args.score)
     now, played = 0.0, []

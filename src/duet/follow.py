@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from duet.feasibility import MAX_SPEED_UP
-from duet.listening import Expected, PlayedNote
+from duet.listener.listening import Expected, PlayedNote
 
 MATCH_WINDOW_US = 400_000  # a played note this close to the expected time can match
 SMOOTHING = 0.5  # weight of the newest tempo measurement

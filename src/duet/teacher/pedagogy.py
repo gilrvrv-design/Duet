@@ -13,10 +13,10 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile
-from duet.listening import Report
 from duet.music.pitch import is_black_key
 from duet.music.score import DuetScore
 from duet.music.timing import EPSILON, onset_groups, timed_events
+from duet.teacher.grading import Report
 
 MASTERED = 0.8
 MIN_TRIES = 6

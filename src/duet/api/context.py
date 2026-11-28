@@ -15,10 +15,10 @@ from duet.api.errors import Problem
 from duet.compose.service import Composer
 from duet.copyright import CopyrightGuard
 from duet.jobs import JobRunner, Work, job_view
-from duet.learning import USER_PATTERN
 from duet.live import Practices
 from duet.progress import no_progress
 from duet.repertoire.storage import Store
+from duet.teacher.learning import USER_PATTERN
 
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 

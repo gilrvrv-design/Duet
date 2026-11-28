@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from duet.conductor import Clock, Device, home_all, one_rig, perform, send_to
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
-from duet.listening import KeyInput, PlayedNote, listen_until
+from duet.listener.listening import KeyInput, PlayedNote, listen_until
 from duet.music.score import COMMON_TIME
 from duet.performers import in_use
 from duet.plans import HOME_STEPS, led_count

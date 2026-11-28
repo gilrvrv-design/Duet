@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from duet.instruments.profile import RobotProfile
-from duet.listening import PlayedNote
+from duet.listener.listening import PlayedNote
 from duet.music.score import COMMON_TIME, DuetScore, Duo
 from duet.repair import repair_robot
 

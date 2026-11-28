@@ -6,7 +6,7 @@ from duet.conductor import VirtualClock, one_rig, perform
 from duet.feasibility import max_speed_up
 from duet.follow import Follower, TempoPianist
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.listening import Expected, PlayedNote
+from duet.listener.listening import Expected, PlayedNote
 from duet.performers import in_use
 from duet.sim import SimulatedRig
 from helpers import make_score

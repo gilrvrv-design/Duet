@@ -5,15 +5,16 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from duet import learning
 from duet.api.context import Ctx, UserId
 from duet.api.routes.compositions import run_composition
 from duet.api.views import lesson_view, skills_view
 from duet.compose import CompositionRequest
-from duet.learning import USER_PATTERN
-from duet.listening import PlayedNote, Report, grade_take
+from duet.listener.listening import PlayedNote
 from duet.music.score import DuetScore, Level
 from duet.repertoire.storage import Store
+from duet.teacher import learning
+from duet.teacher.grading import Report, grade_take
+from duet.teacher.learning import USER_PATTERN
 
 router = APIRouter()
 

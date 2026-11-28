@@ -4,9 +4,10 @@ import pytest
 
 from duet.conductor import State, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.listening import Expected, MidiKeys, PlayedNote, SimulatedPianist, grade
+from duet.listener.listening import Expected, MidiKeys, PlayedNote, SimulatedPianist
 from duet.performers import in_use
 from duet.sim import SimulatedRig
+from duet.teacher.grading import grade
 from helpers import make_score
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()

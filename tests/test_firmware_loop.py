@@ -398,7 +398,7 @@ SHORT = {
 
 
 def test_the_rig_waits_for_the_pianist(device_url):
-    from duet.listening import SimulatedPianist
+    from duet.listener.listening import SimulatedPianist
     from duet.live import StoppableClock, play_live, summary
 
     keys = SimulatedPianist(reaction_s=0.4)

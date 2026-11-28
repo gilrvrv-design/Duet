@@ -17,7 +17,7 @@ import numpy as np
 from duet.audio.io import DEFAULT_SR
 from duet.difficulty import COMFORTABLE_RANGE
 from duet.instruments.profile import RobotProfile
-from duet.listening import PlayedNote, wait_for_pitches
+from duet.listener.listening import PlayedNote, wait_for_pitches
 from duet.music.pitch import midi_to_hz
 
 FRAME = 2048  # pitch analysis window

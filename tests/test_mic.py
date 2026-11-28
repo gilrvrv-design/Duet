@@ -2,10 +2,11 @@ import numpy as np
 import pytest
 
 from duet.instruments.profile import RobotProfile, robot_profile
-from duet.listening import Expected, grade
-from duet.mic import MicKeys, MicListener, RobotSound
+from duet.listener.listening import Expected
+from duet.listener.mic import MicKeys, MicListener, RobotSound
 from duet.music.pitch import midi_to_hz
 from duet.performers import in_use
+from duet.teacher.grading import grade
 
 SR = 22050
 _BOTTLES = robot_profile().instrument

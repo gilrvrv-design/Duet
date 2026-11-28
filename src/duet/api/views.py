@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from duet.copyright import CopyrightGuard
 from duet.music.score import DuetScore
-from duet.pedagogy import SkillModel, current_step
 from duet.performers import human_difficulty, score_problems
 from duet.repertoire.storage import Record
+from duet.teacher.pedagogy import SkillModel, current_step
 
 # What a duet record's meta may say, by who wrote it: the library, then each source.
 LINE_META = ("source", "featured", "version", "root", "parent", "forked_from", "visibility",

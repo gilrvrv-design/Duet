@@ -16,7 +16,7 @@ from duet import midi_bot
 from duet.device.clock import hub_now_us
 from duet.feasibility import max_speed_up
 from duet.follow import Follower
-from duet.listening import Expected, KeyInput, listen_until
+from duet.listener.listening import Expected, KeyInput, listen_until
 from duet.music.score import DuetScore, PerformerKind
 from duet.music.timing import seconds_per_beat, timed_events
 from duet.performers import NO_OVERRIDES, Bot, Instruments, performers

@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from duet.api.app import create_app
-from duet.listening import SimulatedPianist
+from duet.listener.listening import SimulatedPianist
 from duet.repertoire.storage import MemoryStore
 from helpers import ROOT, SIMULATED_PIANIST, eventually
 

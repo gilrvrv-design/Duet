@@ -18,9 +18,10 @@ from duet.conductor import Performance, RealClock, one_rig, perform
 from duet.device.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.errors import Problem
 from duet.instruments.profile import RobotProfile
-from duet.listening import KeyInput, grade
+from duet.listener.listening import KeyInput
 from duet.music.score import DuetScore
 from duet.performers import Instruments
+from duet.teacher.grading import grade
 
 MODES = ("play", "wait", "follow")
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
@@ -126,13 +127,13 @@ def machine_inputs() -> dict[str, Callable[[RobotProfile], KeyInput]]:
 def _midi_keys(port: str) -> KeyInput:
     import mido
 
-    from duet.listening import MidiKeys
+    from duet.listener.listening import MidiKeys
 
     return MidiKeys(mido.open_input(port))
 
 
 def _mic_keys(robot: RobotProfile) -> KeyInput:
-    from duet.mic import microphone_keys  # sounddevice: only where it is installed
+    from duet.listener.mic import microphone_keys  # sounddevice: only where it is installed
 
     return microphone_keys(robot)
 
