@@ -16,7 +16,7 @@
 #include <string>
 
 #include "duet_instruments.hpp"
-#include "duet_songs.hpp"
+#include "duet_setlist.hpp"
 
 namespace duet {
 
@@ -52,7 +52,7 @@ bool valid_song_title(const std::string& title);  // at most kMaxTitle bytes, on
 
 class Player {
  public:
-  Player(Instruments& instruments, SongStore& store, Sink& sink, const Identity& id)
+  Player(Instruments& instruments, Setlist& store, Sink& sink, const Identity& id)
       : instruments_(instruments), store_(store), sink_(sink), id_(id) {}
 
   // What a new Hub hears first: hello (who the device is), then its channels. Sent when
@@ -83,7 +83,7 @@ class Player {
   bool estopped() const { return instruments_.estopped(); }
   const char* state_name() const;  // "idle", "homing" or "playing"
   int slot() const { return slot_; }  // the song playing or last played; -1 before any
-  const SongStore& songs() const { return store_; }
+  const Setlist& setlist() const { return store_; }
   const Config& config() const { return instruments_.config(); }
   const Identity& identity() const { return id_; }
 
@@ -100,7 +100,7 @@ class Player {
   void fault(const char* code, const char* detail);
 
   Instruments& instruments_;
-  SongStore& store_;
+  Setlist& store_;
   Sink& sink_;
   Identity id_;
 

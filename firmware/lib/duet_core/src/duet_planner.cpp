@@ -10,7 +10,7 @@
 
 #include "duet_protocol.hpp"
 #include "duet_pymath.hpp"
-#include "duet_songs.hpp"
+#include "duet_setlist.hpp"
 
 // Each step names the Hub function it ports. The doubles must come out the same to the
 // last bit, so every expression keeps Python's operations in Python's order.
@@ -381,7 +381,7 @@ struct Command {
   uint16_t pos;  // where build_messages lists it before sorting by time: the tie-break
   Kind kind;
 };
-static_assert(kMaxSongLines <= UINT16_MAX, "a song's commands are counted in 16 bits");
+static_assert(kMaxPlanLines <= UINT16_MAX, "a song's commands are counted in 16 bits");
 
 class Song {
  public:
@@ -581,9 +581,9 @@ bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
   }
   size_t bot_commands = song.robot_commands(notes, true);
   size_t total = bot_commands + song.led_commands(true);
-  if (total > static_cast<size_t>(kMaxSongLines)) {
+  if (total > static_cast<size_t>(kMaxPlanLines)) {
     why = std::to_string(total) + " commands; a stored song holds at most " +
-          std::to_string(kMaxSongLines);
+          std::to_string(kMaxPlanLines);
     return false;
   }
   const int carriage_ch = channels.first(ChannelKind::CarriageStriker);

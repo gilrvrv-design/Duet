@@ -31,7 +31,7 @@ class SongSink {
 // Plans `score`: its bot part on the carriage instrument `robot`, its human part on
 // `keyboard`, for a board with `channels`, and writes the song's commands to `sink` in
 // time order. False, with the reason in `why` and nothing written, where the Hub refuses
-// the score too: a song of more than kMaxSongLines commands, a person's note outside the
+// the score too: a song of more than kMaxPlanLines commands, a person's note outside the
 // keyboard, a channel the commands need that the board lacks, or a repair that leaves the
 // bot something it cannot play (a bug, on both sides: the Hub asserts it never happens).
 //

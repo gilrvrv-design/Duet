@@ -150,8 +150,8 @@ def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
         "protocol": PROTOCOL,
         "max_message": MAX_MESSAGE_BYTES,
         "max_title": TITLE_BYTES,
-        "song_slots": SLOTS,
-        "max_song_lines": MAX_LINES,
+        "setlist_slots": SLOTS,
+        "max_plan_lines": MAX_LINES,
         "duty_slots": STRIKE_HISTORY,
         "watchdog_us": firmware["watchdog_us"],
     }

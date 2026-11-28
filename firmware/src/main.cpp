@@ -18,7 +18,7 @@
 #include "duet_api.hpp"
 #include "duet_player.hpp"
 #include "duet_instruments.hpp"
-#include "flash_songs.h"
+#include "flash_setlist.h"
 #include "nvs_settings.h"
 #include "serial_link.h"
 #include "web_assets.h"  // generated from firmware/web/ (tools/embed_web.py)
@@ -113,8 +113,8 @@ class Link : public duet::Sink {
 Esp32Hal hal;
 Link link;
 duet::Instruments instruments(hal, link, BOARD_CHANNELS);
-FlashSongStore songs;
-duet::Player player(instruments, songs, link, IDENTITY);  // songs in flash, played without the Hub
+FlashSetlist setlist;
+duet::Player player(instruments, setlist, link, IDENTITY);  // songs in flash, played without the Hub
 NvsSettingsStore settings;
 duet::Api api(player, settings);
 #ifdef DUET_PLANNER
@@ -275,7 +275,7 @@ void setup() {
   hal.begin();
   pinMode(PIN_ESTOP, ESTOP_NEEDS_EXTERNAL_PULLUP ? INPUT : INPUT_PULLUP);
   pinMode(PIN_PLAY, INPUT_PULLUP);
-  if (!songs.begin_fs()) Serial.println("duet: flash storage failed; songs cannot be stored");
+  if (!setlist.begin_fs()) Serial.println("duet: flash storage failed; songs cannot be stored");
   start_network();
   announce_link();
   MDNS.begin(DEVICE_ID);

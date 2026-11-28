@@ -1,7 +1,7 @@
-// Songs stored on the device, to play without the Hub. A song is a title and a list of
-// timed commands (move_at, strike_at, led_frame_at, note_at), one JSON line each, with
-// t_us counted from the start of the song. The Hub compiles and uploads them;
-// duet::Player plays them.
+// The setlist (docs/design/components.md): the plans stored on the rig, to play without
+// the Hub. A plan is a song's title and a list of timed commands (move_at, strike_at,
+// led_frame_at, note_at), one JSON line each, with t_us counted from its start. The
+// orchestrator makes them (on the Hub, or Lite on the rig); duet::Player plays them.
 #pragma once
 #include <cstddef>
 #include <cstring>
@@ -10,13 +10,13 @@
 
 namespace duet {
 
-constexpr int kSongSlots = 8;
-constexpr int32_t kMaxSongLines = 4000;  // about ten minutes of a dense piece
+constexpr int kSetlistSlots = 8;
+constexpr int32_t kMaxPlanLines = 4000;  // about ten minutes of a dense piece
 constexpr size_t kMaxTitle = 64;         // bytes of UTF-8
 
-class SongStore {
+class Setlist {
  public:
-  virtual ~SongStore() = default;
+  virtual ~Setlist() = default;
   virtual bool begin(int slot, const std::string& title) = 0;  // start writing; the old
                                                                // song stays until finish()
   virtual bool append(const char* line) = 0;
@@ -29,11 +29,11 @@ class SongStore {
   virtual bool next(char* buf, size_t size) = 0;  // the next line; false at the end
 };
 
-// Songs in RAM: for tests, QEMU and the native device. Lost at power-off.
-class MemorySongStore : public SongStore {
+// Plans in RAM: for tests, QEMU and the native device. Lost at power-off.
+class MemorySetlist : public Setlist {
  public:
   bool begin(int slot, const std::string& title) override {
-    if (slot < 0 || slot >= kSongSlots) return false;
+    if (slot < 0 || slot >= kSetlistSlots) return false;
     writing_ = slot;
     pending_title_ = title;
     pending_.clear();
@@ -46,7 +46,7 @@ class MemorySongStore : public SongStore {
   }
   bool finish() override {
     if (writing_ < 0) return false;
-    songs_[writing_] = pending_;
+    plans_[writing_] = pending_;
     titles_[writing_] = pending_title_;
     pending_.clear();
     writing_ = -1;
@@ -57,11 +57,11 @@ class MemorySongStore : public SongStore {
     writing_ = -1;
   }
   bool has(int slot) const override {
-    return slot >= 0 && slot < kSongSlots && !songs_[slot].empty();
+    return slot >= 0 && slot < kSetlistSlots && !plans_[slot].empty();
   }
   std::string title(int slot) const override { return titles_[slot]; }
   bool remove(int slot) override {
-    songs_[slot].clear();
+    plans_[slot].clear();
     titles_[slot].clear();
     return true;
   }
@@ -72,16 +72,16 @@ class MemorySongStore : public SongStore {
     return true;
   }
   bool next(char* buf, size_t size) override {
-    if (reading_ < 0 || line_ >= songs_[reading_].size()) return false;
-    const std::string& s = songs_[reading_][line_++];
+    if (reading_ < 0 || line_ >= plans_[reading_].size()) return false;
+    const std::string& s = plans_[reading_][line_++];
     std::strncpy(buf, s.c_str(), size - 1);
     buf[size - 1] = '\0';
     return true;
   }
 
  private:
-  std::vector<std::string> songs_[kSongSlots];
-  std::string titles_[kSongSlots];
+  std::vector<std::string> plans_[kSetlistSlots];
+  std::string titles_[kSetlistSlots];
   std::vector<std::string> pending_;
   std::string pending_title_;
   int writing_ = -1;

@@ -28,8 +28,8 @@ class SerialSink : public duet::Sink {
 duet::ReportingHal hal([](const char* line) { Serial.println(line); });
 SerialSink link;
 duet::Instruments instruments(hal, link, BOARD_CHANNELS);
-duet::MemorySongStore songs;  // QEMU: songs in RAM; the rig keeps them in flash
-duet::Player player(instruments, songs, link, IDENTITY);
+duet::MemorySetlist setlist;  // QEMU: songs in RAM; the rig keeps them in flash
+duet::Player player(instruments, setlist, link, IDENTITY);
 
 }  // namespace
 

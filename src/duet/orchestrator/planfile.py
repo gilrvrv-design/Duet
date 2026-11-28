@@ -19,8 +19,8 @@ from duet.orchestrator.performers import Bot, Human, in_use, performers
 from duet.orchestrator.plan import build_messages
 from duet.protocol import CHANNEL_KIND, TITLE_BYTES, Message, message_time_us
 
-SLOTS = 8  # firmware kSongSlots
-MAX_LINES = 4000  # firmware kMaxSongLines
+SLOTS = 8  # firmware kSetlistSlots
+MAX_LINES = 4000  # firmware kMaxPlanLines
 
 
 class PlanError(ValueError):

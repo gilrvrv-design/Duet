@@ -1,19 +1,20 @@
-// Songs in the ESP32's flash (LittleFS), so they survive power-off. One file per slot:
-// the title ({"title":".."}), then one JSON line per command. A new song is written to a temporary file and renamed over
-// the old one only when complete: a failed upload never damages the stored song.
+// The setlist in the ESP32's flash (LittleFS): plans that survive power-off. One file
+// per slot: the title ({"title":".."}), then one JSON line per command. A new plan is
+// written to a temporary file and renamed over the old one only when complete: a failed
+// upload never damages the stored plan.
 #pragma once
 #include <Arduino.h>
 #include <LittleFS.h>
 
 #include "duet_json.hpp"
-#include "duet_songs.hpp"
+#include "duet_setlist.hpp"
 
-class FlashSongStore : public duet::SongStore {
+class FlashSetlist : public duet::Setlist {
  public:
   bool begin_fs() { return LittleFS.begin(true); }  // formats the partition on first use
 
   bool begin(int slot, const std::string& title) override {
-    if (slot < 0 || slot >= duet::kSongSlots) return false;
+    if (slot < 0 || slot >= duet::kSetlistSlots) return false;
     abort();
     writing_ = slot;
     out_ = LittleFS.open(kTemp, "w");
@@ -39,7 +40,7 @@ class FlashSongStore : public duet::SongStore {
     writing_ = -1;
   }
   bool has(int slot) const override {
-    if (slot < 0 || slot >= duet::kSongSlots) return false;
+    if (slot < 0 || slot >= duet::kSetlistSlots) return false;
     File f = LittleFS.open(path_of(slot), "r");
     return f && f.size() > 0;
   }

@@ -121,7 +121,7 @@ Refusal Player::begin_song(int slot, const std::string& title) {
 
 bool Player::song_line(const char* json) {
   Command c;
-  bool ok = ++song_lines_ <= kMaxSongLines && parse(json, c) && c.timed() && c.t_us >= 0 &&
+  bool ok = ++song_lines_ <= kMaxPlanLines && parse(json, c) && c.timed() && c.t_us >= 0 &&
             c.t_us <= kMaxSongUs && instruments_.accepts(c) && store_.append(json);
   song_bad_ = song_bad_ || !ok;
   return ok;
@@ -155,7 +155,7 @@ void Player::begin_upload(const Command& c, const char* json, int64_t now_us) {
     receiving_ = false;
   }
   std::string title;
-  Refusal why = c.lines < 1 || c.lines > kMaxSongLines ? Refusal::BadLength
+  Refusal why = c.lines < 1 || c.lines > kMaxPlanLines ? Refusal::BadLength
                 : !read_song_title(json, title)       ? Refusal::BadTitle
                                                       : begin_song(c.slot, title);
   if (why != Refusal::None) {
@@ -273,8 +273,8 @@ void Player::button(int64_t now_us) {
     stop();
     return;
   }
-  for (int i = 1; i <= kSongSlots; ++i) {  // the next stored song after the last one
-    int slot = (slot_ + i + kSongSlots) % kSongSlots;
+  for (int i = 1; i <= kSetlistSlots; ++i) {  // the next stored song after the last one
+    int slot = (slot_ + i + kSetlistSlots) % kSetlistSlots;
     if (store_.has(slot)) {
       request_play(slot, now_us);  // refused only under an emergency stop
       return;

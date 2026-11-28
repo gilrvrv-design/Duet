@@ -42,7 +42,7 @@ int song_slot(const char* path, const char* rest) {
     return -1;
   char* end = nullptr;
   long slot = std::strtol(path + n, &end, 10);
-  if (std::strcmp(end, rest) != 0 || slot < 0 || slot >= kSongSlots) return -1;
+  if (std::strcmp(end, rest) != 0 || slot < 0 || slot >= kSetlistSlots) return -1;
   return static_cast<int>(slot);
 }
 
@@ -228,12 +228,12 @@ Response Api::save_settings(const char* body) {
 }
 
 Response Api::songs() const {
-  std::string body = "{\"slots\":" + std::to_string(kSongSlots) + ",\"songs\":[";
+  std::string body = "{\"slots\":" + std::to_string(kSetlistSlots) + ",\"songs\":[";
   bool first = true;
-  for (int slot = 0; slot < kSongSlots; ++slot) {
-    if (!player_.songs().has(slot)) continue;
+  for (int slot = 0; slot < kSetlistSlots; ++slot) {
+    if (!player_.setlist().has(slot)) continue;
     body += (first ? "{\"slot\":" : ",{\"slot\":") + std::to_string(slot) +
-            ",\"title\":" + json_string(player_.songs().title(slot)) + "}";
+            ",\"title\":" + json_string(player_.setlist().title(slot)) + "}";
     first = false;
   }
   return {200, body + "]}"};

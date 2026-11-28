@@ -191,7 +191,7 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     SimHal hal;
     Capture out;
     Instruments instruments(hal, out, kRig);
-    MemorySongStore store;
+    MemorySetlist store;
     Player player(instruments, store, out,
                Identity{"duet-rig-1", "esp32-classic", "bottles-v1", kWifi | kPlayButton, kRig});
     player.greet();
@@ -238,7 +238,7 @@ struct Rig {
   SimHal hal;
   Capture out;
   Instruments instruments{hal, out, kRig};
-  MemorySongStore store;
+  MemorySetlist store;
   Player player{instruments, store, out, Identity{"duet-rig-1", "native", "bottles-v1", kPlayButton, kRig}};
 
   void msg(const char* json) { player.on_message(json, hal.now_us); }

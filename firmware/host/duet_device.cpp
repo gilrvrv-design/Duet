@@ -187,8 +187,8 @@ int main(int argc, char** argv) {
   duet::ReportingHal hal(report);
   SocketSink sink;
   duet::Instruments instruments(hal, sink, BOARD_CHANNELS);
-  duet::MemorySongStore songs;
-  duet::Player player(instruments, songs, sink, IDENTITY);
+  duet::MemorySetlist setlist;
+  duet::Player player(instruments, setlist, sink, IDENTITY);
   duet::MemorySettingsStore settings;
   duet::Api api(player, settings);
   api.set_network(duet::Network::Setup);  // nothing saved yet
