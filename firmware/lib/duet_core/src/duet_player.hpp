@@ -3,7 +3,7 @@
 // memory"). Every message goes through here; anything that is not about stored plans
 // passes to the instruments unchanged.
 //
-//   {"type":"song","seq":S,"slot":k,"lines":N,"title":".."}  then N timed commands, t_us
+//   {"type":"plan","seq":S,"slot":k,"lines":N,"title":".."}  then N timed commands, t_us
 //       from 0. The title is optional (at most kMaxTitle bytes).
 //       Acked once, with seq S, after the last line (ok, or why it was refused).
 //   {"type":"play","seq":S,"slot":k}   home, then play slot k
@@ -30,7 +30,7 @@ constexpr int64_t kMaxSongUs = 3600000000;     // a song line later than an hour
 enum class Refusal : uint8_t {
   None,
   AlreadyPlaying,
-  NoSong,          // no song in that slot
+  NoPlan,          // no song in that slot
   EmergencyStop,
   Busy,            // another song is being stored
   PlayingFromMemory,
@@ -47,8 +47,8 @@ const char* refusal_text(Refusal why);
 
 // The title in a song message or a song file's first line ({"title":".."}): optional,
 // at most kMaxTitle bytes, one line. False if it is not that.
-bool read_song_title(const char* json, std::string& title);
-bool valid_song_title(const std::string& title);  // at most kMaxTitle bytes, one line
+bool read_title(const char* json, std::string& title);
+bool valid_title(const std::string& title);  // at most kMaxTitle bytes, one line
 
 class Player {
  public:
@@ -66,17 +66,17 @@ class Player {
   Refusal request_play(int slot, int64_t now_us);  // play a stored song
   void stop();  // stop playing: a stored song, or the Hub's queued commands
   void estop(int64_t now_us);  // the emergency stop button, or the page's: latched
-  Refusal delete_song(int slot);
+  Refusal delete_plan(int slot);
 
   // Storing a song, from the Hub (the song message) or the device API (a song file), one
-  // at a time: begin_song, song_line for each command, then end_song or abort_song. A
-  // bad line spoils the whole song: end_song refuses it and the old song stays.
-  Refusal begin_song(int slot, const std::string& title);
-  bool song_line(const char* json);  // false: a bad line
-  void song_line_lost();             // one was too long to read
-  Refusal end_song();                // None: stored
-  void abort_song();
-  bool writing_song() const { return writing_; }
+  // at a time: begin_plan, plan_line for each command, then end_plan or abort_plan. A
+  // bad line spoils the whole song: end_plan refuses it and the old song stays.
+  Refusal begin_plan(int slot, const std::string& title);
+  bool plan_line(const char* json);  // false: a bad line
+  void plan_line_lost();             // one was too long to read
+  Refusal end_plan();                // None: stored
+  void abort_plan();
+  bool writing_plan() const { return writing_; }
 
   bool playing() const { return state_ != State::Idle; }
   bool at_rest() const { return !playing() && instruments_.at_rest(); }  // nothing moving or queued
@@ -94,7 +94,7 @@ class Player {
   void receive_line(const char* json, int64_t now_us);
   void end_upload(Refusal stalled);  // None: the last line came
   void play(int slot, int64_t now_us);
-  void start_song(int64_t now_us);
+  void start_plan(int64_t now_us);
   void feed(int64_t now_us);
   void ack(int64_t seq, Refusal why);  // "ok", or "error: <why>"
   void fault(const char* code, const char* detail);
@@ -105,8 +105,8 @@ class Player {
   Identity id_;
 
   bool writing_ = false;  // a song is being stored
-  int32_t song_lines_ = 0;
-  bool song_bad_ = false;
+  int32_t plan_lines_ = 0;
+  bool plan_bad_ = false;
 
   bool receiving_ = false;  // ... from the Hub, in song messages
   int64_t upload_seq_ = 0;

@@ -11,7 +11,7 @@ namespace duet {
 // Longest message either side may send, in bytes (the Hub checks this too:
 // duet.protocol.MAX_MESSAGE_BYTES).
 constexpr size_t kMaxMessage = 255;
-constexpr int kProtocol = 5;  // 5: stop also clears what the Hub queued (a live performance)
+constexpr int kProtocol = 6;  // 6: the upload message is plan (was song); 5: stop clears the queue
 
 // Who the device is, for hello. `features` is a set of duet::Feature bits.
 struct Identity {
@@ -34,7 +34,7 @@ enum class Type : uint8_t {
   Estop,
   TimePing,
   Heartbeat,  // proof of life from the Hub; keeps the watchdog quiet, never acked
-  Song,       // the next `lines` timed commands are a song to store in `slot`
+  Plan,       // the next `lines` timed commands are a plan to store in `slot`
   Play,       // play the song stored in `slot` from memory
   Stop,       // stop playing from memory
   Greet,      // say hello again: how a Hub starts a conversation on a serial link

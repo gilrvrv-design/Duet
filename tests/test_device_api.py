@@ -3,6 +3,7 @@
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.planfile import plan_file
+from duet.protocol import PROTOCOL
 from duet.rig_sim.rig import RIG_CHANNELS
 from duet.songwriter.midi_io import score_to_midi_bytes
 from helpers import ROOT, eventually
@@ -22,7 +23,7 @@ def wait_for_state(device, state, timeout_s=10):
 def test_info_is_what_the_hub_hears(device):
     status, info = device.api("GET", "/api/info")
     assert status == 200
-    assert info["hello"]["board"] == "native" and info["hello"]["protocol"] == 5
+    assert info["hello"]["board"] == "native" and info["hello"]["protocol"] == PROTOCOL
     assert [c["kind"] for c in info["channels"]] == ["carriage_striker", "led_strip", "midi_out"]
     assert info["channels"][0]["travel_steps"] == 48000
     assert (info["state"], info["slot"], info["estopped"]) == ("idle", -1, False)

@@ -83,11 +83,11 @@ static int print_midi(const char* path) {
   return 0;
 }
 
-struct PrintLines : SongSink {
+struct PrintLines : PlanSink {
   void line(const char* json) override { std::printf("%s\n", json); }
 };
 
-static int print_song(const char* path, const char* instrument) {
+static int print_plan(const char* path, const char* instrument) {
   int robot = instrument_index(kCarriageInstruments, instrument);
   if (robot < 0) return refuse(std::string("no carriage instrument ") + instrument);
   MidiScore score;
@@ -103,7 +103,7 @@ static int print_song(const char* path, const char* instrument) {
 int main(int argc, char** argv) {
   if (argc > 2 && std::string(argv[1]) == "--midi") return print_midi(argv[2]);
   if (argc > 2 && std::string(argv[1]) == "--song")
-    return print_song(argv[2], argc > 3 ? argv[3] : PROFILE_ID);
+    return print_plan(argv[2], argc > 3 ? argv[3] : PROFILE_ID);
   if (argc > 1 && std::string(argv[1]) == "--channels") {  // the rig's channels and limits
     char buf[kMaxMessage + 1];
     for (size_t ch = 0; ch < kRig.count; ++ch) {

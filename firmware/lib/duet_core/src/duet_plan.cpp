@@ -474,7 +474,7 @@ class Song {
   }
 
   // compile_song: t_us from the first command, seq from 0, each on its kind's channel.
-  void write(SongSink& sink, int carriage_ch, int led_ch, const CarriageInstrument& inst) const {
+  void write(PlanSink& sink, int carriage_ch, int led_ch, const CarriageInstrument& inst) const {
     char line[kMaxMessage + 1];
     const int64_t first = cmds_.front().t_us;
     for (size_t seq = 0; seq < cmds_.size(); ++seq) {
@@ -563,7 +563,7 @@ std::string missing_channels(size_t bot_commands, int carriage_ch, int led_ch) {
 }  // namespace
 
 bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
-               const KeyboardInstrument& keyboard, const Channels& channels, SongSink& sink,
+               const KeyboardInstrument& keyboard, const Channels& channels, PlanSink& sink,
                std::string& why) {
   const Robot robot(instrument);
   Notes notes;

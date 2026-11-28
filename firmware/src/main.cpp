@@ -162,7 +162,7 @@ void serve_web() {
 // into flash as it arrives, a piece at a time, so a long song never has to fit in RAM.
 duet::Response upload_answer{0, ""};
 
-void receive_song() {
+void receive_plan() {
   HTTPRaw& raw = web.raw();
   if (raw.status == RAW_START) {
     upload_answer = panel.begin_upload(web.uri().c_str(), web.arg("title").c_str());
@@ -174,7 +174,7 @@ void receive_song() {
   }
 }
 
-void song_received() {
+void plan_received() {
   duet::Response r = upload_answer.status == 200 ? panel.end_upload() : upload_answer;
   web.sendHeader("Cache-Control", "no-store");
   web.send(r.status, "application/json", r.body.c_str());
@@ -283,8 +283,8 @@ void setup() {
   MDNS.addService("http", "tcp", HTTP_PORT);
   server.begin();
   server.onEvent(on_ws_event);
-  web.on(UriBraces("/api/songs/{}"), HTTP_PUT, song_received, receive_song);
-  web.on(UriBraces("/api/songs/{}/midi"), HTTP_PUT, song_received, receive_song);
+  web.on(UriBraces("/api/songs/{}"), HTTP_PUT, plan_received, receive_plan);
+  web.on(UriBraces("/api/songs/{}/midi"), HTTP_PUT, plan_received, receive_plan);
 #ifdef DUET_ORCHESTRATOR_LITE
   panel.install_orchestrator(orchestrator);
 #endif

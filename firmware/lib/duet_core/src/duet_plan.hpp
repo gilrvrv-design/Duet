@@ -9,7 +9,7 @@
 // shifted to the next grid point or dropped, notes over the striker's duty limit dropped,
 // or the whole piece slowed down if that drops fewer), the carriage's moves and strikes
 // planned just in time, the person's light cues with a one-bar count-in, all in time
-// order from t_us 0, one JSON command per line, as Player::song_line takes them.
+// order from t_us 0, one JSON command per line, as Player::plan_line takes them.
 #pragma once
 #include <string>
 
@@ -20,12 +20,12 @@
 namespace duet {
 
 // Where the song goes, one command at a time, so no one holds the whole text.
-class SongSink {
+class PlanSink {
  public:
   virtual void line(const char* json) = 0;  // one command, without a newline
 
  protected:
-  ~SongSink() = default;
+  ~PlanSink() = default;
 };
 
 // Plans `score`: its bot part on the carriage instrument `robot`, its human part on
@@ -41,7 +41,7 @@ class SongSink {
 // command while the cues are put in order. At most about 120 KB (measured natively: 117 KB
 // for 1996 bot notes making 4000 commands), on top of the score.
 bool plan_song(const MidiScore& score, const CarriageInstrument& robot,
-               const KeyboardInstrument& keyboard, const Channels& channels, SongSink& sink,
+               const KeyboardInstrument& keyboard, const Channels& channels, PlanSink& sink,
                std::string& why);
 
 }  // namespace duet

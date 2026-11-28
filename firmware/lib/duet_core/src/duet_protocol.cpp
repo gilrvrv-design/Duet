@@ -81,7 +81,7 @@ bool rgb(const char* json, uint8_t (&out)[3]) {
 
 bool no_fields(const char*, Command&) { return true; }
 
-bool song(const char* j, Command& c) {
+bool plan(const char* j, Command& c) {
   return get_i32(j, "slot", c.slot) && get_i32(j, "lines", c.lines);
 }
 
@@ -120,7 +120,7 @@ constexpr Kind KINDS[] = {
     {"estop", Type::Estop, no_fields},
     {"stop", Type::Stop, no_fields},
     {"greet", Type::Greet, no_fields},
-    {"song", Type::Song, song},
+    {"plan", Type::Plan, plan},
     {"play", Type::Play, play},
     {"time_ping", Type::TimePing, time_ping},
     {"move_at", Type::MoveAt, move_at},

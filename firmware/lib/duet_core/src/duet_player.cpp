@@ -17,7 +17,7 @@ void Player::on_message(const char* json, int64_t now_us) {
   }
   if (ok) {
     switch (c.type) {
-      case Type::Song:
+      case Type::Plan:
         instruments_.keepalive(now_us);
         begin_upload(c, json, now_us);
         return;
@@ -69,7 +69,7 @@ void Player::greet() {
 
 void Player::on_oversize(int64_t now_us) {
   if (receiving_) {
-    song_line_lost();  // the song would have a hole in it
+    plan_line_lost();  // the song would have a hole in it
     if (--upload_left_ == 0) end_upload(Refusal::None);
     return;
   }
@@ -77,24 +77,24 @@ void Player::on_oversize(int64_t now_us) {
 }
 
 // A song's title: optional; short, and no control characters (it is shown as one line).
-bool valid_song_title(const std::string& title) {
+bool valid_title(const std::string& title) {
   if (title.size() > kMaxTitle) return false;
   for (char ch : title)
     if (static_cast<unsigned char>(ch) < 0x20) return false;
   return true;
 }
 
-bool read_song_title(const char* json, std::string& title) {
+bool read_title(const char* json, std::string& title) {
   title.clear();
   if (find_key(json, "title") && !string_field(json, "title", title)) return false;
-  return valid_song_title(title);
+  return valid_title(title);
 }
 
 const char* refusal_text(Refusal why) {
   switch (why) {
     case Refusal::None: return "ok";
     case Refusal::AlreadyPlaying: return "already playing";
-    case Refusal::NoSong: return "no song in that slot";
+    case Refusal::NoPlan: return "no song in that slot";
     case Refusal::EmergencyStop: return "emergency stop";
     case Refusal::Busy: return "another song is being stored";
     case Refusal::PlayingFromMemory: return "playing from memory";
@@ -110,40 +110,40 @@ const char* refusal_text(Refusal why) {
   return "refused";  // unreachable: every kind is above (-Wswitch checks it)
 }
 
-Refusal Player::begin_song(int slot, const std::string& title) {
+Refusal Player::begin_plan(int slot, const std::string& title) {
   if (writing_) return Refusal::Busy;
   if (playing()) return Refusal::PlayingFromMemory;
   if (!store_.begin(slot, title)) return Refusal::BadSlot;
   writing_ = true;
-  song_lines_ = 0;
-  song_bad_ = false;
+  plan_lines_ = 0;
+  plan_bad_ = false;
   return Refusal::None;
 }
 
-bool Player::song_line(const char* json) {
+bool Player::plan_line(const char* json) {
   Command c;
-  bool ok = ++song_lines_ <= kMaxPlanLines && parse(json, c) && c.timed() && c.t_us >= 0 &&
+  bool ok = ++plan_lines_ <= kMaxPlanLines && parse(json, c) && c.timed() && c.t_us >= 0 &&
             c.t_us <= kMaxSongUs && instruments_.accepts(c) && store_.append(json);
-  song_bad_ = song_bad_ || !ok;
+  plan_bad_ = plan_bad_ || !ok;
   return ok;
 }
 
-void Player::song_line_lost() {
-  ++song_lines_;
-  song_bad_ = true;
+void Player::plan_line_lost() {
+  ++plan_lines_;
+  plan_bad_ = true;
 }
 
-Refusal Player::end_song() {
+Refusal Player::end_plan() {
   writing_ = false;
-  Refusal why = song_bad_         ? Refusal::BadLine
-                : song_lines_ == 0 ? Refusal::BadLength
+  Refusal why = plan_bad_         ? Refusal::BadLine
+                : plan_lines_ == 0 ? Refusal::BadLength
                 : !store_.finish() ? Refusal::StorageFull
                                    : Refusal::None;
   if (why != Refusal::None) store_.abort();
   return why;
 }
 
-void Player::abort_song() {
+void Player::abort_plan() {
   if (!writing_) return;
   store_.abort();
   writing_ = false;
@@ -151,14 +151,14 @@ void Player::abort_song() {
 
 void Player::begin_upload(const Command& c, const char* json, int64_t now_us) {
   if (receiving_) {
-    abort_song();
+    abort_plan();
     ack(upload_seq_, Refusal::UploadReplaced);
     receiving_ = false;
   }
   std::string title;
   Refusal why = c.lines < 1 || c.lines > kMaxPlanLines ? Refusal::BadLength
-                : !read_song_title(json, title)       ? Refusal::BadTitle
-                                                      : begin_song(c.slot, title);
+                : !read_title(json, title)       ? Refusal::BadTitle
+                                                      : begin_plan(c.slot, title);
   if (why != Refusal::None) {
     ack(c.seq, why);
     return;
@@ -172,29 +172,29 @@ void Player::begin_upload(const Command& c, const char* json, int64_t now_us) {
 void Player::receive_line(const char* json, int64_t now_us) {
   instruments_.keepalive(now_us);
   upload_last_us_ = now_us;
-  song_line(json);
+  plan_line(json);
   if (--upload_left_ == 0) end_upload(Refusal::None);
 }
 
 void Player::end_upload(Refusal stalled) {
   receiving_ = false;
   if (stalled != Refusal::None) {
-    abort_song();
+    abort_plan();
     ack(upload_seq_, stalled);
     return;
   }
-  ack(upload_seq_, end_song());
+  ack(upload_seq_, end_plan());
 }
 
-Refusal Player::delete_song(int slot) {
+Refusal Player::delete_plan(int slot) {
   if (playing() && slot == slot_) return Refusal::PlayingFromMemory;
-  if (!store_.has(slot)) return Refusal::NoSong;
+  if (!store_.has(slot)) return Refusal::NoPlan;
   return store_.remove(slot) ? Refusal::None : Refusal::StorageFailed;
 }
 
 Refusal Player::request_play(int slot, int64_t now_us) {
   if (playing()) return Refusal::AlreadyPlaying;
-  if (!store_.has(slot)) return Refusal::NoSong;
+  if (!store_.has(slot)) return Refusal::NoPlan;
   if (instruments_.estopped()) return Refusal::EmergencyStop;
   play(slot, now_us);
   return Refusal::None;
@@ -212,7 +212,7 @@ void Player::play(int slot, int64_t now_us) {
   instruments_.start_homing(now_us);
 }
 
-void Player::start_song(int64_t now_us) {
+void Player::start_plan(int64_t now_us) {
   if (!store_.open(slot_)) {
     state_ = State::Idle;
     return;
@@ -255,7 +255,7 @@ void Player::poll(int64_t now_us) {
   if (state_ == State::Homing) {
     instruments_.keepalive(now_us);
     if (instruments_.homed()) {
-      start_song(now_us);
+      start_plan(now_us);
     } else if (!instruments_.homing()) {
       state_ = State::Idle;  // homing failed; the instruments sent HOMING_TIMEOUT
     }

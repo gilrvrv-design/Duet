@@ -12,8 +12,8 @@ from dataclasses import asdict, dataclass, field
 from typing import ClassVar
 
 MAX_MESSAGE_BYTES = 255  # same as kMaxMessage in firmware/lib/duet_core/src/duet_protocol.hpp
-TITLE_BYTES = 64  # a stored song's title; same as kMaxTitle in duet_songs.hpp
-PROTOCOL = 5  # same as kProtocol; 5: Stop also clears what the Hub queued (live play)
+TITLE_BYTES = 64  # a stored plan's title; same as kMaxTitle in duet_setlist.hpp
+PROTOCOL = 6  # same as kProtocol; 6: the upload message is plan (was song)
 CARRIAGE_STRIKER, LED_STRIP, MIDI_OUT = "carriage_striker", "led_strip", "midi_out"
 
 # A timed command's channel is the device's business: the conductor fills it in for each
@@ -160,7 +160,7 @@ class PlanUpload(Message):
     """Store a plan in the device's setlist: the next ``lines`` timed commands, with t_us
     counted from the plan's start, go into ``slot`` (0-7). Acked once, after the last line."""
 
-    type: ClassVar[str] = "song"
+    type: ClassVar[str] = "plan"
     slot: int = 0
     lines: int = 0
     title: str = ""  # at most TITLE_BYTES of UTF-8, one line

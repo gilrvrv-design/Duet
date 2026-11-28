@@ -16,7 +16,7 @@ Response error(int status, const char* why) { return refused(status, why); }
 
 int http_status(Refusal why) {
   switch (why) {
-    case Refusal::NoSong:
+    case Refusal::NoPlan:
     case Refusal::BadSlot:
       return 404;
     case Refusal::BadTitle:
@@ -35,7 +35,7 @@ int http_status(Refusal why) {
 const Response kOk{200, "{\"ok\":true}"};
 
 // The slot in "/api/songs/<k><rest>", or -1 if the path is not that.
-int song_slot(const char* path, const char* rest) {
+int setlist_slot(const char* path, const char* rest) {
   const char* prefix = "/api/songs/";
   size_t n = std::strlen(prefix);
   if (std::strncmp(path, prefix, n) != 0 || !std::isdigit(static_cast<unsigned char>(path[n])))
@@ -73,16 +73,16 @@ Response Panel::handle(const char* method, const char* path, const char* body, i
     player_.estop(now_us);
     return kOk;
   }
-  int slot = song_slot(path, "/play");
+  int slot = setlist_slot(path, "/play");
   if (slot >= 0) {
     if (!post) return error(405, "use POST");
     Refusal why = player_.request_play(slot, now_us);
     return why == Refusal::None ? kOk : refused(why);
   }
-  slot = song_slot(path, "");
+  slot = setlist_slot(path, "");
   if (slot >= 0) {
     if (std::strcmp(method, "DELETE") == 0) {
-      Refusal why = player_.delete_song(slot);
+      Refusal why = player_.delete_plan(slot);
       return why == Refusal::None ? kOk : refused(why);
     }
     if (std::strcmp(method, "PUT") != 0) return error(405, "use PUT or DELETE");
@@ -95,13 +95,13 @@ Response Panel::handle(const char* method, const char* path, const char* body, i
 }
 
 Response Panel::begin_upload(const char* path, const std::string& title) {
-  int midi_slot = song_slot(path, "/midi");
-  int slot = midi_slot >= 0 ? midi_slot : song_slot(path, "");
+  int midi_slot = setlist_slot(path, "/midi");
+  int slot = midi_slot >= 0 ? midi_slot : setlist_slot(path, "");
   if (slot < 0) return error(404, "no such path");
   if (midi_slot >= 0 && !orchestrator_)
     return error(404, "this board cannot plan MIDI files: it has no Orchestrator Lite");
-  if (midi_slot >= 0 && !valid_song_title(title)) return error(400, "bad song title");
-  if (player_.writing_song()) return error(409, "another song is being stored");
+  if (midi_slot >= 0 && !valid_title(title)) return error(400, "bad song title");
+  if (player_.writing_plan()) return error(409, "another song is being stored");
   if (!player_.at_rest()) return error(409, "the rig is busy playing");
   upload_slot_ = slot;
   upload_midi_ = midi_slot >= 0;
@@ -145,13 +145,13 @@ void Panel::upload_line() {
   if (++upload_lines_ == 1) {  // the title line
     std::string title;
     if (too_long || line.find("\"title\"") == std::string::npos ||
-        !read_song_title(line.c_str(), title))
+        !read_title(line.c_str(), title))
       return upload_failed(400, "a song file starts with its title: {\"title\":\"..\"}");
-    if (Refusal why = player_.begin_song(upload_slot_, title); why != Refusal::None)
+    if (Refusal why = player_.begin_plan(upload_slot_, title); why != Refusal::None)
       upload_failed(http_status(why), refusal_text(why));
     return;
   }
-  bool ok = too_long ? (player_.song_line_lost(), false) : player_.song_line(line.c_str());
+  bool ok = too_long ? (player_.plan_line_lost(), false) : player_.plan_line(line.c_str());
   if (!ok && first_bad_line_ == 0) first_bad_line_ = upload_lines_;
 }
 
@@ -173,7 +173,7 @@ Response Panel::end_upload() {
   upload_slot_ = -1;
   if (failed_status_) return error(failed_status_, failed_why_.c_str());
   if (upload_lines_ == 0) return error(400, "the song file is empty");
-  Refusal why = player_.end_song();
+  Refusal why = player_.end_plan();
   if (why == Refusal::None) return kOk;
   if (why == Refusal::BadLine)  // which line, for the person who made the file
     return error(400, ("bad song line " + std::to_string(first_bad_line_)).c_str());
@@ -182,7 +182,7 @@ Response Panel::end_upload() {
 
 void Panel::abort_upload() {
   if (upload_slot_ < 0) return;
-  if (!upload_midi_ && !failed_status_ && upload_lines_ > 0) player_.abort_song();
+  if (!upload_midi_ && !failed_status_ && upload_lines_ > 0) player_.abort_plan();
   std::vector<uint8_t>().swap(midi_);
   upload_slot_ = -1;
 }
