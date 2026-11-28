@@ -1,5 +1,5 @@
 // A Standard MIDI File made into a duet on the device, with no server: the same score
-// the Hub's duet.midi_io.read_midi makes for the default duo (tests/test_midi_contract.py
+// the Hub's duet.midi_io.read_midi makes for the default duo (tests/conformance/test_midi_reader.py
 // holds the two to the same result). Tracks named after the duo's parts are used as
 // they are; otherwise the track with the highest mean pitch is the bot's and the rest
 // the human's; a single track is split by giving the bot the top note of each onset.

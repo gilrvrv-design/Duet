@@ -1,6 +1,6 @@
-"""Contract test: the firmware core's MIDI importer (duet_midi.cpp), which makes a duet
-on the device with no server, makes the same score as the Hub's duet.songwriter.midi_io.read_midi:
-the same tempo, time signature, warnings and events, to the last bit of every float."""
+"""Conformance: Orchestrator Lite's MIDI importer (duet_midi.cpp, on the rig) reads a
+MIDI file into the same song as the songwriter's duet.songwriter.midi_io.read_midi: the
+same tempo, time signature, warnings and events, to the last bit of every float."""
 
 import io
 import json

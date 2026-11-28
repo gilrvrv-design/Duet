@@ -1,6 +1,7 @@
-"""Contract test (spec §9.5): the firmware core and the Hub agree on what a
-performance does. Builds the native firmware CLI, feeds it the Hub's real command
-stream, and compares its strikes with the Python simulator's."""
+"""Conformance (spec §9.5): the rig's player and instruments (the firmware core) and the
+Hub's simulated rig agree on what a performance does, and on the constants both sides
+share. Builds the native firmware CLI, feeds it the Hub's real command stream, and
+compares its strikes with the simulator's."""
 
 import json
 import shutil

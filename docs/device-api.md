@@ -15,8 +15,8 @@ can do and what it cannot, and plays and stops the stored songs.
 
 The planner is an optional module. With it, a MIDI file goes onto the rig with no Hub and
 no server: the device reads it (`duet_midi`) and plans it (`duet_planner`). It makes
-exactly the song the Hub would make of it, which `tests/test_midi_contract.py` and
-`tests/test_planner_contract.py` check on hundreds of files. It plans for the rig's own
+exactly the song the Hub would make of it, which `tests/conformance/test_midi_reader.py` and
+`tests/conformance/test_orchestrator_lite.py` check on hundreds of files. It plans for the rig's own
 instruments (`PROFILE_ID` and `KEYBOARD_ID` in `firmware/src/rig.h`). Their data is
 compiled in from the Hub's instrument files, so a rig's own calibration still goes
 through the Hub (`duet --robot calibrated.yaml song ...`).

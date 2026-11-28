@@ -50,7 +50,7 @@ build/gen/web_assets.h: tools/embed_web.py $(wildcard web/*)
 # Orchestrator Lite's instruments, from the Hub's instrument files, read by the Hub's own
 # loader (tools/embed_instruments.py). The header is committed, so building the firmware
 # needs no Python packages; run this after changing an instrument file. make check
-# fails while the header is out of date (tests/test_planner_contract.py).
+# fails while the header is out of date (tests/conformance/test_orchestrator_lite.py).
 INSTRUMENTS := $(CORE)/duet_instrument_data.hpp
 instruments:
 	../.venv/bin/python tools/embed_instruments.py ../src/duet/instruments/profiles $(INSTRUMENTS)

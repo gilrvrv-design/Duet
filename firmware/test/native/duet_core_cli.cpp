@@ -8,11 +8,11 @@
 // and a heartbeat arrives every `heartbeat_us`, like the Hub's DeviceGateway sends.
 //
 // --midi <file>: the duet the core makes of a MIDI file, as one JSON object (or
-// {"error": reason}, exit status 1), for tests/test_midi_contract.py.
+// {"error": reason}, exit status 1), for tests/conformance/test_midi_reader.py.
 //
 // --song <file> [instrument]: the plan Orchestrator Lite makes of a MIDI file for the rig (its
 // carriage instrument, rig.h's PROFILE_ID unless named, and its KEYBOARD_ID), one command per
-// line (or {"error": reason}, exit status 1), for tests/test_planner_contract.py.
+// line (or {"error": reason}, exit status 1), for tests/conformance/test_orchestrator_lite.py.
 #include <algorithm>
 #include <cinttypes>
 #include <cstdio>

@@ -1,7 +1,11 @@
-"""Contract test: the firmware's planner (duet_planner.cpp), which makes a song of a MIDI
-file on the device with no server, makes the same song as the Hub: read_midi, then
-repair_bots and plan_file for the rig's channels, command by command, to the last
-bit of every float, and refuses what the Hub refuses."""
+"""Conformance: Orchestrator Lite is a strict subset of Orchestrator Full
+(docs/design/components.md, "Lite and Full").
+
+Lite's limits: a MIDI file, two parts (a bot on the rig's built-in carriage instrument, a
+pianist on its built-in keyboard), the rig's channels. Within them Lite (duet_plan.cpp,
+on the rig, no server) makes the same plan as Full (read_midi, then repair_bots and
+plan_file), command by command, to the last bit of every float, and refuses what Full
+refuses."""
 
 import json
 import random
@@ -10,6 +14,7 @@ import subprocess
 import sys
 
 import pytest
+from test_midi_reader import CASES, meta, midi, notes, signature, tempo
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import Duo
@@ -18,7 +23,6 @@ from duet.orchestrator.planfile import MAX_LINES, PlanError, plan_file
 from duet.rig_sim.rig import RIG_CHANNELS
 from duet.songwriter.midi_io import read_midi
 from helpers import ROOT
-from test_midi_contract import CASES, meta, midi, notes, signature, tempo
 
 FIRMWARE = ROOT / "firmware"
 pytestmark = pytest.mark.skipif(shutil.which("g++") is None, reason="needs a C++ compiler")

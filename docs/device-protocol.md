@@ -3,7 +3,7 @@
 The contract between the **Hub** (Python, `src/duet/protocol.py`,
 `src/duet/device/gateway.py`) and the **rig** (ESP32 firmware,
 `firmware/lib/duet_core/`). Both sides must follow this page exactly. The contract test
-(`tests/test_firmware_contract.py`) runs the Hub's real command stream through the C++
+(`tests/conformance/test_firmware.py`) runs the Hub's real command stream through the C++
 core and checks that it agrees with the Python simulator.
 
 **Protocol version: 5** (sent by the device in `hello`). Version 3 added channels: the
@@ -388,6 +388,6 @@ Plus: the watchdog, and the emergency-stop button, which the firmware reads ever
 2. Add it to the firmware: `Type` and `parse()` in `duet_protocol.hpp/.cpp`, and handle it
    in `Executor::on_message`.
 3. Add a round-trip test in `tests/test_device_link.py` and, if it changes what the rig
-   does, a case in `tests/test_firmware_contract.py`.
+   does, a case in `tests/conformance/test_firmware.py`.
 4. Update this page. Raise `protocol` in `hello` for any change an old device would not
    understand.

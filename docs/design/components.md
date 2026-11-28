@@ -35,7 +35,11 @@ rig. Lite is a strict subset of Full: for any input within Lite's limits, both g
 same output. The conformance suite (today's contract tests) checks this. Only the
 Orchestrator has two profiles. Orchestrator Lite plans two parts (bot and pianist) on
 the built-in instruments, from a MIDI file, so a rig can turn a MIDI file into a plan
-with no server; it includes the small MIDI importer it needs.
+with no server; it includes the small MIDI importer it needs. The conformance suite is
+`tests/conformance/`: `test_orchestrator_lite.py` (Lite's plans equal Full's, within
+Lite's limits), `test_midi_reader.py` (Lite's MIDI importer equals the songwriter's)
+and `test_firmware.py` (the rig's player and instruments behave as the Hub's simulated
+rig, and both sides share their constants).
 
 The other components that looked duplicated are different components, not profiles:
 the Conductor decides *when*, the Player *does it*; the Repertoire *keeps* songs, the

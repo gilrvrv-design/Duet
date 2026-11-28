@@ -61,7 +61,7 @@ flowchart LR
   real clock with a deliberate offset, checks the timing.
 
 The ladder, fastest first: `make -C firmware test` (the core, natively, in a second) →
-`tests/test_firmware_contract.py` (the core against the Hub's simulator) → the full
+`tests/conformance/test_firmware.py` (the core against the Hub's simulator) → the full
 loop on the **native** device (the Hub and the core in real time) → the same on **QEMU**
 (the real ESP32 image) → Wokwi (the full firmware with Wi-Fi and parts) → the rig.
 
