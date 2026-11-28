@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from duet.difficulty import rules_for
 from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
+from duet.orchestrator.difficulty import rules_for
 
 
 def system_prompt(robot: RobotProfile) -> str:

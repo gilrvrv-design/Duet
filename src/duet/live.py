@@ -20,7 +20,7 @@ from duet.errors import Problem
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import KeyInput
 from duet.music.score import DuetScore
-from duet.performers import Instruments
+from duet.orchestrator.performers import Instruments
 from duet.teacher.grading import grade
 
 MODES = ("play", "wait", "follow")

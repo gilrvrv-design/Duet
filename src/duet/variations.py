@@ -10,12 +10,12 @@ import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from duet.difficulty import COMFORTABLE_RANGE, clamp_level, pianist_stats, rules_for
-from duet.feasibility import max_speed_up
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import best_transpose, is_black_key
 from duet.music.score import DuetScore, Event, clamp_tempo
-from duet.performers import Bot, human_difficulty, in_use, performer, performers
+from duet.orchestrator.difficulty import COMFORTABLE_RANGE, clamp_level, pianist_stats, rules_for
+from duet.orchestrator.feasibility import max_speed_up
+from duet.orchestrator.performers import Bot, human_difficulty, in_use, performer, performers
 
 if TYPE_CHECKING:
     from duet.compose.service import CompositionResult

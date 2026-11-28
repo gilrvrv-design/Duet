@@ -18,9 +18,9 @@ from duet.compose.service import revise
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.midi_io import read_midi, score_to_midi_bytes
 from duet.music.score import MAX_LEVEL, MIN_LEVEL, DuetScore
-from duet.performers import in_use, performers, repair_bots
+from duet.orchestrator.performers import in_use, performers, repair_bots
+from duet.orchestrator.planfile import SongError, compile_song
 from duet.repertoire import library
-from duet.songs import SongError, compile_song
 from duet.variations import VariationError, is_built_in, vary
 
 router = APIRouter()

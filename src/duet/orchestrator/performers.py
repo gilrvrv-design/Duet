@@ -2,7 +2,7 @@
 
 Each performer owns the rule for what it can play. A bot's rule comes from its
 mechanism (a carriage-striker cannot be in two places at once); a human's from the
-skill levels (duet.difficulty). Code asks the part's performer and never asks whether a
+skill levels (duet.orchestrator.difficulty). Code asks the part's performer and never asks whether a
 part is "the robot".
 """
 
@@ -13,13 +13,13 @@ from dataclasses import dataclass
 from functools import cached_property
 from types import MappingProxyType
 
-from duet import midi_bot
-from duet.difficulty import check_pianist, pianist_difficulty
-from duet.feasibility import check_robot
 from duet.instruments.instrument import CarriageStriker, Instrument, MidiOut, instrument
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.score import MIN_LEVEL, DuetScore, LineUpError
-from duet.repair import RepairResult, repair_robot
+from duet.orchestrator import midi_bot
+from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
+from duet.orchestrator.feasibility import check_robot
+from duet.orchestrator.repair import RepairResult, repair_robot
 
 NO_OVERRIDES: Mapping[str, Instrument] = MappingProxyType({})
 

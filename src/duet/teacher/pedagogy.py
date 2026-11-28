@@ -22,7 +22,7 @@ MASTERED = 0.8
 MIN_TRIES = 6
 FAST_GAP_S = 0.5
 
-# What each level adds on top of the one below (see duet.difficulty.LEVELS).
+# What each level adds on top of the one below (see duet.orchestrator.difficulty.LEVELS).
 LEVEL_FEATURES = {
     1: ["steps"],
     2: ["offbeats", "jump5"],

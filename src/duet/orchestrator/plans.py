@@ -7,12 +7,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from duet.feasibility import check_robot, robot_strikes
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import is_black_key
 from duet.music.score import DuetScore
 from duet.music.timing import seconds_per_beat, timed_events
+from duet.orchestrator.feasibility import check_robot, robot_strikes
 
 HOME_STEPS = 0
 

@@ -24,7 +24,7 @@ from duet.compose.prompts import feedback_message, request_message, system_promp
 from duet.compose.service import Composer
 from duet.instruments.profile import RobotProfile, robot_profile
 from duet.music.score import MAX_LEVEL, MIN_LEVEL
-from duet.performers import human_difficulty
+from duet.orchestrator.performers import human_difficulty
 
 
 def load_cases(path: str | Path) -> list[dict]:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from duet.copyright import CopyrightGuard
 from duet.music.score import DuetScore
-from duet.performers import human_difficulty, score_problems
+from duet.orchestrator.performers import human_difficulty, score_problems
 from duet.repertoire.storage import Record
 from duet.teacher.pedagogy import SkillModel, current_step
 

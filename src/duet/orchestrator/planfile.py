@@ -12,11 +12,11 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from duet.conductor import build_messages
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.score import DuetScore
 from duet.music.timing import timed_events
-from duet.performers import Bot, Human, in_use, performers
+from duet.orchestrator.performers import Bot, Human, in_use, performers
+from duet.orchestrator.plan import build_messages
 from duet.protocol import CHANNEL_KIND, TITLE_BYTES, Message, message_time_us
 
 SLOTS = 8  # firmware kSongSlots

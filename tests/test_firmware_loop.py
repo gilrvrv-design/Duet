@@ -30,11 +30,11 @@ from duet.device.clock import hub_now_us
 from duet.device.gateway import GREET_RETRY_S, DeviceFault, DeviceGateway
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.score import load_score
-from duet.performers import in_use
-from duet.plans import HOME_STEPS
+from duet.orchestrator.performers import in_use
+from duet.orchestrator.planfile import CompiledSong, compile_song
+from duet.orchestrator.plans import HOME_STEPS
 from duet.protocol import Estop, Greet, Heartbeat, Home, MoveAt, StrikeAt, parse_message
 from duet.sim import RIG_CHANNELS
-from duet.songs import CompiledSong, compile_song
 from helpers import ROOT, eventually, free_port, open_link
 
 FIRMWARE = ROOT / "firmware"

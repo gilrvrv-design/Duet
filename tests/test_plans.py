@@ -1,7 +1,7 @@
 import pytest
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.plans import (
+from duet.orchestrator.plans import (
     InfeasibleScoreError,
     led_count,
     led_plan,

@@ -12,13 +12,13 @@ from __future__ import annotations
 import itertools
 from dataclasses import dataclass, field
 
-from duet.difficulty import COMFORTABLE_RANGE
 from duet.instruments.instrument import Instrument
 from duet.instruments.profile import RobotProfile
 from duet.midi_io import TrackNote
 from duet.music.score import DUO, DuetScore, PartInfo
 from duet.music.timing import bar_and_beat
-from duet.repair import repair_robot
+from duet.orchestrator.difficulty import COMFORTABLE_RANGE
+from duet.orchestrator.repair import repair_robot
 
 
 @dataclass(frozen=True)

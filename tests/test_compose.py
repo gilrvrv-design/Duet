@@ -6,9 +6,9 @@ from duet.compose import compose
 from duet.compose.draft import DRAFT_SCHEMA, DraftError, draft_to_score, score_to_draft
 from duet.compose.prompts import difficulty_rules, system_prompt
 from duet.compose.service import CompositionError
-from duet.feasibility import check_robot
 from duet.instruments.profile import robot_profile
 from duet.music.score import Duo
+from duet.orchestrator.feasibility import check_robot
 from helpers import GOOD, REQUEST, TOO_FAST, ScriptedComposer, draft
 
 

@@ -26,11 +26,14 @@ from duet.music.pitch import PitchError, midi_to_name, to_midi
 SCHEMA_ID = "duetscore/2"  # 2: named parts, each with an instrument and a performer
 
 PartName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")]
-PerformerKind = Literal["bot", "human"]  # who plays a part (duet.performers: how)
+PerformerKind = Literal["bot", "human"]  # who plays a part (duet.orchestrator.performers: how)
 # Version 1 had exactly these two parts, played by these performers.
 V1_PERFORMERS: dict[str, PerformerKind] = {"robot": "bot", "pianist": "human"}
 COMMON_TIME = (4, 4)
-MIN_LEVEL, MAX_LEVEL = 1, 5  # pianist difficulty levels; the rules are in duet.difficulty
+MIN_LEVEL, MAX_LEVEL = (
+    1,
+    5,
+)  # pianist difficulty levels; the rules are in duet.orchestrator.difficulty
 Level = Annotated[int, Field(ge=MIN_LEVEL, le=MAX_LEVEL)]
 MIN_TEMPO_BPM, MAX_TEMPO_BPM = 20.0, 300.0  # exclusive, inclusive
 Tempo = Annotated[float, Field(gt=MIN_TEMPO_BPM, le=MAX_TEMPO_BPM)]

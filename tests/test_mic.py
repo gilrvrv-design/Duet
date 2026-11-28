@@ -5,7 +5,7 @@ from duet.instruments.profile import RobotProfile, robot_profile
 from duet.listener.listening import Expected
 from duet.listener.mic import MicKeys, MicListener, RobotSound
 from duet.music.pitch import midi_to_hz
-from duet.performers import in_use
+from duet.orchestrator.performers import in_use
 from duet.teacher.grading import grade
 
 SR = 22050

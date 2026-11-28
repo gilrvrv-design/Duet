@@ -31,7 +31,7 @@ from duet.live import StoppableClock, Stopped, play_live, summary
 from duet.midi_io import read_midi, save_midi
 from duet.music.pitch import PitchError
 from duet.music.score import DUO, DuetScore, Duo, LineUpError, load_score
-from duet.performers import (
+from duet.orchestrator.performers import (
     Bot,
     human_difficulty,
     in_use,
@@ -39,8 +39,8 @@ from duet.performers import (
     repair_bots,
     score_problems,
 )
+from duet.orchestrator.planfile import SongError, check_slot, compile_song
 from duet.sim import RIG_CHANNELS, SimulatedRig
-from duet.songs import SongError, check_slot, compile_song
 from duet.variations import VariationError
 
 
@@ -230,9 +230,9 @@ def cmd_vary(args) -> int:
 
 def cmd_ensemble(args) -> int:
     """Play a multi-track MIDI file with several robots and the pianist."""
-    from duet.ensemble import Member, assign, build_score
     from duet.midi_io import midi_tracks
     from duet.music.pitch import name_to_midi
+    from duet.orchestrator.ensemble import Member, assign, build_score
 
     tempo, signature, tracks = midi_tracks(args.midi)
     members = [Member(r, robot_profile(r)) for r in args.robots.split(",") if r]

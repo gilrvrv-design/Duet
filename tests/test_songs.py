@@ -4,9 +4,9 @@ import pytest
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.score import load_score
+from duet.orchestrator.planfile import SongError, compile_song, song_title
 from duet.protocol import TITLE_BYTES
 from duet.sim import RIG_CHANNELS
-from duet.songs import SongError, compile_song, song_title
 from helpers import ROOT
 
 RAIN = ROOT / "examples" / "rain-on-the-bottles.json"

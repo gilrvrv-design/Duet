@@ -11,7 +11,7 @@ from duet.device.sim_server import SimulatedDevice
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.live import StoppableClock, Stopped, play_live
 from duet.music.score import load_score
-from duet.performers import in_use
+from duet.orchestrator.performers import in_use
 from duet.protocol import (
     Ack,
     Channel,

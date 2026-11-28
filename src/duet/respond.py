@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import PlayedNote
 from duet.music.score import COMMON_TIME, DuetScore, Duo
-from duet.repair import repair_robot
+from duet.orchestrator.repair import repair_robot
 
 GRID_BEATS = 0.5
 VARIATIONS = ("echo", "answer", "sequence", "retrograde")

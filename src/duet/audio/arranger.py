@@ -25,7 +25,7 @@ from duet.music.pitch import (
     name_to_midi,
 )
 from duet.music.score import DuetScore, Duo
-from duet.repair import Change, repair_robot
+from duet.orchestrator.repair import Change, repair_robot
 
 BEATS_PER_BAR = 4
 # Diatonic triads used for simple accompaniment: (root offset from tonic, is minor).

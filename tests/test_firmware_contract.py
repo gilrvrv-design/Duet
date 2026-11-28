@@ -12,9 +12,9 @@ from duet.conductor import VirtualClock, one_rig, perform
 from duet.device.sim_server import SimulatedDevice
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.score import load_score
-from duet.performers import in_use
+from duet.orchestrator.performers import in_use
+from duet.orchestrator.repair import repair_robot
 from duet.protocol import Home, MoveAt, StrikeAt
-from duet.repair import repair_robot
 from duet.sim import RIG_CHANNELS, SimulatedRig
 from helpers import ROOT, make_score
 
@@ -139,8 +139,8 @@ def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
     """Every firmware number the Hub keeps a copy of, checked rather than trusted."""
     from duet.device.gateway import HEARTBEAT_EVERY_S
     from duet.device.limits import STRIKE_HISTORY
+    from duet.orchestrator.planfile import MAX_LINES, SLOTS
     from duet.protocol import MAX_MESSAGE_BYTES, PROTOCOL, TITLE_BYTES
-    from duet.songs import MAX_LINES, SLOTS
 
     out = subprocess.run(
         [str(firmware_cli), "--constants"], capture_output=True, text=True, check=True

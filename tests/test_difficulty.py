@@ -1,8 +1,8 @@
 import pytest
 
-from duet.difficulty import check_pianist, pianist_difficulty, pianist_stats
 from duet.instruments.profile import keyboard_profile
 from duet.music.score import load_score
+from duet.orchestrator.difficulty import check_pianist, pianist_difficulty, pianist_stats
 from helpers import make_score
 
 PIANO = keyboard_profile()
@@ -48,7 +48,7 @@ def test_check_pianist_range_and_level():
 
 
 def test_a_part_beyond_every_rule_is_top_level():
-    from duet.difficulty import MAX_LEVEL, rules_for
+    from duet.orchestrator.difficulty import MAX_LEVEL, rules_for
 
     chord = [(1, 1, 1, p) for p in range(60, 71)]  # eleven notes at once
     assert pianist_difficulty(make_score(pianist=chord), part="pianist") == MAX_LEVEL

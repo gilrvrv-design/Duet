@@ -8,8 +8,8 @@ from duet.audio.arranger import arrange, melody_track
 from duet.audio.fullmix import FullMixTranscriber, looks_polyphonic
 from duet.audio.melody import PyinTranscriber
 from duet.audio.pipeline import transcribe_file
-from duet.feasibility import check_robot
 from duet.instruments.profile import robot_profile
+from duet.orchestrator.feasibility import check_robot
 from helpers import synth
 
 SR = 22050

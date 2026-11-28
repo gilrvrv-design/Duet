@@ -13,8 +13,8 @@ from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.listening import KeyInput, PlayedNote, listen_until
 from duet.music.score import COMMON_TIME
-from duet.performers import in_use
-from duet.plans import HOME_STEPS, led_count
+from duet.orchestrator.performers import in_use
+from duet.orchestrator.plans import HOME_STEPS, led_count
 from duet.protocol import LedFrameAt, MoveAt
 from duet.respond import PhraseNote, Responder, capture, reply_score
 

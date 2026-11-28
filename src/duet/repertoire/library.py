@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from duet.music.score import DuetScore
-from duet.performers import human_difficulty
+from duet.orchestrator.performers import human_difficulty
 from duet.repertoire.storage import Record, Store, new_id
 
 KIND = "duet"

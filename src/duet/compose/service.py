@@ -14,13 +14,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from duet.compose.draft import DraftError, draft_to_score, score_to_draft
 from duet.compose.prompts import feedback_message, request_message, system_prompt
 from duet.copyright import CopyrightGuard
-from duet.difficulty import level_problems
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import midi_to_name
 from duet.music.score import DuetScore, Duo, Level, PerformerKind, Tempo
-from duet.performers import human_difficulty, in_use, repair_bots, score_problems
+from duet.orchestrator.difficulty import level_problems
+from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, score_problems
+from duet.orchestrator.repair import Change
 from duet.progress import Progress, no_progress
-from duet.repair import Change
 
 MAX_FEEDBACK_ROUNDS = 3
 

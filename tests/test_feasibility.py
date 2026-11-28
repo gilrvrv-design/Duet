@@ -1,7 +1,7 @@
 import pytest
 
-from duet.feasibility import Code, check_robot
 from duet.instruments.profile import robot_profile
+from duet.orchestrator.feasibility import Code, check_robot
 from helpers import make_score
 
 BOTTLES = robot_profile()

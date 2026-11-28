@@ -14,9 +14,9 @@ import pytest
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.midi_io import read_midi
 from duet.music.score import Duo
-from duet.performers import in_use, repair_bots
+from duet.orchestrator.performers import in_use, repair_bots
+from duet.orchestrator.planfile import MAX_LINES, SongError, compile_song
 from duet.sim import RIG_CHANNELS
-from duet.songs import MAX_LINES, SongError, compile_song
 from helpers import ROOT
 from test_midi_contract import CASES, meta, midi, notes, signature, tempo
 

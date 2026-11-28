@@ -3,9 +3,9 @@ import pytest
 from duet.audio.arranger import arrange, best_transpose, coverage, suggest_retuning
 from duet.audio.notes import NoteEvent
 from duet.audio.pipeline import Transcription
-from duet.difficulty import check_pianist, pianist_difficulty
-from duet.feasibility import check_robot
 from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
+from duet.orchestrator.feasibility import check_robot
 
 BOTTLES = robot_profile()
 PIANO = keyboard_profile()
