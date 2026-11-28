@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from duet.music.score import DuetScore, Event, PartName
+from duet.music.song import Event, PartName, Song
 
 EPSILON = 1e-9
 
@@ -47,7 +47,7 @@ class TimedEvent:
         return self.end_s - self.start_s
 
 
-def timed_events(score: DuetScore, part: PartName | None = None) -> list[TimedEvent]:
+def timed_events(score: Song, part: PartName | None = None) -> list[TimedEvent]:
     """Events with absolute start and end times, sorted by start then pitch."""
     spb = seconds_per_beat(score.meta.tempo_bpm)
     result = []
@@ -80,5 +80,5 @@ def polyphony(timed: list[TimedEvent]) -> int:
     return max((len(sounding_at(timed, t.start_s)) for t in timed), default=0)
 
 
-def score_duration_s(score: DuetScore) -> float:
+def score_duration_s(score: Song) -> float:
     return max((t.end_s for t in timed_events(score)), default=0.0)

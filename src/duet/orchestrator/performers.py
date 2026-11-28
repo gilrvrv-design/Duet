@@ -15,7 +15,7 @@ from types import MappingProxyType
 
 from duet.instruments.instrument import CarriageStriker, Instrument, MidiOut, instrument
 from duet.instruments.profile import KeyboardProfile, RobotProfile
-from duet.music.score import MIN_LEVEL, DuetScore, LineUpError
+from duet.music.song import MIN_LEVEL, LineUpError, Song
 from duet.orchestrator import midi_bot
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
@@ -46,12 +46,12 @@ class Bot:
     def profile(self) -> RobotProfile:  # how the planner sees a carriage-striker bot
         return RobotProfile(self.instrument)
 
-    def problems(self, score: DuetScore) -> list[str]:
+    def problems(self, score: Song) -> list[str]:
         if self.moves:
             return check_robot(score, self.profile, part=self.part).feedback().splitlines()
         return midi_bot.problems(score, self.part, self.instrument)
 
-    def repair(self, score: DuetScore, keep_tempo: bool = False) -> RepairResult:
+    def repair(self, score: Song, keep_tempo: bool = False) -> RepairResult:
         if self.moves:
             return repair_robot(score, self.profile, part=self.part, keep_tempo=keep_tempo)
         return midi_bot.repair(score, self.part, self.instrument)
@@ -67,10 +67,10 @@ class Human:
     def profile(self) -> KeyboardProfile:  # how the light guide sees a keyboard
         return KeyboardProfile(self.instrument)
 
-    def problems(self, score: DuetScore) -> list[str]:
+    def problems(self, score: Song) -> list[str]:
         return check_pianist(score, self.profile, part=self.part, target_level=self.level)
 
-    def difficulty(self, score: DuetScore) -> int:
+    def difficulty(self, score: Song) -> int:
         return pianist_difficulty(score, part=self.part)
 
 
@@ -85,7 +85,7 @@ def in_use(*profiles: RobotProfile | KeyboardProfile) -> dict[str, Instrument]:
     return {p.id: p.instrument for p in profiles}
 
 
-def performer(score: DuetScore, part: str, instruments: Instruments = NO_OVERRIDES) -> Performer:
+def performer(score: Song, part: str, instruments: Instruments = NO_OVERRIDES) -> Performer:
     """The part's performer, on the instrument in use: ``instruments`` (say, a rig's
     a calibrated instrument) before the built-in one with the same id."""
     info = score.parts[part]
@@ -103,25 +103,23 @@ def performer(score: DuetScore, part: str, instruments: Instruments = NO_OVERRID
     return Human(part, inst, score.meta.difficulty_target)
 
 
-def performers(score: DuetScore, instruments: Instruments = NO_OVERRIDES) -> list[Performer]:
+def performers(score: Song, instruments: Instruments = NO_OVERRIDES) -> list[Performer]:
     return [performer(score, name, instruments) for name in score.parts]
 
 
-def score_problems(
-    score: DuetScore, instruments: Instruments = NO_OVERRIDES
-) -> dict[str, list[str]]:
+def score_problems(score: Song, instruments: Instruments = NO_OVERRIDES) -> dict[str, list[str]]:
     """What each part's performer cannot play; empty lists when the score is playable."""
     return {p.part: p.problems(score) for p in performers(score, instruments)}
 
 
-def human_difficulty(score: DuetScore) -> int:
+def human_difficulty(score: Song) -> int:
     """How hard the score is for the people playing it: its hardest human part."""
     humans = [p for p in performers(score) if isinstance(p, Human)]
     return max((h.difficulty(score) for h in humans), default=MIN_LEVEL)
 
 
 def repair_bots(
-    score: DuetScore, instruments: Instruments = NO_OVERRIDES, keep_tempo: bool = False
+    score: Song, instruments: Instruments = NO_OVERRIDES, keep_tempo: bool = False
 ) -> RepairResult:
     """Make every bot part playable; humans' parts are left as written."""
     changes = []

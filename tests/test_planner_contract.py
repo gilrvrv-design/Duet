@@ -12,7 +12,7 @@ import sys
 import pytest
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.score import Duo
+from duet.music.song import Duo
 from duet.orchestrator.performers import in_use, repair_bots
 from duet.orchestrator.planfile import MAX_LINES, SongError, compile_song
 from duet.rig_sim.rig import RIG_CHANNELS

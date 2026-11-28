@@ -9,7 +9,7 @@ import urllib.request
 from dataclasses import dataclass
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.orchestrator.planfile import CompiledSong, compile_song
 from duet.rig_sim.rig import RIG_CHANNELS
 from helpers import ROOT
@@ -45,7 +45,7 @@ class NativeDevice:
 
     def store_example(self, slot: int) -> CompiledSong:
         """Store examples/rain-on-the-bottles.json, compiled for the rig."""
-        score = load_score(ROOT / "examples" / "rain-on-the-bottles.json")
+        score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
         song = compile_song(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
         self.store(slot, song)
         return song

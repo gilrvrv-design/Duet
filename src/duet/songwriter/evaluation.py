@@ -19,7 +19,7 @@ from pathlib import Path
 import yaml
 
 from duet.instruments.profile import RobotProfile, robot_profile
-from duet.music.score import MAX_LEVEL, MIN_LEVEL
+from duet.music.song import MAX_LEVEL, MIN_LEVEL
 from duet.orchestrator.performers import human_difficulty
 from duet.songwriter.compose import CompositionRequest, compose
 from duet.songwriter.compose.draft import DRAFT_SCHEMA

@@ -1,7 +1,7 @@
 import mido
 import pytest
 
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.songwriter.midi_io import midi_to_score, save_midi, score_to_midi, score_to_midi_bytes
 from helpers import make_score
 
@@ -32,7 +32,7 @@ def test_export_layout():
     data = make_score(robot=[(1, 1, 1, "C5")], pianist=[(2, 1, 1, "C4")]).to_dict()
     data["sections"] = [{"name": "A", "bars": [1, 2]}]
     data["turns"] = [{"bars": [2, 2], "lead": "pianist"}]
-    midi = score_to_midi(load_score(data))
+    midi = score_to_midi(load_song(data))
     assert midi.type == 1 and len(midi.tracks) == 3
     markers = [m.text for m in midi.tracks[0] if m.type == "marker"]
     assert markers == ["section:A", "lead:pianist"]

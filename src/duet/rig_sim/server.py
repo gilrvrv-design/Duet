@@ -32,8 +32,8 @@ from duet.protocol import (
     Hello,
     Home,
     Message,
+    PlanUpload,
     Play,
-    Song,
     Stop,
     Telemetry,
     TimePing,
@@ -85,7 +85,7 @@ class SimulatedDevice:
         if isinstance(msg, Stop):  # as the firmware (protocol 5): what is queued is dropped
             self.rig.received.clear()
             return [(0.0, Ack(seq=msg.seq))]
-        if isinstance(msg, Song | Play):
+        if isinstance(msg, PlanUpload | Play):
             # Play from memory lives in the firmware; the full-loop tests cover it
             # (tests/test_firmware_loop.py). This simulator only streams live.
             return [(0.0, Ack(seq=msg.seq, status="error: not supported by the simulator"))]

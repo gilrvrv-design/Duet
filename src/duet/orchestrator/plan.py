@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from duet.music.score import DuetScore, PerformerKind
+from duet.music.song import PerformerKind, Song
 from duet.music.timing import timed_events
 from duet.orchestrator import midi_bot
 from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, performers
@@ -45,7 +45,7 @@ class Program:
 
 
 def build_messages(
-    score: DuetScore,
+    score: Song,
     *,
     instruments: Instruments = NO_OVERRIDES,
     start_steps: Mapping[str, int] | None = None,

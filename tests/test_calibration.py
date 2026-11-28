@@ -88,12 +88,12 @@ def test_profile_save_and_load(tmp_path):
 def test_cli_sweep_and_calibrate(tmp_path, capsys):
     import soundfile
 
-    from duet.music.score import load_score
+    from duet.music.song import load_song
     from duet.studio.cli import main
 
     sweep = tmp_path / "sweep.json"
     assert main(["sweep", str(sweep)]) == 0
-    assert [e.pitch for e in load_score(sweep).part_events("robot")] == BOTTLES.pitches
+    assert [e.pitch for e in load_song(sweep).part_events("robot")] == BOTTLES.pitches
 
     wav = tmp_path / "sweep.wav"
     soundfile.write(wav, bottle_sweep([0, 0, 25, 0, 0, 0, 0, 0], first_s=1.3), SR)

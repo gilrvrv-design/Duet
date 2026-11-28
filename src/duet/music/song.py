@@ -1,4 +1,4 @@
-"""The DuetScore: the one score format every input becomes (spec §4.1).
+"""The Song: the one score format every input becomes (spec §4.1).
 
 The score knows nothing about MIDI, LLMs or hardware. Pitches are stored as MIDI
 numbers and written out as names, so JSON stays readable.
@@ -23,7 +23,7 @@ from pydantic import (
 
 from duet.music.pitch import PitchError, midi_to_name, to_midi
 
-SCHEMA_ID = "duetscore/2"  # 2: named parts, each with an instrument and a performer
+SCHEMA_ID = "duet-song/3"  # 3: renamed from duetscore/2, same shape; 2: named parts
 
 PartName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")]
 PerformerKind = Literal["bot", "human"]  # who plays a part (duet.orchestrator.performers: how)
@@ -178,12 +178,15 @@ class LineUpError(ValueError):
     """The score's parts do not fit what was asked of it."""
 
 
-def _from_v1(data: object) -> object:
-    """Version 1 had exactly two parts, "robot" and "pianist", each naming an
-    ``instrument_profile``: the bot played the first, a human the second."""
+def _migrate(data: object) -> object:
+    """Older files: version 2 (duetscore/2) is this one under its old name. Version 1
+    had exactly two parts, "robot" and "pianist", each naming an ``instrument_profile``:
+    the bot played the first, a human the second."""
     if not isinstance(data, dict):
         return data
     schema = data.get("schema", data.get("schema_id"))
+    if schema == "duetscore/2":
+        return {**{k: v for k, v in data.items() if k != "schema_id"}, "schema": SCHEMA_ID}
     parts = data.get("parts", {})
     is_v1 = schema == "duetscore/1" or any(
         isinstance(p, dict) and "instrument_profile" in p for p in parts.values()
@@ -203,8 +206,8 @@ def _from_v1(data: object) -> object:
     return converted
 
 
-class DuetScore(_Model):
-    schema_id: Literal["duetscore/2"] = Field(SCHEMA_ID, alias="schema")
+class Song(_Model):
+    schema_id: Literal["duet-song/3"] = Field(SCHEMA_ID, alias="schema")
     meta: Meta = Field(default_factory=Meta)
     parts: dict[PartName, PartInfo] = Field(default_factory=_default_parts)
     events: tuple[Event, ...] = ()
@@ -217,10 +220,10 @@ class DuetScore(_Model):
     @model_validator(mode="before")
     @classmethod
     def _upgrade(cls, data: object) -> object:
-        return _from_v1(data)
+        return _migrate(data)
 
     @model_validator(mode="after")
-    def _check_consistency(self) -> DuetScore:
+    def _check_consistency(self) -> Song:
         if not self.parts:
             raise ValueError("a score needs at least one part")
         for i, event in enumerate(self.events):
@@ -270,10 +273,10 @@ class DuetScore(_Model):
         """Events of one part, sorted by position."""
         return sorted((e for e in self.events if e.part == part), key=lambda e: (e.bar, e.beat))
 
-    def with_events(self, events: list[Event] | tuple[Event, ...]) -> DuetScore:
+    def with_events(self, events: list[Event] | tuple[Event, ...]) -> Song:
         return self.revised({"events": tuple(events)})
 
-    def only(self, part: PartName) -> DuetScore:
+    def only(self, part: PartName) -> Song:
         """One part alone: the robot solo, or the pianist practising alone. Turns (who
         plays when) mean nothing for one part and are dropped, as are sections that end
         after the remaining notes do."""
@@ -285,7 +288,7 @@ class DuetScore(_Model):
         sections = tuple(s for s in self.sections if last and s.bars[1] <= last)
         return solo.revised({"sections": sections}) if sections else solo
 
-    def with_tempo(self, tempo_bpm: float) -> DuetScore:
+    def with_tempo(self, tempo_bpm: float) -> Song:
         return self.revised({"meta": self.meta.revised({"tempo_bpm": tempo_bpm})})
 
     def to_dict(self) -> dict:
@@ -295,12 +298,12 @@ class DuetScore(_Model):
         return json.dumps(self.to_dict(), indent=indent)
 
 
-def load_score(source: str | Path | dict) -> DuetScore:
-    """Load a DuetScore from a dict, a JSON string or a path to a JSON file."""
+def load_song(source: str | Path | dict) -> Song:
+    """Load a Song from a dict, a JSON string or a path to a JSON file."""
     if isinstance(source, dict):
-        return DuetScore.model_validate(source)
+        return Song.model_validate(source)
     if isinstance(source, Path) or (
         isinstance(source, str) and not source.lstrip().startswith("{")
     ):
         source = Path(source).read_text(encoding="utf-8")
-    return DuetScore.model_validate_json(source)
+    return Song.model_validate_json(source)

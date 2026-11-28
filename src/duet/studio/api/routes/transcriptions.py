@@ -11,7 +11,7 @@ from fastapi import APIRouter, File, Form, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from duet.music.score import Level
+from duet.music.song import Level
 from duet.progress import Progress
 from duet.repertoire.library import add_duet
 from duet.studio.api.context import AppContext, Ctx, read_upload

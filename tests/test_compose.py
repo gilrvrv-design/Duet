@@ -3,7 +3,7 @@ import json
 import pytest
 
 from duet.instruments.profile import robot_profile
-from duet.music.score import Duo
+from duet.music.song import Duo
 from duet.orchestrator.feasibility import check_robot
 from duet.songwriter.compose import compose
 from duet.songwriter.compose.draft import DRAFT_SCHEMA, DraftError, draft_to_score, score_to_draft

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from duet.instruments.instrument import Instrument
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import COMFORTABLE_RANGE
-from duet.music.score import DUO, DuetScore, PartInfo
+from duet.music.song import DUO, PartInfo, Song
 from duet.music.timing import bar_and_beat
 from duet.music.track import TrackNote
 from duet.orchestrator.repair import repair_robot
@@ -103,7 +103,7 @@ def build_score(
     tempo_bpm: float,
     time_signature: tuple[int, int],
     keyboard: str = DUO.human_instrument,
-) -> tuple[DuetScore, dict[str, Instrument]]:
+) -> tuple[Song, dict[str, Instrument]]:
     """One score, one part per member that plays: a bot part per robot (its track's top
     line, made playable at the written tempo), a human part per person (on
     ``keyboard``). Returns the score and the robots' instruments in use."""
@@ -120,7 +120,7 @@ def build_score(
         notes = skyline(tracks[track]) if member.is_robot else tracks[track]
         shift = assignment.transpose + octave
         events += _member_events(member, notes, shift, time_signature[0])
-    score = DuetScore.model_validate(
+    score = Song.model_validate(
         {
             "meta": {
                 "title": "Ensemble",

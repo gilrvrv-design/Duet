@@ -19,7 +19,7 @@ from duet.conductor.perform import Performance, RealClock, one_rig, perform
 from duet.errors import Problem
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import KeyInput
-from duet.music.score import DuetScore
+from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
 from duet.teacher.grading import grade
 
@@ -46,7 +46,7 @@ class StoppableClock(RealClock):
 
 
 def play_live(
-    score: DuetScore,
+    score: Song,
     url: str,
     robot: RobotProfile,
     instruments: Instruments,
@@ -170,7 +170,7 @@ class Practices:
 
     def start(
         self,
-        score: DuetScore,
+        score: Song,
         rig: str,
         robot: RobotProfile,
         instruments: Instruments,

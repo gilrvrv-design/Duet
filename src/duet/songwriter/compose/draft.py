@@ -1,8 +1,8 @@
 """The JSON contract between the composer (an LLM) and Duet.
 
-It is deliberately smaller than DuetScore and strict-schema friendly (every field
+It is deliberately smaller than Song and strict-schema friendly (every field
 required, no extra keys), so the model's output can be constrained by the API.
-Code, not the model, turns a draft into a DuetScore.
+Code, not the model, turns a draft into a Song.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import json
 
 from pydantic import ValidationError
 
-from duet.music.score import DUO, DuetScore, Duo
+from duet.music.song import DUO, Duo, Song
 
 NOTE_SCHEMA = {
     "type": "object",
@@ -68,7 +68,7 @@ def draft_to_score(
     pianist_range: tuple[str, str],
     duo: Duo = DUO,
 ):
-    """Parse the composer's JSON text into (DuetScore, explanation): the bot voice
+    """Parse the composer's JSON text into (Song, explanation): the bot voice
     becomes the duo's bot part, the human voice its human part."""
     try:
         draft = json.loads(text)
@@ -104,7 +104,7 @@ def draft_to_score(
         "events": events,
     }
     try:
-        score = DuetScore.model_validate(data)
+        score = Song.model_validate(data)
     except ValidationError as exc:
         problems = "; ".join(
             f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in exc.errors()[:10]
@@ -113,7 +113,7 @@ def draft_to_score(
     return score, str(draft["explanation"])
 
 
-def score_to_draft(score: DuetScore, explanation: str = "") -> str:
+def score_to_draft(score: Song, explanation: str = "") -> str:
     """Inverse of :func:`draft_to_score`, used to show the composer its own last draft.
     The score must be a duet: one bot part and one human part."""
     bot, human = score.part_played_by("bot"), score.part_played_by("human")

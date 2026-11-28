@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import midi_to_name
-from duet.music.score import DuetScore, Duo, Level, PerformerKind, Tempo
+from duet.music.song import Duo, Level, PerformerKind, Song, Tempo
 from duet.orchestrator.difficulty import level_problems
 from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, score_problems
 from duet.orchestrator.repair import Change
@@ -46,7 +46,7 @@ class CompositionRequest(BaseModel):
 
 @dataclass
 class CompositionResult:
-    score: DuetScore
+    score: Song
     explanation: str
     rounds: int
     feedback: list[list[str]] = field(default_factory=list)
@@ -95,7 +95,7 @@ def _request_text(request: CompositionRequest) -> str:
 
 
 def revise(
-    score: DuetScore,
+    score: Song,
     instruction: str,
     composer: Composer,
     robot: RobotProfile | None = None,
@@ -145,7 +145,7 @@ class _Conversation:
 
     def run(self, first_message: str) -> CompositionResult:
         messages: list[dict] = [{"role": "user", "content": first_message}]
-        best: tuple[DuetScore, str] | None = None
+        best: tuple[Song, str] | None = None
         history: list[list[str]] = []
         total = self.max_rounds + 1  # the first draft, then the feedback rounds
         for round_no in range(1, total + 1):
@@ -166,7 +166,7 @@ class _Conversation:
                 messages.append({"role": "user", "content": feedback_message(problems)})
         return self._last_resort(best, history)
 
-    def _check(self, text: str) -> tuple[tuple[DuetScore, str] | None, list[str]]:
+    def _check(self, text: str) -> tuple[tuple[Song, str] | None, list[str]]:
         """The draft read from the composer's answer (None if it is not one), and its
         problems: what the performers cannot play, and protected melodies."""
         try:

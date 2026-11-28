@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 
 from duet.music.pitch import name_to_midi
-from duet.music.score import DuetScore
+from duet.music.song import Song
 
 MATCH = 7  # consecutive matching intervals that make a melody recognisable
 REVIEW = 5  # shorter runs worth a person's look
@@ -66,7 +66,7 @@ class Verdict:
         ]
 
 
-def melody_line(score: DuetScore, part: str) -> list[int]:
+def melody_line(score: Song, part: str) -> list[int]:
     """The top note of each onset: what a listener hears as the tune."""
     tops: dict[tuple, int] = {}
     for e in score.part_events(part):
@@ -109,7 +109,7 @@ class CopyrightGuard:
             melodies += _parse(yaml.safe_load(Path(path).read_text(encoding="utf-8")), True)
         return cls(melodies)
 
-    def check(self, score: DuetScore) -> Verdict:
+    def check(self, score: Song) -> Verdict:
         verdict = Verdict()
         for part in score.parts:
             line = melody_line(score, part)

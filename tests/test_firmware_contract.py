@@ -10,7 +10,7 @@ import pytest
 
 from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.repair import repair_robot
 from duet.protocol import Home, MoveAt, StrikeAt
@@ -60,7 +60,7 @@ def playable(robot=(), pianist=(), tempo=100):
 @pytest.mark.parametrize(
     "score",
     [
-        load_score(ROOT / "examples" / "rain-on-the-bottles.json"),
+        load_song(ROOT / "examples" / "rain-on-the-bottles.json"),
         # Big jumps, made playable by repair (it slows the tempo).
         playable(
             robot=[(1, 1, 0.5, "C5"), (1, 2, 0.5, "D5"), (1, 3, 0.5, "C6"), (2, 1, 0.5, "C5")],

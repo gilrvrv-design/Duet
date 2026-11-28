@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile
-from duet.music.score import DuetScore
+from duet.music.song import Song
 from duet.music.timing import timed_events
 from duet.orchestrator.performers import Bot, Human, in_use, performers
 from duet.orchestrator.plan import build_messages
@@ -53,7 +53,7 @@ def song_title(title: str) -> str:
 
 
 def compile_song(
-    score: DuetScore,
+    score: Song,
     robot: RobotProfile,
     keyboard: KeyboardProfile,
     channels: Mapping[str, int],

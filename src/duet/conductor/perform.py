@@ -15,7 +15,7 @@ from typing import Protocol
 from duet.clock import hub_now_us
 from duet.conductor.follow import Follower
 from duet.listener.listening import Expected, KeyInput, listen_until
-from duet.music.score import DuetScore
+from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, performers
@@ -109,13 +109,13 @@ def home_all(devices: list[Device], timeout_s: float = 30.0) -> None:
 Routes = Mapping[str, Sequence[Device]]  # part -> the devices that play it
 
 
-def one_rig(score: DuetScore, devices: Sequence[Device]) -> dict[str, list[Device]]:
+def one_rig(score: Song, devices: Sequence[Device]) -> dict[str, list[Device]]:
     """Every part on the same devices: the usual rig, where one board drives the bot and
     lights the keys for the person."""
     return {part: list(devices) for part in score.parts}
 
 
-def _check_routes(score: DuetScore, routes: Routes, instruments: Instruments) -> None:
+def _check_routes(score: Song, routes: Routes, instruments: Instruments) -> None:
     """Every part has its devices, and no device carries two bots that move: one
     carriage cannot be in two places. (MIDI parts can share a device's MIDI out.)"""
     missing = [part for part in score.parts if part not in routes]
@@ -129,7 +129,7 @@ def _check_routes(score: DuetScore, routes: Routes, instruments: Instruments) ->
                 raise ValueError(f"parts {other!r} and {part!r} would drive the same device")
 
 
-def _moving_bots(score: DuetScore, instruments: Instruments) -> list[str]:
+def _moving_bots(score: Song, instruments: Instruments) -> list[str]:
     """The parts played by a bot with a carriage."""
     return [p.part for p in performers(score, instruments) if isinstance(p, Bot) and p.moves]
 
@@ -150,7 +150,7 @@ def _check_channels(program: Program, routes: Routes) -> None:
 
 
 def perform(
-    score: DuetScore,
+    score: Song,
     routes: Routes,
     clock: Clock,
     *,

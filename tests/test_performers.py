@@ -1,7 +1,7 @@
 import pytest
 
 from duet.instruments.instrument import Instrument, instrument
-from duet.music.score import LineUpError
+from duet.music.song import LineUpError
 from duet.orchestrator.performers import (
     Bot,
     Human,

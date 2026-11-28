@@ -21,7 +21,7 @@ from duet.music.pitch import (
     midi_to_name,
     name_to_midi,
 )
-from duet.music.score import DuetScore, Duo
+from duet.music.song import Duo, Song
 from duet.orchestrator.repair import Change, repair_robot
 from duet.songwriter.audio.analysis import estimate_key, quantize
 from duet.songwriter.audio.notes import NoteEvent
@@ -57,7 +57,7 @@ class Retuning:
 
 @dataclass
 class Arrangement:
-    score: DuetScore
+    score: Song
     transpose: int
     coverage_before: float
     coverage_after: float
@@ -175,7 +175,7 @@ def arrange(
     low, high = (name_to_midi(p) for p in pianist_range)
     events += _pianist_part(duo.human, chords, difficulty, low, high)
 
-    score = DuetScore.model_validate(
+    score = Song.model_validate(
         {
             "meta": {
                 "title": title,

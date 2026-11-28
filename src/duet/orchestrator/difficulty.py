@@ -11,7 +11,7 @@ from itertools import pairwise
 
 from duet.instruments.profile import KeyboardProfile
 from duet.music.pitch import is_black_key, midi_to_name
-from duet.music.score import MAX_LEVEL, MIN_LEVEL, DuetScore
+from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
 from duet.music.timing import EPSILON, onset_groups, polyphony, timed_events
 
 
@@ -59,7 +59,7 @@ class PartStats:
     high: int | None
 
 
-def pianist_stats(score: DuetScore, *, part: str) -> PartStats:
+def pianist_stats(score: Song, *, part: str) -> PartStats:
     """What makes a human's part hard."""
     timed = timed_events(score, part)
     if not timed:
@@ -96,14 +96,14 @@ def broken_rules(stats: PartStats, rules: LevelRules) -> list[str]:
     return problems
 
 
-def pianist_difficulty(score: DuetScore, *, part: str) -> int:
+def pianist_difficulty(score: Song, *, part: str) -> int:
     stats = pianist_stats(score, part=part)
     # A part beyond even the top level's rules (say, 11 notes at once) is top level.
     return next((r.level for r in LEVELS if not broken_rules(stats, r)), MAX_LEVEL)
 
 
 def check_pianist(
-    score: DuetScore,
+    score: Song,
     keyboard: KeyboardProfile,
     *,
     part: str,
@@ -124,7 +124,7 @@ def check_pianist(
     return problems + (level_problems(score, part=part, level=level) if level else [])
 
 
-def level_problems(score: DuetScore, *, part: str, level: int) -> list[str]:
+def level_problems(score: Song, *, part: str, level: int) -> list[str]:
     """What makes a human's ``part`` harder than ``level``."""
     broken = broken_rules(pianist_stats(score, part=part), rules_for(level))
     return [f"too hard for level {level}: {p}" for p in broken]

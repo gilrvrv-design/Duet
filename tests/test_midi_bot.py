@@ -1,7 +1,7 @@
 from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.instrument import instrument
 from duet.instruments.profile import robot_profile
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.orchestrator import midi_bot
 from duet.orchestrator.performers import Bot, performers, repair_bots, score_problems
 from duet.protocol import MIDI_OUT, NoteAt
@@ -18,7 +18,7 @@ def duet_of_bots(piano_notes, bottle_notes=()):
         {"part": "bottles", "bar": b, "beat": bt, "dur": d, "pitch": p}
         for b, bt, d, p in bottle_notes
     ]
-    return load_score(
+    return load_song(
         {
             "meta": {"tempo_bpm": 120},
             "parts": {

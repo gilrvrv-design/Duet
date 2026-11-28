@@ -1,7 +1,7 @@
 """The device API over HTTP, on the native device: what the web app asks the rig."""
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.orchestrator.planfile import compile_song
 from duet.rig_sim.rig import RIG_CHANNELS
 from duet.songwriter.midi_io import score_to_midi_bytes
@@ -80,7 +80,7 @@ def test_wifi_setup(device):
 
 
 def test_a_song_file_is_stored_through_the_api_and_plays(device):
-    score = load_score(ROOT / "examples" / "rain-on-the-bottles.json")
+    score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
     song = compile_song(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
     assert device.api("PUT", "/api/songs/7", song.song_file()) == (200, {"ok": True})
     assert device.api("GET", "/api/songs")[1]["songs"] == [
@@ -97,7 +97,7 @@ def test_a_song_file_is_stored_through_the_api_and_plays(device):
 
 
 def test_a_midi_file_is_planned_on_a_board_with_the_planner(device, basic_device):
-    rain = score_to_midi_bytes(load_score(ROOT / "examples" / "rain-on-the-bottles.json"))
+    rain = score_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
     assert device.api("PUT", "/api/songs/2/midi?title=Rain%20%E2%99%AA", rain) == (
         200,
         {"ok": True, "warnings": []},

@@ -4,7 +4,7 @@ from functools import partial
 import pytest
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.orchestrator.difficulty import pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.songwriter.compose.service import revise
@@ -12,7 +12,7 @@ from duet.songwriter.variations import vary
 from helpers import ROOT, make_score
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
-EXAMPLE = load_score(ROOT / "examples" / "rain-on-the-bottles.json")
+EXAMPLE = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
 HARD = make_score(
     robot=[(b, 1, 2, "E5") for b in range(1, 5)],
     pianist=[
@@ -78,7 +78,7 @@ class EditComposer:
 def test_other_instructions_go_to_the_composer_as_an_edit():
     data = EXAMPLE.to_dict()
     data["parts"]["pianist"]["range"] = ["A3", "C5"]
-    score = load_score(data)
+    score = load_song(data)
     new, note = vary(score, "in a minor key", edit=partial(revise, composer=EditComposer()))
     assert new.meta.key == "A minor" and note == "Moved to A minor."
     assert [e.pitch for e in new.part_events("robot")] == [
@@ -114,4 +114,4 @@ def test_cli_vary(tmp_path, capsys):
     example = str(ROOT / "examples" / "rain-on-the-bottles.json")
     assert main(["vary", example, "slower", str(out)]) == 0
     assert "tempo 84 -> 71.4 bpm" in capsys.readouterr().out
-    assert load_score(out).meta.tempo_bpm == 71.4
+    assert load_song(out).meta.tempo_bpm == 71.4

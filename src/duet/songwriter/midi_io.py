@@ -1,4 +1,4 @@
-"""DuetScore <-> MIDI (spec §5.2 FR-S6, FR-S7).
+"""Song <-> MIDI (spec §5.2 FR-S6, FR-S7).
 
 Export writes a Type 1 file: track 0 holds tempo, time signature and markers, then one
 track per part, named after it, on its own channel, with its instrument's General MIDI
@@ -21,7 +21,7 @@ from pathlib import Path
 import mido
 
 from duet.instruments.instrument import instrument
-from duet.music.score import COMMON_TIME, DUO, DuetScore, Duo, Event, PartName, clamp_tempo
+from duet.music.song import COMMON_TIME, DUO, Duo, Event, PartName, Song, clamp_tempo
 from duet.music.timing import bar_and_beat, beat_index
 from duet.music.track import TrackNote
 
@@ -55,7 +55,7 @@ def _track_from_abs(messages: list[tuple[int, int, mido.Message | mido.MetaMessa
     return track
 
 
-def score_to_midi(score: DuetScore) -> mido.MidiFile:
+def score_to_midi(score: Song) -> mido.MidiFile:
     beats, unit = score.meta.time_signature
     tpb = _ticks_per_beat(unit)
     midi = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_QUARTER)
@@ -90,13 +90,13 @@ def score_to_midi(score: DuetScore) -> mido.MidiFile:
     return midi
 
 
-def score_to_midi_bytes(score: DuetScore) -> bytes:
+def score_to_midi_bytes(score: Song) -> bytes:
     buffer = io.BytesIO()
     score_to_midi(score).save(file=buffer)
     return buffer.getvalue()
 
 
-def save_midi(score: DuetScore, path: str | Path) -> None:
+def save_midi(score: Song, path: str | Path) -> None:
     score_to_midi(score).save(str(path))
 
 
@@ -127,7 +127,7 @@ def _bpm(tempo_us: int, unit: int) -> float:
 
 
 def _read_notes(midi: mido.MidiFile, warnings: list[str] | None = None):
-    """All notes plus the first tempo and time signature in the file. What a DuetScore
+    """All notes plus the first tempo and time signature in the file. What a Song
     cannot hold (later tempo or metre changes, notes never released) is reported in
     ``warnings``."""
     warnings = [] if warnings is None else warnings
@@ -200,7 +200,7 @@ def midi_to_score(
     title: str | None = None,
     quantize_beats: float | None = None,
     duo: Duo = DUO,
-) -> DuetScore:
+) -> Song:
     return read_midi(source, title, quantize_beats, duo)[0]
 
 
@@ -209,7 +209,7 @@ def read_midi(
     title: str | None = None,
     quantize_beats: float | None = None,
     duo: Duo = DUO,
-) -> tuple[DuetScore, list[str]]:
+) -> tuple[Song, list[str]]:
     """The score, and what the import had to ignore or change to make it."""
     warnings: list[str] = []
     midi = _open(source)
@@ -246,7 +246,7 @@ def read_midi(
     meta = {"tempo_bpm": allowed, "time_signature": (beats, unit)}
     if title:
         meta["title"] = title
-    score = DuetScore.model_validate(
+    score = Song.model_validate(
         {"meta": meta, "parts": duo.parts(), "events": [e.model_dump() for e in events]}
     )
     return score, warnings

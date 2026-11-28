@@ -73,8 +73,8 @@ def test_duty_cycle_limit():
     data = score.to_dict()
     for event in data["events"]:
         event["vel"] = 127
-    from duet.music.score import load_score
+    from duet.music.song import load_song
 
-    report = check_robot(load_score(data), BOTTLES, part="robot")
+    report = check_robot(load_song(data), BOTTLES, part="robot")
     assert Code.DUTY_CYCLE in report.codes()
     assert all(c == Code.DUTY_CYCLE for c in report.codes())

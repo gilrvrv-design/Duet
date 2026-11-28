@@ -170,10 +170,10 @@ def test_unknown_job(client):
 
 def take_for(score_dict, results_ok=True, user=None):
     """Play every pianist note on time (or a wrong key each time)."""
-    from duet.music.score import load_score
+    from duet.music.song import load_song
     from duet.music.timing import timed_events
 
-    score = load_score(score_dict)
+    score = load_song(score_dict)
     played = [
         {
             "t_ms": t.start_s * 1000 + 500,

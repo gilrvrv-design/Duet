@@ -10,7 +10,7 @@ from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismat
 from duet.conductor.live import StoppableClock, Stopped, play_live
 from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.protocol import (
     Ack,
@@ -119,7 +119,7 @@ def test_clock_sync_over_a_real_socket(sim_device):
 def test_performance_over_the_socket_lands_on_time(sim_device):
     sim, url = sim_device
     robot, piano = robot_profile(), keyboard_profile()
-    score = load_score(ROOT / "examples" / "rain-on-the-bottles.json")
+    score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
     with DeviceGateway(url) as gateway:
         # Real Hub timestamps, but no waiting: the device queues commands (FR-D4).
         perf = perform(
@@ -176,7 +176,7 @@ def test_conductor_waits_for_slow_homing(sim_device):
     from duet.conductor.perform import RealClock
 
     sim, url = sim_device
-    score = load_score(ROOT / "tests" / "data" / "two-notes.json")
+    score = load_song(ROOT / "tests" / "data" / "two-notes.json")
     with DeviceGateway(url) as gateway:
         sent_home = hub_now_us()
         perf = perform(
@@ -201,7 +201,7 @@ def test_messages_over_the_size_limit_are_refused():
 def test_two_performances_with_the_same_plan_seqs_are_acked_apart(sim_device):
     """Plans number from 1 every time; the gateway's wire seqs keep acks apart."""
     sim, url = sim_device
-    score = load_score(ROOT / "tests" / "data" / "two-notes.json")
+    score = load_song(ROOT / "tests" / "data" / "two-notes.json")
     with DeviceGateway(url, profile=robot_profile()) as gateway:
         for _ in range(2):
             perform(
@@ -269,7 +269,7 @@ def test_the_simulated_device_reports_the_firmware_limits():
 def test_a_serial_line_link_plays_like_the_websocket(sim_device):
     """tcp:// is a serial port as lines (QEMU, ser2net); boot noise goes to the console."""
     sim, url = sim_device
-    score = load_score(ROOT / "examples" / "rain-on-the-bottles.json")
+    score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
     with DeviceGateway(url, profile=robot_profile()) as gateway:
         assert gateway.hello.device_id == "sim-1"
         assert abs(gateway.sync.offset_us - sim.clock_offset_us) < 2000
@@ -313,7 +313,7 @@ def test_the_simulator_answers_greet_and_stop_as_the_firmware_does(sim_device):
 def test_a_practice_stops_on_the_simulator_too(sim_device):
     _, url = sim_device
     clock = StoppableClock()
-    rain = load_score(ROOT / "examples" / "rain-on-the-bottles.json")
+    rain = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
     with pytest.raises(Stopped):  # stopped, not failed: the simulator takes the stop
         play_live(
             rain, url, robot_profile(), in_use(robot_profile(), keyboard_profile()),

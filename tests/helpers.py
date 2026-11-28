@@ -3,18 +3,18 @@ import socket
 import time
 from pathlib import Path
 
-from duet.music.score import DuetScore
+from duet.music.song import Song
 from duet.songwriter.compose import CompositionRequest
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def make_score(robot=(), pianist=(), tempo=120.0, time_signature=(4, 4), **meta) -> DuetScore:
+def make_score(robot=(), pianist=(), tempo=120.0, time_signature=(4, 4), **meta) -> Song:
     """Build a score from (bar, beat, dur, pitch) tuples for each part."""
     events = [
         {"part": "robot", "bar": b, "beat": bt, "dur": d, "pitch": p} for b, bt, d, p in robot
     ] + [{"part": "pianist", "bar": b, "beat": bt, "dur": d, "pitch": p} for b, bt, d, p in pianist]
-    return DuetScore.model_validate(
+    return Song.model_validate(
         {"meta": {"tempo_bpm": tempo, "time_signature": time_signature, **meta}, "events": events}
     )
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from duet.music.score import DuetScore
+from duet.music.song import Song
 from duet.repertoire.library import add_duet
 from duet.repertoire.storage import NotFound, Record, Store
 from duet.teacher.grading import Report
@@ -25,9 +25,7 @@ def skill_model(store: Store, user: str) -> SkillModel:
         return SkillModel()
 
 
-def learn(
-    store: Store, user: str, score: DuetScore, report: Report
-) -> tuple[SkillModel, list[str]]:
+def learn(store: Store, user: str, score: Song, report: Report) -> tuple[SkillModel, list[str]]:
     """Update a user's skills from one graded performance; returns (model, newly mastered)."""
     newly: list[str] = []
 

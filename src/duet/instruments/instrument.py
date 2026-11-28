@@ -18,7 +18,7 @@ import yaml
 from pydantic import Field, model_validator
 
 from duet.music.pitch import cents_between, midi_to_hz, midi_to_name
-from duet.music.score import FrozenModel, Pitch
+from duet.music.song import FrozenModel, Pitch
 
 SCHEMA = "duet-instrument/1"
 

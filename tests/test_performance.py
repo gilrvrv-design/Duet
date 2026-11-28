@@ -2,7 +2,7 @@ import pytest
 
 from duet.conductor.perform import State, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.plan import build_messages
 from duet.protocol import Home, MoveAt, StrikeAt, message_time_us
@@ -29,7 +29,7 @@ def test_messages_are_sorted_numbered_and_serialisable():
 
 
 def test_simulated_performance_plays_every_note_on_time():
-    score = load_score(EXAMPLE)
+    score = load_song(EXAMPLE)
     rig = SimulatedRig(BOTTLES)
     perf = perform(score, one_rig(score, [rig]), VirtualClock(), instruments=in_use(BOTTLES, PIANO))
     rig.run()

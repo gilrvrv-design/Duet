@@ -41,8 +41,8 @@ from duet.protocol import (
     Hello,
     Home,
     Message,
+    PlanUpload,
     Play,
-    Song,
     Stop,
     Telemetry,
     TimePing,
@@ -318,7 +318,7 @@ class DeviceGateway:
         with self._state:
             self._check()
             self._unacked[wire] = wire
-        header = Song(slot=slot, lines=len(song.commands), title=song.title, seq=wire)
+        header = PlanUpload(slot=slot, lines=len(song.commands), title=song.title, seq=wire)
         lines = [header.to_json()] + [m.to_json() for m in song.commands]
         self._call(self._send_lines(lines))
         self.wait_acked()

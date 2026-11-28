@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.score import MAX_LEVEL, MIN_LEVEL, DuetScore
+from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
 from duet.orchestrator.performers import in_use, performers, repair_bots
 from duet.orchestrator.planfile import SongError, compile_song
 from duet.repertoire import library
@@ -61,7 +61,7 @@ def search_duets(
 @router.post("/v1/duets", status_code=201)
 def create_duet(ctx: Ctx, score: dict):
     try:
-        parsed = DuetScore.model_validate(score)
+        parsed = Song.model_validate(score)
     except ValidationError as exc:
         raise Problem("SCORE_INVALID", str(exc)) from exc
     performers(parsed)  # every part has an instrument that its performer can play

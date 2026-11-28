@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from duet.instruments.instrument import Instrument, MidiOut
 from duet.music.pitch import fold_into, midi_to_name
-from duet.music.score import DuetScore, Event
+from duet.music.song import Event, Song
 from duet.music.timing import sounding_at, timed_events
 from duet.orchestrator.repair import Change, RepairResult
 from duet.protocol import NoteAt
@@ -22,7 +22,7 @@ def _mechanism(inst: Instrument) -> MidiOut:
     return inst.bot
 
 
-def problems(score: DuetScore, part: str, inst: Instrument) -> list[str]:
+def problems(score: Song, part: str, inst: Instrument) -> list[str]:
     mech = _mechanism(inst)
     low, high = inst.pitches[0], inst.pitches[-1]
     found = [
@@ -43,7 +43,7 @@ def problems(score: DuetScore, part: str, inst: Instrument) -> list[str]:
     return found
 
 
-def repair(score: DuetScore, part: str, inst: Instrument) -> RepairResult:
+def repair(score: Song, part: str, inst: Instrument) -> RepairResult:
     """Every note into range (nearest octave), then at most ``polyphony`` at once (the
     highest notes stay)."""
     mech = _mechanism(inst)
@@ -78,7 +78,7 @@ def repair(score: DuetScore, part: str, inst: Instrument) -> RepairResult:
     return RepairResult(score, changes)
 
 
-def messages(score: DuetScore, part: str, inst: Instrument, us) -> list[NoteAt]:
+def messages(score: Song, part: str, inst: Instrument, us) -> list[NoteAt]:
     """A note on at each note's start and a note off at its end (``us``: seconds from bar
     1 to clock microseconds). Offs come before ons at the same moment, so a repeated
     note is re-struck."""

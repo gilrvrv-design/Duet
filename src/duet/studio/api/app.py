@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from duet import __version__
 from duet.conductor.live import KeyInputs, Practices, machine_inputs
-from duet.music.score import LineUpError
+from duet.music.song import LineUpError
 from duet.repertoire.library import seed_featured
 from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.compose.service import Composer

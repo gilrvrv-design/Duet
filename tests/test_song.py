@@ -1,8 +1,10 @@
+import json
+
 import pytest
 from pydantic import ValidationError
 
-from duet.music.score import DuetScore, LineUpError, Section, load_score
-from helpers import make_score
+from duet.music.song import LineUpError, Section, Song, load_song
+from helpers import ROOT, make_score
 
 EXAMPLE = {
     "schema": "duetscore/1",
@@ -33,7 +35,7 @@ EXAMPLE = {
 
 
 def test_example_loads_and_normalises_pitches():
-    score = load_score(EXAMPLE)
+    score = load_song(EXAMPLE)
     assert score.meta.beats_per_bar == 3
     assert [e.pitch for e in score.events] == [76, 60, 79]
     assert score.parts["pianist"].range == (60, 72)
@@ -41,21 +43,21 @@ def test_example_loads_and_normalises_pitches():
 
 
 def test_json_round_trip_writes_pitch_names():
-    score = load_score(EXAMPLE)
+    score = load_song(EXAMPLE)
     text = score.to_json()
     assert '"E5"' in text and '"G5"' in text
-    assert load_score(text) == score
+    assert load_song(text) == score
 
 
 def test_load_from_file(tmp_path):
     path = tmp_path / "s.json"
-    path.write_text(load_score(EXAMPLE).to_json())
-    assert load_score(path).meta.title == "Rain on the Bottles"
-    assert load_score(str(path)).meta.title == "Rain on the Bottles"
+    path.write_text(load_song(EXAMPLE).to_json())
+    assert load_song(path).meta.title == "Rain on the Bottles"
+    assert load_song(str(path)).meta.title == "Rain on the Bottles"
 
 
 def test_defaults_fill_parts():
-    score = DuetScore()
+    score = Song()
     assert set(score.parts) == {"robot", "pianist"}
     assert score.bar_count == 0
 
@@ -78,7 +80,7 @@ def test_defaults_fill_parts():
 )
 def test_invalid_scores_rejected(change, message):
     with pytest.raises(ValidationError, match=message):
-        load_score({**EXAMPLE, **change})
+        load_song({**EXAMPLE, **change})
 
 
 def test_part_events_sorted_and_helpers():
@@ -118,15 +120,15 @@ def test_one_part_alone():
 
 
 def test_version_1_scores_are_read_as_version_2():
-    score = load_score(EXAMPLE)  # a version-1 score: robot and pianist, instrument_profile
-    assert score.schema_id == "duetscore/2"
+    score = load_song(EXAMPLE)  # a version-1 score: robot and pianist, instrument_profile
+    assert score.schema_id == "duet-song/3"
     assert score.parts["robot"].instrument == "bottles-v1"
     assert score.parts["robot"].performer == "bot"
     assert score.parts["pianist"].performer == "human"
     assert score.parts["pianist"].range == (60, 72)
     saved = score.to_dict()
-    assert saved["schema"] == "duetscore/2" and "instrument_profile" not in str(saved)
-    assert load_score(saved) == score
+    assert saved["schema"] == "duet-song/3" and "instrument_profile" not in str(saved)
+    assert load_song(saved) == score
 
 
 def test_parts_by_performer():
@@ -136,7 +138,7 @@ def test_parts_by_performer():
 
 
 def test_any_line_up_with_named_parts():
-    trio = load_score(
+    trio = load_song(
         {
             "parts": {
                 "bells": {"instrument": "glock-v1", "performer": "bot"},
@@ -164,7 +166,7 @@ def test_any_line_up_with_named_parts():
 )
 def test_bad_line_ups_are_refused(parts, message):
     with pytest.raises(ValidationError, match=message):
-        load_score({"schema": "duetscore/2", "parts": parts})
+        load_song({"schema": "duetscore/2", "parts": parts})
 
 
 def test_a_repeat_is_refused_not_ignored():
@@ -172,3 +174,11 @@ def test_a_repeat_is_refused_not_ignored():
     assert Section(name="A", bars=(1, 4)).repeat == 1
     with pytest.raises(ValidationError):
         Section(name="A", bars=(1, 4), repeat=2)
+
+
+def test_version_2_files_load_under_the_new_name():
+    data = json.loads((ROOT / "examples" / "rain-on-the-bottles.json").read_text())
+    data["schema"] = "duetscore/2"
+    song = load_song(data)
+    assert song.schema_id == "duet-song/3"
+    assert song.to_dict()["schema"] == "duet-song/3"

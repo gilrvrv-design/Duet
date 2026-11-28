@@ -11,7 +11,7 @@ import subprocess
 import mido
 import pytest
 
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.songwriter.midi_io import read_midi, score_to_midi_bytes
 from helpers import ROOT
 
@@ -115,7 +115,7 @@ def random_file(seed: int) -> bytes:
     return midi(*tracks, ticks_per_beat=rng.choice([1, 7, 96, 100, 192, 384, 480, 960, 1000]))
 
 
-EXAMPLE = score_to_midi_bytes(load_score(ROOT / "examples" / "rain-on-the-bottles.json"))
+EXAMPLE = score_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
 
 CASES = {
     "example": EXAMPLE,

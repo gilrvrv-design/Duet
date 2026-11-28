@@ -29,7 +29,7 @@ from duet.clock import hub_now_us
 from duet.conductor.link.gateway import GREET_RETRY_S, DeviceFault, DeviceGateway
 from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.planfile import CompiledSong, compile_song
 from duet.orchestrator.plans import HOME_STEPS
@@ -136,7 +136,7 @@ def strikes(gateway: DeviceGateway) -> list[tuple[int, int]]:
 
 def test_the_firmware_plays_a_score_on_time(device_url):
     robot = robot_profile()
-    score = load_score(ROOT / "examples" / "rain-on-the-bottles.json")
+    score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
     gateway = connect(device_url)
     try:
         assert gateway.hello.device_id == "duet-rig-1"  # the firmware's own hello
@@ -273,7 +273,7 @@ def check_song_timing(heard: list[tuple[int, int]], song) -> None:
 
 
 def example_song():
-    score = load_score(ROOT / "examples" / "rain-on-the-bottles.json")
+    score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
     return compile_song(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
 
 
@@ -350,7 +350,7 @@ MIDI = re.compile(r"^# midi t_us=(-?\d+) bytes=(\d+),(\d+),(\d+)")
 
 def test_the_firmware_plays_a_digital_piano_over_midi(device_url):
     """A bot on the piano: the device sends note on and off (default velocity 80)."""
-    score = load_score(
+    score = load_song(
         {
             "meta": {"tempo_bpm": 120},
             "parts": {"piano": {"instrument": "piano-88", "performer": "bot"}},
@@ -403,7 +403,7 @@ def test_the_rig_waits_for_the_pianist(device_url):
 
     keys = SimulatedPianist(reaction_s=0.4)
     perf = play_live(
-        load_score(SHORT), device_url, robot_profile(), in_use(robot_profile(), keyboard_profile()),
+        load_song(SHORT), device_url, robot_profile(), in_use(robot_profile(), keyboard_profile()),
         mode="wait", keys=keys, clock=StoppableClock(),
     )  # fmt: skip
     assert perf.waited_us > 0  # it waited for each of the pianist's two notes
@@ -426,7 +426,7 @@ def test_a_live_performance_stops_and_the_rig_goes_quiet():
                 playing.set()
 
     threading.Thread(target=listen, daemon=True).start()
-    long = load_score(
+    long = load_song(
         {
             "meta": {"tempo_bpm": 60},
             "events": [

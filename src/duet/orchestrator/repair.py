@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import fold_into, midi_to_name
-from duet.music.score import DuetScore, Event
+from duet.music.song import Event, Song
 from duet.music.timing import EPSILON, bar_and_beat, beat_index, seconds_per_beat
 from duet.orchestrator.feasibility import (
     Code,
@@ -45,7 +45,7 @@ class Change:
 
 @dataclass
 class RepairResult:
-    score: DuetScore
+    score: Song
     changes: list[Change] = field(default_factory=list)
 
     def count(self, kind: str) -> int:
@@ -56,7 +56,7 @@ class RepairResult:
 
 
 def repair_robot(
-    score: DuetScore,
+    score: Song,
     profile: RobotProfile,
     *,
     part: str,
@@ -88,7 +88,7 @@ def repair_robot(
     return result
 
 
-def _repair_once(score: DuetScore, profile: RobotProfile, part: str) -> RepairResult:
+def _repair_once(score: Song, profile: RobotProfile, part: str) -> RepairResult:
     changes: list[Change] = []
     events = list(score.events)
     events = _fold(events, profile, part, changes)
@@ -119,9 +119,7 @@ def _fold(
     return out
 
 
-def _fix_timing(
-    score: DuetScore, profile: RobotProfile, part: str, changes: list[Change]
-) -> DuetScore:
+def _fix_timing(score: Song, profile: RobotProfile, part: str, changes: list[Change]) -> Song:
     spb = seconds_per_beat(score.meta.tempo_bpm)
     per_bar = score.meta.beats_per_bar
     matrix = reachability(profile)
@@ -167,9 +165,7 @@ def _fix_timing(
     return score.with_events([e for i, e in enumerate(events) if i not in dropped])
 
 
-def _fix_duty(
-    score: DuetScore, profile: RobotProfile, part: str, changes: list[Change]
-) -> DuetScore:
+def _fix_duty(score: Song, profile: RobotProfile, part: str, changes: list[Change]) -> Song:
     report = check_robot(score, profile, part=part)
     drop = {v.event_index for v in report.violations if v.code == Code.DUTY_CYCLE}
     for i in sorted(drop):
@@ -180,7 +176,7 @@ def _fix_duty(
     return score.with_events([e for i, e in enumerate(score.events) if i not in drop])
 
 
-def _slower_tempo(score: DuetScore, profile: RobotProfile, part: str) -> float | None:
+def _slower_tempo(score: Song, profile: RobotProfile, part: str) -> float | None:
     """Tempo at which every robot gap is wide enough, rounded down to a whole bpm."""
     strikes, _ = robot_strikes(score, profile, part=part)
     factor = max(

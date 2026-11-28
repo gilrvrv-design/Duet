@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import PlayedNote
-from duet.music.score import COMMON_TIME, DuetScore, Duo
+from duet.music.song import COMMON_TIME, Duo, Song
 from duet.orchestrator.repair import repair_robot
 
 GRID_BEATS = 0.5
@@ -124,7 +124,7 @@ def reply_score(
     tempo_bpm: float,
     robot: RobotProfile,
     beats_per_bar: int = COMMON_TIME[0],
-) -> DuetScore:
+) -> Song:
     """A bot-only score for the answer, made playable by repair."""
     duo = Duo(bot_instrument=robot.id)
     events = [
@@ -138,7 +138,7 @@ def reply_score(
         }
         for n in notes
     ]
-    score = DuetScore.model_validate(
+    score = Song.model_validate(
         {
             "meta": {
                 "title": "Answer",

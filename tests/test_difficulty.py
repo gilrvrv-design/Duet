@@ -1,7 +1,7 @@
 import pytest
 
 from duet.instruments.profile import keyboard_profile
-from duet.music.score import load_score
+from duet.music.song import load_song
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty, pianist_stats
 from helpers import make_score
 
@@ -40,7 +40,7 @@ def test_check_pianist_range_and_level():
     data = make_score(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "C6"), (1, 3, 1, "C9")]).to_dict()
     data["parts"]["pianist"]["range"] = ["C4", "C5"]
     data["meta"]["difficulty_target"] = 1
-    problems = check_pianist(load_score(data), PIANO, part="pianist")
+    problems = check_pianist(load_song(data), PIANO, part="pianist")
     assert "bar 1 beat 2: C6 is outside C4-C5" in problems
     assert "bar 1 beat 3: C9 is not on the keyboard" in problems
     assert any(p.startswith("too hard for level 1: a jump of") for p in problems)

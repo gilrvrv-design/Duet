@@ -12,7 +12,7 @@ from duet.conductor.perform import Clock, Device, home_all, one_rig, perform, se
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.listening import KeyInput, PlayedNote, listen_until
-from duet.music.score import COMMON_TIME
+from duet.music.song import COMMON_TIME
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.plans import HOME_STEPS, led_count
 from duet.protocol import LedFrameAt, MoveAt

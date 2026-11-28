@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from duet.listener.listening import PlayedNote
-from duet.music.score import DuetScore, Level
+from duet.music.song import Level, Song
 from duet.repertoire.storage import Store
 from duet.songwriter.compose import CompositionRequest
 from duet.studio.api.context import Ctx, UserId
@@ -49,7 +49,7 @@ class LessonOptions(BaseModel):
     user: str | None = Field(None, pattern=USER_PATTERN)
 
 
-def graded(score: DuetScore, take: Take) -> tuple[Report, dict]:
+def graded(score: Song, take: Take) -> tuple[Report, dict]:
     played = [PlayedNote(round(p.t_ms * 1000), p.pitch, p.velocity) for p in take.played]
     report = grade_take(score, played, score.part_played_by("human"))
     return report, {
@@ -60,7 +60,7 @@ def graded(score: DuetScore, take: Take) -> tuple[Report, dict]:
     }
 
 
-def learned(store: Store, user: str | None, score: DuetScore, report: Report) -> dict:
+def learned(store: Store, user: str | None, score: Song, report: Report) -> dict:
     if user is None:
         return {}
     model, newly = learning.learn(store, user, score, report)

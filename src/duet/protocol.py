@@ -156,9 +156,9 @@ class Telemetry(Message):
 
 
 @dataclass(frozen=True)
-class Song(Message):
-    """Store a song on the device: the next ``lines`` timed commands, with t_us counted
-    from the song's start, go into ``slot`` (0-7). Acked once, after the last line."""
+class PlanUpload(Message):
+    """Store a plan in the device's setlist: the next ``lines`` timed commands, with t_us
+    counted from the plan's start, go into ``slot`` (0-7). Acked once, after the last line."""
 
     type: ClassVar[str] = "song"
     slot: int = 0

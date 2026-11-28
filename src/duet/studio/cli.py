@@ -25,7 +25,7 @@ from duet.instruments.profile import (
 )
 from duet.listener.listening import MidiKeys, SimulatedPianist
 from duet.music.pitch import PitchError
-from duet.music.score import DUO, DuetScore, Duo, LineUpError, load_score
+from duet.music.song import DUO, Duo, LineUpError, Song, load_song
 from duet.orchestrator.performers import (
     Bot,
     human_difficulty,
@@ -54,16 +54,16 @@ def _robot(args) -> RobotProfile:
     return robot_profile(args.robot)
 
 
-def read_score(path: str) -> DuetScore:
+def read_score(path: str) -> Song:
     if Path(path).suffix.lower() in (".mid", ".midi"):
         score, warnings = read_midi(path, title=Path(path).stem)
         for warning in warnings:  # what the import had to ignore or change
             print(f"warning: {warning}", file=sys.stderr)
         return score
-    return load_score(Path(path))
+    return load_song(Path(path))
 
 
-def write_score(score: DuetScore, path: str) -> None:
+def write_score(score: Song, path: str) -> None:
     if Path(path).suffix.lower() in (".mid", ".midi"):
         save_midi(score, path)
     else:
@@ -92,7 +92,7 @@ def cmd_check(args) -> int:
     return 1 if any(problems[part] for part in score.parts_played_by("bot")) else 0
 
 
-def _source(args, robot: RobotProfile) -> DuetScore:
+def _source(args, robot: RobotProfile) -> Song:
     """The score a command plays: read, cut to ``--only`` if given, and its bot parts made
     playable (saying so when something changed)."""
     score = read_score(args.score)
@@ -451,7 +451,7 @@ def cmd_sweep(args) -> int:
         }
         for t, i in plan_sweep(robot, interval_s=beat)
     ]
-    score = DuetScore.model_validate(
+    score = Song.model_validate(
         {
             "meta": {"title": "Calibration sweep", "tempo_bpm": 60},
             "parts": duo.parts(),
@@ -580,7 +580,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("out")
     p.set_defaults(func=cmd_repair)
 
-    p = sub.add_parser("convert", help="convert between DuetScore JSON and MIDI")
+    p = sub.add_parser("convert", help="convert between Song JSON and MIDI")
     p.add_argument("score")
     p.add_argument("out")
     p.set_defaults(func=cmd_convert)

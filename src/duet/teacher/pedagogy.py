@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import is_black_key
-from duet.music.score import DuetScore
+from duet.music.song import Song
 from duet.music.timing import EPSILON, onset_groups, timed_events
 from duet.teacher.grading import Report
 
@@ -43,7 +43,7 @@ FEATURE_WORDS = {
 }
 
 
-def note_features(score: DuetScore, part: str) -> list[set[str]]:
+def note_features(score: Song, part: str) -> list[set[str]]:
     """The features each note of a human's part exercises, in time order (matches
     grading order)."""
     timed = timed_events(score, part)
@@ -95,7 +95,7 @@ class SkillModel(BaseModel):
     skills: dict[str, Skill] = Field(default_factory=dict)
     performances: int = 0
 
-    def update(self, score: DuetScore, report: Report) -> list[str]:
+    def update(self, score: Song, report: Report) -> list[str]:
         """Learn from one graded performance of a part (``report.part``); returns features
         newly mastered."""
         if report.part is None:
@@ -157,7 +157,7 @@ class Step:
     title: str
     difficulty: int
     tempo_factor: float
-    score: DuetScore
+    score: Song
 
 
 @dataclass

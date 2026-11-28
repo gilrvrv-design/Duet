@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import COMFORTABLE_RANGE, best_transpose, is_black_key
-from duet.music.score import DuetScore, Event, clamp_tempo
+from duet.music.song import Event, Song, clamp_tempo
 from duet.orchestrator.difficulty import clamp_level, pianist_stats, rules_for
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import Bot, human_difficulty, in_use, performer, performers
@@ -34,7 +34,7 @@ def is_built_in(instruction: str) -> bool:
     return instruction.strip().lower() in BUILT_IN
 
 
-def change_tempo(score: DuetScore, factor: float, bots: list[Bot]) -> DuetScore:
+def change_tempo(score: Song, factor: float, bots: list[Bot]) -> Song:
     """Scale the tempo; when speeding up, never beyond what every moving bot can play."""
     if factor > 1:
         for bot in (b for b in bots if b.moves):
@@ -45,7 +45,7 @@ def change_tempo(score: DuetScore, factor: float, bots: list[Bot]) -> DuetScore:
     return score.with_tempo(clamp_tempo(tempo))
 
 
-def simplify_part(score: DuetScore, part: str, target_level: int) -> DuetScore:
+def simplify_part(score: Song, part: str, target_level: int) -> Song:
     """Make a human's ``part`` fit ``target_level`` using that level's own rules: chords
     shrink to their top notes, offbeats move to the beat, black keys become the white key
     below, jumps shrink (nearest octave, then the nearest allowed key in the same
@@ -137,7 +137,7 @@ def _shrink_jumps(events, max_jump: int, low: int, high: int, black_ok: bool) ->
     return out
 
 
-def swap_parts(score: DuetScore, bot: Bot, keyboard: KeyboardProfile) -> DuetScore:
+def swap_parts(score: Song, bot: Bot, keyboard: KeyboardProfile) -> Song:
     """In a duet, the bot takes the human's notes and the human takes the bot's, each
     moved to where its instrument can play them."""
     human = score.part_played_by("human")
@@ -154,12 +154,12 @@ def swap_parts(score: DuetScore, bot: Bot, keyboard: KeyboardProfile) -> DuetSco
 
 
 def vary(
-    score: DuetScore,
+    score: Song,
     instruction: str,
     edit: Edit | None = None,
     robot: RobotProfile | None = None,
     keyboard: KeyboardProfile | None = None,
-) -> tuple[DuetScore, str]:
+) -> tuple[Song, str]:
     """Apply a variation. Returns (new score, what was done).
 
     ``edit`` handles what is not built in, usually ``revise`` bound to a composer and a

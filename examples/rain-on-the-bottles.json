@@ -1,5 +1,5 @@
 {
-  "schema": "duetscore/2",
+  "schema": "duet-song/3",
   "meta": {"title": "Rain on the Bottles", "key": "C major", "time_signature": [3, 4], "tempo_bpm": 84, "difficulty_target": 1},
   "parts": {
     "robot": {"instrument": "bottles-v1", "performer": "bot", "role": "melody"},

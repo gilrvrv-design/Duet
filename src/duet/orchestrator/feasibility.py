@@ -13,7 +13,7 @@ from enum import StrEnum
 from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
-from duet.music.score import DuetScore
+from duet.music.song import Song
 from duet.music.timing import EPSILON, beat_index, seconds_per_beat
 
 MARGIN_S = 0.010  # spare time on top of the carriage's travel time
@@ -70,7 +70,7 @@ class _Strike:
     vel: int
 
 
-def robot_strikes(score: DuetScore, profile: RobotProfile, *, part: str):
+def robot_strikes(score: Song, profile: RobotProfile, *, part: str):
     """Map a bot part's events to its notes. Returns (strikes sorted by time, unmapped
     event indices)."""
     spb = seconds_per_beat(score.meta.tempo_bpm)
@@ -123,7 +123,7 @@ def strike_gaps(strikes: list[_Strike], profile: RobotProfile) -> list[StrikeGap
     ]
 
 
-def max_speed_up(score: DuetScore, robot: RobotProfile, *, part: str) -> float:
+def max_speed_up(score: Song, robot: RobotProfile, *, part: str) -> float:
     """How much faster than written a bot part can go and still be playable
     (1.0 to ``MAX_SPEED_UP``)."""
     strikes, _ = robot_strikes(score, robot, part=part)
@@ -135,7 +135,7 @@ def max_speed_up(score: DuetScore, robot: RobotProfile, *, part: str) -> float:
 
 
 def check_robot(
-    score: DuetScore,
+    score: Song,
     profile: RobotProfile,
     *,
     part: str,
@@ -150,7 +150,7 @@ def check_robot(
     return Report(sorted(violations, key=lambda v: (v.bar, v.beat, v.code)))
 
 
-def _unmapped(score: DuetScore, profile: RobotProfile, unmapped: list[int]) -> list[Violation]:
+def _unmapped(score: Song, profile: RobotProfile, unmapped: list[int]) -> list[Violation]:
     """Notes the instrument does not have."""
     available = ", ".join(midi_to_name(p) for p in profile.pitches)
     return [

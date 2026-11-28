@@ -1,5 +1,5 @@
 {
-  "schema": "duetscore/2",
+  "schema": "duet-song/3",
   "meta": {
     "title": "Two notes",
     "key": "C major",

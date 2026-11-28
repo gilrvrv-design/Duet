@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import is_black_key
-from duet.music.score import DuetScore
+from duet.music.song import Song
 from duet.music.timing import seconds_per_beat, timed_events
 from duet.orchestrator.feasibility import check_robot, robot_strikes
 
@@ -45,7 +45,7 @@ class RobotPlan:
 
 
 def robot_plan(
-    score: DuetScore, profile: RobotProfile, start_steps: int = HOME_STEPS, *, part: str
+    score: Song, profile: RobotProfile, start_steps: int = HOME_STEPS, *, part: str
 ) -> RobotPlan:
     """The carriage-striker's commands for a bot's ``part``. ``start_steps``: where the
     carriage is now (home, or where the last piece ended)."""
@@ -112,7 +112,7 @@ class LedCue:
 
 
 def led_plan(
-    score: DuetScore,
+    score: Song,
     keyboard: KeyboardProfile,
     lead_beats: float = 1.0,
     count_in_bars: int = 1,

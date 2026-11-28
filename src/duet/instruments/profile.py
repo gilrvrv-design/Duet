@@ -26,7 +26,7 @@ from duet.instruments.instrument import (
     save_instrument_file,
 )
 from duet.music.pitch import cents_between, midi_to_hz
-from duet.music.score import DUO
+from duet.music.song import DUO
 
 __all__ = [
     "Bottle",
