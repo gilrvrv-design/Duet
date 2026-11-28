@@ -11,7 +11,7 @@ from playwright.sync_api import expect
 
 from duet.api.app import create_app
 from duet.listening import SimulatedPianist
-from duet.storage import MemoryStore
+from duet.repertoire.storage import MemoryStore
 from helpers import ROOT, SIMULATED_PIANIST, eventually, free_port
 
 

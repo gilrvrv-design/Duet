@@ -18,7 +18,7 @@ from duet.jobs import JobRunner, Work, job_view
 from duet.learning import USER_PATTERN
 from duet.live import Practices
 from duet.progress import no_progress
-from duet.storage import Store
+from duet.repertoire.storage import Store
 
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 

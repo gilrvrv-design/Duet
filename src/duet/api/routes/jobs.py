@@ -9,7 +9,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from duet.api.context import Ctx
 from duet.jobs import TERMINAL, job_view
-from duet.storage import NotFound
+from duet.repertoire.storage import NotFound
 
 router = APIRouter()
 

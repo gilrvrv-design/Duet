@@ -2,7 +2,7 @@ import pytest
 
 from duet.errors import Problem
 from duet.jobs import JobRunner, job_view
-from duet.storage import MemoryStore
+from duet.repertoire.storage import MemoryStore
 
 
 @pytest.fixture

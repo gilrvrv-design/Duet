@@ -17,7 +17,7 @@ from typing import Any
 
 from duet.errors import Problem
 from duet.progress import Progress
-from duet.storage import Record, Store
+from duet.repertoire.storage import Record, Store
 
 
 class JobState(StrEnum):

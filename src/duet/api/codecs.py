@@ -1,12 +1,12 @@
 """How each kind of record is stored as JSON. The API wires domain types to storage, so
-``duet.storage`` itself knows nothing about duets or lessons."""
+``duet.repertoire.storage`` itself knows nothing about duets or lessons."""
 
 from __future__ import annotations
 
 from duet.audio.pipeline import Transcription
 from duet.music.score import DuetScore
 from duet.pedagogy import SkillModel
-from duet.storage import Codec, MemoryStore, SqliteStore, Store
+from duet.repertoire.storage import Codec, MemoryStore, SqliteStore, Store
 
 
 def _same(value):

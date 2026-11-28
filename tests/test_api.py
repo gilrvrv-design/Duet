@@ -9,7 +9,7 @@ from duet.api import create_app
 from duet.api.codecs import default_codecs
 from duet.audio.fullmix import full_mix_available
 from duet.midi_io import midi_to_score, score_to_midi_bytes
-from duet.storage import MemoryStore, SqliteStore
+from duet.repertoire.storage import MemoryStore, SqliteStore
 from helpers import GOOD, ROOT, ScriptedComposer, eventually, make_score, synth
 
 EXAMPLE = (ROOT / "examples" / "rain-on-the-bottles.json").read_text()

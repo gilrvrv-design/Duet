@@ -13,7 +13,7 @@ from duet.compose import CompositionRequest
 from duet.learning import USER_PATTERN
 from duet.listening import PlayedNote, Report, grade_take
 from duet.music.score import DuetScore, Level
-from duet.storage import Store
+from duet.repertoire.storage import Store
 
 router = APIRouter()
 
@@ -102,7 +102,7 @@ def get_lesson(ctx: Ctx, lesson_id: str):
 def attempt_step(ctx: Ctx, lesson_id: str, n: int, take: Take):
     steps = ctx.store.get("lesson", lesson_id).data["steps"]
     if not 0 <= n < len(steps):
-        from duet.storage import NotFound
+        from duet.repertoire.storage import NotFound
 
         raise NotFound(f"lesson {lesson_id} has no step {n}")
     score = ctx.store.get("duet", steps[n]["duet_id"]).data

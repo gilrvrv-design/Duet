@@ -21,10 +21,10 @@ from duet.api.routes import compositions, duets, jobs, learning, live, system, t
 from duet.compose.service import Composer
 from duet.copyright import CopyrightGuard
 from duet.jobs import JobRunner
-from duet.library import seed_featured
 from duet.live import KeyInputs, Practices, machine_inputs
 from duet.music.score import LineUpError
-from duet.storage import NotFound, Store
+from duet.repertoire.library import seed_featured
+from duet.repertoire.storage import NotFound, Store
 
 
 def _claude() -> Composer:
