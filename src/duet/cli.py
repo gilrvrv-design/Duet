@@ -9,14 +9,10 @@ from pathlib import Path
 
 import mido
 
-from duet.audio.fullmix import RouteUnavailable, SeparationFailed
-from duet.audio.io import AudioError
-from duet.compose.service import ComposerError, CompositionError
 from duet.conductor.follow import TempoPianist
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.conductor.live import StoppableClock, Stopped, play_live, summary
 from duet.conductor.perform import RealClock, VirtualClock, one_rig, perform
-from duet.copyright import CopyrightGuard
 from duet.instruments.calibration import SWEEP_INTERVAL_S
 from duet.instruments.instrument import Instrument
 from duet.instruments.profile import (
@@ -28,7 +24,6 @@ from duet.instruments.profile import (
     save_profile_file,
 )
 from duet.listener.listening import MidiKeys, SimulatedPianist
-from duet.midi_io import read_midi, save_midi
 from duet.music.pitch import PitchError
 from duet.music.score import DUO, DuetScore, Duo, LineUpError, load_score
 from duet.orchestrator.performers import (
@@ -41,7 +36,12 @@ from duet.orchestrator.performers import (
 )
 from duet.orchestrator.planfile import SongError, check_slot, compile_song
 from duet.rig_sim.rig import RIG_CHANNELS, SimulatedRig
-from duet.variations import VariationError
+from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
+from duet.songwriter.audio.io import AudioError
+from duet.songwriter.compose.service import ComposerError, CompositionError
+from duet.songwriter.copyright import CopyrightGuard
+from duet.songwriter.midi_io import read_midi, save_midi
+from duet.songwriter.variations import VariationError
 
 
 def _robot(args) -> RobotProfile:
@@ -209,12 +209,12 @@ DEMO_PHRASES = [
 def cmd_vary(args) -> int:
     from functools import partial
 
-    from duet.variations import is_built_in, vary
+    from duet.songwriter.variations import is_built_in, vary
 
     edit = None
     if not is_built_in(args.instruction):
-        from duet.compose.claude import ClaudeComposer
-        from duet.compose.service import revise
+        from duet.songwriter.compose.claude import ClaudeComposer
+        from duet.songwriter.compose.service import revise
 
         edit = partial(
             revise,
@@ -230,9 +230,9 @@ def cmd_vary(args) -> int:
 
 def cmd_ensemble(args) -> int:
     """Play a multi-track MIDI file with several robots and the pianist."""
-    from duet.midi_io import midi_tracks
     from duet.music.pitch import name_to_midi
     from duet.orchestrator.ensemble import Member, assign, build_score
+    from duet.songwriter.midi_io import midi_tracks
 
     tempo, signature, tracks = midi_tracks(args.midi)
     members = [Member(r, robot_profile(r)) for r in args.robots.split(",") if r]
@@ -267,7 +267,7 @@ def cmd_ensemble(args) -> int:
 
 def cmd_teach(args) -> int:
     """ "Teach me this song": a lesson path of duets from an audio recording."""
-    from duet.audio.pipeline import transcribe_file
+    from duet.songwriter.audio.pipeline import transcribe_file
     from duet.teacher.pedagogy import teach_song
 
     title = Path(args.audio).stem
@@ -410,8 +410,8 @@ def cmd_device_sim(args) -> int:
 def cmd_eval(args) -> int:
     import json
 
-    from duet.compose.claude import ClaudeComposer
-    from duet.evaluation import gate, load_cases, run_eval
+    from duet.songwriter.compose.claude import ClaudeComposer
+    from duet.songwriter.evaluation import gate, load_cases, run_eval
 
     cases = load_cases(args.cases)[: args.limit or None]
     model = ClaudeComposer(model=args.model).model
@@ -464,8 +464,8 @@ def cmd_sweep(args) -> int:
 
 
 def cmd_calibrate(args) -> int:
-    from duet.audio.io import load_audio
     from duet.instruments.calibration import calibrate_from_sweep, first_onset
+    from duet.songwriter.audio.io import load_audio
 
     robot = _robot(args)
     audio, sr = load_audio(args.recording)
@@ -488,8 +488,8 @@ def cmd_calibrate(args) -> int:
 
 
 def cmd_compose(args) -> int:
-    from duet.compose import CompositionRequest, compose
-    from duet.compose.claude import ClaudeComposer
+    from duet.songwriter.compose import CompositionRequest, compose
+    from duet.songwriter.compose.claude import ClaudeComposer
 
     request = CompositionRequest(
         prompt=args.prompt, difficulty=args.difficulty, bars=args.bars, lead=args.lead
@@ -510,7 +510,7 @@ def cmd_compose(args) -> int:
 
 
 def cmd_transcribe(args) -> int:
-    from duet.audio.pipeline import transcribe_file, transcription_to_midi
+    from duet.songwriter.audio.pipeline import transcribe_file, transcription_to_midi
 
     result = transcribe_file(args.audio, route=args.route)
     transcription_to_midi(result, strength=args.quantize).save(args.out)
@@ -521,7 +521,7 @@ def cmd_transcribe(args) -> int:
     for warning in result.warnings:
         print("warning: " + warning)
     if args.duet:
-        from duet.audio.arranger import arrange
+        from duet.songwriter.audio.arranger import arrange
 
         arrangement = arrange(
             result,

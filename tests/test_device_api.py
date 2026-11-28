@@ -1,10 +1,10 @@
 """The device API over HTTP, on the native device: what the web app asks the rig."""
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.midi_io import score_to_midi_bytes
 from duet.music.score import load_score
 from duet.orchestrator.planfile import compile_song
 from duet.rig_sim.rig import RIG_CHANNELS
+from duet.songwriter.midi_io import score_to_midi_bytes
 from helpers import ROOT, eventually
 
 

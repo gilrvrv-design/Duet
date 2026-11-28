@@ -18,17 +18,17 @@ from duet.api.codecs import store_from_env
 from duet.api.context import AppContext
 from duet.api.errors import Problem, problem_response
 from duet.api.routes import compositions, duets, jobs, learning, live, system, transcriptions
-from duet.compose.service import Composer
 from duet.conductor.live import KeyInputs, Practices, machine_inputs
-from duet.copyright import CopyrightGuard
 from duet.jobs import JobRunner
 from duet.music.score import LineUpError
 from duet.repertoire.library import seed_featured
 from duet.repertoire.storage import NotFound, Store
+from duet.songwriter.compose.service import Composer
+from duet.songwriter.copyright import CopyrightGuard
 
 
 def _claude() -> Composer:
-    from duet.compose.claude import ClaudeComposer
+    from duet.songwriter.compose.claude import ClaudeComposer
 
     return ClaudeComposer()
 

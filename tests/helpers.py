@@ -3,8 +3,8 @@ import socket
 import time
 from pathlib import Path
 
-from duet.compose import CompositionRequest
 from duet.music.score import DuetScore
+from duet.songwriter.compose import CompositionRequest
 
 ROOT = Path(__file__).resolve().parents[1]
 

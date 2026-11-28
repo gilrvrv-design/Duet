@@ -18,13 +18,13 @@ from pathlib import Path
 
 import yaml
 
-from duet.compose import CompositionRequest, compose
-from duet.compose.draft import DRAFT_SCHEMA
-from duet.compose.prompts import feedback_message, request_message, system_prompt
-from duet.compose.service import Composer
 from duet.instruments.profile import RobotProfile, robot_profile
 from duet.music.score import MAX_LEVEL, MIN_LEVEL
 from duet.orchestrator.performers import human_difficulty
+from duet.songwriter.compose import CompositionRequest, compose
+from duet.songwriter.compose.draft import DRAFT_SCHEMA
+from duet.songwriter.compose.prompts import feedback_message, request_message, system_prompt
+from duet.songwriter.compose.service import Composer
 
 
 def load_cases(path: str | Path) -> list[dict]:

@@ -30,9 +30,9 @@ class ArrangementOptions(BaseModel):
 def run_transcription(
     ctx: AppContext, path: str, filename: str | None, route: Route, progress: Progress
 ) -> dict:
-    from duet.audio.fullmix import RouteUnavailable, SeparationFailed
-    from duet.audio.io import AudioError
-    from duet.audio.pipeline import transcribe_file
+    from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
+    from duet.songwriter.audio.io import AudioError
+    from duet.songwriter.audio.pipeline import transcribe_file
 
     try:
         result = transcribe_file(path, route=route, progress=progress)
@@ -80,7 +80,7 @@ def get_transcription(ctx: Ctx, tid: str):
 
 @router.get("/v1/transcriptions/{tid}/midi")
 def transcription_midi(ctx: Ctx, tid: str, quantize: Annotated[float, Query(ge=0, le=1)] = 1.0):
-    from duet.audio.pipeline import transcription_to_midi
+    from duet.songwriter.audio.pipeline import transcription_to_midi
 
     buffer = io.BytesIO()
     transcription_to_midi(ctx.store.get("transcription", tid).data, strength=quantize).save(
@@ -91,7 +91,7 @@ def transcription_midi(ctx: Ctx, tid: str, quantize: Annotated[float, Query(ge=0
 
 @router.post("/v1/transcriptions/{tid}/arrangements", status_code=201)
 def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = None):
-    from duet.audio.arranger import arrange
+    from duet.songwriter.audio.arranger import arrange
 
     options = options or ArrangementOptions()
     record = ctx.store.get("transcription", tid)

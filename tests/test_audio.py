@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 import soundfile
 
-from duet.audio.analysis import estimate_key, estimate_tempo, quantize
-from duet.audio.io import AudioError, load_audio
-from duet.audio.melody import PyinTranscriber
-from duet.audio.notes import NoteEvent
-from duet.audio.pipeline import transcribe, transcribe_file, transcription_to_midi
+from duet.songwriter.audio.analysis import estimate_key, estimate_tempo, quantize
+from duet.songwriter.audio.io import AudioError, load_audio
+from duet.songwriter.audio.melody import PyinTranscriber
+from duet.songwriter.audio.notes import NoteEvent
+from duet.songwriter.audio.pipeline import transcribe, transcribe_file, transcription_to_midi
 from helpers import synth
 
 SR = 22050

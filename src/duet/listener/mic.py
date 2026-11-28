@@ -14,11 +14,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from duet.audio.io import DEFAULT_SR
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import PlayedNote, wait_for_pitches
 from duet.music.pitch import midi_to_hz
 from duet.orchestrator.difficulty import COMFORTABLE_RANGE
+from duet.songwriter.audio.io import DEFAULT_SR
 
 FRAME = 2048  # pitch analysis window
 ONSET_FRAME = 1024  # attack detection window: shorter, so attacks are found sooner

@@ -4,8 +4,8 @@ device. Set DUET_CHROMIUM to a Chromium binary to use it instead of Playwright's
 from playwright.sync_api import Page, expect
 
 from duet.cli import main
-from duet.midi_io import score_to_midi_bytes
 from duet.music.score import load_score
+from duet.songwriter.midi_io import score_to_midi_bytes
 from helpers import ROOT
 
 EXAMPLE = ROOT / "examples" / "rain-on-the-bottles.json"

@@ -1,8 +1,8 @@
 import mido
 import pytest
 
-from duet.midi_io import midi_to_score, save_midi, score_to_midi, score_to_midi_bytes
 from duet.music.score import load_score
+from duet.songwriter.midi_io import midi_to_score, save_midi, score_to_midi, score_to_midi_bytes
 from helpers import make_score
 
 
@@ -91,7 +91,7 @@ def test_quantize_and_running_status_note_on_zero():
 
 
 def test_import_reports_what_it_ignores_or_changes():
-    from duet.midi_io import read_midi
+    from duet.songwriter.midi_io import read_midi
 
     midi = _file((None, [[60], [62]]))
     track = midi.tracks[0]

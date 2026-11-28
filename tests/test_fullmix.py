@@ -4,12 +4,12 @@ import numpy as np
 import pytest
 import soundfile
 
-from duet.audio.arranger import arrange, melody_track
-from duet.audio.fullmix import FullMixTranscriber, looks_polyphonic
-from duet.audio.melody import PyinTranscriber
-from duet.audio.pipeline import transcribe_file
 from duet.instruments.profile import robot_profile
 from duet.orchestrator.feasibility import check_robot
+from duet.songwriter.audio.arranger import arrange, melody_track
+from duet.songwriter.audio.fullmix import FullMixTranscriber, looks_polyphonic
+from duet.songwriter.audio.melody import PyinTranscriber
+from duet.songwriter.audio.pipeline import transcribe_file
 from helpers import synth
 
 SR = 22050
@@ -62,7 +62,7 @@ def test_auto_route(tmp_path):
 
 
 def test_auto_route_warns_without_full_mix(tmp_path, monkeypatch):
-    from duet.audio import fullmix
+    from duet.songwriter.audio import fullmix
 
     monkeypatch.setattr(fullmix, "full_mix_available", lambda: False)
     result = transcribe_file(mix_file(tmp_path))
@@ -84,7 +84,7 @@ def test_arranger_uses_vocals_and_backing_for_chords(tmp_path):
     importlib.util.find_spec("basic_pitch") is None, reason="basic-pitch is not installed"
 )
 def test_basic_pitch_adapter():
-    from duet.audio.fullmix import BasicPitchTranscriber
+    from duet.songwriter.audio.fullmix import BasicPitchTranscriber
 
     chord = synth([(60, 0, 1.5), (64, 0, 1.5), (67, 0, 1.5)])
     pitches = {n.pitch for n in BasicPitchTranscriber().transcribe(chord, SR)}

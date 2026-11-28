@@ -175,7 +175,7 @@ def teach_song(
 ) -> LessonPath:
     """ "Teach me this song" (FR-A26): from the easiest part slowly to the target level at
     full speed. Each level is first played at 70% tempo, then at full tempo."""
-    from duet.audio.arranger import arrange
+    from duet.songwriter.audio.arranger import arrange
 
     path = LessonPath(title)
     for level in range(1, target_level + 1):

@@ -7,9 +7,9 @@ from fastapi.testclient import TestClient
 
 from duet.api import create_app
 from duet.api.codecs import default_codecs
-from duet.audio.fullmix import full_mix_available
-from duet.midi_io import midi_to_score, score_to_midi_bytes
 from duet.repertoire.storage import MemoryStore, SqliteStore
+from duet.songwriter.audio.fullmix import full_mix_available
+from duet.songwriter.midi_io import midi_to_score, score_to_midi_bytes
 from helpers import GOOD, ROOT, ScriptedComposer, eventually, make_score, synth
 
 EXAMPLE = (ROOT / "examples" / "rain-on-the-bottles.json").read_text()
@@ -277,7 +277,7 @@ def test_variation_through_the_composer_and_errors(client):
 
 
 def test_publishing_and_copyright(tmp_path):
-    from duet.copyright import CopyrightGuard
+    from duet.songwriter.copyright import CopyrightGuard
 
     protected = tmp_path / "p.yaml"
     notes = ["E5", "G5", "E5", "D5", "C5", "E5", "F5", "G5", "C6"]  # the example's robot tune
@@ -327,8 +327,8 @@ class FailingComposer:
     ],
 )
 def test_composer_failures_are_problems_not_crashes(error, code):
-    from duet.compose.claude import ComposerRefused
-    from duet.compose.service import ComposerError
+    from duet.songwriter.compose.claude import ComposerRefused
+    from duet.songwriter.compose.service import ComposerError
 
     if error == "bad drafts":
         factory = lambda: ScriptedComposer(*["not json"] * 10)  # noqa: E731

@@ -1,7 +1,7 @@
 """Compose a duet: ask the composer, check, give feedback, repeat, then repair (spec FR-C4).
 
 The composer is anything with a ``write(system, messages) -> str`` method, so tests use
-a scripted fake and production uses Claude (see :mod:`duet.compose.claude`).
+a scripted fake and production uses Claude (see :mod:`duet.songwriter.compose.claude`).
 """
 
 from __future__ import annotations
@@ -11,9 +11,6 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from duet.compose.draft import DraftError, draft_to_score, score_to_draft
-from duet.compose.prompts import feedback_message, request_message, system_prompt
-from duet.copyright import CopyrightGuard
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import midi_to_name
 from duet.music.score import DuetScore, Duo, Level, PerformerKind, Tempo
@@ -21,6 +18,9 @@ from duet.orchestrator.difficulty import level_problems
 from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, score_problems
 from duet.orchestrator.repair import Change
 from duet.progress import Progress, no_progress
+from duet.songwriter.compose.draft import DraftError, draft_to_score, score_to_draft
+from duet.songwriter.compose.prompts import feedback_message, request_message, system_prompt
+from duet.songwriter.copyright import CopyrightGuard
 
 MAX_FEEDBACK_ROUNDS = 3
 

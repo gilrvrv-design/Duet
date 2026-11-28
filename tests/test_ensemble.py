@@ -3,10 +3,10 @@ import pytest
 
 from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.midi_io import TrackNote, midi_tracks
 from duet.orchestrator.ensemble import Member, assign, build_score, skyline
 from duet.orchestrator.performers import in_use, score_problems
 from duet.rig_sim.rig import SimulatedRig
+from duet.songwriter.midi_io import TrackNote, midi_tracks
 
 BOTTLES, GLOCK, PIANO = robot_profile(), robot_profile("glock-v1"), keyboard_profile()
 

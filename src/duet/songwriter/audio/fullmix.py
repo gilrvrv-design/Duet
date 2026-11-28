@@ -18,9 +18,9 @@ from typing import Protocol
 
 import numpy as np
 
-from duet.audio.io import DEFAULT_SR, load_audio
-from duet.audio.melody import PyinTranscriber
-from duet.audio.notes import NoteEvent, Transcriber
+from duet.songwriter.audio.io import DEFAULT_SR, load_audio
+from duet.songwriter.audio.melody import PyinTranscriber
+from duet.songwriter.audio.notes import NoteEvent, Transcriber
 
 PITCHED_STEMS = ("vocals", "bass", "piano", "guitar", "other")
 

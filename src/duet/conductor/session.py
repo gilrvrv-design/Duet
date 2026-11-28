@@ -16,7 +16,7 @@ from duet.music.score import COMMON_TIME
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.plans import HOME_STEPS, led_count
 from duet.protocol import LedFrameAt, MoveAt
-from duet.respond import PhraseNote, Responder, capture, reply_score
+from duet.songwriter.respond import PhraseNote, Responder, capture, reply_score
 
 YOUR_TURN = (0, 40, 90)  # a soft blue over the whole strip
 OFF = (0, 0, 0)

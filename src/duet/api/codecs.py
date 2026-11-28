@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
-from duet.audio.pipeline import Transcription
 from duet.music.score import DuetScore
 from duet.repertoire.storage import Codec, MemoryStore, SqliteStore, Store
+from duet.songwriter.audio.pipeline import Transcription
 from duet.teacher.pedagogy import SkillModel
 
 

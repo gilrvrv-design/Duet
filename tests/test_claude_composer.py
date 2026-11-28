@@ -3,10 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from duet.compose import CompositionRequest, compose
-from duet.compose.claude import DEFAULT_MODEL, ClaudeComposer, ComposerRefused
-from duet.compose.draft import DRAFT_SCHEMA
-from duet.compose.service import ComposerError
+from duet.songwriter.compose import CompositionRequest, compose
+from duet.songwriter.compose.claude import DEFAULT_MODEL, ClaudeComposer, ComposerRefused
+from duet.songwriter.compose.draft import DRAFT_SCHEMA
+from duet.songwriter.compose.service import ComposerError
 
 
 class FakeStream:
@@ -82,7 +82,7 @@ def test_cli_compose(tmp_path, monkeypatch, capsys):
     import json
 
     from duet import cli
-    from duet.compose import claude
+    from duet.songwriter.compose import claude
 
     note = {"bar": 1, "beat": 1, "dur": 4, "pitch": "C5", "vel": 80}
     text = json.dumps(

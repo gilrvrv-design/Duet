@@ -7,12 +7,12 @@ from pathlib import Path
 
 import mido
 
-from duet.audio import fullmix  # its tools (Demucs, Basic Pitch) load only when used
-from duet.audio.analysis import estimate_key, estimate_tempo, quantize
-from duet.audio.io import DEFAULT_SR, load_audio
-from duet.audio.melody import PyinTranscriber
-from duet.audio.notes import NoteEvent, Transcriber
 from duet.progress import Progress, no_progress
+from duet.songwriter.audio import fullmix  # its tools (Demucs, Basic Pitch) load only when used
+from duet.songwriter.audio.analysis import estimate_key, estimate_tempo, quantize
+from duet.songwriter.audio.io import DEFAULT_SR, load_audio
+from duet.songwriter.audio.melody import PyinTranscriber
+from duet.songwriter.audio.notes import NoteEvent, Transcriber
 
 TICKS = 480
 

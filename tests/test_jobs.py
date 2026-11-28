@@ -47,8 +47,8 @@ def test_job_failures_are_recorded(runner, capsys):
 
 
 def test_compose_and_transcribe_report_stages():
-    from duet.audio.pipeline import transcribe_file
-    from duet.compose import compose
+    from duet.songwriter.audio.pipeline import transcribe_file
+    from duet.songwriter.compose import compose
     from helpers import GOOD, REQUEST, ScriptedComposer, synth
 
     stages = []

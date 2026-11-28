@@ -6,9 +6,9 @@ from dataclasses import replace
 import pytest
 
 from duet.api.codecs import default_codecs, store_from_env
-from duet.audio.notes import NoteEvent
-from duet.audio.pipeline import Transcription
 from duet.repertoire.storage import MemoryStore, NotFound, SqliteStore
+from duet.songwriter.audio.notes import NoteEvent
+from duet.songwriter.audio.pipeline import Transcription
 from helpers import make_score
 
 

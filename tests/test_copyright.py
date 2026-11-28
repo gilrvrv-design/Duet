@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from duet.compose import CompositionRequest, compose
-from duet.compose.service import CompositionError
-from duet.copyright import CopyrightGuard, longest_run, melody_line
+from duet.songwriter.compose import CompositionRequest, compose
+from duet.songwriter.compose.service import CompositionError
+from duet.songwriter.copyright import CopyrightGuard, longest_run, melody_line
 from helpers import ScriptedComposer, draft, make_score
 
 # An invented "protected" melody for the tests (no real copyrighted tune is stored).

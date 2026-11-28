@@ -1,11 +1,11 @@
 import pytest
 
-from duet.audio.arranger import arrange, best_transpose, coverage, suggest_retuning
-from duet.audio.notes import NoteEvent
-from duet.audio.pipeline import Transcription
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
+from duet.songwriter.audio.arranger import arrange, best_transpose, coverage, suggest_retuning
+from duet.songwriter.audio.notes import NoteEvent
+from duet.songwriter.audio.pipeline import Transcription
 
 BOTTLES = robot_profile()
 PIANO = keyboard_profile()
@@ -70,7 +70,7 @@ def test_retuning_suggestion():
 
 
 def test_end_to_end_from_audio(tmp_path):
-    from duet.audio.pipeline import transcribe
+    from duet.songwriter.audio.pipeline import transcribe
     from helpers import synth
 
     audio = synth([(p, i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67, 64, 60])])

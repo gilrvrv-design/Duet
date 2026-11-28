@@ -10,8 +10,8 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from duet.compose.draft import DRAFT_SCHEMA
-from duet.compose.service import ComposerError
+from duet.songwriter.compose.draft import DRAFT_SCHEMA
+from duet.songwriter.compose.service import ComposerError
 
 DEFAULT_MODEL = "claude-opus-5-5"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"

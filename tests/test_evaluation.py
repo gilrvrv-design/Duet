@@ -1,7 +1,7 @@
 import json
 import zlib
 
-from duet.evaluation import gate, load_cases, prompt_pack_id, run_eval
+from duet.songwriter.evaluation import gate, load_cases, prompt_pack_id, run_eval
 from helpers import ROOT
 
 CASES = load_cases(ROOT / "evals" / "prompts.yaml")
@@ -77,7 +77,7 @@ def test_errors_are_recorded_per_case_and_gated():
 
 
 def test_prompt_pack_changes_when_prompts_change(monkeypatch):
-    import duet.evaluation as evaluation
+    import duet.songwriter.evaluation as evaluation
 
     before = prompt_pack_id()
     monkeypatch.setattr(evaluation, "feedback_message", lambda problems: "different")
@@ -86,7 +86,7 @@ def test_prompt_pack_changes_when_prompts_change(monkeypatch):
 
 def test_prompt_pack_covers_every_level(monkeypatch):
     """Changing the rules of level 4 changes what the composer is told."""
-    from duet.compose import prompts
+    from duet.songwriter.compose import prompts
 
     before = prompt_pack_id()
     real = prompts.difficulty_rules
@@ -98,7 +98,7 @@ def test_prompt_pack_covers_every_level(monkeypatch):
 
 def test_cli_eval_with_baseline(tmp_path, monkeypatch, capsys):
     from duet import cli
-    from duet.compose import claude
+    from duet.songwriter.compose import claude
 
     class Stub(claude.ClaudeComposer):
         def __init__(self, model=None):

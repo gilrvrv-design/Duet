@@ -75,8 +75,8 @@ def test_mistakes_point_at_the_weak_feature():
 
 
 def test_composition_request_carries_the_focus():
-    from duet.compose import CompositionRequest
-    from duet.compose.prompts import request_message
+    from duet.songwriter.compose import CompositionRequest
+    from duet.songwriter.compose.prompts import request_message
 
     request = CompositionRequest(prompt="x", focus="black keys")
     text = request_message(
@@ -93,8 +93,8 @@ def test_composition_request_carries_the_focus():
 
 
 def test_teach_me_this_song():
-    from duet.audio.notes import NoteEvent
-    from duet.audio.pipeline import Transcription
+    from duet.songwriter.audio.notes import NoteEvent
+    from duet.songwriter.audio.pipeline import Transcription
 
     tune = [55, 55, 62, 62, 64, 64, 62, 60, 60, 59, 59, 57, 57, 55]
     t = Transcription(

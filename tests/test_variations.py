@@ -3,12 +3,12 @@ from functools import partial
 
 import pytest
 
-from duet.compose.service import revise
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.score import load_score
 from duet.orchestrator.difficulty import pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
-from duet.variations import vary
+from duet.songwriter.compose.service import revise
+from duet.songwriter.variations import vary
 from helpers import ROOT, make_score
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()

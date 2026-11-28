@@ -1,7 +1,7 @@
 """Variations of a duet (spec §5.1 FR-C8): "slower", "easier", "swap"... as edits.
 
 Simple, common edits are done in code: instant, free and predictable. Anything else
-goes to the composer as an edit of the current duet (``duet.compose.service.revise``).
+goes to the composer as an edit of the current duet (``duet.songwriter.compose.service.revise``).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import Bot, human_difficulty, in_use, performer, performers
 
 if TYPE_CHECKING:
-    from duet.compose.service import CompositionResult
+    from duet.songwriter.compose.service import CompositionResult
 
 Edit = Callable[..., "CompositionResult"]  # see vary
 SLOWER, FASTER = 0.85, 1.15  # tempo factors of one "slower" or "faster" step
