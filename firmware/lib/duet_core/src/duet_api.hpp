@@ -31,7 +31,7 @@
 #include <string>
 #include <vector>
 
-#include "duet_device.hpp"
+#include "duet_player.hpp"
 #include "duet_protocol.hpp"
 #include "duet_settings.hpp"
 
@@ -68,7 +68,7 @@ enum class Network { Station, Setup };
 
 class Api {
  public:
-  Api(Device& device, SettingsStore& settings) : device_(device), settings_(settings) {}
+  Api(Player& player, SettingsStore& settings) : player_(player), settings_(settings) {}
 
   void set_network(Network network) { network_ = network; }
   void set_link(const std::string& link) { link_ = link; }  // as the board serves it
@@ -93,7 +93,7 @@ class Api {
   Response settings() const;
   Response save_settings(const char* body);
 
-  Device& device_;
+  Player& player_;
   SettingsStore& settings_;
   Network network_ = Network::Station;
   std::string link_;

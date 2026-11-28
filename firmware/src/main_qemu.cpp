@@ -10,7 +10,7 @@
 #include "board.h"  // boards/qemu
 #include "identity.h"
 #include "rig.h"
-#include "duet_device.hpp"
+#include "duet_player.hpp"
 #include "duet_executor.hpp"
 #include "duet_report_hal.hpp"
 #include "serial_link.h"
@@ -29,7 +29,7 @@ duet::ReportingHal hal([](const char* line) { Serial.println(line); });
 SerialSink link;
 duet::Executor executor(hal, link, BOARD_CHANNELS);
 duet::MemorySongStore songs;  // QEMU: songs in RAM; the rig keeps them in flash
-duet::Device device(executor, songs, link, IDENTITY);
+duet::Player player(executor, songs, link, IDENTITY);
 
 }  // namespace
 
@@ -45,6 +45,6 @@ void setup() {
 void loop() {
   int64_t t = now_us();
   hal.now_us = t;
-  read_serial(device, t);
-  device.poll(t);
+  read_serial(player, t);
+  player.poll(t);
 }

@@ -32,7 +32,7 @@
 #include "identity.h"
 #include "rig.h"
 #include "duet_api.hpp"
-#include "duet_device.hpp"
+#include "duet_player.hpp"
 #include "duet_executor.hpp"
 #include "duet_line_reader.hpp"
 #include "duet_report_hal.hpp"
@@ -149,7 +149,7 @@ void accept_hub(int server) {
   setsockopt(client, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof yes);  // greets when asked
 }
 
-void read_hub(duet::LineReader& reader, duet::Device& device, int64_t now) {
+void read_hub(duet::LineReader& reader, duet::Player& player, int64_t now) {
   char buf[512];
   ssize_t n = recv(client, buf, sizeof buf, 0);
   if (n <= 0) {
@@ -157,7 +157,7 @@ void read_hub(duet::LineReader& reader, duet::Device& device, int64_t now) {
     client = -1;
     return;
   }
-  for (ssize_t i = 0; i < n; ++i) reader.feed(buf[i], device, now);
+  for (ssize_t i = 0; i < n; ++i) reader.feed(buf[i], player, now);
 }
 
 // stdin: a line "press" presses the play button.
@@ -165,14 +165,14 @@ struct Console {
   bool open = true;
   std::string line;
 
-  void read(duet::Device& device, int64_t now) {
+  void read(duet::Player& player, int64_t now) {
     char c;
     if (::read(STDIN_FILENO, &c, 1) != 1) {
       open = false;  // end of input: no more button presses
     } else if (c != '\n') {
       line += c;
     } else {
-      if (line == "press") device.button(now);
+      if (line == "press") player.button(now);
       line.clear();
     }
   }
@@ -188,12 +188,12 @@ int main(int argc, char** argv) {
   SocketSink sink;
   duet::Executor executor(hal, sink, BOARD_CHANNELS);
   duet::MemorySongStore songs;
-  duet::Device device(executor, songs, sink, IDENTITY);
+  duet::Player player(executor, songs, sink, IDENTITY);
   duet::MemorySettingsStore settings;
-  duet::Api api(device, settings);
+  duet::Api api(player, settings);
   api.set_network(duet::Network::Setup);  // nothing saved yet
 #ifdef DUET_PLANNER
-  duet::MidiPlanner planner = rig_planner(device);
+  duet::MidiPlanner planner = rig_planner(player);
   api.install_planner(planner);
 #endif
   HttpServer http([&](const std::string& method, const std::string& path,
@@ -221,9 +221,9 @@ int main(int argc, char** argv) {
     hal.now_us = now_us();
 
     if (FD_ISSET(server, &fds)) accept_hub(server);
-    if (client >= 0 && FD_ISSET(client, &fds)) read_hub(reader, device, hal.now_us);
-    if (console.open && FD_ISSET(STDIN_FILENO, &fds)) console.read(device, hal.now_us);
+    if (client >= 0 && FD_ISSET(client, &fds)) read_hub(reader, player, hal.now_us);
+    if (console.open && FD_ISSET(STDIN_FILENO, &fds)) console.read(player, hal.now_us);
     http.serve(fds);
-    device.poll(hal.now_us);
+    player.poll(hal.now_us);
   }
 }

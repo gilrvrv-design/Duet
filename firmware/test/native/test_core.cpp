@@ -8,7 +8,7 @@
 #include "duet_api.hpp"
 #include "rig.h"
 #include "duet_json.hpp"
-#include "duet_device.hpp"
+#include "duet_player.hpp"
 #include "duet_executor.hpp"
 #include "duet_features.hpp"
 #include "duet_midi.hpp"
@@ -192,9 +192,9 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     Capture out;
     Executor ex(hal, out, kRig);
     MemorySongStore store;
-    Device dev(ex, store, out,
+    Player player(ex, store, out,
                Identity{"duet-rig-1", "esp32-classic", "bottles-v1", kWifi | kPlayButton, kRig});
-    dev.greet();
+    player.greet();
     CHECK(out.sent.size() == 4);  // hello, then one message per channel
     CHECK(out.sent[0] ==
           R"({"type":"hello","seq":0,"protocol":5,"device_id":"duet-rig-1","board":"esp32-classic",)"
@@ -205,7 +205,7 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176})");
     CHECK(out.sent[3] == R"({"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0})");
     // On a serial link the Hub asks for the greeting, and hears the same again.
-    dev.on_message(R"({"type":"greet","seq":0})", 0);
+    player.on_message(R"({"type":"greet","seq":0})", 0);
     CHECK(out.sent.size() == 8 && out.sent[4] == out.sent[0] && out.sent[7] == out.sent[3]);
   }
   // The longest hello possible (every feature, long names) still fits one message.
@@ -239,11 +239,11 @@ struct Rig {
   Capture out;
   Executor ex{hal, out, kRig};
   MemorySongStore store;
-  Device dev{ex, store, out, Identity{"duet-rig-1", "native", "bottles-v1", kPlayButton, kRig}};
+  Player player{ex, store, out, Identity{"duet-rig-1", "native", "bottles-v1", kPlayButton, kRig}};
 
-  void msg(const char* json) { dev.on_message(json, hal.now_us); }
+  void msg(const char* json) { player.on_message(json, hal.now_us); }
   void run_until(int64_t t_us) {
-    for (; hal.now_us <= t_us; hal.now_us += 50) dev.poll(hal.now_us);
+    for (; hal.now_us <= t_us; hal.now_us += 50) player.poll(hal.now_us);
   }
   int strikes() const {
     int n = 0;
@@ -286,11 +286,11 @@ static void test_upload_then_play_from_memory() {
   CHECK(r.strikes() == 0);  // stored, not played
 
   r.msg(R"({"type":"play","seq":8,"slot":2})");
-  CHECK(r.out.has(R"({"type":"ack","seq":8,"status":"ok"})") && r.dev.playing());
+  CHECK(r.out.has(R"({"type":"ack","seq":8,"status":"ok"})") && r.player.playing());
   while (!r.ex.homed() && r.hal.now_us < 3000000) r.run_until(r.hal.now_us);
   int64_t homed_at = r.hal.now_us;
   r.run_until(5000000);
-  CHECK(r.ex.homed() && !r.dev.playing());  // homed by itself, played, finished
+  CHECK(r.ex.homed() && !r.player.playing());  // homed by itself, played, finished
   CHECK(r.strikes() == 1);
   const SimEvent* s = r.first_strike();
   CHECK(s && s->a == 6400);  // on the bottle the song moved to
@@ -364,19 +364,19 @@ static void test_the_button_plays_the_next_song_and_stops() {
   Rig r;
   upload(r, 1, 7);
   upload(r, 4, 8);
-  r.dev.button(r.hal.now_us);
-  CHECK(r.dev.playing() && r.dev.slot() == 1);
+  r.player.button(r.hal.now_us);
+  CHECK(r.player.playing() && r.player.slot() == 1);
   r.run_until(r.hal.now_us + 200000);
-  r.dev.button(r.hal.now_us);  // a press while playing stops
-  CHECK(!r.dev.playing() && r.ex.queued() == 0);
+  r.player.button(r.hal.now_us);  // a press while playing stops
+  CHECK(!r.player.playing() && r.ex.queued() == 0);
   bool cleared = false;
   for (auto& e : r.hal.events) cleared = cleared || e.kind[0] == 'c';
   CHECK(cleared);  // no key left lit
-  r.dev.button(r.hal.now_us);
-  CHECK(r.dev.playing() && r.dev.slot() == 4);  // the next stored song
+  r.player.button(r.hal.now_us);
+  CHECK(r.player.playing() && r.player.slot() == 4);  // the next stored song
   r.run_until(r.hal.now_us + 5000000);
-  r.dev.button(r.hal.now_us);
-  CHECK(r.dev.slot() == 1);  // and round again
+  r.player.button(r.hal.now_us);
+  CHECK(r.player.slot() == 1);  // and round again
 }
 
 static void test_stop_clears_what_the_hub_queued() {
@@ -404,9 +404,9 @@ static void test_no_watchdog_stop_while_playing_from_memory() {
   r.msg(R"({"type":"move_at","seq":0,"ch":0,"t_us":0,"target_steps":6400,"v_max_mm_s":10.0,"a_max_mm_s2":5000.0})");
   r.msg(R"({"type":"play","seq":2,"slot":0})");
   r.run_until(3000000);  // seconds with no Hub message, the carriage moving all along
-  CHECK(r.hal.is_moving() && r.dev.playing() && !r.out.has("WATCHDOG"));
+  CHECK(r.hal.is_moving() && r.player.playing() && !r.out.has("WATCHDOG"));
   r.run_until(10000000);
-  CHECK(!r.dev.playing() && r.hal.position() == 6400 && r.ex.homed());
+  CHECK(!r.player.playing() && r.hal.position() == 6400 && r.ex.homed());
 }
 
 static void test_playing_from_memory_keeps_the_rig_safe() {
@@ -418,7 +418,7 @@ static void test_playing_from_memory_keeps_the_rig_safe() {
   r.msg(R"({"type":"play","seq":10,"slot":0})");
   CHECK(r.out.has(R"({"type":"ack","seq":10,"status":"error: already playing"})"));
   r.msg(R"({"type":"estop","seq":11})");
-  CHECK(!r.dev.playing() && r.ex.estopped());
+  CHECK(!r.player.playing() && r.ex.estopped());
   r.msg(R"({"type":"play","seq":12,"slot":0})");
   CHECK(r.out.has(R"({"type":"ack","seq":12,"status":"error: emergency stop"})"));
 }
@@ -491,7 +491,7 @@ static void test_the_api_reports_the_device_and_plays_its_songs() {
   Rig r;
   r.hal.place(4000);
   MemorySettingsStore settings;
-  Api api(r.dev, settings);
+  Api api(r.player, settings);
   Response info = api.handle("GET", "/api/info", "", r.hal.now_us);
   CHECK(info.status == 200);
   CHECK(info.body.find(R"({"hello":{"type":"hello")") == 0);  // as the Hub hears it
@@ -508,14 +508,14 @@ static void test_the_api_reports_the_device_and_plays_its_songs() {
   Response none = api.handle("POST", "/api/songs/0/play", "", r.hal.now_us);
   CHECK(none.status == 404 && none.body == R"({"error":"no song in that slot"})");
   CHECK(api.handle("POST", "/api/songs/2/play", "", r.hal.now_us).status == 200);
-  CHECK(r.dev.playing() && r.dev.slot() == 2);
+  CHECK(r.player.playing() && r.player.slot() == 2);
   CHECK(api.handle("POST", "/api/songs/5/play", "", r.hal.now_us).body ==
         R"({"error":"already playing"})");
   CHECK(api.handle("GET", "/api/info", "", 0).body.find(R"("state":"homing","slot":2)") !=
         std::string::npos);
-  CHECK(api.handle("POST", "/api/stop", "", r.hal.now_us).status == 200 && !r.dev.playing());
+  CHECK(api.handle("POST", "/api/stop", "", r.hal.now_us).status == 200 && !r.player.playing());
 
-  CHECK(api.handle("POST", "/api/estop", "", r.hal.now_us).status == 200 && r.dev.estopped());
+  CHECK(api.handle("POST", "/api/estop", "", r.hal.now_us).status == 200 && r.player.estopped());
   CHECK(api.handle("POST", "/api/songs/2/play", "", r.hal.now_us).body ==
         R"({"error":"emergency stop"})");
 }
@@ -523,7 +523,7 @@ static void test_the_api_reports_the_device_and_plays_its_songs() {
 static void test_the_api_refuses_unknown_paths_and_wrong_methods() {
   Rig r;
   MemorySettingsStore settings;
-  Api api(r.dev, settings);
+  Api api(r.player, settings);
   CHECK(api.handle("GET", "/api/nothing", "", 0).status == 404);
   CHECK(api.handle("POST", "/api/songs/8/play", "", 0).status == 404);  // slots are 0-7
   CHECK(api.handle("POST", "/api/songs/x/play", "", 0).status == 404);
@@ -531,7 +531,7 @@ static void test_the_api_refuses_unknown_paths_and_wrong_methods() {
   CHECK(api.handle("POST", "/api/info", "", 0).status == 405);
   CHECK(api.handle("GET", "/api/stop", "", 0).status == 405);
   CHECK(api.handle("GET", "/api/songs/1/play", "", 0).status == 405);
-  CHECK(!r.dev.estopped());
+  CHECK(!r.player.estopped());
 }
 
 static std::string song_file(const char* title) {
@@ -543,7 +543,7 @@ static std::string song_file(const char* title) {
 static void test_the_api_stores_a_song_file() {
   Rig r;
   MemorySettingsStore settings;
-  Api api(r.dev, settings);
+  Api api(r.player, settings);
   Response stored = api.handle("PUT", "/api/songs/6", song_file("Rain").c_str(), 0);
   CHECK(stored.status == 200);
   CHECK(r.store.has(6) && r.store.title(6) == "Rain");
@@ -569,7 +569,7 @@ static void test_the_api_stores_a_song_file() {
 static void test_the_api_refuses_a_bad_song_file_whole() {
   Rig r;
   MemorySettingsStore settings;
-  Api api(r.dev, settings);
+  Api api(r.player, settings);
   CHECK(api.handle("PUT", "/api/songs/1", song_file("Old").c_str(), 0).status == 200);
   std::string bad_line = song_file("New") +
                          R"({"type":"strike_at","seq":1,"ch":0,"t_us":-5,"pulse_us":20000})";
@@ -586,14 +586,14 @@ static void test_the_api_refuses_a_bad_song_file_whole() {
         R"({"error":"bad song line 5"})");
   CHECK(api.handle("PUT", "/api/songs/9", song_file("x").c_str(), 0).status == 404);
   CHECK(api.handle("POST", "/api/songs/1", "", 0).status == 405);
-  CHECK(r.store.title(1) == "Old" && !r.dev.writing_song());
+  CHECK(r.store.title(1) == "Old" && !r.player.writing_song());
 
   // Not while a song plays, nor while the Hub is storing one.
   CHECK(api.handle("POST", "/api/songs/1/play", "", 0).status == 200);
   CHECK(api.handle("PUT", "/api/songs/2", song_file("x").c_str(), 0).body ==
         R"({"error":"the rig is busy playing"})");
   CHECK(api.handle("DELETE", "/api/songs/1", "", 0).status == 409);
-  r.dev.stop();
+  r.player.stop();
   r.msg(R"({"type":"song","seq":3,"slot":0,"lines":3})");  // the Hub starts an upload
   CHECK(api.handle("PUT", "/api/songs/2", song_file("x").c_str(), 0).body ==
         R"({"error":"another song is being stored"})");
@@ -617,7 +617,7 @@ static void test_json_objects_of_strings_and_lists() {
 static void test_settings_are_saved_and_the_password_never_leaves() {
   Rig r;
   MemorySettingsStore store;
-  Api api(r.dev, store);
+  Api api(r.player, store);
   api.set_network(Network::Setup);
   CHECK(api.handle("GET", "/api/info", "", 0).body.find(R"("network":"setup")") !=
         std::string::npos);
@@ -644,7 +644,7 @@ static void test_settings_are_saved_and_the_password_never_leaves() {
 static void test_bad_settings_are_refused_and_nothing_is_saved() {
   Rig r;
   MemorySettingsStore store;
-  Api api(r.dev, store);
+  Api api(r.player, store);
   const char* bad[] = {
       R"({"wifi_ssid":"","servers":[]})",
       R"({"wifi_ssid":"123456789012345678901234567890123","servers":[]})",
@@ -974,12 +974,12 @@ static Bytes two_tracks() {  // the bot's C5 D5 E5, the pianist's C3: a quarter 
 static void test_the_api_plans_a_midi_file_with_the_planner_installed() {
   Rig r;
   MemorySettingsStore settings;
-  Api api(r.dev, settings);
+  Api api(r.player, settings);
   Bytes file = two_tracks();
   CHECK(api.begin_upload("/api/songs/3/midi", "Three notes").body ==
         R"({"error":"this board has no MIDI planner"})");
 
-  MidiPlanner planner(r.dev, kBottles, kPiano88);
+  MidiPlanner planner(r.player, kBottles, kPiano88);
   api.install_planner(planner);
   CHECK(api.begin_upload("/api/songs/3/midi", "Three notes").status == 200);
   for (size_t at = 0; at < file.size(); at += 5)  // in pieces, as a web server hands it over
@@ -1007,7 +1007,7 @@ static void test_the_api_plans_a_midi_file_with_the_planner_installed() {
   CHECK(api.begin_upload("/api/songs/3/midi", "huge").status == 200);
   api.upload_data(reinterpret_cast<const char*>(huge.data()), huge.size());
   CHECK(api.end_upload().status == 413);
-  CHECK(r.store.title(3) == "Three notes" && !r.dev.writing_song());
+  CHECK(r.store.title(3) == "Three notes" && !r.player.writing_song());
 }
 
 int main() {

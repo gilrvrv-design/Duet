@@ -65,24 +65,24 @@ Response Api::handle(const char* method, const char* path, const char* body, int
   }
   if (std::strcmp(path, "/api/stop") == 0) {
     if (!post) return error(405, "use POST");
-    device_.stop();
+    player_.stop();
     return kOk;
   }
   if (std::strcmp(path, "/api/estop") == 0) {
     if (!post) return error(405, "use POST");
-    device_.estop(now_us);
+    player_.estop(now_us);
     return kOk;
   }
   int slot = song_slot(path, "/play");
   if (slot >= 0) {
     if (!post) return error(405, "use POST");
-    Refusal why = device_.request_play(slot, now_us);
+    Refusal why = player_.request_play(slot, now_us);
     return why == Refusal::None ? kOk : refused(why);
   }
   slot = song_slot(path, "");
   if (slot >= 0) {
     if (std::strcmp(method, "DELETE") == 0) {
-      Refusal why = device_.delete_song(slot);
+      Refusal why = player_.delete_song(slot);
       return why == Refusal::None ? kOk : refused(why);
     }
     if (std::strcmp(method, "PUT") != 0) return error(405, "use PUT or DELETE");
@@ -100,8 +100,8 @@ Response Api::begin_upload(const char* path, const std::string& title) {
   if (slot < 0) return error(404, "no such path");
   if (midi_slot >= 0 && !planner_) return error(404, "this board has no MIDI planner");
   if (midi_slot >= 0 && !valid_song_title(title)) return error(400, "bad song title");
-  if (device_.writing_song()) return error(409, "another song is being stored");
-  if (!device_.at_rest()) return error(409, "the rig is busy playing");
+  if (player_.writing_song()) return error(409, "another song is being stored");
+  if (!player_.at_rest()) return error(409, "the rig is busy playing");
   upload_slot_ = slot;
   upload_midi_ = midi_slot >= 0;
   midi_title_ = title;
@@ -146,11 +146,11 @@ void Api::upload_line() {
     if (too_long || line.find("\"title\"") == std::string::npos ||
         !read_song_title(line.c_str(), title))
       return upload_failed(400, "a song file starts with its title: {\"title\":\"..\"}");
-    if (Refusal why = device_.begin_song(upload_slot_, title); why != Refusal::None)
+    if (Refusal why = player_.begin_song(upload_slot_, title); why != Refusal::None)
       upload_failed(http_status(why), refusal_text(why));
     return;
   }
-  bool ok = too_long ? (device_.song_line_lost(), false) : device_.song_line(line.c_str());
+  bool ok = too_long ? (player_.song_line_lost(), false) : player_.song_line(line.c_str());
   if (!ok && first_bad_line_ == 0) first_bad_line_ = upload_lines_;
 }
 
@@ -172,7 +172,7 @@ Response Api::end_upload() {
   upload_slot_ = -1;
   if (failed_status_) return error(failed_status_, failed_why_.c_str());
   if (upload_lines_ == 0) return error(400, "the song file is empty");
-  Refusal why = device_.end_song();
+  Refusal why = player_.end_song();
   if (why == Refusal::None) return kOk;
   if (why == Refusal::BadLine)  // which line, for the person who made the file
     return error(400, ("bad song line " + std::to_string(first_bad_line_)).c_str());
@@ -181,24 +181,24 @@ Response Api::end_upload() {
 
 void Api::abort_upload() {
   if (upload_slot_ < 0) return;
-  if (!upload_midi_ && !failed_status_ && upload_lines_ > 0) device_.abort_song();
+  if (!upload_midi_ && !failed_status_ && upload_lines_ > 0) player_.abort_song();
   std::vector<uint8_t>().swap(midi_);
   upload_slot_ = -1;
 }
 
 Response Api::info() const {
-  const Identity& id = device_.identity();
+  const Identity& id = player_.identity();
   char buf[kMaxMessage + 1];
   write_hello(buf, sizeof buf, id);
   std::string body = std::string("{\"hello\":") + buf + ",\"channels\":[";
   for (size_t ch = 0; ch < id.channels.count; ++ch) {
     write_channel(buf, sizeof buf, static_cast<int>(ch), id.channels.items[ch],
-                  device_.config());
+                  player_.config());
     body += (ch ? "," : "") + std::string(buf);
   }
   std::snprintf(buf, sizeof buf,
                 "],\"state\":\"%s\",\"slot\":%d,\"estopped\":%s,\"network\":\"%s\"",
-                device_.state_name(), device_.slot(), device_.estopped() ? "true" : "false",
+                player_.state_name(), player_.slot(), player_.estopped() ? "true" : "false",
                 network_ == Network::Setup ? "setup" : "station");
   return {200, body + buf + ",\"link\":" + json_string(link_) + "}"};
 }
@@ -231,9 +231,9 @@ Response Api::songs() const {
   std::string body = "{\"slots\":" + std::to_string(kSongSlots) + ",\"songs\":[";
   bool first = true;
   for (int slot = 0; slot < kSongSlots; ++slot) {
-    if (!device_.songs().has(slot)) continue;
+    if (!player_.songs().has(slot)) continue;
     body += (first ? "{\"slot\":" : ",{\"slot\":") + std::to_string(slot) +
-            ",\"title\":" + json_string(device_.songs().title(slot)) + "}";
+            ",\"title\":" + json_string(player_.songs().title(slot)) + "}";
     first = false;
   }
   return {200, body + "]}"};

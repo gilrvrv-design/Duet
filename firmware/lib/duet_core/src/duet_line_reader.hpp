@@ -11,7 +11,7 @@ namespace duet {
 class LineReader {
  public:
   // Feed one received character. A complete line goes to the target (an Executor or a
-  // Device); a line longer than a message can be is read to its end and refused whole,
+  // Player); a line longer than a message can be is read to its end and refused whole,
   // never acted on in part.
   template <class Target>
   void feed(char c, Target& executor, int64_t now_us) {

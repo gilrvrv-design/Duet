@@ -16,7 +16,7 @@
 #include "identity.h"
 #include "rig.h"
 #include "duet_api.hpp"
-#include "duet_device.hpp"
+#include "duet_player.hpp"
 #include "duet_executor.hpp"
 #include "flash_songs.h"
 #include "nvs_settings.h"
@@ -114,11 +114,11 @@ Esp32Hal hal;
 Link link;
 duet::Executor executor(hal, link, BOARD_CHANNELS);
 FlashSongStore songs;
-duet::Device device(executor, songs, link, IDENTITY);  // songs in flash, played without the Hub
+duet::Player player(executor, songs, link, IDENTITY);  // songs in flash, played without the Hub
 NvsSettingsStore settings;
-duet::Api api(device, settings);
+duet::Api api(player, settings);
 #ifdef DUET_PLANNER
-duet::MidiPlanner planner = rig_planner(device);
+duet::MidiPlanner planner = rig_planner(player);
 #endif
 WebServer web(HTTP_PORT);
 DNSServer dns;  // on the setup network, every name leads to the setup page
@@ -139,7 +139,7 @@ void serve_web() {
     web.sendHeader("Cache-Control", "no-store");
     web.send(r.status, "application/json", r.body.c_str());
     if (r.restart) {  // new Wi-Fi settings: the rig goes quiet, then restarts to join
-      device.stop();
+      player.stop();
       restart_at_ms = millis() + RESTART_AFTER_MS;  // after the answer reaches the phone
     }
     return;
@@ -191,7 +191,7 @@ void read_play_button() {
     changed_ms = now;
   } else if (now - changed_ms >= PLAY_DEBOUNCE_MS) {
     pressed = low;
-    if (pressed) device.button(now_us());
+    if (pressed) player.button(now_us());
   }
 }
 
@@ -199,7 +199,7 @@ void on_ws_event(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   switch (type) {
     case WStype_CONNECTED: {
       client = static_cast<int8_t>(num);
-      device.greet();
+      player.greet();
       break;
     }
     case WStype_DISCONNECTED:
@@ -207,13 +207,13 @@ void on_ws_event(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
       break;
     case WStype_TEXT: {
       if (length > duet::kMaxMessage) {  // never act on a cut-off message
-        device.on_oversize(now_us());
+        player.on_oversize(now_us());
         break;
       }
       char buf[duet::kMaxMessage + 1];
       memcpy(buf, payload, length);
       buf[length] = '\0';
-      device.on_message(buf, now_us());
+      player.on_message(buf, now_us());
       break;
     }
     default:
@@ -301,10 +301,10 @@ void loop() {
   web.handleClient();
   if (setup_network) dns.processNextRequest();
   leave_setup_network_once_joined();
-  read_serial(device, now_us());
+  read_serial(player, now_us());
   read_play_button();
   if (digitalRead(PIN_ESTOP) == LOW && !executor.estopped()) {
-    device.estop(now_us());  // also ends a song
+    player.estop(now_us());  // also ends a song
   }
-  device.poll(now_us());
+  player.poll(now_us());
 }

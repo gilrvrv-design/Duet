@@ -1,6 +1,7 @@
-// The device as a whole: the executor, plus songs stored on it and played without the
-// Hub ("play from memory"). Every message goes through here; anything that is not about
-// songs passes to the executor unchanged.
+// The player (docs/design/components.md): plays a plan on the rig's own clock, streamed
+// by the Hub's conductor or stored on the rig and played without the Hub ("play from
+// memory"). Every message goes through here; anything that is not about stored plans
+// passes to the executor unchanged.
 //
 //   {"type":"song","seq":S,"slot":k,"lines":N,"title":".."}  then N timed commands, t_us
 //       from 0. The title is optional (at most kMaxTitle bytes).
@@ -49,9 +50,9 @@ const char* refusal_text(Refusal why);
 bool read_song_title(const char* json, std::string& title);
 bool valid_song_title(const std::string& title);  // at most kMaxTitle bytes, one line
 
-class Device {
+class Player {
  public:
-  Device(Executor& executor, SongStore& store, Sink& sink, const Identity& id)
+  Player(Executor& executor, SongStore& store, Sink& sink, const Identity& id)
       : ex_(executor), store_(store), sink_(sink), id_(id) {}
 
   // What a new Hub hears first: hello (who the device is), then its channels. Sent when

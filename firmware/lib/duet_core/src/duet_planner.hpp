@@ -9,7 +9,7 @@
 // shifted to the next grid point or dropped, notes over the striker's duty limit dropped,
 // or the whole piece slowed down if that drops fewer), the carriage's moves and strikes
 // planned just in time, the person's light cues with a one-bar count-in, all in time
-// order from t_us 0, one JSON command per line, as Device::song_line takes them.
+// order from t_us 0, one JSON command per line, as Player::song_line takes them.
 #pragma once
 #include <string>
 

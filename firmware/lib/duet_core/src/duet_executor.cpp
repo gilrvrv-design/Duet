@@ -79,7 +79,7 @@ void Executor::on_command(const Command& c, int64_t now_us) {
     start_homing(now_us);
     return;
   }
-  if (!c.timed()) {  // song, play and stop are handled by duet::Device, not here
+  if (!c.timed()) {  // song, play and stop are handled by duet::Player, not here
     ack(c.seq, "error: not supported");
     return;
   }

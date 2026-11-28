@@ -1,4 +1,4 @@
-#include "duet_device.hpp"
+#include "duet_player.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -8,7 +8,7 @@
 
 namespace duet {
 
-void Device::on_message(const char* json, int64_t now_us) {
+void Player::on_message(const char* json, int64_t now_us) {
   Command c;
   bool ok = parse(json, c);
   if (receiving_ && ok && c.timed()) {  // heartbeats and pings still pass during uploads
@@ -50,13 +50,13 @@ void Device::on_message(const char* json, int64_t now_us) {
   else ex_.on_message(json, now_us);  // the executor says it cannot be parsed
 }
 
-void Device::estop(int64_t now_us) {
+void Player::estop(int64_t now_us) {
   stop();
   ex_.keepalive(now_us);
   ex_.estop();
 }
 
-void Device::greet() {
+void Player::greet() {
   char buf[kMaxMessage + 1];
   write_hello(buf, sizeof buf, id_);
   sink_.send(buf);
@@ -66,7 +66,7 @@ void Device::greet() {
   }
 }
 
-void Device::on_oversize(int64_t now_us) {
+void Player::on_oversize(int64_t now_us) {
   if (receiving_) {
     song_line_lost();  // the song would have a hole in it
     if (--upload_left_ == 0) end_upload(Refusal::None);
@@ -109,7 +109,7 @@ const char* refusal_text(Refusal why) {
   return "refused";  // unreachable: every kind is above (-Wswitch checks it)
 }
 
-Refusal Device::begin_song(int slot, const std::string& title) {
+Refusal Player::begin_song(int slot, const std::string& title) {
   if (writing_) return Refusal::Busy;
   if (playing()) return Refusal::PlayingFromMemory;
   if (!store_.begin(slot, title)) return Refusal::BadSlot;
@@ -119,7 +119,7 @@ Refusal Device::begin_song(int slot, const std::string& title) {
   return Refusal::None;
 }
 
-bool Device::song_line(const char* json) {
+bool Player::song_line(const char* json) {
   Command c;
   bool ok = ++song_lines_ <= kMaxSongLines && parse(json, c) && c.timed() && c.t_us >= 0 &&
             c.t_us <= kMaxSongUs && ex_.accepts(c) && store_.append(json);
@@ -127,12 +127,12 @@ bool Device::song_line(const char* json) {
   return ok;
 }
 
-void Device::song_line_lost() {
+void Player::song_line_lost() {
   ++song_lines_;
   song_bad_ = true;
 }
 
-Refusal Device::end_song() {
+Refusal Player::end_song() {
   writing_ = false;
   Refusal why = song_bad_         ? Refusal::BadLine
                 : song_lines_ == 0 ? Refusal::BadLength
@@ -142,13 +142,13 @@ Refusal Device::end_song() {
   return why;
 }
 
-void Device::abort_song() {
+void Player::abort_song() {
   if (!writing_) return;
   store_.abort();
   writing_ = false;
 }
 
-void Device::begin_upload(const Command& c, const char* json, int64_t now_us) {
+void Player::begin_upload(const Command& c, const char* json, int64_t now_us) {
   if (receiving_) {
     abort_song();
     ack(upload_seq_, Refusal::UploadReplaced);
@@ -168,14 +168,14 @@ void Device::begin_upload(const Command& c, const char* json, int64_t now_us) {
   upload_last_us_ = now_us;
 }
 
-void Device::receive_line(const char* json, int64_t now_us) {
+void Player::receive_line(const char* json, int64_t now_us) {
   ex_.keepalive(now_us);
   upload_last_us_ = now_us;
   song_line(json);
   if (--upload_left_ == 0) end_upload(Refusal::None);
 }
 
-void Device::end_upload(Refusal stalled) {
+void Player::end_upload(Refusal stalled) {
   receiving_ = false;
   if (stalled != Refusal::None) {
     abort_song();
@@ -185,13 +185,13 @@ void Device::end_upload(Refusal stalled) {
   ack(upload_seq_, end_song());
 }
 
-Refusal Device::delete_song(int slot) {
+Refusal Player::delete_song(int slot) {
   if (playing() && slot == slot_) return Refusal::PlayingFromMemory;
   if (!store_.has(slot)) return Refusal::NoSong;
   return store_.remove(slot) ? Refusal::None : Refusal::StorageFailed;
 }
 
-Refusal Device::request_play(int slot, int64_t now_us) {
+Refusal Player::request_play(int slot, int64_t now_us) {
   if (playing()) return Refusal::AlreadyPlaying;
   if (!store_.has(slot)) return Refusal::NoSong;
   if (ex_.estopped()) return Refusal::EmergencyStop;
@@ -199,11 +199,11 @@ Refusal Device::request_play(int slot, int64_t now_us) {
   return Refusal::None;
 }
 
-const char* Device::state_name() const {
+const char* Player::state_name() const {
   return state_ == State::Idle ? "idle" : state_ == State::Homing ? "homing" : "playing";
 }
 
-void Device::play(int slot, int64_t now_us) {
+void Player::play(int slot, int64_t now_us) {
   slot_ = slot;
   // Always home: a song is compiled from the home position, and the carriage may be
   // wherever the last song left it.
@@ -211,7 +211,7 @@ void Device::play(int slot, int64_t now_us) {
   ex_.start_homing(now_us);
 }
 
-void Device::start_song(int64_t now_us) {
+void Player::start_song(int64_t now_us) {
   if (!store_.open(slot_)) {
     state_ = State::Idle;
     return;
@@ -222,7 +222,7 @@ void Device::start_song(int64_t now_us) {
   feed(now_us);
 }
 
-void Device::feed(int64_t now_us) {
+void Player::feed(int64_t now_us) {
   for (;;) {
     if (!have_next_) {
       char line[kMaxMessage + 1];
@@ -245,7 +245,7 @@ void Device::feed(int64_t now_us) {
   }
 }
 
-void Device::poll(int64_t now_us) {
+void Player::poll(int64_t now_us) {
   if (receiving_ && now_us - upload_last_us_ > kUploadTimeoutUs) {
     upload_left_ = 0;
     end_upload(Refusal::UploadStalled);
@@ -268,7 +268,7 @@ void Device::poll(int64_t now_us) {
   ex_.poll(now_us);
 }
 
-void Device::button(int64_t now_us) {
+void Player::button(int64_t now_us) {
   if (playing()) {
     stop();
     return;
@@ -282,13 +282,13 @@ void Device::button(int64_t now_us) {
   }
 }
 
-void Device::stop() {
+void Player::stop() {
   state_ = State::Idle;
   have_next_ = false;
   ex_.cancel();  // a stored song, or what the Hub has queued: the rig goes quiet
 }
 
-void Device::ack(int64_t seq, Refusal why) {
+void Player::ack(int64_t seq, Refusal why) {
   char status[48];
   std::snprintf(status, sizeof status, why == Refusal::None ? "%s" : "error: %s",
                 refusal_text(why));
@@ -297,7 +297,7 @@ void Device::ack(int64_t seq, Refusal why) {
   sink_.send(buf);
 }
 
-void Device::fault(const char* code, const char* detail) {
+void Player::fault(const char* code, const char* detail) {
   char buf[kMaxMessage + 1];
   write_fault(buf, sizeof buf, code, detail);
   sink_.send(buf);

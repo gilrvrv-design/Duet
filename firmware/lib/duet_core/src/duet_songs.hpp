@@ -1,7 +1,7 @@
 // Songs stored on the device, to play without the Hub. A song is a title and a list of
 // timed commands (move_at, strike_at, led_frame_at, note_at), one JSON line each, with
 // t_us counted from the start of the song. The Hub compiles and uploads them;
-// duet::Device plays them.
+// duet::Player plays them.
 #pragma once
 #include <cstddef>
 #include <cstring>

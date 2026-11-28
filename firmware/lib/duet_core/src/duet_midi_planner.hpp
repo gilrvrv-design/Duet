@@ -3,21 +3,21 @@
 // (duet_planner.hpp) and stored as a song, with no server.
 #pragma once
 #include "duet_api.hpp"
-#include "duet_device.hpp"
+#include "duet_player.hpp"
 #include "duet_instruments.hpp"
 
 namespace duet {
 
 class MidiPlanner : public Planner {
  public:
-  MidiPlanner(Device& device, const CarriageInstrument& robot, const KeyboardInstrument& keyboard)
-      : device_(device), robot_(robot), keyboard_(keyboard) {}
+  MidiPlanner(Player& player, const CarriageInstrument& robot, const KeyboardInstrument& keyboard)
+      : player_(player), robot_(robot), keyboard_(keyboard) {}
 
   Response plan_midi(const std::vector<uint8_t>& midi, const std::string& title,
                      int slot) override;
 
  private:
-  Device& device_;
+  Player& player_;
   const CarriageInstrument& robot_;
   const KeyboardInstrument& keyboard_;
 };

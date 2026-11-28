@@ -5,7 +5,7 @@
 
 #include "duet_line_reader.hpp"
 
-// Read whatever has arrived and hand each complete line on (an Executor or a Device).
+// Read whatever has arrived and hand each complete line on (an Executor or a Player).
 template <class Target>
 void read_serial(Target& target, int64_t now_us) {
   static duet::LineReader reader;
