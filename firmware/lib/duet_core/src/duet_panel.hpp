@@ -1,6 +1,7 @@
-// The device API: what the web app (and anything else on the network) asks the device,
-// over HTTP. The transport is the board's (the ESP32's web server, the native device's
-// socket); every answer is decided here, so all boards answer alike.
+// The rig panel (docs/design/components.md): the device API, what the web app (and
+// anything else on the network) asks the rig over HTTP. The transport is the board's
+// (the ESP32's web server, the native device's socket); every answer is decided here, so
+// all boards answer alike.
 //
 //   GET  /api/info                {"hello":{..},"channels":[{..},..],"state":..,"slot":..,
 //                                  "estopped":..,"network":"station"|"setup","link":..}:
@@ -66,9 +67,9 @@ class Orchestrator {
 // its own setup network for a phone to connect to ("setup").
 enum class Network { Station, Setup };
 
-class Api {
+class Panel {
  public:
-  Api(Player& player, SettingsStore& settings) : player_(player), settings_(settings) {}
+  Panel(Player& player, SettingsStore& settings) : player_(player), settings_(settings) {}
 
   void set_network(Network network) { network_ = network; }
   void set_link(const std::string& link) { link_ = link; }  // as the board serves it

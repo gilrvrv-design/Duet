@@ -31,7 +31,7 @@
 #include "board.h"  // boards/native
 #include "identity.h"
 #include "rig.h"
-#include "duet_api.hpp"
+#include "duet_panel.hpp"
 #include "duet_player.hpp"
 #include "duet_instruments.hpp"
 #include "duet_line_reader.hpp"
@@ -117,19 +117,19 @@ Options options(int argc, char** argv) {
 }
 
 // The device API and the web app, as the ESP32 serves them.
-HttpReply serve(duet::Api& api, int64_t now, const std::string& method, const std::string& path,
+HttpReply serve(duet::Panel& panel, int64_t now, const std::string& method, const std::string& path,
                 const std::string& query, const std::string& body) {
   if (method == "PUT" && path.rfind("/api/songs/", 0) == 0) {  // as the ESP32 streams it
-    duet::Response r = api.begin_upload(path.c_str(), query_param(query, "title"));
+    duet::Response r = panel.begin_upload(path.c_str(), query_param(query, "title"));
     if (r.status == 200) {
-      api.upload_data(body.data(), body.size());
-      r = api.end_upload();
+      panel.upload_data(body.data(), body.size());
+      r = panel.end_upload();
     }
     return HttpReply{r.status, "application/json", r.body};
   }
   if (path.rfind("/api/", 0) == 0) {
-    duet::Response r = api.handle(method.c_str(), path.c_str(), body.c_str(), now);
-    if (r.restart) api.set_network(duet::Network::Station);  // "restarted and joined"
+    duet::Response r = panel.handle(method.c_str(), path.c_str(), body.c_str(), now);
+    if (r.restart) panel.set_network(duet::Network::Station);  // "restarted and joined"
     return HttpReply{r.status, "application/json", r.body};
   }
   const duet::WebAsset* asset = duet::find_asset(duet::kWebAssets, path.c_str());
@@ -190,22 +190,22 @@ int main(int argc, char** argv) {
   duet::MemorySetlist setlist;
   duet::Player player(instruments, setlist, sink, IDENTITY);
   duet::MemorySettingsStore settings;
-  duet::Api api(player, settings);
-  api.set_network(duet::Network::Setup);  // nothing saved yet
+  duet::Panel panel(player, settings);
+  panel.set_network(duet::Network::Setup);  // nothing saved yet
 #ifdef DUET_ORCHESTRATOR_LITE
   duet::OrchestratorLite orchestrator = rig_orchestrator(player);
-  api.install_orchestrator(orchestrator);
+  panel.install_orchestrator(orchestrator);
 #endif
   HttpServer http([&](const std::string& method, const std::string& path,
                       const std::string& query, const std::string& body) {
-    return serve(api, hal.now_us, method, path, query, body);
+    return serve(panel, hal.now_us, method, path, query, body);
   });
   duet::LineReader reader;
   Console console;
   hal.now_us = now_us();
   hal.place(opts.start_steps);
   int server = listen_on(opts.port);
-  api.set_link("tcp://127.0.0.1:" + std::to_string(bound_port(server)));
+  panel.set_link("tcp://127.0.0.1:" + std::to_string(bound_port(server)));
   std::printf("http %d\n", http.listen_on(opts.http_port));
   std::fflush(stdout);
 

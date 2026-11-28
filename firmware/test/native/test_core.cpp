@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "duet_api.hpp"
+#include "duet_panel.hpp"
 #include "rig.h"
 #include "duet_json.hpp"
 #include "duet_player.hpp"
@@ -491,46 +491,46 @@ static void test_the_api_reports_the_device_and_plays_its_songs() {
   Rig r;
   r.hal.place(4000);
   MemorySettingsStore settings;
-  Api api(r.player, settings);
-  Response info = api.handle("GET", "/api/info", "", r.hal.now_us);
+  Panel panel(r.player, settings);
+  Response info = panel.handle("GET", "/api/info", "", r.hal.now_us);
   CHECK(info.status == 200);
   CHECK(info.body.find(R"({"hello":{"type":"hello")") == 0);  // as the Hub hears it
   CHECK(info.body.find(R"("features":["play_button"])") != std::string::npos);
   CHECK(info.body.find(R"("kind":"midi_out")") != std::string::npos);
   CHECK(info.body.find(R"("state":"idle","slot":-1,"estopped":false,"network":"station","link":""})") != std::string::npos);
 
-  CHECK(api.handle("GET", "/api/songs", "", 0).body == R"({"slots":8,"songs":[]})");
+  CHECK(panel.handle("GET", "/api/songs", "", 0).body == R"({"slots":8,"songs":[]})");
   upload(r, 2);
   upload(r, 5, 9);
-  CHECK(api.handle("GET", "/api/songs", "", 0).body ==
+  CHECK(panel.handle("GET", "/api/songs", "", 0).body ==
         R"({"slots":8,"songs":[{"slot":2,"title":""},{"slot":5,"title":""}]})");
 
-  Response none = api.handle("POST", "/api/songs/0/play", "", r.hal.now_us);
+  Response none = panel.handle("POST", "/api/songs/0/play", "", r.hal.now_us);
   CHECK(none.status == 404 && none.body == R"({"error":"no song in that slot"})");
-  CHECK(api.handle("POST", "/api/songs/2/play", "", r.hal.now_us).status == 200);
+  CHECK(panel.handle("POST", "/api/songs/2/play", "", r.hal.now_us).status == 200);
   CHECK(r.player.playing() && r.player.slot() == 2);
-  CHECK(api.handle("POST", "/api/songs/5/play", "", r.hal.now_us).body ==
+  CHECK(panel.handle("POST", "/api/songs/5/play", "", r.hal.now_us).body ==
         R"({"error":"already playing"})");
-  CHECK(api.handle("GET", "/api/info", "", 0).body.find(R"("state":"homing","slot":2)") !=
+  CHECK(panel.handle("GET", "/api/info", "", 0).body.find(R"("state":"homing","slot":2)") !=
         std::string::npos);
-  CHECK(api.handle("POST", "/api/stop", "", r.hal.now_us).status == 200 && !r.player.playing());
+  CHECK(panel.handle("POST", "/api/stop", "", r.hal.now_us).status == 200 && !r.player.playing());
 
-  CHECK(api.handle("POST", "/api/estop", "", r.hal.now_us).status == 200 && r.player.estopped());
-  CHECK(api.handle("POST", "/api/songs/2/play", "", r.hal.now_us).body ==
+  CHECK(panel.handle("POST", "/api/estop", "", r.hal.now_us).status == 200 && r.player.estopped());
+  CHECK(panel.handle("POST", "/api/songs/2/play", "", r.hal.now_us).body ==
         R"({"error":"emergency stop"})");
 }
 
 static void test_the_api_refuses_unknown_paths_and_wrong_methods() {
   Rig r;
   MemorySettingsStore settings;
-  Api api(r.player, settings);
-  CHECK(api.handle("GET", "/api/nothing", "", 0).status == 404);
-  CHECK(api.handle("POST", "/api/songs/8/play", "", 0).status == 404);  // slots are 0-7
-  CHECK(api.handle("POST", "/api/songs/x/play", "", 0).status == 404);
-  CHECK(api.handle("POST", "/api/songs/1/playx", "", 0).status == 404);
-  CHECK(api.handle("POST", "/api/info", "", 0).status == 405);
-  CHECK(api.handle("GET", "/api/stop", "", 0).status == 405);
-  CHECK(api.handle("GET", "/api/songs/1/play", "", 0).status == 405);
+  Panel panel(r.player, settings);
+  CHECK(panel.handle("GET", "/api/nothing", "", 0).status == 404);
+  CHECK(panel.handle("POST", "/api/songs/8/play", "", 0).status == 404);  // slots are 0-7
+  CHECK(panel.handle("POST", "/api/songs/x/play", "", 0).status == 404);
+  CHECK(panel.handle("POST", "/api/songs/1/playx", "", 0).status == 404);
+  CHECK(panel.handle("POST", "/api/info", "", 0).status == 405);
+  CHECK(panel.handle("GET", "/api/stop", "", 0).status == 405);
+  CHECK(panel.handle("GET", "/api/songs/1/play", "", 0).status == 405);
   CHECK(!r.player.estopped());
 }
 
@@ -543,61 +543,61 @@ static std::string song_file(const char* title) {
 static void test_the_api_stores_a_song_file() {
   Rig r;
   MemorySettingsStore settings;
-  Api api(r.player, settings);
-  Response stored = api.handle("PUT", "/api/songs/6", song_file("Rain").c_str(), 0);
+  Panel panel(r.player, settings);
+  Response stored = panel.handle("PUT", "/api/songs/6", song_file("Rain").c_str(), 0);
   CHECK(stored.status == 200);
   CHECK(r.store.has(6) && r.store.title(6) == "Rain");
-  CHECK(api.handle("GET", "/api/songs", "", 0).body ==
+  CHECK(panel.handle("GET", "/api/songs", "", 0).body ==
         R"({"slots":8,"songs":[{"slot":6,"title":"Rain"}]})");
 
   // In pieces, as the ESP32's web server hands them over: the same song.
   std::string file = song_file("In pieces");
-  CHECK(api.begin_upload("/api/songs/2").status == 200);
+  CHECK(panel.begin_upload("/api/songs/2").status == 200);
   for (size_t at = 0; at < file.size(); at += 7)
-    api.upload_data(file.c_str() + at, std::min<size_t>(7, file.size() - at));
-  CHECK(api.end_upload().status == 200 && r.store.title(2) == "In pieces");
+    panel.upload_data(file.c_str() + at, std::min<size_t>(7, file.size() - at));
+  CHECK(panel.end_upload().status == 200 && r.store.title(2) == "In pieces");
 
   // It plays like a song from the Hub.
-  CHECK(api.handle("POST", "/api/songs/2/play", "", r.hal.now_us).status == 200);
+  CHECK(panel.handle("POST", "/api/songs/2/play", "", r.hal.now_us).status == 200);
   r.run_until(5000000);
   CHECK(r.strikes() == 1 && !r.out.has("fault"));
 
-  CHECK(api.handle("DELETE", "/api/songs/6", "", 0).status == 200 && !r.store.has(6));
-  CHECK(api.handle("DELETE", "/api/songs/6", "", 0).status == 404);
+  CHECK(panel.handle("DELETE", "/api/songs/6", "", 0).status == 200 && !r.store.has(6));
+  CHECK(panel.handle("DELETE", "/api/songs/6", "", 0).status == 404);
 }
 
 static void test_the_api_refuses_a_bad_song_file_whole() {
   Rig r;
   MemorySettingsStore settings;
-  Api api(r.player, settings);
-  CHECK(api.handle("PUT", "/api/songs/1", song_file("Old").c_str(), 0).status == 200);
+  Panel panel(r.player, settings);
+  CHECK(panel.handle("PUT", "/api/songs/1", song_file("Old").c_str(), 0).status == 200);
   std::string bad_line = song_file("New") +
                          R"({"type":"strike_at","seq":1,"ch":0,"t_us":-5,"pulse_us":20000})";
-  Response refused = api.handle("PUT", "/api/songs/1", bad_line.c_str(), 0);
+  Response refused = panel.handle("PUT", "/api/songs/1", bad_line.c_str(), 0);
   CHECK(refused.status == 400 && refused.body == R"({"error":"bad song line 5"})");
   CHECK(r.store.title(1) == "Old");  // the stored song stays
 
   std::string no_title = std::string(kSong[0]) + "\n";
-  CHECK(api.handle("PUT", "/api/songs/1", no_title.c_str(), 0).status == 400);
-  CHECK(api.handle("PUT", "/api/songs/1", "", 0).body == R"({"error":"the song file is empty"})");
-  CHECK(api.handle("PUT", "/api/songs/1", R"({"title":"only a title"})", 0).status == 400);
+  CHECK(panel.handle("PUT", "/api/songs/1", no_title.c_str(), 0).status == 400);
+  CHECK(panel.handle("PUT", "/api/songs/1", "", 0).body == R"({"error":"the song file is empty"})");
+  CHECK(panel.handle("PUT", "/api/songs/1", R"({"title":"only a title"})", 0).status == 400);
   std::string too_long = song_file("Long") + std::string(300, 'x') + "\n";
-  CHECK(api.handle("PUT", "/api/songs/1", too_long.c_str(), 0).body ==
+  CHECK(panel.handle("PUT", "/api/songs/1", too_long.c_str(), 0).body ==
         R"({"error":"bad song line 5"})");
-  CHECK(api.handle("PUT", "/api/songs/9", song_file("x").c_str(), 0).status == 404);
-  CHECK(api.handle("POST", "/api/songs/1", "", 0).status == 405);
+  CHECK(panel.handle("PUT", "/api/songs/9", song_file("x").c_str(), 0).status == 404);
+  CHECK(panel.handle("POST", "/api/songs/1", "", 0).status == 405);
   CHECK(r.store.title(1) == "Old" && !r.player.writing_song());
 
   // Not while a song plays, nor while the Hub is storing one.
-  CHECK(api.handle("POST", "/api/songs/1/play", "", 0).status == 200);
-  CHECK(api.handle("PUT", "/api/songs/2", song_file("x").c_str(), 0).body ==
+  CHECK(panel.handle("POST", "/api/songs/1/play", "", 0).status == 200);
+  CHECK(panel.handle("PUT", "/api/songs/2", song_file("x").c_str(), 0).body ==
         R"({"error":"the rig is busy playing"})");
-  CHECK(api.handle("DELETE", "/api/songs/1", "", 0).status == 409);
+  CHECK(panel.handle("DELETE", "/api/songs/1", "", 0).status == 409);
   r.player.stop();
   r.msg(R"({"type":"song","seq":3,"slot":0,"lines":3})");  // the Hub starts an upload
-  CHECK(api.handle("PUT", "/api/songs/2", song_file("x").c_str(), 0).body ==
+  CHECK(panel.handle("PUT", "/api/songs/2", song_file("x").c_str(), 0).body ==
         R"({"error":"another song is being stored"})");
-  CHECK(api.begin_upload("/api/songs/2").status == 409);
+  CHECK(panel.begin_upload("/api/songs/2").status == 409);
 }
 
 static void test_json_objects_of_strings_and_lists() {
@@ -617,24 +617,24 @@ static void test_json_objects_of_strings_and_lists() {
 static void test_settings_are_saved_and_the_password_never_leaves() {
   Rig r;
   MemorySettingsStore store;
-  Api api(r.player, store);
-  api.set_network(Network::Setup);
-  CHECK(api.handle("GET", "/api/info", "", 0).body.find(R"("network":"setup")") !=
+  Panel panel(r.player, store);
+  panel.set_network(Network::Setup);
+  CHECK(panel.handle("GET", "/api/info", "", 0).body.find(R"("network":"setup")") !=
         std::string::npos);
-  CHECK(api.handle("GET", "/api/settings", "", 0).body ==
+  CHECK(panel.handle("GET", "/api/settings", "", 0).body ==
         R"({"wifi_ssid":"","wifi_password_set":false,"servers":[]})");
 
-  Response joined = api.handle(
+  Response joined = panel.handle(
       "POST", "/api/settings",
       R"({"wifi_ssid":"Home \"5\"","wifi_password":"correct horse","servers":["https://duet.example"]})",
       0);
   CHECK(joined.status == 200 && joined.restart);  // a new network: restart to join it
   CHECK(store.load().wifi_password == "correct horse");
-  CHECK(api.handle("GET", "/api/settings", "", 0).body ==
+  CHECK(panel.handle("GET", "/api/settings", "", 0).body ==
         R"({"wifi_ssid":"Home \"5\"","wifi_password_set":true,"servers":["https://duet.example"]})");
 
   // Only the servers change: the password is kept, and there is no restart.
-  Response servers = api.handle(
+  Response servers = panel.handle(
       "POST", "/api/settings", R"({"wifi_ssid":"Home \"5\"","servers":["http://10.0.0.2:8000"]})", 0);
   CHECK(servers.status == 200 && !servers.restart);
   CHECK(store.load().wifi_password == "correct horse");
@@ -644,7 +644,7 @@ static void test_settings_are_saved_and_the_password_never_leaves() {
 static void test_bad_settings_are_refused_and_nothing_is_saved() {
   Rig r;
   MemorySettingsStore store;
-  Api api(r.player, store);
+  Panel panel(r.player, store);
   const char* bad[] = {
       R"({"wifi_ssid":"","servers":[]})",
       R"({"wifi_ssid":"123456789012345678901234567890123","servers":[]})",
@@ -654,9 +654,9 @@ static void test_bad_settings_are_refused_and_nothing_is_saved() {
       R"({"wifi_ssid":"home"})",
       R"(not json)",
   };
-  for (const char* body : bad) CHECK(api.handle("POST", "/api/settings", body, 0).status == 400);
+  for (const char* body : bad) CHECK(panel.handle("POST", "/api/settings", body, 0).status == 400);
   CHECK(!store.load().has_wifi());
-  CHECK(api.handle("POST", "/api/settings", R"({"wifi_ssid":"open cafe","servers":[]})", 0).status ==
+  CHECK(panel.handle("POST", "/api/settings", R"({"wifi_ssid":"open cafe","servers":[]})", 0).status ==
         200);  // an open network needs no password
 }
 
@@ -974,39 +974,39 @@ static Bytes two_tracks() {  // the bot's C5 D5 E5, the pianist's C3: a quarter 
 static void test_the_api_plans_a_midi_file_with_orchestrator_lite_installed() {
   Rig r;
   MemorySettingsStore settings;
-  Api api(r.player, settings);
+  Panel panel(r.player, settings);
   Bytes file = two_tracks();
-  CHECK(api.begin_upload("/api/songs/3/midi", "Three notes").body ==
+  CHECK(panel.begin_upload("/api/songs/3/midi", "Three notes").body ==
         R"({"error":"this board cannot plan MIDI files: it has no Orchestrator Lite"})");
 
   OrchestratorLite orchestrator(r.player, kBottles, kPiano88);
-  api.install_orchestrator(orchestrator);
-  CHECK(api.begin_upload("/api/songs/3/midi", "Three notes").status == 200);
+  panel.install_orchestrator(orchestrator);
+  CHECK(panel.begin_upload("/api/songs/3/midi", "Three notes").status == 200);
   for (size_t at = 0; at < file.size(); at += 5)  // in pieces, as a web server hands it over
-    api.upload_data(reinterpret_cast<const char*>(file.data()) + at,
+    panel.upload_data(reinterpret_cast<const char*>(file.data()) + at,
                     std::min<size_t>(5, file.size() - at));
-  Response planned = api.end_upload();
+  Response planned = panel.end_upload();
   CHECK(planned.status == 200 && planned.body == R"({"ok":true,"warnings":[]})");
   CHECK(r.store.has(3) && r.store.title(3) == "Three notes");
 
-  CHECK(api.handle("POST", "/api/songs/3/play", "", r.hal.now_us).status == 200);
+  CHECK(panel.handle("POST", "/api/songs/3/play", "", r.hal.now_us).status == 200);
   r.run_until(12000000);
   CHECK(r.strikes() == 3 && !r.out.has("fault"));  // the bot's three notes
 
   // Refused, and the stored song stays: not MIDI, a bad title, a key off the keyboard.
-  CHECK(api.begin_upload("/api/songs/3/midi", "x").status == 200);
-  api.upload_data("not a midi file", 15);
-  CHECK(api.end_upload().status == 400);
-  CHECK(api.begin_upload("/api/songs/3/midi", "two\nlines").status == 400);
+  CHECK(panel.begin_upload("/api/songs/3/midi", "x").status == 200);
+  panel.upload_data("not a midi file", 15);
+  CHECK(panel.end_upload().status == 400);
+  CHECK(panel.begin_upload("/api/songs/3/midi", "two\nlines").status == 400);
   Bytes low = smf({{0x00, 0x90, 72, 80, 0x83, 0x60, 0x80, 72, 0},
                    {0x00, 0x91, 10, 70, 0x83, 0x60, 0x81, 10, 0}});
-  CHECK(api.begin_upload("/api/songs/3/midi", "low").status == 200);
-  api.upload_data(reinterpret_cast<const char*>(low.data()), low.size());
-  CHECK(api.end_upload().body == R"({"error":"key 10 is not on the keyboard"})");
+  CHECK(panel.begin_upload("/api/songs/3/midi", "low").status == 200);
+  panel.upload_data(reinterpret_cast<const char*>(low.data()), low.size());
+  CHECK(panel.end_upload().body == R"({"error":"key 10 is not on the keyboard"})");
   Bytes huge(kMaxMidiBytes + 1, 0);
-  CHECK(api.begin_upload("/api/songs/3/midi", "huge").status == 200);
-  api.upload_data(reinterpret_cast<const char*>(huge.data()), huge.size());
-  CHECK(api.end_upload().status == 413);
+  CHECK(panel.begin_upload("/api/songs/3/midi", "huge").status == 200);
+  panel.upload_data(reinterpret_cast<const char*>(huge.data()), huge.size());
+  CHECK(panel.end_upload().status == 413);
   CHECK(r.store.title(3) == "Three notes" && !r.player.writing_song());
 }
 

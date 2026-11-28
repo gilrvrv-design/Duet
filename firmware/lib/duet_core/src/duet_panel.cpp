@@ -1,4 +1,4 @@
-#include "duet_api.hpp"
+#include "duet_panel.hpp"
 
 #include <cctype>
 #include <cstdio>
@@ -54,7 +54,7 @@ Response refused(int status, const std::string& why) {
 
 Response refused(Refusal why) { return refused(http_status(why), refusal_text(why)); }
 
-Response Api::handle(const char* method, const char* path, const char* body, int64_t now_us) {
+Response Panel::handle(const char* method, const char* path, const char* body, int64_t now_us) {
   bool get = std::strcmp(method, "GET") == 0;
   bool post = std::strcmp(method, "POST") == 0;
   if (std::strcmp(path, "/api/info") == 0) return get ? info() : error(405, "use GET");
@@ -94,7 +94,7 @@ Response Api::handle(const char* method, const char* path, const char* body, int
   return error(404, "no such path");
 }
 
-Response Api::begin_upload(const char* path, const std::string& title) {
+Response Panel::begin_upload(const char* path, const std::string& title) {
   int midi_slot = song_slot(path, "/midi");
   int slot = midi_slot >= 0 ? midi_slot : song_slot(path, "");
   if (slot < 0) return error(404, "no such path");
@@ -115,7 +115,7 @@ Response Api::begin_upload(const char* path, const std::string& title) {
   return kOk;
 }
 
-void Api::upload_data(const char* data, size_t n) {
+void Panel::upload_data(const char* data, size_t n) {
   if (upload_midi_) {
     if (midi_.size() + n > kMaxMidiBytes)
       upload_failed(413, ("the file is larger than " + std::to_string(kMaxMidiBytes) +
@@ -135,7 +135,7 @@ void Api::upload_data(const char* data, size_t n) {
   }
 }
 
-void Api::upload_line() {
+void Panel::upload_line() {
   bool blank = line_.empty() && !line_too_long_;
   bool too_long = line_too_long_;
   std::string line;
@@ -155,12 +155,12 @@ void Api::upload_line() {
   if (!ok && first_bad_line_ == 0) first_bad_line_ = upload_lines_;
 }
 
-void Api::upload_failed(int status, const char* why) {
+void Panel::upload_failed(int status, const char* why) {
   failed_status_ = status;
   failed_why_ = why;
 }
 
-Response Api::end_upload() {
+Response Panel::end_upload() {
   if (upload_midi_) {
     int slot = upload_slot_;
     upload_slot_ = -1;
@@ -180,14 +180,14 @@ Response Api::end_upload() {
   return refused(why);
 }
 
-void Api::abort_upload() {
+void Panel::abort_upload() {
   if (upload_slot_ < 0) return;
   if (!upload_midi_ && !failed_status_ && upload_lines_ > 0) player_.abort_song();
   std::vector<uint8_t>().swap(midi_);
   upload_slot_ = -1;
 }
 
-Response Api::info() const {
+Response Panel::info() const {
   const Identity& id = player_.identity();
   char buf[kMaxMessage + 1];
   write_hello(buf, sizeof buf, id);
@@ -204,7 +204,7 @@ Response Api::info() const {
   return {200, body + buf + ",\"link\":" + json_string(link_) + "}"};
 }
 
-Response Api::settings() const {
+Response Panel::settings() const {
   Settings s = settings_.load();
   std::string body = "{\"wifi_ssid\":" + json_string(s.wifi_ssid) +
                      ",\"wifi_password_set\":" + (s.wifi_password.empty() ? "false" : "true") +
@@ -213,7 +213,7 @@ Response Api::settings() const {
   return {200, body + "]}"};
 }
 
-Response Api::save_settings(const char* body) {
+Response Panel::save_settings(const char* body) {
   JsonObject fields;
   if (!read_object(body, fields) || !fields.strings.count("wifi_ssid") ||
       !fields.lists.count("servers"))
@@ -228,7 +228,7 @@ Response Api::save_settings(const char* body) {
   return {200, "{\"ok\":true,\"restart\":true}", true};
 }
 
-Response Api::songs() const {
+Response Panel::songs() const {
   std::string body = "{\"slots\":" + std::to_string(kSetlistSlots) + ",\"songs\":[";
   bool first = true;
   for (int slot = 0; slot < kSetlistSlots; ++slot) {

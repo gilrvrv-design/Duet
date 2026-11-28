@@ -15,7 +15,7 @@
 #include "board.h"  // from boards/<name>/, chosen by the PlatformIO environment
 #include "identity.h"
 #include "rig.h"
-#include "duet_api.hpp"
+#include "duet_panel.hpp"
 #include "duet_player.hpp"
 #include "duet_instruments.hpp"
 #include "flash_setlist.h"
@@ -116,7 +116,7 @@ duet::Instruments instruments(hal, link, BOARD_CHANNELS);
 FlashSetlist setlist;
 duet::Player player(instruments, setlist, link, IDENTITY);  // plans in flash, played alone
 NvsSettingsStore settings;
-duet::Api api(player, settings);
+duet::Panel panel(player, settings);
 #ifdef DUET_ORCHESTRATOR_LITE
 duet::OrchestratorLite orchestrator = rig_orchestrator(player);
 #endif
@@ -135,7 +135,7 @@ void serve_web() {
                          : web.method() == HTTP_POST   ? "POST"
                          : web.method() == HTTP_DELETE ? "DELETE"
                                                        : "";
-    duet::Response r = api.handle(method, path.c_str(), web.arg("plain").c_str(), now_us());
+    duet::Response r = panel.handle(method, path.c_str(), web.arg("plain").c_str(), now_us());
     web.sendHeader("Cache-Control", "no-store");
     web.send(r.status, "application/json", r.body.c_str());
     if (r.restart) {  // new Wi-Fi settings: the rig goes quiet, then restarts to join
@@ -165,17 +165,17 @@ duet::Response upload_answer{0, ""};
 void receive_song() {
   HTTPRaw& raw = web.raw();
   if (raw.status == RAW_START) {
-    upload_answer = api.begin_upload(web.uri().c_str(), web.arg("title").c_str());
+    upload_answer = panel.begin_upload(web.uri().c_str(), web.arg("title").c_str());
   } else if (raw.status == RAW_WRITE && upload_answer.status == 200) {
-    api.upload_data(reinterpret_cast<const char*>(raw.buf), raw.currentSize);
+    panel.upload_data(reinterpret_cast<const char*>(raw.buf), raw.currentSize);
   } else if (raw.status == RAW_ABORTED) {
-    api.abort_upload();
+    panel.abort_upload();
     upload_answer = {0, ""};
   }
 }
 
 void song_received() {
-  duet::Response r = upload_answer.status == 200 ? api.end_upload() : upload_answer;
+  duet::Response r = upload_answer.status == 200 ? panel.end_upload() : upload_answer;
   web.sendHeader("Cache-Control", "no-store");
   web.send(r.status, "application/json", r.body.c_str());
 }
@@ -245,7 +245,7 @@ void start_network() {
   if (saved.has_wifi()) WiFi.begin(saved.wifi_ssid.c_str(), saved.wifi_password.c_str());
   dns.start(53, "*", WiFi.softAPIP());
   setup_network = true;
-  api.set_network(duet::Network::Setup);
+  panel.set_network(duet::Network::Setup);
   Serial.printf("duet: no Wi-Fi; join \"%s\" and open http://%s\n", SETUP_SSID,
                 WiFi.softAPIP().toString().c_str());
 #endif
@@ -254,7 +254,7 @@ void start_network() {
 // How a Hub reaches this rig, for the page to tell a server (/api/info "link").
 void announce_link() {
   IPAddress ip = setup_network && WiFi.status() != WL_CONNECTED ? WiFi.softAPIP() : WiFi.localIP();
-  api.set_link(std::string("ws://") + ip.toString().c_str() + ":" + std::to_string(WS_PORT));
+  panel.set_link(std::string("ws://") + ip.toString().c_str() + ":" + std::to_string(WS_PORT));
 }
 
 void leave_setup_network_once_joined() {
@@ -263,7 +263,7 @@ void leave_setup_network_once_joined() {
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
   setup_network = false;
-  api.set_network(duet::Network::Station);
+  panel.set_network(duet::Network::Station);
   announce_link();
   Serial.printf("duet: joined; the app on http://%s.local\n", DEVICE_ID);
 }
@@ -286,7 +286,7 @@ void setup() {
   web.on(UriBraces("/api/songs/{}"), HTTP_PUT, song_received, receive_song);
   web.on(UriBraces("/api/songs/{}/midi"), HTTP_PUT, song_received, receive_song);
 #ifdef DUET_ORCHESTRATOR_LITE
-  api.install_orchestrator(orchestrator);
+  panel.install_orchestrator(orchestrator);
 #endif
   web.onNotFound(serve_web);
   web.begin();

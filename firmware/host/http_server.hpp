@@ -1,6 +1,6 @@
 // A small HTTP/1.1 server for the native device: one request per connection, answered
 // and closed, on the same select() loop as the serial link. Enough for the web app and
-// its tests; the ESP32 uses its own web server over the same duet::Api.
+// its tests; the ESP32 uses its own web server over the same duet::Panel.
 #pragma once
 #include <netinet/in.h>
 #include <sys/select.h>

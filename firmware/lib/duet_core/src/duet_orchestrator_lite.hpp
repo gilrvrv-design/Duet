@@ -1,8 +1,8 @@
-// The optional Orchestrator Lite, installed in the device API (Api::install_orchestrator) by a
+// The optional Orchestrator Lite, installed in the device API (Panel::install_orchestrator) by a
 // board built with DUET_ORCHESTRATOR_LITE: an uploaded MIDI file read (duet_midi.hpp), planned
 // (duet_plan.hpp) and stored in the setlist, with no server.
 #pragma once
-#include "duet_api.hpp"
+#include "duet_panel.hpp"
 #include "duet_player.hpp"
 #include "duet_instrument_table.hpp"
 
