@@ -11,10 +11,10 @@ import sys
 
 import pytest
 
+from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.midi_io import read_midi
+from duet.music.score import Duo
 from duet.performers import in_use, repair_bots
-from duet.profile import keyboard_profile, robot_profile
-from duet.score import Duo
 from duet.sim import RIG_CHANNELS
 from duet.songs import MAX_LINES, SongError, compile_song
 from helpers import ROOT
@@ -229,7 +229,7 @@ def test_the_firmware_has_the_instruments_the_hub_has(tmp_path):
     fresh = tmp_path / "duet_instrument_data.hpp"
     subprocess.run(
         [sys.executable, str(FIRMWARE / "tools" / "embed_instruments.py"),
-         str(ROOT / "src" / "duet" / "profiles"), str(fresh)],
+         str(ROOT / "src" / "duet" / "instruments" / "profiles"), str(fresh)],
         check=True,
     )  # fmt: skip
     committed = FIRMWARE / "lib" / "duet_core" / "src" / "duet_instrument_data.hpp"

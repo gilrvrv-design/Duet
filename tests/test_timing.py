@@ -1,6 +1,6 @@
 import pytest
 
-from duet.timing import (
+from duet.music.timing import (
     bar_and_beat,
     beat_index,
     score_duration_s,

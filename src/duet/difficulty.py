@@ -9,10 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import pairwise
 
-from duet.pitch import is_black_key, midi_to_name
-from duet.profile import KeyboardProfile
-from duet.score import MAX_LEVEL, MIN_LEVEL, DuetScore
-from duet.timing import EPSILON, onset_groups, polyphony, timed_events
+from duet.instruments.profile import KeyboardProfile
+from duet.music.pitch import is_black_key, midi_to_name
+from duet.music.score import MAX_LEVEL, MIN_LEVEL, DuetScore
+from duet.music.timing import EPSILON, onset_groups, polyphony, timed_events
 
 
 @dataclass(frozen=True)

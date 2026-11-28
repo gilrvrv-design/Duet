@@ -10,8 +10,8 @@ from pydantic import BaseModel, Field
 
 from duet.api.context import Ctx
 from duet.api.errors import Problem
+from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.performers import in_use, repair_bots
-from duet.profile import keyboard_profile, robot_profile
 
 router = APIRouter()
 

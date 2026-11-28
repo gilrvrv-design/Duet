@@ -1,8 +1,8 @@
 import pytest
 
 from duet.difficulty import check_pianist, pianist_difficulty, pianist_stats
-from duet.profile import keyboard_profile
-from duet.score import load_score
+from duet.instruments.profile import keyboard_profile
+from duet.music.score import load_score
 from helpers import make_score
 
 PIANO = keyboard_profile()

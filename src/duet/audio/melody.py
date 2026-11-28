@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from duet.audio.notes import NoteEvent
-from duet.pitch import hz_to_midi
+from duet.music.pitch import hz_to_midi
 
 
 @dataclass

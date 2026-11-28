@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from duet.score import DuetScore, Event, PartName
+from duet.music.score import DuetScore, Event, PartName
 
 EPSILON = 1e-9
 

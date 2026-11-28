@@ -11,7 +11,7 @@ import json
 
 from pydantic import ValidationError
 
-from duet.score import DUO, DuetScore, Duo
+from duet.music.score import DUO, DuetScore, Duo
 
 NOTE_SCHEMA = {
     "type": "object",

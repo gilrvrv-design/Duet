@@ -5,7 +5,7 @@ from playwright.sync_api import Page, expect
 
 from duet.cli import main
 from duet.midi_io import score_to_midi_bytes
-from duet.score import load_score
+from duet.music.score import load_score
 from helpers import ROOT
 
 EXAMPLE = ROOT / "examples" / "rain-on-the-bottles.json"

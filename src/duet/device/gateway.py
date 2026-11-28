@@ -26,7 +26,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from duet.device.clock import ClockSync, SyncSample, best_sync, hub_now_us
 from duet.device.limits import DeviceLimits, mismatches
 from duet.device.lines import LineLink
-from duet.profile import RobotProfile
+from duet.instruments.profile import RobotProfile
 from duet.protocol import (
     CARRIAGE_STRIKER,
     PROTOCOL,

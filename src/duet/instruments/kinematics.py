@@ -9,8 +9,8 @@ import math
 from dataclasses import dataclass
 from functools import lru_cache
 
-from duet.pitch import midi_to_name
-from duet.profile import Kinematics, RobotProfile
+from duet.instruments.profile import Kinematics, RobotProfile
+from duet.music.pitch import midi_to_name
 
 
 def travel_time_s(distance_mm: float, v_max: float, a_max: float) -> float:

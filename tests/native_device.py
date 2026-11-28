@@ -8,8 +8,8 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
-from duet.profile import keyboard_profile, robot_profile
-from duet.score import load_score
+from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.music.score import load_score
 from duet.sim import RIG_CHANNELS
 from duet.songs import CompiledSong, compile_song
 from helpers import ROOT

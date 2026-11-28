@@ -1,6 +1,7 @@
 import pytest
 
-from duet.instruments import Instrument, instrument
+from duet.instruments.instrument import Instrument, instrument
+from duet.music.score import LineUpError
 from duet.performers import (
     Bot,
     Human,
@@ -10,7 +11,6 @@ from duet.performers import (
     repair_bots,
     score_problems,
 )
-from duet.score import LineUpError
 from helpers import make_score
 
 PLAYABLE = make_score(robot=[(1, 1, 1, "C5"), (1, 3, 1, "E5")], pianist=[(1, 1, 4, "C4")])

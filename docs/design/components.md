@@ -64,10 +64,10 @@ song model, instruments) is its own package, and is the only thing all of them i
 | Package | Modules today |
 |---|---|
 | `duet/music/` (shared) | `pitch`, `timing`, `score` → `song` |
-| `duet/instruments/` (shared descriptions; what the rig plays) | `instruments`, `profile`, `kinematics`, `performers`, `calibration`, `profiles/` |
+| `duet/instruments/` (shared descriptions; what the rig plays) | `instruments` → `instrument`, `profile`, `kinematics`, `calibration`, `profiles/` |
 | `duet/songwriter/` | `compose/`, `audio/`, `midi_io`, `variations`, `copyright`, `evaluation`, `respond` (the quick answer writer the conductor's call-and-response uses) |
 | `duet/repertoire/` | `storage`, `library` → `repertoire` |
-| `duet/orchestrator/` | `ensemble` (casting), `feasibility`, `difficulty`, `repair`, `plans` (timelines), `midi_bot`, `build_messages` and `Program` from `conductor` → `plan`, `songs` → `planfile` |
+| `duet/orchestrator/` | `performers` (each part's performer and its checks), `ensemble` (casting), `feasibility`, `difficulty`, `repair`, `plans` (timelines), `midi_bot`, `build_messages` and `Program` from `conductor` → `plan`, `songs` → `planfile` |
 | `duet/conductor/` | `conductor` (perform, wait gates, follow timing), `follow`, `session` (call and response), `live` (practices), `device/` → `conductor/link/` (gateway, lines, clock, limits, features) |
 | `duet/listener/` | `listening` (key input, MIDI keys, simulated pianists), `mic` |
 | `duet/teacher/` | grading from `listening` (Expected, Grade, Report, grade) → `grading`, `pedagogy`, `learning` |

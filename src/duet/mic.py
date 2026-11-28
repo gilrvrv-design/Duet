@@ -16,9 +16,9 @@ import numpy as np
 
 from duet.audio.io import DEFAULT_SR
 from duet.difficulty import COMFORTABLE_RANGE
+from duet.instruments.profile import RobotProfile
 from duet.listening import PlayedNote, wait_for_pitches
-from duet.pitch import midi_to_hz
-from duet.profile import RobotProfile
+from duet.music.pitch import midi_to_hz
 
 FRAME = 2048  # pitch analysis window
 ONSET_FRAME = 1024  # attack detection window: shorter, so attacks are found sooner

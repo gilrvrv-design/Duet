@@ -12,7 +12,7 @@ import mido
 import pytest
 
 from duet.midi_io import read_midi, score_to_midi_bytes
-from duet.score import load_score
+from duet.music.score import load_score
 from helpers import ROOT
 
 FIRMWARE = ROOT / "firmware"

@@ -2,7 +2,7 @@ import mido
 import pytest
 
 from duet.midi_io import midi_to_score, save_midi, score_to_midi, score_to_midi_bytes
-from duet.score import load_score
+from duet.music.score import load_score
 from helpers import make_score
 
 

@@ -53,7 +53,7 @@ build/gen/web_assets.h: tools/embed_web.py $(wildcard web/*)
 # fails while the header is out of date (tests/test_planner_contract.py).
 INSTRUMENTS := $(CORE)/duet_instrument_data.hpp
 instruments:
-	../.venv/bin/python tools/embed_instruments.py ../src/duet/profiles $(INSTRUMENTS)
+	../.venv/bin/python tools/embed_instruments.py ../src/duet/instruments/profiles $(INSTRUMENTS)
 
 clean:
 	rm -rf build

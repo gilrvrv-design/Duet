@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from duet.score import DuetScore, LineUpError, Section, load_score
+from duet.music.score import DuetScore, LineUpError, Section, load_score
 from helpers import make_score
 
 EXAMPLE = {

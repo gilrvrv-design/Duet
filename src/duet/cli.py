@@ -11,16 +11,26 @@ import mido
 
 from duet.audio.fullmix import RouteUnavailable, SeparationFailed
 from duet.audio.io import AudioError
-from duet.calibration import SWEEP_INTERVAL_S
 from duet.compose.service import ComposerError, CompositionError
 from duet.conductor import RealClock, VirtualClock, one_rig, perform
 from duet.copyright import CopyrightGuard
 from duet.device.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.follow import TempoPianist
-from duet.instruments import Instrument
+from duet.instruments.calibration import SWEEP_INTERVAL_S
+from duet.instruments.instrument import Instrument
+from duet.instruments.profile import (
+    KeyboardProfile,
+    RobotProfile,
+    keyboard_profile,
+    load_profile_file,
+    robot_profile,
+    save_profile_file,
+)
 from duet.listening import MidiKeys, SimulatedPianist
 from duet.live import StoppableClock, Stopped, play_live, summary
 from duet.midi_io import read_midi, save_midi
+from duet.music.pitch import PitchError
+from duet.music.score import DUO, DuetScore, Duo, LineUpError, load_score
 from duet.performers import (
     Bot,
     human_difficulty,
@@ -29,16 +39,6 @@ from duet.performers import (
     repair_bots,
     score_problems,
 )
-from duet.pitch import PitchError
-from duet.profile import (
-    KeyboardProfile,
-    RobotProfile,
-    keyboard_profile,
-    load_profile_file,
-    robot_profile,
-    save_profile_file,
-)
-from duet.score import DUO, DuetScore, Duo, LineUpError, load_score
 from duet.sim import RIG_CHANNELS, SimulatedRig
 from duet.songs import SongError, check_slot, compile_song
 from duet.variations import VariationError
@@ -232,7 +232,7 @@ def cmd_ensemble(args) -> int:
     """Play a multi-track MIDI file with several robots and the pianist."""
     from duet.ensemble import Member, assign, build_score
     from duet.midi_io import midi_tracks
-    from duet.pitch import name_to_midi
+    from duet.music.pitch import name_to_midi
 
     tempo, signature, tracks = midi_tracks(args.midi)
     members = [Member(r, robot_profile(r)) for r in args.robots.split(",") if r]
@@ -287,7 +287,7 @@ def cmd_teach(args) -> int:
 def cmd_jam(args) -> int:
     """Call and response: you play a phrase, the robot answers."""
     from duet.device.clock import hub_now_us
-    from duet.pitch import midi_to_name as pitch_name
+    from duet.music.pitch import midi_to_name as pitch_name
     from duet.session import PhrasePianist, call_and_response
 
     robot = _robot(args)
@@ -434,7 +434,7 @@ def cmd_eval(args) -> int:
 
 
 def cmd_sweep(args) -> int:
-    from duet.calibration import plan_sweep
+    from duet.instruments.calibration import plan_sweep
 
     robot = _robot(args)
     beat = 1.0  # one strike per second at 60 bpm
@@ -464,7 +464,7 @@ def cmd_sweep(args) -> int:
 
 def cmd_calibrate(args) -> int:
     from duet.audio.io import load_audio
-    from duet.calibration import calibrate_from_sweep, first_onset
+    from duet.instruments.calibration import calibrate_from_sweep, first_onset
 
     robot = _robot(args)
     audio, sr = load_audio(args.recording)

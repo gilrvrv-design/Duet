@@ -1,6 +1,6 @@
 import pytest
 
-from duet.pitch import (
+from duet.music.pitch import (
     PitchError,
     cents_between,
     hz_to_midi,

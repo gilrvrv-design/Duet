@@ -1,8 +1,8 @@
 """The device API over HTTP, on the native device: what the web app asks the rig."""
 
+from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.midi_io import score_to_midi_bytes
-from duet.profile import keyboard_profile, robot_profile
-from duet.score import load_score
+from duet.music.score import load_score
 from duet.sim import RIG_CHANNELS
 from duet.songs import compile_song
 from helpers import ROOT, eventually

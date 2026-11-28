@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from duet.instruments import (
+from duet.instruments.instrument import (
     CalibrationInfo,
     CarriageStriker,
     Instrument,
@@ -25,8 +25,8 @@ from duet.instruments import (
     load_instrument_file,
     save_instrument_file,
 )
-from duet.pitch import cents_between, midi_to_hz
-from duet.score import DUO
+from duet.music.pitch import cents_between, midi_to_hz
+from duet.music.score import DUO
 
 __all__ = [
     "Bottle",

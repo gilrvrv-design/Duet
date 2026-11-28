@@ -2,10 +2,10 @@ import pytest
 
 from duet.cli import main
 from duet.conductor import State, VirtualClock, build_messages, one_rig, perform
+from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.music.score import load_score
 from duet.performers import in_use
-from duet.profile import keyboard_profile, robot_profile
 from duet.protocol import Home, MoveAt, StrikeAt, message_time_us
-from duet.score import load_score
 from duet.sim import SimulatedRig
 from helpers import ROOT, make_score
 

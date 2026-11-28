@@ -1,9 +1,9 @@
 import pytest
 from pydantic import ValidationError
 
-from duet.instruments import Instrument, instrument
-from duet.kinematics import move_time_s, reachability, strike_interval_s, travel_time_s
-from duet.profile import (
+from duet.instruments.instrument import Instrument, instrument
+from duet.instruments.kinematics import move_time_s, reachability, strike_interval_s, travel_time_s
+from duet.instruments.profile import (
     KeyboardProfile,
     RobotProfile,
     keyboard_profile,

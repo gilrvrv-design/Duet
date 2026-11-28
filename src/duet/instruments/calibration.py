@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from duet.instruments import CalibrationInfo, Note
-from duet.pitch import cents_between, hz_to_midi, midi_to_hz, midi_to_name
-from duet.profile import RobotProfile
+from duet.instruments.instrument import CalibrationInfo, Note
+from duet.instruments.profile import RobotProfile
+from duet.music.pitch import cents_between, hz_to_midi, midi_to_hz, midi_to_name
 
 DRIFT_WARNING_CENTS = 15.0
 SWEEP_INTERVAL_S = 1.0  # time between strikes in a sweep: long enough for a bottle to ring

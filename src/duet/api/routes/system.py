@@ -4,8 +4,8 @@ from fastapi import APIRouter
 
 from duet import __version__
 from duet.api.errors import Problem
-from duet.kinematics import reachability
-from duet.profile import robot_profile
+from duet.instruments.kinematics import reachability
+from duet.instruments.profile import robot_profile
 
 router = APIRouter()
 

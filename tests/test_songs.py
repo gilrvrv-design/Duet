@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from duet.profile import keyboard_profile, robot_profile
+from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.music.score import load_score
 from duet.protocol import TITLE_BYTES
-from duet.score import load_score
 from duet.sim import RIG_CHANNELS
 from duet.songs import SongError, compile_song, song_title
 from helpers import ROOT

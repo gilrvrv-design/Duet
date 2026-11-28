@@ -20,9 +20,9 @@ from pathlib import Path
 
 import mido
 
-from duet.instruments import instrument
-from duet.score import COMMON_TIME, DUO, DuetScore, Duo, Event, PartName, clamp_tempo
-from duet.timing import bar_and_beat, beat_index
+from duet.instruments.instrument import instrument
+from duet.music.score import COMMON_TIME, DUO, DuetScore, Duo, Event, PartName, clamp_tempo
+from duet.music.timing import bar_and_beat, beat_index
 
 TICKS_PER_QUARTER = 480
 DRUMS = 9  # General MIDI's percussion channel: never a part's

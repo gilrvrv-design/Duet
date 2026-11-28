@@ -15,8 +15,8 @@ from duet.api.context import AppContext, Ctx, read_upload
 from duet.api.errors import Problem
 from duet.api.views import duet_view, transcription_view
 from duet.library import add_duet
+from duet.music.score import Level
 from duet.progress import Progress
-from duet.score import Level
 
 router = APIRouter()
 Route = Literal["auto", "melody", "full"]

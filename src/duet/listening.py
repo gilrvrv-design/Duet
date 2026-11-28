@@ -234,7 +234,7 @@ def grade(
 def grade_take(score, played: list[PlayedNote], part: str) -> Report:
     """Grade a recorded take of a human's ``part`` at the score's tempo. Recordings start
     at any moment, so the first played note is lined up with the first expected one."""
-    from duet.timing import timed_events
+    from duet.music.timing import timed_events
 
     expected = [
         Expected(round(t.start_s * 1e6), t.event.pitch, t.event.bar)

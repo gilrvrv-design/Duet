@@ -17,8 +17,8 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import Field, model_validator
 
-from duet.pitch import cents_between, midi_to_hz, midi_to_name
-from duet.score import FrozenModel, Pitch
+from duet.music.pitch import cents_between, midi_to_hz, midi_to_name
+from duet.music.score import FrozenModel, Pitch
 
 SCHEMA = "duet-instrument/1"
 
@@ -83,7 +83,7 @@ class Striker(FrozenModel):
 
 class CarriageStriker(FrozenModel):
     """One striker on a carriage that slides along the notes: one note at a time, and
-    moving between notes takes time (duet.kinematics)."""
+    moving between notes takes time (duet.instruments.kinematics)."""
 
     mechanism: Literal["carriage_striker"]
     positions: tuple[int, ...] = Field(min_length=1)  # carriage steps, one per note
@@ -203,7 +203,7 @@ def save_instrument_file(instrument: Instrument, path: str | Path) -> None:
 @cache
 def instrument(instrument_id: str) -> Instrument:
     """A built-in instrument by id, such as ``"bottles-v1"``."""
-    resource = resources.files("duet.profiles") / f"{instrument_id}.yaml"
+    resource = resources.files("duet.instruments.profiles") / f"{instrument_id}.yaml"
     if not resource.is_file():
         raise KeyError(f"unknown instrument: {instrument_id}")
     return parse_instrument(yaml.safe_load(resource.read_text(encoding="utf-8")))

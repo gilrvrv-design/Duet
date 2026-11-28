@@ -17,10 +17,10 @@ from dataclasses import dataclass, field
 from duet.conductor import Performance, RealClock, one_rig, perform
 from duet.device.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.errors import Problem
+from duet.instruments.profile import RobotProfile
 from duet.listening import KeyInput, grade
+from duet.music.score import DuetScore
 from duet.performers import Instruments
-from duet.profile import RobotProfile
-from duet.score import DuetScore
 
 MODES = ("play", "wait", "follow")
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound

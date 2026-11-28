@@ -10,11 +10,11 @@ from collections import deque
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from duet.kinematics import reachability
-from duet.pitch import midi_to_name
-from duet.profile import RobotProfile
-from duet.score import DuetScore
-from duet.timing import EPSILON, beat_index, seconds_per_beat
+from duet.instruments.kinematics import reachability
+from duet.instruments.profile import RobotProfile
+from duet.music.pitch import midi_to_name
+from duet.music.score import DuetScore
+from duet.music.timing import EPSILON, beat_index, seconds_per_beat
 
 MARGIN_S = 0.010  # spare time on top of the carriage's travel time
 MAX_SPEED_UP = 1.5  # follow mode never plays the robot part faster than this

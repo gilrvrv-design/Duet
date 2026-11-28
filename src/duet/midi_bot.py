@@ -8,12 +8,12 @@ notes beyond the polyphony; planning turns each note into a note on and a note o
 
 from __future__ import annotations
 
-from duet.instruments import Instrument, MidiOut
-from duet.pitch import fold_into, midi_to_name
+from duet.instruments.instrument import Instrument, MidiOut
+from duet.music.pitch import fold_into, midi_to_name
+from duet.music.score import DuetScore, Event
+from duet.music.timing import sounding_at, timed_events
 from duet.protocol import NoteAt
 from duet.repair import Change, RepairResult
-from duet.score import DuetScore, Event
-from duet.timing import sounding_at, timed_events
 
 
 def _mechanism(inst: Instrument) -> MidiOut:

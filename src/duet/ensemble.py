@@ -13,12 +13,12 @@ import itertools
 from dataclasses import dataclass, field
 
 from duet.difficulty import COMFORTABLE_RANGE
-from duet.instruments import Instrument
+from duet.instruments.instrument import Instrument
+from duet.instruments.profile import RobotProfile
 from duet.midi_io import TrackNote
-from duet.profile import RobotProfile
+from duet.music.score import DUO, DuetScore, PartInfo
+from duet.music.timing import bar_and_beat
 from duet.repair import repair_robot
-from duet.score import DUO, DuetScore, PartInfo
-from duet.timing import bar_and_beat
 
 
 @dataclass(frozen=True)

@@ -13,9 +13,9 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from duet.device.limits import STRIKE_HISTORY, DeviceLimits
-from duet.kinematics import move_time_s
+from duet.instruments.kinematics import move_time_s
+from duet.instruments.profile import RobotProfile
 from duet.plans import HOME_STEPS
-from duet.profile import RobotProfile
 from duet.protocol import (
     CARRIAGE_STRIKER,
     CHANNEL_KIND,

@@ -12,7 +12,7 @@ from duet.api.views import lesson_view, skills_view
 from duet.compose import CompositionRequest
 from duet.learning import USER_PATTERN
 from duet.listening import PlayedNote, Report, grade_take
-from duet.score import DuetScore, Level
+from duet.music.score import DuetScore, Level
 from duet.storage import Store
 
 router = APIRouter()

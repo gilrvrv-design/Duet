@@ -9,14 +9,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from duet.conductor import Clock, Device, home_all, one_rig, perform, send_to
-from duet.kinematics import move_time_s
+from duet.instruments.kinematics import move_time_s
+from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listening import KeyInput, PlayedNote, listen_until
+from duet.music.score import COMMON_TIME
 from duet.performers import in_use
 from duet.plans import HOME_STEPS, led_count
-from duet.profile import KeyboardProfile, RobotProfile
 from duet.protocol import LedFrameAt, MoveAt
 from duet.respond import PhraseNote, Responder, capture, reply_score
-from duet.score import COMMON_TIME
 
 YOUR_TURN = (0, 40, 90)  # a soft blue over the whole strip
 OFF = (0, 0, 0)

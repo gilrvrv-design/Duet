@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
+from duet.instruments.profile import RobotProfile, robot_profile
 from duet.listening import Expected, grade
 from duet.mic import MicKeys, MicListener, RobotSound
+from duet.music.pitch import midi_to_hz
 from duet.performers import in_use
-from duet.pitch import midi_to_hz
-from duet.profile import RobotProfile, robot_profile
 
 SR = 22050
 _BOTTLES = robot_profile().instrument
@@ -120,7 +120,7 @@ def test_duet_in_a_noisy_room():
 
 def test_conductor_tells_the_microphone_about_every_strike():
     from duet.conductor import VirtualClock, one_rig, perform
-    from duet.profile import keyboard_profile
+    from duet.instruments.profile import keyboard_profile
     from duet.sim import SimulatedRig
     from helpers import make_score
 

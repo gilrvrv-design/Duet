@@ -10,11 +10,11 @@ import pytest
 
 from duet.conductor import VirtualClock, one_rig, perform
 from duet.device.sim_server import SimulatedDevice
+from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.music.score import load_score
 from duet.performers import in_use
-from duet.profile import keyboard_profile, robot_profile
 from duet.protocol import Home, MoveAt, StrikeAt
 from duet.repair import repair_robot
-from duet.score import load_score
 from duet.sim import RIG_CHANNELS, SimulatedRig
 from helpers import ROOT, make_score
 

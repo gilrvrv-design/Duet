@@ -6,7 +6,7 @@ from helpers import make_score
 
 
 def report(score, results):
-    from duet.timing import timed_events
+    from duet.music.timing import timed_events
 
     grades = [
         Grade(Expected(round(t.start_s * 1e6), t.event.pitch, t.event.bar), r)

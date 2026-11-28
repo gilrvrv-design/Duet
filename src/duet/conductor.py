@@ -17,11 +17,11 @@ from duet.device.clock import hub_now_us
 from duet.feasibility import max_speed_up
 from duet.follow import Follower
 from duet.listening import Expected, KeyInput, listen_until
+from duet.music.score import DuetScore, PerformerKind
+from duet.music.timing import seconds_per_beat, timed_events
 from duet.performers import NO_OVERRIDES, Bot, Instruments, performers
 from duet.plans import HOME_STEPS, LedCue, RobotPlan, led_plan, robot_plan
 from duet.protocol import CHANNEL_KIND, Home, LedFrameAt, Message, MoveAt, StrikeAt, message_time_us
-from duet.score import DuetScore, PerformerKind
-from duet.timing import seconds_per_beat, timed_events
 
 OFF = (0, 0, 0)
 

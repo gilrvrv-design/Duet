@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from duet.profile import RobotProfile
+from duet.instruments.profile import RobotProfile
 from duet.protocol import CARRIAGE_STRIKER, Channel
 
 # The firmware's per-pulse cap (Config::max_pulse_us). It is a device safety limit, not

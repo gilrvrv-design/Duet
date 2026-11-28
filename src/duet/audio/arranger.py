@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 from duet.audio.analysis import estimate_key, quantize
 from duet.audio.notes import NoteEvent
 from duet.audio.pipeline import Transcription
-from duet.pitch import (
+from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
+from duet.music.pitch import (
     PITCH_CLASSES,
     best_transpose,
     cents_between,
@@ -23,9 +24,8 @@ from duet.pitch import (
     midi_to_name,
     name_to_midi,
 )
-from duet.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
+from duet.music.score import DuetScore, Duo
 from duet.repair import Change, repair_robot
-from duet.score import DuetScore, Duo
 
 BEATS_PER_BAR = 4
 # Diatonic triads used for simple accompaniment: (root offset from tonic, is minor).

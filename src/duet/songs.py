@@ -13,11 +13,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from duet.conductor import build_messages
+from duet.instruments.profile import KeyboardProfile, RobotProfile
+from duet.music.score import DuetScore
+from duet.music.timing import timed_events
 from duet.performers import Bot, Human, in_use, performers
-from duet.profile import KeyboardProfile, RobotProfile
 from duet.protocol import CHANNEL_KIND, TITLE_BYTES, Message, message_time_us
-from duet.score import DuetScore
-from duet.timing import timed_events
 
 SLOTS = 8  # firmware kSongSlots
 MAX_LINES = 4000  # firmware kMaxSongLines

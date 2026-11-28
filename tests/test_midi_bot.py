@@ -1,10 +1,10 @@
 from duet import midi_bot
 from duet.conductor import VirtualClock, one_rig, perform
-from duet.instruments import instrument
+from duet.instruments.instrument import instrument
+from duet.instruments.profile import robot_profile
+from duet.music.score import load_score
 from duet.performers import Bot, performers, repair_bots, score_problems
-from duet.profile import robot_profile
 from duet.protocol import MIDI_OUT, NoteAt
-from duet.score import load_score
 from duet.sim import RIG_CHANNELS, SimulatedRig
 
 PIANO = instrument("piano-88")

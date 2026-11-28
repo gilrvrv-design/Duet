@@ -8,9 +8,10 @@ from duet.conductor import VirtualClock, one_rig, perform
 from duet.device.clock import SyncSample, best_sync, hub_now_us
 from duet.device.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.device.sim_server import SimulatedDevice
+from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.live import StoppableClock, Stopped, play_live
+from duet.music.score import load_score
 from duet.performers import in_use
-from duet.profile import keyboard_profile, robot_profile
 from duet.protocol import (
     Ack,
     Channel,
@@ -29,7 +30,6 @@ from duet.protocol import (
     TimePong,
     parse_message,
 )
-from duet.score import load_score
 from helpers import ROOT
 
 

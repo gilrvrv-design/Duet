@@ -1,5 +1,6 @@
 import pytest
 
+from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.plans import (
     InfeasibleScoreError,
     led_count,
@@ -7,7 +8,6 @@ from duet.plans import (
     led_span,
     robot_plan,
 )
-from duet.profile import keyboard_profile, robot_profile
 from helpers import make_score
 
 BOTTLES = robot_profile()

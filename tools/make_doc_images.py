@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from duet.pitch import is_black_key, midi_to_name
+from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.music.pitch import is_black_key, midi_to_name
 from duet.plans import led_span
-from duet.profile import keyboard_profile, robot_profile
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "images"
 FONT = 'font-family="Helvetica, Arial, sans-serif"'

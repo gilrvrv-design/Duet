@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from duet.compose import CompositionRequest
-from duet.score import DuetScore
+from duet.music.score import DuetScore
 
 ROOT = Path(__file__).resolve().parents[1]
 

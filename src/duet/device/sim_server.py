@@ -16,7 +16,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from duet.device.clock import hub_now_us
 from duet.device.limits import DeviceLimits
 from duet.device.lines import LineLink
-from duet.profile import RobotProfile, robot_profile
+from duet.instruments.profile import RobotProfile, robot_profile
 from duet.protocol import (
     CARRIAGE_STRIKER,
     LED_STRIP,

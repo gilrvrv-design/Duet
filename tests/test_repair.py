@@ -1,5 +1,5 @@
 from duet.feasibility import check_robot
-from duet.profile import robot_profile
+from duet.instruments.profile import robot_profile
 from duet.repair import repair_robot
 from helpers import make_score
 

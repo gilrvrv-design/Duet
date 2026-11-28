@@ -1,8 +1,13 @@
 import pytest
 from pydantic import ValidationError
 
-from duet.instruments import Instrument, instrument, load_instrument_file, save_instrument_file
-from duet.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
+from duet.instruments.instrument import (
+    Instrument,
+    instrument,
+    load_instrument_file,
+    save_instrument_file,
+)
+from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 
 BOTTLES = instrument("bottles-v1")
 

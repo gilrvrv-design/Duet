@@ -1,7 +1,7 @@
 import pytest
 
 from duet.feasibility import Code, check_robot
-from duet.profile import robot_profile
+from duet.instruments.profile import robot_profile
 from helpers import make_score
 
 BOTTLES = robot_profile()
@@ -73,7 +73,7 @@ def test_duty_cycle_limit():
     data = score.to_dict()
     for event in data["events"]:
         event["vel"] = 127
-    from duet.score import load_score
+    from duet.music.score import load_score
 
     report = check_robot(load_score(data), BOTTLES, part="robot")
     assert Code.DUTY_CYCLE in report.codes()

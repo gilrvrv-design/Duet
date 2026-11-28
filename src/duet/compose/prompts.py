@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from duet.difficulty import rules_for
-from duet.kinematics import reachability
-from duet.pitch import midi_to_name
-from duet.profile import RobotProfile
+from duet.instruments.kinematics import reachability
+from duet.instruments.profile import RobotProfile
+from duet.music.pitch import midi_to_name
 
 
 def system_prompt(robot: RobotProfile) -> str:

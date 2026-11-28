@@ -21,7 +21,7 @@ from pydantic import (
     model_validator,
 )
 
-from duet.pitch import PitchError, midi_to_name, to_midi
+from duet.music.pitch import PitchError, midi_to_name, to_midi
 
 SCHEMA_ID = "duetscore/2"  # 2: named parts, each with an instrument and a performer
 
@@ -93,7 +93,7 @@ class Meta(_Model):
 
 
 class PartInfo(_Model):
-    instrument: str  # an instrument id (duet.instruments)
+    instrument: str  # an instrument id (duet.instruments.instrument)
     performer: PerformerKind
     role: str = "melody"
     hand: Literal["left", "right", "both"] | None = None

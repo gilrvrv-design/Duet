@@ -6,8 +6,8 @@ import pytest
 from duet.compose.service import revise
 from duet.difficulty import pianist_difficulty
 from duet.feasibility import check_robot
-from duet.profile import keyboard_profile, robot_profile
-from duet.score import load_score
+from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.music.score import load_score
 from duet.variations import vary
 from helpers import ROOT, make_score
 

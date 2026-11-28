@@ -16,10 +16,10 @@ from types import MappingProxyType
 from duet import midi_bot
 from duet.difficulty import check_pianist, pianist_difficulty
 from duet.feasibility import check_robot
-from duet.instruments import CarriageStriker, Instrument, MidiOut, instrument
-from duet.profile import KeyboardProfile, RobotProfile
+from duet.instruments.instrument import CarriageStriker, Instrument, MidiOut, instrument
+from duet.instruments.profile import KeyboardProfile, RobotProfile
+from duet.music.score import MIN_LEVEL, DuetScore, LineUpError
 from duet.repair import RepairResult, repair_robot
-from duet.score import MIN_LEVEL, DuetScore, LineUpError
 
 NO_OVERRIDES: Mapping[str, Instrument] = MappingProxyType({})
 

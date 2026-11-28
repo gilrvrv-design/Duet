@@ -23,11 +23,11 @@ from duet.feasibility import (
     robot_strikes,
     strike_gaps,
 )
-from duet.kinematics import reachability
-from duet.pitch import fold_into, midi_to_name
-from duet.profile import RobotProfile
-from duet.score import DuetScore, Event
-from duet.timing import EPSILON, bar_and_beat, beat_index, seconds_per_beat
+from duet.instruments.kinematics import reachability
+from duet.instruments.profile import RobotProfile
+from duet.music.pitch import fold_into, midi_to_name
+from duet.music.score import DuetScore, Event
+from duet.music.timing import EPSILON, bar_and_beat, beat_index, seconds_per_beat
 
 GRID_BEATS = 0.25
 MAX_SHIFT_BEATS = 0.5

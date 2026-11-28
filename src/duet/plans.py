@@ -8,11 +8,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from duet.feasibility import check_robot, robot_strikes
-from duet.kinematics import move_time_s
-from duet.pitch import is_black_key
-from duet.profile import KeyboardProfile, RobotProfile
-from duet.score import DuetScore
-from duet.timing import seconds_per_beat, timed_events
+from duet.instruments.kinematics import move_time_s
+from duet.instruments.profile import KeyboardProfile, RobotProfile
+from duet.music.pitch import is_black_key
+from duet.music.score import DuetScore
+from duet.music.timing import seconds_per_beat, timed_events
 
 HOME_STEPS = 0
 

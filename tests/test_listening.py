@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import pytest
 
 from duet.conductor import State, VirtualClock, one_rig, perform
+from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listening import Expected, MidiKeys, PlayedNote, SimulatedPianist, grade
 from duet.performers import in_use
-from duet.profile import keyboard_profile, robot_profile
 from duet.sim import SimulatedRig
 from helpers import make_score
 

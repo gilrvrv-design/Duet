@@ -1,15 +1,15 @@
 import numpy as np
 import pytest
 
-from duet.calibration import (
+from duet.instruments.calibration import (
     apply_measurements,
     best_strike_positions,
     calibrate_from_sweep,
     measure_sweep,
     plan_sweep,
 )
-from duet.pitch import cents_between
-from duet.profile import load_profile_file, robot_profile, save_profile_file
+from duet.instruments.profile import load_profile_file, robot_profile, save_profile_file
+from duet.music.pitch import cents_between
 
 SR = 22050
 BOTTLES = robot_profile()
@@ -89,7 +89,7 @@ def test_cli_sweep_and_calibrate(tmp_path, capsys):
     import soundfile
 
     from duet.cli import main
-    from duet.score import load_score
+    from duet.music.score import load_score
 
     sweep = tmp_path / "sweep.json"
     assert main(["sweep", str(sweep)]) == 0

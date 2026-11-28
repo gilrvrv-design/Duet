@@ -9,7 +9,7 @@ from duet.audio.fullmix import FullMixTranscriber, looks_polyphonic
 from duet.audio.melody import PyinTranscriber
 from duet.audio.pipeline import transcribe_file
 from duet.feasibility import check_robot
-from duet.profile import robot_profile
+from duet.instruments.profile import robot_profile
 from helpers import synth
 
 SR = 22050

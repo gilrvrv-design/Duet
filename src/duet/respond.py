@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from duet.instruments.profile import RobotProfile
 from duet.listening import PlayedNote
-from duet.profile import RobotProfile
+from duet.music.score import COMMON_TIME, DuetScore, Duo
 from duet.repair import repair_robot
-from duet.score import COMMON_TIME, DuetScore, Duo
 
 GRID_BEATS = 0.5
 VARIATIONS = ("echo", "answer", "sequence", "retrograde")
