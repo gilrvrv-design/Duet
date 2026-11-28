@@ -23,6 +23,7 @@ import mido
 from duet.instruments.instrument import instrument
 from duet.music.score import COMMON_TIME, DUO, DuetScore, Duo, Event, PartName, clamp_tempo
 from duet.music.timing import bar_and_beat, beat_index
+from duet.music.track import TrackNote
 
 TICKS_PER_QUARTER = 480
 DRUMS = 9  # General MIDI's percussion channel: never a part's
@@ -249,14 +250,6 @@ def read_midi(
         {"meta": meta, "parts": duo.parts(), "events": [e.model_dump() for e in events]}
     )
     return score, warnings
-
-
-@dataclass(frozen=True)
-class TrackNote:
-    beat: float  # 0-based, in beats of the time signature
-    dur: float
-    pitch: int
-    vel: int
 
 
 def midi_tracks(source: Source):

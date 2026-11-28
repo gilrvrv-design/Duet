@@ -11,16 +11,10 @@ The sample with the smallest delay is the most trustworthy, so it wins.
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass
 
 MIN_DRIFT_SPAN_US = 200_000  # syncs closer together than this say nothing about drift
 DRIFT_SMOOTHING = 0.5  # weight of the previous drift estimate against the new one
-
-
-def hub_now_us() -> int:
-    """The Hub clock: monotonic microseconds. Everything on the Hub uses this one."""
-    return time.monotonic_ns() // 1000
 
 
 @dataclass(frozen=True)

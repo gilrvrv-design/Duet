@@ -286,7 +286,7 @@ def cmd_teach(args) -> int:
 
 def cmd_jam(args) -> int:
     """Call and response: you play a phrase, the robot answers."""
-    from duet.conductor.link.clock import hub_now_us
+    from duet.clock import hub_now_us
     from duet.conductor.session import PhrasePianist, call_and_response
     from duet.music.pitch import midi_to_name as pitch_name
 

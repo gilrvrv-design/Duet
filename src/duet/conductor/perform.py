@@ -12,8 +12,8 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Protocol
 
+from duet.clock import hub_now_us
 from duet.conductor.follow import Follower
-from duet.conductor.link.clock import hub_now_us
 from duet.listener.listening import Expected, KeyInput, listen_until
 from duet.music.score import DuetScore
 from duet.music.timing import seconds_per_beat

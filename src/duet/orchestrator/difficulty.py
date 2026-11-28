@@ -26,7 +26,6 @@ class LevelRules:
 
 
 # Where most people play without stretching, when a part gives no range of its own.
-COMFORTABLE_RANGE = (48, 84)  # C3..C6
 
 LEVELS = (
     LevelRules(1, 1.0, 4, 1, offbeats=False, black_keys=False),

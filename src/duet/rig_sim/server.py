@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from websockets.asyncio.server import ServerConnection, serve
 
-from duet.conductor.link.clock import hub_now_us
+from duet.clock import hub_now_us
 from duet.conductor.link.limits import DeviceLimits
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile, robot_profile

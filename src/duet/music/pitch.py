@@ -22,6 +22,9 @@ class PitchError(ValueError):
     """Raised when a pitch name or number is not valid."""
 
 
+COMFORTABLE_RANGE = (48, 84)  # C3..C6: where a pianist plays without stretching
+
+
 def name_to_midi(name: str) -> int:
     """Convert scientific pitch notation (``"C4"``, ``"F#5"``, ``"Bb3"``) to a MIDI number.
 

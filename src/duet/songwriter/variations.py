@@ -11,9 +11,9 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
-from duet.music.pitch import best_transpose, is_black_key
+from duet.music.pitch import COMFORTABLE_RANGE, best_transpose, is_black_key
 from duet.music.score import DuetScore, Event, clamp_tempo
-from duet.orchestrator.difficulty import COMFORTABLE_RANGE, clamp_level, pianist_stats, rules_for
+from duet.orchestrator.difficulty import clamp_level, pianist_stats, rules_for
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import Bot, human_difficulty, in_use, performer, performers
 

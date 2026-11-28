@@ -16,9 +16,7 @@ import numpy as np
 
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import PlayedNote, wait_for_pitches
-from duet.music.pitch import midi_to_hz
-from duet.orchestrator.difficulty import COMFORTABLE_RANGE
-from duet.songwriter.audio.io import DEFAULT_SR
+from duet.music.pitch import COMFORTABLE_RANGE, midi_to_hz
 
 FRAME = 2048  # pitch analysis window
 ONSET_FRAME = 1024  # attack detection window: shorter, so attacks are found sooner
@@ -30,6 +28,8 @@ SETTLE_S = 0.04  # a note is named this long after its attack, once the hammer n
 KEEP_S = 1.0  # audio kept behind the analysis point; older audio is dropped
 REANCHOR_US = 20_000  # a block this far from where it should start means audio was lost
 POLL_US = 10_000
+
+MIC_SR = 22050  # what the microphone is read at; enough for piano and bottle pitches
 
 
 @dataclass(frozen=True)
@@ -264,12 +264,12 @@ class SoundDeviceSource:
     drops audio.
     """
 
-    def __init__(self, sr: int = DEFAULT_SR, device=None, block: int = 512) -> None:
+    def __init__(self, sr: int = MIC_SR, device=None, block: int = 512) -> None:
         import queue
 
         import sounddevice
 
-        from duet.conductor.link.clock import hub_now_us
+        from duet.clock import hub_now_us
 
         self._queue: queue.Queue = queue.Queue()
         self._now = hub_now_us
@@ -303,4 +303,4 @@ class SoundDeviceSource:
 def microphone_keys(robot: RobotProfile, device=None) -> MicKeys:
     """The pianist heard through a microphone (sounddevice's ``device``, or the default
     input): the listener and the audio at one sample rate."""
-    return MicKeys(MicListener(DEFAULT_SR, robot=robot), SoundDeviceSource(DEFAULT_SR, device))
+    return MicKeys(MicListener(MIC_SR, robot=robot), SoundDeviceSource(MIC_SR, device))

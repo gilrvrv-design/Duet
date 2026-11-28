@@ -4,7 +4,8 @@ import time
 
 import pytest
 
-from duet.conductor.link.clock import SyncSample, best_sync, hub_now_us
+from duet.clock import hub_now_us
+from duet.conductor.link.clock import SyncSample, best_sync
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.conductor.live import StoppableClock, Stopped, play_live
 from duet.conductor.perform import VirtualClock, one_rig, perform

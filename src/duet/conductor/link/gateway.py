@@ -23,7 +23,8 @@ from collections.abc import Callable
 
 from websockets.asyncio.client import ClientConnection, connect
 
-from duet.conductor.link.clock import ClockSync, SyncSample, best_sync, hub_now_us
+from duet.clock import hub_now_us
+from duet.conductor.link.clock import ClockSync, SyncSample, best_sync
 from duet.conductor.link.limits import DeviceLimits, mismatches
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile

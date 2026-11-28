@@ -14,11 +14,11 @@ from dataclasses import dataclass, field
 
 from duet.instruments.instrument import Instrument
 from duet.instruments.profile import RobotProfile
+from duet.music.pitch import COMFORTABLE_RANGE
 from duet.music.score import DUO, DuetScore, PartInfo
 from duet.music.timing import bar_and_beat
-from duet.orchestrator.difficulty import COMFORTABLE_RANGE
+from duet.music.track import TrackNote
 from duet.orchestrator.repair import repair_robot
-from duet.songwriter.midi_io import TrackNote
 
 
 @dataclass(frozen=True)

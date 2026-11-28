@@ -63,22 +63,23 @@ song model, instruments) is its own package, and is the only thing all of them i
 
 | Package | Modules today |
 |---|---|
-| `duet/music/` (shared) | `pitch`, `timing`, `score` → `song` |
+| `duet/music/` (shared) | `pitch` (and the pianist's comfortable range), `timing`, `track` (a note on a source's track, before casting), `score` → `song` |
 | `duet/instruments/` (shared descriptions; what the rig plays) | `instruments` → `instrument`, `profile`, `kinematics`, `calibration`, `profiles/` |
 | `duet/songwriter/` | `compose/`, `audio/`, `midi_io`, `variations`, `copyright`, `evaluation`, `respond` (the quick answer writer the conductor's call-and-response uses) |
 | `duet/repertoire/` | `storage`, `library` → `repertoire` |
 | `duet/orchestrator/` | `performers` (each part's performer and its checks), `ensemble` (casting), `feasibility`, `difficulty`, `repair`, `plans` (timelines), `midi_bot`, `build_messages` and `Program` from `conductor` → `plan`, `songs` → `planfile` |
 | `duet/conductor/` | `conductor` (perform, wait gates, follow timing), `follow`, `session` (call and response), `live` (practices), `device/` → `conductor/link/` (gateway, lines, clock, limits, features) |
-| `duet/listener/` | `listening` (key input, MIDI keys, simulated pianists), `mic` |
+| `duet/listener/` | `listening` (key input, MIDI keys, simulated pianists, expected and played notes), `mic` |
 | `duet/teacher/` | grading from `listening` (Expected, Grade, Report, grade) → `grading`, `pedagogy`, `learning` |
-| `duet/studio/` | `api/`, `cli`, `jobs`, `progress` |
+| `duet/studio/` | `api/`, `cli`, `jobs` |
 | `duet/rig_sim/` | `sim`, `device/sim_server`: a simulated player and instruments, for tests and `duet device-sim` |
-| `duet/` (top) | `protocol` (the Conductor ↔ Player contract), `errors` |
+| `duet/` (top) | `protocol` (the Conductor ↔ Player contract), `clock` (the Hub clock), `errors`, `progress` |
 
-Imports go one way: `music` and `instruments` are imported by all; `songwriter`,
-`orchestrator`, `conductor`, `listener` and `teacher` import those and the contracts they
-consume, never each other's internals; `studio` imports everything; nothing imports
-`studio`.
+Imports go one way, and `tests/test_architecture.py` checks it: `music` and
+`instruments` are imported by all; each component imports only the components whose
+contracts it consumes (the test's table); `studio` imports everything; nothing imports
+`studio`. The one exception is temporary: live practices grade themselves, so the
+conductor imports the teacher until the performance record (step B4).
 
 ### Firmware (`firmware/lib/duet_core/`)
 
