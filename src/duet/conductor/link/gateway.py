@@ -2,7 +2,7 @@
 
 ``DeviceGateway`` is a blocking ``send(msg)`` device for the conductor. A background
 thread runs the link: a WebSocket (``ws://``, the rig over Wi-Fi) or a serial port
-reached over TCP (``tcp://``, e.g. the firmware in QEMU; see ``duet.device.lines``).
+reached over TCP (``tcp://``, e.g. the firmware in QEMU; see ``duet.conductor.link.lines``).
 Timed commands are converted from Hub time to device time using the measured clock
 offset.
 
@@ -23,9 +23,9 @@ from collections.abc import Callable
 
 from websockets.asyncio.client import ClientConnection, connect
 
-from duet.device.clock import ClockSync, SyncSample, best_sync, hub_now_us
-from duet.device.limits import DeviceLimits, mismatches
-from duet.device.lines import LineLink
+from duet.conductor.link.clock import ClockSync, SyncSample, best_sync, hub_now_us
+from duet.conductor.link.limits import DeviceLimits, mismatches
+from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile
 from duet.orchestrator.planfile import CompiledSong
 from duet.protocol import (

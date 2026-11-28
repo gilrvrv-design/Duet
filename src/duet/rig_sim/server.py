@@ -13,9 +13,9 @@ from dataclasses import dataclass, field
 
 from websockets.asyncio.server import ServerConnection, serve
 
-from duet.device.clock import hub_now_us
-from duet.device.limits import DeviceLimits
-from duet.device.lines import LineLink
+from duet.conductor.link.clock import hub_now_us
+from duet.conductor.link.limits import DeviceLimits
+from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile, robot_profile
 from duet.protocol import (
     CARRIAGE_STRIKER,
@@ -40,7 +40,7 @@ from duet.protocol import (
     TimePong,
     parse_message,
 )
-from duet.sim import RIG_CHANNELS, RIG_LEDS, SimulatedRig
+from duet.rig_sim.rig import RIG_CHANNELS, RIG_LEDS, SimulatedRig
 
 log = logging.getLogger(__name__)
 

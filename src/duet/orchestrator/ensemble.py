@@ -4,7 +4,7 @@
 transposition so it stays in key; each part may also move by octaves. Robots play one
 note at a time, so they get the top line of a track (its "skyline"). ``build_score``
 makes one score with a part per member; the conductor plays it, each part on its own
-rig (``duet.conductor.perform`` with routes).
+rig (``duet.conductor.perform.perform`` with routes).
 """
 
 from __future__ import annotations

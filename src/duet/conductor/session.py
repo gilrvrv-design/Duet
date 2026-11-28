@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from duet.conductor import Clock, Device, home_all, one_rig, perform, send_to
+from duet.conductor.perform import Clock, Device, home_all, one_rig, perform, send_to
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.listening import KeyInput, PlayedNote, listen_until

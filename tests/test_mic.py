@@ -120,9 +120,9 @@ def test_duet_in_a_noisy_room():
 
 
 def test_conductor_tells_the_microphone_about_every_strike():
-    from duet.conductor import VirtualClock, one_rig, perform
+    from duet.conductor.perform import VirtualClock, one_rig, perform
     from duet.instruments.profile import keyboard_profile
-    from duet.sim import SimulatedRig
+    from duet.rig_sim.rig import SimulatedRig
     from helpers import make_score
 
     class Silent:
@@ -169,7 +169,7 @@ def test_lost_audio_re_anchors_the_clock():
 
 
 def test_mic_keys_give_up_on_a_note_after_the_timeout():
-    from duet.conductor import VirtualClock
+    from duet.conductor.perform import VirtualClock
 
     class Silent:
         def read(self):

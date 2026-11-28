@@ -2,13 +2,13 @@ import statistics
 
 import pytest
 
-from duet.conductor import VirtualClock, one_rig, perform
-from duet.follow import Follower, TempoPianist
+from duet.conductor.follow import Follower, TempoPianist
+from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import Expected, PlayedNote
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import in_use
-from duet.sim import SimulatedRig
+from duet.rig_sim.rig import SimulatedRig
 from helpers import make_score
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()

@@ -1,10 +1,10 @@
-from duet.conductor import VirtualClock
+from duet.conductor.perform import VirtualClock
+from duet.conductor.session import PhrasePianist, call_and_response
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import PlayedNote
 from duet.orchestrator.feasibility import check_robot
 from duet.respond import PhraseNote, Responder, capture, reply_score
-from duet.session import PhrasePianist, call_and_response
-from duet.sim import SimulatedRig
+from duet.rig_sim.rig import SimulatedRig
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
 RISING = [PhraseNote(b, 1, p) for b, p in [(0, 60), (1, 62), (2, 64), (3, 65)]]  # C4 D4 E4 F4

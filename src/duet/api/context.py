@@ -13,9 +13,9 @@ from fastapi.responses import JSONResponse
 
 from duet.api.errors import Problem
 from duet.compose.service import Composer
+from duet.conductor.live import Practices
 from duet.copyright import CopyrightGuard
 from duet.jobs import JobRunner, Work, job_view
-from duet.live import Practices
 from duet.progress import no_progress
 from duet.repertoire.storage import Store
 from duet.teacher.learning import USER_PATTERN

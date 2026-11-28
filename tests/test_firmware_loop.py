@@ -25,16 +25,16 @@ import time
 import pytest
 
 import native_device
-from duet.conductor import VirtualClock, one_rig, perform
-from duet.device.clock import hub_now_us
-from duet.device.gateway import GREET_RETRY_S, DeviceFault, DeviceGateway
+from duet.conductor.link.clock import hub_now_us
+from duet.conductor.link.gateway import GREET_RETRY_S, DeviceFault, DeviceGateway
+from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.score import load_score
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.planfile import CompiledSong, compile_song
 from duet.orchestrator.plans import HOME_STEPS
 from duet.protocol import Estop, Greet, Heartbeat, Home, MoveAt, StrikeAt, parse_message
-from duet.sim import RIG_CHANNELS
+from duet.rig_sim.rig import RIG_CHANNELS
 from helpers import ROOT, eventually, free_port, open_link
 
 FIRMWARE = ROOT / "firmware"
@@ -385,7 +385,7 @@ def midi_out(gateway: DeviceGateway) -> list[tuple[int, tuple[int, int, int]]]:
     return [(int(m[1]), (int(m[2]), int(m[3]), int(m[4]))) for m in found if m]
 
 
-# Live practice (duet.live) -----------------------------------------------------------
+# Live practice (duet.conductor.live) -----------------------------------------------------------
 
 SHORT = {
     "meta": {"tempo_bpm": 120},
@@ -398,8 +398,8 @@ SHORT = {
 
 
 def test_the_rig_waits_for_the_pianist(device_url):
+    from duet.conductor.live import StoppableClock, play_live, summary
     from duet.listener.listening import SimulatedPianist
-    from duet.live import StoppableClock, play_live, summary
 
     keys = SimulatedPianist(reaction_s=0.4)
     perf = play_live(
@@ -413,7 +413,7 @@ def test_the_rig_waits_for_the_pianist(device_url):
 
 def test_a_live_performance_stops_and_the_rig_goes_quiet():
     """Stopped mid-piece: the rig clears what the Hub queued, and no strike follows."""
-    from duet.live import StoppableClock, Stopped, play_live
+    from duet.conductor.live import StoppableClock, Stopped, play_live
 
     device = native_device.start()
     heard: list[float] = []  # when each strike was reported, Hub time

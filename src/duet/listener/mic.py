@@ -269,7 +269,7 @@ class SoundDeviceSource:
 
         import sounddevice
 
-        from duet.device.clock import hub_now_us
+        from duet.conductor.link.clock import hub_now_us
 
         self._queue: queue.Queue = queue.Queue()
         self._now = hub_now_us

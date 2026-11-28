@@ -19,9 +19,9 @@ from duet.api.context import AppContext
 from duet.api.errors import Problem, problem_response
 from duet.api.routes import compositions, duets, jobs, learning, live, system, transcriptions
 from duet.compose.service import Composer
+from duet.conductor.live import KeyInputs, Practices, machine_inputs
 from duet.copyright import CopyrightGuard
 from duet.jobs import JobRunner
-from duet.live import KeyInputs, Practices, machine_inputs
 from duet.music.score import LineUpError
 from duet.repertoire.library import seed_featured
 from duet.repertoire.storage import NotFound, Store

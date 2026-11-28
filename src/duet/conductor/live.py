@@ -14,8 +14,8 @@ import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
-from duet.conductor import Performance, RealClock, one_rig, perform
-from duet.device.gateway import DeviceFault, DeviceGateway, DeviceMismatch
+from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
+from duet.conductor.perform import Performance, RealClock, one_rig, perform
 from duet.errors import Problem
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import KeyInput

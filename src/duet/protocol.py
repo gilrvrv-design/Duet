@@ -105,7 +105,7 @@ class Hello(Message):
     device_id: str = ""
     board: str = ""
     profile: str = ""
-    features: tuple[str, ...] = ()  # duet.device.features
+    features: tuple[str, ...] = ()  # duet.conductor.link.features
     channels: int = 0
 
 

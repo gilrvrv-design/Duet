@@ -12,10 +12,11 @@ import mido
 from duet.audio.fullmix import RouteUnavailable, SeparationFailed
 from duet.audio.io import AudioError
 from duet.compose.service import ComposerError, CompositionError
-from duet.conductor import RealClock, VirtualClock, one_rig, perform
+from duet.conductor.follow import TempoPianist
+from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
+from duet.conductor.live import StoppableClock, Stopped, play_live, summary
+from duet.conductor.perform import RealClock, VirtualClock, one_rig, perform
 from duet.copyright import CopyrightGuard
-from duet.device.gateway import DeviceFault, DeviceGateway, DeviceMismatch
-from duet.follow import TempoPianist
 from duet.instruments.calibration import SWEEP_INTERVAL_S
 from duet.instruments.instrument import Instrument
 from duet.instruments.profile import (
@@ -27,7 +28,6 @@ from duet.instruments.profile import (
     save_profile_file,
 )
 from duet.listener.listening import MidiKeys, SimulatedPianist
-from duet.live import StoppableClock, Stopped, play_live, summary
 from duet.midi_io import read_midi, save_midi
 from duet.music.pitch import PitchError
 from duet.music.score import DUO, DuetScore, Duo, LineUpError, load_score
@@ -40,7 +40,7 @@ from duet.orchestrator.performers import (
     score_problems,
 )
 from duet.orchestrator.planfile import SongError, check_slot, compile_song
-from duet.sim import RIG_CHANNELS, SimulatedRig
+from duet.rig_sim.rig import RIG_CHANNELS, SimulatedRig
 from duet.variations import VariationError
 
 
@@ -286,9 +286,9 @@ def cmd_teach(args) -> int:
 
 def cmd_jam(args) -> int:
     """Call and response: you play a phrase, the robot answers."""
-    from duet.device.clock import hub_now_us
+    from duet.conductor.link.clock import hub_now_us
+    from duet.conductor.session import PhrasePianist, call_and_response
     from duet.music.pitch import midi_to_name as pitch_name
-    from duet.session import PhrasePianist, call_and_response
 
     robot = _robot(args)
     keys = _live_keys(args)
@@ -376,7 +376,7 @@ def cmd_upload(args) -> int:
 
 
 def _play_on_device(score, robot, instruments, url: str, mode: str, keys) -> int:
-    """A live performance on a rig (duet.live), in play, wait or follow mode."""
+    """A live performance on a rig (duet.conductor.live), in play, wait or follow mode."""
 
     def connected(gateway) -> None:
         sync = gateway.sync
@@ -398,7 +398,7 @@ def _play_on_device(score, robot, instruments, url: str, mode: str, keys) -> int
 def cmd_device_sim(args) -> int:
     import asyncio
 
-    from duet.device.sim_server import SimulatedDevice
+    from duet.rig_sim.server import SimulatedDevice
 
     device = SimulatedDevice(_robot(args))
     print(f"simulated device listening on ws://{args.host}:{args.port}")

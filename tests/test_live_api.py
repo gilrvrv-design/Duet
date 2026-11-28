@@ -1,4 +1,4 @@
-"""Practice from the rig's page, on the server's side (duet.live, /v1/live): the server
+"""Practice from the rig's page, on the server's side (duet.conductor.live, /v1/live): the server
 plays a library duet on the native device while it listens to a simulated pianist."""
 
 import time

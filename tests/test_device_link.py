@@ -4,12 +4,11 @@ import time
 
 import pytest
 
-from duet.conductor import VirtualClock, one_rig, perform
-from duet.device.clock import SyncSample, best_sync, hub_now_us
-from duet.device.gateway import DeviceFault, DeviceGateway, DeviceMismatch
-from duet.device.sim_server import SimulatedDevice
+from duet.conductor.link.clock import SyncSample, best_sync, hub_now_us
+from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
+from duet.conductor.live import StoppableClock, Stopped, play_live
+from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.live import StoppableClock, Stopped, play_live
 from duet.music.score import load_score
 from duet.orchestrator.performers import in_use
 from duet.protocol import (
@@ -30,6 +29,7 @@ from duet.protocol import (
     TimePong,
     parse_message,
 )
+from duet.rig_sim.server import SimulatedDevice
 from helpers import ROOT
 
 
@@ -172,7 +172,7 @@ def test_periodic_resync_tracks_a_drifting_clock(sim_device):
 
 @pytest.mark.parametrize("sim_device", [{"homing_s": 0.6}], indirect=True)
 def test_conductor_waits_for_slow_homing(sim_device):
-    from duet.conductor import RealClock
+    from duet.conductor.perform import RealClock
 
     sim, url = sim_device
     score = load_score(ROOT / "tests" / "data" / "two-notes.json")
@@ -256,7 +256,7 @@ def test_a_device_with_other_limits_is_refused_at_connect(sim_device):
 
 
 def test_the_simulated_device_reports_the_firmware_limits():
-    from duet.device.limits import DeviceLimits, mismatches
+    from duet.conductor.link.limits import DeviceLimits, mismatches
 
     hello, carriage, strip, midi = SimulatedDevice().greeting()
     assert hello.board == "sim"
@@ -288,7 +288,7 @@ def test_a_serial_line_link_plays_like_the_websocket(sim_device):
 def test_line_links_need_a_host_and_port():
     import asyncio
 
-    from duet.device.lines import LineLink
+    from duet.conductor.link.lines import LineLink
 
     with pytest.raises(ValueError, match="tcp://host:port"):
         asyncio.run(LineLink.open("tcp://nohost"))

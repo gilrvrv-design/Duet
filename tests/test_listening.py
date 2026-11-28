@@ -2,11 +2,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from duet.conductor import State, VirtualClock, one_rig, perform
+from duet.conductor.perform import State, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import Expected, MidiKeys, PlayedNote, SimulatedPianist
 from duet.orchestrator.performers import in_use
-from duet.sim import SimulatedRig
+from duet.rig_sim.rig import SimulatedRig
 from duet.teacher.grading import grade
 from helpers import make_score
 

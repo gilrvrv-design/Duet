@@ -4,7 +4,7 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.midi_io import score_to_midi_bytes
 from duet.music.score import load_score
 from duet.orchestrator.planfile import compile_song
-from duet.sim import RIG_CHANNELS
+from duet.rig_sim.rig import RIG_CHANNELS
 from helpers import ROOT, eventually
 
 

@@ -8,14 +8,14 @@ import subprocess
 
 import pytest
 
-from duet.conductor import VirtualClock, one_rig, perform
-from duet.device.sim_server import SimulatedDevice
+from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.score import load_score
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.repair import repair_robot
 from duet.protocol import Home, MoveAt, StrikeAt
-from duet.sim import RIG_CHANNELS, SimulatedRig
+from duet.rig_sim.rig import RIG_CHANNELS, SimulatedRig
+from duet.rig_sim.server import SimulatedDevice
 from helpers import ROOT, make_score
 
 FIRMWARE = ROOT / "firmware"
@@ -115,7 +115,7 @@ def firmware_channels(cli) -> list:
 
 
 def test_firmware_and_simulator_describe_the_same_channels(firmware_cli):
-    """The rig's channels (firmware/boards/*/board.h) are the simulators' (duet.sim)."""
+    """The rig's channels (firmware/boards/*/board.h) are the simulators' (duet.rig_sim.rig)."""
     simulated = SimulatedDevice().greeting()[1:]
     assert [(c.ch, c.kind, c.count) for c in firmware_channels(firmware_cli)] == [
         (c.ch, c.kind, c.count) for c in simulated
@@ -126,7 +126,7 @@ def test_firmware_and_simulator_describe_the_same_channels(firmware_cli):
 def test_firmware_limits_match_the_profile(firmware_cli):
     """The firmware's compiled-in limits (duet_config.hpp) and the profile the Hub plans
     with (bottles-v1.yaml) describe the same rig."""
-    from duet.device.limits import FIRMWARE_MAX_PULSE_US, DeviceLimits, mismatches
+    from duet.conductor.link.limits import FIRMWARE_MAX_PULSE_US, DeviceLimits, mismatches
 
     limits = DeviceLimits.from_channel(firmware_channels(firmware_cli)[0])
     assert mismatches(limits, robot_profile()) == []
@@ -137,8 +137,8 @@ def test_firmware_limits_match_the_profile(firmware_cli):
 
 def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
     """Every firmware number the Hub keeps a copy of, checked rather than trusted."""
-    from duet.device.gateway import HEARTBEAT_EVERY_S
-    from duet.device.limits import STRIKE_HISTORY
+    from duet.conductor.link.gateway import HEARTBEAT_EVERY_S
+    from duet.conductor.link.limits import STRIKE_HISTORY
     from duet.orchestrator.planfile import MAX_LINES, SLOTS
     from duet.protocol import MAX_MESSAGE_BYTES, PROTOCOL, TITLE_BYTES
 
@@ -160,7 +160,7 @@ def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
 
 
 def test_firmware_and_hub_know_the_same_features(firmware_cli):
-    from duet.device.features import KNOWN
+    from duet.conductor.link.features import KNOWN
 
     out = subprocess.run(
         [str(firmware_cli), "--features"], capture_output=True, text=True, check=True
