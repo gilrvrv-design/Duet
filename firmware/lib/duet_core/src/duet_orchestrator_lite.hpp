@@ -1,6 +1,6 @@
-// The optional planner module, installed in the device API (Api::install_planner) by a
-// board built with DUET_PLANNER: an uploaded MIDI file read (duet_midi.hpp), planned
-// (duet_planner.hpp) and stored as a song, with no server.
+// The optional Orchestrator Lite, installed in the device API (Api::install_orchestrator) by a
+// board built with DUET_ORCHESTRATOR_LITE: an uploaded MIDI file read (duet_midi.hpp), planned
+// (duet_plan.hpp) and stored in the setlist, with no server.
 #pragma once
 #include "duet_api.hpp"
 #include "duet_player.hpp"
@@ -8,9 +8,10 @@
 
 namespace duet {
 
-class MidiPlanner : public Planner {
+class OrchestratorLite : public Orchestrator {
  public:
-  MidiPlanner(Player& player, const CarriageInstrument& robot, const KeyboardInstrument& keyboard)
+  OrchestratorLite(Player& player, const CarriageInstrument& robot,
+                   const KeyboardInstrument& keyboard)
       : player_(player), robot_(robot), keyboard_(keyboard) {}
 
   Response plan_midi(const std::vector<uint8_t>& midi, const std::string& title,

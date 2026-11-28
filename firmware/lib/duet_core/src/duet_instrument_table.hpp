@@ -1,4 +1,4 @@
-// The instruments the planner plans for, as the Hub's instrument files describe them
+// The instruments Orchestrator Lite plans for, as the Hub's instrument files describe them
 // (src/duet/profiles/*.yaml). tools/embed_instruments.py compiles them in from those
 // files (the generated, committed duet_instrument_data.hpp), so no fact is typed twice.
 #pragma once

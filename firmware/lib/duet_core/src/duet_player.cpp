@@ -61,7 +61,8 @@ void Player::greet() {
   write_hello(buf, sizeof buf, id_);
   sink_.send(buf);
   for (size_t ch = 0; ch < id_.channels.count; ++ch) {
-    write_channel(buf, sizeof buf, static_cast<int>(ch), id_.channels.items[ch], instruments_.config());
+    write_channel(buf, sizeof buf, static_cast<int>(ch), id_.channels.items[ch],
+                  instruments_.config());
     sink_.send(buf);
   }
 }

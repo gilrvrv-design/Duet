@@ -10,7 +10,7 @@
 // --midi <file>: the duet the core makes of a MIDI file, as one JSON object (or
 // {"error": reason}, exit status 1), for tests/test_midi_contract.py.
 //
-// --song <file> [instrument]: the song the planner makes of a MIDI file for the rig (its
+// --song <file> [instrument]: the plan Orchestrator Lite makes of a MIDI file for the rig (its
 // carriage instrument, rig.h's PROFILE_ID unless named, and its KEYBOARD_ID), one command per
 // line (or {"error": reason}, exit status 1), for tests/test_planner_contract.py.
 #include <algorithm>
@@ -28,7 +28,7 @@
 #include "duet_features.hpp"
 #include "duet_json.hpp"
 #include "duet_midi.hpp"
-#include "duet_planner.hpp"
+#include "duet_plan.hpp"
 #include "duet_sim_hal.hpp"
 #include "duet_instrument_data.hpp"  // generated from the Hub's instrument files
 #include "rig.h"

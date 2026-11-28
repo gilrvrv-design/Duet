@@ -2,7 +2,7 @@
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Werror
 CORE := lib/duet_core/src
-SRCS := $(addprefix $(CORE)/,duet_protocol.cpp duet_instruments.cpp duet_player.cpp duet_api.cpp duet_json.cpp duet_settings.cpp duet_midi.cpp duet_planner.cpp duet_midi_planner.cpp)
+SRCS := $(addprefix $(CORE)/,duet_protocol.cpp duet_instruments.cpp duet_player.cpp duet_api.cpp duet_json.cpp duet_settings.cpp duet_midi.cpp duet_plan.cpp duet_orchestrator_lite.cpp)
 INC := -I$(CORE)
 
 .PHONY: test clean qemu-image device instruments
@@ -33,11 +33,11 @@ qemu-image:
 # The firmware as a Linux process, its serial link over TCP (host/duet_device.cpp).
 device: build/duet_device build/duet_device_basic
 
-# Two builds, as a board can be built with or without the optional planner module.
-DEVICE_DEPS := host/duet_device.cpp host/http_server.hpp build/gen/web_assets.h boards/native/board.h src/rig.h src/identity.h src/rig_planner.h $(SRCS) $(wildcard $(CORE)/*.hpp)
+# Two builds, as a board can be built with or without the optional Orchestrator Lite.
+DEVICE_DEPS := host/duet_device.cpp host/http_server.hpp build/gen/web_assets.h boards/native/board.h src/rig.h src/identity.h src/rig_orchestrator.h $(SRCS) $(wildcard $(CORE)/*.hpp)
 build/duet_device: $(DEVICE_DEPS)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -DDUET_PLANNER -o $@ host/duet_device.cpp $(SRCS)
+	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -DDUET_ORCHESTRATOR_LITE -o $@ host/duet_device.cpp $(SRCS)
 
 build/duet_device_basic: $(DEVICE_DEPS)
 	@mkdir -p build
@@ -47,7 +47,7 @@ build/duet_device_basic: $(DEVICE_DEPS)
 build/gen/web_assets.h: tools/embed_web.py $(wildcard web/*)
 	python3 tools/embed_web.py web $@
 
-# The planner's instruments, from the Hub's instrument files, read by the Hub's own
+# Orchestrator Lite's instruments, from the Hub's instrument files, read by the Hub's own
 # loader (tools/embed_instruments.py). The header is committed, so building the firmware
 # needs no Python packages; run this after changing an instrument file. make check
 # fails while the header is out of date (tests/test_planner_contract.py).

@@ -112,7 +112,7 @@ def test_a_refused_setting_says_why(page, device):
 
 
 def test_a_song_file_from_the_hub_goes_onto_the_rig(page, device, tmp_path):
-    """No server and no planner needed: the Hub made the file (duet song)."""
+    """No server and no Orchestrator Lite needed: the Hub made the file (duet plan)."""
     song = tmp_path / "rain.plan"
     assert main(["plan", str(ROOT / "examples" / "rain-on-the-bottles.json"), "-o", str(song)]) == 0
     page.goto(device.http_url)
@@ -135,16 +135,16 @@ def test_a_broken_song_file_is_refused(page, device, tmp_path):
     assert device.api("GET", "/api/songs")[1]["songs"] == []
 
 
-def test_without_the_planner_module_the_page_takes_song_files_only(page, basic_device):
+def test_without_orchestrator_lite_the_page_takes_plan_files_only(page, basic_device):
     page.goto(basic_device.http_url)
     missing = page.locator("#abilities li[data-missing]")
-    expect(missing.filter(has_text="No MIDI planner installed")).to_have_count(1)
+    expect(missing.filter(has_text="No MIDI planning on this board")).to_have_count(1)
     expect(page.locator("#song-file")).to_have_attribute("accept", ".plan,.txt")
     expect(page.get_by_text("Load a song file", exact=True)).to_be_visible()
 
 
 def test_a_midi_file_is_planned_on_the_rig(page, device, tmp_path):
-    """No server: the rig's planner module plans it (firmware/lib/duet_core/src)."""
+    """No server: the rig's Orchestrator Lite plans it (firmware/lib/duet_core/src)."""
     rain = tmp_path / "Rain.mid"
     rain.write_bytes(score_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json")))
     page.goto(device.http_url)

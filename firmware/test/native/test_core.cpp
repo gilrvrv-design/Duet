@@ -12,8 +12,8 @@
 #include "duet_instruments.hpp"
 #include "duet_features.hpp"
 #include "duet_midi.hpp"
-#include "duet_midi_planner.hpp"
-#include "duet_planner.hpp"
+#include "duet_orchestrator_lite.hpp"
+#include "duet_plan.hpp"
 #include "duet_protocol.hpp"
 #include "duet_queue.hpp"
 #include "duet_sim_hal.hpp"
@@ -782,7 +782,7 @@ static void test_midi_warns_of_what_a_score_cannot_hold() {
                       }));
 }
 
-// The planner, on the rig's instruments: bottles-v1 (C5..C6, a diatonic octave) and
+// Orchestrator Lite, on the rig's instruments: bottles-v1 (C5..C6, a diatonic octave) and
 // piano-88 under a 176-LED strip.
 static const CarriageInstrument& kBottles =
     kCarriageInstruments[instrument_index(kCarriageInstruments, "bottles-v1")];
@@ -835,7 +835,7 @@ static std::string plan_refusal(const MidiScore& s, const Channels& channels = k
   return why;
 }
 
-static void test_planner_counts_in_then_plays_in_time_order() {
+static void test_lite_counts_in_then_plays_in_time_order() {
   MidiScore s = duet_score(120, 3);
   bot(s, 1, 1.0, 72);  // C5, the first bottle: a move from home, then a strike
   SongLines song = plan(s);
@@ -866,7 +866,7 @@ static void test_planner_counts_in_then_plays_in_time_order() {
   CHECK(strikes[0].t_us - moves[0].t_us == 124545);
 }
 
-static void test_planner_folds_notes_onto_bottles() {
+static void test_lite_folds_notes_onto_bottles() {
   MidiScore s = duet_score(60);
   bot(s, 1, 1.0, 61);  // C#4: no bottle has a C#, so the nearest one, C5
   bot(s, 2, 1.0, 96);  // C7: the same pitch class an octave down, C6
@@ -877,7 +877,7 @@ static void test_planner_folds_notes_onto_bottles() {
   CHECK(moves[2].target_steps == 14000);
 }
 
-static void test_planner_moves_a_too_fast_note_to_the_next_grid_point() {
+static void test_lite_moves_a_too_fast_note_to_the_next_grid_point() {
   // C5 to D5 takes 0.315 s; half a beat at 120 bpm is 0.25 s, so D5 waits a quarter beat.
   MidiScore s = duet_score(120);
   bot(s, 1, 1.0, 72);
@@ -886,7 +886,7 @@ static void test_planner_moves_a_too_fast_note_to_the_next_grid_point() {
   CHECK(strikes.size() == 2 && strikes[1].t_us - strikes[0].t_us == 375000);
 }
 
-static void test_planner_drops_a_note_it_cannot_reach() {
+static void test_lite_drops_a_note_it_cannot_reach() {
   // C6 a quarter beat after C5 at 120 bpm: the carriage needs over a second, too far to
   // move it; one drop in five notes is not enough to slow the piece down.
   MidiScore s = duet_score(120);
@@ -897,7 +897,7 @@ static void test_planner_drops_a_note_it_cannot_reach() {
   CHECK(song.of(Type::MoveAt).size() == 1);  // only from home: it never goes to C6
 }
 
-static void test_planner_drops_strikes_over_the_duty_limit() {
+static void test_lite_drops_strikes_over_the_duty_limit() {
   // G5 at full force every 0.125 s: the solenoid may be on 20% of any 10 s, which is 66
   // pulses of 30 ms.
   MidiScore s = duet_score(120);
@@ -913,7 +913,7 @@ static void test_planner_drops_strikes_over_the_duty_limit() {
   }
 }
 
-static void test_planner_slows_down_rather_than_drop_many_notes() {
+static void test_lite_slows_down_rather_than_drop_many_notes() {
   // A scale in half beats at 120 bpm: every step comes too soon, and moving them drops
   // too many, so the piece plays at the tempo that fits them all: 95 bpm.
   MidiScore s = duet_score(120);
@@ -929,7 +929,7 @@ static void test_planner_slows_down_rather_than_drop_many_notes() {
   CHECK(song.of(Type::LedFrameAt)[2].t_us - song.of(Type::LedFrameAt)[0].t_us == 631579);
 }
 
-static void test_planner_lights_the_keys_at_both_ends_of_the_keyboard() {
+static void test_lite_lights_the_keys_at_both_ends_of_the_keyboard() {
   MidiScore s = duet_score(100);
   human(s, 1, 1.0, 21);   // A0
   human(s, 1, 3.0, 108);  // C8
@@ -953,7 +953,7 @@ static void test_planner_lights_the_keys_at_both_ends_of_the_keyboard() {
         }()) == "key 20 is not on the keyboard");
 }
 
-static void test_planner_refuses_what_the_rig_cannot_store_or_play() {
+static void test_lite_refuses_what_the_rig_cannot_store_or_play() {
   MidiScore s = duet_score(200);
   for (int i = 0; i < 1001; ++i) human(s, 1 + i / 4, 1 + i % 4, 60);
   CHECK(plan_refusal(s) == "4012 commands; a stored song holds at most 4000");
@@ -963,7 +963,7 @@ static void test_planner_refuses_what_the_rig_cannot_store_or_play() {
   CHECK(plan_refusal(one, Channels{kNoLeds, 1}) == "the rig has no channel for: led_strip");
 }
 
-// The planner module, as a board installs it in the device API.
+// Orchestrator Lite, as a board installs it in the device API.
 static Bytes two_tracks() {  // the bot's C5 D5 E5, the pianist's C3: a quarter each
   Bytes melody, bass;
   for (uint8_t p : {72, 74, 76}) melody.insert(melody.end(), {0x00, 0x90, p, 80, 0x83, 0x60, 0x80, p, 0});
@@ -971,16 +971,16 @@ static Bytes two_tracks() {  // the bot's C5 D5 E5, the pianist's C3: a quarter 
   return smf({melody, bass});
 }
 
-static void test_the_api_plans_a_midi_file_with_the_planner_installed() {
+static void test_the_api_plans_a_midi_file_with_orchestrator_lite_installed() {
   Rig r;
   MemorySettingsStore settings;
   Api api(r.player, settings);
   Bytes file = two_tracks();
   CHECK(api.begin_upload("/api/songs/3/midi", "Three notes").body ==
-        R"({"error":"this board has no MIDI planner"})");
+        R"({"error":"this board cannot plan MIDI files: it has no Orchestrator Lite"})");
 
-  MidiPlanner planner(r.player, kBottles, kPiano88);
-  api.install_planner(planner);
+  OrchestratorLite orchestrator(r.player, kBottles, kPiano88);
+  api.install_orchestrator(orchestrator);
   CHECK(api.begin_upload("/api/songs/3/midi", "Three notes").status == 200);
   for (size_t at = 0; at < file.size(); at += 5)  // in pieces, as a web server hands it over
     api.upload_data(reinterpret_cast<const char*>(file.data()) + at,
@@ -1036,7 +1036,7 @@ int main() {
   test_the_api_refuses_unknown_paths_and_wrong_methods();
   test_the_api_stores_a_song_file();
   test_the_api_refuses_a_bad_song_file_whole();
-  test_the_api_plans_a_midi_file_with_the_planner_installed();
+  test_the_api_plans_a_midi_file_with_orchestrator_lite_installed();
   test_json_objects_of_strings_and_lists();
   test_settings_are_saved_and_the_password_never_leaves();
   test_bad_settings_are_refused_and_nothing_is_saved();
@@ -1046,14 +1046,14 @@ int main() {
   test_midi_named_tracks_win_over_pitch();
   test_midi_one_track_is_split_by_skyline();
   test_midi_warns_of_what_a_score_cannot_hold();
-  test_planner_counts_in_then_plays_in_time_order();
-  test_planner_folds_notes_onto_bottles();
-  test_planner_moves_a_too_fast_note_to_the_next_grid_point();
-  test_planner_drops_a_note_it_cannot_reach();
-  test_planner_drops_strikes_over_the_duty_limit();
-  test_planner_slows_down_rather_than_drop_many_notes();
-  test_planner_lights_the_keys_at_both_ends_of_the_keyboard();
-  test_planner_refuses_what_the_rig_cannot_store_or_play();
+  test_lite_counts_in_then_plays_in_time_order();
+  test_lite_folds_notes_onto_bottles();
+  test_lite_moves_a_too_fast_note_to_the_next_grid_point();
+  test_lite_drops_a_note_it_cannot_reach();
+  test_lite_drops_strikes_over_the_duty_limit();
+  test_lite_slows_down_rather_than_drop_many_notes();
+  test_lite_lights_the_keys_at_both_ends_of_the_keyboard();
+  test_lite_refuses_what_the_rig_cannot_store_or_play();
   if (failures) {
     std::printf("%d check(s) failed\n", failures);
     return 1;

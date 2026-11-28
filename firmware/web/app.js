@@ -15,9 +15,9 @@ const FEATURES = {
   flash: ["Songs stay stored when the power is off", "Songs are kept in memory and lost at power-off"],
   play_button: ["A play button on the rig", "No play button: play songs from this page"],
   estop_button: ["A hardware emergency stop", "No hardware emergency stop: use the button on this page"],
-  planner: [
+  "orchestrator-lite": [
     "MIDI files are planned on the rig, with no server",
-    "No MIDI planner installed: load song files from the Hub, or use a server",
+    "No MIDI planning on this board: load plan files from the Hub, or use a server",
   ],
 };
 const CHANNELS = {
@@ -171,7 +171,7 @@ function showSongs(songs) {
 
 function showBoard(info) {
   const { hello, channels } = info;
-  offerMidi(hello.features.includes("planner"));
+  offerMidi(hello.features.includes("orchestrator-lite"));
   $("device").textContent = `${hello.device_id} · ${hello.board}`;
   const items = [
     ...channels.map((c) => [true, CHANNELS[c.kind](c)]),
@@ -255,11 +255,11 @@ async function storeSong(file, title) {
   await afterStore();
 }
 
-// The optional planner module (docs/design/esp-first.md): MIDI files only where it is.
-function offerMidi(planner) {
-  $("song-file").accept = planner ? ".plan,.txt,.mid,.midi" : ".plan,.txt";
-  $("load-label").textContent = planner ? "Load a song or MIDI file" : "Load a song file";
-  $("midi-hint").hidden = !planner;
+// The optional Orchestrator Lite (docs/design/esp-first.md): MIDI files only where it is.
+function offerMidi(lite) {
+  $("song-file").accept = lite ? ".plan,.txt,.mid,.midi" : ".plan,.txt";
+  $("load-label").textContent = lite ? "Load a song or MIDI file" : "Load a song file";
+  $("midi-hint").hidden = !lite;
 }
 
 // A MIDI file, planned by the rig itself; its title is the file's name.

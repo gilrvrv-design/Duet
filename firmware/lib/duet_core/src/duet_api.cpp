@@ -6,7 +6,7 @@
 #include <cstring>
 
 #include "duet_json.hpp"
-#include "duet_midi.hpp"  // kMaxMidiBytes only: the planner is linked only if installed
+#include "duet_midi.hpp"  // kMaxMidiBytes only: Orchestrator Lite is linked only if installed
 
 namespace duet {
 
@@ -98,7 +98,8 @@ Response Api::begin_upload(const char* path, const std::string& title) {
   int midi_slot = song_slot(path, "/midi");
   int slot = midi_slot >= 0 ? midi_slot : song_slot(path, "");
   if (slot < 0) return error(404, "no such path");
-  if (midi_slot >= 0 && !planner_) return error(404, "this board has no MIDI planner");
+  if (midi_slot >= 0 && !orchestrator_)
+    return error(404, "this board cannot plan MIDI files: it has no Orchestrator Lite");
   if (midi_slot >= 0 && !valid_song_title(title)) return error(400, "bad song title");
   if (player_.writing_song()) return error(409, "another song is being stored");
   if (!player_.at_rest()) return error(409, "the rig is busy playing");
@@ -164,9 +165,9 @@ Response Api::end_upload() {
     int slot = upload_slot_;
     upload_slot_ = -1;
     std::vector<uint8_t> midi;
-    midi.swap(midi_);  // freed on return: the planner needs the room
+    midi.swap(midi_);  // freed on return: Orchestrator Lite needs the room
     if (failed_status_) return error(failed_status_, failed_why_.c_str());
-    return planner_->plan_midi(midi, midi_title_, slot);
+    return orchestrator_->plan_midi(midi, midi_title_, slot);
   }
   if (!line_.empty() || line_too_long_) upload_line();  // the last line had no newline
   upload_slot_ = -1;

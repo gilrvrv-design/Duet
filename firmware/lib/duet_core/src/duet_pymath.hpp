@@ -1,6 +1,6 @@
 // Python's float arithmetic where it differs from C's, and the Hub's score timing built
-// on it, for code that must give the Hub's results to the last bit (the MIDI reader, the
-// planner). Internal to the core.
+// on it, for code that must give the Hub's results to the last bit (the MIDI reader,
+// Orchestrator Lite's planning). Internal to the core.
 #pragma once
 #include <cmath>
 #include <cstdint>

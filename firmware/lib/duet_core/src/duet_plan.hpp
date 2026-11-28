@@ -1,4 +1,4 @@
-// The optional planner module: a MIDI-made duet (duet_midi.hpp) planned into a song on
+// The optional Orchestrator Lite: a MIDI-made duet (duet_midi.hpp) planned into a song on
 // the device, with no server. The song is exactly the one the Hub makes of the same score
 // for the default duo (tests/test_planner_contract.py holds the two to it):
 //

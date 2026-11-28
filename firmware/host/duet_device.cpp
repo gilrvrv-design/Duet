@@ -37,8 +37,8 @@
 #include "duet_line_reader.hpp"
 #include "duet_report_hal.hpp"
 #include "http_server.hpp"
-#ifdef DUET_PLANNER
-#include "rig_planner.h"  // the optional planner module
+#ifdef DUET_ORCHESTRATOR_LITE
+#include "rig_orchestrator.h"  // the optional Orchestrator Lite
 #endif
 #include "web_assets.h"  // generated from firmware/web/ (tools/embed_web.py)
 
@@ -192,9 +192,9 @@ int main(int argc, char** argv) {
   duet::MemorySettingsStore settings;
   duet::Api api(player, settings);
   api.set_network(duet::Network::Setup);  // nothing saved yet
-#ifdef DUET_PLANNER
-  duet::MidiPlanner planner = rig_planner(player);
-  api.install_planner(planner);
+#ifdef DUET_ORCHESTRATOR_LITE
+  duet::OrchestratorLite orchestrator = rig_orchestrator(player);
+  api.install_orchestrator(orchestrator);
 #endif
   HttpServer http([&](const std::string& method, const std::string& path,
                       const std::string& query, const std::string& body) {

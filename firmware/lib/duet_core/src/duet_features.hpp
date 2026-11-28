@@ -14,13 +14,13 @@ enum Feature : uint32_t {
   kPlayButton = 1u << 2,   // a button that plays stored songs without the Hub
   kEstopButton = 1u << 3,  // a hardware emergency stop
   kWeb = 1u << 4,          // the web app and the device API over HTTP (docs/device-api.md)
-  kPlanner = 1u << 5,      // the optional planner module: MIDI files planned on the device
+  kOrchestratorLite = 1u << 5,  // the optional Orchestrator Lite: MIDI files planned on the rig
 };
 
 // The optional modules this build installs, as features: whoever builds the firmware
 // chooses them (docs/design/esp-first.md). A board adds kModules to its FEATURES.
-#ifdef DUET_PLANNER
-constexpr uint32_t kModules = kPlanner;
+#ifdef DUET_ORCHESTRATOR_LITE
+constexpr uint32_t kModules = kOrchestratorLite;
 #else
 constexpr uint32_t kModules = 0;
 #endif
@@ -36,7 +36,7 @@ constexpr FeatureName kFeatureNames[] = {
     {kPlayButton, "play_button"},
     {kEstopButton, "estop_button"},
     {kWeb, "web"},
-    {kPlanner, "planner"},
+    {kOrchestratorLite, "orchestrator-lite"},
 };
 
 // Room for every feature at once in hello: `"name",` for each.

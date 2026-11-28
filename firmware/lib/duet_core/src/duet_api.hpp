@@ -11,7 +11,7 @@
 //                                 title line {"title":".."}, then one timed command per
 //                                 line (t_us from 0), as the device keeps it in flash
 //   PUT  /api/songs/<k>/midi?title=..  plan a MIDI file into slot k, on a board with the
-//                                 planner module: {"ok":true,"warnings":[..]}
+//                                 Orchestrator Lite: {"ok":true,"warnings":[..]}
 //   DELETE /api/songs/<k>         forget the song in slot k
 //   POST /api/songs/<k>/play      play stored song k
 //   POST /api/stop                stop playing
@@ -48,10 +48,10 @@ Response refused(int status, const std::string& why);
 // The device refused: its text, with the status of its kind (decided here only).
 Response refused(Refusal why);
 
-// The optional planner module (duet_midi_planner.hpp). A board built with it installs
-// one; the API knows only this interface, so a board without it links none of the
-// planner.
-class Planner {
+// The optional Orchestrator Lite (duet_orchestrator_lite.hpp). A board built with it
+// installs one; the API knows only this interface, so a board without it links none of
+// Orchestrator Lite.
+class Orchestrator {
  public:
   // Plans the MIDI file into `slot`, titled `title`: 200 {"ok":true,"warnings":[..]},
   // or why it cannot.
@@ -59,7 +59,7 @@ class Planner {
                              int slot) = 0;
 
  protected:
-  ~Planner() = default;
+  ~Orchestrator() = default;
 };
 
 // How the board is on the network: joined to the saved Wi-Fi ("station"), or serving
@@ -72,7 +72,7 @@ class Api {
 
   void set_network(Network network) { network_ = network; }
   void set_link(const std::string& link) { link_ = link; }  // as the board serves it
-  void install_planner(Planner& planner) { planner_ = &planner; }
+  void install_orchestrator(Orchestrator& orchestrator) { orchestrator_ = &orchestrator; }
   Response handle(const char* method, const char* path, const char* body, int64_t now_us);
 
   // PUT /api/songs/<k> and /api/songs/<k>/midi, streamed for transports that receive
@@ -97,7 +97,7 @@ class Api {
   SettingsStore& settings_;
   Network network_ = Network::Station;
   std::string link_;
-  Planner* planner_ = nullptr;  // none installed
+  Orchestrator* orchestrator_ = nullptr;  // none installed
 
   // The song being uploaded through the API: a song file, or a MIDI file to plan.
   int upload_slot_ = -1;  // none

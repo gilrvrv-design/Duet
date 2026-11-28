@@ -1,4 +1,4 @@
-"""Compile the instruments the planner plans for into the firmware, from the Hub's own
+"""Compile the instruments Orchestrator Lite plans for into the firmware, from the Hub's own
 instrument files, read and checked by the Hub's own loader (defaults included):
 
     python3 tools/embed_instruments.py <profiles dir> <output header>

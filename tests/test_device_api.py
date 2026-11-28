@@ -96,7 +96,7 @@ def test_a_song_file_is_stored_through_the_api_and_plays(device):
     assert device.api("GET", "/api/songs")[1]["songs"] == []
 
 
-def test_a_midi_file_is_planned_on_a_board_with_the_planner(device, basic_device):
+def test_a_midi_file_is_planned_on_a_board_with_orchestrator_lite(device, basic_device):
     rain = score_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
     assert device.api("PUT", "/api/songs/2/midi?title=Rain%20%E2%99%AA", rain) == (
         200,
@@ -105,10 +105,10 @@ def test_a_midi_file_is_planned_on_a_board_with_the_planner(device, basic_device
     assert device.api("GET", "/api/songs")[1]["songs"] == [{"slot": 2, "title": "Rain ♪"}]
     assert device.api("POST", "/api/songs/2/play") == (200, {"ok": True})
     wait_for_state(device, "playing")
-    assert "planner" in device.api("GET", "/api/info")[1]["hello"]["features"]
+    assert "orchestrator-lite" in device.api("GET", "/api/info")[1]["hello"]["features"]
 
     assert basic_device.api("PUT", "/api/songs/2/midi?title=Rain", rain) == (
         404,
-        {"error": "this board has no MIDI planner"},
+        {"error": "this board cannot plan MIDI files: it has no Orchestrator Lite"},
     )
-    assert "planner" not in basic_device.api("GET", "/api/info")[1]["hello"]["features"]
+    assert "orchestrator-lite" not in basic_device.api("GET", "/api/info")[1]["hello"]["features"]

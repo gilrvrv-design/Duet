@@ -1,9 +1,9 @@
-// The optional planner module for this rig (DUET_PLANNER): its carriage instrument and
+// The optional Orchestrator Lite for this rig (DUET_ORCHESTRATOR_LITE): its carriage instrument and
 // keyboard, compiled in from the Hub's instrument files. A rig whose instruments are not
 // compiled in does not build.
 #pragma once
 #include "duet_instrument_data.hpp"
-#include "duet_midi_planner.hpp"
+#include "duet_orchestrator_lite.hpp"
 #include "rig.h"
 
 constexpr int kRigRobot = duet::instrument_index(duet::kCarriageInstruments, PROFILE_ID);
@@ -11,7 +11,7 @@ constexpr int kRigKeyboard = duet::instrument_index(duet::kKeyboardInstruments, 
 static_assert(kRigRobot >= 0, "the rig's carriage instrument is not compiled in");
 static_assert(kRigKeyboard >= 0, "the rig's keyboard is not compiled in");
 
-inline duet::MidiPlanner rig_planner(duet::Player& player) {
-  return duet::MidiPlanner(player, duet::kCarriageInstruments[kRigRobot],
+inline duet::OrchestratorLite rig_orchestrator(duet::Player& player) {
+  return duet::OrchestratorLite(player, duet::kCarriageInstruments[kRigRobot],
                            duet::kKeyboardInstruments[kRigKeyboard]);
 }

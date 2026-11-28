@@ -15,7 +15,7 @@ from duet.rig_sim.rig import RIG_CHANNELS
 from helpers import ROOT
 
 FIRMWARE = ROOT / "firmware"
-BINARY = FIRMWARE / "build" / "duet_device"  # built with the optional planner module
+BINARY = FIRMWARE / "build" / "duet_device"  # built with the optional Orchestrator Lite
 BASIC = FIRMWARE / "build" / "duet_device_basic"  # built without it
 
 
@@ -65,10 +65,10 @@ def build() -> None:
     assert built.returncode == 0, built.stderr.decode()
 
 
-def start(planner: bool = True) -> NativeDevice:
+def start(lite: bool = True) -> NativeDevice:
     build()
     process = subprocess.Popen(
-        [str(BINARY if planner else BASIC), "--port", "0", "--http-port", "0"],
+        [str(BINARY if lite else BASIC), "--port", "0", "--http-port", "0"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,

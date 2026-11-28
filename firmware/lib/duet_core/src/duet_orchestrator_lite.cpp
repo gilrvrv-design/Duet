@@ -1,8 +1,8 @@
-#include "duet_midi_planner.hpp"
+#include "duet_orchestrator_lite.hpp"
 
 #include "duet_json.hpp"
 #include "duet_midi.hpp"
-#include "duet_planner.hpp"
+#include "duet_plan.hpp"
 
 namespace duet {
 
@@ -17,7 +17,7 @@ struct IntoSong : SongSink {
 
 }  // namespace
 
-Response MidiPlanner::plan_midi(const std::vector<uint8_t>& midi, const std::string& title,
+Response OrchestratorLite::plan_midi(const std::vector<uint8_t>& midi, const std::string& title,
                                 int slot) {
   MidiScore score;
   std::string why;
@@ -29,8 +29,8 @@ Response MidiPlanner::plan_midi(const std::vector<uint8_t>& midi, const std::str
     return refused(422, why);  // the Hub refuses the same score (SONG_INVALID)
   }
   Refusal failed = player_.end_song();
-  if (failed == Refusal::BadLine)  // the planner made a line the device refuses: a bug
-    return refused(500, "the planner made a song line the rig refuses");
+  if (failed == Refusal::BadLine)  // Orchestrator Lite made a line the player refuses: a bug
+    return refused(500, "Orchestrator Lite made a plan line the rig refuses");
   if (failed != Refusal::None) return refused(failed);
   std::string body = "{\"ok\":true,\"warnings\":[";
   for (size_t i = 0; i < score.warnings.size(); ++i)

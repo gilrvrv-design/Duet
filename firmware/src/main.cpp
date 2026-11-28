@@ -1,6 +1,6 @@
 // ESP32 entry point: real hardware behind duet::Hal, the WebSocket and serial links, the
-// web app and device API (docs/device-api.md), and the main loop. All decisions live in the tested core (lib/duet_core); this file only
-// connects it to the hardware.
+// web app and device API (docs/device-api.md), and the main loop. All decisions live in
+// the tested core (lib/duet_core); this file only connects it to the hardware.
 #include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
 #include <DNSServer.h>
@@ -22,8 +22,8 @@
 #include "nvs_settings.h"
 #include "serial_link.h"
 #include "web_assets.h"  // generated from firmware/web/ (tools/embed_web.py)
-#ifdef DUET_PLANNER
-#include "rig_planner.h"  // the optional planner module
+#ifdef DUET_ORCHESTRATOR_LITE
+#include "rig_orchestrator.h"  // the optional Orchestrator Lite
 #endif
 #ifdef DUET_WOKWI
 #include "wokwi.h"  // simulator build: Wokwi's open Wi-Fi and a virtual home sensor
@@ -114,11 +114,11 @@ Esp32Hal hal;
 Link link;
 duet::Instruments instruments(hal, link, BOARD_CHANNELS);
 FlashSetlist setlist;
-duet::Player player(instruments, setlist, link, IDENTITY);  // songs in flash, played without the Hub
+duet::Player player(instruments, setlist, link, IDENTITY);  // plans in flash, played alone
 NvsSettingsStore settings;
 duet::Api api(player, settings);
-#ifdef DUET_PLANNER
-duet::MidiPlanner planner = rig_planner(player);
+#ifdef DUET_ORCHESTRATOR_LITE
+duet::OrchestratorLite orchestrator = rig_orchestrator(player);
 #endif
 WebServer web(HTTP_PORT);
 DNSServer dns;  // on the setup network, every name leads to the setup page
@@ -158,7 +158,7 @@ void serve_web() {
   web.send_P(200, asset->type, reinterpret_cast<const char*>(asset->gzip), asset->size);
 }
 
-// PUT /api/songs/<k> (and /api/songs/<k>/midi, with the planner): the song file streams
+// PUT /api/songs/<k> (and /api/songs/<k>/midi, with Orchestrator Lite): the song file streams
 // into flash as it arrives, a piece at a time, so a long song never has to fit in RAM.
 duet::Response upload_answer{0, ""};
 
@@ -285,8 +285,8 @@ void setup() {
   server.onEvent(on_ws_event);
   web.on(UriBraces("/api/songs/{}"), HTTP_PUT, song_received, receive_song);
   web.on(UriBraces("/api/songs/{}/midi"), HTTP_PUT, song_received, receive_song);
-#ifdef DUET_PLANNER
-  api.install_planner(planner);
+#ifdef DUET_ORCHESTRATOR_LITE
+  api.install_orchestrator(orchestrator);
 #endif
   web.onNotFound(serve_web);
   web.begin();

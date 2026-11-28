@@ -11,7 +11,7 @@ from helpers import ROOT
 @pytest.fixture
 def device():
     """The firmware as a Linux process: its serial link, device API and web app, built
-    with the optional planner module."""
+    with the optional Orchestrator Lite."""
     running = native_device.start()
     try:
         yield running
@@ -21,8 +21,8 @@ def device():
 
 @pytest.fixture
 def basic_device():
-    """The same, built without the planner module."""
-    running = native_device.start(planner=False)
+    """The same, built without Orchestrator Lite."""
+    running = native_device.start(lite=False)
     try:
         yield running
     finally:
