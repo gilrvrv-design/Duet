@@ -301,7 +301,7 @@ def test_bad_songs_and_plays_are_refused(device_url):
     gateway = connect(device_url)
     try:
         bad = [StrikeAt(-1, 20000, ch=0)]  # before the song starts
-        with pytest.raises(DeviceFault, match="bad song line"):
+        with pytest.raises(DeviceFault, match="bad plan line"):
             gateway.upload(0, PlanFile("bad", bad))
     finally:
         gateway.close()

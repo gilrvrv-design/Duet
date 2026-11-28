@@ -698,7 +698,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "upload",
-        help="store a song on the device, to play without the Hub",
+        help="store a plan in the rig's setlist, to play without the Hub",
         parents=[shared["source"]],
     )
     p.add_argument("--device", required=True, help="ws://host:port or tcp://host:port")

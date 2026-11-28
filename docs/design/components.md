@@ -92,7 +92,7 @@ conductor imports the teacher until the performance record (step B4).
 | Player | `Device` (`duet_device`): protocol, uploads, play and stop, the queue | `Player` (`duet_player`) |
 | Instruments | `Executor` (`duet_executor`), `Hal` and the board layer | `Instruments` (`duet_instruments`); the instrument table moves to `duet_instrument_table` |
 | Setlist | `SongStore` (`duet_songs`), `flash_songs.h` | `Setlist` (`duet_setlist`), `flash_setlist.h` |
-| Orchestrator Lite | `duet_planner`, `duet_midi`, `duet_midi_planner`, `rig_planner.h`, `DUET_PLANNER`, `esp32-*-planner` | `orchestrator_lite/`, `rig_orchestrator.h`, `DUET_ORCHESTRATOR_LITE`, `esp32-*-lite`; feature `orchestrator-lite` |
+| Orchestrator Lite | `duet_planner`, `duet_midi`, `duet_midi_planner`, `rig_planner.h`, `DUET_PLANNER`, `esp32-*-planner` | `duet_plan` (the planning), `duet_midi`, `duet_orchestrator_lite` (`OrchestratorLite`), `rig_orchestrator.h`, `DUET_ORCHESTRATOR_LITE`, `esp32-*-lite`; feature `orchestrator-lite` |
 | Rig panel | `Api` (`duet_api`), `web/` | `Panel` (`duet_panel`), `web/` |
 
 ## The plan

@@ -1,4 +1,4 @@
-"""The duet library (spec §5.9): versions, forks, featured examples and search.
+"""The repertoire (spec §5.9): songs, their versions and forks, featured examples, search.
 
 Plain functions over a store, so the rules can be used and tested without the API.
 """

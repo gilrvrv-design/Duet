@@ -131,7 +131,7 @@ def test_a_broken_song_file_is_refused(page, device, tmp_path):
     broken.write_text('{"title":"Broken"}\n{"type":"strike_at","seq":0,"ch":0,"t_us":-1}\n')
     page.goto(device.http_url)
     page.locator("#song-file").set_input_files(broken)
-    expect(page.locator("#message")).to_have_text("The rig refused “Broken”: bad song line 2.")
+    expect(page.locator("#message")).to_have_text("The rig refused “Broken”: bad plan line 2.")
     assert device.api("GET", "/api/setlist")[1]["plans"] == []
 
 

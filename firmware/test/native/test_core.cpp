@@ -316,7 +316,7 @@ static void test_a_song_keeps_its_title() {
   for (const char* header : bad) {
     r.out.sent.clear();
     r.msg(header);
-    CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"error: bad song title"})"));
+    CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"error: bad plan title"})"));
   }
   CHECK(r.store.title(1) == "Rain \"on\" the Bottles \xc3\xa9");  // the stored song stays
 }
@@ -338,14 +338,14 @@ static void test_a_bad_song_is_refused_whole() {
   r.msg(R"({"type":"plan","seq":3,"slot":0,"lines":2})");
   r.msg(kPlan[0]);
   r.msg(R"({"type":"strike_at","seq":1,"ch":0,"t_us":-5,"pulse_us":20000})");  // before the start
-  CHECK(r.out.has(R"({"type":"ack","seq":3,"status":"error: bad song line"})"));
+  CHECK(r.out.has(R"({"type":"ack","seq":3,"status":"error: bad plan line"})"));
   CHECK(!r.store.has(0));
   r.msg(R"({"type":"play","seq":4,"slot":0})");
   CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"error: no plan in that slot"})"));
   r.msg(R"({"type":"plan","seq":5,"slot":9,"lines":2})");
-  CHECK(r.out.has(R"({"type":"ack","seq":5,"status":"error: bad song slot"})"));
+  CHECK(r.out.has(R"({"type":"ack","seq":5,"status":"error: bad plan slot"})"));
   r.msg(R"({"type":"plan","seq":6,"slot":1,"lines":0})");
-  CHECK(r.out.has(R"({"type":"ack","seq":6,"status":"error: bad song length"})"));
+  CHECK(r.out.has(R"({"type":"ack","seq":6,"status":"error: bad plan length"})"));
 }
 
 static void test_a_stalled_upload_is_dropped() {
@@ -574,16 +574,16 @@ static void test_the_api_refuses_a_bad_song_file_whole() {
   std::string bad_line = plan_file("New") +
                          R"({"type":"strike_at","seq":1,"ch":0,"t_us":-5,"pulse_us":20000})";
   Response refused = panel.handle("PUT", "/api/setlist/1", bad_line.c_str(), 0);
-  CHECK(refused.status == 400 && refused.body == R"({"error":"bad song line 5"})");
+  CHECK(refused.status == 400 && refused.body == R"({"error":"bad plan line 5"})");
   CHECK(r.store.title(1) == "Old");  // the stored song stays
 
   std::string no_title = std::string(kPlan[0]) + "\n";
   CHECK(panel.handle("PUT", "/api/setlist/1", no_title.c_str(), 0).status == 400);
-  CHECK(panel.handle("PUT", "/api/setlist/1", "", 0).body == R"({"error":"the song file is empty"})");
+  CHECK(panel.handle("PUT", "/api/setlist/1", "", 0).body == R"({"error":"the plan file is empty"})");
   CHECK(panel.handle("PUT", "/api/setlist/1", R"({"title":"only a title"})", 0).status == 400);
   std::string too_long = plan_file("Long") + std::string(300, 'x') + "\n";
   CHECK(panel.handle("PUT", "/api/setlist/1", too_long.c_str(), 0).body ==
-        R"({"error":"bad song line 5"})");
+        R"({"error":"bad plan line 5"})");
   CHECK(panel.handle("PUT", "/api/setlist/9", plan_file("x").c_str(), 0).status == 404);
   CHECK(panel.handle("POST", "/api/setlist/1", "", 0).status == 405);
   CHECK(r.store.title(1) == "Old" && !r.player.writing_plan());
@@ -596,7 +596,7 @@ static void test_the_api_refuses_a_bad_song_file_whole() {
   r.player.stop();
   r.msg(R"({"type":"plan","seq":3,"slot":0,"lines":3})");  // the Hub starts an upload
   CHECK(panel.handle("PUT", "/api/setlist/2", plan_file("x").c_str(), 0).body ==
-        R"({"error":"another song is being stored"})");
+        R"({"error":"another plan is being stored"})");
   CHECK(panel.begin_upload("/api/setlist/2").status == 409);
 }
 

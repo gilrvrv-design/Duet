@@ -1,5 +1,5 @@
 """Live practice on a rig, started from its page (docs/device-api.md, "Practice"): the
-server plays a library duet on the rig while it listens to the pianist."""
+server plays a song from the repertoire on the rig while it listens to the pianist."""
 
 from __future__ import annotations
 

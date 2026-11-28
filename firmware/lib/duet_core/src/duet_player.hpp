@@ -32,7 +32,7 @@ enum class Refusal : uint8_t {
   AlreadyPlaying,
   NoPlan,          // no plan in that slot
   EmergencyStop,
-  Busy,            // another song is being stored
+  Busy,            // another plan is being stored
   PlayingFromMemory,
   BadSlot,
   BadTitle,

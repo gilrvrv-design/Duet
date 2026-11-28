@@ -100,8 +100,8 @@ Response Panel::begin_upload(const char* path, const std::string& title) {
   if (slot < 0) return error(404, "no such path");
   if (midi_slot >= 0 && !orchestrator_)
     return error(404, "this board cannot plan MIDI files: it has no Orchestrator Lite");
-  if (midi_slot >= 0 && !valid_title(title)) return error(400, "bad song title");
-  if (player_.writing_plan()) return error(409, "another song is being stored");
+  if (midi_slot >= 0 && !valid_title(title)) return error(400, "bad plan title");
+  if (player_.writing_plan()) return error(409, "another plan is being stored");
   if (!player_.at_rest()) return error(409, "the rig is busy playing");
   upload_slot_ = slot;
   upload_midi_ = midi_slot >= 0;
@@ -172,11 +172,11 @@ Response Panel::end_upload() {
   if (!line_.empty() || line_too_long_) upload_line();  // the last line had no newline
   upload_slot_ = -1;
   if (failed_status_) return error(failed_status_, failed_why_.c_str());
-  if (upload_lines_ == 0) return error(400, "the song file is empty");
+  if (upload_lines_ == 0) return error(400, "the plan file is empty");
   Refusal why = player_.end_plan();
   if (why == Refusal::None) return kOk;
   if (why == Refusal::BadLine)  // which line, for the person who made the file
-    return error(400, ("bad song line " + std::to_string(first_bad_line_)).c_str());
+    return error(400, ("bad plan line " + std::to_string(first_bad_line_)).c_str());
   return refused(why);
 }
 

@@ -41,7 +41,7 @@ files. Every board, with the module or without, takes plan files made by the Hub
 The servers saved in the settings add what the rig cannot do alone. The page checks each
 one's `/v1/health` when it opens, every 30 seconds, and after the settings change. It
 shows each server as up, not reachable, or failing. While one is up, the page shows the
-songs in its repertoire (the page's "Library" section). "Put on the rig" asks that server
+songs in its repertoire (the page's "Repertoire" section). "Put on the rig" asks that server
 for the song as a plan file for this rig (`POST /v1/songs/{song_id}/plan` with the rig's
 instrument and channels from `/api/info`), and stores it with `PUT /api/setlist/<k>`.
 From then on the plan plays with no server. With no server up, the page says so, and the
@@ -58,7 +58,7 @@ for people: it shows what the device is, and it plays the plans stored on it.
 |---|---|
 | `GET /api/info` | `{"hello":{..},"channels":[..],"state":"idle"\|"homing"\|"playing","slot":k,"estopped":bool,"network":"station"\|"setup","link":".."}`. `hello` and `channels` are the messages the Hub hears on connecting. `slot` is the plan playing or last played (-1 before any). `network` is `setup` while the board serves its setup network. `link` is how a Hub reaches the rig: `ws://<its address>:8765` on the ESP32, the serial link's `tcp://` address on the native device. |
 | `GET /api/setlist` | `{"slots":8,"plans":[{"slot":k,"title":".."},..]}`: the slots that hold a plan, and its title |
-| `PUT /api/setlist/<k>` | Store a plan in slot *k*. The body is a plan file (below). A bad line refuses the whole plan, `400 {"error":"bad song line 12"}`, and the old plan stays. Refused (409) while the rig plays, or while the Hub is storing a plan. |
+| `PUT /api/setlist/<k>` | Store a plan in slot *k*. The body is a plan file (below). A bad line refuses the whole plan, `400 {"error":"bad plan line 12"}`, and the old plan stays. Refused (409) while the rig plays, or while the Hub is storing a plan. |
 | `PUT /api/setlist/<k>/midi?title=..` | On a board with Orchestrator Lite: plan a MIDI file (the body, at most 32 KB) into slot *k*, as the Hub would (above). Answers `{"ok":true,"warnings":[..]}` (what the import ignored), or why not: `400` (not a MIDI file the device reads), `422` (the Hub refuses that song too, say a key off the keyboard). Without the module: `404 {"error":"this board cannot plan MIDI files: it has no Orchestrator Lite"}`. |
 | `DELETE /api/setlist/<k>` | Forget the plan in slot *k* |
 | `POST /api/setlist/<k>/play` | Home, then play stored plan *k* |
@@ -73,7 +73,7 @@ Success is `200 {"ok":true}`. Errors are `{"error":"..."}` with one of these sta
 - 404: no such path, or no plan in that slot (`no plan in that slot`);
 - 405: the wrong method;
 - 409: the device cannot do it now (`already playing`, `emergency stop`, `the rig is
-  busy playing`, `another song is being stored`: the texts the firmware sends);
+  busy playing`, `another plan is being stored`: the texts the firmware sends);
 - 413: a MIDI file larger than 32 KB;
 - 422: a MIDI file whose song the Hub refuses too;
 - 500: the device failed (flash it could not write; an Orchestrator Lite bug);

@@ -3,7 +3,7 @@
 The orchestrator does all the thinking once: it plans a song into the same timed
 commands the conductor would stream live (moves, strikes, LED frames, count-in
 included), with times counted from the start, and uploads them. The device homes, then plays them
-from its own clock (firmware/lib/duet_core/src/duet_device.hpp).
+from its own clock (firmware/lib/duet_core/src/duet_player.hpp).
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ class PlanFile:
         return message_time_us(self.commands[-1]) / 1e6 if self.commands else 0.0
 
     def text(self) -> str:
-        """The plan as the device keeps it, and as its API takes it (PUT /api/songs/<k>,
+        """The plan as the device keeps it, and as its API takes it (PUT /api/setlist/<k>,
         docs/device-api.md): the title line, then one command per line."""
         lines = [json.dumps({"title": self.title}, ensure_ascii=False)]
         return "\n".join(lines + [m.to_json() for m in self.commands]) + "\n"

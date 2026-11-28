@@ -104,7 +104,7 @@ def song_midi(ctx: Ctx, song_id: str):
 def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
     """The duet as a plan file for that rig (docs/device-api.md): repaired so its bots can
     play it, then compiled for the rig's channels. The rig's page stores it with
-    PUT /api/songs/<k> and plays it with no server."""
+    PUT /api/setlist/<k> and plays it with no server."""
     score = ctx.store.get("song", song_id).data
     try:
         robot = robot_profile(rig.profile)

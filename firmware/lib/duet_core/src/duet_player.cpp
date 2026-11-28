@@ -96,12 +96,12 @@ const char* refusal_text(Refusal why) {
     case Refusal::AlreadyPlaying: return "already playing";
     case Refusal::NoPlan: return "no plan in that slot";
     case Refusal::EmergencyStop: return "emergency stop";
-    case Refusal::Busy: return "another song is being stored";
+    case Refusal::Busy: return "another plan is being stored";
     case Refusal::PlayingFromMemory: return "playing from memory";
-    case Refusal::BadSlot: return "bad song slot";
-    case Refusal::BadTitle: return "bad song title";
-    case Refusal::BadLine: return "bad song line";
-    case Refusal::BadLength: return "bad song length";
+    case Refusal::BadSlot: return "bad plan slot";
+    case Refusal::BadTitle: return "bad plan title";
+    case Refusal::BadLine: return "bad plan line";
+    case Refusal::BadLength: return "bad plan length";
     case Refusal::StorageFull: return "storage full";
     case Refusal::StorageFailed: return "storage failed";
     case Refusal::UploadReplaced: return "upload replaced";
@@ -230,7 +230,7 @@ void Player::feed(int64_t now_us) {
       if (!store_.next(line, sizeof line)) return;  // the whole song is queued
       if (!parse(line, next_) || !next_.timed()) {
         stop();
-        fault("SONG_CORRUPT", "a stored song line cannot be read");
+        fault("PLAN_CORRUPT", "a stored plan line cannot be read");
         return;
       }
       next_.t_us += base_us_;

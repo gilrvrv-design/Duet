@@ -92,7 +92,7 @@ def test_a_song_file_is_stored_through_the_api_and_plays(device):
     device.api("POST", "/api/stop")
 
     broken = song.text().replace('"t_us":', '"t_us":-1', 1)  # line 2: before 0
-    assert device.api("PUT", "/api/setlist/7", broken) == (400, {"error": "bad song line 2"})
+    assert device.api("PUT", "/api/setlist/7", broken) == (400, {"error": "bad plan line 2"})
     assert device.api("DELETE", "/api/setlist/7") == (200, {"ok": True})
     assert device.api("GET", "/api/setlist")[1]["plans"] == []
 

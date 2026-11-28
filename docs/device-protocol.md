@@ -288,7 +288,7 @@ stateDiagram-v2
 | `error: playing from memory` | A live timed command or an upload while a stored plan plays | send `stop` first |
 | `error: already playing` | `play` while a stored plan plays | send `stop` first |
 | `error: no plan in that slot` | `play` of an empty slot | upload the plan |
-| `error: bad song line` / `bad song length` / `bad song slot` / `bad song title` | A `plan` upload broke a rule below; nothing was stored (the firmware still says "song" in these texts) | fix the upload |
+| `error: bad plan line` / `bad plan length` / `bad plan slot` / `bad plan title` | A `plan` upload broke a rule below; nothing was stored | fix the upload |
 | `error: upload stalled` | No plan line for 2 s during an upload; nothing was stored | upload again |
 | `error: storage full` | The device's flash is full | upload to a slot already in use |
 
@@ -317,7 +317,7 @@ stateDiagram-v2
 | `DUTY_CYCLE` | Solenoid over 20% on-time in 10 s | skips the strike | the score is too dense; repair should have caught it |
 | `WATCHDOG` | 1 s with no message while moving or holding a MIDI note | stops, silences MIDI, clears the queue, un-homes | check Wi-Fi; re-home and restart |
 | `HOMING_TIMEOUT` | The sensor never triggered within 20 s | stops | check the sensor wiring and its distance to the carriage |
-| `SONG_CORRUPT` | A stored plan line cannot be read back | stops playing | upload the plan again |
+| `PLAN_CORRUPT` | A stored plan line cannot be read back | stops playing | upload the plan again |
 | `PLAY_FAILED` | A stored command was refused (queue full or e-stop) | stops playing | check the e-stop; upload a less dense song |
 
 ## Play from the setlist
