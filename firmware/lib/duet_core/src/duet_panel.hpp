@@ -7,14 +7,14 @@
 //                                  "estopped":..,"network":"station"|"setup","link":..}:
 //                                  hello and channels as the Hub hears them; link: how a
 //                                  Hub reaches the rig (ws://ip:port or tcp://ip:port)
-//   GET  /api/songs               {"slots":8,"songs":[{"slot":k,"title":".."},..]}
-//   PUT  /api/songs/<k>           store a song in slot k. The body is a song file: its
+//   GET  /api/setlist               {"slots":8,"plans":[{"slot":k,"title":".."},..]}
+//   PUT  /api/setlist/<k>           store a song in slot k. The body is a song file: its
 //                                 title line {"title":".."}, then one timed command per
 //                                 line (t_us from 0), as the device keeps it in flash
-//   PUT  /api/songs/<k>/midi?title=..  plan a MIDI file into slot k, on a board with the
+//   PUT  /api/setlist/<k>/midi?title=..  plan a MIDI file into slot k, on a board with the
 //                                 Orchestrator Lite: {"ok":true,"warnings":[..]}
-//   DELETE /api/songs/<k>         forget the song in slot k
-//   POST /api/songs/<k>/play      play stored song k
+//   DELETE /api/setlist/<k>         forget the song in slot k
+//   POST /api/setlist/<k>/play      play stored song k
 //   POST /api/stop                stop playing
 //   POST /api/estop               emergency stop (latched, as the button)
 //   GET  /api/settings            {"wifi_ssid":..,"wifi_password_set":bool,"servers":[..]}
@@ -76,7 +76,7 @@ class Panel {
   void install_orchestrator(Orchestrator& orchestrator) { orchestrator_ = &orchestrator; }
   Response handle(const char* method, const char* path, const char* body, int64_t now_us);
 
-  // PUT /api/songs/<k> and /api/songs/<k>/midi, streamed for transports that receive
+  // PUT /api/setlist/<k> and /api/setlist/<k>/midi, streamed for transports that receive
   // the body in pieces (the ESP32 holds a 4000-line song in flash, not in RAM):
   // begin_upload with the path (and a MIDI song's title, from the query); if it answers
   // 200, upload_data for each piece, then end_upload (or abort_upload if the client goes

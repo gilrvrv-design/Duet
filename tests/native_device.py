@@ -41,7 +41,7 @@ class NativeDevice:
 
     def store(self, slot: int, song: PlanFile) -> None:
         """Store a song through the device API, as the web app does."""
-        assert self.api("PUT", f"/api/songs/{slot}", song.text()) == (200, {"ok": True})
+        assert self.api("PUT", f"/api/setlist/{slot}", song.text()) == (200, {"ok": True})
 
     def store_example(self, slot: int) -> PlanFile:
         """Store examples/rain-on-the-bottles.json, compiled for the rig."""

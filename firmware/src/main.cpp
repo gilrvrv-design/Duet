@@ -158,7 +158,7 @@ void serve_web() {
   web.send_P(200, asset->type, reinterpret_cast<const char*>(asset->gzip), asset->size);
 }
 
-// PUT /api/songs/<k> (and /api/songs/<k>/midi, with Orchestrator Lite): the song file streams
+// PUT /api/setlist/<k> (and /api/setlist/<k>/midi, with Orchestrator Lite): the song file streams
 // into flash as it arrives, a piece at a time, so a long song never has to fit in RAM.
 duet::Response upload_answer{0, ""};
 
@@ -283,8 +283,8 @@ void setup() {
   MDNS.addService("http", "tcp", HTTP_PORT);
   server.begin();
   server.onEvent(on_ws_event);
-  web.on(UriBraces("/api/songs/{}"), HTTP_PUT, plan_received, receive_plan);
-  web.on(UriBraces("/api/songs/{}/midi"), HTTP_PUT, plan_received, receive_plan);
+  web.on(UriBraces("/api/setlist/{}"), HTTP_PUT, plan_received, receive_plan);
+  web.on(UriBraces("/api/setlist/{}/midi"), HTTP_PUT, plan_received, receive_plan);
 #ifdef DUET_ORCHESTRATOR_LITE
   panel.install_orchestrator(orchestrator);
 #endif

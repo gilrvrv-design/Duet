@@ -30,7 +30,7 @@ constexpr int64_t kMaxSongUs = 3600000000;     // a song line later than an hour
 enum class Refusal : uint8_t {
   None,
   AlreadyPlaying,
-  NoPlan,          // no song in that slot
+  NoPlan,          // no plan in that slot
   EmergencyStop,
   Busy,            // another song is being stored
   PlayingFromMemory,

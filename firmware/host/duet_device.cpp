@@ -119,7 +119,7 @@ Options options(int argc, char** argv) {
 // The device API and the web app, as the ESP32 serves them.
 HttpReply serve(duet::Panel& panel, int64_t now, const std::string& method, const std::string& path,
                 const std::string& query, const std::string& body) {
-  if (method == "PUT" && path.rfind("/api/songs/", 0) == 0) {  // as the ESP32 streams it
+  if (method == "PUT" && path.rfind("/api/setlist/", 0) == 0) {  // as the ESP32 streams it
     duet::Response r = panel.begin_upload(path.c_str(), query_param(query, "title"));
     if (r.status == 200) {
       panel.upload_data(body.data(), body.size());

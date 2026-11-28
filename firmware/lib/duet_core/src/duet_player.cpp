@@ -94,7 +94,7 @@ const char* refusal_text(Refusal why) {
   switch (why) {
     case Refusal::None: return "ok";
     case Refusal::AlreadyPlaying: return "already playing";
-    case Refusal::NoPlan: return "no song in that slot";
+    case Refusal::NoPlan: return "no plan in that slot";
     case Refusal::EmergencyStop: return "emergency stop";
     case Refusal::Busy: return "another song is being stored";
     case Refusal::PlayingFromMemory: return "playing from memory";

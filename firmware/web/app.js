@@ -159,7 +159,7 @@ function showSongs(songs) {
   $("songs").replaceChildren(
     ...songs.map(({ slot }) => {
       const play = button("Play", `Play ${songLabel(slot)}`, () =>
-        command(`/api/songs/${slot}/play`),
+        command(`/api/setlist/${slot}/play`),
       );
       const li = el("li", {}, el("span", { className: "name", textContent: songLabel(slot) }), play);
       li.dataset.slot = slot;
@@ -192,18 +192,18 @@ function showBoard(info) {
 }
 
 async function refresh() {
-  let info, songs;
+  let info, setlist;
   try {
-    [info, songs] = await Promise.all([device("GET", "/api/info"), device("GET", "/api/songs")]);
+    [info, setlist] = await Promise.all([device("GET", "/api/info"), device("GET", "/api/setlist")]);
   } catch {
     $("state").dataset.state = "offline";
     $("state").textContent = "Not answering";
     return;
   }
-  state.slots = songs.slots;
-  const songsKey = JSON.stringify(songs.songs);
+  state.slots = setlist.slots;
+  const songsKey = JSON.stringify(setlist.plans);
   if (state.songsKey !== songsKey) {
-    showSongs(songs.songs);
+    showSongs(setlist.plans);
     state.songsKey = songsKey;
   }
   if (state.info === null) showBoard(info);
@@ -239,11 +239,11 @@ async function afterStore() {
   showSlots();
 }
 
-// Stores a song file in the chosen slot.
+// Stores a plan file in the chosen slot.
 async function storeSong(file, title) {
   const slot = Number($("slot").value);
   try {
-    await device("PUT", `/api/songs/${slot}`, {
+    await device("PUT", `/api/setlist/${slot}`, {
       body: file,
       type: "text/plain",
       timeoutMs: UPLOAD_TIMEOUT_MS,
@@ -258,7 +258,7 @@ async function storeSong(file, title) {
 // The optional Orchestrator Lite (docs/design/esp-first.md): MIDI files only where it is.
 function offerMidi(lite) {
   $("song-file").accept = lite ? ".plan,.txt,.mid,.midi" : ".plan,.txt";
-  $("load-label").textContent = lite ? "Load a song or MIDI file" : "Load a song file";
+  $("load-label").textContent = lite ? "Load a plan or MIDI file" : "Load a plan file";
   $("midi-hint").hidden = !lite;
 }
 
@@ -269,7 +269,7 @@ async function loadMidiFile(file) {
   try {
     const { warnings } = await device(
       "PUT",
-      `/api/songs/${slot}/midi?title=${encodeURIComponent(title)}`,
+      `/api/setlist/${slot}/midi?title=${encodeURIComponent(title)}`,
       { body: file, type: "audio/midi", timeoutMs: UPLOAD_TIMEOUT_MS },
     );
     const notes = warnings.length ? ` (${warnings.join("; ")})` : "";
@@ -290,7 +290,7 @@ async function loadFile(input) {
   try {
     title = JSON.parse(text.slice(0, text.indexOf("\n"))).title || file.name;
   } catch {
-    // not a song file: the rig says why when it refuses it
+    // not a plan file: the rig says why when it refuses it
   }
   await storeSong(text, title);
 }
@@ -429,7 +429,7 @@ function duetRow(url, duet) {
   return el("li", {}, name, buttons);
 }
 
-// The server makes a song file of the duet for this rig; the rig stores it.
+// The server makes a plan file of the song for this rig; the rig stores it.
 async function putOnRig(url, duet) {
   const { hello, channels } = state.info;
   const rig = {

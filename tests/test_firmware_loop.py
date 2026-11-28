@@ -294,7 +294,7 @@ def test_a_stored_song_plays_from_memory(device_url):
 def test_bad_songs_and_plays_are_refused(device_url):
     gateway = connect(device_url)
     try:
-        with pytest.raises(DeviceFault, match="no song in that slot"):
+        with pytest.raises(DeviceFault, match="no plan in that slot"):
             gateway.play(5)
     finally:
         gateway.close()

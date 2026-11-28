@@ -119,7 +119,7 @@ def test_a_song_file_from_the_hub_goes_onto_the_rig(page, device, tmp_path):
     expect(page.locator("#slot")).to_have_value("0")
     page.locator("#song-file").set_input_files(song)
     expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 0.")
-    assert device.api("GET", "/api/songs")[1]["songs"] == [
+    assert device.api("GET", "/api/setlist")[1]["plans"] == [
         {"slot": 0, "title": "Rain on the Bottles"}
     ]
     page.get_by_role("button", name="Play Rain on the Bottles").click()
@@ -132,7 +132,7 @@ def test_a_broken_song_file_is_refused(page, device, tmp_path):
     page.goto(device.http_url)
     page.locator("#song-file").set_input_files(broken)
     expect(page.locator("#message")).to_have_text("The rig refused “Broken”: bad song line 2.")
-    assert device.api("GET", "/api/songs")[1]["songs"] == []
+    assert device.api("GET", "/api/setlist")[1]["plans"] == []
 
 
 def test_without_orchestrator_lite_the_page_takes_plan_files_only(page, basic_device):
@@ -140,7 +140,7 @@ def test_without_orchestrator_lite_the_page_takes_plan_files_only(page, basic_de
     missing = page.locator("#abilities li[data-missing]")
     expect(missing.filter(has_text="No MIDI planning on this board")).to_have_count(1)
     expect(page.locator("#song-file")).to_have_attribute("accept", ".plan,.txt")
-    expect(page.get_by_text("Load a song file", exact=True)).to_be_visible()
+    expect(page.get_by_text("Load a plan file", exact=True)).to_be_visible()
 
 
 def test_a_midi_file_is_planned_on_the_rig(page, device, tmp_path):
@@ -148,9 +148,9 @@ def test_a_midi_file_is_planned_on_the_rig(page, device, tmp_path):
     rain = tmp_path / "Rain.mid"
     rain.write_bytes(score_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json")))
     page.goto(device.http_url)
-    page.get_by_label("Load a song or MIDI file").set_input_files(rain)
+    page.get_by_label("Load a plan or MIDI file").set_input_files(rain)
     expect(page.locator("#message")).to_have_text("“Rain” is on the rig, in slot 0.")
-    assert device.api("GET", "/api/songs")[1]["songs"] == [{"slot": 0, "title": "Rain"}]
+    assert device.api("GET", "/api/setlist")[1]["plans"] == [{"slot": 0, "title": "Rain"}]
     page.get_by_role("button", name="Play Rain").click()
     expect(page.locator("#state")).not_to_have_text("Ready")
 
@@ -159,7 +159,7 @@ def test_a_broken_midi_file_says_why(page, device, tmp_path):
     broken = tmp_path / "broken.mid"
     broken.write_bytes(b"MThd\x00\x00\x00\x06\x00\x01")
     page.goto(device.http_url)
-    page.get_by_label("Load a song or MIDI file").set_input_files(broken)
+    page.get_by_label("Load a plan or MIDI file").set_input_files(broken)
     expect(page.locator("#message")).to_have_text(
         "The rig could not plan “broken”: the MIDI header is cut short."
     )
@@ -179,4 +179,4 @@ def test_storing_the_same_song_again_never_falls_back_to_slot_0(page, device, tm
     expect(page.locator("#slot")).to_have_value("1")  # the first free slot
     page.locator("#song-file").set_input_files(song)
     expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 1.")
-    assert [s["slot"] for s in device.api("GET", "/api/songs")[1]["songs"]] == [0, 1, 3]
+    assert [s["slot"] for s in device.api("GET", "/api/setlist")[1]["plans"]] == [0, 1, 3]

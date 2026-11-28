@@ -30,16 +30,16 @@ def test_info_is_what_the_hub_hears(device):
 
 
 def test_the_app_plays_a_stored_song_and_stops_it(device):
-    assert device.api("GET", "/api/songs") == (200, {"slots": 8, "songs": []})
+    assert device.api("GET", "/api/setlist") == (200, {"slots": 8, "plans": []})
     device.store_example(4)
-    assert device.api("GET", "/api/songs")[1]["songs"] == [
+    assert device.api("GET", "/api/setlist")[1]["plans"] == [
         {"slot": 4, "title": "Rain on the Bottles"}
     ]
 
-    assert device.api("POST", "/api/songs/4/play") == (200, {"ok": True})
+    assert device.api("POST", "/api/setlist/4/play") == (200, {"ok": True})
     info = wait_for_state(device, "playing")
     assert info["slot"] == 4
-    assert device.api("POST", "/api/songs/4/play") == (409, {"error": "already playing"})
+    assert device.api("POST", "/api/setlist/4/play") == (409, {"error": "already playing"})
     assert device.api("POST", "/api/stop") == (200, {"ok": True})
     wait_for_state(device, "idle", timeout_s=1)
 
@@ -48,7 +48,7 @@ def test_the_app_can_stop_the_rig(device):
     device.store_example(0)
     assert device.api("POST", "/api/estop") == (200, {"ok": True})
     assert device.api("GET", "/api/info")[1]["estopped"] is True
-    assert device.api("POST", "/api/songs/0/play") == (409, {"error": "emergency stop"})
+    assert device.api("POST", "/api/setlist/0/play") == (409, {"error": "emergency stop"})
 
 
 def test_unknown_paths_and_wrong_methods(device):
@@ -83,32 +83,32 @@ def test_wifi_setup(device):
 def test_a_song_file_is_stored_through_the_api_and_plays(device):
     score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
     song = plan_file(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
-    assert device.api("PUT", "/api/songs/7", song.text()) == (200, {"ok": True})
-    assert device.api("GET", "/api/songs")[1]["songs"] == [
+    assert device.api("PUT", "/api/setlist/7", song.text()) == (200, {"ok": True})
+    assert device.api("GET", "/api/setlist")[1]["plans"] == [
         {"slot": 7, "title": "Rain on the Bottles"}
     ]
-    assert device.api("POST", "/api/songs/7/play") == (200, {"ok": True})
+    assert device.api("POST", "/api/setlist/7/play") == (200, {"ok": True})
     wait_for_state(device, "playing")
     device.api("POST", "/api/stop")
 
     broken = song.text().replace('"t_us":', '"t_us":-1', 1)  # line 2: before 0
-    assert device.api("PUT", "/api/songs/7", broken) == (400, {"error": "bad song line 2"})
-    assert device.api("DELETE", "/api/songs/7") == (200, {"ok": True})
-    assert device.api("GET", "/api/songs")[1]["songs"] == []
+    assert device.api("PUT", "/api/setlist/7", broken) == (400, {"error": "bad song line 2"})
+    assert device.api("DELETE", "/api/setlist/7") == (200, {"ok": True})
+    assert device.api("GET", "/api/setlist")[1]["plans"] == []
 
 
 def test_a_midi_file_is_planned_on_a_board_with_orchestrator_lite(device, basic_device):
     rain = score_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
-    assert device.api("PUT", "/api/songs/2/midi?title=Rain%20%E2%99%AA", rain) == (
+    assert device.api("PUT", "/api/setlist/2/midi?title=Rain%20%E2%99%AA", rain) == (
         200,
         {"ok": True, "warnings": []},
     )
-    assert device.api("GET", "/api/songs")[1]["songs"] == [{"slot": 2, "title": "Rain ♪"}]
-    assert device.api("POST", "/api/songs/2/play") == (200, {"ok": True})
+    assert device.api("GET", "/api/setlist")[1]["plans"] == [{"slot": 2, "title": "Rain ♪"}]
+    assert device.api("POST", "/api/setlist/2/play") == (200, {"ok": True})
     wait_for_state(device, "playing")
     assert "orchestrator-lite" in device.api("GET", "/api/info")[1]["hello"]["features"]
 
-    assert basic_device.api("PUT", "/api/songs/2/midi?title=Rain", rain) == (
+    assert basic_device.api("PUT", "/api/setlist/2/midi?title=Rain", rain) == (
         404,
         {"error": "this board cannot plan MIDI files: it has no Orchestrator Lite"},
     )

@@ -92,7 +92,7 @@ def test_a_library_song_goes_onto_the_rig(page, device, library):
     expect(page.locator("#slot")).to_have_value("0")  # the first free slot
     page.get_by_role("button", name="Put Rain on the Bottles on the rig").click()
     expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 0.")
-    assert device.api("GET", "/api/songs")[1]["songs"] == [
+    assert device.api("GET", "/api/setlist")[1]["plans"] == [
         {"slot": 0, "title": "Rain on the Bottles"}
     ]
     expect(page.locator("#slot")).to_have_value("1")  # the next one goes into the next slot
@@ -137,7 +137,7 @@ def test_a_server_that_goes_away(page, device):
     expect(page.locator("#library-note")).to_have_text(
         "No server can be reached. The rig still plays the songs stored on it."
     )
-    assert device.api("GET", "/api/songs")[1]["songs"] == []
+    assert device.api("GET", "/api/setlist")[1]["plans"] == []
 
 
 # Practice: the server plays a duet on the rig, live, listening to the pianist ----------

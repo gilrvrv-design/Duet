@@ -34,9 +34,9 @@ int http_status(Refusal why) {
 
 const Response kOk{200, "{\"ok\":true}"};
 
-// The slot in "/api/songs/<k><rest>", or -1 if the path is not that.
+// The slot in "/api/setlist/<k><rest>", or -1 if the path is not that.
 int setlist_slot(const char* path, const char* rest) {
-  const char* prefix = "/api/songs/";
+  const char* prefix = "/api/setlist/";
   size_t n = std::strlen(prefix);
   if (std::strncmp(path, prefix, n) != 0 || !std::isdigit(static_cast<unsigned char>(path[n])))
     return -1;
@@ -58,7 +58,7 @@ Response Panel::handle(const char* method, const char* path, const char* body, i
   bool get = std::strcmp(method, "GET") == 0;
   bool post = std::strcmp(method, "POST") == 0;
   if (std::strcmp(path, "/api/info") == 0) return get ? info() : error(405, "use GET");
-  if (std::strcmp(path, "/api/songs") == 0) return get ? songs() : error(405, "use GET");
+  if (std::strcmp(path, "/api/setlist") == 0) return get ? songs() : error(405, "use GET");
   if (std::strcmp(path, "/api/settings") == 0) {
     if (get) return settings();
     return post ? save_settings(body) : error(405, "use GET or POST");
@@ -229,7 +229,7 @@ Response Panel::save_settings(const char* body) {
 }
 
 Response Panel::songs() const {
-  std::string body = "{\"slots\":" + std::to_string(kSetlistSlots) + ",\"songs\":[";
+  std::string body = "{\"slots\":" + std::to_string(kSetlistSlots) + ",\"plans\":[";
   bool first = true;
   for (int slot = 0; slot < kSetlistSlots; ++slot) {
     if (!player_.setlist().has(slot)) continue;
