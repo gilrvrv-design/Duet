@@ -14,7 +14,7 @@ from typing import Protocol
 
 from duet.clock import hub_now_us
 from duet.conductor.follow import Follower
-from duet.listener.listening import Expected, KeyInput, listen_until
+from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.feasibility import max_speed_up
@@ -22,6 +22,7 @@ from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, perform
 from duet.orchestrator.plan import Plan, PlannedNote, build_messages
 from duet.orchestrator.plans import HOME_STEPS
 from duet.protocol import CHANNEL_KIND, Home, Message, MoveAt, StrikeAt, message_time_us
+from duet.record import Expected, Record
 
 EARLY_PRESS_US = 300_000  # a key pressed this soon before its cue still counts
 LOOKAHEAD_US = 500_000  # how long before its time each message is sent
@@ -88,6 +89,18 @@ class Performance:
 
     def expected_pianist(self):
         return [Expected(p.t_us, p.pitch, p.bar) for p in self.planned if p.performer == "human"]
+
+    def record(self, title: str, mode: str) -> Record:
+        """The performance record for the teacher, with times from the start."""
+        return Record(
+            title,
+            mode,
+            [replace(e, t_us=e.t_us - self.start_us) for e in self.expected_pianist()],
+            [replace(p, t_us=p.t_us - self.start_us) for p in self.played],
+            self.messages_sent,
+            self.waited_us,
+            self.final_rate,
+        )
 
 
 def send_to(device: Device, msg: Message) -> None:

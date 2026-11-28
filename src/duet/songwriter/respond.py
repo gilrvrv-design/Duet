@@ -11,9 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from duet.instruments.profile import RobotProfile
-from duet.listener.listening import PlayedNote
 from duet.music.song import COMMON_TIME, Duo, Song
 from duet.orchestrator.repair import repair_robot
+from duet.record import PlayedNote
 
 GRID_BEATS = 0.5
 VARIATIONS = ("echo", "answer", "sequence", "retrograde")

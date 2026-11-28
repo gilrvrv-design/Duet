@@ -5,8 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from duet.listener.listening import PlayedNote
 from duet.music.song import Level, Song
+from duet.record import PlayedNote
 from duet.repertoire.storage import Store
 from duet.songwriter.compose import CompositionRequest
 from duet.studio.api.context import Ctx, UserId

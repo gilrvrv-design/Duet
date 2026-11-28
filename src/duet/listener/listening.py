@@ -11,12 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Protocol
 
-
-@dataclass(frozen=True)
-class PlayedNote:
-    t_us: int
-    pitch: int
-    velocity: int = 80
+from duet.record import PlayedNote
 
 
 class Clock(Protocol):
@@ -119,10 +114,3 @@ def wait_for_pitches(keys, pitches, since_us: int, clock, timeout_s: float | Non
             return now
         wake = now + poll_us
         clock.sleep_until(wake if deadline is None else min(wake, deadline))
-
-
-@dataclass(frozen=True)
-class Expected:
-    t_us: int
-    pitch: int
-    bar: int

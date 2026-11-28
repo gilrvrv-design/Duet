@@ -21,7 +21,7 @@ from duet.instruments.profile import RobotProfile
 from duet.listener.listening import KeyInput
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
-from duet.teacher.grading import grade
+from duet.record import Record
 
 MODES = ("play", "wait", "follow")
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
@@ -82,19 +82,6 @@ def play_live(
     return perf
 
 
-def summary(perf: Performance, mode: str) -> str:
-    """How it went, for the pianist: how long the bot waited or how it followed, and the
-    grade of what was heard."""
-    if mode == "play":
-        return f"played {perf.messages_sent} commands"
-    pace = (
-        f"waited {perf.waited_us / 1e6:.1f} s for you"
-        if mode == "wait"
-        else f"followed you: tempo now {100 / perf.final_rate:.0f}% of written"
-    )
-    return f"{pace}\n{grade(perf.expected_pianist(), perf.played).feedback()}"
-
-
 # Live sessions on a server ---------------------------------------------------------
 # The rig's page asks a server to run a practice (docs/device-api.md, "Practice"): the
 # server listens to the pianist through an input on its own machine, a MIDI keyboard or
@@ -147,7 +134,8 @@ class Practice:
     mode: str
     rig: str  # the rig's link, ws://... or tcp://...
     state: str = "connecting"  # then "playing"; at the end "done", "stopped" or "failed"
-    detail: str = ""  # at the end: how it went, or why it failed
+    detail: str = ""  # why it stopped or failed
+    record: Record | None = None  # when done: the performance record, for the teacher
     clock: StoppableClock = field(default_factory=StoppableClock, repr=False)
 
     @property
@@ -217,7 +205,8 @@ class Practices:
             practice.state, practice.detail = "failed", f"internal error: {exc!r}"
             raise
         else:
-            practice.state, practice.detail = "done", summary(perf, practice.mode)
+            practice.record = perf.record(practice.title, practice.mode)
+            practice.state = "done"
 
     def get(self, practice_id: str) -> Practice:
         return self._all[practice_id]

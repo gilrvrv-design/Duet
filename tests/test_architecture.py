@@ -1,9 +1,10 @@
 """The components' boundaries (docs/design/components.md), checked on the imports.
 
 Each package is a component, plus two shared ones (music, instruments) and a few shared
-modules at the top (the Hub clock, errors, progress, the protocol). A component may import
-only what this table allows, so the music flows one way: songwriter -> orchestrator ->
-conductor -> teacher, with the listener feeding the conductor."""
+modules at the top: the Hub clock, errors, progress, and the contracts between components
+(the protocol, the performance record). A component may import only what this table
+allows, so the music flows one way: songwriter -> orchestrator -> conductor -> teacher,
+with the listener feeding the conductor."""
 
 import ast
 from pathlib import Path
@@ -11,7 +12,7 @@ from pathlib import Path
 from helpers import ROOT
 
 PACKAGE = ROOT / "src" / "duet"
-SHARED_MODULES = {"__init__", "clock", "errors", "progress", "protocol"}
+SHARED_MODULES = {"__init__", "clock", "errors", "progress", "protocol", "record"}
 
 ALLOWED = {
     "music": set(),
@@ -20,8 +21,7 @@ ALLOWED = {
     "orchestrator": {"music", "instruments"},
     "songwriter": {"music", "instruments", "listener", "orchestrator"},
     "repertoire": {"music", "orchestrator"},
-    # teacher: live practices grade themselves until the performance record (step B4)
-    "conductor": {"music", "instruments", "listener", "orchestrator", "songwriter", "teacher"},
+    "conductor": {"music", "instruments", "listener", "orchestrator", "songwriter"},
     "teacher": {"music", "instruments", "listener", "repertoire", "songwriter"},
     "rig_sim": {"music", "instruments", "orchestrator", "conductor"},
     "studio": None,  # the outside interfaces may use every component

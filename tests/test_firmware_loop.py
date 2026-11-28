@@ -398,8 +398,9 @@ SHORT = {
 
 
 def test_the_rig_waits_for_the_pianist(device_url):
-    from duet.conductor.live import StoppableClock, play_live, summary
+    from duet.conductor.live import StoppableClock, play_live
     from duet.listener.listening import SimulatedPianist
+    from duet.teacher.grading import summary
 
     keys = SimulatedPianist(reaction_s=0.4)
     perf = play_live(
@@ -408,7 +409,7 @@ def test_the_rig_waits_for_the_pianist(device_url):
     )  # fmt: skip
     assert perf.waited_us > 0  # it waited for each of the pianist's two notes
     assert [n.pitch for n in keys.played] == [60, 60]
-    assert summary(perf, "wait").startswith("waited ")
+    assert summary(perf.record("rain", "wait")).startswith("waited ")
 
 
 def test_a_live_performance_stops_and_the_rig_goes_quiet():

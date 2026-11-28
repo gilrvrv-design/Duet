@@ -11,7 +11,7 @@ import mido
 
 from duet.conductor.follow import TempoPianist
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
-from duet.conductor.live import StoppableClock, Stopped, play_live, summary
+from duet.conductor.live import StoppableClock, Stopped, play_live
 from duet.conductor.perform import RealClock, VirtualClock, one_rig, perform
 from duet.instruments.calibration import SWEEP_INTERVAL_S
 from duet.instruments.instrument import Instrument
@@ -42,6 +42,7 @@ from duet.songwriter.compose.service import ComposerError, CompositionError
 from duet.songwriter.copyright import CopyrightGuard
 from duet.songwriter.midi_io import read_midi, save_midi
 from duet.songwriter.variations import VariationError
+from duet.teacher.grading import summary
 
 
 def _robot(args) -> RobotProfile:
@@ -145,7 +146,7 @@ def _play_sim(score, robot, instruments, keys, mode: str, realtime: bool) -> int
     )
     rig.run()
     if keys is not None:
-        print(summary(perf, mode))
+        print(summary(perf.record(score.meta.title, mode)))
     all_played = _report_bots(score, instruments, perf, rig)
     print(f"LED frames: {len(rig.led_frames)}, faults: {len(rig.faults)}")
     for fault in rig.faults:
@@ -320,7 +321,7 @@ def cmd_grade(args) -> int:
     """Grade a recorded MIDI performance of the pianist part against the score."""
     import mido
 
-    from duet.listener.listening import PlayedNote
+    from duet.record import PlayedNote
     from duet.teacher.grading import grade_take
 
     score = read_score(args.score)
@@ -391,7 +392,7 @@ def _play_on_device(score, robot, instruments, url: str, mode: str, keys) -> int
     except (Stopped, KeyboardInterrupt):
         print("stopped; the rig is quiet")
         return 1
-    print(summary(perf, mode))
+    print(summary(perf.record(score.meta.title, mode)))
     return 0
 
 

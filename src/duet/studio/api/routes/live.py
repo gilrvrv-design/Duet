@@ -12,6 +12,7 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.performers import in_use, repair_bots
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
+from duet.teacher.grading import summary
 
 router = APIRouter()
 
@@ -45,18 +46,18 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         practice.mode,
         practice.input,
     )
-    return started.view()
+    return _view(started)
 
 
 @router.get("/v1/live/{practice_id}")
 def get_practice(ctx: Ctx, practice_id: str):
-    return _practice(ctx, practice_id).view()
+    return _view(_practice(ctx, practice_id))
 
 
 @router.post("/v1/live/{practice_id}/stop")
 def stop_practice(ctx: Ctx, practice_id: str):
     _practice(ctx, practice_id)
-    return ctx.live.stop(practice_id).view()
+    return _view(ctx.live.stop(practice_id))
 
 
 def _practice(ctx: Ctx, practice_id: str):
@@ -64,3 +65,11 @@ def _practice(ctx: Ctx, practice_id: str):
         return ctx.live.get(practice_id)
     except KeyError as exc:
         raise Problem("NOT_FOUND", f"no practice {practice_id!r}") from exc
+
+
+def _view(practice) -> dict:
+    """The practice as the page sees it; once done, the teacher says how it went."""
+    view = practice.view()
+    if practice.record is not None:
+        view["detail"] = summary(practice.record)
+    return view

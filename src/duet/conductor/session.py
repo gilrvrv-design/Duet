@@ -11,11 +11,12 @@ from dataclasses import dataclass, field
 from duet.conductor.perform import Clock, Device, home_all, one_rig, perform, send_to
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
-from duet.listener.listening import KeyInput, PlayedNote, listen_until
+from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import COMMON_TIME
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.plans import HOME_STEPS, led_count
 from duet.protocol import LedFrameAt, MoveAt
+from duet.record import PlayedNote
 from duet.songwriter.respond import PhraseNote, Responder, capture, reply_score
 
 YOUR_TURN = (0, 40, 90)  # a soft blue over the whole strip

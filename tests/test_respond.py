@@ -1,8 +1,8 @@
 from duet.conductor.perform import VirtualClock
 from duet.conductor.session import PhrasePianist, call_and_response
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.listener.listening import PlayedNote
 from duet.orchestrator.feasibility import check_robot
+from duet.record import PlayedNote
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.respond import PhraseNote, Responder, capture, reply_score
 

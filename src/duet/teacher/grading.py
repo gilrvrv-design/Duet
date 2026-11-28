@@ -6,7 +6,7 @@ from __future__ import annotations
 import statistics
 from dataclasses import dataclass, replace
 
-from duet.listener.listening import Expected, PlayedNote
+from duet.record import Expected, PlayedNote, Record
 
 HIT_MS = 100
 WINDOW_MS = 300
@@ -121,3 +121,16 @@ def grade_take(score, played: list[PlayedNote], part: str) -> Report:
         shift = expected[0].t_us - min(p.t_us for p in played)
         played = [PlayedNote(p.t_us + shift, p.pitch, p.velocity) for p in played]
     return replace(grade(expected, played), part=part)
+
+
+def summary(record: Record) -> str:
+    """How it went, for the pianist: how long the bot waited or how it followed, and the
+    grade of what was heard."""
+    if record.mode == "play":
+        return f"played {record.sent} commands"
+    pace = (
+        f"waited {record.waited_us / 1e6:.1f} s for you"
+        if record.mode == "wait"
+        else f"followed you: tempo now {100 / record.final_rate:.0f}% of written"
+    )
+    return f"{pace}\n{grade(record.expected, record.played).feedback()}"
