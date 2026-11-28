@@ -1,5 +1,9 @@
 # Duet — Back-End Functional Specification
 
+> **Note:** this spec predates the current code. Many names have since changed (`DuetScore`
+> is now `Song`, `/v1/duets` is `/v1/songs`, compiled songs are plans). For the current
+> names see [components](design/components.md).
+
 **Status:** Draft v1.1 · 2026-11-27
 **Scope:** Every non-UI software component behind Duet: composition, audio-to-MIDI transcription, score processing, real-time performance orchestration, device control (robot and LED guide), listening, data, and platform services.
 **Source:** xylophonebot.com ("Duet — human and robot duet · in progress") plus the assumptions in §2.

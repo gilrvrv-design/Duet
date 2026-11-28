@@ -1,5 +1,9 @@
 # Duet back end — implementation plan
 
+> **Note:** this is a historical plan. Many names have since changed (`DuetScore` is now
+> `Song`, compiled songs are plans, the modules are grouped by component). For the current
+> names see [components](design/components.md).
+
 This plan turns the [functional spec](backend-functional-spec.md) into small deliveries.
 Each delivery is one commit (or a few), ships with tests, and leaves `make check` green.
 

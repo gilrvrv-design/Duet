@@ -39,7 +39,7 @@ needed. Part numbers in the other rows are suggestions; equivalents work.
 | **STEMMA JST PH 3-pin to female socket cable (#3894)** — ordered | MOSFET driver to ESP32 and 12 V | V+, GND, In |
 | LJ12A3-4-Z/BX inductive sensor (NPN, normally open, 6–36 V) + 4.7 kΩ, 27 kΩ, 10 kΩ | home position | pull-up to 12 V and a divider into GPIO 34; see below |
 | Emergency stop button (normally open) + 10 kΩ | stops everything | pull-up to 3.3 V; see the note on GPIO 35 |
-| Play button (normally open, any momentary push button) | plays a stored song without a PC | between GPIO 33 and GND; no resistor (internal pull-up) |
+| Play button (normally open, any momentary push button) | plays a stored plan without a PC | between GPIO 33 and GND; no resistor (internal pull-up) |
 | **Adafruit MIDI FeatherWing Kit (#4740)** — optional | MIDI out to a digital piano or synth: a bot can play it | DIN-5 jacks and a 3 V-safe circuit; its TX pad from GPIO 17, 3V and GND (Adafruit's guide: 3.3 V logic, 31250 baud) |
 | WS2812B strip, 144 LEDs/m, 1.22 m (176 LEDs) | lights over the keys | |
 | 74AHCT125 quad buffer + 330 Ω | LED data, 3.3 V to 5 V | one channel used; the other three tied off |
@@ -63,7 +63,7 @@ ribbon cable (motor wires) and a 6-pin JST PH cable pair.
 | GPIO 32 | MOSFET Driver **In** (STEMMA cable) | out | high = solenoid on; the board's pull-down keeps it off during boot |
 | GPIO 34 | home sensor, through the divider | in | active low (`HOME_ACTIVE_LOW = true`) |
 | GPIO 35 | emergency stop button | in | active low; **external** 10 kΩ pull-up to 3.3 V |
-| GPIO 33 | play button, other side to GND | in | active low; internal pull-up; plays the next stored song, or stops it |
+| GPIO 33 | play button, other side to GND | in | active low; internal pull-up; plays the next plan in the setlist, or stops it |
 | GPIO 17 | MIDI FeatherWing **TX** pad (optional) | out | MIDI out at 31250 baud (UART2); free on a WROOM-32 DevKitC |
 | GPIO 13 | 74AHCT125 1A → 1Y → 330 Ω → strip DIN | out | |
 | 3V3 | TMC2209 VDD, MS1, MS2, e-stop pull-up | — | |
@@ -266,7 +266,7 @@ starting), `Duet-setup` opens again. The rig keeps trying the saved network mean
 and closes `Duet-setup` as soon as it has joined.
 
 The rig's own page is at `http://duet-rig-1.local`. Open it from a phone or laptop on the
-same network. It shows what the board can do, plays the songs stored on the rig, has
+same network. It shows what the board can do, plays the plans in the rig's setlist, has
 an emergency stop, and holds the settings (docs/device-api.md).
 
 Commands, in order:
@@ -279,7 +279,7 @@ make -C firmware test
 cd firmware && pio run -e esp32-classic -t upload && pio device monitor
 ```
 
-On an ESP32-S3, use `-e esp32-s3`. To plan MIDI files on the rig with no server, build with the optional planner module: `-e esp32-classic-planner` (or `esp32-s3-planner`; docs/device-api.md).
+On an ESP32-S3, use `-e esp32-s3`. To plan MIDI files on the rig with no server, build with the optional Orchestrator Lite: `-e esp32-classic-lite` (or `esp32-s3-lite`; docs/device-api.md).
 
 ## Bench test over serial
 
@@ -420,7 +420,7 @@ flowchart TD
     q1 -->|"no"| n1["Serial monitor: did it join Wi-Fi?<br/>Same network as the Hub?<br/>Try the IP instead of .local"]
     q1 -->|"yes"| q2{"Does it home?<br/>(telemetry homed true)"}
     q2 -->|"no: HOMING_TIMEOUT"| n2["Sensor LED lights near steel?<br/>Pull-up to 3.3 V fitted?<br/>Carriage moving toward the motor end?"]
-    q2 -->|"yes"| q3{"Faults during the song?"}
+    q2 -->|"yes"| q3{"Faults during the performance?"}
     q3 -->|"NOT_ARRIVED"| n3["The carriage is slower than the profile says:<br/>check belt tension and driver current,<br/>or lower v_max / a_max in the profile"]
     q3 -->|"WATCHDOG"| n4["Wi-Fi dropped for a second:<br/>move the router closer,<br/>or use USB serial"]
     q3 -->|"DUTY_CYCLE"| n5["Too many strikes in 10 s:<br/>the score is too dense;<br/>run duet repair"]

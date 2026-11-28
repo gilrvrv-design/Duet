@@ -1,54 +1,109 @@
 # Duet architecture (as built)
 
-How the code that exists today fits together. For what the system *should* do, see the
-[functional spec](backend-functional-spec.md); for the build order, see the
-[implementation plan](implementation-plan.md). For the wire format between the Hub and
-the rig, see the [device protocol](device-protocol.md); for building the rig, see the
-[rig guide](rig-guide.md).
+How the code that exists today fits together. The system is described as a band of
+components, each with one job and a contract; [components](design/components.md) defines
+them. For the wire format between the Hub and the rig, see the
+[device protocol](device-protocol.md); for the rig's own page, the
+[device API](device-api.md); for building the rig, the [rig guide](rig-guide.md).
 
 ## The big picture
 
-Everything turns into one score format, the **DuetScore**. A score is checked against the
-robot's physics and the pianist's level, repaired if needed, turned into timed plans, and
-performed by the conductor through the device gateway to the rig.
+A **songwriter** writes a **song** (song JSON, `duet-song/3`). The **repertoire** keeps
+it. The **orchestrator** plans it for the instruments: it checks each part against its
+instrument and the pianist's level, repairs it if needed, and writes each instrument's
+timeline as a **plan** (protocol commands). The **conductor** runs the plan with the
+rig's **player** and **instruments**, while the **listener** hears the pianist. The
+conductor returns a **performance record**, and the **teacher** grades it and picks the
+next lesson. A plan can also be saved as a **plan file** and kept in the rig's
+**setlist**, to play with no Hub.
 
 ```mermaid
 flowchart LR
-    subgraph inputs["Ways in"]
+    subgraph ways["Ways in"]
         prompt["Text request"]
         audio["Audio or video file"]
         midi["MIDI file"]
-        json["DuetScore JSON"]
+        json["Song JSON"]
         phrase["Pianist's phrase<br/>(call and response)"]
     end
 
-    subgraph core["Score core"]
-        score[("DuetScore")]
+    songwriter["Songwriter"]
+    repertoire[("Repertoire")]
+
+    subgraph orch["Orchestrator"]
         check["Check<br/>robot physics + pianist level"]
         repair["Repair<br/>fold · shift · drop · slow"]
+        plans["Plan<br/>moves + strikes · LED cues"]
     end
 
-    subgraph perform["Performance"]
-        plans["Plans<br/>robot moves + strikes<br/>LED cues"]
-        conductor["Conductor<br/>fixed · wait · follow"]
-        gateway["Device gateway<br/>clock sync · heartbeat"]
+    conductor["Conductor<br/>play · wait · follow"]
+    listener["Listener<br/>MIDI keys · microphone"]
+    teacher["Teacher<br/>grade · skills · lessons"]
+
+    subgraph rig["Rig"]
+        player["Player"]
+        instruments["Instruments"]
+        setlist[("Setlist")]
     end
 
-    rig["Rig<br/>ESP32 firmware"]
-
-    prompt -->|"compose (Claude)"| score
-    audio -->|"transcribe + arrange"| score
-    midi -->|"import"| score
-    json --> score
-    phrase -->|"respond"| score
-    score --> check
+    prompt --> songwriter
+    audio --> songwriter
+    midi --> songwriter
+    json --> songwriter
+    phrase --> songwriter
+    songwriter -->|"song"| repertoire
+    repertoire -->|"song"| check
     check -->|"problems"| repair
-    repair --> score
+    repair --> check
     check -->|"playable"| plans
-    plans --> conductor
-    conductor --> gateway
-    gateway -->|"WebSocket"| rig
+    plans -->|"plan"| conductor
+    plans -->|"plan file"| setlist
+    listener -->|"played notes"| conductor
+    conductor -->|"protocol 6"| player
+    setlist --> player
+    player --> instruments
+    conductor -->|"performance record"| teacher
+    teacher -->|"next lesson"| songwriter
 ```
+
+## The components and their contracts
+
+| Component | Job | Code |
+|---|---|---|
+| **Songwriter** | Get a song both players can play, from a request, a recording or a score file | `duet.songwriter` |
+| **Repertoire** | Keep every song, with versions, forks and search | `duet.repertoire` |
+| **Orchestrator Full** | Cast the parts, check and repair each for its instrument, write the plan | `duet.orchestrator` |
+| **Orchestrator Lite** (optional) | Plan a two-part MIDI file on the rig, with no server | `duet_plan`, `duet_orchestrator_lite` and `duet_midi` in `firmware/lib/duet_core/src/` |
+| **Setlist** | Keep the plans a rig can play now (8 slots) | `duet_setlist.hpp`, `firmware/src/flash_setlist.h` |
+| **Conductor** | Run a plan in real time: prepare, count in, send ahead, wait for or follow the pianist, coordinate several rigs | `duet.conductor` (the link to the rigs: `duet.conductor.link`) |
+| **Player** | Play a plan on the rig's clock, streamed or from the setlist | `duet_player` |
+| **Instruments** | Make the sound and show the guide, within the hardware's limits | `duet_instruments` on the rig; their descriptions in `duet.instruments` |
+| **Listener** | Hear the pianist | `duet.listener` |
+| **Teacher** | Grade a performance, keep the skill model, choose the next lesson | `duet.teacher` |
+| **Rig panel** | The rig's page and device API | `duet_panel`, `firmware/web/` |
+| **Studio API** | The REST API and the command line | `duet.studio` |
+
+| From → to | What | Format |
+|---|---|---|
+| Songwriter → Repertoire → Orchestrator | song | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
+| instruments' descriptions | profile | YAML (`duet-instrument/1`, in `src/duet/instruments/profiles/`) |
+| Orchestrator → Setlist, Conductor | plan | protocol commands; a plan file is JSON Lines: a title line, then one command per line |
+| Conductor ↔ Player | commands, state | [protocol 6](device-protocol.md) over a WebSocket or a serial link, with clock sync |
+| Listener → Conductor | played notes | time in µs on the Hub clock, pitch |
+| Conductor → Teacher | performance record | `duet-record/1` JSON (`duet.record`): the planned notes, the played notes, the mode, the waits |
+| Teacher → Songwriter, Orchestrator | next lesson | CompositionRequest JSON, or a tempo factor |
+
+### Orchestrator Full and Lite
+
+Orchestrator Lite is a strict subset of Full: for any input within Lite's limits (two
+parts, bot and pianist, on the built-in instruments, from a MIDI file), both give the same
+plan. The conformance suite in `tests/conformance/` checks this:
+`test_orchestrator_lite.py` (Lite's plans equal Full's), `test_midi_reader.py` (Lite's MIDI
+importer equals the songwriter's) and `test_firmware.py` (the rig's player and instruments
+behave as the Hub's simulated rig, and both sides share their constants). Lite is built only
+with `DUET_ORCHESTRATOR_LITE` (the `esp32-classic-lite` and `esp32-s3-lite` environments,
+and the native `firmware/build/duet_device`), and the rig then reports the feature
+`orchestrator-lite`.
 
 ## Where it runs
 
@@ -59,34 +114,46 @@ flowchart TB
     end
 
     subgraph hub["Duet Hub: laptop or Raspberry Pi"]
-        cli["duet CLI"]
-        api["REST API<br/>FastAPI + jobs"]
-        db[("SQLite store")]
-        lib["duet package<br/>score · plans · conductor"]
-        gw["Device gateway"]
-        listen["Listening<br/>MIDI keyboard · microphone"]
+        studio["Studio<br/>duet CLI · REST API + jobs"]
+        db[("Repertoire<br/>SQLite store")]
+        sw["Songwriter"]
+        orchfull["Orchestrator Full"]
+        cond["Conductor<br/>link: gateway · clock sync"]
+        listen["Listener<br/>MIDI keyboard · microphone"]
+        teach["Teacher"]
     end
 
-    subgraph rig["Rig"]
-        esp["ESP32<br/>duet_core executor"]
+    subgraph rigbox["Rig: ESP32"]
+        panel["Rig panel<br/>page + device API"]
+        lite["Orchestrator Lite<br/>(optional)"]
+        setl[("Setlist<br/>flash")]
+        play["Player"]
+        inst["Instruments"]
         motor["Stepper + belt<br/>carriage"]
         sol["Solenoid striker"]
         sensor["Home sensor"]
         leds["LED strip<br/>over the piano"]
     end
 
-    app["Phone / web app"] -->|"HTTPS"| api
-    cli --> lib
-    api --> lib
-    api --- db
-    lib -->|"HTTPS"| claude
-    lib --> gw
-    listen --> lib
-    gw <-->|"WebSocket on the LAN<br/>or USB serial"| esp
-    esp --> motor
-    esp --> sol
-    sensor --> esp
-    esp --> leds
+    app["Phone / web app"] -->|"HTTPS"| studio
+    browser["Browser on the LAN"] -->|"HTTP"| panel
+    studio --- db
+    studio --> sw
+    studio --> orchfull
+    studio --> cond
+    studio --> teach
+    sw -->|"HTTPS"| claude
+    listen --> cond
+    cond <-->|"WebSocket on the LAN<br/>or USB serial"| play
+    panel --> lite
+    lite --> setl
+    panel --> play
+    setl --> play
+    play --> inst
+    inst --> motor
+    inst --> sol
+    sensor --> inst
+    inst --> leds
 ```
 
 Real-time timing never depends on the internet: the Hub and the rig talk on the local
@@ -94,119 +161,83 @@ network, and every command is sent ahead of time with an absolute time stamp.
 
 ## Module map
 
-All Python code is in `src/duet/`. Arrows mean "uses".
+All Python code is in `src/duet/`, one package per component. Two shared packages hold
+the vocabulary every component uses: `music` and `instruments`. A few shared modules at
+the top hold the contracts and the common parts. Arrows mean "imports".
 
 ```mermaid
 flowchart TB
-    subgraph foundation["Foundation"]
-        pitch["pitch<br/>names · MIDI · Hz"]
-        score_m["score<br/>DuetScore model"]
-        timing["timing<br/>bars → seconds"]
-        profile["profile<br/>instrument YAML"]
-        kin["kinematics<br/>travel time · reachability"]
+    subgraph shared["Shared"]
+        music["music<br/>pitch · timing · song · track"]
+        instruments["instruments<br/>instrument · profile · kinematics · calibration"]
+        top["protocol · record · clock · errors · progress"]
     end
 
-    subgraph checks["Checks and fixes"]
-        feas["feasibility<br/>robot rules"]
-        diff["difficulty<br/>pianist levels"]
-        rep["repair"]
-        var["variations<br/>slower · easier · swap"]
-        copy["copyright<br/>melody guard"]
-    end
+    listener["listener<br/>listening · mic"]
+    orchestrator["orchestrator<br/>performers · ensemble · feasibility · difficulty<br/>repair · plans · plan · planfile · midi_bot"]
+    songwriter["songwriter<br/>compose/ · audio/ · midi_io · variations<br/>copyright · evaluation · respond"]
+    repertoire["repertoire<br/>storage · songs"]
+    conductor["conductor<br/>perform · follow · session · live · link/"]
+    teacher["teacher<br/>grading · pedagogy · learning"]
+    rig_sim["rig_sim<br/>rig · server"]
+    studio["studio<br/>api/ · cli · jobs"]
 
-    subgraph io["Formats"]
-        midio["midi_io"]
-    end
-
-    subgraph make["Making scores"]
-        compose["compose/<br/>Claude composer"]
-        audio["audio/<br/>transcribe · arrange"]
-        respond["respond<br/>call and response"]
-        ens["ensemble<br/>tracks → one score, a part per member"]
-    end
-
-    subgraph play["Playing"]
-        plans["plans"]
-        cond["conductor"]
-        follow["follow"]
-        listening["listening<br/>grading · MIDI keys"]
-        mic["mic"]
-        session["session<br/>jam turns"]
-        proto["protocol"]
-        sim["sim<br/>simulated rig"]
-        device["device/<br/>gateway · clock · sim server"]
-    end
-
-    subgraph learn["Learning and service"]
-        ped["pedagogy<br/>skills · lessons"]
-        cal["calibration"]
-        evalm["evaluation"]
-        api["api/<br/>app wiring · routes · views"]
-        storage["storage<br/>records by kind and id"]
-        lib["library · learning<br/>versions · skills · lessons"]
-        jobs["jobs"]
-        cli["cli"]
-    end
-
-    score_m --> pitch
-    timing --> score_m
-    profile --> score_m
-    kin --> profile
-    feas --> kin
-    feas --> timing
-    rep --> feas
-    diff --> timing
-    var --> diff
-    var --> rep
-    midio --> score_m
-    compose --> rep
-    compose --> diff
-    compose --> copy
-    audio --> rep
-    respond --> rep
-    ens --> rep
-    plans --> feas
-    cond --> plans
-    cond --> proto
-    cond --> follow
-    cond --> listening
-    mic --> listening
-    session --> cond
-    session --> respond
-    device --> proto
-    sim --> proto
-    ped --> listening
-    ped --> audio
-    cal --> profile
-    evalm --> compose
-    api --> jobs
-    api --> lib
-    lib --> storage
-    jobs --> storage
-    lib --> ped
-    api --> compose
-    api --> audio
-    api --> ped
-    api --> var
-    cli --> cond
-    cli --> device
+    instruments --> music
+    listener --> instruments
+    orchestrator --> instruments
+    songwriter --> orchestrator
+    songwriter --> listener
+    repertoire --> orchestrator
+    conductor --> orchestrator
+    conductor --> listener
+    conductor --> songwriter
+    teacher --> repertoire
+    teacher --> songwriter
+    teacher --> listener
+    rig_sim --> conductor
+    studio --> conductor
+    studio --> teacher
+    studio --> rig_sim
 ```
 
-| Layer | Modules | One-line purpose |
-|---|---|---|
-| Foundation | `pitch`, `score`, `timing`, `instruments`, `performers`, `profile`, `kinematics`, `errors`, `progress` | The vocabulary: notes, scores, time, instruments and who plays them, motion physics, the problems a request can have, progress reports |
-| Checks and fixes | `feasibility`, `difficulty`, `repair`, `variations`, `copyright` | Can it be played? How hard is it? Make it playable, easier, original |
-| Making scores | `compose/`, `audio/`, `respond`, `ensemble`, `midi_io` | Every way of getting a DuetScore |
-| Playing | `plans`, `midi_bot`, `conductor`, `songs`, `follow`, `listening`, `mic`, `session`, `live`, `protocol`, `sim`, `device/` | Turn a score into timed commands (live, or as a song stored on the rig) and listen to the pianist; practices run from the server |
-| Learning and service | `pedagogy`, `calibration`, `evaluation`, `library`, `learning`, `storage`, `api/`, `jobs`, `cli` | Skills, lessons, measuring the rig and the composer; the library and learning rules as plain functions over a store; the outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area) |
-| Firmware | `firmware/lib/duet_core/` (C++) | Runs timed commands on the rig and keeps the hardware safe |
+Every package may also import `music`, and the shared modules at the top. Imports go one
+way, and `tests/test_architecture.py` checks them against its table: each component
+imports only the components whose contracts it consumes; `studio` imports everything;
+nothing imports `studio`.
 
-## The score: one format for everything
+| Package | Modules | One-line purpose |
+|---|---|---|
+| `duet` (top) | `protocol`, `record`, `clock`, `errors`, `progress` | The Conductor ↔ Player contract, the performance record, the Hub clock, the problems a request can have, progress reports |
+| `duet.music` | `pitch`, `timing`, `song`, `track` | The vocabulary: notes and the pianist's range, time, the song model, a note on a source's track before casting |
+| `duet.instruments` | `instrument`, `profile`, `kinematics`, `calibration`, `profiles/` | What each instrument is and can do: its YAML description, motion physics, calibration from a recording |
+| `duet.songwriter` | `compose/`, `audio/`, `midi_io`, `variations`, `copyright`, `evaluation`, `respond` | Every way of getting a song: Claude, a recording, MIDI, a variation, a quick answer for call and response; the melody guard; measuring the composer |
+| `duet.repertoire` | `storage`, `songs` | The store (records by kind and id), and songs with versions, forks and search, as plain functions over it |
+| `duet.orchestrator` | `performers`, `ensemble`, `feasibility`, `difficulty`, `repair`, `plans`, `plan`, `planfile`, `midi_bot` | Cast the parts, check and repair them, write the timelines, build the protocol commands (`Plan`), save them as a plan file (`PlanFile`, `plan_file`) |
+| `duet.conductor` | `perform`, `follow`, `session`, `live`, `link/` (`gateway`, `lines`, `clock`, `limits`, `features`) | Run a plan in real time (play, wait, follow), call and response, practices run from the server, the link to the rigs |
+| `duet.listener` | `listening`, `mic` | Key input: MIDI keys, a microphone, simulated pianists |
+| `duet.teacher` | `grading`, `pedagogy`, `learning` | Grade a record, the skill model, lessons |
+| `duet.rig_sim` | `rig`, `server` | A simulated player and instruments, for tests and `duet device-sim` |
+| `duet.studio` | `api/`, `cli`, `jobs` | The outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area) |
+
+### Firmware (`firmware/lib/duet_core/src/`)
+
+| Component | Code | Purpose |
+|---|---|---|
+| Player | `Player` (`duet_player`), `duet_protocol`, `duet_queue.hpp` | The protocol, uploads, play and stop, the queue of timed commands |
+| Instruments | `Instruments` (`duet_instruments`), `Hal` (`duet_hal.hpp`), the board layer (`firmware/boards/`) | Run timed actions and keep the hardware safe |
+| Setlist | `Setlist` and `MemorySetlist` (`duet_setlist.hpp`); `FlashSetlist` (`firmware/src/flash_setlist.h`) | Keep up to `kSetlistSlots` plans |
+| Orchestrator Lite | `duet_plan` (the planning), `duet_midi` (the MIDI importer), `OrchestratorLite` (`duet_orchestrator_lite`), the instrument table (`duet_instrument_table.hpp`); installed by `firmware/src/rig_orchestrator.h` | Plan a MIDI file into the setlist (only with `DUET_ORCHESTRATOR_LITE`) |
+| Rig panel | `Panel` (`duet_panel`), the `Orchestrator` interface it calls, `firmware/web/` | The device API and the page |
+
+## The song: one format for everything
+
+Everything turns into one format, the **song** (`Song` in `src/duet/music/song.py`, read with
+`load_song`).
 
 ```mermaid
 classDiagram
-    class DuetScore {
-        schema: "duetscore/2"
+    class Song {
+        schema: "duet-song/3"
         meta: Meta
         parts: name → PartInfo
         events: Event[]
@@ -233,30 +264,32 @@ classDiagram
         performer: bot | human
         range: (low, high)
     }
-    DuetScore --> Meta
-    DuetScore --> "many" Event
-    DuetScore --> "many" PartInfo
+    Song --> Meta
+    Song --> "many" Event
+    Song --> "many" PartInfo
 ```
 
-- Scores are **immutable** (frozen pydantic models). Every change makes a new score.
+- Songs are **immutable** (frozen pydantic models). Every change makes a new song.
 - Each part names an **instrument** (`duet.instruments`) and its **performer**: a bot or
-  a human (`duet.performers`), which owns the rule for what it can play. Version-1 files
-  (exactly "robot" and "pianist", with `instrument_profile`) are read as version 2.
+  a human (`duet.orchestrator.performers`), which owns the rule for what it can play.
+  `duetscore/2` files load as `duet-song/3` (the same shape); version-1 files (exactly
+  "robot" and "pianist", with `instrument_profile`) are migrated too.
 - Code never asks for "the robot part". Things that make a duet (the composer, MIDI
   import, the arranger, call and response) make it for a `Duo` (part names and
-  instruments as data); features made for duets (swap, teaching a part, live playing
-  until step 1e) ask for `score.part_played_by("bot")`, which says clearly when a score
-  is not a duet.
+  instruments as data); features made for duets (swap, teaching a part) ask for
+  `song.part_played_by("bot")`, which says clearly when a song is not a duet.
 - Pitches are stored as MIDI numbers and written as names (`"E5"`), so JSON stays readable.
-- `timing` is the only module that turns bars and beats into seconds.
-- Claude never writes a DuetScore directly. It writes a smaller, strict **draft** JSON
-  (`compose/draft.py`), and code converts it. That lets the API enforce the draft's shape.
+- `duet.music.timing` is the only module that turns bars and beats into seconds.
+- Claude never writes a song directly. It writes a smaller, strict **draft** JSON
+  (`songwriter/compose/draft.py`), and code converts it. That lets the API enforce the draft's shape.
 
 ## Check, repair, plan
 
+This is the orchestrator's work (`duet.orchestrator`).
+
 ```mermaid
 flowchart LR
-    s["DuetScore"] --> fr{"Robot rules<br/>feasibility.check_robot"}
+    s["Song"] --> fr{"Robot rules<br/>feasibility.check_robot"}
     fr -->|"NOT_ON_BOTTLE"| fold["Octave-fold<br/>to a bottle"]
     fr -->|"SIMULTANEOUS"| top["Keep the<br/>highest note"]
     fr -->|"TOO_FAST"| shift{"Small move?<br/>≤ 0.5 beat"}
@@ -269,7 +302,7 @@ flowchart LR
 ```
 
 The robot rules come from the **reachability matrix**: the minimum time between strikes
-on any two bottles, from the trapezoid motion model in `kinematics.py`. The same table is
+on any two bottles, from the trapezoid motion model in `duet/instruments/kinematics.py`. The same table is
 put in Claude's prompt, so drafts are usually playable before any repair.
 
 <details>
@@ -300,13 +333,16 @@ on the beat.
 
 ## The conductor
 
-The conductor turns plans into device messages and streams them ahead of time. Every
+The conductor (`duet.conductor.perform`) takes the plan (`build_messages` in
+`duet.orchestrator.plan`) and streams its messages to the players ahead of time. Every
 part is played: each bot part's moves and strikes, each human part's light cues (the
-first human part's lights also count everyone in). ``routes`` say which devices play
-each part: ``one_rig(score, devices)`` for the usual single board, or a rig per part for
+first human part's lights also count everyone in). `routes` say which devices play
+each part: `one_rig(song, devices)` for the usual single board, or a rig per part for
 an ensemble. Two bot parts on one device are refused: one carriage cannot be in two
-places. ``instruments`` are the ones in use (say, a calibrated rig), before the
-built-in ones.
+places. `instruments` are the ones in use (say, a calibrated rig), before the
+built-in ones. When it ends, `Performance.record()` gives the performance record
+(`duet.record.Record`) that the teacher grades: `duet play --record FILE` saves it,
+`duet grade FILE` grades it, and `POST /v1/performances` grades one sent to the server.
 
 ```mermaid
 stateDiagram-v2
@@ -325,11 +361,11 @@ stateDiagram-v2
 
 | Mode | Who sets the time | How it works | Lookahead |
 |---|---|---|---|
-| **Fixed** | The score | Every command at its planned time | 500 ms |
+| **Play** (fixed tempo) | The song | Every command at its planned time | 500 ms |
 | **Wait** | The pianist | Commands up to the next pianist note are sent; later ones wait until the key is pressed, then shift by the wait | 500 ms |
 | **Follow** | The pianist | Every command is timed through the follower's tempo map; speed-ups are capped by the robot's slack | 150 ms |
 | **Call and response** | Turns | The pianist plays a phrase; the robot answers right after | 500 ms |
-| **Ensemble** | The score | One stream for several rigs; each message goes to its own rig | 500 ms |
+| **Ensemble** | The song | One stream for several rigs; each message goes to its own rig | 500 ms |
 
 ```mermaid
 sequenceDiagram
@@ -340,7 +376,7 @@ sequenceDiagram
     participant D as Device
 
     Note over C,D: Follow mode: the robot keeps the pianist's tempo
-    loop until the score ends
+    loop until the song ends
         C->>K: poll()
         K-->>C: notes played since the last poll
         C->>F: hear(note)
@@ -387,26 +423,28 @@ never need the network, a GPU or hardware.
 
 | Interface | Where | Real implementations | Test stand-in |
 |---|---|---|---|
-| `Composer.write(system, messages)` | `compose/service.py` | `ClaudeComposer` | `ScriptedComposer` |
-| `Transcriber.transcribe(audio, sr)` | `audio/notes.py` | `PyinTranscriber`, `BasicPitchTranscriber` | synthesized audio |
-| `Separator.separate(path)` | `audio/fullmix.py` | `DemucsSeparator` | `FakeSeparator` |
-| `Store` (add, put, get, list, delete, update) | `storage.py` | `MemoryStore`, `SqliteStore` | both, in every API test |
-| `Device.send(msg)` | `conductor.py` | `DeviceGateway` | `SimulatedRig` |
-| `KeyInput` (poll, wait_for) | `listening.py` | `MidiKeys`, `MicKeys` | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
+| `Composer.write(system, messages)` | `songwriter/compose/service.py` | `ClaudeComposer` | `ScriptedComposer` |
+| `Transcriber.transcribe(audio, sr)` | `songwriter/audio/notes.py` | `PyinTranscriber`, `BasicPitchTranscriber` | synthesized audio |
+| `Separator.separate(path)` | `songwriter/audio/fullmix.py` | `DemucsSeparator` | `FakeSeparator` |
+| `Store` (add, put, get, list, delete, update) | `repertoire/storage.py` | `MemoryStore`, `SqliteStore` | both, in every API test |
+| `Device.send(msg)` | `conductor/perform.py` | `DeviceGateway` | `SimulatedRig` |
+| `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys`, `MicKeys` | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
 | `Hal` (C++) | `firmware/lib/duet_core/src/duet_hal.hpp` | `Esp32Hal` | `SimHal` |
 
 ## Time
 
-There is one clock on the Hub: `device.clock.hub_now_us()` (monotonic microseconds).
+There is one clock on the Hub: `duet.clock.hub_now_us()` (monotonic microseconds). Clock
+sync with each rig is in `duet.conductor.link.clock`.
 
 ```mermaid
 flowchart LR
-    score["Score time<br/>bar 3 beat 2"] -->|"timing"| sec["Seconds from bar 1<br/>2.667 s"]
+    score["Song time<br/>bar 3 beat 2"] -->|"timing"| sec["Seconds from bar 1<br/>2.667 s"]
     sec -->|"+ start_us"| hub["Hub clock<br/>hub_now_us()"]
     hub -->|"+ offset + drift<br/>(gateway, per device)"| dev["Device clock<br/>esp_timer_get_time()"]
 ```
 
-- Plans are in seconds from bar 1. The conductor adds the start time.
+- Timelines (`duet.orchestrator.plans`) are in seconds from bar 1. The conductor adds
+  the start time; a plan file keeps times from the start, and the player adds its own.
 - The gateway converts Hub time to each device's own clock, so firmware never deals with
   offsets. See [device protocol: clock sync](device-protocol.md#clock-sync).
 
@@ -414,11 +452,11 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    unit["Unit tests<br/>pitch, kinematics, repair, grading..."]
+    unit["Unit tests<br/>pitch, kinematics, repair, grading...<br/>import rules (test_architecture.py)"]
     prop["Property tests<br/>repair always ends playable,<br/>'easier' always lowers the level"]
     sim["Simulated rig<br/>Python physics, checks every strike"]
     socket["Real socket<br/>simulated device on a WebSocket,<br/>offset and drifting clock"]
-    contract["Contract test<br/>Hub command stream through the<br/>C++ firmware core and the Python sim"]
+    contract["Conformance suite<br/>tests/conformance/: Lite equals Full,<br/>firmware core equals the Python sim"]
     native["Native firmware tests<br/>make -C firmware test"]
     hw["Hardware in the loop<br/>(not yet)"]
 

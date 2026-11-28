@@ -2,6 +2,10 @@
 
 Status: built, in the steps of the plan at the end.
 
+> **Note:** many names here have since changed (songs on the rig are now plans in its
+> setlist, the planner is Orchestrator Lite, `Device` is `Player`, and so on). This page
+> is kept as it was written; for the current names see [components](components.md).
+
 ## Goals
 
 1. **The ESP32's web page is the main interface.** The rig works with no PC: play

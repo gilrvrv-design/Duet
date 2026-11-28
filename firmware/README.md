@@ -1,35 +1,42 @@
 # Duet rig firmware (ESP32)
 
 One ESP32 drives the robot (stepper carriage, solenoid striker, homing sensor) and the
-pianist's LED strip (spec §5.10, §5.3, §5.4). It can also play stored songs on its own.
+pianist's LED strip (spec §5.10, §5.3, §5.4). It can also play the plans in its setlist on
+its own. The names follow [components](../docs/design/components.md): the rig runs the
+**player**, the **instruments**, the **setlist**, the **rig panel** and, optionally,
+**Orchestrator Lite**.
 
 ## Layout
 
 | Path | What it is | Tested here |
 |---|---|---|
-| `lib/duet_core/` | Protocol, time-ordered command queue, executor and safety rules, stored songs (`Device`). Plain C++17, no Arduino, no board | `make test`, the Hub's contract tests and the full loop |
+| `lib/duet_core/` | The core, plain C++17, no Arduino, no board: the protocol and the time-ordered command queue; `Player` (`duet_player`: uploads, play and stop); `Instruments` (`duet_instruments`: timed actions and the safety rules); `Setlist` and `MemorySetlist` (`duet_setlist.hpp`); `Panel` (`duet_panel`: the device API); Orchestrator Lite (`duet_plan`, `duet_midi`, `OrchestratorLite` in `duet_orchestrator_lite`, the instrument table `duet_instrument_table.hpp`) | `make test`, the conformance suite (`tests/conformance/`) and the full loop |
 | `boards/<board>/board.h` | One folder per board: pins, the board's name, the features it compiles in | every board builds (`pio run`), also in CI |
 | `src/rig.h` | The rig, whatever board drives it: identity, LED strip, home sensor, port | — |
-| `src/main.cpp` | Board glue: FastAccelStepper, NeoPixel, WebSocket server, mDNS, serial, flash songs, buttons | compiled for every hardware board |
+| `src/flash_setlist.h` | `FlashSetlist`: the setlist in flash (LittleFS) | compiled for every hardware board |
+| `src/rig_orchestrator.h` | Installs Orchestrator Lite for the rig's own instruments, when built with `DUET_ORCHESTRATOR_LITE` | the `-lite` boards and the native device |
+| `src/main.cpp` | Board glue: FastAccelStepper, NeoPixel, WebSocket server, mDNS, serial, the flash setlist, buttons | compiled for every hardware board |
 | `src/main_qemu.cpp` | The core in Espressif's QEMU emulator, with stubbed hardware (QEMU.md) | compiled; run by the full loop when QEMU is installed |
-| `host/duet_device.cpp` | The core as a Linux process, with stubbed hardware: the full-loop tests' device | the full loop, in `make check` |
-| `test/native/` | Unit tests, and `duet_core_cli` for the contract tests | `make test` |
+| `host/duet_device.cpp` | The core as a Linux process, with stubbed hardware: the full-loop tests' device. Built twice: `build/duet_device` (with Orchestrator Lite) and `build/duet_device_basic` (without) | the full loop, in `make check` |
+| `test/native/` | Unit tests, and `duet_core_cli` for the conformance suite | `make test` |
 
 ## Boards
 
 | Board (`pio run -e …`) | Hardware | Features |
 |---|---|---|
-| `esp32-classic` | ESP32 DevKitC, 4 MB flash: the rig as wired in the rig guide | wifi, flash, play_button, estop_button |
-| `esp32-s3` | ESP32-S3-DevKitC-1 N16R8: 16 MB flash, 8 MB PSRAM (pins in the rig guide) | wifi, flash, play_button, estop_button |
+| `esp32-classic` | ESP32 DevKitC, 4 MB flash: the rig as wired in the rig guide | wifi, flash, play_button, estop_button, web |
+| `esp32-classic-lite` | `esp32-classic` with Orchestrator Lite (`DUET_ORCHESTRATOR_LITE`) | as `esp32-classic`, and orchestrator-lite |
+| `esp32-s3` | ESP32-S3-DevKitC-1 N16R8: 16 MB flash, 8 MB PSRAM (pins in the rig guide) | wifi, flash, play_button, estop_button, web |
+| `esp32-s3-lite` | `esp32-s3` with Orchestrator Lite | as `esp32-s3`, and orchestrator-lite |
 | `wokwi` | `esp32-classic` in the Wokwi simulator (WOKWI.md) | as `esp32-classic` |
 | `qemu` | Espressif's QEMU emulator (QEMU.md) | none beyond the core |
-| native (`make -C firmware device`) | a Linux process, for tests | play_button (`press` on stdin) |
+| native (`make -C firmware device`) | a Linux process, for tests | play_button (`press` on stdin), web; orchestrator-lite in `duet_device`, not in `duet_device_basic` |
 
-Every board has the core: the executor and its safety rules, the serial link, and songs
-(in RAM without flash storage). The device names its board and features in `hello`
-(docs/device-protocol.md); the Hub and the app decide from those. The feature list lives
-in `lib/duet_core/src/duet_features.hpp` and, for the Hub, `duet.device.features`; a
-contract test keeps them in step.
+Every board has the core: the player, the instruments and their safety rules, the serial
+link, and the setlist (in RAM without flash storage). The device names its board and
+features in `hello` (docs/device-protocol.md); the Hub and the app decide from those. The feature list lives
+in `lib/duet_core/src/duet_features.hpp` and, for the Hub, `duet.conductor.link.features`;
+a conformance test keeps them in step.
 
 **Adding a board:** a `boards/<name>/board.h` with `BOARD`, `FEATURES` and the pins, and
 a `[env:<name>]` in `platformio.ini` that adds `-Iboards/<name>`. Declare only features
@@ -44,7 +51,7 @@ the code has; add the board to the CI matrix (`.github/workflows/ci.yml`).
 - If the Hub is silent for 1 s while the carriage moves, it stops and asks to re-home.
   The Hub's gateway sends a heartbeat every 250 ms, so this only fires when the link is lost.
 - Emergency stop (button or message) latches until power is cycled.
-- A stored song plays through the same queue and rules, from home.
+- A plan from the setlist plays through the same queue and rules, from home.
 
 ## Build
 
@@ -56,8 +63,8 @@ make -C firmware test
 
 A board (needs [PlatformIO](https://platformio.org)). On first boot it opens the Wi-Fi
 network `Duet-setup`; join it from a phone to choose the rig's Wi-Fi (docs/rig-guide.md).
-Add `-planner` to the environment (`esp32-classic-planner`) to install the optional
-planner module, which plans MIDI files on the rig (docs/device-api.md):
+Add `-lite` to the environment (`esp32-classic-lite`) to install the optional
+Orchestrator Lite, which plans MIDI files on the rig (docs/device-api.md):
 
 ```bash
 cd firmware && pio run -e esp32-classic -t upload

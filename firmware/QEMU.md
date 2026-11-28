@@ -1,7 +1,8 @@
 # The full loop: the Hub driving the real firmware
 
-`tests/test_firmware_loop.py` plays a score through the Hub's real `DeviceGateway` and
-conductor into the firmware's real core, over its serial link, then checks every
+`tests/test_firmware_loop.py` plays a song through the Hub's real conductor and its
+`DeviceGateway` (`duet.conductor.link.gateway`) into the firmware's real core (the
+player and the instruments), over its serial link, then checks every
 strike: the right bottle, at the right time. It also checks the e-stop latch, a refused
 move and the watchdog. The hardware is stubbed so that it always works
 (`lib/duet_core/src/duet_report_hal.hpp`), so the loop tests the logic, not the parts.
@@ -42,7 +43,7 @@ flowchart LR
 | Tested on the emulated chip | Not tested here |
 |---|---|
 | The core compiled for the ESP32 (Xtensa, the Arduino-ESP32 framework) | The motor, solenoid and LED drivers: QEMU has no stepper or RMT hardware, so `SimHal` stands in |
-| The device clock (`esp_timer`), and the device's own timing of a stored song | Wi-Fi, the WebSocket server and the web app (use Wokwi, see WOKWI.md, or the rig) |
+| The device clock (`esp_timer`), and the device's own timing of a plan from the setlist | Wi-Fi, the WebSocket server and the web app (use Wokwi, see WOKWI.md, or the rig) |
 | The serial link and its greeting, message parsing and size limits on the chip | The Hub's millisecond timing on the device clock (below) |
 | Homing, queueing, timed strikes, MIDI notes, faults, e-stop, end to end with the Hub | Real-world timing jitter |
 

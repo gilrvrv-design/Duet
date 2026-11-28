@@ -1,16 +1,18 @@
 # Device protocol
 
-The contract between the **Hub** (Python, `src/duet/protocol.py`,
-`src/duet/device/gateway.py`) and the **rig** (ESP32 firmware,
-`firmware/lib/duet_core/`). Both sides must follow this page exactly. The contract test
+The contract between the **conductor** on the Hub (Python, `src/duet/protocol.py`,
+`src/duet/conductor/link/gateway.py`) and the **player** on the rig (ESP32 firmware,
+`firmware/lib/duet_core/`: `Player` in `duet_player`, `Instruments` in
+`duet_instruments`). See [components](design/components.md) for the names. Both sides must follow this page exactly. The contract test
 (`tests/conformance/test_firmware.py`) runs the Hub's real command stream through the C++
 core and checks that it agrees with the Python simulator.
 
-**Protocol version: 5** (sent by the device in `hello`). Version 3 added channels: the
+**Protocol version: 6** (sent by the device in `hello`). Version 3 added channels: the
 device describes what it drives, and every timed command names the channel that plays
 it. Version 4 added `greet`: on a serial link, which has no "connect", the Hub asks for
 the greeting instead of hoping to catch the one sent at boot. Version 5: `stop` also
-clears what the Hub has queued, so a live performance can be stopped.
+clears what the Hub has queued, so a live performance can be stopped. Version 6: the
+upload message is `plan` (it was `song`).
 
 ## Channels
 
@@ -43,7 +45,7 @@ flowchart LR
     subgraph dev["Device (ESP32)"]
         parse["Parser"]
         q[("Command queue<br/>512 slots, time order")]
-        ex["Executor<br/>safety rules"]
+        ex["Instruments<br/>safety rules"]
         hw["Motor · solenoid · LEDs"]
     end
     cond -->|"move_at · strike_at · led_frame_at<br/>home · estop"| gw
@@ -108,9 +110,9 @@ reported with the plan's number.
 | `estop` | — | no | `ack` | Stops motion, solenoid off, clears the queue, latches |
 | `time_ping` | `t1` (Hub clock) | no | `time_pong` | Answers immediately |
 | `heartbeat` | — | no | none | Only resets the watchdog |
-| `song` | `slot` (0–7), `lines`, `title` (optional: one line, at most 64 bytes) | no | one `ack`, after the last line | The next `lines` timed commands are stored as a song (below) |
-| `play` | `slot` | no | `ack` | Homes, then plays the stored song on its own (below) |
-| `stop` | — | no | `ack` | Stops playing: a stored song, or the Hub's queued commands (a live performance stopped from the page). Clears the queue, stops the carriage, LEDs and MIDI notes off |
+| `plan` | `slot` (0–7), `lines`, `title` (optional: one line, at most 64 bytes) | no | one `ack`, after the last line | The next `lines` timed commands are stored as a plan in the setlist (below) |
+| `play` | `slot` | no | `ack` | Homes, then plays the stored plan on its own (below) |
+| `stop` | — | no | `ack` | Stops playing: a stored plan, or the Hub's queued commands (a live performance stopped from the page). Clears the queue, stops the carriage, LEDs and MIDI notes off |
 | `greet` | — | no | `hello`, then the `channel`s | The Hub's first message on a serial link (below) |
 
 ### Device → Hub
@@ -127,7 +129,7 @@ reported with the plan's number.
 ### Examples
 
 ```json
-{"type":"hello","seq":0,"protocol":5,"device_id":"duet-rig-1","board":"esp32-classic","profile":"bottles-v1","features":["wifi","flash","play_button","estop_button","web"],"channels":3}
+{"type":"hello","seq":0,"protocol":6,"device_id":"duet-rig-1","board":"esp32-classic","profile":"bottles-v1","features":["wifi","flash","play_button","estop_button","web"],"channels":3}
 {"type":"channel","seq":0,"ch":0,"kind":"carriage_striker","steps_per_mm":80.000,"travel_steps":48000,"duty_limit":0.200,"duty_window_us":10000000,"max_pulse_us":50000}
 {"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176}
 {"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0}
@@ -163,7 +165,7 @@ sequenceDiagram
     participant D as Device
 
     H->>D: open WebSocket (on a serial link: send greet)
-    D-->>H: hello {protocol 5, device_id, board, profile, features, channels 3}
+    D-->>H: hello {protocol 6, device_id, board, profile, features, channels 3}
     D-->>H: channel {ch 0, carriage_striker, limits}
     D-->>H: channel {ch 1, led_strip, count 176}
     D-->>H: channel {ch 2, midi_out}
@@ -207,22 +209,22 @@ sequenceDiagram
 
 | Rule | Value | Where |
 |---|---|---|
-| Lookahead (fixed, wait, jam, ensemble) | 500 ms | `conductor.perform(lookahead_s=0.5)` |
-| Lookahead (follow mode) | 150 ms | `conductor.FOLLOW_LOOKAHEAD_US` |
+| Lookahead (fixed, wait, jam, ensemble) | 500 ms | `duet.conductor.perform.LOOKAHEAD_US` |
+| Lookahead (follow mode) | 150 ms | `duet.conductor.perform.FOLLOW_LOOKAHEAD_US` |
 | Start buffer before the count-in | 300 ms | `perform(buffer_s=0.3)` |
-| Heartbeat | every 250 ms | `DeviceGateway(heartbeat_every_s=0.25)` |
+| Heartbeat | every 250 ms | `HEARTBEAT_EVERY_S` in `duet.conductor.link.gateway` |
 | Watchdog | 1 s of silence while moving | `Config::watchdog_us` |
-| Clock sync at connect | 16 pings | `DeviceGateway(sync_samples=16)` |
+| Clock sync at connect | 16 pings | `SYNC_SAMPLES` in `duet.conductor.link.gateway` |
 | Resync | every 2 s | `DeviceGateway(resync_every_s=2.0)` |
 | Target sync error | under 2 ms | tested on localhost and at 2000 ppm drift |
 | Device queue | 512 commands | `kQueueSize` |
 | Counted as late | over 5 ms | `Config::late_tolerance_us` |
 | Homing timeout (device) | 20 s | `Config::homing_timeout_us` |
-| Homing wait (Hub) | 30 s | `perform(homing_timeout_s=30)` |
+| Homing wait (Hub) | 30 s | `duet.conductor.perform.HOMING_TIMEOUT_S` |
 | Gateway request timeout | 5 s | `DeviceGateway(timeout_s=5)` |
 
 Why the heartbeat exists: without it, a long carriage move can come more than 1 s after
-the Hub's last command, and the watchdog stops the rig mid-song. The contract test
+the Hub's last command, and the watchdog stops the rig mid-performance. The contract test
 `test_heartbeats_keep_the_watchdog_quiet` shows both cases.
 
 ## Clock sync
@@ -283,21 +285,22 @@ stateDiagram-v2
 | `error: no such channel` | A timed command for a channel the device does not have, or of the wrong kind | log it; it is a Hub bug |
 | `error: queue full` | 512 commands already waiting | send less far ahead |
 | `error: emergency stop` | The rig is latched in emergency stop | stop the performance; a person must power-cycle |
-| `error: playing from memory` | A live timed command or an upload while a stored song plays | send `stop` first |
-| `error: already playing` | `play` while a stored song plays | send `stop` first |
-| `error: no song in that slot` | `play` of an empty slot | upload the song |
-| `error: bad song line` / `bad song length` / `bad song slot` | A `song` upload broke a rule below; nothing was stored | fix the upload |
-| `error: upload stalled` | No song line for 2 s during an upload; nothing was stored | upload again |
+| `error: playing from memory` | A live timed command or an upload while a stored plan plays | send `stop` first |
+| `error: already playing` | `play` while a stored plan plays | send `stop` first |
+| `error: no plan in that slot` | `play` of an empty slot | upload the plan |
+| `error: bad song line` / `bad song length` / `bad song slot` / `bad song title` | A `plan` upload broke a rule below; nothing was stored (the firmware still says "song" in these texts) | fix the upload |
+| `error: upload stalled` | No plan line for 2 s during an upload; nothing was stored | upload again |
 | `error: storage full` | The device's flash is full | upload to a slot already in use |
 
 ### What the gateway does with answers
 
 - The gateway refuses a device on another protocol version, then compares its
   carriage channel's limits with the profile the Hub plans with and
-  refuses to connect if they differ (`DeviceMismatch`): a score the Hub thinks playable
-  would otherwise be refused mid-song.
+  refuses to connect if they differ (`DeviceMismatch`): a song the Hub thinks playable
+  would otherwise be refused mid-performance.
 - `board` and `features` say what this device can do beyond the core (feature names:
-  `firmware/lib/duet_core/src/duet_features.hpp`). The Hub and the app decide from the
+  `firmware/lib/duet_core/src/duet_features.hpp` and `duet.conductor.link.features`;
+  `orchestrator-lite` means the rig can plan a MIDI file itself). The Hub and the app decide from the
   features, never from the board's name.
 - Any `error: …` ack, a `WATCHDOG` or `HOMING_TIMEOUT` fault, or a lost connection stops
   the performance: every waiting call wakes at once and the next `send` or wait raises
@@ -314,49 +317,52 @@ stateDiagram-v2
 | `DUTY_CYCLE` | Solenoid over 20% on-time in 10 s | skips the strike | the score is too dense; repair should have caught it |
 | `WATCHDOG` | 1 s with no message while moving or holding a MIDI note | stops, silences MIDI, clears the queue, un-homes | check Wi-Fi; re-home and restart |
 | `HOMING_TIMEOUT` | The sensor never triggered within 20 s | stops | check the sensor wiring and its distance to the carriage |
-| `SONG_CORRUPT` | A stored song line cannot be read back | stops playing | upload the song again |
+| `SONG_CORRUPT` | A stored plan line cannot be read back | stops playing | upload the plan again |
 | `PLAY_FAILED` | A stored command was refused (queue full or e-stop) | stops playing | check the e-stop; upload a less dense song |
 
-## Play from memory
+## Play from the setlist
 
-The rig can play a stored song with no Hub: upload once, then press the play button.
-The Hub does all the thinking at upload time (`duet upload song.json --device …`,
-`duet.songs.compile_song`): the song is the same timed commands a live performance
-would send, count-in included, starting from the home position, with `t_us` counted
-from the song's start.
+The rig can play a stored plan with no Hub: upload once, then press the play button.
+The rig keeps its plans in its **setlist** (`Setlist` in `duet_setlist.hpp`; 8 slots).
+The orchestrator does all the thinking at upload time (`duet upload song.json --device …`,
+`plan_file` in `duet.orchestrator.planfile`): the plan is the same timed commands a live
+performance would send, count-in included, starting from the home position, with `t_us`
+counted from the plan's start.
 
 ```mermaid
 sequenceDiagram
     participant H as Hub
     participant D as Device
-    H->>D: song {seq 41, slot 2, lines 40}
+    H->>D: plan {seq 41, slot 2, lines 40}
     H->>D: move_at {t_us 0, ...} ... 40 timed lines (heartbeats may come between)
     D-->>H: ack {seq 41, ok}
     Note over H,D: later, with or without the Hub
     H->>D: play {slot 2}  (or: the play button)
-    D->>D: home, wait 0.5 s, then run the song on its own clock
+    D->>D: home, wait 0.5 s, then run the plan on its own clock
 ```
 
 Rules the device keeps:
 
-- **Uploading.** Only timed commands count as song lines; heartbeats and clock pings
+- **Uploading.** Only timed commands count as plan lines; heartbeats and clock pings
   in between are handled as usual. Every line must have `0 ≤ t_us ≤ 1 h`. If any line
-  is bad, nothing is stored and the slot keeps its old song. At most 4000 lines.
-- **Playing.** Always homes first: a song is compiled from the home position. Stored
+  is bad, nothing is stored and the slot keeps its old plan. At most 4000 lines
+  (`kMaxPlanLines`).
+- **Playing.** Always homes first: a plan is made from the home position. Stored
   commands are queued half a second ahead, exactly as the Hub's conductor sends them,
   so every safety rule (homing, travel, duty cycle, e-stop) still applies. The device
-  is its own conductor, so the watchdog does not stop it. The song ends when its last
+  is its own conductor, so the watchdog does not stop it. The plan ends when its last
   move and strike have finished.
 - **While playing**, live timed commands and uploads are refused; `home`, `estop` and
-  `stop` stop the song first.
-- **The play button** plays the next stored song (cycling through the slots); pressed
-  during a song, it stops it.
-- **Storage.** The rig keeps songs in flash (LittleFS), so they survive power-off. The
-  QEMU build and the native device keep them in RAM.
+  `stop` stop the plan first.
+- **The play button** plays the next stored plan (cycling through the slots); pressed
+  while one plays, it stops it.
+- **Storage.** The rig keeps its setlist in flash (LittleFS, `FlashSetlist` in
+  `firmware/src/flash_setlist.h`), so it survives power-off. The QEMU build and the native
+  device keep it in RAM (`MemorySetlist`).
 
 ## Safety rules the device keeps on its own
 
-- **MIDI out never hangs a note.** Stopping a song, an emergency stop and the watchdog
+- **MIDI out never hangs a note.** Stopping a plan, an emergency stop and the watchdog
   send All Notes Off (controller 123) on all 16 MIDI channels; the watchdog also fires
   when the Hub goes silent while a note is held.
 
@@ -386,7 +392,8 @@ Plus: the watchdog, and the emergency-stop button, which the firmware reads ever
 1. Add the message to `src/duet/protocol.py`. The Python registry picks up every
    `Message` subclass automatically.
 2. Add it to the firmware: `Type` and `parse()` in `duet_protocol.hpp/.cpp`, and handle it
-   in `Executor::on_message`.
+   in `Player::on_message` (uploads, play, stop) or `Instruments::on_command` (what the
+   instruments do).
 3. Add a round-trip test in `tests/test_device_link.py` and, if it changes what the rig
    does, a case in `tests/conformance/test_firmware.py`.
 4. Update this page. Raise `protocol` in `hello` for any change an old device would not

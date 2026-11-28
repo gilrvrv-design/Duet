@@ -8,7 +8,9 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 | Read this | When you want to |
 |---|---|
 | [Architecture](docs/architecture.md) | understand how the code fits together, with diagrams |
+| [Components](docs/design/components.md) | see the components (songwriter, orchestrator, conductor, player...) and their contracts |
 | [Device protocol](docs/device-protocol.md) | know exactly what the Hub and the rig say to each other |
+| [Device API](docs/device-api.md) | use the rig's own page and HTTP API |
 | [Rig guide](docs/rig-guide.md) | wire, flash, test, calibrate and troubleshoot the rig |
 | [Functional spec](docs/backend-functional-spec.md) | see what the system is meant to become |
 | [Implementation plan](docs/implementation-plan.md) | see what has been built, in which order, and what is next |
@@ -88,18 +90,18 @@ your part with the light guide (and grading, in wait or follow mode):
 duet play examples/rain-on-the-bottles.json --sim --only pianist --wait
 ```
 
-Play without a PC: store a song on the rig once, then press its play button. The Hub
-compiles the song at upload time; the ESP32 homes and plays it on its own:
+Play without a PC: store a plan in the rig's setlist once, then press its play button. The
+Hub plans the song at upload time; the ESP32 homes and plays it on its own:
 
 ```bash
 duet upload examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 --slot 0
 ```
 
-Or write a song file, and load it from the rig's own page (`http://duet-rig-1.local`, "Load
-a song file"), with no Hub or server running:
+Or write a plan file, and load it from the rig's own page (`http://duet-rig-1.local`, "Load
+a plan file"), with no Hub or server running:
 
 ```bash
-duet song examples/rain-on-the-bottles.json -o rain.song
+duet plan examples/rain-on-the-bottles.json -o rain.plan
 ```
 
 Make a variation: `slower`, `faster`, `easier` and `swap` are instant; anything else ("in a minor key") asks Claude to edit the duet:
@@ -132,13 +134,20 @@ Jam in call and response: you play a two-bar phrase, the robot answers with a va
 duet jam --turns 4 --tempo 90
 ```
 
-Grade a MIDI recording of the pianist part:
+Save a performance record while you play (`duet play ... --record take.json`), and grade it
+later:
+
+```bash
+duet grade take.json
+```
+
+Or grade a MIDI recording of the pianist part against the score:
 
 ```bash
 duet grade examples/rain-on-the-bottles.json my-take.mid
 ```
 
-Make an unplayable score playable, or convert between DuetScore JSON and MIDI:
+Make an unplayable score playable, or convert between song JSON and MIDI:
 
 ```bash
 duet repair song.mid song-fixed.json
@@ -188,8 +197,9 @@ duet eval --baseline evals/baseline.json
 make serve
 ```
 
-Set `DUET_DB=duet.db` to keep data in SQLite (default: in memory). Then open http://127.0.0.1:8000/docs. Main endpoints: `/v1/duets`, `/v1/duets/import`, `/v1/compositions`,
-`/v1/transcriptions` and `/v1/transcriptions/{id}/arrangements`.
+Set `DUET_DB=duet.db` to keep data in SQLite (default: in memory). Then open http://127.0.0.1:8000/docs. Main endpoints: `/v1/songs`, `/v1/songs/import`, `/v1/compositions`,
+`/v1/transcriptions`, `/v1/transcriptions/{tid}/arrangements` and `/v1/performances`
+(grades a performance record).
 
 For the rig's page to use the server, the server must be reachable from the network.
 Add its address (say `http://192.168.1.20:8000`) to the rig's settings:
@@ -200,8 +210,8 @@ make serve HOST=0.0.0.0
 
 The server lets pages served from `.local` names and local-network addresses call it
 (CORS); `DUET_DEVICE_ORIGINS` (a regular expression) replaces that. The page fetches
-library duets as song files for its rig (`POST /v1/duets/{id}/song`), and starts practice
-on the rig (`/v1/live`): the server plays a duet on the rig, in time, or waiting for or
+songs from the repertoire as plan files for its rig (`POST /v1/songs/{song_id}/plan`), and
+starts practice on the rig (`/v1/live`): the server plays a song on the rig, in time, or waiting for or
 following the pianist it hears through a MIDI keyboard or microphone on its own machine.
 
 ## Optional full-mix transcription
