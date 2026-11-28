@@ -140,7 +140,7 @@ def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
     """Every firmware number the Hub keeps a copy of, checked rather than trusted."""
     from duet.conductor.link.gateway import HEARTBEAT_EVERY_S
     from duet.conductor.link.limits import STRIKE_HISTORY
-    from duet.orchestrator.planfile import MAX_LINES, SLOTS
+    from duet.orchestrator.planfile import MAX_LINES, MAX_PLAN_US, SLOTS
     from duet.protocol import MAX_MESSAGE_BYTES, PROTOCOL, TITLE_BYTES
 
     out = subprocess.run(
@@ -153,6 +153,7 @@ def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
         "max_title": TITLE_BYTES,
         "setlist_slots": SLOTS,
         "max_plan_lines": MAX_LINES,
+        "max_plan_us": MAX_PLAN_US,
         "duty_slots": STRIKE_HISTORY,
         "watchdog_us": firmware["watchdog_us"],
     }

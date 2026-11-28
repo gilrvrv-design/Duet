@@ -23,6 +23,7 @@ from duet.protocol import (
     Home,
     LedFrameAt,
     MoveAt,
+    PlanUpload,
     Stop,
     StrikeAt,
     Telemetry,
@@ -320,3 +321,18 @@ def test_a_practice_stops_on_the_simulator_too(sim_device):
             mode="play", keys=None, clock=clock,
             on_connect=lambda _gateway: threading.Timer(0.5, clock.stop).start(),
         )  # fmt: skip
+
+
+def test_titles_travel_as_utf8_as_the_firmware_reads_them():
+    text = PlanUpload(slot=1, lines=2, title="Rain 🎵").to_json()
+    assert "🎵" in text and "\\u" not in text
+    assert parse_message(text) == PlanUpload(slot=1, lines=2, title="Rain 🎵")
+
+
+def test_the_simulator_refuses_an_upload_whole_as_the_firmware_does():
+    sim = SimulatedDevice()
+    assert sim.handle(PlanUpload(seq=3, slot=0, lines=2)) == []
+    assert sim.handle(StrikeAt(1_000, 20_000, ch=0)) == []  # a line of the plan, not played
+    (reply,) = sim.handle(StrikeAt(2_000, 20_000, ch=0))
+    assert reply[1] == Ack(seq=3, status="error: not supported by the simulator")
+    assert sim.rig.received == []

@@ -60,6 +60,7 @@ class SimulatedDevice:
     early_commands: int = 0  # timed commands scheduled before homing finished
     homing_fails: bool = False  # the home sensor never triggers
     estopped: bool = False  # latched, like the firmware: only a power cycle clears it
+    refusing: tuple[int, int] = (0, 0)  # an upload being refused: (seq, lines still to come)
 
     def __post_init__(self) -> None:
         self.rig = SimulatedRig(self.profile)
@@ -85,10 +86,19 @@ class SimulatedDevice:
         if isinstance(msg, Stop):  # as the firmware (protocol 5): what is queued is dropped
             self.rig.received.clear()
             return [(0.0, Ack(seq=msg.seq))]
-        if isinstance(msg, PlanUpload | Play):
-            # Play from memory lives in the firmware; the full-loop tests cover it
-            # (tests/test_firmware_loop.py). This simulator only streams live.
-            return [(0.0, Ack(seq=msg.seq, status="error: not supported by the simulator"))]
+        unsupported = "error: not supported by the simulator"
+        seq, lines = self.refusing
+        if lines and isinstance(msg, TIMED):  # a line of the upload: kept out of the rig
+            self.refusing = (seq, lines - 1)
+            return [(0.0, Ack(seq=seq, status=unsupported))] if lines == 1 else []
+        # Plans stored on the rig live in the firmware; the full-loop tests cover them
+        # (tests/test_firmware_loop.py). This simulator only streams live. Like the
+        # firmware refusing an upload, it takes the plan's lines and answers once.
+        if isinstance(msg, PlanUpload):
+            self.refusing = (msg.seq, msg.lines)
+            return [] if msg.lines else [(0.0, Ack(seq=msg.seq, status=unsupported))]
+        if isinstance(msg, Play):
+            return [(0.0, Ack(seq=msg.seq, status=unsupported))]
         if isinstance(msg, Estop):
             self.estopped = True
         elif self.estopped:

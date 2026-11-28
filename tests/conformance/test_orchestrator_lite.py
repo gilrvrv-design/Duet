@@ -103,6 +103,10 @@ def random_duet(seed: int) -> bytes:
 
 
 PLANNER_CASES = {
+    # At 30 bpm, 1875 beats is over an hour: the player could not store the last line.
+    "over-an-hour": midi(
+        [tempo(30)], track("robot", (0, 480, 72, 80), (900_000, 900_480, 74, 80)), ACCOMPANIMENT
+    ),
     "playable-scale": midi([tempo(90)], track("robot", *run(0, 480, SCALE)), ACCOMPANIMENT),
     "out-of-range-bot-notes": midi(
         [tempo(80)],

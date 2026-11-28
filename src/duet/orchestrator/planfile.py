@@ -21,6 +21,7 @@ from duet.protocol import CHANNEL_KIND, TITLE_BYTES, Message, message_time_us
 
 SLOTS = 8  # firmware kSetlistSlots
 MAX_LINES = 4000  # firmware kMaxPlanLines
+MAX_PLAN_US = 3_600_000_000  # firmware kMaxPlanUs: nothing later than an hour
 
 
 class PlanError(ValueError):
@@ -44,8 +45,9 @@ class PlanFile:
 
 
 def plan_title(title: str) -> str:
-    """The title as the device keeps it: one line, at most TITLE_BYTES of UTF-8."""
-    line = " ".join(title.split())
+    """The title as the device keeps it: one line of printable text, at most TITLE_BYTES
+    of UTF-8 (the firmware refuses control characters)."""
+    line = " ".join("".join(ch for ch in title if ch.isprintable() or ch.isspace()).split())
     if len(line.encode()) <= TITLE_BYTES:
         return line
     cut = line.encode()[: TITLE_BYTES - len("…".encode())].decode(errors="ignore")
@@ -81,6 +83,8 @@ def plan_file(
     if missing:
         raise PlanError(f"the rig has no channel for: {', '.join(missing)}")
     first = message_time_us(messages[0])
+    if message_time_us(messages[-1]) - first > MAX_PLAN_US:
+        raise PlanError("the plan lasts over an hour: a stored plan holds at most one")
     commands = [
         replace(m, t_us=message_time_us(m) - first, seq=i, ch=channels[CHANNEL_KIND[type(m)]])
         for i, m in enumerate(messages)

@@ -306,6 +306,10 @@ static void test_a_song_keeps_its_title() {
   r.msg(kPlan[0]);
   CHECK(r.out.has(R"({"type":"ack","seq":3,"status":"ok"})"));
   CHECK(r.store.title(1) == "Rain \"on\" the Bottles \xc3\xa9");
+  r.msg("{\"type\":\"plan\",\"seq\":7,\"slot\":2,\"lines\":1,\"title\":\"Rain \xf0\x9f\x8e\xb5\"}");
+  r.msg(kPlan[0]);  // UTF-8 as it is, beyond U+FFFF too (the Hub sends it so)
+  CHECK(r.out.has(R"({"type":"ack","seq":7,"status":"ok"})"));
+  CHECK(r.store.title(2) == "Rain \xf0\x9f\x8e\xb5");
 
   const char* bad[] = {
       R"({"type":"plan","seq":4,"slot":1,"lines":1,"title":"two\nlines"})",
@@ -961,6 +965,10 @@ static void test_lite_refuses_what_the_rig_cannot_store_or_play() {
   MidiScore one = duet_score(100);
   bot(one, 1, 1.0, 72);
   CHECK(plan_refusal(one, Channels{kNoLeds, 1}) == "the rig has no channel for: led_strip");
+  MidiScore long_one = duet_score(100);  // 6000 beats is an hour at 100 bpm
+  bot(long_one, 1, 1.0, 72);
+  bot(long_one, 1600, 1.0, 74);
+  CHECK(plan_refusal(long_one) == "the plan lasts over an hour: a stored plan holds at most one");
 }
 
 // Orchestrator Lite, as a board installs it in the device API.

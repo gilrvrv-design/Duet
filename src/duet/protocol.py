@@ -31,7 +31,8 @@ class Message:
         return {"type": self.type, **asdict(self)}
 
     def to_json(self) -> str:
-        text = json.dumps(self.to_dict(), separators=(",", ":"))
+        # UTF-8, not \u escapes: the firmware reads UTF-8 and refuses surrogate pairs
+        text = json.dumps(self.to_dict(), separators=(",", ":"), ensure_ascii=False)
         if len(text.encode()) > MAX_MESSAGE_BYTES:
             raise ValueError(f"{self.type} message is {len(text)} bytes; limit {MAX_MESSAGE_BYTES}")
         return text

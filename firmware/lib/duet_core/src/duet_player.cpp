@@ -123,7 +123,7 @@ Refusal Player::begin_plan(int slot, const std::string& title) {
 bool Player::plan_line(const char* json) {
   Command c;
   bool ok = ++plan_lines_ <= kMaxPlanLines && parse(json, c) && c.timed() && c.t_us >= 0 &&
-            c.t_us <= kMaxSongUs && instruments_.accepts(c) && store_.append(json);
+            c.t_us <= kMaxPlanUs && instruments_.accepts(c) && store_.append(json);
   plan_bad_ = plan_bad_ || !ok;
   return ok;
 }

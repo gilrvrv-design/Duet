@@ -115,9 +115,9 @@ int main(int argc, char** argv) {
   if (argc > 1 && std::string(argv[1]) == "--constants") {  // what the Hub mirrors
     std::printf(
         "{\"protocol\":%d,\"max_message\":%zu,\"max_title\":%zu,\"setlist_slots\":%d,"
-        "\"max_plan_lines\":%d,\"duty_slots\":%zu,\"watchdog_us\":%lld}\n",
-        kProtocol, kMaxMessage, kMaxTitle, kSetlistSlots, static_cast<int>(kMaxPlanLines), kDutySlots,
-        static_cast<long long>(Config{}.watchdog_us));
+        "\"max_plan_lines\":%d,\"max_plan_us\":%lld,\"duty_slots\":%zu,\"watchdog_us\":%lld}\n",
+        kProtocol, kMaxMessage, kMaxTitle, kSetlistSlots, static_cast<int>(kMaxPlanLines),
+        static_cast<long long>(kMaxPlanUs), kDutySlots, static_cast<long long>(Config{}.watchdog_us));
     return 0;
   }
   if (argc > 1 && std::string(argv[1]) == "--features") {  // every feature it knows

@@ -11,6 +11,7 @@
 namespace duet {
 
 constexpr int kSetlistSlots = 8;
+constexpr int64_t kMaxPlanUs = 3600000000;  // a plan line later than an hour is refused
 constexpr int32_t kMaxPlanLines = 4000;  // about ten minutes of a dense piece
 constexpr size_t kMaxTitle = 64;         // bytes of UTF-8
 

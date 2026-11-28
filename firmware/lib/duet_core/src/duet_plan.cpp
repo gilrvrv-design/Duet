@@ -474,6 +474,8 @@ class Song {
   }
 
   // compile_song: t_us from the first command, seq from 0, each on its kind's channel.
+  int64_t length_us() const { return cmds_.back().t_us - cmds_.front().t_us; }  // when sorted
+
   void write(PlanSink& sink, int carriage_ch, int led_ch, const CarriageInstrument& inst) const {
     char line[kMaxMessage + 1];
     const int64_t first = cmds_.front().t_us;
@@ -598,6 +600,10 @@ bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
   Notes().swap(notes);  // the bot's notes are planned: free them for the light cues
   song.led_commands(false);
   song.sort(bot_commands);
+  if (song.length_us() > kMaxPlanUs) {  // the player refuses a line later than that
+    why = "the plan lasts over an hour: a stored plan holds at most one";
+    return false;
+  }
   song.write(sink, carriage_ch, led_ch, instrument);
   return true;
 }

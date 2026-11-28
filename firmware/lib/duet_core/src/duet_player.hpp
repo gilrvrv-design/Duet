@@ -23,7 +23,6 @@ namespace duet {
 constexpr int64_t kPlayLeadUs = 500000;      // from homed (or play) to the song's t_us 0
 constexpr int64_t kPlayLookaheadUs = 500000;  // stored commands are queued this far ahead
 constexpr int64_t kUploadTimeoutUs = 2000000;  // an upload that stalls this long is dropped
-constexpr int64_t kMaxSongUs = 3600000000;     // a song line later than an hour is refused
 
 // Why the device will not do something (Refusal::None: it will). Its text is what an ack
 // says ("error: <text>") and what the API answers; callers act on the kind, not the text.
