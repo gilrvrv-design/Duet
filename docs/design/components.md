@@ -155,6 +155,17 @@ change outright: no aliases or shims for the old ones.
    covers, so the planning rules are written once. Measure the build cost and the
    speed, then decide.
 
+   **Done; decided against, for now.** A pybind11 extension of Lite's planning (the MIDI
+   reader and `plan_song`, about 40 lines of binding) built in 7 s into a 335 KB module.
+   On the example and 60 random duets its plans were identical to Full's (61 of 61),
+   at 0.3 ms per file against Full's 3.9 ms. But Full does more than Lite (any number of
+   parts and instruments, song JSON in, ensembles), so it could hand Lite only the duo
+   case and would keep its own rules for the rest: the rules would still be written
+   twice. And the Hub would stop being pure Python: every install and CI run would
+   need a C++ toolchain. The conformance suite already holds the two equal at little
+   cost, so Lite and Full stay separate implementations. Revisit if the planning rules
+   start changing often, or if Full's general rules move to C++.
+
 ### F. Documents
 
 `docs/architecture.md` is rewritten around the components (its module map follows the
