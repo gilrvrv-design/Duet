@@ -394,7 +394,7 @@ def test_a_song_becomes_a_plan_for_the_rig(client):
         ({"profile": "bottles-v1", "channels": {}}, "led_strip"),  # no strip on that rig
     ]:
         problem = client.post(f"/v1/songs/{featured['id']}/plan", json=rig)
-        assert problem.status_code == 422 and problem.json()["code"] == "SONG_INVALID"
+        assert problem.status_code == 422 and problem.json()["code"] == "PLAN_INVALID"
         assert says in problem.json()["detail"]
 
 
@@ -428,3 +428,17 @@ def test_an_unexpected_error_is_still_a_problem(monkeypatch):
     assert reply.status_code == 500
     assert reply.headers["content-type"] == "application/problem+json"
     assert reply.json()["code"] == "INTERNAL"
+
+
+def test_a_performance_record_is_graded(client):
+    record = {
+        "schema": "duet-record/1", "title": "Rain", "mode": "wait", "sent": 9,
+        "waited_us": 2_000_000, "final_rate": 1.0,
+        "expected": [{"t_us": 0, "pitch": 60, "bar": 1}, {"t_us": 500_000, "pitch": 62, "bar": 1}],
+        "played": [{"t_us": 5_000, "pitch": 60, "velocity": 80}],
+    }  # fmt: skip
+    graded = client.post("/v1/performances", json=record).json()
+    assert graded["results"] == ["hit", "missed"] and graded["accuracy"] == 0.5
+    assert graded["summary"].startswith("waited 2.0 s for you")
+    refused = client.post("/v1/performances", json={**record, "schema": "duetscore/2"})
+    assert refused.status_code == 422 and refused.json()["code"] == "RECORD_INVALID"

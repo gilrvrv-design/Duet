@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Body
 from pydantic import BaseModel, Field
 
 from duet.music.song import Level, Song
-from duet.record import PlayedNote
+from duet.record import PlayedNote, Record, RecordError
 from duet.repertoire.storage import Store
 from duet.songwriter.compose import CompositionRequest
 from duet.studio.api.context import Ctx, UserId
+from duet.studio.api.errors import Problem
 from duet.studio.api.routes.compositions import run_composition
 from duet.studio.api.views import lesson_view, skills_view
 from duet.teacher import learning
-from duet.teacher.grading import Report, grade_take
+from duet.teacher.grading import Report, grade, grade_take, summary
 from duet.teacher.learning import USER_PATTERN
 
 router = APIRouter()
@@ -52,12 +55,28 @@ class LessonOptions(BaseModel):
 def graded(score: Song, take: Take) -> tuple[Report, dict]:
     played = [PlayedNote(round(p.t_ms * 1000), p.pitch, p.velocity) for p in take.played]
     report = grade_take(score, played, score.part_played_by("human"))
-    return report, {
+    return report, report_view(report)
+
+
+def report_view(report: Report) -> dict:
+    return {
         "accuracy": round(report.accuracy, 3),
         "results": [g.result for g in report.grades],
         "hardest_bars": report.hardest_bars(),
         "feedback": report.feedback(),
     }
+
+
+@router.post("/v1/performances")
+def grade_record(record: Annotated[dict, Body()]):
+    """Grade a performance record (duet-record/1), made wherever it was played."""
+    try:
+        parsed = Record.from_dict(record)
+    except RecordError as exc:
+        raise Problem("RECORD_INVALID", str(exc)) from exc
+    if max(len(parsed.expected), len(parsed.played)) > MAX_TAKE_NOTES:
+        raise Problem("RECORD_INVALID", f"more than {MAX_TAKE_NOTES} notes")
+    return {**report_view(grade(parsed.expected, parsed.played)), "summary": summary(parsed)}
 
 
 def learned(store: Store, user: str | None, score: Song, report: Report) -> dict:

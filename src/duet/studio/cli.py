@@ -35,6 +35,7 @@ from duet.orchestrator.performers import (
     score_problems,
 )
 from duet.orchestrator.planfile import PlanError, check_slot, plan_file
+from duet.record import PlayedNote, Record, RecordError
 from duet.rig_sim.rig import RIG_CHANNELS, SimulatedRig
 from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
 from duet.songwriter.audio.io import AudioError
@@ -125,15 +126,15 @@ def cmd_play(args) -> int:
     keys = _keys(args)
     mode = "follow" if args.follow else "wait" if keys is not None else "play"
     if args.device:
-        return _play_on_device(score, robot, instruments, args.device, mode, keys)
+        return _play_on_device(score, robot, instruments, args.device, mode, keys, args.record)
     if not args.sim:
         print("choose --sim or --device ws://host:port", file=sys.stderr)
         return 2
     realtime = args.realtime or _live_keys(args) is not None
-    return _play_sim(score, robot, instruments, keys, mode, realtime)
+    return _play_sim(score, robot, instruments, keys, mode, realtime, args.record)
 
 
-def _play_sim(score, robot, instruments, keys, mode: str, realtime: bool) -> int:
+def _play_sim(score, robot, instruments, keys, mode: str, realtime: bool, record_to) -> int:
     """Play on the simulated rig, and report what it played (and how the pianist did)."""
     rig = SimulatedRig(robot)
     perf = perform(
@@ -145,8 +146,9 @@ def _play_sim(score, robot, instruments, keys, mode: str, realtime: bool) -> int
         mode="follow" if mode == "follow" else "wait",
     )
     rig.run()
+    record = _recorded(perf, score, mode, record_to)
     if keys is not None:
-        print(summary(perf.record(score.meta.title, mode)))
+        print(summary(record))
     all_played = _report_bots(score, instruments, perf, rig)
     print(f"LED frames: {len(rig.led_frames)}, faults: {len(rig.faults)}")
     for fault in rig.faults:
@@ -318,24 +320,34 @@ def cmd_jam(args) -> int:
 
 
 def cmd_grade(args) -> int:
-    """Grade a recorded MIDI performance of the pianist part against the score."""
-    import mido
+    """Grade a performance: a record (duet play --record), or a score and a MIDI file of
+    what the pianist played."""
+    from duet.teacher.grading import grade, grade_take
 
-    from duet.record import PlayedNote
-    from duet.teacher.grading import grade_take
-
-    score = read_score(args.score)
-    now, played = 0.0, []
-    for msg in mido.MidiFile(args.played):  # iterating gives times in seconds
-        now += msg.time
-        if msg.type == "note_on" and msg.velocity > 0:
-            played.append(PlayedNote(round(now * 1e6), msg.note, msg.velocity))
-    report = grade_take(score, played, score.part_played_by("human"))
+    if args.played is None:
+        record = Record.load(args.source)
+        report = grade(record.expected, record.played)
+    else:
+        report = grade_take(*_score_and_played(args.source, args.played))
     for g in report.grades:
         if g.result != "hit":
             print(f"bar {g.expected.bar}: {g.result}")
     print(report.feedback())
     return 0
+
+
+def _score_and_played(score_path: str, played_path: str):
+    """A score, what the pianist played in a MIDI file (times from its start), and the
+    part they played."""
+    import mido
+
+    score = read_score(score_path)
+    now, played = 0.0, []
+    for msg in mido.MidiFile(played_path):  # iterating gives times in seconds
+        now += msg.time
+        if msg.type == "note_on" and msg.velocity > 0:
+            played.append(PlayedNote(round(now * 1e6), msg.note, msg.velocity))
+    return score, played, score.part_played_by("human")
 
 
 def describe(hello) -> str:
@@ -376,7 +388,7 @@ def cmd_upload(args) -> int:
     return 0
 
 
-def _play_on_device(score, robot, instruments, url: str, mode: str, keys) -> int:
+def _play_on_device(score, robot, instruments, url: str, mode: str, keys, record_to) -> int:
     """A live performance on a rig (duet.conductor.live), in play, wait or follow mode."""
 
     def connected(gateway) -> None:
@@ -392,8 +404,17 @@ def _play_on_device(score, robot, instruments, url: str, mode: str, keys) -> int
     except (Stopped, KeyboardInterrupt):
         print("stopped; the rig is quiet")
         return 1
-    print(summary(perf.record(score.meta.title, mode)))
+    print(summary(_recorded(perf, score, mode, record_to)))
     return 0
+
+
+def _recorded(perf, score, mode: str, record_to: str | None) -> Record:
+    """The performance record, saved where asked (duet play --record)."""
+    record = perf.record(score.meta.title, mode)
+    if record_to:
+        record.save(record_to)
+        print(f"saved the performance record to {record_to}")
+    return record
 
 
 def cmd_device_sim(args) -> int:
@@ -617,6 +638,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--follow", action="store_true", help="follow mode: robot keeps your tempo")
     p.add_argument("--stretch", type=float, default=1.1, help="simulated pianist tempo factor")
     p.add_argument("--reaction", type=float, default=0.3, help="simulated pianist delay (s)")
+    p.add_argument("--record", help="save the performance record here, for duet grade")
     p.set_defaults(func=cmd_play)
 
     p = sub.add_parser(
@@ -658,9 +680,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--tempo", type=float, default=90)
     p.set_defaults(func=cmd_jam)
 
-    p = sub.add_parser("grade", help="grade a recorded pianist performance (MIDI)")
-    p.add_argument("score")
-    p.add_argument("played", help="MIDI file of what the pianist played")
+    p = sub.add_parser("grade", help="grade a performance: a record, or a score and MIDI")
+    p.add_argument("source", help="a performance record (duet play --record), or a score")
+    p.add_argument("played", nargs="?", help="with a score: MIDI file of what was played")
     p.set_defaults(func=cmd_grade)
 
     p = sub.add_parser("sweep", help="write the calibration sweep score")
@@ -702,6 +724,7 @@ def build_parser() -> argparse.ArgumentParser:
 # request); 1: it was tried and failed (the rig, the composer, a tool).
 FAILURES: tuple[tuple[type[Exception], int], ...] = (
     (LineUpError, 2),
+    (RecordError, 2),
     (PlanError, 2),
     (VariationError, 2),
     (AudioError, 2),

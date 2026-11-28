@@ -109,13 +109,13 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
     try:
         robot = robot_profile(rig.profile)
     except (KeyError, TypeError) as exc:
-        raise Problem("SONG_INVALID", f"no carriage instrument {rig.profile!r}") from exc
+        raise Problem("PLAN_INVALID", f"no carriage instrument {rig.profile!r}") from exc
     keyboard = keyboard_profile()
     try:
         playable = repair_bots(score, in_use(robot, keyboard)).score
         song = plan_file(playable, robot, keyboard, rig.channels)
     except PlanError as exc:
-        raise Problem("SONG_INVALID", str(exc)) from exc
+        raise Problem("PLAN_INVALID", str(exc)) from exc
     return Response(song.text(), media_type=SONG_FILE)
 
 

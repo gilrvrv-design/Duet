@@ -17,7 +17,8 @@ STATUS = {
     "AUDIO_INVALID": 422,
     "ROUTE_UNAVAILABLE": 422,
     "VARIATION_INVALID": 422,
-    "SONG_INVALID": 422,  # the duet cannot be stored as a song for that rig
+    "PLAN_INVALID": 422,  # the song cannot be planned for that rig
+    "RECORD_INVALID": 422,  # not a performance record
     "LIVE_INVALID": 422,  # a practice asked for a mode or input this server cannot give
     "PRACTICE_BUSY": 409,  # a practice is already playing
     "COMPOSITION_FAILED": 502,

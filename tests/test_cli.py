@@ -61,3 +61,14 @@ def test_an_expected_failure_is_one_line_not_a_traceback(tmp_path, capsys):
     assert (
         capsys.readouterr().err.strip() == f"duet transcribe: no such file: {tmp_path}/nothing.wav"
     )
+
+
+def test_a_performance_is_recorded_and_graded_later(tmp_path, capsys):
+    example, record = str(ROOT / "examples" / "rain-on-the-bottles.json"), tmp_path / "take.json"
+    assert main(["play", example, "--sim", "--wait", "--record", str(record)]) == 0
+    assert json.loads(record.read_text())["schema"] == "duet-record/1"
+    capsys.readouterr()
+    assert main(["grade", str(record)]) == 0
+    assert capsys.readouterr().out.strip()  # the teacher's feedback
+    record.write_text('{"schema": "duet-song/3"}')
+    assert main(["grade", str(record)]) == 2
