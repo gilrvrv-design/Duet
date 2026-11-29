@@ -72,3 +72,11 @@ def test_a_performance_is_recorded_and_graded_later(tmp_path, capsys):
     assert capsys.readouterr().out.strip()  # the teacher's feedback
     record.write_text('{"schema": "duet-song/3"}')
     assert main(["grade", str(record)]) == 2
+
+
+def test_the_simulated_rig_is_heard(tmp_path):
+    example = str(ROOT / "examples" / "rain-on-the-bottles.json")
+    wav = tmp_path / "duet.wav"
+    assert main(["play", example, "--sim", "--audio", str(wav)]) == 0
+    assert wav.stat().st_size > 44_100  # more than half a second of 16-bit samples
+    assert main(["play", example, "--audio", str(wav)]) == 2  # only the simulated rig

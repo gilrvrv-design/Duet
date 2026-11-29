@@ -37,6 +37,24 @@ class Sound:
 
 
 @dataclass(frozen=True)
+class Move:
+    """The carriage travelling from one position to another."""
+
+    start_us: int
+    end_us: int  # travel only: the settle time after it is silent
+    from_steps: int
+    to_steps: int
+
+
+@dataclass(frozen=True)
+class Strike:
+    """The solenoid firing; its bottle sounds ``latency_ms`` later (a ``Sound``)."""
+
+    t_us: int
+    pulse_us: int
+
+
+@dataclass(frozen=True)
 class LedFrame:
     t_us: int
     first: int
@@ -62,6 +80,8 @@ class SimulatedRig:
     profile: RobotProfile
     limits: DeviceLimits | None = None  # default: what the profile says
     sounds: list[Sound] = field(default_factory=list)
+    moves: list[Move] = field(default_factory=list)
+    strikes: list[Strike] = field(default_factory=list)
     led_frames: list[LedFrame] = field(default_factory=list)
     notes: list[NoteAt] = field(default_factory=list)  # MIDI out, on and off
     faults: list[SimFault] = field(default_factory=list)
@@ -129,7 +149,11 @@ class SimulatedRig:
             return self._fault(msg.t_us, "SOFT_LIMIT", "target outside travel")
         if msg.t_us < self.arrives_us:
             self._fault(msg.t_us, "MOVE_OVERLAP", "move started before the last one ended")
-        travel = move_time_s(self.position, msg.target_steps, self.profile.kinematics)
+        kin = self.profile.kinematics
+        travel = move_time_s(self.position, msg.target_steps, kin)
+        if travel:
+            end = msg.t_us + round((travel - kin.settle_ms / 1000) * 1_000_000)
+            self.moves.append(Move(msg.t_us, end, self.position, msg.target_steps))
         self.position = msg.target_steps
         self.arrives_us = msg.t_us + round(travel * 1_000_000)
 
@@ -146,6 +170,7 @@ class SimulatedRig:
         bottle = next((b for b in self.profile.notes if b.steps == self.position), None)
         if bottle is None:
             return self._fault(msg.t_us, "OFF_BOTTLE", "strike away from any bottle")
+        self.strikes.append(Strike(msg.t_us, pulse))
         latency = round(self.profile.striker.latency_ms * 1000)
         self.sounds.append(Sound(msg.t_us + latency, bottle.midi))
         return None

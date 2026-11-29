@@ -97,7 +97,7 @@ repertoire. Each component may import only these:
 | `repertoire` | `music`, `orchestrator` |
 | `conductor` | `music`, `instruments`, `listener`, `orchestrator`, `songwriter` |
 | `teacher` | `music`, `instruments`, `repertoire`, `songwriter` |
-| `rig_sim` | `instruments`, `orchestrator`, `conductor` |
+| `rig_sim` | `music`, `instruments`, `orchestrator`, `conductor` |
 | `studio` | anything |
 
 Nothing imports `studio`.

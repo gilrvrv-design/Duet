@@ -230,7 +230,7 @@ may import `music`, and every component but `repertoire` may import `instruments
 | `repertoire` | `music`, `orchestrator` |
 | `conductor` | `music`, `instruments`, `listener`, `orchestrator`, `songwriter` |
 | `teacher` | `music`, `instruments`, `repertoire`, `songwriter` |
-| `rig_sim` | `instruments`, `orchestrator`, `conductor` |
+| `rig_sim` | `music`, `instruments`, `orchestrator`, `conductor` |
 | `studio` | anything |
 
 | Package | Modules | One-line purpose |
@@ -244,7 +244,7 @@ may import `music`, and every component but `repertoire` may import `instruments
 | `duet.conductor` | `perform`, `follow`, `session`, `live`, `link/` (`gateway`, `lines`, `clock`, `limits`, `features`) | Run a plan in real time (play, wait, follow), call and response, practices run from the server, the link to the rigs |
 | `duet.listener` | `listening`, `mic` | Key input: MIDI keys, a microphone, simulated pianists |
 | `duet.teacher` | `grading`, `pedagogy`, `learning` | Grade a record, the skill model, lessons |
-| `duet.rig_sim` | `rig`, `server` | A simulated player and instruments, for tests and `duet device-sim` |
+| `duet.rig_sim` | `rig`, `server`, `audio` | A simulated player and instruments, for tests and `duet device-sim`, and what they sound like (`duet play --sim --audio`) |
 | `duet.studio` | `api/`, `cli`, `jobs` | The outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area) |
 
 ### Firmware (`firmware/lib/duet_core/src/`)

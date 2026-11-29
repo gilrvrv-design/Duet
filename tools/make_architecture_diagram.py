@@ -331,7 +331,7 @@ def test_setup() -> str:
     )
     arrow([(640, 300), (640, 392)], both=True)
     rigs = [
-        ("Simulated rig", ("Python physics model", "duet device-sim"), False),
+        ("Simulated rig", ("Python physics and sound", "duet device-sim"), False),
         ("Native device", ("the C++ core on Linux", "make -C firmware device"), False),
         ("QEMU", ("the real ESP32 image", "make qemu-test"), False),
         ("Wokwi", ("the real firmware with", "virtual parts (WOKWI.md)"), False),

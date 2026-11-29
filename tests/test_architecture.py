@@ -23,7 +23,7 @@ ALLOWED = {
     "repertoire": {"music", "orchestrator"},
     "conductor": {"music", "instruments", "listener", "orchestrator", "songwriter"},
     "teacher": {"music", "instruments", "repertoire", "songwriter"},
-    "rig_sim": {"instruments", "orchestrator", "conductor"},
+    "rig_sim": {"music", "instruments", "orchestrator", "conductor"},
     "studio": None,  # the outside interfaces may use every component
 }
 
