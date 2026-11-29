@@ -1,13 +1,13 @@
 import pytest
 
 from duet.errors import Problem
-from duet.repertoire.storage import MemoryStore
+from duet.studio.api.codecs import new_store
 from duet.studio.jobs import JobRunner, job_view
 
 
 @pytest.fixture
 def runner():
-    runner = JobRunner(MemoryStore())
+    runner = JobRunner(new_store())
     yield runner
     runner.shutdown()
 

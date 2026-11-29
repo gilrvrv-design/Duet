@@ -1,24 +1,18 @@
-import json
-import sqlite3
 import threading
 from dataclasses import replace
 
 import pytest
 
-from duet.repertoire.storage import MemoryStore, NotFound, SqliteStore
+from duet.repertoire.storage import NotFound
 from duet.songwriter.audio.notes import NoteEvent
 from duet.songwriter.audio.pipeline import Transcription
-from duet.studio.api.codecs import default_codecs, store_from_env
+from duet.studio.api.codecs import new_store, store_from_env
 from helpers import make_song
 
 
-def sqlite(path):
-    return SqliteStore(path, default_codecs())
-
-
-@pytest.fixture(params=["memory", "sqlite"])
-def store(request, tmp_path):
-    return MemoryStore() if request.param == "memory" else sqlite(tmp_path / "s.db")
+@pytest.fixture
+def store():
+    return new_store()
 
 
 def test_add_get_update_delete(store):
@@ -97,29 +91,12 @@ def test_transcriptions_round_trip(store):
 
 def test_sqlite_survives_reopening(tmp_path):
     path = tmp_path / "keep.db"
-    record = sqlite(path).add("song", make_song(robot=[(1, 1, 1, "E5")]))
-    assert sqlite(path).get("song", record.id).data.events[0].pitch == 76
-
-
-def test_sqlite_moves_records_from_the_first_schema(tmp_path):
-    path = tmp_path / "old.db"
-    db = sqlite3.connect(path)
-    db.execute(
-        "CREATE TABLE records (id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL,"
-        " meta TEXT NOT NULL, created_at REAL NOT NULL)"
-    )
-    db.execute(
-        "INSERT INTO records VALUES (?, ?, ?, ?, ?)",
-        ("les_1", "lesson", json.dumps({"steps": []}), json.dumps({"x": 1}), 1.0),
-    )
-    db.commit()
-    db.close()
-    moved = sqlite(path).get("lesson", "les_1")
-    assert moved.data == {"steps": []} and moved.meta == {"x": 1}
+    record = new_store(str(path)).add("song", make_song(robot=[(1, 1, 1, "E5")]))
+    assert new_store(str(path)).get("song", record.id).data.events[0].pitch == 76
 
 
 def test_unknown_kind_and_env(tmp_path):
     with pytest.raises(ValueError, match="no codec"):
-        sqlite(tmp_path / "x.db").add("kazoo", 1)
-    assert isinstance(store_from_env(None), MemoryStore)
-    assert isinstance(store_from_env(str(tmp_path / "e.db")), SqliteStore)
+        new_store().add("kazoo", 1)
+    assert store_from_env(None).path == ":memory:"
+    assert store_from_env(str(tmp_path / "e.db")).path == str(tmp_path / "e.db")

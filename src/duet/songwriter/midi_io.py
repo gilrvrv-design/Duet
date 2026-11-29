@@ -40,12 +40,13 @@ def _ticks_per_beat(score_unit: int) -> int:
     return TICKS_PER_QUARTER * 4 // score_unit
 
 
-def _us_per_quarter(tempo_bpm: float, unit: int) -> int:
+def us_per_quarter(tempo_bpm: float, unit: int) -> int:
     return round(60_000_000 / tempo_bpm * unit / 4)
 
 
-def _track_from_abs(messages: list[tuple[int, int, mido.Message | mido.MetaMessage]]):
-    """Build a track from (abs_tick, order, message); note-offs sort before note-ons."""
+def track_from_ticks(messages: list[tuple[int, int, mido.Message | mido.MetaMessage]]):
+    """A track from (absolute tick, order, message), sorted by both; give note-offs a
+    lower order than note-ons so a repeated note is released before it is struck again."""
     track = mido.MidiTrack()
     now = 0
     for tick, _, msg in sorted(messages, key=lambda m: (m[0], m[1])):
@@ -63,7 +64,7 @@ def song_to_midi(score: Song) -> mido.MidiFile:
     meta: list = [
         (0, 0, mido.MetaMessage("track_name", name=score.meta.title)),
         (0, 0, mido.MetaMessage("time_signature", numerator=beats, denominator=unit)),
-        (0, 0, mido.MetaMessage("set_tempo", tempo=_us_per_quarter(score.meta.tempo_bpm, unit))),
+        (0, 0, mido.MetaMessage("set_tempo", tempo=us_per_quarter(score.meta.tempo_bpm, unit))),
     ]
     for section in score.sections:
         tick = round(beat_index(section.bars[0], 1, beats) * tpb)
@@ -71,7 +72,7 @@ def song_to_midi(score: Song) -> mido.MidiFile:
     for turn in score.turns:
         tick = round(beat_index(turn.bars[0], 1, beats) * tpb)
         meta.append((tick, 1, mido.MetaMessage("marker", text=f"lead:{turn.lead}")))
-    midi.tracks.append(_track_from_abs(meta))
+    midi.tracks.append(track_from_ticks(meta))
 
     for part, ch in _channels(list(score.parts)).items():
         program = instrument(score.parts[part].instrument).midi_program
@@ -86,7 +87,7 @@ def song_to_midi(score: Song) -> mido.MidiFile:
                 (start, 2, mido.Message("note_on", channel=ch, note=e.pitch, velocity=e.vel))
             )
             msgs.append((end, 1, mido.Message("note_off", channel=ch, note=e.pitch, velocity=0)))
-        midi.tracks.append(_track_from_abs(msgs))
+        midi.tracks.append(track_from_ticks(msgs))
     return midi
 
 

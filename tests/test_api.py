@@ -5,23 +5,18 @@ import pytest
 import soundfile
 from fastapi.testclient import TestClient
 
-from duet.repertoire.storage import MemoryStore, SqliteStore
 from duet.songwriter.audio.fullmix import full_mix_available
 from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 from duet.studio.api import create_app
-from duet.studio.api.codecs import default_codecs
+from duet.studio.api.codecs import new_store
 from helpers import GOOD, ROOT, ScriptedComposer, eventually, make_song, synth
 
 EXAMPLE = (ROOT / "examples" / "rain-on-the-bottles.json").read_text()
 
 
-@pytest.fixture(params=["memory", "sqlite"])
-def client(request, tmp_path):
-    if request.param == "memory":
-        store = MemoryStore()
-    else:
-        store = SqliteStore(tmp_path / "duet.db", default_codecs())
-    return make_client(store)
+@pytest.fixture
+def client():
+    return make_client(new_store())
 
 
 def make_client(store, guard=None):
@@ -282,7 +277,7 @@ def test_publishing_and_copyright(tmp_path):
     protected = tmp_path / "p.yaml"
     notes = ["E5", "G5", "E5", "D5", "C5", "E5", "F5", "G5", "C6"]  # the example's robot tune
     protected.write_text(json.dumps({"melodies": [{"title": "Invented Hit", "notes": notes}]}))
-    client = make_client(MemoryStore(), guard=CopyrightGuard.load(protected))
+    client = make_client(new_store(), guard=CopyrightGuard.load(protected))
 
     duet = client.get("/v1/songs?featured=true").json()[0]
     assert client.get(f"/v1/songs/{duet['id']}").json()["copyright"] == "protected"
@@ -335,7 +330,7 @@ def test_composer_failures_are_problems_not_crashes(error, code):
     else:
         exc = ComposerRefused("no") if error == "refused" else ComposerError("API down")
         factory = lambda: FailingComposer(exc)  # noqa: E731
-    client = TestClient(create_app(composer_factory=factory, store=MemoryStore()))
+    client = TestClient(create_app(composer_factory=factory, store=new_store()))
     answer = client.post("/v1/compositions", json={"prompt": "x", "bars": 2})
     assert answer.status_code == 502 and answer.json()["code"] == code
 
@@ -420,7 +415,7 @@ def test_an_unexpected_error_is_still_a_problem(monkeypatch):
     def broken():
         raise RuntimeError("a bug")
 
-    app = create_app(store=MemoryStore())
+    app = create_app(store=new_store())
     monkeypatch.setattr(system, "reachability", lambda _profile: broken())
     reply = TestClient(app, raise_server_exceptions=False).get(
         "/v1/profiles/bottles-v1/reachability"

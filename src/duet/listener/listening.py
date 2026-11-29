@@ -12,12 +12,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from duet.clock import Clock
+from duet.music.timing import seconds_per_beat
 from duet.record import Expected, PlayedNote
-
-
-class Clock(Protocol):
-    def now_us(self) -> int: ...
-    def sleep_until(self, t_us: int) -> None: ...
 
 
 class KeyInput(Protocol):
@@ -127,14 +124,30 @@ def wait_for_pitches(keys, pitches, since_us: int, clock, timeout_s: float | Non
 
 
 @dataclass
-class TempoPianist:
+class ScriptedPianist:
+    """A simulated pianist who plays notes set out in advance (``schedule``), each when
+    its time comes, whatever the robot does."""
+
+    played: list[PlayedNote] = field(default_factory=list, kw_only=True)
+    schedule: list[PlayedNote] = field(default_factory=list, kw_only=True)
+
+    def next_event_us(self, clock) -> int | None:
+        return self.schedule[0].t_us if self.schedule else None
+
+    def poll(self, clock) -> list[PlayedNote]:
+        due = [n for n in self.schedule if n.t_us <= clock.now_us()]
+        self.schedule = self.schedule[len(due) :]
+        self.played += due
+        return due
+
+
+@dataclass
+class TempoPianist(ScriptedPianist):
     """A simulated pianist who ignores the robot and plays at their own tempo:
     ``stretch`` 1.1 is 10% slower than written; ``accelerate`` changes it per note."""
 
     stretch: float = 1.0
     accelerate: float = 0.0
-    played: list[PlayedNote] = field(default_factory=list)
-    schedule: list[PlayedNote] = field(default_factory=list)
 
     def begin(self, expected: list[Expected]) -> None:
         """Called by the conductor when the performance starts."""
@@ -149,35 +162,15 @@ class TempoPianist:
             last = e.t_us
             self.schedule.append(PlayedNote(clock, e.pitch))
 
-    def next_event_us(self, clock) -> int | None:
-        return self.schedule[0].t_us if self.schedule else None
-
-    def poll(self, clock) -> list[PlayedNote]:
-        due = [n for n in self.schedule if n.t_us <= clock.now_us()]
-        self.schedule = self.schedule[len(due) :]
-        self.played += due
-        return due
-
 
 @dataclass
-class PhrasePianist:
+class PhrasePianist(ScriptedPianist):
     """A simulated pianist who plays a prepared phrase in each turn (beat, pitch)."""
 
     phrases: list[list[tuple[float, int]]]
     tempo_bpm: float
-    played: list[PlayedNote] = field(default_factory=list)
-    _schedule: list[PlayedNote] = field(default_factory=list)
 
     def start_turn(self, number: int, start_us: int) -> None:
-        spb = 60 / self.tempo_bpm * 1_000_000
+        spb = seconds_per_beat(self.tempo_bpm) * 1_000_000
         phrase = self.phrases[number % len(self.phrases)]
-        self._schedule += [PlayedNote(start_us + round(b * spb), p) for b, p in phrase]
-
-    def next_event_us(self, clock) -> int | None:
-        return self._schedule[0].t_us if self._schedule else None
-
-    def poll(self, clock) -> list[PlayedNote]:
-        due = [n for n in self._schedule if n.t_us <= clock.now_us()]
-        self._schedule = self._schedule[len(due) :]
-        self.played += due
-        return due
+        self.schedule += [PlayedNote(start_us + round(b * spb), p) for b, p in phrase]

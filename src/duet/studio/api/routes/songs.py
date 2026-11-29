@@ -11,9 +11,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
-from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.instruments.profile import keyboard_profile
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
-from duet.orchestrator.performers import in_use, performers, repair_bots
+from duet.orchestrator.performers import performers, repair_bots
 from duet.orchestrator.planfile import PlanError, plan_file
 from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
@@ -22,6 +22,7 @@ from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import Ctx, read_upload
 from duet.studio.api.errors import Problem, composer_problems
+from duet.studio.api.rig import carriage_instrument, for_the_rig
 from duet.studio.api.views import song_view, summary_view
 
 router = APIRouter()
@@ -107,14 +108,10 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
     play it, then compiled for the rig's channels. The rig's page stores it with
     PUT /api/setlist/<k> and plays it with no server."""
     score = ctx.store.get(SONG, song_id).data
+    robot = carriage_instrument(rig.profile, "PLAN_INVALID")
     try:
-        robot = robot_profile(rig.profile)
-    except (KeyError, TypeError) as exc:
-        raise Problem("PLAN_INVALID", f"no carriage instrument {rig.profile!r}") from exc
-    keyboard = keyboard_profile()
-    try:
-        playable = repair_bots(score, in_use(robot, keyboard)).song
-        plan = plan_file(playable, robot, keyboard, rig.channels)
+        playable, _ = for_the_rig(score, robot)
+        plan = plan_file(playable, robot, keyboard_profile(), rig.channels)
     except PlanError as exc:
         raise Problem("PLAN_INVALID", str(exc)) from exc
     return Response(plan.text(), media_type=PLAN_FILE)

@@ -4,8 +4,7 @@ from fastapi import APIRouter
 
 from duet import __version__
 from duet.instruments.kinematics import reachability
-from duet.instruments.profile import robot_profile
-from duet.studio.api.errors import Problem
+from duet.studio.api.rig import carriage_instrument
 
 router = APIRouter()
 
@@ -17,9 +16,5 @@ def health():
 
 @router.get("/v1/profiles/{profile_id}/reachability")
 def profile_reachability(profile_id: str):
-    try:
-        robot = robot_profile(profile_id)
-    except (KeyError, TypeError) as exc:
-        raise Problem("NOT_FOUND", str(exc)) from exc
-    matrix = reachability(robot)
+    matrix = reachability(carriage_instrument(profile_id, "NOT_FOUND"))
     return {"pitches": list(matrix.pitches), "min_interval_s": matrix.seconds}

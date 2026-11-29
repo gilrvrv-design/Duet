@@ -7,6 +7,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from duet.music.pitch import PITCH_CLASSES
+from duet.music.timing import seconds_per_beat
 from duet.songwriter.audio.notes import NoteEvent
 
 _MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
@@ -74,7 +75,7 @@ def quantize(
     """
     if not notes:
         return []
-    beat_s = 60.0 / tempo_bpm
+    beat_s = seconds_per_beat(tempo_bpm)
     origin = min(n.start_s for n in notes) if origin_s is None else origin_s
     result = []
     for n in sorted(notes, key=lambda n: (n.start_s, n.pitch)):

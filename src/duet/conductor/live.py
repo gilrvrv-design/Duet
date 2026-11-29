@@ -22,7 +22,7 @@ from duet.instruments.profile import RobotProfile
 from duet.listener.listening import KeyInput, midi_keys
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
-from duet.record import MODES, Record
+from duet.record import Mode, Record
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
 
@@ -51,7 +51,7 @@ def play_live(
     robot: RobotProfile,
     instruments: Instruments,
     *,
-    mode: str,
+    mode: Mode,
     keys: KeyInput | None,
     clock: StoppableClock,
     on_connect=lambda gateway: None,
@@ -59,8 +59,6 @@ def play_live(
     """Play ``score`` on the rig at ``url`` in ``mode``, hearing the pianist through ``keys``
     (wait and follow modes need them). Stopped through ``clock``, or by Ctrl-C, it stops
     the rig too and raises."""
-    if mode not in MODES:
-        raise ValueError(f"mode {mode!r}: choose one of {', '.join(MODES)}")
     if mode != "play" and keys is None:
         raise ValueError(f"{mode} mode listens to the pianist: give a key input")
     with DeviceGateway(url, profile=robot) as gateway:
@@ -124,7 +122,7 @@ class Practice:
 
     id: str
     title: str
-    mode: str
+    mode: Mode
     link: str  # the rig's link, ws://... or tcp://...
     state: str = "connecting"  # then "playing"; at the end "done", "stopped" or "failed"
     # Why it stopped or failed; once done, the studio fills it with the teacher's summary.
@@ -156,11 +154,9 @@ class Practices:
         link: str,
         robot: RobotProfile,
         instruments: Instruments,
-        mode: str,
+        mode: Mode,
         input_name: str | None,
     ) -> Practice:
-        if mode not in MODES:
-            raise Problem("LIVE_INVALID", f"mode {mode!r}: choose one of {', '.join(MODES)}")
         if mode != "play" and input_name not in self.inputs:
             offered = ", ".join(self.inputs) or "none on this server"
             raise Problem("LIVE_INVALID", f"{mode} mode needs an input (offered: {offered})")

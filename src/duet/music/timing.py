@@ -36,6 +36,12 @@ def bar_and_beat(index: float, beats_per_bar: int) -> tuple[int, float]:
     return bar + 1, round(beat + 1, 6)
 
 
+def position(index: float, beats_per_bar: int) -> dict[str, float]:
+    """The ``bar`` and ``beat`` fields of an event that starts ``index`` beats in."""
+    bar, beat = bar_and_beat(index, beats_per_bar)
+    return {"bar": bar, "beat": beat}
+
+
 @dataclass(frozen=True)
 class TimedEvent:
     event: Event

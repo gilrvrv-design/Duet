@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from duet.listener.listening import SimulatedPianist
-from duet.repertoire.storage import MemoryStore
 from duet.studio.api.app import create_app
+from duet.studio.api.codecs import new_store
 from helpers import ROOT, SIMULATED_PIANIST, eventually
 
 PIANIST = SIMULATED_PIANIST
@@ -32,7 +32,7 @@ class Pianist:
 
 
 def app_with(inputs):
-    return create_app(store=MemoryStore(), examples_dir=ROOT / "examples", live_inputs=inputs)
+    return create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs=inputs)
 
 
 @pytest.fixture

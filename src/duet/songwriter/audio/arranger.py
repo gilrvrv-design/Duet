@@ -22,6 +22,7 @@ from duet.music.pitch import (
     name_to_midi,
 )
 from duet.music.song import Duo, Song
+from duet.music.timing import position
 from duet.orchestrator.repair import Change, repair_robot
 from duet.songwriter.audio.analysis import estimate_key, quantize
 from duet.songwriter.audio.notes import NoteEvent
@@ -212,12 +213,10 @@ def _melody_events(part: str, placed) -> list[dict]:
     """The bot's part: each quantized melody note at its bar and beat."""
     events = []
     for start, dur, n in placed:
-        bar, beat = int(start // BEATS_PER_BAR) + 1, start % BEATS_PER_BAR + 1
         events.append(
             {
                 "part": part,
-                "bar": bar,
-                "beat": round(beat, 6),
+                **position(start, BEATS_PER_BAR),
                 "dur": dur,
                 "pitch": n.pitch,
                 "vel": n.velocity,

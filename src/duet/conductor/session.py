@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from duet.conductor.perform import Clock, Player, home_all, one_rig, perform, send_to
+from duet.clock import Clock
+from duet.conductor.perform import Player, home_all, one_rig, perform, send_to
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import COMMON_TIME
+from duet.music.timing import seconds_per_beat
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.timelines import HOME_STEPS, OFF, led_count
 from duet.protocol import LedFrameAt, MoveAt
@@ -52,7 +54,7 @@ def call_and_response(
     beats_per_bar: int = COMMON_TIME[0],
 ) -> Session:
     home_all(devices)
-    spb_us = round(60 / tempo_bpm * 1_000_000)
+    spb_us = round(seconds_per_beat(tempo_bpm) * 1_000_000)
     turn_beats = bars_per_turn * beats_per_bar
     responder = Responder(robot)
     session = Session()

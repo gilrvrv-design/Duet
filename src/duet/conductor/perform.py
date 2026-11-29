@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Protocol
 
-from duet.clock import hub_now_us
+from duet.clock import Clock, hub_now_us
 from duet.conductor.follow import Follower
 from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import Song
@@ -49,11 +49,6 @@ class Player(Protocol):
     channels: Mapping[str, int]
 
     def send(self, msg: Message) -> None: ...
-
-
-class Clock(Protocol):
-    def now_us(self) -> int: ...
-    def sleep_until(self, t_us: int) -> None: ...
 
 
 class RealClock:

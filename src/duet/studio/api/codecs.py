@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from duet.music.song import Song
 from duet.repertoire.songs import KIND as SONG
-from duet.repertoire.storage import Codec, MemoryStore, SqliteStore, Store
+from duet.repertoire.storage import Codec, Store
 from duet.songwriter.audio.pipeline import Transcription
 from duet.teacher.pedagogy import SkillModel
 
@@ -24,8 +24,12 @@ def default_codecs() -> dict[str, Codec]:
     }
 
 
+def new_store(path: str = ":memory:") -> Store:
+    """A store for everything the server keeps: in memory, or in the SQLite file at
+    ``path``."""
+    return Store(path, default_codecs())
+
+
 def store_from_env(value: str | None) -> Store:
-    """``DUET_DB`` unset or ``:memory:`` -> MemoryStore, else a SQLite file path."""
-    if not value or value == ":memory:":
-        return MemoryStore()
-    return SqliteStore(value, default_codecs())
+    """``DUET_DB``: a SQLite file path; unset, in memory."""
+    return new_store(value or ":memory:")

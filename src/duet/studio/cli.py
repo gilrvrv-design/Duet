@@ -24,7 +24,8 @@ from duet.instruments.profile import (
 )
 from duet.listener.listening import SimulatedPianist, TempoPianist, midi_keys
 from duet.music.pitch import COMFORTABLE_RANGE, PitchError, midi_to_name
-from duet.music.song import DUO, Duo, LineUpError, Song, load_song
+from duet.music.song import COMMON_TIME, DUO, Duo, LineUpError, Song, load_song
+from duet.music.timing import position
 from duet.orchestrator.performers import (
     Bot,
     human_difficulty,
@@ -487,8 +488,7 @@ def cmd_sweep(args) -> int:
     events = [
         {
             "part": duo.bot,
-            "bar": int(t // 4) + 1,
-            "beat": t % 4 + 1,
+            **position(t, COMMON_TIME[0]),
             "dur": beat,
             "pitch": robot.notes[i].midi,
             "vel": 100,

@@ -20,6 +20,7 @@ import math
 from collections import deque
 from dataclasses import dataclass, field
 
+from duet.clock import Clock
 from duet.conductor.link.gateway import DeviceFault
 from duet.conductor.link.limits import (
     HOMING_ACCEL_STEPS_S2,
@@ -28,7 +29,7 @@ from duet.conductor.link.limits import (
     STRIKE_HISTORY,
     DeviceLimits,
 )
-from duet.conductor.perform import Clock, VirtualClock
+from duet.conductor.perform import VirtualClock
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import RobotProfile
 from duet.orchestrator.timelines import HOME_STEPS

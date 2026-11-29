@@ -13,8 +13,7 @@ from duet.songwriter.audio.analysis import estimate_key, estimate_tempo, quantiz
 from duet.songwriter.audio.io import DEFAULT_SR, load_audio
 from duet.songwriter.audio.melody import PyinTranscriber
 from duet.songwriter.audio.notes import NoteEvent, Transcriber
-
-TICKS = 480
+from duet.songwriter.midi_io import TICKS_PER_QUARTER, track_from_ticks, us_per_quarter
 
 LOW_CONFIDENCE = 0.6  # notes below this are flagged to the user
 
@@ -117,39 +116,31 @@ def transcription_to_midi(
     t: Transcription, grid_beats: float = 0.25, strength: float = 1.0
 ) -> mido.MidiFile:
     """Type 1 MIDI, one track per transcribed instrument, on the estimated beat grid."""
-    midi = mido.MidiFile(type=1, ticks_per_beat=TICKS)
-    meta = mido.MidiTrack(
-        [
-            mido.MetaMessage("track_name", name="transcription", time=0),
-            mido.MetaMessage("set_tempo", tempo=round(60_000_000 / t.tempo_bpm), time=0),
-            mido.MetaMessage("time_signature", numerator=4, denominator=4, time=0),
-            mido.MetaMessage("marker", text=f"key:{t.key}", time=0),
-            mido.MetaMessage("end_of_track", time=0),
-        ]
+    midi = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_QUARTER)
+    tempo = us_per_quarter(t.tempo_bpm, 4)
+    midi.tracks.append(
+        track_from_ticks(
+            [
+                (0, 0, mido.MetaMessage("track_name", name="transcription")),
+                (0, 0, mido.MetaMessage("set_tempo", tempo=tempo)),
+                (0, 0, mido.MetaMessage("time_signature", numerator=4, denominator=4)),
+                (0, 0, mido.MetaMessage("marker", text=f"key:{t.key}")),
+            ]
+        )
     )
-    midi.tracks.append(meta)
     for channel, name in enumerate(t.tracks()):
         placed = quantize(
             [n for n in t.notes if n.track == name], t.tempo_bpm, grid_beats, strength
         )
-        events = []
+        events: list = [(0, 0, mido.MetaMessage("track_name", name=name))]
         for start, dur, n in placed:
-            on, off = round(start * TICKS), round((start + dur) * TICKS)
+            on = round(start * TICKS_PER_QUARTER)
+            off = max(on + 1, round((start + dur) * TICKS_PER_QUARTER))
             events.append(
-                (on, 1, mido.Message("note_on", channel=channel, note=n.pitch, velocity=n.velocity))
+                (on, 2, mido.Message("note_on", channel=channel, note=n.pitch, velocity=n.velocity))
             )
             events.append(
-                (
-                    max(off, on + 1),
-                    0,
-                    mido.Message("note_off", channel=channel, note=n.pitch, velocity=0),
-                )
+                (off, 1, mido.Message("note_off", channel=channel, note=n.pitch, velocity=0))
             )
-        track = mido.MidiTrack([mido.MetaMessage("track_name", name=name, time=0)])
-        now = 0
-        for tick, _, msg in sorted(events, key=lambda e: (e[0], e[1])):
-            track.append(msg.copy(time=tick - now))
-            now = tick
-        track.append(mido.MetaMessage("end_of_track", time=0))
-        midi.tracks.append(track)
+        midi.tracks.append(track_from_ticks(events))
     return midi

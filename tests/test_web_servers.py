@@ -11,8 +11,8 @@ import uvicorn
 from playwright.sync_api import expect
 
 from duet.listener.listening import SimulatedPianist
-from duet.repertoire.storage import MemoryStore
 from duet.studio.api.app import create_app
+from duet.studio.api.codecs import new_store
 from helpers import ROOT, SIMULATED_PIANIST, eventually, free_port
 
 
@@ -21,7 +21,7 @@ class LibraryServer:
 
     def __init__(self, live_inputs=None) -> None:
         app = create_app(
-            store=MemoryStore(), examples_dir=ROOT / "examples", live_inputs=live_inputs or {}
+            store=new_store(), examples_dir=ROOT / "examples", live_inputs=live_inputs or {}
         )
         self.url = f"http://127.0.0.1:{free_port()}"
         port = int(self.url.rsplit(":", 1)[1])
