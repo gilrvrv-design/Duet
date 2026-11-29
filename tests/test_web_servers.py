@@ -1,5 +1,5 @@
 """The web app with servers up, down and failing (docs/design/esp-first.md, step 4): it
-uses a server's library when one answers, and falls back to the songs on the rig."""
+uses a server's repertoire when one answers, and falls back to the setlist on the rig."""
 
 import threading
 import time
@@ -16,7 +16,7 @@ from helpers import ROOT, SIMULATED_PIANIST, eventually, free_port
 
 
 class LibraryServer:
-    """The real server app, with the example duets in its library."""
+    """The real server app, with the example duets in its repertoire."""
 
     def __init__(self, live_inputs=None) -> None:
         app = create_app(
@@ -35,7 +35,7 @@ class LibraryServer:
 
 
 @pytest.fixture
-def library():
+def repertoire():
     server = LibraryServer()
     yield server.url
     server.stop()
@@ -76,7 +76,7 @@ def use_servers(device, *urls) -> None:
 def test_without_servers_the_rig_plays_what_it_has(page, device):
     device.store_example(2)
     page.goto(device.http_url)
-    expect(page.locator("#library-note")).to_have_text(
+    expect(page.locator("#repertoire-note")).to_have_text(
         "Add a server in Settings for its repertoire. Without one, the rig plays the plans "
         "in its setlist."
     )
@@ -84,11 +84,11 @@ def test_without_servers_the_rig_plays_what_it_has(page, device):
     expect(page.locator("#state")).not_to_have_text("Ready")
 
 
-def test_a_library_song_goes_onto_the_rig(page, device, library):
-    use_servers(device, library)
+def test_a_library_song_goes_onto_the_rig(page, device, repertoire):
+    use_servers(device, repertoire)
     page.goto(device.http_url)
-    expect(page.locator("#server-list li[data-state=up]")).to_contain_text(library)
-    expect(page.locator("#library-note")).to_have_text(f"From {library}")
+    expect(page.locator("#server-list li[data-state=up]")).to_contain_text(repertoire)
+    expect(page.locator("#repertoire-note")).to_have_text(f"From {repertoire}")
     expect(page.locator("#slot")).to_have_value("0")  # the first free slot
     page.get_by_role("button", name="Put Rain on the Bottles on the rig").click()
     expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 0.")
@@ -100,8 +100,8 @@ def test_a_library_song_goes_onto_the_rig(page, device, library):
     expect(page.locator("#state")).not_to_have_text("Ready")
 
 
-def test_servers_up_down_and_failing(page, device, library, down, failing):
-    use_servers(device, down, failing, library)
+def test_servers_up_down_and_failing(page, device, repertoire, down, failing):
+    use_servers(device, down, failing, repertoire)
     page.goto(device.http_url)
     servers = page.locator("#server-list li")
     expect(servers).to_have_count(3)
@@ -110,14 +110,15 @@ def test_servers_up_down_and_failing(page, device, library, down, failing):
     expect(servers.nth(1)).to_have_attribute("data-state", "failing")
     expect(servers.nth(1)).to_contain_text("error 503")
     expect(servers.nth(2)).to_have_attribute("data-state", "up")
-    expect(page.locator("#library-note")).to_have_text(f"From {library}")  # the one that works
+    # the one that works:
+    expect(page.locator("#repertoire-note")).to_have_text(f"From {repertoire}")
 
 
 def test_when_no_server_answers_the_rig_still_plays(page, device, down, failing):
     use_servers(device, down, failing)
     device.store_example(5)
     page.goto(device.http_url)
-    expect(page.locator("#library-note")).to_have_text(
+    expect(page.locator("#repertoire-note")).to_have_text(
         "No server can be reached. The rig still plays the plans in its setlist."
     )
     expect(page.locator("#duets li")).to_have_count(0)
@@ -129,12 +130,12 @@ def test_a_server_that_goes_away(page, device):
     server = LibraryServer()
     use_servers(device, server.url)
     page.goto(device.http_url)
-    expect(page.locator("#library-note")).to_have_text(f"From {server.url}")
+    expect(page.locator("#repertoire-note")).to_have_text(f"From {server.url}")
     server.stop()
     page.get_by_role("button", name="Put Rain on the Bottles on the rig").click()
     expect(page.locator("#message")).to_have_text(f"{server.url} stopped answering.")
     expect(page.locator("#server-list li")).to_have_attribute("data-state", "down")
-    expect(page.locator("#library-note")).to_have_text(
+    expect(page.locator("#repertoire-note")).to_have_text(
         "No server can be reached. The rig still plays the plans in its setlist."
     )
     assert device.api("GET", "/api/setlist")[1]["plans"] == []
@@ -147,7 +148,7 @@ PIANIST = SIMULATED_PIANIST
 
 @pytest.fixture
 def listening():
-    """A library server that hears the pianist (here a simulated one)."""
+    """A server that hears the pianist (here a simulated one)."""
     server = LibraryServer({PIANIST: lambda _robot: SimulatedPianist(reaction_s=0.2)})
     yield server.url
     server.stop()
@@ -185,8 +186,8 @@ def test_stop_a_practice(page, device, listening):
     poll_until(page, page.locator("#practice-status"), "Stopped")
 
 
-def test_a_server_that_cannot_listen_only_plays_together(page, device, library):
-    use_servers(device, library)
+def test_a_server_that_cannot_listen_only_plays_together(page, device, repertoire):
+    use_servers(device, repertoire)
     page.goto(device.http_url)
     page.get_by_role("button", name="Practise Rain on the Bottles").click()
     expect(page.locator("#practice-note")).to_contain_text("can only play together")

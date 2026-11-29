@@ -31,7 +31,7 @@ def test_the_page_shows_what_the_board_can_do(page, device):
     expect(page.locator("#no-songs")).to_be_visible()
 
 
-def test_play_a_stored_song_and_stop_it(page, device):
+def test_play_a_stored_plan_and_stop_it(page, device):
     page.goto(device.http_url)
     device.store_example(3)
     poll(page)  # the app sees the new song
@@ -111,7 +111,7 @@ def test_a_refused_setting_says_why(page, device):
     assert device.api("GET", "/api/settings")[1]["wifi_ssid"] == ""
 
 
-def test_a_song_file_from_the_hub_goes_onto_the_rig(page, device, tmp_path):
+def test_a_plan_file_from_the_hub_goes_onto_the_rig(page, device, tmp_path):
     """No server and no Orchestrator Lite needed: the Hub made the file (duet plan)."""
     song = tmp_path / "rain.plan"
     assert main(["plan", str(ROOT / "examples" / "rain-on-the-bottles.json"), "-o", str(song)]) == 0
@@ -126,7 +126,7 @@ def test_a_song_file_from_the_hub_goes_onto_the_rig(page, device, tmp_path):
     expect(page.locator("#state")).not_to_have_text("Ready")
 
 
-def test_a_broken_song_file_is_refused(page, device, tmp_path):
+def test_a_broken_plan_file_is_refused(page, device, tmp_path):
     broken = tmp_path / "broken.plan"
     broken.write_text('{"title":"Broken"}\n{"type":"strike_at","seq":0,"ch":0,"t_us":-1}\n')
     page.goto(device.http_url)

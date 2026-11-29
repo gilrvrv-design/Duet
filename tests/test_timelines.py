@@ -27,7 +27,7 @@ def test_robot_plan_moves_just_in_time():
     assert third.move_s == 0
 
 
-def test_robot_plan_refuses_infeasible_scores():
+def test_the_carriage_timeline_refuses_infeasible_songs():
     with pytest.raises(InfeasibleSongError, match="no bottle"):
         carriage_timeline(make_song(robot=[(1, 1, 1, "C#5")]), BOTTLES, part="robot")
 

@@ -92,7 +92,7 @@ class Panel {
   void upload_line();
   void upload_failed(int status, const char* why);
   Response info() const;
-  Response songs() const;
+  Response setlist() const;
   Response settings() const;
   Response save_settings(const char* body);
 

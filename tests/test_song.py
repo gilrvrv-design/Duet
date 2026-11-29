@@ -78,7 +78,7 @@ def test_defaults_fill_parts():
         ({"unknown": 1}, "unknown"),
     ],
 )
-def test_invalid_scores_rejected(change, message):
+def test_invalid_songs_rejected(change, message):
     with pytest.raises(ValidationError, match=message):
         load_song({**EXAMPLE, **change})
 
@@ -119,7 +119,7 @@ def test_one_part_alone():
     assert piano.sections == ()  # bar 3 is gone with the robot's last note
 
 
-def test_version_1_scores_are_read_as_version_2():
+def test_older_songs_are_read_as_the_current_version():
     score = load_song(EXAMPLE)  # a version-1 score: robot and pianist, instrument_profile
     assert score.schema_id == "duet-song/3"
     assert score.parts["robot"].instrument == "bottles-v1"

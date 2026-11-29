@@ -8,7 +8,7 @@ from duet.repertoire.storage import Entry
 from duet.songwriter.copyright import CopyrightGuard
 from duet.teacher.pedagogy import SkillModel, current_step
 
-# What a duet record's meta may say, by who wrote it: the library, then each source.
+# What a duet record's meta may say, by who wrote it: the repertoire, then each source.
 LINE_META = ("source", "featured", "version", "root", "parent", "forked_from", "visibility",
              "own_work", "instruction", "change")  # fmt: skip
 SONG_META = LINE_META + (

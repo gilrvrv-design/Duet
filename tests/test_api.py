@@ -232,7 +232,7 @@ def test_lessons_from_a_transcription(client):
     )
 
 
-def test_library_featured_search_versions_and_forks(client):
+def test_repertoire_featured_search_versions_and_forks(client):
     featured = client.get("/v1/songs?featured=true").json()
     assert [d["title"] for d in featured] == ["Rain on the Bottles"]
     original = featured[0]
@@ -385,7 +385,7 @@ def test_a_song_becomes_a_plan_for_the_rig(client):
     reply = client.post(f"/v1/songs/{featured['id']}/plan", json=RIG)
     assert reply.status_code == 200 and reply.headers["content-type"].startswith("text/plain")
     lines = [json.loads(line) for line in reply.text.splitlines()]
-    assert lines[0] == {"title": "Rain on the Bottles"}  # a song file (docs/device-api.md)
+    assert lines[0] == {"title": "Rain on the Bottles"}  # a plan file (docs/device-api.md)
     assert {line["type"] for line in lines[1:]} <= {"move_at", "strike_at", "led_frame_at"}
     assert {line["ch"] for line in lines[1:]} == {0, 1}  # the rig's channels
 

@@ -257,7 +257,7 @@ struct Rig {
   }
 };
 
-// A tiny song: move to 6400 steps at 0.1 s, strike at 0.5 s, light a key at 0.5 s.
+// A tiny plan: move to 6400 steps at 0.1 s, strike at 0.5 s, light a key at 0.5 s.
 static const char* kPlan[] = {
     R"({"type":"move_at","seq":0,"ch":0,"t_us":100000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})",
     R"({"type":"strike_at","seq":1,"ch":0,"t_us":500000,"pulse_us":20000})",
@@ -293,14 +293,14 @@ static void test_upload_then_play_from_memory() {
   CHECK(r.instruments.homed() && !r.player.playing());  // homed by itself, played, finished
   CHECK(r.strikes() == 1);
   const SimEvent* s = r.first_strike();
-  CHECK(s && s->a == 6400);  // on the bottle the song moved to
-  // The song's t_us 0 is the lead after homing; the strike is at t_us 0.5 s.
+  CHECK(s && s->a == 6400);  // on the bottle the plan moved to
+  // The plan's t_us 0 is the lead after homing; the strike is at t_us 0.5 s.
   int64_t due = homed_at + kPlayLeadUs + 500000;
   CHECK(s && s->t_us >= due && s->t_us <= due + 200);
   CHECK(!r.out.has("fault"));
 }
 
-static void test_a_song_keeps_its_title() {
+static void test_a_plan_keeps_its_title() {
   Rig r;
   r.msg(R"({"type":"plan","seq":3,"slot":1,"lines":1,"title":"Rain \"on\" the Bottles \u00e9"})");
   r.msg(kPlan[0]);
@@ -322,7 +322,7 @@ static void test_a_song_keeps_its_title() {
     r.msg(header);
     CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"error: bad plan title"})"));
   }
-  CHECK(r.store.title(1) == "Rain \"on\" the Bottles \xc3\xa9");  // the stored song stays
+  CHECK(r.store.title(1) == "Rain \"on\" the Bottles \xc3\xa9");  // the stored plan stays
 }
 
 static void test_a_key_is_never_read_from_inside_a_value() {
@@ -337,7 +337,7 @@ static void test_a_key_is_never_read_from_inside_a_value() {
   CHECK(!parse(R"({"note":"\"type\":\"stop\""})", c));  // only inside a value: not a stop
 }
 
-static void test_a_bad_song_is_refused_whole() {
+static void test_a_bad_plan_is_refused_whole() {
   Rig r;
   r.msg(R"({"type":"plan","seq":3,"slot":0,"lines":2})");
   r.msg(kPlan[0]);
@@ -359,12 +359,12 @@ static void test_a_stalled_upload_is_dropped() {
   r.run_until(kUploadTimeoutUs + 1000);
   CHECK(r.out.has(R"({"type":"ack","seq":3,"status":"error: upload stalled"})"));
   CHECK(!r.store.has(0));
-  // Timed commands are live commands again, not song lines.
+  // Timed commands are live commands again, not plan lines.
   r.msg(R"({"type":"strike_at","seq":4,"ch":0,"t_us":99999999,"pulse_us":20000})");
   CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"ok"})") && r.instruments.queued() == 1);
 }
 
-static void test_the_button_plays_the_next_song_and_stops() {
+static void test_the_button_plays_the_next_plan_and_stops() {
   Rig r;
   upload(r, 1, 7);
   upload(r, 4, 8);
@@ -377,7 +377,7 @@ static void test_the_button_plays_the_next_song_and_stops() {
   for (auto& e : r.hal.events) cleared = cleared || e.kind[0] == 'c';
   CHECK(cleared);  // no key left lit
   r.player.button(r.hal.now_us);
-  CHECK(r.player.playing() && r.player.slot() == 4);  // the next stored song
+  CHECK(r.player.playing() && r.player.slot() == 4);  // the next stored plan
   r.run_until(r.hal.now_us + 5000000);
   r.player.button(r.hal.now_us);
   CHECK(r.player.slot() == 1);  // and round again
@@ -491,7 +491,7 @@ static void test_midi_notes_off_and_estop_and_boards_without_midi() {
 
 // The device API ------------------------------------------------------------------
 
-static void test_the_api_reports_the_device_and_plays_its_songs() {
+static void test_the_api_reports_the_device_and_plays_its_setlist() {
   Rig r;
   r.hal.place(4000);
   MemorySettingsStore settings;
@@ -544,7 +544,7 @@ static std::string plan_file(const char* title) {
   return file;
 }
 
-static void test_the_api_stores_a_song_file() {
+static void test_the_api_stores_a_plan_file() {
   Rig r;
   MemorySettingsStore settings;
   Panel panel(r.player, settings);
@@ -554,14 +554,14 @@ static void test_the_api_stores_a_song_file() {
   CHECK(panel.handle("GET", "/api/setlist", "", 0).body ==
         R"({"slots":8,"plans":[{"slot":6,"title":"Rain"}]})");
 
-  // In pieces, as the ESP32's web server hands them over: the same song.
+  // In pieces, as the ESP32's web server hands them over: the same plan.
   std::string file = plan_file("In pieces");
   CHECK(panel.begin_upload("/api/setlist/2").status == 200);
   for (size_t at = 0; at < file.size(); at += 7)
     panel.upload_data(file.c_str() + at, std::min<size_t>(7, file.size() - at));
   CHECK(panel.end_upload().status == 200 && r.store.title(2) == "In pieces");
 
-  // It plays like a song from the Hub.
+  // It plays like a plan from the Hub.
   CHECK(panel.handle("POST", "/api/setlist/2/play", "", r.hal.now_us).status == 200);
   r.run_until(5000000);
   CHECK(r.strikes() == 1 && !r.out.has("fault"));
@@ -570,7 +570,7 @@ static void test_the_api_stores_a_song_file() {
   CHECK(panel.handle("DELETE", "/api/setlist/6", "", 0).status == 404);
 }
 
-static void test_the_api_refuses_a_bad_song_file_whole() {
+static void test_the_api_refuses_a_bad_plan_file_whole() {
   Rig r;
   MemorySettingsStore settings;
   Panel panel(r.player, settings);
@@ -593,7 +593,7 @@ static void test_the_api_refuses_a_bad_song_file_whole() {
   CHECK(panel.handle("POST", "/api/setlist/1", "", 0).status == 405);
   CHECK(r.store.title(1) == "Old" && !r.player.writing_plan());
 
-  // Not while a song plays, nor while the Hub is storing one.
+  // Not while a plan plays, nor while the Hub is storing one.
   CHECK(panel.handle("POST", "/api/setlist/1/play", "", 0).status == 200);
   CHECK(panel.handle("PUT", "/api/setlist/2", plan_file("x").c_str(), 0).body ==
         R"({"error":"the rig is busy playing"})");
@@ -825,26 +825,26 @@ static void human(MidiScore& s, int32_t bar, double beat, uint8_t pitch) {
 }
 
 static PlanLines plan(const MidiScore& s, const Channels& channels = kRig) {
-  PlanLines song;
+  PlanLines lines;
   std::string why;
-  CHECK(plan_song(s, kBottles, kPiano88, channels, song, why));
+  CHECK(plan_song(s, kBottles, kPiano88, channels, lines, why));
   CHECK(why.empty());
-  return song;
+  return lines;
 }
 
 static std::string plan_refusal(const MidiScore& s, const Channels& channels = kRig) {
-  PlanLines song;
+  PlanLines lines;
   std::string why;
-  CHECK(!plan_song(s, kBottles, kPiano88, channels, song, why));
-  CHECK(song.commands.empty());
+  CHECK(!plan_song(s, kBottles, kPiano88, channels, lines, why));
+  CHECK(lines.commands.empty());
   return why;
 }
 
 static void test_lite_counts_in_then_plays_in_time_order() {
   MidiScore s = duet_score(120, 3);
   bot(s, 1, 1.0, 72);  // C5, the first bottle: a move from home, then a strike
-  PlanLines song = plan(s);
-  const std::vector<Command>& c = song.commands;
+  PlanLines lines = plan(s);
+  const std::vector<Command>& c = lines.commands;
   for (size_t i = 0; i < c.size(); ++i) {
     CHECK(c[i].seq == static_cast<int64_t>(i));
     CHECK(i == 0 || c[i - 1].t_us <= c[i].t_us);
@@ -852,20 +852,20 @@ static void test_lite_counts_in_then_plays_in_time_order() {
   }
   CHECK(c[0].type == Type::LedFrameAt && c[0].t_us == 0);  // the count-in starts the song
   // A bar's count-in in 3/4 at 120 bpm: the whole strip, a beat apart, half a beat each.
-  std::vector<Command> leds = song.of(Type::LedFrameAt);
+  std::vector<Command> leds = lines.of(Type::LedFrameAt);
   std::vector<Command> count_in;
   for (const Command& l : leds)
     if (l.first == 0 && l.count == 176 && l.rgb[2] == 255) count_in.push_back(l);
   CHECK(count_in.size() == 3);
   for (size_t i = 1; i < count_in.size(); ++i)
     CHECK(count_in[i].t_us - count_in[i - 1].t_us == 500000);
-  std::vector<Command> strikes = song.of(Type::StrikeAt);
+  std::vector<Command> strikes = lines.of(Type::StrikeAt);
   CHECK(strikes.size() == 1);
   // Bar 1 beat 1 sounds a bar after the count-in starts; the strike fires 12 ms early.
   CHECK(strikes[0].t_us - count_in[0].t_us == 1500000 - 12000);
   CHECK(strikes[0].pulse_us == 24405);  // velocity 80 of 1..127 over 15..30 ms
   // The carriage leaves home just in time: 15 mm, a triangular move, then 15 ms to settle.
-  std::vector<Command> moves = song.of(Type::MoveAt);
+  std::vector<Command> moves = lines.of(Type::MoveAt);
   CHECK(moves.size() == 1 && moves[0].target_steps == 1200);
   CHECK(moves[0].v_max_mm_s == 500.0f && moves[0].a_max_mm_s2 == 5000.0f);
   CHECK(strikes[0].t_us - moves[0].t_us == 124545);
@@ -897,9 +897,9 @@ static void test_lite_drops_a_note_it_cannot_reach() {
   MidiScore s = duet_score(120);
   for (int beat = 1; beat <= 4; ++beat) bot(s, 1, beat, 72);
   bot(s, 1, 4.25, 84);
-  PlanLines song = plan(s);
-  CHECK(song.of(Type::StrikeAt).size() == 4);
-  CHECK(song.of(Type::MoveAt).size() == 1);  // only from home: it never goes to C6
+  PlanLines lines = plan(s);
+  CHECK(lines.of(Type::StrikeAt).size() == 4);
+  CHECK(lines.of(Type::MoveAt).size() == 1);  // only from home: it never goes to C6
 }
 
 static void test_lite_drops_strikes_over_the_duty_limit() {
@@ -924,14 +924,14 @@ static void test_lite_slows_down_rather_than_drop_many_notes() {
   MidiScore s = duet_score(120);
   const uint8_t scale[] = {72, 74, 76, 77, 79, 81, 83, 84};
   for (int i = 0; i < 8; ++i) bot(s, 1 + i / 8, 1 + (i % 8) * 0.5, scale[i]);
-  PlanLines song = plan(s);
-  std::vector<Command> strikes = song.of(Type::StrikeAt);
+  PlanLines lines = plan(s);
+  std::vector<Command> strikes = lines.of(Type::StrikeAt);
   CHECK(strikes.size() == 8);
   for (size_t i = 1; i < strikes.size(); ++i) {
     int64_t gap = strikes[i].t_us - strikes[i - 1].t_us;
     CHECK(gap >= 315789 && gap <= 315790);  // half a beat at 95 bpm
   }
-  CHECK(song.of(Type::LedFrameAt)[2].t_us - song.of(Type::LedFrameAt)[0].t_us == 631579);
+  CHECK(lines.of(Type::LedFrameAt)[2].t_us - lines.of(Type::LedFrameAt)[0].t_us == 631579);
 }
 
 static void test_lite_lights_the_keys_at_both_ends_of_the_keyboard() {
@@ -1002,7 +1002,7 @@ static void test_the_api_plans_a_midi_file_with_orchestrator_lite_installed() {
   r.run_until(12000000);
   CHECK(r.strikes() == 3 && !r.out.has("fault"));  // the bot's three notes
 
-  // Refused, and the stored song stays: not MIDI, a bad title, a key off the keyboard.
+  // Refused, and the stored plan stays: not MIDI, a bad title, a key off the keyboard.
   CHECK(panel.begin_upload("/api/setlist/3/midi", "x").status == 200);
   panel.upload_data("not a midi file", 15);
   CHECK(panel.end_upload().status == 400);
@@ -1033,18 +1033,18 @@ int main() {
   test_midi_notes_play_and_are_silenced_when_the_hub_goes_quiet();
   test_midi_notes_off_and_estop_and_boards_without_midi();
   test_upload_then_play_from_memory();
-  test_a_song_keeps_its_title();
+  test_a_plan_keeps_its_title();
   test_a_key_is_never_read_from_inside_a_value();
-  test_a_bad_song_is_refused_whole();
+  test_a_bad_plan_is_refused_whole();
   test_a_stalled_upload_is_dropped();
-  test_the_button_plays_the_next_song_and_stops();
+  test_the_button_plays_the_next_plan_and_stops();
   test_stop_clears_what_the_hub_queued();
   test_no_watchdog_stop_while_playing_from_memory();
   test_playing_from_memory_keeps_the_rig_safe();
-  test_the_api_reports_the_device_and_plays_its_songs();
+  test_the_api_reports_the_device_and_plays_its_setlist();
   test_the_api_refuses_unknown_paths_and_wrong_methods();
-  test_the_api_stores_a_song_file();
-  test_the_api_refuses_a_bad_song_file_whole();
+  test_the_api_stores_a_plan_file();
+  test_the_api_refuses_a_bad_plan_file_whole();
   test_the_api_plans_a_midi_file_with_orchestrator_lite_installed();
   test_json_objects_of_strings_and_lists();
   test_settings_are_saved_and_the_password_never_leaves();

@@ -1,5 +1,5 @@
 """Practice from the rig's page, on the server's side (duet.conductor.live, /v1/live): the server
-plays a library duet on the native device while it listens to a simulated pianist."""
+plays a duet from the repertoire on the native device while it listens to a simulated pianist."""
 
 import time
 

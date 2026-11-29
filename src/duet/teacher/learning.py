@@ -41,7 +41,7 @@ def learn(store: Store, user: str, score: Song, report: Report) -> tuple[SkillMo
 def create_lesson(
     store: Store, transcription_id: str, target_level: int, user: str | None
 ) -> Entry:
-    """'Teach me this song' (FR-A26): every step's duet goes into the library."""
+    """'Teach me this song' (FR-A26): every step's duet goes into the repertoire."""
     record = store.get("transcription", transcription_id)
     title = Path(record.meta.get("filename") or "Your song").stem
     steps = []

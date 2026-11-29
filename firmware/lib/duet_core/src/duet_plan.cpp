@@ -383,14 +383,14 @@ struct Command {
   uint16_t pos;  // where build_plan lists it before sorting by time: the tie-break
   Kind kind;
 };
-static_assert(kMaxPlanLines <= UINT16_MAX, "a song's commands are counted in 16 bits");
+static_assert(kMaxPlanLines <= UINT16_MAX, "a plan's commands are counted in 16 bits");
 
-class Song {
+class PlanBuilder {
  public:
-  Song(const MidiScore& score, const Robot& robot, const Keys& keys, const Meter& m)
+  PlanBuilder(const MidiScore& score, const Robot& robot, const Keys& keys, const Meter& m)
       : score_(score), robot_(robot), keys_(keys), m_(m) {}
 
-  // build_plan' bot part: carriage_timeline, just in time. `count`: only count them.
+  // build_plan's bot part: carriage_timeline, just in time. `count`: only count them.
   size_t robot_commands(const Notes& notes, bool count) {
     size_t n = 0;
     int32_t position = kHomeSteps;
@@ -578,13 +578,13 @@ bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
   }
   const Meter m(tempo, score.beats_per_bar);
   const Keys keys(keyboard);
-  Song song(score, robot, keys, m);
-  if (const ScoreEvent* off = song.order_human()) {
+  PlanBuilder plan(score, robot, keys, m);
+  if (const ScoreEvent* off = plan.order_human()) {
     why = "key " + std::to_string(off->pitch) + " is not on the keyboard";  // led_span
     return false;
   }
-  size_t bot_commands = song.robot_commands(notes, true);
-  size_t total = bot_commands + song.led_commands(true);
+  size_t bot_commands = plan.robot_commands(notes, true);
+  size_t total = bot_commands + plan.led_commands(true);
   if (total > static_cast<size_t>(kMaxPlanLines)) {
     why = std::to_string(total) + " commands; a stored plan holds at most " +
           std::to_string(kMaxPlanLines);
@@ -597,16 +597,16 @@ bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
     why = "the rig has no channel for: " + missing;
     return false;
   }
-  song.reserve(total);
-  song.robot_commands(notes, false);
+  plan.reserve(total);
+  plan.robot_commands(notes, false);
   Notes().swap(notes);  // the bot's notes are planned: free them for the light cues
-  song.led_commands(false);
-  song.sort(bot_commands);
-  if (song.length_us() > kMaxPlanUs) {  // the player refuses a line later than that
+  plan.led_commands(false);
+  plan.sort(bot_commands);
+  if (plan.length_us() > kMaxPlanUs) {  // the player refuses a line later than that
     why = "the plan lasts over an hour: a stored plan holds at most one";
     return false;
   }
-  song.write(sink, carriage_ch, led_ch, instrument);
+  plan.write(sink, carriage_ch, led_ch, instrument);
   return true;
 }
 

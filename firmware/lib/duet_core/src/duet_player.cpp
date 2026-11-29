@@ -69,7 +69,7 @@ void Player::greet() {
 
 void Player::on_oversize(int64_t now_us) {
   if (receiving_) {
-    plan_line_lost();  // the song would have a hole in it
+    plan_line_lost();  // the plan would have a hole in it
     if (--upload_left_ == 0) end_upload(Refusal::None);
     return;
   }

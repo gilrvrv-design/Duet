@@ -99,7 +99,7 @@ label.file {
 label.file input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 label.file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* Songs and the library */
+/* The setlist and the repertoire */
 .songs li {
   display: flex; align-items: center; justify-content: space-between;
   padding: 0.55rem 0; border-top: 1px solid var(--line);

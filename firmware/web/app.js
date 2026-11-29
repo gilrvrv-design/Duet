@@ -7,7 +7,7 @@ const SERVER_CHECK_MS = 30000;  // how often the servers are checked again
 const DEVICE_TIMEOUT_MS = 5000;  // the rig answers on its own network, quickly
 const UPLOAD_TIMEOUT_MS = 60000;  // a long song or MIDI file over slow Wi-Fi
 const SERVER_TIMEOUT_MS = 8000;  // a server that takes longer counts as not answering
-const LIBRARY_SIZE = 20;  // duets shown from a server's library
+const REPERTOIRE_SIZE = 20;  // duets shown from a server's repertoire
 
 // What each feature and channel means to a person; a board reports which it has.
 const FEATURES = {
@@ -42,7 +42,7 @@ const state = {
   slots: 0,  // how many slots the rig has
   settings: null,  // the rig's settings
   serverChecks: [],  // [{url, state: "up" | "down" | "failing", detail}]
-  libraryUrl: null,  // the server whose library is shown
+  repertoireUrl: null,  // the server whose repertoire is shown
   practice: null,  // {url, duet, view}: the practice chosen, as its server last said
 };
 
@@ -355,8 +355,8 @@ async function saveSettings(event) {
   }
 }
 
-// Servers and the library ----------------------------------------------------------
-// Servers add the library and practice when they can be reached; without one the rig
+// Servers and the repertoire---------------------------------------------------------
+// Servers add the repertoire and practice when they can be reached; without one the rig
 // still plays what is stored on it (docs/device-api.md).
 
 async function checkServer(url) {
@@ -391,26 +391,26 @@ async function checkServers() {
     }),
   );
   const up = state.serverChecks.find((s) => s.state === "up");
-  if (up?.url !== state.libraryUrl) await showLibrary(up?.url ?? null);
+  if (up?.url !== state.repertoireUrl) await showRepertoire(up?.url ?? null);
 }
 
-async function showLibrary(url) {
-  state.libraryUrl = url;
+async function showRepertoire(url) {
+  state.repertoireUrl = url;
   $("duets").replaceChildren();
   if (url === null) {
-    $("library-note").textContent = state.settings.servers.length
+    $("repertoire-note").textContent = state.settings.servers.length
       ? "No server can be reached. The rig still plays the plans in its setlist."
       : "Add a server in Settings for its repertoire. Without one, the rig plays the plans in its setlist.";
     return;
   }
   let duets;
   try {
-    duets = await server(url, `/v1/songs?limit=${LIBRARY_SIZE}`);
+    duets = await server(url, `/v1/songs?limit=${REPERTOIRE_SIZE}`);
   } catch (failure) {
-    $("library-note").textContent = `The repertoire on ${url} did not answer (${failure.message}).`;
+    $("repertoire-note").textContent = `The repertoire on ${url} did not answer (${failure.message}).`;
     return;
   }
-  $("library-note").textContent = duets.length ? `From ${url}` : `The repertoire on ${url} is empty.`;
+  $("repertoire-note").textContent = duets.length ? `From ${url}` : `The repertoire on ${url} is empty.`;
   $("duets").replaceChildren(...duets.map((duet) => duetRow(url, duet)));
 }
 

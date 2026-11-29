@@ -11,7 +11,7 @@
 // --midi <file>: the duet the core makes of a MIDI file, as one JSON object (or
 // {"error": reason}, exit status 1), for tests/conformance/test_midi_reader.py.
 //
-// --song <file> [instrument]: the plan Orchestrator Lite makes of a MIDI file for the rig (its
+// --plan <file> [instrument]: the plan Orchestrator Lite makes of a MIDI file for the rig (its
 // carriage instrument, rig.h's PROFILE_ID unless named, and its KEYBOARD_ID), one command per
 // line (or {"error": reason}, exit status 1), for tests/conformance/test_orchestrator_lite.py.
 #include <algorithm>
@@ -103,7 +103,7 @@ static int print_plan(const char* path, const char* instrument) {
 
 int main(int argc, char** argv) {
   if (argc > 2 && std::string(argv[1]) == "--midi") return print_midi(argv[2]);
-  if (argc > 2 && std::string(argv[1]) == "--song")
+  if (argc > 2 && std::string(argv[1]) == "--plan")
     return print_plan(argv[2], argc > 3 ? argv[3] : PROFILE_ID);
   if (argc > 1 && std::string(argv[1]) == "--channels") {  // the rig's channels and limits
     char buf[kMaxMessage + 1];

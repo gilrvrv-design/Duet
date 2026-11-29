@@ -33,7 +33,7 @@ def device(cli, data: bytes, tmp_path, instrument: str) -> list[dict] | dict:
     path = tmp_path / "upload.mid"
     path.write_bytes(data)
     out = subprocess.run(
-        [str(cli), "--song", str(path), instrument], capture_output=True, text=True
+        [str(cli), "--plan", str(path), instrument], capture_output=True, text=True
     )
     lines = [json.loads(line) for line in out.stdout.splitlines()]
     if out.returncode:
@@ -102,7 +102,7 @@ def random_duet(seed: int) -> bytes:
     )
 
 
-PLANNER_CASES = {
+LITE_CASES = {
     # At 30 bpm, 1875 beats is over an hour: the player could not store the last line.
     "over-an-hour": midi(
         [tempo(30)], track("robot", (0, 480, 72, 80), (900_000, 900_480, 74, 80)), ACCOMPANIMENT
@@ -182,7 +182,7 @@ PLANNER_CASES = {
     ),
     **{f"random-duet-{seed}": random_duet(seed) for seed in range(60)},
 }
-ALL = {**CASES, **PLANNER_CASES}
+ALL = {**CASES, **LITE_CASES}
 
 
 @pytest.mark.parametrize("data", ALL.values(), ids=ALL.keys())

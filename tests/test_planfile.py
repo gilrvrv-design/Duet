@@ -18,7 +18,7 @@ def test_a_title_fits_the_device():
     assert long.startswith("Über Über")
 
 
-def test_a_song_file_is_its_title_then_its_commands():
+def test_a_plan_file_is_its_title_then_its_commands():
     song = plan_file(load_song(RAIN), robot_profile(), keyboard_profile(), RIG_CHANNELS)
     lines = song.text().splitlines()
     assert json.loads(lines[0]) == {"title": "Rain on the Bottles"}

@@ -28,7 +28,7 @@ def test_info_is_what_the_hub_hears(device):
     assert (info["state"], info["slot"], info["estopped"]) == ("idle", -1, False)
 
 
-def test_the_app_plays_a_stored_song_and_stops_it(device):
+def test_the_app_plays_a_stored_plan_and_stops_it(device):
     assert device.api("GET", "/api/setlist") == (200, {"slots": 8, "plans": []})
     device.store_example(4)
     assert device.api("GET", "/api/setlist")[1]["plans"] == [
@@ -79,7 +79,7 @@ def test_wifi_setup(device):
     assert status == 400 and "8-63 characters" in answer["error"]
 
 
-def test_a_song_file_is_stored_through_the_api_and_plays(device):
+def test_a_plan_file_is_stored_through_the_api_and_plays(device):
     score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
     song = plan_file(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
     assert device.api("PUT", "/api/setlist/7", song.text()) == (200, {"ok": True})
