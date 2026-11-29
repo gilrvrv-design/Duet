@@ -104,3 +104,25 @@ def test_bot_notes_keep_their_bars():
     score = make_song(robot=[(bar, 1, 1, "C5") for bar in range(1, 33)], tempo=90)
     bars = [n.bar for n in build_plan(score).planned if n.performer == "bot"]
     assert bars == list(range(1, 33))
+
+
+def test_in_wait_mode_the_pianist_sees_each_note_s_light_before_playing_it():
+    from duet.listener.listening import SimulatedPianist
+    from duet.orchestrator.timelines import PLAY_NOW, PRE_CUE, led_count, led_span
+
+    song = load_song(EXAMPLE)
+    clock = VirtualClock()
+    rig = SimulatedRig(BOTTLES, clock=clock)
+    keys = SimulatedPianist(reaction_s=0.4)
+    perf = perform(song, one_rig(song, [rig]), clock, instruments=in_use(BOTTLES, PIANO),
+                   keys=keys, mode="wait")  # fmt: skip
+    rig.run()
+    leds = led_count(PIANO)
+    for note in perf.played:
+        first_led, count = led_span(note.pitch, PIANO)
+        lit = rig.strip_at(note.t_us - 1, leds)[first_led : first_led + count]
+        assert lit == [PLAY_NOW] * count, f"no light for {note.pitch} as it was played"
+    first_led, count = led_span(perf.played[0].pitch, PIANO)  # on the first beat
+    quarter_beat_us = round(60 / song.meta.tempo_bpm / 4 * 1e6)
+    before = rig.strip_at(perf.start_us - quarter_beat_us, leds)[first_led : first_led + count]
+    assert before == [PRE_CUE] * count, "the first note's early light went out"

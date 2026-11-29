@@ -57,4 +57,7 @@ def test_led_plan_cues():
     assert (now[1].on_s, now[1].off_s) == (1.0, 2.0)
     pre = [c for c in cues if c.kind == "pre"]
     assert pre[1].on_s == 0.5 and pre[1].off_s == 1.0
+    # the count-in's last flash is on from -0.5 s to -0.25 s: the first early light
+    # waits for it, or that flash's "off" would put it out
+    assert (pre[0].on_s, pre[0].off_s) == (-0.25, 0.0)
     assert cues[0].on_s == -2.0

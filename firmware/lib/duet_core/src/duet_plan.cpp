@@ -519,8 +519,10 @@ class PlanBuilder {
 
   int count_in_beats() const { return score_.beats_per_bar * kCountInBars; }
 
+  // led_plan: a note's early light waits for the count-in's last flash to end.
   double pre_on_s(double start) const {
-    return std::max(start - kLeadBeats * m_.spb, -count_in_beats() * m_.spb);
+    const double counted_in = count_in_beats() > 0 ? -m_.spb / 2 : 0.0;
+    return std::max(start - kLeadBeats * m_.spb, counted_in);
   }
 
   double cue_on_s(const Command& on) const {

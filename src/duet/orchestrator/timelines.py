@@ -124,7 +124,10 @@ def led_plan(
     *,
     part: str,
 ) -> list[LedCue]:
-    """The light cues guiding a human through ``part`` on a keyboard, after a count-in."""
+    """The light cues guiding a human through ``part`` on a keyboard, after a count-in.
+
+    The count-in flashes the whole strip, so a note's early light waits for the last
+    flash to end: lit sooner, that flash's "off" would put it out."""
     spb = seconds_per_beat(score.meta.tempo_bpm)
     cues = []
     total = led_count(keyboard)
@@ -132,9 +135,10 @@ def led_plan(
     for i in range(beats):
         on = (i - beats) * spb
         cues.append(LedCue(on, on + spb / 2, 0, total, COUNT_IN, "count_in"))
+    counted_in_s = -spb / 2 if beats else 0.0  # the last flash's end
     for t in timed_events(score, part):
         first, count = led_span(t.event.pitch, keyboard)
-        pre_on = max(t.start_s - lead_beats * spb, -beats * spb)
+        pre_on = max(t.start_s - lead_beats * spb, counted_in_s)
         if pre_on < t.start_s:
             cues.append(LedCue(pre_on, t.start_s, first, count, PRE_CUE, "pre"))
         cues.append(LedCue(t.start_s, t.end_s, first, count, PLAY_NOW, "now"))

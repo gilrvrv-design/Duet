@@ -234,6 +234,14 @@ class SimulatedRig:
             steps[on] = at[0]
         return steps
 
+    def strip_at(self, t_us: int, leds: int) -> list[tuple[int, int, int]]:
+        """What the strip of ``leds`` LEDs showed at ``t_us``: every frame due by then,
+        in the order they were shown."""
+        strip = [(0, 0, 0)] * leds
+        for f in (f for f in self.led_frames if f.t_us <= t_us):
+            strip[f.first : f.first + f.count] = [f.rgb] * min(f.count, leds - f.first)
+        return strip
+
     def wait_ready(self, timeout_s: float) -> None:
         """Wait, on the rig's clock, until the last homing has ended; raise as the gateway
         does if it failed or takes longer than ``timeout_s``."""

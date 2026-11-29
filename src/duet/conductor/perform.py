@@ -22,7 +22,15 @@ from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, performers
 from duet.orchestrator.plan import Plan, PlannedNote, build_plan
 from duet.orchestrator.timelines import HOME_STEPS
-from duet.protocol import CHANNEL_KIND, Home, Message, MoveAt, StrikeAt, message_time_us
+from duet.protocol import (
+    CHANNEL_KIND,
+    Home,
+    LedFrameAt,
+    Message,
+    MoveAt,
+    StrikeAt,
+    message_time_us,
+)
 from duet.record import MODES, Expected, Mode, Record
 
 EARLY_PRESS_US = 300_000  # a key pressed this soon before its cue still counts
@@ -205,7 +213,7 @@ def perform(
         sender.send(msg)
 
     stream(
-        plan.messages,
+        gates.in_order(plan.messages) if gates else plan.messages,
         clock,
         LOOKAHEAD_US,
         send,
@@ -262,7 +270,8 @@ def _schedule(
 class _WaitGates:
     """Wait mode (FR-P2): nothing at or after the next human note is sent until that
     note is played, because its time is not known until then; everything after shifts
-    by how long the pianist took."""
+    by how long the pianist took. The lights due with the note are the exception: they
+    show the pianist what to play, so they are on while the performance waits."""
 
     def __init__(self, perf: Performance, clock: Clock, keys: KeyInput) -> None:
         self.perf, self.clock, self.keys = perf, clock, keys
@@ -270,8 +279,14 @@ class _WaitGates:
         self.delay = 0  # how long the pianist has been waited for so far
         self.shifts: list[tuple[int, int]] = []  # (original gate time, delay from then on)
 
+    @staticmethod
+    def in_order(messages: list[Message]) -> list[Message]:
+        """Lights first among messages due at the same time, so that a note's own cue
+        is not held behind a bot's note due with it."""
+        return sorted(messages, key=lambda m: (message_time_us(m), not isinstance(m, LedFrameAt)))
+
     def wait_before(self, msg: Message) -> None:
-        while self.pending and message_time_us(msg) >= self.pending[0][0]:
+        while self.pending and self._held(msg):
             gate_t, pitches = self.pending.pop(0)
             cue = gate_t + self.delay
             self.clock.sleep_until(cue)
@@ -280,6 +295,10 @@ class _WaitGates:
             self.delay += max(0, pressed - cue)
             self.shifts.append((gate_t, self.delay))
             _enter(self.perf, State.PLAYING)
+
+    def _held(self, msg: Message) -> bool:
+        gate_t, t = self.pending[0][0], message_time_us(msg)
+        return t > gate_t or (t == gate_t and not isinstance(msg, LedFrameAt))
 
     def time_of(self, msg: Message) -> int:
         return message_time_us(msg) + self.delay
