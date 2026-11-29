@@ -17,9 +17,12 @@ build and every program are stopped when they run too long (``firmware.contained
 
 from __future__ import annotations
 
+import io
 import os
 import re
 import shutil
+import subprocess
+import tarfile
 import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -100,8 +103,10 @@ class Step:
 @dataclass
 class LabReport:
     steps: list[Step] = field(default_factory=list)
-    checks: list[dict] = field(default_factory=list)  # firmware.differences
-    views: list[dict] = field(default_factory=list)  # for view.page: the core's, the model's
+    checks: list[dict] = field(default_factory=list)  # firmware.differences, from the model
+    views: list[dict] = field(default_factory=list)  # for view.page: the core's runs
+    against: str | None = None  # the git ref the change is compared with
+    changes: list[dict] = field(default_factory=list)  # firmware.differences, from it
 
     @property
     def ok(self) -> bool:
@@ -110,16 +115,27 @@ class LabReport:
 
     def summary(self) -> dict:
         """Everything but the views, as JSON."""
-        return {"ok": self.ok, "steps": [asdict(s) for s in self.steps], "checks": self.checks}
+        return {
+            "ok": self.ok,
+            "steps": [asdict(s) for s in self.steps],
+            "checks": self.checks,
+            "against": self.against,
+            "changes": self.changes,
+        }
 
     def text(self) -> str:
         lines = [f"{'ok' if s.ok else 'FAILED'}  {s.name} ({s.seconds:.1f} s)" for s in self.steps]
         for s in self.steps:
             if not s.ok:
                 lines += ["", f"--- {s.name} ---", s.output.rstrip()]
+        lines += ["", "Against the Hub's model:"]
         lines += [
-            f"{'ok' if c['ok'] else 'DIFFERENT'}  {c['what']}: {c['detail']}" for c in self.checks
+            f"  {'ok' if c['ok'] else 'DIFFERENT'}  {c['what']}: {c['detail']}" for c in self.checks
         ]
+        if self.against:
+            changed = [c for c in self.changes if not c["ok"]]
+            lines += ["", f"What changed since {self.against}: {len(changed) or 'nothing'}"]
+            lines += [f"  CHANGED  {c['what']}: {c['detail']}" for c in changed]
         return "\n".join(lines)
 
 
@@ -143,14 +159,17 @@ def try_firmware(
     trials: Sequence[Trial] = (Trial(),),
     progress: Progress = lambda stage, fraction: None,
     core_name: str = "your firmware core",
+    against: str | None = None,
 ) -> LabReport:
-    """The core with ``files`` (name -> contents; none: the core as it is) in place of
-    its own: built once, tested, fuzzed, and playing each of the ``trials`` against the
-    Hub's simulated rig (say, with the Hub and without it); its views call the core
-    ``core_name``."""
+    """The core with ``files`` (name -> contents; none: the core as it is in this
+    checkout, edits included) in place of its own: built once, tested, fuzzed, and
+    playing each of the ``trials`` against the Hub's simulated rig (say, with the Hub and
+    without it); its views call the core ``core_name``. With ``against`` (a git ref, such
+    as ``HEAD``), the firmware at that commit plays the same performances too, and what
+    changed is reported."""
     firmware = firmware_dir()
     check_files(files, firmware)
-    report = LabReport()
+    report = LabReport(against=against)
     with tempfile.TemporaryDirectory(prefix="duet-firmware-") as scratch:
         tree = _tree(firmware, files, Path(scratch))
         build = tree / "build"
@@ -173,10 +192,16 @@ def try_firmware(
             report.steps.append(step)
             if not step.ok and name == "build":
                 return report  # nothing to run
+        before = None
+        if against:
+            progress(f"build at {against}", None)
+            before = _build_at(against, firmware, Path(scratch) / "before", report)
+            if before is None:
+                return report
         progress("performance", len(stages) / (len(stages) + 1))
         for trial in trials:
             named = len(trials) > 1  # say which, when there are several
-            _performance(report, build / "duet_core_cli", trial, named, core_name)
+            _performance(report, build / "duet_core_cli", trial, named, core_name, before)
     for view in report.views:  # the page shows how the build and tests went, too
         view["steps"] = [asdict(s) for s in report.steps]
     return report
@@ -196,6 +221,29 @@ def _tree(firmware: Path, files: Mapping[str, bytes], scratch: Path) -> Path:
     return tree
 
 
+def _build_at(ref: str, firmware: Path, scratch: Path, report: LabReport) -> Path | None:
+    """The core's command line tool as it was at git ``ref``: its path, or None (and a
+    failed step) if that cannot be built."""
+    start = time.monotonic()
+    scratch.mkdir(parents=True)
+    repo = firmware.parent
+    archive = subprocess.run(
+        ["git", "-C", str(repo), "archive", ref, "firmware"], capture_output=True, check=False
+    )
+    if archive.returncode != 0:
+        output = archive.stderr.decode(errors="replace")
+        report.steps.append(Step(f"build at {ref}", False, output, time.monotonic() - start))
+        return None
+    with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+        tar.extractall(scratch, filter="data")
+    step = _step(
+        f"build at {ref}", ["make", "-s", "build/duet_core_cli"], BUILD_TIMEOUT_S,
+        scratch / "firmware",
+    )  # fmt: skip
+    report.steps.append(step)
+    return scratch / "firmware/build/duet_core_cli" if step.ok else None
+
+
 def _regressions(tree: Path) -> list[str]:
     return sorted(str(p) for p in (tree / "test/native/fuzz-regressions").iterdir())
 
@@ -211,7 +259,9 @@ def _step(name: str, command: list[str], timeout_s: float, cwd: Path) -> Step:
     return Step(name, ok, output[-TAIL_CHARS:], time.monotonic() - start)
 
 
-def _performance(report: LabReport, cli: Path, trial: Trial, named: bool, core_name: str) -> None:
+def _performance(
+    report: LabReport, cli: Path, trial: Trial, named: bool, core_name: str, before: Path | None
+) -> None:
     start = time.monotonic()
     step = f"performance, {SOURCE_LABELS[trial.source]}" if named else "performance"
     keys = SimulatedPianist(reaction_s=0.3) if trial.mode == "wait" else None
@@ -226,6 +276,7 @@ def _performance(report: LabReport, cli: Path, trial: Trial, named: bool, core_n
     )
     try:
         core = replay(played.rig, trial.carriage, cli, played.inputs, played.midi)
+        then = before and replay(played.rig, trial.carriage, before, played.inputs, played.midi)
     except FirmwareFailed as exc:
         report.steps.append(Step(step, False, str(exc)[-TAIL_CHARS:], time.monotonic() - start))
         return
@@ -239,10 +290,16 @@ def _performance(report: LabReport, cli: Path, trial: Trial, named: bool, core_n
         trial.mode,
         core_name,
         trial.source,
+        (report.against, then) if then else None,
     )
-    if named:
-        checks = [{**c, "what": f"{SOURCE_LABELS[trial.source]}: {c['what']}"} for c in checks]
-    report.checks += checks
+
+    def named_after(items: list[dict]) -> list[dict]:
+        label = SOURCE_LABELS[trial.source]
+        return [{**c, "what": f"{label}: {c['what']}"} for c in items] if named else items
+
+    report.checks += named_after(checks)
+    if then:
+        report.changes += named_after(views[0]["changes"]["items"])
     report.views += views
 
 

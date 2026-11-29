@@ -13,8 +13,7 @@ from helpers import EXAMPLE
 @pytest.fixture(scope="module")
 def view(tmp_path_factory):
     path = tmp_path_factory.mktemp("view") / "view.html"
-    args = ["--leds-per-m", "144,30", "play", str(EXAMPLE), "--sim", "--wait"]
-    main([*args, "--carriage", "8000", "--view", str(path)])
+    main(["play", str(EXAMPLE), "--sim", "--wait", "--carriage", "8000", "--view", str(path)])
     return path
 
 
@@ -24,7 +23,8 @@ def views(path):
 
 def test_the_view_holds_what_the_rig_did(view):
     data = views(view)[0]
-    assert data["title"] and data["audio"].startswith("data:audio/wav;base64,")
+    assert data["title"] and "audio" not in data  # a developer's view: no sound to carry
+    assert data["reference"] is None and data["changes"] is None  # the model alone
     assert data["wire"][0] == {"t": 0, "text": '{"type":"home","seq":0}'}
     assert [p["label"] for p in data["phases"]] == ["Homing", "Counting in", "Playing", "Done"]
     homing = data["homings"][0]
@@ -38,32 +38,16 @@ def test_the_view_holds_what_the_rig_did(view):
     assert not data["faults"]
 
 
-def test_the_view_compares_led_strips(view):
-    dense, sparse = views(view)
-    assert (dense["piano"]["leds_per_m"], sparse["piano"]["leds_per_m"]) == (144, 30)
-    assert (dense["piano"]["leds"], sparse["piano"]["leds"]) == (176, 37)
-    assert dense["piano"]["lit_alike"] == 0 < sparse["piano"]["lit_alike"]
-    assert sparse["audio"] is None  # the same sound, kept once
-    assert dense["strikes"] == sparse["strikes"]  # the strip changes nothing else
-    assert dense["led_frames"] != sparse["led_frames"]
-
-
 def test_the_view_can_show_the_firmware_core_playing(tmp_path, firmware_cli, capsys):
     path = tmp_path / "view.html"
     args = ["play", str(EXAMPLE), "--sim", "--wait", "--carriage", "8000"]
     assert main([*args, "--firmware", str(firmware_cli), "--view", str(path)]) == 0
-    core, model = views(path)
+    (core,) = views(path)  # the firmware's run, with the model as its reference
     assert core["rig_name"] == "the ESP32 firmware core"
-    assert model["rig_name"] == "the Hub's rig model"
-    assert core["checks"] == model["checks"] and all(c["ok"] for c in core["checks"])
-    assert [s["midi"] for s in core["strikes"]] == [s["midi"] for s in model["strikes"]]
+    assert core["reference"]["name"] == "the Hub's model"
+    assert len(core["reference"]["steps"]) == len(core["carriage"]["steps"])
+    assert all(c["ok"] for c in core["checks"])
     assert "ok  LED frames" in capsys.readouterr().out
-
-
-def test_several_strips_are_only_compared_in_a_view(capsys):
-    with pytest.raises(SystemExit):
-        main(["--leds-per-m", "144,30", "check", str(EXAMPLE)])
-    assert "play --sim --view" in capsys.readouterr().err
 
 
 @pytest.mark.skipif(not os.environ.get("DUET_CHROMIUM"), reason="set DUET_CHROMIUM")
@@ -90,16 +74,10 @@ def test_the_page_animates_the_rig_and_the_strip(view):
         assert len(lit) == count_in["count"]  # the whole strip flashes the count-in
         assert page.locator("#phase").inner_text() == "Counting in"
         page.evaluate("() => duetView.seek(0)")
-        page.click("#play")  # a tap: the sound starts from the page's own data
-        page.wait_for_function("() => duetView.sounding()", timeout=10_000)
+        page.click("#play")
         page.wait_for_timeout(600)
-        assert page.evaluate("() => duetView.state().t") > 300_000  # the sound's clock leads
-        page.click("#sound")
-        assert not page.evaluate("() => duetView.sounding()")
+        assert page.evaluate("() => duetView.state().t") > 300_000  # it plays
         page.click("#play")  # pause
-        page.evaluate("(t) => duetView.seek(t)", count_in["t"])
-        sparse = page.evaluate("() => duetView.show(1)")
-        assert sparse["t"] == count_in["t"] and len(sparse["lit"]) == 37  # the same moment
         browser.close()
     assert not errors
 

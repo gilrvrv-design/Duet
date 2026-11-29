@@ -226,7 +226,8 @@ without a board. The lab builds them in a scratch copy of the firmware, as `make
 firmware test` does (warnings are errors, AddressSanitizer and UndefinedBehaviorSanitizer).
 Then it runs the core's unit tests and its fuzzer, and plays a song on your core. Every
 message the Hub sends is replayed on it at the moment it arrived, compared with the Hub's
-model of the rig, and shown in the animated view.
+model of the rig, and shown in the animated view. It is the way to test a change to the
+rig's code without the rig.
 
 From the command line (every argument has a default: with none, the core as it is plays
 Rain on the Bottles):
@@ -241,6 +242,11 @@ The ready-made examples, each one edit to the current core, and what catches it:
 and the carriage), `strikes-held-longer` (the comparison of solenoid pulses),
 `no-duty-limit` (the unit tests), `queue-overflow` (AddressSanitizer, in the unit tests)
 and `last-led-refused` (a unit test, and the comparison).
+
+`--against` (default `HEAD`) also builds the firmware as it is at that git commit, plays
+the same songs on it, and lists what your change changed: "What changed since HEAD:
+CHANGED homing ...". The view draws your core's carriage, with the one before the change
+as a faint dashed outline. `--against none` compares with the Hub's model alone.
 
 With or without a server (`--source`, for `duet play --sim` too):
 
@@ -299,7 +305,7 @@ Everything can be run and tested without the rig. The
 
 | Tool | What it is | Run it |
 |---|---|---|
-| Simulated rig | Python physics model of the carriage, striker and home sensor, with the firmware's safety rules and fault codes. Homing takes its real time from where the carriage stands, and a broken sensor (`home_sensor=False`) ends in `HOMING_TIMEOUT`. Its clock is offset on purpose. It can also be heard: the bottles at their measured pitch, the solenoid's click, the stepper's whine, and the piano. And watched: an animated page shows the carriage, solenoid and home sensor, the bottles ringing, the piano's LED strip, a scrubbable timeline and every message the Hub sent, all from what the rig recorded. It can hold the same performance under LED strips of several densities, switched in the page, and counts the keys a sparse strip lights the same as a neighbour. With `--firmware` the same messages, at the moments they arrived, are replayed on the ESP32 firmware's C++ core on simulated hardware, shown beside the model, and every difference listed | `duet device-sim`; `duet play song.json --sim --audio duet.wav`; `duet play song.json --sim --wait --carriage 12000 --view duet.html`; compare LED strips with `duet --leds-per-m 144,60,30 play ... --view duet.html`; replay it on the firmware's own core with `--firmware firmware/build/duet_core_cli` (after `make -C firmware build/duet_core_cli`) |
+| Simulated rig | Python physics model of the carriage, striker and home sensor, with the firmware's safety rules and fault codes. Homing takes its real time from where the carriage stands, and a broken sensor (`home_sensor=False`) ends in `HOMING_TIMEOUT`. Its clock is offset on purpose. It can also be heard (`--audio`): the bottles at their measured pitch, the solenoid's click, the stepper's whine, and the piano. And watched: an animated page shows the carriage, solenoid and home sensor, the bottles ringing, the piano's LED strip, a scrubbable timeline and every message the Hub sent, all from what the rig recorded. With `--firmware` the same messages, at the moments they arrived, are replayed on the ESP32 firmware's C++ core on simulated hardware; the page draws the firmware's run, with the model's carriage as a faint outline, and every difference is listed | `duet device-sim`; `duet play song.json --sim --audio duet.wav`; `duet play song.json --sim --wait --carriage 12000 --view duet.html`; replay it on the firmware's own core with `--firmware firmware/build/duet_core_cli` (after `make -C firmware build/duet_core_cli`) |
 | Native device | The C++ firmware core as a Linux program: the rig's page, device API and serial link over TCP; built with and without Orchestrator Lite | `make -C firmware device` |
 | QEMU | The real ESP32 image on Espressif's emulator, driven by the Hub ([firmware/QEMU.md](firmware/QEMU.md)) | `make qemu-test` |
 | Wokwi | The real firmware on a virtual board with the stepper, solenoid, sensor and LEDs wired ([firmware/WOKWI.md](firmware/WOKWI.md)) | Wokwi for VS Code |

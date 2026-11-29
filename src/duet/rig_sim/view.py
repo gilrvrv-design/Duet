@@ -5,13 +5,15 @@ with its LED strip, moving as the real code drove them.
 Nothing here decides what happens. The planner and conductor played the song on the
 simulated rig, which kept to the firmware's rules; the page only draws what the rig
 recorded (its homings, moves, strikes, LED frames and the messages it received), where
-the carriage was at each moment (the same motion the stepper's sound is made from), and
-what the pianist was asked to play and played. The sound is the rig's own (``audio``).
+the carriage was at each moment, and what the pianist was asked to play and played.
+
+It is a developer's tool for changing the firmware without the hardware: the firmware
+core's run is drawn with a reference beside it as a faint carriage (the Hub's model, or
+the same firmware before the change), and every place where they differ is listed.
 """
 
 from __future__ import annotations
 
-import base64
 import json
 from importlib import resources
 from pathlib import Path
@@ -20,15 +22,14 @@ from duet.conductor.perform import Performance
 from duet.instruments.profile import KeyboardProfile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
-from duet.orchestrator.timelines import led_count, led_span
+from duet.orchestrator.timelines import led_count
 from duet.record import PlayedNote
-from duet.rig_sim.audio import render, wav_bytes
 from duet.rig_sim.firmware import FirmwareRun, differences
 from duet.rig_sim.play import SOURCE_LABELS, SOURCES, Source, piano_part
 from duet.rig_sim.rig import RigRecords, SimulatedRig
 
 FRAME_US = 10_000  # how often the carriage's position is given: 100 a second
-VIEW_RATE = 22_050  # the page's sound: half the WAV file's rate keeps the page small
+TAIL_US = 1_000_000  # shown after the last event
 PLACEHOLDER = "/*DUET_VIEW_DATA*/null"
 EDITOR_PLACEHOLDER = "/*DUET_EDITOR*/false"
 
@@ -43,27 +44,35 @@ def view_data(
     rig_name: str = "the Hub's rig model",
     checks: list[dict] | None = None,
     source: Source = "hub",
+    reference: tuple[str, RigRecords] | None = None,
+    changes: tuple[str, list[dict]] | None = None,
 ) -> dict:
     """Everything the page draws, from what a rig did in a performance: the simulated
-    rig (after ``rig.run()``), or the firmware core replaying it (``rig_name`` says
-    which; ``checks``: where the two agree, from ``firmware.differences``). Times are µs
-    from the first message or homing (the play button, without the Hub; on a virtual
-    clock, the clock's own times). ``piano`` is what
-    sounds on the piano besides the bots' MIDI out: the pianist as heard, or the part as
-    planned."""
+    rig (after ``rig.run()``), or a firmware core replaying it (``rig_name`` says which;
+    ``checks``: where it and the Hub's model agree, from ``firmware.differences``).
+    ``reference``: (its name, another run of the same performance), drawn as a faint
+    carriage; ``changes``: (what it is compared with, the differences). Times are µs from
+    the first message or homing (the play button, without the Hub; on a virtual clock,
+    the clock's own times). ``piano``: what the pianist plays, as heard or as planned."""
     profile = rig.profile
     t0 = min([t for t, _ in rig.wire[:1]] + [h.start_us for h in rig.homings])
-    samples = render(rig, piano, VIEW_RATE, start_us=t0)
-    end = t0 + round(len(samples) / VIEW_RATE * 1e6)
+    last = max(
+        [s.t_us for s in rig.sounds]
+        + [n.t_us for n in piano]
+        + [f.t_us for f in rig.led_frames]
+        + [h.end_us for h in rig.homings],
+        default=t0,
+    )
+    end = last + round(profile.sound.decay_ms * 1000) + TAIL_US
 
     def us(t: int) -> int:
         return t - t0
 
     span = range(t0, end + FRAME_US, FRAME_US)
-    last = max(
-        [s.t_us for s in rig.sounds] + [n.t_us for n in piano] + [f.t_us for f in rig.led_frames],
-        default=t0,
-    )
+
+    def carriage(run: RigRecords) -> dict:
+        return {"every_us": FRAME_US, "steps": run.carriage_at(span).round().tolist()}
+
     return {
         "title": song.meta.title,
         "rig_name": rig_name,
@@ -85,7 +94,9 @@ def view_data(
                 for b in profile.notes
             ],
         },
-        "carriage": {"every_us": FRAME_US, "steps": rig.carriage_at(span).round().tolist()},
+        "carriage": carriage(rig),
+        "reference": {"name": reference[0], **carriage(reference[1])} if reference else None,
+        "changes": {"against": changes[0], "items": changes[1]} if changes else None,
         "homings": [
             {
                 "start": us(h.start_us),
@@ -109,7 +120,6 @@ def view_data(
             "low": keyboard.low,
             "high": keyboard.high,
             "leds": led_count(keyboard),
-            "lit_alike": _keys_lit_alike(keyboard),
             "leds_per_m": keyboard.led.leds_per_m,
             "white_key_mm": keyboard.led.white_key_mm,
             "first_led_mm": keyboard.led.first_led_mm,
@@ -121,7 +131,6 @@ def view_data(
         "notes": _notes(perf, rig, us),
         "wire": [{"t": us(t), "text": msg.to_json()} for t, msg in rig.wire],
         "faults": [{"t": us(f.t_us), "code": f.code, "detail": f.detail} for f in rig.faults],
-        "audio": _wav_data_uri(samples),
     }
 
 
@@ -134,25 +143,21 @@ def compared_views(
     mode: str,
     core_name: str,
     source: Source = "hub",
+    before: tuple[str, FirmwareRun] | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """A performance on the simulated rig and replayed on a firmware core: where the two
-    differ (``firmware.differences``), and the views of both, the core's first."""
+    differ (``firmware.differences``), and the core's view, with the Hub's model as its
+    faint reference; with ``before`` (a name such as ``HEAD``, and the same performance
+    on the firmware before the change), that run is the reference instead, and what
+    changed is listed too."""
     checks = differences(rig, core)
+    changes = (before[0], differences(before[1], core, f"at {before[0]}")) if before else None
+    reference = (f"the firmware at {before[0]}", before[1]) if before else ("the Hub's model", rig)
     piano = piano_part(perf)[0]
-    views = [
-        view_data(core, perf, song, keyboard, mode, piano, core_name, checks, source),
-        view_data(rig, perf, song, keyboard, mode, piano, checks=checks, source=source),
-    ]
-    return checks, views
-
-
-def _keys_lit_alike(keyboard: KeyboardProfile) -> int:
-    """How many keys light the same LEDs as a neighbouring key, so that a pianist
-    cannot tell which of the two is meant: none, unless the strip is sparse."""
-    spans = [led_span(m, keyboard) for m in range(keyboard.low, keyboard.high + 1)]
-    return sum(
-        1 for i, span in enumerate(spans) if span in spans[max(0, i - 1) : i] + spans[i + 1 : i + 2]
+    view = view_data(
+        core, perf, song, keyboard, mode, piano, core_name, checks, source, reference, changes
     )
+    return checks, [view]
 
 
 def _phases(rig: RigRecords, perf: Performance, us, done: int) -> list[dict]:
@@ -178,24 +183,12 @@ def _notes(perf: Performance, rig: RigRecords, us) -> dict:
     }
 
 
-def _wav_data_uri(samples) -> str:
-    return "data:audio/wav;base64," + base64.b64encode(wav_bytes(samples, VIEW_RATE)).decode()
-
-
 def page(views: list[dict], editor: bool = False) -> str:
     """The view's page (the body; a standalone file adds its head), showing ``views``
-    (each from ``view_data``: say, one per LED strip), the first at first. A sound an
-    earlier view already has is kept once: ``audio_of`` names that view. ``editor``: the
-    page also edits the firmware (``firmware.json`` beside it, edits kept in its
-    database, run by Claude in the firmware lab; an artifact with ``db``, ``user`` and
-    ``comments``)."""
-    sounds = [v["audio"] for v in views]
-    views = [
-        {**v, "audio": None, "audio_of": sounds.index(v["audio"])}
-        if sounds.index(v["audio"]) < i
-        else v
-        for i, v in enumerate(views)
-    ]
+    (each from ``view_data``: say, one per way of playing), the first at first.
+    ``editor``: the page also edits the firmware (``firmware.json`` beside it, edits kept
+    in its database, run by Claude in the firmware lab; an artifact with ``db``, ``user``
+    and ``comments``)."""
     template = (resources.files("duet.rig_sim") / "view.html").read_text(encoding="utf-8")
     # "</" would end the script element the data sits in
     html = template.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))

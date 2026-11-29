@@ -144,6 +144,12 @@
   #checks li span { display: block; font: 400 12px/1.4 "IBM Plex Mono", monospace; color: var(--muted); }
   #checks li i { font-style: normal; font-weight: 700; margin-right: 6px; color: var(--ok); }
   #checks li.bad i { color: var(--fault); }
+  #changes-box { border-top: 1px dashed var(--line); padding: 4px 0 8px; }
+  #changes-box h3 { font: 600 14px/1.3 "IBM Plex Sans", sans-serif; margin: 8px 16px 2px; }
+  #changes { list-style: none; margin: 0; padding: 4px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  #changes li { padding: 6px 16px; font-size: 14px; min-width: 0; }
+  #changes li span { display: block; font: 400 12px/1.4 "IBM Plex Mono", monospace; color: var(--muted); }
+  #changes li i { font-style: normal; font-weight: 700; margin-right: 6px; color: var(--bot); }
   #steps { list-style: none; margin: 0; padding: 10px 16px 6px; border-bottom: 1px dashed var(--line); display: grid; gap: 6px; }
   #steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px; font-size: 14px; }
   #steps li i { font-style: normal; font-weight: 700; color: var(--ok); }
@@ -179,7 +185,6 @@
         <option value="0.25">¼× speed</option>
         <option value="0.1">⅒× speed</option>
       </select>
-      <button id="sound" type="button" aria-pressed="true">Sound on</button>
       <select id="strip" aria-label="Which rig, and which LED strip" hidden></select>
       <span class="time" id="time">0.00 s</span>
     </div>
@@ -236,6 +241,10 @@
       <h2><span id="checks-title">Firmware core and the Hub's model</span> <small id="checks-sum"></small></h2>
       <ol id="steps" hidden></ol>
       <ul id="checks"></ul>
+      <div id="changes-box" hidden>
+        <h3 id="changes-title"></h3>
+        <ul id="changes"></ul>
+      </div>
     </section>
     <section class="card" aria-label="Messages">
       <h2><span id="wire-title">What the Hub sent the rig</span> <small id="wire-count"></small></h2>
@@ -243,60 +252,18 @@
     </section>
     <section class="card how">
       <h2 style="margin:0 -16px;padding-top:14px">How to read it</h2>
-      <p>Everything moves as the real code drove it. The <b>planner</b> turned the song into timed messages and the <b>conductor</b> sent them. Then either the <b>ESP32 firmware's own core</b> (its C++, on simulated hardware) carried them out, each at the moment it arrived, or the Hub's model of the rig did: the menu beside the sound button says which. Both follow the firmware's rules: homing speed, moves that speed up and slow down as the stepper driver's do, the solenoid's pulse and duty limit.</p>
+      <p>A developer's view of the firmware, without the hardware. The <b>planner</b> turned the song into timed messages and the <b>conductor</b> sent them; the <b>ESP32 firmware's own core</b> (its C++, on simulated hardware) carried them out, each at the moment it arrived. The <b>faint dashed carriage</b> is the reference: the Hub's model of the rig, or the firmware before your change. The lists above say where they differ; scrub the timeline to that moment and read the messages beside it.</p>
       <p>At power-up the carriage drives toward the motor until the <b>home sensor</b> trips. Then the LED strip flashes the <b>count-in</b>, and each move lands the carriage on its bottle before the <b>solenoid</b> fires. The bottle rings <span class="mono" id="latency"></span> later.</p>
-      <p>Struck bottles sound lower with more water: the fullest bottle is the lowest note. The sound is synthesised from the same records.</p>
+      <p>Struck bottles sound lower with more water: the fullest bottle is the lowest note.</p>
     </section>
   </div>
 </div>
 
 
 <script>
-const VIEWS = /*DUET_VIEW_DATA*/null;  // one performance per LED strip density
+const VIEWS = /*DUET_VIEW_DATA*/null;  // one performance per way of playing
 let generation = 0;
 
-// The sound, through Web Audio: decoded from the page itself on the first press of Play
-// (a phone loads no media before a tap, and may refuse a data: URL as media), played
-// from any moment, at any speed. Its clock leads the animation while it sounds.
-const speaker = {
-  ctx: null, buffers: new Map(), source: null, at: null, rate: 1, token: 0,
-  unlock() {  // in the tap itself: a phone starts audio only from a user's gesture
-    if (!this.ctx) {
-      if (navigator.audioSession) navigator.audioSession.type = "playback";  // past iOS's mute switch
-      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    if (this.ctx.state !== "running") this.ctx.resume();
-  },
-  async buffer(src) {
-    if (!this.buffers.has(src)) {
-      const bytes = Uint8Array.from(atob(src.slice(src.indexOf(",") + 1)), (c) => c.charCodeAt(0));
-      this.buffers.set(src, this.ctx.decodeAudioData(bytes.buffer));
-    }
-    return this.buffers.get(src);
-  },
-  async play(src, now, rate) {  // from the moment now() says, once decoded
-    const token = ++this.token;
-    this.unlock();
-    const buffer = await this.buffer(src);
-    if (token !== this.token) return;  // stopped, or played again, meanwhile
-    const source = this.ctx.createBufferSource();
-    source.buffer = buffer;
-    source.playbackRate.value = rate;
-    source.connect(this.ctx.destination);
-    const from = now();
-    source.start(0, Math.min(from / 1e6, buffer.duration));
-    this.source = source; this.rate = rate;
-    this.at = { ctx: this.ctx.currentTime, t: from };
-  },
-  stop() {
-    this.token++;
-    if (this.source) { this.source.stop(); this.source.disconnect(); }
-    this.source = null;
-  },
-  position() {  // where the sound is, in µs of the performance; null when silent
-    return this.source ? this.at.t + (this.ctx.currentTime - this.at.ctx) * this.rate * 1e6 : null;
-  },
-};
 function mount(D, keep = {}) {  // show one of them, carrying on from where `keep` was
   const gen = ++generation;
   const $ = (id) => document.getElementById(id);
@@ -356,42 +323,48 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   }));
   const agree = D.checks.filter((c) => c.ok).length;
   $("checks-sum").textContent = `${agree} of ${D.checks.length} agree`;
+  const changed = D.changes ? D.changes.items.filter((c) => !c.ok) : [];
+  $("changes-box").hidden = !D.changes;
+  if (D.changes) {
+    $("changes-title").textContent = changed.length
+      ? `What your change changed, against ${D.changes.against} (the faint carriage)`
+      : `Nothing changed against ${D.changes.against}: it plays exactly as before`;
+    $("changes").replaceChildren(...changed.map((c) => {
+      const li = document.createElement("li"); li.className = "bad";
+      li.innerHTML = "<i></i><b></b><span></span>";
+      li.children[0].textContent = "≠"; li.children[1].textContent = c.what; li.children[2].textContent = c.detail;
+      return li;
+    }));
+  }
 
   // ---- time ----
-  const src = D.audio ?? VIEWS[D.audio_of].audio;  // the same sound is kept once
-  let t = keep.t ?? 0, playing = false, speed = keep.speed ?? 1, sound = keep.sound ?? true;
+  let t = keep.t ?? 0, playing = false, speed = keep.speed ?? 1;
   let last = 0, dirty = true;
   function setPlaying(on) {
     playing = on && t < D.end_us;
     $("play").textContent = playing ? "Pause" : t >= D.end_us ? "Replay" : "Play";
-    speaker.stop();
-    if (playing && sound) speaker.play(src, () => t, speed).catch(() => {});  // silent if it cannot
     last = performance.now();
   }
   function seek(us) {
     t = Math.max(0, Math.min(D.end_us, us));
     dirty = true;
-    if (playing) setPlaying(true);  // the sound from the new moment
-    else $("play").textContent = t >= D.end_us ? "Replay" : "Play";
+    if (!playing) $("play").textContent = t >= D.end_us ? "Replay" : "Play";
   }
   $("play").onclick = () => { if (!playing && t >= D.end_us) seek(0); setPlaying(!playing); };
   $("speed").onchange = (e) => { speed = +e.target.value; setPlaying(playing); };
-  $("sound").onclick = (e) => {
-    sound = !sound; e.target.setAttribute("aria-pressed", sound); e.target.textContent = sound ? "Sound on" : "Sound off";
-    setPlaying(playing);
-  };
   document.onkeydown = (e) => {
     if (e.code === "Space" && e.target === document.body) { e.preventDefault(); $("play").click(); }
   };
 
   // ---- what the rig was doing at time t ----
   const C = D.carriage;
-  function carriageAt(us) {
-    const f = us / C.every_us, i = Math.floor(f), n = C.steps.length - 1;
-    if (i >= n) return C.steps[n];
-    if (i < 0) return C.steps[0];
-    return C.steps[i] + (C.steps[i + 1] - C.steps[i]) * (f - i);
+  function sampled(S, us) {  // a carriage's position (steps), between its 10 ms samples
+    const f = us / S.every_us, i = Math.floor(f), n = S.steps.length - 1;
+    if (i >= n) return S.steps[n];
+    if (i < 0) return S.steps[0];
+    return S.steps[i] + (S.steps[i + 1] - S.steps[i]) * (f - i);
   }
+  const carriageAt = (us) => sampled(C, us);
   const lastBefore = (list, us, key = "t") => {  // index of the last item with item[key] <= us
     let lo = 0, hi = list.length - 1, at = -1;
     while (lo <= hi) { const mid = (lo + hi) >> 1; if (list[mid][key] <= us) { at = mid; lo = mid + 1; } else hi = mid - 1; }
@@ -524,6 +497,12 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
       if (bw >= 30) ctx.fillText(Math.round(b.hz) + " Hz", x, shelfY + 32);
     }
 
+    // the reference (the Hub's model, or the firmware before the change): a faint carriage
+    if (D.reference) {
+      const gx = xOf(sampled(D.reference, us));
+      ctx.save(); ctx.globalAlpha = 0.35; ctx.setLineDash([4, 3]); ctx.strokeStyle = css.fg; ctx.lineWidth = 1.5;
+      rr(ctx, gx - 20, railY - 14, 40, 36, 5); ctx.stroke(); ctx.restore();
+    }
     // carriage with its solenoid; the plunger reaches the bottle's neck when it fires
     const sol = solenoidAt(us), solTop = railY + 22, solH = Math.max(26, (neckTop - solTop) * 0.55);
     const reach = neckTop - 3 - (solTop + solH), out = sol ? (sol.firing ? 1 : 1 - (sol.dt - sol.pulse) / (PULSE_SHOWN_US - sol.pulse + 1)) : 0;
@@ -561,7 +540,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   const names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
   const nameOf = (m) => names[m % 12] + (Math.floor(m / 12) - 1);
   $("piano-scale").textContent = `${nameOf(lo)}–${nameOf(hi)} of ${P.high - P.low + 1} keys · ${P.leds} LEDs at ${P.leds_per_m}/m`
-    + (P.lit_alike ? ` · ${P.lit_alike} keys light the same LEDs as a neighbour` : "");
+;
 
   function drawPiano(us) {
     const [ctx, W, H] = fit($("piano"));
@@ -696,10 +675,9 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
       ringing: [...ringing(t).keys()], pressed: [...pressedAt(t)] };
   }
   function frame(now) {
-    if (gen !== generation) return;  // another density is shown now
+    if (gen !== generation) return;  // another view is shown now
     if (playing) {
-      const heard = speaker.position();
-      t = heard ?? t + (now - last) * 1000 * speed;
+      t += (now - last) * 1000 * speed;
       if (t >= D.end_us) { t = D.end_us; setPlaying(false); }
       dirty = true;
     }
@@ -710,8 +688,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   window.duetView = {
     seek: (us) => { seek(us); draw(); return state; }, state: () => state, data: D, views: VIEWS,
     show: (i) => { $("strip").value = i; $("strip").onchange(); return window.duetView.state(); },
-    kept: () => ({ t, playing, speed, sound }),
-    sounding: () => speaker.source !== null && speaker.ctx.state === "running",
+    kept: () => ({ t, playing, speed }),
   };
   draw();
   setPlaying(keep.playing ?? false);

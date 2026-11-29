@@ -77,14 +77,8 @@ def write_song(score: Song, path: str) -> None:
         Path(path).write_text(score.to_json(), encoding="utf-8")
 
 
-def _keyboards(args) -> list[KeyboardProfile]:
-    """``--piano``, under each strip ``--leds-per-m`` names (by default its own)."""
-    keyboard = keyboard_profile(args.piano)
-    return [keyboard.with_leds_per_m(d) for d in args.leds_per_m] if args.leds_per_m else [keyboard]
-
-
 def _keyboard(args) -> KeyboardProfile:
-    return _keyboards(args)[0]
+    return keyboard_profile(args.piano)
 
 
 def _in_use(args) -> dict[str, Instrument]:
@@ -154,9 +148,6 @@ def cmd_play(args) -> int:
         mode = "follow" if args.follow else "wait" if keys is not None else "play"
         if args.device:
             return _play_on_device(score, robot, instruments, args, mode, keys)
-        if live is not None and len(_keyboards(args)) > 1:
-            print("a live pianist plays once: give one --leds-per-m", file=sys.stderr)
-            return 2
         if args.source != "hub" and keys is not None:
             print(f"--source {args.source} plays with no server: nobody listens for the "
                   "pianist, so no --wait or --follow", file=sys.stderr)  # fmt: skip
@@ -168,8 +159,7 @@ def cmd_play(args) -> int:
 def _play_sim(score, robot, keys, mode: str, realtime: bool, args) -> int:
     """Play on the simulated rig, with the Hub or without it (``--source``), and report
     what it played (and how the pianist did); save the record, the sound and the animated
-    view if ``args`` asks. The view can compare strips: the same performance under each
-    ``--leds-per-m``."""
+    view if ``args`` asks."""
     instruments = _in_use(args)
     clock = RealClock() if realtime else VirtualClock()
     played = play(
@@ -195,18 +185,7 @@ def _play_sim(score, robot, keys, mode: str, realtime: bool, args) -> int:
     if args.view:
         from duet.rig_sim.view import write_view
 
-        runs = [(played, _keyboard(args))]
-        for keyboard in _keyboards(args)[1:]:
-            again = _simulated_pianist(args)  # a simulated pianist, so it can play again
-            runs.append(
-                (play(args.source, score, robot, keyboard, keys=again, mode=mode,
-                      carriage=args.carriage), keyboard)
-            )  # fmt: skip
-        views = []
-        for run, keyboard in runs:
-            run_views, run_agreed = _views(run, keyboard, mode, args)
-            views += run_views
-            agreed &= run_agreed
+        views, agreed = _views(played, _keyboard(args), mode, args)
         write_view(args.view, views)
         print(f"wrote {args.view}: open it in a browser to watch the rig play")
     return 0 if not rig.faults and all_played and agreed else 1
@@ -228,7 +207,7 @@ def _views(played, keyboard, mode: str, args) -> tuple[list[dict], bool]:
     core = replay(rig, args.carriage, args.firmware, played.inputs, played.midi)
     name = "the ESP32 firmware core"
     checks, views = compared_views(rig, core, perf, score, keyboard, mode, name, args.source)
-    print(f"the firmware core and the Hub's model, at {keyboard.led.leds_per_m:g} LEDs/m:")
+    print("the firmware core and the Hub's model:")
     for c in checks:
         print(f"  {'ok' if c['ok'] else 'DIFFERENT'}  {c['what']}: {c['detail']}")
     return views, all(c["ok"] for c in checks)
@@ -529,7 +508,10 @@ def cmd_firmware_test(args) -> int:
         keyboard=_keyboard(args),
     )
     report = try_firmware(
-        files, [trial], progress=lambda stage, _: print(f"{stage}...", file=sys.stderr)
+        files,
+        [trial],
+        progress=lambda stage, _: print(f"{stage}...", file=sys.stderr),
+        against=None if args.against == "none" else args.against,
     )
     print(report.text())
     if args.view and report.views:
@@ -704,16 +686,6 @@ def _options() -> dict[str, argparse.ArgumentParser]:
     return {"source": source, "pianist": pianist, "model": model}
 
 
-def _densities(text: str) -> list[float]:
-    try:
-        densities = [float(d) for d in text.split(",")]
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"LEDs per metre, such as 144 or 144,60: {text}") from None
-    if any(d <= 0 for d in densities):
-        raise argparse.ArgumentTypeError(f"LEDs per metre must be more than 0: {text}")
-    return densities
-
-
 SOURCE_NAMES = list(SOURCES)
 SOURCE_HELP = "; ".join(f"{name}: {what}" for name, what in SOURCES.items())
 EXAMPLE_NAMES = list(EXAMPLES)
@@ -726,13 +698,6 @@ def build_parser() -> argparse.ArgumentParser:
         "--robot", default=DUO.bot_instrument, help="robot profile id or calibrated .yaml file"
     )
     parser.add_argument("--piano", default=DUO.human_instrument, help="keyboard profile")
-    parser.add_argument(
-        "--leds-per-m",
-        type=_densities,
-        metavar="N[,N...]",
-        help="the LED strip's density instead of the keyboard's; several, to compare them "
-        "(play --sim --view)",
-    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("check", help="can the robot play this song?")
@@ -898,6 +863,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--carriage", type=int, default=DEFAULT_CARRIAGE, help="where the carriage starts"
     )
+    p.add_argument(
+        "--against",
+        default="HEAD",
+        metavar="GIT_REF",
+        help="also play the firmware at this commit, and report what your change changed "
+        "(default HEAD: your uncommitted edits; 'none' to skip)",
+    )
     p.add_argument("--view", help="save the animated view of your core and the Hub's model")
     p.set_defaults(func=cmd_firmware_test)
 
@@ -933,8 +905,6 @@ FAILURES: tuple[tuple[type[Exception], int], ...] = (
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if len(args.leds_per_m or ()) > 1 and not (args.command == "play" and args.view):
-        parser.error("several --leds-per-m are compared in play --sim --view; give one")
     try:
         return args.func(args)
     except tuple(kind for kind, _ in FAILURES) as exc:

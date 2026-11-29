@@ -119,7 +119,8 @@ def main() -> None:
     built = {name: text.encode() for name, text in edits.items() if name in core}
     board_only = sorted(set(edits) - core)
     name = "your firmware core" if built else "the ESP32 firmware core"
-    report = try_firmware(built, TRIALS, lambda stage, _: print(f"{stage}..."), name)
+    against = "HEAD" if built else None  # what the edits change, against the branch
+    report = try_firmware(built, TRIALS, lambda stage, _: print(f"{stage}..."), name, against)
     views = report.views or model_views()
 
     failed = [s.name for s in report.steps if not s.ok] + [

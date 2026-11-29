@@ -23,7 +23,16 @@ import numpy as np
 from duet.instruments.kinematics import travel_time_s
 from duet.instruments.profile import RobotProfile
 from duet.protocol import MIDI_OUT, RIG_CHANNELS, RIG_LEDS, Message, NoteAt
-from duet.rig_sim.rig import Homing, LedFrame, Move, SimFault, SimulatedRig, Sound, Strike
+from duet.rig_sim.rig import (
+    Homing,
+    LedFrame,
+    Move,
+    RigRecords,
+    SimFault,
+    SimulatedRig,
+    Sound,
+    Strike,
+)
 
 NOTE_ON, NOTE_OFF = 0x90, 0x80
 TICK_US = 50  # the core's loop runs every 50 µs (duet_core_cli)
@@ -187,11 +196,12 @@ def _moves(profile: RobotProfile, moves: list[dict]) -> list[Move]:
     return out
 
 
-def differences(model: SimulatedRig, firmware: FirmwareRun) -> list[dict]:
-    """Where the Hub's simulated rig and the firmware core disagree about a performance:
-    one line per thing compared, ``ok`` or not, with what was found."""
+def differences(model: RigRecords, firmware: FirmwareRun, name: str = "the model") -> list[dict]:
+    """Where a firmware core's run of a performance differs from ``model``'s (``name``):
+    the Hub's simulated rig, or another firmware's run, such as the code before a change.
+    One line per thing compared, ``ok`` or not, with what was found."""
     strikes = [(s.t_us, getattr(sound, "pitch", None)) for s, sound in firmware.struck]
-    hub = [(s.t_us, sound.pitch) for s, sound in model.struck]
+    hub = [(s.t_us, getattr(sound, "pitch", None)) for s, sound in model.struck]
     frames = [(f.first, f.count, f.rgb) for f in firmware.led_frames]
     hub_frames = [(f.first, f.count, f.rgb) for f in model.led_frames]
     pulse_gap = max(
@@ -211,7 +221,7 @@ def differences(model: SimulatedRig, firmware: FirmwareRun) -> list[dict]:
         _check(
             "bottles struck",
             [p for _, p in strikes] == [p for _, p in hub],
-            f"{len(strikes)} strikes; the model {len(hub)}",
+            f"{len(strikes)} strikes; {name} {len(hub)}",
         ),
         _check(
             "strike times",
@@ -226,7 +236,7 @@ def differences(model: SimulatedRig, firmware: FirmwareRun) -> list[dict]:
         _check(
             "LED frames",
             frames == hub_frames,
-            f"{len(frames)} frames; the model {len(hub_frames)}",
+            f"{len(frames)} frames; {name} {len(hub_frames)}",
         ),
         _check(
             "homing",
