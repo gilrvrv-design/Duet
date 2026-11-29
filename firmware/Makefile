@@ -1,6 +1,8 @@
 # Native build of the firmware core (no ESP32 needed): unit tests and the conformance CLI.
 CXX ?= g++
-CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Werror
+# -ffp-contract=off: no fused multiply-adds, whatever the compiler's default, so the core's
+# times round exactly as the Hub's (tests/conformance/test_orchestrator_lite.py).
+CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Werror -ffp-contract=off
 # Every native build runs under AddressSanitizer and UndefinedBehaviorSanitizer: a memory
 # error or undefined behaviour in the core stops the test that hit it (SANITIZE= to build
 # without them).
@@ -29,8 +31,8 @@ build/fuzz_core: test/native/fuzz_core.cpp src/rig.h $(SRCS) $(wildcard $(CORE)/
 GCOVR ?= ../.venv/bin/gcovr
 coverage:
 	@rm -rf build/coverage && mkdir -p build/coverage
-	$(CXX) -std=c++17 -O0 --coverage $(INC) -Isrc -o build/coverage/test_core test/native/test_core.cpp $(SRCS)
-	$(CXX) -std=c++17 -O0 --coverage $(INC) -Isrc -o build/coverage/fuzz_core test/native/fuzz_core.cpp $(SRCS)
+	$(CXX) -std=c++17 -O0 -ffp-contract=off --coverage $(INC) -Isrc -o build/coverage/test_core test/native/test_core.cpp $(SRCS)
+	$(CXX) -std=c++17 -O0 -ffp-contract=off --coverage $(INC) -Isrc -o build/coverage/fuzz_core test/native/fuzz_core.cpp $(SRCS)
 	cd build/coverage && ./test_core && ./fuzz_core 500
 	$(GCOVR) --root . --filter 'lib/duet_core/src/' --object-directory build/coverage \
 		--print-summary --html-details build/coverage/index.html --txt build/coverage/summary.txt
@@ -38,7 +40,7 @@ coverage:
 
 fuzz:
 	@mkdir -p build/fuzz-corpus
-	clang++ -std=c++17 -O1 -g -fsanitize=fuzzer,address,undefined -DDUET_LIBFUZZER $(INC) -Isrc \
+	clang++ -std=c++17 -O1 -g -ffp-contract=off -fsanitize=fuzzer,address,undefined -DDUET_LIBFUZZER $(INC) -Isrc \
 		-o build/fuzz_libfuzzer test/native/fuzz_core.cpp $(SRCS)
 	./build/fuzz_libfuzzer -max_total_time=$(FUZZ_SECONDS) -max_len=4096 build/fuzz-corpus
 

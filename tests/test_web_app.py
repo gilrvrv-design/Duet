@@ -47,7 +47,9 @@ def test_play_a_stored_plan_and_stop_it(page, device):
 
 def test_emergency_stop_and_a_refusal(page, device):
     device.store_example(1)
+    page.clock.install()  # the page's timers wait for the test: it polls only on load
     page.goto(device.http_url)
+    expect(page.get_by_role("button", name="Play Rain on the Bottles")).to_be_enabled()
     device.api("POST", "/api/estop")  # someone else stops the rig; the page has not polled
     page.get_by_role("button", name="Play Rain on the Bottles").click()
     expect(page.locator("#message")).to_have_text("The rig refused: emergency stop.")

@@ -163,7 +163,10 @@ class SimulatedDevice:
         async def session(reader, writer):
             link = LineLink(reader, writer)
             writer.write(b"ets Jun  8 2016 00:22:57 rst:0x1 (POWERON_RESET),boot:0x13\n")
-            await self._session(link)
+            try:
+                await self._session(link)
+            finally:  # the Hub hung up: close our end too, or the server cannot stop
+                writer.close()
 
         server = await asyncio.start_server(session, host, port)
         async with server:
