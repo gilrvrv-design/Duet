@@ -11,9 +11,16 @@ constexpr const char* BOARD = "wokwi";  // the same board, in the Wokwi simulato
 #else
 constexpr const char* BOARD = "esp32-classic";
 #endif
-constexpr uint32_t FEATURES =
-    duet::kWifi | duet::kFlash | duet::kPlayButton | duet::kEstopButton | duet::kWeb |
-    duet::kModules;  // + the optional modules this build installs
+// DUET_NO_ESTOP_BUTTON (env:esp32-bench): the bench build, with no emergency stop button
+// wired. GPIO 35 has no pull-up of its own, so unwired it floats and would trip the e-stop
+// at random: the firmware then leaves it alone.
+#ifdef DUET_NO_ESTOP_BUTTON
+constexpr uint32_t ESTOP_FEATURE = 0;
+#else
+constexpr uint32_t ESTOP_FEATURE = duet::kEstopButton;
+#endif
+constexpr uint32_t FEATURES = duet::kWifi | duet::kFlash | duet::kPlayButton | ESTOP_FEATURE |
+                              duet::kWeb | duet::kModules;  // + the optional modules installed
 
 constexpr int PIN_STEP = 25;
 constexpr int PIN_DIR = 26;

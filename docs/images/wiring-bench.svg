@@ -2,7 +2,7 @@
   <title>The xylophone rig as wired on the bench: ESP32, stepper driver and motor, home sensor, MOSFET driver and solenoid, from one 12 V supply</title>
   <rect width="1160" height="800" fill="#ffffff"/>
   <text x="580" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">Bench build: the xylophone as wired now</text>
-  <text x="580" y="50" text-anchor="middle" font-size="12" fill="#555">From the wiring sketch and photos. Pins as in firmware/boards/esp32-classic/board.h. The full rig, with the LED strip and buttons, is in wiring.svg.</text>
+  <text x="580" y="50" text-anchor="middle" font-size="12" fill="#555">From the updated wiring sketch and the photos. Pins as in firmware/boards/esp32-classic/board.h. The full rig, with the LED strip and buttons, is in wiring.svg.</text>
 
   <g font-size="12">
     <line x1="40" y1="76" x2="70" y2="76" stroke="#dc2626" stroke-width="3"/><text x="76" y="80" fill="#222">12 V</text>
@@ -20,15 +20,15 @@
 
   <rect x="30" y="250" width="200" height="74" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
   <text x="130" y="275" text-anchor="middle" font-weight="bold" fill="#1e293b">Breadboard rails</text>
-  <text x="130" y="294" text-anchor="middle" font-size="12" fill="#334155">+ rail: 12 V · − rail: GND</text>
-  <text x="130" y="311" text-anchor="middle" font-size="12" fill="#334155">every 12 V part and GND here</text>
+  <text x="130" y="294" text-anchor="middle" font-size="12" fill="#334155">rails: 12 V · 5 V · GND</text>
+  <text x="130" y="311" text-anchor="middle" font-size="12" fill="#334155">every part's power and GND here</text>
   <line x1="110" y1="194" x2="110" y2="250" stroke="#dc2626" stroke-width="3"/>
   <line x1="150" y1="194" x2="150" y2="250" stroke="#111" stroke-width="3"/>
 
   <rect x="30" y="420" width="200" height="74" rx="8" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
   <text x="130" y="445" text-anchor="middle" font-weight="bold" fill="#7c2d12">12 V → 5 V converter</text>
-  <text x="130" y="464" text-anchor="middle" font-size="12" fill="#7c2d12">in: 12 V rail · out: 5 V</text>
-  <text x="130" y="481" text-anchor="middle" font-size="12" fill="#7c2d12">powers the ESP32 only</text>
+  <text x="130" y="464" text-anchor="middle" font-size="12" fill="#7c2d12">in: 12 V rail</text>
+  <text x="130" y="481" text-anchor="middle" font-size="12" fill="#7c2d12">out: the breadboard's 5 V rail</text>
   <line x1="110" y1="324" x2="110" y2="420" stroke="#dc2626" stroke-width="3"/>
   <line x1="150" y1="324" x2="150" y2="420" stroke="#111" stroke-width="3"/>
 
@@ -42,31 +42,33 @@
     <text x="648" y="372" text-anchor="end">DIR  GPIO 26</text>
     <text x="648" y="397" text-anchor="end">EN  GPIO 27</text>
     <text x="648" y="451" text-anchor="end">SOLENOID  GPIO 32</text>
-    <text x="432" y="506">5V (VIN) · GND</text>
+    <text x="432" y="506">GND ← common GND</text>
+    <text x="432" y="524" font-size="11">powered by USB (not in the sketch)</text>
   </g>
-  <line x1="230" y1="470" x2="300" y2="470" stroke="#ea580c" stroke-width="3"/>
-  <polyline points="300,470 300,502 420,502" fill="none" stroke="#ea580c" stroke-width="3"/>
+  <polyline points="196,420 196,340 230,340 230,324" fill="none" stroke="#ea580c" stroke-width="3"/>
+  <text x="202" y="396" font-size="11" fill="#7c2d12">5 V</text>
   <line x1="230" y1="482" x2="290" y2="482" stroke="#111" stroke-width="3"/>
   <polyline points="290,482 290,514 420,514" fill="none" stroke="#111" stroke-width="3"/>
+  <text x="300" y="530" font-size="11" fill="#111">GND joined</text>
 
   <!-- ===== home sensor ===== -->
   <rect x="300" y="110" width="300" height="96" rx="8" fill="#f0fdf4" stroke="#15803d" stroke-width="2"/>
   <text x="450" y="134" text-anchor="middle" font-weight="bold" fill="#14532d">Home sensor LJ12A3-4-Z/BX</text>
   <text x="450" y="153" text-anchor="middle" font-size="12" fill="#14532d">inductive, NPN, normally open, needs 6–36 V</text>
-  <text x="450" y="172" text-anchor="middle" font-size="12" fill="#14532d">brown → 12 V · blue → GND · black → output</text>
+  <text x="450" y="172" text-anchor="middle" font-size="12" fill="#14532d">brown → 5 V (as built) · blue → GND · black → out</text>
   <text x="450" y="191" text-anchor="middle" font-size="12" fill="#14532d">at the motor end: trips when the carriage is home</text>
-  <polyline points="300,150 260,150 260,272 230,272" fill="none" stroke="#dc2626" stroke-width="3"/>
-  <text x="266" y="210" font-size="11" fill="#7f1d1d">brown</text>
+  <polyline points="300,150 260,150 260,288 230,288" fill="none" stroke="#ea580c" stroke-width="3"/>
+  <text x="266" y="210" font-size="11" fill="#7c2d12">brown (5 V)</text>
   <polyline points="300,170 248,170 248,300 230,300" fill="none" stroke="#111" stroke-width="3"/>
   <text x="254" y="246" font-size="11" fill="#111">blue</text>
   <line x1="460" y1="206" x2="460" y2="250" stroke="#2563eb" stroke-width="2"/>
   <text x="468" y="233" font-size="11" fill="#1e3a8a">output (black) → GPIO 34</text>
   <rect x="612" y="110" width="210" height="96" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
   <text x="717" y="132" text-anchor="middle" font-weight="bold" font-size="12" fill="#713f12">⚠ check before power-on</text>
-  <text x="717" y="150" text-anchor="middle" font-size="11" fill="#713f12">Brown on the 12 V side, not 5 V:</text>
-  <text x="717" y="165" text-anchor="middle" font-size="11" fill="#713f12">below 6 V it may not switch.</text>
-  <text x="717" y="183" text-anchor="middle" font-size="11" fill="#713f12">Black straight to GPIO 34 can put</text>
-  <text x="717" y="198" text-anchor="middle" font-size="11" fill="#713f12">12 V on it: use the guide's divider.</text>
+  <text x="717" y="150" text-anchor="middle" font-size="11" fill="#713f12">Rated 6–36 V: on the 5 V rail it may</text>
+  <text x="717" y="165" text-anchor="middle" font-size="11" fill="#713f12">not detect. Move brown to 12 V.</text>
+  <text x="717" y="183" text-anchor="middle" font-size="11" fill="#713f12">Black straight to the ESP32 can put</text>
+  <text x="717" y="198" text-anchor="middle" font-size="11" fill="#713f12">5–12 V on a 3.3 V pin: use the divider.</text>
 
   <!-- ===== stepper driver and motor ===== -->
   <rect x="790" y="250" width="320" height="150" rx="8" fill="#f5f3ff" stroke="#6d28d9" stroke-width="2"/>

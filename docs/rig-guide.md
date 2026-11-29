@@ -80,15 +80,28 @@ Change pins in `firmware/boards/esp32-classic/board.h` (or your board's folder) 
 
 ![The xylophone as wired on the bench](images/wiring-bench.svg)
 
-The rig on the bench so far: the ESP32 on a terminal-block shield, a stepper driver board
-and the NEMA 17, the home sensor, the MOSFET Driver and the solenoid, all from one 12 V
-adapter through the breadboard's rails, with a 12 V → 5 V converter for the ESP32. The LED
-strip, the buttons and MIDI out are not wired yet. Two things to check before power-on:
+The rig on the bench so far: the ESP32 on a terminal-block shield (powered over USB), a
+stepper driver board and the NEMA 17, the home sensor, the MOSFET Driver and the solenoid.
+One 12 V adapter feeds the breadboard's 12 V rail; a 12 V → 5 V converter feeds its 5 V
+rail; all grounds, the ESP32's included, are joined there. The LED strip, the buttons and
+MIDI out are not wired yet. Two things to check before power-on:
 
-- **The home sensor's brown wire goes to 12 V.** It needs 6–36 V; on 5 V it may not switch.
-- **Its black output wire needs the divider above, not a direct wire to GPIO 34.** Some of
-  these sensors pull their output up to their own supply, which would put 12 V on a pin that
-  takes at most 3.6 V.
+- **The home sensor is on the 5 V rail, but it is rated 6–36 V.** It may not detect the
+  carriage reliably on 5 V: move its brown wire to the 12 V rail.
+- **Its black output goes straight to the ESP32.** Some of these sensors pull their output
+  up to their own supply, which would put 5 or 12 V on a pin that takes at most 3.6 V; and
+  GPIO 34 has no pull-up, so a sensor without one leaves the pin floating. Use the divider
+  above (4.7 kΩ to 12 V, then 27 kΩ and 10 kΩ to GPIO 34), which works for either kind.
+
+Flash the bench build, which leaves the unwired emergency stop pin alone (unwired, GPIO 35
+floats and would trip the e-stop at random):
+
+```bash
+pio run -d firmware -e esp32-bench -t upload
+```
+
+The LED strip being unplugged needs nothing: the firmware still sends the pianist's lights
+to GPIO 13, where they go nowhere until the strip is connected.
 
 The pins are assumed to be the firmware's (STEP 25, DIR 26, EN 27, solenoid 32, home 34).
 The stepper driver is a carrier board with a plug-in module: set its microstepping to 1/16
