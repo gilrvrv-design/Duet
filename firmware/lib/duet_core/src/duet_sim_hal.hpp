@@ -1,6 +1,6 @@
 // A simulated carriage, solenoid and LED strip: for the native tests, and as the hardware
 // of the QEMU build (src/main_qemu.cpp). Motion uses the same
-// trapezoidal model as the Hub (duet.kinematics), so both sides agree on timing.
+// trapezoidal model as the Hub (duet.instruments.kinematics), so both sides agree on timing.
 #pragma once
 #include <cmath>
 #include <cstdint>

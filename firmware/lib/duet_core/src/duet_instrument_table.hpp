@@ -1,6 +1,6 @@
 // The instruments Orchestrator Lite plans for, as the Hub's instrument files describe them
-// (src/duet/profiles/*.yaml). tools/embed_instruments.py compiles them in from those
-// files (the generated, committed duet_instrument_data.hpp), so no fact is typed twice.
+// (src/duet/instruments/profiles/*.yaml). tools/embed_instruments.py compiles them in from
+// those files (the generated, committed duet_instrument_data.hpp), so no fact is typed twice.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -14,7 +14,7 @@ struct CarriageNote {
   int32_t steps;  // carriage position
 };
 
-// An instrument played by a carriage-striker bot (duet.profile.RobotProfile).
+// An instrument played by a carriage-striker bot (duet.instruments.profile.RobotProfile).
 struct CarriageInstrument {
   const char* id;
   const CarriageNote* notes;  // by pitch, low to high
@@ -30,7 +30,8 @@ struct CarriageInstrument {
   double recovery_ms, latency_ms, duty_limit, duty_window_s;
 };
 
-// A keyboard played by a person who follows an LED strip (duet.profile.KeyboardProfile).
+// A keyboard played by a person who follows an LED strip
+// (duet.instruments.profile.KeyboardProfile).
 struct KeyboardInstrument {
   const char* id;
   uint8_t low, high;  // its range, MIDI numbers

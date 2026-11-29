@@ -1,10 +1,11 @@
-"""Storage of records by kind and id (spec §4.2).
+"""Storage of entries by kind and id (spec §4.2).
 
 Two stores with the same methods: ``MemoryStore`` for tests and demos, ``SqliteStore``
-for a Hub or a small server. A record is identified by its kind *and* its id, so a
-user called "duet_abc" can never overwrite the duet with that id.
+for a Hub or a small server. An entry is identified by its kind *and* its id, so a
+user called "son_abc" can never overwrite the song with that id (``new_id("song")``
+gives "son_…").
 
-The store knows nothing about duets or lessons. Whoever creates a ``SqliteStore`` gives
+The store knows nothing about songs or lessons. Whoever creates a ``SqliteStore`` gives
 it one codec per kind to turn domain objects into JSON and back.
 """
 

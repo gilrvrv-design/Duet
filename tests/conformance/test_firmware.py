@@ -116,7 +116,7 @@ def firmware_channels(cli) -> list:
 
 
 def test_firmware_and_simulator_describe_the_same_channels(firmware_cli):
-    """The rig's channels (firmware/boards/*/board.h) are the simulators' (duet.rig_sim.rig)."""
+    """The rig's channels (RIG_CHANNELS in firmware/src/rig.h) are the simulators'."""
     simulated = SimulatedDevice().greeting()[1:]
     assert [(c.ch, c.kind, c.count) for c in firmware_channels(firmware_cli)] == [
         (c.ch, c.kind, c.count) for c in simulated

@@ -1,6 +1,6 @@
-"""Background jobs for long tasks: composition and transcription (spec §6.2).
+"""Background jobs for long tasks: composition, transcription and variations (spec §6.2).
 
-A job is a store record of kind "job". Its meta holds the state, the progress events
+A job is a store entry of kind "job". Its meta holds the state, the progress events
 and, at the end, the result or the error. Anyone can follow a job by reading the store,
 so the same mechanism works with one process or many.
 """

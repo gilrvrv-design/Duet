@@ -35,7 +35,7 @@ enum class Type : uint8_t {
   TimePing,
   Heartbeat,  // proof of life from the Hub; keeps the watchdog quiet, never acked
   Plan,       // the next `lines` timed commands are a plan to store in `slot`
-  Play,       // play the song stored in `slot` from memory
+  Play,       // play the plan stored in `slot` from memory
   Stop,       // stop playing from memory
   Greet,      // say hello again: how a Hub starts a conversation on a serial link
 };
@@ -56,8 +56,8 @@ struct Command {
   uint8_t midi = 0;   // note_at: MIDI channel 0-15
   uint8_t pitch = 0;  // note_at: 0-127
   uint8_t vel = 0;    // note_at: 0-127; 0 is note off
-  int32_t slot = 0;   // song, play
-  int32_t lines = 0;  // song
+  int32_t slot = 0;   // plan, play
+  int32_t lines = 0;  // plan
 
   bool timed() const {
     return type == Type::MoveAt || type == Type::StrikeAt || type == Type::LedFrameAt ||

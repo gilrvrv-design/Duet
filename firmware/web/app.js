@@ -255,7 +255,7 @@ async function storeSong(file, title) {
   await afterStore();
 }
 
-// The optional Orchestrator Lite (docs/design/esp-first.md): MIDI files only where it is.
+// The optional Orchestrator Lite (docs/device-api.md): MIDI files only where it is.
 function offerMidi(lite) {
   $("song-file").accept = lite ? ".plan,.txt,.mid,.midi" : ".plan,.txt";
   $("load-label").textContent = lite ? "Load a plan or MIDI file" : "Load a plan file";
@@ -357,7 +357,7 @@ async function saveSettings(event) {
 
 // Servers and the library ----------------------------------------------------------
 // Servers add the library and practice when they can be reached; without one the rig
-// still plays what is stored on it (docs/design/esp-first.md).
+// still plays what is stored on it (docs/device-api.md).
 
 async function checkServer(url) {
   try {

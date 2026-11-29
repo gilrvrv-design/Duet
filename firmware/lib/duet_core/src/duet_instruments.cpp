@@ -79,7 +79,7 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
     start_homing(now_us);
     return;
   }
-  if (!c.timed()) {  // song, play and stop are handled by duet::Player, not here
+  if (!c.timed()) {  // plan, play and stop are handled by duet::Player, not here
     ack(c.seq, "error: not supported");
     return;
   }
@@ -126,7 +126,7 @@ void Instruments::quiet() {
 
 void Instruments::cancel() {
   quiet();
-  hal_.led_clear();  // a stopped song must not leave a key lit
+  hal_.led_clear();  // a stopped plan must not leave a key lit
   homing_ = false;
 }
 

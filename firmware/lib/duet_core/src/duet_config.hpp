@@ -1,5 +1,6 @@
-// Rig constants the firmware needs. Musical facts (bottle positions, pitches) stay on
-// the Hub; the device only needs what keeps the hardware safe.
+// Rig constants the firmware needs to keep the hardware safe. Musical facts (bottle
+// positions, pitches) stay on the Hub, except in Orchestrator Lite, which compiles in the
+// instrument table (duet_instrument_table.hpp).
 #pragma once
 #include <cstdint>
 

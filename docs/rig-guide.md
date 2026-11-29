@@ -4,9 +4,9 @@ How to wire, flash, test, calibrate and run the Duet rig. For what the firmware 
 Hub say to each other, see the [device protocol](device-protocol.md); for how the
 software fits together, see the [architecture](architecture.md).
 
-> **Status:** the firmware core is tested natively and against the Hub (contract test),
-> but the ESP32 build (`firmware/src/main.cpp`) has **not yet been compiled or run on a
-> real board**. Expect to fix small things on first flash. Part numbers below are
+> **Status:** the firmware core is tested natively and against the Hub (conformance
+> test), and CI compiles the ESP32 build (`firmware/src/main.cpp`) for every board, but it
+> has **not yet been run on a real board**. Expect to fix small things on first flash. Part numbers below are
 > suggestions; equivalents work.
 
 ## What you are building
@@ -19,7 +19,7 @@ carriage fires a striker rod up into the bottle above it. An inductive sensor at
 motor end tells the firmware where zero is. One ESP32 runs the carriage, the striker and
 the LED strip over the piano.
 
-The bottle positions in the picture come from `src/duet/profiles/bottles-v1.yaml`
+The bottle positions in the picture come from `src/duet/instruments/profiles/bottles-v1.yaml`
 (placeholders until calibrated). Regenerate the picture with
 `python tools/make_doc_images.py` after you change the profile.
 
@@ -181,7 +181,7 @@ that way:
 - Each key lights the LEDs centred over it, about two per semitone. The mapping is
   `plans.led_span()`; the picture above is drawn from it.
 - If the lights sit a little left or right of the keys, set `first_led_mm` in
-  `src/duet/profiles/piano-88.yaml` (millimetres from LED 0 to the left edge of A0).
+  `src/duet/instruments/profiles/piano-88.yaml` (millimetres from LED 0 to the left edge of A0).
 - Colours: dim white before a note (pre-cue, one beat ahead), bright white to play now,
   blue for the count-in, soft blue over the whole strip for "your turn" in a jam.
 
@@ -248,7 +248,7 @@ flowchart TD
     t["make -C firmware test<br/>(native core tests, no board)"] --> p["Install PlatformIO"]
     p --> f["cd firmware &&<br/>pio run -e esp32-classic -t upload"]
     f --> m["pio device monitor"]
-    m --> setup["Prints<br/>duet: no Wi-Fi; join Duet-setup"]
+    m --> setup["Prints<br/>duet: no Wi-Fi; join #quot;Duet-setup#quot;<br/>and open http://192.168.4.1"]
     setup --> phone["Phone: join the Duet-setup network;<br/>the setup page opens<br/>(or open http://192.168.4.1)"]
     phone --> save["Choose your Wi-Fi, Save;<br/>the rig restarts"]
     save --> ok{"Prints<br/>duet: duet-rig-1 on ws://IP:8765,<br/>the app on http://duet-rig-1.local ?"}
@@ -346,12 +346,12 @@ sequenceDiagram
     Hub->>Rig: connect
     Rig-->>Hub: hello
     Hub->>Rig: 16 clock pings
-    Note over Hub: prints the clock offset, e.g. "± 400 us"
+    Note over Hub: prints "connected to duet-rig-1 (…)"<br/>and "clock offset N us (+/- M us)"
     Hub->>Rig: home
     Rig-->>Hub: telemetry homed
     Hub->>Rig: count-in lights, then moves and strikes, 500 ms ahead
     Note over Hub,Rig: heartbeats every 250 ms, resync every 2 s
-    Hub-->>Hub: "sent N commands, errors: 0"
+    Note over Hub: prints the teacher's summary,<br/>e.g. "played N commands"
 ```
 
 ## Calibration
@@ -419,7 +419,7 @@ flowchart TD
     start["Something is wrong"] --> q1{"Does the Hub connect?<br/>(prints 'connected to …')"}
     q1 -->|"no"| n1["Serial monitor: did it join Wi-Fi?<br/>Same network as the Hub?<br/>Try the IP instead of .local"]
     q1 -->|"yes"| q2{"Does it home?<br/>(telemetry homed true)"}
-    q2 -->|"no: HOMING_TIMEOUT"| n2["Sensor LED lights near steel?<br/>Pull-up to 3.3 V fitted?<br/>Carriage moving toward the motor end?"]
+    q2 -->|"no: HOMING_TIMEOUT"| n2["Sensor LED lights near steel?<br/>12 V pull-up (4.7 kΩ) and<br/>27k/10k divider into GPIO 34 fitted?<br/>Carriage moving toward the motor end?"]
     q2 -->|"yes"| q3{"Faults during the performance?"}
     q3 -->|"NOT_ARRIVED"| n3["The carriage is slower than the profile says:<br/>check belt tension and driver current,<br/>or lower v_max / a_max in the profile"]
     q3 -->|"WATCHDOG"| n4["Wi-Fi dropped for a second:<br/>move the router closer,<br/>or use USB serial"]

@@ -1,4 +1,4 @@
-"""How the planner, the conductor and the checks see an instrument: thin, read-only views
+"""How the orchestrator, the conductor and the checks see an instrument: thin, read-only views
 of a ``duet.instruments.Instrument``. The instrument holds every fact and every rule;
 a view only presents them the way its users need.
 

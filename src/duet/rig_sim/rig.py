@@ -1,7 +1,7 @@
 """A simulated rig (spec §9.1 digital twin): runs device messages against the physics.
 
 It does not trust the plan. It enforces the same safety rules as the firmware
-(``firmware/lib/duet_core``) and reports the same fault codes, so the contract test can
+(``firmware/lib/duet_core``) and reports the same fault codes, so the conformance test can
 compare the two on bad command streams as well as good ones. It also knows where the
 bottles are, which the firmware does not, so it can tell a strike that misses a bottle.
 It runs offline (all messages, then time order), so it does not model the watchdog.
@@ -56,14 +56,14 @@ class SimFault:
         return f"t={self.t_us}: {self.code}: {self.detail}"
 
 
-RIG_CHANNELS = {CARRIAGE_STRIKER: 0, LED_STRIP: 1, MIDI_OUT: 2}  # as firmware/boards/*/board.h
+RIG_CHANNELS = {CARRIAGE_STRIKER: 0, LED_STRIP: 1, MIDI_OUT: 2}  # as in firmware/src/rig.h
 RIG_LEDS = 176  # as LED_COUNT in firmware/src/rig.h
 
 
 @dataclass
 class SimulatedRig:
     """The rig: a carriage-striker on channel 0, an LED strip on 1 and MIDI out on 2, like
-    the boards in firmware/boards/ (the contract test keeps them the same)."""
+    RIG_CHANNELS in firmware/src/rig.h (the conformance test keeps them the same)."""
 
     profile: RobotProfile
     limits: DeviceLimits | None = None  # default: what the profile says
@@ -157,7 +157,7 @@ class SimulatedRig:
         return None
 
     def _duty_allows(self, t_us: int, pulse_us: int) -> bool:
-        """Same rule as Executor::duty_allows: on-time within the window, and refuse
+        """Same rule as Instruments::duty_allows: on-time within the window, and refuse
         once the strike history is full of strikes still inside the window."""
         window = self.limits.duty_window_us
         if len(self._strikes) == STRIKE_HISTORY and t_us - self._strikes[0][0] < window:

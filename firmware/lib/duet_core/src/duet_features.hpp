@@ -1,7 +1,9 @@
 // What a board can do beyond the core, which every board has: the instruments and their
-// safety rules, the serial link, and songs (in RAM if the board has no flash storage).
+// safety rules, the serial link, and stored plans (in RAM if the board has no flash
+// storage).
 // A board lists its features in board.h; the device reports them in hello. The Hub
-// keeps the same list (duet.conductor.link.features); a contract test keeps them in step.
+// keeps the same list (duet.conductor.link.features); a conformance test keeps them in
+// step.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -10,15 +12,15 @@ namespace duet {
 
 enum Feature : uint32_t {
   kWifi = 1u << 0,         // the WebSocket link over Wi-Fi
-  kFlash = 1u << 1,        // stored songs survive power-off
-  kPlayButton = 1u << 2,   // a button that plays stored songs without the Hub
+  kFlash = 1u << 1,        // stored plans survive power-off
+  kPlayButton = 1u << 2,   // a button that plays stored plans without the Hub
   kEstopButton = 1u << 3,  // a hardware emergency stop
   kWeb = 1u << 4,          // the web app and the device API over HTTP (docs/device-api.md)
   kOrchestratorLite = 1u << 5,  // the optional Orchestrator Lite: MIDI files planned on the rig
 };
 
 // The optional modules this build installs, as features: whoever builds the firmware
-// chooses them (docs/design/esp-first.md). A board adds kModules to its FEATURES.
+// chooses them (docs/device-api.md). A board adds kModules to its FEATURES.
 #ifdef DUET_ORCHESTRATOR_LITE
 constexpr uint32_t kModules = kOrchestratorLite;
 #else

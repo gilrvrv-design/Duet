@@ -7,9 +7,9 @@
 //       from 0. The title is optional (at most kMaxTitle bytes).
 //       Acked once, with seq S, after the last line (ok, or why it was refused).
 //   {"type":"play","seq":S,"slot":k}   home, then play slot k
-//   {"type":"stop","seq":S}            stop playing: a stored song, or the Hub's queue
+//   {"type":"stop","seq":S}            stop playing: a stored plan, or the Hub's queue
 //
-// A stored song plays through the executor's queue, half a second ahead, as the Hub's
+// A stored plan plays through the instruments' queue, half a second ahead, as the Hub's
 // conductor sends it, so every safety rule (homing, travel, duty, e-stop) still applies.
 #pragma once
 #include <cstdint>
@@ -20,7 +20,7 @@
 
 namespace duet {
 
-constexpr int64_t kPlayLeadUs = 500000;      // from homed (or play) to the song's t_us 0
+constexpr int64_t kPlayLeadUs = 500000;      // from homed (or play) to the plan's t_us 0
 constexpr int64_t kPlayLookaheadUs = 500000;  // stored commands are queued this far ahead
 constexpr int64_t kUploadTimeoutUs = 2000000;  // an upload that stalls this long is dropped
 
@@ -35,16 +35,16 @@ enum class Refusal : uint8_t {
   PlayingFromMemory,
   BadSlot,
   BadTitle,
-  BadLine,         // a line of the song: the whole song is refused
+  BadLine,         // a line of the plan: the whole plan is refused
   BadLength,
   StorageFull,
   StorageFailed,
-  UploadReplaced,  // a new song message came before this one's last line
+  UploadReplaced,  // a new plan message came before this one's last line
   UploadStalled,
 };
 const char* refusal_text(Refusal why);
 
-// The title in a song message or a song file's first line ({"title":".."}): optional,
+// The title in a plan message or a plan file's first line ({"title":".."}): optional,
 // at most kMaxTitle bytes, one line. False if it is not that.
 bool read_title(const char* json, std::string& title);
 bool valid_title(const std::string& title);  // at most kMaxTitle bytes, one line
@@ -60,16 +60,16 @@ class Player {
   void on_message(const char* json, int64_t now_us);
   void on_oversize(int64_t now_us);
   void poll(int64_t now_us);  // call every loop iteration, instead of instruments.poll
-  void button(int64_t now_us);  // the play button: next stored song, or stop
+  void button(int64_t now_us);  // the play button: next stored plan, or stop
 
-  Refusal request_play(int slot, int64_t now_us);  // play a stored song
-  void stop();  // stop playing: a stored song, or the Hub's queued commands
+  Refusal request_play(int slot, int64_t now_us);  // play a stored plan
+  void stop();  // stop playing: a stored plan, or the Hub's queued commands
   void estop(int64_t now_us);  // the emergency stop button, or the page's: latched
   Refusal delete_plan(int slot);
 
-  // Storing a song, from the Hub (the song message) or the device API (a song file), one
+  // Storing a plan, from the Hub (the plan message) or the device API (a plan file), one
   // at a time: begin_plan, plan_line for each command, then end_plan or abort_plan. A
-  // bad line spoils the whole song: end_plan refuses it and the old song stays.
+  // bad line spoils the whole plan: end_plan refuses it and the old plan stays.
   Refusal begin_plan(int slot, const std::string& title);
   bool plan_line(const char* json);  // false: a bad line
   void plan_line_lost();             // one was too long to read
@@ -81,7 +81,7 @@ class Player {
   bool at_rest() const { return !playing() && instruments_.at_rest(); }  // nothing moving or queued
   bool estopped() const { return instruments_.estopped(); }
   const char* state_name() const;  // "idle", "homing" or "playing"
-  int slot() const { return slot_; }  // the song playing or last played; -1 before any
+  int slot() const { return slot_; }  // the plan playing or last played; -1 before any
   const Setlist& setlist() const { return store_; }
   const Config& config() const { return instruments_.config(); }
   const Identity& identity() const { return id_; }
@@ -103,18 +103,18 @@ class Player {
   Sink& sink_;
   Identity id_;
 
-  bool writing_ = false;  // a song is being stored
+  bool writing_ = false;  // a plan is being stored
   int32_t plan_lines_ = 0;
   bool plan_bad_ = false;
 
-  bool receiving_ = false;  // ... from the Hub, in song messages
+  bool receiving_ = false;  // ... from the Hub, in plan messages
   int64_t upload_seq_ = 0;
   int32_t upload_left_ = 0;
   int64_t upload_last_us_ = 0;
 
   State state_ = State::Idle;
   int slot_ = -1;
-  int64_t base_us_ = 0;  // device time of the song's t_us 0
+  int64_t base_us_ = 0;  // device time of the plan's t_us 0
   bool have_next_ = false;
   Command next_;
 };

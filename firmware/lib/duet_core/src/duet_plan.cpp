@@ -17,25 +17,25 @@
 namespace duet {
 namespace {
 
-constexpr double kMarginS = 0.010;    // duet.feasibility.DEFAULT_MARGIN_S
+constexpr double kMarginS = 0.010;    // duet.orchestrator.feasibility.MARGIN_S
 
 constexpr double kDutySlack = 1e-12;  // _check_duty
-constexpr double kGridBeats = 0.25;   // duet.repair
+constexpr double kGridBeats = 0.25;   // duet.orchestrator.repair
 constexpr double kMaxShiftBeats = 0.5;
 constexpr double kMaxDropRatio = 0.2;
 constexpr double kMinTempoBpm = 40.0;
-constexpr int32_t kHomeSteps = 0;   // duet.plans.HOME_STEPS
+constexpr int32_t kHomeSteps = 0;   // duet.orchestrator.plans.HOME_STEPS
 constexpr double kLeadBeats = 1.0;  // led_plan's defaults
 constexpr int kCountInBars = 1;
 constexpr int kMidiNotes = 128;
 
-// duet.plans' colours.
+// duet.orchestrator.plans' colours.
 constexpr uint8_t kPreCue[] = {40, 40, 40};
 constexpr uint8_t kPlayNow[] = {255, 255, 255};
 constexpr uint8_t kCountIn[] = {0, 80, 255};
 constexpr uint8_t kOff[] = {0, 0, 0};
 
-// duet.timing: score positions to seconds at one tempo.
+// duet.music.timing: score positions to seconds at one tempo.
 struct Meter {
   int beats_per_bar;
   double spb;  // seconds_per_beat
@@ -59,8 +59,9 @@ bool is_black_key(int midi) {
   return k == 1 || k == 3 || k == 6 || k == 8 || k == 10;
 }
 
-// The carriage-striker bot (duet.profile.RobotProfile, duet.kinematics), with what the
-// planner asks of it worked out once: each MIDI note's bottle, each fold, each interval.
+// The carriage-striker bot (duet.instruments.profile.RobotProfile,
+// duet.instruments.kinematics), with what the planner asks of it worked out once: each
+// MIDI note's bottle, each fold, each interval.
 class Robot {
  public:
   explicit Robot(const CarriageInstrument& inst)
@@ -142,7 +143,8 @@ class Robot {
   std::vector<double> interval_;  // seconds, from * n_ + to
 };
 
-// duet.feasibility.needed_s: the one rule for how soon after a strike the next can come.
+// duet.orchestrator.feasibility.needed_s: the one rule for how soon after a strike the next
+// can come.
 double needed_s(const Robot& robot, int prev_bottle, int bottle) {
   return robot.interval(prev_bottle, bottle) + kMarginS;
 }
@@ -151,7 +153,7 @@ struct Span {
   int32_t first, count;
 };
 
-// The keyboard and its LED strip (duet.plans.led_span, led_count).
+// The keyboard and its LED strip (duet.orchestrator.plans.led_span, led_count).
 class Keys {
  public:
   explicit Keys(const KeyboardInstrument& kb) : kb_(kb), spans_(kb.high - kb.low + 1) {
@@ -473,7 +475,7 @@ class Song {
     });
   }
 
-  // compile_song: t_us from the first command, seq from 0, each on its kind's channel.
+  // plan_file: t_us from the first command, seq from 0, each on its kind's channel.
   int64_t length_us() const { return cmds_.back().t_us - cmds_.front().t_us; }  // when sorted
 
   void write(PlanSink& sink, int carriage_ch, int led_ch, const CarriageInstrument& inst) const {
@@ -550,7 +552,7 @@ class Song {
 
 namespace {
 
-// The channels the song needs and the rig lacks, by name and sorted, as compile_song
+// The channels the song needs and the rig lacks, by name and sorted, as plan_file
 // reports them: carriage_striker before led_strip.
 std::string missing_channels(size_t bot_commands, int carriage_ch, int led_ch) {
   std::string missing;

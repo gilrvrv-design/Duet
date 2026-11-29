@@ -21,7 +21,7 @@ class Sink {
   virtual void send(const char* json) = 0;
 };
 
-struct Stats {  // for the contract CLI (tests/conformance/test_firmware.py)
+struct Stats {  // for the conformance CLI (tests/conformance/test_firmware.py)
   uint32_t executed = 0;
   uint32_t late = 0;  // run later than Config::late_tolerance_us after their time
   uint32_t faults = 0;

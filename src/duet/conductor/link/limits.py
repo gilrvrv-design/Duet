@@ -2,9 +2,9 @@
 
 The firmware reports its limits in its carriage channel's message, right after ``hello``
 (firmware/lib/duet_core/src/duet_config.hpp).
-The Hub plans with an instrument profile. If they disagree, a score the Hub thinks is
+The Hub plans with an instrument profile. If they disagree, a song the Hub thinks is
 playable would be refused mid-song, so the gateway checks them at connect, and the
-contract test checks the firmware's defaults against ``bottles-v1``.
+conformance test checks the firmware's defaults against ``bottles-v1``.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from duet.instruments.profile import RobotProfile
 from duet.protocol import CARRIAGE_STRIKER, Channel
 
 # The firmware's per-pulse cap (Config::max_pulse_us). It is a device safety limit, not
-# a musical fact, so it is not in the profile; the contract test keeps this in step.
+# a musical fact, so it is not in the profile; the conformance test keeps this in step.
 FIRMWARE_MAX_PULSE_US = 50_000
 STRIKE_HISTORY = 256  # firmware kDutySlots: strikes remembered for the duty limit
 

@@ -1,5 +1,6 @@
 // Runs the firmware core against the simulated hardware for a stream of messages, so
-// the Hub's tests can check that firmware and Hub agree (spec §9.5 contract tests).
+// the Hub's tests can check that firmware and Hub agree (the conformance tests,
+// tests/conformance/test_firmware.py).
 //
 // stdin:  one JSON message per line
 // stdout: one JSON event per line ({"event":"strike","t_us":..,"position":..} and so on)

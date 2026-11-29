@@ -119,7 +119,7 @@ class SimulatedDevice:
         return replies
 
     def greeting(self) -> list[Message]:
-        """What the firmware sends on connect (Device::greet): hello, then its channels,
+        """What the firmware sends on connect (Player::greet): hello, then its channels,
         the rig's: the carriage, the LED strip, MIDI out."""
         hello = Hello(
             protocol=self.protocol,

@@ -1,16 +1,19 @@
 # Components: the system named after a band
 
+**Status: done.** The refactoring planned below is complete; the code now matches this
+document. The plan is kept as history, with the old names beside the new ones.
+
 Duet is described here as a band: a **songwriter** writes a song, an **orchestrator**
 plans it for the instruments, a **conductor** runs the plan with the **players** and the
 **instruments**, a **listener** hears the pianist, and a **teacher** grades them and picks
 the next lesson. The **repertoire** keeps the songs; each rig's **setlist** keeps the
 plans it can play now. This document defines each component and its contract, says
-where each one runs, and plans the refactoring that makes the code match.
+where each one runs, and records the refactoring that made the code match.
 
-The code today grew by feature and by place (the Hub, the rig), so one name covered
+Before the refactoring, the code grew by feature and by place (the Hub, the rig), so one name covered
 different jobs ("conductor" for both deciding and executing, "song" for both the music
-and the compiled file, "library" for the store of songs). The refactoring renames and
-moves; it does not change behaviour, except where a step says so.
+and the compiled file, "library" for the store of songs). The refactoring renamed and
+moved; it did not change behaviour, except where a step says so.
 
 ## The components
 
@@ -32,7 +35,7 @@ moves; it does not change behaviour, except where a step says so.
 
 One component may exist in two **profiles**: **Full** on the server and **Lite** on the
 rig. Lite is a strict subset of Full: for any input within Lite's limits, both give the
-same output. The conformance suite (today's contract tests) checks this. Only the
+same output. The conformance suite (once the contract tests) checks this. Only the
 Orchestrator has two profiles. Orchestrator Lite plans two parts (bot and pianist) on
 the built-in instruments, from a MIDI file, so a rig can turn a MIDI file into a plan
 with no server; it includes the small MIDI importer it needs. The conformance suite is
@@ -62,32 +65,46 @@ Setlist *holds* the plans for now; the Instruments *play*, the Listener *hears*.
 
 ### Python (`src/duet/`)
 
-One package per component. The vocabulary every component shares (pitch, time, the
-song model, instruments) is its own package, and is the only thing all of them import.
+One package per component. The vocabulary the components share (pitch, time, the
+song model, instruments) has its own packages, `music` and `instruments`.
 
-| Package | Modules today |
+| Package | Before → Now |
 |---|---|
 | `duet/music/` (shared) | `pitch` (and the pianist's comfortable range), `timing`, `track` (a note on a source's track, before casting), `score` → `song` |
 | `duet/instruments/` (shared descriptions; what the rig plays) | `instruments` → `instrument`, `profile`, `kinematics`, `calibration`, `profiles/` |
 | `duet/songwriter/` | `compose/`, `audio/`, `midi_io`, `variations`, `copyright`, `evaluation`, `respond` (the quick answer writer the conductor's call-and-response uses) |
-| `duet/repertoire/` | `storage`, `library` → `repertoire` |
+| `duet/repertoire/` | `storage` (`Record` → `Entry`), `library` → `songs` |
 | `duet/orchestrator/` | `performers` (each part's performer and its checks), `ensemble` (casting), `feasibility`, `difficulty`, `repair`, `plans` (timelines), `midi_bot`, `build_messages` and `Program` from `conductor` → `plan`, `songs` → `planfile` |
-| `duet/conductor/` | `conductor` (perform, wait gates, follow timing), `follow`, `session` (call and response), `live` (practices), `device/` → `conductor/link/` (gateway, lines, clock, limits, features) |
-| `duet/listener/` | `listening` (key input, MIDI keys, simulated pianists, expected and played notes), `mic` |
-| `duet/teacher/` | grading from `listening` (Expected, Grade, Report, grade) → `grading`, `pedagogy`, `learning` |
+| `duet/conductor/` | `conductor` → `perform` (perform, wait gates, follow timing), `follow`, `session` (call and response), `live` (practices), `device/` → `conductor/link/` (gateway, lines, clock, limits, features) |
+| `duet/listener/` | `listening` (key input, MIDI keys, simulated pianists; the expected and played notes moved to the top-level `record`), `mic` |
+| `duet/teacher/` | grading from `listening` (Grade, Report, grade) → `grading`, `pedagogy`, `learning` |
 | `duet/studio/` | `api/`, `cli`, `jobs` |
-| `duet/rig_sim/` | `sim`, `device/sim_server`: a simulated player and instruments, for tests and `duet device-sim` |
-| `duet/` (top) | `protocol` (the Conductor ↔ Player contract), `clock` (the Hub clock), `errors`, `progress` |
+| `duet/rig_sim/` | `sim` → `rig`, `device/sim_server` → `server`: a simulated player and instruments, for tests and `duet device-sim` |
+| `duet/` (top, shared) | `protocol` (the Conductor ↔ Player contract), `record` (the performance record: `Record`, `Expected`, `PlayedNote`, `Mode`), `clock` (the Hub clock), `errors`, `progress` |
 
-Imports go one way, and `tests/test_architecture.py` checks it: `music` and
-`instruments` are imported by all; each component imports only the components whose
-contracts it consumes (the test's table); `studio` imports everything; nothing imports
-`studio`. The one exception is temporary: live practices grade themselves, so the
-conductor imports the teacher until the performance record (step B4).
+Imports go one way, and `tests/test_architecture.py` checks it (its table `ALLOWED`).
+The top-level shared modules may be imported by all. `music` may be imported by every
+other component but the simulated rig; `instruments` by every other component but the
+repertoire. Each component may import only these:
+
+| Component | May import |
+|---|---|
+| `music` | nothing |
+| `instruments` | `music` |
+| `listener` | `music`, `instruments` |
+| `orchestrator` | `music`, `instruments` |
+| `songwriter` | `music`, `instruments`, `orchestrator` |
+| `repertoire` | `music`, `orchestrator` |
+| `conductor` | `music`, `instruments`, `listener`, `orchestrator`, `songwriter` |
+| `teacher` | `music`, `instruments`, `repertoire`, `songwriter` |
+| `rig_sim` | `instruments`, `orchestrator`, `conductor` |
+| `studio` | anything |
+
+Nothing imports `studio`.
 
 ### Firmware (`firmware/lib/duet_core/`)
 
-| Component | Today | After |
+| Component | Before | Now |
 |---|---|---|
 | Player | `Device` (`duet_device`): protocol, uploads, play and stop, the queue | `Player` (`duet_player`) |
 | Instruments | `Executor` (`duet_executor`), `Hal` and the board layer | `Instruments` (`duet_instruments`); the instrument table moves to `duet_instrument_table` |
@@ -95,12 +112,12 @@ conductor imports the teacher until the performance record (step B4).
 | Orchestrator Lite | `duet_planner`, `duet_midi`, `duet_midi_planner`, `rig_planner.h`, `DUET_PLANNER`, `esp32-*-planner` | `duet_plan` (the planning), `duet_midi`, `duet_orchestrator_lite` (`OrchestratorLite`), `rig_orchestrator.h`, `DUET_ORCHESTRATOR_LITE`, `esp32-*-lite`; feature `orchestrator-lite` |
 | Rig panel | `Api` (`duet_api`), `web/` | `Panel` (`duet_panel`), `web/` |
 
-## The plan
+## The plan (done)
 
-Each step leaves `make check` green, builds every board, runs the QEMU loop when it
-touches the firmware or the protocol, and is one commit, pushed. Moves and renames go in
-their own commits, never mixed with a change of behaviour. Nothing is deployed, so names
-change outright: no aliases or shims for the old ones.
+Each step left `make check` green, built every board, ran the QEMU loop when it
+touched the firmware or the protocol, and was one commit, pushed. Moves and renames went
+in their own commits, never mixed with a change of behaviour. Nothing was deployed, so
+names changed outright: no aliases or shims for the old ones.
 
 ### A. Python packages by component (moves only)
 
@@ -125,8 +142,8 @@ change outright: no aliases or shims for the old ones.
    `/v1/songs/{id}/plan`; `library` → `repertoire` in code and docs.
 4. **Performance record** (new behaviour). The conductor returns a `duet-record/1`
    record; `/v1/performances` takes one and the teacher grades it; `duet grade` reads one.
-   Today the record lives only in memory, so a performance can be graded only where it
-   was played.
+   Before, the record lived only in memory, so a performance could be graded only where
+   it was played.
 
 ### C. Firmware names (no change on the wire)
 

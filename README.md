@@ -12,8 +12,8 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 | [Device protocol](docs/device-protocol.md) | know exactly what the Hub and the rig say to each other |
 | [Device API](docs/device-api.md) | use the rig's own page and HTTP API |
 | [Rig guide](docs/rig-guide.md) | wire, flash, test, calibrate and troubleshoot the rig |
-| [Functional spec](docs/backend-functional-spec.md) | see what the system is meant to become |
-| [Implementation plan](docs/implementation-plan.md) | see what has been built, in which order, and what is next |
+| [Functional spec](docs/backend-functional-spec.md) (historical) | see what the system was first meant to become |
+| [Implementation plan](docs/implementation-plan.md) (historical) | see in which order the first version was built |
 | [Firmware README](firmware/README.md) | build the firmware and its native tests |
 
 ## Setup
@@ -45,7 +45,7 @@ To use a Chromium that is already installed, set `DUET_CHROMIUM` to its path.
 
 ## Command line
 
-Check whether the robot can play a score, and see the pianist's level:
+Check whether the robot can play a song, and see the pianist's level:
 
 ```bash
 duet check examples/rain-on-the-bottles.json
@@ -141,13 +141,13 @@ later:
 duet grade take.json
 ```
 
-Or grade a MIDI recording of the pianist part against the score:
+Or grade a MIDI recording of the pianist part against the song:
 
 ```bash
 duet grade examples/rain-on-the-bottles.json my-take.mid
 ```
 
-Make an unplayable score playable, or convert between song JSON and MIDI:
+Make an unplayable song playable, or convert between song JSON and MIDI:
 
 ```bash
 duet repair song.mid song-fixed.json
@@ -164,7 +164,8 @@ duet transcribe hum.m4a hum.mid --duet hum-duet.json --difficulty 1
 ```
 
 Calibrate the rig: play the sweep on the rig while recording it with a microphone, then measure the recording.
-Every other command accepts the result with `--robot calibrated.yaml`:
+Every other command accepts the result with `--robot calibrated.yaml`, given before the
+command (`duet --robot calibrated.yaml play song.json --sim`):
 
 ```bash
 duet sweep sweep.json

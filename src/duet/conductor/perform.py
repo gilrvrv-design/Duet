@@ -1,7 +1,8 @@
-"""Fixed-tempo performance (spec §5.5, Phase 0).
+"""Performance: the conductor runs a song's plan on the players.
 
-The conductor turns a checked score into timed device messages and sends them ahead
-of time, so jitter on the link does not reach the music.
+``perform`` has the orchestrator build the plan (``duet.orchestrator.plan``) and plays it
+on the players in play, wait or follow mode (``Mode`` in ``duet.record``). Each message
+is sent ahead of time, so jitter on the link does not reach the music.
 """
 
 from __future__ import annotations

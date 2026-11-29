@@ -1,4 +1,4 @@
-"""Hearing the pianist (spec §5.6): key input, and what the pianist was expected to play.
+"""Hearing the pianist (spec §5.6): key input.
 
 Key input comes from a MIDI keyboard (``MidiKeys``) or, for demos and tests, a
 simulated pianist (``SimulatedPianist``). Both record what was played so the

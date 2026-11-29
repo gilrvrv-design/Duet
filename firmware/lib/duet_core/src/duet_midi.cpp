@@ -10,7 +10,7 @@ namespace duet {
 namespace {
 
 constexpr uint32_t kDefaultTempoUs = 500000;  // MIDI's default: 120 bpm in quarter notes
-constexpr double kMinTempoBpm = 20.0;         // duet.score: exclusive
+constexpr double kMinTempoBpm = 20.0;         // duet.music.song: exclusive
 constexpr double kMaxTempoBpm = 300.0;        // inclusive
 constexpr double kMinDur = 1.0 / 64;          // in beats, for a note released at once
 // A released note takes at least six bytes: a delta and two data bytes to start it
@@ -243,7 +243,7 @@ class Parser {
       smf_.signature_changes += d[0] != smf_.beats || d[1] != smf_.unit_exp;
       return true;
     }
-    // What a score allows (duet.score.Meta): 1-16 beats of halves to sixteenths.
+    // What a score allows (duet.music.song.Meta): 1-16 beats of halves to sixteenths.
     if (d[0] < 1 || d[0] > 16 || d[1] < 1 || d[1] > 4) {
       std::string unit =
           d[1] < 64 ? std::to_string(uint64_t{1} << d[1]) : "2^" + std::to_string(d[1]);

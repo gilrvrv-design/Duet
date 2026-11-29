@@ -1,4 +1,4 @@
-# Native build of the firmware core (no ESP32 needed): unit tests and the contract CLI.
+# Native build of the firmware core (no ESP32 needed): unit tests and the conformance CLI.
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Werror
 CORE := lib/duet_core/src

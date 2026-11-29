@@ -76,7 +76,7 @@ void Player::on_oversize(int64_t now_us) {
   instruments_.on_oversize(now_us);
 }
 
-// A song's title: optional; short, and no control characters (it is shown as one line).
+// A plan's title: optional; short, and no control characters (it is shown as one line).
 bool valid_title(const std::string& title) {
   if (title.size() > kMaxTitle) return false;
   for (char ch : title)

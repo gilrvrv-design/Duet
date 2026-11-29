@@ -33,14 +33,14 @@ inline double py_floor_div(double x, double w) {
   return div - whole > 0.5 ? whole + 1.0 : whole;
 }
 
-constexpr double kEpsilon = 1e-9;  // duet.timing.EPSILON
+constexpr double kEpsilon = 1e-9;  // duet.music.timing.EPSILON
 
 struct BarBeat {
   int32_t bar;  // 1-based
   double beat;  // 1-based
 };
 
-// duet.timing.bar_and_beat: the bar and beat of a 0-based beat index (not negative).
+// duet.music.timing.bar_and_beat: the bar and beat of a 0-based beat index (not negative).
 inline BarBeat bar_and_beat(double index, int beats_per_bar) {
   double bar = py_floor_div(index + kEpsilon, beats_per_bar);
   double beat = index - bar * beats_per_bar;

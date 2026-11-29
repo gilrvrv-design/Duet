@@ -1,5 +1,5 @@
 // What a person sets on the device from its setup page: the Wi-Fi network to join, and
-// the servers the web app uses when they can be reached (docs/design/esp-first.md).
+// the servers the web app uses when they can be reached (docs/device-api.md).
 // Kept by the board: in NVS on the ESP32, in RAM on the native device.
 #pragma once
 #include <string>

@@ -1,9 +1,9 @@
-// The optional Orchestrator Lite: a MIDI-made duet (duet_midi.hpp) planned into a song on
-// the device, with no server. The song is exactly the one the Hub makes of the same score
+// The optional Orchestrator Lite: a MIDI-made duet (duet_midi.hpp) made into a plan on
+// the device, with no server. The plan is exactly the one the Hub makes of the same song
 // for the default duo (tests/conformance/test_orchestrator_lite.py holds the two to it):
 //
-//   score = repair_bots(score, in_use(robot, keyboard)).score
-//   song = compile_song(score, robot, keyboard, channels)
+//   song = repair_bots(song, in_use(robot, keyboard)).score
+//   plan = plan_file(song, robot, keyboard, channels)
 //
 // That is: the bot's part made playable (notes folded onto the instrument, too-fast notes
 // shifted to the next grid point or dropped, notes over the striker's duty limit dropped,

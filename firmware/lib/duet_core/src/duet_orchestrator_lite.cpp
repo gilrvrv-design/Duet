@@ -26,7 +26,7 @@ Response OrchestratorLite::plan_midi(const std::vector<uint8_t>& midi, const std
   IntoSetlist into(player_);
   if (!plan_song(score, robot_, keyboard_, player_.identity().channels, into, why)) {
     player_.abort_plan();
-    return refused(422, why);  // the Hub refuses the same score (SONG_INVALID)
+    return refused(422, why);  // the Hub refuses the same song (PLAN_INVALID)
   }
   Refusal failed = player_.end_plan();
   if (failed == Refusal::BadLine)  // Orchestrator Lite made a line the player refuses: a bug

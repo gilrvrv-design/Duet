@@ -24,9 +24,11 @@
 //                                 answers {"ok":true,"restart":true}: the board restarts
 //                                 to join it.
 //
-// Errors are {"error":"..."} with 400 (a bad request body), 404 (no such path or song),
+// Errors are {"error":"..."} with 400 (a bad request body), 404 (no such path or plan),
 // 405 (wrong method), 409 (the device cannot do it now: already playing, emergency stop,
-// busy) or 507 (no room to store it).
+// busy), 413 (a MIDI file too large), 422 (a MIDI file Orchestrator Lite cannot plan),
+// 500 (the device failed: flash, or an Orchestrator Lite bug) or 507 (no room to store
+// it).
 #pragma once
 #include <cstdint>
 #include <string>

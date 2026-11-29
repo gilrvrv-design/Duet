@@ -163,7 +163,8 @@ network, and every command is sent ahead of time with an absolute time stamp.
 
 All Python code is in `src/duet/`, one package per component. Two shared packages hold
 the vocabulary every component uses: `music` and `instruments`. A few shared modules at
-the top hold the contracts and the common parts. Arrows mean "imports".
+the top hold the contracts and the common parts. Arrows mean "may import"; the arrows to
+`music` and `instruments` are left out (see below).
 
 ```mermaid
 flowchart TB
@@ -183,27 +184,38 @@ flowchart TB
     studio["studio<br/>api/ · cli · jobs"]
 
     instruments --> music
-    listener --> instruments
-    orchestrator --> instruments
     songwriter --> orchestrator
-    songwriter --> listener
     repertoire --> orchestrator
     conductor --> orchestrator
     conductor --> listener
     conductor --> songwriter
     teacher --> repertoire
     teacher --> songwriter
-    teacher --> listener
+    rig_sim --> orchestrator
     rig_sim --> conductor
     studio --> conductor
     studio --> teacher
     studio --> rig_sim
 ```
 
-Every package may also import `music`, and the shared modules at the top. Imports go one
-way, and `tests/test_architecture.py` checks them against its table: each component
-imports only the components whose contracts it consumes; `studio` imports everything;
-nothing imports `studio`.
+Imports go one way, and `tests/test_architecture.py` checks them against its table
+(`ALLOWED`): each component may import only the components whose contracts it consumes.
+Every package may import the shared modules at the top. Every component but `rig_sim`
+may import `music`, and every component but `repertoire` may import `instruments`.
+`studio` may import anything; nothing imports `studio`.
+
+| Component | May import |
+|---|---|
+| `music` | nothing |
+| `instruments` | `music` |
+| `listener` | `music`, `instruments` |
+| `orchestrator` | `music`, `instruments` |
+| `songwriter` | `music`, `instruments`, `orchestrator` |
+| `repertoire` | `music`, `orchestrator` |
+| `conductor` | `music`, `instruments`, `listener`, `orchestrator`, `songwriter` |
+| `teacher` | `music`, `instruments`, `repertoire`, `songwriter` |
+| `rig_sim` | `instruments`, `orchestrator`, `conductor` |
+| `studio` | anything |
 
 | Package | Modules | One-line purpose |
 |---|---|---|
@@ -211,7 +223,7 @@ nothing imports `studio`.
 | `duet.music` | `pitch`, `timing`, `song`, `track` | The vocabulary: notes and the pianist's range, time, the song model, a note on a source's track before casting |
 | `duet.instruments` | `instrument`, `profile`, `kinematics`, `calibration`, `profiles/` | What each instrument is and can do: its YAML description, motion physics, calibration from a recording |
 | `duet.songwriter` | `compose/`, `audio/`, `midi_io`, `variations`, `copyright`, `evaluation`, `respond` | Every way of getting a song: Claude, a recording, MIDI, a variation, a quick answer for call and response; the melody guard; measuring the composer |
-| `duet.repertoire` | `storage`, `songs` | The store (records by kind and id), and songs with versions, forks and search, as plain functions over it |
+| `duet.repertoire` | `storage`, `songs` | The store (entries by kind and id), and songs with versions, forks and search, as plain functions over it |
 | `duet.orchestrator` | `performers`, `ensemble`, `feasibility`, `difficulty`, `repair`, `plans`, `plan`, `planfile`, `midi_bot` | Cast the parts, check and repair them, write the timelines, build the protocol commands (`Plan`), save them as a plan file (`PlanFile`, `plan_file`) |
 | `duet.conductor` | `perform`, `follow`, `session`, `live`, `link/` (`gateway`, `lines`, `clock`, `limits`, `features`) | Run a plan in real time (play, wait, follow), call and response, practices run from the server, the link to the rigs |
 | `duet.listener` | `listening`, `mic` | Key input: MIDI keys, a microphone, simulated pianists |
@@ -355,9 +367,13 @@ stateDiagram-v2
     PLAYING --> ENDING: last message sent
     ENDING --> REVIEW
     REVIEW --> [*]
-    PREPARING --> FAULT: homing timeout
-    PLAYING --> FAULT: device fault
+    note right of PLAYING
+        A device fault (a homing timeout, the watchdog)
+        raises DeviceFault from the link, not a state
+    end note
 ```
+
+The mode is a `Mode` (`duet.record`): `perform()` takes `"play"`, `"wait"` or `"follow"`.
 
 | Mode | Who sets the time | How it works | Lookahead |
 |---|---|---|---|
@@ -426,7 +442,7 @@ never need the network, a GPU or hardware.
 | `Composer.write(system, messages)` | `songwriter/compose/service.py` | `ClaudeComposer` | `ScriptedComposer` |
 | `Transcriber.transcribe(audio, sr)` | `songwriter/audio/notes.py` | `PyinTranscriber`, `BasicPitchTranscriber` | synthesized audio |
 | `Separator.separate(path)` | `songwriter/audio/fullmix.py` | `DemucsSeparator` | `FakeSeparator` |
-| `Store` (add, put, get, list, delete, update) | `repertoire/storage.py` | `MemoryStore`, `SqliteStore` | both, in every API test |
+| `Store` (add, put, get, list, delete, update, update_meta) | `repertoire/storage.py` | `MemoryStore`, `SqliteStore` | both, in every API test |
 | `Device.send(msg)` | `conductor/perform.py` | `DeviceGateway` | `SimulatedRig` |
 | `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys`, `MicKeys` | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
 | `Hal` (C++) | `firmware/lib/duet_core/src/duet_hal.hpp` | `Esp32Hal` | `SimHal` |
@@ -438,7 +454,7 @@ sync with each rig is in `duet.conductor.link.clock`.
 
 ```mermaid
 flowchart LR
-    score["Song time<br/>bar 3 beat 2"] -->|"timing"| sec["Seconds from bar 1<br/>2.667 s"]
+    song["Song time<br/>bar 3 beat 2"] -->|"timing"| sec["Seconds from bar 1<br/>2.667 s"]
     sec -->|"+ start_us"| hub["Hub clock<br/>hub_now_us()"]
     hub -->|"+ offset + drift<br/>(gateway, per device)"| dev["Device clock<br/>esp_timer_get_time()"]
 ```

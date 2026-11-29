@@ -51,7 +51,7 @@ def repaired(data: bytes, instrument: str):
 
 
 def hub(data: bytes, instrument: str) -> list[dict] | dict:
-    """What `duet song` and the server make of the file for the rig."""
+    """What `duet plan` and the server make of the file for the rig."""
     try:
         result, robot, keyboard = repaired(data, instrument)
         song = plan_file(result.score, robot, keyboard, RIG_CHANNELS)

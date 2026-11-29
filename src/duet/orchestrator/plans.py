@@ -1,4 +1,4 @@
-"""Compile a checked score into timed plans for the two players (spec FR-S6, §5.3, §5.4).
+"""Timelines for each part: a bot's carriage commands, a person's light cues (spec §5.3, §5.4).
 
 All times are seconds from the first beat of bar 1. Count-in cues have negative times.
 """

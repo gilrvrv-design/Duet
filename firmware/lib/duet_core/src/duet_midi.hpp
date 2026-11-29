@@ -1,6 +1,6 @@
-// A Standard MIDI File made into a duet on the device, with no server: the same score
-// the Hub's duet.midi_io.read_midi makes for the default duo (tests/conformance/test_midi_reader.py
-// holds the two to the same result). Tracks named after the duo's parts are used as
+// A Standard MIDI File made into a duet on the device, with no server: the same song
+// the Hub's duet.songwriter.midi_io.read_midi makes for the default duo
+// (tests/conformance/test_midi_reader.py holds the two to the same result). Tracks named after the duo's parts are used as
 // they are; otherwise the track with the highest mean pitch is the bot's and the rest
 // the human's; a single track is split by giving the bot the top note of each onset.
 #pragma once
@@ -21,7 +21,7 @@ constexpr size_t kMaxMidiNotes = 2000;
 // quarter in 16ths it is hours of music).
 constexpr int64_t kMaxMidiTicks = int64_t{1} << 28;
 
-// The default duo's parts (duet.score.DUO).
+// The default duo's parts (duet.music.song.DUO).
 enum class DuoPart : uint8_t { Bot, Human };
 const char* part_name(DuoPart part);  // "robot", "pianist"
 

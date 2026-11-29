@@ -133,7 +133,8 @@ class Practice:
     mode: str
     rig: str  # the rig's link, ws://... or tcp://...
     state: str = "connecting"  # then "playing"; at the end "done", "stopped" or "failed"
-    detail: str = ""  # why it stopped or failed
+    # Why it stopped or failed; once done, the studio fills it with the teacher's summary.
+    detail: str = ""
     record: Record | None = None  # when done: the performance record, for the teacher
     clock: StoppableClock = field(default_factory=StoppableClock, repr=False)
 

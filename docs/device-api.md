@@ -19,7 +19,7 @@ Orchestrator Lite is an optional module. With it, a MIDI file goes onto the rig 
 Hub and no server: the device reads it (`duet_midi`) and plans it (`duet_plan`, called
 through `OrchestratorLite` in `duet_orchestrator_lite`). It makes exactly the plan the
 Hub's orchestrator would make of it, which `tests/conformance/test_midi_reader.py` and
-`tests/conformance/test_orchestrator_lite.py` check on hundreds of files. It plans for the rig's own
+`tests/conformance/test_orchestrator_lite.py` check on about a hundred files. It plans for the rig's own
 instruments (`PROFILE_ID` and `KEYBOARD_ID` in `firmware/src/rig.h`). Their data is
 compiled in from the Hub's instrument files, so a rig's own calibration still goes
 through the Hub (`duet --robot calibrated.yaml plan ...`).
@@ -73,7 +73,8 @@ Success is `200 {"ok":true}`. Errors are `{"error":"..."}` with one of these sta
 - 404: no such path, or no plan in that slot (`no plan in that slot`);
 - 405: the wrong method;
 - 409: the device cannot do it now (`already playing`, `emergency stop`, `the rig is
-  busy playing`, `another plan is being stored`: the texts the firmware sends);
+  busy playing`, `playing from memory`, `another plan is being stored`: the texts the
+  firmware sends);
 - 413: a MIDI file larger than 32 KB;
 - 422: a MIDI file whose song the Hub refuses too;
 - 500: the device failed (flash it could not write; an Orchestrator Lite bug);
@@ -87,8 +88,11 @@ The device decides each status from the kind of refusal (`Refusal` in
 A plan file (JSON Lines, `.plan`) is how the device keeps a plan in its setlist, and how
 its API takes one. The first line is the title, `{"title":"Rain on the Bottles"}` (at most
 64 bytes). Then comes one timed command per line, exactly as in the device protocol
-(docs/device-protocol.md), with `t_us` counted from the plan's start. The Hub writes one
-with `duet plan score.json -o score.plan`, or in code with `plan_file(...).text()`
+(docs/device-protocol.md), with `t_us` counted from the plan's start. A stored plan lasts
+at most an hour: the device refuses a later line, and the Hub's `plan_file` and
+Orchestrator Lite refuse a longer plan ("the plan lasts over an hour: a stored plan holds
+at most one"). The Hub writes one
+with `duet plan song.json -o song.plan`, or in code with `plan_file(...).text()`
 (`duet.orchestrator.planfile`).
 
 ```text
@@ -131,8 +135,9 @@ The listening needs a MIDI keyboard or a microphone on the **server's** machine.
 served over plain `http://` cannot use the browser's own microphone or MIDI. The server
 lists what it has (`GET /v1/live/inputs`); a server with neither can only play together.
 
-On "Practise" the page asks the server to start (`POST /v1/live`). It sends the song, the
-mode, the input, and how to reach this rig: `link` from `/api/info`. The server connects
+On "Practise" the page asks the server to start (`POST /v1/live`). It sends the song
+(`song_id`), the rig's carriage instrument (`profile`), the `mode`, the `input`, and how
+to reach this rig in the `rig` field: `link` from `/api/info` (`ws://…` or `tcp://…`). The server connects
 to the rig over that link and plays (`duet.conductor.live`). The page follows it
 (`GET /v1/live/{practice_id}`), and at the end shows how long the bot waited, or how it
 followed, and the grade of what was heard. Stop (`POST /v1/live/{practice_id}/stop`) ends it and the rig

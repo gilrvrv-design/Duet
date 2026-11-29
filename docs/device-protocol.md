@@ -79,6 +79,8 @@ Every message is a flat JSON object with a `type` and a `seq`:
 {"type":"strike_at","seq":42,"ch":0,"t_us":987654321012,"pulse_us":22000}
 ```
 
+- **UTF-8.** Messages travel as UTF-8 JSON. The Hub writes text (a plan's title) as
+  UTF-8, not `\u` escapes: the firmware refuses escaped surrogate pairs.
 - **No nesting**, except the `rgb` array. The firmware parser is a small flat-object
   reader with no JSON library.
 - **Integers for times**: microseconds, always on the **device's own clock** when on the
@@ -110,7 +112,7 @@ reported with the plan's number.
 | `estop` | — | no | `ack` | Stops motion, solenoid off, clears the queue, latches |
 | `time_ping` | `t1` (Hub clock) | no | `time_pong` | Answers immediately |
 | `heartbeat` | — | no | none | Only resets the watchdog |
-| `plan` | `slot` (0–7), `lines`, `title` (optional: one line, at most 64 bytes) | no | one `ack`, after the last line | The next `lines` timed commands are stored as a plan in the setlist (below) |
+| `plan` | `slot` (0–7), `lines`, `title` (optional: one line of UTF-8, at most 64 bytes, no control characters) | no | one `ack`, after the last line | The next `lines` timed commands are stored as a plan in the setlist (below) |
 | `play` | `slot` | no | `ack` | Homes, then plays the stored plan on its own (below) |
 | `stop` | — | no | `ack` | Stops playing: a stored plan, or the Hub's queued commands (a live performance stopped from the page). Clears the queue, stops the carriage, LEDs and MIDI notes off |
 | `greet` | — | no | `hello`, then the `channel`s | The Hub's first message on a serial link (below) |
@@ -121,7 +123,7 @@ reported with the plan's number.
 |---|---|---|
 | `hello` | `protocol`, `device_id`, `board`, `profile`, `features` (list), `channels` (how many) | When a WebSocket connects; on a serial link, in answer to `greet` |
 | `channel` | `ch`, `kind`; a carriage: `steps_per_mm`, `travel_steps`, `duty_limit`, `duty_window_us`, `max_pulse_us`; a strip: `count` | Right after `hello`, one per channel |
-| `ack` | `status`: `ok` or `error: …` | For every command except `heartbeat` and `time_ping` |
+| `ack` | `status`: `ok` or `error: …` | For every command except `heartbeat` and `time_ping`, and the lines of a plan upload (one ack after the last) |
 | `time_pong` | `t1`, `t2` (arrived), `t3` (left), device clock | Answer to `time_ping` |
 | `telemetry` | `homed`, `position` (steps), `queued` | When homing ends; when position stops being trusted |
 | `fault` | `code`, `detail` | When a safety rule refuses or stops something (below) |
@@ -281,7 +283,9 @@ stateDiagram-v2
 | Status | Meaning | Hub should |
 |---|---|---|
 | `ok` | Accepted (queued, or done for `home` / `estop`) | nothing |
+| `error: message too long` | A message longer than 255 bytes; sent with `seq` 0, since the message was cut | log it; it is a Hub bug |
 | `error: cannot parse` | Not valid JSON, unknown type, or missing fields (a timed command without `ch`) | log it; it is a Hub bug |
+| `error: not supported` | A command the device's instruments do not run (an untimed command no handler takes) | log it; it is a Hub bug |
 | `error: no such channel` | A timed command for a channel the device does not have, or of the wrong kind | log it; it is a Hub bug |
 | `error: queue full` | 512 commands already waiting | send less far ahead |
 | `error: emergency stop` | The rig is latched in emergency stop | stop the performance; a person must power-cycle |
@@ -289,8 +293,11 @@ stateDiagram-v2
 | `error: already playing` | `play` while a stored plan plays | send `stop` first |
 | `error: no plan in that slot` | `play` of an empty slot | upload the plan |
 | `error: bad plan line` / `bad plan length` / `bad plan slot` / `bad plan title` | A `plan` upload broke a rule below; nothing was stored | fix the upload |
+| `error: another plan is being stored` | An upload while another plan is being stored (from the device API) | wait, then upload again |
+| `error: upload replaced` | A new `plan` upload began before this one's lines all came; this one was dropped | nothing, if the new upload was meant |
 | `error: upload stalled` | No plan line for 2 s during an upload; nothing was stored | upload again |
 | `error: storage full` | The device's flash is full | upload to a slot already in use |
+| `error: storage failed` | Flash could not delete a plan (the device API's delete; not sent as an ack) | try again; check the flash |
 
 ### What the gateway does with answers
 
@@ -344,7 +351,9 @@ sequenceDiagram
 Rules the device keeps:
 
 - **Uploading.** Only timed commands count as plan lines; heartbeats and clock pings
-  in between are handled as usual. Every line must have `0 ≤ t_us ≤ 1 h`. If any line
+  in between are handled as usual. Every line must have `0 ≤ t_us ≤ 1 h`
+  (`kMaxPlanUs`): a stored plan lasts at most an hour, and the Hub's `plan_file` and
+  Orchestrator Lite refuse a longer one. If any line
   is bad, nothing is stored and the slot keeps its old plan. At most 4000 lines
   (`kMaxPlanLines`).
 - **Playing.** Always homes first: a plan is made from the home position. Stored
