@@ -22,7 +22,7 @@ from pydantic import (
     model_validator,
 )
 
-from duet.music.pitch import PitchError, midi_to_name, to_midi
+from duet.music.pitch import midi_to_name, to_midi
 
 SCHEMA_ID = "duet-song/3"  # 3: renamed from duetscore/2, same shape; 2: named parts
 
@@ -47,10 +47,7 @@ def clamp_tempo(tempo_bpm: float) -> float:
 
 def _parse_pitch(value: object) -> int:
     if isinstance(value, (str, int)):
-        try:
-            return to_midi(value)
-        except PitchError as exc:
-            raise ValueError(str(exc)) from exc
+        return to_midi(value)  # a PitchError is a ValueError, as pydantic wants
     raise ValueError(f"pitch must be a name or MIDI number, got {value!r}")
 
 

@@ -235,7 +235,7 @@ Rules:
 
 ### 4.2 Main entities
 
-What the store keeps today (`duet.repertoire.storage`: `MemoryStore` or `SqliteStore`;
+What the store keeps today (`duet.repertoire.storage.Store`: SQLite, in memory or in a file;
 an entry is identified by its kind and its id):
 
 | Entity (store kind) | Key fields | Status |

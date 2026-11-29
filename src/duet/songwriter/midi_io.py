@@ -23,7 +23,7 @@ import mido
 from duet.instruments.instrument import instrument
 from duet.music.song import COMMON_TIME, DUO, Duo, Event, PartName, Song, clamp_tempo
 from duet.music.timing import bar_and_beat, beat_index
-from duet.music.track import TrackNote
+from duet.music.track import TrackNote, skyline
 
 TICKS_PER_QUARTER = 480
 DRUMS = 9  # General MIDI's percussion channel: never a part's
@@ -187,12 +187,9 @@ def _assign_parts(notes: list[_Note], names: dict[int, str], duo: Duo) -> dict[i
 def _skyline(notes: list[_Note], duo: Duo) -> list[PartName]:
     """Each note's part, by position: the top note of each onset is the bot's. (By
     position, not by value: a doubled note must not take its twin's part.)"""
-    by_onset: dict[int, list[int]] = defaultdict(list)
-    for i, n in enumerate(notes):
-        by_onset[n.start].append(i)
     parts = [duo.human] * len(notes)
-    for group in by_onset.values():
-        parts[max(group, key=lambda i: notes[i].pitch)] = duo.bot
+    for i in skyline(notes, lambda n: n.start, lambda n: n.pitch):
+        parts[i] = duo.bot
     return parts
 
 

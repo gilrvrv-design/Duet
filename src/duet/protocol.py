@@ -201,13 +201,13 @@ class Fault(Message):
     detail: str = ""
 
 
-TIMED = (MoveAt, StrikeAt, LedFrameAt, NoteAt)
-CHANNEL_KIND = {
+CHANNEL_KIND = {  # every timed message, and the kind of channel it plays on
     MoveAt: CARRIAGE_STRIKER,
     StrikeAt: CARRIAGE_STRIKER,
     LedFrameAt: LED_STRIP,
     NoteAt: MIDI_OUT,
 }
+TIMED = tuple(CHANNEL_KIND)
 MESSAGE_TYPES = {cls.type: cls for cls in Message.__subclasses__()}  # every message, by name
 
 

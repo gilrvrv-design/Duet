@@ -42,6 +42,9 @@ class Change:
     beat: float
     detail: str
 
+    def __str__(self) -> str:
+        return f"{self.kind}: bar {self.bar} beat {self.beat:g}: {self.detail}"
+
 
 @dataclass
 class RepairResult:
@@ -52,7 +55,7 @@ class RepairResult:
         return sum(c.kind == kind for c in self.changes)
 
     def summary(self) -> str:
-        return "\n".join(f"{c.kind}: bar {c.bar} beat {c.beat:g}: {c.detail}" for c in self.changes)
+        return "\n".join(map(str, self.changes))
 
 
 def repair_robot(

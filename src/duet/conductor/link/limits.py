@@ -45,8 +45,6 @@ class DeviceLimits:
     @classmethod
     def from_channel(cls, channel: Channel) -> DeviceLimits:
         """A carriage-striker channel's limits, as the device described them."""
-        if channel.kind != CARRIAGE_STRIKER:
-            raise ValueError(f"channel {channel.ch} is a {channel.kind}: it has no carriage limits")
         return cls(
             channel.steps_per_mm,
             channel.travel_steps,

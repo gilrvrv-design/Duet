@@ -146,7 +146,7 @@ def measure_sweep(
 
 
 def apply_measurements(
-    profile: RobotProfile, bottles: list[BottleMeasurement], source: str = "sweep"
+    profile: RobotProfile, bottles: list[BottleMeasurement]
 ) -> CalibrationResult:
     """A new instrument from measurements, plus warnings a person should act on."""
     warnings = []
@@ -185,7 +185,7 @@ def apply_measurements(
             sound = sound.revised({"decay_ms": round(statistics.median(decays))})
     version = (profile.calibration.version + 1) if profile.calibration else 1
     info = CalibrationInfo(
-        version=version, date=dt.datetime.now(dt.UTC).isoformat(timespec="seconds"), source=source
+        version=version, date=dt.datetime.now(dt.UTC).isoformat(timespec="seconds"), source="sweep"
     )
     names = [n.name for n in notes]
     if len(set(names)) != len(names):

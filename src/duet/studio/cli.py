@@ -316,7 +316,6 @@ def cmd_jam(args) -> int:
     from duet.clock import hub_now_us
     from duet.conductor.session import call_and_response
     from duet.listener.listening import PhrasePianist
-    from duet.music.pitch import midi_to_name as pitch_name
 
     robot = _robot(args)
     with _live_keys(args) as live:
@@ -335,8 +334,8 @@ def cmd_jam(args) -> int:
         )
     rig.run()
     for i, turn in enumerate(session.turns, start=1):
-        heard = " ".join(pitch_name(n.pitch) for n in turn.phrase) or "(nothing)"
-        reply = " ".join(pitch_name(n.pitch) for n in turn.reply) or "(rest)"
+        heard = " ".join(midi_to_name(n.pitch) for n in turn.phrase) or "(nothing)"
+        reply = " ".join(midi_to_name(n.pitch) for n in turn.reply) or "(rest)"
         wait_ms = (turn.reply_start_us - turn.pianist_end_us) / 1000
         print(f"turn {i}: you {heard} -> robot {turn.kind}: {reply} ({wait_ms:.0f} ms later)")
     print(f"faults: {len(rig.faults)}")

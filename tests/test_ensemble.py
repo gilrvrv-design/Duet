@@ -4,7 +4,7 @@ import pytest
 from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.track import TrackNote
-from duet.orchestrator.ensemble import Member, assign, build_song, skyline
+from duet.orchestrator.ensemble import Member, assign, build_song, top_line
 from duet.orchestrator.performers import in_use, song_problems
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.midi_io import midi_tracks
@@ -52,7 +52,7 @@ def test_midi_tracks_and_skyline(tmp_path):
     assert list(tracks) == ["descant", "melody", "bass"]
     assert [n.pitch for n in tracks["bass"]] == [48, 55, 53, 48]
     chord = [TrackNote(0, 1, 60, 80), TrackNote(0, 1, 67, 80), TrackNote(1, 1, 64, 80)]
-    assert [n.pitch for n in skyline(chord)] == [67, 64]
+    assert [n.pitch for n in top_line(chord)] == [67, 64]
 
 
 def test_each_line_goes_to_the_instrument_that_fits_it(tmp_path):

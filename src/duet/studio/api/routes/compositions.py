@@ -23,7 +23,7 @@ def run_composition(ctx: AppContext, request: CompositionRequest, progress: Prog
         source="composition",
         explanation=result.explanation,
         rounds=result.rounds,
-        repairs=[f"{c.kind}: bar {c.bar} beat {c.beat:g}: {c.detail}" for c in result.repairs],
+        repairs=[str(c) for c in result.repairs],
         warnings=result.warnings,
     )
     return song_view(record, ctx.guard)

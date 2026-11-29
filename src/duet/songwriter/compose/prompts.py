@@ -5,6 +5,7 @@ from __future__ import annotations
 from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
+from duet.music.song import MAX_LEVEL
 from duet.orchestrator.difficulty import rules_for
 
 
@@ -46,7 +47,7 @@ def difficulty_rules(level: int) -> str:
         "notes may start between beats" if rules.offbeats else "every note starts on a beat",
         "black keys allowed" if rules.black_keys else "white keys only",
     ]
-    return f"Pianist difficulty level {level} of 5: " + "; ".join(parts) + "."
+    return f"Pianist difficulty level {level} of {MAX_LEVEL}: " + "; ".join(parts) + "."
 
 
 LEAD_WORDS = {"bot": "the robot", "human": "the pianist"}  # for a CompositionRequest.lead

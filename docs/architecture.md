@@ -458,9 +458,8 @@ never need the network, a GPU or hardware.
 | `Composer.write(system, messages)` | `songwriter/compose/service.py` | `ClaudeComposer` | `ScriptedComposer` |
 | `Transcriber.transcribe(audio, sr)` | `songwriter/audio/notes.py` | `PyinTranscriber`, `BasicPitchTranscriber` | synthesized audio |
 | `Separator.separate(path)` | `songwriter/audio/fullmix.py` | `DemucsSeparator` | `FakeSeparator` |
-| `Store` (add, put, get, list, delete, update, update_meta) | `repertoire/storage.py` | `MemoryStore`, `SqliteStore` | both, in every API test |
-| `Device.send(msg)` | `conductor/perform.py` | `DeviceGateway` | `SimulatedRig` |
-| `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys`, `MicKeys` | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
+| `Player.send(msg)` | `conductor/perform.py` | `DeviceGateway` | `SimulatedRig` |
+| `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys` (`midi_keys`), `MicKeys` (`microphone_keys`) | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
 | `Hal` (C++) | `firmware/lib/duet_core/src/duet_hal.hpp` | `Esp32Hal` | `SimHal` |
 
 ## Time

@@ -76,13 +76,11 @@ class DeviceGateway:
         timeout_s: float = 5.0,
         resync_every_s: float | None = RESYNC_EVERY_S,
         profile: RobotProfile | None = None,
-        now_us: Callable[[], int] = hub_now_us,
     ) -> None:
         self.url = url
         self.resync_every_s = resync_every_s
         self.timeout_s = timeout_s
         self.profile = profile
-        self.now_us = now_us
         self.hello: Hello | None = None
         self.channels: dict[str, int] = {}  # kind -> channel number, from the greeting
         self.limits: DeviceLimits | None = None  # its carriage's, if it has one
@@ -142,12 +140,14 @@ class DeviceGateway:
         return asyncio.run_coroutine_threadsafe(coro, self._loop).result(self.timeout_s)
 
     def _start(self, coro, name: str) -> None:
-        def create() -> None:
-            task = self._loop.create_task(coro, name=name)
-            task.add_done_callback(self._task_done)
-            self._tasks.append(task)
+        """From any thread: run ``coro`` as a watched task on the gateway's loop."""
+        self._loop.call_soon_threadsafe(self._spawn, coro, name)
 
-        self._loop.call_soon_threadsafe(create)
+    def _spawn(self, coro, name: str) -> None:
+        """On the gateway's loop: run ``coro`` as a watched task."""
+        task = self._loop.create_task(coro, name=name)
+        task.add_done_callback(self._task_done)
+        self._tasks.append(task)
 
     def _task_done(self, task: asyncio.Task) -> None:
         """A background task must never die silently: its death stops the performance."""
@@ -185,9 +185,7 @@ class DeviceGateway:
         carriages = [c for c in described if c.kind == CARRIAGE_STRIKER]
         self.limits = DeviceLimits.from_channel(carriages[0]) if carriages else None
         self._check_profile()
-        task = self._loop.create_task(self._reader(), name="reader")
-        task.add_done_callback(self._task_done)
-        self._tasks.append(task)
+        self._spawn(self._reader(), "reader")
 
     async def _ask_for_greeting(self) -> str:
         """A serial link has no connect: ask for the greeting, and ask again until it
@@ -229,7 +227,7 @@ class DeviceGateway:
 
     async def _reader(self) -> None:
         async for text in self._ws:
-            received = self.now_us()
+            received = hub_now_us()
             msg = parse_message(text)
             if isinstance(msg, TimePong):
                 await self._pongs.put((msg, received))
@@ -277,7 +275,7 @@ class DeviceGateway:
         async with self._sync_lock:  # one exchange at a time, so pongs match pings
             samples = []
             for _ in range(SYNC_SAMPLES):
-                ping = TimePing(self.now_us(), seq=self._next_wire_seq())
+                ping = TimePing(hub_now_us(), seq=self._next_wire_seq())
                 await self._ws.send(ping.to_json())
                 pong, t4 = await asyncio.wait_for(self._pongs.get(), self.timeout_s)
                 samples.append(SyncSample(pong.t1, pong.t2, pong.t3, t4))

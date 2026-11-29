@@ -53,10 +53,6 @@ class CompositionResult:
     repairs: list[Change] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
-    @property
-    def difficulty(self) -> int:
-        return human_difficulty(self.song)
-
 
 class CompositionError(Exception):
     """The composer answered, but no acceptable duet came out of it."""
@@ -101,7 +97,6 @@ def revise(
     robot: RobotProfile | None = None,
     keyboard: KeyboardProfile | None = None,
     difficulty: int | None = None,
-    max_rounds: int = MAX_FEEDBACK_ROUNDS,
     progress: Progress = no_progress,
     guard: CopyrightGuard | None = None,
 ) -> CompositionResult:
@@ -126,7 +121,7 @@ def revise(
         f"Change it: {instruction}. Keep everything you are not asked to change. "
         "Answer with the full JSON object."
     )
-    talk = _Conversation(request, composer, robot, keyboard, guard, progress, max_rounds)
+    talk = _Conversation(request, composer, robot, keyboard, guard, progress, MAX_FEEDBACK_ROUNDS)
     return talk.run(text)
 
 

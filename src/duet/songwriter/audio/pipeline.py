@@ -100,8 +100,6 @@ def transcribe_file(
 
 def _route(route: str, audio, sr: int, full_available: bool) -> tuple[str, str | None]:
     """The route to take, and what to tell the person about the choice (or None)."""
-    if route not in ("auto", "melody", "full"):
-        raise ValueError(f"unknown route: {route}")
     if route != "auto":
         return route, None
     if not fullmix.looks_polyphonic(audio, sr):

@@ -16,6 +16,7 @@ import yaml
 
 from duet.music.pitch import name_to_midi
 from duet.music.song import Song
+from duet.music.track import skyline
 
 MATCH = 7  # consecutive matching intervals that make a melody recognisable
 REVIEW = 5  # shorter runs worth a person's look
@@ -68,11 +69,8 @@ class Verdict:
 
 def melody_line(score: Song, part: str) -> list[int]:
     """The top note of each onset: what a listener hears as the tune."""
-    tops: dict[tuple, int] = {}
-    for e in score.part_events(part):
-        key = (e.bar, e.beat)
-        tops[key] = max(tops.get(key, 0), e.pitch)
-    return [tops[k] for k in sorted(tops)]
+    events = score.part_events(part)
+    return [events[i].pitch for i in skyline(events, lambda e: (e.bar, e.beat), lambda e: e.pitch)]
 
 
 def longest_run(a: tuple[int, ...], b: tuple[int, ...]) -> int:

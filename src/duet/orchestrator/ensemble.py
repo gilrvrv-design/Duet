@@ -17,7 +17,7 @@ from duet.instruments.profile import RobotProfile
 from duet.music.pitch import COMFORTABLE_RANGE
 from duet.music.song import DUO, PartInfo, Song
 from duet.music.timing import bar_and_beat
-from duet.music.track import TrackNote
+from duet.music.track import TrackNote, skyline
 from duet.orchestrator.repair import repair_robot
 
 
@@ -38,18 +38,14 @@ class Member:
         return self.low <= pitch <= self.high
 
 
-def skyline(notes: list[TrackNote]) -> list[TrackNote]:
+def top_line(notes: list[TrackNote]) -> list[TrackNote]:
     """The top note at each onset: the line one striker can play."""
-    tops: dict[float, TrackNote] = {}
-    for n in notes:
-        if n.beat not in tops or n.pitch > tops[n.beat].pitch:
-            tops[n.beat] = n
-    return [tops[b] for b in sorted(tops)]
+    return [notes[i] for i in skyline(notes, lambda n: n.beat, lambda n: n.pitch)]
 
 
 def _fit(notes: list[TrackNote], instrument: Member, shift: int) -> tuple[float, int]:
     """(share of notes the instrument can play, best octave) at a global ``shift``."""
-    line = skyline(notes) if instrument.is_robot else notes
+    line = top_line(notes) if instrument.is_robot else notes
     if not line:
         return 0.0, 0
     best = max(
@@ -117,7 +113,7 @@ def build_song(
             if playing.setdefault(instrument.id, instrument) != instrument:
                 raise ValueError(f"two different robots both call themselves {instrument.id!r}")
         parts[member.name] = _part_info(member, keyboard)
-        notes = skyline(tracks[track]) if member.is_robot else tracks[track]
+        notes = top_line(tracks[track]) if member.is_robot else tracks[track]
         shift = assignment.transpose + octave
         events += _member_events(member, notes, shift, time_signature[0])
     score = Song.model_validate(

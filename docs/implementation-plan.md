@@ -60,7 +60,7 @@ it is the one place that lists the modules.
 
 | # | Delivery | Spec | Test that proves it | Status |
 |---|---|---|---|---|
-| 17 | Persistent Repertoire: `SqliteStore` beside `MemoryStore`, behind one `Store` interface | §4.2 | API tests run against both stores | Done (SQLite) |
+| 17 | Persistent Repertoire: a SQLite store beside the in-memory one (later one `Store`: SQLite, in memory or in a file) | §4.2 | API tests run against both stores | Done (SQLite) |
 | 18 | Async jobs for composition and transcription, with progress streams | §6.2, FR-A5 | Job states and stream events in order | Done |
 | 19 | The Conductor's WebSocket link to the players (the gateway) and clock sync, with the simulated rig over a real socket | §5.10 | Sync error under 2 ms on localhost | Done |
 | 19b | Periodic clock resync during long sessions (every 2 s) and drift estimate | FR-D2 | Simulated drifting clock stays within 2 ms over 10 minutes | Done (tested at 2000 ppm) |

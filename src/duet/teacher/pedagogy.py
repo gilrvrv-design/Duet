@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import is_black_key
-from duet.music.song import Song
+from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
 from duet.music.timing import EPSILON, onset_groups, timed_events
 from duet.teacher.grading import Report
 
@@ -118,18 +118,18 @@ class SkillModel(BaseModel):
     def level(self) -> int:
         """Highest level whose features (and every level below's) are all mastered."""
         level = 0
-        for lvl in range(1, 6):
+        for lvl in range(MIN_LEVEL, MAX_LEVEL + 1):
             needed = LEVEL_FEATURES[lvl]
             if all(self.skills.get(f, Skill()).known for f in needed):
                 level = lvl
             else:
                 break
-        return max(1, level)
+        return max(MIN_LEVEL, level)
 
     def next_request(self) -> tuple[int, str | None]:
         """(difficulty to compose at, what to focus on) for the next duet (FR-E2)."""
-        working = min(5, self.level + 1) if self.level < 5 else 5
-        candidates = [f for lvl in range(1, working + 1) for f in LEVEL_FEATURES[lvl]]
+        working = min(MAX_LEVEL, self.level + 1)
+        candidates = [f for lvl in range(MIN_LEVEL, working + 1) for f in LEVEL_FEATURES[lvl]]
         unknown = [f for f in candidates if not self.skills.get(f, Skill()).known]
         if not unknown:
             return working, None
