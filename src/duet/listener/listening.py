@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from duet.record import PlayedNote
+from duet.record import Expected, PlayedNote
 
 
 class Clock(Protocol):
@@ -114,3 +114,60 @@ def wait_for_pitches(keys, pitches, since_us: int, clock, timeout_s: float | Non
             return now
         wake = now + poll_us
         clock.sleep_until(wake if deadline is None else min(wake, deadline))
+
+
+@dataclass
+class TempoPianist:
+    """A simulated pianist who ignores the robot and plays at their own tempo:
+    ``stretch`` 1.1 is 10% slower than written; ``accelerate`` changes it per note."""
+
+    stretch: float = 1.0
+    accelerate: float = 0.0
+    played: list[PlayedNote] = field(default_factory=list)
+    schedule: list[PlayedNote] = field(default_factory=list)
+
+    def begin(self, expected: list[Expected]) -> None:
+        """Called by the conductor when the performance starts."""
+        notes = sorted(expected, key=lambda e: (e.t_us, e.pitch))
+        if not notes:
+            return
+        clock, last, factor = notes[0].t_us, notes[0].t_us, self.stretch
+        for e in notes:
+            if e.t_us > last:
+                factor *= 1 + self.accelerate
+            clock += round((e.t_us - last) * factor)
+            last = e.t_us
+            self.schedule.append(PlayedNote(clock, e.pitch))
+
+    def next_event_us(self, clock) -> int | None:
+        return self.schedule[0].t_us if self.schedule else None
+
+    def poll(self, clock) -> list[PlayedNote]:
+        due = [n for n in self.schedule if n.t_us <= clock.now_us()]
+        self.schedule = self.schedule[len(due) :]
+        self.played += due
+        return due
+
+
+@dataclass
+class PhrasePianist:
+    """A simulated pianist who plays a prepared phrase in each turn (beat, pitch)."""
+
+    phrases: list[list[tuple[float, int]]]
+    tempo_bpm: float
+    played: list[PlayedNote] = field(default_factory=list)
+    _schedule: list[PlayedNote] = field(default_factory=list)
+
+    def start_turn(self, number: int, start_us: int) -> None:
+        spb = 60 / self.tempo_bpm * 1_000_000
+        phrase = self.phrases[number % len(self.phrases)]
+        self._schedule += [PlayedNote(start_us + round(b * spb), p) for b, p in phrase]
+
+    def next_event_us(self, clock) -> int | None:
+        return self._schedule[0].t_us if self._schedule else None
+
+    def poll(self, clock) -> list[PlayedNote]:
+        due = [n for n in self._schedule if n.t_us <= clock.now_us()]
+        self._schedule = self._schedule[len(due) :]
+        self.played += due
+        return due

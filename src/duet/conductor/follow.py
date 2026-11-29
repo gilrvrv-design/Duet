@@ -59,36 +59,3 @@ class Follower:
         self.position = k + 1
         while self.position < len(self.expected) and self.expected[self.position].t_us == score_us:
             self.position += 1
-
-
-@dataclass
-class TempoPianist:
-    """A simulated pianist who ignores the robot and plays at their own tempo:
-    ``stretch`` 1.1 is 10% slower than written; ``accelerate`` changes it per note."""
-
-    stretch: float = 1.0
-    accelerate: float = 0.0
-    played: list[PlayedNote] = field(default_factory=list)
-    schedule: list[PlayedNote] = field(default_factory=list)
-
-    def begin(self, expected: list[Expected]) -> None:
-        """Called by the conductor when the performance starts."""
-        notes = sorted(expected, key=lambda e: (e.t_us, e.pitch))
-        if not notes:
-            return
-        clock, last, factor = notes[0].t_us, notes[0].t_us, self.stretch
-        for e in notes:
-            if e.t_us > last:
-                factor *= 1 + self.accelerate
-            clock += round((e.t_us - last) * factor)
-            last = e.t_us
-            self.schedule.append(PlayedNote(clock, e.pitch))
-
-    def next_event_us(self, clock) -> int | None:
-        return self.schedule[0].t_us if self.schedule else None
-
-    def poll(self, clock) -> list[PlayedNote]:
-        due = [n for n in self.schedule if n.t_us <= clock.now_us()]
-        self.schedule = self.schedule[len(due) :]
-        self.played += due
-        return due

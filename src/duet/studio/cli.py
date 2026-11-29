@@ -9,7 +9,6 @@ from pathlib import Path
 
 import mido
 
-from duet.conductor.follow import TempoPianist
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.conductor.live import StoppableClock, Stopped, play_live
 from duet.conductor.perform import RealClock, VirtualClock, one_rig, perform
@@ -23,7 +22,7 @@ from duet.instruments.profile import (
     robot_profile,
     save_profile_file,
 )
-from duet.listener.listening import MidiKeys, SimulatedPianist
+from duet.listener.listening import MidiKeys, SimulatedPianist, TempoPianist
 from duet.music.pitch import COMFORTABLE_RANGE, PitchError, midi_to_name
 from duet.music.song import DUO, Duo, LineUpError, Song, load_song
 from duet.orchestrator.performers import (
@@ -291,7 +290,8 @@ def cmd_teach(args) -> int:
 def cmd_jam(args) -> int:
     """Call and response: you play a phrase, the robot answers."""
     from duet.clock import hub_now_us
-    from duet.conductor.session import PhrasePianist, call_and_response
+    from duet.conductor.session import call_and_response
+    from duet.listener.listening import PhrasePianist
     from duet.music.pitch import midi_to_name as pitch_name
 
     robot = _robot(args)

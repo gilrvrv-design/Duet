@@ -131,7 +131,7 @@ class Practice:
     id: str
     title: str
     mode: str
-    rig: str  # the rig's link, ws://... or tcp://...
+    link: str  # the rig's link, ws://... or tcp://...
     state: str = "connecting"  # then "playing"; at the end "done", "stopped" or "failed"
     # Why it stopped or failed; once done, the studio fills it with the teacher's summary.
     detail: str = ""
@@ -143,7 +143,7 @@ class Practice:
         return self.state in ("done", "stopped", "failed")
 
     def view(self) -> dict:
-        keep = ("id", "title", "mode", "rig", "state", "detail")
+        keep = ("id", "title", "mode", "link", "state", "detail")
         return {k: getattr(self, k) for k in keep}
 
 
@@ -159,7 +159,7 @@ class Practices:
     def start(
         self,
         score: Song,
-        rig: str,
+        link: str,
         robot: RobotProfile,
         instruments: Instruments,
         mode: str,
@@ -173,8 +173,8 @@ class Practices:
         with self._lock:
             busy = next((p for p in self._all.values() if not p.over), None)
             if busy is not None:
-                raise Problem("PRACTICE_BUSY", f"{busy.title!r} is playing on {busy.rig}")
-            practice = Practice(uuid.uuid4().hex[:12], score.meta.title, mode, rig)
+                raise Problem("PRACTICE_BUSY", f"{busy.title!r} is playing on {busy.link}")
+            practice = Practice(uuid.uuid4().hex[:12], score.meta.title, mode, link)
             self._all[practice.id] = practice
         keys = None if mode == "play" else self.inputs[input_name](robot)
         thread = threading.Thread(
@@ -193,14 +193,14 @@ class Practices:
 
         try:
             perf = play_live(
-                score, practice.rig, robot, instruments,
+                score, practice.link, robot, instruments,
                 mode=practice.mode, keys=keys, clock=practice.clock, on_connect=connected,
             )  # fmt: skip
         except Stopped:
             practice.state, practice.detail = "stopped", "stopped before the end"
         except (OSError, ConnectionError, TimeoutError, DeviceFault, DeviceMismatch) as exc:
             # The rig is the outside world: it may be off, busy with another Hub, or say no.
-            practice.state, practice.detail = "failed", f"the rig at {practice.rig}: {exc}"
+            practice.state, practice.detail = "failed", f"the rig at {practice.link}: {exc}"
         except BaseException as exc:  # a bug: say so, and still free the server for the next
             practice.state, practice.detail = "failed", f"internal error: {exc!r}"
             raise

@@ -19,7 +19,7 @@ router = APIRouter()
 
 class PracticeIn(BaseModel):
     song_id: str
-    rig: str = Field(pattern=r"^(ws|tcp)://[^\s/]+:\d+$")  # the rig's link, as its page says
+    link: str = Field(pattern=r"^(ws|tcp)://[^\s/]+:\d+$")  # the rig's link, as its page says
     profile: str = Field(min_length=1, max_length=64)  # the rig's carriage instrument
     mode: Mode
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
@@ -40,7 +40,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
     playing = in_use(robot, keyboard_profile())
     started = ctx.live.start(
         repair_bots(score, playing).song,
-        practice.rig,
+        practice.link,
         robot,
         playing,
         practice.mode,

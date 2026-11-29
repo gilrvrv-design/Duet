@@ -506,7 +506,7 @@ async function startPractice() {
   const mode = $("practice-mode").value;
   const wanted = {
     song_id: duet.id,
-    rig: state.info.link,
+    link: state.info.link,
     profile: state.info.hello.profile,
     mode,
     input: mode === "play" ? null : $("practice-input").value,

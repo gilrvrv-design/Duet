@@ -2,9 +2,10 @@ import statistics
 
 import pytest
 
-from duet.conductor.follow import Follower, TempoPianist
+from duet.conductor.follow import Follower
 from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.listener.listening import TempoPianist
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import in_use
 from duet.record import Expected, PlayedNote

@@ -121,27 +121,3 @@ def _listen_and_preposition(keys, clock, start, end, responder, robot, devices, 
         if listen_until(keys, clock, end) and clock.now_us() < end:
             reposition()
     return position
-
-
-@dataclass
-class PhrasePianist:
-    """A simulated pianist who plays a prepared phrase in each turn (beat, pitch)."""
-
-    phrases: list[list[tuple[float, int]]]
-    tempo_bpm: float
-    played: list[PlayedNote] = field(default_factory=list)
-    _schedule: list[PlayedNote] = field(default_factory=list)
-
-    def start_turn(self, number: int, start_us: int) -> None:
-        spb = 60 / self.tempo_bpm * 1_000_000
-        phrase = self.phrases[number % len(self.phrases)]
-        self._schedule += [PlayedNote(start_us + round(b * spb), p) for b, p in phrase]
-
-    def next_event_us(self, clock) -> int | None:
-        return self._schedule[0].t_us if self._schedule else None
-
-    def poll(self, clock) -> list[PlayedNote]:
-        due = [n for n in self._schedule if n.t_us <= clock.now_us()]
-        self._schedule = self._schedule[len(due) :]
-        self.played += due
-        return due

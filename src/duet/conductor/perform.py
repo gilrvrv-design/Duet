@@ -82,7 +82,7 @@ class Performance:
     start_us: int = 0  # clock time of bar 1 beat 1
     planned: list[PlannedNote] = field(default_factory=list)
     states: list[State] = field(default_factory=lambda: [State.IDLE])
-    messages_sent: int = 0
+    sent: int = 0
     waited_us: int = 0  # total time spent waiting for the pianist (wait mode)
     played: list = field(default_factory=list)  # what the pianist played, if heard
     final_rate: float = 1.0  # follow mode: clock time per score time at the end
@@ -98,7 +98,7 @@ class Performance:
             mode,
             [replace(e, t_us=e.t_us - self.start_us) for e in self.expected_pianist()],
             [replace(p, t_us=p.t_us - self.start_us) for p in self.played],
-            self.messages_sent,
+            self.sent,
             self.waited_us,
             self.final_rate,
         )
@@ -336,7 +336,7 @@ class _Sender:
         part = self.part_of[msg.seq]
         for device in self.routes[part]:
             send_to(device, msg)
-        self.perf.messages_sent += 1
+        self.perf.sent += 1
         carriage = self.carriages.get(part)
         if carriage is None:
             return
