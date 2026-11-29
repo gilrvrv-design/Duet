@@ -10,7 +10,7 @@ CORE := lib/duet_core/src
 SRCS := $(addprefix $(CORE)/,duet_protocol.cpp duet_instruments.cpp duet_player.cpp duet_panel.cpp duet_json.cpp duet_settings.cpp duet_midi.cpp duet_plan.cpp duet_orchestrator_lite.cpp)
 INC := -I$(CORE)
 
-.PHONY: test clean qemu-image device instruments fuzz
+.PHONY: test clean qemu-image device instruments fuzz coverage
 test: build/test_core build/duet_core_cli build/duet_device build/duet_device_basic build/fuzz_core
 	./build/test_core
 	./build/fuzz_core $(FUZZ_CASES)
@@ -23,6 +23,18 @@ FUZZ_SECONDS ?= 60
 build/fuzz_core: test/native/fuzz_core.cpp src/rig.h $(SRCS) $(wildcard $(CORE)/*.hpp) Makefile
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $(INC) -Isrc -o $@ test/native/fuzz_core.cpp $(SRCS)
+
+# Which lines of the core its own tests and the fuzzer run (gcov, read by gcovr): a summary
+# here, the details in build/coverage/index.html. Built apart from the sanitized binaries.
+GCOVR ?= ../.venv/bin/gcovr
+coverage:
+	@rm -rf build/coverage && mkdir -p build/coverage
+	$(CXX) -std=c++17 -O0 --coverage $(INC) -Isrc -o build/coverage/test_core test/native/test_core.cpp $(SRCS)
+	$(CXX) -std=c++17 -O0 --coverage $(INC) -Isrc -o build/coverage/fuzz_core test/native/fuzz_core.cpp $(SRCS)
+	cd build/coverage && ./test_core && ./fuzz_core 500
+	$(GCOVR) --root . --filter 'lib/duet_core/src/' --object-directory build/coverage \
+		--print-summary --html-details build/coverage/index.html --txt build/coverage/summary.txt
+	@grep -E '^lib.*%' build/coverage/summary.txt | sort -k4 -n | head -6
 
 fuzz:
 	@mkdir -p build/fuzz-corpus

@@ -265,6 +265,10 @@ native build runs under AddressSanitizer and UndefinedBehaviorSanitizer
 
 A test fails while any figure in `docs/images/` differs from what its tool draws.
 
+**Coverage.** `make coverage` reports which lines and branches the tests run: the Hub
+with pytest-cov (`build/coverage/python/index.html`), the firmware core with gcov through
+gcovr, from its own tests and the fuzzer (`firmware/build/coverage/index.html`).
+
 **Property tests.** `tests/test_properties.py` uses Hypothesis to check what must hold for
 every song, not just the examples: repair always ends playable, "easier" always lowers
 the level, songs survive JSON and MIDI, every timed message survives the wire, and a

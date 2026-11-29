@@ -1,4 +1,4 @@
-.PHONY: install check test lint format serve firmware qemu-test
+.PHONY: install check test lint format serve firmware qemu-test coverage
 
 install:  # exactly the versions in uv.lock; run `uv lock` after changing dependencies
 	uv sync -q --frozen --extra dev --extra llm --extra audio --extra api
@@ -28,3 +28,10 @@ serve:
 qemu-test:
 	$(MAKE) -s -C firmware qemu-image
 	pytest -q tests/test_firmware_loop.py -rs
+
+# Which lines the tests run: the Hub (Python, pytest-cov) and the firmware core (gcov).
+# Summaries here; the details in build/coverage/python/index.html and
+# firmware/build/coverage/index.html.
+coverage:
+	pytest -q --cov=duet --cov-report=term:skip-covered --cov-report=html:build/coverage/python
+	$(MAKE) -s -C firmware coverage
