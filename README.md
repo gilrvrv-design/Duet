@@ -250,7 +250,9 @@ and a fake stem separator keep the tests off the network and off the GPU.
 core makes of a MIDI file, the plan Orchestrator Lite makes, and the firmware's constants
 and channels. The conformance suite (`tests/conformance/`) uses it to check that the rig
 gives the Hub's answers. `firmware/test/native/test_core.cpp` tests the C++ core on its
-own.
+own, and `fuzz_core.cpp` feeds it mutated inputs while checking its safety rules. Every
+native build runs under AddressSanitizer and UndefinedBehaviorSanitizer
+([firmware/README.md](firmware/README.md#build)).
 
 **Build and documentation tools.**
 

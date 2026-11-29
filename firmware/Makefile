@@ -10,9 +10,25 @@ CORE := lib/duet_core/src
 SRCS := $(addprefix $(CORE)/,duet_protocol.cpp duet_instruments.cpp duet_player.cpp duet_panel.cpp duet_json.cpp duet_settings.cpp duet_midi.cpp duet_plan.cpp duet_orchestrator_lite.cpp)
 INC := -I$(CORE)
 
-.PHONY: test clean qemu-image device instruments
-test: build/test_core build/duet_core_cli build/duet_device build/duet_device_basic
+.PHONY: test clean qemu-image device instruments fuzz
+test: build/test_core build/duet_core_cli build/duet_device build/duet_device_basic build/fuzz_core
 	./build/test_core
+	./build/fuzz_core $(FUZZ_CASES)
+
+# The untrusted inputs, mutated, under the sanitizers (test/native/fuzz_core.cpp): a fixed,
+# seeded number of cases in make test, or libFuzzer for as long as wanted (make fuzz,
+# needs clang; FUZZ_SECONDS, default 60).
+FUZZ_CASES ?= 2000
+FUZZ_SECONDS ?= 60
+build/fuzz_core: test/native/fuzz_core.cpp src/rig.h $(SRCS) $(wildcard $(CORE)/*.hpp) Makefile
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(INC) -Isrc -o $@ test/native/fuzz_core.cpp $(SRCS)
+
+fuzz:
+	@mkdir -p build/fuzz-corpus
+	clang++ -std=c++17 -O1 -g -fsanitize=fuzzer,address,undefined -DDUET_LIBFUZZER $(INC) -Isrc \
+		-o build/fuzz_libfuzzer test/native/fuzz_core.cpp $(SRCS)
+	./build/fuzz_libfuzzer -max_total_time=$(FUZZ_SECONDS) -max_len=4096 build/fuzz-corpus
 
 build/test_core: test/native/test_core.cpp src/rig.h $(SRCS) $(wildcard $(CORE)/*.hpp) Makefile
 	@mkdir -p build

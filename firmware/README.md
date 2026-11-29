@@ -66,6 +66,14 @@ AddressSanitizer and UndefinedBehaviorSanitizer, so a memory error or undefined 
 in the core fails the test that hit it. `make -C firmware test SANITIZE=` builds without
 them.
 
+`make test` also fuzzes the core (`test/native/fuzz_core.cpp`): protocol messages,
+device API requests, plan files, MIDI files and settings, mutated from valid ones, 2000
+seeded cases on each (`FUZZ_CASES=`). Besides not crashing, the rig must keep its safety
+rules: strike only when homed and at rest, stay within its travel, never strike after
+an e-stop, never overflow its queue. `make -C firmware fuzz` runs the same targets under
+libFuzzer for `FUZZ_SECONDS` (default 60); it needs clang with its runtime libraries
+(`libclang-rt-18-dev` on Ubuntu).
+
 A board (needs [PlatformIO](https://platformio.org)). On first boot it opens the Wi-Fi
 network `Duet-setup`; join it from a phone to choose the rig's Wi-Fi (docs/rig-guide.md).
 Add `-lite` to the environment (`esp32-classic-lite`) to install the optional
