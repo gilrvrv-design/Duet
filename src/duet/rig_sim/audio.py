@@ -23,7 +23,6 @@ from pathlib import Path
 
 import numpy as np
 
-from duet.conductor.link.limits import HOMING_ACCEL_STEPS_S2, HOMING_SPEED_STEPS_S
 from duet.music.pitch import midi_to_hz
 from duet.record import PlayedNote
 from duet.rig_sim.rig import Homing, Move, SimulatedRig
@@ -68,29 +67,16 @@ def click(rate: int = RATE):
     return noise * np.exp(-np.arange(n) / (n / 5))
 
 
-def carriage_speeds_mm_s(distance_mm: float, v_max: float, a_max: float, n: int):
-    """The carriage's speed at ``n`` evenly spaced moments of a rest-to-rest move: up at
-    ``a_max``, along at ``v_max`` if it gets there, then down."""
-    peak = min(v_max, math.sqrt(distance_mm * a_max))
-    ramp_s = peak / a_max
-    total_s = 2 * ramp_s + max(0.0, distance_mm - peak * ramp_s) / peak
-    t = np.linspace(0, total_s, n, endpoint=False)
-    return np.minimum.reduce([a_max * t, np.full(n, peak), a_max * (total_s - t)])
-
-
 def stepper_whine(move: Move, rig: SimulatedRig, rate: int = RATE):
-    kin = rig.profile.kinematics
     n = round((move.end_us - move.start_us) / 1e6 * rate)
-    distance = abs(move.to_steps - move.from_steps) / kin.steps_per_mm
-    speeds = carriage_speeds_mm_s(distance, kin.v_max_mm_s, kin.a_max_mm_s2, n)
-    return _whine(speeds * kin.steps_per_mm / MICROSTEPS, rate)
+    _, steps_s = move.motion(move.start_us + np.arange(n) * 1e6 / rate, rig.profile.kinematics)
+    return _whine(steps_s / MICROSTEPS, rate)
 
 
 def homing_hum(homing: Homing, rate: int = RATE):
     """Up to homing speed, then along it, until the carriage reaches the motor end."""
     n = round((homing.reached_end_us - homing.start_us) / 1e6 * rate)
-    t = np.arange(n) / rate
-    steps_s = np.minimum(HOMING_ACCEL_STEPS_S2 * t, HOMING_SPEED_STEPS_S)
+    _, steps_s = homing.motion(homing.start_us + np.arange(n) * 1e6 / rate)
     return _whine(steps_s / MICROSTEPS, rate)
 
 
@@ -101,9 +87,15 @@ def _whine(hz: np.ndarray, rate: int):
     return (np.sin(phase) + 0.3 * np.sin(3 * phase)) * np.minimum(1.0, hz / 50)
 
 
-def render(rig: SimulatedRig, piano: Iterable[PlayedNote] = (), rate: int = RATE):
+def render(
+    rig: SimulatedRig,
+    piano: Iterable[PlayedNote] = (),
+    rate: int = RATE,
+    start_us: int | None = None,
+):
     """The performance as mono samples in [-1, 1]: what the rig did (after ``run()``),
-    with ``piano`` (clock times, like the rig's) on the piano."""
+    with ``piano`` (clock times, like the rig's) on the piano. The first sample is at
+    clock time ``start_us``: by default a moment (``LEAD_S``) before the first sound."""
     profile = rig.profile
     bottle_hz = {b.midi: b.hz for b in profile.notes}
     decay_s = profile.sound.decay_ms / 1000
@@ -119,7 +111,8 @@ def render(rig: SimulatedRig, piano: Iterable[PlayedNote] = (), rate: int = RATE
     if not sounds:
         return np.zeros(0)
 
-    start_us = min(t for t, _, _ in sounds) - round(LEAD_S * 1e6)
+    if start_us is None:
+        start_us = min(t for t, _, _ in sounds) - round(LEAD_S * 1e6)
     end = max(round((t - start_us) / 1e6 * rate) + len(x) for t, _, x in sounds)
     mix = np.zeros(end + round(TAIL_S * rate))
     for t_us, kind, samples in sounds:

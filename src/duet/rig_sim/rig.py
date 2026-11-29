@@ -20,6 +20,8 @@ import math
 from collections import deque
 from dataclasses import dataclass, field
 
+import numpy as np
+
 from duet.clock import Clock
 from duet.conductor.link.gateway import DeviceFault
 from duet.conductor.link.limits import (
@@ -52,6 +54,24 @@ class Sound:
     pitch: int
 
 
+def trapezoid(distance: float, v_max: float, a_max: float, t):
+    """A rest-to-rest move of ``distance`` (any unit, the speeds in the same): how far it
+    has gone and how fast it goes at times ``t`` (s, an array) from its start. Up at
+    ``a_max``, along at ``v_max`` if it gets there, then down: the profile the planner
+    times moves with (instruments.kinematics)."""
+    t = np.asarray(t, dtype=float)
+    peak = min(v_max, math.sqrt(distance * a_max))
+    ramp = peak / a_max
+    total = 2 * ramp + max(0.0, distance - peak * ramp) / peak
+    t = np.clip(t, 0.0, total)
+    speed = np.minimum.reduce([a_max * t, np.full_like(t, peak), a_max * (total - t)])
+    up = 0.5 * a_max * np.minimum(t, ramp) ** 2
+    along = peak * np.clip(t - ramp, 0.0, total - 2 * ramp)
+    down = np.clip(t - (total - ramp), 0.0, ramp)
+    gone = up + along + peak * down - 0.5 * a_max * down**2
+    return np.minimum(gone, distance), speed
+
+
 @dataclass(frozen=True)
 class Move:
     """The carriage travelling from one position to another."""
@@ -60,6 +80,15 @@ class Move:
     end_us: int  # travel only: the settle time after it is silent
     from_steps: int
     to_steps: int
+
+    def motion(self, t_us, kin) -> tuple[np.ndarray, np.ndarray]:
+        """Where the carriage is (steps) and how fast it goes (steps/s) at times ``t_us``
+        (an array) during the move, on the profile's ``kin``ematics."""
+        distance = abs(self.to_steps - self.from_steps) / kin.steps_per_mm
+        t = (np.asarray(t_us, dtype=float) - self.start_us) / 1e6
+        gone, speed = trapezoid(distance, kin.v_max_mm_s, kin.a_max_mm_s2, t)
+        sign = 1 if self.to_steps >= self.from_steps else -1
+        return self.from_steps + sign * gone * kin.steps_per_mm, speed * kin.steps_per_mm
 
 
 @dataclass(frozen=True)
@@ -75,6 +104,16 @@ class Homing:
     def reached_end_us(self) -> int:
         """When the carriage reached the motor end (where the sensor is, working or not)."""
         return self.start_us + homing_travel_us(self.from_steps)
+
+    def motion(self, t_us) -> tuple[np.ndarray, np.ndarray]:
+        """Where the carriage is (steps) and how fast it goes (steps/s) at times ``t_us``:
+        up to homing speed, then along it, until it reaches the motor end."""
+        t = np.clip((np.asarray(t_us, dtype=float) - self.start_us) / 1e6, 0.0, None)
+        v, a = HOMING_SPEED_STEPS_S, HOMING_ACCEL_STEPS_S2
+        ramp = v / a
+        gone = np.where(t < ramp, 0.5 * a * t**2, 0.5 * a * ramp**2 + v * (t - ramp))
+        speed = np.where(gone < self.from_steps, np.minimum(a * t, v), 0.0)
+        return np.maximum(self.from_steps - gone, HOME_STEPS), speed
 
 
 def homing_travel_us(steps: int) -> int:
@@ -134,6 +173,7 @@ class SimulatedRig:
     faults: list[SimFault] = field(default_factory=list)
     homings: list[Homing] = field(default_factory=list)
     received: list[tuple[int, Message]] = field(default_factory=list)  # (due, message)
+    wire: list[tuple[int, Message]] = field(default_factory=list)  # (arrived, message)
     position: int = HOME_STEPS
     target: int = HOME_STEPS
     arrives_us: int = 0
@@ -154,6 +194,8 @@ class SimulatedRig:
 
     def send(self, msg: Message, at_us: int | None = None) -> None:
         """A message arriving now (``at_us``, else the rig's clock)."""
+        now = self.clock.now_us() if at_us is None else at_us
+        self.wire.append((now, msg))
         kind = CHANNEL_KIND.get(type(msg))
         if kind is not None and msg.ch != RIG_CHANNELS[kind]:
             # The firmware refuses it ("no such channel"): a Hub bug, so say so loudly.
@@ -163,7 +205,6 @@ class SimulatedRig:
         if kind is not None:  # timed: it waits in the queue for its time
             self.received.append((msg.t_us, msg))
             return
-        now = self.clock.now_us() if at_us is None else at_us
         self.run(until_us=now)
         if isinstance(msg, Home | Estop):  # as the firmware: what is queued is dropped
             self.received = []
@@ -178,6 +219,20 @@ class SimulatedRig:
         self.received = later
         for t_us, msg in sorted(due, key=lambda r: (r[0], r[1].seq)):
             self._execute(t_us, msg)
+
+    def carriage_at(self, t_us) -> np.ndarray:
+        """Where the carriage was (steps) at times ``t_us`` (an array), from what it did
+        (after ``run()``): each homing and move, on the same motion the audio is made
+        from, and at rest in between."""
+        t_us = np.asarray(t_us, dtype=float)
+        trips = sorted([*self.homings, *self.moves], key=lambda trip: trip.start_us)
+        kin = self.profile.kinematics
+        steps = np.full(t_us.shape, float(trips[0].from_steps if trips else self.position))
+        for trip in trips:
+            on = t_us >= trip.start_us
+            at = trip.motion(t_us[on]) if isinstance(trip, Homing) else trip.motion(t_us[on], kin)
+            steps[on] = at[0]
+        return steps
 
     def wait_ready(self, timeout_s: float) -> None:
         """Wait, on the rig's clock, until the last homing has ended; raise as the gateway
