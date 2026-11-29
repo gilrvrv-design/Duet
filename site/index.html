@@ -1,0 +1,1632 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light}img{max-width:100%}</style>
+<title>Duet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column under a sticky nav. The page follows the duet: idea, system, then each player (robot, pianist), then progress. Each player gets its own demo; the hero plays both together. */
+:root {
+  --ground: #eef0f2;      /* aluminum, faint blue bias */
+  --panel: #f8f9fa;
+  --ink: #17191c;
+  --muted: #5c636b;
+  --rule: #cfd4d9;
+  --signal: #1f5fd1;      /* sensor-cap blue; also the LED colour */
+  --grid: rgb(31 95 209 / 0.09);
+  --glass: #2f4a35;
+  --glass-hi: #46684d;
+  --water: rgb(150 200 225 / 0.6);
+  --rubber: #24262a;
+  --rail: #8c939a;
+  --led-off: #c9ced4;
+  --led-glow: rgb(31 95 209 / 0.55);
+  --key-w: #ffffff;
+  --key-b: #1d2024;
+  --key-lit: #dce7fb;
+  --wrong: #c8372d;
+  --skin: #f3ece6;
+  --hand-line: #2a2623;
+  --done: #1f7a4a;
+  --wip: #a8650a;
+  --font-display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #121417; --panel: #1a1d21; --ink: #e8eaed; --muted: #9aa1a9;
+    --rule: #2d3238; --signal: #6b9bf0; --grid: rgb(107 155 240 / 0.09);
+    --glass: #3a5b41; --glass-hi: #56805e; --water: rgb(140 195 225 / 0.55); --rubber: #08090a;
+    --rail: #5f666e; --led-off: #353a41; --led-glow: rgb(107 155 240 / 0.6);
+    --key-w: #dfe3e8; --key-b: #0b0c0e; --key-lit: #a9c4f5; --wrong: #ef6a5f; --skin: #d8d0c8; --hand-line: #0b0c0e;
+    --done: #4fc386; --wip: #e3a447;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #121417; --panel: #1a1d21; --ink: #e8eaed; --muted: #9aa1a9;
+  --rule: #2d3238; --signal: #6b9bf0; --grid: rgb(107 155 240 / 0.09);
+  --glass: #3a5b41; --glass-hi: #56805e; --water: rgb(140 195 225 / 0.55); --rubber: #08090a;
+  --rail: #5f666e; --led-off: #353a41; --led-glow: rgb(107 155 240 / 0.6);
+  --key-w: #dfe3e8; --key-b: #0b0c0e; --key-lit: #a9c4f5; --wrong: #ef6a5f; --skin: #d8d0c8; --hand-line: #0b0c0e;
+  --done: #4fc386; --wip: #e3a447;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--font-body);
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  z-index: 20; background: var(--ground);
+}
+.gutter {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- nav ---------- */
+.nav {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+  background: color-mix(in srgb, var(--ground) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rule);
+}
+.nav-inner {
+  max-width: 1040px; margin: 0 auto; height: 52px;
+  display: flex; align-items: center; gap: 24px;
+}
+.brand { font: 900 1.15rem/1 var(--font-display); font-stretch: 70%; text-transform: uppercase; letter-spacing: 0.02em; color: var(--ink); text-decoration: none; }
+.nav-links {
+  display: flex; gap: 4px; margin-left: auto;
+  overflow-x: auto; scrollbar-width: none;
+}
+.nav-links::-webkit-scrollbar { display: none; }
+.nav-links a {
+  font: 500 0.85rem/1 var(--font-body); color: var(--muted); text-decoration: none;
+  padding: 8px 10px; border-radius: 4px; white-space: nowrap;
+}
+.nav-links a:hover { color: var(--ink); background: var(--panel); }
+.nav-links a.active { color: var(--signal); }
+.nav-links a:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
+
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 48px 72px; display: grid; gap: 96px; }
+section, header.hero { scroll-margin-top: calc(68px + env(safe-area-inset-top, 0px)); }
+
+.eyebrow {
+  font: 500 0.75rem/1 var(--font-mono);
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+}
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+h1 {
+  font-size: clamp(3rem, 10vw, 6.4rem);
+  font-weight: 900; font-stretch: 68%;
+  line-height: 0.9; letter-spacing: -0.01em; text-transform: uppercase;
+}
+h2 { font-size: clamp(1.6rem, 3.6vw, 2.3rem); font-weight: 800; font-stretch: 80%; line-height: 1.05; }
+.statement { font-size: clamp(2.2rem, 6vw, 3.8rem); max-width: 16ch; }
+h3.sub { margin: 0; font: 800 1.15rem/1.2 var(--font-display); font-stretch: 85%; }
+p { margin: 0; max-width: 62ch; }
+.lede { font-size: 1.15rem; color: var(--muted); }
+
+.hero, .section { display: grid; gap: 28px; }
+.hero-head, .section-head { display: grid; gap: 12px; }
+.block { display: grid; gap: 20px; }
+
+/* ---------- demo panels ---------- */
+.machine, .sketch {
+  background-color: var(--panel);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.machine { padding: 22px clamp(14px, 3vw, 32px) 20px; display: grid; gap: 16px; }
+.machine-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: space-between; }
+.demo-tag { font: 500 0.7rem/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--signal); }
+.part-label { font: 500 0.72rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.instrument { display: grid; gap: 10px; }
+
+.prompt {
+  display: grid; gap: 10px;
+  padding-bottom: 14px; border-bottom: 1px dashed var(--rule);
+  font: 400 0.88rem/1.4 var(--font-mono);
+}
+.prompt-line { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; min-height: 1.4em; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-btn {
+  appearance: none; cursor: pointer;
+  border: 1px solid var(--rule); background: var(--panel); color: var(--ink);
+  font: 500 0.85rem/1.2 var(--font-body); padding: 8px 12px; border-radius: 99px;
+  display: inline-flex; gap: 8px; align-items: baseline;
+}
+.chip-btn small { font: 500 0.66rem/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.chip-btn:hover { border-color: var(--ink); }
+.chip-btn[aria-pressed="true"] { border-color: var(--signal); color: var(--signal); background: color-mix(in srgb, var(--signal) 8%, var(--panel)); }
+.chip-btn:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+
+/* two-lane score: notes scroll left into the playhead */
+.roll { position: relative; height: 116px; overflow: hidden; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); }
+.lane { position: absolute; left: 0; right: 0; height: 40px; border-bottom: 1px dashed var(--rule); }
+.lane.robot { top: 18px; }
+.lane.you { top: 62px; border-bottom: 0; }
+.lane-label {
+  position: absolute; left: 6px; z-index: 4; padding: 2px 5px; border-radius: 3px;
+  font: 500 0.64rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); background: var(--panel);
+}
+.lane.robot .lane-label { top: 2px; }
+.lane.you .lane-label { top: 2px; }
+.roll-track { position: absolute; inset: 0; will-change: transform; }
+.note {
+  position: absolute; height: 28px; border-radius: 4px; padding-left: 6px;
+  display: flex; align-items: center; overflow: hidden; white-space: nowrap;
+  font: 500 0.7rem/1 var(--font-mono); color: #fff;
+}
+.note.robot { top: 24px; background: var(--glass); }
+.note.robot.echo { background: transparent; color: var(--glass-hi); border: 1.5px dashed var(--glass-hi); }
+.note.robot.echo.played { background: var(--glass); color: #fff; border-style: solid; }
+.note.robot.echo.silent { opacity: 0.35; }
+.sec {
+  position: absolute; top: 0; bottom: 0; padding: 2px 0 0 5px; pointer-events: none;
+  border-left: 1px dashed var(--signal);
+  font: 500 0.62rem/1.2 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--signal);
+}
+.note.you { top: 68px; background: var(--signal); }
+.note.you.ok { background: var(--done); }
+.note.you.close { background: var(--wip); }
+.note.you.miss { background: transparent; color: var(--wrong); border: 1.5px dashed var(--wrong); }
+.note.in { animation: note-in 260ms ease-out both; }
+@keyframes note-in { from { opacity: 0; transform: translateY(5px); } }
+.playhead { position: absolute; top: 0; bottom: 0; left: 22%; width: 2px; background: var(--ink); z-index: 3; }
+.btn.secondary { background: transparent; color: var(--ink); }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.prompt-label { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--signal); }
+.prompt-text { color: var(--ink); }
+.prompt-out { color: var(--muted); }
+
+/* bottles */
+.bottles {
+  display: grid; grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: 8px 1fr;
+  column-gap: clamp(6px, 1.6vw, 16px);
+  height: clamp(170px, 26vw, 250px);
+}
+.gantry { grid-column: 1 / -1; background: linear-gradient(180deg, var(--rule), var(--rail)); border-radius: 4px; }
+.bottle {
+  appearance: none; border: 0; background: none; padding: 0; cursor: pointer;
+  height: 100%; display: flex; flex-direction: column; align-items: center;
+  transition: transform 90ms ease-out, filter 120ms;
+  transform-origin: top center; border-radius: 6px;
+}
+.bottle .cap { flex: 0 0 9%; width: 40%; max-width: 30px; background: var(--rubber); border-radius: 0 0 4px 4px; }
+.bottle .neck {
+  flex: 0 0 24%; width: 30%; max-width: 22px;
+  background: linear-gradient(90deg, var(--glass), var(--glass-hi) 45%, var(--glass));
+}
+.bottle .body {
+  position: relative; flex: 1; width: 100%; max-width: 72px; overflow: hidden;
+  background: linear-gradient(90deg, var(--glass), var(--glass-hi) 40%, var(--glass));
+  border-radius: 40% 40% 6px 6px / 14% 14% 6px 6px;
+}
+.bottle .water { position: absolute; left: 0; right: 0; bottom: 0; background: var(--water); border-top: 2px solid rgb(255 255 255 / 0.35); }
+.bottle .label { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 500 0.78rem/1 var(--font-mono); color: #fff; }
+.bottle:hover { filter: brightness(1.12); }
+.bottle:focus-visible { outline: 3px solid var(--signal); outline-offset: 4px; }
+.bottle.hit { transform: rotate(0.8deg); filter: brightness(1.35); }
+
+.track { position: relative; height: 34px; }
+.track::before, .track::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; background: var(--rail); border-radius: 2px; }
+.track::before { top: 9px; }
+.track::after { top: 22px; }
+.carriage { position: absolute; top: 0; left: 0; width: 12.5%; display: flex; justify-content: center; transition: transform 260ms cubic-bezier(.45,.05,.3,1); }
+.carriage span { width: clamp(26px, 5vw, 44px); height: 34px; border-radius: 3px; background: var(--ink); position: relative; }
+.carriage span::after { content: ""; position: absolute; left: 50%; top: -9px; width: 4px; height: 12px; margin-left: -2px; background: var(--signal); border-radius: 2px; transition: transform 70ms; }
+.carriage.strike span::after { transform: translateY(-6px); }
+
+/* piano */
+.strip {
+  display: grid; grid-template-columns: repeat(48, 1fr); align-items: center;
+  height: 16px; padding-inline: 2px;
+  border: 1.5px solid var(--ink); border-radius: 3px; background: var(--panel);
+}
+.led { width: 64%; max-width: 9px; aspect-ratio: 1; justify-self: center; border-radius: 50%; background: var(--led-off); transition: background 120ms, box-shadow 160ms; }
+.led.on { background: var(--signal); box-shadow: 0 0 10px 3px var(--led-glow); }
+.keys { position: relative; display: flex; height: clamp(120px, 20vw, 190px); }
+.key { appearance: none; padding: 0; cursor: pointer; font: 500 0.7rem/1 var(--font-mono); transition: background 120ms, transform 80ms; }
+.key:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; z-index: 3; }
+.white {
+  flex: 1; background: var(--key-w); color: var(--muted);
+  border: 1.5px solid var(--ink); border-left-width: 0; border-radius: 0 0 4px 4px;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;
+}
+.white:first-child { border-left-width: 1.5px; }
+.black { position: absolute; top: 0; z-index: 2; width: calc(100% / 14 * 0.6); height: 60%; background: var(--key-b); border: 1.5px solid var(--ink); border-top: 0; border-radius: 0 0 3px 3px; }
+.white.lit { background: var(--key-lit); }
+.black.lit { background: var(--signal); }
+.key.down { transform: translateY(2px); }
+.key.wrong { background: var(--wrong); }
+#duet-piano { --hand-room: clamp(40px, 9vw, 96px); padding-bottom: var(--hand-room); }
+.hands { position: absolute; left: 0; right: 0; top: 0; bottom: calc(-1 * var(--hand-room)); overflow: hidden; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 300ms; }
+.hands.on { opacity: 1; }
+.hand { position: absolute; width: calc(100% / 14 * 5); transition: left 100ms ease-out, transform 100ms ease-out; }
+.hand svg { display: block; width: 100%; height: auto; overflow: visible; transition: transform 90ms ease-out; }
+.hand.pressing svg { transform: translateY(1.2%); }
+.hand .shape { fill: var(--skin); stroke: var(--hand-line); stroke-width: 1.5px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.hand .nails rect { fill: none; stroke: var(--hand-line); stroke-opacity: 0.3; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.hand .lit { opacity: 0; transition: opacity 80ms; }
+.hand .lit.press { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .carriage, .bottle, .carriage span::after, .led, .key, .hand, .hand svg, .hand .lit, .hands { transition: none; }
+  .note.in { animation: none; }
+}
+
+.controls { display: grid; gap: 10px; }
+.controls .hint { min-height: 2.8em; }
+#duet-watch { min-width: 6.5em; }
+.hint { font: 400 0.82rem/1.4 var(--font-mono); color: var(--muted); }
+.btn {
+  appearance: none; cursor: pointer;
+  border: 1px solid var(--ink); background: var(--ink); color: var(--panel);
+  font: 600 0.9rem/1 var(--font-body); padding: 11px 18px; border-radius: 4px;
+}
+.btn:hover { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+/* ---------- idea ---------- */
+.idea { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+.idea p + p { margin-top: 14px; }
+.roles { margin: 0; display: grid; }
+.roles div { display: grid; grid-template-columns: 7.5em 1fr; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.roles div:first-child { border-top: 1px solid var(--rule); }
+.roles dt { font: 500 0.78rem/1.6 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--signal); }
+.roles dd { margin: 0; }
+
+/* ---------- steps ---------- */
+.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 28px; }
+.steps li { display: grid; gap: 8px; align-content: start; border-top: 2px solid var(--ink); padding-top: 14px; }
+.steps .n { font: 500 0.8rem/1 var(--font-mono); color: var(--signal); }
+.steps h3 { margin: 0; font: 800 1.2rem/1.2 var(--font-display); font-stretch: 85%; }
+.steps p { color: var(--muted); font-size: 0.95rem; }
+
+/* ---------- figures, sketches, renders ---------- */
+figure { margin: 0; display: grid; gap: 8px; align-content: start; }
+figcaption { font: 400 0.8rem/1.4 var(--font-mono); color: var(--muted); }
+figure img { width: 100%; max-width: 100%; height: auto; display: block; border-radius: 4px; background: var(--rule); }
+.sketch { padding: 12px; overflow-x: auto; }
+.sketch svg { display: block; width: 100%; height: auto; min-width: 300px; }
+.sk-line { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.sk-fill { fill: var(--ink); stroke: var(--ink); stroke-width: 1.5; }
+.sk-key { fill: var(--panel); stroke: var(--ink); stroke-width: 1.5; }
+.sk-hidden { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.sk-dim { fill: none; stroke: var(--signal); stroke-width: 1.2; }
+.sk-led { fill: var(--signal); }
+.sk-beam { fill: var(--signal); fill-opacity: 0.14; stroke: var(--signal); stroke-width: 1; stroke-dasharray: 4 3; }
+.sk-arrow { fill: none; stroke: var(--ink); stroke-width: 1.5; marker-end: url(#arrow); }
+.sk-text { fill: var(--muted); font: 400 11px var(--font-mono); }
+.sk-text-dim { fill: var(--signal); font: 500 11px var(--font-mono); }
+.sk-title { fill: var(--ink); font: 600 13px var(--font-body); }
+.sk-box-hi { stroke: var(--signal); }
+
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.two .wide { grid-column: 1 / -1; }
+.render { position: relative; }
+.render canvas { display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; background: #dfe2e6; }
+.render.wide canvas { aspect-ratio: 21 / 9; }
+.render-tag {
+  position: absolute; top: 10px; left: 10px;
+  font: 500 0.68rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: #3b4148; background: rgb(255 255 255 / 0.75); padding: 5px 7px; border-radius: 3px;
+}
+
+/* ---------- video ---------- */
+.film { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 40px; align-items: center; }
+.film video { width: 100%; max-width: 100%; aspect-ratio: 9 / 16; max-height: 80vh; display: block; background: #000; border-radius: 6px; object-fit: contain; }
+.film-text { display: grid; gap: 14px; }
+.film-text p { color: var(--muted); }
+
+/* ---------- parts ---------- */
+.parts-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; align-items: start; }
+.parts { margin: 0; display: grid; }
+.parts div { display: grid; grid-template-columns: 9.5em 1fr; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--rule); }
+.parts div:first-child { border-top: 1px solid var(--rule); }
+.parts dt { font: 500 0.78rem/1.6 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.parts dd { margin: 0; }
+.parts code { font: 500 0.88em var(--font-mono); }
+.tbd { font: 500 0.72rem/1 var(--font-mono); color: var(--signal); margin-left: 6px; white-space: nowrap; }
+
+/* ---------- gallery ---------- */
+.gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.gallery figure img { aspect-ratio: 4 / 3; object-fit: cover; }
+.gallery .wide { grid-column: span 2; }
+.gallery .wide img { aspect-ratio: 16 / 9; }
+
+/* ---------- progress ---------- */
+.tracker { list-style: none; margin: 0; padding: 0; display: grid; }
+.tracker li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; align-items: baseline;
+  padding: 16px 0; border-bottom: 1px solid var(--rule);
+}
+.tracker li:first-child { border-top: 1px solid var(--rule); }
+.tracker .what { font: 700 1.05rem/1.3 var(--font-display); font-stretch: 90%; }
+.tracker .desc { grid-column: 1 / -1; color: var(--muted); font-size: 0.95rem; }
+.chip {
+  font: 500 0.72rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase;
+  border: 1px solid currentColor; border-radius: 99px; padding: 6px 10px; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chip.done { color: var(--done); }
+.chip.wip { color: var(--wip); }
+.chip.next { color: var(--muted); }
+.chip.next::before { background: transparent; border: 1.5px solid currentColor; width: 5px; height: 5px; }
+.next-up { display: grid; gap: 10px; }
+.next-up p { color: var(--muted); }
+
+
+@media (max-width: 760px) {
+  .wrap { gap: 72px; padding-block: 32px 56px; }
+  .idea, .parts-grid, .two, .film { grid-template-columns: 1fr; }
+  .render.wide canvas { aspect-ratio: 16 / 9; }
+  .film video { max-width: 340px; justify-self: center; }
+  .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gallery .wide { grid-column: span 2; }
+  .bottle .label, .white { font-size: 0.62rem; }
+  .brand { display: none; }
+  .nav-links { margin-left: 0; }
+}
+@media (max-width: 420px) {
+  .parts div, .roles div { grid-template-columns: 1fr; gap: 2px; }
+  .white span { display: none; }
+}
+</style>
+
+<nav class="nav gutter" aria-label="Sections">
+  <div class="nav-inner">
+    <a class="brand" href="#top">Duet</a>
+    <div class="nav-links" id="nav-links">
+      <a href="#idea">Idea</a>
+      <a href="#how">How it works</a>
+      <a href="#robot">The robot</a>
+      <a href="#pianist">The pianist</a>
+      <a href="#progress">Progress</a>
+    </div>
+  </div>
+</nav>
+
+<div class="gutter">
+<div class="wrap">
+
+  <!-- ===================== HERO: both players ===================== -->
+  <header class="hero" id="top">
+    <div class="hero-head">
+      <div class="eyebrow">Working title · human and robot duet · in progress</div>
+      <h1>Duet</h1>
+      <p class="lede">You describe a song, and an LLM writes it as a duet. A robot plays one part on eight tuned glass bottles. You play the other on a piano, following a strip of lights that shows the next key.</p>
+    </div>
+
+    <div class="machine" aria-label="Simulation: play a duet with the robot">
+      <div class="machine-head">
+        <span class="demo-tag">Simulation</span>
+        <span class="part-label">Pre-written examples of what the LLM step will return</span>
+      </div>
+      <div class="prompt">
+        <div class="chips" id="chips" role="group" aria-label="Choose a prompt"></div>
+        <div class="prompt-line">
+          <span class="prompt-label">Prompt</span>
+          <span class="prompt-text" id="prompt-text"></span>
+          <span class="prompt-out" id="prompt-out"></span>
+        </div>
+      </div>
+      <div class="roll" id="roll" aria-hidden="true">
+        <div class="lane robot"><span class="lane-label">Robot</span></div>
+        <div class="lane you"><span class="lane-label">Pianist</span></div>
+        <div class="roll-track" id="roll-track"></div>
+        <div class="playhead"></div>
+      </div>
+      <div class="instrument">
+        <span class="part-label">Robot part · bottles</span>
+        <div id="duet-bottles"></div>
+      </div>
+      <div class="instrument">
+        <span class="part-label">Pianist part · piano · keys A–K play C4–C5</span>
+        <div id="duet-piano"></div>
+      </div>
+      <div class="controls">
+        <div class="btn-row">
+          <button class="btn" id="duet-watch" type="button">Play</button>
+          <button class="btn secondary" id="duet-play" type="button">Play the piano part yourself</button>
+        </div>
+        <span class="hint" id="duet-status" aria-live="polite">Press Play, or pick another prompt. The LLM writes a duet and both players perform it.</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== IDEA ===================== -->
+  <section class="section" id="idea">
+    <div class="section-head">
+      <div class="eyebrow">The idea</div>
+      <h2 class="statement">Recorded music is cheap now. Live playing still counts.</h2>
+    </div>
+  </section>
+
+  <!-- ===================== HOW IT WORKS ===================== -->
+  <section class="section" id="how">
+    <div class="section-head">
+      <div class="eyebrow">How it works</div>
+      <h2>Ask, compose, parse, perform</h2>
+    </div>
+    <ol class="steps">
+      <li>
+        <span class="n">01 · ask</span>
+        <h3>Type a request</h3>
+        <p>Someone describes the piece they want: a song, a style, how hard the piano part should be.</p>
+      </li>
+      <li>
+        <span class="n">02 · compose</span>
+        <h3>The LLM writes MIDI</h3>
+        <p>A language model turns the request into one MIDI file with two parts, one for the robot and one for the pianist.</p>
+      </li>
+      <li>
+        <span class="n">03 · parse</span>
+        <h3>One parser, two players</h3>
+        <p>A single MIDI parser splits the file and hands each part to its own module: robot control or the LED guide.</p>
+      </li>
+      <li>
+        <span class="n">04 · perform</span>
+        <h3>Play together</h3>
+        <p>Robot control moves the carriage and fires the striker for the robot's notes. The LED guide lights the keys for the pianist's.</p>
+      </li>
+    </ol>
+
+    <div class="two">
+      <figure class="wide">
+        <div class="sketch">
+          <svg viewBox="0 0 720 310" role="img" aria-label="Software diagram: the prompt goes to an LLM, which writes a two-part MIDI file. One MIDI parser reads it and sends the robot part to the robot control module and the piano part to the LED guide module.">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill: var(--ink)"/></marker>
+            </defs>
+            <rect class="sk-line sk-box-hi" x="20" y="24" width="140" height="58" rx="4"/>
+            <text class="sk-title" x="90" y="49" text-anchor="middle">Prompt</text>
+            <text class="sk-text" x="90" y="67" text-anchor="middle">“Write us a duet…”</text>
+
+            <rect class="sk-line" x="290" y="24" width="140" height="58" rx="4"/>
+            <text class="sk-title" x="360" y="49" text-anchor="middle">LLM</text>
+            <text class="sk-text" x="360" y="67" text-anchor="middle">composes both parts</text>
+
+            <rect class="sk-line" x="560" y="24" width="140" height="58" rx="4"/>
+            <text class="sk-title" x="630" y="49" text-anchor="middle">MIDI file</text>
+            <text class="sk-text" x="630" y="67" text-anchor="middle">robot + piano parts</text>
+
+            <rect class="sk-line" x="290" y="130" width="140" height="58" rx="4"/>
+            <text class="sk-title" x="360" y="155" text-anchor="middle">MIDI parser</text>
+            <text class="sk-text" x="360" y="173" text-anchor="middle">one for both</text>
+
+            <rect class="sk-line" x="150" y="238" width="140" height="58" rx="4"/>
+            <text class="sk-title" x="220" y="263" text-anchor="middle">Robot control</text>
+            <text class="sk-text" x="220" y="281" text-anchor="middle">carriage + striker</text>
+
+            <rect class="sk-line" x="430" y="238" width="140" height="58" rx="4"/>
+            <text class="sk-title" x="500" y="263" text-anchor="middle">LED guide</text>
+            <text class="sk-text" x="500" y="281" text-anchor="middle">lights the next key</text>
+
+            <path class="sk-arrow" d="M160 53 H286"/>
+            <text class="sk-text" x="223" y="44" text-anchor="middle">text</text>
+            <path class="sk-arrow" d="M430 53 H556"/>
+            <text class="sk-text" x="493" y="44" text-anchor="middle">writes</text>
+            <path class="sk-arrow" d="M630 82 V159 H434"/>
+            <text class="sk-text" x="638" y="122">read</text>
+            <path class="sk-arrow" d="M335 188 L230 234"/>
+            <text class="sk-text" x="268" y="210" text-anchor="end">robot part</text>
+            <path class="sk-arrow" d="M385 188 L490 234"/>
+            <text class="sk-text" x="452" y="210">piano part</text>
+          </svg>
+        </div>
+        <figcaption>Fig. 1 — Software. Sensing which piano key was pressed is optional and not decided.</figcaption>
+      </figure>
+    </div>
+
+  </section>
+
+  <!-- ===================== THE ROBOT ===================== -->
+  <section class="section" id="robot">
+    <div class="section-head">
+      <div class="eyebrow">Player one · the robot</div>
+      <h2>A xylophone made of bottles</h2>
+      <p class="lede">Eight tuned glass bottles hang from the frame. One striker rides a belt underneath and moves from bottle to bottle.</p>
+    </div>
+
+    <div class="block">
+      <h3 class="sub">How it plays a note</h3>
+      <ol class="steps">
+        <li>
+          <span class="n">01 · home</span>
+          <h3>Find zero</h3>
+          <p>On power-up the carriage creeps toward the motor end until the inductive sensor sees it. That point becomes position zero.</p>
+        </li>
+        <li>
+          <span class="n">02 · travel</span>
+          <h3>Drive to the bottle</h3>
+          <p>The stepper turns the timing-belt pulley a counted number of steps, which puts the carriage at the bottle for the next note.</p>
+        </li>
+        <li>
+          <span class="n">03 · strike</span>
+          <h3>Fire the solenoid</h3>
+          <p>A short pulse snaps the striker against the glass and lets it fall back, so the glass rings on.</p>
+        </li>
+      </ol>
+    </div>
+
+    <div class="film">
+      <video id="build-video" controls playsinline preload="metadata" poster="video/poster.jpg">
+        <source src="video/build.mp4" type="video/mp4">
+        Your browser can't play this video.
+      </video>
+      <div class="film-text">
+        <h3 class="sub">On the bench</h3>
+        <p>The solenoid striking a bottle.</p>
+      </div>
+    </div>
+
+    <div class="parts-grid">
+      <dl class="parts">
+        <div><dt>Instrument</dt><dd>Eight tuned glass bottles, one per note</dd></div>
+        <div><dt>Mounting</dt><dd>Rubber caps on the necks: flexible enough to let the glass ring, stiff enough to stop the swing</dd></div>
+        <div><dt>Frame</dt><dd>Aluminum extrusion base on a plywood bench, with an aluminum-tube gantry above</dd></div>
+        <div><dt>Guides</dt><dd>Two parallel ground-steel rods with linear bearings</dd></div>
+        <div><dt>Drive</dt><dd>NEMA 17 stepper motor and a toothed timing belt</dd></div>
+        <div><dt>Belt return</dt><dd>Idler pulley on a shaft held in split clamp blocks</dd></div>
+        <div><dt>Striker</dt><dd>Push-pull solenoid <code>JF-1039B</code> on the carriage</dd></div>
+        <div><dt>Homing</dt><dd>Inductive proximity sensor <code>LJ12A3</code> (12&nbsp;mm barrel)</dd></div>
+        <div><dt>Controller</dt><dd>ESP32, shared with the LED guide</dd></div>
+      </dl>
+      <figure>
+        <img src="img/solenoid.jpg" alt="The carriage plate with a blue-labelled solenoid mounted under a vertical striker rod, riding on two steel rails beside a white timing belt" loading="lazy" width="800" height="1067">
+        <figcaption>The carriage: solenoid underneath, striker rod pointing up.</figcaption>
+      </figure>
+    </div>
+
+    <div class="gallery">
+      <figure class="wide">
+        <img src="img/rig.jpg" alt="The full rig on a workbench: a rectangular aluminum gantry over the rail assembly, with two wine bottles standing underneath" loading="lazy" width="800" height="600">
+        <figcaption>The whole rig. The bottles hang from the top bar of the gantry.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/motor.jpg" alt="Black stepper motor bolted to an aluminum plate, driving the timing belt, with a proximity sensor below" loading="lazy" width="800" height="1067">
+        <figcaption>Motor end: stepper, pulley and homing sensor.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/idler.jpg" alt="Idler pulley on a vertical shaft between split clamp blocks at the end of the rails" loading="lazy" width="800" height="1067">
+        <figcaption>Idler end, where the belt turns around.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/rails.jpg" alt="Low view along the two steel rails and white belt toward the carriage and its solenoid" loading="lazy" width="800" height="600">
+        <figcaption>Looking down the rails.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/bench.jpg" alt="The builder at the workbench in front of a pegboard wall full of hand tools" loading="lazy" width="800" height="450">
+        <figcaption>At the bench.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ===================== THE PIANIST ===================== -->
+  <section class="section" id="pianist">
+    <div class="section-head">
+      <div class="eyebrow">Player two · the pianist</div>
+      <h2>Lights that show the next key</h2>
+      <p class="lede">An LED strip runs along the piano just above the keys. When it's the pianist's turn, the light over the right key turns on, so a beginner can play without reading music. The guide is in progress and there is nothing physical to show yet, so every image here is a sketch or a render.</p>
+    </div>
+
+    <div class="two">
+      <figure class="render">
+        <canvas id="render-a" role="img" aria-label="Clay render of a piano keyboard section with a thin LED strip under the cabinet lip; one key is lit blue."></canvas>
+        <span class="render-tag">Concept render</span>
+        <figcaption>R1 — The strip sits under the cabinet lip. One key is lit: E4.</figcaption>
+      </figure>
+      <figure>
+        <div class="sketch">
+          <svg viewBox="0 0 480 250" role="img" aria-label="Top view of eight white keys with black keys and an LED strip above them. Dimensions: white key about 23.5 millimetres, LED pitch 6.9 millimetres, about two LEDs per semitone.">
+            <path class="sk-dim" d="M47.4 16 H62.2 M47.4 11 V21 M62.2 11 V21"/>
+            <text class="sk-text-dim" x="70" y="20">6.9 mm pitch · 144 LEDs/m</text>
+            <rect class="sk-line" x="40" y="30" width="400" height="14" rx="2"/>
+            <g id="sketch-leds"></g>
+            <g id="sketch-keys"></g>
+            <path class="sk-dim" d="M40 206 H90 M40 200 V212 M90 200 V212"/>
+            <text class="sk-text-dim" x="65" y="228" text-anchor="middle">≈ 23.5 mm</text>
+            <text class="sk-text" x="440" y="228" text-anchor="end">≈ 2 LEDs per semitone</text>
+          </svg>
+        </div>
+        <figcaption>Fig. 2 — Top view. A 144/m strip gives about 176 LEDs over 88 keys.</figcaption>
+      </figure>
+    </div>
+
+    <div class="parts-grid">
+      <dl class="parts">
+        <div><dt>Light</dt><dd>Addressable RGB LED strip, 144 LEDs per metre</dd></div>
+        <div><dt>Length</dt><dd>About 1.22&nbsp;m to cover a full 88-key keyboard</dd></div>
+        <div><dt>Controller</dt><dd>ESP32, shared with the robot</dd></div>
+        <div><dt>Mounting</dt><dd>Along the cabinet edge, just above the keys<span class="tbd">TBD</span></dd></div>
+        <div><dt>Power</dt><dd>5&nbsp;V supply sized for the strip</dd></div>
+      </dl>
+      <figure>
+        <div class="sketch">
+          <svg viewBox="0 0 480 250" role="img" aria-label="Side section: the LED strip sits on the bottom edge of the piano cabinet above the back of the keys, and its light falls on the key to play.">
+            <rect class="sk-line" x="300" y="30" width="160" height="110"/>
+            <text class="sk-text" x="380" y="90" text-anchor="middle">cabinet</text>
+            <rect x="288" y="128" width="12" height="12" style="fill: var(--signal); stroke: var(--signal)"/>
+            <polygon class="sk-beam" points="292,140 190,186 262,186"/>
+            <rect class="sk-key" x="60" y="186" width="380" height="22"/>
+            <text class="sk-text" x="72" y="201">key (side)</text>
+            <polygon class="sk-line" points="404,208 396,226 412,226"/>
+            <path class="sk-line" d="M30 226 H470"/>
+            <path class="sk-dim" d="M290 126 L232 84"/>
+            <text class="sk-text-dim" x="228" y="80" text-anchor="end">LED strip</text>
+            <text class="sk-text" x="60" y="166">light falls on the key to play</text>
+            <text class="sk-text" x="20" y="120">← pianist</text>
+          </svg>
+        </div>
+        <figcaption>Fig. 3 — Side section. One option: mount the strip on the cabinet edge, aimed down.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ===================== PROGRESS ===================== -->
+  <section class="section" id="progress">
+    <div class="section-head">
+      <div class="eyebrow">Progress</div>
+      <h2>Where the build stands</h2>
+    </div>
+    <ul class="tracker">
+      <li>
+        <span class="what">Robot mechanics</span>
+        <span class="chip done">Done</span>
+        <span class="desc">Frame, rails, belt drive, striker and hanging bottles are assembled. Rubber neck caps stopped the swinging that made the striker miss at fast tempos.</span>
+      </li>
+      <li>
+        <span class="what">Robot control</span>
+        <span class="chip wip">In progress</span>
+        <span class="desc">The code that drives the stepper and fires the solenoid. Until it's finished, the robot can't play a song.</span>
+      </li>
+      <li>
+        <span class="what">LED guide</span>
+        <span class="chip wip">In progress</span>
+        <span class="desc">The code and mounting that light the next key. Nothing physical to show yet.</span>
+      </li>
+      <li>
+        <span class="what">MIDI parser</span>
+        <span class="chip wip">In progress</span>
+        <span class="desc">One parser that reads the two-part file and feeds both instruments.</span>
+      </li>
+      <li>
+        <span class="what">LLM connection</span>
+        <span class="chip next">Next</span>
+        <span class="desc">Turning a typed request into the two-part MIDI file.</span>
+      </li>
+    </ul>
+  </section>
+
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ================= sound =================
+  // Bottles sit left, piano right, both into a small room reverb.
+  let ctx = null, dry = null, verbIn = null;
+  function audio() {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.ratio.value = 3;
+      comp.connect(ctx.destination);
+      dry = ctx.createGain();
+      dry.gain.value = 0.85;
+      dry.connect(comp);
+      verbIn = ctx.createConvolver();
+      const len = Math.round(ctx.sampleRate * 2.4), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = buf.getChannelData(c);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      }
+      verbIn.buffer = buf;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.3;
+      verbIn.connect(wet).connect(comp);
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  function channel(pan) {
+    const a = audio(), g = a.createGain();
+    let node = g;
+    if (a.createStereoPanner) {
+      const p = a.createStereoPanner();
+      p.pan.value = pan;
+      g.connect(p);
+      node = p;
+    }
+    node.connect(dry);
+    node.connect(verbIn);
+    return g;
+  }
+  function noise(dest, t, len, freq, amp, type) {
+    const a = audio(), buf = a.createBuffer(1, Math.round(a.sampleRate * len), a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = buf;
+    f.type = type;
+    f.frequency.value = freq;
+    g.gain.value = amp;
+    src.connect(f).connect(g).connect(dest);
+    src.start(t);
+  }
+  // Glass: a clear fundamental that rings on, two faint inharmonic partials, and the tick of the striker.
+  function bottleTone(f, vel = 1, when) {
+    const a = audio(), t = when ?? a.currentTime, out = channel(-0.35);
+    [[1, 0.34, 2.4], [2.76, 0.06, 0.7], [5.4, 0.02, 0.3]].forEach(([m, amp, len]) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.frequency.value = f * m;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(amp * vel, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g).connect(out);
+      o.start(t);
+      o.stop(t + len + 0.05);
+    });
+    noise(out, t, 0.025, 4000, 0.05 * vel, "bandpass");
+  }
+  // Piano: slightly stretched harmonics that fade at different rates, held for the note's length, plus a soft hammer thump.
+  function pianoTone(midi, dur = 0.9, vel = 1, when) {
+    const a = audio(), t = when ?? a.currentTime, out = channel(0.3);
+    const f = 440 * Math.pow(2, (midi - 69) / 12);
+    [1, 0.5, 0.28, 0.16, 0.09, 0.05].forEach((amp, i) => {
+      const m = i + 1, o = a.createOscillator(), g = a.createGain();
+      o.frequency.value = f * m * (1 + 0.0003 * m * m);
+      const peak = amp * 0.2 * vel;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.005);
+      g.gain.setTargetAtTime(peak * 0.25, t + 0.005, 0.7 / Math.sqrt(m));
+      g.gain.setTargetAtTime(0.0001, t + dur, 0.12);
+      o.connect(g).connect(out);
+      o.start(t);
+      o.stop(t + dur + 1);
+    });
+    noise(out, t, 0.04, 900, 0.06 * vel, "lowpass");
+  }
+  function tick(accent, when) {
+    const a = audio(), t = when ?? a.currentTime, out = channel(0), o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = accent ? 1760 : 1320;
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + 0.08);
+  }
+
+  // ================= robot: eight hanging bottles =================
+  const BOTTLES = [
+    ["C5", 523.25], ["D5", 587.33], ["E5", 659.25], ["F5", 698.46],
+    ["G5", 783.99], ["A5", 880.00], ["B5", 987.77], ["C6", 1046.50],
+  ];
+  function makeBottles(root) {
+    root.innerHTML = '<div class="bottles"><div class="gantry" aria-hidden="true"></div></div>' +
+      '<div class="track" aria-hidden="true"><div class="carriage"><span></span></div></div>';
+    const row = root.querySelector(".bottles"), car = root.querySelector(".carriage");
+    // A struck bottle sounds lower the more water it holds, so the low notes are the fullest.
+    const els = BOTTLES.map(([name], i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "bottle";
+      b.setAttribute("aria-label", "Play " + name);
+      b.innerHTML = '<span class="cap"></span><span class="neck"></span><span class="body"><span class="water"></span><span class="label"></span></span>';
+      b.querySelector(".water").style.height = (82 - i * 9) + "%";
+      b.querySelector(".label").textContent = name;
+      b.addEventListener("click", () => play(i));
+      row.appendChild(b);
+      return b;
+    });
+    let pos = 0, queue = Promise.resolve();
+    function move(i, ms) {
+      car.style.transitionDuration = (reduce ? 0 : ms) + "ms";
+      car.style.transform = "translateX(" + (i * 100) + "%)";
+      pos = i;
+    }
+    function show(i) {
+      els[i].classList.add("hit");
+      car.classList.add("strike");
+      setTimeout(() => { els[i].classList.remove("hit"); car.classList.remove("strike"); }, 110);
+    }
+    function strike(i, vel) {
+      bottleTone(BOTTLES[i][1], vel);
+      show(i);
+    }
+    // Travel, then strike: used when someone taps a bottle.
+    function play(i) {
+      queue = queue.then(() => new Promise(done => {
+        const travel = reduce ? 0 : Math.min(260, 60 + Math.abs(i - pos) * 40);
+        move(i, travel);
+        setTimeout(() => { strike(i); setTimeout(done, 110); }, travel);
+      }));
+    }
+    // Used when the robot plays in time: move ahead of the beat, strike on it.
+    const at = name => BOTTLES.findIndex(b => b[0] === name);
+    return {
+      play,
+      moveTo: (name, ms) => move(at(name), ms),
+      ring: (name, vel, when) => bottleTone(BOTTLES[at(name)][1], vel, when),
+      showHit: name => show(at(name)),
+      distance: name => Math.abs(at(name) - pos),
+    };
+  }
+
+  // ================= hands =================
+  // A right hand seen from above, fingers toward the keys, in a 500-unit box that spans five white keys.
+  // The left hand is the same drawing mirrored. Fingers run thumb to little finger.
+  const HAND_PATH = "M 178.0 480.0 C 128 452, 82 412, 57.8 332.3 C 44.4 281.4 46.1 243.8 39.2 211.5 A 28.0 28.0 0 0 1 94.0 199.8 C 100.9 232.1 117.8 265.9 126.2 317.7 Q 131.2 333.7 140.2 319.7 C 148.2 303.7 119.1 268.3 117.1 234.3 C 109.8 166.0 113.8 108.8 110.8 65.8 A 27.5 27.5 0 0 1 165.7 62.0 C 168.7 105.0 180.6 161.1 182.9 229.7 Q 200.0 242.7 217.0 224.0 C 214.5 151.9 222.5 91.8 222.5 46.5 A 28.5 28.5 0 0 1 279.5 46.5 C 279.5 91.8 287.5 151.9 285.0 224.0 Q 301.5 243.3 318.0 230.3 C 319.0 163.8 329.9 109.1 332.1 67.3 A 26.5 26.5 0 0 1 385.0 70.1 C 382.8 111.9 387.9 167.4 382.0 233.7 Q 398.6 261.1 415.3 248.1 C 420.5 193.0 433.6 150.0 438.4 115.5 A 23.5 23.5 0 0 1 485.0 122.1 C 480.2 156.5 480.9 201.5 470.7 255.9 C 494 300, 492 410, 428.0 480.0 Z";
+  const FINGER_PATHS = ["M 57.8 332.3 C 44.4 281.4 46.1 243.8 39.2 211.5 A 28.0 28.0 0 0 1 94.0 199.8 C 100.9 232.1 117.8 265.9 126.2 317.7 Z", "M 117.1 234.3 C 109.8 166.0 113.8 108.8 110.8 65.8 A 27.5 27.5 0 0 1 165.7 62.0 C 168.7 105.0 180.6 161.1 182.9 229.7 Z", "M 217.0 224.0 C 214.5 151.9 222.5 91.8 222.5 46.5 A 28.5 28.5 0 0 1 279.5 46.5 C 279.5 91.8 287.5 151.9 285.0 224.0 Z", "M 318.0 230.3 C 319.0 163.8 329.9 109.1 332.1 67.3 A 26.5 26.5 0 0 1 385.0 70.1 C 382.8 111.9 387.9 167.4 382.0 233.7 Z", "M 415.3 248.1 C 420.5 193.0 433.6 150.0 438.4 115.5 A 23.5 23.5 0 0 1 485.0 122.1 C 480.2 156.5 480.9 201.5 470.7 255.9 Z"];
+  // Fingertip centres in the drawing as [x, y], keyboard columns left to right.
+  const HAND_TIPS = [[[38.3, 118.8], [141.4, 68.7], [249.0, 46.5], [361.8, 63.9], [433.4, 205.7]], [[66.6, 205.7], [138.2, 63.9], [251.0, 46.5], [358.6, 68.7], [461.7, 118.8]]];
+  const NAILS = "<rect x=\"52.8\" y=\"192.3\" width=\"29.4\" height=\"35.0\" rx=\"14.7\" transform=\"rotate(-12.0 67.5 209.8)\"/><rect x=\"124.1\" y=\"50.8\" width=\"28.9\" height=\"34.4\" rx=\"14.4\" transform=\"rotate(-4.0 138.5 68.0)\"/><rect x=\"236.0\" y=\"33.0\" width=\"29.9\" height=\"35.6\" rx=\"15.0\" transform=\"rotate(0.0 251.0 50.8)\"/><rect x=\"344.4\" y=\"56.1\" width=\"27.8\" height=\"33.1\" rx=\"13.9\" transform=\"rotate(3.0 358.3 72.7)\"/><rect x=\"448.9\" y=\"107.6\" width=\"24.7\" height=\"29.4\" rx=\"12.3\" transform=\"rotate(8.0 461.2 122.3)\"/>";
+  function handSVG(mirror) {
+    const lit = FINGER_PATHS.map((d, i) => '<path class="lit f' + i + '" d="' + d + '" fill="url(#hand-press)"/>').join("");
+    const body = '<path class="shape" d="' + HAND_PATH + '"/>' + lit + '<g class="nails">' + NAILS + '</g>';
+    return '<svg viewBox="0 0 500 480"><defs><linearGradient id="hand-press" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" style="stop-color: var(--signal); stop-opacity: 0.45"/><stop offset="0.9" style="stop-color: var(--signal); stop-opacity: 0"/>' +
+      '</linearGradient></defs>' + (mirror ? '<g transform="translate(500 0) scale(-1 1)">' + body + '</g>' : body) + '</svg>';
+  }
+
+  // ================= pianist: two octaves with an LED strip =================
+  const WHITE = [["C", 0], ["D", 2], ["E", 4], ["F", 5], ["G", 7], ["A", 9], ["B", 11]];
+  const HAS_SHARP = new Set(["C", "D", "F", "G", "A"]);
+  const WHITES = 14, LEDS = 48;
+  function makePiano(root, onPress) {
+    root.innerHTML = '<div class="strip" aria-hidden="true"></div><div class="keys"></div>';
+    const strip = root.querySelector(".strip"), keysEl = root.querySelector(".keys");
+    const leds = [];
+    for (let j = 0; j < LEDS; j++) {
+      const d = document.createElement("span");
+      d.className = "led";
+      strip.appendChild(d);
+      leds.push(d);
+    }
+    const keys = {};
+    const addKey = (name, midi, center, cls, leftPct) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "key " + cls;
+      b.setAttribute("aria-label", name);
+      if (cls === "white") { b.innerHTML = "<span></span>"; b.querySelector("span").textContent = name; }
+      else b.style.left = "calc(" + leftPct + "% - 100% / 14 * 0.3)";
+      keysEl.appendChild(b);
+      const k = { name, midi, el: b, center };
+      b.addEventListener("pointerdown", e => { e.preventDefault(); onPress(k); });
+      b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPress(k); } });
+      keys[name] = k;
+    };
+    [4, 5].forEach((oct, o) => {
+      WHITE.forEach(([n, semi], w) => {
+        const wi = o * 7 + w, midi = 12 * (oct + 1) + semi;
+        addKey(n + oct, midi, (wi + 0.5) / WHITES, "white");
+        if (HAS_SHARP.has(n)) addKey(n + "#" + oct, midi + 1, (wi + 1) / WHITES, "black", (wi + 1) / WHITES * 100);
+      });
+    });
+    let litNow = "";
+    function light(names) {
+      if (names.join() === litNow) return;
+      litNow = names.join();
+      leds.forEach(d => d.classList.remove("on"));
+      Object.values(keys).forEach(x => x.el.classList.remove("lit"));
+      names.forEach(n => {
+        const k = keys[n];
+        // The two LEDs whose centres sit nearest the key's centre.
+        const a = Math.max(0, Math.min(LEDS - 2, Math.floor(k.center * LEDS - 0.5)));
+        leds[a].classList.add("on");
+        leds[a + 1].classList.add("on");
+        k.el.classList.add("lit");
+      });
+    }
+    function flash(name, cls, ms) {
+      const el = keys[name].el;
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), ms);
+    }
+    // Two drawn hands. The duet plans where they go; the piano only moves them and lights fingers.
+    const handsEl = document.createElement("div");
+    handsEl.className = "hands";
+    handsEl.setAttribute("aria-hidden", "true");
+    keysEl.appendChild(handsEl);
+    const hands = ["L", "R"].map(side => {
+      const el = document.createElement("div");
+      el.className = "hand";
+      el.innerHTML = handSVG(side === "L");
+      handsEl.appendChild(el);
+      // Keyboard columns left to right: the right hand starts with its thumb, the mirrored left hand ends with it.
+      const cols = [0, 1, 2, 3, 4].map(c => el.querySelector(".f" + (side === "L" ? 4 - c : c)));
+      return { el, cols };
+    });
+    // The thumb, the shortest finger, rests near the front of the white keys; a hand reaches in by lifting.
+    let geo = null;
+    function fit() {
+      const W = keysEl.clientWidth / WHITES, H = keysEl.clientHeight, scale = W / 100;
+      geo = { H, scale, top: H * 0.86 - HAND_TIPS[1][0][1] * scale };
+      hands.forEach(h => { h.el.style.top = geo.top + "px"; });
+    }
+    window.addEventListener("resize", fit);
+    const all = Object.values(keys), whites = all.filter(k => !k.name.includes("#")), blacks = all.filter(k => k.name.includes("#"));
+    // The key under a fingertip for a hand at `base` (in white keys) lifted by `lift` (a share of the key height),
+    // with how far the tip sits from the key's centre line.
+    function keyUnder(i, col, base, lift) {
+      if (!geo) fit();
+      const [tx, ty] = HAND_TIPS[i][col];
+      const x = base + tx / 100, y = (geo.top + ty * geo.scale) / geo.H - lift;
+      if (y < 0.04 || y > 0.96 || x < 0 || x >= WHITES) return null;
+      const k = (y < 0.6 && blacks.find(b => Math.abs(b.center * WHITES - x) < 0.3)) || whites[Math.floor(x)];
+      return { name: k.name, off: x - k.center * WHITES };
+    }
+    function moveHand(i, base, lift) {
+      const left = (base / WHITES * 100) + "%", y = "translateY(" + (-lift * geo.H) + "px)";
+      if (hands[i].el.style.left === left && hands[i].el.style.transform === y) return;
+      // A hand lifts its fingers before it moves.
+      hands[i].cols.forEach(f => { clearTimeout(f.release); f.classList.remove("press"); });
+      hands[i].el.classList.remove("pressing");
+      hands[i].el.style.left = (base / WHITES * 100) + "%";
+      hands[i].el.style.transform = "translateY(" + (-lift * geo.H) + "px)";
+    }
+    function pressFinger(i, col, ms) {
+      const h = hands[i], f = h.cols[col];
+      f.classList.add("press");
+      h.el.classList.add("pressing");
+      clearTimeout(f.release);
+      f.release = setTimeout(() => {
+        f.classList.remove("press");
+        if (!h.el.querySelector(".lit.press")) h.el.classList.remove("pressing");
+      }, ms);
+    }
+    const showHands = on => { if (on) fit(); handsEl.classList.toggle("on", on); };
+    return { keys, light, flash, keyUnder, moveHand, pressFinger, showHands };
+  }
+
+  // ================= the duet simulation =================
+  // Two pre-written pieces stand in for what the LLM will return. Each moves through four kinds of passage:
+  // Call (you play a phrase, the robot listens), Answer (the robot plays back what you played, an octave up),
+  // Together (you hold the tune, the bottles play broken chords around it) and Swap (the robot leads, you play the bass).
+  const CH = {
+    C: ["C5", "E5", "G5", "C6"], Am: ["C5", "E5", "A5", "C6"], F: ["C5", "F5", "A5", "C6"],
+    G7: ["D5", "F5", "G5", "B5"], Dm: ["D5", "F5", "A5", "C6"], Em: ["D5", "E5", "G5", "B5"],
+    Cmaj7: ["C5", "E5", "G5", "B5"],
+  };
+  const arp = c => [0, 1, 2, 3, 2, 1, 2, 1].map(i => [CH[c][i], 0.5]);
+  // "C4 E4 G4:2" -> [["C4", 1], ["E4", 1], ["G4", 2]]; "F4+A4+C5:2" is a chord.
+  const n = s => s.split(" ").map(x => { const [name, d] = x.split(":"); return [name, d ? Number(d) : 1]; });
+
+  const PIECES = [
+    { title: "Night walk", level: "Pro · swing · 132 bpm", bpm: 132, swing: true,
+      prompt: "A late-night jazz tune that swings. Real voicings and fast runs for me, I can play.",
+      bars: [
+        { sec: "Call", you: n("E4:0.5 G4:0.5 A4:0.5 C5 A4:0.5 G4") },
+        { sec: "Answer", echo: true },
+        { sec: "Call", you: n("D4:0.5 F4:0.5 A4:0.5 C5:0.5 B4:0.5 G4:0.5 E4") },
+        { sec: "Answer", echo: true },
+        { sec: "Together", you: n("F4+A4+C5+E5:1.5 D5:0.5 E5:0.5 F5:0.5 G5:0.5 A5:0.5"), robot: arp("Dm") },
+        { sec: "Together", you: n("F4+B4+E5:1.5 D5:0.5 C#5:0.5 C5:0.5 B4:0.5 A#4:0.5"), robot: arp("G7") },
+        { sec: "Together", you: n("E4+G4+B4+D5 G5:0.5 E5:0.5 D5:0.5 C5:0.5 B4:0.5 G4:0.5"), robot: arp("Cmaj7") },
+        { sec: "Together", you: n("G4+C#5+F5:2 A#4:0.5 A4:0.5 G#4:0.5 G4:0.5"), robot: arp("Am") },
+        { sec: "Swap", you: n("D4 F4 A4 G#4"), robot: n("A5:1.5 G5:0.5 F5 D5") },
+        { sec: "Swap", you: n("G4 B4 D5 C#5"), robot: n("B5:1.5 A5:0.5 G5 F5") },
+        { sec: "Swap", you: n("C5 B4 A4 G4"), robot: n("E5:0.5 G5:0.5 B5:0.5 C6:2.5") },
+        { sec: "Swap", you: n("A4 C#5 E5 D#5"), robot: n("A5 G5 E5 C5") },
+        { sec: "Finale", you: n("D4+F4+A4+C5:1.5 E5:0.5 F5:0.5 A5:0.5 C5"), robot: arp("Dm") },
+        { sec: "Finale", you: n("F4+B4+E5:1.5 D#5:0.5 E5:0.5 G5:0.5 B5:0.5 A#5:0.5"), robot: arp("G7") },
+        { sec: "Finale", you: n("C5:0.5 E5:0.5 G5:0.5 B5:0.5 A5:0.5 G5:0.5 E5:0.5 D5:0.5"), robot: n("E5 G5 B5 C6") },
+        { sec: "Finale", you: n("C4+G4+B4+D5+E5:4"), robot: n("C6:4") },
+      ] },
+    { title: "Sunrise", level: "Bright · 100 bpm", bpm: 100,
+      prompt: "Something hopeful. Let me start each phrase, and keep my part simple.",
+      bars: [
+        { sec: "Call", you: n("C4 E4 G4:2") },
+        { sec: "Answer", echo: true },
+        { sec: "Call", you: n("A4 G4 E4 D4") },
+        { sec: "Answer", echo: true },
+        { sec: "Together", you: n("E4:2 G4:2"), robot: arp("C") },
+        { sec: "Together", you: n("A4:2 E4:2"), robot: arp("Am") },
+        { sec: "Together", you: n("F4:2 A4:2"), robot: arp("F") },
+        { sec: "Together", you: n("G4:4"), robot: arp("G7") },
+        { sec: "Swap", you: n("F4:2 C4:2"), robot: n("A5 G5:0.5 F5:0.5 C6:2") },
+        { sec: "Swap", you: n("G4:2 D4:2"), robot: n("B5 A5:0.5 G5:0.5 D5:2") },
+        { sec: "Swap", you: n("E4:2 G4:2"), robot: n("G5 E5 B5 G5") },
+        { sec: "Swap", you: n("A4:2 E4:2"), robot: n("A5:1.5 G5:0.5 E5:2") },
+        { sec: "Finale", you: n("F4:2 G4:2"), robot: n("F5:0.5 G5:0.5 A5:0.5 C6:0.5 D5:0.5 F5:0.5 G5:0.5 B5:0.5") },
+        { sec: "Finale", you: n("C4:4"), robot: n("C6:4") },
+      ] },
+    { title: "Rain", level: "Moody · 84 bpm", bpm: 84,
+      prompt: "Something moody in A minor. Answer me, then play under me.",
+      bars: [
+        { sec: "Call", you: n("A4 B4 C5 E4") },
+        { sec: "Answer", echo: true },
+        { sec: "Call", you: n("D4 F4 E4 C4") },
+        { sec: "Answer", echo: true },
+        { sec: "Together", you: n("A4:2 C5:2"), robot: arp("Am") },
+        { sec: "Together", you: n("A4:2 F4:2"), robot: arp("F") },
+        { sec: "Together", you: n("G4:2 E4:2"), robot: arp("C") },
+        { sec: "Together", you: n("B4:2 G4:2"), robot: arp("Em") },
+        { sec: "Swap", you: n("D4:2 A4:2"), robot: n("A5:1.5 F5:0.5 D5 F5") },
+        { sec: "Swap", you: n("A4:2 E4:2"), robot: n("E5:1.5 C5:0.5 A5:2") },
+        { sec: "Swap", you: n("E4:2 B4:2"), robot: n("G5 B5 A5 G5") },
+        { sec: "Swap", you: n("A4:2 E4:2"), robot: n("E5:2 C5 D5") },
+        { sec: "Finale", you: n("D4:2 E4:2"), robot: n("D5:0.5 F5:0.5 A5:0.5 C6:0.5 B5:0.5 G5:0.5 E5:0.5 D5:0.5") },
+        { sec: "Finale", you: n("A4:4"), robot: n("A5:4") },
+      ] },
+  ];
+
+  const BAR = 4;
+  const NAT = ["C", "D", "E", "F", "G", "A", "B"];
+  const octUp = name => name.slice(0, -1) + (Number(name.slice(-1)) + 1);
+  const stepUp = name => {
+    if (name === "C6") return "B5";                // top bottle: turn back down
+    const i = NAT.indexOf(name[0]), oct = Number(name.slice(-1));
+    return i === 6 ? "C" + (oct + 1) : NAT[i + 1] + oct;
+  };
+  PIECES.forEach(p => {
+    p.robotNotes = [];
+    p.youNotes = [];
+    p.secs = [];
+    p.bars.forEach((bar, bi) => {
+      const t0 = bi * BAR;
+      if (!bi || p.bars[bi - 1].sec !== bar.sec) p.secs.push({ name: bar.sec, t: t0 });
+      let t = t0;
+      bar.youNotes = [];
+      (bar.you || []).forEach(([name, d]) => {
+        const group = name.split("+").map(x => ({ n: x, t, d }));
+        if (group.length > 1) group.forEach(e => { e.group = group; });
+        bar.youNotes.push(...group);
+        t += d;
+      });
+      p.youNotes.push(...bar.youNotes);
+      if (bar.echo) {
+        // Play back the previous bar an octave up, with a small twist on the last note.
+        const src = p.bars[bi - 1].youNotes;
+        src.forEach((s, i) => {
+          const up = octUp(s.n), at = s.t + BAR;
+          if (i === src.length - 1) {
+            p.robotNotes.push({ n: up, t: at, d: s.d / 2, src: s, echo: true });
+            p.robotNotes.push({ n: stepUp(up), t: at + s.d / 2, d: s.d / 2, src: s, echo: true });
+          } else {
+            p.robotNotes.push({ n: up, t: at, d: s.d, src: s, echo: true });
+          }
+        });
+      } else {
+        let r = t0;
+        (bar.robot || []).forEach(([name, d]) => { p.robotNotes.push({ n: name, t: r, d, accent: r === t0 }); r += d; });
+      }
+    });
+    p.total = p.bars.length * BAR;
+    if (p.swing) {
+      // Swing: an off-beat eighth lands two-thirds of the way through the beat.
+      const sw = x => { const b = Math.floor(x + 1e-9), f = x - b; return b + (Math.abs(f - 0.5) < 1e-6 ? 2 / 3 : f); };
+      [...p.robotNotes, ...p.youNotes].forEach(e => { const end = sw(e.t + e.d); e.t = sw(e.t); e.d = end - e.t; });
+    }
+    p.callNotes = p.bars.filter(b => b.sec === "Call").flatMap(b => b.youNotes);
+  });
+
+  const SEC_MSG = {
+    Call: "Call: the pianist plays a phrase. The robot listens.",
+    Answer: "Answer: the robot plays the phrase back, an octave up.",
+    Together: "Together: the piano holds the tune, the bottles play around it.",
+    Swap: "Swap: the robot takes the tune, the piano plays underneath.",
+    Finale: "Finale: both land on the last chord together.",
+  };
+
+  // Fingering: for every note or chord, pick where each hand sits and how far it reaches in,
+  // so every playing fingertip is over its key. Hands prefer small moves and never cross.
+  function fitHand(notes, h, prev) {
+    if (!notes.length) return { ...prev, cost: 0, fingers: [] };
+    let best = { ...prev, cost: 1e6, fingers: [] };
+    for (let base = -0.5; base <= WHITES - 4.5; base += 0.125) {
+      for (const lift of [0, 0.15, 0.3, 0.45]) {
+        // Moving costs more than playing a little off-centre, so hands stay put through runs.
+        const moved = base !== prev.base || lift !== prev.lift;
+        let cost = (moved ? 1 : 0) + Math.abs(base - prev.base) * 0.6 + Math.abs(lift - prev.lift) * 2 + lift * 0.5;
+        const under = [0, 1, 2, 3, 4].map(c => piano.keyUnder(h, c, base, lift)), fingers = [];
+        for (const e of notes) {
+          const c = under.findIndex(u => u && u.name === e.n);
+          if (c < 0) { cost = Infinity; break; }
+          fingers.push({ e, col: c });
+          cost += under[c].off * under[c].off * 4;
+        }
+        if (cost < best.cost) best = { base, lift, cost, fingers };
+      }
+    }
+    return best;
+  }
+  function planHands(p) {
+    const byTime = new Map();
+    p.youNotes.forEach(e => byTime.set(e.t, [...(byTime.get(e.t) || []), e]));
+    let pos = [{ base: 0, lift: 0 }, { base: 7, lift: 0 }];
+    return [...byTime.keys()].sort((a, b) => a - b).map(t => {
+      const notes = byTime.get(t).sort((a, b) => piano.keys[a.n].midi - piano.keys[b.n].midi);
+      let best = null;
+      // Try every split of the chord between the hands, lowest notes to the left hand.
+      for (let k = 0; k <= notes.length; k++) {
+        const sol = [fitHand(notes.slice(0, k), 0, pos[0]), fitHand(notes.slice(k), 1, pos[1])];
+        let cost = sol[0].cost + sol[1].cost;
+        if (sol[0].base + 4.5 > sol[1].base) cost += 50;   // hands would overlap
+        if (!best || cost < best.cost) best = { cost, sol };
+      }
+      pos = best.sol.map(x => ({ base: x.base, lift: x.lift }));
+      return { t, sol: best.sol };
+    });
+  }
+
+  const WINDOW = 330, IN_TIME = 120;            // ms either side of the beat
+  const KEYMAP = { a: "C4", s: "D4", d: "E4", f: "F4", g: "G4", h: "A4", j: "B4", k: "C5" };
+  const $ = id => document.getElementById(id);
+  const statusEl = $("duet-status"), playBtn = $("duet-play"), watchBtn = $("duet-watch");
+  const roll = $("roll"), track = $("roll-track");
+  const bottles = makeBottles($("duet-bottles"));
+  const piano = makePiano($("duet-piano"), k => press(k));
+
+  let piece = PIECES[0], ppb = 60, headX = 0;
+  let run = null;                               // { auto, t0, beatMs, timers, raf }
+  let typer = 0;
+
+  // ---- prompt chips ----
+  const chipsEl = $("chips");
+  PIECES.forEach(p => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip-btn";
+    b.innerHTML = "<span></span><small></small>";
+    b.firstChild.textContent = p.title;
+    b.lastChild.textContent = p.level;
+    b.addEventListener("click", () => compose(p));
+    chipsEl.appendChild(b);
+    p.chip = b;
+  });
+
+  const meta = p => "→ LLM → MIDI · " + p.bars.length + " bars · call, answer, together, swap";
+
+  function layout() {
+    const w = roll.clientWidth || 600;
+    ppb = Math.max(34, w / 9);
+    headX = w * 0.22;
+  }
+
+  function drawNotes(animate) {
+    layout();
+    track.innerHTML = "";
+    let i = 0;
+    const add = (e, cls) => {
+      const d = document.createElement("div");
+      d.className = "note " + cls + (animate ? " in" : "");
+      d.style.left = (e.t * ppb) + "px";
+      d.style.width = Math.max(8, e.d * ppb - 3) + "px";
+      if (animate) d.style.animationDelay = (i++ * 18) + "ms";
+      d.textContent = e.n;
+      track.appendChild(d);
+      e.el = d;
+    };
+    piece.secs.forEach(s => {
+      const m = document.createElement("div");
+      m.className = "sec";
+      m.style.left = (s.t * ppb) + "px";
+      m.textContent = s.name;
+      track.appendChild(m);
+    });
+    piece.robotNotes.forEach(e => add(e, "robot" + (e.echo ? " echo" : "")));
+    piece.youNotes.forEach(e => {
+      e.state = "pending";
+      if (e.group && e !== e.group[0]) { e.el = e.group[0].el; return; }
+      add(e, "you");
+      if (e.group) e.el.textContent = e.group.map(g => g.n).join(" ");
+    });
+    setBeat(-0.4);
+  }
+
+  function setBeat(b) { track.style.transform = "translateX(" + (headX - b * ppb) + "px)"; }
+
+  function compose(p) {
+    stop();
+    audio();                                    // unlock sound inside the click, so the piece can start on its own
+    piece = p;
+    PIECES.forEach(x => x.chip.setAttribute("aria-pressed", String(x === p)));
+    const textEl = $("prompt-text"), outEl = $("prompt-out");
+    const full = "“" + p.prompt + "”";
+    outEl.textContent = "";
+    track.innerHTML = "";
+    clearInterval(typer);
+    if (reduce) {
+      textEl.textContent = full;
+      outEl.textContent = meta(p);
+      start(true);
+      return;
+    }
+    // Type the prompt, then "compose" the two parts into the score.
+    let i = 0;
+    statusEl.textContent = "Sending the prompt…";
+    typer = setInterval(() => {
+      i += 2;
+      textEl.textContent = full.slice(0, i);
+      if (i >= full.length) {
+        clearInterval(typer);
+        statusEl.textContent = "The LLM is writing both parts…";
+        setTimeout(() => {
+          if (piece !== p) return;
+          outEl.textContent = meta(p);
+          drawNotes(true);
+          statusEl.textContent = "Both parts are written. Starting the duet…";
+          setTimeout(() => { if (piece === p && !run) start(true); }, 900);
+        }, 650);
+      }
+    }, 22);
+  }
+
+  // ---- performance ----
+  async function start(auto) {
+    stop();
+    drawNotes(false);
+    const beatMs = 60000 / piece.bpm, count = BAR;
+    const plan = auto ? planHands(piece) : null;
+    // One clock for everything. Sounds are booked a little ahead on the audio clock, so a busy page can't make
+    // them late, and the picture is delayed by the speakers' own latency so you see and hear each note together.
+    const a = audio();
+    if (a.state !== "running") await Promise.race([a.resume(), new Promise(r => setTimeout(r, 300))]);
+    stop();
+    const lead = 0.12, audio0 = a.currentTime + lead;
+    // When audio0 will reach the speakers, on the page's clock.
+    const ts = a.getOutputTimestamp ? a.getOutputTimestamp() : {};
+    const perf0 = ts.performanceTime > 0
+      ? ts.performanceTime + (audio0 - ts.contextTime) * 1000
+      : performance.now() + (lead + (a.outputLatency || a.baseLatency || 0)) * 1000;
+    run = { auto, t0: perf0 + count * beatMs, beatMs, timers: [], raf: 0, pump: 0 };
+    piano.showHands(auto);
+    const later = (fn, ms) => run.timers.push(setTimeout(fn, perf0 + ms - performance.now()));
+    const sounds = [];
+    const sound = (fn, ms) => sounds.push({ fn, ms });
+    if (auto) {
+      // Each hand gets to its place a moment before its notes, then the planned fingers play.
+      plan[0].sol.forEach((x, h) => piano.moveHand(h, x.base, x.lift));
+      const last = [-Infinity, -Infinity];
+      plan.forEach(g => {
+        const at = (count + g.t) * beatMs;
+        g.sol.forEach((x, h) => {
+          if (!x.fingers.length) return;
+          // Move once the hand's previous note has sounded for a moment, and early enough to land in time.
+          later(() => piano.moveHand(h, x.base, x.lift), Math.max(0, last[h] + (at - last[h]) * 0.3, at - 220));
+          last[h] = at;
+        });
+        g.sol.forEach((x, h) => x.fingers.forEach(f => later(() => piano.pressFinger(h, f.col, Math.max(120, f.e.d * beatMs * 0.85)), at)));
+      });
+    }
+    playBtn.disabled = true;
+    watchBtn.textContent = "Stop";
+
+    for (let k = 0; k < count; k++) {
+      sound(when => tick(k === 0, when), k * beatMs);
+      later(() => { statusEl.textContent = "Count-in: " + (count - k) + "…"; }, k * beatMs);
+    }
+    piece.secs.forEach(s => later(() => { statusEl.textContent = SEC_MSG[s.name]; }, (count + s.t) * beatMs));
+
+    // The robot: the carriage leaves early enough to arrive on the beat, then strikes.
+    // In an Answer it only plays back the notes you actually played.
+    let prev = null;
+    piece.robotNotes.forEach(e => {
+      const hitAt = (count + e.t) * beatMs;
+      const travel = prev === e.n ? 0 : Math.min(beatMs * 0.45, 200);
+      const silent = () => e.echo && !auto && e.src.state !== "ok" && e.src.state !== "close";
+      later(() => bottles.moveTo(e.n, travel), Math.max(0, hitAt - travel));
+      sound(when => { if (!silent()) bottles.ring(e.n, e.accent ? 1 : 0.72, when); }, hitAt);
+      later(() => {
+        if (silent()) { e.el.classList.add("silent"); return; }
+        bottles.showHit(e.n);
+        e.el.classList.add("played");
+      }, hitAt);
+      prev = e.n;
+    });
+
+    if (auto) {
+      // In the demo the LED shows each key while its note sounds, on the same timeline as the sound.
+      const held = new Map();
+      const relight = () => piano.light([...held.keys()]);
+      piece.youNotes.forEach(e => {
+        const ms = (count + e.t) * beatMs, end = ms + Math.max(120, e.d * beatMs * 0.85);
+        sound(when => pianoTone(piano.keys[e.n].midi, e.d * beatMs / 1000 * 0.92, e.group ? 0.9 / Math.sqrt(e.group.length) : 0.9, when), ms);
+        later(() => {
+          piano.flash(e.n, "down", 140);
+          mark(e, "ok");
+          held.set(e.n, (held.get(e.n) || 0) + 1);
+          relight();
+        }, ms);
+        later(() => {
+          const n = held.get(e.n) - 1;
+          if (n > 0) held.set(e.n, n); else held.delete(e.n);
+          relight();
+        }, end);
+      });
+    }
+
+    later(finish, (count + piece.total) * beatMs + 700);
+    // Book each sound a quarter of a second before it's due.
+    sounds.sort((x, y) => x.ms - y.ms);
+    let booked = 0;
+    const pump = () => {
+      const horizon = (a.currentTime - audio0 + 0.25) * 1000;
+      while (booked < sounds.length && sounds[booked].ms <= horizon) {
+        const x = sounds[booked++];
+        x.fn(audio0 + x.ms / 1000);
+      }
+    };
+    pump();
+    run.pump = setInterval(pump, 25);
+    const loop = () => {
+      if (!run) return;
+      const now = performance.now();
+      const b = (now - run.t0) / run.beatMs;
+      setBeat(b);
+      if (!run.auto) {
+        piece.youNotes.forEach(e => {
+          if (e.state === "pending" && now > run.t0 + e.t * run.beatMs + WINDOW) mark(e, "miss");
+        });
+      }
+      // Playing yourself: light the next key about a beat before it's due.
+      if (!run.auto) {
+        const next = piece.youNotes.find(e => e.state === "pending" && e.t - b <= 1);
+        piano.light(next ? piece.youNotes.filter(e => e.state === "pending" && e.t === next.t).map(e => e.n) : []);
+      }
+      run.raf = requestAnimationFrame(loop);
+    };
+    run.raf = requestAnimationFrame(loop);
+  }
+
+  function mark(e, state) {
+    e.state = state;
+    e.el.classList.add(state);
+  }
+
+  function press(k) {
+    pianoTone(k.midi, 0.9);
+    if (!run || run.auto) { piano.flash(k.name, "down", 120); return; }
+    const now = performance.now();
+    let best = null, bestDt = Infinity;
+    let bestScore = Infinity;
+    piece.youNotes.forEach(e => {
+      if (e.state !== "pending") return;
+      const dt = now - (run.t0 + e.t * run.beatMs);
+      const score = Math.abs(dt) + (e.n === k.name ? 0 : 1000);   // within a chord, match the key pressed
+      if (Math.abs(dt) <= WINDOW && score < bestScore) { best = e; bestDt = dt; bestScore = score; }
+    });
+    if (!best) { piano.flash(k.name, "down", 120); return; }
+    if (best.n !== k.name) {
+      piano.flash(k.name, "wrong", 220);
+      statusEl.textContent = "Wrong key. That one was " + best.n + ".";
+      return;
+    }
+    piano.flash(k.name, "down", 120);
+    const onTime = Math.abs(bestDt) <= IN_TIME;
+    mark(best, onTime ? "ok" : "close");
+    statusEl.textContent = onTime ? "In time." : bestDt < 0 ? "A little early." : "A little late.";
+  }
+
+  function finish() {
+    if (!run) return;
+    const auto = run.auto;
+    const played = e => e.state === "ok" || e.state === "close";
+    const hit = piece.youNotes.filter(played).length, total = piece.youNotes.length;
+    const echoed = piece.callNotes.filter(played).length;
+    stop(true);
+    statusEl.textContent = auto
+      ? "That's the duet. Play it again, try the other prompt, or play the piano part yourself."
+      : "You played " + hit + " of " + total + " notes. The robot answered " + echoed + " of your " + piece.callNotes.length + " call notes and never dropped the beat.";
+  }
+
+  function stop(keepScore) {
+    if (!run) return;
+    run.timers.forEach(clearTimeout);
+    clearInterval(run.pump);
+    cancelAnimationFrame(run.raf);
+    run = null;
+    piano.light([]);
+    piano.showHands(false);
+    playBtn.disabled = false;
+    watchBtn.textContent = "Play";
+    if (!keepScore) statusEl.textContent = "Stopped.";
+  }
+
+  playBtn.addEventListener("click", () => start(false));
+  watchBtn.addEventListener("click", () => { if (run) stop(); else start(true); });
+  document.addEventListener("keydown", e => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest && e.target.closest("input, textarea, video")) return;
+    const name = KEYMAP[e.key.toLowerCase()];
+    if (name) { e.preventDefault(); press(piano.keys[name]); }
+  });
+  let lastRollW = 0;
+  window.addEventListener("resize", () => {
+    if (run || roll.clientWidth === lastRollW) return;
+    lastRollW = roll.clientWidth;
+    drawNotes(false);
+  });
+
+  // Open complete: first prompt chosen, its score drawn.
+  PIECES.forEach(x => x.chip.setAttribute("aria-pressed", String(x === piece)));
+  $("prompt-text").textContent = "“" + piece.prompt + "”";
+  $("prompt-out").textContent = meta(piece);
+  drawNotes(false);
+  lastRollW = roll.clientWidth;
+
+  // ================= nav: mark the section in view =================
+  const links = [...document.querySelectorAll("#nav-links a")];
+  const byId = Object.fromEntries(links.map(a => [a.getAttribute("href").slice(1), a]));
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        links.forEach(a => a.classList.remove("active"));
+        if (byId[e.target.id]) byId[e.target.id].classList.add("active");
+      });
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    document.querySelectorAll("section[id], header[id]").forEach(s => io.observe(s));
+  }
+
+  // ================= sketches drawn to scale =================
+  const SVG = "http://www.w3.org/2000/svg";
+  const svgEl = (tag, attrs) => {
+    const e = document.createElementNS(SVG, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  };
+  // Fig. 2: 50 px = 23.5 mm, LED pitch 6.94 mm.
+  const pitchPx = 50 * (1000 / 144) / 23.5;
+  const ledG = document.getElementById("sketch-leds");
+  for (let x = 40 + pitchPx / 2; x < 440; x += pitchPx) ledG.appendChild(svgEl("circle", { cx: x.toFixed(1), cy: 37, r: 3, class: "sk-led" }));
+  const keyG = document.getElementById("sketch-keys");
+  for (let i = 0; i < 8; i++) keyG.appendChild(svgEl("rect", { x: 40 + i * 50, y: 60, width: 50, height: 130, class: "sk-key" }));
+  [0, 1, 3, 4, 5].forEach(i => keyG.appendChild(svgEl("rect", { x: 40 + (i + 1) * 50 - 14, y: 60, width: 28, height: 80, class: "sk-fill" })));
+  // ================= concept renders: one clay scene, three cameras =================
+  if (window.THREE) renders();
+
+  function renders() {
+    const T = THREE;
+    let gl;
+    try { gl = new T.WebGLRenderer({ antialias: true }); } catch (e) { return; }
+    gl.shadowMap.enabled = true;
+    gl.shadowMap.type = T.PCFSoftShadowMap;
+    gl.outputEncoding = T.sRGBEncoding;
+    gl.toneMapping = T.ACESFilmicToneMapping;
+    gl.toneMappingExposure = 1.05;
+
+    const scene = new T.Scene();
+    scene.background = new T.Color(0xdfe2e6);
+    scene.add(new T.HemisphereLight(0xffffff, 0x8f98a3, 0.75));
+    const sun = new T.DirectionalLight(0xffffff, 0.85);
+    sun.position.set(-30, 60, 40);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 200 });
+    sun.shadow.radius = 6;
+    scene.add(sun);
+
+    const clay = c => new T.MeshStandardMaterial({ color: c, roughness: 0.88, metalness: 0 });
+    const white = clay(0xeeeeee), dark = clay(0x2b2e33), body = clay(0xe2e3e5), floor = clay(0xd6dade);
+    const LED_ON = 0x3d7bff;
+    const box = (w, h, d, m, x, y, z) => {
+      const b = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+      b.position.set(x, y, z);
+      b.castShadow = b.receiveShadow = true;
+      scene.add(b);
+      return b;
+    };
+
+    const ground = new T.Mesh(new T.PlaneGeometry(400, 400), floor);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Three octaves from C3. Units are centimetres.
+    const NW = 21, PITCH = 2.35, W = NW * PITCH, X0 = -W / 2;
+    box(W + 4, 3, 16, body, 0, 1.5, -1);                    // key bed
+    box(W + 4, 16, 10, body, 0, 11, -12);                   // cabinet
+    box(W + 4, 2.5, 3, body, 0, 9, -5.5);                   // lip over the key backs
+    box(2, 7, 16, body, X0 - 1, 4.5, -1);                   // cheek blocks
+    box(2, 7, 16, body, -X0 + 1, 4.5, -1);
+    box(W, 0.9, 0.3, dark, 0, 8.1, -3.85);                  // LED strip on the lip front
+
+    const keyMesh = {}, keyX = {};
+    const NAMES = ["C", "D", "E", "F", "G", "A", "B"];
+    for (let i = 0; i < NW; i++) {
+      const n = NAMES[i % 7] + (3 + Math.floor(i / 7));
+      const x = X0 + (i + 0.5) * PITCH;
+      keyMesh[n] = box(2.25, 1.5, 14, white.clone(), x, 3.75, 0);
+      keyX[n] = x;
+      if ("CDFGA".includes(NAMES[i % 7])) box(1.25, 1.0, 9, dark, X0 + (i + 1) * PITCH, 5.0, -2.5);
+    }
+
+    const leds = [];
+    const ledGeo = new T.BoxGeometry(0.42, 0.42, 0.12);
+    for (let x = X0 + 0.347; x < -X0; x += 0.694) {
+      const l = new T.Mesh(ledGeo, new T.MeshStandardMaterial({ color: 0xbfc4ca, roughness: 0.4, emissive: 0x000000 }));
+      l.position.set(x, 8.1, -3.66);
+      scene.add(l);
+      leds.push(l);
+    }
+
+    const spots = [];
+    function setLit(names) {
+      spots.forEach(s => { scene.remove(s); scene.remove(s.target); });
+      spots.length = 0;
+      leds.forEach(l => { l.material.emissive.setHex(0); l.material.color.setHex(0xbfc4ca); });
+      Object.values(keyMesh).forEach(k => k.material.emissive.setHex(0));
+      names.forEach(n => {
+        const x = keyX[n];
+        leds.forEach(l => {
+          if (Math.abs(l.position.x - x) < 0.9) {
+            l.material.color.setHex(LED_ON);
+            l.material.emissive.setHex(LED_ON);
+            l.material.emissiveIntensity = 2.2;
+          }
+        });
+        keyMesh[n].material.emissive.setHex(LED_ON);
+        keyMesh[n].material.emissiveIntensity = 0.12;
+        const s = new T.SpotLight(LED_ON, 2.4, 22, 0.42, 0.9, 1.5);
+        s.position.set(x, 7.6, -3.4);
+        s.target.position.set(x, 4.5, 1.5);
+        scene.add(s); scene.add(s.target);
+        spots.push(s);
+      });
+    }
+
+    const views = [
+      { id: "render-a", lit: ["E4"], pos: [-40, 34, 50], look: [2, 5, -3], fov: 26 },
+      { id: "render-b", lit: ["E4"], pos: [keyX.E4 + 9, 10, 12], look: [keyX.E4, 5.5, -2], fov: 32 },
+      { id: "render-c", lit: ["C4", "E4", "G4"], pos: [keyX.E4 - 2, 30, 34], look: [keyX.E4, 5, -4], fov: 30 },
+    ].map(v => {
+      const c = document.getElementById(v.id);
+      return c && Object.assign(v, { canvas: c, ctx: c.getContext("2d"), cam: new T.PerspectiveCamera(v.fov, 16 / 9, 1, 500) });
+    }).filter(Boolean);
+
+    function draw() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      views.forEach(v => {
+        const w = Math.max(1, Math.round(v.canvas.clientWidth * dpr));
+        const h = Math.max(1, Math.round(v.canvas.clientHeight * dpr));
+        v.canvas.width = w; v.canvas.height = h;
+        gl.setSize(w, h, false);
+        v.cam.aspect = w / h;
+        v.cam.position.set(...v.pos);
+        v.cam.lookAt(...v.look);
+        v.cam.updateProjectionMatrix();
+        setLit(v.lit);
+        gl.render(scene, v.cam);
+        v.ctx.drawImage(gl.domElement, 0, 0);
+      });
+    }
+    draw();
+    let t, lastW = window.innerWidth;
+    window.addEventListener("resize", () => {
+      if (window.innerWidth === lastW) return;
+      lastW = window.innerWidth;
+      clearTimeout(t);
+      t = setTimeout(draw, 200);
+    });
+  }
+})();
+</script>
+</html>
