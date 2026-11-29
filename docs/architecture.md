@@ -6,6 +6,18 @@ them. For the wire format between the Hub and the rig, see the
 [device protocol](device-protocol.md); for the rig's own page, the
 [device API](device-api.md); for building the rig, the [rig guide](rig-guide.md).
 
+## The system
+
+![Duet system architecture](images/system-architecture.svg)
+
+The **Hub** (a laptop or a Raspberry Pi) writes, keeps, plans and conducts songs and
+teaches the pianist. The **rig** (an ESP32) plays: its player drives the carriage and the
+striker over the bottles, and lights the LED strip over the piano keys to guide the
+pianist. They talk [protocol 6](device-protocol.md) on the local network or over USB. The
+rig also works alone: its own page, served to any browser on the network, plays the plans
+in its setlist, and on the lite builds plans a MIDI file itself. The diagram is drawn by
+`tools/make_architecture_diagram.py`; a test fails if it is out of date.
+
 ## The big picture
 
 A **songwriter** writes a **song** (song JSON, `duet-song/3`). The **repertoire** keeps

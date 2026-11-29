@@ -13,7 +13,7 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 | [Device API](docs/device-api.md) | use the rig's own page and HTTP API |
 | [Rig guide](docs/rig-guide.md) | wire, flash, test, calibrate and troubleshoot the rig |
 | [Functional spec](docs/backend-functional-spec.md) (historical) | see what the system was first meant to become |
-| [Implementation plan](docs/implementation-plan.md) (historical) | see in which order the first version was built |
+| [Implementation plan](docs/implementation-plan.md) | see in which order the system was built, and what came after |
 | [Firmware README](firmware/README.md) | build the firmware and its native tests |
 
 ## Setup

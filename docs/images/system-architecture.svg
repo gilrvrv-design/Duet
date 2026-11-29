@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 990" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<title>Duet system architecture: the Hub's components, the rig's components and hardware, and the people and services around them</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+<rect width="1280" height="990" fill="#ffffff"/>
+<text x="640.0" y="32" text-anchor="middle" font-size="19" font-weight="bold" fill="#111">Duet system architecture</text>
+<rect x="280" y="56" width="720" height="456" rx="14" fill="#f8fafc" stroke="#1d4ed8" stroke-width="2"/>
+<text x="298" y="80" text-anchor="start" font-size="15" font-weight="bold" fill="#1e3a8a">Duet Hub</text>
+<text x="372" y="80" text-anchor="start" font-size="12" font-weight="normal" fill="#475569">laptop or Raspberry Pi · Python (src/duet)</text>
+<rect x="310" y="96" width="660" height="54" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="640.0" y="119.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Studio API</text>
+<text x="640.0" y="136.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">REST API /v1 · duet command line · background jobs: it calls the components below</text>
+<rect x="310" y="200" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="405.0" y="222.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Orchestrator Full</text>
+<text x="405.0" y="239.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">cast · check · repair</text>
+<text x="405.0" y="254.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">write the plan</text>
+<path d="M545,209 a95.0,9 0 0,1 190,0 v48 a95.0,9 0 0,1 -190,0 z" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<path d="M545,209 a95.0,9 0 0,0 190,0" fill="none" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="640.0" y="238.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Repertoire</text>
+<text x="640.0" y="255.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">songs and their versions</text>
+<rect x="780" y="200" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="875.0" y="222.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Songwriter</text>
+<text x="875.0" y="239.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">request · recording</text>
+<text x="875.0" y="254.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">MIDI → song</text>
+<rect x="310" y="340" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="405.0" y="362.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Listener</text>
+<text x="405.0" y="379.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">hears the pianist</text>
+<text x="405.0" y="394.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">MIDI keys · microphone</text>
+<rect x="545" y="340" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="640.0" y="362.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Conductor</text>
+<text x="640.0" y="379.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">play · wait · follow</text>
+<text x="640.0" y="394.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">link: gateway, clock sync</text>
+<rect x="780" y="340" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="875.0" y="362.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Teacher</text>
+<text x="875.0" y="379.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">grade · skill model</text>
+<text x="875.0" y="394.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">next lesson</text>
+<rect x="780" y="438" width="190" height="60" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4 3"/>
+<text x="875" y="460" text-anchor="middle" font-size="12" font-weight="bold" fill="#334155">Shared vocabulary</text>
+<text x="875" y="478" text-anchor="middle" font-size="11" font-weight="normal" fill="#475569">music · instruments · protocol</text>
+<text x="875" y="492" text-anchor="middle" font-size="11" font-weight="normal" fill="#475569">record · clock</text>
+<path d="M780,233 L737,233" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="758" y="222" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">song</text>
+<path d="M545,233 L502,233" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="523" y="222" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">song</text>
+<path d="M405,266 L405,302 L640,302 L640,338" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="520" y="294" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">plan</text>
+<path d="M500,373 L543,373" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="521" y="362" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">notes</text>
+<path d="M735,373 L778,373" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="757" y="362" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">record</text>
+<path d="M875,340 L875,268" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="884" y="305" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">next lesson</text>
+<rect x="40" y="98" width="200" height="50" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="140.0" y="127.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">Phone or web app</text>
+<path d="M240,123 L308,123" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="274" y="112" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">HTTPS</text>
+<rect x="1040" y="200" width="200" height="66" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+<text x="1140.0" y="222.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#581c87">Claude API</text>
+<text x="1140.0" y="239.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">composition</text>
+<text x="1140.0" y="254.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">(cloud, optional)</text>
+<path d="M970,233 L1038,233" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="1004" y="222" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">HTTPS</text>
+<rect x="280" y="580" width="720" height="330" rx="14" fill="#f7fef9" stroke="#15803d" stroke-width="2"/>
+<text x="298" y="604" text-anchor="start" font-size="15" font-weight="bold" fill="#14532d">Rig</text>
+<text x="330" y="604" text-anchor="start" font-size="12" font-weight="normal" fill="#475569">ESP32 · C++ core duet_core (firmware/)</text>
+<rect x="310" y="620" width="190" height="66" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="405.0" y="642.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">Instruments</text>
+<text x="405.0" y="659.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">sound and guide, within</text>
+<text x="405.0" y="674.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the hardware&#x27;s limits</text>
+<rect x="545" y="620" width="190" height="66" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="640.0" y="642.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">Player</text>
+<text x="640.0" y="659.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">plays a plan on</text>
+<text x="640.0" y="674.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the rig&#x27;s clock</text>
+<rect x="780" y="620" width="190" height="66" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="875.0" y="642.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">Rig panel</text>
+<text x="875.0" y="659.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the page · device API /api</text>
+<text x="875.0" y="674.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">plan files in, play, stop</text>
+<path d="M545,729 a95.0,9 0 0,1 190,0 v48 a95.0,9 0 0,1 -190,0 z" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<path d="M545,729 a95.0,9 0 0,0 190,0" fill="none" stroke="#15803d" stroke-width="1.5"/>
+<text x="640.0" y="758.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">Setlist</text>
+<text x="640.0" y="775.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">8 plans, kept in flash</text>
+<rect x="780" y="720" width="190" height="66" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="875.0" y="742.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">Orchestrator Lite</text>
+<text x="875.0" y="759.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">optional: plans a MIDI</text>
+<text x="875.0" y="774.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">file with no Hub</text>
+<path d="M640,406 L640,618" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="652" y="538" text-anchor="start" font-size="12" font-weight="bold" fill="#111">protocol 6 · WebSocket on the LAN or USB serial</text>
+<text x="652" y="555" text-anchor="start" font-size="11.5" font-weight="normal" fill="#374151">timed commands · plan uploads · clock sync · state</text>
+<path d="M545,653 L502,653" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M780,653 L737,653" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="758" y="642" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">play</text>
+<path d="M875,686 L875,718" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="884" y="704" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">MIDI file</text>
+<path d="M780,753 L737,753" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="758" y="742" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">plan</text>
+<path d="M640,720 L640,688" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="632" y="705" text-anchor="end" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">plays</text>
+<path d="M405,686 L405,810" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<path d="M385,810 L895,810" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<path d="M385,810 L385,832" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<rect x="310" y="832" width="150" height="56" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="385.0" y="856.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#374151">LED strip</text>
+<text x="385.0" y="873.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">over the piano keys</text>
+<path d="M555,810 L555,832" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<rect x="480" y="832" width="150" height="56" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="555.0" y="856.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#374151">Stepper + belt</text>
+<text x="555.0" y="873.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">moves the carriage</text>
+<path d="M725,810 L725,832" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<rect x="650" y="832" width="150" height="56" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="725.0" y="856.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#374151">Solenoid</text>
+<text x="725.0" y="873.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">strikes the bottles</text>
+<path d="M895,810 L895,832" fill="none" stroke="#6b7280" stroke-width="1.6"/>
+<rect x="820" y="832" width="150" height="56" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="895.0" y="856.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#374151">Home sensor</text>
+<text x="895.0" y="873.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">finds position 0</text>
+<rect x="1040" y="620" width="200" height="66" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="1140.0" y="642.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">Browser on the LAN</text>
+<text x="1140.0" y="659.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the rig&#x27;s own page</text>
+<text x="1140.0" y="674.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">(no Hub needed)</text>
+<path d="M1040,653 L972,653" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="1006" y="642" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">HTTP</text>
+<rect x="40" y="832" width="200" height="56" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="140.0" y="849.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">Pianist</text>
+<text x="140.0" y="866.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">plays the piano</text>
+<text x="140.0" y="881.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">following the lights</text>
+<path d="M310,860 L242,860" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="276" y="849" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">light guide</text>
+<path d="M140,832 L140,373 L308,373" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="150" y="597" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">MIDI keys</text>
+<text x="150" y="611" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">or microphone</text>
+<line x1="40" y1="936" x2="80" y2="936" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="88" y="940" text-anchor="start" font-size="12" font-weight="normal" fill="#374151">data flow</text>
+<rect x="190" y="928" width="22" height="16" rx="3" fill="#dbeafe" stroke="#1d4ed8"/>
+<text x="220" y="940" text-anchor="start" font-size="12" font-weight="normal" fill="#374151">Hub component</text>
+<rect x="340" y="928" width="22" height="16" rx="3" fill="#dcfce7" stroke="#15803d"/>
+<text x="370" y="940" text-anchor="start" font-size="12" font-weight="normal" fill="#374151">rig component</text>
+<rect x="490" y="928" width="22" height="16" rx="3" fill="#f3f4f6" stroke="#6b7280"/>
+<text x="520" y="940" text-anchor="start" font-size="12" font-weight="normal" fill="#374151">hardware</text>
+<rect x="610" y="928" width="22" height="16" rx="3" fill="#ffffff" stroke="#334155"/>
+<text x="640" y="940" text-anchor="start" font-size="12" font-weight="normal" fill="#374151">people and clients</text>
+<rect x="780" y="928" width="22" height="16" rx="3" fill="#f3e8ff" stroke="#7e22ce"/>
+<text x="810" y="940" text-anchor="start" font-size="12" font-weight="normal" fill="#374151">cloud service</text>
+<rect x="910" y="928" width="22" height="16" rx="3" fill="#fff" stroke="#15803d" stroke-dasharray="4 3"/>
+<text x="940" y="940" text-anchor="start" font-size="12" font-weight="normal" fill="#374151">optional (lite builds)</text>
+<text x="640.0" y="970" text-anchor="middle" font-size="12" font-weight="normal" fill="#475569">Real-time timing never depends on the internet: the Hub and the rig talk on the local network, and every command carries an absolute time.</text>
+</svg>
