@@ -1,6 +1,11 @@
 # Native build of the firmware core (no ESP32 needed): unit tests and the conformance CLI.
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Werror
+# Every native build runs under AddressSanitizer and UndefinedBehaviorSanitizer: a memory
+# error or undefined behaviour in the core stops the test that hit it (SANITIZE= to build
+# without them).
+SANITIZE ?= -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+override CXXFLAGS += $(SANITIZE)
 CORE := lib/duet_core/src
 SRCS := $(addprefix $(CORE)/,duet_protocol.cpp duet_instruments.cpp duet_player.cpp duet_panel.cpp duet_json.cpp duet_settings.cpp duet_midi.cpp duet_plan.cpp duet_orchestrator_lite.cpp)
 INC := -I$(CORE)
@@ -9,11 +14,11 @@ INC := -I$(CORE)
 test: build/test_core build/duet_core_cli build/duet_device build/duet_device_basic
 	./build/test_core
 
-build/test_core: test/native/test_core.cpp src/rig.h $(SRCS) $(wildcard $(CORE)/*.hpp)
+build/test_core: test/native/test_core.cpp src/rig.h $(SRCS) $(wildcard $(CORE)/*.hpp) Makefile
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $(INC) -Isrc -o $@ test/native/test_core.cpp $(SRCS)
 
-build/duet_core_cli: test/native/duet_core_cli.cpp src/rig.h $(SRCS) $(wildcard $(CORE)/*.hpp)
+build/duet_core_cli: test/native/duet_core_cli.cpp src/rig.h $(SRCS) $(wildcard $(CORE)/*.hpp) Makefile
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $(INC) -Isrc -o $@ test/native/duet_core_cli.cpp $(SRCS)
 
@@ -34,7 +39,7 @@ qemu-image:
 device: build/duet_device build/duet_device_basic
 
 # Two builds, as a board can be built with or without the optional Orchestrator Lite.
-DEVICE_DEPS := host/duet_device.cpp host/http_server.hpp build/gen/web_assets.h boards/native/board.h src/rig.h src/identity.h src/rig_orchestrator.h $(SRCS) $(wildcard $(CORE)/*.hpp)
+DEVICE_DEPS := Makefile host/duet_device.cpp host/http_server.hpp build/gen/web_assets.h boards/native/board.h src/rig.h src/identity.h src/rig_orchestrator.h $(SRCS) $(wildcard $(CORE)/*.hpp)
 build/duet_device: $(DEVICE_DEPS)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -DDUET_ORCHESTRATOR_LITE -o $@ host/duet_device.cpp $(SRCS)

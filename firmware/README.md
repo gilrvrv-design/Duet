@@ -61,6 +61,11 @@ Native tests (any machine with g++):
 make -C firmware test
 ```
 
+Every native build (the tests, `duet_core_cli`, the native device) runs under
+AddressSanitizer and UndefinedBehaviorSanitizer, so a memory error or undefined behaviour
+in the core fails the test that hit it. `make -C firmware test SANITIZE=` builds without
+them.
+
 A board (needs [PlatformIO](https://platformio.org)). On first boot it opens the Wi-Fi
 network `Duet-setup`; join it from a phone to choose the rig's Wi-Fi (docs/rig-guide.md).
 Add `-lite` to the environment (`esp32-classic-lite`) to install the optional
