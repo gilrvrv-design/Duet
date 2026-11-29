@@ -275,7 +275,7 @@ void setup() {
   hal.begin();
   pinMode(PIN_ESTOP, ESTOP_NEEDS_EXTERNAL_PULLUP ? INPUT : INPUT_PULLUP);
   pinMode(PIN_PLAY, INPUT_PULLUP);
-  if (!setlist.begin_fs()) Serial.println("duet: flash storage failed; songs cannot be stored");
+  if (!setlist.begin_fs()) Serial.println("duet: flash storage failed; plans cannot be stored");
   start_network();
   announce_link();
   MDNS.begin(DEVICE_ID);

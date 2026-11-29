@@ -146,7 +146,7 @@ void Panel::upload_line() {
     std::string title;
     if (too_long || line.find("\"title\"") == std::string::npos ||
         !read_title(line.c_str(), title))
-      return upload_failed(400, "a song file starts with its title: {\"title\":\"..\"}");
+      return upload_failed(400, "a plan file starts with its title: {\"title\":\"..\"}");
     if (Refusal why = player_.begin_plan(upload_slot_, title); why != Refusal::None)
       upload_failed(http_status(why), refusal_text(why));
     return;

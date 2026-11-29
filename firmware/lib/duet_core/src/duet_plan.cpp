@@ -586,7 +586,7 @@ bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
   size_t bot_commands = song.robot_commands(notes, true);
   size_t total = bot_commands + song.led_commands(true);
   if (total > static_cast<size_t>(kMaxPlanLines)) {
-    why = std::to_string(total) + " commands; a stored song holds at most " +
+    why = std::to_string(total) + " commands; a stored plan holds at most " +
           std::to_string(kMaxPlanLines);
     return false;
   }

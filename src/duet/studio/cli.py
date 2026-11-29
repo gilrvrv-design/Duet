@@ -34,7 +34,7 @@ from duet.orchestrator.performers import (
     repair_bots,
     score_problems,
 )
-from duet.orchestrator.planfile import PlanError, check_slot, plan_file
+from duet.orchestrator.planfile import SLOTS, PlanError, check_slot, plan_file
 from duet.record import PlayedNote, Record, RecordError
 from duet.rig_sim.rig import RIG_CHANNELS, SimulatedRig
 from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
@@ -56,7 +56,7 @@ def _robot(args) -> RobotProfile:
     return robot_profile(args.robot)
 
 
-def read_score(path: str) -> Song:
+def read_song(path: str) -> Song:
     if Path(path).suffix.lower() in (".mid", ".midi"):
         score, warnings = read_midi(path, title=Path(path).stem)
         for warning in warnings:  # what the import had to ignore or change
@@ -65,7 +65,7 @@ def read_score(path: str) -> Song:
     return load_song(Path(path))
 
 
-def write_score(score: Song, path: str) -> None:
+def write_song(score: Song, path: str) -> None:
     if Path(path).suffix.lower() in (".mid", ".midi"):
         save_midi(score, path)
     else:
@@ -83,7 +83,7 @@ def _in_use(args) -> dict[str, Instrument]:
 
 def cmd_check(args) -> int:
     """Every part, by its performer; fails if a bot cannot play its part."""
-    score = read_score(args.score)
+    score = read_song(args.song)
     problems = score_problems(score, _in_use(args))
     print(f"{score.meta.title}: {score.bar_count} bars, level {human_difficulty(score)}")
     for part, found in problems.items():
@@ -95,9 +95,9 @@ def cmd_check(args) -> int:
 
 
 def _source(args, robot: RobotProfile) -> Song:
-    """The score a command plays: read, cut to ``--only`` if given, and its bot parts made
+    """The song a command plays: read, cut to ``--only`` if given, and its bot parts made
     playable (saying so when something changed)."""
-    score = read_score(args.score)
+    score = read_song(args.song)
     if args.only:
         score = score.only(args.only)
     result = repair_bots(score, in_use(robot, _keyboard(args)))
@@ -107,14 +107,14 @@ def _source(args, robot: RobotProfile) -> Song:
 
 
 def cmd_repair(args) -> int:
-    result = repair_bots(read_score(args.score), _in_use(args))
-    write_score(result.score, args.out)
+    result = repair_bots(read_song(args.song), _in_use(args))
+    write_song(result.score, args.out)
     print(result.summary() or "nothing to repair")
     return 0
 
 
 def cmd_convert(args) -> int:
-    write_score(read_score(args.score), args.out)
+    write_song(read_song(args.song), args.out)
     return 0
 
 
@@ -225,8 +225,8 @@ def cmd_vary(args) -> int:
             keyboard=_keyboard(args),
             guard=CopyrightGuard.load(),
         )
-    score, note = vary(read_score(args.score), args.instruction, edit, _robot(args))
-    write_score(score, args.out)
+    score, note = vary(read_song(args.song), args.instruction, edit, _robot(args))
+    write_song(score, args.out)
     print(note)
     return 0
 
@@ -281,7 +281,7 @@ def cmd_teach(args) -> int:
     out.mkdir(parents=True, exist_ok=True)
     for i, step in enumerate(path.steps, start=1):
         file = out / f"{i:02d}-level{step.difficulty}-{round(step.tempo_factor * 100)}pct.json"
-        write_score(step.score, str(file))
+        write_song(step.score, str(file))
         print(f"step {i}: {step.title} ({step.score.meta.tempo_bpm:g} bpm) -> {file}")
     print("play each step with --wait until you get 90% right, then move on")
     return 0
@@ -341,7 +341,7 @@ def _score_and_played(score_path: str, played_path: str):
     part they played."""
     import mido
 
-    score = read_score(score_path)
+    score = read_song(score_path)
     now, played = 0.0, []
     for msg in mido.MidiFile(played_path):  # iterating gives times in seconds
         now += msg.time
@@ -480,7 +480,7 @@ def cmd_sweep(args) -> int:
             "events": events,
         }
     )
-    write_score(score, args.out)
+    write_song(score, args.out)
     print(f"play {args.out} on the rig and record it, then run: duet calibrate <recording>")
     return 0
 
@@ -523,7 +523,7 @@ def cmd_compose(args) -> int:
         keyboard=_keyboard(args),
         guard=CopyrightGuard.load(),  # as the API: never hand back a protected melody
     )
-    write_score(result.score, args.out)
+    write_song(result.score, args.out)
     print(f"{result.score.meta.title}: {result.score.bar_count} bars in {result.rounds} round(s)")
     print(result.explanation)
     for warning in result.warnings:
@@ -552,7 +552,7 @@ def cmd_transcribe(args) -> int:
             keyboard=_keyboard(args),
             title=Path(args.audio).stem,
         )
-        write_score(arrangement.score, args.duet)
+        write_song(arrangement.score, args.duet)
         print(
             f"duet: transposed {arrangement.transpose:+d}, melody on bottles "
             f"{arrangement.coverage_before:.0%} -> {arrangement.coverage_after:.0%}, "
@@ -570,7 +570,7 @@ def _options() -> dict[str, argparse.ArgumentParser]:
         return argparse.ArgumentParser(add_help=False)
 
     source = group()  # a score to play or store, whole or one part of it
-    source.add_argument("score")
+    source.add_argument("song", help="a song: song JSON or a MIDI file")
     source.add_argument(
         "--only", metavar="PART", help="one part alone, e.g. robot (the bottles) or pianist"
     )
@@ -593,17 +593,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--piano", default=DUO.human_instrument, help="keyboard profile")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("check", help="can the robot play this score?")
-    p.add_argument("score")
+    p = sub.add_parser("check", help="can the robot play this song?")
+    p.add_argument("song")
     p.set_defaults(func=cmd_check)
 
     p = sub.add_parser("repair", help="make the robot part playable")
-    p.add_argument("score")
+    p.add_argument("song")
     p.add_argument("out")
     p.set_defaults(func=cmd_repair)
 
     p = sub.add_parser("convert", help="convert between Song JSON and MIDI")
-    p.add_argument("score")
+    p.add_argument("song")
     p.add_argument("out")
     p.set_defaults(func=cmd_convert)
 
@@ -626,9 +626,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--difficulty", type=int, default=1, help="pianist level for --duet")
     p.set_defaults(func=cmd_transcribe)
 
-    p = sub.add_parser(
-        "play", help="perform a score", parents=[shared["source"], shared["pianist"]]
-    )
+    p = sub.add_parser("play", help="perform a song", parents=[shared["source"], shared["pianist"]])
     p.add_argument("--sim", action="store_true", help="use the simulated rig")
     p.add_argument("--realtime", action="store_true", help="run the clock in real time")
     p.add_argument(
@@ -652,7 +650,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_eval)
 
     p = sub.add_parser("vary", help="a variation: slower, faster, easier, swap, or any request")
-    p.add_argument("score")
+    p.add_argument("song")
     p.add_argument("instruction", help="built in: slower faster easier swap; else asks Claude")
     p.add_argument("out")
     p.set_defaults(func=cmd_vary)
@@ -684,12 +682,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--tempo", type=float, default=90)
     p.set_defaults(func=cmd_jam)
 
-    p = sub.add_parser("grade", help="grade a performance: a record, or a score and MIDI")
-    p.add_argument("source", help="a performance record (duet play --record), or a score")
-    p.add_argument("played", nargs="?", help="with a score: MIDI file of what was played")
+    p = sub.add_parser("grade", help="grade a performance: a record, or a song and MIDI")
+    p.add_argument("source", help="a performance record (duet play --record), or a song")
+    p.add_argument("played", nargs="?", help="with a song: MIDI file of what was played")
     p.set_defaults(func=cmd_grade)
 
-    p = sub.add_parser("sweep", help="write the calibration sweep score")
+    p = sub.add_parser("sweep", help="write the calibration sweep song")
     p.add_argument("out")
     p.set_defaults(func=cmd_sweep)
 
@@ -706,7 +704,7 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[shared["source"]],
     )
     p.add_argument("--device", required=True, help="ws://host:port or tcp://host:port")
-    p.add_argument("--slot", type=int, default=0, help="song slot 0-7 (default 0)")
+    p.add_argument("--slot", type=int, default=0, help=f"setlist slot 0-{SLOTS - 1} (default 0)")
     p.add_argument("--play", action="store_true", help="play it right away")
     p.set_defaults(func=cmd_upload)
 

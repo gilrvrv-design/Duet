@@ -65,7 +65,7 @@ def plan_file(
     playing = in_use(robot, keyboard)
     carriages = [p.part for p in performers(score, playing) if isinstance(p, Bot) and p.moves]
     if len(carriages) > 1:
-        raise PlanError(f"a stored song plays on one device, which has one carriage: {carriages}")
+        raise PlanError(f"a plan plays on one rig, which has one carriage: {carriages}")
     for p in (p for p in performers(score, playing) if isinstance(p, Human)):
         # The light guide shows only the keyboard's keys.
         off = [t for t in timed_events(score, p.part) if not p.profile.contains(t.event.pitch)]
@@ -73,9 +73,9 @@ def plan_file(
             raise PlanError(f"key {off[0].event.pitch} is not on the keyboard")
     messages = build_messages(score, instruments=playing, count_in=count_in).messages
     if not messages:
-        raise PlanError("the score has nothing to play")
+        raise PlanError("the song has nothing to play")
     if len(messages) > MAX_LINES:
-        raise PlanError(f"{len(messages)} commands; a stored song holds at most {MAX_LINES}")
+        raise PlanError(f"{len(messages)} commands; a stored plan holds at most {MAX_LINES}")
     missing = sorted({CHANNEL_KIND[type(m)] for m in messages} - set(channels))
     if missing:
         raise PlanError(f"the rig has no channel for: {', '.join(missing)}")

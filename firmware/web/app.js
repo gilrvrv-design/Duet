@@ -12,8 +12,8 @@ const LIBRARY_SIZE = 20;  // duets shown from a server's library
 // What each feature and channel means to a person; a board reports which it has.
 const FEATURES = {
   wifi: ["Wi-Fi link to the Hub", "No Wi-Fi: the Hub connects over USB serial"],
-  flash: ["Songs stay stored when the power is off", "Songs are kept in memory and lost at power-off"],
-  play_button: ["A play button on the rig", "No play button: play songs from this page"],
+  flash: ["The setlist stays stored when the power is off", "The setlist is kept in memory and lost at power-off"],
+  play_button: ["A play button on the rig", "No play button: play from this page"],
   estop_button: ["A hardware emergency stop", "No hardware emergency stop: use the button on this page"],
   "orchestrator-lite": [
     "MIDI files are planned on the rig, with no server",
@@ -121,7 +121,7 @@ function say(text, kind = "error") {
 }
 
 function songLabel(slot) {
-  return state.titles[slot] || `the song in slot ${slot}`;
+  return state.titles[slot] || `the plan in slot ${slot}`;
 }
 
 // The rig --------------------------------------------------------------------------
@@ -399,18 +399,18 @@ async function showLibrary(url) {
   $("duets").replaceChildren();
   if (url === null) {
     $("library-note").textContent = state.settings.servers.length
-      ? "No server can be reached. The rig still plays the songs stored on it."
-      : "Add a server in Settings for the library. Without one, the rig plays the songs stored on it.";
+      ? "No server can be reached. The rig still plays the plans in its setlist."
+      : "Add a server in Settings for its repertoire. Without one, the rig plays the plans in its setlist.";
     return;
   }
   let duets;
   try {
     duets = await server(url, `/v1/songs?limit=${LIBRARY_SIZE}`);
   } catch (failure) {
-    $("library-note").textContent = `The library on ${url} did not answer (${failure.message}).`;
+    $("library-note").textContent = `The repertoire on ${url} did not answer (${failure.message}).`;
     return;
   }
-  $("library-note").textContent = duets.length ? `From ${url}` : `The library on ${url} is empty.`;
+  $("library-note").textContent = duets.length ? `From ${url}` : `The repertoire on ${url} is empty.`;
   $("duets").replaceChildren(...duets.map((duet) => duetRow(url, duet)));
 }
 
@@ -444,7 +444,7 @@ async function putOnRig(url, duet) {
       say(`${url} stopped answering.`);
       await checkServers();
     } else {
-      say(`The server could not make a song of “${duet.title}”: ${failure.message}`);
+      say(`The server could not make a plan of “${duet.title}”: ${failure.message}`);
     }
     return;
   }

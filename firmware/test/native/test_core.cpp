@@ -579,10 +579,11 @@ static void test_the_api_refuses_a_bad_song_file_whole() {
                          R"({"type":"strike_at","seq":1,"ch":0,"t_us":-5,"pulse_us":20000})";
   Response refused = panel.handle("PUT", "/api/setlist/1", bad_line.c_str(), 0);
   CHECK(refused.status == 400 && refused.body == R"({"error":"bad plan line 5"})");
-  CHECK(r.store.title(1) == "Old");  // the stored song stays
+  CHECK(r.store.title(1) == "Old");  // the stored plan stays
 
   std::string no_title = std::string(kPlan[0]) + "\n";
-  CHECK(panel.handle("PUT", "/api/setlist/1", no_title.c_str(), 0).status == 400);
+  CHECK(panel.handle("PUT", "/api/setlist/1", no_title.c_str(), 0).body ==
+        R"({"error":"a plan file starts with its title: {\"title\":\"..\"}"})");
   CHECK(panel.handle("PUT", "/api/setlist/1", "", 0).body == R"({"error":"the plan file is empty"})");
   CHECK(panel.handle("PUT", "/api/setlist/1", R"({"title":"only a title"})", 0).status == 400);
   std::string too_long = plan_file("Long") + std::string(300, 'x') + "\n";
@@ -960,7 +961,7 @@ static void test_lite_lights_the_keys_at_both_ends_of_the_keyboard() {
 static void test_lite_refuses_what_the_rig_cannot_store_or_play() {
   MidiScore s = duet_score(200);
   for (int i = 0; i < 1001; ++i) human(s, 1 + i / 4, 1 + i % 4, 60);
-  CHECK(plan_refusal(s) == "4012 commands; a stored song holds at most 4000");
+  CHECK(plan_refusal(s) == "4012 commands; a stored plan holds at most 4000");
   static constexpr Channel kNoLeds[] = {{ChannelKind::CarriageStriker, 0}};
   MidiScore one = duet_score(100);
   bot(one, 1, 1.0, 72);

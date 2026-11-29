@@ -77,8 +77,8 @@ def test_without_servers_the_rig_plays_what_it_has(page, device):
     device.store_example(2)
     page.goto(device.http_url)
     expect(page.locator("#library-note")).to_have_text(
-        "Add a server in Settings for the library. Without one, the rig plays the songs "
-        "stored on it."
+        "Add a server in Settings for its repertoire. Without one, the rig plays the plans "
+        "in its setlist."
     )
     page.get_by_role("button", name="Play Rain on the Bottles").click()
     expect(page.locator("#state")).not_to_have_text("Ready")
@@ -118,7 +118,7 @@ def test_when_no_server_answers_the_rig_still_plays(page, device, down, failing)
     device.store_example(5)
     page.goto(device.http_url)
     expect(page.locator("#library-note")).to_have_text(
-        "No server can be reached. The rig still plays the songs stored on it."
+        "No server can be reached. The rig still plays the plans in its setlist."
     )
     expect(page.locator("#duets li")).to_have_count(0)
     page.get_by_role("button", name="Play Rain on the Bottles").click()
@@ -135,7 +135,7 @@ def test_a_server_that_goes_away(page, device):
     expect(page.locator("#message")).to_have_text(f"{server.url} stopped answering.")
     expect(page.locator("#server-list li")).to_have_attribute("data-state", "down")
     expect(page.locator("#library-note")).to_have_text(
-        "No server can be reached. The rig still plays the songs stored on it."
+        "No server can be reached. The rig still plays the plans in its setlist."
     )
     assert device.api("GET", "/api/setlist")[1]["plans"] == []
 
