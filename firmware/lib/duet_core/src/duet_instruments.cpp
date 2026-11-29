@@ -10,6 +10,7 @@ Instruments::Instruments(Hal& hal, Sink& sink, Channels channels, Config config)
 }
 
 void Instruments::ack(int64_t seq, const char* status) {
+  acks_.record(seq, status);
   char buf[kMaxMessage + 1];
   write_ack(buf, sizeof buf, seq, status);
   sink_.send(buf);

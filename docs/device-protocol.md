@@ -93,6 +93,11 @@ Every message is a flat JSON object with a `type` and a `seq`:
 | Device (`hello`, `channel`, `telemetry`, `fault`) | 0 |
 | Device (`ack`, `time_pong`) | the `seq` of the message being answered |
 
+A command sent twice with the same `seq` (a resend) runs once: the device answers it
+with the same `ack` as the first time. It remembers its last 32 answers, and forgets them
+when a Hub connects (on `greet`, or a new WebSocket), since a new connection numbers
+from 1 again. `time_ping` is always answered afresh.
+
 The conductor numbers each performance's plan from 0. The gateway puts its **own**
 counter on the wire and remembers which plan number each wire `seq` stands for, so two
 performances on one connection can never mix up their acknowledgements, and errors are

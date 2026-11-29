@@ -15,6 +15,13 @@ void Player::on_message(const char* json, int64_t now_us) {
     receive_line(json, now_us);
     return;
   }
+  if (ok && c.type != Type::TimePing) {  // a ping is answered with a pong, every time
+    if (const char* answer = instruments_.answered(c.seq)) {  // sent twice: answer again
+      instruments_.keepalive(now_us);
+      instruments_.ack(c.seq, answer);
+      return;
+    }
+  }
   if (ok) {
     switch (c.type) {
       case Type::Plan:
@@ -57,6 +64,7 @@ void Player::estop(int64_t now_us) {
 }
 
 void Player::greet() {
+  instruments_.forget_answers();  // a Hub is starting a conversation: its seqs start again
   write_greeting(id_, instruments_.config(), [this](const char* json, int) { sink_.send(json); });
 }
 
@@ -282,12 +290,10 @@ void Player::stop() {
 }
 
 void Player::ack(int64_t seq, Refusal why) {
-  char status[48];
+  char status[kMaxAckStatus];
   std::snprintf(status, sizeof status, why == Refusal::None ? "%s" : "error: %s",
                 refusal_text(why));
-  char buf[kMaxMessage + 1];
-  write_ack(buf, sizeof buf, seq, status);
-  sink_.send(buf);
+  instruments_.ack(seq, status);
 }
 
 void Player::fault(const char* code, const char* detail) {

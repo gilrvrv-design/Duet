@@ -24,6 +24,7 @@ from duet.protocol import (
     LedFrameAt,
     MoveAt,
     PlanUpload,
+    Play,
     Stop,
     StrikeAt,
     Telemetry,
@@ -301,6 +302,21 @@ def test_a_device_on_another_protocol_is_refused_at_connect(sim_device):
     _, url = sim_device
     with pytest.raises(ConnectionError, match="protocol 2; this Hub speaks 6"):
         DeviceGateway(url).connect()
+
+
+def test_a_repeated_command_runs_once_on_the_simulator_as_on_the_firmware():
+    """FR-D4 (the firmware's test_a_repeated_command_runs_once): a resend is answered
+    the same way and runs once; a Hub greeting starts a new count."""
+    sim = SimulatedDevice()
+    sim.handle(Home(seq=1))
+    strike = StrikeAt(10**12, 20_000, seq=2, ch=0)
+    assert [m for _, m in sim.handle(strike)] == [m for _, m in sim.handle(strike)]
+    assert len(sim.rig.received) == 1
+    refused = [m for _, m in sim.handle(Play(seq=3, slot=5))]
+    assert [m for _, m in sim.handle(Play(seq=3, slot=5))] == refused
+    sim.handle(Greet())
+    sim.handle(StrikeAt(2 * 10**12, 20_000, seq=2, ch=0))
+    assert len(sim.rig.received) == 2
 
 
 def test_the_simulator_answers_greet_and_stop_as_the_firmware_does():

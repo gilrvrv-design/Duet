@@ -64,6 +64,7 @@ class SimulatedDevice:
     early_commands: int = 0  # timed commands scheduled before homing finished
     estopped: bool = False  # latched, like the firmware: only a power cycle clears it
     refusing: tuple[int, int] = (0, 0)  # an upload being refused: (seq, lines still to come)
+    answered: dict[int, Ack] = field(default_factory=dict)  # this connection's acks, by seq
 
     def __post_init__(self) -> None:
         self.rig = SimulatedRig(
@@ -82,7 +83,17 @@ class SimulatedDevice:
         return hub_us + self.clock_offset_us + self.drift_ppm * (hub_us - self._start) / 1e6
 
     def handle(self, msg: Message) -> list[tuple[float, Message]]:
-        """Replies to one message, each with a delay in seconds."""
+        """Replies to one message, each with a delay in seconds. As the firmware (FR-D4),
+        a command sent twice is answered as the first time and not run again."""
+        if msg.seq > 0 and not isinstance(msg, TimePing) and msg.seq in self.answered:
+            return [(0.0, self.answered[msg.seq])]
+        replies = self._replies(msg)
+        for _, reply in replies:
+            if isinstance(reply, Ack) and reply.seq > 0:
+                self.answered.setdefault(reply.seq, reply)
+        return replies
+
+    def _replies(self, msg: Message) -> list[tuple[float, Message]]:
         if isinstance(msg, TimePing):
             arrived = self.now_us()
             return [(0.0, TimePong(msg.t1, arrived, self.now_us(), seq=msg.seq))]
@@ -90,6 +101,7 @@ class SimulatedDevice:
             self.heartbeats += 1
             return []
         if isinstance(msg, Greet):  # as the firmware: the greeting again, no ack
+            self.answered.clear()  # a Hub starts a conversation: its seqs start again
             return [(0.0, m) for m in self.greeting()]
         if isinstance(msg, Stop):  # as the firmware (protocol 5): what is queued is dropped
             self.rig.received.clear()
@@ -160,6 +172,7 @@ class SimulatedDevice:
             await asyncio.Future()
 
     async def _session(self, ws: ServerConnection | LineLink) -> None:
+        self.answered.clear()  # a new connection numbers from 1 again
         for msg in self.greeting():
             await ws.send(msg.to_json())
         async for text in ws:

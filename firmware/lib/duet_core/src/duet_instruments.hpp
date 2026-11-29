@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "duet_acks.hpp"
 #include "duet_config.hpp"
 #include "duet_hal.hpp"
 #include "duet_protocol.hpp"
@@ -58,13 +59,18 @@ class Instruments {
   size_t queued() const { return queue_.size(); }
   const Stats& stats() const { return stats_; }
 
+  // Every acknowledgement goes through here, so a repeated command can be answered as
+  // the first time (AckLog).
+  void ack(int64_t seq, const char* status);
+  const char* answered(int64_t seq) const { return acks_.find(seq); }
+  void forget_answers() { acks_.forget(); }  // a Hub has connected: its seqs start again
+
  private:
   void run(const Command& c, int64_t now_us);
   void strike(const Command& c, int64_t now_us);
   void move(const Command& c);
   bool duty_allows(int32_t pulse_us, int64_t now_us);
   void fault(const char* code, const char* detail);
-  void ack(int64_t seq, const char* status);
   void report();  // telemetry: homed, position, queue depth
   void finish_homing();
   void silence();  // MIDI out: All Notes Off on every MIDI channel, nothing sounding
@@ -89,6 +95,7 @@ class Instruments {
   int32_t duty_pulse_[kDutySlots] = {};
   size_t duty_next_ = 0;
   Stats stats_;
+  AckLog acks_;
 };
 
 }  // namespace duet

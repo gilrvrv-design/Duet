@@ -681,9 +681,8 @@ telemetry of solenoid temperature, Wi-Fi RSSI and heap.
 
 **FR-D4 Buffering.** The device keeps a queue of timed commands (512); the Hub keeps
 500 ms of look-ahead in it (150 ms in follow mode). Commands are acknowledged by sequence
-number. *Partly built:* the queue, the look-ahead and the acknowledgements are built.
-Not built yet: making commands idempotent by sequence number (the device does not drop
-a repeated one).
+number, and are idempotent by it: a command sent twice is answered as the first time and
+runs once (the device remembers its last 32 answers per connection). *Built.*
 
 **FR-D5 Firmware updates** over the air, signed, A/B partitions with rollback, managed by
 the Hub. *Not built yet* (the `esp32-classic` flash layout has no OTA partition).

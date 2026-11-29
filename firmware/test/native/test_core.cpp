@@ -257,6 +257,34 @@ struct Rig {
   }
 };
 
+// FR-D4: a command the Hub sends twice is answered the same way and runs once; a Hub
+// connecting starts a new count.
+static void test_a_repeated_command_runs_once() {
+  Rig r;
+  r.msg(R"({"type":"home","seq":1})");
+  r.run_until(1000);
+  const char* strike = R"({"type":"strike_at","seq":2,"ch":0,"t_us":5000,"pulse_us":20000})";
+  r.msg(strike);
+  r.msg(strike);  // a resend
+  CHECK(r.instruments.queued() == 1);
+  int oks = 0;
+  for (auto& s : r.out.sent) oks += s == R"({"type":"ack","seq":2,"status":"ok"})";
+  CHECK(oks == 2);
+  r.run_until(20000);
+  CHECK(r.strikes() == 1);
+
+  r.msg(R"({"type":"play","seq":3,"slot":5})");  // refused: the answer is remembered too
+  r.msg(R"({"type":"play","seq":3,"slot":5})");
+  int refusals = 0;
+  for (auto& s : r.out.sent) refusals += s.find(R"("seq":3,"status":"error: no plan)") != std::string::npos;
+  CHECK(refusals == 2);
+
+  r.msg(R"({"type":"greet","seq":0})");  // a new connection: seq 2 is a new command
+  r.msg(R"({"type":"strike_at","seq":2,"ch":0,"t_us":30000,"pulse_us":20000})");
+  r.run_until(60000);
+  CHECK(r.strikes() == 2);
+}
+
 // A tiny plan: move to 6400 steps at 0.1 s, strike at 0.5 s, light a key at 0.5 s.
 static const char* kPlan[] = {
     R"({"type":"move_at","seq":0,"ch":0,"t_us":100000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})",
@@ -1031,6 +1059,7 @@ int main() {
   test_parse();
   test_queue_orders_by_time();
   test_home_move_strike();
+  test_a_repeated_command_runs_once();
   test_strike_before_arrival_is_refused();
   test_safety_rules();
   test_duty_cycle_limit();
