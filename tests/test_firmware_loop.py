@@ -91,7 +91,9 @@ def wait_for_boot(port: int) -> None:
     raise AssertionError("QEMU closed the link before the firmware was up")
 
 
-QEMU_READY = bool(QEMU and QEMU_IMAGE.is_file())
+# QEMU runs where its image and binary are found; asked for by name (DUET_QEMU, as CI
+# does), it must run, so a broken setup fails instead of being skipped.
+QEMU_READY = bool(QEMU and QEMU_IMAGE.is_file()) or bool(os.environ.get("DUET_QEMU"))
 
 
 @pytest.fixture(

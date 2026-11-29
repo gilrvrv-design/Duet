@@ -85,6 +85,10 @@ Without ESP-IDF, download the build listed for your platform in ESP-IDF's
 `qemu/bin/qemu-system-xtensa`. On Debian or Ubuntu it needs
 `apt-get install libsdl2-2.0-0 libslirp0 libpixman-1-0 libgcrypt20`.
 
+CI does this on every push (the `qemu` job in `.github/workflows/ci.yml`, with the
+release and checksum pinned). With `DUET_QEMU` set, the QEMU tests run or fail; they are
+skipped only when QEMU was neither asked for nor found.
+
 ### Run it by hand
 
 `wait=off` lets the chip boot on its own, so nothing reaches it before it is up. Give it
