@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="Helvetica, Arial, sans-serif" font-size="13">
   <title>The piano's own light board: an ESP32 driving the LED strip over the keys, plugged into the computer running the Hub</title>
   <rect width="1000" height="560" fill="#ffffff"/>
-  <text x="500" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">The piano's light board</text>
+  <text x="500" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">Optional: the piano's own light board (only with the Hub running)</text>
   <text x="500" y="50" text-anchor="middle" font-size="12" fill="#555">From the sketch. Its own ESP32 (env:esp32-lights), apart from the xylophone's; the Hub sends it the pianist's lights over USB.</text>
 
   <g font-size="12">

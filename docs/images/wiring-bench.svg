@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 800" font-family="Helvetica, Arial, sans-serif" font-size="13">
-  <title>The xylophone rig as wired on the bench: ESP32, stepper driver and motor, home sensor, MOSFET driver and solenoid, from one 12 V supply</title>
-  <rect width="1160" height="800" fill="#ffffff"/>
-  <text x="580" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">Bench build: the xylophone as wired now</text>
-  <text x="580" y="50" text-anchor="middle" font-size="12" fill="#555">From the updated wiring sketch and the photos. Pins as in firmware/boards/esp32-classic/board.h. The full rig, with the LED strip and buttons, is in wiring.svg.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 1010" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>The xylophone rig on one ESP32: stepper driver and motor, home sensor, MOSFET driver and solenoid, and the piano's LED strip, from one 12 V supply</title>
+  <rect width="1160" height="1010" fill="#ffffff"/>
+  <text x="580" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">The xylophone rig: one ESP32 for the bottles and the piano's lights</text>
+  <text x="580" y="50" text-anchor="middle" font-size="12" fill="#555">One ESP32 drives the xylophone and the piano's LED strip. From the sketches and photos; pins as in firmware/boards/esp32-classic/board.h.</text>
 
   <g font-size="12">
     <line x1="40" y1="76" x2="70" y2="76" stroke="#dc2626" stroke-width="3"/><text x="76" y="80" fill="#222">12 V</text>
@@ -42,6 +42,7 @@
     <text x="648" y="372" text-anchor="end">DIR  GPIO 26</text>
     <text x="648" y="397" text-anchor="end">EN  GPIO 27</text>
     <text x="648" y="451" text-anchor="end">SOLENOID  GPIO 32</text>
+    <text x="560" y="476" text-anchor="middle">LEDS  GPIO 13 ↓</text>
     <text x="432" y="506">GND ← common GND</text>
     <text x="432" y="524" font-size="11">powered by USB (not in the sketch)</text>
   </g>
@@ -122,11 +123,36 @@
   <text x="954" y="630" text-anchor="end" font-size="11" fill="#7f1d1d">+ (red)</text>
   <text x="1016" y="630" font-size="11" fill="#111">− (black)</text>
 
+  <!-- ===== LED strip, on the same board ===== -->
+  <line x1="560" y1="540" x2="560" y2="750" stroke="#2563eb" stroke-width="2"/>
+  <text x="568" y="700" font-size="11" fill="#1e3a8a">GPIO 13 → 1A</text>
+  <rect x="420" y="750" width="250" height="90" rx="8" fill="#ecfeff" stroke="#0e7490" stroke-width="2"/>
+  <text x="545" y="774" text-anchor="middle" font-weight="bold" fill="#164e63">74AHCT125 level shifter</text>
+  <g font-size="11" fill="#164e63">
+    <text x="432" y="794">VCC → 5 V rail · 1OE → GND</text>
+    <text x="432" y="810">1A ← GPIO 13 · 1Y → 330 Ω → DIN</text>
+    <text x="432" y="826">2A 3A 4A → GND · 2OE 3OE 4OE → 5 V</text>
+  </g>
+  <rect x="790" y="750" width="320" height="90" rx="8" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+  <text x="950" y="774" text-anchor="middle" font-weight="bold" fill="#0f172a">LED strip over the piano (reconnect)</text>
+  <g font-size="11" fill="#1e293b">
+    <text x="802" y="794">WS2812B, 176 LEDs at 144/m · DIN · 5 V · GND</text>
+    <text x="802" y="810">5 V fed at both ends · 1000 µF across 5 V at the strip</text>
+    <text x="802" y="826">data wire short: 1–2 m at most, piano by the xylophone</text>
+  </g>
+  <line x1="670" y1="806" x2="790" y2="806" stroke="#2563eb" stroke-width="2"/>
+  <text x="730" y="800" text-anchor="middle" font-size="11" fill="#1e3a8a">330 Ω → DIN</text>
+  <polyline points="90,494 90,870 545,870 545,840" fill="none" stroke="#ea580c" stroke-width="3"/>
+  <polyline points="545,870 950,870 950,840" fill="none" stroke="#ea580c" stroke-width="3"/>
+  <polyline points="170,494 170,884 500,884 500,840" fill="none" stroke="#111" stroke-width="3"/>
+  <polyline points="500,884 1000,884 1000,840" fill="none" stroke="#111" stroke-width="3"/>
+  <text x="300" y="864" font-size="11" fill="#7c2d12">5 V rail (from the converter: 3 A or more)</text>
+
   <!-- ===== notes ===== -->
-  <rect x="30" y="660" width="760" height="120" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="44" y="684" font-weight="bold" fill="#0f172a">Not wired yet (see wiring.svg for the full rig)</text>
-  <text x="44" y="704" font-size="12" fill="#334155">LED strip and its 74AHCT125 level shifter (GPIO 13) and 5 V supply · play button (GPIO 33) · emergency stop (GPIO 35) · MIDI out (GPIO 17)</text>
-  <text x="44" y="730" font-weight="bold" fill="#0f172a">Assumed from the firmware, check on the shield's labels</text>
-  <text x="44" y="750" font-size="12" fill="#334155">STEP 25 · DIR 26 · EN 27 · solenoid 32 · home 34. Other pins: change firmware/boards/esp32-classic/board.h to match.</text>
-  <text x="44" y="768" font-size="12" fill="#334155">Driver module: set microstepping to 1/16 (its MS pins), or every move goes too far or too short.</text>
+  <rect x="30" y="900" width="1080" height="100" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="44" y="922" font-weight="bold" fill="#0f172a">Power, and what is not wired yet</text>
+  <text x="44" y="940" font-size="12" fill="#334155">The count-in lights all 176 LEDs (about 1.5 A at 5 V): the converter needs 3 A or more, and the 12 V adapter about 3 A for the motor, solenoid and strip together.</text>
+  <text x="44" y="958" font-size="12" fill="#334155">Not wired yet: play button (GPIO 33) · emergency stop (GPIO 35: build env:esp32-bench until it is) · MIDI out (GPIO 17).</text>
+  <text x="44" y="976" font-size="12" fill="#334155">Pins assumed from the firmware (STEP 25 · DIR 26 · EN 27 · solenoid 32 · home 34 · LEDs 13): check the shield's labels; other pins, change board.h to match.</text>
+  <text x="44" y="994" font-size="12" fill="#334155">Stepper driver module: set microstepping to 1/16 (its MS pins), or every move goes too far or too short.</text>
 </svg>

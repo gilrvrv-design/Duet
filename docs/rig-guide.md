@@ -76,15 +76,27 @@ ribbon cable (motor wires) and a 6-pin JST PH cable pair.
 
 Change pins in `firmware/boards/esp32-classic/board.h` (or your board's folder) if your wiring differs.
 
-### The bench build, as wired now
+### The bench build: one board for the bottles and the piano's lights
 
-![The xylophone as wired on the bench](images/wiring-bench.svg)
+![The xylophone rig on one ESP32](images/wiring-bench.svg)
 
-The rig on the bench so far: the ESP32 on a terminal-block shield (powered over USB), a
-stepper driver board and the NEMA 17, the home sensor, the MOSFET Driver and the solenoid.
-One 12 V adapter feeds the breadboard's 12 V rail; a 12 V → 5 V converter feeds its 5 V
-rail; all grounds, the ESP32's included, are joined there. The LED strip, the buttons and
-MIDI out are not wired yet. Two things to check before power-on:
+The rig on the bench: the ESP32 on a terminal-block shield (powered over USB), a stepper
+driver board and the NEMA 17, the home sensor, the MOSFET Driver and the solenoid, and the
+piano's LED strip, on GPIO 13 through the 74AHCT125 level shifter. One 12 V adapter feeds
+the breadboard's 12 V rail; a 12 V → 5 V converter feeds its 5 V rail, which also powers
+the shifter and the strip; all grounds, the ESP32's included, are joined there. The
+buttons and MIDI out are not wired yet.
+
+**One board, not two.** With one board, every way of playing works, the Hub's or none: the
+play button, stored songs and songs the rig plans itself light the piano too. Two boards
+work only with the Hub, which keeps each in time (see the next section). One board needs
+the piano next to the xylophone: keep the strip's data wire to 1–2 m.
+
+**Power for the strip.** The count-in lights all 176 LEDs, about 1.5 A at 5 V even at the
+firmware's brightness: the converter needs 3 A or more, and the 12 V adapter about 3 A for
+the motor, the solenoid and the strip together.
+
+Two things to check before power-on:
 
 - **The home sensor is on the 5 V rail, but it is rated 6–36 V.** It may not detect the
   carriage reliably on 5 V: move its brown wire to the 12 V rail.
@@ -100,10 +112,14 @@ floats and would trip the e-stop at random):
 pio run -d firmware -e esp32-bench -t upload
 ```
 
-The LED strip being unplugged needs nothing: the firmware still sends the pianist's lights
-to GPIO 13, where they go nowhere until the strip is connected.
+While the strip is unplugged nothing needs changing: the firmware sends the pianist's
+lights to GPIO 13, where they go nowhere until the strip is back.
 
-### The piano's own light board
+### Optional: a second board for the piano's lights
+
+Only if the piano is too far from the xylophone for the strip's data wire. The lights then
+work only while the Hub is playing: a song played from the rig's memory, with no server,
+plays the bottles alone, because the two boards have nothing to keep them in time.
 
 ![The piano's light board](images/wiring-piano.svg)
 
