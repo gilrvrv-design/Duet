@@ -146,6 +146,12 @@ class KeyboardProfile:
     def contains(self, midi: int) -> bool:
         return self.low <= midi <= self.high
 
+    def with_leds_per_m(self, leds_per_m: float) -> KeyboardProfile:
+        """The same keyboard under a strip of another density."""
+        inst = self.instrument
+        guide = self.led.revised({"leds_per_m": leds_per_m})
+        return KeyboardProfile(inst.revised({"human": inst.human.revised({"guide": guide})}))
+
 
 Profile = RobotProfile | KeyboardProfile
 

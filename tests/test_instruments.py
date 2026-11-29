@@ -88,3 +88,10 @@ def test_profiles_are_read_only_views_of_an_instrument():
         RobotProfile(piano)
     with pytest.raises(TypeError, match="not a keyboard"):
         KeyboardProfile(BOTTLES)
+
+
+def test_a_keyboard_under_a_strip_of_another_density():
+    piano = keyboard_profile()
+    sparse = piano.with_leds_per_m(30)
+    assert sparse.led.leds_per_m == 30 and sparse.led.white_key_mm == piano.led.white_key_mm
+    assert (sparse.id, sparse.low, sparse.high) == (piano.id, piano.low, piano.high)

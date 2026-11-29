@@ -120,6 +120,7 @@
         <option value="0.1">⅒× speed</option>
       </select>
       <button id="sound" type="button" aria-pressed="true">Sound on</button>
+      <select id="strip" aria-label="LED strip density" hidden></select>
       <span class="time" id="time">0.00 s</span>
     </div>
     <div class="readouts">
@@ -159,8 +160,10 @@
 <audio id="audio" preload="auto"></audio>
 
 <script>
-const D = /*DUET_VIEW_DATA*/null;
-(() => {
+const VIEWS = /*DUET_VIEW_DATA*/null;  // one performance per LED strip density
+let generation = 0;
+function mount(D, keep = {}) {  // show one of them, carrying on from where `keep` was
+  const gen = ++generation;
   const $ = (id) => document.getElementById(id);
   const css = {};
   function readTokens() {
@@ -170,8 +173,9 @@ const D = /*DUET_VIEW_DATA*/null;
       "key-black", "strip", "led-off", "pressed", "playhead"]) css[k] = s.getPropertyValue("--" + k).trim();
   }
   readTokens();
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readTokens(); dirty = true; });
-  new MutationObserver(() => { readTokens(); dirty = true; })
+  const retheme = () => { if (gen === generation) { readTokens(); dirty = true; } };
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
+  new MutationObserver(retheme)
     .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
   const R = D.rig, P = D.piano;
@@ -191,8 +195,10 @@ const D = /*DUET_VIEW_DATA*/null;
 
   // ---- time ----
   const audio = $("audio");
-  audio.src = D.audio;
-  let t = 0, playing = false, speed = 1, sound = true, last = 0, dirty = true;
+  const src = D.audio ?? VIEWS[0].audio;  // the same sound is kept once
+  if (audio.src !== src) audio.src = src;
+  let t = keep.t ?? 0, playing = false, speed = keep.speed ?? 1, sound = keep.sound ?? true;
+  let last = 0, dirty = true;
   const useAudio = () => sound && audio.readyState >= 2 && !audio.error;
   function setPlaying(on) {
     playing = on && t < D.end_us;
@@ -215,9 +221,9 @@ const D = /*DUET_VIEW_DATA*/null;
     sound = !sound; e.target.setAttribute("aria-pressed", sound); e.target.textContent = sound ? "Sound on" : "Sound off";
     setPlaying(playing);
   };
-  document.addEventListener("keydown", (e) => {
+  document.onkeydown = (e) => {
     if (e.code === "Space" && e.target === document.body) { e.preventDefault(); $("play").click(); }
-  });
+  };
 
   // ---- what the rig was doing at time t ----
   const C = D.carriage;
@@ -273,7 +279,7 @@ const D = /*DUET_VIEW_DATA*/null;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return [ctx, r.width, r.height];
   }
-  addEventListener("resize", () => { dirty = true; });
+  window.onresize = () => { dirty = true; };
   const rr = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
 
   function drawRig(us) {
@@ -394,7 +400,8 @@ const D = /*DUET_VIEW_DATA*/null;
   if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
   const names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
   const nameOf = (m) => names[m % 12] + (Math.floor(m / 12) - 1);
-  $("piano-scale").textContent = `${nameOf(lo)}–${nameOf(hi)} of ${P.high - P.low + 1} keys · ${P.leds} LEDs at ${P.leds_per_m}/m`;
+  $("piano-scale").textContent = `${nameOf(lo)}–${nameOf(hi)} of ${P.high - P.low + 1} keys · ${P.leds} LEDs at ${P.leds_per_m}/m`
+    + (P.lit_alike ? ` · ${P.lit_alike} keys light the same LEDs as a neighbour` : "");
 
   function drawPiano(us) {
     const [ctx, W, H] = fit($("piano"));
@@ -473,11 +480,12 @@ const D = /*DUET_VIEW_DATA*/null;
     const r = roll.getBoundingClientRect();
     seek((e.clientX - r.left - 16) / (r.width - 32) * D.end_us);
   }
-  roll.addEventListener("pointerdown", (e) => { roll.setPointerCapture(e.pointerId); scrub(e); });
-  roll.addEventListener("pointermove", (e) => { if (e.buttons) scrub(e); });
+  roll.onpointerdown = (e) => { roll.setPointerCapture(e.pointerId); scrub(e); };
+  roll.onpointermove = (e) => { if (e.buttons) scrub(e); };
 
   // the messages, as they arrived
   const wire = $("wire");
+  wire.replaceChildren();
   const faultAt = new Set(D.faults.map((f) => f.t));
   const rows = D.wire.map((m) => {
     const li = document.createElement("li");
@@ -528,6 +536,7 @@ const D = /*DUET_VIEW_DATA*/null;
       ringing: [...ringing(t).keys()], pressed: [...pressedAt(t)] };
   }
   function frame(now) {
+    if (gen !== generation) return;  // another density is shown now
     if (playing) {
       if (useAudio() && !audio.paused) t = audio.currentTime * 1e6;
       else t += (now - last) * 1000 * speed;
@@ -538,9 +547,20 @@ const D = /*DUET_VIEW_DATA*/null;
     if (dirty) { draw(); dirty = false; }
     requestAnimationFrame(frame);
   }
-  audio.addEventListener("ended", () => { t = D.end_us; setPlaying(false); dirty = true; });
-  window.duetView = { seek: (us) => { seek(us); draw(); return state; }, state: () => state, data: D };
+  audio.onended = () => { t = D.end_us; setPlaying(false); dirty = true; };
+  window.duetView = {
+    seek: (us) => { seek(us); draw(); return state; }, state: () => state, data: D, views: VIEWS,
+    show: (i) => { $("strip").value = i; $("strip").onchange(); return window.duetView.state(); },
+    kept: () => ({ t, playing, speed, sound }),
+  };
   draw();
+  setPlaying(keep.playing ?? false);
   requestAnimationFrame(frame);
-})();
+}
+
+const strip = document.getElementById("strip");
+VIEWS.forEach((v, i) => strip.add(new Option(`${v.piano.leds_per_m} LEDs/m strip · ${v.piano.leds} LEDs`, i)));
+strip.hidden = VIEWS.length < 2;
+strip.onchange = () => { const keep = window.duetView.kept(); mount(VIEWS[+strip.value], keep); };
+mount(VIEWS[0]);
 </script>

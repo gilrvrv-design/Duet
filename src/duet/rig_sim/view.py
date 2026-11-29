@@ -20,7 +20,7 @@ from duet.conductor.perform import Performance
 from duet.instruments.profile import KeyboardProfile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
-from duet.orchestrator.timelines import led_count
+from duet.orchestrator.timelines import led_count, led_span
 from duet.record import PlayedNote
 from duet.rig_sim.audio import render, wav_bytes
 from duet.rig_sim.rig import SimulatedRig
@@ -90,6 +90,7 @@ def view_data(
             "low": keyboard.low,
             "high": keyboard.high,
             "leds": led_count(keyboard),
+            "lit_alike": _keys_lit_alike(keyboard),
             "leds_per_m": keyboard.led.leds_per_m,
             "white_key_mm": keyboard.led.white_key_mm,
             "first_led_mm": keyboard.led.first_led_mm,
@@ -103,6 +104,15 @@ def view_data(
         "faults": [{"t": us(f.t_us), "code": f.code, "detail": f.detail} for f in rig.faults],
         "audio": _wav_data_uri(samples),
     }
+
+
+def _keys_lit_alike(keyboard: KeyboardProfile) -> int:
+    """How many keys light the same LEDs as a neighbouring key, so that a pianist
+    cannot tell which of the two is meant: none, unless the strip is sparse."""
+    spans = [led_span(m, keyboard) for m in range(keyboard.low, keyboard.high + 1)]
+    return sum(
+        1 for i, span in enumerate(spans) if span in spans[max(0, i - 1) : i] + spans[i + 1 : i + 2]
+    )
 
 
 def _phases(rig: SimulatedRig, perf: Performance, us, done: int) -> list[dict]:
@@ -132,15 +142,19 @@ def _wav_data_uri(samples) -> str:
     return "data:audio/wav;base64," + base64.b64encode(wav_bytes(samples, VIEW_RATE)).decode()
 
 
-def page(data: dict) -> str:
-    """The view's page (the body; a standalone file adds its head), showing ``data``."""
+def page(views: list[dict]) -> str:
+    """The view's page (the body; a standalone file adds its head), showing ``views``
+    (each from ``view_data``: say, one per LED strip), the first at first. A sound
+    the first view already has is kept once."""
+    first = views[0]["audio"]
+    views = [views[0], *({**v, "audio": None} if v["audio"] == first else v for v in views[1:])]
     template = (resources.files("duet.rig_sim") / "view.html").read_text(encoding="utf-8")
     # "</" would end the script element the data sits in
-    return template.replace(PLACEHOLDER, json.dumps(data).replace("</", "<\\/"))
+    return template.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))
 
 
-def write_view(path: str | Path, data: dict) -> None:
+def write_view(path: str | Path, views: list[dict]) -> None:
     """The view as a page that opens on its own in a browser."""
     head = '<!doctype html>\n<meta charset="utf-8">\n'
     head += '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-    Path(path).write_text(head + page(data), encoding="utf-8")
+    Path(path).write_text(head + page(views), encoding="utf-8")

@@ -13,16 +13,17 @@ from helpers import EXAMPLE
 @pytest.fixture(scope="module")
 def view(tmp_path_factory):
     path = tmp_path_factory.mktemp("view") / "view.html"
-    main(["play", str(EXAMPLE), "--sim", "--wait", "--carriage", "8000", "--view", str(path)])
+    args = ["--leds-per-m", "144,30", "play", str(EXAMPLE), "--sim", "--wait"]
+    main([*args, "--carriage", "8000", "--view", str(path)])
     return path
 
 
-def view_data(path):
-    return json.loads(re.search(r"const D = (.*?);\n\(\(\) =>", path.read_text(), re.S)[1])
+def views(path):
+    return json.loads(re.search(r"const VIEWS = (.*?);  //", path.read_text())[1])
 
 
 def test_the_view_holds_what_the_rig_did(view):
-    data = view_data(view)
+    data = views(view)[0]
     assert data["title"] and data["audio"].startswith("data:audio/wav;base64,")
     assert data["wire"][0] == {"t": 0, "text": '{"type":"home","seq":0}'}
     assert [p["label"] for p in data["phases"]] == ["Homing", "Counting in", "Playing", "Done"]
@@ -37,11 +38,27 @@ def test_the_view_holds_what_the_rig_did(view):
     assert not data["faults"]
 
 
+def test_the_view_compares_led_strips(view):
+    dense, sparse = views(view)
+    assert (dense["piano"]["leds_per_m"], sparse["piano"]["leds_per_m"]) == (144, 30)
+    assert (dense["piano"]["leds"], sparse["piano"]["leds"]) == (176, 37)
+    assert dense["piano"]["lit_alike"] == 0 < sparse["piano"]["lit_alike"]
+    assert sparse["audio"] is None  # the same sound, kept once
+    assert dense["strikes"] == sparse["strikes"]  # the strip changes nothing else
+    assert dense["led_frames"] != sparse["led_frames"]
+
+
+def test_several_strips_are_only_compared_in_a_view(capsys):
+    with pytest.raises(SystemExit):
+        main(["--leds-per-m", "144,30", "check", str(EXAMPLE)])
+    assert "play --sim --view" in capsys.readouterr().err
+
+
 @pytest.mark.skipif(not os.environ.get("DUET_CHROMIUM"), reason="set DUET_CHROMIUM")
 def test_the_page_animates_the_rig_and_the_strip(view):
     from playwright.sync_api import sync_playwright
 
-    data = view_data(view)
+    data = views(view)[0]
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ["DUET_CHROMIUM"])
         page = browser.new_page()
@@ -60,5 +77,7 @@ def test_the_page_animates_the_rig_and_the_strip(view):
         lit = page.evaluate("(t) => duetView.seek(t)", count_in["t"])["lit"]
         assert len(lit) == count_in["count"]  # the whole strip flashes the count-in
         assert page.locator("#phase").inner_text() == "Counting in"
+        sparse = page.evaluate("() => duetView.show(1)")
+        assert sparse["t"] == count_in["t"] and len(sparse["lit"]) == 37  # the same moment
         browser.close()
     assert not errors

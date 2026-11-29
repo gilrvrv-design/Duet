@@ -74,13 +74,19 @@ def write_song(score: Song, path: str) -> None:
         Path(path).write_text(score.to_json(), encoding="utf-8")
 
 
+def _keyboards(args) -> list[KeyboardProfile]:
+    """``--piano``, under each strip ``--leds-per-m`` names (by default its own)."""
+    keyboard = keyboard_profile(args.piano)
+    return [keyboard.with_leds_per_m(d) for d in args.leds_per_m] if args.leds_per_m else [keyboard]
+
+
 def _keyboard(args) -> KeyboardProfile:
-    return keyboard_profile(args.piano)
+    return _keyboards(args)[0]
 
 
-def _in_use(args) -> dict[str, Instrument]:
+def _in_use(args, keyboard: KeyboardProfile | None = None) -> dict[str, Instrument]:
     """The instruments this command plays, by id: ``--robot`` may be a calibrated file."""
-    return in_use(_robot(args), keyboard_profile(args.piano))
+    return in_use(_robot(args), keyboard or _keyboard(args))
 
 
 def cmd_check(args) -> int:
@@ -136,24 +142,19 @@ def cmd_play(args) -> int:
         mode = "follow" if args.follow else "wait" if keys is not None else "play"
         if args.device:
             return _play_on_device(score, robot, instruments, args.device, mode, keys, args.record)
+        if live is not None and len(_keyboards(args)) > 1:
+            print("a live pianist plays once: give one --leds-per-m", file=sys.stderr)
+            return 2
         realtime = args.realtime or live is not None
-        return _play_sim(score, robot, instruments, keys, mode, realtime, args)
+        return _play_sim(score, robot, keys, mode, realtime, args)
 
 
-def _play_sim(score, robot, instruments, keys, mode: str, realtime: bool, args) -> int:
+def _play_sim(score, robot, keys, mode: str, realtime: bool, args) -> int:
     """Play on the simulated rig, and report what it played (and how the pianist did);
-    save the record, the sound and the animated view if ``args`` asks."""
-    clock = RealClock() if realtime else VirtualClock()
-    rig = SimulatedRig(robot, clock=clock, position=args.carriage)
-    perf = perform(
-        score,
-        one_rig(score, [rig]),
-        clock,
-        instruments=instruments,
-        keys=keys,
-        mode=mode,
-    )
-    rig.run()
+    save the record, the sound and the animated view if ``args`` asks. The view can
+    compare strips: the same performance under each ``--leds-per-m``."""
+    instruments = _in_use(args)
+    rig, perf = _simulate(score, robot, instruments, keys, mode, realtime, args.carriage)
     record = _recorded(perf, score, mode, args.record)
     if keys is not None:
         print(summary(record))
@@ -171,9 +172,27 @@ def _play_sim(score, robot, instruments, keys, mode: str, realtime: bool, args) 
     if args.view:
         from duet.rig_sim.view import view_data, write_view
 
-        write_view(args.view, view_data(rig, perf, score, _keyboard(args), mode, piano))
+        views = [view_data(rig, perf, score, _keyboard(args), mode, piano)]
+        for keyboard in _keyboards(args)[1:]:
+            again = _simulated_pianist(args)  # a simulated pianist, so it can play again
+            rig_b, perf_b = _simulate(
+                score, robot, _in_use(args, keyboard), again, mode, False, args.carriage
+            )
+            views.append(view_data(rig_b, perf_b, score, keyboard, mode, _piano_part(perf_b)[0]))
+        write_view(args.view, views)
         print(f"wrote {args.view}: open it in a browser to watch the rig play")
     return 0 if not rig.faults and all_played else 1
+
+
+def _simulate(score, robot, instruments, keys, mode: str, realtime: bool, carriage: int):
+    """The performance on a simulated rig whose carriage starts at ``carriage``: the rig
+    (after it has run everything) and the performance."""
+    clock = RealClock() if realtime else VirtualClock()
+    rig = SimulatedRig(robot, clock=clock, position=carriage)
+    routes = one_rig(score, [rig])
+    perf = perform(score, routes, clock, instruments=instruments, keys=keys, mode=mode)
+    rig.run()
+    return rig, perf
 
 
 def _piano_part(perf) -> tuple[list[PlayedNote], str]:
@@ -619,6 +638,16 @@ def _options() -> dict[str, argparse.ArgumentParser]:
     return {"source": source, "pianist": pianist, "model": model}
 
 
+def _densities(text: str) -> list[float]:
+    try:
+        densities = [float(d) for d in text.split(",")]
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"LEDs per metre, such as 144 or 144,60: {text}") from None
+    if any(d <= 0 for d in densities):
+        raise argparse.ArgumentTypeError(f"LEDs per metre must be more than 0: {text}")
+    return densities
+
+
 def build_parser() -> argparse.ArgumentParser:
     shared = _options()
     parser = argparse.ArgumentParser(prog="duet", description=__doc__)
@@ -626,6 +655,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--robot", default=DUO.bot_instrument, help="robot profile id or calibrated .yaml file"
     )
     parser.add_argument("--piano", default=DUO.human_instrument, help="keyboard profile")
+    parser.add_argument(
+        "--leds-per-m",
+        type=_densities,
+        metavar="N[,N...]",
+        help="the LED strip's density instead of the keyboard's; several, to compare them "
+        "(play --sim --view)",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("check", help="can the robot play this song?")
@@ -787,7 +823,10 @@ FAILURES: tuple[tuple[type[Exception], int], ...] = (
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if len(args.leds_per_m or ()) > 1 and not (args.command == "play" and args.view):
+        parser.error("several --leds-per-m are compared in play --sim --view; give one")
     try:
         return args.func(args)
     except tuple(kind for kind, _ in FAILURES) as exc:
