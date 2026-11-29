@@ -13,6 +13,7 @@ Edit this file, not the SVGs, when a component, a link or a stand-in changes.
 
 from __future__ import annotations
 
+import argparse
 from html import escape
 from pathlib import Path
 
@@ -396,6 +397,9 @@ DIAGRAMS = {
 
 
 def main() -> None:
+    argparse.ArgumentParser(
+        description=__doc__.splitlines()[0]
+    ).parse_args()  # --help, nothing else
     for name, draw in DIAGRAMS.items():
         (IMAGES / name).write_text(draw(), encoding="utf-8")
         print(f"wrote {IMAGES / name}")

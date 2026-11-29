@@ -629,7 +629,7 @@ figure img { width: 100%; max-width: 100%; height: auto; display: block; border-
     <div class="section-head">
       <div class="eyebrow">Player two · the pianist</div>
       <h2>Lights that show the next key</h2>
-      <p class="lede">An LED strip runs along the piano just above the keys. When it's the pianist's turn, the light over the right key turns on, so a beginner can play without reading music. The guide is in progress and there is nothing physical to show yet, so every image here is a sketch or a render.</p>
+      <p class="lede">An LED strip runs along the piano just above the keys. When it's the pianist's turn, the light over the right key turns on, so a beginner can play without reading music. The guide's code is done; the strip is not mounted yet, so every image here is a sketch or a render.</p>
     </div>
 
     <div class="two">
@@ -700,22 +700,27 @@ figure img { width: 100%; max-width: 100%; height: auto; display: block; border-
       <li>
         <span class="what">Robot control</span>
         <span class="chip wip">In progress</span>
-        <span class="desc">The code that drives the stepper and fires the solenoid. Until it's finished, the robot can't play a song.</span>
+        <span class="desc">The firmware that drives the stepper and fires the solenoid is written and tested in simulation. The electronics are being wired on the bench; it has not played on the real robot yet.</span>
       </li>
       <li>
         <span class="what">LED guide</span>
         <span class="chip wip">In progress</span>
-        <span class="desc">The code and mounting that light the next key. Nothing physical to show yet.</span>
+        <span class="desc">The code that lights the next key is done and tested in simulation. The strip is not mounted or connected yet.</span>
       </li>
       <li>
-        <span class="what">MIDI parser</span>
-        <span class="chip wip">In progress</span>
-        <span class="desc">One parser that reads the two-part file and feeds both instruments.</span>
+        <span class="what">Song planning</span>
+        <span class="chip done">Done</span>
+        <span class="desc">One planner turns a two-part song, composed or read from a MIDI file, into timed commands for both instruments, on the computer or on the robot's own board.</span>
       </li>
       <li>
         <span class="what">LLM connection</span>
-        <span class="chip next">Next</span>
-        <span class="desc">Turning a typed request into the two-part MIDI file.</span>
+        <span class="chip done">Done</span>
+        <span class="desc">Claude turns a typed request into the two-part song; the program checks it and makes the robot's part playable.</span>
+      </li>
+      <li>
+        <span class="what">Simulator</span>
+        <span class="chip done">Done</span>
+        <span class="desc">An animated simulator plays a song on the robot's real firmware and the light guide, with or without a computer, and checks changed firmware before it goes on the board.</span>
       </li>
     </ul>
   </section>

@@ -9,6 +9,7 @@ Re-run after changing a profile so the pictures stay true.
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 from duet.instruments.profile import keyboard_profile, robot_profile
@@ -188,6 +189,9 @@ def rig_layout() -> str:
 
 
 def main() -> None:
+    argparse.ArgumentParser(
+        description=__doc__.splitlines()[0]
+    ).parse_args()  # --help, nothing else
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "led-strip.svg").write_text(led_strip(), encoding="utf-8")
     (OUT / "rig-layout.svg").write_text(rig_layout(), encoding="utf-8")
