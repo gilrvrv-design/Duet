@@ -41,7 +41,8 @@ TRIALS = [Trial(source="hub", mode="wait"), Trial(source="stored"), Trial(source
 
 
 def firmware_files() -> dict:
-    """The C++ the editor shows: the core (built and played here) and the ESP32 board."""
+    """The C++ the editor shows: the core (built and played here), and the ESP32 code with
+    the rig's board, whose pins match the wiring (built only for the real board)."""
     firmware = firmware_dir()
 
     def git(*args: str) -> str:
@@ -52,6 +53,7 @@ def firmware_files() -> dict:
         {"path": str(p.relative_to(ROOT)), "name": p.name, "group": group,
          "generated": p.read_text().startswith("// Generated"), "text": p.read_text()}
         for group, folder, suffixes in [("core", firmware / CORE, (".cpp", ".hpp")),
+                                        ("board", firmware / "boards/esp32-classic", (".h",)),
                                         ("board", firmware / "src", (".cpp", ".h"))]
         for p in sorted(folder.iterdir())
         if p.suffix in suffixes
