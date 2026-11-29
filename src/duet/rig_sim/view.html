@@ -12,6 +12,8 @@
     --bot: #d4532a; --human: #2d6ad8; --ok: #2e9b58; --fault: #c62f2f;
     --key-white: #fbfaf6; --key-black: #1d1f23; --strip: #24262b; --led-off: #3a3d44;
     --pressed: #9cbcf2; --playhead: #1c1e22;
+    --code-bg: #fbf9f4; --gutter: #f1ede3; --sel: rgba(212, 83, 42, 0.18); --add: rgba(46, 155, 88, 0.14); --del: rgba(198, 47, 47, 0.12);
+    --t-comment: #7c8088; --t-string: #2f7d4a; --t-keyword: #b03b19; --t-type: #2d5fb8; --t-number: #8a4fb8; --t-pre: #9b6a12;
     font-family: "IBM Plex Sans", system-ui, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
@@ -23,6 +25,8 @@
       --bot: #f0714a; --human: #6b9bf0; --ok: #47b86f; --fault: #ef5a5a;
       --key-white: #e7e4dc; --key-black: #0d0e10; --strip: #08090a; --led-off: #2a2d33;
       --pressed: #6b9bf0; --playhead: #e9e6df; color-scheme: dark;
+      --code-bg: #15171b; --gutter: #1b1e23; --sel: rgba(240, 113, 74, 0.25); --add: rgba(71, 184, 111, 0.16); --del: rgba(239, 90, 90, 0.14);
+      --t-comment: #80858e; --t-string: #7fc795; --t-keyword: #f08a63; --t-type: #82a9f0; --t-number: #c49be8; --t-pre: #dcb365;
     }
   }
   :root[data-theme="dark"] {
@@ -33,6 +37,8 @@
     --bot: #f0714a; --human: #6b9bf0; --ok: #47b86f; --fault: #ef5a5a;
     --key-white: #e7e4dc; --key-black: #0d0e10; --strip: #08090a; --led-off: #2a2d33;
     --pressed: #6b9bf0; --playhead: #e9e6df; color-scheme: dark;
+    --code-bg: #15171b; --gutter: #1b1e23; --sel: rgba(240, 113, 74, 0.25); --add: rgba(71, 184, 111, 0.16); --del: rgba(239, 90, 90, 0.14);
+    --t-comment: #80858e; --t-string: #7fc795; --t-keyword: #f08a63; --t-type: #82a9f0; --t-number: #c49be8; --t-pre: #dcb365;
   }
   body { background: var(--bg); color: var(--fg); font-size: 15px; line-height: 1.5; }
   .wrap {
@@ -91,6 +97,46 @@
   #wire li.new { background: color-mix(in srgb, var(--human) 12%, transparent); }
   #wire li.fault code { color: var(--fault); }
   .how { padding: 6px 16px 14px; font-size: 14px; }
+  .code { margin-top: 16px; overflow: hidden; }
+  .code-head { padding: 14px 16px 4px; }
+  .code-head h2 { font: 700 17px/1.2 Archivo, sans-serif; margin: 0 0 4px; }
+  .code-head p { margin: 0 0 6px; font-size: 14px; color: var(--muted); max-width: 78ch; }
+  .code-head b { color: var(--fg); font-weight: 600; }
+  .code-bar, .code-run { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 10px 16px; }
+  .code-bar { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .code-bar select { flex: 1 1 220px; min-width: 0; font: 500 14px/1.2 "IBM Plex Mono", monospace; }
+  .code-status { font: 500 12px/1 "IBM Plex Mono", monospace; color: var(--muted); }
+  .code-status.dirty { color: var(--bot); } .code-status.bad { color: var(--fault); }
+  .code-note { padding: 8px 16px; font-size: 13px; color: var(--muted); background: var(--gutter); border-bottom: 1px solid var(--line); }
+  .code-editor { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); height: min(62vh, 640px); min-height: 320px; background: var(--code-bg); }
+  .code-gutter, .code-hl, #code-text { font: 400 13px/20px "IBM Plex Mono", ui-monospace, monospace; tab-size: 2; }
+  @media (max-width: 600px) { .code-gutter, .code-hl, #code-text { font-size: 16px; line-height: 24px; } }
+  .code-gutter { background: var(--gutter); color: var(--muted); text-align: right; padding: 10px 8px 10px 10px; user-select: none; overflow: hidden; white-space: pre; border-right: 1px solid var(--line); }
+  .code-pane { position: relative; overflow: hidden; }
+  .code-hl, #code-text { margin: 0; padding: 10px 12px; white-space: pre; overflow-wrap: normal; word-break: normal; border: 0; box-sizing: border-box; }
+  .code-hl { position: absolute; inset: 0; pointer-events: none; color: var(--fg); will-change: transform; }
+  #code-text { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; background: transparent; color: transparent; caret-color: var(--fg);
+    -webkit-text-fill-color: transparent; outline: none; overflow: auto; border-radius: 0; }
+  #code-text::selection { background: var(--sel); }
+  .tc { color: var(--t-comment); font-style: italic; } .ts { color: var(--t-string); } .tk { color: var(--t-keyword); font-weight: 500; }
+  .tt { color: var(--t-type); } .tn { color: var(--t-number); } .tp { color: var(--t-pre); }
+  .code-changes { margin: 0; padding: 8px 0; max-height: min(62vh, 640px); overflow: auto; font: 400 12.5px/19px "IBM Plex Mono", monospace; background: var(--code-bg); }
+  .code-changes div { padding: 0 16px; white-space: pre; }
+  .code-changes .a { background: var(--add); } .code-changes .d { background: var(--del); } .code-changes .h { color: var(--muted); padding-top: 6px; }
+  .code-run { border-top: 1px solid var(--line); }
+  .code-run #code-changed { font: 400 13px/1.5 "IBM Plex Mono", monospace; flex: 1 1 100%; overflow-wrap: anywhere; }
+  .code-hint { font-size: 13px; color: var(--muted); }
+  button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  button:disabled { opacity: .45; cursor: default; }
+  .code-result { padding: 0 16px 14px; }
+  .code-result .verdict { font: 700 16px/1.3 Archivo, sans-serif; margin: 6px 0 2px; }
+  .code-result .verdict.ok { color: var(--ok); } .code-result .verdict.bad { color: var(--fault); }
+  .code-result .meta { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+  .code-result ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 14px; }
+  .code-result li { font-size: 14px; min-width: 0; }
+  .code-result li span { display: block; font: 400 12px/1.4 "IBM Plex Mono", monospace; color: var(--muted); }
+  .code-result li b::before { content: "✓ "; color: var(--ok); } .code-result li.bad b::before { content: "✗ "; color: var(--fault); }
+  .code-result pre { margin: 4px 0 0; padding: 8px; max-height: 240px; overflow: auto; font: 400 12px/1.5 "IBM Plex Mono", monospace; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; }
   .below .checks { grid-column: 1 / -1; }
   #checks { list-style: none; margin: 0; padding: 8px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   #checks li { padding: 6px 16px; font-size: 14px; min-width: 0; }
@@ -155,6 +201,34 @@
       <span><i style="background:var(--human)"></i>pianist's note, as played</span>
       <span><i style="background:var(--fault)"></i>fault</span>
     </div>
+  </section>
+
+  <section class="card code" id="code-card" hidden aria-label="The firmware">
+    <div class="code-head">
+      <h2>The firmware playing this</h2>
+      <p id="code-sub">Edit the rig's C++ here. <b>Run on the simulator</b> sends your edits to Claude, who builds them in the firmware lab (as the firmware is always built, with its unit tests and fuzzer) and republishes this page, so the simulator above plays your version: with the Hub and without it, beside the Hub's model.</p>
+    </div>
+    <div class="code-bar">
+      <select id="code-file" aria-label="File"></select>
+      <span class="code-status" id="code-status"></span>
+      <button type="button" id="code-diff" aria-pressed="false">Changes</button>
+      <button type="button" id="code-revert">Revert file</button>
+    </div>
+    <div class="code-note" id="code-note" hidden></div>
+    <div class="code-editor" id="code-editor">
+      <div class="code-gutter" id="code-gutter" aria-hidden="true"></div>
+      <div class="code-pane">
+        <pre class="code-hl" id="code-hl" aria-hidden="true"></pre>
+        <textarea id="code-text" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Code"></textarea>
+      </div>
+    </div>
+    <div class="code-changes" id="code-changes-view" hidden></div>
+    <div class="code-run">
+      <span id="code-changed">No changes yet.</span>
+      <button type="button" class="primary" id="code-run">Run on the simulator</button>
+      <span class="code-hint" id="code-hint"></span>
+    </div>
+    <div class="code-result" id="code-result"></div>
   </section>
 
   <div class="below">
@@ -645,9 +719,226 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
 }
 
 const strip = document.getElementById("strip");
-const sources = { hub: "with the Hub", stored: "stored plan, no server", rig: "planned on the rig, no server" };
-VIEWS.forEach((v, i) => strip.add(new Option(`${v.rig_name} · ${sources[v.source]} · ${v.piano.leds_per_m} LEDs/m`, i)));
+VIEWS.forEach((v, i) => strip.add(new Option(`${v.rig_name} · ${v.source_label} · ${v.piano.leds_per_m} LEDs/m`, i)));
 strip.hidden = VIEWS.length < 2;
 strip.onchange = () => { const keep = window.duetView.kept(); mount(VIEWS[+strip.value], keep); };
 mount(VIEWS[0]);
+</script>
+
+<script>
+// The firmware editor (page(views, editor=True)): the rig's C++ files beside the page
+// (firmware.json), edits kept in the artifact's database for Claude, who builds them in
+// the firmware lab and republishes this page playing them; results come back to results/latest.
+const EDITOR = /*DUET_EDITOR*/false;
+if (EDITOR) (async () => {
+  const $ = (id) => document.getElementById(id);
+  const card = $("code-card"), code = $("code-text"), hl = $("code-hl"), gutter = $("code-gutter");
+  let FW, current, dirty = false, db = null, canWrite = false, comments = null, timer = 0, pending = 0;
+  const edits = new Map(), saving = new Set(), LS = "duet-firmware-draft:";
+
+  const KEYWORDS = new Set(("alignas alignof auto bool break case catch char class const constexpr const_cast continue decltype default delete do double " +
+    "dynamic_cast else enum explicit extern false float for friend goto if inline int long mutable namespace new noexcept nullptr " +
+    "operator override private protected public reinterpret_cast return short signed sizeof static static_assert static_cast struct switch " +
+    "template this throw true try typedef typename union unsigned using virtual void volatile while").split(" "));
+  const TOKEN = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(^[ \t]*#[^\n]*)|\b(\d[\w.']*)\b|\b([A-Za-z_]\w*)\b/gm;
+  const esc = (t) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  function highlight(text) {  // comments, strings, preprocessor lines, numbers, keywords, types
+    let out = "", last = 0, m;
+    TOKEN.lastIndex = 0;
+    while ((m = TOKEN.exec(text))) {
+      const [all, comment, string, pre, number, word] = m;
+      out += esc(text.slice(last, m.index));
+      const cls = comment ? "tc" : string ? "ts" : pre ? "tp" : number ? "tn" : KEYWORDS.has(word) ? "tk"
+        : /^(u?int\d+_t|size_t|std|[A-Z][A-Za-z0-9]*)$/.test(word) ? "tt" : "";
+      out += cls ? `<span class="${cls}">${esc(all)}</span>` : esc(all);
+      last = m.index + all.length;
+      if (!all.length) TOKEN.lastIndex++;
+    }
+    return out + esc(text.slice(last)) + "\n";
+  }
+  function paint() {
+    pending = 0;
+    hl.innerHTML = highlight(code.value);
+    gutter.textContent = Array.from({ length: code.value.split("\n").length }, (_, i) => i + 1).join("\n") + "\n";
+    sync();
+  }
+  function sync() { hl.style.transform = `translate(${-code.scrollLeft}px, ${-code.scrollTop}px)`; gutter.scrollTop = code.scrollTop; }
+  code.addEventListener("scroll", sync);
+  code.addEventListener("input", () => { if (!pending) pending = requestAnimationFrame(paint); changed(); });
+  code.addEventListener("keydown", (e) => {
+    if (e.key === "Tab" && !e.shiftKey && !code.readOnly) {
+      e.preventDefault();
+      code.setRangeText("  ", code.selectionStart, code.selectionEnd, "end");
+      paint(); changed();
+    }
+  });
+
+  const fileOf = (name) => FW.files.find((f) => f.name === name);
+  const textOf = (name) => (edits.has(name) ? edits.get(name).text : fileOf(name).text);
+  const isChanged = (name) => edits.has(name) && edits.get(name).text !== fileOf(name).text;
+  const changedFiles = () => FW.files.filter((f) => isChanged(f.name)).map((f) => f.name);
+
+  function renderFiles() {
+    const pick = $("code-file"); pick.replaceChildren();
+    for (const [g, title] of [["core", "Firmware core (built and played here)"], ["board", "ESP32 board (only for the real board)"]]) {
+      const og = document.createElement("optgroup"); og.label = title;
+      for (const f of FW.files.filter((f) => f.group === g)) og.append(new Option(f.name + (isChanged(f.name) ? "  ●" : f.generated ? "  (generated)" : ""), f.name));
+      pick.append(og);
+    }
+    pick.value = current;
+    const list = changedFiles();
+    $("code-changed").textContent = list.length ? "Your edits: " + list.join(", ") : "No edits yet: change a file above, then run it.";
+  }
+  $("code-file").onchange = (e) => open(e.target.value);
+
+  function open(name) {
+    flush();
+    current = name;
+    const f = fileOf(name);
+    let draft = null;
+    try { draft = localStorage.getItem(LS + name); } catch {}
+    code.value = draft ?? textOf(name);
+    dirty = draft !== null && draft !== textOf(name);
+    code.readOnly = f.generated;
+    const notes = [];
+    if (f.generated) notes.push("Generated from the instrument files: read-only here.");
+    if (f.group === "board") notes.push("ESP32-only code: it builds only for the real board, so the simulator cannot run it; your edits are kept for you and Claude.");
+    if (db && !canWrite) notes.push("You can read the code; only the artifact's owner and editors save edits.");
+    if (!db) notes.push("Edits can't be saved in this view: they stay in this browser.");
+    $("code-note").textContent = notes.join(" "); $("code-note").hidden = !notes.length;
+    code.scrollTop = 0; code.scrollLeft = 0;
+    paint(); status(); renderFiles();
+    if (!$("code-changes-view").hidden) showChanges();
+  }
+
+  function changed() {
+    if (code.readOnly) return;
+    dirty = code.value !== textOf(current);
+    try { if (dirty) localStorage.setItem(LS + current, code.value); else localStorage.removeItem(LS + current); } catch {}
+    status();
+    clearTimeout(timer); timer = setTimeout(flush, 1200);
+  }
+  async function flush() {  // one write per file at a time, after a pause in typing
+    clearTimeout(timer);
+    if (!dirty || !current || !db || !canWrite) return;
+    const name = current, text = code.value, f = fileOf(name);
+    if (saving.has(name)) { timer = setTimeout(flush, 600); return; }
+    saving.add(name); status("saving…");
+    try {
+      if (text === f.text) await db.doc("edits/" + name).delete();
+      else await db.doc("edits/" + name).set({ path: f.path, text, base: FW.commit, savedAt: new Date().toISOString() });
+      if (current === name && code.value === text) { dirty = false; try { localStorage.removeItem(LS + name); } catch {} }
+      status();
+    } catch (e) {
+      if (e && e.code === "invalid_argument") { canWrite = false; }
+      status(e && e.code === "quota_exceeded" ? "not saved: storage full" : "not saved: kept in this browser", true);
+    } finally { saving.delete(name); }
+  }
+  function status(text, bad) {
+    const s = $("code-status");
+    s.className = "code-status" + (bad ? " bad" : dirty ? " dirty" : "");
+    s.textContent = text || (fileOf(current).generated ? "read-only" : dirty ? (db && canWrite ? "editing…" : "draft in this browser")
+      : isChanged(current) ? "saved · edited" : "as on the branch");
+  }
+  $("code-revert").onclick = async () => {
+    const f = fileOf(current);
+    if (f.generated) return;
+    code.value = f.text; paint();
+    try { localStorage.removeItem(LS + current); } catch {}
+    dirty = false; status();
+    if (db && canWrite && edits.has(current)) { try { await db.doc("edits/" + current).delete(); } catch { status("revert not saved", true); } }
+    renderFiles();
+  };
+
+  function diff(a, b) {  // a line diff: [op, line, new line number]
+    const n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const out = []; let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) out.push([" ", a[i++], j++]);
+      else if (L[i + 1][j] >= L[i][j + 1]) out.push(["-", a[i++], j]);
+      else out.push(["+", b[j], j++]);
+    }
+    while (i < n) out.push(["-", a[i++], j]);
+    while (j < m) out.push(["+", b[j], j++]);
+    return out;
+  }
+  function showChanges() {
+    const box = $("code-changes-view"); box.replaceChildren();
+    const ops = diff(fileOf(current).text.split("\n"), code.value.split("\n"));
+    const line = (cls, text) => { const d = document.createElement("div"); d.className = cls; d.textContent = text; box.append(d); };
+    if (!ops.some((o) => o[0] !== " ")) return line("h", "No changes in this file.");
+    let gap = false;
+    ops.forEach((op, k) => {
+      if (!ops.slice(Math.max(0, k - 3), k + 4).some((o) => o[0] !== " ")) { gap = true; return; }
+      if (gap) { line("h", `@@ line ${op[2] + 1}`); gap = false; }
+      line(op[0] === "+" ? "a" : op[0] === "-" ? "d" : "", op[0] + " " + op[1]);
+    });
+  }
+  $("code-diff").onclick = () => {
+    const on = $("code-changes-view").hidden;
+    $("code-changes-view").hidden = !on; $("code-editor").hidden = on;
+    $("code-diff").setAttribute("aria-pressed", String(on)); $("code-diff").textContent = on ? "Edit" : "Changes";
+    if (on) showChanges();
+  };
+
+  function renderResult(r) {
+    const box = $("code-result"); box.replaceChildren();
+    if (!r) return;
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    box.append(el("p", "verdict " + (r.ok ? "ok" : "bad"), (r.ok ? "Your firmware passed and plays as the Hub's model does" : "Your firmware needs another look") + (r.summary ? `: ${r.summary}` : "")));
+    box.append(el("p", "meta", `Built ${r.files && r.files.length ? "with your " + r.files.join(", ") : "as on the branch"}${r.at ? " · " + new Date(r.at).toLocaleString() : ""}. ${r.ok || (r.steps || []).some((s) => s.name.startsWith("performance") && s.ok) ? "The simulator above plays this build." : ""}`));
+    const ul = el("ul");
+    for (const s of r.steps || []) {
+      const li = el("li", s.ok ? "" : "bad"); li.append(el("b", "", s.name), el("span", "", s.detail || (s.ok ? "passed" : "failed")));
+      if (!s.ok && s.output) { const d = el("details"); d.open = true; d.append(el("summary", "", "What it printed"), el("pre", "", s.output)); li.append(d); }
+      ul.append(li);
+    }
+    for (const c of (r.checks || []).filter((c) => !c.ok)) { const li = el("li", "bad"); li.append(el("b", "", c.what), el("span", "", c.detail)); ul.append(li); }
+    box.append(ul);
+  }
+
+  $("code-run").onclick = async () => {
+    await flush();
+    const files = changedFiles();
+    const text = files.length
+      ? `Run my firmware edits (${files.join(", ")}) on the simulator: build them in the firmware lab, write the results back, and republish this page playing them.`
+      : "Run the firmware as it is on the branch on the simulator, and republish this page playing it.";
+    $("code-run").disabled = true;
+    try {
+      await comments.sendToClaude({ anchor: await comments.anchorFor(card), text });
+      $("code-hint").textContent = "Sent to Claude. The build takes about a minute; then this page reloads playing your firmware.";
+    } catch (e) {
+      $("code-hint").textContent = e && e.code === "consent_required"
+        ? "Not sent: allow this page to comment for you, then press again."
+        : "Not sent from here: tell Claude in the chat “run my firmware edits”.";
+    } finally { $("code-run").disabled = false; }
+  };
+
+  card.hidden = false;
+  try { FW = await (await fetch("firmware.json")).json(); } catch { card.hidden = true; return; }
+  current = (FW.files.find((f) => f.name === "duet_config.hpp") || FW.files[0]).name;
+  open(current);
+  window.firmwareEditor = { open, text: () => code.value, changed: changedFiles };
+  const use = (name) => (window.claude ? window.claude.use(name) : Promise.resolve(null));
+  [db, comments] = await Promise.all([use("db"), use("comments")]);
+  const user = await use("user");
+  if (db) {
+    canWrite = (user ? await user.can("data.write") : null) !== false;
+    db.collection("edits").onSnapshot((snap) => {
+      edits.clear();
+      for (const d of snap.docs) edits.set(d.id, d.data());
+      if (!dirty && !code.readOnly && document.activeElement !== code && code.value !== textOf(current)) { code.value = textOf(current); paint(); }
+      status(); renderFiles();
+    }, () => {});
+    db.doc("results/latest").onSnapshot((d) => renderResult(d.exists ? d.data() : null), () => {});
+    open(current);
+  }
+  const reach = comments ? await comments.canSendToClaude().catch(() => "off") : "off";
+  if (reach !== "available") {
+    $("code-run").disabled = true;
+    $("code-hint").textContent = "Tell Claude in the chat “run my firmware edits”: Claude reads them from this page.";
+  }
+  window.addEventListener("pagehide", flush);
+})();
 </script>

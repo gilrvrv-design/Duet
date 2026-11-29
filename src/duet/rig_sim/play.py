@@ -61,6 +61,11 @@ PRESSED_US = 0  # when the play button is pressed, in the simulations without th
 UPLOADED_US = -1_000_000  # when the Hub stored the plan on the rig, before that
 
 Source = Literal["hub", "stored", "rig"]
+SOURCE_LABELS: dict[str, str] = {
+    "hub": "with the Hub",
+    "stored": "stored plan, no server",
+    "rig": "planned on the rig, no server",
+}
 SOURCES: dict[str, str] = {
     "hub": "with the Hub: it streams the song live",
     "stored": "without the Hub: the plan it stored on the rig, played with the button",

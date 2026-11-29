@@ -116,7 +116,7 @@ async def create_firmware_test(
 
 def _run(ctx: AppContext, files, trial: Trial, progress) -> dict:
     try:
-        report = try_firmware(files, trial, progress)
+        report = try_firmware(files, [trial], progress)
     except LabError as exc:
         raise Problem("FIRMWARE_FILES_INVALID", str(exc)) from exc
     html = standalone(report.views) if report.views else None

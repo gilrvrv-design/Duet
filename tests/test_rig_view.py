@@ -102,3 +102,33 @@ def test_the_page_animates_the_rig_and_the_strip(view):
         assert sparse["t"] == count_in["t"] and len(sparse["lit"]) == 37  # the same moment
         browser.close()
     assert not errors
+
+
+def test_the_page_can_carry_the_firmware_editor(view):
+    from duet.rig_sim.view import page
+
+    data = views(view)
+    assert "const EDITOR = false;" in page(data)  # the plain view: no editor
+    with_editor = page(data, editor=True)
+    assert "const EDITOR = true;" in with_editor and 'id="code-card"' in with_editor
+
+
+def test_the_editor_s_files_are_the_firmware_s(tmp_path):
+    import importlib.util
+
+    from helpers import ROOT
+
+    path = ROOT / "tools/make_simulator_page.py"
+    spec = importlib.util.spec_from_file_location("page_tool", path)
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    files = tool.firmware_files()["files"]
+    by_name = {f["name"]: f for f in files}
+    assert by_name["duet_instruments.cpp"]["group"] == "core"
+    assert by_name["main.cpp"]["group"] == "board"
+    assert by_name["duet_instrument_data.hpp"]["generated"]
+    core = ROOT / "firmware/lib/duet_core/src/duet_config.hpp"
+    assert by_name["duet_config.hpp"]["text"] == core.read_text()
+    (tmp_path / "edits").mkdir()
+    (tmp_path / "edits/duet_config.hpp.json").write_text('{"data": {"text": "x"}}')
+    assert tool.saved_edits(tmp_path / "edits") == {"duet_config.hpp": "x"}

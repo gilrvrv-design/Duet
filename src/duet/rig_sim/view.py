@@ -24,12 +24,13 @@ from duet.orchestrator.timelines import led_count, led_span
 from duet.record import PlayedNote
 from duet.rig_sim.audio import render, wav_bytes
 from duet.rig_sim.firmware import FirmwareRun, differences
-from duet.rig_sim.play import SOURCES, Source, piano_part
+from duet.rig_sim.play import SOURCE_LABELS, SOURCES, Source, piano_part
 from duet.rig_sim.rig import RigRecords, SimulatedRig
 
 FRAME_US = 10_000  # how often the carriage's position is given: 100 a second
 VIEW_RATE = 22_050  # the page's sound: half the WAV file's rate keeps the page small
 PLACEHOLDER = "/*DUET_VIEW_DATA*/null"
+EDITOR_PLACEHOLDER = "/*DUET_EDITOR*/false"
 
 
 def view_data(
@@ -68,6 +69,7 @@ def view_data(
         "rig_name": rig_name,
         "source": source,
         "source_text": SOURCES[source],
+        "source_label": SOURCE_LABELS[source],
         "checks": checks or [],
         "mode": mode,
         "tempo_bpm": song.meta.tempo_bpm,
@@ -180,10 +182,13 @@ def _wav_data_uri(samples) -> str:
     return "data:audio/wav;base64," + base64.b64encode(wav_bytes(samples, VIEW_RATE)).decode()
 
 
-def page(views: list[dict]) -> str:
+def page(views: list[dict], editor: bool = False) -> str:
     """The view's page (the body; a standalone file adds its head), showing ``views``
     (each from ``view_data``: say, one per LED strip), the first at first. A sound an
-    earlier view already has is kept once: ``audio_of`` names that view."""
+    earlier view already has is kept once: ``audio_of`` names that view. ``editor``: the
+    page also edits the firmware (``firmware.json`` beside it, edits kept in its
+    database, run by Claude in the firmware lab; an artifact with ``db``, ``user`` and
+    ``comments``)."""
     sounds = [v["audio"] for v in views]
     views = [
         {**v, "audio": None, "audio_of": sounds.index(v["audio"])}
@@ -193,7 +198,8 @@ def page(views: list[dict]) -> str:
     ]
     template = (resources.files("duet.rig_sim") / "view.html").read_text(encoding="utf-8")
     # "</" would end the script element the data sits in
-    return template.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))
+    html = template.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))
+    return html.replace(EDITOR_PLACEHOLDER, json.dumps(editor))
 
 
 def standalone(views: list[dict]) -> str:

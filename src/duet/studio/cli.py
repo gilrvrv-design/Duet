@@ -525,7 +525,7 @@ def cmd_firmware_test(args) -> int:
         keyboard=_keyboard(args),
     )
     report = try_firmware(
-        files, trial, progress=lambda stage, _: print(f"{stage}...", file=sys.stderr)
+        files, [trial], progress=lambda stage, _: print(f"{stage}...", file=sys.stderr)
     )
     print(report.text())
     if args.view and report.views:

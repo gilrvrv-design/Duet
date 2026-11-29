@@ -22,7 +22,7 @@ import re
 import shutil
 import tempfile
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -30,7 +30,7 @@ from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_pro
 from duet.listener.listening import SimulatedPianist
 from duet.music.song import Song, load_song
 from duet.rig_sim.firmware import FirmwareFailed, contained, replay
-from duet.rig_sim.play import Source, play
+from duet.rig_sim.play import SOURCE_LABELS, Source, play
 from duet.rig_sim.view import compared_views
 
 CORE = Path("lib/duet_core/src")
@@ -140,12 +140,14 @@ class Trial:
 
 def try_firmware(
     files: Mapping[str, bytes],
-    trial: Trial = Trial(),
+    trials: Sequence[Trial] = (Trial(),),
     progress: Progress = lambda stage, fraction: None,
+    core_name: str = "your firmware core",
 ) -> LabReport:
     """The core with ``files`` (name -> contents; none: the core as it is) in place of
-    its own: built, tested, fuzzed, and playing the ``trial``'s song against the Hub's
-    simulated rig."""
+    its own: built once, tested, fuzzed, and playing each of the ``trials`` against the
+    Hub's simulated rig (say, with the Hub and without it); its views call the core
+    ``core_name``."""
     firmware = firmware_dir()
     check_files(files, firmware)
     report = LabReport()
@@ -172,7 +174,11 @@ def try_firmware(
             if not step.ok and name == "build":
                 return report  # nothing to run
         progress("performance", len(stages) / (len(stages) + 1))
-        _performance(report, build / "duet_core_cli", trial)
+        for trial in trials:
+            named = len(trials) > 1  # say which, when there are several
+            _performance(report, build / "duet_core_cli", trial, named, core_name)
+    for view in report.views:  # the page shows how the build and tests went, too
+        view["steps"] = [asdict(s) for s in report.steps]
     return report
 
 
@@ -205,8 +211,9 @@ def _step(name: str, command: list[str], timeout_s: float, cwd: Path) -> Step:
     return Step(name, ok, output[-TAIL_CHARS:], time.monotonic() - start)
 
 
-def _performance(report: LabReport, cli: Path, trial: Trial) -> None:
+def _performance(report: LabReport, cli: Path, trial: Trial, named: bool, core_name: str) -> None:
     start = time.monotonic()
+    step = f"performance, {SOURCE_LABELS[trial.source]}" if named else "performance"
     keys = SimulatedPianist(reaction_s=0.3) if trial.mode == "wait" else None
     played = play(
         trial.source,
@@ -220,23 +227,23 @@ def _performance(report: LabReport, cli: Path, trial: Trial) -> None:
     try:
         core = replay(played.rig, trial.carriage, cli, played.inputs, played.midi)
     except FirmwareFailed as exc:
-        report.steps.append(
-            Step("performance", False, str(exc)[-TAIL_CHARS:], time.monotonic() - start)
-        )
+        report.steps.append(Step(step, False, str(exc)[-TAIL_CHARS:], time.monotonic() - start))
         return
-    report.steps.append(Step("performance", True, "", time.monotonic() - start))
-    report.checks, report.views = compared_views(
+    report.steps.append(Step(step, True, "", time.monotonic() - start))
+    checks, views = compared_views(
         played.rig,
         core,
         played.perf,
         played.score,
         trial.keyboard,
         trial.mode,
-        "your firmware core",
+        core_name,
         trial.source,
     )
-    for view in report.views:  # the page shows how the build and tests went, too
-        view["steps"] = [asdict(s) for s in report.steps]
+    if named:
+        checks = [{**c, "what": f"{SOURCE_LABELS[trial.source]}: {c['what']}"} for c in checks]
+    report.checks += checks
+    report.views += views
 
 
 @dataclass(frozen=True)
