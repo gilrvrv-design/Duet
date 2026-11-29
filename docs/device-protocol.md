@@ -67,6 +67,7 @@ flowchart LR
 | Framing | one JSON object per text frame | one JSON object per line (`\n`) |
 | Size limit | 255 bytes per message (device buffer) | 255 bytes per line |
 | Clients | one Hub at a time; a new connection takes over | — |
+| The Hub's address for it | `ws://duet-rig-1.local:8765` | `serial:///dev/<port>` (`serial://COM3` on Windows), or `tcp://host:port` for a serial port over TCP (QEMU, ser2net) |
 
 The device mirrors everything it sends to serial too, so a serial monitor shows the
 whole conversation during bench work.

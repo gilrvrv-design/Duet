@@ -85,6 +85,12 @@ the rig goes quiet):
 duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 --wait --midi-in "<port name>"
 ```
 
+A rig plugged into this computer over USB is `--device serial:///dev/cu.usbserial-0001`
+(Mac; `serial:///dev/ttyUSB0` on Linux, `serial://COM3` on Windows). One ESP32 plays the
+bottles and lights the piano; if the piano is too far from the xylophone for the strip's
+data wire, its lights can have a board of their own, used only while the Hub plays:
+`--lights serial:///dev/<port>` (docs/rig-guide.md).
+
 Play one part alone: `--only robot` for the bottles solo, `--only pianist` to practise
 your part with the light guide (and grading, in wait or follow mode):
 
@@ -203,6 +209,15 @@ make serve
 Set `DUET_DB=duet.db` to keep data in SQLite (default: in memory). Then open http://127.0.0.1:8000/docs. Main endpoints: `/v1/songs`, `/v1/songs/import`, `/v1/compositions`,
 `/v1/transcriptions`, `/v1/transcriptions/{tid}/arrangements` and `/v1/performances`
 (grades a performance record).
+
+### Simulator page with the firmware editor
+
+`python tools/make_simulator_page.py OUT_DIR [--edits DIR]` builds the simulator page with
+an editor for the rig's C++ under it: the firmware core built with the edits in the
+firmware lab, and played with the Hub, from a stored plan and planned on the rig, each
+beside the Hub's model. Published as an artifact, its edits are kept in the page and run
+by Claude, who rebuilds and republishes it; served by the Studio server (planned), it will
+run them itself.
 
 ### Firmware lab: try your own firmware code
 

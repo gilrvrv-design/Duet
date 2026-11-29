@@ -318,7 +318,7 @@ classic board, so the divider, the 74AHCT125 and the MOSFET Driver are unchanged
 ```mermaid
 flowchart TD
     t["make -C firmware test<br/>(native core tests, no board)"] --> p["Install PlatformIO"]
-    p --> f["cd firmware &&<br/>pio run -e esp32-classic -t upload"]
+    p --> f["cd firmware &&<br/>pio run -e esp32-classic -t upload<br/>(esp32-bench: no e-stop button yet)"]
     f --> m["pio device monitor"]
     m --> setup["Prints<br/>duet: no Wi-Fi; join #quot;Duet-setup#quot;<br/>and open http://192.168.4.1"]
     setup --> phone["Phone: join the Duet-setup network;<br/>the setup page opens<br/>(or open http://192.168.4.1)"]
@@ -351,7 +351,8 @@ make -C firmware test
 cd firmware && pio run -e esp32-classic -t upload && pio device monitor
 ```
 
-On an ESP32-S3, use `-e esp32-s3`. To plan MIDI files on the rig with no server, build with the optional Orchestrator Lite: `-e esp32-classic-lite` (or `esp32-s3-lite`; docs/device-api.md).
+Until the emergency stop button is wired, flash `-e esp32-bench` instead: unwired, its input
+floats and would stop the rig at random. On an ESP32-S3, use `-e esp32-s3`. To plan MIDI files on the rig with no server, build with the optional Orchestrator Lite: `-e esp32-classic-lite` (or `esp32-s3-lite`; docs/device-api.md).
 
 ## Bench test over serial
 

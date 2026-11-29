@@ -121,6 +121,12 @@ with `DUET_ORCHESTRATOR_LITE` (the `esp32-classic-lite` and `esp32-s3-lite` envi
 and the native `firmware/build/duet_device`), and the rig then reports the feature
 `orchestrator-lite`.
 
+The firmware's builds (`firmware/platformio.ini`): `esp32-classic` and `esp32-s3`, the rig
+as designed; `esp32-bench`, the classic board with no emergency stop button wired yet (it
+then leaves the floating pin alone and does not report `estop_button`); `esp32-lights`,
+the same firmware under its own name (`duet-lights-1`) for a second board that only lights
+the piano; `wokwi` and `qemu`, the simulators.
+
 ## Where it runs
 
 ```mermaid
@@ -365,8 +371,9 @@ The conductor (`duet.conductor.perform`) takes the plan (`build_plan` in
 `duet.orchestrator.plan`) and streams its messages to the players ahead of time. Every
 part is played: each bot part's moves and strikes, each human part's light cues (the
 first human part's lights also count everyone in). `routes` say which devices play
-each part: `one_rig(song, devices)` for the usual single board, or a rig per part for
-an ensemble. Two bot parts on one device are refused: one carriage cannot be in two
+each part: `one_rig(song, devices)` for the usual single board, `lights_apart(song, rig,
+lights)` for the bots on the rig and the people's lights on a board of their own (a piano
+too far away; `duet play --lights`), or a rig per part for an ensemble. Two bot parts on one device are refused: one carriage cannot be in two
 places. `instruments` are the ones in use (say, a calibrated rig), before the
 built-in ones. When it ends, `Performance.record()` gives the performance record
 (`duet.record.Record`) that the teacher grades: `duet play --record FILE` saves it,
