@@ -14,7 +14,7 @@ BOTTLES = robot_profile()
 PIANO = keyboard_profile()
 
 
-def test_robot_plan_moves_just_in_time():
+def test_the_carriage_timeline_moves_just_in_time():
     score = make_song(robot=[(1, 1, 1, "C5"), (1, 3, 1, "E5"), (2, 1, 1, "E5")])
     plan = carriage_timeline(score, BOTTLES, part="robot")
     first, second, third = plan.commands
