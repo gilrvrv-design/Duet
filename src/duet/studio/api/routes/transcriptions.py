@@ -1,4 +1,4 @@
-"""Audio to MIDI (spec §5.10) and arrangements of what was heard."""
+"""Audio to MIDI (spec §5.14) and arrangements of what was heard."""
 
 from __future__ import annotations
 
