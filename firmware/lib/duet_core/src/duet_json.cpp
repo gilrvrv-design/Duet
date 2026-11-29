@@ -7,6 +7,14 @@
 namespace duet {
 namespace {
 
+// 0-15 for a hex digit, -1 for anything else (the end of the text included).
+int hex_digit(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
 struct Reader {
   const char* p;
 
@@ -49,14 +57,15 @@ struct Reader {
         case 'n': out += '\n'; break;
         case 'r': out += '\r'; break;
         case 't': out += '\t'; break;
-        case 'u': {
-          char hex[5] = {p[0], p[1], p[2], p[3], '\0'};
-          char* end = nullptr;
-          unsigned long code = std::strtoul(hex, &end, 16);
-          if (end != hex + 4) return false;
+        case 'u': {  // four hex digits, read one at a time: never past the end
+          unsigned code = 0;
+          for (int i = 0; i < 4; ++i, ++p) {
+            int digit = hex_digit(*p);
+            if (digit < 0) return false;
+            code = code * 16 + static_cast<unsigned>(digit);
+          }
           if (code >= 0xD800 && code <= 0xDFFF) return false;  // surrogates: not supported
-          utf8(static_cast<unsigned>(code), out);
-          p += 4;
+          utf8(code, out);
           break;
         }
         default: return false;

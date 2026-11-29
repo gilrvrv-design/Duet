@@ -8,7 +8,8 @@
 //   - nothing strikes after an emergency stop;
 //   - the command queue never overflows.
 //
-// `fuzz_core [iterations]` runs a fixed, seeded number of cases (make test runs it).
+// `fuzz_core [iterations]` runs a fixed, seeded number of cases (make test runs it);
+// `fuzz_core <file>...` replays inputs libFuzzer saved (crash-..., or a corpus file).
 // Built with clang's -fsanitize=fuzzer (make fuzz), the same targets run under libFuzzer
 // for as long as wanted.
 #include <cstdint>
@@ -299,7 +300,24 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   return 0;
 }
 #else
+Bytes read_file(const char* path) {
+  Bytes data;
+  if (FILE* f = std::fopen(path, "rb")) {
+    for (int c; (c = std::fgetc(f)) != EOF;) data.push_back(static_cast<uint8_t>(c));
+    std::fclose(f);
+  }
+  return data;
+}
+
 int main(int argc, char** argv) {
+  if (argc > 1 && std::strspn(argv[1], "0123456789") != std::strlen(argv[1])) {
+    for (int i = 1; i < argc; ++i) {
+      Bytes input = read_file(argv[i]);
+      fuzz_one(input.data(), input.size());
+      std::printf("fuzz: %s kept every rule\n", argv[i]);
+    }
+    return 0;
+  }
   int iterations = argc > 1 ? std::atoi(argv[1]) : 400;
   Random rnd{20261129};
   const Bytes seeds[] = {bytes(kMessages[2]), bytes(plan_file()), midi_file(),

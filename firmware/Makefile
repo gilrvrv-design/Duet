@@ -16,10 +16,12 @@ INC := -I$(CORE)
 test: build/test_core build/duet_core_cli build/duet_device build/duet_device_basic build/fuzz_core
 	./build/test_core
 	./build/fuzz_core $(FUZZ_CASES)
+	./build/fuzz_core $(wildcard test/native/fuzz-regressions/*)
 
 # The untrusted inputs, mutated, under the sanitizers (test/native/fuzz_core.cpp): a fixed,
 # seeded number of cases in make test, or libFuzzer for as long as wanted (make fuzz,
-# needs clang; FUZZ_SECONDS, default 60).
+# needs clang; FUZZ_SECONDS, default 60). Every input libFuzzer once crashed on is kept in
+# test/native/fuzz-regressions/ and replayed by make test.
 FUZZ_CASES ?= 2000
 FUZZ_SECONDS ?= 60
 build/fuzz_core: test/native/fuzz_core.cpp src/rig.h $(SRCS) $(wildcard $(CORE)/*.hpp) Makefile

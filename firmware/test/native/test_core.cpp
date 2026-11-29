@@ -684,6 +684,10 @@ static void test_json_objects_of_strings_and_lists() {
   CHECK(!read_object(R"({"a":"x"} trailing)", o));  // exactly one object
   CHECK(!read_object(R"({"a":"x)", o));
   CHECK(!read_object(R"({"a":"\ud83c"})", o));     // surrogate pairs: refused, not mangled
+  CHECK(read_object(R"({"a":"\u00e9"})", o) && o.strings["a"] == "\xc3\xa9");
+  CHECK(!read_object(R"({"a":"\u+123"})", o));     // four hex digits, no sign
+  CHECK(!read_object("{\"a\":\"\\u", o));        // the text ends inside \u: found by libFuzzer
+  CHECK(!read_object("{\"a\":\"\\u12", o));
   CHECK(!read_object("", o));
   CHECK(json_string("say \"hi\"\\\n") == R"("say \"hi\"\\\u000a")");
 }
