@@ -84,8 +84,7 @@ song model, instruments) has its own packages, `music` and `instruments`.
 
 Imports go one way, and `tests/test_architecture.py` checks it (its table `ALLOWED`).
 The top-level shared modules may be imported by all. `music` may be imported by every
-other component but the simulated rig; `instruments` by every other component but the
-repertoire. Each component may import only these:
+other component; `instruments` by every other component but the repertoire. Each component may import only these:
 
 | Component | May import |
 |---|---|
@@ -188,7 +187,7 @@ names changed outright: no aliases or shims for the old ones.
 
 `docs/architecture.md` is rewritten around the components (its module map follows the
 packages above); `docs/device-protocol.md`, `docs/device-api.md`, the rig guide and the
-README use the new names; the deck's components and deployment slides follow.
+README use the new names.
 
 ## Decisions taken here, and why
 

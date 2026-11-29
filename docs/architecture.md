@@ -197,12 +197,12 @@ flowchart TB
     end
 
     listener["listener<br/>listening · mic"]
-    orchestrator["orchestrator<br/>performers · ensemble · feasibility · difficulty<br/>repair · plans · plan · planfile · midi_bot"]
+    orchestrator["orchestrator<br/>performers · ensemble · feasibility · difficulty<br/>repair · timelines · plan · planfile · midi_bot"]
     songwriter["songwriter<br/>compose/ · audio/ · midi_io · variations<br/>copyright · evaluation · respond"]
     repertoire["repertoire<br/>storage · songs"]
     conductor["conductor<br/>perform · follow · session · live · link/"]
     teacher["teacher<br/>grading · pedagogy · learning"]
-    rig_sim["rig_sim<br/>rig · server · audio"]
+    rig_sim["rig_sim<br/>rig · server · audio · view · firmware · firmware_lab · play"]
     studio["studio<br/>api/ · cli · jobs"]
 
     instruments --> music
@@ -215,6 +215,8 @@ flowchart TB
     teacher --> songwriter
     rig_sim --> orchestrator
     rig_sim --> conductor
+    rig_sim --> listener
+    rig_sim --> songwriter
     studio --> conductor
     studio --> teacher
     studio --> rig_sim
@@ -236,7 +238,7 @@ Every package may import the shared modules at the top. Every component may impo
 | `repertoire` | `music`, `orchestrator` |
 | `conductor` | `music`, `instruments`, `listener`, `orchestrator`, `songwriter` |
 | `teacher` | `music`, `instruments`, `repertoire`, `songwriter` |
-| `rig_sim` | `music`, `instruments`, `orchestrator`, `conductor` |
+| `rig_sim` | `music`, `instruments`, `listener`, `orchestrator`, `conductor`, `songwriter` |
 | `studio` | anything |
 
 | Package | Modules | One-line purpose |
@@ -332,7 +334,7 @@ flowchart LR
     fr -->|"DUTY_CYCLE"| drop
     drop --> many{"More than 20%<br/>dropped?"}
     many -->|"yes, and tempo may change"| slow["Slow the tempo<br/>and start again"]
-    fr -->|"ok"| plan["plans.carriage_timeline<br/>plans.led_plan"]
+    fr -->|"ok"| plan["timelines.carriage_timeline<br/>timelines.led_plan"]
 ```
 
 The robot rules come from the **reachability matrix**: the minimum time between strikes

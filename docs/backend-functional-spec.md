@@ -439,8 +439,10 @@ If position confidence drops (missed steps detected through stall-guard or becau
 does not match the expected count), stop, re-home and resume at the next bar line.
 *Partly built:* the Conductor homes every carriage before each performance and waits
 for the `homed` telemetry; a stored plan always homes first. A watchdog fault un-homes
-the carriage. Not built yet: homing on power-up, missed-step detection, and resuming at
-the next bar line.
+the carriage. Missed steps are detected: homing finds the sensor further from the count than
+`lost_steps_tolerance` (`LOST_STEPS`, recounted), or the sensor sees the carriage where its
+count is far from home (`STALL`, which un-homes it). Not built yet: homing on power-up,
+stall-guard, and resuming at the next bar line.
 
 **FR-R6 Safety.** Soft travel limits; solenoid duty-cycle limit (no more than 20% over
 any 10 s window) with thermal estimation; an emergency stop from the UI or a physical

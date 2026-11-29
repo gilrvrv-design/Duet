@@ -31,7 +31,7 @@ flowchart LR
     subgraph servers["Server(s), optional"]
         svc["Songwriter · Repertoire · Teacher ·<br/>Orchestrator Full · Conductor"]
     end
-    browser -->|"http://duet.local"| app
+    browser -->|"http://duet-rig-1.local"| app
     browser -->|"HTTPS, CORS"| svc
     svc -->|"plans, live commands"| api
 ```

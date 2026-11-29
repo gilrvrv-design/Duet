@@ -45,7 +45,7 @@ needed. Part numbers in the other rows are suggestions; equivalents work.
 | 74AHCT125 quad buffer + 330 Ω | LED data, 3.3 V to 5 V | one channel used; the other three tied off |
 | 1000 µF capacitor | across 5 V at the strip | |
 | **Adafruit 12 V 1 A regulated adapter (#798)** — ordered | motor and solenoid | probably enough; see [power budget](#power-budget). Add an inline fuse |
-| 5 V supply, 4 A or more | LED strip, level shifter | size is an estimate; the firmware's brightness cap helps |
+| 5 V supply, 3 A or more (4 A for margin) | LED strip, level shifter | the count-in lights all 176 LEDs, about 1.5 A at the firmware's brightness. On the bench build a 12 V → 5 V converter of 3 A or more does this, and the 12 V adapter then needs about 3 A: the 1 A adapter is not enough |
 
 Also in the order, for prototyping: breadboard, jumper wires, a micro-B USB cable (for
 the ESP32 board, if it has micro-B), 220 Ω resistors, 3 mm LEDs, heat shrink, 4-wire
@@ -251,7 +251,7 @@ that way:
 - The strip runs along the cabinet edge just above the keys, LED 0 over the left edge of
   the lowest key (A0).
 - Each key lights the LEDs centred over it, about two per semitone. The mapping is
-  `plans.led_span()`; the picture above is drawn from it.
+  `timelines.led_span()`; the picture above is drawn from it.
 - If the lights sit a little left or right of the keys, set `first_led_mm` in
   `src/duet/instruments/profiles/piano-88.yaml` (millimetres from LED 0 to the left edge of A0).
 - Colours: dim white before a note (pre-cue, one beat ahead), bright white to play now,
@@ -367,22 +367,23 @@ sequenceDiagram
     You->>D: {"type":"home","seq":1}
     D-->>You: ack ok
     D-->>You: telemetry {homed: true, position: 0}
-    You->>D: {"type":"move_at","seq":2,"t_us":0,"target_steps":26800,"v_max_mm_s":200,"a_max_mm_s2":2000}
+    You->>D: {"type":"move_at","seq":2,"t_us":0,"target_steps":26800,"v_max_mm_s":200,"a_max_mm_s2":2000,"ch":0}
     D-->>You: ack ok  (the carriage goes to G5)
-    You->>D: {"type":"strike_at","seq":3,"t_us":0,"pulse_us":20000}
+    You->>D: {"type":"strike_at","seq":3,"t_us":0,"pulse_us":20000,"ch":0}
     D-->>You: ack ok  (G5 rings)
-    You->>D: {"type":"led_frame_at","seq":4,"t_us":0,"first":79,"count":2,"rgb":[255,255,255]}
+    You->>D: {"type":"led_frame_at","seq":4,"t_us":0,"first":79,"count":2,"rgb":[255,255,255],"ch":1}
     D-->>You: ack ok  (the light over C4)
 ```
 
-Copy-paste versions:
+Every timed command names its channel (`"ch"`: 0 the carriage, 1 the LED strip); without it the
+rig refuses the line (`error: cannot parse`). Copy-paste versions:
 
 ```json
 {"type":"home","seq":1}
-{"type":"move_at","seq":2,"t_us":0,"target_steps":26800,"v_max_mm_s":200,"a_max_mm_s2":2000}
-{"type":"strike_at","seq":3,"t_us":0,"pulse_us":20000}
-{"type":"led_frame_at","seq":4,"t_us":0,"first":79,"count":2,"rgb":[255,255,255]}
-{"type":"led_frame_at","seq":5,"t_us":0,"first":0,"count":176,"rgb":[0,0,0]}
+{"type":"move_at","seq":2,"t_us":0,"target_steps":26800,"v_max_mm_s":200,"a_max_mm_s2":2000,"ch":0}
+{"type":"strike_at","seq":3,"t_us":0,"pulse_us":20000,"ch":0}
+{"type":"led_frame_at","seq":4,"t_us":0,"first":79,"count":2,"rgb":[255,255,255],"ch":1}
+{"type":"led_frame_at","seq":5,"t_us":0,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
 ```
 
 Wait for each move to finish before sending the strike, or it is refused with
@@ -481,7 +482,7 @@ Warnings start at 15 cents.
 
 If a bottle sounds dull, the striker may be hitting off-centre. Jog the carriage over
 serial (`move_at` with `t_us: 0`) in small steps around that bottle, strike at each one,
-and note the position that rings best. Put that in `steps:` in the profile.
+and note the position that rings best. Put that in `positions:` in the profile.
 `calibration.best_strike_positions()` does this choice for you from a list of
 (steps, loudness) measurements.
 
@@ -497,7 +498,7 @@ flowchart TD
     q3 -->|"NOT_ARRIVED"| n3["The carriage is slower than the profile says:<br/>check belt tension and driver current,<br/>or lower v_max / a_max in the profile"]
     q3 -->|"WATCHDOG"| n4["Wi-Fi dropped for a second:<br/>move the router closer,<br/>or use USB serial"]
     q3 -->|"DUTY_CYCLE"| n5["Too many strikes in 10 s:<br/>the score is too dense;<br/>run duet repair"]
-    q3 -->|"SOFT_LIMIT"| n6["A bottle position is beyond travel:<br/>fix steps in the profile"]
+    q3 -->|"SOFT_LIMIT"| n6["A bottle position is beyond travel:<br/>fix positions in the profile"]
     q3 -->|"none"| q4{"Notes sound late or early?"}
     q4 -->|"all by the same amount"| n7["Recalibrate: the latency is off"]
     q4 -->|"getting worse over time"| n8["Clock drift: check that resync runs<br/>(it is on by default)"]

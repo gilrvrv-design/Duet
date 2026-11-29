@@ -13,7 +13,7 @@
 
   <rect x="40" y="110" width="220" height="80" rx="8" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
   <text x="150" y="136" text-anchor="middle" font-weight="bold" fill="#7c2d12">5 V supply</text>
-  <text x="150" y="156" text-anchor="middle" font-size="12" fill="#7c2d12">for the strip: 2 A or more</text>
+  <text x="150" y="156" text-anchor="middle" font-size="12" fill="#7c2d12">for the strip: 3 A or more</text>
   <text x="150" y="174" text-anchor="middle" font-size="12" fill="#7c2d12">(the count-in lights every LED)</text>
 
   <rect x="300" y="200" width="220" height="150" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>

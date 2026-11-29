@@ -103,7 +103,8 @@ KeyInputs = Mapping[str, Callable[[RobotProfile], AbstractContextManager[KeyInpu
 
 def machine_inputs() -> KeyInputs:
     """What this machine can hear the pianist with: each MIDI input port, and the
-    microphone where sounddevice is installed. Neither may be there; then there is none."""
+    microphone where sounddevice and its PortAudio library are installed. Neither may be
+    there; then there is none."""
     inputs: dict[str, Callable[[RobotProfile], AbstractContextManager[KeyInput]]] = {}
     try:
         import mido
@@ -115,7 +116,7 @@ def machine_inputs() -> KeyInputs:
         inputs[f"MIDI: {name}"] = lambda _robot, name=name: midi_keys(name)
     try:
         import sounddevice  # noqa: F401
-    except ImportError:
+    except (ImportError, OSError):  # not installed, or installed without PortAudio
         pass
     else:
         inputs["Microphone"] = _mic_keys

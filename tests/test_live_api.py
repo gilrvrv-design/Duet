@@ -138,3 +138,21 @@ def test_an_input_that_cannot_be_opened_fails_only_that_practice(device):
         again = practise(client, device, mode="play")  # the server is free for the next
         client.post(f"/v1/live/{again['id']}/stop")
         assert until_over(client, again["id"])["state"] in ("stopped", "done")
+
+
+def test_a_microphone_library_without_portaudio_is_no_microphone(monkeypatch):
+    """sounddevice raises OSError, not ImportError, when PortAudio is missing: the server
+    still starts, without a microphone."""
+    import builtins
+
+    from duet.conductor.live import machine_inputs
+
+    real_import = builtins.__import__
+
+    def no_portaudio(name, *args, **kwargs):
+        if name == "sounddevice":
+            raise OSError("PortAudio library not found")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_portaudio)
+    assert "Microphone" not in machine_inputs()

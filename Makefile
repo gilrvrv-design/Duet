@@ -1,7 +1,7 @@
 .PHONY: install check test lint format serve firmware qemu-test coverage
 
 install:  # exactly the versions in uv.lock; run `uv lock` after changing dependencies
-	uv sync -q --frozen --extra dev --extra llm --extra audio --extra api
+	uv sync -q --frozen --extra dev --extra llm --extra audio --extra api --extra mic
 
 lint:
 	ruff check src tests tools firmware/tools

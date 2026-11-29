@@ -72,7 +72,7 @@ Or in follow mode, where the robot keeps your tempo (here a simulated pianist pl
 duet play examples/rain-on-the-bottles.json --sim --follow --stretch 1.1
 ```
 
-With an acoustic piano, add `--mic` (needs `pip install sounddevice`); the listener ignores the bottles:
+With an acoustic piano, add `--mic` (`make install` installs it; on Linux it also needs PortAudio, `apt install libportaudio2`); the listener ignores the bottles:
 
 ```bash
 duet play examples/rain-on-the-bottles.json --sim --wait --mic
@@ -285,6 +285,9 @@ Separating full songs into instruments uses Demucs and Basic Pitch, which bring 
 uv pip install demucs basic-pitch
 ```
 
+`make install` keeps the environment exactly as `uv.lock` says, so it removes them again:
+install them after it.
+
 Without them, songs are transcribed with the melody route and a warning.
 
 ## Development tools
@@ -323,7 +326,9 @@ native build runs under AddressSanitizer and UndefinedBehaviorSanitizer
 | `tools/make_doc_images.py` | Draws the LED-strip and rig-layout figures from the instrument files |
 | `tools/make_architecture_diagram.py` | Draws the system architecture and test setup diagrams |
 
-A test fails while any figure in `docs/images/` differs from what its tool draws.
+A test fails while a generated figure (`led-strip`, `rig-layout`, `system-architecture`,
+`test-setup`) differs from what its tool draws. The others (`strike-timeline`,
+`wire-timeline` and the `wiring` diagrams) are drawn by hand.
 
 **Coverage.** `make coverage` reports which lines and branches the tests run: the Hub
 with pytest-cov (`build/coverage/python/index.html`), the firmware core with gcov through

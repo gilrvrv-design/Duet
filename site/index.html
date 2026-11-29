@@ -478,13 +478,13 @@ figure img { width: 100%; max-width: 100%; height: auto; display: block; border-
       </li>
       <li>
         <span class="n">02 · compose</span>
-        <h3>The LLM writes MIDI</h3>
-        <p>A language model turns the request into one MIDI file with two parts, one for the robot and one for the pianist.</p>
+        <h3>The LLM writes the duet</h3>
+        <p>A language model turns the request into one song with two parts, one for the robot and one for the pianist; the program checks it and makes the robot's part playable. A MIDI file can be brought instead.</p>
       </li>
       <li>
         <span class="n">03 · parse</span>
-        <h3>One parser, two players</h3>
-        <p>A single MIDI parser splits the file and hands each part to its own module: robot control or the LED guide.</p>
+        <h3>One planner, two players</h3>
+        <p>A single planner splits the song and hands each part to its own module: robot control or the LED guide.</p>
       </li>
       <li>
         <span class="n">04 · perform</span>
@@ -496,7 +496,7 @@ figure img { width: 100%; max-width: 100%; height: auto; display: block; border-
     <div class="two">
       <figure class="wide">
         <div class="sketch">
-          <svg viewBox="0 0 720 310" role="img" aria-label="Software diagram: the prompt goes to an LLM, which writes a two-part MIDI file. One MIDI parser reads it and sends the robot part to the robot control module and the piano part to the LED guide module.">
+          <svg viewBox="0 0 720 310" role="img" aria-label="Software diagram: the prompt goes to an LLM, which writes a two-part song. One planner reads it and sends the robot part to the robot control module and the piano part to the LED guide module.">
             <defs>
               <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill: var(--ink)"/></marker>
             </defs>
@@ -509,11 +509,11 @@ figure img { width: 100%; max-width: 100%; height: auto; display: block; border-
             <text class="sk-text" x="360" y="67" text-anchor="middle">composes both parts</text>
 
             <rect class="sk-line" x="560" y="24" width="140" height="58" rx="4"/>
-            <text class="sk-title" x="630" y="49" text-anchor="middle">MIDI file</text>
+            <text class="sk-title" x="630" y="49" text-anchor="middle">Duet song</text>
             <text class="sk-text" x="630" y="67" text-anchor="middle">robot + piano parts</text>
 
             <rect class="sk-line" x="290" y="130" width="140" height="58" rx="4"/>
-            <text class="sk-title" x="360" y="155" text-anchor="middle">MIDI parser</text>
+            <text class="sk-title" x="360" y="155" text-anchor="middle">Planner</text>
             <text class="sk-text" x="360" y="173" text-anchor="middle">one for both</text>
 
             <rect class="sk-line" x="150" y="238" width="140" height="58" rx="4"/>
@@ -556,7 +556,7 @@ figure img { width: 100%; max-width: 100%; height: auto; display: block; border-
         <li>
           <span class="n">01 · home</span>
           <h3>Find zero</h3>
-          <p>On power-up the carriage creeps toward the motor end until the inductive sensor sees it. That point becomes position zero.</p>
+          <p>Before each song the carriage creeps toward the motor end until the inductive sensor sees it. That point becomes position zero.</p>
         </li>
         <li>
           <span class="n">02 · travel</span>

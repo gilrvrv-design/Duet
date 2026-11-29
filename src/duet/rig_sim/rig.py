@@ -147,7 +147,7 @@ class LedFrame:
 @dataclass(frozen=True)
 class SimFault:
     t_us: int
-    code: str  # firmware fault codes, plus OFF_BOTTLE (Hub-side only)
+    code: str  # firmware fault codes, plus Hub-side ones: OFF_BOTTLE, WHILE_HOMING
     detail: str
 
     def __str__(self) -> str:

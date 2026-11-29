@@ -265,7 +265,8 @@ class MicKeys:
 
 
 class SoundDeviceSource:
-    """Live microphone through sounddevice (PortAudio): ``pip install sounddevice``.
+    """Live microphone through sounddevice and its PortAudio library (``make install``
+    installs sounddevice; Linux also needs ``apt install libportaudio2``).
 
     Blocks are stamped with the Hub clock when they arrive, minus their length, which
     is accurate to the audio driver's latency (a few ms; calibrate it like the strikes).

@@ -869,7 +869,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="store a plan in the rig's setlist, to play without the Hub",
         parents=[shared["source"]],
     )
-    p.add_argument("--device", required=True, help="ws://host:port or tcp://host:port")
+    p.add_argument(
+        "--device", required=True, help="ws://host:port, serial:///dev/<port> or tcp://host:port"
+    )
     p.add_argument("--slot", type=int, default=0, help=f"setlist slot 0-{SLOTS - 1} (default 0)")
     p.add_argument("--play", action="store_true", help="play it right away")
     p.set_defaults(func=cmd_upload)
