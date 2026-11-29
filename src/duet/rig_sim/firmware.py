@@ -11,6 +11,8 @@ sound can be made from either, and the two compared (``differences``).
 from __future__ import annotations
 
 import json
+import os
+import signal
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -50,17 +52,51 @@ class FirmwareRun:
         return np.interp(np.asarray(t_us, dtype=float), times, steps)
 
 
+class FirmwareFailed(Exception):
+    """The firmware's program stopped with an error (a sanitizer's report, say) or ran
+    out of time; the message is what it printed."""
+
+
+def contained(
+    command: list[str], *, timeout_s: float, cwd: Path | None = None, stdin: str = ""
+) -> tuple[int, str, str]:
+    """Run ``command`` in its own process group, killed with everything it started if it
+    takes longer than ``timeout_s``; at most ``CPU_LIMIT_S`` of CPU time and files of at
+    most ``FILE_LIMIT_BYTES`` each. Its exit status, standard output and error."""
+    limited = f'ulimit -t {CPU_LIMIT_S} && ulimit -f {FILE_LIMIT_BYTES // 512} && exec "$@"'
+    process = subprocess.Popen(
+        ["/bin/sh", "-c", limited, "sh", *command],
+        cwd=cwd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        out, err = process.communicate(stdin, timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        out, err = process.communicate()
+        raise FirmwareFailed(f"{Path(command[0]).name} took longer than {timeout_s:g} s") from None
+    return process.returncode, out, err
+
+
+CPU_LIMIT_S = 600
+FILE_LIMIT_BYTES = 256 * 2**20  # a multiple of 512: ulimit -f counts 512-byte blocks
+
+
+REPLAY_TIMEOUT_S = 120
+
+
 def replay(rig: SimulatedRig, start_steps: int, cli: str | Path) -> FirmwareRun:
     """The messages ``rig`` received, replayed on the firmware core, whose carriage
     stands at ``start_steps`` before it is homed."""
     stdin = "".join(f"{t} {msg.to_json()}\n" for t, msg in rig.wire)
-    out = subprocess.run(
-        [str(cli), "--replay", str(start_steps)],
-        input=stdin,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    command = [str(cli), "--replay", str(start_steps)]
+    status, out, err = contained(command, timeout_s=REPLAY_TIMEOUT_S, stdin=stdin)
+    if status != 0:
+        raise FirmwareFailed(f"the replay stopped (exit status {status}):\n{err or out}")
     return _read(rig, start_steps, [json.loads(line) for line in out.splitlines()])
 
 

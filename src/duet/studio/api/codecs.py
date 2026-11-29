@@ -21,6 +21,7 @@ def default_codecs() -> dict[str, Codec]:
         "skills": (lambda m: m.model_dump(mode="json"), SkillModel.model_validate),
         "job": (_same, _same),
         "lesson": (_same, _same),
+        "firmware_test": (_same, _same),
     }
 
 

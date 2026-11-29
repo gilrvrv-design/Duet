@@ -204,6 +204,33 @@ Set `DUET_DB=duet.db` to keep data in SQLite (default: in memory). Then open htt
 `/v1/transcriptions`, `/v1/transcriptions/{tid}/arrangements` and `/v1/performances`
 (grades a performance record).
 
+### Firmware lab: try your own firmware code
+
+Change any of the firmware core's files (`firmware/lib/duet_core/src`) and test them
+without a board. The lab builds them in a scratch copy of the firmware, as `make -C
+firmware test` does (warnings are errors, AddressSanitizer and UndefinedBehaviorSanitizer).
+Then it runs the core's unit tests and its fuzzer, and plays a song on your core. Every
+message the Hub sends is replayed on it at the moment it arrived, compared with the Hub's
+model of the rig, and shown in the animated view.
+
+From the command line:
+
+```bash
+duet firmware-test examples/rain-on-the-bottles.json my/duet_instruments.cpp --wait --view lab.html
+```
+
+From the browser, upload the files at http://127.0.0.1:8000/v1/firmware-lab. The lab
+builds and runs the uploaded code with the server's rights, so it is off unless the
+server is started with it, on a machine and for people you trust:
+
+```bash
+DUET_FIRMWARE_LAB=1 make serve
+```
+
+The API behind the page: `POST /v1/firmware-tests` (the files, `song_id`, `mode`,
+`carriage`; a job), `GET /v1/firmware-tests/{id}` and `/view`, and
+`GET /v1/firmware-lab/files/{name}` for the core's current version of a file.
+
 For the rig's page to use the server, the server must be reachable from the network.
 Add its address (say `http://192.168.1.20:8000`) to the rig's settings:
 

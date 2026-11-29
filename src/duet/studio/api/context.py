@@ -30,6 +30,7 @@ class AppContext:
     guard: CopyrightGuard
     composer_factory: Callable[[], Composer]
     live: Practices
+    firmware_lab: bool = False  # firmware code may be uploaded, built and run here
 
     def run_or_submit(self, kind: str, work: Work, background: bool):
         """Run ``work`` now (a Problem it raises is the answer), or as a job."""

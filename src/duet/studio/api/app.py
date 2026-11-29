@@ -23,7 +23,16 @@ from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.codecs import store_from_env
 from duet.studio.api.context import AppContext
 from duet.studio.api.errors import Problem, problem_response
-from duet.studio.api.routes import compositions, jobs, learning, live, songs, system, transcriptions
+from duet.studio.api.routes import (
+    compositions,
+    firmware,
+    jobs,
+    learning,
+    live,
+    songs,
+    system,
+    transcriptions,
+)
 from duet.studio.jobs import JobRunner
 
 
@@ -50,12 +59,14 @@ def create_app(
     guard: CopyrightGuard | None = None,
     examples_dir: Path | str | None = None,
     live_inputs: KeyInputs | None = None,
+    firmware_lab: bool | None = None,
 ) -> FastAPI:
     """Build the app. Everything it depends on can be passed in; the defaults read
     ``DUET_DB``, ``DUET_EXAMPLES``, ``DUET_PROTECTED_MELODIES`` and
     ``DUET_DEVICE_ORIGINS`` (a regular expression for the origins of rigs' pages).
     ``live_inputs``: how practices hear the pianist (default: this machine's MIDI inputs
-    and microphone)."""
+    and microphone). ``firmware_lab``: firmware code may be uploaded, built and run here
+    (default: ``DUET_FIRMWARE_LAB=1``): only on a machine, and for people, you trust."""
     store = store or store_from_env(os.environ.get("DUET_DB"))
     if examples_dir is None and os.environ.get("DUET_EXAMPLES"):
         examples_dir = os.environ["DUET_EXAMPLES"]
@@ -66,6 +77,9 @@ def create_app(
         guard=guard or CopyrightGuard.load(),
         composer_factory=composer_factory or _claude,
         live=Practices(machine_inputs() if live_inputs is None else live_inputs),
+        firmware_lab=os.environ.get("DUET_FIRMWARE_LAB") == "1"
+        if firmware_lab is None
+        else firmware_lab,
     )
 
     @asynccontextmanager
@@ -101,6 +115,6 @@ def create_app(
     async def _not_found(_: Request, exc: NotFound):
         return problem_response(Problem("NOT_FOUND", str(exc.args[0])))
 
-    for module in (system, songs, compositions, transcriptions, learning, jobs, live):
+    for module in (system, songs, compositions, transcriptions, learning, jobs, live, firmware):
         app.include_router(module.router)
     return app

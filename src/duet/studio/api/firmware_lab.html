@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duet Firmware Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --bg: #f3f0e8; --panel: #fffdf8; --fg: #1c1e22; --muted: #686c74; --line: #dcd6c8;
+    --accent: #d4532a; --ok: #2e9b58; --bad: #c62f2f; --code: #f6f3ec;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111317; --panel: #191c21; --fg: #e9e6df; --muted: #979ba3; --line: #2c3037;
+      --accent: #f0714a; --ok: #47b86f; --bad: #ef5a5a; --code: #14161a; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-right)) 56px max(16px, env(safe-area-inset-left)); }
+  .eyebrow { font: 500 12px/1 "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 800 clamp(28px, 5vw, 40px)/1.05 Archivo, sans-serif; margin: 8px 0 8px; letter-spacing: -.01em; }
+  h2 { font: 700 16px/1.2 Archivo, sans-serif; margin: 0 0 4px; }
+  p { margin: 0 0 10px; max-width: 64ch; }
+  .muted { color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; margin-top: 16px; }
+  .notice { border-color: var(--bad); }
+  .notice code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  .files { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 10px 0 14px; }
+  .files a { font: 400 12px/1 "IBM Plex Mono", monospace; color: var(--fg); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; }
+  .files a:hover { border-color: var(--accent); color: var(--accent); }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
+  input, select, button { font: inherit; color: var(--fg); }
+  input[type=file] { max-width: 100%; }
+  select, input[type=number] { background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; min-width: 0; max-width: 100%; }
+  .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  @media (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } }
+  .row > div > * { width: 100%; }
+  #chosen { list-style: none; padding: 0; margin: 8px 0 0; font: 400 13px/1.6 "IBM Plex Mono", monospace; }
+  #chosen .bad { color: var(--bad); }
+  button#run { margin-top: 18px; background: var(--fg); color: var(--bg); border: 0; border-radius: 10px; padding: 12px 20px; font-weight: 600; cursor: pointer; }
+  button#run:disabled { opacity: .45; cursor: default; }
+  .error { color: var(--bad); margin-top: 10px; }
+  ol.stages { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+  ol.stages li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+  ol.stages i { font-style: normal; font-weight: 700; color: var(--muted); }
+  ol.stages li.ok i { color: var(--ok); } ol.stages li.failed i { color: var(--bad); }
+  ol.stages li.running i { color: var(--accent); }
+  ol.stages small { font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); }
+  details { grid-column: 2 / -1; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: auto; font: 400 12px/1.5 "IBM Plex Mono", monospace; max-height: 340px; margin: 6px 0 0; }
+  .verdict { font: 700 20px/1.2 Archivo, sans-serif; margin: 0 0 8px; }
+  .verdict.ok { color: var(--ok); } .verdict.failed { color: var(--bad); }
+  #checks { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 16px; }
+  #checks li { font-size: 14px; min-width: 0; }
+  #checks li span { display: block; font: 400 12px/1.4 "IBM Plex Mono", monospace; color: var(--muted); }
+  #checks li b::before { content: "✓ "; color: var(--ok); }
+  #checks li.bad b::before { content: "✗ "; color: var(--bad); }
+  a.view { display: inline-block; margin-top: 16px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; border-radius: 10px; padding: 11px 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Duet · firmware lab</div>
+  <h1>Test your firmware code</h1>
+  <p class="muted">Upload your versions of the rig's firmware core files. This server builds them as the firmware is always built (warnings are errors, with the address and undefined-behaviour sanitizers), runs the core's unit tests and its fuzzer, then plays a song on your core and compares every strike, light and move with the Hub's model of the rig.</p>
+
+  <section class="card notice" id="off" hidden>
+    <h2>The lab is off on this server</h2>
+    <p id="off-reason"></p>
+    <p class="muted">Uploaded code is built and run with the server's rights. Start the server with <code>DUET_FIRMWARE_LAB=1</code> only on a machine you trust, for people you trust.</p>
+  </section>
+
+  <form id="form">
+    <section class="card">
+      <h2>1 · Your code</h2>
+      <p class="muted">Files from <code>firmware/lib/duet_core/src</code>, by the same names. Start from the current versions:</p>
+      <div class="files" id="files"></div>
+      <label for="upload">Your files (.cpp, .hpp)</label>
+      <input id="upload" name="files" type="file" accept=".cpp,.hpp" multiple required>
+      <ul id="chosen"></ul>
+    </section>
+
+    <section class="card">
+      <h2>2 · The performance</h2>
+      <div class="row">
+        <div><label for="song">Song</label><select id="song" name="song_id" required></select></div>
+        <div><label for="mode">Mode</label>
+          <select id="mode" name="mode"><option value="play">The bot plays on its own</option><option value="wait">Wait for the pianist</option></select></div>
+        <div><label for="carriage">Carriage starts at (steps)</label><input id="carriage" name="carriage" type="number" min="0" max="48000" value="12000"></div>
+      </div>
+      <button id="run" type="submit">Build and test</button>
+      <div class="error" id="error" role="alert"></div>
+    </section>
+  </form>
+
+  <section class="card" id="progress" hidden aria-live="polite">
+    <p class="verdict" id="verdict"></p>
+    <ol class="stages" id="stages"></ol>
+    <ul id="checks"></ul>
+    <a class="view" id="view" target="_blank" rel="noopener" hidden>Watch your core play →</a>
+  </section>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const STAGES = ["build", "unit tests", "fuzzer", "performance"];
+let known = [];
+
+async function json(url, options) {
+  const r = await fetch(url, options);
+  const body = await r.json();
+  if (!r.ok) throw new Error(body.detail || r.statusText);
+  return body;
+}
+
+async function load() {
+  const lab = await json("/v1/firmware-lab/files");
+  known = lab.files;
+  $("off").hidden = lab.enabled;
+  $("off-reason").textContent = lab.reason || "";
+  $("run").disabled = !lab.enabled;
+  $("files").replaceChildren(...lab.files.map((name) => {
+    const a = document.createElement("a");
+    a.href = `/v1/firmware-lab/files/${name}`; a.download = name; a.textContent = name;
+    return a;
+  }));
+  const songs = await json("/v1/songs?limit=100");
+  $("song").replaceChildren(...songs.map((s) => new Option(s.title, s.id)));
+}
+
+$("upload").addEventListener("change", () => {
+  $("chosen").replaceChildren(...[...$("upload").files].map((f) => {
+    const li = document.createElement("li");
+    const fits = known.includes(f.name) || /^[a-z][a-z0-9_]*\.hpp$/.test(f.name);
+    li.className = fits ? "" : "bad";
+    li.textContent = `${f.name} · ${(f.size / 1024).toFixed(1)} KB` + (fits ? (known.includes(f.name) ? " · replaces the core's" : " · a new header") : " · not one of the core's files");
+    return li;
+  }));
+});
+
+function showStages(stage, report) {
+  const steps = report ? Object.fromEntries(report.steps.map((s) => [s.name, s])) : {};
+  const at = STAGES.indexOf(stage);
+  $("stages").replaceChildren(...STAGES.map((name, i) => {
+    const li = document.createElement("li"), s = steps[name];
+    const state = s ? (s.ok ? "ok" : "failed") : report ? "skipped" : i < at ? "ok" : i === at ? "running" : "waiting";
+    li.className = state;
+    li.innerHTML = "<i></i><span></span><small></small>";
+    li.children[0].textContent = { ok: "✓", failed: "✗", running: "●", waiting: "○", skipped: "–" }[state];
+    li.children[1].textContent = name;
+    li.children[2].textContent = s ? `${s.seconds.toFixed(1)} s` : state === "skipped" ? "not run" : "";
+    if (s && !s.ok && s.output) {
+      const d = document.createElement("details"); d.open = true;
+      d.innerHTML = "<summary>What it printed</summary><pre></pre>";
+      d.lastChild.textContent = s.output;
+      li.append(d);
+    }
+    return li;
+  }));
+}
+
+function showReport(report) {
+  $("verdict").textContent = report.ok ? "Your core passed, and played the song as the model does" : "Your core needs another look";
+  $("verdict").className = "verdict " + (report.ok ? "ok" : "failed");
+  showStages(null, report);
+  $("checks").replaceChildren(...report.checks.map((c) => {
+    const li = document.createElement("li"); li.className = c.ok ? "" : "bad";
+    li.innerHTML = "<b></b><span></span>";
+    li.children[0].textContent = c.what; li.children[1].textContent = c.detail;
+    return li;
+  }));
+  $("view").hidden = !report.links.view;
+  if (report.links.view) $("view").href = report.links.view;
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("error").textContent = "";
+  $("run").disabled = true;
+  $("progress").hidden = false; $("checks").replaceChildren(); $("view").hidden = true;
+  $("verdict").textContent = "Building…"; $("verdict").className = "verdict";
+  showStages("build");
+  try {
+    let job = await json("/v1/firmware-tests", { method: "POST", body: new FormData($("form")) });
+    while (job.state !== "succeeded" && job.state !== "failed") {
+      await new Promise((r) => setTimeout(r, 700));
+      job = await json(`/v1/jobs/${job.id}`);
+      if (STAGES.includes(job.stage)) { showStages(job.stage); $("verdict").textContent = `${job.stage[0].toUpperCase() + job.stage.slice(1)}…`; }
+    }
+    if (job.state === "failed") throw new Error(job.error.detail);
+    showReport(job.result);
+  } catch (err) {
+    $("progress").hidden = true;
+    $("error").textContent = err.message;
+  } finally {
+    $("run").disabled = false;
+  }
+});
+
+load().catch((err) => { $("error").textContent = err.message; });
+</script>
+</body>
+</html>

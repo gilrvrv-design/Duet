@@ -21,6 +21,8 @@ STATUS = {
     "RECORD_INVALID": 422,  # not a performance record
     "LIVE_INVALID": 422,  # a practice asked for a mode or input this server cannot give
     "PRACTICE_BUSY": 409,  # a practice is already playing
+    "FIRMWARE_LAB_OFF": 403,  # this server does not build and run uploaded firmware code
+    "FIRMWARE_FILES_INVALID": 422,  # not the core's files, or too many or too large
     "COMPOSITION_FAILED": 502,
     "LLM_ERROR": 502,
     "SEPARATION_FAILED": 500,  # the full-mix route's source separation (Demucs) failed

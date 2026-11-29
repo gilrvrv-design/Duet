@@ -11,7 +11,7 @@ import mido
 
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.conductor.live import StoppableClock, Stopped, play_live
-from duet.conductor.perform import RealClock, VirtualClock, one_rig, perform
+from duet.conductor.perform import RealClock, VirtualClock, perform
 from duet.instruments.calibration import SWEEP_INTERVAL_S
 from duet.instruments.instrument import Instrument
 from duet.instruments.profile import (
@@ -35,9 +35,12 @@ from duet.orchestrator.performers import (
     song_problems,
 )
 from duet.orchestrator.planfile import SLOTS, PlanError, check_slot, plan_file
-from duet.orchestrator.timelines import HOME_STEPS, led_count
+from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import RIG_CHANNELS
 from duet.record import PlayedNote, Record, RecordError
+from duet.rig_sim.firmware import FirmwareFailed
+from duet.rig_sim.firmware_lab import LabError
+from duet.rig_sim.play import piano_part, simulate
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
 from duet.songwriter.audio.io import AudioError
@@ -157,7 +160,10 @@ def _play_sim(score, robot, keys, mode: str, realtime: bool, args) -> int:
     save the record, the sound and the animated view if ``args`` asks. The view can
     compare strips: the same performance under each ``--leds-per-m``."""
     instruments = _in_use(args)
-    rig, perf = _simulate(score, robot, _keyboard(args), keys, mode, realtime, args.carriage)
+    clock = RealClock() if realtime else VirtualClock()
+    rig, perf = simulate(
+        score, robot, _keyboard(args), keys=keys, mode=mode, clock=clock, carriage=args.carriage
+    )
     record = _recorded(perf, score, mode, args.record)
     if keys is not None:
         print(summary(record))
@@ -165,7 +171,7 @@ def _play_sim(score, robot, keys, mode: str, realtime: bool, args) -> int:
     print(f"LED frames: {len(rig.led_frames)}, faults: {len(rig.faults)}")
     for fault in rig.faults:
         print(f"  {fault}")
-    piano, who = _piano_part(perf)
+    piano, who = piano_part(perf)
     if args.audio:
         from duet.rig_sim.audio import RATE, render, write_wav
 
@@ -179,7 +185,9 @@ def _play_sim(score, robot, keys, mode: str, realtime: bool, args) -> int:
         runs = [(rig, perf, _keyboard(args))]
         for keyboard in _keyboards(args)[1:]:
             again = _simulated_pianist(args)  # a simulated pianist, so it can play again
-            rig_b, perf_b = _simulate(score, robot, keyboard, again, mode, False, args.carriage)
+            rig_b, perf_b = simulate(
+                score, robot, keyboard, keys=again, mode=mode, carriage=args.carriage
+            )
             runs.append((rig_b, perf_b, keyboard))
         views = []
         for run in runs:
@@ -198,42 +206,19 @@ def _views(score, mode: str, run, args) -> tuple[list[dict], bool]:
     from duet.rig_sim.view import view_data
 
     rig, perf, keyboard = run
-    piano = _piano_part(perf)[0]
+    piano = piano_part(perf)[0]
     if not args.firmware:
         return [view_data(rig, perf, score, keyboard, mode, piano)], True
-    from duet.rig_sim.firmware import differences, replay
+    from duet.rig_sim.firmware import replay
+    from duet.rig_sim.view import compared_views
 
     core = replay(rig, args.carriage, args.firmware)
-    checks = differences(rig, core)
+    name = "the ESP32 firmware core"
+    checks, views = compared_views(rig, core, perf, score, keyboard, mode, name)
     print(f"the firmware core and the Hub's model, at {keyboard.led.leds_per_m:g} LEDs/m:")
     for c in checks:
         print(f"  {'ok' if c['ok'] else 'DIFFERENT'}  {c['what']}: {c['detail']}")
-    core_name = "the ESP32 firmware core"
-    firmware = view_data(core, perf, score, keyboard, mode, piano, core_name, checks)
-    model = view_data(rig, perf, score, keyboard, mode, piano, checks=checks)
-    return [firmware, model], all(c["ok"] for c in checks)
-
-
-def _simulate(score, robot, keyboard, keys, mode: str, realtime: bool, carriage: int):
-    """The performance on a simulated rig, fitted with the keyboard's LED strip, whose
-    carriage starts at ``carriage``: the rig (after it has run everything) and the
-    performance."""
-    instruments = in_use(robot, keyboard)
-    clock = RealClock() if realtime else VirtualClock()
-    rig = SimulatedRig(robot, clock=clock, position=carriage, leds=led_count(keyboard))
-    routes = one_rig(score, [rig])
-    perf = perform(score, routes, clock, instruments=instruments, keys=keys, mode=mode)
-    rig.run()
-    return rig, perf
-
-
-def _piano_part(perf) -> tuple[list[PlayedNote], str]:
-    """What sounds on the piano besides the bots: the pianist's notes as heard, or, when
-    nobody was listened to, the pianist's part as planned (and who that is)."""
-    if perf.played:
-        return perf.played, "the pianist as heard"
-    planned = [PlayedNote(n.t_us, n.pitch) for n in perf.planned if n.performer == "human"]
-    return planned, "the pianist's part as planned"
+    return views, all(c["ok"] for c in checks)
 
 
 def _report_bots(score, instruments, perf, rig: SimulatedRig) -> bool:
@@ -502,6 +487,32 @@ def _recorded(perf, score, mode: str, record_to: str | None) -> Record:
         record.save(record_to)
         print(f"saved the performance record to {record_to}")
     return record
+
+
+def cmd_firmware_test(args) -> int:
+    """Your versions of some of the firmware core's files, built and tested in a copy of
+    the firmware (duet.rig_sim.firmware_lab); 0 if every step passed and the core played
+    the song as the Hub's model did."""
+    from duet.rig_sim.firmware_lab import try_firmware
+    from duet.rig_sim.view import write_view
+
+    files = {Path(f).name: Path(f).read_bytes() for f in args.files}
+    keys = SimulatedPianist(reaction_s=0.3) if args.wait else None
+    report = try_firmware(
+        files,
+        read_song(args.song),
+        _robot(args),
+        _keyboard(args),
+        keys=keys,
+        mode="wait" if args.wait else "play",
+        carriage=args.carriage,
+        progress=lambda stage, _: print(f"{stage}...", file=sys.stderr),
+    )
+    print(report.text())
+    if args.view and report.views:
+        write_view(args.view, report.views)
+        print(f"wrote {args.view}")
+    return 0 if report.ok else 1
 
 
 def cmd_device_sim(args) -> int:
@@ -833,6 +844,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--out", required=True, help="the plan file to write (say rain.plan)")
     p.set_defaults(func=cmd_plan)
 
+    p = sub.add_parser(
+        "firmware-test",
+        help="try changed firmware core files: build, unit tests, fuzzer, a performance",
+    )
+    p.add_argument("song", help="the song to perform (.json or .mid)")
+    p.add_argument("files", nargs="+", help="your versions of files in firmware/lib/duet_core/src")
+    p.add_argument("--wait", action="store_true", help="wait mode, with a simulated pianist")
+    p.add_argument("--carriage", type=int, default=12_000, help="where the carriage starts")
+    p.add_argument("--view", help="save the animated view of your core and the Hub's model")
+    p.set_defaults(func=cmd_firmware_test)
+
     p = sub.add_parser("device-sim", help="run a simulated rig device on a WebSocket")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
@@ -852,7 +874,9 @@ FAILURES: tuple[tuple[type[Exception], int], ...] = (
     (PitchError, 2),
     (RouteUnavailable, 2),
     (DeviceMismatch, 2),
+    (LabError, 2),
     (DeviceFault, 1),
+    (FirmwareFailed, 1),
     (CompositionError, 1),
     (ComposerError, 1),
     (SeparationFailed, 1),

@@ -23,7 +23,9 @@ from duet.music.song import Song
 from duet.orchestrator.timelines import led_count, led_span
 from duet.record import PlayedNote
 from duet.rig_sim.audio import render, wav_bytes
-from duet.rig_sim.rig import RigRecords
+from duet.rig_sim.firmware import FirmwareRun, differences
+from duet.rig_sim.play import piano_part
+from duet.rig_sim.rig import RigRecords, SimulatedRig
 
 FRAME_US = 10_000  # how often the carriage's position is given: 100 a second
 VIEW_RATE = 22_050  # the page's sound: half the WAV file's rate keeps the page small
@@ -117,6 +119,26 @@ def view_data(
     }
 
 
+def compared_views(
+    rig: SimulatedRig,
+    core: FirmwareRun,
+    perf: Performance,
+    song: Song,
+    keyboard: KeyboardProfile,
+    mode: str,
+    core_name: str,
+) -> tuple[list[dict], list[dict]]:
+    """A performance on the simulated rig and replayed on a firmware core: where the two
+    differ (``firmware.differences``), and the views of both, the core's first."""
+    checks = differences(rig, core)
+    piano = piano_part(perf)[0]
+    views = [
+        view_data(core, perf, song, keyboard, mode, piano, core_name, checks),
+        view_data(rig, perf, song, keyboard, mode, piano, checks=checks),
+    ]
+    return checks, views
+
+
 def _keys_lit_alike(keyboard: KeyboardProfile) -> int:
     """How many keys light the same LEDs as a neighbouring key, so that a pianist
     cannot tell which of the two is meant: none, unless the strip is sparse."""
@@ -169,8 +191,12 @@ def page(views: list[dict]) -> str:
     return template.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))
 
 
-def write_view(path: str | Path, views: list[dict]) -> None:
+def standalone(views: list[dict]) -> str:
     """The view as a page that opens on its own in a browser."""
     head = '<!doctype html>\n<meta charset="utf-8">\n'
     head += '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-    Path(path).write_text(head + page(views), encoding="utf-8")
+    return head + page(views)
+
+
+def write_view(path: str | Path, views: list[dict]) -> None:
+    Path(path).write_text(standalone(views), encoding="utf-8")
