@@ -4,11 +4,18 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from duet.rig_sim.firmware_lab import LabError, check_files, core_files, firmware_dir
+from duet.rig_sim.firmware_lab import (
+    EXAMPLES,
+    LabError,
+    check_files,
+    core_files,
+    example_files,
+    firmware_dir,
+)
 from duet.studio.api import create_app
 from duet.studio.api.codecs import new_store
 from duet.studio.cli import main
-from helpers import EXAMPLE, ROOT, eventually
+from helpers import ROOT, eventually
 
 CORE = ROOT / "firmware/lib/duet_core/src"
 
@@ -17,8 +24,8 @@ def test_only_the_core_s_files_can_be_replaced():
     firmware = firmware_dir()
     assert "duet_instruments.cpp" in core_files(firmware)
     check_files({"duet_instruments.cpp": b"//", "my_helpers.hpp": b"//"}, firmware)
+    check_files({}, firmware)  # the core as it is
     for files, why in [
-        ({}, "no files"),
         ({"../Makefile": b""}, "a core file name"),
         ({"main.cpp": b""}, "not one of the core's .cpp files"),
         ({"duet_json.cpp": b"\xff\xfe"}, "not UTF-8"),
@@ -28,17 +35,19 @@ def test_only_the_core_s_files_can_be_replaced():
             check_files(files, firmware)
 
 
+@pytest.mark.parametrize("name", list(EXAMPLES))
+def test_every_example_is_one_edit_to_the_current_core(name):
+    example = EXAMPLES[name]
+    files = example_files(name)
+    assert list(files) == ([example.file] if example.file else [])
+    for file, text in files.items():
+        current = (CORE / file).read_text()
+        assert text.decode() == current.replace(example.old, example.new) != current
+
+
 def test_a_change_the_unit_tests_and_the_comparison_both_catch(tmp_path, capsys):
-    faster = (
-        (CORE / "duet_config.hpp")
-        .read_text()
-        .replace("homing_speed_steps_s = 4000;", "homing_speed_steps_s = 6000;")
-    )
-    assert "6000" in faster
-    (tmp_path / "duet_config.hpp").write_text(faster)
     view = tmp_path / "view.html"
-    args = [str(EXAMPLE), str(tmp_path / "duet_config.hpp"), "--view", str(view)]
-    assert main(["firmware-test", *args]) == 1
+    assert main(["firmware-test", "--example", "faster-homing", "--view", str(view)]) == 1
     out = capsys.readouterr().out
     assert "ok  build" in out and "FAILED  unit tests" in out and "ok  fuzzer" in out
     assert "DIFFERENT  homing" in out and "ok  bottles struck" in out
@@ -52,7 +61,7 @@ def test_a_build_that_fails_says_why(tmp_path, capsys):
         .replace("hal_.solenoid(true);", "hal_.solenoid(true)")
     )
     (tmp_path / "duet_instruments.cpp").write_text(broken)
-    assert main(["firmware-test", str(EXAMPLE), str(tmp_path / "duet_instruments.cpp")]) == 1
+    assert main(["firmware-test", str(tmp_path / "duet_instruments.cpp")]) == 1
     out = capsys.readouterr().out
     assert "FAILED  build" in out and "duet_instruments.cpp:" in out and "expected" in out
     assert "unit tests" not in out  # nothing to run
@@ -88,6 +97,33 @@ def test_files_that_are_not_the_core_s_are_refused_at_once():
     assert answer.status_code == 422 and answer.json()["code"] == "FIRMWARE_FILES_INVALID"
 
 
+def test_with_no_choices_the_core_as_it_is_plays_the_default_song_with_no_server():
+    client = lab(enabled=True)
+    files = client.get("/v1/firmware-lab/files").json()
+    assert files["defaults"] == {"source": "hub", "mode": "play", "carriage": 12_000}
+    assert set(files["sources"]) == {"hub", "stored", "rig"} and "as-is" in files["examples"]
+    job = client.post("/v1/firmware-tests", data={"source": "rig"})
+    assert job.status_code == 202, job.json()
+    result = finished(client, job.json()["id"])["result"]
+    assert result["ok"], result
+    view = client.get(result["links"]["view"]).text
+    assert '"source": "rig"' in view and "Rain on the Bottles" in view
+
+
+def test_waiting_for_the_pianist_needs_the_hub():
+    client = lab(enabled=True)
+    answer = client.post("/v1/firmware-tests", data={"source": "stored", "mode": "wait"})
+    assert answer.status_code == 422 and "nobody waits" in answer.json()["detail"]
+
+
+def finished(client, job_id: str) -> dict:
+    def done():
+        state = client.get(f"/v1/jobs/{job_id}").json()
+        return state if state["state"] in ("succeeded", "failed") else None
+
+    return eventually(done, timeout_s=600, every_s=0.5)
+
+
 def test_uploaded_code_is_built_tested_and_played():
     client = lab(enabled=True)
     upload = [("files", ("duet_json.cpp", (CORE / "duet_json.cpp").read_bytes(), "text/x-c"))]
@@ -95,11 +131,7 @@ def test_uploaded_code_is_built_tested_and_played():
     job = client.post("/v1/firmware-tests", files=upload, data=form)
     assert job.status_code == 202
 
-    def finished():
-        state = client.get(f"/v1/jobs/{job.json()['id']}").json()
-        return state if state["state"] in ("succeeded", "failed") else None
-
-    done = eventually(finished, timeout_s=600, every_s=0.5)
+    done = finished(client, job.json()["id"])
     result = done["result"]
     assert result["ok"], result
     assert [s["name"] for s in result["steps"]] == ["build", "unit tests", "fuzzer", "performance"]

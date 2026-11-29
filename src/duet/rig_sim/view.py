@@ -24,7 +24,7 @@ from duet.orchestrator.timelines import led_count, led_span
 from duet.record import PlayedNote
 from duet.rig_sim.audio import render, wav_bytes
 from duet.rig_sim.firmware import FirmwareRun, differences
-from duet.rig_sim.play import piano_part
+from duet.rig_sim.play import SOURCES, Source, piano_part
 from duet.rig_sim.rig import RigRecords, SimulatedRig
 
 FRAME_US = 10_000  # how often the carriage's position is given: 100 a second
@@ -41,15 +41,17 @@ def view_data(
     piano: list[PlayedNote],
     rig_name: str = "the Hub's rig model",
     checks: list[dict] | None = None,
+    source: Source = "hub",
 ) -> dict:
     """Everything the page draws, from what a rig did in a performance: the simulated
     rig (after ``rig.run()``), or the firmware core replaying it (``rig_name`` says
     which; ``checks``: where the two agree, from ``firmware.differences``). Times are µs
-    from the first message (on a virtual clock, the clock's own times). ``piano`` is what
+    from the first message or homing (the play button, without the Hub; on a virtual
+    clock, the clock's own times). ``piano`` is what
     sounds on the piano besides the bots' MIDI out: the pianist as heard, or the part as
     planned."""
     profile = rig.profile
-    t0 = rig.wire[0][0]
+    t0 = min([t for t, _ in rig.wire[:1]] + [h.start_us for h in rig.homings])
     samples = render(rig, piano, VIEW_RATE, start_us=t0)
     end = t0 + round(len(samples) / VIEW_RATE * 1e6)
 
@@ -64,6 +66,8 @@ def view_data(
     return {
         "title": song.meta.title,
         "rig_name": rig_name,
+        "source": source,
+        "source_text": SOURCES[source],
         "checks": checks or [],
         "mode": mode,
         "tempo_bpm": song.meta.tempo_bpm,
@@ -127,14 +131,15 @@ def compared_views(
     keyboard: KeyboardProfile,
     mode: str,
     core_name: str,
+    source: Source = "hub",
 ) -> tuple[list[dict], list[dict]]:
     """A performance on the simulated rig and replayed on a firmware core: where the two
     differ (``firmware.differences``), and the views of both, the core's first."""
     checks = differences(rig, core)
     piano = piano_part(perf)[0]
     views = [
-        view_data(core, perf, song, keyboard, mode, piano, core_name, checks),
-        view_data(rig, perf, song, keyboard, mode, piano, checks=checks),
+        view_data(core, perf, song, keyboard, mode, piano, core_name, checks, source),
+        view_data(rig, perf, song, keyboard, mode, piano, checks=checks, source=source),
     ]
     return checks, views
 

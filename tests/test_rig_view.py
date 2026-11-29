@@ -85,7 +85,7 @@ def test_the_page_animates_the_rig_and_the_strip(view):
         assert at["solenoid"] and at["carriage_steps"] == bottle["steps"]
         rings = page.evaluate("(t) => duetView.seek(t)", strike["sounds"] + 1_000)
         assert strike["midi"] in rings["ringing"]
-        count_in = data["led_frames"][0]
+        count_in = next(f for f in data["led_frames"] if any(f["rgb"]))  # its first flash
         lit = page.evaluate("(t) => duetView.seek(t)", count_in["t"])["lit"]
         assert len(lit) == count_in["count"]  # the whole strip flashes the count-in
         assert page.locator("#phase").inner_text() == "Counting in"

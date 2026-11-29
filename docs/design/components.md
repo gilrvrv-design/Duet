@@ -79,7 +79,7 @@ song model, instruments) has its own packages, `music` and `instruments`.
 | `duet/listener/` | `listening` (key input, MIDI keys, simulated pianists; the expected and played notes moved to the top-level `record`), `mic` |
 | `duet/teacher/` | grading from `listening` (Grade, Report, grade) → `grading`, `pedagogy`, `learning` |
 | `duet/studio/` | `api/`, `cli`, `jobs` |
-| `duet/rig_sim/` | `sim` → `rig`, `device/sim_server` → `server`: a simulated player and instruments, for tests and `duet device-sim` |
+| `duet/rig_sim/` | `sim` → `rig`, `device/sim_server` → `server`: a simulated player and instruments, for tests and `duet device-sim`; played with the Hub or from the rig's memory, compared with the firmware's own core, and the firmware lab |
 | `duet/` (top, shared) | `protocol` (the Conductor ↔ Player contract), `record` (the performance record: `Record`, `Expected`, `PlayedNote`, `Mode`), `clock` (the Hub clock), `errors`, `progress` |
 
 Imports go one way, and `tests/test_architecture.py` checks it (its table `ALLOWED`).
@@ -97,7 +97,7 @@ repertoire. Each component may import only these:
 | `repertoire` | `music`, `orchestrator` |
 | `conductor` | `music`, `instruments`, `listener`, `orchestrator`, `songwriter` |
 | `teacher` | `music`, `instruments`, `repertoire`, `songwriter` |
-| `rig_sim` | `music`, `instruments`, `orchestrator`, `conductor` |
+| `rig_sim` | `music`, `instruments`, `listener`, `orchestrator`, `conductor`, `songwriter` (MIDI files, as the rig's own planner reads them) |
 | `studio` | anything |
 
 Nothing imports `studio`.

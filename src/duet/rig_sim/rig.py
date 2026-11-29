@@ -237,8 +237,9 @@ class SimulatedRig:
             self.received.append((msg.t_us, msg))
             return
         self.run(until_us=now)
-        if isinstance(msg, Home | Estop):  # as the firmware: what is queued is dropped
-            self.received = []
+        if isinstance(msg, Home | Estop):  # as the firmware's player: the Hub takes over,
+            self.received = []  # so what is queued is dropped and the strip goes dark
+            self.led_frames.append(LedFrame(now, 0, self.leds, (0, 0, 0)))
         self._execute(now, msg)
 
     def run(self, until_us: int | None = None) -> None:
@@ -294,7 +295,7 @@ class SimulatedRig:
         if self.stopped:
             return
         if isinstance(msg, Home):
-            self._home(t_us)
+            self.home(t_us)
         elif isinstance(msg, MoveAt | StrikeAt) and t_us < self.arrives_us and self._homing():
             # The firmware runs it late, once homed; here that is a Hub bug to report.
             self._fault(t_us, "WHILE_HOMING", f"{msg.type} due while the carriage was homing")
@@ -307,7 +308,9 @@ class SimulatedRig:
         elif isinstance(msg, NoteAt):  # no carriage, no homing needed
             self.notes.append(msg)
 
-    def _home(self, t_us: int) -> None:
+    def home(self, t_us: int) -> None:
+        """Start homing at ``t_us``: on the Hub's home message, or when the rig starts a
+        song from its memory (its play button)."""
         travel = homing_travel_us(self.position - HOME_STEPS)
         found = self.home_sensor and travel <= self.homing_timeout_us
         end = t_us + (travel if found else self.homing_timeout_us)

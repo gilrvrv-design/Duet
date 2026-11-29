@@ -138,7 +138,7 @@ def test_performance_over_the_socket_lands_on_time(sim_device):
     assert len(heard) == len(planned) == 9
     worst = max(abs(h - p.t_us) for h, p in zip(heard, planned, strict=True))
     assert worst < 2000, f"worst onset error {worst} us"
-    assert len(sim.rig.led_frames) == 22
+    assert len(sim.rig.led_frames) == 23  # the strip goes dark at home, then the song's 22
 
 
 def test_cli_play_on_device(sim_device, capsys):

@@ -213,11 +213,29 @@ Then it runs the core's unit tests and its fuzzer, and plays a song on your core
 message the Hub sends is replayed on it at the moment it arrived, compared with the Hub's
 model of the rig, and shown in the animated view.
 
-From the command line:
+From the command line (every argument has a default: with none, the core as it is plays
+Rain on the Bottles):
 
 ```bash
-duet firmware-test examples/rain-on-the-bottles.json my/duet_instruments.cpp --wait --view lab.html
+duet firmware-test my/duet_instruments.cpp --wait --view lab.html
+duet firmware-test --example faster-homing
 ```
+
+The ready-made examples, each one edit to the current core, and what catches it:
+`as-is` (nothing to catch), `faster-homing` (a unit test, and the comparison of homing
+and the carriage), `strikes-held-longer` (the comparison of solenoid pulses),
+`no-duty-limit` (the unit tests), `queue-overflow` (AddressSanitizer, in the unit tests)
+and `last-led-refused` (a unit test, and the comparison).
+
+With or without a server (`--source`, for `duet play --sim` too):
+
+- `hub`: the Hub streams the song live, and can wait for or follow the pianist;
+- `stored`: the Hub stored its plan on the rig earlier; with no server, the play
+  button plays it from the rig's memory;
+- `rig`: no server at all; the rig's own planner (Orchestrator Lite) plans a MIDI file,
+  and the button plays it.
+
+In each, the firmware core and the Hub's model of the rig are compared, and agree.
 
 From the browser, upload the files at http://127.0.0.1:8000/v1/firmware-lab. The lab
 builds and runs the uploaded code with the server's rights, so it is off unless the

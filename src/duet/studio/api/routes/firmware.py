@@ -14,18 +14,21 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
-from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.listener.listening import SimulatedPianist
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim.firmware_lab import (
+    DEFAULT_CARRIAGE,
+    EXAMPLES,
     MAX_FILE_BYTES,
     MAX_FILES,
     LabError,
+    Trial,
     check_files,
     core_files,
+    example_files,
     firmware_dir,
     try_firmware,
 )
+from duet.rig_sim.play import SOURCES, Source
 from duet.rig_sim.view import standalone
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
@@ -51,6 +54,11 @@ def lab_files(ctx: Ctx):
         "enabled": ctx.firmware_lab,
         "reason": None if ctx.firmware_lab else "start the server with DUET_FIRMWARE_LAB=1",
         "files": files,
+        "examples": {
+            name: {"what": e.what, "caught_by": e.caught_by} for name, e in EXAMPLES.items()
+        },
+        "sources": SOURCES,
+        "defaults": {"source": "hub", "mode": "play", "carriage": DEFAULT_CARRIAGE},
         "max_files": MAX_FILES,
         "max_file_bytes": MAX_FILE_BYTES,
     }
@@ -67,50 +75,48 @@ def lab_file(name: str):
 @router.post("/v1/firmware-tests", status_code=202)
 async def create_firmware_test(
     ctx: Ctx,
-    files: Annotated[list[UploadFile], File()],
-    song_id: Annotated[str, Form()],
+    files: Annotated[list[UploadFile] | None, File()] = None,
+    example: Annotated[str | None, Form()] = None,
+    song_id: Annotated[str | None, Form()] = None,
+    source: Annotated[Source, Form()] = "hub",
     mode: Annotated[Mode, Form()] = "play",
-    carriage: Annotated[int, Form(ge=0, le=1_000_000)] = 12_000,
+    carriage: Annotated[int, Form(ge=0, le=1_000_000)] = DEFAULT_CARRIAGE,
 ):
-    """Build and test the core with ``files`` in place of its own, and play the song on
-    it: a job, whose result links the report and the animated view."""
+    """Build and test the core with ``files`` (or a ready-made ``example``; neither:
+    the core as it is) in place of its own, and play a song on it (by default Rain on
+    the Bottles, with the Hub): a job, whose result links the report and the view."""
     if not ctx.firmware_lab:
         raise Problem(
             "FIRMWARE_LAB_OFF",
             "this server does not build uploaded firmware code: start it with "
             "DUET_FIRMWARE_LAB=1, on a machine you trust",
         )
+    files = [f for f in files or [] if f.filename]  # a form with no file chosen sends one
+    if files and example:
+        raise Problem("FIRMWARE_FILES_INVALID", "give your files or an example, not both")
+    if source != "hub" and mode != "play":
+        raise Problem("FIRMWARE_FILES_INVALID", f"without the Hub nobody waits: {mode} mode")
     if len(files) > MAX_FILES:
         raise Problem("FIRMWARE_FILES_INVALID", f"{len(files)} files; at most {MAX_FILES}")
-    uploaded = {}
-    for f in files:
-        data = await f.read(MAX_FILE_BYTES + 1)
-        uploaded[f.filename or ""] = data
-    song = ctx.store.get(SONG, song_id).data
+    uploaded = {f.filename: await f.read(MAX_FILE_BYTES + 1) for f in files}
+    song = ctx.store.get(SONG, song_id).data if song_id else None
     try:
+        if example:
+            uploaded = example_files(example)
         check_files(uploaded, firmware_dir())  # said now, not after a queue
     except LabError as exc:
         raise Problem("FIRMWARE_FILES_INVALID", str(exc)) from exc
+    trial = Trial(song=song, source=source, mode=mode, carriage=carriage)
 
     def work(progress) -> dict:
-        return _run(ctx, uploaded, song, mode, carriage, progress)
+        return _run(ctx, uploaded, trial, progress)
 
     return ctx.run_or_submit("firmware_test", work, background=True)
 
 
-def _run(ctx: AppContext, files, song, mode, carriage, progress) -> dict:
-    keys = SimulatedPianist(reaction_s=0.3) if mode == "wait" else None
+def _run(ctx: AppContext, files, trial: Trial, progress) -> dict:
     try:
-        report = try_firmware(
-            files,
-            song,
-            robot_profile(),
-            keyboard_profile(),
-            keys=keys,
-            mode=mode,
-            carriage=carriage,
-            progress=progress,
-        )
+        report = try_firmware(files, trial, progress)
     except LabError as exc:
         raise Problem("FIRMWARE_FILES_INVALID", str(exc)) from exc
     html = standalone(report.views) if report.views else None

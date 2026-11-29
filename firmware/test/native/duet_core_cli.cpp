@@ -11,9 +11,10 @@
 // --midi <file>: the duet the core makes of a MIDI file, as one JSON object (or
 // {"error": reason}, exit status 1), for tests/conformance/test_midi_reader.py.
 //
-// --replay <start_steps>: a performance as the Hub sent it. stdin: one message per line,
-// after the time it arrived ("<arrival_us> <json>"); the carriage stands at start_steps
-// before it is homed. stdout: what the core and its simulated hardware did, with times:
+// --replay <start_steps> [midi]: a performance, with or without the Hub. stdin: one line
+// per thing that happened, after the time it did ("<arrival_us> <json>" for a message,
+// "<t_us> press" for the play button); the carriage stands at start_steps before it is
+// homed. With a MIDI file, the rig's own planner stores its plan in slot 0 first. stdout: what the core and its simulated hardware did, with times:
 // the carriage every 10 ms, each move, strike and release, LED frame, MIDI message,
 // fault, refusal and homing, for the Hub's animated view (duet.rig_sim.firmware).
 //
@@ -36,6 +37,8 @@
 #include "duet_json.hpp"
 #include "duet_midi.hpp"
 #include "duet_plan.hpp"
+#include "duet_player.hpp"
+#include "rig_orchestrator.h"
 #include "duet_sim_hal.hpp"
 #include "duet_instrument_data.hpp"  // generated from the Hub's instrument files
 #include "rig.h"
@@ -120,8 +123,12 @@ struct PrintTimed : Sink {
   }
 };
 
-static int replay(int32_t start_steps) {
-  std::vector<std::pair<int64_t, std::string>> inbox;  // (arrival, message)
+// A performance replayed on the core, through the player as on the device: messages
+// from the Hub at the moments they arrived, "press" for the play button, and, with a
+// MIDI file, the plan the rig's own planner (Orchestrator Lite) makes of it, stored in
+// slot 0 before anything else happens.
+static int replay(int32_t start_steps, const char* midi_path) {
+  std::vector<std::pair<int64_t, std::string>> inbox;  // (arrival, message or "press")
   std::string line;
   int64_t end = 0;
   while (std::getline(std::cin, line)) {
@@ -138,19 +145,34 @@ static int replay(int32_t start_steps) {
   std::stable_sort(inbox.begin(), inbox.end(),
                    [](auto& a, auto& b) { return a.first < b.first; });
   const int64_t start = inbox.front().first, heartbeat = 250000, sample = 10000;
+  const int64_t last = end + 2 * 3600 * 1000000LL;  // a stored plan lasts at most an hour
   SimHal hal;
   hal.set_position(start_steps);
   hal.now_us = start;
   PrintTimed out(hal.now_us);
   Instruments instruments(hal, out, kRig);
+  MemorySetlist setlist;
+  Player player(instruments, setlist, out, Identity{"duet-sim", "native", PROFILE_ID, 0, kRig});
+  if (midi_path) {
+    std::ifstream file(midi_path, std::ios::binary);
+    std::vector<uint8_t> midi((std::istreambuf_iterator<char>(file)), {});
+    Response r = rig_orchestrator(player).plan_midi(midi, "", 0);
+    std::printf("{\"event\":\"planned\",\"status\":%d,\"answer\":%s}\n", r.status, r.body.c_str());
+  }
+  bool live = std::any_of(inbox.begin(), inbox.end(), [](auto& m) { return m.second != "press"; });
   size_t next = 0;
   bool homed = false;
-  for (; hal.now_us <= end + 2000000; hal.now_us += 50) {
-    while (next < inbox.size() && inbox[next].first <= hal.now_us)
-      instruments.on_message(inbox[next++].second.c_str(), hal.now_us);
-    if ((hal.now_us - start) % heartbeat == 0)
-      instruments.on_message("{\"type\":\"heartbeat\",\"seq\":0}", hal.now_us);
-    instruments.poll(hal.now_us);
+  for (; hal.now_us <= end + 2000000 || (player.playing() && hal.now_us < last);
+       hal.now_us += 50) {
+    for (; next < inbox.size() && inbox[next].first <= hal.now_us; ++next) {
+      if (inbox[next].second == "press")
+        player.button(hal.now_us);
+      else
+        player.on_message(inbox[next].second.c_str(), hal.now_us);
+    }
+    if (live && (hal.now_us - start) % heartbeat == 0)
+      player.on_message("{\"type\":\"heartbeat\",\"seq\":0}", hal.now_us);  // the Hub's
+    player.poll(hal.now_us);
     if (instruments.homed() != homed) {
       homed = instruments.homed();
       std::printf("{\"event\":\"%s\",\"t_us\":%" PRId64 "}\n", homed ? "homed" : "unhomed",
@@ -186,7 +208,8 @@ static int replay(int32_t start_steps) {
 }
 
 int main(int argc, char** argv) {
-  if (argc > 2 && std::string(argv[1]) == "--replay") return replay(std::atoi(argv[2]));
+  if (argc > 2 && std::string(argv[1]) == "--replay")
+    return replay(std::atoi(argv[2]), argc > 3 ? argv[3] : nullptr);
   if (argc > 2 && std::string(argv[1]) == "--midi") return print_midi(argv[2]);
   if (argc > 2 && std::string(argv[1]) == "--plan")
     return print_plan(argv[2], argc > 3 ? argv[3] : PROFILE_ID);
@@ -202,12 +225,14 @@ int main(int argc, char** argv) {
     std::printf(
         "{\"protocol\":%d,\"max_message\":%zu,\"max_title\":%zu,\"setlist_slots\":%d,"
         "\"max_plan_lines\":%d,\"max_plan_us\":%lld,\"duty_slots\":%zu,\"watchdog_us\":%lld,"
-        "\"homing_speed_steps_s\":%d,\"homing_accel_steps_s2\":%.0f,\"homing_timeout_us\":%lld}\n",
+        "\"homing_speed_steps_s\":%d,\"homing_accel_steps_s2\":%.0f,\"homing_timeout_us\":%lld,"
+        "\"play_lead_us\":%lld,\"play_lookahead_us\":%lld}\n",
         kProtocol, kMaxMessage, kMaxTitle, kSetlistSlots, static_cast<int>(kMaxPlanLines),
         static_cast<long long>(kMaxPlanUs), kDutySlots, static_cast<long long>(Config{}.watchdog_us),
         static_cast<int>(Config{}.homing_speed_steps_s),
         static_cast<double>(Config{}.homing_accel_steps_s2),
-        static_cast<long long>(Config{}.homing_timeout_us));
+        static_cast<long long>(Config{}.homing_timeout_us), static_cast<long long>(kPlayLeadUs),
+        static_cast<long long>(kPlayLookaheadUs));
     return 0;
   }
   if (argc > 1 && std::string(argv[1]) == "--features") {  // every feature it knows
@@ -239,13 +264,15 @@ int main(int argc, char** argv) {
   SimHal hal;
   Print out;
   Instruments instruments(hal, out, kRig);
+  MemorySetlist setlist;
+  Player player(instruments, setlist, out, Identity{"duet-sim", "native", PROFILE_ID, 0, kRig});
   size_t next = 0;
   for (hal.now_us = start; hal.now_us <= last + 1000000; hal.now_us += 50) {
     while (next < inbox.size() && inbox[next].first <= hal.now_us)
-      instruments.on_message(inbox[next++].second.c_str(), hal.now_us);
+      player.on_message(inbox[next++].second.c_str(), hal.now_us);
     if (heartbeat > 0 && (hal.now_us - start) % heartbeat == 0)
-      instruments.on_message("{\"type\":\"heartbeat\",\"seq\":0}", hal.now_us);
-    instruments.poll(hal.now_us);
+      player.on_message("{\"type\":\"heartbeat\",\"seq\":0}", hal.now_us);
+    player.poll(hal.now_us);
   }
   for (auto& e : hal.events) {
     if (e.kind[0] == 's')
@@ -253,6 +280,8 @@ int main(int argc, char** argv) {
     else if (e.kind[0] == 'l')
       std::printf("{\"event\":\"led\",\"t_us\":%" PRId64 ",\"first\":%d,\"count\":%d}\n", e.t_us,
                   e.a, e.b);
+    else if (e.kind[0] == 'c')
+      std::printf("{\"event\":\"clear\",\"t_us\":%" PRId64 "}\n", e.t_us);
   }
   const Stats& s = instruments.stats();
   std::printf("{\"event\":\"stats\",\"executed\":%u,\"late\":%u,\"faults\":%u}\n", s.executed,

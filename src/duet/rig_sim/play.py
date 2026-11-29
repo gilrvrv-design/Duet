@@ -1,15 +1,23 @@
-"""A song performed on the simulated rig, by the real planner and conductor."""
+"""A song performed on the simulated rig, by the real planner and conductor, with the
+Hub or without it (played from the rig's memory)."""
 
 from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Literal
 
 from duet.clock import Clock
 from duet.conductor.perform import Performance, VirtualClock, one_rig, perform
 from duet.instruments.profile import KeyboardProfile, RobotProfile
-from duet.music.song import Song
-from duet.orchestrator.performers import in_use
+from duet.music.song import Duo, Song
+from duet.orchestrator.performers import in_use, repair_bots
+from duet.orchestrator.plan import build_plan
+from duet.orchestrator.planfile import PlanFile, plan_file
 from duet.orchestrator.timelines import HOME_STEPS, led_count
+from duet.protocol import RIG_CHANNELS, PlanUpload, message_time_us
 from duet.record import PlayedNote
 from duet.rig_sim.rig import SimulatedRig
+from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 
 
 def simulate(
@@ -42,3 +50,87 @@ def piano_part(perf: Performance) -> tuple[list[PlayedNote], str]:
         return perf.played, "the pianist as heard"
     planned = [PlayedNote(n.t_us, n.pitch) for n in perf.planned if n.performer == "human"]
     return planned, "the pianist's part as planned"
+
+
+# How the rig's player plays a plan from its memory (firmware duet_player.hpp, checked by
+# tests/conformance/test_firmware.py): it homes, then the plan's t_us 0 comes this long
+# after the carriage is home, and each command is queued this far ahead of its time.
+PLAY_LEAD_US = 500_000
+PLAY_LOOKAHEAD_US = 500_000
+PRESSED_US = 0  # when the play button is pressed, in the simulations without the Hub
+UPLOADED_US = -1_000_000  # when the Hub stored the plan on the rig, before that
+
+Source = Literal["hub", "stored", "rig"]
+SOURCES: dict[str, str] = {
+    "hub": "with the Hub: it streams the song live",
+    "stored": "without the Hub: the plan it stored on the rig, played with the button",
+    "rig": "without any server: the rig plans a MIDI file itself, played with the button",
+}
+
+
+@dataclass
+class Played:
+    """A song played on the simulated rig, and what the firmware core is given to play
+    it the same way: the lines for ``duet_core_cli --replay`` (``(t_us, "<json>")`` or
+    ``(t_us, "press")``) and, when the rig plans it, the MIDI file."""
+
+    rig: SimulatedRig
+    perf: Performance
+    score: Song
+    inputs: list[tuple[int, str]]
+    midi: bytes | None = None
+
+
+def play(
+    source: Source,
+    score: Song,
+    robot: RobotProfile,
+    keyboard: KeyboardProfile,
+    *,
+    keys=None,
+    mode: str = "play",
+    clock: Clock | None = None,
+    carriage: int = HOME_STEPS,
+) -> Played:
+    """``score`` played on the simulated rig with the Hub (``"hub"``: streamed live; the
+    only way the pianist can be waited for or followed) or without it: the Hub's plan
+    stored on the rig earlier (``"stored"``), or a MIDI file the rig plans itself
+    (``"rig"``), played from the rig's memory when its button is pressed."""
+    if source == "hub":
+        rig, perf = simulate(
+            score, robot, keyboard, keys=keys, mode=mode, clock=clock, carriage=carriage
+        )
+        return Played(rig, perf, score, [(t, m.to_json()) for t, m in rig.wire])
+    if mode != "play":
+        raise ValueError(f"without the Hub nobody listens for the pianist: {mode} mode needs it")
+    if source == "stored":
+        plan = plan_file(score, robot, keyboard, RIG_CHANNELS)
+        upload = PlanUpload(slot=0, lines=len(plan.commands), title=plan.title)
+        inputs = [(UPLOADED_US, m.to_json()) for m in [upload, *plan.commands]]
+        rig, perf = from_memory(score, plan, robot, keyboard, carriage)
+        return Played(rig, perf, score, [*inputs, (PRESSED_US, "press")])
+    midi = song_to_midi_bytes(score)
+    heard = read_midi(midi, title=score.meta.title, duo=Duo(bot_instrument=robot.id))[0]
+    playable = repair_bots(heard, in_use(robot, keyboard)).song  # as the rig's planner does
+    plan = plan_file(playable, robot, keyboard, RIG_CHANNELS)
+    rig, perf = from_memory(playable, plan, robot, keyboard, carriage)
+    return Played(rig, perf, playable, [(PRESSED_US, "press")], midi)
+
+
+def from_memory(
+    score: Song, plan: PlanFile, robot: RobotProfile, keyboard: KeyboardProfile, carriage: int
+) -> tuple[SimulatedRig, Performance]:
+    """``plan`` (``score``'s), stored on the rig and played when its button is pressed,
+    as the firmware's player plays it: home, then each command queued ahead of its time."""
+    rig = SimulatedRig(robot, position=carriage, leds=led_count(keyboard))
+    rig.home(PRESSED_US)  # the button: the player homes first (no message, so no Hub)
+    homing = rig.homings[-1]
+    base = homing.end_us + PLAY_LEAD_US
+    for m in plan.commands if homing.found else []:
+        due = message_time_us(m) + base
+        rig.send(replace(m, t_us=due), at_us=max(homing.end_us, due - PLAY_LOOKAHEAD_US))
+    rig.run()
+    whole = build_plan(score, instruments=in_use(robot, keyboard))
+    bar_one = base - message_time_us(whole.messages[0])  # the plan starts at its first command
+    perf = Performance(start_us=bar_one, planned=whole.at(bar_one).planned)
+    return rig, perf

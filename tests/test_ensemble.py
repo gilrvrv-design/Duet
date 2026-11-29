@@ -85,7 +85,8 @@ def test_whole_ensemble_plays_together_on_simulated_rigs(tmp_path):
     assert [s.pitch for s in rigs["bottles"].sounds] == [p for _, p in MELODY]
     assert [s.pitch for s in rigs["glock"].sounds] == [p for _, p in DESCANT]
     assert rigs["pianist"].sounds == [] and rigs["pianist"].led_frames  # lights only
-    assert rigs["bottles"].led_frames == []  # the lights belong to the pianist's strip
+    # The lights belong to the pianist's strip: the bottles' only went dark, at home.
+    assert {f.rgb for f in rigs["bottles"].led_frames} == {(0, 0, 0)}
     # One clock: the descant's first note and the melody's first note land together.
     beat_us = 60 / 80 * 1e6
     assert rigs["glock"].sounds[0].t_us == pytest.approx(rigs["bottles"].sounds[0].t_us, abs=1)

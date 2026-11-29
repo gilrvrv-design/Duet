@@ -83,7 +83,7 @@ def test_firmware_and_hub_agree(score, firmware_cli):
     latency = round(robot.striker.latency_ms * 1000)
     for fw, hub in zip(strikes, rig.sounds, strict=True):
         assert abs((fw["t_us"] + latency) - hub.t_us) <= 100  # firmware ticks every 50 us
-    assert len([e for e in events if e["event"] == "led"]) == len(rig.led_frames)
+    assert len([e for e in events if e["event"] in ("led", "clear")]) == len(rig.led_frames)
     assert events[-1]["event"] == "stats" and events[-1]["late"] == 0
 
 
@@ -144,6 +144,7 @@ def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
     )
     from duet.orchestrator.planfile import MAX_LINES, MAX_PLAN_US, SLOTS
     from duet.protocol import MAX_MESSAGE_BYTES, PROTOCOL, TITLE_BYTES
+    from duet.rig_sim.play import PLAY_LEAD_US, PLAY_LOOKAHEAD_US
 
     out = subprocess.run(
         [str(firmware_cli), "--constants"], capture_output=True, text=True, check=True
@@ -161,6 +162,8 @@ def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
         "homing_speed_steps_s": HOMING_SPEED_STEPS_S,
         "homing_accel_steps_s2": HOMING_ACCEL_STEPS_S2,
         "homing_timeout_us": HOMING_TIMEOUT_US,
+        "play_lead_us": PLAY_LEAD_US,
+        "play_lookahead_us": PLAY_LOOKAHEAD_US,
     }
     # The Hub's heartbeats keep the watchdog quiet with room for three to be lost.
     assert firmware["watchdog_us"] >= HEARTBEAT_EVERY_S * 4 * 1_000_000

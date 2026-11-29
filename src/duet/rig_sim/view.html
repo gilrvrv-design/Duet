@@ -156,7 +156,7 @@
       <ul id="checks"></ul>
     </section>
     <section class="card" aria-label="Messages">
-      <h2>What the Hub sent the rig <small id="wire-count"></small></h2>
+      <h2><span id="wire-title">What the Hub sent the rig</span> <small id="wire-count"></small></h2>
       <ul id="wire"></ul>
     </section>
     <section class="card how">
@@ -198,8 +198,11 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   $("title").textContent = D.title;
   const modes = { wait: "wait mode: the bot waits for each of the pianist's notes",
     follow: "follow mode: the bot keeps the pianist's tempo", play: "the bot plays on its own" };
-  $("sub").textContent = `${D.tempo_bpm} bpm · ${modes[D.mode] || D.mode} · ${R.bottles.length} bottles over `
+  $("sub").textContent = `${D.source_text[0].toUpperCase()}${D.source_text.slice(1)}. `
+    + `${D.tempo_bpm} bpm · ${modes[D.mode] || D.mode} · ${R.bottles.length} bottles over `
     + `${Math.round(R.travel_steps * mmPerStep)} mm of rail`;
+  $("wire-title").textContent = D.source === "hub" ? "What the Hub sent the rig"
+    : "What the rig's player took from its memory";
   $("latency").textContent = (R.latency_us / 1000) + " ms";
   $("rig-scale").textContent = `${R.travel_steps.toLocaleString()} steps · ${R.steps_per_mm} steps/mm`;
   $("roll-scale").textContent = fmtS(D.end_us);
@@ -582,7 +585,8 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
 }
 
 const strip = document.getElementById("strip");
-VIEWS.forEach((v, i) => strip.add(new Option(`${v.rig_name} · ${v.piano.leds_per_m} LEDs/m`, i)));
+const sources = { hub: "with the Hub", stored: "stored plan, no server", rig: "planned on the rig, no server" };
+VIEWS.forEach((v, i) => strip.add(new Option(`${v.rig_name} · ${sources[v.source]} · ${v.piano.leds_per_m} LEDs/m`, i)));
 strip.hidden = VIEWS.length < 2;
 strip.onchange = () => { const keep = window.duetView.kept(); mount(VIEWS[+strip.value], keep); };
 mount(VIEWS[0]);

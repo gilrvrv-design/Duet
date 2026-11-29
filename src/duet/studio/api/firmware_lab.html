@@ -66,7 +66,7 @@
 <div class="wrap">
   <div class="eyebrow">Duet · firmware lab</div>
   <h1>Test your firmware code</h1>
-  <p class="muted">Upload your versions of the rig's firmware core files. This server builds them as the firmware is always built (warnings are errors, with the address and undefined-behaviour sanitizers), runs the core's unit tests and its fuzzer, then plays a song on your core and compares every strike, light and move with the Hub's model of the rig.</p>
+  <p class="muted">Try a ready-made change, or upload your versions of the rig's firmware core files. This server builds them as the firmware is always built (warnings are errors, with the address and undefined-behaviour sanitizers), runs the core's unit tests and its fuzzer, then plays a song on your core and compares every strike, light and move with the Hub's model of the rig: streamed live by the Hub, or with no server at all, from the rig's own memory. Every choice has a default: press Build and test to try the core as it is.</p>
 
   <section class="card notice" id="off" hidden>
     <h2>The lab is off on this server</h2>
@@ -76,21 +76,26 @@
 
   <form id="form">
     <section class="card">
-      <h2>1 · Your code</h2>
-      <p class="muted">Files from <code>firmware/lib/duet_core/src</code>, by the same names. Start from the current versions:</p>
+      <h2>1 · The code</h2>
+      <label for="example">Start from</label>
+      <select id="example" name="example"></select>
+      <p class="muted" id="example-what"></p>
+      <label for="upload">Or your own files (.cpp, .hpp)</label>
+      <p class="muted">From <code>firmware/lib/duet_core/src</code>, by the same names. The current versions, to start from:</p>
       <div class="files" id="files"></div>
-      <label for="upload">Your files (.cpp, .hpp)</label>
-      <input id="upload" name="files" type="file" accept=".cpp,.hpp" multiple required>
+      <input id="upload" name="files" type="file" accept=".cpp,.hpp" multiple>
       <ul id="chosen"></ul>
     </section>
 
     <section class="card">
       <h2>2 · The performance</h2>
+      <label for="source">How the rig gets the song</label>
+      <select id="source" name="source" style="width:100%"></select>
       <div class="row">
-        <div><label for="song">Song</label><select id="song" name="song_id" required></select></div>
+        <div><label for="song">Song</label><select id="song" name="song_id"></select></div>
         <div><label for="mode">Mode</label>
           <select id="mode" name="mode"><option value="play">The bot plays on its own</option><option value="wait">Wait for the pianist</option></select></div>
-        <div><label for="carriage">Carriage starts at (steps)</label><input id="carriage" name="carriage" type="number" min="0" max="48000" value="12000"></div>
+        <div><label for="carriage">Carriage starts at (steps)</label><input id="carriage" name="carriage" type="number" min="0" max="48000"></div>
       </div>
       <button id="run" type="submit">Build and test</button>
       <div class="error" id="error" role="alert"></div>
@@ -122,16 +127,42 @@ async function load() {
   $("off").hidden = lab.enabled;
   $("off-reason").textContent = lab.reason || "";
   $("run").disabled = !lab.enabled;
+  $("example").replaceChildren(new Option("My own files (below)", ""),
+    ...Object.entries(lab.examples).map(([name, e]) => new Option(`${name}: ${e.what}`, name)));
+  $("example").value = "as-is";
+  examples = lab.examples;
+  showExample();
+  $("source").replaceChildren(...Object.entries(lab.sources).map(([name, what]) =>
+    new Option(what[0].toUpperCase() + what.slice(1), name)));
+  $("source").value = lab.defaults.source;
+  $("mode").value = lab.defaults.mode;
+  $("carriage").value = lab.defaults.carriage;
   $("files").replaceChildren(...lab.files.map((name) => {
     const a = document.createElement("a");
     a.href = `/v1/firmware-lab/files/${name}`; a.download = name; a.textContent = name;
     return a;
   }));
   const songs = await json("/v1/songs?limit=100");
-  $("song").replaceChildren(...songs.map((s) => new Option(s.title, s.id)));
+  $("song").replaceChildren(new Option("Rain on the Bottles (the default)", ""),
+    ...songs.map((s) => new Option(s.title, s.id)));
 }
 
+let examples = {};
+function showExample() {
+  const e = examples[$("example").value];
+  $("example-what").textContent = e ? `What should catch it: ${e.caught_by}.` : "Choose your files below.";
+}
+$("example").addEventListener("change", () => {
+  if ($("example").value) { $("upload").value = ""; $("chosen").replaceChildren(); }
+  showExample();
+});
+$("source").addEventListener("change", () => {  // without the Hub nobody listens
+  $("mode").disabled = $("source").value !== "hub";
+  if ($("mode").disabled) $("mode").value = "play";
+});
+
 $("upload").addEventListener("change", () => {
+  if ($("upload").files.length) { $("example").value = ""; showExample(); }
   $("chosen").replaceChildren(...[...$("upload").files].map((f) => {
     const li = document.createElement("li");
     const fits = known.includes(f.name) || /^[a-z][a-z0-9_]*\.hpp$/.test(f.name);
@@ -184,7 +215,10 @@ $("form").addEventListener("submit", async (e) => {
   $("verdict").textContent = "Building…"; $("verdict").className = "verdict";
   showStages("build");
   try {
-    let job = await json("/v1/firmware-tests", { method: "POST", body: new FormData($("form")) });
+    const form = new FormData($("form"));
+    form.set("mode", $("mode").value);  // a disabled field is left out of the form
+    if (!$("song").value) form.delete("song_id");
+    let job = await json("/v1/firmware-tests", { method: "POST", body: form });
     while (job.state !== "succeeded" && job.state !== "failed") {
       await new Promise((r) => setTimeout(r, 700));
       job = await json(`/v1/jobs/${job.id}`);

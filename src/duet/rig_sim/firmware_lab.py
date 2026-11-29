@@ -26,11 +26,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from duet.instruments.profile import KeyboardProfile, RobotProfile
-from duet.music.song import Song
-from duet.orchestrator.timelines import HOME_STEPS
+from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
+from duet.listener.listening import SimulatedPianist
+from duet.music.song import Song, load_song
 from duet.rig_sim.firmware import FirmwareFailed, contained, replay
-from duet.rig_sim.play import simulate
+from duet.rig_sim.play import Source, play
 from duet.rig_sim.view import compared_views
 
 CORE = Path("lib/duet_core/src")
@@ -41,6 +41,8 @@ BUILD_TIMEOUT_S = 900
 RUN_TIMEOUT_S = 300
 FUZZ_CASES = 2000
 TAIL_CHARS = 6000  # of what a step printed, kept for the report
+DEFAULT_SONG = Path("examples/rain-on-the-bottles.json")  # in the checkout
+DEFAULT_CARRIAGE = 12_000  # 150 mm from home: homing takes its time, and is seen
 # What the native builds need, copied from the firmware tree (not its build outputs).
 TREE = ["Makefile", "lib/duet_core/src", "src", "test/native"]
 
@@ -69,9 +71,8 @@ def core_files(firmware: Path | None = None) -> list[str]:
 
 def check_files(files: Mapping[str, bytes], firmware: Path) -> None:
     """Changed files must be the core's own (a new header may be added: the build has
-    no place for a new .cpp), UTF-8 text, and not too many or too large."""
-    if not files:
-        raise LabError("no files: give at least one of the core's .cpp or .hpp files")
+    no place for a new .cpp), UTF-8 text, and not too many or too large. None: the core
+    as it is."""
     if len(files) > MAX_FILES:
         raise LabError(f"{len(files)} files; at most {MAX_FILES}")
     known = set(core_files(firmware))
@@ -122,20 +123,29 @@ class LabReport:
         return "\n".join(lines)
 
 
+@dataclass(frozen=True)
+class Trial:
+    """What the changed core plays, and how; every part has a default."""
+
+    song: Song | None = None  # None: DEFAULT_SONG
+    source: Source = "hub"  # with the Hub, or without it (play.SOURCES)
+    mode: str = "play"  # "wait": a simulated pianist is waited for (with the Hub only)
+    carriage: int = DEFAULT_CARRIAGE  # steps from home, before it is homed
+    robot: RobotProfile = field(default_factory=robot_profile)
+    keyboard: KeyboardProfile = field(default_factory=keyboard_profile)
+
+    def the_song(self) -> Song:
+        return self.song or load_song(firmware_dir().parent / DEFAULT_SONG)
+
+
 def try_firmware(
     files: Mapping[str, bytes],
-    song: Song,
-    robot: RobotProfile,
-    keyboard: KeyboardProfile,
-    *,
-    keys=None,
-    mode: str = "play",
-    carriage: int = HOME_STEPS,
+    trial: Trial = Trial(),
     progress: Progress = lambda stage, fraction: None,
 ) -> LabReport:
-    """The core with ``files`` (name -> contents) in place of its own: built, tested,
-    fuzzed, and playing ``song`` (``keys`` and ``mode`` as for ``perform``; the
-    carriage at ``carriage`` before it is homed), against the Hub's simulated rig."""
+    """The core with ``files`` (name -> contents; none: the core as it is) in place of
+    its own: built, tested, fuzzed, and playing the ``trial``'s song against the Hub's
+    simulated rig."""
     firmware = firmware_dir()
     check_files(files, firmware)
     report = LabReport()
@@ -162,7 +172,7 @@ def try_firmware(
             if not step.ok and name == "build":
                 return report  # nothing to run
         progress("performance", len(stages) / (len(stages) + 1))
-        _performance(report, build / "duet_core_cli", song, robot, keyboard, keys, mode, carriage)
+        _performance(report, build / "duet_core_cli", trial)
     return report
 
 
@@ -195,16 +205,98 @@ def _step(name: str, command: list[str], timeout_s: float, cwd: Path) -> Step:
     return Step(name, ok, output[-TAIL_CHARS:], time.monotonic() - start)
 
 
-def _performance(report, cli, song, robot, keyboard, keys, mode, carriage) -> None:
+def _performance(report: LabReport, cli: Path, trial: Trial) -> None:
     start = time.monotonic()
-    rig, perf = simulate(song, robot, keyboard, keys=keys, mode=mode, carriage=carriage)
+    keys = SimulatedPianist(reaction_s=0.3) if trial.mode == "wait" else None
+    played = play(
+        trial.source,
+        trial.the_song(),
+        trial.robot,
+        trial.keyboard,
+        keys=keys,
+        mode=trial.mode,
+        carriage=trial.carriage,
+    )
     try:
-        core = replay(rig, carriage, cli)
+        core = replay(played.rig, trial.carriage, cli, played.inputs, played.midi)
     except FirmwareFailed as exc:
         report.steps.append(
             Step("performance", False, str(exc)[-TAIL_CHARS:], time.monotonic() - start)
         )
         return
     report.steps.append(Step("performance", True, "", time.monotonic() - start))
-    name = "your firmware core"
-    report.checks, report.views = compared_views(rig, core, perf, song, keyboard, mode, name)
+    report.checks, report.views = compared_views(
+        played.rig,
+        core,
+        played.perf,
+        played.score,
+        trial.keyboard,
+        trial.mode,
+        "your firmware core",
+        trial.source,
+    )
+
+
+@dataclass(frozen=True)
+class Example:
+    """A ready-made change to try: one edit to one of the core's files, made to the
+    current version, so it never goes stale; and what should catch it."""
+
+    what: str
+    caught_by: str
+    file: str = ""
+    old: str = ""
+    new: str = ""
+
+
+EXAMPLES: dict[str, Example] = {
+    "as-is": Example("the core as it is", "nothing: every step passes"),
+    "faster-homing": Example(
+        "homing at 6000 steps/s instead of 4000",
+        "a unit test, and the comparison: homing and the carriage",
+        "duet_config.hpp",
+        "homing_speed_steps_s = 4000;",
+        "homing_speed_steps_s = 6000;",
+    ),
+    "strikes-held-longer": Example(
+        "the solenoid held on twice as long as asked",
+        "the comparison: solenoid pulses",
+        "duet_instruments.cpp",
+        "  pulse_end_us_ = now_us + pulse;",
+        "  pulse_end_us_ = now_us + 2 * pulse;",
+    ),
+    "no-duty-limit": Example(
+        "the solenoid's duty limit taken out",
+        "the unit tests (the fuzzer's rules do not: they count what was refused)",
+        "duet_instruments.cpp",
+        "  if (!duty_allows(pulse, now_us)) {",
+        "  if (false && !duty_allows(pulse, now_us)) {",
+    ),
+    "queue-overflow": Example(
+        "a full command queue no longer refuses one more",
+        "the address sanitizer, in the unit tests",
+        "duet_queue.hpp",
+        "    if (size_ == N) return false;",
+        "    if (size_ > N) return false;",
+    ),
+    "last-led-refused": Example(
+        "an off-by-one: a frame that ends on the strip's last LED is refused",
+        "a unit test, and the comparison: the count-in's frames are refused",
+        "duet_instruments.cpp",
+        "c.first <= strip.count - c.count",
+        "c.first < strip.count - c.count",
+    ),
+}
+
+
+def example_files(name: str) -> dict[str, bytes]:
+    """The files of ``EXAMPLES[name]``: the current file with its edit made."""
+    if name not in EXAMPLES:
+        raise LabError(f"no example {name!r}: one of {', '.join(EXAMPLES)}")
+    example = EXAMPLES[name]
+    if not example.file:
+        return {}
+    text = (firmware_dir() / CORE / example.file).read_text(encoding="utf-8")
+    if text.count(example.old) != 1:
+        raise LabError(f"example {name}: {example.file} no longer has {example.old!r} once")
+    return {example.file: text.replace(example.old, example.new).encode()}

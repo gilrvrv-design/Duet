@@ -11,6 +11,7 @@ from duet.orchestrator.performers import in_use
 from duet.orchestrator.timelines import led_count
 from duet.protocol import LedFrameAt
 from duet.rig_sim.firmware import differences, replay
+from duet.rig_sim.play import PRESSED_US, play
 from duet.rig_sim.rig import SimulatedRig
 from helpers import EXAMPLE
 
@@ -43,6 +44,15 @@ def test_the_firmware_refuses_lights_for_a_longer_strip_than_its_own(firmware_cl
     failed = {c["what"] for c in differences(rig, core) if not c["ok"]}
     assert failed == {"LED frames", "accepted"}
     assert set(core.refused) == {"LEDs outside the strip"}
+
+
+@pytest.mark.parametrize("source", ["stored", "rig"])
+def test_the_firmware_core_plays_from_its_memory_as_the_hub_s_model_does(source, firmware_cli):
+    played = play(source, load_song(EXAMPLE), BOTTLES, keyboard_profile(), carriage=12_000)
+    core = replay(played.rig, 12_000, firmware_cli, played.inputs, played.midi)
+    assert [c for c in differences(played.rig, core) if not c["ok"]] == []
+    assert len(core.strikes) == 9 and not core.refused  # every bottle note, nothing refused
+    assert core.homings[0].start_us == PRESSED_US  # the button, not a message
 
 
 def test_the_conductor_will_not_play_lights_for_another_strip():

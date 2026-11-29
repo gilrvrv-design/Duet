@@ -14,6 +14,7 @@ import json
 import os
 import signal
 import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -89,18 +90,31 @@ FILE_LIMIT_BYTES = 256 * 2**20  # a multiple of 512: ulimit -f counts 512-byte b
 REPLAY_TIMEOUT_S = 120
 
 
-def replay(rig: SimulatedRig, start_steps: int, cli: str | Path) -> FirmwareRun:
-    """The messages ``rig`` received, replayed on the firmware core, whose carriage
-    stands at ``start_steps`` before it is homed."""
-    stdin = "".join(f"{t} {msg.to_json()}\n" for t, msg in rig.wire)
-    command = [str(cli), "--replay", str(start_steps)]
-    status, out, err = contained(command, timeout_s=REPLAY_TIMEOUT_S, stdin=stdin)
+def replay(
+    rig: SimulatedRig,
+    start_steps: int,
+    cli: str | Path,
+    inputs: list[tuple[int, str]] | None = None,
+    midi: bytes | None = None,
+) -> FirmwareRun:
+    """What ``rig`` played, played again on the firmware core, whose carriage stands at
+    ``start_steps`` before it is homed: by default the messages ``rig`` received, at the
+    moments they arrived; or ``inputs`` (``(t_us, "<json>")``, ``(t_us, "press")`` for
+    the play button), with ``midi`` for the rig's own planner (``play.Played``)."""
+    lines = inputs if inputs is not None else [(t, m.to_json()) for t, m in rig.wire]
+    stdin = "".join(f"{t} {text}\n" for t, text in lines)
+    with tempfile.TemporaryDirectory(prefix="duet-replay-") as scratch:
+        command = [str(cli), "--replay", str(start_steps)]
+        if midi is not None:
+            (Path(scratch) / "song.mid").write_bytes(midi)
+            command.append(str(Path(scratch) / "song.mid"))
+        status, out, err = contained(command, timeout_s=REPLAY_TIMEOUT_S, stdin=stdin)
     if status != 0:
         raise FirmwareFailed(f"the replay stopped (exit status {status}):\n{err or out}")
-    return _read(rig, start_steps, [json.loads(line) for line in out.splitlines()])
+    return _read(rig, [json.loads(line) for line in out.splitlines()])
 
 
-def _read(rig: SimulatedRig, start_steps: int, events: list[dict]) -> FirmwareRun:
+def _read(rig: SimulatedRig, events: list[dict]) -> FirmwareRun:
     run = FirmwareRun(rig.profile, rig.wire)
     by = {kind: [e for e in events if e["event"] == kind] for kind in {e["event"] for e in events}}
     samples = by.get("carriage", [])
@@ -129,10 +143,15 @@ def _read(rig: SimulatedRig, start_steps: int, events: list[dict]) -> FirmwareRu
         SimFault(e["t_us"], e["message"]["code"], e["message"]["detail"])
         for e in by.get("fault", [])
     ]
-    run.homings = _homings(rig, start_steps, by)
+    run.homings = _homings(rig, run, by)
     run.moves = _moves(rig.profile, by.get("move", []))
     run.late = by["stats"][0]["late"]
     run.refused = [e["message"]["status"].removeprefix("error: ") for e in by.get("refused", [])]
+    run.refused += [
+        f"the rig's planner: {e['answer'].get('error', e['answer'])}"
+        for e in by.get("planned", [])
+        if e["status"] >= 300
+    ]
     return run
 
 
@@ -141,18 +160,16 @@ def _note(e: dict) -> NoteAt:
     return NoteAt(e["t_us"], e["status"] & 0x0F, e["data1"], vel, ch=RIG_CHANNELS[MIDI_OUT])
 
 
-def _homings(rig: SimulatedRig, start_steps: int, by: dict) -> list[Homing]:
-    """Each home message, and when the core reported the carriage homed (or gave up)."""
+def _homings(rig: SimulatedRig, run: FirmwareRun, by: dict) -> list[Homing]:
+    """Each homing the performance started (a home message, or the play button), and when
+    the core reported the carriage homed (or gave up)."""
     homed = [e["t_us"] for e in by.get("homed", [])]
     gave_up = [f["t_us"] for f in by.get("fault", []) if f["message"]["code"] == "HOMING_TIMEOUT"]
-    homings, steps = [], start_steps
-    for t, msg in rig.wire:
-        if msg.type != "home":
-            continue
+    homings = []
+    for t in (h.start_us for h in rig.homings):
         found = min((h for h in homed if h >= t), default=None)
         end = found if found is not None else min((g for g in gave_up if g >= t), default=t)
-        homings.append(Homing(t, end, steps, found is not None))
-        steps = 0
+        homings.append(Homing(t, end, round(float(run.carriage_at(t))), found is not None))
     return homings
 
 
@@ -177,10 +194,19 @@ def differences(model: SimulatedRig, firmware: FirmwareRun) -> list[dict]:
     hub = [(s.t_us, sound.pitch) for s, sound in model.struck]
     frames = [(f.first, f.count, f.rgb) for f in firmware.led_frames]
     hub_frames = [(f.first, f.count, f.rgb) for f in model.led_frames]
-    span = np.arange(model.wire[0][0], max(t for t, _ in model.wire) + 1_000_000, 10_000)
-    apart = np.max(np.abs(model.carriage_at(span) - firmware.carriage_at(span)), initial=0)
+    pulse_gap = max(
+        (
+            abs(a.pulse_us - b.pulse_us)
+            for a, b in zip(firmware.strikes, model.strikes, strict=False)
+        ),
+        default=0,
+    )
+    times, steps = firmware.samples  # where the core said its carriage was, and when
+    apart = np.max(np.abs(model.carriage_at(times) - steps), initial=0)
     kin = model.profile.kinematics
-    a_tick = kin.v_max_mm_s * kin.steps_per_mm * TICK_US / 1e6 + 1  # a tick at speed, rounded
+    # A tick at speed each for when the core started (a stored plan's clock starts at the
+    # tick it sees home) and when it was sampled, and a step for rounding.
+    a_tick = 2 * kin.v_max_mm_s * kin.steps_per_mm * TICK_US / 1e6 + 1
     return [
         _check(
             "bottles struck",
@@ -191,6 +217,11 @@ def differences(model: SimulatedRig, firmware: FirmwareRun) -> list[dict]:
             "strike times",
             len(strikes) == len(hub) and _worst(strikes, hub) <= 2 * TICK_US,
             f"at most {_worst(strikes, hub)} µs apart" if len(strikes) == len(hub) else "–",
+        ),
+        _check(
+            "solenoid pulses",
+            len(firmware.strikes) == len(model.strikes) and pulse_gap <= 2 * TICK_US,
+            f"at most {pulse_gap} µs apart",
         ),
         _check(
             "LED frames",
