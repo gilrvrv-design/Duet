@@ -28,9 +28,9 @@ class FlashSetlist : public duet::Setlist {
   bool finish() override {
     if (!out_) return false;
     out_.close();
-    String path = path_of(writing_);
-    LittleFS.remove(path);
-    bool ok = LittleFS.rename(kTemp, path);
+    // One step: LittleFS renames over an existing file atomically, so a power cut
+    // leaves either the old plan or the new one, never neither (lfs_rename).
+    bool ok = LittleFS.rename(kTemp, path_of(writing_));
     writing_ = -1;
     return ok;
   }
