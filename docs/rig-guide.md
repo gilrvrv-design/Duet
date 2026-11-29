@@ -76,6 +76,24 @@ ribbon cable (motor wires) and a 6-pin JST PH cable pair.
 
 Change pins in `firmware/boards/esp32-classic/board.h` (or your board's folder) if your wiring differs.
 
+### The bench build, as wired now
+
+![The xylophone as wired on the bench](images/wiring-bench.svg)
+
+The rig on the bench so far: the ESP32 on a terminal-block shield, a stepper driver board
+and the NEMA 17, the home sensor, the MOSFET Driver and the solenoid, all from one 12 V
+adapter through the breadboard's rails, with a 12 V → 5 V converter for the ESP32. The LED
+strip, the buttons and MIDI out are not wired yet. Two things to check before power-on:
+
+- **The home sensor's brown wire goes to 12 V.** It needs 6–36 V; on 5 V it may not switch.
+- **Its black output wire needs the divider above, not a direct wire to GPIO 34.** Some of
+  these sensors pull their output up to their own supply, which would put 12 V on a pin that
+  takes at most 3.6 V.
+
+The pins are assumed to be the firmware's (STEP 25, DIR 26, EN 27, solenoid 32, home 34).
+The stepper driver is a carrier board with a plug-in module: set its microstepping to 1/16
+(its MS pins), which the firmware's 80 steps per mm assumes.
+
 ### Why each connection is the way it is
 
 These come from the datasheets and Adafruit's guides (see
