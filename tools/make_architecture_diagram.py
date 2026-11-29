@@ -1,5 +1,6 @@
-"""Draw the system architecture diagram: the Hub's components, the rig's components and
-hardware, and the people and services around them.
+"""Draw the system architecture diagram: the Hub's components (the Songwriter with its
+three sources), the rig's components and its two instruments with their hardware, and the
+people and services around them.
 
     python tools/make_architecture_diagram.py
 
@@ -14,7 +15,7 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "images" / "system-architecture.svg"
 
-W, H = 1280, 990
+W, H = 1280, 1066
 HUB = ("#dbeafe", "#1d4ed8", "#1e3a8a")
 RIG = ("#dcfce7", "#15803d", "#14532d")
 HW = ("#f3f4f6", "#6b7280", "#374151")
@@ -57,6 +58,26 @@ def box(x, y, w, h, title, sub=(), c=HUB, dashed=False, cyl=False):
         text(x + w / 2, top + 17 + i * 15, s, 11.5, fill="#374151")
 
 
+def group(x, y, w, h, title, kind, c, played_by=""):
+    """A component that holds others: its title at the top left, its parts inside."""
+    stroke, ink = c[1], c[2]
+    add(
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="#ffffff" '
+        f'stroke="{stroke}" stroke-width="1.5"/>'
+    )
+    kind_span = (
+        f'<tspan font-size="11.5" font-weight="normal" fill="#475569">  {escape(kind)}</tspan>'
+        if kind
+        else ""
+    )
+    add(
+        f'<text x="{x + 12}" y="{y + 20}" font-size="14" font-weight="bold" fill="{ink}" '
+        f'xml:space="preserve">{escape(title)}{kind_span}</text>'
+    )
+    if played_by:
+        text(x + 12, y + 37, played_by, 11.5, fill="#374151", anchor="start")
+
+
 def arrow(points, label=None, at=None, both=False, head=True, color="#334155", anchor="middle"):
     d = " ".join(f"{'M' if i == 0 else 'L'}{x},{y}" for i, (x, y) in enumerate(points))
     ends = (' marker-end="url(#a)"' if head else "") + (' marker-start="url(#a)"' if both else "")
@@ -86,7 +107,7 @@ def diagram() -> str:
 
     # The Hub
     add(
-        '<rect x="280" y="56" width="720" height="456" rx="14" fill="#f8fafc" stroke="#1d4ed8" '
+        '<rect x="280" y="56" width="720" height="496" rx="14" fill="#f8fafc" stroke="#1d4ed8" '
         'stroke-width="2"/>'
     )
     text(298, 80, "Duet Hub", 15, "bold", "#1e3a8a", "start")
@@ -99,55 +120,57 @@ def diagram() -> str:
         "Studio API",
         "REST API /v1 · duet command line · background jobs: it calls the components below",
     )
-    box(310, 200, 190, 66, "Orchestrator Full", ("cast · check · repair", "write the plan"))
-    box(545, 200, 190, 66, "Repertoire", ("songs and their versions",), cyl=True)
-    box(780, 200, 190, 66, "Songwriter", ("request · recording", "MIDI → song"))
-    box(310, 340, 190, 66, "Listener", ("hears the pianist", "MIDI keys · microphone"))
-    box(545, 340, 190, 66, "Conductor", ("play · wait · follow", "link: gateway, clock sync"))
-    box(780, 340, 190, 66, "Teacher", ("grade · skill model", "next lesson"))
+    group(780, 172, 190, 180, "Songwriter", "", HUB)
+    box(792, 202, 166, 42, "Compose", "a request, with Claude")
+    box(792, 250, 166, 42, "Transcribe", "a recording → notes")
+    box(792, 298, 166, 42, "Import", "a MIDI file or song JSON")
+    box(545, 229, 190, 66, "Repertoire", ("songs and their versions",), cyl=True)
+    box(310, 229, 190, 66, "Orchestrator Full", ("cast · check · repair", "write the plan"))
+    box(310, 392, 190, 66, "Listener", ("hears the pianist", "MIDI keys · microphone"))
+    box(545, 392, 190, 66, "Conductor", ("play · wait · follow", "link: gateway, clock sync"))
+    box(780, 392, 190, 66, "Teacher", ("grade · skill model", "next lesson"))
     add(
-        '<rect x="780" y="438" width="190" height="60" rx="6" fill="#ffffff" stroke="#94a3b8" '
+        '<rect x="780" y="476" width="190" height="60" rx="6" fill="#ffffff" stroke="#94a3b8" '
         'stroke-dasharray="4 3"/>'
     )
-    text(875, 460, "Shared vocabulary", 12, "bold", "#334155")
-    text(875, 478, "music · instruments · protocol", 11, fill="#475569")
-    text(875, 492, "record · clock", 11, fill="#475569")
+    text(875, 498, "Shared vocabulary", 12, "bold", "#334155")
+    text(875, 516, "music · instruments · protocol", 11, fill="#475569")
+    text(875, 530, "record · clock", 11, fill="#475569")
 
-    arrow([(780, 233), (737, 233)], "song", (758, 225))
-    arrow([(545, 233), (502, 233)], "song", (523, 225))
-    arrow([(405, 266), (405, 302), (640, 302), (640, 338)], "plan", (520, 297))
-    arrow([(500, 373), (543, 373)], "notes", (521, 365))
-    arrow([(735, 373), (778, 373)], "record", (757, 365))
-    arrow([(875, 340), (875, 268)], "next lesson", (884, 308), anchor="start")
+    arrow([(780, 262), (737, 262)], "song", (758, 254))
+    arrow([(545, 262), (502, 262)], "song", (523, 254))
+    arrow([(405, 295), (405, 340), (640, 340), (640, 390)], "plan", (520, 335))
+    arrow([(500, 425), (543, 425)], "notes", (521, 417))
+    arrow([(735, 425), (778, 425)], "record", (757, 417))
+    arrow([(875, 392), (875, 354)], "next lesson", (884, 378), anchor="start")
 
     # Around the Hub
     box(40, 98, 200, 50, "Phone or web app", "", EXT)
     arrow([(240, 123), (308, 123)], "HTTPS", (274, 115))
-    box(1040, 200, 200, 66, "Claude API", ("composition", "(cloud, optional)"), CLOUD)
-    arrow([(970, 233), (1038, 233)], "HTTPS", (1004, 225))
+    box(1040, 192, 200, 62, "Claude API", ("composition", "(cloud, optional)"), CLOUD)
+    arrow([(958, 223), (1038, 223)], "HTTPS", (1004, 215))
 
     # The rig
     add(
-        '<rect x="280" y="580" width="720" height="330" rx="14" fill="#f7fef9" stroke="#15803d" '
+        '<rect x="280" y="612" width="720" height="372" rx="14" fill="#f7fef9" stroke="#15803d" '
         'stroke-width="2"/>'
     )
-    text(298, 604, "Rig", 15, "bold", "#14532d", "start")
-    text(330, 604, "ESP32 · C++ core duet_core (firmware/)", 12, fill="#475569", anchor="start")
-    box(310, 620, 190, 66, "Instruments", ("sound and guide, within", "the hardware's limits"), RIG)
-    box(545, 620, 190, 66, "Player", ("plays a plan on", "the rig's clock"), RIG)
+    text(298, 636, "Rig", 15, "bold", "#14532d", "start")
+    text(330, 636, "ESP32 · C++ core duet_core (firmware/)", 12, fill="#475569", anchor="start")
+    box(545, 652, 190, 66, "Player", ("plays a plan on", "the rig's clock"), RIG)
     box(
         780,
-        620,
+        652,
         190,
         66,
         "Rig panel",
         ("the page · device API /api", "plan files in, play, stop"),
         RIG,
     )
-    box(545, 720, 190, 66, "Setlist", ("8 plans, kept in flash",), RIG, cyl=True)
+    box(545, 752, 190, 66, "Setlist", ("8 plans, kept in flash",), RIG, cyl=True)
     box(
         780,
-        720,
+        752,
         190,
         66,
         "Orchestrator Lite",
@@ -157,52 +180,53 @@ def diagram() -> str:
     )
 
     # The link
-    arrow([(640, 406), (640, 618)], both=True)
-    text(652, 538, "protocol 6 · WebSocket on the LAN or USB serial", 12, "bold", "#111", "start")
+    arrow([(640, 458), (640, 650)], both=True)
+    text(652, 578, "protocol 6 · WebSocket on the LAN or USB serial", 12, "bold", "#111", "start")
     text(
         652,
-        555,
+        595,
         "timed commands · plan uploads · clock sync · state",
         11.5,
         fill="#374151",
         anchor="start",
     )
 
-    arrow([(545, 653), (502, 653)])
-    arrow([(780, 653), (737, 653)], "play", (758, 645))
-    arrow([(875, 686), (875, 718)], "MIDI file", (884, 707), anchor="start")
-    arrow([(780, 753), (737, 753)], "plan", (758, 745))
-    arrow([(640, 720), (640, 688)], "plays", (632, 708), anchor="end")
+    arrow([(780, 685), (737, 685)], "play", (758, 677))
+    arrow([(875, 718), (875, 750)], "MIDI file", (884, 739), anchor="start")
+    arrow([(780, 785), (737, 785)], "plan", (758, 777))
+    arrow([(640, 752), (640, 720)], "plays", (632, 740), anchor="end")
 
-    hw = [
-        ("LED strip", "over the piano keys"),
-        ("Stepper + belt", "moves the carriage"),
-        ("Solenoid", "strikes the bottles"),
-        ("Home sensor", "finds position 0"),
-    ]
-    xs = [310, 480, 650, 820]
-    add('<path d="M405,686 L405,810" fill="none" stroke="#6b7280" stroke-width="1.6"/>')
-    add('<path d="M385,810 L895,810" fill="none" stroke="#6b7280" stroke-width="1.6"/>')
-    for x, (t, s) in zip(xs, hw, strict=True):
-        add(
-            f'<path d="M{x + 75},810 L{x + 75},832" fill="none" stroke="#6b7280" stroke-width="1.6"/>'
-        )
-        box(x, 832, 150, 56, t, s, HW)
+    # The instruments, each with its hardware
+    arrow([(545, 685), (405, 685), (405, 852)], ["timed", "commands"], (415, 760), anchor="start")
+    arrow([(405, 834), (757, 834), (757, 852)])
+    group(310, 854, 190, 110, "Piano", "instrument piano-88", RIG, "played by the pianist")
+    box(322, 900, 166, 52, "LED strip", "lights the next keys", HW)
+    group(545, 854, 425, 110, "Bottles", "instrument bottles-v1", RIG, "played by the bot")
+    for x, (t, s) in zip(
+        (557, 694, 831),
+        (
+            ("Stepper + belt", "moves the carriage"),
+            ("Solenoid", "strikes a bottle"),
+            ("Home sensor", "finds position 0"),
+        ),
+        strict=True,
+    ):
+        box(x, 900, 127, 52, t, s, HW)
 
     # Around the rig
-    box(1040, 620, 200, 66, "Browser on the LAN", ("the rig's own page", "(no Hub needed)"), EXT)
-    arrow([(1040, 653), (972, 653)], "HTTP", (1006, 645))
-    box(40, 832, 200, 56, "Pianist", ("plays the piano", "following the lights"), EXT)
-    arrow([(310, 860), (242, 860)], "light guide", (276, 852))
+    box(1040, 652, 200, 66, "Browser on the LAN", ("the rig's own page", "(no Hub needed)"), EXT)
+    arrow([(1040, 685), (972, 685)], "HTTP", (1006, 677))
+    box(40, 892, 200, 56, "Pianist", ("plays the piano", "following the lights"), EXT)
+    arrow([(322, 920), (242, 920)], "light guide", (276, 912))
     arrow(
-        [(140, 832), (140, 373), (308, 373)],
+        [(140, 892), (140, 425), (308, 425)],
         ["MIDI keys", "or microphone"],
-        (150, 600),
+        (150, 650),
         anchor="start",
     )
 
     # Legend
-    y = 936
+    y = 1012
     add(
         f'<line x1="40" y1="{y}" x2="80" y2="{y}" stroke="#334155" stroke-width="1.6" '
         'marker-end="url(#a)"/>'
@@ -226,7 +250,7 @@ def diagram() -> str:
     text(940, y + 4, "optional (lite builds)", 12, anchor="start", fill="#374151")
     text(
         W / 2,
-        970,
+        1044,
         "Real-time timing never depends on the internet: the Hub and the rig talk on "
         "the local network, and every command carries an absolute time.",
         12,
