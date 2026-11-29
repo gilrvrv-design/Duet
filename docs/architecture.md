@@ -498,3 +498,14 @@ flowchart TB
 
 `make check` runs lint, every Python test (including the web app's browser tests against
 the native device) and the native firmware tests. CI runs the same.
+
+### What stands in for what
+
+![Testing without the hardware](images/test-setup.svg)
+
+In every test the Hub runs its real code; only what is around it is replaced. Four rigs
+stand in for the real one, from the fastest to the closest to it: the simulated rig
+(Python), the native device (the C++ core on Linux), QEMU (the real ESP32 image) and
+Wokwi (the real firmware with virtual parts). Simulated pianists play the human part, and
+fakes stand in for Claude and the stem separator. The
+[README](../README.md#development-tools) lists the tools and how to run them.

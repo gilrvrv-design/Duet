@@ -1,11 +1,14 @@
-"""Draw the system architecture diagram: the Hub's components (the Songwriter with its
-three sources), the rig's components and its two instruments with their hardware, and the
-people and services around them.
+"""Draw the architecture diagrams, by hand-placed layout:
+
+- docs/images/system-architecture.svg: the Hub's components (the Songwriter with its three
+  sources), the rig's components and its two instruments with their hardware, and the
+  people and services around them;
+- docs/images/test-setup.svg: what stands in for the rig, the pianist, the cloud and the
+  browser when the Hub is tested without the hardware.
 
     python tools/make_architecture_diagram.py
 
-Writes docs/images/system-architecture.svg. The layout is drawn by hand here, so edit this
-file, not the SVG, when a component or a link changes.
+Edit this file, not the SVGs, when a component, a link or a stand-in changes.
 """
 
 from __future__ import annotations
@@ -13,9 +16,8 @@ from __future__ import annotations
 from html import escape
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[1] / "docs" / "images" / "system-architecture.svg"
+IMAGES = Path(__file__).resolve().parents[1] / "docs" / "images"
 
-W, H = 1280, 1066
 HUB = ("#dbeafe", "#1d4ed8", "#1e3a8a")
 RIG = ("#dcfce7", "#15803d", "#14532d")
 HW = ("#f3f4f6", "#6b7280", "#374151")
@@ -87,23 +89,39 @@ def arrow(points, label=None, at=None, both=False, head=True, color="#334155", a
             text(at[0], at[1] - 3 + i * 14, s, 11.5, fill="#1f2937", anchor=anchor, halo=True)
 
 
-def diagram() -> str:
+def start(width: int, height: int, heading: str, description: str) -> None:
+    """A new drawing: its frame, arrowhead and heading."""
     out.clear()
     add(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
         'font-family="Helvetica, Arial, sans-serif" font-size="13">'
     )
-    add(
-        "<title>Duet system architecture: the Hub's components, the rig's components and "
-        "hardware, and the people and services around them</title>"
-    )
+    add(f"<title>{escape(description)}</title>")
     add(
         '<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '
         'markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" '
         'fill="#334155"/></marker></defs>'
     )
-    add(f'<rect width="{W}" height="{H}" fill="#ffffff"/>')
-    text(W / 2, 32, "Duet system architecture", 19, "bold", "#111")
+    add(f'<rect width="{width}" height="{height}" fill="#ffffff"/>')
+    text(width / 2, 32, heading, 19, "bold", "#111")
+
+
+def finish() -> str:
+    add("</svg>")
+    return "\n".join(out) + "\n"
+
+
+W = 1280
+
+
+def system_architecture() -> str:
+    start(
+        W,
+        1066,
+        "Duet system architecture",
+        "Duet system architecture: the Hub's components, the rig's components and "
+        "hardware, and the people and services around them",
+    )
 
     # The Hub
     add(
@@ -256,13 +274,131 @@ def diagram() -> str:
         12,
         fill="#475569",
     )
-    add("</svg>")
-    return "\n".join(out) + "\n"
+    return finish()
+
+
+def test_setup() -> str:
+    start(
+        W,
+        740,
+        "Testing without the hardware: what stands in for what",
+        "Duet's test setup: the Hub's real code, with stand-ins for the rig, the pianist, "
+        "the cloud and the browser",
+    )
+    text(
+        W / 2,
+        56,
+        "The Hub runs its real code in every test; only what is around it is replaced.",
+        13,
+        fill="#475569",
+    )
+    add('<g transform="translate(0,-60)">')  # the layout below starts lower than it needs
+
+    box(
+        470,
+        210,
+        340,
+        90,
+        "Duet Hub",
+        ("the real code: every component,", "the link and clock sync"),
+    )
+
+    group(30, 150, 330, 210, "Instead of the pianist", "listener.listening", EXT)
+    box(45, 192, 300, 48, "SimulatedPianist", "set timing errors and slips")
+    box(45, 248, 300, 48, "TempoPianist", "drifts in tempo: follow mode")
+    box(45, 304, 300, 48, "PhrasePianist", "plays phrases: call and response")
+    arrow([(360, 255), (468, 255)], "played notes", (414, 247))
+
+    group(920, 150, 330, 154, "Instead of the cloud and models", "", CLOUD)
+    box(935, 192, 300, 48, "Fake Claude client", "canned answers, no network")
+    box(935, 248, 300, 48, "Fake stem separator", "audio without a GPU")
+    arrow([(918, 255), (812, 255)], "answers", (865, 247))
+
+    text(
+        640,
+        410,
+        "Instead of the rig: protocol 6, so the Hub cannot tell them apart",
+        14,
+        "bold",
+        "#14532d",
+    )
+    text(
+        640,
+        428,
+        "from the fastest (left) to the closest to the real rig (right)",
+        12,
+        fill="#475569",
+    )
+    arrow([(640, 300), (640, 392)], both=True)
+    rigs = [
+        ("Simulated rig", ("Python physics model", "duet device-sim"), False),
+        ("Native device", ("the C++ core on Linux", "make -C firmware device"), False),
+        ("QEMU", ("the real ESP32 image", "make qemu-test"), False),
+        ("Wokwi", ("the real firmware with", "virtual parts (WOKWI.md)"), False),
+        ("Real rig", ("ESP32, motors, LEDs:", "not yet run"), True),
+    ]
+    add('<path d="M140,448 L1140,448" fill="none" stroke="#334155" stroke-width="1.6"/>')
+    for i, (title, sub, dashed) in enumerate(rigs):
+        x = 30 + i * 250
+        arrow([(x + 110, 448), (x + 110, 466)])
+        box(x, 468, 220, 70, title, sub, HW if dashed else RIG, dashed=dashed)
+
+    box(
+        30,
+        620,
+        470,
+        76,
+        "Conformance suite",
+        (
+            "tests/conformance/ with duet_core_cli: the C++ core's",
+            "answers equal the Hub's and the simulated rig's",
+        ),
+        EXT,
+    )
+    arrow([(140, 620), (140, 540)])
+    arrow([(390, 620), (390, 540)])
+    box(
+        530,
+        620,
+        340,
+        76,
+        "Browser tests",
+        ("Playwright + Chromium drive the rig's page", "on the native device, and the Hub's app"),
+        EXT,
+    )
+    arrow([(700, 620), (700, 580), (420, 580), (420, 540)])
+    box(
+        900,
+        620,
+        350,
+        76,
+        "Firmware unit tests",
+        ("test/native/test_core.cpp:", "the C++ core on its own"),
+        EXT,
+    )
+    add("</g>")
+
+    text(
+        W / 2,
+        716,
+        "make check runs the simulated rig, the native device and every check above; "
+        "make qemu-test adds QEMU; Wokwi runs by hand.",
+        12,
+        fill="#475569",
+    )
+    return finish()
+
+
+DIAGRAMS = {
+    "system-architecture.svg": system_architecture,
+    "test-setup.svg": test_setup,
+}
 
 
 def main() -> None:
-    OUT.write_text(diagram(), encoding="utf-8")
-    print(f"wrote {OUT}")
+    for name, draw in DIAGRAMS.items():
+        (IMAGES / name).write_text(draw(), encoding="utf-8")
+        print(f"wrote {IMAGES / name}")
 
 
 if __name__ == "__main__":

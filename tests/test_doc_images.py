@@ -21,7 +21,11 @@ def tool(name: str):
     [
         ("led-strip.svg", lambda: tool("make_doc_images").led_strip()),
         ("rig-layout.svg", lambda: tool("make_doc_images").rig_layout()),
-        ("system-architecture.svg", lambda: tool("make_architecture_diagram").diagram()),
+        (
+            "system-architecture.svg",
+            lambda: tool("make_architecture_diagram").system_architecture(),
+        ),
+        ("test-setup.svg", lambda: tool("make_architecture_diagram").test_setup()),
     ],
 )
 def test_a_figure_is_up_to_date(image, draw):

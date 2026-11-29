@@ -15,6 +15,7 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 | [Functional spec](docs/backend-functional-spec.md) | see what the back end must do, and what is built |
 | [Implementation plan](docs/implementation-plan.md) | see in which order the system was built, and what came after |
 | [Firmware README](firmware/README.md) | build the firmware and its native tests |
+| [Development tools](#development-tools) | run and test everything without the rig: simulators, emulators, stand-ins |
 
 ## Setup
 
@@ -224,3 +225,45 @@ uv pip install demucs basic-pitch
 ```
 
 Without them, songs are transcribed with the melody route and a warning.
+
+## Development tools
+
+Everything can be run and tested without the rig. The
+[test setup](docs/images/test-setup.svg) shows what stands in for what.
+
+**A rig without hardware.** Each speaks protocol 6, so the Hub drives it like a real rig.
+
+| Tool | What it is | Run it |
+|---|---|---|
+| Simulated rig | Python physics model of the carriage and striker, with the firmware's safety rules and fault codes; its clock is offset on purpose | `duet device-sim` |
+| Native device | The C++ firmware core as a Linux program: the rig's page, device API and serial link over TCP; built with and without Orchestrator Lite | `make -C firmware device` |
+| QEMU | The real ESP32 image on Espressif's emulator, driven by the Hub ([firmware/QEMU.md](firmware/QEMU.md)) | `make qemu-test` |
+| Wokwi | The real firmware on a virtual board with the stepper, solenoid, sensor and LEDs wired ([firmware/WOKWI.md](firmware/WOKWI.md)) | Wokwi for VS Code |
+
+**Stand-ins for people and services.** `SimulatedPianist`, `TempoPianist` and
+`PhrasePianist` (`duet.listener.listening`) play the pianist's part: with set timing errors,
+with tempo drift (follow mode), and in phrases (call and response). A fake Claude client
+and a fake stem separator keep the tests off the network and off the GPU.
+
+**Checks between the two languages.** `firmware/build/duet_core_cli` prints what the C++
+core makes of a MIDI file, the plan Orchestrator Lite makes, and the firmware's constants
+and channels. The conformance suite (`tests/conformance/`) uses it to check that the rig
+gives the Hub's answers. `firmware/test/native/test_core.cpp` tests the C++ core on its
+own.
+
+**Build and documentation tools.**
+
+| Tool | What it does |
+|---|---|
+| `firmware/tools/embed_web.py` | Compresses the rig's page into the firmware |
+| `firmware/tools/embed_instruments.py` (`make -C firmware instruments`) | Compiles the Hub's instrument files into the firmware; a test fails while it is out of date |
+| `tools/make_doc_images.py` | Draws the LED-strip and rig-layout figures from the instrument files |
+| `tools/make_architecture_diagram.py` | Draws the system architecture and test setup diagrams |
+
+A test fails while any figure in `docs/images/` differs from what its tool draws.
+
+**Other commands.** `duet eval` runs the composition evaluation set (30 cases, calls
+Claude). `duet sweep` writes a calibration song for the rig; `duet calibrate` learns the
+real rig's timing from a recording of it. `make serve` runs the API with the songs in
+`examples/`. CI (`.github/workflows/ci.yml`) runs `make check` and compiles the firmware
+for every board.

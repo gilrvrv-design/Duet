@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 740" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<title>Duet&#x27;s test setup: the Hub&#x27;s real code, with stand-ins for the rig, the pianist, the cloud and the browser</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+<rect width="1280" height="740" fill="#ffffff"/>
+<text x="640.0" y="32" text-anchor="middle" font-size="19" font-weight="bold" fill="#111">Testing without the hardware: what stands in for what</text>
+<text x="640.0" y="56" text-anchor="middle" font-size="13" font-weight="normal" fill="#475569">The Hub runs its real code in every test; only what is around it is replaced.</text>
+<g transform="translate(0,-60)">
+<rect x="470" y="210" width="340" height="90" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="640.0" y="244.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Duet Hub</text>
+<text x="640.0" y="261.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the real code: every component,</text>
+<text x="640.0" y="276.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the link and clock sync</text>
+<rect x="30" y="150" width="330" height="210" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="42" y="170" font-size="14" font-weight="bold" fill="#0f172a" xml:space="preserve">Instead of the pianist<tspan font-size="11.5" font-weight="normal" fill="#475569">  listener.listening</tspan></text>
+<rect x="45" y="192" width="300" height="48" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="195.0" y="212.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">SimulatedPianist</text>
+<text x="195.0" y="229.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">set timing errors and slips</text>
+<rect x="45" y="248" width="300" height="48" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="195.0" y="268.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">TempoPianist</text>
+<text x="195.0" y="285.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">drifts in tempo: follow mode</text>
+<rect x="45" y="304" width="300" height="48" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="195.0" y="324.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">PhrasePianist</text>
+<text x="195.0" y="341.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">plays phrases: call and response</text>
+<path d="M360,255 L468,255" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="414" y="244" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">played notes</text>
+<rect x="920" y="150" width="330" height="154" rx="10" fill="#ffffff" stroke="#7e22ce" stroke-width="1.5"/>
+<text x="932" y="170" font-size="14" font-weight="bold" fill="#581c87" xml:space="preserve">Instead of the cloud and models</text>
+<rect x="935" y="192" width="300" height="48" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="1085.0" y="212.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Fake Claude client</text>
+<text x="1085.0" y="229.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">canned answers, no network</text>
+<rect x="935" y="248" width="300" height="48" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="1085.0" y="268.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Fake stem separator</text>
+<text x="1085.0" y="285.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">audio without a GPU</text>
+<path d="M918,255 L812,255" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="865" y="244" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">answers</text>
+<text x="640" y="410" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">Instead of the rig: protocol 6, so the Hub cannot tell them apart</text>
+<text x="640" y="428" text-anchor="middle" font-size="12" font-weight="normal" fill="#475569">from the fastest (left) to the closest to the real rig (right)</text>
+<path d="M640,300 L640,392" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M140,448 L1140,448" fill="none" stroke="#334155" stroke-width="1.6"/>
+<path d="M140,448 L140,466" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="30" y="468" width="220" height="70" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="140.0" y="492.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">Simulated rig</text>
+<text x="140.0" y="509.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">Python physics model</text>
+<text x="140.0" y="524.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">duet device-sim</text>
+<path d="M390,448 L390,466" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="280" y="468" width="220" height="70" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="390.0" y="492.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">Native device</text>
+<text x="390.0" y="509.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the C++ core on Linux</text>
+<text x="390.0" y="524.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">make -C firmware device</text>
+<path d="M640,448 L640,466" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="530" y="468" width="220" height="70" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="640.0" y="492.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">QEMU</text>
+<text x="640.0" y="509.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the real ESP32 image</text>
+<text x="640.0" y="524.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">make qemu-test</text>
+<path d="M890,448 L890,466" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="780" y="468" width="220" height="70" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="890.0" y="492.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">Wokwi</text>
+<text x="890.0" y="509.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the real firmware with</text>
+<text x="890.0" y="524.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">virtual parts (WOKWI.md)</text>
+<path d="M1140,448 L1140,466" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="1030" y="468" width="220" height="70" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="1140.0" y="492.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#374151">Real rig</text>
+<text x="1140.0" y="509.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">ESP32, motors, LEDs:</text>
+<text x="1140.0" y="524.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">not yet run</text>
+<rect x="30" y="620" width="470" height="76" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="265.0" y="647.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">Conformance suite</text>
+<text x="265.0" y="664.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">tests/conformance/ with duet_core_cli: the C++ core&#x27;s</text>
+<text x="265.0" y="679.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">answers equal the Hub&#x27;s and the simulated rig&#x27;s</text>
+<path d="M140,620 L140,540" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M390,620 L390,540" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="530" y="620" width="340" height="76" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="700.0" y="647.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">Browser tests</text>
+<text x="700.0" y="664.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">Playwright + Chromium drive the rig&#x27;s page</text>
+<text x="700.0" y="679.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">on the native device, and the Hub&#x27;s app</text>
+<path d="M700,620 L700,580 L420,580 L420,540" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="900" y="620" width="350" height="76" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="1075.0" y="647.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">Firmware unit tests</text>
+<text x="1075.0" y="664.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">test/native/test_core.cpp:</text>
+<text x="1075.0" y="679.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the C++ core on its own</text>
+</g>
+<text x="640.0" y="716" text-anchor="middle" font-size="12" font-weight="normal" fill="#475569">make check runs the simulated rig, the native device and every check above; make qemu-test adds QEMU; Wokwi runs by hand.</text>
+</svg>
