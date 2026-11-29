@@ -64,12 +64,27 @@ for people: it shows what the device is, and it plays the plans stored on it.
 | `POST /api/setlist/<k>/play` | Home, then play stored plan *k* |
 | `POST /api/stop` | Stop playing |
 | `POST /api/estop` | Emergency stop, latched as with the hardware button |
-| `GET /api/settings` | `{"wifi_ssid":..,"wifi_password_set":bool,"servers":[..]}`. The password itself is never sent back. |
-| `POST /api/settings` | Body `{"wifi_ssid":..,"wifi_password":..,"servers":[..]}`. Leave out `wifi_password` to keep the saved one. A new network answers `{"ok":true,"restart":true}`, and the board restarts to join it. |
+| `GET /api/settings` | `{"wifi_ssid":..,"wifi_password_set":bool,"pin_set":bool,"servers":[..]}`. The password and the PIN are never sent back. |
+| `POST /api/settings` | Body `{"wifi_ssid":..,"wifi_password":..,"servers":[..],"pin":".."}`. Leave out `wifi_password` or `pin` to keep the saved one; `"pin":""` removes the PIN. A new network answers `{"ok":true,"restart":true}`, and the board restarts to join it. |
+
+### The PIN
+
+Anyone on the rig's network can use its page. A PIN (4-8 digits, set in the settings)
+keeps changes to whoever knows it: once one is set, `POST /api/settings`,
+`PUT /api/setlist/<k>` (and `/midi`) and `DELETE /api/setlist/<k>` need it in an
+`X-Duet-PIN` header, and answer `403` without it or with a wrong one. Playing, stopping
+and the emergency stop never need it. After five wrong PINs in a row, changes are refused
+for 30 seconds (`429`), so a PIN cannot be found by trying them all. The page asks for the
+PIN when the rig has one and keeps it for the tab.
+
+A forgotten PIN: hold the play button while the rig powers on. Only someone at the rig
+can, and the PIN is gone (the Wi-Fi settings and the setlist stay).
 
 Success is `200 {"ok":true}`. Errors are `{"error":"..."}` with one of these statuses:
 - 400: a bad request body (settings: a network name of 1-32 bytes, a password of
-  8-63 characters or none, at most 4 `http://` or `https://` servers);
+  8-63 characters or none, at most 4 `http://` or `https://` servers, a PIN of 4-8
+  digits or none);
+- 403: the rig has a PIN, and the request did not give it (or gave a wrong one);
 - 404: no such path, or no plan in that slot (`no plan in that slot`);
 - 405: the wrong method;
 - 409: the device cannot do it now (`already playing`, `emergency stop`, `the rig is
@@ -77,6 +92,7 @@ Success is `200 {"ok":true}`. Errors are `{"error":"..."}` with one of these sta
   firmware sends);
 - 413: a MIDI file larger than 32 KB;
 - 422: a MIDI file whose song the Hub refuses too;
+- 429: too many wrong PINs; try again in 30 seconds;
 - 500: the device failed (flash it could not write; an Orchestrator Lite bug);
 - 507: no room in flash for the plan.
 

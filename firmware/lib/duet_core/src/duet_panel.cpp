@@ -12,6 +12,9 @@ namespace duet {
 
 namespace {
 
+constexpr int kPinTries = 5;                  // wrong PINs in a row before a lockout
+constexpr int64_t kPinLockoutUs = 30000000;  // 30 s
+
 int http_status(Refusal why) {
   switch (why) {
     case Refusal::NoPlan:
@@ -52,14 +55,17 @@ Response refused(int status, const std::string& why) {
 
 Response refused(Refusal why) { return refused(http_status(why), refusal_text(why)); }
 
-Response Panel::handle(const char* method, const char* path, const char* body, int64_t now_us) {
+Response Panel::handle(const char* method, const char* path, const char* body,
+                       const std::string& pin, int64_t now_us) {
   bool get = std::strcmp(method, "GET") == 0;
   bool post = std::strcmp(method, "POST") == 0;
   if (std::strcmp(path, "/api/info") == 0) return get ? info() : refused(405, "use GET");
   if (std::strcmp(path, "/api/setlist") == 0) return get ? setlist() : refused(405, "use GET");
   if (std::strcmp(path, "/api/settings") == 0) {
     if (get) return settings();
-    return post ? save_settings(body) : refused(405, "use GET or POST");
+    if (!post) return refused(405, "use GET or POST");
+    if (auto no = pin_refusal(pin, now_us)) return *no;
+    return save_settings(body);
   }
   if (std::strcmp(path, "/api/stop") == 0) {
     if (!post) return refused(405, "use POST");
@@ -80,6 +86,7 @@ Response Panel::handle(const char* method, const char* path, const char* body, i
   slot = setlist_slot(path, "");
   if (slot >= 0) {
     if (std::strcmp(method, "DELETE") == 0) {
+      if (auto no = pin_refusal(pin, now_us)) return *no;
       Refusal why = player_.delete_plan(slot);
       return why == Refusal::None ? kOk : refused(why);
     }
@@ -88,10 +95,12 @@ Response Panel::handle(const char* method, const char* path, const char* body, i
   return refused(404, "no such path");
 }
 
-Response Panel::begin_upload(const char* path, const std::string& title) {
+Response Panel::begin_upload(const char* path, const std::string& title,
+                             const std::string& pin, int64_t now_us) {
   int midi_slot = setlist_slot(path, "/midi");
   int slot = midi_slot >= 0 ? midi_slot : setlist_slot(path, "");
   if (slot < 0) return refused(404, "no such path");
+  if (auto no = pin_refusal(pin, now_us)) return *no;
   if (midi_slot >= 0 && !orchestrator_)
     return refused(404, "this board cannot plan MIDI files: it has no Orchestrator Lite");
   if (midi_slot >= 0 && !valid_title(title)) return refused(400, "bad plan title");
@@ -195,10 +204,27 @@ Response Panel::info() const {
   return {200, body + buf + ",\"link\":" + json_string(link_) + "}"};
 }
 
+std::optional<Response> Panel::pin_refusal(const std::string& pin, int64_t now_us) {
+  const std::string saved = settings_.load().pin;
+  if (saved.empty()) return std::nullopt;
+  if (now_us < pins_locked_until_us_) return refused(429, "too many wrong PINs: wait 30 s");
+  if (pin == saved) {
+    wrong_pins_ = 0;
+    return std::nullopt;
+  }
+  if (++wrong_pins_ >= kPinTries) {  // so a PIN cannot be found by trying them all
+    wrong_pins_ = 0;
+    pins_locked_until_us_ = now_us + kPinLockoutUs;
+  }
+  return refused(403, pin.empty() ? "this rig has a PIN: enter it to make changes"
+                                  : "wrong PIN");
+}
+
 Response Panel::settings() const {
   Settings s = settings_.load();
   std::string body = "{\"wifi_ssid\":" + json_string(s.wifi_ssid) +
                      ",\"wifi_password_set\":" + (s.wifi_password.empty() ? "false" : "true") +
+                     ",\"pin_set\":" + (s.pin.empty() ? "false" : "true") +
                      ",\"servers\":[";
   for (size_t i = 0; i < s.servers.size(); ++i) body += (i ? "," : "") + json_string(s.servers[i]);
   return {200, body + "]}"};
@@ -210,8 +236,9 @@ Response Panel::save_settings(const char* body) {
       !fields.lists.count("servers"))
     return refused(400, "send wifi_ssid, servers and (to change it) wifi_password");
   Settings old = settings_.load();
-  Settings next{fields.strings["wifi_ssid"], old.wifi_password, fields.lists["servers"]};
+  Settings next{fields.strings["wifi_ssid"], old.wifi_password, fields.lists["servers"], old.pin};
   if (fields.strings.count("wifi_password")) next.wifi_password = fields.strings["wifi_password"];
+  if (fields.strings.count("pin")) next.pin = fields.strings["pin"];  // "" removes it
   if (const char* problem = settings_problem(next)) return refused(400, problem);
   if (!settings_.save(next)) return refused(500, "the settings could not be stored");
   bool rejoin = next.wifi_ssid != old.wifi_ssid || next.wifi_password != old.wifi_password;

@@ -81,6 +81,7 @@ def test_a_new_board_asks_for_wifi_first(page, device):
     assert device.api("GET", "/api/settings")[1] == {
         "wifi_ssid": "Home",
         "wifi_password_set": True,
+        "pin_set": False,
         "servers": ["https://duet.example", "http://10.0.0.2:8000"],
     }
     poll(page)  # the board has joined: the form moves to the end
@@ -122,6 +123,33 @@ def test_a_plan_file_from_the_hub_goes_onto_the_rig(page, device, tmp_path):
     ]
     page.get_by_role("button", name="Play Rain on the Bottles").click()
     expect(page.locator("#state")).not_to_have_text("Ready")
+
+
+def test_a_rig_with_a_pin_asks_for_it_before_a_change(page, device, tmp_path):
+    song = tmp_path / "rain.plan"
+    assert main(["plan", str(EXAMPLE), "-o", str(song)]) == 0
+    settings = {"wifi_ssid": "Home", "servers": [], "pin": "2468"}
+    assert device.api("POST", "/api/settings", settings)[0] == 200
+    page.goto(device.http_url)
+    expect(page.locator("#unlock")).to_be_visible()  # it says so before anything is tried
+    page.locator("#song-file").set_input_files(song)
+    expect(page.locator("#message")).to_contain_text("this rig has a PIN")
+    page.locator("#pin").fill("2468")
+    page.get_by_role("button", name="Unlock").click()
+    expect(page.locator("#unlock")).to_be_hidden()
+    page.locator("#song-file").set_input_files(song)
+    expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 0.")
+
+
+def test_a_pin_is_set_from_the_settings(page, device):
+    page.goto(device.http_url)
+    page.get_by_label("Wi-Fi network").fill("Home")
+    page.get_by_label("PIN for changes").fill("1357")
+    page.get_by_role("button", name="Save").click()
+    expect(page.locator("#message")).to_contain_text("restarting to join “Home”")
+    assert device.api("GET", "/api/settings")[1]["pin_set"]
+    assert device.api("DELETE", "/api/setlist/0")[0] == 403  # without the PIN
+    assert device.api("DELETE", "/api/setlist/0", pin="1357")[0] == 404  # with it: no plan there
 
 
 def test_a_broken_plan_file_is_refused(page, device, tmp_path):

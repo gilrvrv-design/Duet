@@ -26,13 +26,16 @@ class NativeDevice:
     http_url: str  # http://127.0.0.1:<port>, the device API and web app
 
     def api(
-        self, method: str, path: str, body: dict | str | bytes | None = None
+        self, method: str, path: str, body: dict | str | bytes | None = None, pin: str = ""
     ) -> tuple[int, dict]:
         """Call the device API: the status and the JSON answer. A str or bytes body goes
-        as is; a dict as JSON."""
+        as is; a dict as JSON. ``pin``: the rig's PIN, sent as the page sends it."""
         data = json.dumps(body) if isinstance(body, dict) else body
         data = data.encode() if isinstance(data, str) else data
-        request = urllib.request.Request(self.http_url + path, data=data, method=method)
+        headers = {"X-Duet-PIN": pin} if pin else {}
+        request = urllib.request.Request(
+            self.http_url + path, data=data, method=method, headers=headers
+        )
         try:
             with urllib.request.urlopen(request, timeout=5) as reply:
                 return reply.status, json.load(reply)

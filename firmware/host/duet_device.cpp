@@ -94,9 +94,12 @@ Options options(int argc, char** argv) {
 
 // The device API and the web app, as the ESP32 serves them.
 HttpReply serve(duet::Panel& panel, int64_t now, const std::string& method, const std::string& path,
-                const std::string& query, const std::string& body) {
+                const std::string& query, const HttpServer::Headers& headers,
+                const std::string& body) {
+  auto given = headers.find("x-duet-pin");
+  const std::string pin = given == headers.end() ? "" : given->second;
   if (method == "PUT" && path.rfind("/api/setlist/", 0) == 0) {  // as the ESP32 streams it
-    duet::Response r = panel.begin_upload(path.c_str(), query_param(query, "title"));
+    duet::Response r = panel.begin_upload(path.c_str(), query_param(query, "title"), pin, now);
     if (r.status == 200) {
       panel.upload_data(body.data(), body.size());
       r = panel.end_upload();
@@ -104,7 +107,7 @@ HttpReply serve(duet::Panel& panel, int64_t now, const std::string& method, cons
     return HttpReply{r.status, "application/json", r.body};
   }
   if (path.rfind("/api/", 0) == 0) {
-    duet::Response r = panel.handle(method.c_str(), path.c_str(), body.c_str(), now);
+    duet::Response r = panel.handle(method.c_str(), path.c_str(), body.c_str(), pin, now);
     if (r.restart) panel.set_network(duet::Network::Station);  // "restarted and joined"
     return HttpReply{r.status, "application/json", r.body};
   }
@@ -173,8 +176,9 @@ int main(int argc, char** argv) {
   panel.install_orchestrator(orchestrator);
 #endif
   HttpServer http([&](const std::string& method, const std::string& path,
-                      const std::string& query, const std::string& body) {
-    return serve(panel, hal.now_us, method, path, query, body);
+                      const std::string& query, const HttpServer::Headers& headers,
+                      const std::string& body) {
+    return serve(panel, hal.now_us, method, path, query, headers, body);
   });
   duet::LineReader reader;
   Console console;

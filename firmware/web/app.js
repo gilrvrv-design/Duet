@@ -57,21 +57,20 @@ class Failure extends Error {
   }
 }
 
-async function call(url, { method = "GET", body, type, timeoutMs }) {
+async function call(url, { method = "GET", body, type, timeoutMs, pin }) {
+  const headers = {};
+  if (type) headers["Content-Type"] = type;
+  if (pin) headers["X-Duet-PIN"] = pin;
   let reply;
   try {
-    reply = await fetch(url, {
-      method,
-      body,
-      headers: type ? { "Content-Type": type } : {},
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    reply = await fetch(url, { method, body, headers, signal: AbortSignal.timeout(timeoutMs) });
   } catch {
     throw new Failure("did not answer", false);
   }
   const json = (reply.headers.get("Content-Type") || "").includes("json");
   const answer = json ? await reply.json() : await reply.text();
   if (!reply.ok) {
+    if (reply.status === 403) askForPin();  // the rig has a PIN, and this was not it
     // The rig says {"error": ..}; a server, a problem with its "detail".
     throw new Failure(answer.error || answer.detail || `error ${reply.status}`, true);
   }
@@ -79,7 +78,41 @@ async function call(url, { method = "GET", body, type, timeoutMs }) {
 }
 
 function device(method, path, options = {}) {
-  return call(path, { method, timeoutMs: DEVICE_TIMEOUT_MS, ...options });
+  return call(path, { method, timeoutMs: DEVICE_TIMEOUT_MS, pin: storedPin(), ...options });
+}
+
+// The rig's PIN, as entered on this visit: changes need it once one is set. Kept for the
+// tab only (sessionStorage), and only in this browser.
+const PIN_KEY = "duet-pin";
+
+function storedPin() {
+  try {
+    return sessionStorage.getItem(PIN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function rememberPin(pin) {
+  try {
+    if (pin) sessionStorage.setItem(PIN_KEY, pin);
+    else sessionStorage.removeItem(PIN_KEY);
+  } catch {
+    // storage blocked: the PIN is asked again when needed
+  }
+}
+
+function askForPin() {
+  rememberPin("");
+  $("unlock").hidden = false;
+}
+
+function unlock(event) {
+  event.preventDefault();
+  rememberPin($("pin").value);
+  $("pin").value = "";
+  $("unlock").hidden = true;
+  say("Unlocked for this visit. Try again.", "ok");
 }
 
 function server(url, path, options = {}) {
@@ -302,6 +335,13 @@ async function loadSettings() {
   $("wifi-ssid").value = state.settings.wifi_ssid;
   $("wifi-password").value = "";
   $("servers").value = state.settings.servers.join("\n");
+  $("new-pin").value = "";
+  $("no-pin").checked = false;
+  $("no-pin-label").hidden = !state.settings.pin_set;
+  $("pin-hint").textContent = state.settings.pin_set
+    ? "Leave empty to keep the PIN as it is."
+    : "4-8 digits, asked before songs or settings change. Leave empty for none.";
+  if (state.settings.pin_set && !storedPin()) $("unlock").hidden = false;
   showPasswordHint();
 }
 
@@ -331,6 +371,8 @@ async function saveSettings(event) {
   };
   const keeps = password === "" && state.settings.wifi_password_set && ssid === state.settings.wifi_ssid;
   if (!keeps) wanted.wifi_password = password;
+  if ($("new-pin").value) wanted.pin = $("new-pin").value;
+  else if ($("no-pin").checked) wanted.pin = "";
   let answer;
   try {
     answer = await device("POST", "/api/settings", asJson(wanted));
@@ -338,6 +380,7 @@ async function saveSettings(event) {
     say(`Not saved: ${failure.message}.`);
     return;
   }
+  if (wanted.pin !== undefined) rememberPin(wanted.pin);  // this page may go on changing
   say(
     answer.restart
       ? `Saved. The rig is restarting to join “${ssid}”. Connect this device to “${ssid}” ` +
@@ -556,6 +599,7 @@ async function every(ms, task) {
 $("estop").addEventListener("click", () => command("/api/estop"));
 $("stop").addEventListener("click", () => command("/api/stop"));
 $("settings-form").addEventListener("submit", saveSettings);
+$("unlock").addEventListener("submit", unlock);
 $("practice-start").addEventListener("click", startPractice);
 $("practice-stop").addEventListener("click", stopPractice);
 $("song-file").addEventListener("change", (event) => loadFile(event.target));

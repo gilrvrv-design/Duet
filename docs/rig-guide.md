@@ -63,7 +63,7 @@ ribbon cable (motor wires) and a 6-pin JST PH cable pair.
 | GPIO 32 | MOSFET Driver **In** (STEMMA cable) | out | high = solenoid on; the board's pull-down keeps it off during boot |
 | GPIO 34 | home sensor, through the divider | in | active low (`HOME_ACTIVE_LOW = true`) |
 | GPIO 35 | emergency stop button | in | active low; **external** 10 kΩ pull-up to 3.3 V |
-| GPIO 33 | play button, other side to GND | in | active low; internal pull-up; plays the next plan in the setlist, or stops it |
+| GPIO 33 | play button, other side to GND | in | active low; internal pull-up; plays the next plan in the setlist, or stops it; held at power-on, it removes a forgotten PIN (docs/device-api.md) |
 | GPIO 17 | MIDI FeatherWing **TX** pad (optional) | out | MIDI out at 31250 baud (UART2); free on a WROOM-32 DevKitC |
 | GPIO 13 | 74AHCT125 1A → 1Y → 330 Ω → strip DIN | out | |
 | 3V3 | TMC2209 VDD, MS1, MS2, e-stop pull-up | — | |

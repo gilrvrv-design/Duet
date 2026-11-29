@@ -125,6 +125,7 @@ DNSServer dns;  // on the setup network, every name leads to the setup page
 bool setup_network = false;
 uint32_t restart_at_ms = 0;  // 0: none due
 constexpr uint32_t RESTART_AFTER_MS = 500;
+const char* kPinHeader = "X-Duet-PIN";  // the rig's PIN, when one is set (docs/device-api.md)
 
 // Every request: the device API under /api/, else a file of the web app. Requests are
 // small and quick (the page asks once a second), so the main loop is not held up.
@@ -135,7 +136,8 @@ void serve_web() {
                          : web.method() == HTTP_POST   ? "POST"
                          : web.method() == HTTP_DELETE ? "DELETE"
                                                        : "";
-    duet::Response r = panel.handle(method, path.c_str(), web.arg("plain").c_str(), now_us());
+    duet::Response r = panel.handle(method, path.c_str(), web.arg("plain").c_str(),
+                                    web.header(kPinHeader).c_str(), now_us());
     web.sendHeader("Cache-Control", "no-store");
     web.send(r.status, "application/json", r.body.c_str());
     if (r.restart) {  // new Wi-Fi settings: the rig goes quiet, then restarts to join
@@ -165,7 +167,8 @@ duet::Response upload_answer{0, ""};
 void receive_plan() {
   HTTPRaw& raw = web.raw();
   if (raw.status == RAW_START) {
-    upload_answer = panel.begin_upload(web.uri().c_str(), web.arg("title").c_str());
+    upload_answer = panel.begin_upload(web.uri().c_str(), web.arg("title").c_str(),
+                                       web.header(kPinHeader).c_str(), now_us());
   } else if (raw.status == RAW_WRITE && upload_answer.status == 200) {
     panel.upload_data(reinterpret_cast<const char*>(raw.buf), raw.currentSize);
   } else if (raw.status == RAW_ABORTED) {
@@ -270,11 +273,24 @@ void leave_setup_network_once_joined() {
 
 }  // namespace
 
+// A forgotten PIN: hold the play button while the rig powers on, and the PIN is gone.
+// Only someone at the rig can do that.
+void forget_pin_if_play_is_held() {
+  delay(50);  // the pull-up settles
+  if (digitalRead(PIN_PLAY) != LOW) return;
+  duet::Settings s = settings.load();
+  if (s.pin.empty()) return;
+  s.pin.clear();
+  Serial.println(settings.save(s) ? "duet: the PIN was removed (play held at power-on)"
+                                  : "duet: the PIN could not be removed");
+}
+
 void setup() {
   Serial.begin(115200);
   hal.begin();
   pinMode(PIN_ESTOP, ESTOP_NEEDS_EXTERNAL_PULLUP ? INPUT : INPUT_PULLUP);
   pinMode(PIN_PLAY, INPUT_PULLUP);
+  forget_pin_if_play_is_held();
   if (!setlist.begin_fs()) Serial.println("duet: flash storage failed; plans cannot be stored");
   start_network();
   announce_link();
@@ -289,6 +305,8 @@ void setup() {
   panel.install_orchestrator(orchestrator);
 #endif
   web.onNotFound(serve_web);
+  const char* headers[] = {kPinHeader};
+  web.collectHeaders(headers, 1);
   web.begin();
   if (!setup_network)
     Serial.printf("duet: %s on ws://%s:%u, the app on http://%s.local\n", DEVICE_ID,

@@ -60,6 +60,7 @@ def test_wifi_setup(device):
     assert device.api("GET", "/api/settings")[1] == {
         "wifi_ssid": "",
         "wifi_password_set": False,
+        "pin_set": False,
         "servers": [],
     }
     home = {"wifi_ssid": "Home", "wifi_password": "correct horse", "servers": []}
@@ -70,11 +71,22 @@ def test_wifi_setup(device):
     assert device.api("GET", "/api/settings")[1] == {
         "wifi_ssid": "Home",
         "wifi_password_set": True,  # kept, and never sent back
+        "pin_set": False,
         "servers": ["https://duet.example"],
     }
     short = {"wifi_ssid": "Home", "wifi_password": "short", "servers": []}
     status, answer = device.api("POST", "/api/settings", short)
     assert status == 400 and "8-63 characters" in answer["error"]
+
+
+def test_a_pin_guards_changes_over_http(device):
+    """The rules are the core's (firmware test_a_pin_guards_changes); this is the header."""
+    pin = {"wifi_ssid": "Home", "servers": [], "pin": "2468"}
+    assert device.api("POST", "/api/settings", pin) == (200, {"ok": True, "restart": True})
+    assert device.api("PUT", "/api/setlist/1", "x")[0] == 403
+    assert device.api("PUT", "/api/setlist/1", "x", pin="9999") == (403, {"error": "wrong PIN"})
+    assert device.api("POST", "/api/stop") == (200, {"ok": True})  # never needs it
+    assert device.api("GET", "/api/settings")[1]["pin_set"] is True
 
 
 def test_a_bad_plan_file_is_refused_whole_and_a_plan_can_be_deleted(device):

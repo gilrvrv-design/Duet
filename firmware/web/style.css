@@ -11,6 +11,9 @@
   --off: #9a9aa0;
   color-scheme: light dark;
 }
+
+/* hidden means hidden, whatever display a rule gives the element */
+[hidden] { display: none !important; }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #151517;
@@ -70,6 +73,11 @@ ul { list-style: none; margin: 0.75rem 0 0; padding: 0; }
   border: 1px solid var(--danger); color: var(--danger);
 }
 .message[data-kind="ok"] { border-color: var(--accent); color: var(--accent); }
+form.unlock {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem;
+  padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 8px;
+}
+form.unlock label { display: grid; gap: 0.3rem; flex: 1 1 14rem; }
 
 /* Buttons and controls */
 button {

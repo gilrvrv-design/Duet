@@ -31,6 +31,7 @@
 // it).
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -76,14 +77,18 @@ class Panel {
   void set_network(Network network) { network_ = network; }
   void set_link(const std::string& link) { link_ = link; }  // as the board serves it
   void install_orchestrator(Orchestrator& orchestrator) { orchestrator_ = &orchestrator; }
-  Response handle(const char* method, const char* path, const char* body, int64_t now_us);
+  // ``pin``: the request's X-Duet-PIN header (empty without one). Changing the settings,
+  // storing or deleting a plan needs it once a PIN is set; play, stop and e-stop never do.
+  Response handle(const char* method, const char* path, const char* body,
+                  const std::string& pin, int64_t now_us);
 
   // PUT /api/setlist/<k> and /api/setlist/<k>/midi, streamed for transports that receive
   // the body in pieces (the ESP32 holds a 4000-line song in flash, not in RAM):
   // begin_upload with the path (and a MIDI song's title, from the query); if it answers
   // 200, upload_data for each piece, then end_upload (or abort_upload if the client goes
   // away). Every transport streams them so; handle() does not take them.
-  Response begin_upload(const char* path, const std::string& title = "");
+  Response begin_upload(const char* path, const std::string& title, const std::string& pin,
+                        int64_t now_us);
   void upload_data(const char* data, size_t n);
   Response end_upload();
   void abort_upload();
@@ -95,12 +100,17 @@ class Panel {
   Response setlist() const;
   Response settings() const;
   Response save_settings(const char* body);
+  // Why a request may not change the rig (no PIN, a wrong one, too many wrong ones),
+  // or nothing if it may.
+  std::optional<Response> pin_refusal(const std::string& pin, int64_t now_us);
 
   Player& player_;
   SettingsStore& settings_;
   Network network_ = Network::Station;
   std::string link_;
   Orchestrator* orchestrator_ = nullptr;  // none installed
+  int wrong_pins_ = 0;           // in a row
+  int64_t pins_locked_until_us_ = 0;
 
   // The song being uploaded through the API: a song file, or a MIDI file to plan.
   int upload_slot_ = -1;  // none

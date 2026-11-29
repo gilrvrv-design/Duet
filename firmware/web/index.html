@@ -19,6 +19,13 @@
   <main>
     <button id="estop" class="estop" type="button">Emergency stop</button>
     <p id="message" class="message" role="alert" hidden></p>
+    <form id="unlock" class="unlock" hidden>
+      <label>This rig has a PIN. Enter it to change songs or settings.
+        <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8"
+               autocomplete="off" required>
+      </label>
+      <button type="submit">Unlock</button>
+    </form>
 
     <section>
       <div class="section-head">
@@ -94,6 +101,14 @@
                     placeholder="https://duet.example.com" aria-describedby="servers-hint"></textarea>
           <span id="servers-hint" class="hint">One address per line, up to 4. They add the
             repertoire and practice when they can be reached.</span>
+        </div>
+        <div class="field">
+          <label for="new-pin">PIN for changes</label>
+          <input id="new-pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}"
+                 maxlength="8" autocomplete="new-password" aria-describedby="pin-hint">
+          <span id="pin-hint" class="hint"></span>
+          <label id="no-pin-label" class="inline" hidden><input id="no-pin" type="checkbox">
+            No PIN</label>
         </div>
         <button type="submit">Save</button>
       </form>

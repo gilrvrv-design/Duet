@@ -74,8 +74,10 @@ inline Listener listen_loopback(int port, int backlog, const char* who) {
 
 class HttpServer {
  public:
+  using Headers = std::map<std::string, std::string>;  // names in lower case
   using Handler = std::function<HttpReply(const std::string& method, const std::string& path,
-                                          const std::string& query, const std::string& body)>;
+                                          const std::string& query, const Headers& headers,
+                                          const std::string& body)>;
 
   explicit HttpServer(Handler handler) : handler_(std::move(handler)) {}
 
@@ -134,8 +136,28 @@ class HttpServer {
     size_t mark = path.find('?');
     std::string query = mark == std::string::npos ? "" : path.substr(mark + 1);
     path = path.substr(0, mark);
-    answer(fd, handler_(method, path, query, request.substr(head_end + 4, body_size)));
+    answer(fd, handler_(method, path, query, headers(head),
+                        request.substr(head_end + 4, body_size)));
     return true;
+  }
+
+  // The header lines after the request line, by lower-case name.
+  static Headers headers(const std::string& head) {
+    Headers found;
+    size_t at = head.find("\r\n");
+    while (at != std::string::npos) {
+      size_t start = at + 2, end = head.find("\r\n", start);
+      std::string line = head.substr(start, end == std::string::npos ? end : end - start);
+      size_t colon = line.find(':');
+      if (colon != std::string::npos) {
+        std::string name = line.substr(0, colon);
+        for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        size_t value = line.find_first_not_of(' ', colon + 1);
+        found[name] = value == std::string::npos ? "" : line.substr(value);
+      }
+      at = end;
+    }
+    return found;
   }
 
   static size_t content_length(std::string head) {
@@ -163,10 +185,12 @@ class HttpServer {
       case 200: return "OK";
       case 400: return "Bad Request";
       case 404: return "Not Found";
+      case 403: return "Forbidden";
       case 405: return "Method Not Allowed";
       case 409: return "Conflict";
       case 413: return "Content Too Large";
       case 422: return "Unprocessable Content";
+      case 429: return "Too Many Requests";
       case 500: return "Internal Server Error";
       case 507: return "Insufficient Storage";
       default: return "Error";

@@ -555,31 +555,31 @@ static void test_the_api_reports_the_device_and_plays_its_setlist() {
   r.hal.set_position(4000);
   MemorySettingsStore settings;
   Panel panel(r.player, settings);
-  Response info = panel.handle("GET", "/api/info", "", r.hal.now_us);
+  Response info = panel.handle("GET", "/api/info", "", "", r.hal.now_us);
   CHECK(info.status == 200);
   CHECK(info.body.find(R"({"hello":{"type":"hello")") == 0);  // as the Hub hears it
   CHECK(info.body.find(R"("features":["play_button"])") != std::string::npos);
   CHECK(info.body.find(R"("kind":"midi_out")") != std::string::npos);
   CHECK(info.body.find(R"("state":"idle","slot":-1,"estopped":false,"network":"station","link":""})") != std::string::npos);
 
-  CHECK(panel.handle("GET", "/api/setlist", "", 0).body == R"({"slots":8,"plans":[]})");
+  CHECK(panel.handle("GET", "/api/setlist", "", "", 0).body == R"({"slots":8,"plans":[]})");
   upload(r, 2);
   upload(r, 5, 9);
-  CHECK(panel.handle("GET", "/api/setlist", "", 0).body ==
+  CHECK(panel.handle("GET", "/api/setlist", "", "", 0).body ==
         R"({"slots":8,"plans":[{"slot":2,"title":""},{"slot":5,"title":""}]})");
 
-  Response none = panel.handle("POST", "/api/setlist/0/play", "", r.hal.now_us);
+  Response none = panel.handle("POST", "/api/setlist/0/play", "", "", r.hal.now_us);
   CHECK(none.status == 404 && none.body == R"({"error":"no plan in that slot"})");
-  CHECK(panel.handle("POST", "/api/setlist/2/play", "", r.hal.now_us).status == 200);
+  CHECK(panel.handle("POST", "/api/setlist/2/play", "", "", r.hal.now_us).status == 200);
   CHECK(r.player.playing() && r.player.slot() == 2);
-  CHECK(panel.handle("POST", "/api/setlist/5/play", "", r.hal.now_us).body ==
+  CHECK(panel.handle("POST", "/api/setlist/5/play", "", "", r.hal.now_us).body ==
         R"({"error":"already playing"})");
-  CHECK(panel.handle("GET", "/api/info", "", 0).body.find(R"("state":"homing","slot":2)") !=
+  CHECK(panel.handle("GET", "/api/info", "", "", 0).body.find(R"("state":"homing","slot":2)") !=
         std::string::npos);
-  CHECK(panel.handle("POST", "/api/stop", "", r.hal.now_us).status == 200 && !r.player.playing());
+  CHECK(panel.handle("POST", "/api/stop", "", "", r.hal.now_us).status == 200 && !r.player.playing());
 
-  CHECK(panel.handle("POST", "/api/estop", "", r.hal.now_us).status == 200 && r.player.estopped());
-  CHECK(panel.handle("POST", "/api/setlist/2/play", "", r.hal.now_us).body ==
+  CHECK(panel.handle("POST", "/api/estop", "", "", r.hal.now_us).status == 200 && r.player.estopped());
+  CHECK(panel.handle("POST", "/api/setlist/2/play", "", "", r.hal.now_us).body ==
         R"({"error":"emergency stop"})");
 }
 
@@ -587,13 +587,13 @@ static void test_the_api_refuses_unknown_paths_and_wrong_methods() {
   Rig r;
   MemorySettingsStore settings;
   Panel panel(r.player, settings);
-  CHECK(panel.handle("GET", "/api/nothing", "", 0).status == 404);
-  CHECK(panel.handle("POST", "/api/setlist/8/play", "", 0).status == 404);  // slots are 0-7
-  CHECK(panel.handle("POST", "/api/setlist/x/play", "", 0).status == 404);
-  CHECK(panel.handle("POST", "/api/setlist/1/playx", "", 0).status == 404);
-  CHECK(panel.handle("POST", "/api/info", "", 0).status == 405);
-  CHECK(panel.handle("GET", "/api/stop", "", 0).status == 405);
-  CHECK(panel.handle("GET", "/api/setlist/1/play", "", 0).status == 405);
+  CHECK(panel.handle("GET", "/api/nothing", "", "", 0).status == 404);
+  CHECK(panel.handle("POST", "/api/setlist/8/play", "", "", 0).status == 404);  // slots are 0-7
+  CHECK(panel.handle("POST", "/api/setlist/x/play", "", "", 0).status == 404);
+  CHECK(panel.handle("POST", "/api/setlist/1/playx", "", "", 0).status == 404);
+  CHECK(panel.handle("POST", "/api/info", "", "", 0).status == 405);
+  CHECK(panel.handle("GET", "/api/stop", "", "", 0).status == 405);
+  CHECK(panel.handle("GET", "/api/setlist/1/play", "", "", 0).status == 405);
   CHECK(!r.player.estopped());
 }
 
@@ -604,8 +604,9 @@ static std::string plan_file(const char* title) {
 }
 
 // A PUT of a whole body, through the streaming upload as the transports do it.
-static Response put(Panel& panel, const char* path, const std::string& body) {
-  Response accepted = panel.begin_upload(path);
+static Response put(Panel& panel, const char* path, const std::string& body,
+                    const std::string& pin = "") {
+  Response accepted = panel.begin_upload(path, "", pin, 0);
   if (accepted.status != 200) return accepted;
   panel.upload_data(body.data(), body.size());
   return panel.end_upload();
@@ -618,23 +619,23 @@ static void test_the_api_stores_a_plan_file() {
   Response stored = put(panel, "/api/setlist/6", plan_file("Rain"));
   CHECK(stored.status == 200);
   CHECK(r.store.has(6) && r.store.title(6) == "Rain");
-  CHECK(panel.handle("GET", "/api/setlist", "", 0).body ==
+  CHECK(panel.handle("GET", "/api/setlist", "", "", 0).body ==
         R"({"slots":8,"plans":[{"slot":6,"title":"Rain"}]})");
 
   // In pieces, as the ESP32's web server hands them over: the same plan.
   std::string file = plan_file("In pieces");
-  CHECK(panel.begin_upload("/api/setlist/2").status == 200);
+  CHECK(panel.begin_upload("/api/setlist/2", "", "", 0).status == 200);
   for (size_t at = 0; at < file.size(); at += 7)
     panel.upload_data(file.c_str() + at, std::min<size_t>(7, file.size() - at));
   CHECK(panel.end_upload().status == 200 && r.store.title(2) == "In pieces");
 
   // It plays like a plan from the Hub.
-  CHECK(panel.handle("POST", "/api/setlist/2/play", "", r.hal.now_us).status == 200);
+  CHECK(panel.handle("POST", "/api/setlist/2/play", "", "", r.hal.now_us).status == 200);
   r.run_until(5000000);
   CHECK(r.strikes() == 1 && !r.out.has("fault"));
 
-  CHECK(panel.handle("DELETE", "/api/setlist/6", "", 0).status == 200 && !r.store.has(6));
-  CHECK(panel.handle("DELETE", "/api/setlist/6", "", 0).status == 404);
+  CHECK(panel.handle("DELETE", "/api/setlist/6", "", "", 0).status == 200 && !r.store.has(6));
+  CHECK(panel.handle("DELETE", "/api/setlist/6", "", "", 0).status == 404);
 }
 
 static void test_the_api_refuses_a_bad_plan_file_whole() {
@@ -657,19 +658,19 @@ static void test_the_api_refuses_a_bad_plan_file_whole() {
   CHECK(put(panel, "/api/setlist/1", too_long).body ==
         R"({"error":"bad plan line 5"})");
   CHECK(put(panel, "/api/setlist/9", plan_file("x")).status == 404);
-  CHECK(panel.handle("POST", "/api/setlist/1", "", 0).status == 405);
+  CHECK(panel.handle("POST", "/api/setlist/1", "", "", 0).status == 405);
   CHECK(r.store.title(1) == "Old" && !r.player.writing_plan());
 
   // Not while a plan plays, nor while the Hub is storing one.
-  CHECK(panel.handle("POST", "/api/setlist/1/play", "", 0).status == 200);
+  CHECK(panel.handle("POST", "/api/setlist/1/play", "", "", 0).status == 200);
   CHECK(put(panel, "/api/setlist/2", plan_file("x")).body ==
         R"({"error":"the rig is busy playing"})");
-  CHECK(panel.handle("DELETE", "/api/setlist/1", "", 0).status == 409);
+  CHECK(panel.handle("DELETE", "/api/setlist/1", "", "", 0).status == 409);
   r.player.stop();
   r.msg(R"({"type":"plan","seq":3,"slot":0,"lines":3})");  // the Hub starts an upload
   CHECK(put(panel, "/api/setlist/2", plan_file("x")).body ==
         R"({"error":"another plan is being stored"})");
-  CHECK(panel.begin_upload("/api/setlist/2").status == 409);
+  CHECK(panel.begin_upload("/api/setlist/2", "", "", 0).status == 409);
 }
 
 static void test_json_objects_of_strings_and_lists() {
@@ -691,26 +692,62 @@ static void test_settings_are_saved_and_the_password_never_leaves() {
   MemorySettingsStore store;
   Panel panel(r.player, store);
   panel.set_network(Network::Setup);
-  CHECK(panel.handle("GET", "/api/info", "", 0).body.find(R"("network":"setup")") !=
+  CHECK(panel.handle("GET", "/api/info", "", "", 0).body.find(R"("network":"setup")") !=
         std::string::npos);
-  CHECK(panel.handle("GET", "/api/settings", "", 0).body ==
-        R"({"wifi_ssid":"","wifi_password_set":false,"servers":[]})");
+  CHECK(panel.handle("GET", "/api/settings", "", "", 0).body ==
+        R"({"wifi_ssid":"","wifi_password_set":false,"pin_set":false,"servers":[]})");
 
   Response joined = panel.handle(
       "POST", "/api/settings",
-      R"({"wifi_ssid":"Home \"5\"","wifi_password":"correct horse","servers":["https://duet.example"]})",
+      R"({"wifi_ssid":"Home \"5\"","wifi_password":"correct horse","servers":["https://duet.example"]})", "",
       0);
   CHECK(joined.status == 200 && joined.restart);  // a new network: restart to join it
   CHECK(store.load().wifi_password == "correct horse");
-  CHECK(panel.handle("GET", "/api/settings", "", 0).body ==
-        R"({"wifi_ssid":"Home \"5\"","wifi_password_set":true,"servers":["https://duet.example"]})");
+  CHECK(panel.handle("GET", "/api/settings", "", "", 0).body ==
+        R"({"wifi_ssid":"Home \"5\"","wifi_password_set":true,"pin_set":false,"servers":["https://duet.example"]})");
 
   // Only the servers change: the password is kept, and there is no restart.
   Response servers = panel.handle(
-      "POST", "/api/settings", R"({"wifi_ssid":"Home \"5\"","servers":["http://10.0.0.2:8000"]})", 0);
+      "POST", "/api/settings", R"({"wifi_ssid":"Home \"5\"","servers":["http://10.0.0.2:8000"]})", "", 0);
   CHECK(servers.status == 200 && !servers.restart);
   CHECK(store.load().wifi_password == "correct horse");
   CHECK(store.load().servers == std::vector<std::string>{"http://10.0.0.2:8000"});
+}
+
+// A PIN guards changes (settings, storing and deleting plans), never play, stop or the
+// e-stop; five wrong ones lock changes for 30 s; it never leaves the rig.
+static void test_a_pin_guards_changes() {
+  Rig r;
+  MemorySettingsStore store;
+  Panel panel(r.player, store);
+  const char* home = R"({"wifi_ssid":"home","servers":[],"pin":"2468"})";
+  CHECK(panel.handle("POST", "/api/settings", home, "", 0).status == 200);  // none yet
+  CHECK(panel.handle("GET", "/api/settings", "", "", 0).body.find(R"("pin_set":true)") !=
+        std::string::npos);
+  CHECK(panel.handle("GET", "/api/settings", "", "", 0).body.find("2468") == std::string::npos);
+
+  const char* servers = R"({"wifi_ssid":"home","servers":["http://a"]})";
+  Response no_pin = panel.handle("POST", "/api/settings", servers, "", 0);
+  CHECK(no_pin.status == 403 && no_pin.body == R"({"error":"this rig has a PIN: enter it to make changes"})");
+  CHECK(panel.handle("POST", "/api/settings", servers, "2468", 0).status == 200);
+  CHECK(put(panel, "/api/setlist/1", plan_file("x")).status == 403);
+  CHECK(put(panel, "/api/setlist/1", plan_file("x"), "2468").status == 200);
+  CHECK(panel.handle("DELETE", "/api/setlist/1", "", "1111", 0).status == 403);
+  CHECK(panel.handle("POST", "/api/setlist/1/play", "", "", 0).status == 200);  // no PIN
+  CHECK(panel.handle("POST", "/api/stop", "", "", 0).status == 200);
+  CHECK(panel.handle("POST", "/api/estop", "", "", 0).status == 200);
+
+  for (int i = 0; i < 4; ++i)  // with the one above, five wrong PINs in a row
+    CHECK(panel.handle("DELETE", "/api/setlist/1", "", "1111", 1000).body ==
+          R"({"error":"wrong PIN"})");
+  Response locked = panel.handle("DELETE", "/api/setlist/1", "", "2468", 2000);
+  CHECK(locked.status == 429);  // even the right PIN, for 30 s
+  CHECK(panel.handle("DELETE", "/api/setlist/1", "", "2468", 30002000).status == 200);
+
+  const char* no_more = R"({"wifi_ssid":"home","servers":[],"pin":""})";
+  CHECK(panel.handle("POST", "/api/settings", no_more, "2468", 30003000).status == 200);
+  CHECK(store.load().pin.empty());
+  CHECK(panel.handle("DELETE", "/api/setlist/7", "", "", 30004000).status == 404);  // no PIN needed
 }
 
 static void test_bad_settings_are_refused_and_nothing_is_saved() {
@@ -724,11 +761,13 @@ static void test_bad_settings_are_refused_and_nothing_is_saved() {
       R"({"wifi_ssid":"home","servers":["ftp://x"]})",
       R"({"wifi_ssid":"home","servers":["http://a","http://b","http://c","http://d","http://e"]})",
       R"({"wifi_ssid":"home"})",
+      R"({"wifi_ssid":"home","servers":[],"pin":"123"})",
+      R"({"wifi_ssid":"home","servers":[],"pin":"12a4"})",
       R"(not json)",
   };
-  for (const char* body : bad) CHECK(panel.handle("POST", "/api/settings", body, 0).status == 400);
+  for (const char* body : bad) CHECK(panel.handle("POST", "/api/settings", body, "", 0).status == 400);
   CHECK(!store.load().has_wifi());
-  CHECK(panel.handle("POST", "/api/settings", R"({"wifi_ssid":"open cafe","servers":[]})", 0).status ==
+  CHECK(panel.handle("POST", "/api/settings", R"({"wifi_ssid":"open cafe","servers":[]})", "", 0).status ==
         200);  // an open network needs no password
 }
 
@@ -1052,12 +1091,12 @@ static void test_the_api_plans_a_midi_file_with_orchestrator_lite_installed() {
   MemorySettingsStore settings;
   Panel panel(r.player, settings);
   Bytes file = two_tracks();
-  CHECK(panel.begin_upload("/api/setlist/3/midi", "Three notes").body ==
+  CHECK(panel.begin_upload("/api/setlist/3/midi", "Three notes", "", 0).body ==
         R"({"error":"this board cannot plan MIDI files: it has no Orchestrator Lite"})");
 
   OrchestratorLite orchestrator(r.player, kBottles, kPiano88);
   panel.install_orchestrator(orchestrator);
-  CHECK(panel.begin_upload("/api/setlist/3/midi", "Three notes").status == 200);
+  CHECK(panel.begin_upload("/api/setlist/3/midi", "Three notes", "", 0).status == 200);
   for (size_t at = 0; at < file.size(); at += 5)  // in pieces, as a web server hands it over
     panel.upload_data(reinterpret_cast<const char*>(file.data()) + at,
                     std::min<size_t>(5, file.size() - at));
@@ -1065,22 +1104,22 @@ static void test_the_api_plans_a_midi_file_with_orchestrator_lite_installed() {
   CHECK(planned.status == 200 && planned.body == R"({"ok":true,"warnings":[]})");
   CHECK(r.store.has(3) && r.store.title(3) == "Three notes");
 
-  CHECK(panel.handle("POST", "/api/setlist/3/play", "", r.hal.now_us).status == 200);
+  CHECK(panel.handle("POST", "/api/setlist/3/play", "", "", r.hal.now_us).status == 200);
   r.run_until(12000000);
   CHECK(r.strikes() == 3 && !r.out.has("fault"));  // the bot's three notes
 
   // Refused, and the stored plan stays: not MIDI, a bad title, a key off the keyboard.
-  CHECK(panel.begin_upload("/api/setlist/3/midi", "x").status == 200);
+  CHECK(panel.begin_upload("/api/setlist/3/midi", "x", "", 0).status == 200);
   panel.upload_data("not a midi file", 15);
   CHECK(panel.end_upload().status == 400);
-  CHECK(panel.begin_upload("/api/setlist/3/midi", "two\nlines").status == 400);
+  CHECK(panel.begin_upload("/api/setlist/3/midi", "two\nlines", "", 0).status == 400);
   Bytes low = smf({{0x00, 0x90, 72, 80, 0x83, 0x60, 0x80, 72, 0},
                    {0x00, 0x91, 10, 70, 0x83, 0x60, 0x81, 10, 0}});
-  CHECK(panel.begin_upload("/api/setlist/3/midi", "low").status == 200);
+  CHECK(panel.begin_upload("/api/setlist/3/midi", "low", "", 0).status == 200);
   panel.upload_data(reinterpret_cast<const char*>(low.data()), low.size());
   CHECK(panel.end_upload().body == R"({"error":"key 10 is not on the keyboard"})");
   Bytes huge(kMaxMidiBytes + 1, 0);
-  CHECK(panel.begin_upload("/api/setlist/3/midi", "huge").status == 200);
+  CHECK(panel.begin_upload("/api/setlist/3/midi", "huge", "", 0).status == 200);
   panel.upload_data(reinterpret_cast<const char*>(huge.data()), huge.size());
   CHECK(panel.end_upload().status == 413);
   CHECK(r.store.title(3) == "Three notes" && !r.player.writing_plan());
@@ -1117,6 +1156,7 @@ int main() {
   test_the_api_plans_a_midi_file_with_orchestrator_lite_installed();
   test_json_objects_of_strings_and_lists();
   test_settings_are_saved_and_the_password_never_leaves();
+  test_a_pin_guards_changes();
   test_bad_settings_are_refused_and_nothing_is_saved();
   test_midi_running_status_and_note_on_releases();
   test_midi_truncated_or_malformed_is_refused();

@@ -1,5 +1,6 @@
-// What a person sets on the device from its setup page: the Wi-Fi network to join, and
-// the servers the web app uses when they can be reached (docs/device-api.md).
+// What a person sets on the device from its setup page: the Wi-Fi network to join, the
+// servers the web app uses when they can be reached, and a PIN that guards changes
+// (docs/device-api.md).
 // Kept by the board: in NVS on the ESP32, in RAM on the native device.
 #pragma once
 #include <string>
@@ -14,6 +15,7 @@ struct Settings {
   std::string wifi_ssid;      // empty: none yet, so the board opens its setup network
   std::string wifi_password;  // empty for an open network
   std::vector<std::string> servers;  // http:// or https:// base URLs
+  std::string pin;  // empty: none; else 4-8 digits, needed to change settings or plans
 
   bool has_wifi() const { return !wifi_ssid.empty(); }
 };

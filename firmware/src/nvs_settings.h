@@ -12,7 +12,8 @@ class NvsSettingsStore : public duet::SettingsStore {
   duet::Settings load() const override {
     Preferences p;
     p.begin(kNamespace, true);
-    duet::Settings s{p.getString("ssid", "").c_str(), p.getString("password", "").c_str(), {}};
+    duet::Settings s{p.getString("ssid", "").c_str(), p.getString("password", "").c_str(), {},
+                     p.getString("pin", "").c_str()};
     String servers = p.getString("servers", "");  // one per line
     p.end();
     for (int start = 0; start < static_cast<int>(servers.length());) {
@@ -31,7 +32,8 @@ class NvsSettingsStore : public duet::SettingsStore {
     p.begin(kNamespace, false);
     bool ok = p.putString("ssid", s.wifi_ssid.c_str()) == s.wifi_ssid.size() &&
               p.putString("password", s.wifi_password.c_str()) == s.wifi_password.size() &&
-              p.putString("servers", servers) == servers.length();
+              p.putString("servers", servers) == servers.length() &&
+              p.putString("pin", s.pin.c_str()) == s.pin.size();
     p.end();
     return ok;
   }
