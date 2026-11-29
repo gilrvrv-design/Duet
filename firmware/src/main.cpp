@@ -19,6 +19,7 @@
 #include "duet_player.hpp"
 #include "duet_instruments.hpp"
 #include "flash_setlist.h"
+#include "duet_network_watch.hpp"
 #include "nvs_settings.h"
 #include "serial_link.h"
 #include "web_assets.h"  // generated from firmware/web/ (tools/embed_web.py)
@@ -123,6 +124,8 @@ duet::OrchestratorLite orchestrator = rig_orchestrator(player);
 WebServer web(HTTP_PORT);
 DNSServer dns;  // on the setup network, every name leads to the setup page
 bool setup_network = false;
+bool has_saved_wifi = false;
+duet::NetworkWatch network_watch;
 uint32_t restart_at_ms = 0;  // 0: none due
 constexpr uint32_t RESTART_AFTER_MS = 500;
 const char* kPinHeader = "X-Duet-PIN";  // the rig's PIN, when one is set (docs/device-api.md)
@@ -224,6 +227,9 @@ void on_ws_event(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   }
 }
 
+void open_setup_network();
+void announce_link();
+
 // Join the saved network, or (none saved, or it cannot be joined) open the setup network
 // "Duet-setup" for a phone to connect to. With a saved network the board keeps trying it
 // meanwhile, and closes the setup network once it has joined (loop()).
@@ -235,7 +241,8 @@ void start_network() {
   while (WiFi.status() != WL_CONNECTED) delay(100);
 #else
   duet::Settings saved = settings.load();
-  if (saved.has_wifi()) {
+  has_saved_wifi = saved.has_wifi();
+  if (has_saved_wifi) {
     WiFi.mode(WIFI_STA);
     WiFi.begin(saved.wifi_ssid.c_str(), saved.wifi_password.c_str());
     for (uint32_t start = millis(); millis() - start < JOIN_TIMEOUT_MS;) {
@@ -243,15 +250,42 @@ void start_network() {
       delay(100);
     }
   }
-  WiFi.mode(saved.has_wifi() ? WIFI_AP_STA : WIFI_AP);
+  open_setup_network();
+  if (has_saved_wifi) WiFi.begin(saved.wifi_ssid.c_str(), saved.wifi_password.c_str());
+#endif
+}
+
+// The setup network "Duet-setup", beside the saved network if there is one (the board
+// keeps trying that meanwhile). Nothing happens if it is open already.
+void open_setup_network() {
+  if (setup_network) return;
+  WiFi.mode(has_saved_wifi ? WIFI_AP_STA : WIFI_AP);
   WiFi.softAP(SETUP_SSID);
-  if (saved.has_wifi()) WiFi.begin(saved.wifi_ssid.c_str(), saved.wifi_password.c_str());
   dns.start(53, "*", WiFi.softAPIP());
   setup_network = true;
   panel.set_network(duet::Network::Setup);
   Serial.printf("duet: no Wi-Fi; join \"%s\" and open http://%s\n", SETUP_SSID,
                 WiFi.softAPIP().toString().c_str());
-#endif
+}
+
+// The saved network dropped or came back: rejoin, open the setup network, or announce
+// the rig's (perhaps new) address (duet_network_watch.hpp).
+void watch_network() {
+  if (!has_saved_wifi) return;  // nothing to rejoin: the setup network is all there is
+  switch (network_watch.poll(millis(), WiFi.status() == WL_CONNECTED)) {
+    case duet::NetworkWatch::Action::Rejoin:
+      WiFi.reconnect();
+      break;
+    case duet::NetworkWatch::Action::OpenSetup:
+      open_setup_network();
+      break;
+    case duet::NetworkWatch::Action::Rejoined:
+      announce_link();
+      Serial.println("duet: back on the Wi-Fi");
+      break;
+    case duet::NetworkWatch::Action::None:
+      break;
+  }
 }
 
 // How a Hub reaches this rig, for the page to tell a server (/api/info "link").
@@ -319,6 +353,7 @@ void loop() {
   web.handleClient();
   if (setup_network) dns.processNextRequest();
   leave_setup_network_once_joined();
+  watch_network();
   read_serial(player, now_us());
   read_play_button();
   if (digitalRead(PIN_ESTOP) == LOW && !instruments.estopped()) {

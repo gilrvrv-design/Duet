@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "duet_network_watch.hpp"
 #include "duet_panel.hpp"
 #include "rig.h"
 #include "duet_json.hpp"
@@ -750,6 +751,33 @@ static void test_a_pin_guards_changes() {
   CHECK(panel.handle("DELETE", "/api/setlist/7", "", "", 30004000).status == 404);  // no PIN needed
 }
 
+// Wi-Fi lost: rejoin at 1, 2, 4 ... at most 30 s apart; the setup network opens after
+// 2 minutes; back on the network, once. The clock wraps without harm.
+static void test_the_board_rejoins_its_wifi() {
+  using A = NetworkWatch::Action;
+  NetworkWatch w;
+  uint32_t t0 = 0xFFFFF000u;  // near the wrap of millis()
+  CHECK(w.poll(t0, true) == A::None);
+  CHECK(w.poll(t0 + 10, false) == A::None);  // just dropped
+  std::vector<uint32_t> tries;
+  bool setup = false;
+  for (uint32_t ms = 20; ms <= 130000; ms += 10) {
+    A a = w.poll(t0 + ms, false);
+    if (a == A::Rejoin) tries.push_back(ms);
+    if (a == A::OpenSetup) {
+      CHECK(!setup && ms >= 120010);
+      setup = true;
+    }
+  }
+  CHECK(setup);
+  CHECK(tries.size() >= 7 && tries[0] == 1010 && tries[1] == 3010 && tries[2] == 7010);
+  for (size_t i = 1; i < tries.size(); ++i) CHECK(tries[i] - tries[i - 1] <= kMaxRejoinMs);
+  CHECK(w.poll(t0 + 130010, true) == A::Rejoined);
+  CHECK(w.poll(t0 + 130020, true) == A::None);
+  CHECK(w.poll(t0 + 130030, false) == A::None);  // a new drop starts again at 1 s
+  CHECK(w.poll(t0 + 131030, false) == A::Rejoin);
+}
+
 static void test_bad_settings_are_refused_and_nothing_is_saved() {
   Rig r;
   MemorySettingsStore store;
@@ -1157,6 +1185,7 @@ int main() {
   test_json_objects_of_strings_and_lists();
   test_settings_are_saved_and_the_password_never_leaves();
   test_a_pin_guards_changes();
+  test_the_board_rejoins_its_wifi();
   test_bad_settings_are_refused_and_nothing_is_saved();
   test_midi_running_status_and_note_on_releases();
   test_midi_truncated_or_malformed_is_refused();

@@ -132,6 +132,14 @@ board (a captive portal), so a phone shows the setup page by itself. The page pu
 Wi-Fi form first while `network` is `setup`. The board keeps trying a saved network
 meanwhile, and closes `Duet-setup` once it has joined.
 
+A board that loses its network later (a router restarting, a weak signal) asks to rejoin
+it at growing intervals: 1, 2, 4 ... at most 30 seconds apart. If it is not back after
+two minutes, the board also opens `Duet-setup`, so a person at the rig can see what is
+wrong; it keeps trying meanwhile. Back on the network, it announces its address again.
+A plan playing from the setlist plays on; a Hub's performance stops (the watchdog) and is
+started again. The rules are in `firmware/lib/duet_core/src/duet_network_watch.hpp`,
+tested natively; the radio itself only on a real board.
+
 The settings are kept in NVS, the ESP32's non-volatile storage, where ESP-IDF keeps its
 own Wi-Fi credentials. Anyone holding the board and a USB cable can read them. NVS
 encryption (with flash encryption) would close that gap; it is not enabled.
