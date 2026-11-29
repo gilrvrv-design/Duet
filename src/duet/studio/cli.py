@@ -266,30 +266,40 @@ def cmd_ensemble(args) -> int:
         low, high = (name_to_midi(n) for n in args.pianist.split("-"))
         members.append(Member("pianist", low=low, high=high))
     cast = assign(tracks, members)
+    _print_cast(cast)
+    if not args.sim:
+        print("only simulated rigs so far; add --sim", file=sys.stderr)
+        return 2
+    keyboard = keyboard_profile(args.piano)
+    score, playing = build_song(tracks, members, cast, tempo, signature, keyboard.id)
+    faults = _play_ensemble(score, members, {**playing, **in_use(keyboard)})
+    print(f"faults: {faults}")
+    return 0 if not faults else 1
+
+
+def _print_cast(cast) -> None:
+    """Who plays which track, how much of it, and what nobody plays."""
     print(f"transposed {cast.transpose:+d}")
     for name, (track, octave) in cast.parts.items():
         moved = f", {octave:+d} semitones" if octave else ""
         print(f"  {name}: {track} ({cast.fit[name]:.0%} playable{moved})")
     for track in cast.unused:
         print(f"  nobody plays: {track}")
-    if not args.sim:
-        print("only simulated rigs so far; add --sim", file=sys.stderr)
-        return 2
-    keyboard = keyboard_profile(args.piano)
-    score, playing = build_song(tracks, members, cast, tempo, signature, keyboard.id)
-    # One simulated rig per member: a robot's carriage, or the person's light strip.
+
+
+def _play_ensemble(score: Song, members, instruments) -> int:
+    """Perform on one simulated rig per member (a robot's carriage, or the person's light
+    strip), say how many notes each robot played, and return how many faults there were."""
     clock = VirtualClock()
     rigs = {m.name: SimulatedRig(m.robot or members[0].robot, clock=clock) for m in members}
-    routes = {part: [rigs[part]] for part in score.parts}
-    perform(score, routes, clock, instruments={**playing, **in_use(keyboard)})
+    perform(score, {part: [rigs[part]] for part in score.parts}, clock, instruments=instruments)
     faults = 0
     for name, rig in rigs.items():
         rig.run()
         faults += len(rig.faults)
         if rig.sounds:
             print(f"  {name} played {len(rig.sounds)} notes")
-    print(f"faults: {faults}")
-    return 0 if not faults else 1
+    return faults
 
 
 def cmd_teach(args) -> int:

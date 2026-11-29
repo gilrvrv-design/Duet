@@ -61,45 +61,22 @@ def build_plan(
     each bot's carriage is now (default: home). Times count from bar 1 beat 1 at 0; see
     :meth:`Plan.at`."""
     start_steps = start_steps or {}
-
-    def us(seconds: float) -> int:
-        return round(seconds * 1_000_000)
-
     tagged: list[tuple[str, Message]] = []
     planned: list[PlannedNote] = []
     timelines: dict[str, CarriageTimeline] = {}
     counted_in = not count_in
     for p in performers(score, instruments):
-        if isinstance(p, Bot) and not p.moves:  # MIDI out: a note on and a note off each
-            tagged += [(p.part, m) for m in midi_bot.messages(score, p.part, p.instrument, us)]
-            planned += [
-                PlannedNote(p.part, "bot", us(t.start_s), t.event.pitch, t.event.bar)
-                for t in timed_events(score, p.part)
-            ]
+        if isinstance(p, Bot) and not p.moves:
+            messages, notes = _midi_part(score, p)
         elif isinstance(p, Bot):
-            robot = p.profile
-            timeline = carriage_timeline(
-                score, robot, start_steps.get(p.part, HOME_STEPS), part=p.part
-            )
-            timelines[p.part] = timeline
-            kin = robot.kinematics
-            for cmd in timeline.commands:
-                if cmd.move_s > 0:
-                    move = MoveAt(
-                        us(cmd.move_start_s), cmd.target_steps, kin.v_max_mm_s, kin.a_max_mm_s2
-                    )
-                    tagged.append((p.part, move))
-                tagged.append((p.part, StrikeAt(us(cmd.fire_s), cmd.pulse_us)))
-                pitch = robot.pitches[cmd.bottle]
-                planned.append(PlannedNote(p.part, "bot", us(cmd.sound_s), pitch, cmd.bar))
+            start = start_steps.get(p.part, HOME_STEPS)
+            timelines[p.part] = carriage_timeline(score, p.profile, start, part=p.part)
+            messages, notes = _carriage_part(p, timelines[p.part])
         else:
-            cues = led_plan(score, p.profile, count_in_bars=0 if counted_in else 1, part=p.part)
+            messages, notes = _light_part(score, p, count_in=not counted_in)
             counted_in = True
-            tagged += [(p.part, m) for cue in cues for m in _led_messages(cue, us)]
-            planned += [
-                PlannedNote(p.part, "human", us(t.start_s), t.event.pitch, t.event.bar)
-                for t in timed_events(score, p.part)
-            ]
+        tagged += [(p.part, m) for m in messages]
+        planned += notes
     tagged.sort(key=lambda pm: message_time_us(pm[1]))
     messages = [replace(m, seq=i) for i, (_, m) in enumerate(tagged)]
     part_of = {i: part for i, (part, _) in enumerate(tagged)}
@@ -107,8 +84,49 @@ def build_plan(
     return Plan(messages, part_of, planned, timelines)
 
 
-def _led_messages(cue: LedCue, us) -> list[Message]:
+def _us(seconds: float) -> int:
+    return round(seconds * 1_000_000)
+
+
+def _midi_part(score: Song, p: Bot) -> tuple[list[Message], list[PlannedNote]]:
+    """A bot on MIDI out: a note on and a note off for each of its notes."""
+    return midi_bot.messages(score, p.part, p.instrument, _us), _planned(score, p.part, "bot")
+
+
+def _carriage_part(p: Bot, timeline: CarriageTimeline) -> tuple[list[Message], list[PlannedNote]]:
+    """A bot on a carriage: a move to each bottle (where it has to move), then a strike;
+    each note is heard when its bottle sounds."""
+    robot = p.profile
+    kin = robot.kinematics
+    messages: list[Message] = []
+    planned = []
+    for cmd in timeline.commands:
+        if cmd.move_s > 0:
+            move = MoveAt(_us(cmd.move_start_s), cmd.target_steps, kin.v_max_mm_s, kin.a_max_mm_s2)
+            messages.append(move)
+        messages.append(StrikeAt(_us(cmd.fire_s), cmd.pulse_us))
+        pitch = robot.pitches[cmd.bottle]
+        planned.append(PlannedNote(p.part, "bot", _us(cmd.sound_s), pitch, cmd.bar))
+    return messages, planned
+
+
+def _light_part(score: Song, p, count_in: bool) -> tuple[list[Message], list[PlannedNote]]:
+    """A person guided by lights: each note's light on, then off; with ``count_in``, the
+    lights also count everyone in."""
+    cues = led_plan(score, p.profile, count_in_bars=1 if count_in else 0, part=p.part)
+    return [m for cue in cues for m in _led_messages(cue)], _planned(score, p.part, "human")
+
+
+def _planned(score: Song, part: str, performer: PerformerKind) -> list[PlannedNote]:
+    """When each of the part's notes is due, as written."""
     return [
-        LedFrameAt(us(cue.on_s), cue.first_led, cue.count, cue.color),
-        LedFrameAt(us(cue.off_s), cue.first_led, cue.count, OFF),
+        PlannedNote(part, performer, _us(t.start_s), t.event.pitch, t.event.bar)
+        for t in timed_events(score, part)
+    ]
+
+
+def _led_messages(cue: LedCue) -> list[Message]:
+    return [
+        LedFrameAt(_us(cue.on_s), cue.first_led, cue.count, cue.color),
+        LedFrameAt(_us(cue.off_s), cue.first_led, cue.count, OFF),
     ]

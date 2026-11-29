@@ -75,23 +75,8 @@ class MicListener:
             start = self._frame_index * HOP
             mag = np.abs(np.fft.rfft(self._audio(start, start + ONSET_FRAME) * window))
             if self._prev_mag is not None:
-                flux = float(np.sum(np.maximum(0, np.log1p(mag) - np.log1p(self._prev_mag))))
-                energy = float(np.sum(mag**2))
-                louder = energy > 1.1 * float(np.sum(self._prev_mag**2))
-                # Quietest level heard, rising slowly, so it tracks the room, not the music.
-                # Compare first, then update, so an attack cannot raise its own bar.
-                above_room = self._floor is None or energy > 10 * self._floor  # +10 dB
-                quiet = max(energy, 1e-10)  # digital silence must not pin the floor at 0
-                self._floor = quiet if self._floor is None else min(self._floor * 1.002, quiet)
-                self._flux_peak = max(self._flux_peak * 0.9995, flux)
                 t_us = self._time_of(start + ONSET_FRAME)
-                if (
-                    louder  # an attack gets louder; a cut-off or a fade does not
-                    and above_room
-                    and flux > self.flux_threshold * self._flux_peak
-                    and flux > 5.0
-                    and t_us - self._last_onset_us > MIN_GAP_US
-                ):
+                if self._is_attack(mag, self._prev_mag, t_us):
                     self._last_onset_us = t_us
                     self._pending.append(self._attack_sample(start))
             self._prev_mag = mag
@@ -99,6 +84,27 @@ class MicListener:
             notes += self._resolve_pending()
         self._trim()
         return notes
+
+    def _is_attack(self, mag: np.ndarray, prev_mag: np.ndarray, t_us: int) -> bool:
+        """Whether a frame (its spectrum ``mag``, after ``prev_mag``) is a key being struck;
+        it also updates the room's level and the loudest attack heard, which the next
+        frames are judged against."""
+        flux = float(np.sum(np.maximum(0, np.log1p(mag) - np.log1p(prev_mag))))
+        energy = float(np.sum(mag**2))
+        louder = energy > 1.1 * float(np.sum(prev_mag**2))
+        # Quietest level heard, rising slowly, so it tracks the room, not the music.
+        # Compare first, then update, so an attack cannot raise its own bar.
+        above_room = self._floor is None or energy > 10 * self._floor  # +10 dB
+        quiet = max(energy, 1e-10)  # digital silence must not pin the floor at 0
+        self._floor = quiet if self._floor is None else min(self._floor * 1.002, quiet)
+        self._flux_peak = max(self._flux_peak * 0.9995, flux)
+        return (
+            louder  # an attack gets louder; a cut-off or a fade does not
+            and above_room
+            and flux > self.flux_threshold * self._flux_peak
+            and flux > 5.0
+            and t_us - self._last_onset_us > MIN_GAP_US
+        )
 
     # buffer --------------------------------------------------------------------
     @property

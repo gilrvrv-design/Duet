@@ -70,24 +70,12 @@ def draft_to_song(
 ):
     """Parse the composer's JSON text into (Song, explanation): the bot voice
     becomes the duo's bot part, the human voice its human part."""
-    try:
-        draft = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise DraftError(f"output is not valid JSON: {exc}") from exc
-    if not isinstance(draft, dict):
-        raise DraftError("output must be a JSON object")
-    missing = [k for k in DRAFT_SCHEMA["required"] if k not in draft]
-    if missing:
-        raise DraftError(f"missing fields: {', '.join(missing)}")
-    events = []
-    for voice, part in ((BOT_VOICE, duo.bot), (HUMAN_VOICE, duo.human)):
-        notes = draft[voice]
-        if not isinstance(notes, list):
-            raise DraftError(f"{voice} must be a list of notes")
-        for i, note in enumerate(notes):
-            if not isinstance(note, dict):
-                raise DraftError(f'{voice}[{i}] must be a note object like {{"bar": 1, ...}}')
-            events.append({**note, "part": part})
+    draft = _read_draft(text)
+    events = [
+        {**note, "part": part}
+        for voice, part in ((BOT_VOICE, duo.bot), (HUMAN_VOICE, duo.human))
+        for note in draft[voice]
+    ]
     data = {
         "meta": {
             "title": draft["title"],
@@ -111,6 +99,28 @@ def draft_to_song(
         )
         raise DraftError(f"invalid score: {problems}") from exc
     return score, str(draft["explanation"])
+
+
+def _read_draft(text: str) -> dict:
+    """The composer's answer as a draft: a JSON object with every required field, and
+    each voice a list of note objects. What is wrong goes back to the composer."""
+    try:
+        draft = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise DraftError(f"output is not valid JSON: {exc}") from exc
+    if not isinstance(draft, dict):
+        raise DraftError("output must be a JSON object")
+    missing = [k for k in DRAFT_SCHEMA["required"] if k not in draft]
+    if missing:
+        raise DraftError(f"missing fields: {', '.join(missing)}")
+    for voice in (BOT_VOICE, HUMAN_VOICE):
+        notes = draft[voice]
+        if not isinstance(notes, list):
+            raise DraftError(f"{voice} must be a list of notes")
+        for i, note in enumerate(notes):
+            if not isinstance(note, dict):
+                raise DraftError(f'{voice}[{i}] must be a note object like {{"bar": 1, ...}}')
+    return draft
 
 
 def song_to_draft(score: Song, explanation: str = "") -> str:

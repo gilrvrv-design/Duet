@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from duet.instruments.instrument import CalibrationInfo, Note
+from duet.instruments.instrument import CalibrationInfo, Note, Sound, Striker
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import cents_between, hz_to_midi, midi_to_hz, midi_to_name
 
@@ -149,9 +149,36 @@ def apply_measurements(
     profile: RobotProfile, bottles: list[BottleMeasurement]
 ) -> CalibrationResult:
     """A new instrument from measurements, plus warnings a person should act on."""
-    warnings = []
     inst = profile.instrument
-    notes = list(inst.notes)
+    notes, warnings = _retuned_notes(profile, bottles)
+    names = [n.name for n in notes]
+    if len(set(names)) != len(names):
+        warnings.append("two bottles now sound the same note; retune before playing")
+        notes = list(inst.notes)  # keep the old pitches rather than an invalid instrument
+    striker, sound = _revised_timing(profile, [m for m in bottles if m.heard])
+    version = (profile.calibration.version + 1) if profile.calibration else 1
+    info = CalibrationInfo(
+        version=version, date=dt.datetime.now(dt.UTC).isoformat(timespec="seconds"), source="sweep"
+    )
+    new = inst.revised(
+        {
+            "notes": tuple(notes),
+            "bot": inst.bot.revised({"striker": striker}),
+            "sound": sound,
+            "calibration": info,
+        }
+    )
+    return CalibrationResult(RobotProfile(new), bottles, warnings)
+
+
+def _retuned_notes(
+    profile: RobotProfile, bottles: list[BottleMeasurement]
+) -> tuple[list[Note], list[str]]:
+    """Each bottle at the pitch it was heard at, renamed if it now sounds another note,
+    and what a person should do about it (a bottle not heard, or one drifting out of
+    tune, with which way to fix it)."""
+    warnings = []
+    notes = list(profile.instrument.notes)
     for m in bottles:
         bottle = profile.notes[m.index]
         if not m.heard:
@@ -159,8 +186,7 @@ def apply_measurements(
             continue
         drift = cents_between(bottle.hz, m.hz)
         name = bottle.name
-        target = midi_to_hz(bottle.midi)
-        off_target = cents_between(target, m.hz)
+        off_target = cents_between(midi_to_hz(bottle.midi), m.hz)
         if abs(off_target) > RENAME_CENTS:
             name = round(hz_to_midi(m.hz))
             warnings.append(
@@ -173,8 +199,12 @@ def apply_measurements(
                 f"bottle {m.index + 1} ({m.name}) is {off_target:+.0f} cents off: {fix}"
             )
         notes[m.index] = Note(name=name, hz=m.hz)
+    return notes, warnings
 
-    heard = [m for m in bottles if m.heard]
+
+def _revised_timing(profile: RobotProfile, heard: list[BottleMeasurement]) -> tuple[Striker, Sound]:
+    """The striker's delay and the bottles' ring time, as measured (the medians); as they
+    were if nothing was heard."""
     striker, sound = profile.striker, profile.sound
     if heard:
         striker = striker.revised(
@@ -183,23 +213,7 @@ def apply_measurements(
         decays = [m.decay_ms for m in heard if m.decay_ms]
         if decays:
             sound = sound.revised({"decay_ms": round(statistics.median(decays))})
-    version = (profile.calibration.version + 1) if profile.calibration else 1
-    info = CalibrationInfo(
-        version=version, date=dt.datetime.now(dt.UTC).isoformat(timespec="seconds"), source="sweep"
-    )
-    names = [n.name for n in notes]
-    if len(set(names)) != len(names):
-        warnings.append("two bottles now sound the same note; retune before playing")
-        notes = list(inst.notes)  # keep the old pitches rather than an invalid instrument
-    new = inst.revised(
-        {
-            "notes": tuple(notes),
-            "bot": inst.bot.revised({"striker": striker}),
-            "sound": sound,
-            "calibration": info,
-        }
-    )
-    return CalibrationResult(RobotProfile(new), bottles, warnings)
+    return striker, sound
 
 
 def calibrate_from_sweep(
