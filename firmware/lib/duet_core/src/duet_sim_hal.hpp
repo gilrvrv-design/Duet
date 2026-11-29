@@ -1,7 +1,9 @@
 // A simulated carriage, solenoid and LED strip: for the native tests, and as the hardware
-// of the QEMU build (src/main_qemu.cpp). Motion uses the same
-// trapezoidal model as the Hub (duet.instruments.kinematics), so both sides agree on timing.
+// of the QEMU build (src/main_qemu.cpp). The carriage moves as the ESP32's stepper driver
+// (FastAccelStepper) moves it: up to speed at the acceleration asked, along, and down
+// again; the Hub times moves with the same model (duet.instruments.kinematics).
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -15,6 +17,13 @@ struct SimEvent {
   int64_t t_us;
   int32_t a;  // strike: position; led: first
   int32_t b;  // led: count
+  uint32_t rgb = 0;  // led: 0xRRGGBB
+};
+
+struct SimMove {  // the motor told to go somewhere (a move, or homing)
+  int64_t t_us;
+  int32_t from, to;
+  float speed, accel;  // steps/s, steps/s^2
 };
 
 class SimHal : public Hal {
@@ -22,14 +31,20 @@ class SimHal : public Hal {
   int64_t now_us = 0;
   int32_t slip = 0;  // steps the motor lost: the carriage is this far behind its count
   std::vector<SimEvent> events;
+  std::vector<SimMove> moves;
+  std::vector<int64_t> releases;  // when the solenoid let go
 
   void move_to(int32_t steps, float v, float a) override {
     from_ = position();
     to_ = steps;
     depart_ = now_us;
     double d = std::fabs(static_cast<double>(to_ - from_));
-    double t = d <= v * v / a ? 2.0 * std::sqrt(d / a) : d / v + v / a;
+    peak_ = std::min(static_cast<double>(v), std::sqrt(d * a));
+    accel_ = a;
+    ramp_ = peak_ > 0 ? peak_ / a : 0;
+    double t = peak_ > 0 ? 2 * ramp_ + std::max(0.0, d - peak_ * ramp_) / peak_ : 0;
     arrive_ = now_us + static_cast<int64_t>(t * 1e6);
+    moves.push_back({now_us, from_, to_, v, a});
   }
   void stop() override {
     from_ = to_ = position();
@@ -38,8 +53,13 @@ class SimHal : public Hal {
   bool is_moving() const override { return now_us < arrive_; }
   int32_t position() const override {
     if (!is_moving()) return to_;
-    double f = static_cast<double>(now_us - depart_) / static_cast<double>(arrive_ - depart_);
-    return from_ + static_cast<int32_t>((to_ - from_) * f);
+    double t = static_cast<double>(now_us - depart_) / 1e6;
+    double total = static_cast<double>(arrive_ - depart_) / 1e6;
+    double up = std::min(t, ramp_), down = std::max(0.0, t - (total - ramp_));
+    double gone = 0.5 * accel_ * up * up + peak_ * std::max(0.0, t - ramp_ - down) +
+                  peak_ * down - 0.5 * accel_ * down * down;
+    int32_t steps = static_cast<int32_t>(gone);
+    return to_ >= from_ ? from_ + steps : from_ - steps;
   }
   void set_position(int32_t s) override {  // the carriage is at s: counted and real agree
     from_ = to_ = s;
@@ -48,9 +68,11 @@ class SimHal : public Hal {
   bool home_sensor() const override { return position() - slip <= 0; }  // the motor end
   void solenoid(bool on) override {
     if (on) events.push_back({"strike", now_us, position(), 0});
+    if (!on && on_) releases.push_back(now_us);
+    on_ = on;
   }
-  void led_fill(int first, int count, uint8_t, uint8_t, uint8_t) override {
-    events.push_back({"led", now_us, first, count});
+  void led_fill(int first, int count, uint8_t r, uint8_t g, uint8_t b) override {
+    events.push_back({"led", now_us, first, count, uint32_t{r} << 16 | uint32_t{g} << 8 | b});
   }
   void led_show() override {}
   void led_clear() override { events.push_back({"clear", now_us, 0, 0}); }
@@ -61,6 +83,8 @@ class SimHal : public Hal {
  private:
   int32_t from_ = 0, to_ = 0;
   int64_t depart_ = 0, arrive_ = 0;
+  double peak_ = 0, accel_ = 1, ramp_ = 0;  // the move's top speed, acceleration, ramp time
+  bool on_ = false;
 };
 
 }  // namespace duet

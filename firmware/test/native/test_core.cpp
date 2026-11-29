@@ -108,6 +108,31 @@ static void test_home_move_strike() {
   CHECK(instruments.stats().faults == 0);
 }
 
+static void test_the_carriage_moves_as_the_stepper_driver_moves_it() {
+  SimHal hal;
+  hal.move_to(4000, 2000, 10000);  // 0.2 s up to 2000 steps/s (200 steps), along, 0.2 s down
+  hal.now_us = 100000;
+  CHECK(hal.position() == 50);  // a t^2 / 2
+  hal.now_us = 1100000;  // halfway in time: halfway there
+  CHECK(hal.position() == 2000);
+  hal.now_us = 2200000;
+  CHECK(!hal.is_moving() && hal.position() == 4000);
+  CHECK(hal.moves.size() == 1 && hal.moves[0].from == 0 && hal.moves[0].to == 4000);
+}
+
+static void test_homing_finds_the_sensor_when_a_stepper_would() {
+  // From 2500 steps at the firmware's homing speed and acceleration (4000 steps/s,
+  // 16000 steps/s^2): 0.25 s and 500 steps to speed, then 2000 steps at speed, 0.5 s.
+  // The Hub's model says the same (tests/test_rig_homing.py).
+  SimHal hal;
+  hal.set_position(2500);
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
+  while (!instruments.homed()) instruments.poll(hal.now_us += 50);
+  CHECK(hal.now_us >= 750000 && hal.now_us <= 750050);
+}
+
 static void test_strike_before_arrival_is_refused() {
   SimHal hal;
   Capture out;
@@ -1161,6 +1186,8 @@ int main() {
   test_parse();
   test_queue_orders_by_time();
   test_home_move_strike();
+  test_the_carriage_moves_as_the_stepper_driver_moves_it();
+  test_homing_finds_the_sensor_when_a_stepper_would();
   test_a_repeated_command_runs_once();
   test_lost_steps_are_found();
   test_strike_before_arrival_is_refused();
