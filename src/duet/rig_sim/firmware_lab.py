@@ -235,6 +235,8 @@ def _performance(report: LabReport, cli: Path, trial: Trial) -> None:
         "your firmware core",
         trial.source,
     )
+    for view in report.views:  # the page shows how the build and tests went, too
+        view["steps"] = [asdict(s) for s in report.steps]
 
 
 @dataclass(frozen=True)

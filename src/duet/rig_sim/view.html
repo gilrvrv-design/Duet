@@ -98,6 +98,13 @@
   #checks li span { display: block; font: 400 12px/1.4 "IBM Plex Mono", monospace; color: var(--muted); }
   #checks li i { font-style: normal; font-weight: 700; margin-right: 6px; color: var(--ok); }
   #checks li.bad i { color: var(--fault); }
+  #steps { list-style: none; margin: 0; padding: 10px 16px 6px; border-bottom: 1px dashed var(--line); display: grid; gap: 6px; }
+  #steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px; font-size: 14px; }
+  #steps li i { font-style: normal; font-weight: 700; color: var(--ok); }
+  #steps li.bad i { color: var(--fault); }
+  #steps li small { font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); }
+  #steps details { grid-column: 2 / -1; }
+  #steps pre { margin: 4px 0 0; padding: 8px; max-height: 260px; overflow: auto; font: 400 12px/1.5 "IBM Plex Mono", monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
   .how p { margin: 10px 0 0; max-width: 62ch; }
   .how b { font-weight: 600; }
 </style>
@@ -152,7 +159,8 @@
 
   <div class="below">
     <section class="card checks" id="checks-card" hidden>
-      <h2>Firmware core and the Hub's model <small id="checks-sum"></small></h2>
+      <h2><span id="checks-title">Firmware core and the Hub's model</span> <small id="checks-sum"></small></h2>
+      <ol id="steps" hidden></ol>
       <ul id="checks"></ul>
     </section>
     <section class="card" aria-label="Messages">
@@ -213,6 +221,21 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
     li.innerHTML = "<i></i><b></b><span></span>";
     li.children[0].textContent = c.ok ? "✓" : "✗"; li.children[1].textContent = c.what;
     li.children[2].textContent = c.detail;
+    return li;
+  }));
+  const steps = D.steps || [];
+  $("steps").hidden = !steps.length;
+  $("checks-title").textContent = steps.length ? "Your firmware: built, tested, and compared with the Hub's model" : "Firmware core and the Hub's model";
+  $("steps").replaceChildren(...steps.map((s) => {
+    const li = document.createElement("li"); li.className = s.ok ? "" : "bad";
+    li.innerHTML = "<i></i><span></span><small></small>";
+    li.children[0].textContent = s.ok ? "✓" : "✗"; li.children[1].textContent = s.name;
+    li.children[2].textContent = `${s.seconds.toFixed(1)} s`;
+    if (!s.ok && s.output) {
+      const d = document.createElement("details"); d.open = true;
+      d.innerHTML = "<summary>What it printed</summary><pre></pre>"; d.lastChild.textContent = s.output;
+      li.append(d);
+    }
     return li;
   }));
   const agree = D.checks.filter((c) => c.ok).length;

@@ -51,7 +51,8 @@ def test_a_change_the_unit_tests_and_the_comparison_both_catch(tmp_path, capsys)
     out = capsys.readouterr().out
     assert "ok  build" in out and "FAILED  unit tests" in out and "ok  fuzzer" in out
     assert "DIFFERENT  homing" in out and "ok  bottles struck" in out
-    assert "your firmware core" in view.read_text()
+    page = view.read_text()
+    assert "your firmware core" in page and '"name": "unit tests", "ok": false' in page
 
 
 def test_a_build_that_fails_says_why(tmp_path, capsys):
