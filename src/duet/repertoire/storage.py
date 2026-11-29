@@ -23,7 +23,7 @@ from typing import Any, Protocol
 
 
 @dataclass
-class Record:
+class Entry:
     id: str
     kind: str
     data: Any
@@ -36,26 +36,26 @@ class NotFound(KeyError):
 
 
 Codec = tuple[Callable[[Any], Any], Callable[[Any], Any]]  # (encode, decode) via JSON values
-Change = Callable[[Record], Record]  # takes a copy of the record, returns the new record
+Change = Callable[[Entry], Entry]  # takes a copy of the record, returns the new record
 
 
 class Store(Protocol):
-    def add(self, kind: str, data: Any, **meta) -> Record: ...
-    def put(self, kind: str, record_id: str, data: Any, **meta) -> Record: ...
-    def get(self, kind: str, record_id: str) -> Record: ...
-    def list(self, kind: str) -> list[Record]: ...
+    def add(self, kind: str, data: Any, **meta) -> Entry: ...
+    def put(self, kind: str, record_id: str, data: Any, **meta) -> Entry: ...
+    def get(self, kind: str, record_id: str) -> Entry: ...
+    def list(self, kind: str) -> list[Entry]: ...
     def delete(self, kind: str, record_id: str) -> None: ...
     def update(
         self, kind: str, record_id: str, change: Change, create: Callable[[], Any] | None = None
-    ) -> Record: ...
-    def update_meta(self, kind: str, record_id: str, **meta) -> Record: ...
+    ) -> Entry: ...
+    def update_meta(self, kind: str, record_id: str, **meta) -> Entry: ...
 
 
 def new_id(kind: str) -> str:
     return f"{kind[:3]}_{uuid.uuid4().hex[:12]}"
 
 
-def _merge_meta(record: Record, meta: dict) -> Record:
+def _merge_meta(record: Entry, meta: dict) -> Entry:
     return replace(record, meta={**record.meta, **meta})
 
 
@@ -64,26 +64,26 @@ class MemoryStore:
     accident (the same behaviour as SqliteStore)."""
 
     def __init__(self) -> None:
-        self._items: dict[tuple[str, str], Record] = {}
+        self._items: dict[tuple[str, str], Entry] = {}
         self._lock = threading.RLock()
 
-    def add(self, kind: str, data: Any, **meta) -> Record:
+    def add(self, kind: str, data: Any, **meta) -> Entry:
         return self.put(kind, new_id(kind), data, **meta)
 
-    def put(self, kind: str, record_id: str, data: Any, **meta) -> Record:
-        record = Record(record_id, kind, data, meta)
+    def put(self, kind: str, record_id: str, data: Any, **meta) -> Entry:
+        record = Entry(record_id, kind, data, meta)
         with self._lock:
             self._items[(kind, record_id)] = copy.deepcopy(record)
         return record
 
-    def get(self, kind: str, record_id: str) -> Record:
+    def get(self, kind: str, record_id: str) -> Entry:
         with self._lock:
             record = self._items.get((kind, record_id))
             if record is None:
                 raise NotFound(f"{kind} {record_id} not found")
             return copy.deepcopy(record)
 
-    def list(self, kind: str) -> list[Record]:
+    def list(self, kind: str) -> list[Entry]:
         with self._lock:
             found = [copy.deepcopy(r) for (k, _), r in self._items.items() if k == kind]
         return sorted(found, key=lambda r: r.created_at)
@@ -93,19 +93,19 @@ class MemoryStore:
             if self._items.pop((kind, record_id), None) is None:
                 raise NotFound(f"{kind} {record_id} not found")
 
-    def update(self, kind, record_id, change, create=None) -> Record:
+    def update(self, kind, record_id, change, create=None) -> Entry:
         """Read, change and write one record as a single step (no lost updates)."""
         with self._lock:
             current = self._items.get((kind, record_id))
             if current is None:
                 if create is None:
                     raise NotFound(f"{kind} {record_id} not found")
-                current = Record(record_id, kind, create())
+                current = Entry(record_id, kind, create())
             new = change(copy.deepcopy(current))
             self._items[(kind, record_id)] = copy.deepcopy(new)
             return new
 
-    def update_meta(self, kind: str, record_id: str, **meta) -> Record:
+    def update_meta(self, kind: str, record_id: str, **meta) -> Entry:
         return self.update(kind, record_id, lambda r: _merge_meta(r, meta))
 
 
@@ -143,11 +143,11 @@ class SqliteStore:
             raise ValueError(f"no codec for record kind {kind!r}")
         return self.codecs[kind]
 
-    def _row(self, record: Record) -> tuple:
+    def _row(self, record: Entry) -> tuple:
         data = json.dumps(self._codec(record.kind)[0](record.data))
         return (record.kind, record.id, data, json.dumps(record.meta), record.created_at)
 
-    def _read(self, kind: str, record_id: str) -> Record | None:
+    def _read(self, kind: str, record_id: str) -> Entry | None:
         row = self._db.execute(
             "SELECT data, meta, created_at FROM records_v2 WHERE kind = ? AND id = ?",
             (kind, record_id),
@@ -155,29 +155,29 @@ class SqliteStore:
         if row is None:
             return None
         data, meta, created = row
-        return Record(
+        return Entry(
             record_id, kind, self._codec(kind)[1](json.loads(data)), json.loads(meta), created
         )
 
-    def add(self, kind: str, data: Any, **meta) -> Record:
+    def add(self, kind: str, data: Any, **meta) -> Entry:
         return self.put(kind, new_id(kind), data, **meta)
 
-    def put(self, kind: str, record_id: str, data: Any, **meta) -> Record:
-        record = Record(record_id, kind, data, meta)
+    def put(self, kind: str, record_id: str, data: Any, **meta) -> Entry:
+        record = Entry(record_id, kind, data, meta)
         with self._lock, self._db:
             self._db.execute(
                 "INSERT OR REPLACE INTO records_v2 VALUES (?, ?, ?, ?, ?)", self._row(record)
             )
         return record
 
-    def get(self, kind: str, record_id: str) -> Record:
+    def get(self, kind: str, record_id: str) -> Entry:
         with self._lock:
             record = self._read(kind, record_id)
         if record is None:
             raise NotFound(f"{kind} {record_id} not found")
         return record
 
-    def list(self, kind: str) -> list[Record]:
+    def list(self, kind: str) -> list[Entry]:
         with self._lock:
             rows = self._db.execute(
                 "SELECT id, data, meta, created_at FROM records_v2"
@@ -185,7 +185,7 @@ class SqliteStore:
                 (kind,),
             ).fetchall()
         decode = self._codec(kind)[1]
-        return [Record(i, kind, decode(json.loads(d)), json.loads(m), c) for i, d, m, c in rows]
+        return [Entry(i, kind, decode(json.loads(d)), json.loads(m), c) for i, d, m, c in rows]
 
     def delete(self, kind: str, record_id: str) -> None:
         with self._lock, self._db:
@@ -195,21 +195,21 @@ class SqliteStore:
         if not deleted:
             raise NotFound(f"{kind} {record_id} not found")
 
-    def update(self, kind, record_id, change, create=None) -> Record:
+    def update(self, kind, record_id, change, create=None) -> Entry:
         """Read, change and write one record in one transaction (no lost updates)."""
         with self._lock, self._db:
             current = self._read(kind, record_id)
             if current is None:
                 if create is None:
                     raise NotFound(f"{kind} {record_id} not found")
-                current = Record(record_id, kind, create())
+                current = Entry(record_id, kind, create())
             new = change(current)
             self._db.execute(
                 "INSERT OR REPLACE INTO records_v2 VALUES (?, ?, ?, ?, ?)", self._row(new)
             )
             return new
 
-    def update_meta(self, kind: str, record_id: str, **meta) -> Record:
+    def update_meta(self, kind: str, record_id: str, **meta) -> Entry:
         return self.update(kind, record_id, lambda r: _merge_meta(r, meta))
 
     def close(self) -> None:

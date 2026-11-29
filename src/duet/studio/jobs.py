@@ -17,7 +17,7 @@ from typing import Any
 
 from duet.errors import Problem
 from duet.progress import Progress
-from duet.repertoire.storage import Record, Store
+from duet.repertoire.storage import Entry, Store
 
 
 class JobState(StrEnum):
@@ -38,7 +38,7 @@ class JobRunner:
         self.store = store
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="duet-job")
 
-    def submit(self, job_type: str, work: Work) -> Record:
+    def submit(self, job_type: str, work: Work) -> Entry:
         """Start ``work(progress) -> result dict`` in the background; returns the job record."""
         record = self.store.add(
             "job", {"type": job_type}, type=job_type, state=JobState.QUEUED, events=[]
@@ -48,7 +48,7 @@ class JobRunner:
         return self.store.get("job", record.id)
 
     def _add_event(self, job_id: str, stage: str, fraction: float | None, **fields: Any) -> None:
-        def append(job: Record) -> Record:
+        def append(job: Entry) -> Entry:
             events = job.meta["events"]
             event = {"seq": len(events), "stage": stage, "progress": fraction, "t": time.time()}
             return replace(job, meta={**job.meta, **fields, "events": [*events, event]})
@@ -72,7 +72,7 @@ class JobRunner:
             job_id, "failed", None, state=JobState.FAILED, error={"code": code, "detail": detail}
         )
 
-    def wait(self, job_id: str, timeout_s: float = 30.0) -> Record:
+    def wait(self, job_id: str, timeout_s: float = 30.0) -> Entry:
         """Block until a job ends (for tests and the CLI)."""
         deadline = time.monotonic() + timeout_s
         while True:
@@ -87,7 +87,7 @@ class JobRunner:
         self._pool.shutdown(wait=True)
 
 
-def job_view(job: Record) -> dict:
+def job_view(job: Entry) -> dict:
     meta = job.meta
     view = {
         "id": job.id,

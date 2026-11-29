@@ -2,9 +2,9 @@
 
 Each package is a component, plus two shared ones (music, instruments) and a few shared
 modules at the top: the Hub clock, errors, progress, and the contracts between components
-(the protocol, the performance record). A component may import only what this table
-allows, so the music flows one way: songwriter -> orchestrator -> conductor -> teacher,
-with the listener feeding the conductor."""
+(the protocol, the performance record). A component may import only the components
+whose contracts it consumes, as this table lists them: exactly the imports the code has,
+so a new dependency between components is a decision, made here."""
 
 import ast
 from pathlib import Path
@@ -19,11 +19,11 @@ ALLOWED = {
     "instruments": {"music"},
     "listener": {"music", "instruments"},
     "orchestrator": {"music", "instruments"},
-    "songwriter": {"music", "instruments", "listener", "orchestrator"},
+    "songwriter": {"music", "instruments", "orchestrator"},
     "repertoire": {"music", "orchestrator"},
     "conductor": {"music", "instruments", "listener", "orchestrator", "songwriter"},
-    "teacher": {"music", "instruments", "listener", "repertoire", "songwriter"},
-    "rig_sim": {"music", "instruments", "orchestrator", "conductor"},
+    "teacher": {"music", "instruments", "repertoire", "songwriter"},
+    "rig_sim": {"instruments", "orchestrator", "conductor"},
     "studio": None,  # the outside interfaces may use every component
 }
 

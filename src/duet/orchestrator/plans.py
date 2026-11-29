@@ -22,8 +22,12 @@ PLAY_NOW: Color = (255, 255, 255)
 COUNT_IN: Color = (0, 80, 255)
 
 
-class InfeasibleScoreError(ValueError):
-    pass
+class PlanError(ValueError):
+    """The song cannot be planned for these instruments, or stored as a plan file."""
+
+
+class InfeasibleSongError(PlanError):
+    """A bot's part breaks its instrument's rules: repair it first."""
 
 
 @dataclass(frozen=True)
@@ -51,7 +55,7 @@ def robot_plan(
     carriage is now (home, or where the last piece ended)."""
     report = check_robot(score, profile, part=part)
     if not report.ok:
-        raise InfeasibleScoreError(report.feedback())
+        raise InfeasibleSongError(report.feedback())
     strikes, _ = robot_strikes(score, profile, part=part)
     latency = profile.striker.latency_ms / 1000
     commands = []

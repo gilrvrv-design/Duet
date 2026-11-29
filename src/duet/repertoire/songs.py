@@ -9,18 +9,18 @@ from pathlib import Path
 
 from duet.music.song import Song
 from duet.orchestrator.performers import human_difficulty
-from duet.repertoire.storage import Record, Store, new_id
+from duet.repertoire.storage import Entry, Store, new_id
 
 KIND = "song"
 
 
-def add_song(store: Store, score: Song, **meta) -> Record:
+def add_song(store: Store, score: Song, **meta) -> Entry:
     """A new duet starts its own line (root) at version 1."""
     song_id = new_id(KIND)
     return store.put(KIND, song_id, score, root=song_id, version=1, **meta)
 
 
-def add_version(store: Store, parent_id: str, score: Song, **meta) -> Record:
+def add_version(store: Store, parent_id: str, score: Song, **meta) -> Entry:
     """A new version in the same line as ``parent_id`` (variations, repairs)."""
     parent = store.get(KIND, parent_id)
     return store.add(
@@ -33,7 +33,7 @@ def add_version(store: Store, parent_id: str, score: Song, **meta) -> Record:
     )
 
 
-def versions(store: Store, song_id: str) -> list[Record]:
+def versions(store: Store, song_id: str) -> list[Entry]:
     root = store.get(KIND, song_id).meta.get("root", song_id)
     line = [r for r in store.list(KIND) if r.meta.get("root") == root]
     return sorted(line, key=lambda r: r.meta.get("version", 1))
@@ -58,7 +58,7 @@ def search(
     featured: bool | None = None,
     public: bool | None = None,
     limit: int = 20,
-) -> list[Record]:
+) -> list[Entry]:
     """Keyword search: more matching words first, then newest."""
     words = [w for w in q.lower().split() if w]
     hits = []

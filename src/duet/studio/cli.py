@@ -24,7 +24,7 @@ from duet.instruments.profile import (
     save_profile_file,
 )
 from duet.listener.listening import MidiKeys, SimulatedPianist
-from duet.music.pitch import PitchError
+from duet.music.pitch import COMFORTABLE_RANGE, PitchError, midi_to_name
 from duet.music.song import DUO, Duo, LineUpError, Song, load_song
 from duet.orchestrator.performers import (
     Bot,
@@ -143,7 +143,7 @@ def _play_sim(score, robot, instruments, keys, mode: str, realtime: bool, record
         RealClock() if realtime else VirtualClock(),
         instruments=instruments,
         keys=keys,
-        mode="follow" if mode == "follow" else "wait",
+        mode=mode,
     )
     rig.run()
     record = _recorded(perf, score, mode, record_to)
@@ -662,7 +662,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--robots", default="bottles-v1,glock-v1", help="robot profile ids, comma separated"
     )
-    p.add_argument("--pianist", default="C2-C5", help="the pianist's range, or none")
+    p.add_argument(
+        "--pianist",
+        default="-".join(midi_to_name(p) for p in COMFORTABLE_RANGE),
+        help="the pianist's range (default: where a pianist plays comfortably), or none",
+    )
     p.add_argument("--sim", action="store_true")
     p.set_defaults(func=cmd_ensemble)
 

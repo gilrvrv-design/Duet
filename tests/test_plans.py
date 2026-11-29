@@ -2,7 +2,7 @@ import pytest
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.plans import (
-    InfeasibleScoreError,
+    InfeasibleSongError,
     led_count,
     led_plan,
     led_span,
@@ -28,7 +28,7 @@ def test_robot_plan_moves_just_in_time():
 
 
 def test_robot_plan_refuses_infeasible_scores():
-    with pytest.raises(InfeasibleScoreError, match="no bottle"):
+    with pytest.raises(InfeasibleSongError, match="no bottle"):
         robot_plan(make_score(robot=[(1, 1, 1, "C#5")]), BOTTLES, part="robot")
 
 

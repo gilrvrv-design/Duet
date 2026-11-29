@@ -17,15 +17,12 @@ from duet.music.song import Song
 from duet.music.timing import timed_events
 from duet.orchestrator.performers import Bot, Human, in_use, performers
 from duet.orchestrator.plan import build_messages
+from duet.orchestrator.plans import PlanError
 from duet.protocol import CHANNEL_KIND, TITLE_BYTES, Message, message_time_us
 
 SLOTS = 8  # firmware kSetlistSlots
 MAX_LINES = 4000  # firmware kMaxPlanLines
 MAX_PLAN_US = 3_600_000_000  # firmware kMaxPlanUs: nothing later than an hour
-
-
-class PlanError(ValueError):
-    """The song cannot be planned into a plan file."""
 
 
 @dataclass(frozen=True)

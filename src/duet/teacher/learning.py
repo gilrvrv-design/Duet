@@ -11,7 +11,7 @@ from pathlib import Path
 
 from duet.music.song import Song
 from duet.repertoire.songs import add_song
-from duet.repertoire.storage import NotFound, Record, Store
+from duet.repertoire.storage import Entry, NotFound, Store
 from duet.teacher.grading import Report
 from duet.teacher.pedagogy import SkillModel, step_passes, teach_song
 
@@ -29,7 +29,7 @@ def learn(store: Store, user: str, score: Song, report: Report) -> tuple[SkillMo
     """Update a user's skills from one graded performance; returns (model, newly mastered)."""
     newly: list[str] = []
 
-    def change(record: Record) -> Record:
+    def change(record: Entry) -> Entry:
         model = record.data
         newly.extend(model.update(score, report))
         return replace(record, data=model)
@@ -40,7 +40,7 @@ def learn(store: Store, user: str, score: Song, report: Report) -> tuple[SkillMo
 
 def create_lesson(
     store: Store, transcription_id: str, target_level: int, user: str | None
-) -> Record:
+) -> Entry:
     """'Teach me this song' (FR-A26): every step's duet goes into the library."""
     record = store.get("transcription", transcription_id)
     title = Path(record.meta.get("filename") or "Your song").stem
@@ -59,10 +59,10 @@ def create_lesson(
     return store.add("lesson", {"title": title, "user": user, "steps": steps})
 
 
-def record_attempt(store: Store, lesson_id: str, step: int, report: Report) -> Record:
+def record_attempt(store: Store, lesson_id: str, step: int, report: Report) -> Entry:
     """Mark a step passed if this attempt passes (it never un-passes)."""
 
-    def change(record: Record) -> Record:
+    def change(record: Entry) -> Entry:
         lesson = record.data
         if not 0 <= step < len(lesson["steps"]):
             raise NotFound(f"lesson {lesson_id} has no step {step}")

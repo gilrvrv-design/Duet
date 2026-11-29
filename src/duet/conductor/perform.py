@@ -22,7 +22,7 @@ from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, perform
 from duet.orchestrator.plan import Plan, PlannedNote, build_messages
 from duet.orchestrator.plans import HOME_STEPS
 from duet.protocol import CHANNEL_KIND, Home, Message, MoveAt, StrikeAt, message_time_us
-from duet.record import Expected, Record
+from duet.record import MODES, Expected, Mode, Record
 
 EARLY_PRESS_US = 300_000  # a key pressed this soon before its cue still counts
 LOOKAHEAD_US = 500_000  # how long before its time each message is sent
@@ -170,7 +170,7 @@ def perform(
     instruments: Instruments = NO_OVERRIDES,
     buffer_s: float = 0.3,
     keys: KeyInput | None = None,
-    mode: str = "wait",
+    mode: Mode = "wait",
     home: bool = True,
     count_in: bool = True,
     start_steps: Mapping[str, int] | None = None,
@@ -187,8 +187,8 @@ def perform(
     For back-to-back pieces (call and response), pass ``home=False``, ``count_in=False``,
     where each bot's carriage is (``start_steps``), and when to start.
     """
-    if mode not in ("wait", "follow"):
-        raise ValueError(f"mode {mode!r}: wait or follow")
+    if mode not in MODES:
+        raise ValueError(f"mode {mode!r}: one of {', '.join(MODES)}")
     _check_routes(score, routes, instruments)
     perf = Performance()
     _enter(perf, State.PREPARING)
@@ -203,7 +203,7 @@ def perform(
     sender = _Sender(routes, program, keys, perf, score, instruments, start_steps or {})
     if keys is not None and mode == "follow":
         return _follow(perf, program, score, instruments, sender, clock, keys)
-    gates = _WaitGates(perf, clock, keys) if keys is not None else None
+    gates = _WaitGates(perf, clock, keys) if keys is not None and mode == "wait" else None
 
     def send(msg: Message) -> None:
         if clock.now_us() >= perf.start_us - LOOKAHEAD_US:

@@ -22,11 +22,11 @@ from duet.teacher.learning import USER_PATTERN
 router = APIRouter()
 
 MAX_TAKE_NOTES = 20_000  # about 40 minutes of fast playing
-MAX_TAKE_MS = 86_400_000  # a day
+MAX_TAKE_US = 86_400_000_000  # a day
 
 
 class PlayedIn(BaseModel):
-    t_ms: float = Field(ge=0, le=MAX_TAKE_MS)
+    t_us: int = Field(ge=0, le=MAX_TAKE_US)  # from the start, as in a performance record
     pitch: int = Field(ge=0, le=127)
     velocity: int = Field(80, ge=1, le=127)
 
@@ -53,7 +53,7 @@ class LessonOptions(BaseModel):
 
 
 def graded(score: Song, take: Take) -> tuple[Report, dict]:
-    played = [PlayedNote(round(p.t_ms * 1000), p.pitch, p.velocity) for p in take.played]
+    played = [PlayedNote(p.t_us, p.pitch, p.velocity) for p in take.played]
     report = grade_take(score, played, score.part_played_by("human"))
     return report, report_view(report)
 

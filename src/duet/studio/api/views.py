@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from duet.music.song import Song
 from duet.orchestrator.performers import human_difficulty, score_problems
-from duet.repertoire.storage import Record
+from duet.repertoire.storage import Entry
 from duet.songwriter.copyright import CopyrightGuard
 from duet.teacher.pedagogy import SkillModel, current_step
 
@@ -17,13 +17,13 @@ SONG_META = LINE_META + (
 )  # fmt: skip
 
 
-def song_view(record: Record, guard: CopyrightGuard) -> dict:
+def song_view(record: Entry, guard: CopyrightGuard) -> dict:
     score: Song = record.data
     problems = score_problems(score)
     bots = set(score.parts_played_by("bot"))
     return {
         "id": record.id,
-        "score": score.to_dict(),
+        "song": score.to_dict(),
         "bars": score.bar_count,
         "difficulty": human_difficulty(score),
         # Playable: every bot can play its part. People can try anything; their
@@ -42,7 +42,7 @@ def song_view(record: Record, guard: CopyrightGuard) -> dict:
     }
 
 
-def summary_view(record: Record) -> dict:
+def summary_view(record: Entry) -> dict:
     score: Song = record.data
     return {
         "id": record.id,
@@ -54,7 +54,7 @@ def summary_view(record: Record) -> dict:
     }
 
 
-def _meta(record: Record, keys: tuple[str, ...]) -> dict:
+def _meta(record: Entry, keys: tuple[str, ...]) -> dict:
     return {k: record.meta[k] for k in keys if k in record.meta}
 
 
@@ -71,13 +71,13 @@ def skills_view(model: SkillModel) -> dict:
     }
 
 
-def lesson_view(record: Record) -> dict:
+def lesson_view(record: Entry) -> dict:
     lesson = record.data
     current = current_step([s["passed"] for s in lesson["steps"]])
     return {"id": record.id, **lesson, "current_step": current, "done": current is None}
 
 
-def transcription_view(record: Record) -> dict:
+def transcription_view(record: Entry) -> dict:
     t = record.data
     return {
         "id": record.id,

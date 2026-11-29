@@ -59,11 +59,11 @@ def search_songs(
 
 
 @router.post("/v1/songs", status_code=201)
-def create_song(ctx: Ctx, score: dict):
+def create_song(ctx: Ctx, song: dict):
     try:
-        parsed = Song.model_validate(score)
+        parsed = Song.model_validate(song)
     except ValidationError as exc:
-        raise Problem("SCORE_INVALID", str(exc)) from exc
+        raise Problem("SONG_INVALID", str(exc)) from exc
     performers(parsed)  # every part has an instrument that its performer can play
     return song_view(repertoire.add_song(ctx.store, parsed, source="json"), ctx.guard)
 

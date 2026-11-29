@@ -3,13 +3,12 @@ server plays a song from the repertoire on the rig while it listens to the piani
 
 from __future__ import annotations
 
-from typing import Literal
-
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.performers import in_use, repair_bots
+from duet.record import Mode
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
 from duet.teacher.grading import summary
@@ -21,7 +20,7 @@ class PracticeIn(BaseModel):
     song_id: str
     rig: str = Field(pattern=r"^(ws|tcp)://[^\s/]+:\d+$")  # the rig's link, as its page says
     profile: str = Field(min_length=1, max_length=64)  # the rig's carriage instrument
-    mode: Literal["play", "wait", "follow"]
+    mode: Mode
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
 
 

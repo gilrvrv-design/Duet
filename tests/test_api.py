@@ -51,7 +51,7 @@ def test_duet_lifecycle(client):
     assert created.status_code == 201
     duet = created.json()
     assert duet["playable"] and duet["bars"] == 4
-    assert client.get(f"/v1/songs/{duet['id']}").json()["score"] == duet["score"]
+    assert client.get(f"/v1/songs/{duet['id']}").json()["song"] == duet["song"]
     midi = client.get(f"/v1/songs/{duet['id']}/midi")
     assert midi.headers["content-type"] == "audio/midi"
     assert len(midi_to_score(midi.content).events) == 13
@@ -61,7 +61,7 @@ def test_duet_lifecycle(client):
 
 def test_invalid_score(client):
     response = client.post("/v1/songs", json={"events": [{"part": "drums"}]})
-    assert response.status_code == 422 and response.json()["code"] == "SCORE_INVALID"
+    assert response.status_code == 422 and response.json()["code"] == "SONG_INVALID"
 
 
 def test_import_and_repair(client):
@@ -101,7 +101,7 @@ def test_transcription_and_arrangement(client):
 
     duet = client.post(f"/v1/transcriptions/{t['id']}/arrangements", json={"difficulty": 2}).json()
     assert duet["playable"] and duet["coverage_after"] == 1.0
-    assert duet["score"]["meta"]["title"] == "hum"
+    assert duet["song"]["meta"]["title"] == "hum"
 
     if not full_mix_available():
         data = {"rights_confirmed": "true", "route": "full"}
@@ -176,7 +176,7 @@ def take_for(score_dict, results_ok=True, user=None):
     score = load_song(score_dict)
     played = [
         {
-            "t_ms": t.start_s * 1000 + 500,
+            "t_us": round(t.start_s * 1e6) + 500_000,
             "pitch": t.event.pitch if results_ok else t.event.pitch + 1,
         }
         for t in timed_events(score, "pianist")
@@ -190,7 +190,7 @@ def test_learning_endpoints(client):
     ).json()
     assert client.get("/v1/users/ana/skills").json()["level"] == 1
     for _ in range(2):
-        body = {"song_id": duet["id"], **take_for(duet["score"])}
+        body = {"song_id": duet["id"], **take_for(duet["song"])}
         result = client.post("/v1/users/ana/performances", json=body).json()
     assert result["accuracy"] == 1.0 and result["feedback"].startswith("You played 4 of 4")
     skills = client.get("/v1/users/ana/skills").json()
@@ -218,11 +218,11 @@ def test_lessons_from_a_transcription(client):
     assert lesson["current_step"] == 0
     step = client.get(f"/v1/songs/{lesson['steps'][0]['song_id']}").json()
     bad = client.post(
-        f"/v1/lessons/{lesson['id']}/steps/0/attempts", json=take_for(step["score"], False)
+        f"/v1/lessons/{lesson['id']}/steps/0/attempts", json=take_for(step["song"], False)
     ).json()
     assert not bad["passed"] and bad["lesson"]["current_step"] == 0
     good = client.post(
-        f"/v1/lessons/{lesson['id']}/steps/0/attempts", json=take_for(step["score"])
+        f"/v1/lessons/{lesson['id']}/steps/0/attempts", json=take_for(step["song"])
     ).json()
     assert good["passed"] and good["lesson"]["current_step"] == 1
     assert good["performances"] == 2  # the lesson's user learned from both attempts
@@ -352,17 +352,17 @@ def test_inputs_are_bounded(client):
     assert client.get("/v1/users/bad%20id/skills").status_code == 422
     assert client.get("/v1/songs?limit=1000").status_code == 422
     duet = client.get("/v1/songs?featured=true").json()[0]
-    too_many = {"song_id": duet["id"], "played": [{"t_ms": 0, "pitch": 60}] * 20_001}
+    too_many = {"song_id": duet["id"], "played": [{"t_us": 0, "pitch": 60}] * 20_001}
     assert client.post("/v1/users/u1/performances", json=too_many).status_code == 422
-    negative = {"song_id": duet["id"], "played": [{"t_ms": -5, "pitch": 60}]}
+    negative = {"song_id": duet["id"], "played": [{"t_us": -5, "pitch": 60}]}
     assert client.post("/v1/users/u1/performances", json=negative).status_code == 422
 
 
 def test_a_user_named_like_a_duet_cannot_overwrite_it(client):
     duet = client.get("/v1/songs?featured=true").json()[0]
-    take = {"song_id": duet["id"], "played": [{"t_ms": 0, "pitch": 60}]}
+    take = {"song_id": duet["id"], "played": [{"t_us": 0, "pitch": 60}]}
     assert client.post(f"/v1/users/{duet['id']}/performances", json=take).status_code == 201
-    assert client.get(f"/v1/songs/{duet['id']}").json()["score"]["meta"]["title"]
+    assert client.get(f"/v1/songs/{duet['id']}").json()["song"]["meta"]["title"]
 
 
 def test_a_line_up_nobody_can_play_is_refused_before_it_is_stored(client):

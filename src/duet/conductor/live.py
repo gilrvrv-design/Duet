@@ -21,9 +21,8 @@ from duet.instruments.profile import RobotProfile
 from duet.listener.listening import KeyInput
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
-from duet.record import Record
+from duet.record import MODES, Record
 
-MODES = ("play", "wait", "follow")
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
 
 
@@ -72,7 +71,7 @@ def play_live(
                 clock,
                 instruments=instruments,
                 keys=None if mode == "play" else keys,
-                mode="wait" if mode == "play" else mode,
+                mode=mode,
             )
             gateway.wait_acked()
             clock.sleep_until(clock.now_us() + RING_OUT_US)
