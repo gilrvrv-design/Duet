@@ -84,6 +84,7 @@ class Instruments {
   CommandQueue<kQueueSize> queue_;
   bool homed_ = false;
   bool homing_ = false;
+  bool was_homed_ = false;  // homing from a trusted count: check it for lost steps
   int64_t homing_started_us_ = 0;
   bool estopped_ = false;
   int64_t last_message_us_ = 0;

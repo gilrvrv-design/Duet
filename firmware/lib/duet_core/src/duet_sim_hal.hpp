@@ -20,6 +20,7 @@ struct SimEvent {
 class SimHal : public Hal {
  public:
   int64_t now_us = 0;
+  int32_t slip = 0;  // steps the motor lost: the carriage is this far behind its count
   std::vector<SimEvent> events;
 
   void move_to(int32_t steps, float v, float a) override {
@@ -40,8 +41,11 @@ class SimHal : public Hal {
     double f = static_cast<double>(now_us - depart_) / static_cast<double>(arrive_ - depart_);
     return from_ + static_cast<int32_t>((to_ - from_) * f);
   }
-  void set_position(int32_t s) override { from_ = to_ = s; }
-  bool home_sensor() const override { return position() <= 0; }  // the motor end
+  void set_position(int32_t s) override {  // the carriage is at s: counted and real agree
+    from_ = to_ = s;
+    slip = 0;
+  }
+  bool home_sensor() const override { return position() - slip <= 0; }  // the motor end
   void solenoid(bool on) override {
     if (on) events.push_back({"strike", now_us, position(), 0});
   }

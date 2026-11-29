@@ -1,6 +1,7 @@
 #include "duet_instruments.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 
 namespace duet {
 
@@ -31,11 +32,18 @@ void Instruments::report() {
 
 void Instruments::finish_homing() {
   hal_.stop();
+  int32_t off = hal_.position();  // where the count has the sensor: 0 if no step was lost
   hal_.set_position(0);
   homing_ = false;
   homed_ = true;
   target_steps_ = 0;
   report();
+  if (was_homed_ && std::abs(off) > cfg_.lost_steps_tolerance) {
+    char detail[80];
+    std::snprintf(detail, sizeof detail, "the carriage was %ld steps from its count; recounted",
+                  static_cast<long>(off));
+    fault("LOST_STEPS", detail);
+  }
 }
 
 void Instruments::on_oversize(int64_t now_us) {
@@ -97,6 +105,7 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
 
 void Instruments::start_homing(int64_t now_us) {
   queue_.clear();
+  was_homed_ = homed_;
   homed_ = false;
   homing_ = true;
   homing_started_us_ = now_us;
@@ -158,6 +167,13 @@ void Instruments::poll(int64_t now_us) {
       homing_ = false;
       fault("HOMING_TIMEOUT", "home sensor never triggered");
     }
+    return;
+  }
+  if (homed_ && hal_.home_sensor() && hal_.position() > cfg_.home_window_steps) {
+    quiet();
+    homed_ = false;  // the count is wrong: nothing more moves or strikes until homed
+    fault("STALL", "the home sensor sees the carriage where its count is far from home");
+    report();
     return;
   }
   if ((hal_.is_moving() || sounding()) && now_us - last_message_us_ > cfg_.watchdog_us) {

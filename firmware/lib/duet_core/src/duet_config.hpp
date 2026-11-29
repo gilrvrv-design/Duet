@@ -13,6 +13,11 @@ struct Config {
   int32_t homing_speed_steps_s = 4000;
   float homing_accel_steps_s2 = 16000.0f;
   int64_t homing_timeout_us = 20000000;
+  // Lost steps (the carriage jammed or the motor skipped): homing finds the sensor
+  // further than this from where the count says it is (LOST_STEPS), or the sensor sees
+  // the carriage while the count says it is further away than home_window (STALL).
+  int32_t lost_steps_tolerance = 80;  // 1 mm: the sensor's repeatability, with margin
+  int32_t home_window_steps = 800;    // 10 mm: past the sensor's reach
   int64_t watchdog_us = 1000000;      // stop moving if the Hub is silent this long (FR-D6)
   int64_t duty_window_us = 10000000;  // solenoid on-time limit window (FR-R6)
   float duty_limit = 0.2f;

@@ -285,6 +285,37 @@ static void test_a_repeated_command_runs_once() {
   CHECK(r.strikes() == 2);
 }
 
+// Lost steps: homing finds them and recounts (LOST_STEPS); the sensor seeing the
+// carriage where the count says it is far away stops everything (STALL).
+static void test_lost_steps_are_found() {
+  Rig r;
+  r.msg(R"({"type":"home","seq":1})");
+  r.run_until(1000);
+  r.msg(R"({"type":"move_at","seq":2,"ch":0,"t_us":2000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})");
+  r.run_until(400000);
+  CHECK(r.hal.position() == 6400 && !r.out.has("LOST_STEPS"));
+  r.hal.slip = 300;  // the motor skipped 300 steps on the way out
+  r.msg(R"({"type":"home","seq":3})");
+  r.run_until(5000000);
+  CHECK(r.instruments.homed() && r.hal.position() == 0);
+  CHECK(r.out.has(R"("code":"LOST_STEPS","detail":"the carriage was 300 steps from its count)"));
+
+  r.msg(R"({"type":"home","seq":4})");  // homing again finds no more lost
+  r.run_until(6000000);
+  int lost = 0;
+  for (auto& s : r.out.sent) lost += s.find("LOST_STEPS") != std::string::npos;
+  CHECK(lost == 1);
+
+  r.msg(R"({"type":"move_at","seq":5,"ch":0,"t_us":6100000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})");
+  r.run_until(6600000);
+  r.hal.slip = 6400;  // jammed at home while the count says 6400
+  r.run_until(6601000);
+  CHECK(r.out.has(R"("code":"STALL")") && !r.instruments.homed());
+  r.msg(R"({"type":"strike_at","seq":6,"ch":0,"t_us":6700000,"pulse_us":20000})");
+  r.run_until(6800000);
+  CHECK(r.strikes() == 0 && r.out.has("NOT_HOMED"));  // nothing strikes until homed again
+}
+
 // A tiny plan: move to 6400 steps at 0.1 s, strike at 0.5 s, light a key at 0.5 s.
 static const char* kPlan[] = {
     R"({"type":"move_at","seq":0,"ch":0,"t_us":100000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})",
@@ -1060,6 +1091,7 @@ int main() {
   test_queue_orders_by_time();
   test_home_move_strike();
   test_a_repeated_command_runs_once();
+  test_lost_steps_are_found();
   test_strike_before_arrival_is_refused();
   test_safety_rules();
   test_duty_cycle_limit();

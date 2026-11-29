@@ -314,7 +314,7 @@ stateDiagram-v2
   `firmware/lib/duet_core/src/duet_features.hpp` and `duet.conductor.link.features`;
   `orchestrator-lite` means the rig can plan a MIDI file itself). The Hub and the app decide from the
   features, never from the board's name.
-- Any `error: …` ack, a `WATCHDOG` or `HOMING_TIMEOUT` fault, or a lost connection stops
+- Any `error: …` ack, a `WATCHDOG`, `HOMING_TIMEOUT` or `STALL` fault, or a lost connection stops
   the performance: every waiting call wakes at once and the next `send` or wait raises
   `DeviceFault`. Other faults are recorded in `gateway.faults` and the music plays on.
 
@@ -329,6 +329,8 @@ stateDiagram-v2
 | `DUTY_CYCLE` | Solenoid over 20% on-time in 10 s | skips the strike | the score is too dense; repair should have caught it |
 | `WATCHDOG` | 1 s with no message while moving or holding a MIDI note | stops, silences MIDI, clears the queue, un-homes | check Wi-Fi; re-home and restart |
 | `HOMING_TIMEOUT` | The sensor never triggered within 20 s | stops | check the sensor wiring and its distance to the carriage |
+| `LOST_STEPS` | Homing found the sensor more than 1 mm (80 steps) from where the count put it: the motor skipped or the carriage jammed since the last homing; the detail says how far | recounts from the sensor and plays on | if it recurs, check the belt tension and the motor current, or lower the profile's speed |
+| `STALL` | The home sensor sees the carriage while its count is more than 10 mm (800 steps) from home | stops, clears the queue, un-homes | free the carriage, then re-home |
 | `PLAN_CORRUPT` | A stored plan line cannot be read back | stops playing | upload the plan again |
 | `PLAY_FAILED` | A stored command was refused (queue full or e-stop) | stops playing | check the e-stop; upload a less dense song |
 
