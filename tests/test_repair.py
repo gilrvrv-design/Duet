@@ -66,18 +66,3 @@ def test_tempo_lowered_when_too_much_would_be_dropped():
     assert result.song.meta.tempo_bpm < 120
     assert result.count("drop") < 4
     assert check_robot(result.song, BOTTLES, part="robot").ok
-
-
-def test_repair_always_ends_feasible():
-    import random
-
-    rng = random.Random(7)
-    for _ in range(30):
-        notes = [
-            (1 + i // 8, 1 + (i % 8) * 0.5, 0.5, rng.choice(["C4", "C5", "G5", "C6", "A#5", "E6"]))
-            for i in range(rng.randint(1, 40))
-        ]
-        score = make_song(robot=notes, tempo=rng.choice([60, 100, 140, 200]))
-        assert check_robot(
-            repair_robot(score, BOTTLES, part="robot").song, BOTTLES, part="robot"
-        ).ok

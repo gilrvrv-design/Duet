@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
@@ -101,10 +102,13 @@ def _carriage_part(p: Bot, timeline: CarriageTimeline) -> tuple[list[Message], l
     messages: list[Message] = []
     planned = []
     for cmd in timeline.commands:
+        fire = _us(cmd.fire_s)
         if cmd.move_s > 0:
-            move = MoveAt(_us(cmd.move_start_s), cmd.target_steps, kin.v_max_mm_s, kin.a_max_mm_s2)
-            messages.append(move)
-        messages.append(StrikeAt(_us(cmd.fire_s), cmd.pulse_us))
+            # Leave a whole number of microseconds ahead, rounded up: rounding the start and
+            # the strike apart could put the carriage a microsecond late (NOT_ARRIVED).
+            start = fire - math.ceil(cmd.move_s * 1_000_000)
+            messages.append(MoveAt(start, cmd.target_steps, kin.v_max_mm_s, kin.a_max_mm_s2))
+        messages.append(StrikeAt(fire, cmd.pulse_us))
         pitch = robot.pitches[cmd.bottle]
         planned.append(PlannedNote(p.part, "bot", _us(cmd.sound_s), pitch, cmd.bar))
     return messages, planned

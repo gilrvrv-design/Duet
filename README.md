@@ -265,6 +265,12 @@ native build runs under AddressSanitizer and UndefinedBehaviorSanitizer
 
 A test fails while any figure in `docs/images/` differs from what its tool draws.
 
+**Property tests.** `tests/test_properties.py` uses Hypothesis to check what must hold for
+every song, not just the examples: repair always ends playable, "easier" always lowers
+the level, songs survive JSON and MIDI, every timed message survives the wire, and a
+repaired song plays on the simulated rig with no fault and every note on time. A
+failure is shrunk to its smallest example.
+
 **Other commands.** `duet eval` runs the composition evaluation set (30 cases, calls
 Claude). `duet sweep` writes a calibration song for the rig; `duet calibrate` learns the
 real rig's timing from a recording of it. `make serve` runs the API with the songs in

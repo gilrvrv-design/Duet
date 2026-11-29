@@ -399,8 +399,9 @@ class PlanBuilder {
       int32_t target = robot_.steps(robot_.bottle(e.pitch));
       double move = robot_.move_s(position, target);
       double fire = m_.seconds(e) - robot_.latency_s();
-      if (move > 0) {
-        if (!count) add({us(fire - move), target, 0, Kind::Move});
+      if (move > 0) {  // whole microseconds ahead, rounded up, as build_plan: never late
+        if (!count)
+          add({us(fire) - static_cast<int64_t>(std::ceil(move * 1000000.0)), target, 0, Kind::Move});
         ++n;
       }
       if (!count) add({us(fire), robot_.pulse_us(e.vel), 0, Kind::Strike});

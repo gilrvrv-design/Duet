@@ -484,7 +484,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     unit["Unit tests<br/>pitch, kinematics, repair, grading...<br/>import rules (test_architecture.py)"]
-    prop["Property tests<br/>repair always ends playable,<br/>'easier' always lowers the level"]
+    prop["Property tests (Hypothesis)<br/>repair always ends playable, 'easier' lowers the level,<br/>songs survive JSON and MIDI, a repaired song plays without a fault"]
     sim["Simulated rig<br/>Python physics, checks every strike"]
     socket["Real socket<br/>simulated device on a WebSocket,<br/>offset and drifting clock"]
     contract["Conformance suite<br/>tests/conformance/: Lite equals Full,<br/>firmware core equals the Python sim"]

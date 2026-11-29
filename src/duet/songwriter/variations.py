@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import COMFORTABLE_RANGE, best_transpose, is_black_key
 from duet.music.song import Event, Song, clamp_tempo
+from duet.music.timing import EPSILON, beat_index
 from duet.orchestrator.difficulty import clamp_level, pianist_stats, rules_for
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import Bot, human_difficulty, in_use, performer, performers
@@ -47,7 +48,8 @@ def change_tempo(score: Song, factor: float, bots: list[Bot]) -> Song:
 
 def simplify_part(score: Song, part: str, target_level: int) -> Song:
     """Make a human's ``part`` fit ``target_level`` using that level's own rules: chords
-    shrink to their top notes, offbeats move to the beat, black keys become the white key
+    shrink to their top notes, held notes let go when too many would sound at once,
+    offbeats move to the beat, black keys become the white key
     below, jumps shrink (nearest octave, then the nearest allowed key in the same
     direction, inside the part's range), and dense passages keep their strong beats."""
     rules = rules_for(target_level)
@@ -55,10 +57,13 @@ def simplify_part(score: Song, part: str, target_level: int) -> Song:
     events = sorted(score.part_events(part), key=lambda e: (e.bar, e.beat, -e.pitch))
     others = [e for e in score.events if e.part != part]
 
-    # Order matters: thinning removes notes, which can make jumps bigger, so jumps go last.
-    events = _limit_chords(events, rules.max_polyphony)
+    # Order matters. Moving offbeats onto the beat can make chords and overlaps, so it goes
+    # before they are limited; thinning removes notes, which can make jumps bigger, so
+    # jumps go last.
     if not rules.offbeats:
         events = _onto_beats(events)
+    events = _limit_chords(events, rules.max_polyphony)
+    events = _limit_held(events, rules.max_polyphony, score.meta.beats_per_bar)
     half = 1 + score.meta.beats_per_bar / 2
     keepers = [  # thinner and thinner: strong beats, then downbeats, then every other bar
         lambda e: e.beat in (1.0, half),
@@ -74,6 +79,26 @@ def simplify_part(score: Song, part: str, target_level: int) -> Song:
         events = [e for e in events if keep(e)] or events[:1]
     events = _shrink_jumps(events, rules.max_jump, low, high, rules.black_keys)
     return score.with_events(others + events)
+
+
+def _limit_held(events: list[Event], keep: int, beats_per_bar: int) -> list[Event]:
+    """At most ``keep`` notes sounding at once: when a note starts and too many are still
+    held, the one held longest is let go as it starts. (Notes that start together are
+    _limit_chords' to thin.)"""
+    starts = [beat_index(e.bar, e.beat, beats_per_bar) for e in events]
+    out = list(events)
+    sounding: list[int] = []
+    for i in sorted(range(len(out)), key=lambda i: (starts[i], -out[i].pitch)):
+        start = starts[i]
+        sounding = [j for j in sounding if starts[j] + out[j].dur > start + EPSILON]
+        held = [j for j in sounding if starts[j] < start - EPSILON]
+        while held and len(sounding) >= keep:
+            j = min(held, key=lambda j: starts[j])
+            out[j] = out[j].revised({"dur": start - starts[j]})
+            held.remove(j)
+            sounding.remove(j)
+        sounding.append(i)
+    return out
 
 
 def _limit_chords(events: list[Event], keep: int) -> list[Event]:

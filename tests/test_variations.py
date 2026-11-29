@@ -88,25 +88,6 @@ def test_other_instructions_go_to_the_composer_as_an_edit():
         vary(score, "add a bridge")
 
 
-def test_easier_always_lowers_the_level_on_random_parts():
-    import random
-
-    rng = random.Random(3)
-    names = ["C3", "E3", "G3", "A#3", "C4", "D4", "F#4", "G4", "B4", "C5", "E5", "A5"]
-    for _ in range(40):
-        notes = [
-            (rng.randint(1, 4), rng.choice([1, 1.5, 2, 2.5, 3, 3.5, 4]), 0.5, rng.choice(names))
-            for _ in range(rng.randint(4, 24))
-        ]
-        score = make_song(robot=[(1, 1, 1, "C5")], pianist=notes, tempo=rng.choice([60, 100, 140]))
-        level = pianist_difficulty(score, part="pianist")
-        while level > 1:
-            score, note = vary(score, "easier")
-            new = pianist_difficulty(score, part="pianist")
-            assert new < level, (note, notes)
-            level = new
-
-
 def test_cli_vary(tmp_path, capsys):
     from duet.studio.cli import main
 
