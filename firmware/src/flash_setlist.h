@@ -21,12 +21,12 @@ class FlashSetlist : public duet::Setlist {
     return out_ && append(("{\"title\":" + duet::json_string(title) + "}").c_str());
   }
   bool append(const char* line) override {
-    if (writing_ < 0 || !out_) return false;
+    if (!out_) return false;
     size_t n = strlen(line);
     return out_.write(reinterpret_cast<const uint8_t*>(line), n) == n && out_.write('\n') == 1;
   }
   bool finish() override {
-    if (writing_ < 0 || !out_) return false;
+    if (!out_) return false;
     out_.close();
     String path = path_of(writing_);
     LittleFS.remove(path);

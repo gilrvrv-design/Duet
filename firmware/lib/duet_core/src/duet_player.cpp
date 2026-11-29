@@ -57,14 +57,7 @@ void Player::estop(int64_t now_us) {
 }
 
 void Player::greet() {
-  char buf[kMaxMessage + 1];
-  write_hello(buf, sizeof buf, id_);
-  sink_.send(buf);
-  for (size_t ch = 0; ch < id_.channels.count; ++ch) {
-    write_channel(buf, sizeof buf, static_cast<int>(ch), id_.channels.items[ch],
-                  instruments_.config());
-    sink_.send(buf);
-  }
+  write_greeting(id_, instruments_.config(), [this](const char* json, int) { sink_.send(json); });
 }
 
 void Player::on_oversize(int64_t now_us) {
@@ -122,7 +115,7 @@ Refusal Player::begin_plan(int slot, const std::string& title) {
 
 bool Player::plan_line(const char* json) {
   Command c;
-  bool ok = ++plan_lines_ <= kMaxPlanLines && parse(json, c) && c.timed() && c.t_us >= 0 &&
+  bool ok = ++plan_lines_ <= kMaxPlanLines && parse(json, c) && c.t_us >= 0 &&
             c.t_us <= kMaxPlanUs && instruments_.accepts(c) && store_.append(json);
   plan_bad_ = plan_bad_ || !ok;
   return ok;
@@ -248,7 +241,6 @@ void Player::feed(int64_t now_us) {
 
 void Player::poll(int64_t now_us) {
   if (receiving_ && now_us - upload_last_us_ > kUploadTimeoutUs) {
-    upload_left_ = 0;
     end_upload(Refusal::UploadStalled);
   }
   if (state_ != State::Idle && instruments_.estopped()) state_ = State::Idle;

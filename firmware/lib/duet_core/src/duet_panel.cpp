@@ -12,8 +12,6 @@ namespace duet {
 
 namespace {
 
-Response error(int status, const char* why) { return refused(status, why); }
-
 int http_status(Refusal why) {
   switch (why) {
     case Refusal::NoPlan:
@@ -57,25 +55,25 @@ Response refused(Refusal why) { return refused(http_status(why), refusal_text(wh
 Response Panel::handle(const char* method, const char* path, const char* body, int64_t now_us) {
   bool get = std::strcmp(method, "GET") == 0;
   bool post = std::strcmp(method, "POST") == 0;
-  if (std::strcmp(path, "/api/info") == 0) return get ? info() : error(405, "use GET");
-  if (std::strcmp(path, "/api/setlist") == 0) return get ? setlist() : error(405, "use GET");
+  if (std::strcmp(path, "/api/info") == 0) return get ? info() : refused(405, "use GET");
+  if (std::strcmp(path, "/api/setlist") == 0) return get ? setlist() : refused(405, "use GET");
   if (std::strcmp(path, "/api/settings") == 0) {
     if (get) return settings();
-    return post ? save_settings(body) : error(405, "use GET or POST");
+    return post ? save_settings(body) : refused(405, "use GET or POST");
   }
   if (std::strcmp(path, "/api/stop") == 0) {
-    if (!post) return error(405, "use POST");
+    if (!post) return refused(405, "use POST");
     player_.stop();
     return kOk;
   }
   if (std::strcmp(path, "/api/estop") == 0) {
-    if (!post) return error(405, "use POST");
+    if (!post) return refused(405, "use POST");
     player_.estop(now_us);
     return kOk;
   }
   int slot = setlist_slot(path, "/play");
   if (slot >= 0) {
-    if (!post) return error(405, "use POST");
+    if (!post) return refused(405, "use POST");
     Refusal why = player_.request_play(slot, now_us);
     return why == Refusal::None ? kOk : refused(why);
   }
@@ -85,24 +83,20 @@ Response Panel::handle(const char* method, const char* path, const char* body, i
       Refusal why = player_.delete_plan(slot);
       return why == Refusal::None ? kOk : refused(why);
     }
-    if (std::strcmp(method, "PUT") != 0) return error(405, "use PUT or DELETE");
-    Response accepted = begin_upload(path);
-    if (accepted.status != 200) return accepted;
-    upload_data(body, std::strlen(body));
-    return end_upload();
+    return refused(405, "use PUT or DELETE");  // a PUT streams through begin_upload
   }
-  return error(404, "no such path");
+  return refused(404, "no such path");
 }
 
 Response Panel::begin_upload(const char* path, const std::string& title) {
   int midi_slot = setlist_slot(path, "/midi");
   int slot = midi_slot >= 0 ? midi_slot : setlist_slot(path, "");
-  if (slot < 0) return error(404, "no such path");
+  if (slot < 0) return refused(404, "no such path");
   if (midi_slot >= 0 && !orchestrator_)
-    return error(404, "this board cannot plan MIDI files: it has no Orchestrator Lite");
-  if (midi_slot >= 0 && !valid_title(title)) return error(400, "bad plan title");
-  if (player_.writing_plan()) return error(409, "another plan is being stored");
-  if (!player_.at_rest()) return error(409, "the rig is busy playing");
+    return refused(404, "this board cannot plan MIDI files: it has no Orchestrator Lite");
+  if (midi_slot >= 0 && !valid_title(title)) return refused(400, "bad plan title");
+  if (player_.writing_plan()) return refused(409, "another plan is being stored");
+  if (!player_.at_rest()) return refused(409, "the rig is busy playing");
   upload_slot_ = slot;
   upload_midi_ = midi_slot >= 0;
   midi_title_ = title;
@@ -166,17 +160,17 @@ Response Panel::end_upload() {
     upload_slot_ = -1;
     std::vector<uint8_t> midi;
     midi.swap(midi_);  // freed on return: Orchestrator Lite needs the room
-    if (failed_status_) return error(failed_status_, failed_why_.c_str());
+    if (failed_status_) return refused(failed_status_, failed_why_);
     return orchestrator_->plan_midi(midi, midi_title_, slot);
   }
   if (!line_.empty() || line_too_long_) upload_line();  // the last line had no newline
   upload_slot_ = -1;
-  if (failed_status_) return error(failed_status_, failed_why_.c_str());
-  if (upload_lines_ == 0) return error(400, "the plan file is empty");
+  if (failed_status_) return refused(failed_status_, failed_why_);
+  if (upload_lines_ == 0) return refused(400, "the plan file is empty");
   Refusal why = player_.end_plan();
   if (why == Refusal::None) return kOk;
   if (why == Refusal::BadLine)  // which line, for the person who made the file
-    return error(400, ("bad plan line " + std::to_string(first_bad_line_)).c_str());
+    return refused(400, "bad plan line " + std::to_string(first_bad_line_));
   return refused(why);
 }
 
@@ -188,15 +182,12 @@ void Panel::abort_upload() {
 }
 
 Response Panel::info() const {
-  const Identity& id = player_.identity();
+  std::string body;
+  write_greeting(player_.identity(), player_.config(), [&body](const char* json, int ch) {
+    if (ch < 0) body = std::string("{\"hello\":") + json + ",\"channels\":[";
+    else body += (ch ? "," : "") + std::string(json);
+  });
   char buf[kMaxMessage + 1];
-  write_hello(buf, sizeof buf, id);
-  std::string body = std::string("{\"hello\":") + buf + ",\"channels\":[";
-  for (size_t ch = 0; ch < id.channels.count; ++ch) {
-    write_channel(buf, sizeof buf, static_cast<int>(ch), id.channels.items[ch],
-                  player_.config());
-    body += (ch ? "," : "") + std::string(buf);
-  }
   std::snprintf(buf, sizeof buf,
                 "],\"state\":\"%s\",\"slot\":%d,\"estopped\":%s,\"network\":\"%s\"",
                 player_.state_name(), player_.slot(), player_.estopped() ? "true" : "false",
@@ -217,12 +208,12 @@ Response Panel::save_settings(const char* body) {
   JsonObject fields;
   if (!read_object(body, fields) || !fields.strings.count("wifi_ssid") ||
       !fields.lists.count("servers"))
-    return error(400, "send wifi_ssid, servers and (to change it) wifi_password");
+    return refused(400, "send wifi_ssid, servers and (to change it) wifi_password");
   Settings old = settings_.load();
   Settings next{fields.strings["wifi_ssid"], old.wifi_password, fields.lists["servers"]};
   if (fields.strings.count("wifi_password")) next.wifi_password = fields.strings["wifi_password"];
-  if (const char* problem = settings_problem(next)) return error(400, problem);
-  if (!settings_.save(next)) return error(500, "the settings could not be stored");
+  if (const char* problem = settings_problem(next)) return refused(400, problem);
+  if (!settings_.save(next)) return refused(500, "the settings could not be stored");
   bool rejoin = next.wifi_ssid != old.wifi_ssid || next.wifi_password != old.wifi_password;
   if (!rejoin) return kOk;
   return {200, "{\"ok\":true,\"restart\":true}", true};

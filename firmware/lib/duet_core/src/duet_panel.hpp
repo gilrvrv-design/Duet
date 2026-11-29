@@ -82,7 +82,7 @@ class Panel {
   // the body in pieces (the ESP32 holds a 4000-line song in flash, not in RAM):
   // begin_upload with the path (and a MIDI song's title, from the query); if it answers
   // 200, upload_data for each piece, then end_upload (or abort_upload if the client goes
-  // away). handle() does all of it for a song file that arrives whole.
+  // away). Every transport streams them so; handle() does not take them.
   Response begin_upload(const char* path, const std::string& title = "");
   void upload_data(const char* data, size_t n);
   Response end_upload();

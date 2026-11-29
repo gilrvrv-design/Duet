@@ -41,12 +41,10 @@ class MemorySetlist : public Setlist {
     return true;
   }
   bool append(const char* line) override {
-    if (writing_ < 0) return false;
     pending_.emplace_back(line);
     return true;
   }
   bool finish() override {
-    if (writing_ < 0) return false;
     plans_[writing_] = pending_;
     titles_[writing_] = pending_title_;
     pending_.clear();
@@ -73,7 +71,7 @@ class MemorySetlist : public Setlist {
     return true;
   }
   bool next(char* buf, size_t size) override {
-    if (reading_ < 0 || line_ >= plans_[reading_].size()) return false;
+    if (line_ >= plans_[reading_].size()) return false;
     const std::string& s = plans_[reading_][line_++];
     std::strncpy(buf, s.c_str(), size - 1);
     buf[size - 1] = '\0';

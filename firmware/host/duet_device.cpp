@@ -74,30 +74,6 @@ struct SocketSink : duet::Sink {
   void send(const char* json) override { send_line(json); }
 };
 
-int bound_port(int fd) {
-  sockaddr_in addr{};
-  socklen_t len = sizeof addr;
-  getsockname(fd, reinterpret_cast<sockaddr*>(&addr), &len);
-  return ntohs(addr.sin_port);
-}
-
-int listen_on(int port) {
-  int fd = socket(AF_INET, SOCK_STREAM, 0);
-  int yes = 1;
-  setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
-  sockaddr_in addr{};
-  addr.sin_family = AF_INET;
-  addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-  addr.sin_port = htons(static_cast<uint16_t>(port));
-  if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) || listen(fd, 1)) {
-    std::perror("duet_device");
-    std::exit(1);
-  }
-  std::printf("listening %d\n", bound_port(fd));
-  std::fflush(stdout);
-  return fd;
-}
-
 struct Options {
   int port = 0;
   int http_port = 0;
@@ -203,9 +179,11 @@ int main(int argc, char** argv) {
   duet::LineReader reader;
   Console console;
   hal.now_us = now_us();
-  hal.place(opts.start_steps);
-  int server = listen_on(opts.port);
-  panel.set_link("tcp://127.0.0.1:" + std::to_string(bound_port(server)));
+  hal.set_position(opts.start_steps);
+  Listener serial = listen_loopback(opts.port, 1, "duet_device");
+  int server = serial.fd;
+  std::printf("listening %d\n", serial.port);
+  panel.set_link("tcp://127.0.0.1:" + std::to_string(serial.port));
   std::printf("http %d\n", http.listen_on(opts.http_port));
   std::fflush(stdout);
 

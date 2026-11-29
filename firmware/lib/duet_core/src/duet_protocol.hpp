@@ -79,6 +79,19 @@ bool parse(const char* json, Command& out);
 // the Hub checks against the instrument it plans with.
 int write_hello(char* buf, size_t n, const Identity& id);
 int write_channel(char* buf, size_t n, int ch, const Channel& channel, const Config& cfg);
+
+// The greeting a device sends when a Hub connects: hello, then each of its channels.
+// ``emit(json, ch)`` gets each message in turn; ``ch`` is -1 for hello.
+template <class Emit>
+void write_greeting(const Identity& id, const Config& cfg, Emit emit) {
+  char buf[kMaxMessage + 1];
+  write_hello(buf, sizeof buf, id);
+  emit(buf, -1);
+  for (size_t ch = 0; ch < id.channels.count; ++ch) {
+    write_channel(buf, sizeof buf, static_cast<int>(ch), id.channels.items[ch], cfg);
+    emit(buf, static_cast<int>(ch));
+  }
+}
 int write_ack(char* buf, size_t n, int64_t seq, const char* status);
 int write_pong(char* buf, size_t n, int64_t seq, int64_t t1, int64_t t2, int64_t t3);
 int write_fault(char* buf, size_t n, const char* code, const char* detail);

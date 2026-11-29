@@ -48,6 +48,30 @@ struct HttpReply {
   bool gzip = false;  // the body is gzip-compressed
 };
 
+// A socket listening on 127.0.0.1 at ``port`` (0 picks a free one), and that port.
+// Exits on failure: the native device cannot run without it.
+struct Listener {
+  int fd;
+  int port;
+};
+
+inline Listener listen_loopback(int port, int backlog, const char* who) {
+  int fd = socket(AF_INET, SOCK_STREAM, 0);
+  int yes = 1;
+  setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
+  sockaddr_in addr{};
+  addr.sin_family = AF_INET;
+  addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  addr.sin_port = htons(static_cast<uint16_t>(port));
+  if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) || listen(fd, backlog)) {
+    std::perror(who);
+    std::exit(1);
+  }
+  socklen_t len = sizeof addr;
+  getsockname(fd, reinterpret_cast<sockaddr*>(&addr), &len);
+  return {fd, ntohs(addr.sin_port)};
+}
+
 class HttpServer {
  public:
   using Handler = std::function<HttpReply(const std::string& method, const std::string& path,
@@ -56,20 +80,9 @@ class HttpServer {
   explicit HttpServer(Handler handler) : handler_(std::move(handler)) {}
 
   int listen_on(int port) {  // returns the port (port 0 picks a free one)
-    fd_ = socket(AF_INET, SOCK_STREAM, 0);
-    int yes = 1;
-    setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    addr.sin_port = htons(static_cast<uint16_t>(port));
-    if (bind(fd_, reinterpret_cast<sockaddr*>(&addr), sizeof addr) || listen(fd_, 8)) {
-      std::perror("duet_device http");
-      std::exit(1);
-    }
-    socklen_t len = sizeof addr;
-    getsockname(fd_, reinterpret_cast<sockaddr*>(&addr), &len);
-    return ntohs(addr.sin_port);
+    Listener l = listen_loopback(port, 8, "duet_device http");
+    fd_ = l.fd;
+    return l.port;
   }
 
   int watch(fd_set& fds) const {  // the highest fd added

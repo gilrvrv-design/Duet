@@ -86,7 +86,7 @@ static void run_until(Instruments& instruments, SimHal& hal, int64_t end_us) {
 
 static void test_home_move_strike() {
   SimHal hal;
-  hal.place(5000);
+  hal.set_position(5000);
   Capture out;
   Instruments instruments(hal, out, kRig);
   instruments.on_message(R"({"type":"home","seq":1})", 0);
@@ -279,7 +279,7 @@ static void upload(Rig& r, int slot, int seq = 7) {
 
 static void test_upload_then_play_from_memory() {
   Rig r;
-  r.hal.place(4000);  // power-on: not homed, away from home
+  r.hal.set_position(4000);  // power-on: not homed, away from home
   upload(r, 2);
   CHECK(r.out.has(R"({"type":"ack","seq":7,"status":"ok"})"));
   CHECK(r.store.has(2) && !r.store.has(0));
@@ -385,7 +385,7 @@ static void test_the_button_plays_the_next_plan_and_stops() {
 
 static void test_stop_clears_what_the_hub_queued() {
   Rig r;
-  r.hal.place(0);
+  r.hal.set_position(0);
   r.msg(R"({"type":"home","seq":1})");
   r.run_until(500000);
   CHECK(r.instruments.homed());
@@ -493,7 +493,7 @@ static void test_midi_notes_off_and_estop_and_boards_without_midi() {
 
 static void test_the_api_reports_the_device_and_plays_its_setlist() {
   Rig r;
-  r.hal.place(4000);
+  r.hal.set_position(4000);
   MemorySettingsStore settings;
   Panel panel(r.player, settings);
   Response info = panel.handle("GET", "/api/info", "", r.hal.now_us);
@@ -544,11 +544,19 @@ static std::string plan_file(const char* title) {
   return file;
 }
 
+// A PUT of a whole body, through the streaming upload as the transports do it.
+static Response put(Panel& panel, const char* path, const std::string& body) {
+  Response accepted = panel.begin_upload(path);
+  if (accepted.status != 200) return accepted;
+  panel.upload_data(body.data(), body.size());
+  return panel.end_upload();
+}
+
 static void test_the_api_stores_a_plan_file() {
   Rig r;
   MemorySettingsStore settings;
   Panel panel(r.player, settings);
-  Response stored = panel.handle("PUT", "/api/setlist/6", plan_file("Rain").c_str(), 0);
+  Response stored = put(panel, "/api/setlist/6", plan_file("Rain"));
   CHECK(stored.status == 200);
   CHECK(r.store.has(6) && r.store.title(6) == "Rain");
   CHECK(panel.handle("GET", "/api/setlist", "", 0).body ==
@@ -574,33 +582,33 @@ static void test_the_api_refuses_a_bad_plan_file_whole() {
   Rig r;
   MemorySettingsStore settings;
   Panel panel(r.player, settings);
-  CHECK(panel.handle("PUT", "/api/setlist/1", plan_file("Old").c_str(), 0).status == 200);
+  CHECK(put(panel, "/api/setlist/1", plan_file("Old")).status == 200);
   std::string bad_line = plan_file("New") +
                          R"({"type":"strike_at","seq":1,"ch":0,"t_us":-5,"pulse_us":20000})";
-  Response refused = panel.handle("PUT", "/api/setlist/1", bad_line.c_str(), 0);
+  Response refused = put(panel, "/api/setlist/1", bad_line);
   CHECK(refused.status == 400 && refused.body == R"({"error":"bad plan line 5"})");
   CHECK(r.store.title(1) == "Old");  // the stored plan stays
 
   std::string no_title = std::string(kPlan[0]) + "\n";
-  CHECK(panel.handle("PUT", "/api/setlist/1", no_title.c_str(), 0).body ==
+  CHECK(put(panel, "/api/setlist/1", no_title).body ==
         R"({"error":"a plan file starts with its title: {\"title\":\"..\"}"})");
-  CHECK(panel.handle("PUT", "/api/setlist/1", "", 0).body == R"({"error":"the plan file is empty"})");
-  CHECK(panel.handle("PUT", "/api/setlist/1", R"({"title":"only a title"})", 0).status == 400);
+  CHECK(put(panel, "/api/setlist/1", "").body == R"({"error":"the plan file is empty"})");
+  CHECK(put(panel, "/api/setlist/1", R"({"title":"only a title"})").status == 400);
   std::string too_long = plan_file("Long") + std::string(300, 'x') + "\n";
-  CHECK(panel.handle("PUT", "/api/setlist/1", too_long.c_str(), 0).body ==
+  CHECK(put(panel, "/api/setlist/1", too_long).body ==
         R"({"error":"bad plan line 5"})");
-  CHECK(panel.handle("PUT", "/api/setlist/9", plan_file("x").c_str(), 0).status == 404);
+  CHECK(put(panel, "/api/setlist/9", plan_file("x")).status == 404);
   CHECK(panel.handle("POST", "/api/setlist/1", "", 0).status == 405);
   CHECK(r.store.title(1) == "Old" && !r.player.writing_plan());
 
   // Not while a plan plays, nor while the Hub is storing one.
   CHECK(panel.handle("POST", "/api/setlist/1/play", "", 0).status == 200);
-  CHECK(panel.handle("PUT", "/api/setlist/2", plan_file("x").c_str(), 0).body ==
+  CHECK(put(panel, "/api/setlist/2", plan_file("x")).body ==
         R"({"error":"the rig is busy playing"})");
   CHECK(panel.handle("DELETE", "/api/setlist/1", "", 0).status == 409);
   r.player.stop();
   r.msg(R"({"type":"plan","seq":3,"slot":0,"lines":3})");  // the Hub starts an upload
-  CHECK(panel.handle("PUT", "/api/setlist/2", plan_file("x").c_str(), 0).body ==
+  CHECK(put(panel, "/api/setlist/2", plan_file("x")).body ==
         R"({"error":"another plan is being stored"})");
   CHECK(panel.begin_upload("/api/setlist/2").status == 409);
 }

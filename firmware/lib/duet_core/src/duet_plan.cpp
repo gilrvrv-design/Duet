@@ -548,10 +548,6 @@ class PlanBuilder {
   std::vector<Command> cmds_;
 };
 
-}  // namespace
-
-namespace {
-
 // The channels the song needs and the rig lacks, by name and sorted, as plan_file
 // reports them: carriage_striker before led_strip.
 std::string missing_channels(size_t bot_commands, int carriage_ch, int led_ch) {

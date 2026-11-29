@@ -20,7 +20,6 @@ struct SimEvent {
 class SimHal : public Hal {
  public:
   int64_t now_us = 0;
-  int32_t start_position = 0;
   std::vector<SimEvent> events;
 
   void move_to(int32_t steps, float v, float a) override {
@@ -54,8 +53,6 @@ class SimHal : public Hal {
   void midi(uint8_t status, uint8_t data1, uint8_t data2) override {
     events.push_back({"midi", now_us, status << 8 | data1, data2});
   }
-
-  void place(int32_t s) { from_ = to_ = s; }
 
  private:
   int32_t from_ = 0, to_ = 0;
