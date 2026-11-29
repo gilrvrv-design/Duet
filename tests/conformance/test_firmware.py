@@ -13,7 +13,7 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.repair import repair_robot
-from duet.protocol import RIG_CHANNELS, Home, MoveAt, StrikeAt
+from duet.protocol import RIG_CHANNELS, RIG_LEDS, Home, MoveAt, StrikeAt
 from duet.rig_sim.rig import SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
 from helpers import EXAMPLE, make_song
@@ -23,6 +23,7 @@ class Recorder:
     """A device with the rig's channels that keeps what it is sent."""
 
     channels = RIG_CHANNELS
+    leds = RIG_LEDS
 
     def __init__(self):
         self.messages = []

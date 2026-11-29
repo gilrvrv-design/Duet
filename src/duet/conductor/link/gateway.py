@@ -31,6 +31,7 @@ from duet.instruments.profile import RobotProfile
 from duet.orchestrator.planfile import PlanFile
 from duet.protocol import (
     CARRIAGE_STRIKER,
+    LED_STRIP,
     PROTOCOL,
     TIMED,
     Ack,
@@ -83,6 +84,7 @@ class DeviceGateway:
         self.profile = profile
         self.hello: Hello | None = None
         self.channels: dict[str, int] = {}  # kind -> channel number, from the greeting
+        self.leds = 0  # on its LED strip, from the greeting
         self.limits: DeviceLimits | None = None  # its carriage's, if it has one
         self.sync: ClockSync | None = None
         self.errors: list[str] = []
@@ -182,6 +184,7 @@ class DeviceGateway:
             )
         described = [await self._expect(Channel) for _ in range(self.hello.channels)]
         self.channels = {c.kind: c.ch for c in described}  # kind -> channel number
+        self.leds = sum(c.count for c in described if c.kind == LED_STRIP)
         carriages = [c for c in described if c.kind == CARRIAGE_STRIKER]
         self.limits = DeviceLimits.from_channel(carriages[0]) if carriages else None
         self._check_profile()

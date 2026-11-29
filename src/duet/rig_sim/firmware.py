@@ -1,0 +1,196 @@
+"""A performance replayed on the firmware's own core: the C++ the ESP32 runs
+(firmware/lib/duet_core), on its simulated hardware, fed every message the Hub sent at the
+moment it arrived (``SimulatedRig.wire``).
+
+The core runs in the firmware's command line tool, ``duet_core_cli --replay``, built from
+the firmware's sources (``make -C firmware build/duet_core_cli``). What it reports is read
+back into the same records the Hub's simulated rig keeps, so the animated view and the
+sound can be made from either, and the two compared (``differences``).
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from duet.instruments.kinematics import travel_time_s
+from duet.instruments.profile import RobotProfile
+from duet.protocol import MIDI_OUT, RIG_CHANNELS, RIG_LEDS, Message, NoteAt
+from duet.rig_sim.rig import Homing, LedFrame, Move, SimFault, SimulatedRig, Sound, Strike
+
+NOTE_ON, NOTE_OFF = 0x90, 0x80
+TICK_US = 50  # the core's loop runs every 50 µs (duet_core_cli)
+
+
+@dataclass
+class FirmwareRun:
+    """What the firmware core did with a performance: the records ``SimulatedRig`` keeps,
+    and where its simulated carriage was every 10 ms."""
+
+    profile: RobotProfile
+    wire: list[tuple[int, Message]]
+    strikes: list[Strike] = field(default_factory=list)
+    sounds: list[Sound] = field(default_factory=list)
+    struck: list[tuple[Strike, Sound | None]] = field(default_factory=list)  # None: no bottle
+    led_frames: list[LedFrame] = field(default_factory=list)
+    notes: list[NoteAt] = field(default_factory=list)
+    faults: list[SimFault] = field(default_factory=list)
+    homings: list[Homing] = field(default_factory=list)
+    moves: list[Move] = field(default_factory=list)
+    samples: tuple[np.ndarray, np.ndarray] = (np.zeros(0), np.zeros(0))  # (t_us, steps)
+    late: int = 0  # commands it ran later than their time
+    refused: list[str] = field(default_factory=list)  # why, for each command it refused
+
+    def carriage_at(self, t_us) -> np.ndarray:
+        times, steps = self.samples
+        return np.interp(np.asarray(t_us, dtype=float), times, steps)
+
+
+def replay(rig: SimulatedRig, start_steps: int, cli: str | Path) -> FirmwareRun:
+    """The messages ``rig`` received, replayed on the firmware core, whose carriage
+    stands at ``start_steps`` before it is homed."""
+    stdin = "".join(f"{t} {msg.to_json()}\n" for t, msg in rig.wire)
+    out = subprocess.run(
+        [str(cli), "--replay", str(start_steps)],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return _read(rig, start_steps, [json.loads(line) for line in out.splitlines()])
+
+
+def _read(rig: SimulatedRig, start_steps: int, events: list[dict]) -> FirmwareRun:
+    run = FirmwareRun(rig.profile, rig.wire)
+    by = {kind: [e for e in events if e["event"] == kind] for kind in {e["event"] for e in events}}
+    samples = by.get("carriage", [])
+    run.samples = (
+        np.array([e["t_us"] for e in samples], dtype=float),
+        np.array([e["steps"] for e in samples], dtype=float),
+    )
+    releases = [e["t_us"] for e in by.get("release", [])]
+    bottle_at = {b.steps: b.midi for b in rig.profile.notes}
+    latency = round(rig.profile.striker.latency_ms * 1000)
+    for e in by.get("strike", []):
+        let_go = min((t for t in releases if t >= e["t_us"]), default=e["t_us"])
+        strike = Strike(e["t_us"], let_go - e["t_us"])
+        pitch = bottle_at.get(e["position"])
+        sound = None if pitch is None else Sound(e["t_us"] + latency, pitch)
+        run.strikes.append(strike)
+        run.sounds += [sound] if sound else []
+        run.struck.append((strike, sound))
+    frames = [
+        LedFrame(e["t_us"], e["first"], e["count"], tuple(e["rgb"])) for e in by.get("led", [])
+    ]
+    frames += [LedFrame(e["t_us"], 0, RIG_LEDS, (0, 0, 0)) for e in by.get("clear", [])]
+    run.led_frames = sorted(frames, key=lambda f: f.t_us)  # stable: as the core showed them
+    run.notes = [_note(e) for e in by.get("midi", []) if e["status"] & 0xE0 == NOTE_OFF]
+    run.faults = [
+        SimFault(e["t_us"], e["message"]["code"], e["message"]["detail"])
+        for e in by.get("fault", [])
+    ]
+    run.homings = _homings(rig, start_steps, by)
+    run.moves = _moves(rig.profile, by.get("move", []))
+    run.late = by["stats"][0]["late"]
+    run.refused = [e["message"]["status"].removeprefix("error: ") for e in by.get("refused", [])]
+    return run
+
+
+def _note(e: dict) -> NoteAt:
+    vel = e["data2"] if e["status"] & 0xF0 == NOTE_ON else 0
+    return NoteAt(e["t_us"], e["status"] & 0x0F, e["data1"], vel, ch=RIG_CHANNELS[MIDI_OUT])
+
+
+def _homings(rig: SimulatedRig, start_steps: int, by: dict) -> list[Homing]:
+    """Each home message, and when the core reported the carriage homed (or gave up)."""
+    homed = [e["t_us"] for e in by.get("homed", [])]
+    gave_up = [f["t_us"] for f in by.get("fault", []) if f["message"]["code"] == "HOMING_TIMEOUT"]
+    homings, steps = [], start_steps
+    for t, msg in rig.wire:
+        if msg.type != "home":
+            continue
+        found = min((h for h in homed if h >= t), default=None)
+        end = found if found is not None else min((g for g in gave_up if g >= t), default=t)
+        homings.append(Homing(t, end, steps, found is not None))
+        steps = 0
+    return homings
+
+
+def _moves(profile: RobotProfile, moves: list[dict]) -> list[Move]:
+    """The carriage's moves to a target on the rail (homing drives past the end, to find
+    the sensor: that is a homing, not a move)."""
+    kin = profile.kinematics
+    out = []
+    for m in moves:
+        if m["to"] < 0 or m["to"] == m["from"]:
+            continue
+        distance_mm = abs(m["to"] - m["from"]) / kin.steps_per_mm
+        travel = travel_time_s(distance_mm, kin.v_max_mm_s, kin.a_max_mm_s2)
+        out.append(Move(m["t_us"], m["t_us"] + round(travel * 1e6), m["from"], m["to"]))
+    return out
+
+
+def differences(model: SimulatedRig, firmware: FirmwareRun) -> list[dict]:
+    """Where the Hub's simulated rig and the firmware core disagree about a performance:
+    one line per thing compared, ``ok`` or not, with what was found."""
+    strikes = [(s.t_us, getattr(sound, "pitch", None)) for s, sound in firmware.struck]
+    hub = [(s.t_us, sound.pitch) for s, sound in model.struck]
+    frames = [(f.first, f.count, f.rgb) for f in firmware.led_frames]
+    hub_frames = [(f.first, f.count, f.rgb) for f in model.led_frames]
+    span = np.arange(model.wire[0][0], max(t for t, _ in model.wire) + 1_000_000, 10_000)
+    apart = np.max(np.abs(model.carriage_at(span) - firmware.carriage_at(span)), initial=0)
+    kin = model.profile.kinematics
+    a_tick = kin.v_max_mm_s * kin.steps_per_mm * TICK_US / 1e6 + 1  # a tick at speed, rounded
+    return [
+        _check(
+            "bottles struck",
+            [p for _, p in strikes] == [p for _, p in hub],
+            f"{len(strikes)} strikes; the model {len(hub)}",
+        ),
+        _check(
+            "strike times",
+            len(strikes) == len(hub) and _worst(strikes, hub) <= 2 * TICK_US,
+            f"at most {_worst(strikes, hub)} µs apart" if len(strikes) == len(hub) else "–",
+        ),
+        _check(
+            "LED frames",
+            frames == hub_frames,
+            f"{len(frames)} frames; the model {len(hub_frames)}",
+        ),
+        _check(
+            "homing",
+            [h.found for h in firmware.homings] == [h.found for h in model.homings]
+            and _worst(_ends(firmware), _ends(model)) <= 2 * TICK_US,
+            f"home found {_worst(_ends(firmware), _ends(model))} µs apart",
+        ),
+        _check("carriage", apart <= a_tick, f"at most {apart:.0f} steps apart"),
+        _check(
+            "faults",
+            [f.code for f in firmware.faults] == [f.code for f in model.faults],
+            ", ".join(f.code for f in firmware.faults) or "none",
+        ),
+        _check("on time", firmware.late == 0, f"{firmware.late} commands late"),
+        _check(
+            "accepted",
+            not firmware.refused,
+            f"{len(firmware.refused)} refused: {', '.join(sorted(set(firmware.refused)))}"
+            if firmware.refused
+            else "every command",
+        ),
+    ]
+
+
+def _ends(rig) -> list[tuple[int, None]]:
+    return [(h.end_us, None) for h in rig.homings]
+
+
+def _worst(a: list[tuple[int, object]], b: list[tuple[int, object]]) -> int:
+    return max((abs(x[0] - y[0]) for x, y in zip(a, b, strict=False)), default=0)
+
+
+def _check(what: str, ok: bool, detail: str) -> dict:
+    return {"what": what, "ok": bool(ok), "detail": detail}

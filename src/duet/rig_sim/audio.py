@@ -26,7 +26,7 @@ import numpy as np
 
 from duet.music.pitch import midi_to_hz
 from duet.record import PlayedNote
-from duet.rig_sim.rig import Homing, Move, SimulatedRig
+from duet.rig_sim.rig import Homing, Move, RigRecords
 
 RATE = 44_100  # samples per second
 MICROSTEPS = 16  # the driver's microstepping (docs/rig-guide.md): full steps make the whine
@@ -68,7 +68,7 @@ def click(rate: int = RATE):
     return noise * np.exp(-np.arange(n) / (n / 5))
 
 
-def stepper_whine(move: Move, rig: SimulatedRig, rate: int = RATE):
+def stepper_whine(move: Move, rig: RigRecords, rate: int = RATE):
     n = round((move.end_us - move.start_us) / 1e6 * rate)
     _, steps_s = move.motion(move.start_us + np.arange(n) * 1e6 / rate, rig.profile.kinematics)
     return _whine(steps_s / MICROSTEPS, rate)
@@ -89,7 +89,7 @@ def _whine(hz: np.ndarray, rate: int):
 
 
 def render(
-    rig: SimulatedRig,
+    rig: RigRecords,
     piano: Iterable[PlayedNote] = (),
     rate: int = RATE,
     start_us: int | None = None,

@@ -133,6 +133,18 @@ static void test_homing_finds_the_sensor_when_a_stepper_would() {
   CHECK(hal.now_us >= 750000 && hal.now_us <= 750050);
 }
 
+static void test_leds_outside_the_strip_are_refused() {
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, kRig);  // 176 LEDs
+  instruments.on_message(R"({"type":"led_frame_at","seq":1,"ch":1,"t_us":1000,"first":170,"count":6,"rgb":[9,9,9]})", 0);
+  instruments.on_message(R"({"type":"led_frame_at","seq":2,"ch":1,"t_us":1000,"first":170,"count":7,"rgb":[9,9,9]})", 0);
+  instruments.on_message(R"({"type":"led_frame_at","seq":3,"ch":1,"t_us":1000,"first":-1,"count":2,"rgb":[9,9,9]})", 0);
+  CHECK(out.has(R"("seq":1,"status":"ok")"));
+  CHECK(out.has(R"("seq":2,"status":"error: LEDs outside the strip")"));
+  CHECK(out.has(R"("seq":3,"status":"error: LEDs outside the strip")"));
+}
+
 static void test_strike_before_arrival_is_refused() {
   SimHal hal;
   Capture out;
@@ -1188,6 +1200,7 @@ int main() {
   test_home_move_strike();
   test_the_carriage_moves_as_the_stepper_driver_moves_it();
   test_homing_finds_the_sensor_when_a_stepper_would();
+  test_leds_outside_the_strip_are_refused();
   test_a_repeated_command_runs_once();
   test_lost_steps_are_found();
   test_strike_before_arrival_is_refused();

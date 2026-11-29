@@ -84,6 +84,7 @@ def test_a_part_needs_a_device_with_its_kind_of_channel():
 
     class CarriageOnly:
         channels = {"carriage_striker": 0}
+        leds = 0
 
         def send(self, msg):
             pass

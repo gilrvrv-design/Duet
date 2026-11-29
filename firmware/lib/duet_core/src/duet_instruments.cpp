@@ -92,8 +92,9 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
     ack(c.seq, "error: not supported");
     return;
   }
-  if (!accepts(c)) {
-    ack(c.seq, "error: no such channel");
+  if (!accepts(c)) {  // a plan made for another strip would light the wrong keys
+    ack(c.seq, channels_.has(c.ch, c.channel_kind()) ? "error: LEDs outside the strip"
+                                                     : "error: no such channel");
     return;
   }
   if (!queue_.push(c)) {
@@ -116,8 +117,13 @@ void Instruments::start_homing(int64_t now_us) {
   }
 }
 
+static bool on_strip(const Command& c, const Channel& strip) {
+  return c.type != Type::LedFrameAt ||
+         (c.first >= 0 && c.count >= 1 && c.first <= strip.count - c.count);
+}
+
 bool Instruments::accepts(const Command& c) const {
-  return c.timed() && channels_.has(c.ch, c.channel_kind());
+  return c.timed() && channels_.has(c.ch, c.channel_kind()) && on_strip(c, channels_.items[c.ch]);
 }
 
 bool Instruments::submit(const Command& c) {

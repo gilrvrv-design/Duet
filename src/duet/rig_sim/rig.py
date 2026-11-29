@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, field
+from typing import Protocol
 
 import numpy as np
 
@@ -38,6 +39,7 @@ from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
     CHANNEL_KIND,
     RIG_CHANNELS,
+    RIG_LEDS,
     Estop,
     Home,
     LedFrameAt,
@@ -152,6 +154,26 @@ class SimFault:
         return f"t={self.t_us}: {self.code}: {self.detail}"
 
 
+class RigRecords(Protocol):
+    """What a rig did in a performance, as the view and the sound need it: kept by the
+    simulated rig, or read back from the firmware core (``rig_sim.firmware``)."""
+
+    profile: RobotProfile
+    wire: list[tuple[int, Message]]
+    strikes: list[Strike]
+    sounds: list[Sound]
+    led_frames: list[LedFrame]
+    notes: list[NoteAt]
+    faults: list[SimFault]
+    homings: list[Homing]
+    moves: list[Move]
+
+    @property
+    def struck(self) -> list[tuple[Strike, Sound | None]]: ...
+
+    def carriage_at(self, t_us) -> np.ndarray: ...
+
+
 @dataclass
 class SimulatedRig:
     """The rig: a carriage-striker on channel 0, an LED strip on 1 and MIDI out on 2, like
@@ -164,6 +186,7 @@ class SimulatedRig:
     limits: DeviceLimits | None = None  # default: what the profile says
     clock: Clock = field(default_factory=VirtualClock)
     home_sensor: bool = True  # False: it never triggers
+    leds: int = RIG_LEDS  # on its strip, as rig.h's LED_COUNT
     homing_timeout_us: int = HOMING_TIMEOUT_US  # the firmware's Config, settable as there
     sounds: list[Sound] = field(default_factory=list)
     moves: list[Move] = field(default_factory=list)
@@ -189,6 +212,11 @@ class SimulatedRig:
         return [f.code for f in self.faults]
 
     @property
+    def struck(self) -> list[tuple[Strike, Sound]]:
+        """Each strike, and the sound it made (a strike away from a bottle is refused)."""
+        return list(zip(self.strikes, self.sounds, strict=True))
+
+    @property
     def channels(self) -> dict[str, int]:
         return dict(RIG_CHANNELS)
 
@@ -202,6 +230,9 @@ class SimulatedRig:
             raise ValueError(
                 f"{msg.type} for channel {msg.ch}; this rig's {kind} is {RIG_CHANNELS[kind]}"
             )
+        if isinstance(msg, LedFrameAt) and not 0 <= msg.first <= self.leds - msg.count:
+            # The firmware refuses it ("LEDs outside the strip"): a Hub bug too.
+            raise ValueError(f"LEDs {msg.first}+{msg.count}; this rig's strip has {self.leds}")
         if kind is not None:  # timed: it waits in the queue for its time
             self.received.append((msg.t_us, msg))
             return

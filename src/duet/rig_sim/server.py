@@ -24,7 +24,6 @@ from duet.protocol import (
     MIDI_OUT,
     PROTOCOL,
     RIG_CHANNELS,
-    RIG_LEDS,
     TIMED,
     Ack,
     Channel,
@@ -152,7 +151,7 @@ class SimulatedDevice:
         carriage = DeviceLimits.from_profile(self.profile).to_channel(
             RIG_CHANNELS[CARRIAGE_STRIKER]
         )
-        strip = Channel(ch=RIG_CHANNELS[LED_STRIP], kind=LED_STRIP, count=RIG_LEDS)
+        strip = Channel(ch=RIG_CHANNELS[LED_STRIP], kind=LED_STRIP, count=self.rig.leds)
         midi = Channel(ch=RIG_CHANNELS[MIDI_OUT], kind=MIDI_OUT)
         return [hello, carriage, strip, midi]
 

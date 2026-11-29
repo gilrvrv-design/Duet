@@ -43,7 +43,8 @@ class Instruments {
   // For commands that come from the device itself (playing a stored song) instead of
   // the Hub. Every safety rule still applies once a command is queued.
   bool submit(const Command& c);   // queue a timed command; false if refused
-  bool accepts(const Command& c) const;  // a timed command for one of the board's channels
+  // a timed command for one of the board's channels: an LED frame within its strip
+  bool accepts(const Command& c) const;
   void start_homing(int64_t now_us);
   void cancel();  // quiet, LEDs off, homing abandoned: a stopped song or performance
   void estop();   // quiet, and latched until power-off: nothing more plays

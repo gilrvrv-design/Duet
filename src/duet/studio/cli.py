@@ -35,7 +35,7 @@ from duet.orchestrator.performers import (
     song_problems,
 )
 from duet.orchestrator.planfile import SLOTS, PlanError, check_slot, plan_file
-from duet.orchestrator.timelines import HOME_STEPS
+from duet.orchestrator.timelines import HOME_STEPS, led_count
 from duet.protocol import RIG_CHANNELS
 from duet.record import PlayedNote, Record, RecordError
 from duet.rig_sim.rig import SimulatedRig
@@ -84,9 +84,9 @@ def _keyboard(args) -> KeyboardProfile:
     return _keyboards(args)[0]
 
 
-def _in_use(args, keyboard: KeyboardProfile | None = None) -> dict[str, Instrument]:
+def _in_use(args) -> dict[str, Instrument]:
     """The instruments this command plays, by id: ``--robot`` may be a calibrated file."""
-    return in_use(_robot(args), keyboard or _keyboard(args))
+    return in_use(_robot(args), _keyboard(args))
 
 
 def cmd_check(args) -> int:
@@ -134,6 +134,9 @@ def cmd_play(args) -> int:
     if (args.audio or args.view) and not args.sim:
         print("--audio and --view show the simulated rig: add --sim", file=sys.stderr)
         return 2
+    if args.firmware and not args.view:
+        print("--firmware replays the performance for the view: add --view", file=sys.stderr)
+        return 2
     if not args.device and not args.sim:
         print("choose --sim or --device ws://host:port", file=sys.stderr)
         return 2
@@ -154,7 +157,7 @@ def _play_sim(score, robot, keys, mode: str, realtime: bool, args) -> int:
     save the record, the sound and the animated view if ``args`` asks. The view can
     compare strips: the same performance under each ``--leds-per-m``."""
     instruments = _in_use(args)
-    rig, perf = _simulate(score, robot, instruments, keys, mode, realtime, args.carriage)
+    rig, perf = _simulate(score, robot, _keyboard(args), keys, mode, realtime, args.carriage)
     record = _recorded(perf, score, mode, args.record)
     if keys is not None:
         print(summary(record))
@@ -169,26 +172,55 @@ def _play_sim(score, robot, keys, mode: str, realtime: bool, args) -> int:
         samples = render(rig, piano)
         write_wav(args.audio, samples)
         print(f"wrote {args.audio} ({len(samples) / RATE:.1f} s): the rig, and {who}")
+    agreed = True
     if args.view:
-        from duet.rig_sim.view import view_data, write_view
+        from duet.rig_sim.view import write_view
 
-        views = [view_data(rig, perf, score, _keyboard(args), mode, piano)]
+        runs = [(rig, perf, _keyboard(args))]
         for keyboard in _keyboards(args)[1:]:
             again = _simulated_pianist(args)  # a simulated pianist, so it can play again
-            rig_b, perf_b = _simulate(
-                score, robot, _in_use(args, keyboard), again, mode, False, args.carriage
-            )
-            views.append(view_data(rig_b, perf_b, score, keyboard, mode, _piano_part(perf_b)[0]))
+            rig_b, perf_b = _simulate(score, robot, keyboard, again, mode, False, args.carriage)
+            runs.append((rig_b, perf_b, keyboard))
+        views = []
+        for run in runs:
+            run_views, run_agreed = _views(score, mode, run, args)
+            views += run_views
+            agreed &= run_agreed
         write_view(args.view, views)
         print(f"wrote {args.view}: open it in a browser to watch the rig play")
-    return 0 if not rig.faults and all_played else 1
+    return 0 if not rig.faults and all_played and agreed else 1
 
 
-def _simulate(score, robot, instruments, keys, mode: str, realtime: bool, carriage: int):
-    """The performance on a simulated rig whose carriage starts at ``carriage``: the rig
-    (after it has run everything) and the performance."""
+def _views(score, mode: str, run, args) -> tuple[list[dict], bool]:
+    """The view of one performance on the simulated rig; with ``--firmware``, first the
+    same performance replayed on the firmware core, and where the two agree (said too).
+    True if they agree."""
+    from duet.rig_sim.view import view_data
+
+    rig, perf, keyboard = run
+    piano = _piano_part(perf)[0]
+    if not args.firmware:
+        return [view_data(rig, perf, score, keyboard, mode, piano)], True
+    from duet.rig_sim.firmware import differences, replay
+
+    core = replay(rig, args.carriage, args.firmware)
+    checks = differences(rig, core)
+    print(f"the firmware core and the Hub's model, at {keyboard.led.leds_per_m:g} LEDs/m:")
+    for c in checks:
+        print(f"  {'ok' if c['ok'] else 'DIFFERENT'}  {c['what']}: {c['detail']}")
+    core_name = "the ESP32 firmware core"
+    firmware = view_data(core, perf, score, keyboard, mode, piano, core_name, checks)
+    model = view_data(rig, perf, score, keyboard, mode, piano, checks=checks)
+    return [firmware, model], all(c["ok"] for c in checks)
+
+
+def _simulate(score, robot, keyboard, keys, mode: str, realtime: bool, carriage: int):
+    """The performance on a simulated rig, fitted with the keyboard's LED strip, whose
+    carriage starts at ``carriage``: the rig (after it has run everything) and the
+    performance."""
+    instruments = in_use(robot, keyboard)
     clock = RealClock() if realtime else VirtualClock()
-    rig = SimulatedRig(robot, clock=clock, position=carriage)
+    rig = SimulatedRig(robot, clock=clock, position=carriage, leds=led_count(keyboard))
     routes = one_rig(score, [rig])
     perf = perform(score, routes, clock, instruments=instruments, keys=keys, mode=mode)
     rig.run()
@@ -711,6 +743,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--audio", help="with --sim: save what it sounded like as a .wav file")
     p.add_argument(
         "--view", help="with --sim: save an animated view of the rig playing, as an .html page"
+    )
+    p.add_argument(
+        "--firmware",
+        metavar="DUET_CORE_CLI",
+        help="with --view: also replay the performance on the firmware's own core "
+        "(make -C firmware build/duet_core_cli) and show where it and the Hub's model differ",
     )
     p.add_argument(
         "--carriage",

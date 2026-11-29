@@ -52,9 +52,11 @@ class State(StrEnum):
 class Player(Protocol):
     """Anything that plays messages: a rig over the gateway, a simulator, a recorder.
     ``channels`` is what it drives, by kind (its greeting): the conductor sends each
-    timed message to the device's channel of that message's kind."""
+    timed message to the device's channel of that message's kind. ``leds``: how many
+    LEDs its strip has (0 without one)."""
 
     channels: Mapping[str, int]
+    leds: int
 
     def send(self, msg: Message) -> None: ...
 
@@ -153,16 +155,26 @@ def _moving_bots(score: Song, instruments: Instruments) -> list[str]:
 
 def _check_channels(plan: Plan, routes: Routes) -> None:
     """Every device a part is routed to drives what that part's messages need: a
-    carriage for a bot's strikes, an LED strip for a person's cues."""
+    carriage for a bot's strikes, an LED strip for a person's cues, as long as the
+    keyboard's (a plan for another strip would light the wrong keys)."""
     needs: dict[str, set[str]] = {}
+    leds: dict[str, int] = {}
     for msg in plan.messages:
-        needs.setdefault(plan.part_of[msg.seq], set()).add(CHANNEL_KIND[type(msg)])
+        part = plan.part_of[msg.seq]
+        needs.setdefault(part, set()).add(CHANNEL_KIND[type(msg)])
+        if isinstance(msg, LedFrameAt):
+            leds[part] = max(leds.get(part, 0), msg.first + msg.count)
     for part, kinds in needs.items():
         for device in routes[part]:
             missing = kinds - set(device.channels)
             if missing:
                 raise ValueError(
                     f"part {part!r}: a device it is routed to has no {sorted(missing)}"
+                )
+            if leds.get(part, 0) > device.leds:
+                raise ValueError(
+                    f"part {part!r}: its lights need {leds[part]} LEDs; the device's strip "
+                    f"has {device.leds}: is the keyboard's LED strip (--leds-per-m) the rig's?"
                 )
 
 
@@ -197,10 +209,12 @@ def perform(
     perf = Performance()
     _enter(perf, State.PREPARING)
     if home:
-        _home_carriages(score, routes, instruments, HOMING_TIMEOUT_S)
         start_steps = None
-    plan = _schedule(score, perf, clock, instruments, start_steps, count_in, buffer_s, start_at_us)
-    _check_channels(plan, routes)
+    plan = build_plan(score, instruments=instruments, start_steps=start_steps, count_in=count_in)
+    _check_channels(plan, routes)  # before anything moves
+    if home:
+        _home_carriages(score, routes, instruments, HOMING_TIMEOUT_S)
+    plan = _schedule(plan, score, perf, clock, start_steps, count_in, buffer_s, start_at_us)
     _enter(perf, State.COUNT_IN)
     sender = _Sender(routes, plan, keys, perf, score, instruments, start_steps or {})
     if keys is not None and mode == "follow":
@@ -244,12 +258,11 @@ def _home_carriages(score, routes: Routes, instruments: Instruments, timeout_s: 
 
 
 def _schedule(
-    score, perf: Performance, clock: Clock, instruments, start_steps, count_in, buffer_s,
+    plan: Plan, score, perf: Performance, clock: Clock, start_steps, count_in, buffer_s,
     start_at_us,
 ) -> Plan:  # fmt: skip
     """When the performance starts (after the count-in, and the carriages' way to their
-    first notes), its messages at that time, and where each carriage ends up."""
-    plan = build_plan(score, instruments=instruments, start_steps=start_steps, count_in=count_in)
+    first notes), the ``plan``'s messages at that time, and where each carriage ends up."""
     count_in_s = (
         score.meta.beats_per_bar * seconds_per_beat(score.meta.tempo_bpm) if count_in else 0
     )

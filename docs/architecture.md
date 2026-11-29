@@ -244,7 +244,7 @@ Every package may import the shared modules at the top. Every component may impo
 | `duet.conductor` | `perform`, `follow`, `session`, `live`, `link/` (`gateway`, `lines`, `clock`, `limits`, `features`) | Run a plan in real time (play, wait, follow), call and response, practices run from the server, the link to the rigs |
 | `duet.listener` | `listening`, `mic` | Key input: MIDI keys, a microphone, simulated pianists |
 | `duet.teacher` | `grading`, `pedagogy`, `learning` | Grade a record, the skill model, lessons |
-| `duet.rig_sim` | `rig`, `server`, `audio`, `view` | A simulated player and instruments, for tests and `duet device-sim`, what they sound like (`duet play --sim --audio`) and an animated page of them playing (`duet play --sim --view`) |
+| `duet.rig_sim` | `rig`, `server`, `audio`, `view`, `firmware` | A simulated player and instruments, for tests and `duet device-sim`, what they sound like (`duet play --sim --audio`) and an animated page of them playing (`duet play --sim --view`), also replayed on the firmware's own core to compare (`--firmware`) |
 | `duet.studio` | `api/`, `cli`, `jobs` | The outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area) |
 
 ### Firmware (`firmware/lib/duet_core/src/`)

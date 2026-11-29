@@ -91,6 +91,13 @@
   #wire li.new { background: color-mix(in srgb, var(--human) 12%, transparent); }
   #wire li.fault code { color: var(--fault); }
   .how { padding: 6px 16px 14px; font-size: 14px; }
+  .below .checks { grid-column: 1 / -1; }
+  #checks { list-style: none; margin: 0; padding: 8px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  #checks li { padding: 6px 16px; font-size: 14px; min-width: 0; }
+  #checks li b { font-weight: 600; }
+  #checks li span { display: block; font: 400 12px/1.4 "IBM Plex Mono", monospace; color: var(--muted); }
+  #checks li i { font-style: normal; font-weight: 700; margin-right: 6px; color: var(--ok); }
+  #checks li.bad i { color: var(--fault); }
   .how p { margin: 10px 0 0; max-width: 62ch; }
   .how b { font-weight: 600; }
 </style>
@@ -120,7 +127,7 @@
         <option value="0.1">⅒× speed</option>
       </select>
       <button id="sound" type="button" aria-pressed="true">Sound on</button>
-      <select id="strip" aria-label="LED strip density" hidden></select>
+      <select id="strip" aria-label="Which rig, and which LED strip" hidden></select>
       <span class="time" id="time">0.00 s</span>
     </div>
     <div class="readouts">
@@ -144,13 +151,17 @@
   </section>
 
   <div class="below">
+    <section class="card checks" id="checks-card" hidden>
+      <h2>Firmware core and the Hub's model <small id="checks-sum"></small></h2>
+      <ul id="checks"></ul>
+    </section>
     <section class="card" aria-label="Messages">
       <h2>What the Hub sent the rig <small id="wire-count"></small></h2>
       <ul id="wire"></ul>
     </section>
     <section class="card how">
       <h2 style="margin:0 -16px;padding-top:14px">How to read it</h2>
-      <p>Everything moves as the real code drove it. The <b>planner</b> turned the song into timed messages, the <b>conductor</b> sent them, and the simulated rig carried them out under the firmware's rules: homing speed, trapezoidal moves, the solenoid's pulse and duty limit.</p>
+      <p>Everything moves as the real code drove it. The <b>planner</b> turned the song into timed messages and the <b>conductor</b> sent them. Then either the <b>ESP32 firmware's own core</b> (its C++, on simulated hardware) carried them out, each at the moment it arrived, or the Hub's model of the rig did: the menu beside the sound button says which. Both follow the firmware's rules: homing speed, moves that speed up and slow down as the stepper driver's do, the solenoid's pulse and duty limit.</p>
       <p>At power-up the carriage drives toward the motor until the <b>home sensor</b> trips. Then the LED strip flashes the <b>count-in</b>, and each move lands the carriage on its bottle before the <b>solenoid</b> fires. The bottle rings <span class="mono" id="latency"></span> later.</p>
       <p>Struck bottles sound lower with more water: the fullest bottle is the lowest note. The sound is synthesised from the same records.</p>
     </section>
@@ -192,10 +203,21 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   $("latency").textContent = (R.latency_us / 1000) + " ms";
   $("rig-scale").textContent = `${R.travel_steps.toLocaleString()} steps · ${R.steps_per_mm} steps/mm`;
   $("roll-scale").textContent = fmtS(D.end_us);
+  $("rig-scale").textContent += ` · ${D.rig_name}`;
+  $("checks-card").hidden = !D.checks.length;
+  $("checks").replaceChildren(...D.checks.map((c) => {
+    const li = document.createElement("li"); li.className = c.ok ? "" : "bad";
+    li.innerHTML = "<i></i><b></b><span></span>";
+    li.children[0].textContent = c.ok ? "✓" : "✗"; li.children[1].textContent = c.what;
+    li.children[2].textContent = c.detail;
+    return li;
+  }));
+  const agree = D.checks.filter((c) => c.ok).length;
+  $("checks-sum").textContent = `${agree} of ${D.checks.length} agree`;
 
   // ---- time ----
   const audio = $("audio");
-  const src = D.audio ?? VIEWS[0].audio;  // the same sound is kept once
+  const src = D.audio ?? VIEWS[D.audio_of].audio;  // the same sound is kept once
   if (audio.src !== src) audio.src = src;
   let t = keep.t ?? 0, playing = false, speed = keep.speed ?? 1, sound = keep.sound ?? true;
   let last = 0, dirty = true;
@@ -257,6 +279,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   function ringing(us) {  // midi -> how loud (0..1), from each sound's start over its decay
     const out = new Map();
     for (const s of D.strikes) {
+      if (s.midi === null) continue;  // struck away from any bottle
       const dt = us - s.sounds;
       if (dt >= 0 && dt < R.decay_us) out.set(s.midi, Math.max(out.get(s.midi) || 0, Math.exp(-6.9 * dt / R.decay_us)));
     }
@@ -469,7 +492,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
       ctx.strokeStyle = css.human; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(n.t), Y(n.pitch), r + 1, 0, 7); ctx.stroke();
     }
     for (const n of D.notes.played) { ctx.fillStyle = css.human; ctx.beginPath(); ctx.arc(X(n.t), Y(n.pitch), r, 0, 7); ctx.fill(); }
-    for (const s of D.strikes) { ctx.fillStyle = css.bot; rr(ctx, X(s.sounds) - r, Y(s.midi) - r, r * 2, r * 2, 2); ctx.fill(); }
+    for (const s of D.strikes.filter((s) => s.midi !== null)) { ctx.fillStyle = css.bot; rr(ctx, X(s.sounds) - r, Y(s.midi) - r, r * 2, r * 2, 2); ctx.fill(); }
     for (const f of D.faults) { ctx.fillStyle = css.fault; ctx.fillRect(X(f.t) - 1, top, 2, bottom - top); }
     ctx.strokeStyle = css.playhead; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(X(us), top - 2); ctx.lineTo(X(us), H - 4); ctx.stroke();
@@ -559,7 +582,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
 }
 
 const strip = document.getElementById("strip");
-VIEWS.forEach((v, i) => strip.add(new Option(`${v.piano.leds_per_m} LEDs/m strip · ${v.piano.leds} LEDs`, i)));
+VIEWS.forEach((v, i) => strip.add(new Option(`${v.rig_name} · ${v.piano.leds_per_m} LEDs/m`, i)));
 strip.hidden = VIEWS.length < 2;
 strip.onchange = () => { const keep = window.duetView.kept(); mount(VIEWS[+strip.value], keep); };
 mount(VIEWS[0]);

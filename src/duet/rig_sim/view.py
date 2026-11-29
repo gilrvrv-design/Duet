@@ -23,7 +23,7 @@ from duet.music.song import Song
 from duet.orchestrator.timelines import led_count, led_span
 from duet.record import PlayedNote
 from duet.rig_sim.audio import render, wav_bytes
-from duet.rig_sim.rig import SimulatedRig
+from duet.rig_sim.rig import RigRecords
 
 FRAME_US = 10_000  # how often the carriage's position is given: 100 a second
 VIEW_RATE = 22_050  # the page's sound: half the WAV file's rate keeps the page small
@@ -31,17 +31,21 @@ PLACEHOLDER = "/*DUET_VIEW_DATA*/null"
 
 
 def view_data(
-    rig: SimulatedRig,
+    rig: RigRecords,
     perf: Performance,
     song: Song,
     keyboard: KeyboardProfile,
     mode: str,
     piano: list[PlayedNote],
+    rig_name: str = "the Hub's rig model",
+    checks: list[dict] | None = None,
 ) -> dict:
-    """Everything the page draws, from a performance on the simulated rig (after
-    ``rig.run()``). Times are µs from the first message (on a virtual clock, the clock's
-    own times). ``piano`` is what sounds on the piano besides the bots' MIDI out: the
-    pianist as heard, or the part as planned."""
+    """Everything the page draws, from what a rig did in a performance: the simulated
+    rig (after ``rig.run()``), or the firmware core replaying it (``rig_name`` says
+    which; ``checks``: where the two agree, from ``firmware.differences``). Times are µs
+    from the first message (on a virtual clock, the clock's own times). ``piano`` is what
+    sounds on the piano besides the bots' MIDI out: the pianist as heard, or the part as
+    planned."""
     profile = rig.profile
     t0 = rig.wire[0][0]
     samples = render(rig, piano, VIEW_RATE, start_us=t0)
@@ -57,6 +61,8 @@ def view_data(
     )
     return {
         "title": song.meta.title,
+        "rig_name": rig_name,
+        "checks": checks or [],
         "mode": mode,
         "tempo_bpm": song.meta.tempo_bpm,
         "end_us": us(end),
@@ -83,8 +89,13 @@ def view_data(
         ],
         "moves": [{"start": us(m.start_us), "end": us(m.end_us)} for m in rig.moves],
         "strikes": [
-            {"t": us(s.t_us), "pulse": s.pulse_us, "sounds": us(sound.t_us), "midi": sound.pitch}
-            for s, sound in zip(rig.strikes, rig.sounds, strict=True)
+            {
+                "t": us(s.t_us),
+                "pulse": s.pulse_us,
+                "sounds": us(sound.t_us) if sound else None,
+                "midi": sound.pitch if sound else None,
+            }
+            for s, sound in rig.struck
         ],
         "piano": {
             "low": keyboard.low,
@@ -115,7 +126,7 @@ def _keys_lit_alike(keyboard: KeyboardProfile) -> int:
     )
 
 
-def _phases(rig: SimulatedRig, perf: Performance, us, done: int) -> list[dict]:
+def _phases(rig: RigRecords, perf: Performance, us, done: int) -> list[dict]:
     """What the performance was doing from when (``done``: its last event): the state
     shown above the rig."""
     phases = [{"t": us(h.start_us), "label": "Homing"} for h in rig.homings]
@@ -126,7 +137,7 @@ def _phases(rig: SimulatedRig, perf: Performance, us, done: int) -> list[dict]:
     return phases
 
 
-def _notes(perf: Performance, rig: SimulatedRig, us) -> dict:
+def _notes(perf: Performance, rig: RigRecords, us) -> dict:
     """The score's notes as planned, the pianist's as heard, and the bots' on MIDI out."""
     return {
         "planned": [
@@ -144,10 +155,15 @@ def _wav_data_uri(samples) -> str:
 
 def page(views: list[dict]) -> str:
     """The view's page (the body; a standalone file adds its head), showing ``views``
-    (each from ``view_data``: say, one per LED strip), the first at first. A sound
-    the first view already has is kept once."""
-    first = views[0]["audio"]
-    views = [views[0], *({**v, "audio": None} if v["audio"] == first else v for v in views[1:])]
+    (each from ``view_data``: say, one per LED strip), the first at first. A sound an
+    earlier view already has is kept once: ``audio_of`` names that view."""
+    sounds = [v["audio"] for v in views]
+    views = [
+        {**v, "audio": None, "audio_of": sounds.index(v["audio"])}
+        if sounds.index(v["audio"]) < i
+        else v
+        for i, v in enumerate(views)
+    ]
     template = (resources.files("duet.rig_sim") / "view.html").read_text(encoding="utf-8")
     # "</" would end the script element the data sits in
     return template.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))

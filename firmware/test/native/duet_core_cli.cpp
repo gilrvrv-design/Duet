@@ -11,6 +11,12 @@
 // --midi <file>: the duet the core makes of a MIDI file, as one JSON object (or
 // {"error": reason}, exit status 1), for tests/conformance/test_midi_reader.py.
 //
+// --replay <start_steps>: a performance as the Hub sent it. stdin: one message per line,
+// after the time it arrived ("<arrival_us> <json>"); the carriage stands at start_steps
+// before it is homed. stdout: what the core and its simulated hardware did, with times:
+// the carriage every 10 ms, each move, strike and release, LED frame, MIDI message,
+// fault, refusal and homing, for the Hub's animated view (duet.rig_sim.firmware).
+//
 // --plan <file> [instrument]: the plan Orchestrator Lite makes of a MIDI file for the rig (its
 // carriage instrument, rig.h's PROFILE_ID unless named, and its KEYBOARD_ID), one command per
 // line (or {"error": reason}, exit status 1), for tests/conformance/test_orchestrator_lite.py.
@@ -101,7 +107,86 @@ static int print_plan(const char* path, const char* instrument) {
   return 0;
 }
 
+// Faults, with the time they happened.
+struct PrintTimed : Sink {
+  const int64_t& now_us;
+  explicit PrintTimed(const int64_t& now) : now_us(now) {}
+  void send(const char* json) override {
+    std::string text(json);
+    if (text.find("\"fault\"") != std::string::npos)
+      std::printf("{\"event\":\"fault\",\"t_us\":%" PRId64 ",\"message\":%s}\n", now_us, json);
+    else if (text.find("\"status\":\"error") != std::string::npos)
+      std::printf("{\"event\":\"refused\",\"t_us\":%" PRId64 ",\"message\":%s}\n", now_us, json);
+  }
+};
+
+static int replay(int32_t start_steps) {
+  std::vector<std::pair<int64_t, std::string>> inbox;  // (arrival, message)
+  std::string line;
+  int64_t end = 0;
+  while (std::getline(std::cin, line)) {
+    size_t space = line.find(' ');
+    if (line.empty() || space == std::string::npos) continue;
+    int64_t at = std::atoll(line.c_str());
+    std::string json = line.substr(space + 1);
+    Command c;
+    parse(json.c_str(), c);
+    end = std::max(end, c.timed() ? std::max(at, c.t_us) : at);
+    inbox.emplace_back(at, json);
+  }
+  if (inbox.empty()) return 0;
+  std::stable_sort(inbox.begin(), inbox.end(),
+                   [](auto& a, auto& b) { return a.first < b.first; });
+  const int64_t start = inbox.front().first, heartbeat = 250000, sample = 10000;
+  SimHal hal;
+  hal.set_position(start_steps);
+  hal.now_us = start;
+  PrintTimed out(hal.now_us);
+  Instruments instruments(hal, out, kRig);
+  size_t next = 0;
+  bool homed = false;
+  for (; hal.now_us <= end + 2000000; hal.now_us += 50) {
+    while (next < inbox.size() && inbox[next].first <= hal.now_us)
+      instruments.on_message(inbox[next++].second.c_str(), hal.now_us);
+    if ((hal.now_us - start) % heartbeat == 0)
+      instruments.on_message("{\"type\":\"heartbeat\",\"seq\":0}", hal.now_us);
+    instruments.poll(hal.now_us);
+    if (instruments.homed() != homed) {
+      homed = instruments.homed();
+      std::printf("{\"event\":\"%s\",\"t_us\":%" PRId64 "}\n", homed ? "homed" : "unhomed",
+                  hal.now_us);
+    }
+    if ((hal.now_us - start) % sample == 0)
+      std::printf("{\"event\":\"carriage\",\"t_us\":%" PRId64 ",\"steps\":%d,\"home\":%s}\n",
+                  hal.now_us, hal.position(), hal.home_sensor() ? "true" : "false");
+  }
+  for (const SimMove& m : hal.moves)
+    std::printf("{\"event\":\"move\",\"t_us\":%" PRId64 ",\"from\":%d,\"to\":%d,\"speed\":%.9g,"
+                "\"accel\":%.9g}\n",
+                m.t_us, m.from, m.to, m.speed, m.accel);
+  for (int64_t t : hal.releases) std::printf("{\"event\":\"release\",\"t_us\":%" PRId64 "}\n", t);
+  for (const SimEvent& e : hal.events) {
+    if (e.kind[0] == 's')
+      std::printf("{\"event\":\"strike\",\"t_us\":%" PRId64 ",\"position\":%d}\n", e.t_us, e.a);
+    else if (e.kind[0] == 'l')
+      std::printf("{\"event\":\"led\",\"t_us\":%" PRId64 ",\"first\":%d,\"count\":%d,"
+                  "\"rgb\":[%u,%u,%u]}\n",
+                  e.t_us, e.a, e.b, e.rgb >> 16, (e.rgb >> 8) & 0xFF, e.rgb & 0xFF);
+    else if (e.kind[0] == 'c')
+      std::printf("{\"event\":\"clear\",\"t_us\":%" PRId64 "}\n", e.t_us);
+    else if (e.kind[0] == 'm')
+      std::printf("{\"event\":\"midi\",\"t_us\":%" PRId64 ",\"status\":%d,\"data1\":%d,"
+                  "\"data2\":%d}\n",
+                  e.t_us, e.a >> 8, e.a & 0xFF, e.b);
+  }
+  const Stats& s = instruments.stats();
+  std::printf("{\"event\":\"stats\",\"executed\":%u,\"late\":%u,\"faults\":%u}\n", s.executed,
+              s.late, s.faults);
+  return 0;
+}
+
 int main(int argc, char** argv) {
+  if (argc > 2 && std::string(argv[1]) == "--replay") return replay(std::atoi(argv[2]));
   if (argc > 2 && std::string(argv[1]) == "--midi") return print_midi(argv[2]);
   if (argc > 2 && std::string(argv[1]) == "--plan")
     return print_plan(argv[2], argc > 3 ? argv[3] : PROFILE_ID);

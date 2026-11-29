@@ -48,6 +48,18 @@ def test_the_view_compares_led_strips(view):
     assert dense["led_frames"] != sparse["led_frames"]
 
 
+def test_the_view_can_show_the_firmware_core_playing(tmp_path, firmware_cli, capsys):
+    path = tmp_path / "view.html"
+    args = ["play", str(EXAMPLE), "--sim", "--wait", "--carriage", "8000"]
+    assert main([*args, "--firmware", str(firmware_cli), "--view", str(path)]) == 0
+    core, model = views(path)
+    assert core["rig_name"] == "the ESP32 firmware core"
+    assert model["rig_name"] == "the Hub's rig model"
+    assert core["checks"] == model["checks"] and all(c["ok"] for c in core["checks"])
+    assert [s["midi"] for s in core["strikes"]] == [s["midi"] for s in model["strikes"]]
+    assert "ok  LED frames" in capsys.readouterr().out
+
+
 def test_several_strips_are_only_compared_in_a_view(capsys):
     with pytest.raises(SystemExit):
         main(["--leds-per-m", "144,30", "check", str(EXAMPLE)])
