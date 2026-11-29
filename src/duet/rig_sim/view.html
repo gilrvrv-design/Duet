@@ -179,6 +179,7 @@
     <canvas id="piano" role="img" aria-label="The piano keys with the LED strip above them"></canvas>
     <div class="controls">
       <button id="play" type="button">Play</button>
+      <button id="sound" type="button" aria-pressed="true">Sound on</button>
       <select id="speed" aria-label="Speed">
         <option value="1">1× speed</option>
         <option value="0.5">½× speed</option>
@@ -264,6 +265,36 @@
 const VIEWS = /*DUET_VIEW_DATA*/null;  // one performance per way of playing
 let generation = 0;
 
+// Sound, synthesised like a MIDI player from what the run did: each bottle rings at its
+// pitch when the firmware's strike sounds, and the piano plays the notes heard and sent.
+// The browser lets a page make sound only after a tap, so the Play button starts it.
+const sound = {
+  on: true, ctx: null,
+  start() {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx.state === "suspended") this.ctx.resume();
+  },
+  note(midi, voice, decay_s) {
+    if (!this.on || !this.ctx || this.ctx.state !== "running") return;
+    const ctx = this.ctx, now = ctx.currentTime, hz = 440 * 2 ** ((midi - 69) / 12);
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, now);
+    out.gain.exponentialRampToValueAtTime(voice === "bottle" ? 0.25 : 0.18, now + 0.005);
+    out.gain.exponentialRampToValueAtTime(0.0001, now + decay_s);
+    out.connect(ctx.destination);
+    const partials = voice === "bottle" ? [[1, 1], [2.76, 0.25]] : [[1, 1], [2, 0.35], [3, 0.12]];
+    for (const [ratio, level] of partials) {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = voice === "bottle" ? "sine" : "triangle";
+      osc.frequency.value = hz * ratio;
+      g.gain.value = level;
+      osc.connect(g).connect(out);
+      osc.start(now);
+      osc.stop(now + decay_s + 0.05);
+    }
+  },
+};
+
 function mount(D, keep = {}) {  // show one of them, carrying on from where `keep` was
   const gen = ++generation;
   const $ = (id) => document.getElementById(id);
@@ -339,18 +370,28 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
 
   // ---- time ----
   let t = keep.t ?? 0, playing = false, speed = keep.speed ?? 1;
-  let last = 0, dirty = true;
+  let last = 0, dirty = true, heard = t;  // heard: sounds before this have been played
   function setPlaying(on) {
     playing = on && t < D.end_us;
     $("play").textContent = playing ? "Pause" : t >= D.end_us ? "Replay" : "Play";
     last = performance.now();
   }
   function seek(us) {
-    t = Math.max(0, Math.min(D.end_us, us));
+    t = heard = Math.max(0, Math.min(D.end_us, us));
     dirty = true;
     if (!playing) $("play").textContent = t >= D.end_us ? "Replay" : "Play";
   }
-  $("play").onclick = () => { if (!playing && t >= D.end_us) seek(0); setPlaying(!playing); };
+  $("play").onclick = () => {
+    sound.start();
+    if (!playing && t >= D.end_us) seek(0);
+    setPlaying(!playing);
+  };
+  $("sound").onclick = (e) => {
+    sound.on = !sound.on;
+    sound.start();
+    e.target.textContent = sound.on ? "Sound on" : "Sound off";
+    e.target.setAttribute("aria-pressed", sound.on);
+  };
   $("speed").onchange = (e) => { speed = +e.target.value; setPlaying(playing); };
   document.onkeydown = (e) => {
     if (e.code === "Space" && e.target === document.body) { e.preventDefault(); $("play").click(); }
@@ -400,6 +441,14 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   const played = D.notes.played.length ? D.notes.played
     : D.notes.planned.filter((n) => n.who === "human");
   const pianoNotes = [...played, ...D.notes.midi_out];
+  const sounds = [
+    ...D.strikes.filter((s) => s.midi != null)
+      .map((s) => ({ t: s.sounds, midi: s.midi, voice: "bottle", decay_s: D.rig.decay_us / 1e6 })),
+    ...pianoNotes.map((n) => ({ t: n.t, midi: n.pitch, voice: "piano", decay_s: 0.9 })),
+  ].sort((a, b) => a.t - b.t);
+  function listen(from, to) {  // play the sounds that start in (from, to]
+    for (const s of sounds) if (s.t > from && s.t <= to) sound.note(s.midi, s.voice, s.decay_s);
+  }
   const PRESS_US = 260000;
   const pressedAt = (us) => new Set(pianoNotes.filter((n) => us >= n.t && us < n.t + PRESS_US).map((n) => n.pitch));
 
@@ -679,6 +728,8 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
     if (playing) {
       t += (now - last) * 1000 * speed;
       if (t >= D.end_us) { t = D.end_us; setPlaying(false); }
+      listen(heard, t);
+      heard = t;
       dirty = true;
     }
     last = now;
@@ -688,7 +739,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   window.duetView = {
     seek: (us) => { seek(us); draw(); return state; }, state: () => state, data: D, views: VIEWS,
     show: (i) => { $("strip").value = i; $("strip").onchange(); return window.duetView.state(); },
-    kept: () => ({ t, playing, speed }),
+    kept: () => ({ t, playing, speed }), sounds: () => sounds,
   };
   draw();
   setPlaying(keep.playing ?? false);
@@ -696,7 +747,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
 }
 
 const strip = document.getElementById("strip");
-VIEWS.forEach((v, i) => strip.add(new Option(`${v.rig_name} · ${v.source_label} · ${v.piano.leds_per_m} LEDs/m`, i)));
+VIEWS.forEach((v, i) => strip.add(new Option(`${v.rig_name} · ${v.source_label}`, i)));
 strip.hidden = VIEWS.length < 2;
 strip.onchange = () => { const keep = window.duetView.kept(); mount(VIEWS[+strip.value], keep); };
 mount(VIEWS[0]);

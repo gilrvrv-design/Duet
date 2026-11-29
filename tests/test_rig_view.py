@@ -78,6 +78,12 @@ def test_the_page_animates_the_rig_and_the_strip(view):
         page.wait_for_timeout(600)
         assert page.evaluate("() => duetView.state().t") > 300_000  # it plays
         page.click("#play")  # pause
+        sounds = page.evaluate("() => duetView.sounds()")  # what the page synthesises
+        bottles = [(x["t"], x["midi"]) for x in sounds if x["voice"] == "bottle"]
+        assert bottles == [(x["sounds"], x["midi"]) for x in data["strikes"]]
+        assert any(x["voice"] == "piano" for x in sounds)
+        page.click("#sound")
+        assert page.locator("#sound").inner_text() == "Sound off"
         browser.close()
     assert not errors
 
