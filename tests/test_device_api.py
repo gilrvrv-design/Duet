@@ -3,8 +3,7 @@
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.planfile import plan_file
-from duet.protocol import PROTOCOL
-from duet.rig_sim.rig import RIG_CHANNELS
+from duet.protocol import PROTOCOL, RIG_CHANNELS
 from duet.songwriter.midi_io import song_to_midi_bytes
 from helpers import ROOT, eventually
 

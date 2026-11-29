@@ -310,16 +310,17 @@ class DeviceGateway:
             self._unacked[wire] = msg.seq
         self._call(self._ws.send(dataclasses.replace(msg, seq=wire).to_json()))
 
-    # songs stored on the device ---------------------------------------------
-    def upload(self, slot: int, song: PlanFile) -> None:
-        """Store a compiled song (duet.orchestrator.planfile) in a slot on the device. Its times are
-        song times, not Hub times, so it bypasses send(): no clock conversion."""
+    # plans stored in the rig's setlist ---------------------------------------------
+    def upload(self, slot: int, plan: PlanFile) -> None:
+        """Store a plan file (duet.orchestrator.planfile) in a slot of the rig's setlist.
+        Its times count from the plan's start, not Hub times, so it bypasses send(): no
+        clock conversion."""
         wire = self._next_wire_seq()
         with self._state:
             self._check()
             self._unacked[wire] = wire
-        header = PlanUpload(slot=slot, lines=len(song.commands), title=song.title, seq=wire)
-        lines = [header.to_json()] + [m.to_json() for m in song.commands]
+        header = PlanUpload(slot=slot, lines=len(plan.commands), title=plan.title, seq=wire)
+        lines = [header.to_json()] + [m.to_json() for m in plan.commands]
         self._call(self._send_lines(lines))
         self.wait_acked()
 
@@ -328,7 +329,7 @@ class DeviceGateway:
             await self._ws.send(line)
 
     def play(self, slot: int) -> None:
-        """Play a stored song: the device homes, then plays it on its own."""
+        """Play a stored plan: the rig homes, then plays it on its own."""
         self.send(Play(slot=slot))
         self.wait_acked()
 

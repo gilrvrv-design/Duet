@@ -8,19 +8,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from duet.conductor.perform import Clock, Device, home_all, one_rig, perform, send_to
+from duet.conductor.perform import Clock, Player, home_all, one_rig, perform, send_to
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import COMMON_TIME
 from duet.orchestrator.performers import in_use
-from duet.orchestrator.timelines import HOME_STEPS, led_count
+from duet.orchestrator.timelines import HOME_STEPS, OFF, led_count
 from duet.protocol import LedFrameAt, MoveAt
 from duet.record import PlayedNote
 from duet.songwriter.respond import PhraseNote, Responder, capture, reply_song
 
 YOUR_TURN = (0, 40, 90)  # a soft blue over the whole strip
-OFF = (0, 0, 0)
 REPOSITION_LEAD_US = 20_000  # a move is sent this far ahead of when it should start
 REPLY_BUFFER_S = 0.05  # the answer starts this soon after the pianist's turn ends
 
@@ -44,7 +43,7 @@ class Session:
 def call_and_response(
     robot: RobotProfile,
     keyboard: KeyboardProfile,
-    devices: list[Device],
+    devices: list[Player],
     clock: Clock,
     keys: KeyInput,
     tempo_bpm: float = 90,

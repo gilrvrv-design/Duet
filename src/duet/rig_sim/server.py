@@ -22,6 +22,8 @@ from duet.protocol import (
     LED_STRIP,
     MIDI_OUT,
     PROTOCOL,
+    RIG_CHANNELS,
+    RIG_LEDS,
     TIMED,
     Ack,
     Channel,
@@ -40,7 +42,7 @@ from duet.protocol import (
     TimePong,
     parse_message,
 )
-from duet.rig_sim.rig import RIG_CHANNELS, RIG_LEDS, SimulatedRig
+from duet.rig_sim.rig import SimulatedRig
 
 log = logging.getLogger(__name__)
 

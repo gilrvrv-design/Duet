@@ -4,8 +4,8 @@ from duet.instruments.profile import robot_profile
 from duet.music.song import load_song
 from duet.orchestrator import midi_bot
 from duet.orchestrator.performers import Bot, performers, repair_bots, song_problems
-from duet.protocol import MIDI_OUT, NoteAt
-from duet.rig_sim.rig import RIG_CHANNELS, SimulatedRig
+from duet.protocol import MIDI_OUT, RIG_CHANNELS, NoteAt
+from duet.rig_sim.rig import SimulatedRig
 
 PIANO = instrument("piano-88")
 

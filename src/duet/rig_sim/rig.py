@@ -17,10 +17,8 @@ from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import RobotProfile
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
-    CARRIAGE_STRIKER,
     CHANNEL_KIND,
-    LED_STRIP,
-    MIDI_OUT,
+    RIG_CHANNELS,
     Estop,
     Home,
     LedFrameAt,
@@ -54,10 +52,6 @@ class SimFault:
 
     def __str__(self) -> str:
         return f"t={self.t_us}: {self.code}: {self.detail}"
-
-
-RIG_CHANNELS = {CARRIAGE_STRIKER: 0, LED_STRIP: 1, MIDI_OUT: 2}  # as in firmware/src/rig.h
-RIG_LEDS = 176  # as LED_COUNT in firmware/src/rig.h
 
 
 @dataclass

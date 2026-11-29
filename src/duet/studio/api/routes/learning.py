@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from duet.music.song import Level, Song
 from duet.record import PlayedNote, Record, RecordError
+from duet.repertoire.songs import KIND as SONG
 from duet.repertoire.storage import Store
 from duet.songwriter.compose import CompositionRequest
 from duet.studio.api.context import Ctx, UserId
@@ -88,7 +89,7 @@ def learned(store: Store, user: str | None, score: Song, report: Report) -> dict
 
 @router.post("/v1/users/{user}/performances", status_code=201)
 def add_performance(ctx: Ctx, user: UserId, body: PerformanceIn):
-    score = ctx.store.get("song", body.song_id).data
+    score = ctx.store.get(SONG, body.song_id).data
     report, view = graded(score, body)
     return {**view, **learned(ctx.store, user, score, report)}
 
@@ -125,7 +126,7 @@ def attempt_step(ctx: Ctx, lesson_id: str, n: int, take: Take):
         from duet.repertoire.storage import NotFound
 
         raise NotFound(f"lesson {lesson_id} has no step {n}")
-    score = ctx.store.get("song", steps[n]["song_id"]).data
+    score = ctx.store.get(SONG, steps[n]["song_id"]).data
     report, view = graded(score, take)
     lesson = learning.record_attempt(ctx.store, lesson_id, n, report)
     user = take.user or lesson.data.get("user")

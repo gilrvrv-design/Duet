@@ -35,8 +35,9 @@ from duet.orchestrator.performers import (
     song_problems,
 )
 from duet.orchestrator.planfile import SLOTS, PlanError, check_slot, plan_file
+from duet.protocol import RIG_CHANNELS
 from duet.record import PlayedNote, Record, RecordError
-from duet.rig_sim.rig import RIG_CHANNELS, SimulatedRig
+from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
 from duet.songwriter.audio.io import AudioError
 from duet.songwriter.compose.service import ComposerError, CompositionError
@@ -242,18 +243,18 @@ def cmd_ensemble(args) -> int:
     if args.pianist != "none":
         low, high = (name_to_midi(n) for n in args.pianist.split("-"))
         members.append(Member("pianist", low=low, high=high))
-    plan = assign(tracks, members)
-    print(f"transposed {plan.transpose:+d}")
-    for name, (track, octave) in plan.parts.items():
+    cast = assign(tracks, members)
+    print(f"transposed {cast.transpose:+d}")
+    for name, (track, octave) in cast.parts.items():
         moved = f", {octave:+d} semitones" if octave else ""
-        print(f"  {name}: {track} ({plan.fit[name]:.0%} playable{moved})")
-    for track in plan.unused:
+        print(f"  {name}: {track} ({cast.fit[name]:.0%} playable{moved})")
+    for track in cast.unused:
         print(f"  nobody plays: {track}")
     if not args.sim:
         print("only simulated rigs so far; add --sim", file=sys.stderr)
         return 2
     keyboard = keyboard_profile(args.piano)
-    score, playing = build_song(tracks, members, plan, tempo, signature, keyboard.id)
+    score, playing = build_song(tracks, members, cast, tempo, signature, keyboard.id)
     # One simulated rig per member: a robot's carriage, or the person's light strip.
     rigs = {m.name: SimulatedRig(m.robot or members[0].robot) for m in members}
     routes = {part: [rigs[part]] for part in score.parts}
@@ -376,11 +377,11 @@ def cmd_upload(args) -> int:
     slot = check_slot(args.slot)
     with DeviceGateway(args.device, profile=robot) as gateway:
         print(f"connected to {describe(gateway.hello)}")
-        song = plan_file(score, robot, _keyboard(args), gateway.channels)
-        gateway.upload(slot, song)
+        plan = plan_file(score, robot, _keyboard(args), gateway.channels)
+        gateway.upload(slot, plan)
         print(
-            f"stored {song.title!r} in slot {slot}: {len(song.commands)} commands, "
-            f"{song.duration_s:.1f} s"
+            f"stored {plan.title!r} in slot {slot}: {len(plan.commands)} commands, "
+            f"{plan.duration_s:.1f} s"
         )
         if args.play:
             gateway.play(slot)

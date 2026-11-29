@@ -16,6 +16,7 @@ from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
 from duet.orchestrator.performers import in_use, performers, repair_bots
 from duet.orchestrator.planfile import PlanError, plan_file
 from duet.repertoire import songs as repertoire
+from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.compose.service import revise
 from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
@@ -25,7 +26,7 @@ from duet.studio.api.views import song_view, summary_view
 
 router = APIRouter()
 MIDI = "audio/midi"
-SONG_FILE = "text/plain; charset=utf-8"  # one JSON object per line
+PLAN_FILE = "text/plain; charset=utf-8"  # one JSON object per line
 
 
 class VariationIn(BaseModel):
@@ -86,18 +87,18 @@ async def import_midi(ctx: Ctx, file: Annotated[UploadFile, File()]):
 
 @router.get("/v1/songs/{song_id}")
 def get_song(ctx: Ctx, song_id: str):
-    return song_view(ctx.store.get("song", song_id), ctx.guard)
+    return song_view(ctx.store.get(SONG, song_id), ctx.guard)
 
 
 @router.delete("/v1/songs/{song_id}", status_code=204)
 def delete_song(ctx: Ctx, song_id: str):
-    ctx.store.delete("song", song_id)
+    ctx.store.delete(SONG, song_id)
     return Response(status_code=204)
 
 
 @router.get("/v1/songs/{song_id}/midi")
 def song_midi(ctx: Ctx, song_id: str):
-    return Response(song_to_midi_bytes(ctx.store.get("song", song_id).data), media_type=MIDI)
+    return Response(song_to_midi_bytes(ctx.store.get(SONG, song_id).data), media_type=MIDI)
 
 
 @router.post("/v1/songs/{song_id}/plan")
@@ -105,7 +106,7 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
     """The duet as a plan file for that rig (docs/device-api.md): repaired so its bots can
     play it, then compiled for the rig's channels. The rig's page stores it with
     PUT /api/setlist/<k> and plays it with no server."""
-    score = ctx.store.get("song", song_id).data
+    score = ctx.store.get(SONG, song_id).data
     try:
         robot = robot_profile(rig.profile)
     except (KeyError, TypeError) as exc:
@@ -113,15 +114,15 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
     keyboard = keyboard_profile()
     try:
         playable = repair_bots(score, in_use(robot, keyboard)).song
-        song = plan_file(playable, robot, keyboard, rig.channels)
+        plan = plan_file(playable, robot, keyboard, rig.channels)
     except PlanError as exc:
         raise Problem("PLAN_INVALID", str(exc)) from exc
-    return Response(song.text(), media_type=SONG_FILE)
+    return Response(plan.text(), media_type=PLAN_FILE)
 
 
 @router.post("/v1/songs/{song_id}/repair", status_code=201)
 def repair_song(ctx: Ctx, song_id: str):
-    score = ctx.store.get("song", song_id).data
+    score = ctx.store.get(SONG, song_id).data
     result = repair_bots(score)
     record = repertoire.add_version(ctx.store, song_id, result.song, source="repair")
     return {**song_view(record, ctx.guard), "changes": result.summary().splitlines()}
@@ -129,7 +130,7 @@ def repair_song(ctx: Ctx, song_id: str):
 
 @router.post("/v1/songs/{song_id}/variations", status_code=201)
 def create_variation(ctx: Ctx, song_id: str, body: VariationIn, background: bool = False):
-    parent = ctx.store.get("song", song_id)
+    parent = ctx.store.get(SONG, song_id)
 
     def work(progress):
         edit = None
@@ -159,7 +160,7 @@ def song_versions(ctx: Ctx, song_id: str):
 def publish_song(ctx: Ctx, song_id: str, body: PublishIn | None = None):
     """Make a duet public (spec FR-B2, FR-C5, FR-A11)."""
     body = body or PublishIn()
-    record = ctx.store.get("song", song_id)
+    record = ctx.store.get(SONG, song_id)
     status = ctx.guard.check(record.data).status
     if status == "protected" and not body.own_work:
         raise Problem("COPYRIGHT_MATCH", "this melody matches a protected work")
@@ -170,12 +171,12 @@ def publish_song(ctx: Ctx, song_id: str, body: PublishIn | None = None):
             "arrangements of recordings can be shared only as your own work or a "
             "public-domain tune",
         )
-    record = ctx.store.update_meta("song", song_id, visibility="public", own_work=body.own_work)
+    record = ctx.store.update_meta(SONG, song_id, visibility="public", own_work=body.own_work)
     return song_view(record, ctx.guard)
 
 
 @router.post("/v1/songs/{song_id}/fork", status_code=201)
 def fork_song(ctx: Ctx, song_id: str):
-    original = ctx.store.get("song", song_id)
+    original = ctx.store.get(SONG, song_id)
     record = repertoire.add_song(ctx.store, original.data, source="fork", forked_from=song_id)
     return song_view(record, ctx.guard)

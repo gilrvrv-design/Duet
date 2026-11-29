@@ -208,7 +208,7 @@ def _migrate(data: object) -> object:
 
 
 class Song(_Model):
-    schema_id: Literal["duet-song/3"] = Field(SCHEMA_ID, alias="schema")
+    schema_id: Literal[SCHEMA_ID] = Field(SCHEMA_ID, alias="schema")
     meta: Meta = Field(default_factory=Meta)
     parts: dict[PartName, PartInfo] = Field(default_factory=_default_parts)
     events: tuple[Event, ...] = ()

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.performers import in_use, repair_bots
 from duet.record import Mode
+from duet.repertoire.songs import KIND as SONG
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
 from duet.teacher.grading import summary
@@ -31,7 +32,7 @@ def live_inputs(ctx: Ctx):
 
 @router.post("/v1/live", status_code=201)
 def start_practice(ctx: Ctx, practice: PracticeIn):
-    score = ctx.store.get("song", practice.song_id).data
+    score = ctx.store.get(SONG, practice.song_id).data
     try:
         robot = robot_profile(practice.profile)
     except (KeyError, TypeError) as exc:

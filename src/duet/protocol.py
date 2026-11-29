@@ -15,6 +15,10 @@ MAX_MESSAGE_BYTES = 255  # same as kMaxMessage in firmware/lib/duet_core/src/due
 TITLE_BYTES = 64  # a stored plan's title; same as kMaxTitle in duet_setlist.hpp
 PROTOCOL = 6  # same as kProtocol; 6: the upload message is plan (was song)
 CARRIAGE_STRIKER, LED_STRIP, MIDI_OUT = "carriage_striker", "led_strip", "midi_out"
+# Every rig's channels and LED strip, as RIG_CHANNELS and LED_COUNT in firmware/src/rig.h
+# (the conformance suite keeps them the same).
+RIG_CHANNELS = {CARRIAGE_STRIKER: 0, LED_STRIP: 1, MIDI_OUT: 2}
+RIG_LEDS = 176
 
 # A timed command's channel is the device's business: the conductor fills it in for each
 # device it sends to (its channel of the right kind). Until then it is None, which a
@@ -169,7 +173,7 @@ class PlanUpload(Message):
 
 @dataclass(frozen=True)
 class Play(Message):
-    """Home, then play the song stored in ``slot``, without the Hub."""
+    """Home, then play the plan stored in ``slot``, without the Hub."""
 
     type: ClassVar[str] = "play"
     slot: int = 0
@@ -177,7 +181,7 @@ class Play(Message):
 
 @dataclass(frozen=True)
 class Stop(Message):
-    """Stop playing: a stored song, or the commands the Hub has queued (protocol 5)."""
+    """Stop playing: a stored plan, or the commands the Hub has queued (protocol 5)."""
 
     type: ClassVar[str] = "stop"
 

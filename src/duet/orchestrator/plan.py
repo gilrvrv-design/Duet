@@ -12,14 +12,13 @@ from duet.orchestrator import midi_bot
 from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, performers
 from duet.orchestrator.timelines import (
     HOME_STEPS,
+    OFF,
     CarriageTimeline,
     LedCue,
     carriage_timeline,
     led_plan,
 )
 from duet.protocol import LedFrameAt, Message, MoveAt, StrikeAt, message_time_us
-
-OFF = (0, 0, 0)
 
 
 @dataclass(frozen=True)

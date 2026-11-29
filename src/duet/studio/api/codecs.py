@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from duet.music.song import Song
+from duet.repertoire.songs import KIND as SONG
 from duet.repertoire.storage import Codec, MemoryStore, SqliteStore, Store
 from duet.songwriter.audio.pipeline import Transcription
 from duet.teacher.pedagogy import SkillModel
@@ -15,7 +16,7 @@ def _same(value):
 
 def default_codecs() -> dict[str, Codec]:
     return {
-        "song": (lambda s: s.to_dict(), Song.model_validate),
+        SONG: (lambda s: s.to_dict(), Song.model_validate),
         "transcription": (lambda t: t.to_dict(), Transcription.from_dict),
         "skills": (lambda m: m.model_dump(mode="json"), SkillModel.model_validate),
         "job": (_same, _same),

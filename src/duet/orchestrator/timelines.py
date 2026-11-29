@@ -20,6 +20,7 @@ Color = tuple[int, int, int]
 PRE_CUE: Color = (40, 40, 40)
 PLAY_NOW: Color = (255, 255, 255)
 COUNT_IN: Color = (0, 80, 255)
+OFF: Color = (0, 0, 0)
 
 
 class PlanError(ValueError):

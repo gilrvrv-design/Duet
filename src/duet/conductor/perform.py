@@ -41,7 +41,7 @@ class State(StrEnum):
     REVIEW = "REVIEW"
 
 
-class Device(Protocol):
+class Player(Protocol):
     """Anything that plays messages: a rig over the gateway, a simulator, a recorder.
     ``channels`` is what it drives, by kind (its greeting): the conductor sends each
     timed message to the device's channel of that message's kind."""
@@ -104,13 +104,13 @@ class Performance:
         )
 
 
-def send_to(device: Device, msg: Message) -> None:
+def send_to(device: Player, msg: Message) -> None:
     """Send a timed message on the device's channel of its kind (the one place a
     message's ``ch`` is filled in)."""
     device.send(replace(msg, ch=device.channels[CHANNEL_KIND[type(msg)]]))
 
 
-def home_all(devices: list[Device], timeout_s: float = 30.0) -> None:
+def home_all(devices: list[Player], timeout_s: float = HOMING_TIMEOUT_S) -> None:
     """Home every device and wait until each reports it is homed (FR-R5)."""
     for device in devices:
         device.send(Home())
@@ -120,10 +120,10 @@ def home_all(devices: list[Device], timeout_s: float = 30.0) -> None:
             wait_ready(timeout_s)
 
 
-Routes = Mapping[str, Sequence[Device]]  # part -> the devices that play it
+Routes = Mapping[str, Sequence[Player]]  # part -> the devices that play it
 
 
-def one_rig(score: Song, devices: Sequence[Device]) -> dict[str, list[Device]]:
+def one_rig(score: Song, devices: Sequence[Player]) -> dict[str, list[Player]]:
     """Every part on the same devices: the usual rig, where one board drives the bot and
     lights the keys for the person."""
     return {part: list(devices) for part in score.parts}
