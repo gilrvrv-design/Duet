@@ -6,9 +6,9 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.planfile import PlanError, plan_file, plan_title
 from duet.protocol import RIG_CHANNELS, TITLE_BYTES
-from helpers import ROOT, make_song
+from helpers import EXAMPLE, make_song
 
-RAIN = ROOT / "examples" / "rain-on-the-bottles.json"
+RAIN = EXAMPLE
 
 
 def test_a_title_fits_the_device():

@@ -1,6 +1,7 @@
 """Practice from the rig's page, on the server's side (duet.conductor.live, /v1/live): the server
 plays a duet from the repertoire on the native device while it listens to a simulated pianist."""
 
+import json
 import time
 from contextlib import contextmanager
 
@@ -11,8 +12,6 @@ from duet.listener.listening import SimulatedPianist
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from helpers import ROOT, SIMULATED_PIANIST, eventually
-
-PIANIST = SIMULATED_PIANIST
 
 
 class Pianist:
@@ -42,7 +41,9 @@ def pianist() -> Pianist:
 
 @pytest.fixture
 def client(pianist):
-    with TestClient(app_with({PIANIST: pianist})) as client:  # stops any practice at the end
+    with TestClient(
+        app_with({SIMULATED_PIANIST: pianist})
+    ) as client:  # stops any practice at the end
         yield client
 
 
@@ -69,13 +70,17 @@ def until_over(client, practice_id: str, timeout_s: float = 30) -> dict:
 
 
 def test_the_server_offers_its_inputs(client):
-    assert client.get("/v1/live/inputs").json() == {"inputs": [PIANIST]}
+    assert client.get("/v1/live/inputs").json() == {"inputs": [SIMULATED_PIANIST]}
 
 
 def test_a_practice_waits_for_the_pianist_and_grades_them(client, device, pianist):
-    started = practise(client, device, mode="wait", input=PIANIST)
+    # Two notes, so the whole practice takes a few seconds (the page's test plays the
+    # whole example song: tests/test_web_servers.py).
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    song_id = client.post("/v1/songs", json=two_notes).json()["id"]
+    started = practise(client, device, mode="wait", input=SIMULATED_PIANIST, song_id=song_id)
     assert started["state"] in ("connecting", "playing")
-    assert started["title"] == "Rain on the Bottles"
+    assert started["title"] == "Two notes"
     done = until_over(client, started["id"])
     assert done["state"] == "done", done["detail"]
     assert done["detail"].startswith("waited ")
@@ -104,7 +109,7 @@ def test_what_cannot_start_says_why(client, device):
     base = {"song_id": duet, "link": device.serial_url, "profile": "bottles-v1"}
     no_input = client.post("/v1/live", json=base | {"mode": "follow"})
     assert no_input.status_code == 422 and no_input.json()["code"] == "LIVE_INVALID"
-    assert PIANIST in no_input.json()["detail"]  # it says what it offers
+    assert SIMULATED_PIANIST in no_input.json()["detail"]  # it says what it offers
     bad_rig = client.post("/v1/live", json=base | {"mode": "play", "link": "http://x/"})
     assert bad_rig.status_code == 422
     assert client.get("/v1/live/nothing").status_code == 404

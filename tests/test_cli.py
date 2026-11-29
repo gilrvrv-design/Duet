@@ -4,7 +4,7 @@ import mido
 import pytest
 
 from duet.studio.cli import main
-from helpers import ROOT
+from helpers import EXAMPLE
 
 
 @pytest.mark.parametrize(
@@ -12,26 +12,26 @@ from helpers import ROOT
     [("robot", "robot (bot): 9/9 notes"), ("pianist", "LED frames: ")],
 )
 def test_play_one_part_alone(only, expect, capsys):
-    example = str(ROOT / "examples" / "rain-on-the-bottles.json")
+    example = str(EXAMPLE)
     assert main(["play", example, "--sim", "--only", only]) == 0
     out = capsys.readouterr().out
     assert f"playing the {only} part only" in out and expect in out
 
 
 def test_practise_the_piano_part_alone_in_wait_mode(capsys):
-    example = str(ROOT / "examples" / "rain-on-the-bottles.json")
+    example = str(EXAMPLE)
     assert main(["play", example, "--sim", "--only", "pianist", "--wait"]) == 0
     assert "You played 4 of 4 notes right" in capsys.readouterr().out
 
 
 def test_a_part_the_score_does_not_have_is_reported(capsys):
-    example = str(ROOT / "examples" / "rain-on-the-bottles.json")
+    example = str(EXAMPLE)
     assert main(["play", example, "--sim", "--only", "drums"]) == 2
     assert "no part named 'drums'; the score has ['robot', 'pianist']" in capsys.readouterr().err
 
 
 def test_play_with_a_bot_on_the_piano(tmp_path, capsys):
-    score = json.loads((ROOT / "examples" / "rain-on-the-bottles.json").read_text())
+    score = json.loads((EXAMPLE).read_text())
     score["parts"]["pianist"]["performer"] = "bot"  # the digital piano, over MIDI
     path = tmp_path / "two-bots.json"
     path.write_text(json.dumps(score))
@@ -64,7 +64,7 @@ def test_an_expected_failure_is_one_line_not_a_traceback(tmp_path, capsys):
 
 
 def test_a_performance_is_recorded_and_graded_later(tmp_path, capsys):
-    example, record = str(ROOT / "examples" / "rain-on-the-bottles.json"), tmp_path / "take.json"
+    example, record = str(EXAMPLE), tmp_path / "take.json"
     assert main(["play", example, "--sim", "--wait", "--record", str(record)]) == 0
     assert json.loads(record.read_text())["schema"] == "duet-record/1"
     capsys.readouterr()
@@ -75,7 +75,7 @@ def test_a_performance_is_recorded_and_graded_later(tmp_path, capsys):
 
 
 def test_the_simulated_rig_is_heard(tmp_path):
-    example = str(ROOT / "examples" / "rain-on-the-bottles.json")
+    example = str(EXAMPLE)
     wav = tmp_path / "duet.wav"
     assert main(["play", example, "--sim", "--audio", str(wav)]) == 0
     assert wav.stat().st_size > 44_100  # more than half a second of 16-bit samples

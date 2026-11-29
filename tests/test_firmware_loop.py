@@ -43,7 +43,7 @@ from duet.protocol import (
     StrikeAt,
     parse_message,
 )
-from helpers import ROOT, eventually, free_port, open_link
+from helpers import EXAMPLE, ROOT, eventually, free_port, open_link
 
 FIRMWARE = ROOT / "firmware"
 QEMU_IMAGE = FIRMWARE / "build" / "qemu-flash.bin"
@@ -51,11 +51,6 @@ QEMU = os.environ.get("DUET_QEMU") or shutil.which("qemu-system-xtensa")
 BOOT_TIMEOUT_S = 30  # QEMU boots in a second or two; slow machines need more
 ONSET_TOLERANCE_US = 5000  # the firmware's own "late" threshold (Config::late_tolerance_us)
 STRIKE = re.compile(r"^# strike t_us=(-?\d+) position=(-?\d+)")
-
-
-def start_native():
-    device = native_device.start()
-    return device.process, device.serial_url
 
 
 def start_qemu(tmp_path):
@@ -114,15 +109,15 @@ QEMU_READY = bool(QEMU and QEMU_IMAGE.is_file())
 )
 def device_url(request, tmp_path):
     """A running firmware; yields the tcp:// URL of its serial link."""
-    process, url = start_native() if request.param == "native" else start_qemu(tmp_path)
+    if request.param == "native":
+        device = native_device.start()
+        process, url = device.process, device.serial_url
+    else:
+        process, url = start_qemu(tmp_path)
     try:
         yield url
     finally:
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
+        native_device.stop_process(process)
 
 
 def connect(url: str) -> DeviceGateway:
@@ -144,7 +139,7 @@ def strikes(gateway: DeviceGateway) -> list[tuple[int, int]]:
 
 def test_the_firmware_plays_a_score_on_time(device_url):
     robot = robot_profile()
-    score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
+    score = load_song(EXAMPLE)
     gateway = connect(device_url)
     try:
         assert gateway.hello.device_id == "duet-rig-1"  # the firmware's own hello
@@ -280,19 +275,34 @@ def check_song_timing(heard: list[tuple[int, int]], song) -> None:
         assert error < ONSET_TOLERANCE_US, f"strike {strike.seq} off by {error} us"
 
 
-def example_song():
-    score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
-    return plan_file(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
+# Four bottles and two piano notes: enough to show a plan plays on the right bottles in
+# time, in a few seconds.
+SHORT = {
+    "meta": {"tempo_bpm": 120},
+    "events": [
+        {"part": "robot", "bar": 1, "beat": b, "dur": 1, "pitch": p}
+        for b, p in [(1, "C5"), (2, "D5"), (3, "E5"), (4, "F5")]
+    ]
+    + [{"part": "pianist", "bar": 2, "beat": b, "dur": 1, "pitch": "C4"} for b in (1, 3)],
+}
+
+
+def short_plan():
+    return plan_file(load_song(SHORT), robot_profile(), keyboard_profile(), RIG_CHANNELS)
+
+
+def planned_strikes(plan) -> int:
+    return sum(isinstance(m, StrikeAt) for m in plan.commands)
 
 
 def test_a_stored_song_plays_from_memory(device_url):
-    song = example_song()
+    song = short_plan()
     gateway = connect(device_url)
     try:
         gateway.upload(3, song)
         assert strikes(gateway) == []  # stored, not played
         gateway.play(3)
-        heard = wait_for_strikes(gateway, 9, timeout_s=song.duration_s + 10)
+        heard = wait_for_strikes(gateway, planned_strikes(song), timeout_s=song.duration_s + 10)
         assert gateway.errors == [] and gateway.faults == []
     finally:
         gateway.close()
@@ -315,42 +325,32 @@ def test_bad_songs_and_plays_are_refused(device_url):
         gateway.close()
 
 
-def test_the_play_button_plays_without_the_hub():
+def test_the_play_button_plays_without_the_hub(device):
     """Upload, disconnect the Hub, press the button: the song plays on its own."""
-    process, url = start_native()
-    song = example_song()
-    try:
-        gateway = connect(url)
-        gateway.upload(0, song)
-        gateway.close()  # no Hub from here on
-        process.stdin.write("press\n")
-        process.stdin.flush()
-        heard = []
-        deadline = time.monotonic() + song.duration_s + 10  # homing, the lead, the song
-        while len(heard) < 9 and time.monotonic() < deadline:
-            match = STRIKE.match(process.stdout.readline())
-            if match:
-                heard.append((int(match[1]), int(match[2])))
-    finally:
-        process.terminate()
-        process.wait(timeout=10)
+    song = short_plan()
+    gateway = connect(device.serial_url)
+    gateway.upload(0, song)
+    gateway.close()  # no Hub from here on
+    device.process.stdin.write("press\n")
+    device.process.stdin.flush()
+    heard = []
+    deadline = time.monotonic() + song.duration_s + 10  # homing, the lead, the song
+    while len(heard) < planned_strikes(song) and time.monotonic() < deadline:
+        match = STRIKE.match(device.process.stdout.readline())
+        if match:
+            heard.append((int(match[1]), int(match[2])))
     check_song_timing(heard, song)
 
 
-def test_cli_upload_and_play(capsys):
+def test_cli_upload_and_play(capsys, device):
     from duet.studio.cli import main
 
-    process, url = start_native()
-    example = str(ROOT / "examples" / "rain-on-the-bottles.json")
-    try:
-        assert main(["upload", example, "--device", url, "--slot", "2", "--play"]) == 0
-        out = capsys.readouterr().out
-        assert "stored 'Rain on the Bottles' in slot 2" in out and "playing from memory" in out
-        assert main(["upload", example, "--device", url, "--slot", "9"]) == 2
-        assert "slot 9 is outside 0..7" in capsys.readouterr().err
-    finally:
-        process.terminate()
-        process.wait(timeout=10)
+    url = device.serial_url
+    assert main(["upload", str(EXAMPLE), "--device", url, "--slot", "2", "--play"]) == 0
+    out = capsys.readouterr().out
+    assert "stored 'Rain on the Bottles' in slot 2" in out and "playing from memory" in out
+    assert main(["upload", str(EXAMPLE), "--device", url, "--slot", "9"]) == 2
+    assert "slot 9 is outside 0..7" in capsys.readouterr().err
 
 
 MIDI = re.compile(r"^# midi t_us=(-?\d+) bytes=(\d+),(\d+),(\d+)")
@@ -394,15 +394,6 @@ def midi_out(gateway: DeviceGateway) -> list[tuple[int, tuple[int, int, int]]]:
 
 
 # Live practice (duet.conductor.live) -----------------------------------------------------------
-
-SHORT = {
-    "meta": {"tempo_bpm": 120},
-    "events": [
-        {"part": "robot", "bar": 1, "beat": b, "dur": 1, "pitch": p}
-        for b, p in [(1, "C5"), (2, "D5"), (3, "E5"), (4, "F5")]
-    ]
-    + [{"part": "pianist", "bar": 2, "beat": b, "dur": 1, "pitch": "C4"} for b in (1, 3)],
-}
 
 
 def test_the_rig_waits_for_the_pianist(device_url):

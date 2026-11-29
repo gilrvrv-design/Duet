@@ -5,7 +5,6 @@ same tempo, time signature, warnings and events, to the last bit of every float.
 import io
 import json
 import random
-import shutil
 import subprocess
 
 import mido
@@ -13,10 +12,7 @@ import pytest
 
 from duet.music.song import load_song
 from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
-from helpers import ROOT
-
-FIRMWARE = ROOT / "firmware"
-pytestmark = pytest.mark.skipif(shutil.which("g++") is None, reason="needs a C++ compiler")
+from helpers import EXAMPLE
 
 
 def device(cli, data: bytes, tmp_path) -> dict:
@@ -115,7 +111,7 @@ def random_file(seed: int) -> bytes:
     return midi(*tracks, ticks_per_beat=rng.choice([1, 7, 96, 100, 192, 384, 480, 960, 1000]))
 
 
-EXAMPLE = song_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
+EXAMPLE = song_to_midi_bytes(load_song(EXAMPLE))
 
 CASES = {
     "example": EXAMPLE,

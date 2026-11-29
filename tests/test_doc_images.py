@@ -1,12 +1,13 @@
 """The documentation's figures are what the drawing tools make of the current code."""
 
 import importlib.util
-from pathlib import Path
 
 import pytest
 
-TOOLS = Path(__file__).resolve().parents[1] / "tools"
-IMAGES = TOOLS.parent / "docs" / "images"
+from helpers import ROOT
+
+TOOLS = ROOT / "tools"
+IMAGES = ROOT / "docs" / "images"
 
 
 def tool(name: str):

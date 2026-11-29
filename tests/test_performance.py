@@ -8,11 +8,10 @@ from duet.orchestrator.plan import build_plan
 from duet.protocol import Home, MoveAt, StrikeAt, message_time_us
 from duet.rig_sim.rig import SimulatedRig
 from duet.studio.cli import main
-from helpers import ROOT, make_song
+from helpers import EXAMPLE, make_song
 
 BOTTLES = robot_profile()
 PIANO = keyboard_profile()
-EXAMPLE = ROOT / "examples" / "rain-on-the-bottles.json"
 
 
 def test_messages_are_sorted_numbered_and_serialisable():

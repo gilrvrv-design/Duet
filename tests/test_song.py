@@ -4,9 +4,9 @@ import pytest
 from pydantic import ValidationError
 
 from duet.music.song import LineUpError, Section, Song, load_song
-from helpers import ROOT, make_song
+from helpers import EXAMPLE, make_song
 
-EXAMPLE = {
+VERSION_1 = {
     "schema": "duetscore/1",
     "meta": {
         "title": "Rain on the Bottles",
@@ -35,7 +35,7 @@ EXAMPLE = {
 
 
 def test_example_loads_and_normalises_pitches():
-    score = load_song(EXAMPLE)
+    score = load_song(VERSION_1)
     assert score.meta.beats_per_bar == 3
     assert [e.pitch for e in score.events] == [76, 60, 79]
     assert score.parts["pianist"].range == (60, 72)
@@ -43,7 +43,7 @@ def test_example_loads_and_normalises_pitches():
 
 
 def test_json_round_trip_writes_pitch_names():
-    score = load_song(EXAMPLE)
+    score = load_song(VERSION_1)
     text = score.to_json()
     assert '"E5"' in text and '"G5"' in text
     assert load_song(text) == score
@@ -51,7 +51,7 @@ def test_json_round_trip_writes_pitch_names():
 
 def test_load_from_file(tmp_path):
     path = tmp_path / "s.json"
-    path.write_text(load_song(EXAMPLE).to_json())
+    path.write_text(load_song(VERSION_1).to_json())
     assert load_song(path).meta.title == "Rain on the Bottles"
     assert load_song(str(path)).meta.title == "Rain on the Bottles"
 
@@ -80,7 +80,7 @@ def test_defaults_fill_parts():
 )
 def test_invalid_songs_rejected(change, message):
     with pytest.raises(ValidationError, match=message):
-        load_song({**EXAMPLE, **change})
+        load_song({**VERSION_1, **change})
 
 
 def test_part_events_sorted_and_helpers():
@@ -120,7 +120,7 @@ def test_one_part_alone():
 
 
 def test_older_songs_are_read_as_the_current_version():
-    score = load_song(EXAMPLE)  # a version-1 score: robot and pianist, instrument_profile
+    score = load_song(VERSION_1)  # a version-1 score: robot and pianist, instrument_profile
     assert score.schema_id == "duet-song/3"
     assert score.parts["robot"].instrument == "bottles-v1"
     assert score.parts["robot"].performer == "bot"
@@ -177,7 +177,7 @@ def test_a_repeat_is_refused_not_ignored():
 
 
 def test_version_2_files_load_under_the_new_name():
-    data = json.loads((ROOT / "examples" / "rain-on-the-bottles.json").read_text())
+    data = json.loads(EXAMPLE.read_text())
     data["schema"] = "duetscore/2"
     song = load_song(data)
     assert song.schema_id == "duet-song/3"

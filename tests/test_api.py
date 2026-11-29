@@ -9,9 +9,9 @@ from duet.songwriter.audio.fullmix import full_mix_available
 from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 from duet.studio.api import create_app
 from duet.studio.api.codecs import new_store
-from helpers import GOOD, ROOT, ScriptedComposer, eventually, make_song, synth
+from helpers import EXAMPLE, GOOD, ROOT, ScriptedComposer, eventually, make_song, synth
 
-EXAMPLE = (ROOT / "examples" / "rain-on-the-bottles.json").read_text()
+EXAMPLE = (EXAMPLE).read_text()
 
 
 @pytest.fixture

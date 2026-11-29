@@ -12,7 +12,7 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.planfile import PlanFile, plan_file
 from duet.protocol import RIG_CHANNELS
-from helpers import ROOT
+from helpers import EXAMPLE, ROOT
 
 FIRMWARE = ROOT / "firmware"
 BINARY = FIRMWARE / "build" / "duet_device"  # built with the optional Orchestrator Lite
@@ -45,17 +45,22 @@ class NativeDevice:
 
     def store_example(self, slot: int) -> PlanFile:
         """Store examples/rain-on-the-bottles.json, compiled for the rig."""
-        score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
+        score = load_song(EXAMPLE)
         song = plan_file(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
         self.store(slot, song)
         return song
 
     def stop(self) -> None:
-        self.process.terminate()
-        try:
-            self.process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
+        stop_process(self.process)
+
+
+def stop_process(process: subprocess.Popen) -> None:
+    """Ask a device process to end; kill it if it does not."""
+    process.terminate()
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        process.kill()
 
 
 @functools.cache

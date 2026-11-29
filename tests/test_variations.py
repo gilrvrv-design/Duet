@@ -9,10 +9,10 @@ from duet.orchestrator.difficulty import pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.songwriter.compose.service import revise
 from duet.songwriter.variations import vary
-from helpers import ROOT, make_song
+from helpers import EXAMPLE, make_song
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
-EXAMPLE = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
+RAIN = load_song(EXAMPLE)
 HARD = make_song(
     robot=[(b, 1, 2, "E5") for b in range(1, 5)],
     pianist=[
@@ -25,9 +25,9 @@ HARD = make_song(
 
 
 def test_slower_and_faster():
-    slow, note = vary(EXAMPLE, "slower")
+    slow, note = vary(RAIN, "slower")
     assert slow.meta.tempo_bpm == pytest.approx(84 * 0.85, abs=0.1) and "84 ->" in note
-    fast, _ = vary(EXAMPLE, "Faster")
+    fast, _ = vary(RAIN, "Faster")
     assert fast.meta.tempo_bpm > 84 and check_robot(fast, ROBOT, part="robot").ok
 
 
@@ -51,12 +51,12 @@ def test_easier_steps_down_until_it_fits():
 
 
 def test_swap_puts_each_part_on_its_instrument():
-    swapped, _ = vary(EXAMPLE, "swap")
+    swapped, _ = vary(RAIN, "swap")
     assert check_robot(swapped, ROBOT, part="robot").ok
     robot_pitches = [e.pitch for e in swapped.part_events("robot")]
     assert all(p in ROBOT.pitches for p in robot_pitches)
-    assert len(swapped.part_events("pianist")) == len(EXAMPLE.part_events("robot"))
-    low, high = EXAMPLE.parts["pianist"].range
+    assert len(swapped.part_events("pianist")) == len(RAIN.part_events("robot"))
+    low, high = RAIN.parts["pianist"].range
     assert all(low - 12 <= e.pitch <= high + 12 for e in swapped.part_events("pianist"))
 
 
@@ -76,7 +76,7 @@ class EditComposer:
 
 
 def test_other_instructions_go_to_the_composer_as_an_edit():
-    data = EXAMPLE.to_dict()
+    data = RAIN.to_dict()
     data["parts"]["pianist"]["range"] = ["A3", "C5"]
     score = load_song(data)
     new, note = vary(score, "in a minor key", edit=partial(revise, composer=EditComposer()))
@@ -111,7 +111,7 @@ def test_cli_vary(tmp_path, capsys):
     from duet.studio.cli import main
 
     out = tmp_path / "slow.json"
-    example = str(ROOT / "examples" / "rain-on-the-bottles.json")
+    example = str(EXAMPLE)
     assert main(["vary", example, "slower", str(out)]) == 0
     assert "tempo 84 -> 71.4 bpm" in capsys.readouterr().out
     assert load_song(out).meta.tempo_bpm == 71.4

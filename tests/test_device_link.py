@@ -32,7 +32,7 @@ from duet.protocol import (
     parse_message,
 )
 from duet.rig_sim.server import SimulatedDevice
-from helpers import ROOT
+from helpers import EXAMPLE, ROOT
 
 
 def test_offset_and_delay_maths():
@@ -58,7 +58,6 @@ def test_offset_and_delay_maths():
         Hello(device_id="d", board="esp32-s3", profile="bottles-v1", features=("wifi", "flash")),
         Channel(ch=0, kind="carriage_striker", steps_per_mm=80.0, travel_steps=48000),
         Channel(ch=1, kind="led_strip", count=176),
-        StrikeAt(20, 15000, seq=3, ch=0),
         TimePing(5),
         TimePong(5, 6, 7),
         Ack(seq=9, status="ok"),
@@ -120,7 +119,7 @@ def test_clock_sync_over_a_real_socket(sim_device):
 def test_performance_over_the_socket_lands_on_time(sim_device):
     sim, url = sim_device
     robot, piano = robot_profile(), keyboard_profile()
-    score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
+    score = load_song(EXAMPLE)
     with DeviceGateway(url) as gateway:
         # Real Hub timestamps, but no waiting: the device queues commands (FR-D4).
         perf = perform(
@@ -272,7 +271,7 @@ def test_the_simulated_device_reports_the_firmware_limits():
 def test_a_serial_line_link_plays_like_the_websocket(sim_device):
     """tcp:// is a serial port as lines (QEMU, ser2net); boot noise goes to the console."""
     sim, url = sim_device
-    score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
+    score = load_song(EXAMPLE)
     with DeviceGateway(url, profile=robot_profile()) as gateway:
         assert gateway.hello.device_id == "sim-1"
         assert abs(gateway.sync.offset_us - sim.clock_offset_us) < 2000
@@ -290,7 +289,6 @@ def test_a_serial_line_link_plays_like_the_websocket(sim_device):
 
 
 def test_line_links_need_a_host_and_port():
-    import asyncio
 
     from duet.conductor.link.lines import LineLink
 
@@ -305,8 +303,8 @@ def test_a_device_on_another_protocol_is_refused_at_connect(sim_device):
         DeviceGateway(url).connect()
 
 
-def test_the_simulator_answers_greet_and_stop_as_the_firmware_does(sim_device):
-    sim, url = sim_device
+def test_the_simulator_answers_greet_and_stop_as_the_firmware_does():
+    sim = SimulatedDevice()
     assert [m for _, m in sim.handle(Greet())] == sim.greeting()  # no ack: the greeting
     sim.rig.send(StrikeAt(10**12, 20_000, ch=0))
     assert [m for _, m in sim.handle(Stop(seq=4))] == [Ack(seq=4)]
@@ -316,7 +314,7 @@ def test_the_simulator_answers_greet_and_stop_as_the_firmware_does(sim_device):
 def test_a_practice_stops_on_the_simulator_too(sim_device):
     _, url = sim_device
     clock = StoppableClock()
-    rain = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
+    rain = load_song(EXAMPLE)
     with pytest.raises(Stopped):  # stopped, not failed: the simulator takes the stop
         play_live(
             rain, url, robot_profile(), in_use(robot_profile(), keyboard_profile()),

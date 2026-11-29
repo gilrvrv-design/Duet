@@ -12,11 +12,11 @@ from duet.orchestrator.performers import in_use
 from duet.protocol import Estop, Home, MoveAt, StrikeAt
 from duet.rig_sim.audio import MICROSTEPS, RATE, homing_hum
 from duet.rig_sim.rig import SimulatedRig, homing_travel_us
-from helpers import ROOT
+from helpers import EXAMPLE
 
 BOTTLES = robot_profile()
 INSTRUMENTS = in_use(BOTTLES, keyboard_profile())
-EXAMPLE = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
+EXAMPLE = load_song(EXAMPLE)
 MIDDLE = BOTTLES.kinematics.travel_steps // 2
 
 

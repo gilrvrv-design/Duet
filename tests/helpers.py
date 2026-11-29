@@ -7,6 +7,7 @@ from duet.music.song import Song
 from duet.songwriter.compose import CompositionRequest
 
 ROOT = Path(__file__).resolve().parents[1]
+EXAMPLE = ROOT / "examples" / "rain-on-the-bottles.json"  # the example duet, 9 bottle notes
 
 
 def make_song(robot=(), pianist=(), tempo=120.0, time_signature=(4, 4), **meta) -> Song:

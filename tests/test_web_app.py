@@ -6,9 +6,7 @@ from playwright.sync_api import Page, expect
 from duet.music.song import load_song
 from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.studio.cli import main
-from helpers import ROOT
-
-EXAMPLE = ROOT / "examples" / "rain-on-the-bottles.json"
+from helpers import EXAMPLE
 
 
 def poll(page: Page) -> None:
@@ -114,7 +112,7 @@ def test_a_refused_setting_says_why(page, device):
 def test_a_plan_file_from_the_hub_goes_onto_the_rig(page, device, tmp_path):
     """No server and no Orchestrator Lite needed: the Hub made the file (duet plan)."""
     song = tmp_path / "rain.plan"
-    assert main(["plan", str(ROOT / "examples" / "rain-on-the-bottles.json"), "-o", str(song)]) == 0
+    assert main(["plan", str(EXAMPLE), "-o", str(song)]) == 0
     page.goto(device.http_url)
     expect(page.locator("#slot")).to_have_value("0")
     page.locator("#song-file").set_input_files(song)
@@ -146,7 +144,7 @@ def test_without_orchestrator_lite_the_page_takes_plan_files_only(page, basic_de
 def test_a_midi_file_is_planned_on_the_rig(page, device, tmp_path):
     """No server: the rig's Orchestrator Lite plans it (firmware/lib/duet_core/src)."""
     rain = tmp_path / "Rain.mid"
-    rain.write_bytes(song_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json")))
+    rain.write_bytes(song_to_midi_bytes(load_song(EXAMPLE)))
     page.goto(device.http_url)
     page.get_by_label("Load a plan or MIDI file").set_input_files(rain)
     expect(page.locator("#message")).to_have_text("“Rain” is on the rig, in slot 0.")

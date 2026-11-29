@@ -4,7 +4,6 @@ share. Builds the native firmware CLI, feeds it the Hub's real command stream, a
 compares its strikes with the simulator's."""
 
 import json
-import shutil
 import subprocess
 
 import pytest
@@ -17,10 +16,7 @@ from duet.orchestrator.repair import repair_robot
 from duet.protocol import RIG_CHANNELS, Home, MoveAt, StrikeAt
 from duet.rig_sim.rig import SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
-from helpers import ROOT, make_song
-
-FIRMWARE = ROOT / "firmware"
-pytestmark = pytest.mark.skipif(shutil.which("g++") is None, reason="needs a C++ compiler")
+from helpers import EXAMPLE, make_song
 
 
 class Recorder:
@@ -61,7 +57,7 @@ def playable(robot=(), pianist=(), tempo=100):
 @pytest.mark.parametrize(
     "score",
     [
-        load_song(ROOT / "examples" / "rain-on-the-bottles.json"),
+        load_song(EXAMPLE),
         # Big jumps, made playable by repair (it slows the tempo).
         playable(
             robot=[(1, 1, 0.5, "C5"), (1, 2, 0.5, "D5"), (1, 3, 0.5, "C6"), (2, 1, 0.5, "C5")],

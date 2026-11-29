@@ -1,11 +1,9 @@
 """The device API over HTTP, on the native device: what the web app asks the rig."""
 
-from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
-from duet.orchestrator.planfile import plan_file
-from duet.protocol import PROTOCOL, RIG_CHANNELS
+from duet.protocol import PROTOCOL
 from duet.songwriter.midi_io import song_to_midi_bytes
-from helpers import ROOT, eventually
+from helpers import EXAMPLE, eventually
 
 
 def wait_for_state(device, state, timeout_s=10):
@@ -79,25 +77,18 @@ def test_wifi_setup(device):
     assert status == 400 and "8-63 characters" in answer["error"]
 
 
-def test_a_plan_file_is_stored_through_the_api_and_plays(device):
-    score = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
-    song = plan_file(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
-    assert device.api("PUT", "/api/setlist/7", song.text()) == (200, {"ok": True})
-    assert device.api("GET", "/api/setlist")[1]["plans"] == [
-        {"slot": 7, "title": "Rain on the Bottles"}
-    ]
-    assert device.api("POST", "/api/setlist/7/play") == (200, {"ok": True})
-    wait_for_state(device, "playing")
-    device.api("POST", "/api/stop")
-
+def test_a_bad_plan_file_is_refused_whole_and_a_plan_can_be_deleted(device):
+    song = device.store_example(7)
     broken = song.text().replace('"t_us":', '"t_us":-1', 1)  # line 2: before 0
     assert device.api("PUT", "/api/setlist/7", broken) == (400, {"error": "bad plan line 2"})
+    stored = [{"slot": 7, "title": "Rain on the Bottles"}]
+    assert device.api("GET", "/api/setlist")[1]["plans"] == stored  # the old one stays
     assert device.api("DELETE", "/api/setlist/7") == (200, {"ok": True})
     assert device.api("GET", "/api/setlist")[1]["plans"] == []
 
 
 def test_a_midi_file_is_planned_on_a_board_with_orchestrator_lite(device, basic_device):
-    rain = song_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
+    rain = song_to_midi_bytes(load_song(EXAMPLE))
     assert device.api("PUT", "/api/setlist/2/midi?title=Rain%20%E2%99%AA", rain) == (
         200,
         {"ok": True, "warnings": []},

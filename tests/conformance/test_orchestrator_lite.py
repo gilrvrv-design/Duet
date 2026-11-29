@@ -9,7 +9,6 @@ refuses."""
 
 import json
 import random
-import shutil
 import subprocess
 import sys
 
@@ -25,7 +24,6 @@ from duet.songwriter.midi_io import read_midi
 from helpers import ROOT
 
 FIRMWARE = ROOT / "firmware"
-pytestmark = pytest.mark.skipif(shutil.which("g++") is None, reason="needs a C++ compiler")
 REPAIR_FAILED = "repair left violations"  # the Hub's AssertionError: a bug either side
 
 
