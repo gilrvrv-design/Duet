@@ -89,6 +89,15 @@ def test_the_page_animates_the_rig_and_the_strip(view):
         lit = page.evaluate("(t) => duetView.seek(t)", count_in["t"])["lit"]
         assert len(lit) == count_in["count"]  # the whole strip flashes the count-in
         assert page.locator("#phase").inner_text() == "Counting in"
+        page.evaluate("() => duetView.seek(0)")
+        page.click("#play")  # a tap: the sound starts from the page's own data
+        page.wait_for_function("() => duetView.sounding()", timeout=10_000)
+        page.wait_for_timeout(600)
+        assert page.evaluate("() => duetView.state().t") > 300_000  # the sound's clock leads
+        page.click("#sound")
+        assert not page.evaluate("() => duetView.sounding()")
+        page.click("#play")  # pause
+        page.evaluate("(t) => duetView.seek(t)", count_in["t"])
         sparse = page.evaluate("() => duetView.show(1)")
         assert sparse["t"] == count_in["t"] and len(sparse["lit"]) == 37  # the same moment
         browser.close()

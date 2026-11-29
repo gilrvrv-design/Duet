@@ -176,11 +176,53 @@
   </div>
 </div>
 
-<audio id="audio" preload="auto"></audio>
 
 <script>
 const VIEWS = /*DUET_VIEW_DATA*/null;  // one performance per LED strip density
 let generation = 0;
+
+// The sound, through Web Audio: decoded from the page itself on the first press of Play
+// (a phone loads no media before a tap, and may refuse a data: URL as media), played
+// from any moment, at any speed. Its clock leads the animation while it sounds.
+const speaker = {
+  ctx: null, buffers: new Map(), source: null, at: null, rate: 1, token: 0,
+  unlock() {  // in the tap itself: a phone starts audio only from a user's gesture
+    if (!this.ctx) {
+      if (navigator.audioSession) navigator.audioSession.type = "playback";  // past iOS's mute switch
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (this.ctx.state !== "running") this.ctx.resume();
+  },
+  async buffer(src) {
+    if (!this.buffers.has(src)) {
+      const bytes = Uint8Array.from(atob(src.slice(src.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+      this.buffers.set(src, this.ctx.decodeAudioData(bytes.buffer));
+    }
+    return this.buffers.get(src);
+  },
+  async play(src, now, rate) {  // from the moment now() says, once decoded
+    const token = ++this.token;
+    this.unlock();
+    const buffer = await this.buffer(src);
+    if (token !== this.token) return;  // stopped, or played again, meanwhile
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    source.connect(this.ctx.destination);
+    const from = now();
+    source.start(0, Math.min(from / 1e6, buffer.duration));
+    this.source = source; this.rate = rate;
+    this.at = { ctx: this.ctx.currentTime, t: from };
+  },
+  stop() {
+    this.token++;
+    if (this.source) { this.source.stop(); this.source.disconnect(); }
+    this.source = null;
+  },
+  position() {  // where the sound is, in µs of the performance; null when silent
+    return this.source ? this.at.t + (this.ctx.currentTime - this.at.ctx) * this.rate * 1e6 : null;
+  },
+};
 function mount(D, keep = {}) {  // show one of them, carrying on from where `keep` was
   const gen = ++generation;
   const $ = (id) => document.getElementById(id);
@@ -242,29 +284,24 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   $("checks-sum").textContent = `${agree} of ${D.checks.length} agree`;
 
   // ---- time ----
-  const audio = $("audio");
   const src = D.audio ?? VIEWS[D.audio_of].audio;  // the same sound is kept once
-  if (audio.src !== src) audio.src = src;
   let t = keep.t ?? 0, playing = false, speed = keep.speed ?? 1, sound = keep.sound ?? true;
   let last = 0, dirty = true;
-  const useAudio = () => sound && audio.readyState >= 2 && !audio.error;
   function setPlaying(on) {
     playing = on && t < D.end_us;
     $("play").textContent = playing ? "Pause" : t >= D.end_us ? "Replay" : "Play";
-    if (playing && useAudio()) {
-      audio.currentTime = t / 1e6; audio.playbackRate = speed;
-      audio.play().catch(() => {});
-    } else audio.pause();
+    speaker.stop();
+    if (playing && sound) speaker.play(src, () => t, speed).catch(() => {});  // silent if it cannot
     last = performance.now();
   }
   function seek(us) {
     t = Math.max(0, Math.min(D.end_us, us));
-    if (useAudio()) audio.currentTime = t / 1e6;
     dirty = true;
-    if (!playing) $("play").textContent = t >= D.end_us ? "Replay" : "Play";
+    if (playing) setPlaying(true);  // the sound from the new moment
+    else $("play").textContent = t >= D.end_us ? "Replay" : "Play";
   }
   $("play").onclick = () => { if (!playing && t >= D.end_us) seek(0); setPlaying(!playing); };
-  $("speed").onchange = (e) => { speed = +e.target.value; audio.playbackRate = speed; setPlaying(playing); };
+  $("speed").onchange = (e) => { speed = +e.target.value; setPlaying(playing); };
   $("sound").onclick = (e) => {
     sound = !sound; e.target.setAttribute("aria-pressed", sound); e.target.textContent = sound ? "Sound on" : "Sound off";
     setPlaying(playing);
@@ -587,8 +624,8 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   function frame(now) {
     if (gen !== generation) return;  // another density is shown now
     if (playing) {
-      if (useAudio() && !audio.paused) t = audio.currentTime * 1e6;
-      else t += (now - last) * 1000 * speed;
+      const heard = speaker.position();
+      t = heard ?? t + (now - last) * 1000 * speed;
       if (t >= D.end_us) { t = D.end_us; setPlaying(false); }
       dirty = true;
     }
@@ -596,11 +633,11 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
     if (dirty) { draw(); dirty = false; }
     requestAnimationFrame(frame);
   }
-  audio.onended = () => { t = D.end_us; setPlaying(false); dirty = true; };
   window.duetView = {
     seek: (us) => { seek(us); draw(); return state; }, state: () => state, data: D, views: VIEWS,
     show: (i) => { $("strip").value = i; $("strip").onchange(); return window.duetView.state(); },
     kept: () => ({ t, playing, speed, sound }),
+    sounding: () => speaker.source !== null && speaker.ctx.state === "running",
   };
   draw();
   setPlaying(keep.playing ?? false);
