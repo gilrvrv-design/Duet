@@ -1048,7 +1048,7 @@ human (`human:`, how the notes are shown). `duet calibrate` writes a calibrated 
 ```yaml
 schema: duet-instrument/1
 id: bottles-v1
-name: Glass bottles
+name: Bottle xylophone
 notes:
   - { name: C5, hz: 523.25 }
   - { name: D5, hz: 587.33 }

@@ -1,9 +1,9 @@
-# Eight tuned glass bottles, one diatonic octave (spec A1), struck by a solenoid on a
-# belt-driven carriage. Pitches and positions are placeholders until the calibration
+# A bottle xylophone: eight tuned glass bottles, one diatonic octave (spec A1), struck
+# by a solenoid on a belt-driven carriage. Pitches and positions are placeholders until the calibration
 # wizard measures the real rig.
 schema: duet-instrument/1
 id: bottles-v1
-name: Glass bottles
+name: Bottle xylophone
 notes:
   - { name: C5, hz: 523.25 }
   - { name: D5, hz: 587.33 }

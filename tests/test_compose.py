@@ -114,6 +114,6 @@ def test_prompts_mention_rules():
 
 
 def test_the_prompt_names_the_robots_instrument():
-    assert "glass bottles, 8 notes: C5" in system_prompt(robot_profile())
+    assert "bottle xylophone, 8 notes: C5" in system_prompt(robot_profile())
     glock = system_prompt(robot_profile("glock-v1"))
     assert "glockenspiel" in glock and "bottle" not in glock

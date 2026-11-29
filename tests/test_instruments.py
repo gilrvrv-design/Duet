@@ -17,7 +17,16 @@ def data(**changes) -> dict:
 
 
 def test_built_in_instruments_and_who_can_play_them():
-    assert BOTTLES.name == "Glass bottles" and BOTTLES.pitches == [72, 74, 76, 77, 79, 81, 83, 84]
+    assert BOTTLES.name == "Bottle xylophone" and BOTTLES.pitches == [
+        72,
+        74,
+        76,
+        77,
+        79,
+        81,
+        83,
+        84,
+    ]
     assert BOTTLES.performers == ("bot",)
     piano = instrument("piano-88")
     assert piano.performers == ("bot", "human")  # a person, or a bot over MIDI

@@ -13,9 +13,11 @@ them. For the wire format between the Hub and the rig, see the
 The **Hub** (a laptop or a Raspberry Pi) writes, keeps, plans and conducts songs and
 teaches the pianist. The songwriter takes a song from three sources: it composes one from
 a request (with Claude), transcribes a recording, or imports a MIDI file or song JSON. The
-**rig** (an ESP32) plays two instruments. The bot plays the **bottles** (`bottles-v1`):
-a stepper and belt move the carriage, a solenoid strikes, a home sensor finds position 0.
-The pianist plays the **piano** (`piano-88`), guided by the LED strip over its keys. They talk [protocol 6](device-protocol.md) on the local network or over USB. The
+**rig** (an ESP32) plays two instruments. The bot plays the **bottle xylophone**
+(`bottles-v1`): a stepper and belt move the carriage, a solenoid strikes the tuned glass
+bottles, a home sensor finds position 0. The pianist plays the **piano** (`piano-88`),
+guided by the LED strip over its keys. The Hub and the rig talk
+[protocol 6](device-protocol.md) on the local network or over USB. The
 rig also works alone: its own page, served to any browser on the network, plays the plans
 in its setlist, and on the lite builds plans a MIDI file itself. The diagram is drawn by
 `tools/make_architecture_diagram.py`; a test fails if it is out of date.

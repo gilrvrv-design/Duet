@@ -370,7 +370,7 @@ def test_a_line_up_nobody_can_play_is_refused_before_it_is_stored(client):
     score["parts"]["pianist"] = {"instrument": "bottles-v1", "performer": "human"}
     refused = client.post("/v1/songs", json=score)
     assert refused.status_code == 422 and refused.json()["code"] == "LINE_UP_INVALID"
-    assert "Glass bottles cannot be played by a human" in refused.json()["detail"]
+    assert "Bottle xylophone cannot be played by a human" in refused.json()["detail"]
     before = len(client.get("/v1/songs").json())
     score["parts"]["pianist"] = {"instrument": "kazoo", "performer": "human"}
     assert client.post("/v1/songs", json=score).json()["code"] == "LINE_UP_INVALID"

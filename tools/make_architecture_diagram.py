@@ -201,7 +201,7 @@ def diagram() -> str:
     arrow([(405, 834), (757, 834), (757, 852)])
     group(310, 854, 190, 110, "Piano", "instrument piano-88", RIG, "played by the pianist")
     box(322, 900, 166, 52, "LED strip", "lights the next keys", HW)
-    group(545, 854, 425, 110, "Bottles", "instrument bottles-v1", RIG, "played by the bot")
+    group(545, 854, 425, 110, "Xylophone", "instrument bottles-v1", RIG, "played by the bot")
     for x, (t, s) in zip(
         (557, 694, 831),
         (
