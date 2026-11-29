@@ -137,8 +137,8 @@ lists what it has (`GET /v1/live/inputs`); a server with neither can only play t
 
 On "Practise" the page asks the server to start (`POST /v1/live`). It sends the song
 (`song_id`), the rig's carriage instrument (`profile`), the `mode`, the `input`, and how
-to reach this rig in the `rig` field: `link` from `/api/info` (`ws://…` or `tcp://…`). The server connects
-to the rig over that link and plays (`duet.conductor.live`). The page follows it
+to reach this rig in the `link` field: the `link` from `/api/info` (`ws://…` or
+`tcp://…`). The server connects to the rig over that link and plays (`duet.conductor.live`). The page follows it
 (`GET /v1/live/{practice_id}`), and at the end shows how long the bot waited, or how it
 followed, and the grade of what was heard. Stop (`POST /v1/live/{practice_id}/stop`) ends it and the rig
 goes quiet: the protocol's `stop` clears what the Hub has queued. A server runs one

@@ -125,7 +125,8 @@ names changed outright: no aliases or shims for the old ones.
 2. `repertoire/`: `storage` and `library`.
 3. `listener/` and `teacher/`: split grading out of `listening` into `teacher/grading`.
 4. `orchestrator/`: casting, checks, repair, timelines; `build_messages` and `Program`
-   move out of `conductor`; `songs` becomes `planfile`.
+   (since renamed `build_plan` and `Plan`) move out of `conductor`; `songs` becomes
+   `planfile`.
 5. `conductor/`: perform, follow, session, live, and the link to the players.
 6. `songwriter/`: compose, audio, MIDI, variations, the copyright guard, evaluation,
    respond.
