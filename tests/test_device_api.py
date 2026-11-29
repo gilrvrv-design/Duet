@@ -5,7 +5,7 @@ from duet.music.song import load_song
 from duet.orchestrator.planfile import plan_file
 from duet.protocol import PROTOCOL
 from duet.rig_sim.rig import RIG_CHANNELS
-from duet.songwriter.midi_io import score_to_midi_bytes
+from duet.songwriter.midi_io import song_to_midi_bytes
 from helpers import ROOT, eventually
 
 
@@ -98,7 +98,7 @@ def test_a_song_file_is_stored_through_the_api_and_plays(device):
 
 
 def test_a_midi_file_is_planned_on_a_board_with_orchestrator_lite(device, basic_device):
-    rain = score_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
+    rain = song_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
     assert device.api("PUT", "/api/setlist/2/midi?title=Rain%20%E2%99%AA", rain) == (
         200,
         {"ok": True, "warnings": []},

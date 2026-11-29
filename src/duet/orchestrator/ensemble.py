@@ -2,7 +2,7 @@
 
 ``assign`` decides which line each member plays. The whole piece shares one
 transposition so it stays in key; each part may also move by octaves. Robots play one
-note at a time, so they get the top line of a track (its "skyline"). ``build_score``
+note at a time, so they get the top line of a track (its "skyline"). ``build_song``
 makes one score with a part per member; the conductor plays it, each part on its own
 rig (``duet.conductor.perform.perform`` with routes).
 """
@@ -96,7 +96,7 @@ def assign(tracks: dict[str, list[TrackNote]], instruments: list[Member]) -> Ass
     )
 
 
-def build_score(
+def build_song(
     tracks: dict[str, list[TrackNote]],
     members: list[Member],
     assignment: Assignment,
@@ -133,7 +133,7 @@ def build_score(
     )
     for member in members:
         if member.is_robot and member.name in parts:
-            score = repair_robot(score, member.robot, part=member.name, keep_tempo=True).score
+            score = repair_robot(score, member.robot, part=member.name, keep_tempo=True).song
     return score, playing
 
 

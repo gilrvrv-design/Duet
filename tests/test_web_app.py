@@ -4,7 +4,7 @@ device. Set DUET_CHROMIUM to a Chromium binary to use it instead of Playwright's
 from playwright.sync_api import Page, expect
 
 from duet.music.song import load_song
-from duet.songwriter.midi_io import score_to_midi_bytes
+from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.studio.cli import main
 from helpers import ROOT
 
@@ -146,7 +146,7 @@ def test_without_orchestrator_lite_the_page_takes_plan_files_only(page, basic_de
 def test_a_midi_file_is_planned_on_the_rig(page, device, tmp_path):
     """No server: the rig's Orchestrator Lite plans it (firmware/lib/duet_core/src)."""
     rain = tmp_path / "Rain.mid"
-    rain.write_bytes(score_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json")))
+    rain.write_bytes(song_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json")))
     page.goto(device.http_url)
     page.get_by_label("Load a plan or MIDI file").set_input_files(rain)
     expect(page.locator("#message")).to_have_text("“Rain” is on the rig, in slot 0.")

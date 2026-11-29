@@ -150,7 +150,7 @@ def swap_parts(score: Song, bot: Bot, keyboard: KeyboardProfile) -> Song:
     shift_human = 12 * round((middle - sum(melody) / len(melody)) / 12)
     events = [e.revised({"part": bot.part, "pitch": e.pitch + shift_bot}) for e in old_human]
     events += [e.revised({"part": human, "pitch": e.pitch + shift_human}) for e in old_bot]
-    return bot.repair(score.with_events(events)).score
+    return bot.repair(score.with_events(events)).song
 
 
 def vary(
@@ -197,7 +197,7 @@ def vary(
         target = clamp_level(human_difficulty(score) + 1)
         instruction = f"make the human part a little harder (level {target})"
     result = edit(score, instruction, robot=robot, keyboard=keyboard, difficulty=target)
-    unplayable = [b.part for b in bots if b.problems(result.score)]
+    unplayable = [b.part for b in bots if b.problems(result.song)]
     if unplayable:
         raise VariationError(f"the edited duet is not playable by the bot: {unplayable}")
-    return result.score, result.explanation or instruction
+    return result.song, result.explanation or instruction

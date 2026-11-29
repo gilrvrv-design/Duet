@@ -2,8 +2,8 @@ import mido
 import pytest
 
 from duet.music.song import load_song
-from duet.songwriter.midi_io import midi_to_score, save_midi, score_to_midi, score_to_midi_bytes
-from helpers import make_score
+from duet.songwriter.midi_io import read_midi, save_midi, song_to_midi, song_to_midi_bytes
+from helpers import make_song
 
 
 def notes(score):
@@ -12,7 +12,7 @@ def notes(score):
 
 @pytest.mark.parametrize("signature", [(4, 4), (3, 4), (6, 8)])
 def test_round_trip(signature, tmp_path):
-    score = make_score(
+    score = make_song(
         robot=[(1, 1, 1, "E5"), (1, 2.5, 0.5, "G5"), (2, 1, 2, "C6")],
         pianist=[(1, 1, 2, "C4"), (1, 1, 2, "G4"), (2, 2, 1, "F4")],
         tempo=96,
@@ -21,18 +21,18 @@ def test_round_trip(signature, tmp_path):
     )
     path = tmp_path / "duet.mid"
     save_midi(score, path)
-    back = midi_to_score(path)
+    back = read_midi(path)[0]
     assert notes(back) == notes(score)
     assert back.meta.tempo_bpm == pytest.approx(96)
     assert back.meta.time_signature == signature
-    assert midi_to_score(score_to_midi_bytes(score), title="X").meta.title == "X"
+    assert read_midi(song_to_midi_bytes(score), title="X")[0].meta.title == "X"
 
 
 def test_export_layout():
-    data = make_score(robot=[(1, 1, 1, "C5")], pianist=[(2, 1, 1, "C4")]).to_dict()
+    data = make_song(robot=[(1, 1, 1, "C5")], pianist=[(2, 1, 1, "C4")]).to_dict()
     data["sections"] = [{"name": "A", "bars": [1, 2]}]
     data["turns"] = [{"bars": [2, 2], "lead": "pianist"}]
-    midi = score_to_midi(load_song(data))
+    midi = song_to_midi(load_song(data))
     assert midi.type == 1 and len(midi.tracks) == 3
     markers = [m.text for m in midi.tracks[0] if m.type == "marker"]
     assert markers == ["section:A", "lead:pianist"]
@@ -60,18 +60,18 @@ def _file(*tracks, ticks=480):
 
 
 def test_unnamed_tracks_highest_goes_to_robot():
-    score = midi_to_score(_file((None, [[48], [50]]), (None, [[76], [79]])))
+    score = read_midi(_file((None, [[48], [50]]), (None, [[76], [79]])))[0]
     assert [e.pitch for e in score.part_events("robot")] == [76, 79]
     assert [e.pitch for e in score.part_events("pianist")] == [48, 50]
 
 
 def test_named_tracks_win():
-    score = midi_to_score(_file(("Robot", [[48]]), ("Pianist", [[76]])))
+    score = read_midi(_file(("Robot", [[48]]), ("Pianist", [[76]])))[0]
     assert [e.pitch for e in score.part_events("robot")] == [48]
 
 
 def test_single_track_skyline_split():
-    score = midi_to_score(_file((None, [[60, 64, 72], [62, 74]])))
+    score = read_midi(_file((None, [[60, 64, 72], [62, 74]])))[0]
     assert [e.pitch for e in score.part_events("robot")] == [72, 74]
     assert sorted(e.pitch for e in score.part_events("pianist")) == [60, 62, 64]
 
@@ -85,7 +85,7 @@ def test_quantize_and_running_status_note_on_zero():
         ]
     )
     midi.tracks.append(track)
-    score = midi_to_score(midi, quantize_beats=0.25)
+    score = read_midi(midi, quantize_beats=0.25)[0]
     (event,) = score.events
     assert (event.beat, event.dur, event.vel) == (1.0, 1.0, 90)
 

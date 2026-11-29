@@ -45,7 +45,7 @@ class Change:
 
 @dataclass
 class RepairResult:
-    score: Song
+    song: Song
     changes: list[Change] = field(default_factory=list)
 
     def count(self, kind: str) -> int:
@@ -82,7 +82,7 @@ def repair_robot(
                     ),
                 )
                 result = retry
-    final = check_robot(result.score, profile, part=part)
+    final = check_robot(result.song, profile, part=part)
     if not final.ok:  # a bug, not a user error: repair must always succeed
         raise AssertionError(f"repair left violations:\n{final.feedback()}")
     return result

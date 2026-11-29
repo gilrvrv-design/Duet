@@ -9,11 +9,11 @@ from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import in_use
 from duet.record import Expected, PlayedNote
 from duet.rig_sim.rig import SimulatedRig
-from helpers import make_score
+from helpers import make_song
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
 # Robot and pianist play together on every beat for 8 bars.
-SCORE = make_score(
+SCORE = make_song(
     robot=[(b, beat, 1, "E5" if beat % 2 else "G5") for b in range(1, 9) for beat in (1, 2, 3, 4)],
     pianist=[(b, beat, 1, "C4") for b in range(1, 9) for beat in (1, 2, 3, 4)],
     tempo=90,
@@ -43,7 +43,7 @@ def test_follower_limits_and_wrong_notes():
 
 def test_max_speed_up_comes_from_robot_slack():
     # C5 -> C6 needs 1.275 s with margin; at 47 bpm a beat is 1.277 s: almost no slack.
-    tight = make_score(robot=[(1, 1, 1, "C5"), (1, 2, 1, "C6")], tempo=47)
+    tight = make_song(robot=[(1, 1, 1, "C5"), (1, 2, 1, "C6")], tempo=47)
     assert max_speed_up(tight, ROBOT, part="robot") == pytest.approx(1.0, abs=0.01)
     # E5 -> G5 needs 0.475 s; a beat at 90 bpm is 0.667 s, so the robot can go 1.40x faster.
     assert max_speed_up(SCORE, ROBOT, part="robot") == pytest.approx(1.40, abs=0.01)

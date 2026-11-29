@@ -9,11 +9,11 @@ from duet.orchestrator.difficulty import pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.songwriter.compose.service import revise
 from duet.songwriter.variations import vary
-from helpers import ROOT, make_score
+from helpers import ROOT, make_song
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
 EXAMPLE = load_song(ROOT / "examples" / "rain-on-the-bottles.json")
-HARD = make_score(
+HARD = make_song(
     robot=[(b, 1, 2, "E5") for b in range(1, 5)],
     pianist=[
         (b, beat, 0.5, p)
@@ -32,7 +32,7 @@ def test_slower_and_faster():
 
 
 def test_faster_never_breaks_the_robot():
-    tight = make_score(robot=[(1, 1, 1, "C5"), (1, 2, 1, "C6")], tempo=47)
+    tight = make_song(robot=[(1, 1, 1, "C5"), (1, 2, 1, "C6")], tempo=47)
     fast, _ = vary(tight, "faster")
     assert check_robot(fast, ROBOT, part="robot").ok and fast.meta.tempo_bpm == pytest.approx(
         47, abs=0.5
@@ -98,7 +98,7 @@ def test_easier_always_lowers_the_level_on_random_parts():
             (rng.randint(1, 4), rng.choice([1, 1.5, 2, 2.5, 3, 3.5, 4]), 0.5, rng.choice(names))
             for _ in range(rng.randint(4, 24))
         ]
-        score = make_score(robot=[(1, 1, 1, "C5")], pianist=notes, tempo=rng.choice([60, 100, 140]))
+        score = make_song(robot=[(1, 1, 1, "C5")], pianist=notes, tempo=rng.choice([60, 100, 140]))
         level = pianist_difficulty(score, part="pianist")
         while level > 1:
             score, note = vary(score, "easier")

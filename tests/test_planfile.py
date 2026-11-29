@@ -7,7 +7,7 @@ from duet.music.song import load_song
 from duet.orchestrator.planfile import PlanError, plan_file, plan_title
 from duet.protocol import TITLE_BYTES
 from duet.rig_sim.rig import RIG_CHANNELS
-from helpers import ROOT, make_score
+from helpers import ROOT, make_song
 
 RAIN = ROOT / "examples" / "rain-on-the-bottles.json"
 
@@ -36,6 +36,6 @@ def test_a_title_keeps_any_letter_but_no_control_character():
 
 
 def test_a_plan_over_an_hour_is_refused_before_it_reaches_the_rig():
-    song = make_score(robot=[(1, 1, 1, "C5"), (1801, 1, 1, "D5")], tempo=120.0)  # 7200 beats
+    song = make_song(robot=[(1, 1, 1, "C5"), (1801, 1, 1, "D5")], tempo=120.0)  # 7200 beats
     with pytest.raises(PlanError, match="over an hour"):
         plan_file(song, robot_profile(), keyboard_profile(), RIG_CHANNELS)

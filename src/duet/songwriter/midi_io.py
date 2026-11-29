@@ -55,7 +55,7 @@ def _track_from_abs(messages: list[tuple[int, int, mido.Message | mido.MetaMessa
     return track
 
 
-def score_to_midi(score: Song) -> mido.MidiFile:
+def song_to_midi(score: Song) -> mido.MidiFile:
     beats, unit = score.meta.time_signature
     tpb = _ticks_per_beat(unit)
     midi = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_QUARTER)
@@ -90,14 +90,14 @@ def score_to_midi(score: Song) -> mido.MidiFile:
     return midi
 
 
-def score_to_midi_bytes(score: Song) -> bytes:
+def song_to_midi_bytes(score: Song) -> bytes:
     buffer = io.BytesIO()
-    score_to_midi(score).save(file=buffer)
+    song_to_midi(score).save(file=buffer)
     return buffer.getvalue()
 
 
 def save_midi(score: Song, path: str | Path) -> None:
-    score_to_midi(score).save(str(path))
+    song_to_midi(score).save(str(path))
 
 
 @dataclass(frozen=True)
@@ -193,15 +193,6 @@ def _skyline(notes: list[_Note], duo: Duo) -> list[PartName]:
     for group in by_onset.values():
         parts[max(group, key=lambda i: notes[i].pitch)] = duo.bot
     return parts
-
-
-def midi_to_score(
-    source: Source,
-    title: str | None = None,
-    quantize_beats: float | None = None,
-    duo: Duo = DUO,
-) -> Song:
-    return read_midi(source, title, quantize_beats, duo)[0]
 
 
 def read_midi(

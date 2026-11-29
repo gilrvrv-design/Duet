@@ -123,7 +123,7 @@ def test_conductor_tells_the_microphone_about_every_strike():
     from duet.conductor.perform import VirtualClock, one_rig, perform
     from duet.instruments.profile import keyboard_profile
     from duet.rig_sim.rig import SimulatedRig
-    from helpers import make_score
+    from helpers import make_song
 
     class Silent:
         def read(self):
@@ -131,7 +131,7 @@ def test_conductor_tells_the_microphone_about_every_strike():
 
     keys = MicKeys(MicListener(SR, robot=GLASS), Silent())
     keys.begin = lambda expected: None
-    score = make_score(robot=[(1, 1, 1, "E5"), (1, 3, 1, "G5")], pianist=[(1, 1, 4, "C4")])
+    score = make_song(robot=[(1, 1, 1, "E5"), (1, 3, 1, "G5")], pianist=[(1, 1, 4, "C4")])
     rig = SimulatedRig(GLASS)
     # Follow mode with nobody playing: the robot just keeps going at the written tempo.
     perform(

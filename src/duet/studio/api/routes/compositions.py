@@ -19,7 +19,7 @@ def run_composition(ctx: AppContext, request: CompositionRequest, progress: Prog
         result = compose(request, ctx.composer_factory(), progress=progress, guard=ctx.guard)
     record = add_song(
         ctx.store,
-        result.score,
+        result.song,
         source="composition",
         explanation=result.explanation,
         rounds=result.rounds,

@@ -1,6 +1,7 @@
-"""The Song: the one score format every input becomes (spec §4.1).
+"""The Song: the one format every input becomes (spec §4.1): the parts, their notes
+in bars and beats, and the tempo.
 
-The score knows nothing about MIDI, LLMs or hardware. Pitches are stored as MIDI
+A song knows nothing about MIDI, LLMs or hardware. Pitches are stored as MIDI
 numbers and written out as names, so JSON stays readable.
 """
 
@@ -40,7 +41,7 @@ Tempo = Annotated[float, Field(gt=MIN_TEMPO_BPM, le=MAX_TEMPO_BPM)]
 
 
 def clamp_tempo(tempo_bpm: float) -> float:
-    """The nearest tempo a score allows (to a tenth of a bpm)."""
+    """The nearest tempo a song allows (to a tenth of a bpm)."""
     return min(MAX_TEMPO_BPM, max(MIN_TEMPO_BPM + 0.1, tempo_bpm))
 
 
@@ -60,7 +61,7 @@ Pitch = Annotated[
 
 class FrozenModel(BaseModel):
     """Immutable, strict model. Change one with ``revised``, never ``model_copy``:
-    ``model_copy`` skips validation, so it can build a score or profile that breaks a
+    ``model_copy`` skips validation, so it can build a song or profile that breaks a
     rule every other part of the system relies on."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -160,7 +161,7 @@ class Event(_Model):
 class Section(_Model):
     name: str
     bars: tuple[int, int]
-    # Repeats are not played: a score writes its bars out. Refused rather than ignored.
+    # Repeats are not played: a song writes its bars out. Refused rather than ignored.
     repeat: int = Field(1, ge=1, le=1)
 
 
@@ -175,7 +176,7 @@ class Annotation(_Model):
 
 
 class LineUpError(ValueError):
-    """The score's parts do not fit what was asked of it."""
+    """The song's parts do not fit what was asked of it."""
 
 
 def _migrate(data: object) -> object:

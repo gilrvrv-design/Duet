@@ -43,14 +43,14 @@ class RobotCommand:
 
 
 @dataclass(frozen=True)
-class RobotPlan:
+class CarriageTimeline:
     commands: tuple[RobotCommand, ...]
     preroll_s: float  # time needed before bar 1 to reach the first bottle from home
 
 
-def robot_plan(
+def carriage_timeline(
     score: Song, profile: RobotProfile, start_steps: int = HOME_STEPS, *, part: str
-) -> RobotPlan:
+) -> CarriageTimeline:
     """The carriage-striker's commands for a bot's ``part``. ``start_steps``: where the
     carriage is now (home, or where the last piece ended)."""
     report = check_robot(score, profile, part=part)
@@ -78,7 +78,7 @@ def robot_plan(
         )
         position = target
     preroll = max(0.0, -commands[0].move_start_s) if commands else 0.0
-    return RobotPlan(tuple(commands), preroll)
+    return CarriageTimeline(tuple(commands), preroll)
 
 
 def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int]:

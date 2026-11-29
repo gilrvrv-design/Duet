@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from duet.music.song import LineUpError, Section, Song, load_song
-from helpers import ROOT, make_score
+from helpers import ROOT, make_song
 
 EXAMPLE = {
     "schema": "duetscore/1",
@@ -84,19 +84,19 @@ def test_invalid_scores_rejected(change, message):
 
 
 def test_part_events_sorted_and_helpers():
-    score = make_score(robot=[(2, 1, 1, "C5"), (1, 3, 1, "D5")], pianist=[(1, 1, 4, "C4")])
+    score = make_song(robot=[(2, 1, 1, "C5"), (1, 3, 1, "D5")], pianist=[(1, 1, 4, "C4")])
     assert [e.bar for e in score.part_events("robot")] == [1, 2]
     assert score.with_tempo(90).meta.tempo_bpm == 90
     assert len(score.with_events(score.events[:1]).events) == 1
 
 
 def test_bar_count_counts_ringing_notes():
-    assert make_score(robot=[(1, 4, 1, "C5")]).bar_count == 1
-    assert make_score(robot=[(1, 4, 1.5, "C5")]).bar_count == 2
+    assert make_song(robot=[(1, 4, 1, "C5")]).bar_count == 1
+    assert make_song(robot=[(1, 4, 1.5, "C5")]).bar_count == 2
 
 
 def test_changed_copies_are_validated():
-    score = make_score(robot=[(1, 1, 1, "C5")])
+    score = make_song(robot=[(1, 1, 1, "C5")])
     bad = score.events[0].revised({"beat": 1.0}).model_copy(update={"beat": 9.0})
     with pytest.raises(ValidationError, match="outside a bar"):
         score.with_events([bad])
@@ -106,7 +106,7 @@ def test_changed_copies_are_validated():
 
 
 def test_one_part_alone():
-    score = make_score(
+    score = make_song(
         robot=[(1, 1, 1, "C5"), (3, 1, 1, "E5")],
         pianist=[(1, 1, 4, "C4")],
     )
@@ -132,7 +132,7 @@ def test_version_1_scores_are_read_as_version_2():
 
 
 def test_parts_by_performer():
-    score = make_score(robot=[(1, 1, 1, "C5")])
+    score = make_song(robot=[(1, 1, 1, "C5")])
     assert score.parts_played_by("bot") == ["robot"]
     assert score.parts_played_by("human") == ["pianist"]
 

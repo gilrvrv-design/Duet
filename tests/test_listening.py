@@ -9,7 +9,7 @@ from duet.orchestrator.performers import in_use
 from duet.record import Expected, PlayedNote
 from duet.rig_sim.rig import SimulatedRig
 from duet.teacher.grading import grade
-from helpers import make_score
+from helpers import make_song
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
 
@@ -45,7 +45,7 @@ def test_feedback_words():
     assert grade([], []).accuracy == 1.0
 
 
-SCORE = make_score(
+SCORE = make_song(
     robot=[(1, 1, 1, "E5"), (1, 3, 1, "G5"), (2, 1, 1, "E5")],
     pianist=[(1, 2, 1, "C4"), (2, 2, 1, "G4")],
     tempo=60,

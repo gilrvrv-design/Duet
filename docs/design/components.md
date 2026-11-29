@@ -74,7 +74,7 @@ song model, instruments) has its own packages, `music` and `instruments`.
 | `duet/instruments/` (shared descriptions; what the rig plays) | `instruments` → `instrument`, `profile`, `kinematics`, `calibration`, `profiles/` |
 | `duet/songwriter/` | `compose/`, `audio/`, `midi_io`, `variations`, `copyright`, `evaluation`, `respond` (the quick answer writer the conductor's call-and-response uses) |
 | `duet/repertoire/` | `storage` (`Record` → `Entry`), `library` → `songs` |
-| `duet/orchestrator/` | `performers` (each part's performer and its checks), `ensemble` (casting), `feasibility`, `difficulty`, `repair`, `plans` (timelines), `midi_bot`, `build_messages` and `Program` from `conductor` → `plan`, `songs` → `planfile` |
+| `duet/orchestrator/` | `performers` (each part's performer and its checks), `ensemble` (casting), `feasibility`, `difficulty`, `repair`, `plans` → `timelines`, `midi_bot`, `build_messages` and `Program` from `conductor` → `plan` (`build_plan`, `Plan`), `songs` → `planfile` |
 | `duet/conductor/` | `conductor` → `perform` (perform, wait gates, follow timing), `follow`, `session` (call and response), `live` (practices), `device/` → `conductor/link/` (gateway, lines, clock, limits, features) |
 | `duet/listener/` | `listening` (key input, MIDI keys, simulated pianists; the expected and played notes moved to the top-level `record`), `mic` |
 | `duet/teacher/` | grading from `listening` (Grade, Report, grade) → `grading`, `pedagogy`, `learning` |

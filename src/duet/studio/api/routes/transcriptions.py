@@ -99,7 +99,7 @@ def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = 
     arrangement = arrange(record.data, difficulty=options.difficulty, title=title)
     duet = add_song(
         ctx.store,
-        arrangement.score,
+        arrangement.song,
         source="transcription",
         transcription=tid,
         transpose=arrangement.transpose,

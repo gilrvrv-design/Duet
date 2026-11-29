@@ -224,7 +224,7 @@ may import `music`, and every component but `repertoire` may import `instruments
 | `duet.instruments` | `instrument`, `profile`, `kinematics`, `calibration`, `profiles/` | What each instrument is and can do: its YAML description, motion physics, calibration from a recording |
 | `duet.songwriter` | `compose/`, `audio/`, `midi_io`, `variations`, `copyright`, `evaluation`, `respond` | Every way of getting a song: Claude, a recording, MIDI, a variation, a quick answer for call and response; the melody guard; measuring the composer |
 | `duet.repertoire` | `storage`, `songs` | The store (entries by kind and id), and songs with versions, forks and search, as plain functions over it |
-| `duet.orchestrator` | `performers`, `ensemble`, `feasibility`, `difficulty`, `repair`, `plans`, `plan`, `planfile`, `midi_bot` | Cast the parts, check and repair them, write the timelines, build the protocol commands (`Plan`), save them as a plan file (`PlanFile`, `plan_file`) |
+| `duet.orchestrator` | `performers`, `ensemble`, `feasibility`, `difficulty`, `repair`, `timelines`, `plan`, `planfile`, `midi_bot` | Cast the parts, check and repair them, write the timelines, build the protocol commands (`Plan`), save them as a plan file (`PlanFile`, `plan_file`) |
 | `duet.conductor` | `perform`, `follow`, `session`, `live`, `link/` (`gateway`, `lines`, `clock`, `limits`, `features`) | Run a plan in real time (play, wait, follow), call and response, practices run from the server, the link to the rigs |
 | `duet.listener` | `listening`, `mic` | Key input: MIDI keys, a microphone, simulated pianists |
 | `duet.teacher` | `grading`, `pedagogy`, `learning` | Grade a record, the skill model, lessons |
@@ -310,7 +310,7 @@ flowchart LR
     fr -->|"DUTY_CYCLE"| drop
     drop --> many{"More than 20%<br/>dropped?"}
     many -->|"yes, and tempo may change"| slow["Slow the tempo<br/>and start again"]
-    fr -->|"ok"| plan["plans.robot_plan<br/>plans.led_plan"]
+    fr -->|"ok"| plan["plans.carriage_timeline<br/>plans.led_plan"]
 ```
 
 The robot rules come from the **reachability matrix**: the minimum time between strikes
@@ -345,7 +345,7 @@ on the beat.
 
 ## The conductor
 
-The conductor (`duet.conductor.perform`) takes the plan (`build_messages` in
+The conductor (`duet.conductor.perform`) takes the plan (`build_plan` in
 `duet.orchestrator.plan`) and streams its messages to the players ahead of time. Every
 part is played: each bot part's moves and strikes, each human part's light cues (the
 first human part's lights also count everyone in). `routes` say which devices play
@@ -459,7 +459,7 @@ flowchart LR
     hub -->|"+ offset + drift<br/>(gateway, per device)"| dev["Device clock<br/>esp_timer_get_time()"]
 ```
 
-- Timelines (`duet.orchestrator.plans`) are in seconds from bar 1. The conductor adds
+- Timelines (`duet.orchestrator.timelines`) are in seconds from bar 1. The conductor adds
   the start time; a plan file keeps times from the start, and the player adds its own.
 - The gateway converts Hub time to each device's own clock, so firmware never deals with
   offsets. See [device protocol: clock sync](device-protocol.md#clock-sync).

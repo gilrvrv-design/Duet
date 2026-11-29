@@ -157,7 +157,7 @@ class Step:
     title: str
     difficulty: int
     tempo_factor: float
-    score: Song
+    song: Song
 
 
 @dataclass
@@ -181,7 +181,7 @@ def teach_song(
     for level in range(1, target_level + 1):
         score = arrange(
             transcription, difficulty=level, robot=robot, keyboard=keyboard, title=title
-        ).score
+        ).song
         for factor in (0.7, 1.0):
             tempo = round(score.meta.tempo_bpm * factor, 1)
             label = "slowly" if factor < 1 else "at full speed"

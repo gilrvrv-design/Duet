@@ -119,7 +119,7 @@ class Responder:
         return min(homes, key=lambda i: abs(i - index))
 
 
-def reply_score(
+def reply_song(
     notes: list[PhraseNote],
     tempo_bpm: float,
     robot: RobotProfile,
@@ -151,4 +151,4 @@ def reply_score(
     )
     return repair_robot(
         score, robot, part=duo.bot, keep_tempo=True
-    ).score  # the session's beat holds
+    ).song  # the session's beat holds

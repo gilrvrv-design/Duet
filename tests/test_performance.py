@@ -4,11 +4,11 @@ from duet.conductor.perform import State, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
-from duet.orchestrator.plan import build_messages
+from duet.orchestrator.plan import build_plan
 from duet.protocol import Home, MoveAt, StrikeAt, message_time_us
 from duet.rig_sim.rig import SimulatedRig
 from duet.studio.cli import main
-from helpers import ROOT, make_score
+from helpers import ROOT, make_song
 
 BOTTLES = robot_profile()
 PIANO = keyboard_profile()
@@ -16,9 +16,9 @@ EXAMPLE = ROOT / "examples" / "rain-on-the-bottles.json"
 
 
 def test_messages_are_sorted_numbered_and_serialisable():
-    score = make_score(robot=[(1, 1, 1, "C5"), (1, 3, 1, "G5")], pianist=[(1, 1, 2, "C4")])
-    program = build_messages(score, instruments=in_use(BOTTLES, PIANO)).at(5_000_000)
-    messages, planned = program.messages, program.planned
+    score = make_song(robot=[(1, 1, 1, "C5"), (1, 3, 1, "G5")], pianist=[(1, 1, 2, "C4")])
+    plan = build_plan(score, instruments=in_use(BOTTLES, PIANO)).at(5_000_000)
+    messages, planned = plan.messages, plan.planned
     times = [message_time_us(m) for m in messages]
     assert times == sorted(times)
     assert [m.seq for m in messages] == list(range(len(messages)))
@@ -71,7 +71,7 @@ def test_cli_check_play_convert_repair(tmp_path, capsys):
     assert "robot (bot): 9/9 notes, max timing error 0 us" in capsys.readouterr().out
 
     hard = tmp_path / "hard.json"
-    hard.write_text(make_score(robot=[(1, 1, 0.5, "C5"), (1, 1.5, 0.5, "C6")]).to_json())
+    hard.write_text(make_song(robot=[(1, 1, 0.5, "C5"), (1, 1.5, 0.5, "C6")]).to_json())
     assert main(["check", str(hard)]) == 1
     fixed = tmp_path / "fixed.json"
     assert main(["repair", str(hard), str(fixed)]) == 0
@@ -89,7 +89,7 @@ def test_a_part_needs_a_device_with_its_kind_of_channel():
         def send(self, msg):
             pass
 
-    score = make_score(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 2, "C4")])
+    score = make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 2, "C4")])
     with pytest.raises(ValueError, match=r"part 'pianist'.*no \['led_strip'\]"):
         perform(
             score,
@@ -102,6 +102,6 @@ def test_a_part_needs_a_device_with_its_kind_of_channel():
 def test_bot_notes_keep_their_bars():
     """On a downbeat, seconds / beats can land a hair short of the bar: the bar is the
     score's, not recomputed (at 90 bpm bars 8, 15, 26, ... came out one early)."""
-    score = make_score(robot=[(bar, 1, 1, "C5") for bar in range(1, 33)], tempo=90)
-    bars = [n.bar for n in build_messages(score).planned if n.performer == "bot"]
+    score = make_song(robot=[(bar, 1, 1, "C5") for bar in range(1, 33)], tempo=90)
+    bars = [n.bar for n in build_plan(score).planned if n.performer == "bot"]
     assert bars == list(range(1, 33))

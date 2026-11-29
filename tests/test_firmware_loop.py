@@ -23,6 +23,7 @@ import threading
 import time
 
 import pytest
+from duet.orchestrator.timelines import HOME_STEPS
 
 import native_device
 from duet.clock import hub_now_us
@@ -32,7 +33,6 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.planfile import PlanFile, plan_file
-from duet.orchestrator.plans import HOME_STEPS
 from duet.protocol import Estop, Greet, Heartbeat, Home, MoveAt, StrikeAt, parse_message
 from duet.rig_sim.rig import RIG_CHANNELS
 from helpers import ROOT, eventually, free_port, open_link

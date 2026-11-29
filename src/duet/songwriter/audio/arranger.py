@@ -57,7 +57,7 @@ class Retuning:
 
 @dataclass
 class Arrangement:
-    score: Song
+    song: Song
     transpose: int
     coverage_before: float
     coverage_after: float
@@ -191,7 +191,7 @@ def arrange(
     )
     repaired = repair_robot(score, robot, part=duo.bot)
     return Arrangement(
-        score=repaired.score,
+        song=repaired.song,
         transpose=shift,
         coverage_before=round(coverage(pitches, robot.pitches), 3),
         coverage_after=round(coverage([n.pitch for n in moved], robot.pitches), 3),

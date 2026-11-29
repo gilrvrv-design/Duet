@@ -107,7 +107,7 @@ def performers(score: Song, instruments: Instruments = NO_OVERRIDES) -> list[Per
     return [performer(score, name, instruments) for name in score.parts]
 
 
-def score_problems(score: Song, instruments: Instruments = NO_OVERRIDES) -> dict[str, list[str]]:
+def song_problems(score: Song, instruments: Instruments = NO_OVERRIDES) -> dict[str, list[str]]:
     """What each part's performer cannot play; empty lists when the score is playable."""
     return {p.part: p.problems(score) for p in performers(score, instruments)}
 
@@ -125,5 +125,5 @@ def repair_bots(
     changes = []
     for bot in (p for p in performers(score, instruments) if isinstance(p, Bot)):
         result = bot.repair(score, keep_tempo)
-        score, changes = result.score, changes + result.changes
+        score, changes = result.song, changes + result.changes
     return RepairResult(score, changes)

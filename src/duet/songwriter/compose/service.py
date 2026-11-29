@@ -15,10 +15,10 @@ from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_pro
 from duet.music.pitch import midi_to_name
 from duet.music.song import Duo, Level, PerformerKind, Song, Tempo
 from duet.orchestrator.difficulty import level_problems
-from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, score_problems
+from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, song_problems
 from duet.orchestrator.repair import Change
 from duet.progress import Progress, no_progress
-from duet.songwriter.compose.draft import DraftError, draft_to_score, score_to_draft
+from duet.songwriter.compose.draft import DraftError, draft_to_song, song_to_draft
 from duet.songwriter.compose.prompts import feedback_message, request_message, system_prompt
 from duet.songwriter.copyright import CopyrightGuard
 
@@ -46,7 +46,7 @@ class CompositionRequest(BaseModel):
 
 @dataclass
 class CompositionResult:
-    score: Song
+    song: Song
     explanation: str
     rounds: int
     feedback: list[list[str]] = field(default_factory=list)
@@ -55,7 +55,7 @@ class CompositionResult:
 
     @property
     def difficulty(self) -> int:
-        return human_difficulty(self.score)
+        return human_difficulty(self.song)
 
 
 class CompositionError(Exception):
@@ -122,7 +122,7 @@ def revise(
         time_signature=score.meta.time_signature,
     )
     text = (
-        f"{_request_text(request)}\n\nHere is the current duet:\n{score_to_draft(score)}\n\n"
+        f"{_request_text(request)}\n\nHere is the current duet:\n{song_to_draft(score)}\n\n"
         f"Change it: {instruction}. Keep everything you are not asked to change. "
         "Answer with the full JSON object."
     )
@@ -160,7 +160,7 @@ class _Conversation:
                 if not problems:
                     self.progress("ready", 1.0)
                     return CompositionResult(*draft, round_no, history)
-                messages[-1]["content"] = score_to_draft(*draft)
+                messages[-1]["content"] = song_to_draft(*draft)
             history.append(problems)
             if round_no < total:
                 messages.append({"role": "user", "content": feedback_message(problems)})
@@ -170,7 +170,7 @@ class _Conversation:
         """The draft read from the composer's answer (None if it is not one), and its
         problems: what the performers cannot play, and protected melodies."""
         try:
-            score, explanation = draft_to_score(
+            score, explanation = draft_to_song(
                 text,
                 prompt=self.request.prompt,
                 difficulty=self.request.difficulty,
@@ -179,7 +179,7 @@ class _Conversation:
             )
         except DraftError as exc:
             return None, [str(exc)]
-        found = score_problems(score, in_use(self.robot, self.keyboard)).values()
+        found = song_problems(score, in_use(self.robot, self.keyboard)).values()
         problems = [p for part_problems in found for p in part_problems]
         if self.guard is not None:
             problems += self.guard.check(score).problems()
@@ -192,7 +192,7 @@ class _Conversation:
             )
         self.progress("repairing", None)
         result = _finish(best, self.robot, self.keyboard, self.max_rounds + 1, history)
-        if self.guard is not None and self.guard.check(result.score).status == "protected":
+        if self.guard is not None and self.guard.check(result.song).status == "protected":
             # Repair fixes physics, not authorship: never hand back a copied melody.
             raise CompositionError("the composer kept copying a protected melody")
         self.progress("ready", 1.0)
@@ -209,7 +209,7 @@ def _finish(best, robot, keyboard, rounds: int, history) -> CompositionResult:
     off the keyboard or out of their range."""
     score, explanation = best
     repaired = repair_bots(score, in_use(robot, keyboard))
-    score = repaired.score
+    score = repaired.song
     human = score.part_played_by("human")
     low, high = score.parts[human].range or (keyboard.low, keyboard.high)
     keep = [

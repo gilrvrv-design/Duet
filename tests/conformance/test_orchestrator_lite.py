@@ -54,7 +54,7 @@ def hub(data: bytes, instrument: str) -> list[dict] | dict:
     """What `duet plan` and the server make of the file for the rig."""
     try:
         result, robot, keyboard = repaired(data, instrument)
-        song = plan_file(result.score, robot, keyboard, RIG_CHANNELS)
+        song = plan_file(result.song, robot, keyboard, RIG_CHANNELS)
     except AssertionError as exc:
         assert str(exc).startswith(REPAIR_FAILED)
         return {"error": REPAIR_FAILED}
@@ -209,8 +209,8 @@ def test_the_cases_cover_what_they_claim():
     assert changes("near-pairs-shift") == {"shift"}
     assert changes("faster-leaps-drop") == {"drop"}
     assert "tempo" in changes("tempo-retry")
-    assert repaired(ALL["tempo-retry"], "bottles-v1")[0].score.meta.tempo_bpm == 95
-    slowest = repaired(ALL["tempo-retry-to-the-slowest"], "bottles-v1")[0].score.meta.tempo_bpm
+    assert repaired(ALL["tempo-retry"], "bottles-v1")[0].song.meta.tempo_bpm == 95
+    slowest = repaired(ALL["tempo-retry-to-the-slowest"], "bottles-v1")[0].song.meta.tempo_bpm
     assert slowest == 40.0
     no_better = repaired(ALL["tempo-retry-no-better"], "bottles-v1")[0]
     assert no_better.count("drop") > 0.2 * 48 and no_better.count("tempo") == 0

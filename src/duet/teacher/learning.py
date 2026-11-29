@@ -46,7 +46,7 @@ def create_lesson(
     title = Path(record.meta.get("filename") or "Your song").stem
     steps = []
     for step in teach_song(record.data, target_level, title).steps:
-        duet = add_song(store, step.score, source="lesson", transcription=transcription_id)
+        duet = add_song(store, step.song, source="lesson", transcription=transcription_id)
         steps.append(
             {
                 "title": step.title,

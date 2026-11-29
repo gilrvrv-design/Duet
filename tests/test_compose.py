@@ -6,7 +6,7 @@ from duet.instruments.profile import robot_profile
 from duet.music.song import Duo
 from duet.orchestrator.feasibility import check_robot
 from duet.songwriter.compose import compose
-from duet.songwriter.compose.draft import DRAFT_SCHEMA, DraftError, draft_to_score, score_to_draft
+from duet.songwriter.compose.draft import DRAFT_SCHEMA, DraftError, draft_to_song, song_to_draft
 from duet.songwriter.compose.prompts import difficulty_rules, system_prompt
 from duet.songwriter.compose.service import CompositionError
 from helpers import GOOD, REQUEST, TOO_FAST, ScriptedComposer, draft
@@ -16,7 +16,7 @@ def test_good_first_draft():
     composer = ScriptedComposer(GOOD)
     result = compose(REQUEST, composer)
     assert result.rounds == 1 and result.repairs == [] and result.warnings == []
-    assert result.score.meta.prompt == "a happy tune"
+    assert result.song.meta.prompt == "a happy tune"
     assert result.explanation.startswith("The robot sings")
     system, messages = composer.calls[0]
     assert "C5, D5, E5, F5, G5, A5, B5, C6" in system
@@ -45,13 +45,13 @@ def test_falls_back_to_deterministic_repair():
     result = compose(REQUEST, composer)
     assert result.rounds == 4 and len(composer.calls) == 4
     assert result.repairs
-    assert check_robot(result.score, robot_profile(), part="robot").ok
+    assert check_robot(result.song, robot_profile(), part="robot").ok
 
 
 def test_out_of_range_pianist_notes_dropped_at_the_end():
     bad = draft([(1, 1, 4, "C5")], [(1, 1, 4, "C2"), (1, 1, 4, "C4")])
     result = compose(REQUEST, ScriptedComposer(bad, bad, bad, bad))
-    assert [e.pitch for e in result.score.part_events("pianist")] == [60]
+    assert [e.pitch for e in result.song.part_events("pianist")] == [60]
     assert "dropped 1 pianist note(s) out of range" in result.warnings
 
 
@@ -61,15 +61,15 @@ def test_never_valid_raises():
 
 
 def test_draft_round_trip_and_errors():
-    score, explanation = draft_to_score(GOOD, prompt="p", difficulty=2, pianist_range=("C4", "C5"))
-    again, _ = draft_to_score(
-        score_to_draft(score, explanation), prompt="p", difficulty=2, pianist_range=("C4", "C5")
+    score, explanation = draft_to_song(GOOD, prompt="p", difficulty=2, pianist_range=("C4", "C5"))
+    again, _ = draft_to_song(
+        song_to_draft(score, explanation), prompt="p", difficulty=2, pianist_range=("C4", "C5")
     )
     assert again == score
     with pytest.raises(DraftError, match="missing fields"):
-        draft_to_score("{}", prompt="p", difficulty=1, pianist_range=("C4", "C5"))
+        draft_to_song("{}", prompt="p", difficulty=1, pianist_range=("C4", "C5"))
     with pytest.raises(DraftError, match="invalid score"):
-        draft_to_score(
+        draft_to_song(
             draft([(1, 9, 1, "C5")], []), prompt="p", difficulty=1, pianist_range=("C4", "C5")
         )
     wrong_shapes = [
@@ -79,15 +79,15 @@ def test_draft_round_trip_and_errors():
     for change, message in wrong_shapes:
         text = json.dumps({**json.loads(GOOD), **change})
         with pytest.raises(DraftError, match=message):
-            draft_to_score(text, prompt="p", difficulty=1, pianist_range=("C4", "C5"))
+            draft_to_song(text, prompt="p", difficulty=1, pianist_range=("C4", "C5"))
     with pytest.raises(DraftError, match="JSON object"):
-        draft_to_score("[]", prompt="p", difficulty=1, pianist_range=("C4", "C5"))
+        draft_to_song("[]", prompt="p", difficulty=1, pianist_range=("C4", "C5"))
 
 
 def test_drafts_are_written_for_a_duo():
     """The draft's two voices become the duo's parts, on the duo's instruments."""
     duo = Duo(bot="bells", bot_instrument="glock-v1", human="me", human_instrument="piano-61")
-    score, _ = draft_to_score(GOOD, prompt="p", difficulty=1, pianist_range=("C4", "C5"), duo=duo)
+    score, _ = draft_to_song(GOOD, prompt="p", difficulty=1, pianist_range=("C4", "C5"), duo=duo)
     assert score.parts["bells"].instrument == "glock-v1"
     assert score.parts["bells"].performer == "bot"
     assert score.parts["me"].instrument == "piano-61"

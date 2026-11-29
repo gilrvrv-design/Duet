@@ -9,7 +9,7 @@ from duet.repertoire.storage import MemoryStore, NotFound, SqliteStore
 from duet.songwriter.audio.notes import NoteEvent
 from duet.songwriter.audio.pipeline import Transcription
 from duet.studio.api.codecs import default_codecs, store_from_env
-from helpers import make_score
+from helpers import make_song
 
 
 def sqlite(path):
@@ -22,7 +22,7 @@ def store(request, tmp_path):
 
 
 def test_add_get_update_delete(store):
-    score = make_score(robot=[(1, 1, 1, "C5")])
+    score = make_song(robot=[(1, 1, 1, "C5")])
     record = store.add("song", score, source="test")
     again = store.get("song", record.id)
     assert again.data == score and again.meta == {"source": "test"}
@@ -39,7 +39,7 @@ def test_add_get_update_delete(store):
 
 def test_same_id_in_two_kinds_never_collides(store):
     """A user may be called like a duet's id; neither record may overwrite the other."""
-    duet = store.add("song", make_score(robot=[(1, 1, 1, "C5")]))
+    duet = store.add("song", make_song(robot=[(1, 1, 1, "C5")]))
     store.put("lesson", duet.id, {"steps": []})
     assert store.get("song", duet.id).data.events[0].pitch == 72
     assert store.get("lesson", duet.id).data == {"steps": []}
@@ -97,7 +97,7 @@ def test_transcriptions_round_trip(store):
 
 def test_sqlite_survives_reopening(tmp_path):
     path = tmp_path / "keep.db"
-    record = sqlite(path).add("song", make_score(robot=[(1, 1, 1, "E5")]))
+    record = sqlite(path).add("song", make_song(robot=[(1, 1, 1, "E5")]))
     assert sqlite(path).get("song", record.id).data.events[0].pitch == 76
 
 

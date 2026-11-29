@@ -14,10 +14,10 @@ from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import COMMON_TIME
 from duet.orchestrator.performers import in_use
-from duet.orchestrator.plans import HOME_STEPS, led_count
+from duet.orchestrator.timelines import HOME_STEPS, led_count
 from duet.protocol import LedFrameAt, MoveAt
 from duet.record import PlayedNote
-from duet.songwriter.respond import PhraseNote, Responder, capture, reply_score
+from duet.songwriter.respond import PhraseNote, Responder, capture, reply_song
 
 YOUR_TURN = (0, 40, 90)  # a soft blue over the whole strip
 OFF = (0, 0, 0)
@@ -75,7 +75,7 @@ def call_and_response(
         kind, notes = responder.respond(phrase)
         reply_at = end
         if notes:
-            answer = reply_score(notes, tempo_bpm, robot, beats_per_bar)
+            answer = reply_song(notes, tempo_bpm, robot, beats_per_bar)
             bot = answer.part_played_by("bot")
             perf = perform(
                 answer,

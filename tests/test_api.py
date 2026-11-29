@@ -7,10 +7,10 @@ from fastapi.testclient import TestClient
 
 from duet.repertoire.storage import MemoryStore, SqliteStore
 from duet.songwriter.audio.fullmix import full_mix_available
-from duet.songwriter.midi_io import midi_to_score, score_to_midi_bytes
+from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 from duet.studio.api import create_app
 from duet.studio.api.codecs import default_codecs
-from helpers import GOOD, ROOT, ScriptedComposer, eventually, make_score, synth
+from helpers import GOOD, ROOT, ScriptedComposer, eventually, make_song, synth
 
 EXAMPLE = (ROOT / "examples" / "rain-on-the-bottles.json").read_text()
 
@@ -54,7 +54,7 @@ def test_duet_lifecycle(client):
     assert client.get(f"/v1/songs/{duet['id']}").json()["song"] == duet["song"]
     midi = client.get(f"/v1/songs/{duet['id']}/midi")
     assert midi.headers["content-type"] == "audio/midi"
-    assert len(midi_to_score(midi.content).events) == 13
+    assert len(read_midi(midi.content)[0].events) == 13
     assert client.delete(f"/v1/songs/{duet['id']}").status_code == 204
     assert client.get(f"/v1/songs/{duet['id']}").status_code == 404
 
@@ -65,8 +65,8 @@ def test_invalid_score(client):
 
 
 def test_import_and_repair(client):
-    hard = make_score(robot=[(1, 1, 0.5, "C5"), (1, 1.5, 0.5, "C6")])
-    files = {"file": ("hard.mid", score_to_midi_bytes(hard), "audio/midi")}
+    hard = make_song(robot=[(1, 1, 0.5, "C5"), (1, 1.5, 0.5, "C6")])
+    files = {"file": ("hard.mid", song_to_midi_bytes(hard), "audio/midi")}
     duet = client.post("/v1/songs/import", files=files).json()
     assert not duet["playable"] and duet["parts"]["robot"]["problems"]
     fixed = client.post(f"/v1/songs/{duet['id']}/repair").json()

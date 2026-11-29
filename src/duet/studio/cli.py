@@ -32,7 +32,7 @@ from duet.orchestrator.performers import (
     in_use,
     performers,
     repair_bots,
-    score_problems,
+    song_problems,
 )
 from duet.orchestrator.planfile import SLOTS, PlanError, check_slot, plan_file
 from duet.record import PlayedNote, Record, RecordError
@@ -84,7 +84,7 @@ def _in_use(args) -> dict[str, Instrument]:
 def cmd_check(args) -> int:
     """Every part, by its performer; fails if a bot cannot play its part."""
     score = read_song(args.song)
-    problems = score_problems(score, _in_use(args))
+    problems = song_problems(score, _in_use(args))
     print(f"{score.meta.title}: {score.bar_count} bars, level {human_difficulty(score)}")
     for part, found in problems.items():
         who = score.parts[part].performer
@@ -103,12 +103,12 @@ def _source(args, robot: RobotProfile) -> Song:
     result = repair_bots(score, in_use(robot, _keyboard(args)))
     if result.changes:
         print(f"repaired {len(result.changes)} problem(s) so the bots can play it")
-    return result.score
+    return result.song
 
 
 def cmd_repair(args) -> int:
     result = repair_bots(read_song(args.song), _in_use(args))
-    write_song(result.score, args.out)
+    write_song(result.song, args.out)
     print(result.summary() or "nothing to repair")
     return 0
 
@@ -234,7 +234,7 @@ def cmd_vary(args) -> int:
 def cmd_ensemble(args) -> int:
     """Play a multi-track MIDI file with several robots and the pianist."""
     from duet.music.pitch import name_to_midi
-    from duet.orchestrator.ensemble import Member, assign, build_score
+    from duet.orchestrator.ensemble import Member, assign, build_song
     from duet.songwriter.midi_io import midi_tracks
 
     tempo, signature, tracks = midi_tracks(args.midi)
@@ -253,7 +253,7 @@ def cmd_ensemble(args) -> int:
         print("only simulated rigs so far; add --sim", file=sys.stderr)
         return 2
     keyboard = keyboard_profile(args.piano)
-    score, playing = build_score(tracks, members, plan, tempo, signature, keyboard.id)
+    score, playing = build_song(tracks, members, plan, tempo, signature, keyboard.id)
     # One simulated rig per member: a robot's carriage, or the person's light strip.
     rigs = {m.name: SimulatedRig(m.robot or members[0].robot) for m in members}
     routes = {part: [rigs[part]] for part in score.parts}
@@ -281,8 +281,8 @@ def cmd_teach(args) -> int:
     out.mkdir(parents=True, exist_ok=True)
     for i, step in enumerate(path.steps, start=1):
         file = out / f"{i:02d}-level{step.difficulty}-{round(step.tempo_factor * 100)}pct.json"
-        write_song(step.score, str(file))
-        print(f"step {i}: {step.title} ({step.score.meta.tempo_bpm:g} bpm) -> {file}")
+        write_song(step.song, str(file))
+        print(f"step {i}: {step.title} ({step.song.meta.tempo_bpm:g} bpm) -> {file}")
     print("play each step with --wait until you get 90% right, then move on")
     return 0
 
@@ -523,8 +523,8 @@ def cmd_compose(args) -> int:
         keyboard=_keyboard(args),
         guard=CopyrightGuard.load(),  # as the API: never hand back a protected melody
     )
-    write_song(result.score, args.out)
-    print(f"{result.score.meta.title}: {result.score.bar_count} bars in {result.rounds} round(s)")
+    write_song(result.song, args.out)
+    print(f"{result.song.meta.title}: {result.song.bar_count} bars in {result.rounds} round(s)")
     print(result.explanation)
     for warning in result.warnings:
         print("warning: " + warning)
@@ -552,7 +552,7 @@ def cmd_transcribe(args) -> int:
             keyboard=_keyboard(args),
             title=Path(args.audio).stem,
         )
-        write_song(arrangement.score, args.duet)
+        write_song(arrangement.song, args.duet)
         print(
             f"duet: transposed {arrangement.transpose:+d}, melody on bottles "
             f"{arrangement.coverage_before:.0%} -> {arrangement.coverage_after:.0%}, "

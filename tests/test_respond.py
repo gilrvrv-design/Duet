@@ -4,7 +4,7 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.feasibility import check_robot
 from duet.record import PlayedNote
 from duet.rig_sim.rig import SimulatedRig
-from duet.songwriter.respond import PhraseNote, Responder, capture, reply_score
+from duet.songwriter.respond import PhraseNote, Responder, capture, reply_song
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
 RISING = [PhraseNote(b, 1, p) for b, p in [(0, 60), (1, 62), (2, 64), (3, 65)]]  # C4 D4 E4 F4
@@ -41,7 +41,7 @@ def test_variations_stay_on_bottles_and_end_home():
 def test_reply_keeps_the_session_tempo():
     fast = [PhraseNote(b * 0.5, 0.5, p) for b, p in enumerate([60, 72, 60, 72, 60, 72, 60, 72])]
     _, notes = Responder(ROBOT).respond(fast)
-    score = reply_score(notes, 140, ROBOT)
+    score = reply_song(notes, 140, ROBOT)
     assert score.meta.tempo_bpm == 140
     assert check_robot(score, ROBOT, part="robot").ok
 

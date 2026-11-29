@@ -38,7 +38,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         raise Problem("LIVE_INVALID", f"no carriage instrument {practice.profile!r}") from exc
     playing = in_use(robot, keyboard_profile())
     started = ctx.live.start(
-        repair_bots(score, playing).score,
+        repair_bots(score, playing).song,
         practice.rig,
         robot,
         playing,

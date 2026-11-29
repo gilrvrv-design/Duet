@@ -60,7 +60,7 @@ class DraftError(ValueError):
 BOT_VOICE, HUMAN_VOICE = "robot", "pianist"
 
 
-def draft_to_score(
+def draft_to_song(
     text: str,
     *,
     prompt: str,
@@ -113,8 +113,8 @@ def draft_to_score(
     return score, str(draft["explanation"])
 
 
-def score_to_draft(score: Song, explanation: str = "") -> str:
-    """Inverse of :func:`draft_to_score`, used to show the composer its own last draft.
+def song_to_draft(score: Song, explanation: str = "") -> str:
+    """Inverse of :func:`draft_to_song`, used to show the composer its own last draft.
     The score must be a duet: one bot part and one human part."""
     bot, human = score.part_played_by("bot"), score.part_played_by("human")
     data = score.to_dict()

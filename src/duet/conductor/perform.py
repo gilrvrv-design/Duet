@@ -20,8 +20,8 @@ from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, performers
-from duet.orchestrator.plan import Plan, PlannedNote, build_messages
-from duet.orchestrator.plans import HOME_STEPS
+from duet.orchestrator.plan import Plan, PlannedNote, build_plan
+from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import CHANNEL_KIND, Home, Message, MoveAt, StrikeAt, message_time_us
 from duet.record import MODES, Expected, Mode, Record
 
@@ -148,12 +148,12 @@ def _moving_bots(score: Song, instruments: Instruments) -> list[str]:
     return [p.part for p in performers(score, instruments) if isinstance(p, Bot) and p.moves]
 
 
-def _check_channels(program: Plan, routes: Routes) -> None:
+def _check_channels(plan: Plan, routes: Routes) -> None:
     """Every device a part is routed to drives what that part's messages need: a
     carriage for a bot's strikes, an LED strip for a person's cues."""
     needs: dict[str, set[str]] = {}
-    for msg in program.messages:
-        needs.setdefault(program.part_of[msg.seq], set()).add(CHANNEL_KIND[type(msg)])
+    for msg in plan.messages:
+        needs.setdefault(plan.part_of[msg.seq], set()).add(CHANNEL_KIND[type(msg)])
     for part, kinds in needs.items():
         for device in routes[part]:
             missing = kinds - set(device.channels)
@@ -196,14 +196,12 @@ def perform(
     if home:
         _home_carriages(score, routes, instruments, HOMING_TIMEOUT_S)
         start_steps = None
-    program = _schedule(
-        score, perf, clock, instruments, start_steps, count_in, buffer_s, start_at_us
-    )
-    _check_channels(program, routes)
+    plan = _schedule(score, perf, clock, instruments, start_steps, count_in, buffer_s, start_at_us)
+    _check_channels(plan, routes)
     _enter(perf, State.COUNT_IN)
-    sender = _Sender(routes, program, keys, perf, score, instruments, start_steps or {})
+    sender = _Sender(routes, plan, keys, perf, score, instruments, start_steps or {})
     if keys is not None and mode == "follow":
-        return _follow(perf, program, score, instruments, sender, clock, keys)
+        return _follow(perf, plan, score, instruments, sender, clock, keys)
     gates = _WaitGates(perf, clock, keys) if keys is not None and mode == "wait" else None
 
     def send(msg: Message) -> None:
@@ -212,7 +210,7 @@ def perform(
         sender.send(msg)
 
     stream(
-        program.messages,
+        plan.messages,
         clock,
         LOOKAHEAD_US,
         send,
@@ -248,24 +246,22 @@ def _schedule(
 ) -> Plan:  # fmt: skip
     """When the performance starts (after the count-in, and the carriages' way to their
     first notes), its messages at that time, and where each carriage ends up."""
-    program = build_messages(
-        score, instruments=instruments, start_steps=start_steps, count_in=count_in
-    )
+    plan = build_plan(score, instruments=instruments, start_steps=start_steps, count_in=count_in)
     count_in_s = (
         score.meta.beats_per_bar * seconds_per_beat(score.meta.tempo_bpm) if count_in else 0
     )
-    preroll_s = max((plan.preroll_s for plan in program.plans.values()), default=0.0)
+    preroll_s = max((t.preroll_s for t in plan.timelines.values()), default=0.0)
     earliest = clock.now_us() + round((buffer_s + max(count_in_s, preroll_s)) * 1_000_000)
     perf.start_us = earliest if start_at_us is None else max(start_at_us, earliest)
-    program = program.at(perf.start_us)
-    perf.planned = program.planned
+    plan = plan.at(perf.start_us)
+    perf.planned = plan.planned
     perf.end_steps = {
-        part: plan.commands[-1].target_steps
-        if plan.commands
+        part: timeline.commands[-1].target_steps
+        if timeline.commands
         else (start_steps or {}).get(part, HOME_STEPS)
-        for part, plan in program.plans.items()
+        for part, timeline in plan.timelines.items()
     }
-    return program
+    return plan
 
 
 class _WaitGates:
@@ -319,9 +315,9 @@ class _Sender:
     A strike's pitch is the note the bot's carriage was last sent to: what will really
     sound, whatever order or timing the messages are sent in."""
 
-    def __init__(self, routes, program, keys, perf, score, instruments, start_steps) -> None:
+    def __init__(self, routes, plan, keys, perf, score, instruments, start_steps) -> None:
         self.routes = routes
-        self.part_of = program.part_of
+        self.part_of = plan.part_of
         self.perf = perf
         self.hook = getattr(keys, "robot_strike", None)
         self.carriages: dict[str, _Carriage] = {}
@@ -359,12 +355,12 @@ class _Carriage:
     latency_us: int
 
 
-def _follow(perf, program, score, instruments, sender, clock, keys) -> Performance:
+def _follow(perf, plan, score, instruments, sender, clock, keys) -> Performance:
     """Follow mode: every command is timed through the follower's current tempo map."""
     follower = _follower(perf, score, instruments, keys)
-    timing = _FollowTiming(program, follower)
+    timing = _FollowTiming(plan, follower)
     _enter(perf, State.PLAYING)
-    for msg in program.messages:
+    for msg in plan.messages:
         # Listen until it is time to send: the tempo, and so the time, may change meanwhile.
         while (target := timing.when(msg) - FOLLOW_LOOKAHEAD_US) > clock.now_us():
             for note in listen_until(keys, clock, target):
@@ -393,9 +389,9 @@ class _FollowTiming:
     physical: it is timed back from its own strike, never scaled; a strike waits for
     its carriage to arrive."""
 
-    def __init__(self, program: Plan, follower: Follower) -> None:
-        self.program, self.follower = program, follower
-        self.lead_of = _move_leads(program)
+    def __init__(self, plan: Plan, follower: Follower) -> None:
+        self.plan, self.follower = plan, follower
+        self.lead_of = _move_leads(plan)
         self.arrival: dict[str, int] = {}  # part -> when its carriage reaches its target
 
     def when(self, msg: Message) -> int:
@@ -404,21 +400,21 @@ class _FollowTiming:
             return self.follower.to_clock(strike_t) - lead
         t = self.follower.to_clock(message_time_us(msg))
         if isinstance(msg, StrikeAt):
-            return max(t, self.arrival.get(self.program.part_of[msg.seq], 0))
+            return max(t, self.arrival.get(self.plan.part_of[msg.seq], 0))
         return t
 
     def sent(self, msg: Message, t: int) -> Message:
         if isinstance(msg, MoveAt):
-            self.arrival[self.program.part_of[msg.seq]] = t + self.lead_of[msg.seq][1]
+            self.arrival[self.plan.part_of[msg.seq]] = t + self.lead_of[msg.seq][1]
         return replace(msg, t_us=t)
 
 
-def _move_leads(program: Plan) -> dict[int, tuple[int, int]]:
+def _move_leads(plan: Plan) -> dict[int, tuple[int, int]]:
     """For each move: (time of the strike it serves, how long before it the move
     starts). A move serves the next strike of the same bot."""
     leads, pending = {}, {}
-    for msg in program.messages:
-        part = program.part_of[msg.seq]
+    for msg in plan.messages:
+        part = plan.part_of[msg.seq]
         if isinstance(msg, MoveAt):
             pending[part] = msg
         elif isinstance(msg, StrikeAt) and part in pending:

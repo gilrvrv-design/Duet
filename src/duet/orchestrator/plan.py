@@ -10,7 +10,13 @@ from duet.music.song import PerformerKind, Song
 from duet.music.timing import timed_events
 from duet.orchestrator import midi_bot
 from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, performers
-from duet.orchestrator.plans import HOME_STEPS, LedCue, RobotPlan, led_plan, robot_plan
+from duet.orchestrator.timelines import (
+    HOME_STEPS,
+    CarriageTimeline,
+    LedCue,
+    carriage_timeline,
+    led_plan,
+)
 from duet.protocol import LedFrameAt, Message, MoveAt, StrikeAt, message_time_us
 
 OFF = (0, 0, 0)
@@ -32,19 +38,19 @@ class Plan:
     messages: list[Message]
     part_of: dict[int, str]  # message seq -> part
     planned: list[PlannedNote]
-    plans: dict[str, RobotPlan]  # bot part -> its carriage plan
+    timelines: dict[str, CarriageTimeline]  # bot part -> its carriage timeline
 
     def at(self, start_us: int) -> Plan:
-        """The same program with bar 1 beat 1 at ``start_us`` (it was built for 0)."""
+        """The same plan with bar 1 beat 1 at ``start_us`` (it was built for 0)."""
         return Plan(
             [replace(m, t_us=message_time_us(m) + start_us) for m in self.messages],
             self.part_of,
             [replace(n, t_us=n.t_us + start_us) for n in self.planned],
-            self.plans,
+            self.timelines,
         )
 
 
-def build_messages(
+def build_plan(
     score: Song,
     *,
     instruments: Instruments = NO_OVERRIDES,
@@ -62,7 +68,7 @@ def build_messages(
 
     tagged: list[tuple[str, Message]] = []
     planned: list[PlannedNote] = []
-    plans: dict[str, RobotPlan] = {}
+    timelines: dict[str, CarriageTimeline] = {}
     counted_in = not count_in
     for p in performers(score, instruments):
         if isinstance(p, Bot) and not p.moves:  # MIDI out: a note on and a note off each
@@ -73,10 +79,12 @@ def build_messages(
             ]
         elif isinstance(p, Bot):
             robot = p.profile
-            plan = robot_plan(score, robot, start_steps.get(p.part, HOME_STEPS), part=p.part)
-            plans[p.part] = plan
+            timeline = carriage_timeline(
+                score, robot, start_steps.get(p.part, HOME_STEPS), part=p.part
+            )
+            timelines[p.part] = timeline
             kin = robot.kinematics
-            for cmd in plan.commands:
+            for cmd in timeline.commands:
                 if cmd.move_s > 0:
                     move = MoveAt(
                         us(cmd.move_start_s), cmd.target_steps, kin.v_max_mm_s, kin.a_max_mm_s2
@@ -97,7 +105,7 @@ def build_messages(
     messages = [replace(m, seq=i) for i, (_, m) in enumerate(tagged)]
     part_of = {i: part for i, (part, _) in enumerate(tagged)}
     planned.sort(key=lambda n: (n.t_us, n.part))
-    return Plan(messages, part_of, planned, plans)
+    return Plan(messages, part_of, planned, timelines)
 
 
 def _led_messages(cue: LedCue, us) -> list[Message]:

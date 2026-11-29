@@ -98,9 +98,9 @@ def run_case(case: dict, composer_factory: Callable[[], Composer]) -> CaseResult
         rounds=result.rounds,
         repairs=len(result.repairs),
         difficulty_target=request.difficulty,
-        difficulty_actual=human_difficulty(result.score),
+        difficulty_actual=human_difficulty(result.song),
         robot_notes=sum(
-            len(result.score.part_events(p)) for p in result.score.parts_played_by("bot")
+            len(result.song.part_events(p)) for p in result.song.parts_played_by("bot")
         ),
         seconds=round(time.monotonic() - started, 2),
     )

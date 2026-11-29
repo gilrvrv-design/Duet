@@ -24,12 +24,12 @@ constexpr double kGridBeats = 0.25;   // duet.orchestrator.repair
 constexpr double kMaxShiftBeats = 0.5;
 constexpr double kMaxDropRatio = 0.2;
 constexpr double kMinTempoBpm = 40.0;
-constexpr int32_t kHomeSteps = 0;   // duet.orchestrator.plans.HOME_STEPS
+constexpr int32_t kHomeSteps = 0;   // duet.orchestrator.timelines.HOME_STEPS
 constexpr double kLeadBeats = 1.0;  // led_plan's defaults
 constexpr int kCountInBars = 1;
 constexpr int kMidiNotes = 128;
 
-// duet.orchestrator.plans' colours.
+// duet.orchestrator.timelines' colours.
 constexpr uint8_t kPreCue[] = {40, 40, 40};
 constexpr uint8_t kPlayNow[] = {255, 255, 255};
 constexpr uint8_t kCountIn[] = {0, 80, 255};
@@ -47,7 +47,7 @@ struct Meter {
   double seconds(const ScoreEvent& e) const { return beats(e) * spb; }
 };
 
-// round(seconds * 1_000_000), as build_messages times its messages.
+// round(seconds * 1_000_000), as build_plan times its messages.
 int64_t us(double seconds) { return py_round(seconds * 1000000.0); }
 
 double midi_to_hz(int midi) { return 440.0 * std::pow(2.0, (midi - 69) / 12.0); }
@@ -153,7 +153,7 @@ struct Span {
   int32_t first, count;
 };
 
-// The keyboard and its LED strip (duet.orchestrator.plans.led_span, led_count).
+// The keyboard and its LED strip (duet.orchestrator.timelines.led_span, led_count).
 class Keys {
  public:
   explicit Keys(const KeyboardInstrument& kb) : kb_(kb), spans_(kb.high - kb.low + 1) {
@@ -380,7 +380,7 @@ enum class Kind : uint8_t { Move, Strike, CountInOn, CountInOff, PreOn, NowOn, K
 struct Command {
   int64_t t_us;
   int32_t value;
-  uint16_t pos;  // where build_messages lists it before sorting by time: the tie-break
+  uint16_t pos;  // where build_plan lists it before sorting by time: the tie-break
   Kind kind;
 };
 static_assert(kMaxPlanLines <= UINT16_MAX, "a song's commands are counted in 16 bits");
@@ -390,7 +390,7 @@ class Song {
   Song(const MidiScore& score, const Robot& robot, const Keys& keys, const Meter& m)
       : score_(score), robot_(robot), keys_(keys), m_(m) {}
 
-  // build_messages' bot part: robot_plan, just in time. `count`: only count them.
+  // build_plan' bot part: carriage_timeline, just in time. `count`: only count them.
   size_t robot_commands(const Notes& notes, bool count) {
     size_t n = 0;
     int32_t position = kHomeSteps;
@@ -453,7 +453,7 @@ class Song {
 
   void reserve(size_t n) { cmds_.reserve(n); }
 
-  // build_messages' order: led_plan sorts the cues by (on_s, first LED); then every
+  // build_plan' order: led_plan sorts the cues by (on_s, first LED); then every
   // message is sorted by time, stably. Light commands follow the bot's, from `first_led`.
   void sort(size_t first_led) {
     size_t cues = (cmds_.size() - first_led) / 2;

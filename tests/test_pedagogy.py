@@ -3,7 +3,7 @@ import pytest
 from duet.record import Expected
 from duet.teacher.grading import Grade, Report
 from duet.teacher.pedagogy import SkillModel, current_step, note_features, step_passes, teach_song
-from helpers import make_score
+from helpers import make_song
 
 
 def report(score, results):
@@ -16,8 +16,8 @@ def report(score, results):
     return Report(grades, [], part="pianist")
 
 
-EASY = make_score(pianist=[(b, 1, 4, "C4") for b in range(1, 9)], tempo=60)
-JUMPY = make_score(
+EASY = make_song(pianist=[(b, 1, 4, "C4") for b in range(1, 9)], tempo=60)
+JUMPY = make_song(
     pianist=[
         (b, beat, 1, p)
         for b in range(1, 5)
@@ -33,7 +33,7 @@ def test_note_features():
     assert "jump7" in feats[1]  # C4 -> G4
     assert "black_keys" in feats[2]  # F#4
     assert "jump5" not in feats[2]  # G4 -> F#4 is one step
-    chords = make_score(
+    chords = make_song(
         pianist=[(1, 1, 2, "C4"), (1, 1, 2, "E4"), (1, 1, 2, "G4"), (1, 2.5, 1, "D4")]
     )
     feats = note_features(chords, "pianist")
@@ -46,7 +46,7 @@ def test_mastery_grows_with_evidence_and_unlocks_levels():
     newly = model.update(EASY, report(EASY, ["hit"] * 8))
     assert newly == ["steps"]
     assert model.skills["steps"].mastery == (8 + 1) / (8 + 2)
-    offbeat = make_score(
+    offbeat = make_song(
         pianist=[
             (b, beat, 1, p) for b in range(1, 5) for beat, p in ((1, "C4"), (1.5, "D4"), (3, "G4"))
         ],
@@ -111,10 +111,10 @@ def test_teach_me_this_song():
         (2, 0.7),
         (2, 1.0),
     ]
-    assert path.steps[0].score.meta.tempo_bpm == 70 and path.steps[1].score.meta.tempo_bpm == 100
-    notes = len(path.steps[0].score.part_events("pianist"))
-    assert not step_passes(report(path.steps[0].score, ["missed"] * notes))
-    assert step_passes(report(path.steps[0].score, ["hit"] * notes))
+    assert path.steps[0].song.meta.tempo_bpm == 70 and path.steps[1].song.meta.tempo_bpm == 100
+    notes = len(path.steps[0].song.part_events("pianist"))
+    assert not step_passes(report(path.steps[0].song, ["missed"] * notes))
+    assert step_passes(report(path.steps[0].song, ["hit"] * notes))
     assert current_step([True, False]) == 1 and current_step([True, True]) is None
 
 

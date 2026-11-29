@@ -16,8 +16,8 @@ from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.song import Song
 from duet.music.timing import timed_events
 from duet.orchestrator.performers import Bot, Human, in_use, performers
-from duet.orchestrator.plan import build_messages
-from duet.orchestrator.plans import PlanError
+from duet.orchestrator.plan import build_plan
+from duet.orchestrator.timelines import PlanError
 from duet.protocol import CHANNEL_KIND, TITLE_BYTES, Message, message_time_us
 
 SLOTS = 8  # firmware kSetlistSlots
@@ -71,7 +71,7 @@ def plan_file(
         off = [t for t in timed_events(score, p.part) if not p.profile.contains(t.event.pitch)]
         if off:
             raise PlanError(f"key {off[0].event.pitch} is not on the keyboard")
-    messages = build_messages(score, instruments=playing, count_in=count_in).messages
+    messages = build_plan(score, instruments=playing, count_in=count_in).messages
     if not messages:
         raise PlanError("the song has nothing to play")
     if len(messages) > MAX_LINES:

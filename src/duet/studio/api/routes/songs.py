@@ -17,7 +17,7 @@ from duet.orchestrator.performers import in_use, performers, repair_bots
 from duet.orchestrator.planfile import PlanError, plan_file
 from duet.repertoire import songs as repertoire
 from duet.songwriter.compose.service import revise
-from duet.songwriter.midi_io import read_midi, score_to_midi_bytes
+from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import Ctx, read_upload
 from duet.studio.api.errors import Problem, composer_problems
@@ -97,7 +97,7 @@ def delete_song(ctx: Ctx, song_id: str):
 
 @router.get("/v1/songs/{song_id}/midi")
 def song_midi(ctx: Ctx, song_id: str):
-    return Response(score_to_midi_bytes(ctx.store.get("song", song_id).data), media_type=MIDI)
+    return Response(song_to_midi_bytes(ctx.store.get("song", song_id).data), media_type=MIDI)
 
 
 @router.post("/v1/songs/{song_id}/plan")
@@ -112,7 +112,7 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
         raise Problem("PLAN_INVALID", f"no carriage instrument {rig.profile!r}") from exc
     keyboard = keyboard_profile()
     try:
-        playable = repair_bots(score, in_use(robot, keyboard)).score
+        playable = repair_bots(score, in_use(robot, keyboard)).song
         song = plan_file(playable, robot, keyboard, rig.channels)
     except PlanError as exc:
         raise Problem("PLAN_INVALID", str(exc)) from exc
@@ -123,7 +123,7 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
 def repair_song(ctx: Ctx, song_id: str):
     score = ctx.store.get("song", song_id).data
     result = repair_bots(score)
-    record = repertoire.add_version(ctx.store, song_id, result.score, source="repair")
+    record = repertoire.add_version(ctx.store, song_id, result.song, source="repair")
     return {**song_view(record, ctx.guard), "changes": result.summary().splitlines()}
 
 

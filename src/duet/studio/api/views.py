@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from duet.music.song import Song
-from duet.orchestrator.performers import human_difficulty, score_problems
+from duet.orchestrator.performers import human_difficulty, song_problems
 from duet.repertoire.storage import Entry
 from duet.songwriter.copyright import CopyrightGuard
 from duet.teacher.pedagogy import SkillModel, current_step
@@ -19,7 +19,7 @@ SONG_META = LINE_META + (
 
 def song_view(record: Entry, guard: CopyrightGuard) -> dict:
     score: Song = record.data
-    problems = score_problems(score)
+    problems = song_problems(score)
     bots = set(score.parts_played_by("bot"))
     return {
         "id": record.id,

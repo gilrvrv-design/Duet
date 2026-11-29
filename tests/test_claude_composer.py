@@ -75,7 +75,7 @@ def test_live_composition():
     result = compose(
         CompositionRequest(prompt="a calm lullaby", difficulty=1, bars=4), ClaudeComposer()
     )
-    assert result.score.part_events("robot")
+    assert result.song.part_events("robot")
 
 
 def test_cli_compose(tmp_path, monkeypatch, capsys):

@@ -78,7 +78,3 @@ def sounding_at(timed: list[TimedEvent], t_s: float) -> list[TimedEvent]:
 def polyphony(timed: list[TimedEvent]) -> int:
     """Most notes sounding at once."""
     return max((len(sounding_at(timed, t.start_s)) for t in timed), default=0)
-
-
-def score_duration_s(score: Song) -> float:
-    return max((t.end_s for t in timed_events(score)), default=0.0)

@@ -17,7 +17,7 @@ from duet.orchestrator.repair import repair_robot
 from duet.protocol import Home, MoveAt, StrikeAt
 from duet.rig_sim.rig import RIG_CHANNELS, SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
-from helpers import ROOT, make_score
+from helpers import ROOT, make_song
 
 FIRMWARE = ROOT / "firmware"
 pytestmark = pytest.mark.skipif(shutil.which("g++") is None, reason="needs a C++ compiler")
@@ -55,7 +55,7 @@ def run_firmware(cli, messages, *args) -> str:
 
 
 def playable(robot=(), pianist=(), tempo=100):
-    return repair_robot(make_score(robot, pianist, tempo), robot_profile(), part="robot").score
+    return repair_robot(make_song(robot, pianist, tempo), robot_profile(), part="robot").song
 
 
 @pytest.mark.parametrize(

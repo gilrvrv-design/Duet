@@ -5,7 +5,7 @@ import pytest
 from duet.songwriter.compose import CompositionRequest, compose
 from duet.songwriter.compose.service import CompositionError
 from duet.songwriter.copyright import CopyrightGuard, longest_run, melody_line
-from helpers import ScriptedComposer, draft, make_score
+from helpers import ScriptedComposer, draft, make_song
 
 # An invented "protected" melody for the tests (no real copyrighted tune is stored).
 PROTECTED = {
@@ -27,7 +27,7 @@ def guard(tmp_path):
 
 def tune(pitches, part="robot", start_bar=1, tempo=100):
     notes = [(start_bar + i // 4, 1 + i % 4, 1, p) for i, p in enumerate(pitches)]
-    return make_score(**{part: notes}, tempo=tempo)
+    return make_song(**{part: notes}, tempo=tempo)
 
 
 def test_runs_ignore_scales_and_repeats():
@@ -55,7 +55,7 @@ def test_a_copied_melody_is_caught_transposed_and_at_any_tempo(guard):
 
 def test_original_melodies_pass(guard):
     assert guard.check(tune([72, 76, 79, 77, 74, 72, 81, 79, 76, 84])).status == "original"
-    assert melody_line(make_score(pianist=[(1, 1, 1, "C4"), (1, 1, 1, "E4")]), "pianist") == [64]
+    assert melody_line(make_song(pianist=[(1, 1, 1, "C4"), (1, 1, 1, "E4")]), "pianist") == [64]
 
 
 def test_composer_is_told_to_write_something_original(guard):

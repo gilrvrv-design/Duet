@@ -4,8 +4,8 @@ import pytest
 from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.track import TrackNote
-from duet.orchestrator.ensemble import Member, assign, build_score, skyline
-from duet.orchestrator.performers import in_use, score_problems
+from duet.orchestrator.ensemble import Member, assign, build_song, skyline
+from duet.orchestrator.performers import in_use, song_problems
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.midi_io import midi_tracks
 
@@ -68,10 +68,10 @@ def test_each_line_goes_to_the_instrument_that_fits_it(tmp_path):
 def test_whole_ensemble_plays_together_on_simulated_rigs(tmp_path):
     """One score, a part per member; each part plays on its own rig from one clock."""
     tempo, signature, tracks = midi_tracks(song(tmp_path))
-    score, playing = build_score(tracks, MEMBERS, assign(tracks, MEMBERS), tempo, signature)
+    score, playing = build_song(tracks, MEMBERS, assign(tracks, MEMBERS), tempo, signature)
     assert score.parts_played_by("bot") == ["bottles", "glock"]
     assert score.parts_played_by("human") == ["pianist"]
-    assert score_problems(score, playing) == {"bottles": [], "glock": [], "pianist": []}
+    assert song_problems(score, playing) == {"bottles": [], "glock": [], "pianist": []}
     rigs = {
         "bottles": SimulatedRig(BOTTLES),
         "glock": SimulatedRig(GLOCK),
@@ -94,7 +94,7 @@ def test_whole_ensemble_plays_together_on_simulated_rigs(tmp_path):
 
 def test_two_bots_cannot_share_one_carriage(tmp_path):
     tempo, signature, tracks = midi_tracks(song(tmp_path))
-    score, playing = build_score(tracks, MEMBERS, assign(tracks, MEMBERS), tempo, signature)
+    score, playing = build_song(tracks, MEMBERS, assign(tracks, MEMBERS), tempo, signature)
     rig = SimulatedRig(BOTTLES)
     with pytest.raises(ValueError, match="would drive the same device"):
         perform(score, one_rig(score, [rig]), VirtualClock(), instruments=playing)

@@ -3,7 +3,7 @@ from duet.instruments.instrument import instrument
 from duet.instruments.profile import robot_profile
 from duet.music.song import load_song
 from duet.orchestrator import midi_bot
-from duet.orchestrator.performers import Bot, performers, repair_bots, score_problems
+from duet.orchestrator.performers import Bot, performers, repair_bots, song_problems
 from duet.protocol import MIDI_OUT, NoteAt
 from duet.rig_sim.rig import RIG_CHANNELS, SimulatedRig
 
@@ -35,19 +35,19 @@ def test_a_bot_plays_the_piano_over_midi():
     bots = {p.part: p for p in performers(score)}
     assert isinstance(bots["piano"], Bot) and not bots["piano"].moves
     assert bots["bottles"].moves
-    assert score_problems(score) == {"bottles": [], "piano": []}  # chords are fine
+    assert song_problems(score) == {"bottles": [], "piano": []}  # chords are fine
 
 
 def test_range_and_polyphony_problems_and_their_repair():
     low = duet_of_bots([(1, 1, 1, 12)])  # C0: below A0
-    assert "is outside A0-C8" in score_problems(low)["piano"][0]
+    assert "is outside A0-C8" in song_problems(low)["piano"][0]
     fixed = repair_bots(low)
-    assert [e.pitch for e in fixed.score.part_events("piano")] == [24]  # up an octave: C1
-    assert score_problems(fixed.score)["piano"] == []
+    assert [e.pitch for e in fixed.song.part_events("piano")] == [24]  # up an octave: C1
+    assert song_problems(fixed.song)["piano"] == []
 
     cluster = duet_of_bots([(1, 1, 1, 40 + i) for i in range(20)])  # 20 notes at once
-    assert "20 notes at once (polyphony 16)" in score_problems(cluster)["piano"][0]
-    thinned = repair_bots(cluster).score
+    assert "20 notes at once (polyphony 16)" in song_problems(cluster)["piano"][0]
+    thinned = repair_bots(cluster).song
     kept = sorted(e.pitch for e in thinned.part_events("piano"))
     assert kept == list(range(44, 60))  # the highest 16 stay
 
