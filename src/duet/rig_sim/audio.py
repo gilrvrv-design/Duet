@@ -16,6 +16,7 @@ a refused one is not heard.
 
 from __future__ import annotations
 
+import io
 import math
 import wave
 from collections.abc import Iterable
@@ -122,11 +123,17 @@ def render(
     return mix * (0.9 / peak) if peak > 0.9 else mix
 
 
-def write_wav(path: str | Path, samples: np.ndarray, rate: int = RATE) -> None:
-    """16-bit mono PCM."""
+def wav_bytes(samples: np.ndarray, rate: int = RATE) -> bytes:
+    """A WAV file of 16-bit mono PCM."""
     pcm = np.round(np.clip(samples, -1, 1) * 32767).astype("<i2")
-    with wave.open(str(path), "wb") as out:
-        out.setnchannels(1)
-        out.setsampwidth(2)
-        out.setframerate(rate)
-        out.writeframes(pcm.tobytes())
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(rate)
+        wav.writeframes(pcm.tobytes())
+    return out.getvalue()
+
+
+def write_wav(path: str | Path, samples: np.ndarray, rate: int = RATE) -> None:
+    Path(path).write_bytes(wav_bytes(samples, rate))

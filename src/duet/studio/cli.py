@@ -35,6 +35,7 @@ from duet.orchestrator.performers import (
     song_problems,
 )
 from duet.orchestrator.planfile import SLOTS, PlanError, check_slot, plan_file
+from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import RIG_CHANNELS
 from duet.record import PlayedNote, Record, RecordError
 from duet.rig_sim.rig import SimulatedRig
@@ -124,8 +125,8 @@ def cmd_play(args) -> int:
     score = _source(args, robot)
     if args.only:
         print(f"playing the {args.only} part only ({len(score.events)} notes)")
-    if args.audio and not args.sim:
-        print("--audio is what the simulated rig sounds like: add --sim", file=sys.stderr)
+    if (args.audio or args.view) and not args.sim:
+        print("--audio and --view show the simulated rig: add --sim", file=sys.stderr)
         return 2
     if not args.device and not args.sim:
         print("choose --sim or --device ws://host:port", file=sys.stderr)
@@ -136,15 +137,14 @@ def cmd_play(args) -> int:
         if args.device:
             return _play_on_device(score, robot, instruments, args.device, mode, keys, args.record)
         realtime = args.realtime or live is not None
-        return _play_sim(score, robot, instruments, keys, mode, realtime, args.record, args.audio)
+        return _play_sim(score, robot, instruments, keys, mode, realtime, args)
 
 
-def _play_sim(
-    score, robot, instruments, keys, mode: str, realtime: bool, record_to, audio_to
-) -> int:
-    """Play on the simulated rig, and report what it played (and how the pianist did)."""
+def _play_sim(score, robot, instruments, keys, mode: str, realtime: bool, args) -> int:
+    """Play on the simulated rig, and report what it played (and how the pianist did);
+    save the record, the sound and the animated view if ``args`` asks."""
     clock = RealClock() if realtime else VirtualClock()
-    rig = SimulatedRig(robot, clock=clock)
+    rig = SimulatedRig(robot, clock=clock, position=args.carriage)
     perf = perform(
         score,
         one_rig(score, [rig]),
@@ -154,31 +154,35 @@ def _play_sim(
         mode=mode,
     )
     rig.run()
-    record = _recorded(perf, score, mode, record_to)
+    record = _recorded(perf, score, mode, args.record)
     if keys is not None:
         print(summary(record))
     all_played = _report_bots(score, instruments, perf, rig)
     print(f"LED frames: {len(rig.led_frames)}, faults: {len(rig.faults)}")
     for fault in rig.faults:
         print(f"  {fault}")
-    if audio_to:
-        _write_audio(rig, perf, audio_to)
+    piano, who = _piano_part(perf)
+    if args.audio:
+        from duet.rig_sim.audio import RATE, render, write_wav
+
+        samples = render(rig, piano)
+        write_wav(args.audio, samples)
+        print(f"wrote {args.audio} ({len(samples) / RATE:.1f} s): the rig, and {who}")
+    if args.view:
+        from duet.rig_sim.view import view_data, write_view
+
+        write_view(args.view, view_data(rig, perf, score, _keyboard(args), mode, piano))
+        print(f"wrote {args.view}: open it in a browser to watch the rig play")
     return 0 if not rig.faults and all_played else 1
 
 
-def _write_audio(rig: SimulatedRig, perf, path: str) -> None:
-    """What the rig sounded like, with the pianist: the notes heard, or, when nobody was
-    listened to, the pianist's part as planned."""
-    from duet.rig_sim.audio import RATE, render, write_wav
-
+def _piano_part(perf) -> tuple[list[PlayedNote], str]:
+    """What sounds on the piano besides the bots: the pianist's notes as heard, or, when
+    nobody was listened to, the pianist's part as planned (and who that is)."""
     if perf.played:
-        piano, who = perf.played, "the pianist as heard"
-    else:
-        piano = [PlayedNote(n.t_us, n.pitch) for n in perf.planned if n.performer == "human"]
-        who = "the pianist's part as planned"
-    samples = render(rig, piano)
-    write_wav(path, samples)
-    print(f"wrote {path} ({len(samples) / RATE:.1f} s): the rig, and {who}")
+        return perf.played, "the pianist as heard"
+    planned = [PlayedNote(n.t_us, n.pitch) for n in perf.planned if n.performer == "human"]
+    return planned, "the pianist's part as planned"
 
 
 def _report_bots(score, instruments, perf, rig: SimulatedRig) -> bool:
@@ -669,6 +673,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reaction", type=float, default=0.3, help="simulated pianist delay (s)")
     p.add_argument("--record", help="save the performance record here, for duet grade")
     p.add_argument("--audio", help="with --sim: save what it sounded like as a .wav file")
+    p.add_argument(
+        "--view", help="with --sim: save an animated view of the rig playing, as an .html page"
+    )
+    p.add_argument(
+        "--carriage",
+        type=int,
+        default=HOME_STEPS,
+        help="with --sim: where the carriage stands (steps) before it is homed",
+    )
     p.set_defaults(func=cmd_play)
 
     p = sub.add_parser(

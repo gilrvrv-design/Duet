@@ -1,0 +1,546 @@
+<title>Duet Rig Simulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --bg: #f3f0e8; --panel: #fffdf8; --fg: #1c1e22; --muted: #686c74; --line: #dcd6c8;
+    --rail: #9ba1a9; --rail-dark: #6c727b; --belt: #2b2d31; --motor: #3a3e45;
+    --brass: #b98a2e; --brass-light: #e2bd6a; --glass: rgba(120, 170, 185, 0.16);
+    --glass-edge: #6f98a3; --water: #3f86b6; --shelf: #b49a76;
+    --bot: #d4532a; --human: #2d6ad8; --ok: #2e9b58; --fault: #c62f2f;
+    --key-white: #fbfaf6; --key-black: #1d1f23; --strip: #24262b; --led-off: #3a3d44;
+    --pressed: #9cbcf2; --playhead: #1c1e22;
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111317; --panel: #191c21; --fg: #e9e6df; --muted: #979ba3; --line: #2c3037;
+      --rail: #7d838c; --rail-dark: #5b6068; --belt: #0a0b0d; --motor: #444a53;
+      --brass: #c99a3a; --brass-light: #ecc879; --glass: rgba(140, 190, 205, 0.12);
+      --glass-edge: #7fa9b4; --water: #4b98cc; --shelf: #6e5d47;
+      --bot: #f0714a; --human: #6b9bf0; --ok: #47b86f; --fault: #ef5a5a;
+      --key-white: #e7e4dc; --key-black: #0d0e10; --strip: #08090a; --led-off: #2a2d33;
+      --pressed: #6b9bf0; --playhead: #e9e6df; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111317; --panel: #191c21; --fg: #e9e6df; --muted: #979ba3; --line: #2c3037;
+    --rail: #7d838c; --rail-dark: #5b6068; --belt: #0a0b0d; --motor: #444a53;
+    --brass: #c99a3a; --brass-light: #ecc879; --glass: rgba(140, 190, 205, 0.12);
+    --glass-edge: #7fa9b4; --water: #4b98cc; --shelf: #6e5d47;
+    --bot: #f0714a; --human: #6b9bf0; --ok: #47b86f; --fault: #ef5a5a;
+    --key-white: #e7e4dc; --key-black: #0d0e10; --strip: #08090a; --led-off: #2a2d33;
+    --pressed: #6b9bf0; --playhead: #e9e6df; color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--fg); font-size: 15px; line-height: 1.5; }
+  .wrap {
+    max-width: 1120px; margin: 0 auto; padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+  .eyebrow { font: 500 12px/1 "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 800 clamp(26px, 4.4vw, 40px)/1.05 Archivo, "IBM Plex Sans", sans-serif; margin: 8px 0 6px; letter-spacing: -.01em; text-wrap: balance; }
+  .sub { color: var(--muted); margin: 0; max-width: 62ch; }
+  .pill {
+    font: 600 13px/1 "IBM Plex Sans", sans-serif; padding: 8px 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel); white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: block; }
+  .pill[data-phase="Homing"] i { background: var(--brass); }
+  .pill[data-phase="Counting in"] i { background: var(--human); }
+  .pill[data-phase="Playing"] i { background: var(--ok); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .stage { margin-top: 20px; overflow: hidden; }
+  .stage-label {
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 12px 16px 0; font: 600 13px/1.3 Archivo, sans-serif; letter-spacing: .02em;
+  }
+  .stage-label span:last-child { font: 400 12px/1.3 "IBM Plex Mono", monospace; color: var(--muted); }
+  canvas { display: block; width: 100%; }
+  #rig { height: clamp(230px, 34vw, 340px); }
+  #piano { height: clamp(96px, 13vw, 140px); }
+  #roll { height: 150px; cursor: pointer; touch-action: none; }
+  .divider { border-top: 1px dashed var(--line); margin: 4px 16px 0; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 16px; border-top: 1px solid var(--line); }
+  button, select {
+    font: 600 14px/1 "IBM Plex Sans", sans-serif; color: var(--fg); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 9px; padding: 9px 14px; cursor: pointer;
+  }
+  button#play { background: var(--fg); color: var(--bg); border-color: var(--fg); min-width: 92px; }
+  button[aria-pressed="false"] { color: var(--muted); }
+  .time { font: 500 14px/1 "IBM Plex Mono", monospace; margin-left: auto; }
+  .readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border-top: 1px solid var(--line); overflow: hidden; }
+  .readouts div { padding: 10px 16px; min-width: 0; box-shadow: 1px 1px 0 var(--line); }
+  .readouts b { display: block; font: 500 11px/1.4 "IBM Plex Mono", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .readouts span { font: 500 14px/1.4 "IBM Plex Mono", monospace; }
+  .roll { margin-top: 16px; padding-bottom: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 16px 6px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .below { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; margin-top: 16px; }
+  @media (max-width: 760px) { .below { grid-template-columns: minmax(0, 1fr); } }
+  .below h2 { font: 700 15px/1.2 Archivo, sans-serif; margin: 0; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+  .below h2 small { font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); margin-left: 6px; }
+  #wire { list-style: none; margin: 0; padding: 6px 0; height: 300px; overflow: auto; font: 400 12px/1.5 "IBM Plex Mono", monospace; }
+  #wire li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 2px 16px; color: var(--muted); }
+  #wire li code { color: var(--fg); overflow-wrap: anywhere; }
+  #wire li.new { background: color-mix(in srgb, var(--human) 12%, transparent); }
+  #wire li.fault code { color: var(--fault); }
+  .how { padding: 6px 16px 14px; font-size: 14px; }
+  .how p { margin: 10px 0 0; max-width: 62ch; }
+  .how b { font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Duet · simulated rig</div>
+      <h1 id="title">Rig simulator</h1>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div class="pill" id="phase" data-phase="Ready"><i></i><span>Ready</span></div>
+  </header>
+
+  <section class="card stage" aria-label="The two instruments">
+    <div class="stage-label"><span>Bottle xylophone · played by the bot</span><span id="rig-scale"></span></div>
+    <canvas id="rig" role="img" aria-label="The bottle xylophone: stepper, home sensor, carriage with solenoid, and the bottles"></canvas>
+    <div class="divider"></div>
+    <div class="stage-label"><span>Piano · the LED strip shows the pianist what to play</span><span id="piano-scale"></span></div>
+    <canvas id="piano" role="img" aria-label="The piano keys with the LED strip above them"></canvas>
+    <div class="controls">
+      <button id="play" type="button">Play</button>
+      <select id="speed" aria-label="Speed">
+        <option value="1">1× speed</option>
+        <option value="0.5">½× speed</option>
+        <option value="0.25">¼× speed</option>
+        <option value="0.1">⅒× speed</option>
+      </select>
+      <button id="sound" type="button" aria-pressed="true">Sound on</button>
+      <span class="time" id="time">0.00 s</span>
+    </div>
+    <div class="readouts">
+      <div><b>Carriage</b><span id="r-carriage">–</span></div>
+      <div><b>Stepper</b><span id="r-speed">–</span></div>
+      <div><b>Home sensor</b><span id="r-home">–</span></div>
+      <div><b>Solenoid</b><span id="r-solenoid">–</span></div>
+      <div><b>LED strip</b><span id="r-leds">–</span></div>
+    </div>
+  </section>
+
+  <section class="card roll" aria-label="Timeline">
+    <div class="stage-label"><span>Timeline · drag to scrub</span><span id="roll-scale"></span></div>
+    <canvas id="roll"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--bot)"></i>bottle struck</span>
+      <span><i style="border:2px solid var(--human);width:6px;height:6px"></i>pianist's note, as planned</span>
+      <span><i style="background:var(--human)"></i>pianist's note, as played</span>
+      <span><i style="background:var(--fault)"></i>fault</span>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="card" aria-label="Messages">
+      <h2>What the Hub sent the rig <small id="wire-count"></small></h2>
+      <ul id="wire"></ul>
+    </section>
+    <section class="card how">
+      <h2 style="margin:0 -16px;padding-top:14px">How to read it</h2>
+      <p>Everything moves as the real code drove it. The <b>planner</b> turned the song into timed messages, the <b>conductor</b> sent them, and the simulated rig carried them out under the firmware's rules: homing speed, trapezoidal moves, the solenoid's pulse and duty limit.</p>
+      <p>At power-up the carriage drives toward the motor until the <b>home sensor</b> trips. Then the LED strip flashes the <b>count-in</b>, and each move lands the carriage on its bottle before the <b>solenoid</b> fires. The bottle rings <span class="mono" id="latency"></span> later.</p>
+      <p>Struck bottles sound lower with more water: the fullest bottle is the lowest note. The sound is synthesised from the same records.</p>
+    </section>
+  </div>
+</div>
+
+<audio id="audio" preload="auto"></audio>
+
+<script>
+const D = /*DUET_VIEW_DATA*/null;
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const css = {};
+  function readTokens() {
+    const s = getComputedStyle(document.documentElement);
+    for (const k of ["bg", "panel", "fg", "muted", "line", "rail", "rail-dark", "belt", "motor", "brass",
+      "brass-light", "glass", "glass-edge", "water", "shelf", "bot", "human", "ok", "fault", "key-white",
+      "key-black", "strip", "led-off", "pressed", "playhead"]) css[k] = s.getPropertyValue("--" + k).trim();
+  }
+  readTokens();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readTokens(); dirty = true; });
+  new MutationObserver(() => { readTokens(); dirty = true; })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  const R = D.rig, P = D.piano;
+  const bottles = [...R.bottles].sort((a, b) => a.steps - b.steps);
+  const byPitch = [...R.bottles].sort((a, b) => a.midi - b.midi);
+  const mmPerStep = 1 / R.steps_per_mm;
+  const fmtS = (us) => (us / 1e6).toFixed(2) + " s";
+
+  $("title").textContent = D.title;
+  const modes = { wait: "wait mode: the bot waits for each of the pianist's notes",
+    follow: "follow mode: the bot keeps the pianist's tempo", play: "the bot plays on its own" };
+  $("sub").textContent = `${D.tempo_bpm} bpm · ${modes[D.mode] || D.mode} · ${R.bottles.length} bottles over `
+    + `${Math.round(R.travel_steps * mmPerStep)} mm of rail`;
+  $("latency").textContent = (R.latency_us / 1000) + " ms";
+  $("rig-scale").textContent = `${R.travel_steps.toLocaleString()} steps · ${R.steps_per_mm} steps/mm`;
+  $("roll-scale").textContent = fmtS(D.end_us);
+
+  // ---- time ----
+  const audio = $("audio");
+  audio.src = D.audio;
+  let t = 0, playing = false, speed = 1, sound = true, last = 0, dirty = true;
+  const useAudio = () => sound && audio.readyState >= 2 && !audio.error;
+  function setPlaying(on) {
+    playing = on && t < D.end_us;
+    $("play").textContent = playing ? "Pause" : t >= D.end_us ? "Replay" : "Play";
+    if (playing && useAudio()) {
+      audio.currentTime = t / 1e6; audio.playbackRate = speed;
+      audio.play().catch(() => {});
+    } else audio.pause();
+    last = performance.now();
+  }
+  function seek(us) {
+    t = Math.max(0, Math.min(D.end_us, us));
+    if (useAudio()) audio.currentTime = t / 1e6;
+    dirty = true;
+    if (!playing) $("play").textContent = t >= D.end_us ? "Replay" : "Play";
+  }
+  $("play").onclick = () => { if (!playing && t >= D.end_us) seek(0); setPlaying(!playing); };
+  $("speed").onchange = (e) => { speed = +e.target.value; audio.playbackRate = speed; setPlaying(playing); };
+  $("sound").onclick = (e) => {
+    sound = !sound; e.target.setAttribute("aria-pressed", sound); e.target.textContent = sound ? "Sound on" : "Sound off";
+    setPlaying(playing);
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && e.target === document.body) { e.preventDefault(); $("play").click(); }
+  });
+
+  // ---- what the rig was doing at time t ----
+  const C = D.carriage;
+  function carriageAt(us) {
+    const f = us / C.every_us, i = Math.floor(f), n = C.steps.length - 1;
+    if (i >= n) return C.steps[n];
+    if (i < 0) return C.steps[0];
+    return C.steps[i] + (C.steps[i + 1] - C.steps[i]) * (f - i);
+  }
+  const lastBefore = (list, us, key = "t") => {  // index of the last item with item[key] <= us
+    let lo = 0, hi = list.length - 1, at = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (list[mid][key] <= us) { at = mid; lo = mid + 1; } else hi = mid - 1; }
+    return at;
+  };
+  const frames = [...D.led_frames].sort((a, b) => a.t - b.t);
+  function ledsAt(us) {
+    const leds = new Array(P.leds).fill(null);
+    for (let i = 0; i < frames.length && frames[i].t <= us; i++) {
+      const f = frames[i], on = f.rgb.some((c) => c > 0) ? f.rgb : null;
+      for (let j = f.first; j < f.first + f.count && j < P.leds; j++) leds[j] = on;
+    }
+    return leds;
+  }
+  const PULSE_SHOWN_US = 70000;  // a 15–30 ms pulse is a frame or two: hold it long enough to see
+  function solenoidAt(us) {
+    const s = D.strikes[lastBefore(D.strikes, us)];
+    if (!s) return null;
+    const dt = us - s.t;
+    return dt < Math.max(s.pulse, PULSE_SHOWN_US) ? { ...s, dt, firing: dt < s.pulse } : null;
+  }
+  function ringing(us) {  // midi -> how loud (0..1), from each sound's start over its decay
+    const out = new Map();
+    for (const s of D.strikes) {
+      const dt = us - s.sounds;
+      if (dt >= 0 && dt < R.decay_us) out.set(s.midi, Math.max(out.get(s.midi) || 0, Math.exp(-6.9 * dt / R.decay_us)));
+    }
+    return out;
+  }
+  function homingAt(us) { return D.homings.find((h) => us >= h.start && us < h.end) || null; }
+  const phaseAt = (us) => { const i = lastBefore(D.phases, us); return i < 0 ? "Ready" : D.phases[i].label; };
+  const played = D.notes.played.length ? D.notes.played
+    : D.notes.planned.filter((n) => n.who === "human");
+  const pianoNotes = [...played, ...D.notes.midi_out];
+  const PRESS_US = 260000;
+  const pressedAt = (us) => new Set(pianoNotes.filter((n) => us >= n.t && us < n.t + PRESS_US).map((n) => n.pitch));
+
+  // ---- canvases ----
+  function fit(canvas) {
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return [ctx, r.width, r.height];
+  }
+  addEventListener("resize", () => { dirty = true; });
+  const rr = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+
+  function drawRig(us) {
+    const [ctx, W, H] = fit($("rig"));
+    ctx.clearRect(0, 0, W, H);
+    const pad = 14, motorW = Math.max(38, W * 0.05), idler = 12;
+    const x0 = pad + motorW + 18, x1 = W - pad - idler * 2 - 6;
+    const xOf = (steps) => x0 + (x1 - x0) * steps / R.travel_steps;
+    const railY = Math.max(40, H * 0.16), shelfY = H - 40;
+    const steps = carriageAt(us), cx = xOf(steps);
+    const homing = homingAt(us);
+
+    // belt, rail, motor, idler
+    const pulleyX = pad + motorW / 2, idlerX = W - pad - idler;
+    ctx.strokeStyle = css.belt; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(pulleyX, railY - 11); ctx.lineTo(idlerX, railY - idler + 1);
+    ctx.moveTo(pulleyX, railY + 11); ctx.lineTo(idlerX, railY + idler - 1); ctx.stroke();
+    ctx.fillStyle = css.rail; rr(ctx, x0 - 10, railY + 14, idlerX - x0 + 10, 7, 2); ctx.fill();
+    ctx.fillStyle = css["rail-dark"]; ctx.fillRect(x0 - 10, railY + 19, idlerX - x0 + 10, 2);
+    ctx.fillStyle = css.motor; rr(ctx, pad, railY - motorW / 2, motorW, motorW, 6); ctx.fill();
+    const angle = steps * mmPerStep / 6;  // the belt turns a 12 mm pulley
+    for (const [x, r] of [[pulleyX, 11], [idlerX, idler - 1]]) {
+      ctx.fillStyle = css.rail; ctx.beginPath(); ctx.arc(x, railY, r, 0, 7); ctx.fill();
+      ctx.strokeStyle = css.belt; ctx.lineWidth = 1.5;
+      for (let k = 0; k < 3; k++) {
+        const a = angle + k * 2.094;
+        ctx.beginPath(); ctx.moveTo(x, railY); ctx.lineTo(x + Math.cos(a) * r, railY + Math.sin(a) * r); ctx.stroke();
+      }
+    }
+    ctx.fillStyle = css.muted; ctx.font = '500 10px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
+    ctx.fillText("STEPPER", pulleyX, railY + motorW / 2 + 13);
+
+    // home sensor: trips when the carriage reaches the motor end
+    const atHome = steps <= 1 && !(homing && us < homing.reached);
+    const failed = D.homings.some((h) => !h.found && us >= h.reached);
+    const sx = x0 - 8, sy = railY - 26;
+    ctx.fillStyle = css.motor; rr(ctx, sx - 7, sy, 14, 12, 3); ctx.fill();
+    ctx.fillStyle = failed ? css.fault : atHome ? css.ok : css["led-off"];
+    ctx.beginPath(); ctx.arc(sx, sy + 6, 3.2, 0, 7); ctx.fill();
+    if (atHome && !failed) { ctx.fillStyle = css.ok; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(sx, sy + 6, 8, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = css.muted; ctx.fillText("HOME", sx, sy - 5);
+
+    // bottles on the shelf
+    const spacing = (xOf(bottles.at(-1).steps) - xOf(bottles[0].steps)) / Math.max(1, bottles.length - 1);
+    const bw = Math.min(Math.max(18, spacing * 0.55), 48), bh = Math.min(H * 0.42, bw * 3.2);
+    const neckTop = shelfY - bh;
+    const ring = ringing(us);
+    ctx.fillStyle = css.shelf; ctx.fillRect(x0 - 10, shelfY, idlerX - x0 + 10, 5);
+    for (const b of bottles) {
+      const x = xOf(b.steps), rank = byPitch.indexOf(b), n = byPitch.length;
+      const fill = 0.78 - 0.56 * rank / Math.max(1, n - 1);  // more water, lower note
+      const loud = ring.get(b.midi) || 0;
+      const body = bh * 0.68, neckW = bw * 0.36, bodyTop = shelfY - body;
+      const path = new Path2D();
+      path.moveTo(x - neckW / 2, neckTop); path.lineTo(x - neckW / 2, bodyTop - bh * 0.12);
+      path.quadraticCurveTo(x - bw / 2, bodyTop - bh * 0.06, x - bw / 2, bodyTop + bh * 0.06);
+      path.lineTo(x - bw / 2, shelfY - 3); path.quadraticCurveTo(x - bw / 2, shelfY, x - bw / 2 + 3, shelfY);
+      path.lineTo(x + bw / 2 - 3, shelfY); path.quadraticCurveTo(x + bw / 2, shelfY, x + bw / 2, shelfY - 3);
+      path.lineTo(x + bw / 2, bodyTop + bh * 0.06); path.quadraticCurveTo(x + bw / 2, bodyTop - bh * 0.06, x + neckW / 2, bodyTop - bh * 0.12);
+      path.lineTo(x + neckW / 2, neckTop); path.closePath();
+      ctx.fillStyle = css.glass; ctx.fill(path);
+      ctx.save(); ctx.clip(path);
+      const waterY = shelfY - body * fill;
+      ctx.fillStyle = css.water; ctx.globalAlpha = 0.55 + 0.35 * loud;
+      ctx.beginPath(); ctx.moveTo(x - bw, shelfY);
+      for (let k = -bw; k <= bw; k += 2) ctx.lineTo(x + k, waterY + Math.sin(k * 0.5 + us / 30000) * 2.2 * loud);
+      ctx.lineTo(x + bw, shelfY); ctx.fill(); ctx.globalAlpha = 1;
+      if (loud > 0) { ctx.fillStyle = css.bot; ctx.globalAlpha = 0.28 * loud; ctx.fill(path); ctx.globalAlpha = 1; }
+      ctx.restore();
+      ctx.strokeStyle = loud > 0.02 ? css.bot : css["glass-edge"]; ctx.lineWidth = 1.4 + 1.2 * loud; ctx.stroke(path);
+      if (loud > 0.02) {  // the sound spreading out
+        for (let k = 0; k < 2; k++) {
+          const age = 1 - loud, r = bw * (0.7 + age * 1.6 + k * 0.35);
+          ctx.strokeStyle = css.bot; ctx.globalAlpha = 0.35 * loud * (1 - k * 0.4); ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(x, bodyTop + body * 0.35, r, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = loud > 0.02 ? css.bot : css.fg; ctx.font = '600 12px "IBM Plex Sans", sans-serif';
+      ctx.fillText(b.name, x, shelfY + 19);
+      ctx.fillStyle = css.muted; ctx.font = '400 10px "IBM Plex Mono", monospace';
+      if (bw >= 30) ctx.fillText(Math.round(b.hz) + " Hz", x, shelfY + 32);
+    }
+
+    // carriage with its solenoid; the plunger reaches the bottle's neck when it fires
+    const sol = solenoidAt(us), solTop = railY + 22, solH = Math.max(26, (neckTop - solTop) * 0.55);
+    const reach = neckTop - 3 - (solTop + solH), out = sol ? (sol.firing ? 1 : 1 - (sol.dt - sol.pulse) / (PULSE_SHOWN_US - sol.pulse + 1)) : 0;
+    ctx.fillStyle = css.motor; rr(ctx, cx - 20, railY - 14, 40, 36, 5); ctx.fill();
+    ctx.fillStyle = css.rail; ctx.beginPath(); ctx.arc(cx - 11, railY + 17, 3, 0, 7); ctx.arc(cx + 11, railY + 17, 3, 0, 7); ctx.fill();
+    ctx.strokeStyle = css["brass-light"]; ctx.lineWidth = 3; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx, solTop + solH - 4); ctx.lineTo(cx, solTop + solH + 6 + reach * Math.max(0, out)); ctx.stroke();
+    ctx.lineCap = "butt";
+    ctx.fillStyle = sol && sol.firing ? css["brass-light"] : css.brass; rr(ctx, cx - 9, solTop, 18, solH, 4); ctx.fill();
+    ctx.strokeStyle = css.motor; ctx.lineWidth = 1;
+    for (let y = solTop + 5; y < solTop + solH - 4; y += 4) { ctx.beginPath(); ctx.moveTo(cx - 9, y); ctx.lineTo(cx + 9, y); ctx.stroke(); }
+    if (homing && us < homing.reached) {  // travelling home: an arrow toward the motor
+      ctx.fillStyle = css.brass; ctx.beginPath(); ctx.moveTo(cx - 30, railY + 4); ctx.lineTo(cx - 24, railY - 1); ctx.lineTo(cx - 24, railY + 9); ctx.fill();
+    }
+
+    // the rail's scale, in mm from home
+    const mm = R.travel_steps * mmPerStep, every = mm > 400 ? 100 : 50;
+    ctx.strokeStyle = css.line; ctx.fillStyle = css.muted; ctx.font = '400 9px "IBM Plex Mono", monospace'; ctx.lineWidth = 1;
+    for (let v = 0; v <= mm + 0.1; v += every / 2) {
+      const x = xOf(v * R.steps_per_mm), major = Math.abs(v % every) < 0.1;
+      ctx.beginPath(); ctx.moveTo(x, railY + 24); ctx.lineTo(x, railY + (major ? 31 : 28)); ctx.stroke();
+      if (major && W > 520) ctx.fillText(v + "", x, railY + 41);
+    }
+    return { steps, cx, xOf };
+  }
+
+  // piano keys: which slice of the keyboard to show
+  const black = (m) => [1, 3, 6, 8, 10].includes(m % 12);
+  const whitesBelow = (m) => { let n = 0; for (let k = P.low; k < m; k++) if (!black(k)) n++; return n; };
+  const used = [...D.notes.planned.filter((n) => n.who === "human"), ...pianoNotes].map((n) => n.pitch);
+  let lo = used.length ? Math.min(...used) - 5 : P.low, hi = used.length ? Math.max(...used) + 5 : P.high;
+  while (hi - lo < 24) { lo -= 1; hi += 1; }
+  lo = Math.max(P.low, lo); hi = Math.min(P.high, hi);
+  if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
+  const names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  const nameOf = (m) => names[m % 12] + (Math.floor(m / 12) - 1);
+  $("piano-scale").textContent = `${nameOf(lo)}–${nameOf(hi)} of ${P.high - P.low + 1} keys · ${P.leds} LEDs at ${P.leds_per_m}/m`;
+
+  function drawPiano(us) {
+    const [ctx, W, H] = fit($("piano"));
+    ctx.clearRect(0, 0, W, H);
+    const w = P.white_key_mm, mm0 = whitesBelow(lo) * w, mm1 = (whitesBelow(hi) + 1) * w;
+    const pad = 16, scale = (W - pad * 2) / (mm1 - mm0), X = (mm) => pad + (mm - mm0) * scale;
+    const stripY = 8, stripH = 14, keyY = stripY + stripH + 6, keyH = H - keyY - 8;
+    const leds = ledsAt(us), pressed = pressedAt(us), pitch = 1000 / P.leds_per_m;
+    ctx.fillStyle = css.strip; rr(ctx, pad - 4, stripY, W - pad * 2 + 8, stripH, 4); ctx.fill();
+    const dot = Math.max(1.2, Math.min(3.2, pitch * scale * 0.34));
+    for (let i = 0; i < P.leds; i++) {
+      const x = X(P.first_led_mm + i * pitch);
+      if (x < pad - 2 || x > W - pad + 2) continue;
+      const c = leds[i];
+      if (c) {
+        const col = `rgb(${c.map((v) => Math.round(70 + 185 * v / 255)).join(",")})`;  // dim stays dim
+        ctx.fillStyle = col; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(x, stripY + stripH / 2, dot * 2.4, 0, 7); ctx.fill();
+        ctx.globalAlpha = 1; ctx.fillStyle = col;
+      } else ctx.fillStyle = css["led-off"];
+      ctx.beginPath(); ctx.arc(x, stripY + stripH / 2, dot, 0, 7); ctx.fill();
+    }
+    for (let m = lo; m <= hi; m++) {
+      if (black(m)) continue;
+      const x = X(whitesBelow(m) * w), kw = w * scale;
+      ctx.fillStyle = pressed.has(m) ? css.pressed : css["key-white"];
+      rr(ctx, x + 0.5, keyY, kw - 1, keyH, [0, 0, 3, 3]); ctx.fill();
+      ctx.strokeStyle = css.line; ctx.lineWidth = 1; ctx.stroke();
+      if (m % 12 === 0 && kw > 9) {
+        ctx.fillStyle = css.muted; ctx.font = '400 9px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
+        ctx.fillText(nameOf(m), x + kw / 2, keyY + keyH - 6);
+      }
+    }
+    for (let m = lo; m <= hi; m++) {
+      if (!black(m)) continue;
+      const cxm = X(whitesBelow(m) * w), kw = w * scale * 0.58;
+      ctx.fillStyle = pressed.has(m) ? css.human : css["key-black"];
+      rr(ctx, cxm - kw / 2, keyY, kw, keyH * 0.62, [0, 0, 2, 2]); ctx.fill();
+    }
+    return leds;
+  }
+
+  // the timeline
+  const allPitches = [...D.notes.planned.map((n) => n.pitch), ...pianoNotes.map((n) => n.pitch)];
+  const pLo = Math.min(...allPitches) - 1, pHi = Math.max(...allPitches) + 1;
+  function drawRoll(us) {
+    const [ctx, W, H] = fit($("roll"));
+    ctx.clearRect(0, 0, W, H);
+    const pad = 16, top = 8, bandH = 18, bottom = H - bandH - 8;
+    const X = (t) => pad + (W - pad * 2) * t / D.end_us;
+    const Y = (p) => bottom - (bottom - top) * (p - pLo) / Math.max(1, pHi - pLo);
+    const phaseColor = { Homing: css.brass, "Counting in": css.human, Playing: css.ok, Done: css.muted };
+    D.phases.forEach((ph, i) => {
+      const end = i + 1 < D.phases.length ? D.phases[i + 1].t : D.end_us;
+      ctx.fillStyle = phaseColor[ph.label] || css.muted; ctx.globalAlpha = 0.18;
+      ctx.fillRect(X(ph.t), H - bandH - 4, Math.max(1, X(end) - X(ph.t)), bandH); ctx.globalAlpha = 1;
+      if (X(end) - X(ph.t) > 64) {
+        ctx.fillStyle = css.fg; ctx.font = '500 10px "IBM Plex Mono", monospace'; ctx.textAlign = "left";
+        ctx.fillText(ph.label.toUpperCase(), X(ph.t) + 6, H - bandH / 2);
+      }
+    });
+    ctx.strokeStyle = css.line; ctx.lineWidth = 1;
+    for (let s = 0; s * 1e6 <= D.end_us; s++) { const x = X(s * 1e6); ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom + 4); ctx.stroke(); }
+    const r = Math.max(3.5, Math.min(5, (bottom - top) / (pHi - pLo + 1) / 2));
+    for (const n of D.notes.planned.filter((n) => n.who === "human")) {
+      ctx.strokeStyle = css.human; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(n.t), Y(n.pitch), r + 1, 0, 7); ctx.stroke();
+    }
+    for (const n of D.notes.played) { ctx.fillStyle = css.human; ctx.beginPath(); ctx.arc(X(n.t), Y(n.pitch), r, 0, 7); ctx.fill(); }
+    for (const s of D.strikes) { ctx.fillStyle = css.bot; rr(ctx, X(s.sounds) - r, Y(s.midi) - r, r * 2, r * 2, 2); ctx.fill(); }
+    for (const f of D.faults) { ctx.fillStyle = css.fault; ctx.fillRect(X(f.t) - 1, top, 2, bottom - top); }
+    ctx.strokeStyle = css.playhead; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X(us), top - 2); ctx.lineTo(X(us), H - 4); ctx.stroke();
+    return X;
+  }
+  const roll = $("roll");
+  function scrub(e) {
+    const r = roll.getBoundingClientRect();
+    seek((e.clientX - r.left - 16) / (r.width - 32) * D.end_us);
+  }
+  roll.addEventListener("pointerdown", (e) => { roll.setPointerCapture(e.pointerId); scrub(e); });
+  roll.addEventListener("pointermove", (e) => { if (e.buttons) scrub(e); });
+
+  // the messages, as they arrived
+  const wire = $("wire");
+  const faultAt = new Set(D.faults.map((f) => f.t));
+  const rows = D.wire.map((m) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${(m.t / 1e6).toFixed(3)}</span><code></code>`;
+    li.lastChild.textContent = m.text;
+    return li;
+  });
+  const faultRows = D.faults.map((f) => {
+    const li = document.createElement("li"); li.className = "fault";
+    li.innerHTML = `<span>${(f.t / 1e6).toFixed(3)}</span><code></code>`;
+    li.lastChild.textContent = `fault ${f.code}: ${f.detail}`;
+    return { t: f.t, li };
+  });
+  const entries = [...D.wire.map((m, i) => ({ t: m.t, li: rows[i] })), ...faultRows].sort((a, b) => a.t - b.t);
+  let shown = -2;
+  function drawWire(us) {
+    const n = lastBefore(entries, us);
+    if (n === shown) return;
+    if (n < shown) wire.replaceChildren();
+    for (let i = Math.max(0, shown + 1); i <= n; i++) wire.append(entries[i].li);
+    if (shown >= 0 && entries[shown]) entries[shown].li.classList.remove("new");
+    if (n >= 0) { entries[n].li.classList.add("new"); wire.scrollTop = wire.scrollHeight; }
+    shown = n;
+    $("wire-count").textContent = `${D.wire.filter((m) => m.t <= us).length} of ${D.wire.length} messages`;
+  }
+
+  function readouts(us, steps, leds) {
+    const h = homingAt(us), sol = solenoidAt(us);
+    const v = Math.abs(carriageAt(us + 5000) - carriageAt(us - 5000)) * 100;  // steps/s
+    $("r-carriage").textContent = `${(steps * mmPerStep).toFixed(1)} mm · ${Math.round(steps)} steps`;
+    $("r-speed").textContent = v < 1 ? "holding" : `${Math.round(v).toLocaleString()} steps/s`;
+    const failed = D.homings.some((x) => !x.found && us >= x.reached);
+    $("r-home").textContent = failed ? "never tripped" : h && us < h.reached ? "seeking home" : steps <= 1 ? "tripped (home)" : "clear";
+    $("r-solenoid").textContent = sol && sol.firing ? `firing ${sol.pulse / 1000} ms` : "at rest";
+    const lit = leds.filter(Boolean).length;
+    $("r-leds").textContent = lit ? `${lit} lit` : "dark";
+    const phase = phaseAt(us), pill = $("phase");
+    if (pill.dataset.phase !== phase) { pill.dataset.phase = phase; pill.lastChild.textContent = phase; }
+    $("time").textContent = `${fmtS(us)} / ${fmtS(D.end_us)}`;
+  }
+
+  let state = {};
+  function draw() {
+    const rig = drawRig(t), leds = drawPiano(t);
+    drawRoll(t); drawWire(t); readouts(t, rig.steps, leds);
+    state = { t, phase: phaseAt(t), carriage_steps: rig.steps,
+      lit: leds.flatMap((c, i) => (c ? [i] : [])), solenoid: !!(solenoidAt(t) || {}).firing,
+      ringing: [...ringing(t).keys()], pressed: [...pressedAt(t)] };
+  }
+  function frame(now) {
+    if (playing) {
+      if (useAudio() && !audio.paused) t = audio.currentTime * 1e6;
+      else t += (now - last) * 1000 * speed;
+      if (t >= D.end_us) { t = D.end_us; setPlaying(false); }
+      dirty = true;
+    }
+    last = now;
+    if (dirty) { draw(); dirty = false; }
+    requestAnimationFrame(frame);
+  }
+  audio.addEventListener("ended", () => { t = D.end_us; setPlaying(false); dirty = true; });
+  window.duetView = { seek: (us) => { seek(us); draw(); return state; }, state: () => state, data: D };
+  draw();
+  requestAnimationFrame(frame);
+})();
+</script>
