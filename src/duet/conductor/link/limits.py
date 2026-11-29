@@ -18,6 +18,11 @@ from duet.protocol import CARRIAGE_STRIKER, Channel
 # a musical fact, so it is not in the profile; the conformance test keeps this in step.
 FIRMWARE_MAX_PULSE_US = 50_000
 STRIKE_HISTORY = 256  # firmware kDutySlots: strikes remembered for the duty limit
+# How the firmware homes (Config): toward the motor end at this speed and acceleration
+# until the home sensor triggers, and HOMING_TIMEOUT after this long without it.
+HOMING_SPEED_STEPS_S = 4000
+HOMING_ACCEL_STEPS_S2 = 16_000
+HOMING_TIMEOUT_US = 20_000_000
 
 
 @dataclass(frozen=True)

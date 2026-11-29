@@ -196,7 +196,7 @@ flowchart TB
     repertoire["repertoire<br/>storage · songs"]
     conductor["conductor<br/>perform · follow · session · live · link/"]
     teacher["teacher<br/>grading · pedagogy · learning"]
-    rig_sim["rig_sim<br/>rig · server"]
+    rig_sim["rig_sim<br/>rig · server · audio"]
     studio["studio<br/>api/ · cli · jobs"]
 
     instruments --> music
@@ -216,8 +216,8 @@ flowchart TB
 
 Imports go one way, and `tests/test_architecture.py` checks them against its table
 (`ALLOWED`): each component may import only the components whose contracts it consumes.
-Every package may import the shared modules at the top. Every component but `rig_sim`
-may import `music`, and every component but `repertoire` may import `instruments`.
+Every package may import the shared modules at the top. Every component may import
+`music`, and every component but `repertoire` may import `instruments`.
 `studio` may import anything; nothing imports `studio`.
 
 | Component | May import |

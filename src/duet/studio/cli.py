@@ -141,11 +141,12 @@ def _play_sim(
     score, robot, instruments, keys, mode: str, realtime: bool, record_to, audio_to
 ) -> int:
     """Play on the simulated rig, and report what it played (and how the pianist did)."""
-    rig = SimulatedRig(robot)
+    clock = RealClock() if realtime else VirtualClock()
+    rig = SimulatedRig(robot, clock=clock)
     perf = perform(
         score,
         one_rig(score, [rig]),
-        RealClock() if realtime else VirtualClock(),
+        clock,
         instruments=instruments,
         keys=keys,
         mode=mode,
@@ -277,9 +278,10 @@ def cmd_ensemble(args) -> int:
     keyboard = keyboard_profile(args.piano)
     score, playing = build_song(tracks, members, cast, tempo, signature, keyboard.id)
     # One simulated rig per member: a robot's carriage, or the person's light strip.
-    rigs = {m.name: SimulatedRig(m.robot or members[0].robot) for m in members}
+    clock = VirtualClock()
+    rigs = {m.name: SimulatedRig(m.robot or members[0].robot, clock=clock) for m in members}
     routes = {part: [rigs[part]] for part in score.parts}
-    perform(score, routes, VirtualClock(), instruments={**playing, **in_use(keyboard)})
+    perform(score, routes, clock, instruments={**playing, **in_use(keyboard)})
     faults = 0
     for name, rig in rigs.items():
         rig.run()
@@ -320,8 +322,8 @@ def cmd_jam(args) -> int:
     keys = _live_keys(args)
     live = keys is not None
     keys = keys or PhrasePianist(DEMO_PHRASES, args.tempo)
-    rig = SimulatedRig(robot)
     clock = RealClock() if live else VirtualClock(hub_now_us())
+    rig = SimulatedRig(robot, clock=clock)
     session = call_and_response(
         robot,
         keyboard_profile(args.piano),

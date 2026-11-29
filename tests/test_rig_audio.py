@@ -41,7 +41,11 @@ def loudest_hz(samples: np.ndarray, from_s: float, to_s: float) -> float:
 
 def seconds(t_us: int, rig: SimulatedRig) -> float:
     """Where a rig time lands in the rendering (it starts LEAD_S before the first sound)."""
-    first = min([m.start_us for m in rig.moves] + [s.t_us for s in rig.strikes])
+    first = min(
+        [h.start_us for h in rig.homings]
+        + [m.start_us for m in rig.moves]
+        + [s.t_us for s in rig.strikes]
+    )
     return (t_us - first) / 1e6 + LEAD_S
 
 

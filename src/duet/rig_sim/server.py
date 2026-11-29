@@ -14,9 +14,10 @@ from dataclasses import dataclass, field
 from websockets.asyncio.server import ServerConnection, serve
 
 from duet.clock import hub_now_us
-from duet.conductor.link.limits import DeviceLimits
+from duet.conductor.link.limits import HOMING_TIMEOUT_US, DeviceLimits
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile, robot_profile
+from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
     CARRIAGE_STRIKER,
     LED_STRIP,
@@ -57,15 +58,20 @@ class SimulatedDevice:
     rig: SimulatedRig = field(init=False)
     commands: int = 0
     heartbeats: int = 0
-    homing_s: float = 0.0  # how long the simulated carriage takes to find home
-    homed_at_us: int | None = None  # device time homing finished
+    start_steps: int = HOME_STEPS  # where the carriage stands at power-on
+    home_sensor: bool = True  # False: it never triggers
+    homing_timeout_us: int = HOMING_TIMEOUT_US
     early_commands: int = 0  # timed commands scheduled before homing finished
-    homing_fails: bool = False  # the home sensor never triggers
     estopped: bool = False  # latched, like the firmware: only a power cycle clears it
     refusing: tuple[int, int] = (0, 0)  # an upload being refused: (seq, lines still to come)
 
     def __post_init__(self) -> None:
-        self.rig = SimulatedRig(self.profile)
+        self.rig = SimulatedRig(
+            self.profile,
+            home_sensor=self.home_sensor,
+            homing_timeout_us=self.homing_timeout_us,
+            position=self.start_steps,
+        )
         self._start = hub_now_us()
 
     def now_us(self) -> int:
@@ -105,19 +111,20 @@ class SimulatedDevice:
             self.estopped = True
         elif self.estopped:
             return [(0.0, Ack(seq=msg.seq, status="error: emergency stop"))]
-        if isinstance(msg, Home):
-            self.homed_at_us = self.now_us() + round(self.homing_s * 1_000_000)
-        elif isinstance(msg, TIMED) and (self.homed_at_us is None or msg.t_us < self.homed_at_us):
+        homing = self.rig.homings[-1] if self.rig.homings else None
+        if isinstance(msg, TIMED) and (homing is None or msg.t_us < homing.end_us):
             self.early_commands += 1
-        self.rig.send(msg)
+        self.rig.send(msg, at_us=self.now_us())
         self.commands += 1
-        replies = [(0.0, Ack(seq=msg.seq))]
-        if isinstance(msg, Home) and self.homing_fails:
+        replies: list[tuple[float, Message]] = [(0.0, Ack(seq=msg.seq))]
+        if isinstance(msg, Home):  # the answer comes when homing ends, as on the rig
+            homing = self.rig.homings[-1]
+            after_s = (homing.end_us - homing.start_us) / 1_000_000
             replies.append(
-                (self.homing_s, Fault(code="HOMING_TIMEOUT", detail="home sensor never triggered"))
+                (after_s, Telemetry(homed=True, position=0))
+                if homing.found
+                else (after_s, Fault(code="HOMING_TIMEOUT", detail="home sensor never triggered"))
             )
-        elif isinstance(msg, Home):
-            replies.append((self.homing_s, Telemetry(homed=True, position=0)))
         return replies
 
     def greeting(self) -> list[Message]:

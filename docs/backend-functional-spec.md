@@ -164,7 +164,7 @@ The system is a band of components, each with one job and a contract
 | Rig panel | Rig | The rig's page and device API: play, stop, load plans, Wi-Fi and server settings | `duet_panel`, `firmware/web/` | Built |
 | Studio API | Hub | The REST API, the command line, background jobs | `duet.studio` | Built |
 | Calibration | Hub | Measure pitch, decay, latency and strike positions from a recording | `duet.instruments.calibration` | Partly built (§5.11) |
-| Simulated rig | Hub (tests) | A simulated Player and Instruments, and their sound | `duet.rig_sim` | Built |
+| Simulated rig | Hub (tests) | A simulated Player and Instruments (carriage, striker, home sensor), and their sound | `duet.rig_sim` | Built |
 
 Services from the first version of this spec that are **not built yet**: an Identity
 service (users, households, classrooms, rig pairing), a Session service, a Telemetry and

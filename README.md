@@ -235,7 +235,7 @@ Everything can be run and tested without the rig. The
 
 | Tool | What it is | Run it |
 |---|---|---|
-| Simulated rig | Python physics model of the carriage and striker, with the firmware's safety rules and fault codes; its clock is offset on purpose. It can also be heard: the bottles at their measured pitch, the solenoid's click, the stepper's whine, and the piano | `duet device-sim`; `duet play song.json --sim --audio duet.wav` |
+| Simulated rig | Python physics model of the carriage, striker and home sensor, with the firmware's safety rules and fault codes. Homing takes its real time from where the carriage stands, and a broken sensor (`home_sensor=False`) ends in `HOMING_TIMEOUT`. Its clock is offset on purpose. It can also be heard: the bottles at their measured pitch, the solenoid's click, the stepper's whine, and the piano | `duet device-sim`; `duet play song.json --sim --audio duet.wav` |
 | Native device | The C++ firmware core as a Linux program: the rig's page, device API and serial link over TCP; built with and without Orchestrator Lite | `make -C firmware device` |
 | QEMU | The real ESP32 image on Espressif's emulator, driven by the Hub ([firmware/QEMU.md](firmware/QEMU.md)) | `make qemu-test` |
 | Wokwi | The real firmware on a virtual board with the stepper, solenoid, sensor and LEDs wired ([firmware/WOKWI.md](firmware/WOKWI.md)) | Wokwi for VS Code |

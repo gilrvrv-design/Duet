@@ -102,8 +102,7 @@ void Instruments::start_homing(int64_t now_us) {
   if (hal_.home_sensor()) {
     finish_homing();
   } else {
-    hal_.move_to(-cfg_.travel_steps * 2, cfg_.homing_speed_steps_s,
-                 cfg_.homing_speed_steps_s * 4.0f);
+    hal_.move_to(-cfg_.travel_steps * 2, cfg_.homing_speed_steps_s, cfg_.homing_accel_steps_s2);
   }
 }
 

@@ -139,7 +139,12 @@ def test_firmware_limits_match_the_profile(firmware_cli):
 def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
     """Every firmware number the Hub keeps a copy of, checked rather than trusted."""
     from duet.conductor.link.gateway import HEARTBEAT_EVERY_S
-    from duet.conductor.link.limits import STRIKE_HISTORY
+    from duet.conductor.link.limits import (
+        HOMING_ACCEL_STEPS_S2,
+        HOMING_SPEED_STEPS_S,
+        HOMING_TIMEOUT_US,
+        STRIKE_HISTORY,
+    )
     from duet.orchestrator.planfile import MAX_LINES, MAX_PLAN_US, SLOTS
     from duet.protocol import MAX_MESSAGE_BYTES, PROTOCOL, TITLE_BYTES
 
@@ -156,6 +161,9 @@ def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
         "max_plan_us": MAX_PLAN_US,
         "duty_slots": STRIKE_HISTORY,
         "watchdog_us": firmware["watchdog_us"],
+        "homing_speed_steps_s": HOMING_SPEED_STEPS_S,
+        "homing_accel_steps_s2": HOMING_ACCEL_STEPS_S2,
+        "homing_timeout_us": HOMING_TIMEOUT_US,
     }
     # The Hub's heartbeats keep the watchdog quiet with room for three to be lost.
     assert firmware["watchdog_us"] >= HEARTBEAT_EVERY_S * 4 * 1_000_000

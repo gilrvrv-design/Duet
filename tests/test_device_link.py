@@ -172,7 +172,7 @@ def test_periodic_resync_tracks_a_drifting_clock(sim_device):
         assert error < 1000, f"prediction error {error:.0f} us"
 
 
-@pytest.mark.parametrize("sim_device", [{"homing_s": 0.6}], indirect=True)
+@pytest.mark.parametrize("sim_device", [{"start_steps": 2500}], indirect=True)
 def test_conductor_waits_for_slow_homing(sim_device):
     from duet.conductor.perform import RealClock
 
@@ -188,7 +188,7 @@ def test_conductor_waits_for_slow_homing(sim_device):
         )
         gateway.wait_acked()
         assert gateway.telemetry.homed
-    assert perf.start_us - sent_home > 600_000  # the count-in started after homing
+    assert perf.start_us - sent_home > 750_000  # the count-in started after homing (0.75 s)
     assert sim.early_commands == 0
 
 
@@ -228,7 +228,9 @@ def test_an_error_ack_stops_the_performance(sim_device):
     assert gateway.errors == ["seq 7: error: emergency stop"]
 
 
-@pytest.mark.parametrize("sim_device", [{"homing_fails": True, "homing_s": 0.1}], indirect=True)
+@pytest.mark.parametrize(
+    "sim_device", [{"home_sensor": False, "homing_timeout_us": 100_000}], indirect=True
+)
 def test_a_homing_fault_wakes_wait_ready_at_once(sim_device):
     _, url = sim_device
     with DeviceGateway(url) as gateway:

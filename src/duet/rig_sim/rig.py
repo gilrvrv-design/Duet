@@ -4,15 +4,31 @@ It does not trust the plan. It enforces the same safety rules as the firmware
 (``firmware/lib/duet_core``) and reports the same fault codes, so the conformance test can
 compare the two on bad command streams as well as good ones. It also knows where the
 bottles are, which the firmware does not, so it can tell a strike that misses a bottle.
-It runs offline (all messages, then time order), so it does not model the watchdog.
+
+Time passes as messages arrive: a timed message waits in the queue for its time, and an
+untimed one (home, e-stop) takes effect when it arrives, by the rig's clock, after what
+was due before it. ``run()`` then plays what is left. It does not model the watchdog.
+
+The carriage has a home sensor at the motor end, as the firmware expects: homing drives
+the carriage toward it at the firmware's homing speed and acceleration and stops when it
+triggers. A sensor that never triggers ends in HOMING_TIMEOUT, as on the rig.
 """
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass, field
 
-from duet.conductor.link.limits import STRIKE_HISTORY, DeviceLimits
+from duet.conductor.link.gateway import DeviceFault
+from duet.conductor.link.limits import (
+    HOMING_ACCEL_STEPS_S2,
+    HOMING_SPEED_STEPS_S,
+    HOMING_TIMEOUT_US,
+    STRIKE_HISTORY,
+    DeviceLimits,
+)
+from duet.conductor.perform import Clock, VirtualClock
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import RobotProfile
 from duet.orchestrator.timelines import HOME_STEPS
@@ -26,7 +42,6 @@ from duet.protocol import (
     MoveAt,
     NoteAt,
     StrikeAt,
-    message_time_us,
 )
 
 
@@ -44,6 +59,31 @@ class Move:
     end_us: int  # travel only: the settle time after it is silent
     from_steps: int
     to_steps: int
+
+
+@dataclass(frozen=True)
+class Homing:
+    """The carriage driving toward the home sensor, from ``from_steps``."""
+
+    start_us: int
+    end_us: int  # the sensor triggered, or the firmware gave up (HOMING_TIMEOUT)
+    from_steps: int
+    found: bool
+
+    @property
+    def reached_end_us(self) -> int:
+        """When the carriage reached the motor end (where the sensor is, working or not)."""
+        return self.start_us + homing_travel_us(self.from_steps)
+
+
+def homing_travel_us(steps: int) -> int:
+    """Time to drive ``steps`` toward home from rest: up to homing speed, then along it,
+    stopping at once when the sensor triggers (the firmware does not slow down)."""
+    v, a = HOMING_SPEED_STEPS_S, HOMING_ACCEL_STEPS_S2
+    ramp_steps = v * v / (2 * a)
+    if steps <= ramp_steps:
+        return round(math.sqrt(2 * steps / a) * 1_000_000)
+    return round((v / a + (steps - ramp_steps) / v) * 1_000_000)
 
 
 @dataclass(frozen=True)
@@ -75,17 +115,24 @@ class SimFault:
 @dataclass
 class SimulatedRig:
     """The rig: a carriage-striker on channel 0, an LED strip on 1 and MIDI out on 2, like
-    RIG_CHANNELS in firmware/src/rig.h (the conformance test keeps them the same)."""
+    RIG_CHANNELS in firmware/src/rig.h (the conformance test keeps them the same).
+
+    ``clock`` is the rig's: share the conductor's, so that homing takes its time in the
+    performance. ``position`` is where the carriage stands before it is first homed."""
 
     profile: RobotProfile
     limits: DeviceLimits | None = None  # default: what the profile says
+    clock: Clock = field(default_factory=VirtualClock)
+    home_sensor: bool = True  # False: it never triggers
+    homing_timeout_us: int = HOMING_TIMEOUT_US  # the firmware's Config, settable as there
     sounds: list[Sound] = field(default_factory=list)
     moves: list[Move] = field(default_factory=list)
     strikes: list[Strike] = field(default_factory=list)
     led_frames: list[LedFrame] = field(default_factory=list)
     notes: list[NoteAt] = field(default_factory=list)  # MIDI out, on and off
     faults: list[SimFault] = field(default_factory=list)
-    received: list[Message] = field(default_factory=list)
+    homings: list[Homing] = field(default_factory=list)
+    received: list[tuple[int, Message]] = field(default_factory=list)  # (due, message)
     position: int = HOME_STEPS
     target: int = HOME_STEPS
     arrives_us: int = 0
@@ -104,35 +151,58 @@ class SimulatedRig:
     def channels(self) -> dict[str, int]:
         return dict(RIG_CHANNELS)
 
-    def send(self, msg: Message) -> None:
+    def send(self, msg: Message, at_us: int | None = None) -> None:
+        """A message arriving now (``at_us``, else the rig's clock)."""
         kind = CHANNEL_KIND.get(type(msg))
         if kind is not None and msg.ch != RIG_CHANNELS[kind]:
             # The firmware refuses it ("no such channel"): a Hub bug, so say so loudly.
             raise ValueError(
                 f"{msg.type} for channel {msg.ch}; this rig's {kind} is {RIG_CHANNELS[kind]}"
             )
-        self.received.append(msg)
+        if kind is not None:  # timed: it waits in the queue for its time
+            self.received.append((msg.t_us, msg))
+            return
+        now = self.clock.now_us() if at_us is None else at_us
+        self.run(until_us=now)
+        if isinstance(msg, Home | Estop):  # as the firmware: what is queued is dropped
+            self.received = []
+        self._execute(now, msg)
 
-    def run(self) -> None:
-        """Execute everything received, in time order (the device's command queue)."""
-        queue = sorted(self.received, key=lambda m: (message_time_us(m), m.seq))
-        self.received = []
-        for msg in queue:
-            self._execute(msg)
+    def run(self, until_us: int | None = None) -> None:
+        """Execute what was due before ``until_us`` (everything, by default), in time
+        order: the device's command queue."""
+        due, later = [], []
+        for r in self.received:
+            (due if until_us is None or r[0] < until_us else later).append(r)
+        self.received = later
+        for t_us, msg in sorted(due, key=lambda r: (r[0], r[1].seq)):
+            self._execute(t_us, msg)
+
+    def wait_ready(self, timeout_s: float) -> None:
+        """Wait, on the rig's clock, until the last homing has ended; raise as the gateway
+        does if it failed or takes longer than ``timeout_s``."""
+        homing = self.homings[-1]
+        deadline = homing.start_us + round(timeout_s * 1_000_000)
+        self.clock.sleep_until(min(homing.end_us, deadline))
+        if not homing.found and homing.end_us <= deadline:
+            raise DeviceFault("HOMING_TIMEOUT: home sensor never triggered")
+        if homing.end_us > deadline:
+            raise TimeoutError("device did not report homed")
 
     def _fault(self, t_us: int, code: str, detail: str) -> None:
         self.faults.append(SimFault(t_us, code, detail))
 
-    def _execute(self, msg: Message) -> None:
+    def _execute(self, t_us: int, msg: Message) -> None:
         if isinstance(msg, Estop):
             self.stopped = True  # latched, like the firmware
             return
         if self.stopped:
             return
         if isinstance(msg, Home):
-            self.position = HOME_STEPS
-            self.arrives_us = 0
-            self.homed = True
+            self._home(t_us)
+        elif isinstance(msg, MoveAt | StrikeAt) and t_us < self.arrives_us and self._homing():
+            # The firmware runs it late, once homed; here that is a Hub bug to report.
+            self._fault(t_us, "WHILE_HOMING", f"{msg.type} due while the carriage was homing")
         elif isinstance(msg, MoveAt):
             self._move(msg)
         elif isinstance(msg, StrikeAt):
@@ -141,6 +211,20 @@ class SimulatedRig:
             self.led_frames.append(LedFrame(msg.t_us, msg.first, msg.count, msg.rgb))
         elif isinstance(msg, NoteAt):  # no carriage, no homing needed
             self.notes.append(msg)
+
+    def _home(self, t_us: int) -> None:
+        travel = homing_travel_us(self.position - HOME_STEPS)
+        found = self.home_sensor and travel <= self.homing_timeout_us
+        end = t_us + (travel if found else self.homing_timeout_us)
+        self.homings.append(Homing(t_us, end, self.position, found))
+        self.position = HOME_STEPS  # at the motor end, with the sensor or without it
+        self.arrives_us = end
+        self.homed = found
+        if not found:
+            self._fault(end, "HOMING_TIMEOUT", "home sensor never triggered")
+
+    def _homing(self) -> bool:
+        return bool(self.homings) and self.arrives_us == self.homings[-1].end_us
 
     def _move(self, msg: MoveAt) -> None:
         if not self.homed:

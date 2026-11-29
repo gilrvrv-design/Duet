@@ -4,7 +4,9 @@
   instrument's overtones (``sound.partials``), dying away over ``sound.decay_ms``.
 - The solenoid clicks when it fires; its bottle sounds ``striker.latency_ms`` later.
 - The stepper whines at its full-step rate while the carriage travels, rising and falling
-  with the carriage's speed profile (trapezoidal, as ``instruments.kinematics`` plans it).
+  with the carriage's speed profile (trapezoidal, as ``instruments.kinematics`` plans it);
+  homing is a lower hum, up to the firmware's homing speed, until the carriage reaches
+  the motor end.
 - The piano (the pianist's notes, and any notes a bot sends to MIDI out) is a plain
   synthesized tone: enough to hear the duet, not to judge a piano.
 
@@ -21,9 +23,10 @@ from pathlib import Path
 
 import numpy as np
 
+from duet.conductor.link.limits import HOMING_ACCEL_STEPS_S2, HOMING_SPEED_STEPS_S
 from duet.music.pitch import midi_to_hz
 from duet.record import PlayedNote
-from duet.rig_sim.rig import Move, SimulatedRig
+from duet.rig_sim.rig import Homing, Move, SimulatedRig
 
 RATE = 44_100  # samples per second
 MICROSTEPS = 16  # the driver's microstepping (docs/rig-guide.md): full steps make the whine
@@ -80,9 +83,22 @@ def stepper_whine(move: Move, rig: SimulatedRig, rate: int = RATE):
     n = round((move.end_us - move.start_us) / 1e6 * rate)
     distance = abs(move.to_steps - move.from_steps) / kin.steps_per_mm
     speeds = carriage_speeds_mm_s(distance, kin.v_max_mm_s, kin.a_max_mm_s2, n)
-    hz = np.minimum(speeds * kin.steps_per_mm / MICROSTEPS, rate / 2)
+    return _whine(speeds * kin.steps_per_mm / MICROSTEPS, rate)
+
+
+def homing_hum(homing: Homing, rate: int = RATE):
+    """Up to homing speed, then along it, until the carriage reaches the motor end."""
+    n = round((homing.reached_end_us - homing.start_us) / 1e6 * rate)
+    t = np.arange(n) / rate
+    steps_s = np.minimum(HOMING_ACCEL_STEPS_S2 * t, HOMING_SPEED_STEPS_S)
+    return _whine(steps_s / MICROSTEPS, rate)
+
+
+def _whine(hz: np.ndarray, rate: int):
+    """A stepper's tone at its full-step rate ``hz`` (one value per sample)."""
+    hz = np.minimum(hz, rate / 2)
     phase = 2 * np.pi * np.cumsum(hz) / rate
-    return (np.sin(phase) + 0.3 * np.sin(3 * phase)) * np.minimum(1.0, hz / 200)
+    return (np.sin(phase) + 0.3 * np.sin(3 * phase)) * np.minimum(1.0, hz / 50)
 
 
 def render(rig: SimulatedRig, piano: Iterable[PlayedNote] = (), rate: int = RATE):
@@ -98,6 +114,7 @@ def render(rig: SimulatedRig, piano: Iterable[PlayedNote] = (), rate: int = RATE
     ]
     sounds += [(s.t_us, "click", click(rate)) for s in rig.strikes]
     sounds += [(m.start_us, "stepper", stepper_whine(m, rig, rate)) for m in rig.moves]
+    sounds += [(h.start_us, "stepper", homing_hum(h, rate)) for h in rig.homings]
     sounds += [(p.t_us, "piano", piano_tone(p.pitch, p.velocity, rate)) for p in piano]
     if not sounds:
         return np.zeros(0)
