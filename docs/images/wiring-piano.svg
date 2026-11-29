@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>The piano's own light board: an ESP32 driving the LED strip over the keys, plugged into the computer running the Hub</title>
+  <rect width="1000" height="560" fill="#ffffff"/>
+  <text x="500" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">The piano's light board</text>
+  <text x="500" y="50" text-anchor="middle" font-size="12" fill="#555">From the sketch. Its own ESP32 (env:esp32-lights), apart from the xylophone's; the Hub sends it the pianist's lights over USB.</text>
+
+  <g font-size="12">
+    <line x1="40" y1="76" x2="70" y2="76" stroke="#ea580c" stroke-width="3"/><text x="76" y="80" fill="#222">5 V</text>
+    <line x1="120" y1="76" x2="150" y2="76" stroke="#111" stroke-width="3"/><text x="156" y="80" fill="#222">GND</text>
+    <line x1="210" y1="76" x2="240" y2="76" stroke="#2563eb" stroke-width="2"/><text x="246" y="80" fill="#222">data</text>
+    <line x1="300" y1="76" x2="330" y2="76" stroke="#7c3aed" stroke-width="3"/><text x="336" y="80" fill="#222">USB-C (power and the serial link)</text>
+  </g>
+
+  <rect x="40" y="110" width="220" height="80" rx="8" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
+  <text x="150" y="136" text-anchor="middle" font-weight="bold" fill="#7c2d12">5 V supply</text>
+  <text x="150" y="156" text-anchor="middle" font-size="12" fill="#7c2d12">for the strip: 2 A or more</text>
+  <text x="150" y="174" text-anchor="middle" font-size="12" fill="#7c2d12">(the count-in lights every LED)</text>
+
+  <rect x="300" y="200" width="220" height="150" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+  <text x="410" y="226" text-anchor="middle" font-weight="bold" fill="#0c4a6e">ESP32 DevKit</text>
+  <text x="410" y="244" text-anchor="middle" font-size="11" fill="#0c4a6e">firmware: env:esp32-lights</text>
+  <g font-size="12" fill="#0c4a6e">
+    <text x="508" y="276" text-anchor="end">GPIO 13 (data)</text>
+    <text x="508" y="300" text-anchor="end">GND</text>
+    <text x="312" y="320">USB-C: its only power</text>
+    <text x="312" y="336" font-size="11">(5V pin left unconnected)</text>
+  </g>
+
+  <rect x="300" y="430" width="220" height="80" rx="8" fill="#f5f3ff" stroke="#6d28d9" stroke-width="2"/>
+  <text x="410" y="456" text-anchor="middle" font-weight="bold" fill="#3b0764">Computer running the Hub</text>
+  <text x="410" y="476" text-anchor="middle" font-size="12" fill="#3b0764">duet play … --lights</text>
+  <text x="410" y="494" text-anchor="middle" font-size="12" fill="#3b0764">serial:///dev/&lt;port&gt;</text>
+  <line x1="340" y1="350" x2="340" y2="430" stroke="#7c3aed" stroke-width="3"/>
+
+  <rect x="640" y="200" width="320" height="150" rx="8" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+  <text x="800" y="226" text-anchor="middle" font-weight="bold" fill="#0f172a">LED strip over the piano's keys</text>
+  <text x="800" y="246" text-anchor="middle" font-size="12" fill="#1e293b">WS2812B, 176 LEDs at 144/m</text>
+  <g font-size="12" fill="#1e293b">
+    <text x="652" y="276">DIN</text>
+    <text x="652" y="300">GND</text>
+    <text x="652" y="324">5V (VCC)</text>
+  </g>
+  <line x1="520" y1="272" x2="640" y2="272" stroke="#2563eb" stroke-width="2"/>
+  <text x="580" y="266" text-anchor="middle" font-size="11" fill="#1e3a8a">330 Ω in line</text>
+  <line x1="520" y1="296" x2="640" y2="296" stroke="#111" stroke-width="3"/>
+
+  <polyline points="260,150 600,150 600,320 640,320" fill="none" stroke="#ea580c" stroke-width="3"/>
+  <line x1="260" y1="172" x2="590" y2="172" stroke="#111" stroke-width="3"/>
+  <polyline points="590,172 590,296" fill="none" stroke="#111" stroke-width="3"/>
+  <text x="430" y="144" text-anchor="middle" font-size="11" fill="#7c2d12">strip 5 V straight from the supply, not through the ESP32</text>
+
+  <rect x="580" y="390" width="380" height="140" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+  <text x="770" y="414" text-anchor="middle" font-weight="bold" fill="#713f12">⚠ two changes from the sketch</text>
+  <text x="594" y="438" font-size="12" fill="#713f12">1. Power: the count-in lights all 176 LEDs, about 1.5 A even dimmed:</text>
+  <text x="594" y="455" font-size="12" fill="#713f12">too much through the ESP32. Feed the strip from the 5 V supply, the</text>
+  <text x="594" y="472" font-size="12" fill="#713f12">ESP32 from USB only (not both); join the GNDs.</text>
+  <text x="594" y="496" font-size="12" fill="#713f12">2. The ESP32's 3.3 V data is below the strip's 3.5 V: add the</text>
+  <text x="594" y="513" font-size="12" fill="#713f12">guide's 74AHCT125 shifter, or expect flicker or a dark strip.</text>
+</svg>

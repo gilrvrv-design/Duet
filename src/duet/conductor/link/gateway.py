@@ -1,8 +1,9 @@
 """The Hub side of the device link (spec §5.10).
 
 ``DeviceGateway`` is a blocking ``send(msg)`` device for the conductor. A background
-thread runs the link: a WebSocket (``ws://``, the rig over Wi-Fi) or a serial port
-reached over TCP (``tcp://``, e.g. the firmware in QEMU; see ``duet.conductor.link.lines``).
+thread runs the link: a WebSocket (``ws://``, the rig over Wi-Fi), a USB serial port
+(``serial:///dev/ttyUSB0``, a board plugged into this computer) or a serial port reached
+over TCP (``tcp://``, e.g. the firmware in QEMU; see ``duet.conductor.link.lines``).
 Timed commands are converted from Hub time to device time using the measured clock
 offset.
 
@@ -168,8 +169,8 @@ class DeviceGateway:
             self._state.notify_all()
 
     async def _connect(self) -> None:
-        if self.url.startswith("tcp://"):
-            self._ws = await LineLink.open(self.url)  # a serial port over TCP (e.g. QEMU)
+        if self.url.startswith(("tcp://", "serial://")):
+            self._ws = await LineLink.open(self.url)  # a serial port: USB, or over TCP (QEMU)
             first = await self._ask_for_greeting()
         else:
             self._ws = await connect(self.url)

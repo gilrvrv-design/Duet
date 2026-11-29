@@ -140,6 +140,9 @@ def cmd_play(args) -> int:
     if args.source != "hub" and not args.sim:
         print("--source is how the simulated rig gets the song: add --sim", file=sys.stderr)
         return 2
+    if args.lights and not args.device:
+        print("--lights is a second device for the pianist's lights: add --device", file=sys.stderr)
+        return 2
     if args.firmware and not args.view:
         print("--firmware replays the performance for the view: add --view", file=sys.stderr)
         return 2
@@ -150,7 +153,7 @@ def cmd_play(args) -> int:
         keys = live if live is not None else _simulated_pianist(args)
         mode = "follow" if args.follow else "wait" if keys is not None else "play"
         if args.device:
-            return _play_on_device(score, robot, instruments, args.device, mode, keys, args.record)
+            return _play_on_device(score, robot, instruments, args, mode, keys)
         if live is not None and len(_keyboards(args)) > 1:
             print("a live pianist plays once: give one --leds-per-m", file=sys.stderr)
             return 2
@@ -470,8 +473,9 @@ def cmd_upload(args) -> int:
     return 0
 
 
-def _play_on_device(score, robot, instruments, url: str, mode: str, keys, record_to) -> int:
-    """A live performance on a rig (duet.conductor.live), in play, wait or follow mode."""
+def _play_on_device(score, robot, instruments, args, mode: str, keys) -> int:
+    """A live performance on a rig (duet.conductor.live), in play, wait or follow mode;
+    the pianist's lights on a board of their own with ``--lights``."""
 
     def connected(gateway) -> None:
         sync = gateway.sync
@@ -480,13 +484,13 @@ def _play_on_device(score, robot, instruments, url: str, mode: str, keys, record
 
     try:
         perf = play_live(
-            score, url, robot, instruments, mode=mode, keys=keys, clock=StoppableClock(),
-            on_connect=connected,
+            score, args.device, robot, instruments, mode=mode, keys=keys, clock=StoppableClock(),
+            on_connect=connected, lights_url=args.lights,
         )  # fmt: skip
     except (Stopped, KeyboardInterrupt):
         print("stopped; the rig is quiet")
         return 1
-    print(summary(_recorded(perf, score, mode, record_to)))
+    print(summary(_recorded(perf, score, mode, args.record)))
     return 0
 
 
@@ -768,7 +772,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sim", action="store_true", help="use the simulated rig")
     p.add_argument("--realtime", action="store_true", help="run the clock in real time")
     p.add_argument(
-        "--device", help="play on a device: ws://host:port (the rig) or tcp://host:port (serial)"
+        "--device",
+        help="play on a device: ws://host:port (the rig over Wi-Fi), serial:///dev/<port> "
+        "(plugged in over USB) or tcp://host:port (a serial port over TCP)",
+    )
+    p.add_argument(
+        "--lights",
+        help="with --device: the pianist's lights on this board instead (a piano with its own "
+        "LED strip): ws://, serial:// or tcp://",
     )
     p.add_argument("--wait", action="store_true", help="wait mode: pause for each pianist note")
     p.add_argument("--follow", action="store_true", help="follow mode: robot keeps your tempo")

@@ -19,7 +19,7 @@ from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.feasibility import max_speed_up
-from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, performers
+from duet.orchestrator.performers import NO_OVERRIDES, Bot, Human, Instruments, performers
 from duet.orchestrator.plan import Plan, PlannedNote, build_plan
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
@@ -132,6 +132,16 @@ def one_rig(score: Song, devices: Sequence[Player]) -> dict[str, list[Player]]:
     """Every part on the same devices: the usual rig, where one board drives the bot and
     lights the keys for the person."""
     return {part: list(devices) for part in score.parts}
+
+
+def lights_apart(
+    score: Song, rig: Player, lights: Player, instruments: Instruments = NO_OVERRIDES
+) -> dict[str, list[Player]]:
+    """The bots on the rig and the people's lights on a board of their own: a piano with
+    its own LED strip and board, apart from the xylophone's."""
+    return {
+        p.part: [lights] if isinstance(p, Human) else [rig] for p in performers(score, instruments)
+    }
 
 
 def _check_routes(score: Song, routes: Routes, instruments: Instruments) -> None:

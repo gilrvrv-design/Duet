@@ -103,6 +103,31 @@ pio run -d firmware -e esp32-bench -t upload
 The LED strip being unplugged needs nothing: the firmware still sends the pianist's lights
 to GPIO 13, where they go nowhere until the strip is connected.
 
+### The piano's own light board
+
+![The piano's light board](images/wiring-piano.svg)
+
+The LED strip over the piano can have a board of its own: an ESP32 plugged into the
+computer running the Hub over USB, while the xylophone's board plays the bottles. Flash it
+with the same firmware under its own name (`duet-lights-1`, so the two boards do not
+clash on the network):
+
+```bash
+pio run -d firmware -e esp32-lights -t upload
+```
+
+Then the Hub sends the bots' notes to the rig and the pianist's lights to the piano's
+board (`ls /dev/cu.usb*` on a Mac, `ls /dev/ttyUSB* /dev/ttyACM*` on Linux, finds the port):
+
+```bash
+duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 --lights serial:///dev/cu.usbserial-0001
+```
+
+The light board is never homed, so its unwired motor pins stay idle. Two changes from the
+sketch, both in the diagram: feed the strip's 5 V from the supply, not through the ESP32
+(the count-in lights all 176 LEDs, about 1.5 A even at the firmware's brightness), with the
+ESP32 on USB alone; and put the 74AHCT125 level shifter on the data line.
+
 The pins are assumed to be the firmware's (STEP 25, DIR 26, EN 27, solenoid 32, home 34).
 The stepper driver is a carrier board with a plug-in module: set its microstepping to 1/16
 (its MS pins), which the firmware's 80 steps per mm assumes.

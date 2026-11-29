@@ -4,7 +4,12 @@
 
 #include "duet_channels.hpp"
 
-constexpr const char* DEVICE_ID = "duet-rig-1";
+// Its name on the network (<id>.local) and to the Hub; a second board, such as the piano's
+// own light board (env:esp32-lights), needs another.
+#ifndef DUET_DEVICE_ID
+#define DUET_DEVICE_ID "duet-rig-1"
+#endif
+constexpr const char* DEVICE_ID = DUET_DEVICE_ID;
 constexpr const char* PROFILE_ID = "bottles-v1";  // the instrument its carriage plays
 constexpr const char* KEYBOARD_ID = "piano-88";   // the keyboard under its LED strip
 constexpr uint16_t WS_PORT = 8765;   // the Hub's link

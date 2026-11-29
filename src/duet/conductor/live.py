@@ -16,7 +16,7 @@ from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass, field
 
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
-from duet.conductor.perform import Performance, RealClock, one_rig, perform
+from duet.conductor.perform import Performance, RealClock, lights_apart, one_rig, perform
 from duet.errors import Problem
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import KeyInput, midi_keys
@@ -55,27 +55,39 @@ def play_live(
     keys: KeyInput | None,
     clock: StoppableClock,
     on_connect=lambda gateway: None,
+    lights_url: str | None = None,
 ) -> Performance:
     """Play ``score`` on the rig at ``url`` in ``mode``, hearing the pianist through ``keys``
-    (wait and follow modes need them). Stopped through ``clock``, or by Ctrl-C, it stops
-    the rig too and raises."""
+    (wait and follow modes need them); with ``lights_url``, the pianist's lights on that
+    board instead (a piano with its own LED strip). Stopped through ``clock``, or by
+    Ctrl-C, it stops every device too and raises."""
     if mode != "play" and keys is None:
         raise ValueError(f"{mode} mode listens to the pianist: give a key input")
-    with DeviceGateway(url, profile=robot) as gateway:
-        on_connect(gateway)
+    with ExitStack() as devices:
+        rig = devices.enter_context(DeviceGateway(url, profile=robot))
+        on_connect(rig)
+        gateways = [rig]
+        routes = one_rig(score, gateways)
+        if lights_url:
+            lights = devices.enter_context(DeviceGateway(lights_url))  # its carriage unused
+            on_connect(lights)
+            gateways.append(lights)
+            routes = lights_apart(score, rig, lights, instruments)
         try:
             perf = perform(
                 score,
-                one_rig(score, [gateway]),
+                routes,
                 clock,
                 instruments=instruments,
                 keys=None if mode == "play" else keys,
                 mode=mode,
             )
-            gateway.wait_acked()
+            for gateway in gateways:
+                gateway.wait_acked()
             clock.sleep_until(clock.now_us() + RING_OUT_US)
         except (Stopped, KeyboardInterrupt):
-            gateway.stop()  # the rig clears what it has queued and goes quiet
+            for gateway in gateways:
+                gateway.stop()  # each device clears what it has queued and goes quiet
             raise
     return perf
 

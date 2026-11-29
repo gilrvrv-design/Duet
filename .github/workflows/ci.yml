@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [esp32-classic, esp32-classic-lite, esp32-bench, esp32-s3, esp32-s3-lite, wokwi, qemu]
+        board: [esp32-classic, esp32-classic-lite, esp32-bench, esp32-lights, esp32-s3, esp32-s3-lite, wokwi, qemu]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

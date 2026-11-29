@@ -1,8 +1,11 @@
 """The serial link as a stream of lines: one JSON message per line, as the firmware's
 serial port speaks it (``firmware/src/serial_link.h``).
 
-A serial port reached over TCP (``tcp://host:port``) is how QEMU exposes the emulated
-ESP32's UART, and how ser2net or esp_rfc2217_server expose a real one. Lines that are not
+Two ways to reach one: a USB serial port on this machine (``serial:///dev/ttyUSB0``, or
+``serial:///dev/cu.usbserial-0001`` on a Mac, ``serial://COM3`` on Windows; at the
+firmware's 115200 baud unless ``?baud=`` says otherwise), as a board plugged into the
+computer running the Hub; or a serial port reached over TCP (``tcp://host:port``), as QEMU
+exposes the emulated ESP32's UART, and ser2net or esp_rfc2217_server a real one. Lines that are not
 JSON (the boot log, the QEMU build's ``# strike ...`` reports) are not messages: they go
 to ``console`` so tests and people can read them.
 """
@@ -12,9 +15,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections import deque
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 CONSOLE_LINES = 2000  # console lines kept
+BAUD = 115200  # firmware/src/main.cpp: Serial.begin(115200)
 
 
 class LineLink:
@@ -28,8 +32,17 @@ class LineLink:
     @classmethod
     async def open(cls, url: str) -> LineLink:
         parts = urlparse(url)
+        if parts.scheme == "serial":
+            import serial_asyncio  # pyserial: only where a serial port is opened
+
+            port = parts.netloc + parts.path
+            baud = int(parse_qs(parts.query).get("baud", [str(BAUD)])[0])
+            if not port.strip("/"):
+                raise ValueError(f"expected serial:///dev/<port> or serial://COM<n>, got {url!r}")
+            reader, writer = await serial_asyncio.open_serial_connection(url=port, baudrate=baud)
+            return cls(reader, writer)
         if parts.scheme != "tcp" or not parts.hostname or not parts.port:
-            raise ValueError(f"expected tcp://host:port, got {url!r}")
+            raise ValueError(f"expected tcp://host:port or serial:///dev/<port>, got {url!r}")
         reader, writer = await asyncio.open_connection(parts.hostname, parts.port)
         return cls(reader, writer)
 
