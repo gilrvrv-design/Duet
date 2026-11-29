@@ -2,6 +2,7 @@
 plays a duet from the repertoire on the native device while it listens to a simulated pianist."""
 
 import time
+from contextlib import contextmanager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,14 +15,34 @@ from helpers import ROOT, SIMULATED_PIANIST, eventually
 PIANIST = SIMULATED_PIANIST
 
 
+class Pianist:
+    """The simulated pianist as a practice input, counting how often it was opened and
+    closed: a real keyboard or microphone must be closed after every practice."""
+
+    def __init__(self) -> None:
+        self.opened = self.closed = 0
+
+    @contextmanager
+    def __call__(self, _robot):
+        self.opened += 1
+        try:
+            yield SimulatedPianist(reaction_s=0.2)
+        finally:
+            self.closed += 1
+
+
+def app_with(inputs):
+    return create_app(store=MemoryStore(), examples_dir=ROOT / "examples", live_inputs=inputs)
+
+
 @pytest.fixture
-def client():
-    app = create_app(
-        store=MemoryStore(),
-        examples_dir=ROOT / "examples",
-        live_inputs={PIANIST: lambda _robot: SimulatedPianist(reaction_s=0.2)},
-    )
-    with TestClient(app) as client:  # the lifespan stops any practice at the end
+def pianist() -> Pianist:
+    return Pianist()
+
+
+@pytest.fixture
+def client(pianist):
+    with TestClient(app_with({PIANIST: pianist})) as client:  # stops any practice at the end
         yield client
 
 
@@ -51,7 +72,7 @@ def test_the_server_offers_its_inputs(client):
     assert client.get("/v1/live/inputs").json() == {"inputs": [PIANIST]}
 
 
-def test_a_practice_waits_for_the_pianist_and_grades_them(client, device):
+def test_a_practice_waits_for_the_pianist_and_grades_them(client, device, pianist):
     started = practise(client, device, mode="wait", input=PIANIST)
     assert started["state"] in ("connecting", "playing")
     assert started["title"] == "Rain on the Bottles"
@@ -59,6 +80,7 @@ def test_a_practice_waits_for_the_pianist_and_grades_them(client, device):
     assert done["state"] == "done", done["detail"]
     assert done["detail"].startswith("waited ")
     assert "notes" in done["detail"]  # the grade of what was heard
+    assert (pianist.opened, pianist.closed) == (1, 1)  # the input is closed again
 
 
 def test_one_practice_at_a_time_and_stop(client, device):
@@ -96,3 +118,18 @@ def test_a_rig_that_does_not_answer(client):
     ).json()  # fmt: skip
     failed = until_over(client, started["id"])
     assert failed["state"] == "failed" and "tcp://127.0.0.1:9" in failed["detail"]
+
+
+def test_an_input_that_cannot_be_opened_fails_only_that_practice(device):
+    @contextmanager
+    def busy(_robot):
+        raise OSError("port in use")
+        yield
+
+    with TestClient(app_with({"MIDI: busy": busy})) as client:
+        failed = until_over(client, practise(client, device, mode="wait", input="MIDI: busy")["id"])
+        assert failed["state"] == "failed"
+        assert failed["detail"] == "could not open MIDI: busy: port in use"
+        again = practise(client, device, mode="play")  # the server is free for the next
+        client.post(f"/v1/live/{again['id']}/stop")
+        assert until_over(client, again["id"])["state"] in ("stopped", "done")

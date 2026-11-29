@@ -10,6 +10,8 @@ Suited to one pianist note at a time, which is what beginner parts are.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -301,7 +303,12 @@ class SoundDeviceSource:
         self._stream.close()
 
 
-def microphone_keys(robot: RobotProfile, device=None) -> MicKeys:
+@contextmanager
+def microphone_keys(robot: RobotProfile, device=None) -> Iterator[MicKeys]:
     """The pianist heard through a microphone (sounddevice's ``device``, or the default
-    input): the listener and the audio at one sample rate."""
-    return MicKeys(MicListener(MIC_SR, robot=robot), SoundDeviceSource(MIC_SR, device))
+    input): the listener and the audio at one sample rate. The stream closes when done."""
+    source = SoundDeviceSource(MIC_SR, device)
+    try:
+        yield MicKeys(MicListener(MIC_SR, robot=robot), source)
+    finally:
+        source.close()

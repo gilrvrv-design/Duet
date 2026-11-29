@@ -22,7 +22,7 @@ from duet.instruments.profile import (
     robot_profile,
     save_profile_file,
 )
-from duet.listener.listening import MidiKeys, SimulatedPianist, TempoPianist
+from duet.listener.listening import SimulatedPianist, TempoPianist, midi_keys
 from duet.music.pitch import COMFORTABLE_RANGE, PitchError, midi_to_name
 from duet.music.song import DUO, Duo, LineUpError, Song, load_song
 from duet.orchestrator.performers import (
@@ -123,18 +123,19 @@ def cmd_play(args) -> int:
     score = _source(args, robot)
     if args.only:
         print(f"playing the {args.only} part only ({len(score.events)} notes)")
-    keys = _keys(args)
-    mode = "follow" if args.follow else "wait" if keys is not None else "play"
     if args.audio and not args.sim:
         print("--audio is what the simulated rig sounds like: add --sim", file=sys.stderr)
         return 2
-    if args.device:
-        return _play_on_device(score, robot, instruments, args.device, mode, keys, args.record)
-    if not args.sim:
+    if not args.device and not args.sim:
         print("choose --sim or --device ws://host:port", file=sys.stderr)
         return 2
-    realtime = args.realtime or _live_keys(args) is not None
-    return _play_sim(score, robot, instruments, keys, mode, realtime, args.record, args.audio)
+    with _live_keys(args) as live:
+        keys = live if live is not None else _simulated_pianist(args)
+        mode = "follow" if args.follow else "wait" if keys is not None else "play"
+        if args.device:
+            return _play_on_device(score, robot, instruments, args.device, mode, keys, args.record)
+        realtime = args.realtime or live is not None
+        return _play_sim(score, robot, instruments, keys, mode, realtime, args.record, args.audio)
 
 
 def _play_sim(
@@ -202,23 +203,21 @@ def _heard(rig: SimulatedRig, bot: Bot) -> list[int]:
     return [n.t_us for n in rig.notes if n.vel > 0 and n.midi == bot.mechanism.midi_channel]
 
 
-def _live_keys(args):
-    """A real pianist, where one was asked for (--mic or --midi-in), else None."""
+def _live_keys(args) -> contextlib.AbstractContextManager:
+    """A real pianist, where one was asked for (--mic or --midi-in), else None; the
+    keyboard or microphone closes when done with."""
     if args.mic is not None:
         from duet.listener.mic import microphone_keys  # sounddevice: only where it is installed
 
         return microphone_keys(_robot(args), None if args.mic == "default" else args.mic)
     if args.midi_in:
-        return MidiKeys(mido.open_input(args.midi_in))
-    return None
+        return midi_keys(args.midi_in)
+    return contextlib.nullcontext()
 
 
-def _keys(args):
-    """Who plays the human part for wait and follow modes: a real pianist if one was
-    asked for, else a simulated one; None when nobody is listened to."""
-    live = _live_keys(args)
-    if live is not None:
-        return live
+def _simulated_pianist(args):
+    """Who plays the human part for wait and follow modes when no real pianist was asked
+    for; None when nobody is listened to."""
     if args.follow:
         return TempoPianist(stretch=args.stretch)
     return SimulatedPianist(reaction_s=args.reaction) if args.wait else None
@@ -319,21 +318,20 @@ def cmd_jam(args) -> int:
     from duet.music.pitch import midi_to_name as pitch_name
 
     robot = _robot(args)
-    keys = _live_keys(args)
-    live = keys is not None
-    keys = keys or PhrasePianist(DEMO_PHRASES, args.tempo)
-    clock = RealClock() if live else VirtualClock(hub_now_us())
-    rig = SimulatedRig(robot, clock=clock)
-    session = call_and_response(
-        robot,
-        keyboard_profile(args.piano),
-        [rig],
-        clock,
-        keys,
-        tempo_bpm=args.tempo,
-        bars_per_turn=args.bars,
-        turns=args.turns,
-    )
+    with _live_keys(args) as live:
+        keys = live if live is not None else PhrasePianist(DEMO_PHRASES, args.tempo)
+        clock = RealClock() if live is not None else VirtualClock(hub_now_us())
+        rig = SimulatedRig(robot, clock=clock)
+        session = call_and_response(
+            robot,
+            keyboard_profile(args.piano),
+            [rig],
+            clock,
+            keys,
+            tempo_bpm=args.tempo,
+            bars_per_turn=args.bars,
+            turns=args.turns,
+        )
     rig.run()
     for i, turn in enumerate(session.turns, start=1):
         heard = " ".join(pitch_name(n.pitch) for n in turn.phrase) or "(nothing)"
@@ -364,7 +362,6 @@ def cmd_grade(args) -> int:
 def _score_and_played(score_path: str, played_path: str):
     """A score, what the pianist played in a MIDI file (times from its start), and the
     part they played."""
-    import mido
 
     score = read_song(score_path)
     now, played = 0.0, []

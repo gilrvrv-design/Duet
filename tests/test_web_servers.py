@@ -3,6 +3,7 @@ uses a server's repertoire when one answers, and falls back to the setlist on th
 
 import threading
 import time
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -149,7 +150,7 @@ PIANIST = SIMULATED_PIANIST
 @pytest.fixture
 def listening():
     """A server that hears the pianist (here a simulated one)."""
-    server = LibraryServer({PIANIST: lambda _robot: SimulatedPianist(reaction_s=0.2)})
+    server = LibraryServer({PIANIST: lambda _robot: nullcontext(SimulatedPianist(reaction_s=0.2))})
     yield server.url
     server.stop()
 

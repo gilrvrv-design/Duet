@@ -12,13 +12,14 @@ from __future__ import annotations
 import threading
 import uuid
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass, field
 
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.conductor.perform import Performance, RealClock, one_rig, perform
 from duet.errors import Problem
 from duet.instruments.profile import RobotProfile
-from duet.listener.listening import KeyInput
+from duet.listener.listening import KeyInput, midi_keys
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
 from duet.record import MODES, Record
@@ -86,13 +87,14 @@ def play_live(
 # server listens to the pianist through an input on its own machine, a MIDI keyboard or
 # a microphone, and drives the rig over its link.
 
-KeyInputs = Mapping[str, Callable[[RobotProfile], KeyInput]]  # name -> opens it
+# name -> opens it; it closes when the practice ends
+KeyInputs = Mapping[str, Callable[[RobotProfile], AbstractContextManager[KeyInput]]]
 
 
-def machine_inputs() -> dict[str, Callable[[RobotProfile], KeyInput]]:
+def machine_inputs() -> KeyInputs:
     """What this machine can hear the pianist with: each MIDI input port, and the
     microphone where sounddevice is installed. Neither may be there; then there is none."""
-    inputs: dict[str, Callable[[RobotProfile], KeyInput]] = {}
+    inputs: dict[str, Callable[[RobotProfile], AbstractContextManager[KeyInput]]] = {}
     try:
         import mido
 
@@ -100,7 +102,7 @@ def machine_inputs() -> dict[str, Callable[[RobotProfile], KeyInput]]:
     except ImportError:  # no MIDI backend installed
         names = []
     for name in names:
-        inputs[f"MIDI: {name}"] = lambda _robot, name=name: _midi_keys(name)
+        inputs[f"MIDI: {name}"] = lambda _robot, name=name: midi_keys(name)
     try:
         import sounddevice  # noqa: F401
     except ImportError:
@@ -110,15 +112,7 @@ def machine_inputs() -> dict[str, Callable[[RobotProfile], KeyInput]]:
     return inputs
 
 
-def _midi_keys(port: str) -> KeyInput:
-    import mido
-
-    from duet.listener.listening import MidiKeys
-
-    return MidiKeys(mido.open_input(port))
-
-
-def _mic_keys(robot: RobotProfile) -> KeyInput:
+def _mic_keys(robot: RobotProfile) -> AbstractContextManager[KeyInput]:
     from duet.listener.mic import microphone_keys  # sounddevice: only where it is installed
 
     return microphone_keys(robot)
@@ -176,10 +170,9 @@ class Practices:
                 raise Problem("PRACTICE_BUSY", f"{busy.title!r} is playing on {busy.link}")
             practice = Practice(uuid.uuid4().hex[:12], score.meta.title, mode, link)
             self._all[practice.id] = practice
-        keys = None if mode == "play" else self.inputs[input_name](robot)
         thread = threading.Thread(
             target=self._run,
-            args=(practice, score, robot, instruments, keys),
+            args=(practice, score, robot, instruments, input_name),
             name=f"practice-{practice.id}",
             daemon=True,
         )
@@ -187,7 +180,20 @@ class Practices:
         thread.start()
         return practice
 
-    def _run(self, practice, score, robot, instruments, keys) -> None:
+    def _run(self, practice, score, robot, instruments, input_name) -> None:
+        """Open the input (if the mode listens), play, and close the input again."""
+        with ExitStack() as stack:
+            keys = None
+            if practice.mode != "play":
+                try:
+                    keys = stack.enter_context(self.inputs[input_name](robot))
+                except Exception as exc:  # MIDI and audio backends raise their own kinds
+                    practice.state = "failed"
+                    practice.detail = f"could not open {input_name}: {exc}"
+                    return
+            self._perform(practice, score, robot, instruments, keys)
+
+    def _perform(self, practice, score, robot, instruments, keys) -> None:
         def connected(_gateway) -> None:
             practice.state = "playing"
 
