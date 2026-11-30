@@ -66,7 +66,7 @@ def box(x, y, w, h, title, sub=(), c=HUB, dashed=False, cyl=False, code=None):
     if code is not None:  # a file name, under the rest
         add(
             f'<text x="{x + w / 2}" y="{top + 17 + len(lines) * 15}" text-anchor="middle" '
-            f'font-size="10.5" fill="{ink}" font-family="Menlo, Consolas, monospace">'
+            f'font-size="10" fill="{ink}" font-family="Menlo, Consolas, monospace">'
             f"{escape(code)}</text>"
         )
 
@@ -460,15 +460,20 @@ def mono(x, y, s, size=11, fill="#475569", anchor="end"):
     )
 
 
-def lines(x, y, rows, size=11.5, fill="#1f2937"):
-    """Left-aligned lines of text, 15 px apart."""
-    for i, row in enumerate(rows):
-        text(x, y + i * 15, row, size, fill=fill, anchor="start")
+ROW = 17  # a method's row in a class's table
 
 
-def card(x, y, w, h, title, kind, rows, c=RIG, dashed=False):
-    """A class: its name, what it is and its file, then its main functions, one per line."""
+def klass_height(methods, inner=0):
+    """How tall ``klass`` draws a class with these methods and ``inner`` px of parts."""
+    return 58 + ROW * len(methods) + inner + 8
+
+
+def klass(x, y, w, name, role, methods, c=RIG, kind="", namew=200, inner=0, file=None,
+          dashed=False):  # fmt: skip
+    """A class: its name, file and role, then its methods as a table (call, what it does).
+    Returns where its parts start (``inner`` px of them are left free at the bottom)."""
     fill, stroke, ink = c
+    h = klass_height(methods, inner)
     dash = ' stroke-dasharray="6 4"' if dashed else ""
     add(
         f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="9" fill="{fill}" '
@@ -476,29 +481,49 @@ def card(x, y, w, h, title, kind, rows, c=RIG, dashed=False):
     )
     add(
         f'<text x="{x + 12}" y="{y + 21}" font-size="14.5" font-weight="bold" fill="{ink}" '
-        f'xml:space="preserve">{escape(title)}<tspan font-size="11.5" font-weight="normal" '
+        f'xml:space="preserve">{escape(name)}<tspan font-size="11.5" font-weight="normal" '
         f'fill="#475569">  {escape(kind)}</tspan></text>'
     )
-    if title in FIRMWARE_FILES:  # its file, under its name
-        mono(x + 12, y + 37, file_of(title), anchor="start")
-    lines(x + 12, y + 40 + 15 * (title in FIRMWARE_FILES), rows)
+    mono(x + w - 12, y + 21, file or file_of(name))
+    add(
+        f'<text x="{x + 12}" y="{y + 39}" font-size="12" font-style="italic" '
+        f'fill="#334155">{escape(role)}</text>'
+    )
+    if methods:
+        add(
+            f'<line x1="{x + 12}" y1="{y + 47}" x2="{x + w - 12}" y2="{y + 47}" '
+            f'stroke="{stroke}" stroke-opacity="0.35"/>'
+        )
+    for i, (call, what) in enumerate(methods):
+        row = y + 61 + ROW * i
+        mono(x + 12, row, call, 11, ink, "start")
+        text(x + 12 + namew, row, what, 11.5, fill="#1f2937", anchor="start")
+    return y + 58 + ROW * len(methods)
 
 
-def interface(x, y, title, calls, impls):
-    """An interface the core works through, and the classes that implement it."""
-    w, h = 296, 80 + 62 * len(impls)
-    card(x, y, w, h, title, "interface", [calls], IFACE, dashed=True)
-    for i, (name, where, c) in enumerate(impls):
-        box(x + 12, y + 72 + 62 * i, w - 24, 54, name, where, c, code=file_of(name.split(" ")[0]))
+IMPL_H = 58
+
+
+def interface(x, y, w, name, role, methods, impls, namew):
+    """An interface the core needs, its methods, and the classes that implement it."""
+    top = klass(x, y, w, name, role, methods, IFACE, "interface", namew, IMPL_H + 8,
+                dashed=True)  # fmt: skip
+    gap = 10
+    each = (w - 24 - gap * (len(impls) - 1)) / len(impls)
+    for i, (impl, what, c) in enumerate(impls):
+        box(x + 12 + i * (each + gap), top + 4, each, IMPL_H - 4, impl, what, c,
+            code=file_of(impl))  # fmt: skip
+    return y + klass_height(methods, IMPL_H + 8)
 
 
 def firmware_objects() -> str:
+    width, height = W, 1985
     start(
-        W,
-        1170,
+        width,
+        height,
         "The rig firmware: its objects and abstractions",
-        "The rig firmware's objects: what each does, the interfaces they work through, "
-        "and what implements each on the ESP32, in the simulator and on a PC",
+        "The rig firmware's objects: what each does and its methods, the interfaces they "
+        "work through, and what implements each on the ESP32, in the simulator and on a PC",
     )
     legend = [(RIG, "the core: plain C++, the same on the ESP32 and in the simulator"),
               (IFACE, "an interface the core needs (dashed)"),
@@ -510,127 +535,185 @@ def firmware_objects() -> str:
         )
         text(lx + 20, 62, label, 12, fill="#334155", anchor="start")
         lx += 34 + 6.3 * len(label)
+    L, R, CW = 40, 660, 580  # the two columns
 
     # Who talks to the rig
-    box(40, 86, 260, 50, "The Hub", "JSON lines, over WebSocket or USB", EXT)
-    box(470, 86, 340, 50, "A browser or phone", "the device API, over HTTP", EXT)
-    box(830, 86, 200, 50, "Buttons", "play / next · emergency stop", EXT)
+    box(L, 84, 380, 48, "The Hub", "JSON lines, over WebSocket or USB serial", EXT)
+    box(450, 84, 170, 48, "Buttons", "play / next · e-stop", EXT)
+    box(R, 84, CW, 48, "A browser or phone", "the device API, over HTTP", EXT)
 
-    card(40, 176, 260, 80, "LineReader", "", ["bytes in, one whole line out;", "a line too long is refused whole"])  # fmt: skip
-    card(470, 176, 340, 98, "Panel", "the device API", [
-        "handle(method, path, body, pin)",
-        "songs, settings, Wi-Fi, MIDI upload; checks the PIN",
-        "keeps settings in a SettingsStore"])  # fmt: skip
+    y2 = 166
+    reader_end = y2 + klass_height([1])
+    klass(L, y2, 380, "LineReader", "Cuts the Hub's byte stream into lines",
+          [("feed(c, target, now)", "adds a byte; a whole line goes on")], namew=150)  # fmt: skip
+    panel = [("handle(method, path, body, pin, now)", "answers one device API request"),
+             ("begin_upload · upload_data · end_upload", "takes a file (song or MIDI) in parts"),
+             ("install_orchestrator(o)", "lets MIDI uploads be planned here"),
+             ("set_network · set_link", "what it reports about its Wi-Fi")]  # fmt: skip
+    klass(R, y2, CW, "Panel", "Serves the device's web API: songs, settings, Wi-Fi; checks the PIN",
+          panel, kind="the device API", namew=280)  # fmt: skip
+    panel_end = y2 + klass_height(panel)
 
+    # The songs, and planning on the rig
+    y3 = max(reader_end, panel_end) + 44
+    player = [("greet()", "says hello, lists the channels, to a new Hub"),
+              ("on_message(line, now)", "stores, plays or stops a song, or passes it on"),
+              ("poll(now)", "feeds the playing song's next command on time"),
+              ("button(now)", "plays the next stored song, or stops"),
+              ("request_play(slot, now)", "plays a stored song"),
+              ("stop() · estop(now)", "stops; the e-stop latches until power-off"),
+              ("begin_plan · plan_line · end_plan", "stores a song in the Setlist"),
+              ("delete_plan(slot)", "removes a stored song")]  # fmt: skip
+    klass(L, y3, CW, "Player", "Owns the songs: stores, plays, stops them (Idle → Homing → Playing)",
+          player, kind="the songs", namew=240)  # fmt: skip
+    player_end = y3 + klass_height(player)
+
+    reader = [("read_midi(data, size, score, why)", "a MIDI file → a MidiScore")]
+    planner = [("plan_song(score, robot, keyboard, …)", "a MidiScore → timed commands"),
+               ("PlanSink::line(json)", "where each command goes, in time order")]  # fmt: skip
+    tables = [("kCarriageInstruments", "the xylophone: notes, positions, speeds"),
+              ("kKeyboardInstruments", "the piano: its range, its LED strip")]  # fmt: skip
+    parts = [klass_height(m) for m in (reader, planner, tables)]
+    lite_inner = sum(parts) + 10 * len(parts)
+    lite = [("plan_midi(midi, title, slot)", "reads, plans, then stores via the Player")]
+    orch = [("plan_midi(midi, title, slot)", "a MIDI file → a stored song")]
+    lite_h = klass_height(lite, lite_inner)
+    top = klass(R, y3, CW, "Orchestrator", "What turns a MIDI upload into a stored song", orch,
+                IFACE, "interface", 230, lite_h + 12, dashed=True)  # fmt: skip
+    py = klass(R + 12, top + 4, CW - 24, "OrchestratorLite",
+               "The rig's own Orchestrator: plans with no server, as the Hub does",
+               lite, kind="optional", namew=218, inner=lite_inner) + 4  # fmt: skip
+    for (title, key, role, methods, file, namew), h in zip([
+        ("MIDI reader", "read_midi", "Reads a standard MIDI file into notes, by part", reader,
+         None, 236),
+        ("Planner", "plan_song", "Plans a score as the Hub does: repairs, timing, LED cues",
+         planner, None, 266),
+        ("Instrument tables", "CarriageInstrument", "Generated from the Hub's profiles",
+         tables, "duet_instrument_table.hpp, _data.hpp", 236),
+    ], parts, strict=True):  # fmt: skip
+        klass(R + 24, py, CW - 48, title, role, methods, namew=namew,
+              file=file or file_of(key))  # fmt: skip
+        py += h + 10
+    orch_end = y3 + klass_height(orch, lite_h + 12)
+
+    # The hardware's rules, and the values passed around
+    y4 = player_end + 44
+    instruments = [("on_message(json, now)", "parses a message, then on_command"),
+                   ("on_command(cmd, now)", "queues a timed command, or acts now"),
+                   ("poll(now)", "runs what is due: move, strike, LEDs, MIDI note"),
+                   ("submit(cmd) · accepts(cmd)", "queues a command it can play, or refuses"),
+                   ("start_homing(now)", "drives to the home sensor, then zeroes"),
+                   ("cancel()", "quiet, LEDs off: a stopped song"),
+                   ("estop()", "quiet, latched until power-off"),
+                   ("ack(seq, status)", "answers a command, once per seq")]  # fmt: skip
+    queue = [("push(cmd)", "adds one; false when full"),
+             ("top() · pop()", "the next one due"),
+             ("clear()", "forgets them all")]  # fmt: skip
+    acks = [("record(seq, status)", "keeps the answer given"),
+            ("find(seq)", "the answer, if it was given"),
+            ("forget()", "a new Hub: its seqs start again")]  # fmt: skip
+    inner = klass_height(queue) + klass_height(acks) + 20
+    top = klass(L, y4, CW, "Instruments",
+                "Runs timed commands on the hardware and keeps it safe: duty limit, watchdog",
+                instruments, kind="the hardware's rules", namew=220, inner=inner)  # fmt: skip
+    q_end = klass(L + 12, top + 4, CW - 24, "CommandQueue", "Timed commands, the earliest first",
+                  queue, namew=170)  # fmt: skip
+    klass(L + 12, top + 14 + klass_height(queue), CW - 24, "AckLog",
+          "The answers last given: a repeated command gets the same one", acks, namew=170)  # fmt: skip
+    del q_end
+    inst_end = y4 + klass_height(instruments, inner)
+
+    values = [("Command", "one parsed message: move_at, strike_at, led_frame_at, …"),
+              ("Channels", "the rig, the LED strip, MIDI out"),
+              ("Config", "timings and limits"),
+              ("Identity", "who the device is: the hello"),
+              ("Settings", "the Wi-Fi network and the PIN"),
+              ("MidiScore", "a MIDI file's notes, by part")]  # fmt: skip
+    vy = max(orch_end + 44, y4)
+    vh = 58 + 34 * len(values)
     add(
-        '<rect x="900" y="176" width="350" height="242" rx="10" fill="#ffffff" stroke="#15803d" '
-        'stroke-width="1.6" stroke-dasharray="6 4"/>'
+        f'<rect x="{R}" y="{vy}" width="{CW}" height="{vh}" rx="9" fill="{RIG[0]}" '
+        f'stroke="{RIG[1]}" stroke-width="1.6"/>'
     )
-    add(
-        '<text x="912" y="197" font-size="14.5" font-weight="bold" fill="#14532d" '
-        'xml:space="preserve">Orchestrator<tspan font-size="11.5" font-weight="normal" '
-        'fill="#475569">  interface</tspan></text>'
-    )
-    mono(1238, 197, file_of("Orchestrator"))
-    card(912, 210, 326, 196, "OrchestratorLite", "no server", [
-        "plan_midi(midi, title, slot): plans on the rig",
-        "read_midi(file) → MidiScore",
-        "plan_song(score, robot, keyboard)",
-        "   → the timed commands, as the Hub plans",
-        "instruments: tables made from the Hub's",
-        "   profiles (duet_instrument_data.hpp)",
-        "stores the plan through the Player"])  # fmt: skip
-    mono(1226, 280, file_of("read_midi"))
-    mono(1226, 295, file_of("plan_song"))
-
-    card(330, 300, 520, 124, "Player", "the songs", [
-        "on_message(line): store, play or stop a song, or pass it on",
-        "button() · request_play(slot) · stop() · estop()",
-        "begin_plan / plan_line / end_plan: a song, kept in a Setlist",
-        "Idle → Homing → Playing; poll() feeds the next command on time"])  # fmt: skip
-
-    card(330, 466, 520, 178, "Instruments", "the hardware's rules", [
-        "on_command(Command): queue it, or act now (home, e-stop)",
-        "poll(now): run what is due: move, strike, LEDs, MIDI note",
-        "safety: solenoid duty limit, watchdog, homing, e-stop latch",
-        "answers each command (ack), reports position and faults"])  # fmt: skip
-    for x, name, what in [(346, "CommandQueue", "timed commands, in time order"),
-                          (598, "AckLog", "the answer to each seq")]:  # fmt: skip
-        box(x, 576, 236, 56, name, what, RIG, code=file_of(name))
-
-    card(40, 300, 260, 356, "What they pass around", "values", [])
-    y = 340
-    for name, what in [
-        ("Command", ["one parsed message: home, move_at,", "strike_at, led_frame_at, note_at,",
-                     "plan, play, stop, estop, heartbeat"]),
-        ("Channels", ["the rig, the LED strip, MIDI out"]),
-        ("Config", ["timings and limits"]),
-        ("Identity", ["who the device is: the hello"]),
-        ("Settings", ["Wi-Fi network, PIN"]),
-        ("MidiScore", ["a MIDI file's notes, by part"]),
-    ]:  # fmt: skip
-        text(54, y, name, 12.5, "bold", "#14532d", "start")
-        mono(288, y, file_of(name))
-        lines(54, y + 15, what, fill="#374151")
-        y += 26 + 15 * len(what)
-
-    # The calls between them
-    arrow([(170, 136), (170, 176)])
-    arrow([(170, 256), (170, 278), (420, 278), (420, 300)], "on_message(line)", (300, 274))
-    arrow([(640, 136), (640, 176)])
-    arrow([(640, 274), (640, 300)], "songs: store, play, delete", (632, 292), anchor="end")
-    arrow([(840, 136), (840, 300)], ["button()", "estop()"], (846, 246), anchor="start")
-    arrow([(810, 200), (900, 200)])
-    text(870, 193, "MIDI file", 11.5, fill="#1f2937")
-    arrow([(912, 380), (850, 380)])
-    arrow([(590, 424), (590, 466)], "on_command(), poll()", (700, 446))
+    text(R + 12, vy + 21, "What they pass around", 14.5, "bold", RIG[2], "start")
+    text(R + 12, vy + 39, "Plain values: no behaviour of their own", 12, fill="#334155",
+         anchor="start")  # fmt: skip
+    for i, (name, what) in enumerate(values):
+        row = vy + 64 + 34 * i
+        text(R + 12, row, name, 12.5, "bold", RIG[2], "start")
+        mono(R + CW - 12, row, file_of(name))
+        text(R + 12, row + 15, what, 11.5, fill="#1f2937", anchor="start")
+    values_end = vy + vh
 
     # The interfaces
-    y0 = 700
-    interface(32, y0, "Hal", "move_to · home_sensor · solenoid · LEDs · midi", [
-        ("Esp32Hal", "stepper driver, NeoPixel strip, MIDI out pins", ESP),
-        ("SimHal", "trapezoid motion; records what it did", SIM),
-        ("ReportingHal", "a SimHal that prints it: QEMU, the PC rig", SIM)])  # fmt: skip
-    interface(340, y0, "Sink", "send(json): acks, telemetry, faults", [
-        ("Link", "WebSocket to the Hub, mirrored on serial", ESP),
-        ("SocketSink", "the rig as a program on a PC", SIM),
-        ("Print / PrintTimed", "duet_core_cli: what the simulator reads", SIM)])  # fmt: skip
-    interface(648, y0, "Setlist", "begin · append · finish · open · next · title", [
-        ("FlashSetlist", "songs in flash (LittleFS), kept at power-off", ESP),
-        ("MemorySetlist", "songs in memory: PC, simulator, tests", SIM)])  # fmt: skip
-    interface(956, y0, "SettingsStore", "load() · save(settings)", [
-        ("NvsSettingsStore", "the ESP32's NVS", ESP),
-        ("MemorySettingsStore", "in memory: PC and tests", SIM)])  # fmt: skip
-    arrow([(346, 644), (346, 676), (180, 676), (180, 700)], "drives", (220, 672))
-    arrow([(490, 644), (490, 700)], "answers", (520, 686))
-    arrow([(850, 400), (872, 400), (872, 680), (796, 680), (796, 700)], "keeps songs in", (872, 560),
-          anchor="start")  # fmt: skip
+    y5 = max(inst_end, values_end) + 50
+    hal = [("move_to(steps, speed, accel)", "moves the carriage"),
+           ("stop() · is_moving()", "stops it now · is it moving"),
+           ("position() · set_position(s)", "where it is · zero it after homing"),
+           ("home_sensor()", "is it at the motor end"),
+           ("solenoid(on)", "fires or releases the striker"),
+           ("led_fill · led_show · led_clear", "sets, shows, clears the strip"),
+           ("midi(status, d1, d2)", "sends one MIDI message")]  # fmt: skip
+    sink = [("send(json)", "one line to the Hub: an ack, telemetry, a fault")]
+    setlist = [("begin(slot, title) · append · finish", "writes a song; the old stays till finish"),
+               ("abort()", "forgets what was written"),
+               ("open(slot) · next(buf)", "reads a song back, line by line"),
+               ("has · title · remove", "what is stored")]  # fmt: skip
+    settings = [("load()", "the saved settings, or empty ones"),
+                ("save(settings)", "keeps them")]  # fmt: skip
+    hal_end = interface(L, y5, CW, "Hal", "The hardware, as the core sees it", hal, [
+        ("Esp32Hal", "stepper, NeoPixels, MIDI", ESP),
+        ("SimHal", "modelled motion, recorded", SIM),
+        ("ReportingHal", "a SimHal that prints", SIM)], 230)  # fmt: skip
+    sink_end = interface(R, y5, CW, "Sink", "Where the rig's answers go", sink, [
+        ("Link", "WebSocket and serial", ESP),
+        ("SocketSink", "the PC rig's socket", SIM),
+        ("Print", "what the simulator reads", SIM)], 120)  # fmt: skip
+    y6 = max(hal_end, sink_end) + 24
+    set_end = interface(L, y6, CW, "Setlist", "Where songs are kept", setlist, [
+        ("FlashSetlist", "flash (LittleFS)", ESP),
+        ("MemorySetlist", "in memory", SIM)], 250)  # fmt: skip
+    store_end = interface(R, y6, CW, "SettingsStore", "Where Wi-Fi and the PIN are kept",
+                          settings, [("NvsSettingsStore", "the ESP32's NVS", ESP),
+                                     ("MemorySettingsStore", "in memory", SIM)], 120)  # fmt: skip
+
+    # The calls between them
+    arrow([(175, 132), (175, y2)])
+    arrow([(175, reader_end), (175, y3)], "on_message(line)", (180, y3 - 14), anchor="start")
+    arrow([(535, 132), (535, y3)], ["button()", "estop()"], (541, y3 - 28), anchor="start")
+    arrow([(950, 132), (950, y2)])
+    arrow([(R, y2 + 40), (590, y2 + 40), (590, y3)], ["store, play,", "delete songs"],
+          (596, y3 - 28), anchor="start")  # fmt: skip
+    arrow([(950, panel_end), (950, y3)], "a MIDI upload", (956, y3 - 12), anchor="start")
+    arrow([(R, y3 + 70), (L + CW, y3 + 70)])
+    arrow([(330, player_end), (330, y4)], "on_command(), poll()", (336, y4 - 14), anchor="start")
+    arrow([(175, inst_end), (175, y5)], "drives", (181, y5 - 14), anchor="start")
+    arrow([(500, inst_end), (500, y5 - 26), (950, y5 - 26), (950, y5)], "answers",
+          (956, y5 - 8), anchor="start")  # fmt: skip
+    arrow([(L, y3 + 100), (20, y3 + 100), (20, y6 + 30), (L, y6 + 30)])
+    text(26, y6 - 8, "keeps songs in", 11.5, fill="#1f2937", anchor="start", halo=True)
+    arrow([(R + CW, y2 + 60), (1262, y2 + 60), (1262, y6 + 30), (R + CW, y6 + 30)])
+    text(1256, y6 - 8, "keeps settings in", 11.5, fill="#1f2937", anchor="end", halo=True)
 
     # Who builds them
-    text(40, 1020, "Who builds these objects and wires them together", 14, "bold", "#111", "start")
+    y7 = max(set_end, store_end) + 44
+    text(40, y7, "Who builds these objects and wires them together", 14, "bold", "#111", "start")
     for i, (name, what, c) in enumerate([
         ("src/main.cpp", "the ESP32: also Wi-Fi (NetworkWatch), web server", ESP),
         ("src/main_qemu.cpp", "the ESP32 build in the QEMU emulator (CI)", ESP),
         ("host/duet_device.cpp", "the rig as a PC program: the Hub's full-loop tests", SIM),
         ("test/native/duet_core_cli.cpp", "replays a run: what the simulator plays", SIM),
     ]):  # fmt: skip
-        box(32 + i * 308, 1034, 296, 54, name, what, c)
-    text(
-        W / 2,
-        1122,
-        "Each builds the same core objects (Instruments, Player, Panel, OrchestratorLite) "
-        "and hands them its own Hal, Sink, Setlist and SettingsStore.",
-        12.5,
-        fill="#475569",
-    )
-    text(
-        W / 2,
-        1144,
-        "Files: the core's are in firmware/lib/duet_core/src/ (shown by name); "
-        "the rest are under firmware/.",
-        12.5,
-        fill="#475569",
-    )
+        box(32 + i * 308, y7 + 14, 296, 54, name, what, c)
+    text(W / 2, y7 + 100, "Each builds the same core objects (Instruments, Player, Panel, "
+         "OrchestratorLite) and hands them its own Hal, Sink, Setlist and SettingsStore.", 12.5,
+         fill="#475569")  # fmt: skip
+    text(W / 2, y7 + 122, "Files: the core's are in firmware/lib/duet_core/src/ (shown by name); "
+         "the rest are under firmware/.", 12.5, fill="#475569")  # fmt: skip
+    for i, part in enumerate(out[:4]):  # the frame, cut to what was drawn
+        out[i] = part.replace(f"0 0 {width} {height}", f"0 0 {width} {y7 + 140}").replace(
+            f'height="{height}"', f'height="{y7 + 140}"'
+        )
     return finish()
 
 
