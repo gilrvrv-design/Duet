@@ -34,3 +34,13 @@ def test_a_figure_is_up_to_date(image, draw):
     assert (IMAGES / image).read_text(encoding="utf-8") == draw(), (
         f"docs/images/{image} is stale: re-run the tool in tools/"
     )
+
+
+def test_the_firmware_drawing_names_the_file_of_each_class():
+    import re
+
+    drawing = tool("make_architecture_diagram")
+    for name, path in drawing.FIRMWARE_FILES.items():
+        source = (ROOT / "firmware" / path).read_text(encoding="utf-8")
+        defined = rf"\b(class|struct)\s+{name}\b|^\w[\w:<>&* ]*\b{name}\("
+        assert re.search(defined, source, re.M), f"{name} is not defined in {path}"

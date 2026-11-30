@@ -39,7 +39,7 @@ def text(x, y, s, size=13, weight="normal", fill="#111", anchor="middle", halo=F
     )
 
 
-def box(x, y, w, h, title, sub=(), c=HUB, dashed=False, cyl=False):
+def box(x, y, w, h, title, sub=(), c=HUB, dashed=False, cyl=False, code=None):
     fill, stroke, ink = c
     dash = ' stroke-dasharray="6 4"' if dashed else ""
     if cyl:
@@ -58,10 +58,17 @@ def box(x, y, w, h, title, sub=(), c=HUB, dashed=False, cyl=False):
             f'stroke="{stroke}" stroke-width="1.5"{dash}/>'
         )
     lines = ([sub] if sub else []) if isinstance(sub, str) else [t for t in sub if t]
-    top = y + h / 2 - (len(lines) * 15) / 2 + 4 + (9 if cyl else 0)
+    rows = len(lines) + (code is not None)
+    top = y + h / 2 - (rows * 15) / 2 + 4 + (9 if cyl else 0)
     text(x + w / 2, top, title, 14, "bold", ink)
     for i, s in enumerate(lines):
         text(x + w / 2, top + 17 + i * 15, s, 11.5, fill="#374151")
+    if code is not None:  # a file name, under the rest
+        add(
+            f'<text x="{x + w / 2}" y="{top + 17 + len(lines) * 15}" text-anchor="middle" '
+            f'font-size="10.5" fill="{ink}" font-family="Menlo, Consolas, monospace">'
+            f"{escape(code)}</text>"
+        )
 
 
 def group(x, y, w, h, title, kind, c, played_by=""):
@@ -396,6 +403,61 @@ def test_setup() -> str:
 ESP = ("#ffedd5", "#c2410c", "#7c2d12")  # the ESP32's own code
 SIM = ("#e0f2fe", "#0369a1", "#0c4a6e")  # the simulator, the tests and the PC builds
 IFACE = ("#ffffff", "#15803d", "#14532d")  # an interface: what the core asks for
+CORE_DIR = "lib/duet_core/src/"
+# Where each class or function in the firmware drawing is defined, under firmware/ (the
+# test checks that each file defines it). The core's files are shown by name alone.
+FIRMWARE_FILES = {
+    "LineReader": CORE_DIR + "duet_line_reader.hpp",
+    "Panel": CORE_DIR + "duet_panel.hpp",
+    "Orchestrator": CORE_DIR + "duet_panel.hpp",
+    "OrchestratorLite": CORE_DIR + "duet_orchestrator_lite.hpp",
+    "read_midi": CORE_DIR + "duet_midi.hpp",
+    "plan_song": CORE_DIR + "duet_plan.hpp",
+    "CarriageInstrument": CORE_DIR + "duet_instrument_table.hpp",
+    "Player": CORE_DIR + "duet_player.hpp",
+    "Instruments": CORE_DIR + "duet_instruments.hpp",
+    "CommandQueue": CORE_DIR + "duet_queue.hpp",
+    "AckLog": CORE_DIR + "duet_acks.hpp",
+    "Command": CORE_DIR + "duet_protocol.hpp",
+    "Channels": CORE_DIR + "duet_channels.hpp",
+    "Config": CORE_DIR + "duet_config.hpp",
+    "Identity": CORE_DIR + "duet_protocol.hpp",
+    "Settings": CORE_DIR + "duet_settings.hpp",
+    "MidiScore": CORE_DIR + "duet_midi.hpp",
+    "Hal": CORE_DIR + "duet_hal.hpp",
+    "Esp32Hal": "src/main.cpp",
+    "SimHal": CORE_DIR + "duet_sim_hal.hpp",
+    "ReportingHal": CORE_DIR + "duet_report_hal.hpp",
+    "Sink": CORE_DIR + "duet_instruments.hpp",
+    "Link": "src/main.cpp",
+    "SocketSink": "host/duet_device.cpp",
+    "Print": "test/native/duet_core_cli.cpp",
+    "Setlist": CORE_DIR + "duet_setlist.hpp",
+    "FlashSetlist": "src/flash_setlist.h",
+    "MemorySetlist": CORE_DIR + "duet_setlist.hpp",
+    "SettingsStore": CORE_DIR + "duet_settings.hpp",
+    "NvsSettingsStore": "src/nvs_settings.h",
+    "MemorySettingsStore": CORE_DIR + "duet_settings.hpp",
+}
+
+
+def file_of(name: str) -> str:
+    """Where ``name`` is, as the drawing shows it: a .hpp with a .cpp beside it as both."""
+    path = FIRMWARE_FILES[name].removeprefix(CORE_DIR)
+    stem = path.removesuffix(".hpp")
+    return f"{stem}.hpp/.cpp" if stem != path and _has_cpp(name) else path
+
+
+def _has_cpp(name: str) -> bool:
+    firmware = IMAGES.parents[1] / "firmware"
+    return (firmware / FIRMWARE_FILES[name]).with_suffix(".cpp").exists()
+
+
+def mono(x, y, s, size=11, fill="#475569", anchor="end"):
+    add(
+        f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-size="{size}" fill="{fill}" '
+        f'font-family="Menlo, Consolas, monospace">{escape(s)}</text>'
+    )
 
 
 def lines(x, y, rows, size=11.5, fill="#1f2937"):
@@ -405,7 +467,7 @@ def lines(x, y, rows, size=11.5, fill="#1f2937"):
 
 
 def card(x, y, w, h, title, kind, rows, c=RIG, dashed=False):
-    """A class: its name and what it is, then its main functions, one per line."""
+    """A class: its name, what it is and its file, then its main functions, one per line."""
     fill, stroke, ink = c
     dash = ' stroke-dasharray="6 4"' if dashed else ""
     add(
@@ -417,21 +479,23 @@ def card(x, y, w, h, title, kind, rows, c=RIG, dashed=False):
         f'xml:space="preserve">{escape(title)}<tspan font-size="11.5" font-weight="normal" '
         f'fill="#475569">  {escape(kind)}</tspan></text>'
     )
-    lines(x + 12, y + 40, rows)
+    if title in FIRMWARE_FILES:  # its file, under its name
+        mono(x + 12, y + 37, file_of(title), anchor="start")
+    lines(x + 12, y + 40 + 15 * (title in FIRMWARE_FILES), rows)
 
 
 def interface(x, y, title, calls, impls):
     """An interface the core works through, and the classes that implement it."""
-    w, h = 296, 66 + 50 * len(impls)
+    w, h = 296, 80 + 62 * len(impls)
     card(x, y, w, h, title, "interface", [calls], IFACE, dashed=True)
     for i, (name, where, c) in enumerate(impls):
-        box(x + 12, y + 58 + 50 * i, w - 24, 42, name, where, c)
+        box(x + 12, y + 72 + 62 * i, w - 24, 54, name, where, c, code=file_of(name.split(" ")[0]))
 
 
 def firmware_objects() -> str:
     start(
         W,
-        1100,
+        1170,
         "The rig firmware: its objects and abstractions",
         "The rig firmware's objects: what each does, the interfaces they work through, "
         "and what implements each on the ESP32, in the simulator and on a PC",
@@ -452,43 +516,47 @@ def firmware_objects() -> str:
     box(470, 86, 340, 50, "A browser or phone", "the device API, over HTTP", EXT)
     box(830, 86, 200, 50, "Buttons", "play / next · emergency stop", EXT)
 
-    card(40, 176, 260, 64, "LineReader", "", ["bytes in, one whole line out;", "a line too long is refused whole"])  # fmt: skip
-    card(470, 176, 340, 84, "Panel", "the device API", [
+    card(40, 176, 260, 80, "LineReader", "", ["bytes in, one whole line out;", "a line too long is refused whole"])  # fmt: skip
+    card(470, 176, 340, 98, "Panel", "the device API", [
         "handle(method, path, body, pin)",
         "songs, settings, Wi-Fi, MIDI upload; checks the PIN",
         "keeps settings in a SettingsStore"])  # fmt: skip
 
     add(
-        '<rect x="900" y="176" width="350" height="226" rx="10" fill="#ffffff" stroke="#15803d" '
+        '<rect x="900" y="176" width="350" height="242" rx="10" fill="#ffffff" stroke="#15803d" '
         'stroke-width="1.6" stroke-dasharray="6 4"/>'
     )
     add(
         '<text x="912" y="197" font-size="14.5" font-weight="bold" fill="#14532d" '
         'xml:space="preserve">Orchestrator<tspan font-size="11.5" font-weight="normal" '
-        'fill="#475569">  interface: plan_midi(midi, title, slot)</tspan></text>'
+        'fill="#475569">  interface</tspan></text>'
     )
-    card(912, 210, 326, 180, "OrchestratorLite", "plans on the rig, no server", [
+    mono(1238, 197, file_of("Orchestrator"))
+    card(912, 210, 326, 196, "OrchestratorLite", "no server", [
+        "plan_midi(midi, title, slot): plans on the rig",
         "read_midi(file) → MidiScore",
         "plan_song(score, robot, keyboard)",
         "   → the timed commands, as the Hub plans",
-        "the instruments: a table generated",
-        "   from the Hub's profiles",
-        "stores the plan through the Player",
-        "optional: only some builds have it"])  # fmt: skip
+        "instruments: tables made from the Hub's",
+        "   profiles (duet_instrument_data.hpp)",
+        "stores the plan through the Player"])  # fmt: skip
+    mono(1226, 280, file_of("read_midi"))
+    mono(1226, 295, file_of("plan_song"))
 
-    card(330, 300, 520, 116, "Player", "the songs", [
+    card(330, 300, 520, 124, "Player", "the songs", [
         "on_message(line): store, play or stop a song, or pass it on",
         "button() · request_play(slot) · stop() · estop()",
         "begin_plan / plan_line / end_plan: a song, kept in a Setlist",
         "Idle → Homing → Playing; poll() feeds the next command on time"])  # fmt: skip
 
-    card(330, 466, 520, 170, "Instruments", "the hardware's rules", [
+    card(330, 466, 520, 178, "Instruments", "the hardware's rules", [
         "on_command(Command): queue it, or act now (home, e-stop)",
         "poll(now): run what is due: move, strike, LEDs, MIDI note",
         "safety: solenoid duty limit, watchdog, homing, e-stop latch",
         "answers each command (ack), reports position and faults"])  # fmt: skip
-    box(346, 572, 236, 50, "CommandQueue", "timed commands, in time order", RIG)
-    box(598, 572, 236, 50, "AckLog", "the answer to each seq", RIG)
+    for x, name, what in [(346, "CommandQueue", "timed commands, in time order"),
+                          (598, "AckLog", "the answer to each seq")]:  # fmt: skip
+        box(x, 576, 236, 56, name, what, RIG, code=file_of(name))
 
     card(40, 300, 260, 356, "What they pass around", "values", [])
     y = 340
@@ -502,19 +570,20 @@ def firmware_objects() -> str:
         ("MidiScore", ["a MIDI file's notes, by part"]),
     ]:  # fmt: skip
         text(54, y, name, 12.5, "bold", "#14532d", "start")
+        mono(288, y, file_of(name))
         lines(54, y + 15, what, fill="#374151")
         y += 26 + 15 * len(what)
 
     # The calls between them
     arrow([(170, 136), (170, 176)])
-    arrow([(170, 240), (170, 270), (420, 270), (420, 300)], "on_message(line)", (300, 266))
+    arrow([(170, 256), (170, 278), (420, 278), (420, 300)], "on_message(line)", (300, 274))
     arrow([(640, 136), (640, 176)])
-    arrow([(640, 260), (640, 300)], "songs: store, play, delete", (632, 284), anchor="end")
-    arrow([(840, 136), (840, 300)], ["button()", "estop()"], (834, 282), anchor="end")
+    arrow([(640, 274), (640, 300)], "songs: store, play, delete", (632, 292), anchor="end")
+    arrow([(840, 136), (840, 300)], ["button()", "estop()"], (846, 446), anchor="start")
     arrow([(810, 200), (900, 200)])
     text(870, 193, "MIDI file", 11.5, fill="#1f2937")
     arrow([(912, 380), (850, 380)])
-    arrow([(590, 416), (590, 466)], "on_command(), poll()", (700, 446))
+    arrow([(590, 424), (590, 466)], "on_command(), poll()", (700, 446))
 
     # The interfaces
     y0 = 700
@@ -532,25 +601,33 @@ def firmware_objects() -> str:
     interface(956, y0, "SettingsStore", "load() · save(settings)", [
         ("NvsSettingsStore", "the ESP32's NVS", ESP),
         ("MemorySettingsStore", "in memory: PC and tests", SIM)])  # fmt: skip
-    arrow([(346, 636), (346, 676), (180, 676), (180, 700)], "drives", (220, 672))
-    arrow([(490, 636), (490, 700)], "answers", (520, 686))
+    arrow([(346, 644), (346, 676), (180, 676), (180, 700)], "drives", (220, 672))
+    arrow([(490, 644), (490, 700)], "answers", (520, 686))
     arrow([(850, 400), (872, 400), (872, 680), (796, 680), (796, 700)], "keeps songs in", (872, 560),
           anchor="start")  # fmt: skip
 
     # Who builds them
-    text(40, 952, "Who builds these objects and wires them together", 14, "bold", "#111", "start")
+    text(40, 1020, "Who builds these objects and wires them together", 14, "bold", "#111", "start")
     for i, (name, what, c) in enumerate([
-        ("main.cpp", "the ESP32: also Wi-Fi (NetworkWatch), web server", ESP),
-        ("main_qemu.cpp", "the ESP32 build in the QEMU emulator (CI)", ESP),
-        ("duet_device.cpp", "the rig as a PC program: the Hub's full-loop tests", SIM),
-        ("duet_core_cli.cpp", "replays a run: what the simulator page plays", SIM),
+        ("src/main.cpp", "the ESP32: also Wi-Fi (NetworkWatch), web server", ESP),
+        ("src/main_qemu.cpp", "the ESP32 build in the QEMU emulator (CI)", ESP),
+        ("host/duet_device.cpp", "the rig as a PC program: the Hub's full-loop tests", SIM),
+        ("test/native/duet_core_cli.cpp", "replays a run: what the simulator plays", SIM),
     ]):  # fmt: skip
-        box(32 + i * 308, 966, 296, 54, name, what, c)
+        box(32 + i * 308, 1034, 296, 54, name, what, c)
     text(
         W / 2,
-        1060,
+        1122,
         "Each builds the same core objects (Instruments, Player, Panel, OrchestratorLite) "
         "and hands them its own Hal, Sink, Setlist and SettingsStore.",
+        12.5,
+        fill="#475569",
+    )
+    text(
+        W / 2,
+        1144,
+        "Files: the core's are in firmware/lib/duet_core/src/ (shown by name); "
+        "the rest are under firmware/.",
         12.5,
         fill="#475569",
     )
