@@ -1,0 +1,112 @@
+# Modules
+
+Which package and file does what, and where to plug in, for anyone finding their way in
+the code. Start with the [architecture](architecture.md).
+
+## Module map
+
+All Python code is in `src/duet/`, one package per component. Two shared packages hold
+the vocabulary every component uses: `music` and `instruments`. A few shared modules at
+the top hold the contracts and the common parts. Arrows mean "may import"; the arrows to
+`music` and `instruments` are left out (see below).
+
+```mermaid
+flowchart TB
+    subgraph shared["Shared"]
+        music["music<br/>pitch · timing · song · track"]
+        instruments["instruments<br/>instrument · profile · kinematics · calibration"]
+        top["protocol · record · clock · errors · progress"]
+    end
+
+    listener["listener<br/>listening · mic"]
+    orchestrator["orchestrator<br/>performers · ensemble · feasibility · difficulty<br/>repair · timelines · plan · planfile · midi_bot"]
+    songwriter["songwriter<br/>compose/ · audio/ · midi_io · variations<br/>copyright · evaluation · respond"]
+    repertoire["repertoire<br/>storage · songs"]
+    conductor["conductor<br/>perform · follow · session · live · link/"]
+    teacher["teacher<br/>grading · pedagogy · learning"]
+    rig_sim["rig_sim<br/>rig · server · audio · view · firmware · firmware_lab · play"]
+    studio["studio<br/>api/ · cli · jobs"]
+
+    instruments --> music
+    songwriter --> orchestrator
+    repertoire --> orchestrator
+    conductor --> orchestrator
+    conductor --> listener
+    conductor --> songwriter
+    teacher --> repertoire
+    teacher --> songwriter
+    rig_sim --> orchestrator
+    rig_sim --> conductor
+    rig_sim --> listener
+    rig_sim --> songwriter
+    studio --> conductor
+    studio --> teacher
+    studio --> rig_sim
+```
+
+Imports go one way, and `tests/test_architecture.py` checks them against its table
+(`ALLOWED`): each component may import only the components whose contracts it consumes.
+Every package may import the shared modules at the top. Every component may import
+`music`, and every component but `repertoire` may import `instruments`.
+`studio` may import anything; nothing imports `studio`.
+
+| Component | May import |
+|---|---|
+| `music` | nothing |
+| `instruments` | `music` |
+| `listener` | `music`, `instruments` |
+| `orchestrator` | `music`, `instruments` |
+| `songwriter` | `music`, `instruments`, `orchestrator` |
+| `repertoire` | `music`, `orchestrator` |
+| `conductor` | `music`, `instruments`, `listener`, `orchestrator`, `songwriter` |
+| `teacher` | `music`, `instruments`, `repertoire`, `songwriter` |
+| `rig_sim` | `music`, `instruments`, `listener`, `orchestrator`, `conductor`, `songwriter` |
+| `studio` | anything |
+
+| Package | Modules | One-line purpose |
+|---|---|---|
+| `duet` (top) | `protocol`, `record`, `clock`, `errors`, `progress` | The Conductor ↔ Player contract, the performance record, the Hub clock, the problems a request can have, progress reports |
+| `duet.music` | `pitch`, `timing`, `song`, `track` | The vocabulary: notes and the pianist's range, time, the song model, a note on a source's track before casting |
+| `duet.instruments` | `instrument`, `profile`, `kinematics`, `calibration`, `profiles/` | What each instrument is and can do: its YAML description, motion physics, calibration from a recording |
+| `duet.songwriter` | `compose/`, `audio/`, `midi_io`, `variations`, `copyright`, `evaluation`, `respond` | Every way of getting a song: Claude, a recording, MIDI, a variation, a quick answer for call and response; the melody guard; measuring the composer |
+| `duet.repertoire` | `storage`, `songs` | The store (entries by kind and id), and songs with versions, forks and search, as plain functions over it |
+| `duet.orchestrator` | `performers`, `ensemble`, `feasibility`, `difficulty`, `repair`, `timelines`, `plan`, `planfile`, `midi_bot` | Cast the parts, check and repair them, write the timelines, build the protocol commands (`Plan`), save them as a plan file (`PlanFile`, `plan_file`) |
+| `duet.conductor` | `perform`, `follow`, `session`, `live`, `link/` (`gateway`, `lines`, `clock`, `limits`, `features`) | Run a plan in real time (play, wait, follow), call and response, practices run from the server, the link to the rigs |
+| `duet.listener` | `listening`, `mic` | Key input: MIDI keys, a microphone, simulated pianists |
+| `duet.teacher` | `grading`, `pedagogy`, `learning` | Grade a record, the skill model, lessons |
+| `duet.rig_sim` | `rig`, `server`, `audio`, `view`, `firmware`, `firmware_lab`, `play` | A simulated player and instruments, for tests and `duet device-sim`, what they sound like (`duet play --sim --audio`) and an animated page of them playing (`duet play --sim --view`), also replayed on the firmware's own core to compare (`--firmware`); changed core files built, tested and played (`duet firmware-test`, the Studio's firmware lab) |
+| `duet.studio` | `api/`, `cli`, `jobs` | The outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area) |
+
+### Firmware (`firmware/lib/duet_core/src/`)
+
+Its objects, what each does, and the interfaces (`Hal`, `Sink`, `Setlist`,
+`SettingsStore`, `Orchestrator`) through which the same core runs on the ESP32, in the
+simulator and on a PC:
+
+![The rig firmware's objects](images/firmware-objects.svg)
+
+Besides the files in the [component table](architecture.md#the-components-and-their-contracts): the Player speaks the protocol through
+`duet_protocol`; the Instruments' scheduler keeps its queue (`duet_queue.hpp`), answers
+the commands and owns the e-stop and the watchdog, while each instrument runs its own
+commands and keeps its own hardware safe, on its own part of `Hal` (`CarriageHal`,
+`LedStripHal`, `MidiOutHal` in `duet_hal.hpp`; the boards' pins in `firmware/boards/`).
+The Setlist is `Setlist` and `MemorySetlist` (`duet_setlist.hpp`) or `FlashSetlist`, up to
+`kSetlistSlots` plans. Orchestrator Lite also has the instrument table
+(`duet_instrument_table.hpp`) and is installed by `firmware/src/rig_orchestrator.h`; the
+Rig panel calls it through the `Orchestrator` interface. The
+[firmware README](../firmware/README.md#layout) lists the rest of the files.
+
+## Extension points
+
+Each of these is a small interface with a fake implementation in the tests, so tests
+never need the network, a GPU or hardware.
+
+| Interface | Where | Real implementations | Test stand-in |
+|---|---|---|---|
+| `Composer.write(system, messages)` | `songwriter/compose/service.py` | `ClaudeComposer` | `ScriptedComposer` |
+| `Transcriber.transcribe(audio, sr)` | `songwriter/audio/notes.py` | `PyinTranscriber`, `BasicPitchTranscriber` | synthesized audio |
+| `Separator.separate(path)` | `songwriter/audio/fullmix.py` | `DemucsSeparator` | `FakeSeparator` |
+| `Player.send(msg)` | `conductor/perform.py` | `DeviceGateway` | `SimulatedRig` |
+| `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys` (`midi_keys`), `MicKeys` (`microphone_keys`) | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
+| `Instrument` (C++): `refuses`, `run`, `poll`, `check`, `busy`, `at_rest`, `quiet`, `cancel`, `distrust` | `firmware/lib/duet_core/src/duet_instrument.hpp` | `CarriageStriker`, `LedStrip`, `MidiOut` | the same classes, on `SimHal` |
+| `CarriageHal`, `LedStripHal`, `MidiOutHal` (C++), together `Hal` | `firmware/lib/duet_core/src/duet_hal.hpp` | `Esp32Hal` | `SimHal`, `ReportingHal` |

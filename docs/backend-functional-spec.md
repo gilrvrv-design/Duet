@@ -121,7 +121,7 @@ C++ kernel was tried and decided against for now
 
 MIDI and plans are made from the Song. How the song model is built (immutable, pitches
 stored as MIDI numbers, older files migrated, LLM drafts converted by code) is in the
-[architecture](architecture.md#the-song-one-format-for-everything).
+[architecture](internals.md#the-song-one-format-for-everything).
 
 ```jsonc
 {

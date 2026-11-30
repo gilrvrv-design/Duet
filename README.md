@@ -9,6 +9,8 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 |---|---|
 | [Web page](site/) ([xylophonebot.com](https://xylophonebot.com/)) | see what Duet is, with photos of the rig and the build video |
 | [Architecture](docs/architecture.md) | understand how the code fits together, with diagrams |
+| [How the Hub works](docs/internals.md) | follow a song through check, repair, plan, the conductor, jobs and time |
+| [Modules](docs/modules.md) | find which package or file does what, and the extension points |
 | [Command line](docs/cli.md) | run the `duet` commands and the server's API |
 | [Components](docs/design/components.md) | see the components (songwriter, orchestrator, conductor, player...) and their contracts |
 | [Device protocol](docs/device-protocol.md) | know exactly what the Hub and the rig say to each other |
@@ -19,7 +21,7 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 | [QEMU](firmware/QEMU.md) | run the real ESP32 image on an emulator, driven by the Hub |
 | [Wokwi](firmware/WOKWI.md) | run the real firmware on a virtual board |
 | [ESP32 first](docs/design/esp-first.md) | see why the ESP32 is the product, with instruments as data and many boards |
-| [Testing](docs/testing.md) | run and test everything without the rig: simulators, emulators, stand-ins |
+| [Testing](docs/testing.md) | see how it is tested, and run everything without the rig: simulators, emulators, stand-ins |
 
 ## Try it end to end, without hardware
 

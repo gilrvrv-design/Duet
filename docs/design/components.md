@@ -39,9 +39,9 @@ Setlist *holds* the plans for now; the Instruments *play*, the Listener *hears*.
 
 Python: one package per component in `src/duet/`, with the vocabulary the components
 share (pitch, time, the song model, instruments) in `music` and `instruments`
-([module map](../architecture.md#module-map), with the import rules that
+([module map](../modules.md#module-map), with the import rules that
 `tests/test_architecture.py` checks). Firmware: `firmware/lib/duet_core/`
-([its components](../architecture.md#firmware-firmwarelibduet_coresrc)).
+([its components](../modules.md#firmware-firmwarelibduet_coresrc)).
 
 ## Decisions taken here, and why
 

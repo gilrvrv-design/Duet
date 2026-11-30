@@ -10,7 +10,7 @@ its own. The names follow [components](../docs/design/components.md): the rig ru
 
 | Path | What it is | Tested here |
 |---|---|---|
-| `lib/duet_core/` | The core, plain C++17, no Arduino, no board: the player, the instruments, the setlist, the rig panel and Orchestrator Lite ([which file is which](../docs/architecture.md#firmware-firmwarelibduet_coresrc)) | `make test`, the conformance suite (`tests/conformance/`) and the full loop |
+| `lib/duet_core/` | The core, plain C++17, no Arduino, no board: the player, the instruments, the setlist, the rig panel and Orchestrator Lite ([which file is which](../docs/modules.md#firmware-firmwarelibduet_coresrc)) | `make test`, the conformance suite (`tests/conformance/`) and the full loop |
 | `boards/<board>/board.h` | One folder per board: pins, the board's name, the features it compiles in | every board builds (`pio run`), also in CI |
 | `src/rig.h` | The rig, whatever board drives it: identity, LED strip, home sensor, port | — |
 | `src/flash_setlist.h` | `FlashSetlist`: the setlist in flash (LittleFS) | compiled for every hardware board |

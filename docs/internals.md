@@ -1,0 +1,213 @@
+# How the Hub works
+
+Inside the Hub: the song, the orchestrator's work, the conductor, jobs and time, for anyone
+changing that code. Start with the [architecture](architecture.md).
+
+## The song: one format for everything
+
+Everything turns into one format, the **song** (`Song` in `src/duet/music/song.py`, read with
+`load_song`).
+
+```mermaid
+classDiagram
+    class Song {
+        schema: "duet-song/3"
+        meta: Meta
+        parts: name → PartInfo
+        events: Event[]
+        sections: Section[]
+        turns: Turn[]
+    }
+    class Meta {
+        title
+        key
+        time_signature: (beats, unit)
+        tempo_bpm
+        difficulty_target: 1..5
+    }
+    class Event {
+        part: a part's name
+        bar: 1-based
+        beat: 1-based
+        dur: beats
+        pitch: "C4" or MIDI number
+        vel: 1..127
+    }
+    class PartInfo {
+        instrument: "bottles-v1"
+        performer: bot | human
+        range: (low, high)
+    }
+    Song --> Meta
+    Song --> "many" Event
+    Song --> "many" PartInfo
+```
+
+- Songs are **immutable** (frozen pydantic models). Every change makes a new song.
+- Each part names an **instrument** (`duet.instruments`) and its **performer**: a bot or
+  a human (`duet.orchestrator.performers`), which owns the rule for what it can play.
+  `duetscore/2` files load as `duet-song/3` (the same shape); version-1 files (exactly
+  "robot" and "pianist", with `instrument_profile`) are migrated too.
+- Code never asks for "the robot part". Things that make a duet (the composer, MIDI
+  import, the arranger, call and response) make it for a `Duo` (part names and
+  instruments as data); features made for duets (swap, teaching a part) ask for
+  `song.part_played_by("bot")`, which says clearly when a song is not a duet.
+- Pitches are stored as MIDI numbers and written as names (`"E5"`), so JSON stays readable.
+- `duet.music.timing` is the only module that turns bars and beats into seconds.
+- Claude never writes a song directly. It writes a smaller, strict **draft** JSON
+  (`songwriter/compose/draft.py`), and code converts it. That lets the API enforce the draft's shape.
+
+## Check, repair, plan
+
+This is the orchestrator's work (`duet.orchestrator`).
+
+```mermaid
+flowchart LR
+    s["Song"] --> fr{"Robot rules<br/>feasibility.check_robot"}
+    fr -->|"NOT_ON_BOTTLE"| fold["Octave-fold<br/>to a bottle"]
+    fr -->|"SIMULTANEOUS"| top["Keep the<br/>highest note"]
+    fr -->|"TOO_FAST"| shift{"Small move?<br/>≤ 0.5 beat"}
+    shift -->|"yes"| later["Shift to the<br/>next grid point"]
+    shift -->|"no"| drop["Drop the note"]
+    fr -->|"DUTY_CYCLE"| drop
+    drop --> many{"More than 20%<br/>dropped?"}
+    many -->|"yes, and tempo may change"| slow["Slow the tempo<br/>and start again"]
+    fr -->|"ok"| plan["timelines.carriage_timeline<br/>timelines.led_plan"]
+```
+
+The robot rules come from the **reachability matrix**: the minimum time between strikes
+on any two bottles, from the trapezoid motion model in `duet/instruments/kinematics.py`. The same table is
+put in Claude's prompt, so drafts are usually playable before any repair.
+
+<details>
+<summary>Reachability matrix for <code>bottles-v1</code> (ms between consecutive strikes)</summary>
+
+| from \ to | C5 | D5 | E5 | F5 | G5 | A5 | B5 | C6 |
+|---|---|---|---|---|---|---|---|---|
+| **C5** | 60 | 305 | 465 | 625 | 785 | 945 | 1105 | 1265 |
+| **D5** | 305 | 60 | 305 | 465 | 625 | 785 | 945 | 1105 |
+| **E5** | 465 | 305 | 60 | 305 | 465 | 625 | 785 | 945 |
+| **F5** | 625 | 465 | 305 | 60 | 305 | 465 | 625 | 785 |
+| **G5** | 785 | 625 | 465 | 305 | 60 | 305 | 465 | 625 |
+| **A5** | 945 | 785 | 625 | 465 | 305 | 60 | 305 | 465 |
+| **B5** | 1105 | 945 | 785 | 625 | 465 | 305 | 60 | 305 |
+| **C6** | 1265 | 1105 | 945 | 785 | 625 | 465 | 305 | 60 |
+
+The diagonal is the solenoid's recovery time. Off the diagonal: the 30 ms pulse, then
+travel, then 15 ms to settle. Regenerate with `reachability(robot_profile()).as_table()`.
+</details>
+
+### How a strike is planned
+
+The carriage leaves **as late as possible**, so it waits at the last bottle while that
+bottle rings. The solenoid fires early by the strike-to-sound latency, so the sound lands
+on the beat.
+
+![Move and strike timing](images/strike-timeline.svg)
+
+## The conductor
+
+The conductor (`duet.conductor.perform`) takes the plan (`build_plan` in
+`duet.orchestrator.plan`) and streams its messages to the players ahead of time. Every
+part is played: each bot part's moves and strikes, each human part's light cues (the
+first human part's lights also count everyone in). `routes` say which devices play
+each part: `one_rig(song, devices)` for the usual single board, `lights_apart(song, rig,
+lights)` for the bots on the rig and the people's lights on a board of their own (a piano
+too far away; `duet play --lights`), or a rig per part for an ensemble. Two bot parts on one device are refused: one carriage cannot be in two
+places. `instruments` are the ones in use (say, a calibrated rig), before the
+built-in ones. When it ends, `Performance.record()` gives the performance record
+(`duet.record.Record`) that the teacher grades: `duet play --record FILE` saves it,
+`duet grade FILE` grades it, and `POST /v1/performances` grades one sent to the server.
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> PREPARING: perform()
+    PREPARING --> COUNT_IN: every device reports homed
+    COUNT_IN --> PLAYING: first beat
+    PLAYING --> WAITING: wait mode, pianist note due
+    WAITING --> PLAYING: right key pressed
+    PLAYING --> ENDING: last message sent
+    ENDING --> REVIEW
+    REVIEW --> [*]
+    note right of PLAYING
+        A device fault (a homing timeout, the watchdog)
+        raises DeviceFault from the link, not a state
+    end note
+```
+
+The mode is a `Mode` (`duet.record`): `perform()` takes `"play"`, `"wait"` or `"follow"`.
+
+| Mode | Who sets the time | How it works | Lookahead |
+|---|---|---|---|
+| **Play** (fixed tempo) | The song | Every command at its planned time | 500 ms |
+| **Wait** | The pianist | Commands up to the next pianist note are sent; later ones wait until the key is pressed, then shift by the wait | 500 ms |
+| **Follow** | The pianist | Every command is timed through the follower's tempo map; speed-ups are capped by the robot's slack | 150 ms |
+| **Call and response** | Turns | The pianist plays a phrase; the robot answers right after | 500 ms |
+| **Ensemble** | The song | One stream for several rigs; each message goes to its own rig | 500 ms |
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Conductor
+    participant K as Key input<br/>(MIDI or mic)
+    participant F as Follower
+    participant D as Device
+
+    Note over C,D: Follow mode: the robot keeps the pianist's tempo
+    loop until the song ends
+        C->>K: poll()
+        K-->>C: notes played since the last poll
+        C->>F: hear(note)
+        F-->>F: re-anchor at this note,<br/>blend the new tempo,<br/>cap by the robot's slack
+        C->>F: when is the next command?
+        F-->>C: clock time
+        C->>D: move_at / strike_at / led_frame_at<br/>(150 ms ahead)
+    end
+```
+
+## Background jobs
+
+Composition and transcription can take seconds to minutes, so the API can run them in
+the background and stream progress.
+
+```mermaid
+sequenceDiagram
+    participant App
+    participant API
+    participant Runner as Job runner
+    participant Store
+    participant Work as compose / transcribe
+
+    App->>API: POST /v1/compositions?background=true
+    API->>Runner: submit(work)
+    Runner->>Store: job queued
+    API-->>App: 202 { id, links.stream }
+    App->>API: WebSocket /v1/jobs/{id}/stream
+    Runner->>Work: run(progress)
+    Work-->>Runner: progress("drafting")
+    Runner->>Store: event
+    API-->>App: { event: drafting }
+    Work-->>Runner: progress("checking") ... ("ready")
+    Runner->>Store: state = succeeded, result
+    API-->>App: { job: succeeded, result }
+```
+
+Jobs live in the store, so they work the same with the in-memory store and SQLite.
+
+## Time
+
+There is one clock on the Hub: `duet.clock.hub_now_us()` (monotonic microseconds). Clock
+sync with each rig is in `duet.conductor.link.clock`.
+
+```mermaid
+flowchart LR
+    song["Song time<br/>bar 3 beat 2"] -->|"timing"| sec["Seconds from bar 1<br/>2.667 s"]
+    sec -->|"+ start_us"| hub["Hub clock<br/>hub_now_us()"]
+    hub -->|"+ offset + drift<br/>(gateway, per device)"| dev["Device clock<br/>esp_timer_get_time()"]
+```
+
+- Timelines (`duet.orchestrator.timelines`) are in seconds from bar 1. The conductor adds
+  the start time; a plan file keeps times from the start, and the player adds its own.
+- The gateway converts Hub time to each device's own clock, so firmware never deals with
+  offsets. See [device protocol: clock sync](device-protocol.md#clock-sync).

@@ -62,7 +62,7 @@ flowchart LR
   real clock with a deliberate offset, checks the timing.
 
 Where this loop sits among the other tests:
-[how it is tested](../docs/architecture.md#how-it-is-tested).
+[how it is tested](../docs/testing.md#how-it-is-tested).
 
 ## Run it
 

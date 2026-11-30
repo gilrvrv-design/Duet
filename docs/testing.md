@@ -3,6 +3,34 @@
 How Duet is run and tested without the rig, for anyone changing the code. How the
 parts fit together is in the [architecture](architecture.md).
 
+## How it is tested
+
+```mermaid
+flowchart TB
+    unit["Unit tests<br/>pitch, kinematics, repair, grading...<br/>import rules (test_architecture.py)"]
+    prop["Property tests (Hypothesis)<br/>repair always ends playable, 'easier' lowers the level,<br/>songs survive JSON and MIDI, a repaired song plays without a fault"]
+    sim["Simulated rig<br/>Python physics, checks every strike"]
+    socket["Real socket<br/>simulated device on a WebSocket,<br/>offset and drifting clock"]
+    contract["Conformance suite<br/>tests/conformance/: Lite equals Full,<br/>firmware core equals the Python sim"]
+    native["Native firmware tests<br/>make -C firmware test, in a second"]
+    loop["Full loop: the Hub and the core in real time<br/>on the native device, then on QEMU<br/>(the real ESP32 image; firmware/QEMU.md)"]
+    wokwi["Wokwi<br/>the full firmware with Wi-Fi and parts"]
+    hw["Hardware in the loop<br/>(not yet)"]
+
+    unit --> prop --> sim --> socket --> contract --> loop --> wokwi --> hw
+    native --> contract
+```
+
+`make check` runs lint, every Python test (including the web app's browser tests against
+the native device) and the native firmware tests. CI runs the same.
+
+### What stands in for what
+
+![Testing without the hardware](images/test-setup.svg)
+
+In every test the Hub runs its real code; only what is around it is replaced. The
+[development tools](#development-tools) list the stand-ins and how to run them.
+
 ## Development tools
 
 Everything can be run and tested without the rig. The
