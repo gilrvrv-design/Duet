@@ -615,7 +615,7 @@ def firmware_objects() -> str:
                    ("cancel() · estop()", "every instrument stops; the e-stop latches"),
                    ("keepalive(now)", "the Hub or the Player is there: no watchdog stop"),
                    ("ack(seq, status) · answered(seq)", "answers; a repeat gets the same answer"),
-                   ("fault · report (Reporter)", "what an instrument tells the Hub")]  # fmt: skip
+                   ("fault · report · halt (Reporter)", "an instrument tells the Hub; stops the rig")]  # fmt: skip
     queue = [("push(cmd)", "adds one; false when full"),
              ("top() · pop()", "the next one due"),
              ("clear()", "forgets them all")]  # fmt: skip
@@ -658,9 +658,9 @@ def firmware_objects() -> str:
     y5 = max(inst_end, values_end) + 50
     full = R + CW - L
     col = (full - 24 - 2 * 12) / 3
-    shared = [("fits(cmd, channel)", "can it play this command: asked when it arrives"),
+    shared = [("refuses(cmd, channel)", "why it cannot play a command: asked when it arrives"),
               ("run(cmd, now)", "plays a command whose time has come"),
-              ("poll(now) · check(now)", "every loop: housekeeping · ready, wait, or halt the rig"),
+              ("poll(now) · check(now)", "every loop: housekeeping · ready, or wait (homing)"),
               ("busy() · at_rest()", "moving or sounding (the watchdog guards it) · nothing to do"),
               ("quiet() · cancel()", "stop at once · a stopped song: nothing of it left showing"),
               ("distrust()", "after a fault: forget what may be wrong")]  # fmt: skip
@@ -668,10 +668,10 @@ def firmware_objects() -> str:
                 ("run: move_at", "moves, within the rail"),
                 ("run: strike_at", "strikes, once arrived"),
                 ("poll(now)", "ends a strike's pulse"),
-                ("check(now)", "homing; a stall halts"),
+                ("check(now)", "homing; a stall halts the rig"),
                 ("busy()", "is the carriage moving"),
                 ("quiet() · distrust()", "stops · home again first")]  # fmt: skip
-    strip = [("fits(frame, strip)", "the frame is on the strip"),
+    strip = [("refuses(frame, strip)", "a frame off the strip"),
              ("run: led_frame_at", "lights the keys"),
              ("quiet()", "the keys stay lit"),
              ("cancel()", "every key off")]  # fmt: skip

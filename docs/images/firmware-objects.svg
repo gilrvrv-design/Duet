@@ -121,8 +121,8 @@
 <text x="272" y="753" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the Hub or the Player is there: no watchdog stop</text>
 <text x="52" y="770" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">ack(seq, status) · answered(seq)</text>
 <text x="272" y="770" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">answers; a repeat gets the same answer</text>
-<text x="52" y="787" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">fault · report (Reporter)</text>
-<text x="272" y="787" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">what an instrument tells the Hub</text>
+<text x="52" y="787" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">fault · report · halt (Reporter)</text>
+<text x="272" y="787" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">an instrument tells the Hub; stops the rig</text>
 <rect x="52" y="805" width="556" height="117" rx="9" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
 <text x="64" y="826" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">CommandQueue<tspan font-size="11.5" font-weight="normal" fill="#475569">  </tspan></text>
 <text x="596" y="826" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_queue.hpp</text>
@@ -171,12 +171,12 @@
 <text x="1228" y="1212" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_instrument.hpp</text>
 <text x="52" y="1230" font-size="12" font-style="italic" fill="#334155">What every instrument does for the scheduler: it runs its own commands and keeps its own hardware safe</text>
 <line x1="52" y1="1238" x2="1228" y2="1238" stroke="#15803d" stroke-opacity="0.35"/>
-<text x="52" y="1252" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">fits(cmd, channel)</text>
-<text x="352" y="1252" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">can it play this command: asked when it arrives</text>
+<text x="52" y="1252" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">refuses(cmd, channel)</text>
+<text x="352" y="1252" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">why it cannot play a command: asked when it arrives</text>
 <text x="52" y="1269" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">run(cmd, now)</text>
 <text x="352" y="1269" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">plays a command whose time has come</text>
 <text x="52" y="1286" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">poll(now) · check(now)</text>
-<text x="352" y="1286" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">every loop: housekeeping · ready, wait, or halt the rig</text>
+<text x="352" y="1286" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">every loop: housekeeping · ready, or wait (homing)</text>
 <text x="52" y="1303" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">busy() · at_rest()</text>
 <text x="352" y="1303" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">moving or sounding (the watchdog guards it) · nothing to do</text>
 <text x="52" y="1320" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">quiet() · cancel()</text>
@@ -197,7 +197,7 @@
 <text x="64.0" y="1467" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">poll(now)</text>
 <text x="214.0" y="1467" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">ends a strike&#x27;s pulse</text>
 <text x="64.0" y="1484" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">check(now)</text>
-<text x="214.0" y="1484" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">homing; a stall halts</text>
+<text x="214.0" y="1484" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">homing; a stall halts the rig</text>
 <text x="64.0" y="1501" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">busy()</text>
 <text x="214.0" y="1501" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">is the carriage moving</text>
 <text x="64.0" y="1518" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">quiet() · distrust()</text>
@@ -207,8 +207,8 @@
 <text x="820.0" y="1376" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_led_strip.hpp</text>
 <text x="460.0" y="1394" font-size="12" font-style="italic" fill="#334155">The piano&#x27;s guide: lights the keys to play next</text>
 <line x1="460.0" y1="1402" x2="820.0" y2="1402" stroke="#15803d" stroke-opacity="0.35"/>
-<text x="460.0" y="1416" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">fits(frame, strip)</text>
-<text x="610.0" y="1416" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the frame is on the strip</text>
+<text x="460.0" y="1416" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">refuses(frame, strip)</text>
+<text x="610.0" y="1416" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">a frame off the strip</text>
 <text x="460.0" y="1433" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">run: led_frame_at</text>
 <text x="610.0" y="1433" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">lights the keys</text>
 <text x="460.0" y="1450" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">quiet()</text>
