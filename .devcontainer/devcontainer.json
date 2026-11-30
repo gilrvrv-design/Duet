@@ -1,0 +1,15 @@
+{
+  "name": "Duet: the Hub and a simulated rig",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y g++ make && pip install uv==0.11.32 && uv sync --frozen --extra api --extra llm && make -s -C firmware build/duet_device",
+  "postStartCommand": "nohup .venv/bin/python tools/serve_with_rig.py > /tmp/duet.log 2>&1 &",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "Duet", "onAutoForward": "openBrowser" }
+  },
+  "secrets": {
+    "ANTHROPIC_API_KEY": {
+      "description": "Only to write new songs with the Songwriter; everything else works without it."
+    }
+  }
+}

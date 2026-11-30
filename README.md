@@ -18,6 +18,32 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 | [Firmware README](firmware/README.md) | build the firmware and its native tests |
 | [Development tools](#development-tools) | run and test everything without the rig: simulators, emulators, stand-ins |
 
+## Try it end to end, without hardware
+
+One command runs the Hub and a rig together: the rig is the firmware's own C++ core,
+built as a PC program on simulated hardware, and the Hub plays on it exactly as it plays
+on the ESP32. Open the server in a browser, on a computer or a phone: pick a song (or add
+one from a MIDI file, or ask the Songwriter), choose Listen, Wait for me or Follow me,
+and play the piano part on the page while the rig plays the bottles. The page draws the
+rig as it reports what its hardware does, and the Teacher says how it went.
+
+- **GitHub Codespaces** (nothing to install): on the repository's page, press Code,
+  Codespaces, Create codespace. It builds everything and opens the page (port 8000).
+  To write new songs, add an `ANTHROPIC_API_KEY` Codespaces secret first.
+- **Docker** (any host that runs a container, such as Render or Fly.io):
+
+  ```bash
+  docker build -t duet . && docker run -p 8000:8000 -e ANTHROPIC_API_KEY duet
+  ```
+
+- **From a checkout**, after `make install`:
+
+  ```bash
+  python tools/serve_with_rig.py
+  ```
+
+Microphone input (playing a real piano near the phone) is planned, not built yet.
+
 ## Setup
 
 Needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and FFmpeg (for MP3, M4A and video files).

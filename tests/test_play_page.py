@@ -72,3 +72,35 @@ def test_without_a_rig_the_page_says_so(chromium):
         opened.close()
     finally:
         server.stop()
+
+
+def test_one_command_starts_the_hub_with_its_rig(tmp_path):
+    """tools/serve_with_rig.py, as the container and Codespaces run it."""
+    import subprocess
+    import sys
+
+    import httpx
+
+    from helpers import free_port
+
+    port = free_port()
+    server = subprocess.Popen(
+        [sys.executable, str(ROOT / "tools" / "serve_with_rig.py"), "--port", str(port)],
+        cwd=tmp_path,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+
+        def offers_its_rig() -> bool:
+            try:
+                return httpx.get(f"http://127.0.0.1:{port}/v1/live/rig").status_code == 200
+            except httpx.ConnectError:
+                return False
+
+        assert eventually(offers_its_rig, 120, every_s=0.5)
+        assert "Rain on the Bottles" in httpx.get(f"http://127.0.0.1:{port}/v1/songs").text
+        assert "<title>Duet</title>" in httpx.get(f"http://127.0.0.1:{port}/").text
+    finally:
+        server.terminate()
+        server.wait(timeout=10)

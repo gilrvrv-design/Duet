@@ -989,6 +989,9 @@ Built:
 | `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, input}` |
 | `GET /v1/live/{practice_id}` | The practice's state; once done, its grade |
 | `POST /v1/live/{practice_id}/stop` | Stop the practice; the rig goes quiet |
+| `GET /v1/live/rig` | The rig this server plays on (`DUET_RIG_LINK`, `DUET_RIG_PROFILE`), with what a page needs to draw it |
+| `WS /v1/live/{practice_id}/stream` | Follow a practice: what the rig's hardware does (a simulated rig reports it), its state, the grade at the end; the page sends the keys it presses (`{"press": pitch}`), heard when the practice's input is `Browser` |
+| `GET /` | The page for playing a duet with the server's rig |
 
 The rig's own HTTP API (`/api/info`, `/api/setlist`, `/api/stop`, `/api/estop`,
 `/api/settings`) is the [device API](device-api.md).
