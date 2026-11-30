@@ -10,7 +10,7 @@ its own. The names follow [components](../docs/design/components.md): the rig ru
 
 | Path | What it is | Tested here |
 |---|---|---|
-| `lib/duet_core/` | The core, plain C++17, no Arduino, no board: the protocol and the time-ordered command queue; `Player` (`duet_player`: uploads, play and stop); `Instruments` (`duet_instruments`: the scheduler: the queue, acks, the e-stop and the watchdog), with one class per instrument behind `Instrument` (`duet_instrument.hpp`): `CarriageStriker` (`duet_carriage_striker`: homing, moves, strikes, the duty limit), `LedStrip` (`duet_led_strip.hpp`) and `MidiOut` (`duet_midi_out.hpp`), each on its own part of `Hal` (`duet_hal.hpp`); `Setlist` and `MemorySetlist` (`duet_setlist.hpp`); `Panel` (`duet_panel`: the device API); Orchestrator Lite (`duet_plan`, `duet_midi`, `OrchestratorLite` in `duet_orchestrator_lite`, the instrument table `duet_instrument_table.hpp`) | `make test`, the conformance suite (`tests/conformance/`) and the full loop |
+| `lib/duet_core/` | The core, plain C++17, no Arduino, no board: the player, the instruments, the setlist, the rig panel and Orchestrator Lite ([which file is which](../docs/architecture.md#firmware-firmwarelibduet_coresrc)) | `make test`, the conformance suite (`tests/conformance/`) and the full loop |
 | `boards/<board>/board.h` | One folder per board: pins, the board's name, the features it compiles in | every board builds (`pio run`), also in CI |
 | `src/rig.h` | The rig, whatever board drives it: identity, LED strip, home sensor, port | — |
 | `src/flash_setlist.h` | `FlashSetlist`: the setlist in flash (LittleFS) | compiled for every hardware board |
@@ -39,9 +39,14 @@ core runs on the ESP32, in the simulator and on a PC:
 | `qemu` | Espressif's QEMU emulator (QEMU.md) | none beyond the core |
 | native (`make -C firmware device`) | a Linux process, for tests | play_button (`press` on stdin), web; orchestrator-lite in `duet_device`, not in `duet_device_basic` |
 
+`esp32-classic` and the boards built from it use the `huge_app` flash layout: a 3 MB
+program (the web app is compiled in), 896 KB for the setlist, no over-the-air updates.
+`esp32-s3` uses `default_16MB`: 6.25 MB of program twice and 3.4 MB of storage, room for
+everything planned, USB MIDI in included.
+
 Every board has the core: the player, the instruments and their safety rules, the serial
 link, and the setlist (in RAM without flash storage). The device names its board and
-features in `hello` (docs/device-protocol.md); the Hub and the app decide from those. The feature list lives
+features in `hello` ([device protocol](../docs/device-protocol.md)); the Hub and the app decide from those. The feature list lives
 in `lib/duet_core/src/duet_features.hpp` and, for the Hub, `duet.conductor.link.features`;
 a conformance test keeps them in step.
 
@@ -51,14 +56,8 @@ the code has; add the board to the CI matrix (`.github/workflows/ci.yml`).
 
 ## What the firmware guarantees
 
-- Timed commands run in time order on the device's own clock; the Hub converts times.
-- A strike only fires when the carriage has arrived where the last move sent it.
-- Moves outside `0..travel_steps` are refused; nothing moves before homing.
-- Solenoid on-time stays under 20% of any 10 s window.
-- If the Hub is silent for 1 s while the carriage moves, it stops and asks to re-home.
-  The Hub's gateway sends a heartbeat every 250 ms, so this only fires when the link is lost.
-- Emergency stop (button or message) latches until power is cycled.
-- A plan from the setlist plays through the same queue and rules, from home.
+The rig keeps its safety rules whatever the Hub sends:
+[safety rules](../docs/device-protocol.md#safety-rules-the-device-keeps-on-its-own).
 
 ## Build
 
@@ -81,17 +80,76 @@ an e-stop, never overflow its queue. `make -C firmware fuzz` runs the same targe
 libFuzzer for `FUZZ_SECONDS` (default 60); it needs clang with its runtime libraries
 (`libclang-rt-18-dev` on Ubuntu).
 
-A board (needs [PlatformIO](https://platformio.org)). On first boot it opens the Wi-Fi
-network `Duet-setup`; join it from a phone to choose the rig's Wi-Fi (docs/rig-guide.md).
-Add `-lite` to the environment (`esp32-classic-lite`) to install the optional
-Orchestrator Lite, which plans MIDI files on the rig (docs/device-api.md):
+A board (needs [PlatformIO](https://platformio.org)); then set up its Wi-Fi
+([rig guide](../docs/rig-guide.md#flashing-the-firmware)). Add `-lite` to the environment
+(`esp32-classic-lite`) to install the optional Orchestrator Lite, which plans MIDI files
+on the rig ([device API](../docs/device-api.md#orchestrator-lite)):
 
 ```bash
 cd firmware && pio run -e esp32-classic -t upload
 ```
 
-The rig's page is then at `http://duet-rig-1.local` (docs/device-api.md). On the Hub:
+The rig's page is then at `http://duet-rig-1.local` ([device API](../docs/device-api.md)). On the Hub:
 
 ```bash
 duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765
 ```
+
+## Firmware lab: try your own firmware code
+
+Change any of the firmware core's files (`firmware/lib/duet_core/src`) and test them
+without a board. The lab builds them in a scratch copy of the firmware, as `make -C
+firmware test` does (warnings are errors, AddressSanitizer and UndefinedBehaviorSanitizer).
+Then it runs the core's unit tests and its fuzzer, and plays a song on your core. Every
+message the Hub sends is replayed on it at the moment it arrived, compared with the Hub's
+model of the rig, and shown in the animated view. It is the way to test a change to the
+rig's code without the rig.
+
+From the command line (every argument has a default: with none, the core as it is plays
+Rain on the Bottles):
+
+```bash
+duet firmware-test my/duet_carriage_striker.cpp --wait --view lab.html
+duet firmware-test --example faster-homing
+```
+
+The ready-made examples, each one edit to the current core, and what catches it:
+`as-is` (nothing to catch), `faster-homing` (a unit test, and the comparison of homing
+and the carriage), `strikes-held-longer` (the comparison of solenoid pulses),
+`no-duty-limit` (the unit tests), `queue-overflow` (AddressSanitizer, in the unit tests)
+and `last-led-refused` (a unit test, and the comparison).
+
+`--against` (default `HEAD`) also builds the firmware as it is at that git commit, plays
+the same songs on it, and lists what your change changed: "What changed since HEAD:
+CHANGED homing ...". The view draws your core's carriage, with the one before the change
+as a faint dashed outline. `--against none` compares with the Hub's model alone.
+
+With or without a server (`--source`, for `duet play --sim` too):
+
+- `hub`: the Hub streams the song live, and can wait for or follow the pianist;
+- `stored`: the Hub stored its plan on the rig earlier; with no server, the play
+  button plays it from the rig's memory;
+- `rig`: no server at all; the rig's own planner (Orchestrator Lite) plans a MIDI file,
+  and the button plays it.
+
+In each, the firmware core and the Hub's model of the rig are compared, and agree.
+
+From the browser, upload the files at http://127.0.0.1:8000/v1/firmware-lab. The lab
+builds and runs the uploaded code with the server's rights, so it is off unless the
+server is started with it, on a machine and for people you trust (`DUET_FIRMWARE` points
+it at another checkout's `firmware/`):
+
+```bash
+DUET_FIRMWARE_LAB=1 make serve
+```
+
+The API behind the page: `POST /v1/firmware-tests` (the files, `song_id`, `mode`,
+`carriage`; a job), `GET /v1/firmware-tests/{id}` and `/view`, and
+`GET /v1/firmware-lab/files/{name}` for the core's current version of a file.
+
+`python tools/make_simulator_page.py OUT_DIR [--edits DIR]` builds the simulator page with
+an editor for the core's files under it: the core built with the edits in the lab, and
+played with the Hub, from a stored plan and planned on the rig, each beside the Hub's
+model. Published as an artifact, its edits are kept in the page and run by Claude, who
+rebuilds and republishes it; served by the Studio server (planned), it will run them
+itself.

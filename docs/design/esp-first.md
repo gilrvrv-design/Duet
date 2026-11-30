@@ -1,7 +1,6 @@
 # Design: the ESP32 as the product, instruments as data, many boards
 
-Status: built, in the steps of the plan at the end. The components named here are
-defined in [components](components.md).
+Status: built. The components named here are defined in [components](components.md).
 
 ## Goals
 
@@ -93,25 +92,7 @@ compiles in), plus a PlatformIO environment (chip, flash layout). The core never
 board. The Player reports its board and features in `hello`, and the Rig panel at
 `/api/info`; the page and the Hub decide from those, never from the board's name.
 
-| Board | Flash layout | Notes |
-|---|---|---|
-| `esp32-classic` (ESP32 DevKitC, 4 MB) | `huge_app`: 3 MB program, 896 KB storage, no OTA | the rig as wired today |
-| `esp32-s3` (ESP32-S3 DevKitC-1 N16R8) | `default_16MB`: 6.25 MB program ×2, 3.4 MB storage | everything, plus USB MIDI in later |
-| `wokwi` (an environment, no folder) | as `esp32-classic` | the `esp32-classic` firmware with simulated parts |
-| `qemu`, `native` | — | test boards: the core, the device API and Orchestrator Lite in tests |
-
-`esp32-classic-lite` and `esp32-s3-lite` are the same two boards with Orchestrator Lite.
-A feature is declared by a board only once it exists in the code. A feature that does
-not fit a board is switched off for that board, explicitly. CI builds every board.
-
-## Plan
-
-| Step | What | Tested by |
-|---|---|---|
-| 0 | Board layer; boards report board and features; `esp32-s3`; CI builds every board (done) | native tests, link tests, CI build matrix |
-| 1 | Instrument / performer / mechanism model; N-part song with v1 migration; the Conductor plays every part on its own players; an ensemble is a song (done, in slices 1a–1f) | Python tests; every existing test still passes |
-| 2 | Protocol channels; the Instruments run several channels; the MIDI-out mechanism; a bot plays the piano (done, in slices 2a–2c) | native tests, full loop |
-| 3 | The Rig panel: web server, web app, device API ([device API](../device-api.md)), Wi-Fi setup (done, in slices 3a–3d) | the native device serves the same API; browser tests |
-| 4 | The page finds and uses servers, and falls back; a server turns a Repertoire song into a plan for a rig (`/v1/songs/{id}/plan`) (done, in slices 4a–4d) | browser tests with servers up, down, failing |
-| 5 | Offline plans: plan files from the Hub on every board; the optional Orchestrator Lite (MIDI → plan on the rig) (done, in slices 5a–5c) | browser tests; the conformance suite (`tests/conformance/`) holds Lite to Orchestrator Full |
-| 6 | Wait and follow modes started from the page, through the server's `/v1/live` (done, in slices 6a–6c) | full loop; browser tests |
+The boards, their flash layouts and their features are listed in the
+[firmware README](../../firmware/README.md#boards). A feature is declared by a board only
+once it exists in the code. A feature that does not fit a board is switched off for that
+board, explicitly. CI builds every board.

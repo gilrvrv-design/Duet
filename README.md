@@ -14,8 +14,7 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 | [Device API](docs/device-api.md) | use the rig's own page and HTTP API |
 | [Rig guide](docs/rig-guide.md) | wire, flash, test, calibrate and troubleshoot the rig |
 | [Functional spec](docs/backend-functional-spec.md) | see what the back end must do, and what is built |
-| [Implementation plan](docs/implementation-plan.md) | see in which order the system was built, and what came after |
-| [Firmware README](firmware/README.md) | build the firmware and its native tests |
+| [Firmware README](firmware/README.md) | build the firmware and its native tests, or try your own firmware code in the firmware lab |
 | [Development tools](#development-tools) | run and test everything without the rig: simulators, emulators, stand-ins |
 
 ## Try it end to end, without hardware
@@ -46,9 +45,8 @@ rig as it reports what its hardware does, and the Teacher says how it went.
   python tools/serve_with_rig.py
   ```
 
-One person plays at a time, by design: the server has one rig and runs one practice at
-a time, as with a real rig, so a second person is told the rig is busy until the first
-practice ends ([why](docs/design/components.md#decisions-taken-here-and-why)).
+One person plays at a time, by design: a second is told the rig is busy until the first
+practice ends ([why](docs/architecture.md#where-it-runs)).
 Microphone input (playing a real piano near the phone) is planned, not built yet.
 The page's piano sound is the Salamander Grand Piano by Alexander Holm
 ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), as trimmed for
@@ -125,7 +123,7 @@ A rig plugged into this computer over USB is `--device serial:///dev/cu.usbseria
 (Mac; `serial:///dev/ttyUSB0` on Linux, `serial://COM3` on Windows). One ESP32 plays the
 bottles and lights the piano; if the piano is too far from the xylophone for the strip's
 data wire, its lights can have a board of their own, used only while the Hub plays:
-`--lights serial:///dev/<port>` (docs/rig-guide.md).
+`--lights serial:///dev/<port>` ([rig guide](docs/rig-guide.md#optional-a-second-board-for-the-pianos-lights)).
 
 Play one part alone: `--only robot` for the bottles solo, `--only pianist` to practise
 your part with the light guide (and grading, in wait or follow mode):
@@ -219,6 +217,9 @@ duet sweep sweep.json
 duet calibrate sweep-recording.wav --out calibrated.yaml
 ```
 
+Line up the LED strip with the keys: `duet calibrate-lights --device <link>` lights every C
+([rig guide](docs/rig-guide.md#the-led-strip-over-the-keys)).
+
 Compose a duet from a text request with Claude (needs Anthropic credentials; set `DUET_MODEL` to change the model):
 
 ```bash
@@ -242,82 +243,14 @@ duet eval --baseline evals/baseline.json
 make serve
 ```
 
-Set `DUET_DB=duet.db` to keep data in SQLite (default: in memory). Then open http://127.0.0.1:8000/docs. Main endpoints: `/v1/songs`, `/v1/songs/import`, `/v1/compositions`,
+It serves the songs in `examples/`. Set `DUET_DB=duet.db` to keep data in SQLite (default: in memory). Then open http://127.0.0.1:8000/docs. Main endpoints: `/v1/songs`, `/v1/songs/import`, `/v1/compositions`,
 `/v1/transcriptions`, `/v1/transcriptions/{tid}/arrangements` and `/v1/performances`
 (grades a performance record).
 
-### Simulator page with the firmware editor
-
-`python tools/make_simulator_page.py OUT_DIR [--edits DIR]` builds the simulator page with
-an editor for the rig's C++ under it: the firmware core built with the edits in the
-firmware lab, and played with the Hub, from a stored plan and planned on the rig, each
-beside the Hub's model. Published as an artifact, its edits are kept in the page and run
-by Claude, who rebuilds and republishes it; served by the Studio server (planned), it will
-run them itself.
-
-### Firmware lab: try your own firmware code
-
-Change any of the firmware core's files (`firmware/lib/duet_core/src`) and test them
-without a board. The lab builds them in a scratch copy of the firmware, as `make -C
-firmware test` does (warnings are errors, AddressSanitizer and UndefinedBehaviorSanitizer).
-Then it runs the core's unit tests and its fuzzer, and plays a song on your core. Every
-message the Hub sends is replayed on it at the moment it arrived, compared with the Hub's
-model of the rig, and shown in the animated view. It is the way to test a change to the
-rig's code without the rig.
-
-From the command line (every argument has a default: with none, the core as it is plays
-Rain on the Bottles):
-
-```bash
-duet firmware-test my/duet_carriage_striker.cpp --wait --view lab.html
-duet firmware-test --example faster-homing
-```
-
-The ready-made examples, each one edit to the current core, and what catches it:
-`as-is` (nothing to catch), `faster-homing` (a unit test, and the comparison of homing
-and the carriage), `strikes-held-longer` (the comparison of solenoid pulses),
-`no-duty-limit` (the unit tests), `queue-overflow` (AddressSanitizer, in the unit tests)
-and `last-led-refused` (a unit test, and the comparison).
-
-`--against` (default `HEAD`) also builds the firmware as it is at that git commit, plays
-the same songs on it, and lists what your change changed: "What changed since HEAD:
-CHANGED homing ...". The view draws your core's carriage, with the one before the change
-as a faint dashed outline. `--against none` compares with the Hub's model alone.
-
-With or without a server (`--source`, for `duet play --sim` too):
-
-- `hub`: the Hub streams the song live, and can wait for or follow the pianist;
-- `stored`: the Hub stored its plan on the rig earlier; with no server, the play
-  button plays it from the rig's memory;
-- `rig`: no server at all; the rig's own planner (Orchestrator Lite) plans a MIDI file,
-  and the button plays it.
-
-In each, the firmware core and the Hub's model of the rig are compared, and agree.
-
-From the browser, upload the files at http://127.0.0.1:8000/v1/firmware-lab. The lab
-builds and runs the uploaded code with the server's rights, so it is off unless the
-server is started with it, on a machine and for people you trust:
-
-```bash
-DUET_FIRMWARE_LAB=1 make serve
-```
-
-The API behind the page: `POST /v1/firmware-tests` (the files, `song_id`, `mode`,
-`carriage`; a job), `GET /v1/firmware-tests/{id}` and `/view`, and
-`GET /v1/firmware-lab/files/{name}` for the core's current version of a file.
-
-For the rig's page to use the server, the server must be reachable from the network.
-Add its address (say `http://192.168.1.20:8000`) to the rig's settings:
-
-```bash
-make serve HOST=0.0.0.0
-```
-
-The server lets pages served from `.local` names and local-network addresses call it
-(CORS); `DUET_DEVICE_ORIGINS` (a regular expression) replaces that. The page fetches
-songs from the repertoire as plan files for its rig (`POST /v1/songs/{song_id}/plan`), and
-starts practice on the rig (`/v1/live`): the server plays a song on the rig, in time, or waiting for or
-following the pianist it hears through a MIDI keyboard or microphone on its own machine.
+The [firmware lab](firmware/README.md#firmware-lab-try-your-own-firmware-code) builds,
+tests and plays your own changes to the rig's firmware, from `duet firmware-test` or the
+server's `/v1/firmware-lab` page. For the rig's page to use the server, see the
+[device API](docs/device-api.md#servers).
 
 ## Optional full-mix transcription
 
@@ -341,7 +274,7 @@ Everything can be run and tested without the rig. The
 
 | Tool | What it is | Run it |
 |---|---|---|
-| Simulated rig | Python physics model of the carriage, striker and home sensor, with the firmware's safety rules and fault codes. Homing takes its real time from where the carriage stands, and a broken sensor (`home_sensor=False`) ends in `HOMING_TIMEOUT`. Its clock is offset on purpose. It can also be heard (`--audio`): the bottles at their measured pitch, the solenoid's click, the stepper's whine, and the piano. And watched: an animated page shows the carriage, solenoid and home sensor, the bottles ringing, the piano's LED strip, a scrubbable timeline and every message the Hub sent, all from what the rig recorded, with the bottles and the piano synthesised as they sound, MIDI-style. With `--firmware` the same messages, at the moments they arrived, are replayed on the ESP32 firmware's C++ core on simulated hardware; the page draws the firmware's run, with the model's carriage as a faint outline, and every difference is listed | `duet device-sim`; `duet play song.json --sim --audio duet.wav`; `duet play song.json --sim --wait --carriage 12000 --view duet.html`; replay it on the firmware's own core with `--firmware firmware/build/duet_core_cli` (after `make -C firmware build/duet_core_cli`) |
+| Simulated rig | Python physics model of the carriage, striker and home sensor, with the firmware's safety rules and fault codes; it can be heard (`--audio`), watched as an animated page (`--view`), and replayed on the firmware's C++ core (`--firmware`) ([more](docs/backend-functional-spec.md#91-digital-twin)) | `duet device-sim`; `duet play song.json --sim --audio duet.wav`; `duet play song.json --sim --wait --carriage 12000 --view duet.html`; replay it on the firmware's own core with `--firmware firmware/build/duet_core_cli` (after `make -C firmware build/duet_core_cli`) |
 | Native device | The C++ firmware core as a Linux program: the rig's page, device API and serial link over TCP; built with and without Orchestrator Lite | `make -C firmware device` |
 | QEMU | The real ESP32 image on Espressif's emulator, driven by the Hub ([firmware/QEMU.md](firmware/QEMU.md)) | `make qemu-test` |
 | Wokwi | The real firmware on a virtual board with the stepper, solenoid, sensor and LEDs wired ([firmware/WOKWI.md](firmware/WOKWI.md)) | Wokwi for VS Code |
@@ -351,13 +284,10 @@ Everything can be run and tested without the rig. The
 with tempo drift (follow mode), and in phrases (call and response). A fake Claude client
 and a fake stem separator keep the tests off the network and off the GPU.
 
-**Checks between the two languages.** `firmware/build/duet_core_cli` prints what the C++
-core makes of a MIDI file, the plan Orchestrator Lite makes, and the firmware's constants
-and channels. The conformance suite (`tests/conformance/`) uses it to check that the rig
-gives the Hub's answers. `firmware/test/native/test_core.cpp` tests the C++ core on its
-own, and `fuzz_core.cpp` feeds it mutated inputs while checking its safety rules. Every
-native build runs under AddressSanitizer and UndefinedBehaviorSanitizer
-([firmware/README.md](firmware/README.md#build)).
+**Checks between the two languages.** The conformance suite (`tests/conformance/`) checks
+that the rig's C++ core gives the Hub's answers
+([Orchestrator Full and Lite](docs/architecture.md#orchestrator-full-and-lite)); the core's
+own tests and fuzzer are in the [firmware README](firmware/README.md#build).
 
 **Build and documentation tools.**
 
@@ -382,8 +312,5 @@ the level, songs survive JSON and MIDI, every timed message survives the wire, a
 repaired song plays on the simulated rig with no fault and every note on time. A
 failure is shrunk to its smallest example.
 
-**Other commands.** `duet eval` runs the composition evaluation set (30 cases, calls
-Claude). `duet sweep` writes a calibration song for the rig; `duet calibrate` learns the
-real rig's timing from a recording of it. `make serve` runs the API with the songs in
-`examples/`. CI (`.github/workflows/ci.yml`) runs `make check` and compiles the firmware
-for every board.
+CI (`.github/workflows/ci.yml`) runs `make check` and compiles the firmware for every
+board.
