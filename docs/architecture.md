@@ -257,9 +257,11 @@ Every package may import the shared modules at the top. Every component may impo
 
 ### Firmware (`firmware/lib/duet_core/src/`)
 
-How every C++ file uses the others, the core and the ESP32's own code:
+Its objects, what each does, and the interfaces (`Hal`, `Sink`, `Setlist`,
+`SettingsStore`, `Orchestrator`) through which the same core runs on the ESP32, in the
+simulator and on a PC:
 
-![The firmware's C++ files](images/firmware-files.svg)
+![The rig firmware's objects](images/firmware-objects.svg)
 
 | Component | Code | Purpose |
 |---|---|---|

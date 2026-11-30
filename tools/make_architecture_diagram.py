@@ -4,7 +4,10 @@
   sources), the rig's components and its two instruments with their hardware, and the
   people and services around them;
 - docs/images/test-setup.svg: what stands in for the rig, the pianist, the cloud and the
-  browser when the Hub is tested without the hardware.
+  browser when the Hub is tested without the hardware;
+- docs/images/firmware-objects.svg: the rig firmware's objects, what each does, the
+  interfaces they work through, and what implements each on the ESP32, in the simulator
+  and on a PC.
 
     python tools/make_architecture_diagram.py
 
@@ -390,9 +393,174 @@ def test_setup() -> str:
     return finish()
 
 
+ESP = ("#ffedd5", "#c2410c", "#7c2d12")  # the ESP32's own code
+SIM = ("#e0f2fe", "#0369a1", "#0c4a6e")  # the simulator, the tests and the PC builds
+IFACE = ("#ffffff", "#15803d", "#14532d")  # an interface: what the core asks for
+
+
+def lines(x, y, rows, size=11.5, fill="#1f2937"):
+    """Left-aligned lines of text, 15 px apart."""
+    for i, row in enumerate(rows):
+        text(x, y + i * 15, row, size, fill=fill, anchor="start")
+
+
+def card(x, y, w, h, title, kind, rows, c=RIG, dashed=False):
+    """A class: its name and what it is, then its main functions, one per line."""
+    fill, stroke, ink = c
+    dash = ' stroke-dasharray="6 4"' if dashed else ""
+    add(
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="9" fill="{fill}" '
+        f'stroke="{stroke}" stroke-width="1.6"{dash}/>'
+    )
+    add(
+        f'<text x="{x + 12}" y="{y + 21}" font-size="14.5" font-weight="bold" fill="{ink}" '
+        f'xml:space="preserve">{escape(title)}<tspan font-size="11.5" font-weight="normal" '
+        f'fill="#475569">  {escape(kind)}</tspan></text>'
+    )
+    lines(x + 12, y + 40, rows)
+
+
+def interface(x, y, title, calls, impls):
+    """An interface the core works through, and the classes that implement it."""
+    w, h = 296, 66 + 50 * len(impls)
+    card(x, y, w, h, title, "interface", [calls], IFACE, dashed=True)
+    for i, (name, where, c) in enumerate(impls):
+        box(x + 12, y + 58 + 50 * i, w - 24, 42, name, where, c)
+
+
+def firmware_objects() -> str:
+    start(
+        W,
+        1100,
+        "The rig firmware: its objects and abstractions",
+        "The rig firmware's objects: what each does, the interfaces they work through, "
+        "and what implements each on the ESP32, in the simulator and on a PC",
+    )
+    legend = [(RIG, "the core: plain C++, the same on the ESP32 and in the simulator"),
+              (IFACE, "an interface the core needs (dashed)"),
+              (ESP, "the ESP32's implementation"), (SIM, "simulator, tests and PC")]  # fmt: skip
+    lx = 40
+    for (fill, stroke, _), label in legend:
+        add(
+            f'<rect x="{lx}" y="50" width="14" height="14" rx="3" fill="{fill}" stroke="{stroke}"/>'
+        )
+        text(lx + 20, 62, label, 12, fill="#334155", anchor="start")
+        lx += 34 + 6.3 * len(label)
+
+    # Who talks to the rig
+    box(40, 86, 260, 50, "The Hub", "JSON lines, over WebSocket or USB", EXT)
+    box(470, 86, 340, 50, "A browser or phone", "the device API, over HTTP", EXT)
+    box(830, 86, 200, 50, "Buttons", "play / next · emergency stop", EXT)
+
+    card(40, 176, 260, 64, "LineReader", "", ["bytes in, one whole line out;", "a line too long is refused whole"])  # fmt: skip
+    card(470, 176, 340, 84, "Panel", "the device API", [
+        "handle(method, path, body, pin)",
+        "songs, settings, Wi-Fi, MIDI upload; checks the PIN",
+        "keeps settings in a SettingsStore"])  # fmt: skip
+
+    add(
+        '<rect x="900" y="176" width="350" height="226" rx="10" fill="#ffffff" stroke="#15803d" '
+        'stroke-width="1.6" stroke-dasharray="6 4"/>'
+    )
+    add(
+        '<text x="912" y="197" font-size="14.5" font-weight="bold" fill="#14532d" '
+        'xml:space="preserve">Orchestrator<tspan font-size="11.5" font-weight="normal" '
+        'fill="#475569">  interface: plan_midi(midi, title, slot)</tspan></text>'
+    )
+    card(912, 210, 326, 180, "OrchestratorLite", "plans on the rig, no server", [
+        "read_midi(file) → MidiScore",
+        "plan_song(score, robot, keyboard)",
+        "   → the timed commands, as the Hub plans",
+        "the instruments: a table generated",
+        "   from the Hub's profiles",
+        "stores the plan through the Player",
+        "optional: only some builds have it"])  # fmt: skip
+
+    card(330, 300, 520, 116, "Player", "the songs", [
+        "on_message(line): store, play or stop a song, or pass it on",
+        "button() · request_play(slot) · stop() · estop()",
+        "begin_plan / plan_line / end_plan: a song, kept in a Setlist",
+        "Idle → Homing → Playing; poll() feeds the next command on time"])  # fmt: skip
+
+    card(330, 466, 520, 170, "Instruments", "the hardware's rules", [
+        "on_command(Command): queue it, or act now (home, e-stop)",
+        "poll(now): run what is due: move, strike, LEDs, MIDI note",
+        "safety: solenoid duty limit, watchdog, homing, e-stop latch",
+        "answers each command (ack), reports position and faults"])  # fmt: skip
+    box(346, 572, 236, 50, "CommandQueue", "timed commands, in time order", RIG)
+    box(598, 572, 236, 50, "AckLog", "the answer to each seq", RIG)
+
+    card(40, 300, 260, 356, "What they pass around", "values", [])
+    y = 340
+    for name, what in [
+        ("Command", ["one parsed message: home, move_at,", "strike_at, led_frame_at, note_at,",
+                     "plan, play, stop, estop, heartbeat"]),
+        ("Channels", ["the rig, the LED strip, MIDI out"]),
+        ("Config", ["timings and limits"]),
+        ("Identity", ["who the device is: the hello"]),
+        ("Settings", ["Wi-Fi network, PIN"]),
+        ("MidiScore", ["a MIDI file's notes, by part"]),
+    ]:  # fmt: skip
+        text(54, y, name, 12.5, "bold", "#14532d", "start")
+        lines(54, y + 15, what, fill="#374151")
+        y += 26 + 15 * len(what)
+
+    # The calls between them
+    arrow([(170, 136), (170, 176)])
+    arrow([(170, 240), (170, 270), (420, 270), (420, 300)], "on_message(line)", (300, 266))
+    arrow([(640, 136), (640, 176)])
+    arrow([(640, 260), (640, 300)], "songs: store, play, delete", (632, 284), anchor="end")
+    arrow([(840, 136), (840, 300)], ["button()", "estop()"], (834, 282), anchor="end")
+    arrow([(810, 200), (900, 200)])
+    text(870, 193, "MIDI file", 11.5, fill="#1f2937")
+    arrow([(912, 380), (850, 380)])
+    arrow([(590, 416), (590, 466)], "on_command(), poll()", (700, 446))
+
+    # The interfaces
+    y0 = 700
+    interface(32, y0, "Hal", "move_to · home_sensor · solenoid · LEDs · midi", [
+        ("Esp32Hal", "stepper driver, NeoPixel strip, MIDI out pins", ESP),
+        ("SimHal", "trapezoid motion; records what it did", SIM),
+        ("ReportingHal", "a SimHal that prints it: QEMU, the PC rig", SIM)])  # fmt: skip
+    interface(340, y0, "Sink", "send(json): acks, telemetry, faults", [
+        ("Link", "WebSocket to the Hub, mirrored on serial", ESP),
+        ("SocketSink", "the rig as a program on a PC", SIM),
+        ("Print / PrintTimed", "duet_core_cli: what the simulator reads", SIM)])  # fmt: skip
+    interface(648, y0, "Setlist", "begin · append · finish · open · next · title", [
+        ("FlashSetlist", "songs in flash (LittleFS), kept at power-off", ESP),
+        ("MemorySetlist", "songs in memory: PC, simulator, tests", SIM)])  # fmt: skip
+    interface(956, y0, "SettingsStore", "load() · save(settings)", [
+        ("NvsSettingsStore", "the ESP32's NVS", ESP),
+        ("MemorySettingsStore", "in memory: PC and tests", SIM)])  # fmt: skip
+    arrow([(346, 636), (346, 676), (180, 676), (180, 700)], "drives", (220, 672))
+    arrow([(490, 636), (490, 700)], "answers", (520, 686))
+    arrow([(850, 400), (872, 400), (872, 680), (796, 680), (796, 700)], "keeps songs in", (872, 560),
+          anchor="start")  # fmt: skip
+
+    # Who builds them
+    text(40, 952, "Who builds these objects and wires them together", 14, "bold", "#111", "start")
+    for i, (name, what, c) in enumerate([
+        ("main.cpp", "the ESP32: also Wi-Fi (NetworkWatch), web server", ESP),
+        ("main_qemu.cpp", "the ESP32 build in the QEMU emulator (CI)", ESP),
+        ("duet_device.cpp", "the rig as a PC program: the Hub's full-loop tests", SIM),
+        ("duet_core_cli.cpp", "replays a run: what the simulator page plays", SIM),
+    ]):  # fmt: skip
+        box(32 + i * 308, 966, 296, 54, name, what, c)
+    text(
+        W / 2,
+        1060,
+        "Each builds the same core objects (Instruments, Player, Panel, OrchestratorLite) "
+        "and hands them its own Hal, Sink, Setlist and SettingsStore.",
+        12.5,
+        fill="#475569",
+    )
+    return finish()
+
+
 DIAGRAMS = {
     "system-architecture.svg": system_architecture,
     "test-setup.svg": test_setup,
+    "firmware-objects.svg": firmware_objects,
 }
 
 

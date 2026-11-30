@@ -20,11 +20,10 @@ its own. The names follow [components](../docs/design/components.md): the rig ru
 | `host/duet_device.cpp` | The core as a Linux process, with stubbed hardware: the full-loop tests' device. Built twice: `build/duet_device` (with Orchestrator Lite) and `build/duet_device_basic` (without) | the full loop, in `make check` |
 | `test/native/` | Unit tests, and `duet_core_cli` for the conformance suite | `make test` |
 
-How the files use each other (drawn from their `#include` lines by
-`tools/make_firmware_map.py`; green runs in the simulator and on the ESP32, orange only on
-the board):
+The objects these files make, what each does, and the interfaces through which the same
+core runs on the ESP32, in the simulator and on a PC:
 
-![The firmware's C++ files](../docs/images/firmware-files.svg)
+![The rig firmware's objects](../docs/images/firmware-objects.svg)
 
 ## Boards
 
