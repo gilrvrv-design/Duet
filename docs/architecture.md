@@ -257,6 +257,10 @@ Every package may import the shared modules at the top. Every component may impo
 
 ### Firmware (`firmware/lib/duet_core/src/`)
 
+How every C++ file uses the others, the core and the ESP32's own code:
+
+![The firmware's C++ files](images/firmware-files.svg)
+
 | Component | Code | Purpose |
 |---|---|---|
 | Player | `Player` (`duet_player`), `duet_protocol`, `duet_queue.hpp` | The protocol, uploads, play and stop, the queue of timed commands |

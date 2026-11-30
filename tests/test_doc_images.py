@@ -27,6 +27,7 @@ def tool(name: str):
             lambda: tool("make_architecture_diagram").system_architecture(),
         ),
         ("test-setup.svg", lambda: tool("make_architecture_diagram").test_setup()),
+        ("firmware-files.svg", lambda: tool("make_firmware_map").draw()),
     ],
 )
 def test_a_figure_is_up_to_date(image, draw):

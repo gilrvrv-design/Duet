@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1924 856" width="1924" height="856" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker></defs>
+<rect width="1924" height="856" fill="#ffffff"/>
+<text x="24" y="34" font-size="20" font-weight="bold" fill="#0f172a">The firmware's C++ files: who uses whom</text>
+<text x="24" y="56" font-size="12.5" fill="#475569">An arrow is an #include, from the file that uses to the file used (one implied by another path is left out). A .hpp and its .cpp are one box; a dashed box is made by the build.</text>
+<text x="24" y="842" font-size="12.5" fill="#475569">Not drawn: test/native/test_core.cpp (the core's unit tests) and fuzz_core.cpp (its fuzzer), which use the whole core.</text>
+<rect x="24" y="68" width="14" height="14" rx="3" fill="#dcfce7" stroke="#15803d"/>
+<text x="44" y="80" font-size="12.5" fill="#334155">the core: runs in the simulator and on the ESP32</text>
+<rect x="390.0" y="68" width="14" height="14" rx="3" fill="#ffedd5" stroke="#c2410c"/>
+<text x="410.0" y="80" font-size="12.5" fill="#334155">the ESP32&#x27;s own code: only on the board</text>
+<rect x="693.0" y="68" width="14" height="14" rx="3" fill="#dbeafe" stroke="#1d4ed8"/>
+<text x="713.0" y="80" font-size="12.5" fill="#334155">programs: the firmware, and the tools on a PC</text>
+<path d="M1067,326 C1067,533 1592,533 1592,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1067,326 C1067,356 857,356 857,328" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M962,142 C962,303 437,303 437,462" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M962,142 C962,165 332,165 332,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M542,142 C542,257 857,257 857,370" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M542,142 C542,257 647,257 647,370" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M542,142 C542,172 1172,172 1172,144" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M542,142 C542,165 962,165 962,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M542,142 C542,165 332,165 332,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M542,142 C542,165 752,165 752,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M332,786 C332,816 542,816 542,788" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M752,602 C752,671 752,671 752,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M752,602 C752,671 122,671 122,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M752,602 C752,625 857,625 857,646" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M857,418 C857,487 752,487 752,554" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M962,602 C962,671 1172,671 1172,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1067,418 C1067,448 1277,448 1277,420" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1067,418 C1067,441 857,441 857,462" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1277,418 C1277,487 962,487 962,554" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1277,418 C1277,441 1067,441 1067,462" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1277,418 C1277,441 1277,441 1277,462" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M857,510 C857,625 542,625 542,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M857,510 C857,533 962,533 962,554" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M857,510 C857,579 1067,579 1067,646" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M857,510 C857,533 1172,533 1172,554" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1067,510 C1067,533 752,533 752,554" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1067,510 C1067,533 1172,533 1172,554" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1067,694 C1067,717 1382,717 1382,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1067,694 C1067,717 962,717 962,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1067,694 C1067,717 1592,717 1592,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1067,694 C1067,717 1802,717 1802,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M857,694 C857,724 1067,724 1067,696" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M647,418 C647,441 437,441 437,462" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M437,510 C437,625 122,625 122,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1592,234 C1592,487 1802,487 1802,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1592,234 C1592,395 1172,395 1172,554" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M962,234 C962,257 1067,257 1067,278" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M962,234 C962,441 1067,441 1067,646" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1382,142 C1382,303 1487,303 1487,462" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1382,142 C1382,165 1592,165 1592,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1382,142 C1382,165 962,165 962,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1382,142 C1382,165 1172,165 1172,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1382,142 C1382,165 332,165 332,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1382,142 C1382,165 542,165 542,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1382,142 C1382,165 752,165 752,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1382,142 C1382,165 1382,165 1382,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M752,142 C752,303 1067,303 1067,462" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M752,142 C752,257 647,257 647,370" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M752,142 C752,165 962,165 962,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M752,142 C752,165 542,165 542,186" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M1172,234 C1172,349 1277,349 1277,462" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M857,326 C857,533 1382,533 1382,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M332,234 C332,487 332,487 332,738" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M332,234 C332,303 1067,303 1067,370" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M332,234 C332,257 857,257 857,278" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M542,234 C542,303 857,303 857,370" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<path d="M752,234 C752,349 647,349 647,462" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#head)"/>
+<rect x="969" y="280" width="196" height="46" rx="7" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1067" y="299" text-anchor="middle" font-size="12" font-weight="bold" fill="#7c2d12">board.h</text>
+<text x="1067" y="315" text-anchor="middle" font-size="10.5" fill="#7c2d12">pins and features, per board</text>
+<rect x="654" y="740" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="752" y="759" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_acks.hpp</text>
+<text x="752" y="775" text-anchor="middle" font-size="10.5" fill="#14532d">the answers to commands</text>
+<rect x="1284" y="740" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1382" y="759" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_channels.hpp</text>
+<text x="1382" y="775" text-anchor="middle" font-size="10.5" fill="#14532d">the channels: rig, LEDs, MIDI</text>
+<rect x="864" y="740" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="962" y="759" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_config.hpp</text>
+<text x="962" y="775" text-anchor="middle" font-size="10.5" fill="#14532d">timings and limits</text>
+<rect x="864" y="96" width="196" height="46" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="962" y="115" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e3a8a">duet_core_cli.cpp</text>
+<text x="962" y="131" text-anchor="middle" font-size="10.5" fill="#1e3a8a">replays a run: the simulator</text>
+<rect x="444" y="96" width="196" height="46" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="542" y="115" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e3a8a">duet_device.cpp</text>
+<text x="542" y="131" text-anchor="middle" font-size="10.5" fill="#1e3a8a">the rig as a program on a PC</text>
+<rect x="1494" y="740" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1592" y="759" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_features.hpp</text>
+<text x="1592" y="775" text-anchor="middle" font-size="10.5" fill="#14532d">what a board has</text>
+<rect x="24" y="740" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="122" y="759" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_hal.hpp</text>
+<text x="122" y="775" text-anchor="middle" font-size="10.5" fill="#14532d">the hardware, as an interface</text>
+<rect x="234" y="740" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="332" y="759" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_instrument_data.hpp</text>
+<text x="332" y="775" text-anchor="middle" font-size="10.5" fill="#14532d">the instruments, from profiles</text>
+<rect x="444" y="740" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="542" y="759" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_instrument_table.hpp</text>
+<text x="542" y="775" text-anchor="middle" font-size="10.5" fill="#14532d">the instrument table&#x27;s types</text>
+<rect x="654" y="556" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="752" y="575" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_instruments.hpp/.cpp</text>
+<text x="752" y="591" text-anchor="middle" font-size="10.5" fill="#14532d">carriage, striker, LEDs, safety</text>
+<rect x="1704" y="740" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1802" y="759" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_json.hpp/.cpp</text>
+<text x="1802" y="775" text-anchor="middle" font-size="10.5" fill="#14532d">a small JSON reader and writer</text>
+<rect x="759" y="372" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="857" y="391" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_line_reader.hpp</text>
+<text x="857" y="407" text-anchor="middle" font-size="10.5" fill="#14532d">a line in, to the instruments</text>
+<rect x="864" y="556" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="962" y="575" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_midi.hpp/.cpp</text>
+<text x="962" y="591" text-anchor="middle" font-size="10.5" fill="#14532d">the MIDI file reader</text>
+<rect x="1389" y="464" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1487" y="483" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_network_watch.hpp</text>
+<text x="1487" y="499" text-anchor="middle" font-size="10.5" fill="#14532d">when to rejoin the Wi-Fi</text>
+<rect x="969" y="372" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1067" y="391" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_orchestrator_lite.hpp/.cpp</text>
+<text x="1067" y="407" text-anchor="middle" font-size="10.5" fill="#14532d">plans a MIDI file on the rig</text>
+<rect x="1179" y="372" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1277" y="391" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_panel.hpp/.cpp</text>
+<text x="1277" y="407" text-anchor="middle" font-size="10.5" fill="#14532d">the device API: songs, settings</text>
+<rect x="759" y="464" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="857" y="483" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_plan.hpp/.cpp</text>
+<text x="857" y="499" text-anchor="middle" font-size="10.5" fill="#14532d">a MIDI file to a plan, as the Hub</text>
+<rect x="969" y="464" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1067" y="483" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_player.hpp/.cpp</text>
+<text x="1067" y="499" text-anchor="middle" font-size="10.5" fill="#14532d">plays songs; the play button</text>
+<rect x="969" y="648" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1067" y="667" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_protocol.hpp/.cpp</text>
+<text x="1067" y="683" text-anchor="middle" font-size="10.5" fill="#14532d">the Hub&#x27;s messages, in and out</text>
+<rect x="1074" y="740" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1172" y="759" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_pymath.hpp</text>
+<text x="1172" y="775" text-anchor="middle" font-size="10.5" fill="#14532d">Python&#x27;s float arithmetic</text>
+<rect x="759" y="648" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="857" y="667" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_queue.hpp</text>
+<text x="857" y="683" text-anchor="middle" font-size="10.5" fill="#14532d">commands waiting for their time</text>
+<rect x="549" y="372" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="647" y="391" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_report_hal.hpp</text>
+<text x="647" y="407" text-anchor="middle" font-size="10.5" fill="#14532d">simulated hardware that reports</text>
+<rect x="1074" y="556" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1172" y="575" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_setlist.hpp</text>
+<text x="1172" y="591" text-anchor="middle" font-size="10.5" fill="#14532d">where songs are kept</text>
+<rect x="1179" y="464" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="1277" y="483" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_settings.hpp/.cpp</text>
+<text x="1277" y="499" text-anchor="middle" font-size="10.5" fill="#14532d">Wi-Fi and PIN settings</text>
+<rect x="339" y="464" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="437" y="483" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_sim_hal.hpp</text>
+<text x="437" y="499" text-anchor="middle" font-size="10.5" fill="#14532d">simulated hardware</text>
+<rect x="549" y="464" width="196" height="46" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="647" y="483" text-anchor="middle" font-size="12" font-weight="bold" fill="#14532d">duet_web.hpp</text>
+<text x="647" y="499" text-anchor="middle" font-size="10.5" fill="#14532d">serves the web app</text>
+<rect x="1494" y="188" width="196" height="46" rx="7" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1592" y="207" text-anchor="middle" font-size="12" font-weight="bold" fill="#7c2d12">flash_setlist.h</text>
+<text x="1592" y="223" text-anchor="middle" font-size="10.5" fill="#7c2d12">songs kept in flash</text>
+<rect x="1074" y="96" width="196" height="46" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="1172" y="115" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e3a8a">http_server.hpp</text>
+<text x="1172" y="131" text-anchor="middle" font-size="10.5" fill="#1e3a8a">its small HTTP server</text>
+<rect x="864" y="188" width="196" height="46" rx="7" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4"/>
+<text x="962" y="207" text-anchor="middle" font-size="12" font-weight="bold" fill="#7c2d12">identity.h</text>
+<text x="962" y="223" text-anchor="middle" font-size="10.5" fill="#7c2d12">the hello: who the device is</text>
+<rect x="1284" y="96" width="196" height="46" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="1382" y="115" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e3a8a">main.cpp</text>
+<text x="1382" y="131" text-anchor="middle" font-size="10.5" fill="#1e3a8a">the ESP32 firmware</text>
+<rect x="654" y="96" width="196" height="46" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="752" y="115" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e3a8a">main_qemu.cpp</text>
+<text x="752" y="131" text-anchor="middle" font-size="10.5" fill="#1e3a8a">the ESP32 build CI runs in QEMU</text>
+<rect x="1074" y="188" width="196" height="46" rx="7" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1172" y="207" text-anchor="middle" font-size="12" font-weight="bold" fill="#7c2d12">nvs_settings.h</text>
+<text x="1172" y="223" text-anchor="middle" font-size="10.5" fill="#7c2d12">settings kept in NVS</text>
+<rect x="759" y="280" width="196" height="46" rx="7" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4"/>
+<text x="857" y="299" text-anchor="middle" font-size="12" font-weight="bold" fill="#7c2d12">rig.h</text>
+<text x="857" y="315" text-anchor="middle" font-size="10.5" fill="#7c2d12">this rig: id, strip, channels</text>
+<rect x="234" y="188" width="196" height="46" rx="7" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4"/>
+<text x="332" y="207" text-anchor="middle" font-size="12" font-weight="bold" fill="#7c2d12">rig_orchestrator.h</text>
+<text x="332" y="223" text-anchor="middle" font-size="10.5" fill="#7c2d12">Orchestrator Lite for this rig</text>
+<rect x="444" y="188" width="196" height="46" rx="7" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4"/>
+<text x="542" y="207" text-anchor="middle" font-size="12" font-weight="bold" fill="#7c2d12">serial_link.h</text>
+<text x="542" y="223" text-anchor="middle" font-size="10.5" fill="#7c2d12">lines over USB serial</text>
+<rect x="654" y="188" width="196" height="46" rx="7" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="752" y="207" text-anchor="middle" font-size="12" font-weight="bold" fill="#7c2d12">web_assets.h</text>
+<text x="752" y="223" text-anchor="middle" font-size="10.5" fill="#7c2d12">the web app, gzipped</text>
+<rect x="1284" y="188" width="196" height="46" rx="7" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1382" y="207" text-anchor="middle" font-size="12" font-weight="bold" fill="#7c2d12">wokwi.h</text>
+<text x="1382" y="223" text-anchor="middle" font-size="10.5" fill="#7c2d12">changes for the Wokwi simulator</text>
+</svg>
