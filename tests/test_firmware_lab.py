@@ -19,6 +19,13 @@ from helpers import ROOT, eventually
 
 CORE = ROOT / "firmware/lib/duet_core/src"
 
+# A test that builds the firmware (with the sanitizers), runs its tests and fuzzer and
+# plays on it takes about a minute, more under coverage: it gets this long instead of the
+# usual 60 s. Tighter than the lab's own limits (firmware_lab.BUILD_TIMEOUT_S) on purpose:
+# a build that slow is a problem for the test to report, whoever stops it.
+BUILD_LIMIT_S = 300
+BUILDS_FIRMWARE = pytest.mark.timeout(BUILD_LIMIT_S)
+
 
 def test_only_the_core_s_files_can_be_replaced():
     firmware = firmware_dir()
@@ -45,7 +52,7 @@ def test_every_example_is_one_edit_to_the_current_core(name):
         assert text.decode() == current.replace(example.old, example.new) != current
 
 
-@pytest.mark.timeout(300)  # it builds the firmware twice: the change, and HEAD to compare
+@BUILDS_FIRMWARE  # twice: the change, and HEAD to compare
 def test_a_change_the_unit_tests_and_the_comparison_both_catch(tmp_path, capsys):
     view = tmp_path / "view.html"
     assert main(["firmware-test", "--example", "faster-homing", "--view", str(view)]) == 1
@@ -102,6 +109,7 @@ def test_files_that_are_not_the_core_s_are_refused_at_once():
     assert answer.status_code == 422 and answer.json()["code"] == "FIRMWARE_FILES_INVALID"
 
 
+@BUILDS_FIRMWARE
 def test_with_no_choices_the_core_as_it_is_plays_the_default_song_with_no_server():
     client = lab(enabled=True)
     files = client.get("/v1/firmware-lab/files").json()
@@ -126,9 +134,10 @@ def finished(client, job_id: str) -> dict:
         state = client.get(f"/v1/jobs/{job_id}").json()
         return state if state["state"] in ("succeeded", "failed") else None
 
-    return eventually(done, timeout_s=600, every_s=0.5)
+    return eventually(done, timeout_s=BUILD_LIMIT_S, every_s=0.5)
 
 
+@BUILDS_FIRMWARE
 def test_uploaded_code_is_built_tested_and_played():
     client = lab(enabled=True)
     upload = [("files", ("duet_json.cpp", (CORE / "duet_json.cpp").read_bytes(), "text/x-c"))]
