@@ -523,10 +523,12 @@ flowchart TB
     sim["Simulated rig<br/>Python physics, checks every strike"]
     socket["Real socket<br/>simulated device on a WebSocket,<br/>offset and drifting clock"]
     contract["Conformance suite<br/>tests/conformance/: Lite equals Full,<br/>firmware core equals the Python sim"]
-    native["Native firmware tests<br/>make -C firmware test"]
+    native["Native firmware tests<br/>make -C firmware test, in a second"]
+    loop["Full loop: the Hub and the core in real time<br/>on the native device, then on QEMU<br/>(the real ESP32 image; firmware/QEMU.md)"]
+    wokwi["Wokwi<br/>the full firmware with Wi-Fi and parts"]
     hw["Hardware in the loop<br/>(not yet)"]
 
-    unit --> prop --> sim --> socket --> contract --> hw
+    unit --> prop --> sim --> socket --> contract --> loop --> wokwi --> hw
     native --> contract
 ```
 

@@ -1,4 +1,4 @@
-# The full loop: the Hub driving the real firmware
+# QEMU and the full loop: the Hub driving the real firmware
 
 `tests/test_firmware_loop.py` plays a song through the Hub's real conductor and its
 `DeviceGateway` (`duet.conductor.link.gateway`) into the firmware's real core (the
@@ -43,7 +43,7 @@ flowchart LR
 | Tested on the emulated chip | Not tested here |
 |---|---|
 | The core compiled for the ESP32 (Xtensa, the Arduino-ESP32 framework) | The motor, solenoid and LED drivers: QEMU has no stepper or RMT hardware, so `ReportingHal` (a `SimHal` that prints each strike, LED frame and MIDI message) stands in |
-| The device clock (`esp_timer`), and the device's own timing of a plan from the setlist | Wi-Fi, the WebSocket server and the web app (use Wokwi, see WOKWI.md, or the rig) |
+| The device clock (`esp_timer`), and the device's own timing of a plan from the setlist | Wi-Fi, the WebSocket server and the web app (use [Wokwi](WOKWI.md), or the rig) |
 | The serial link and its greeting, message parsing and size limits on the chip | The Hub's millisecond timing on the device clock (below) |
 | Homing, queueing, timed strikes, MIDI notes, faults, e-stop, end to end with the Hub | Real-world timing jitter |
 
@@ -55,16 +55,14 @@ flowchart LR
 - **Nothing sent while the chip boots.** A byte that arrives before the firmware is up
   crashes the emulated chip (a real ESP32 ignores it). `main_qemu.cpp` prints
   `# duet: ready` once it is up, and the test harness waits for that line before the
-  tests connect. The gateway then asks for the greeting (`greet`, docs/device-protocol.md).
+  tests connect. The gateway then asks for the greeting (`greet`, [device protocol](../docs/device-protocol.md#transport)).
 - **No millisecond timing checks.** QEMU's clock speeds up and slows down with the load
   on the host, by about 1%, so the Hub cannot time notes on it to the millisecond. On
   QEMU the timing tests check what plays and in what order. The native device, on a
   real clock with a deliberate offset, checks the timing.
 
-The ladder, fastest first: `make -C firmware test` (the core, natively, in a second) →
-`tests/conformance/test_firmware.py` (the core against the Hub's simulator) → the full
-loop on the **native** device (the Hub and the core in real time) → the same on **QEMU**
-(the real ESP32 image) → Wokwi (the full firmware with Wi-Fi and parts) → the rig.
+Where this loop sits among the other tests:
+[how it is tested](../docs/architecture.md#how-it-is-tested).
 
 ## Run it
 
