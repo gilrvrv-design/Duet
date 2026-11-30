@@ -579,7 +579,7 @@ def firmware_objects() -> str:
     arrow([(170, 256), (170, 278), (420, 278), (420, 300)], "on_message(line)", (300, 274))
     arrow([(640, 136), (640, 176)])
     arrow([(640, 274), (640, 300)], "songs: store, play, delete", (632, 292), anchor="end")
-    arrow([(840, 136), (840, 300)], ["button()", "estop()"], (846, 446), anchor="start")
+    arrow([(840, 136), (840, 300)], ["button()", "estop()"], (846, 246), anchor="start")
     arrow([(810, 200), (900, 200)])
     text(870, 193, "MIDI file", 11.5, fill="#1f2937")
     arrow([(912, 380), (850, 380)])

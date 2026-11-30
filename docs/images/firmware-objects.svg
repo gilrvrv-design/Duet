@@ -97,8 +97,8 @@
 <path d="M640,274 L640,300" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="632" y="289" text-anchor="end" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">songs: store, play, delete</text>
 <path d="M840,136 L840,300" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="846" y="443" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">button()</text>
-<text x="846" y="457" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">estop()</text>
+<text x="846" y="243" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">button()</text>
+<text x="846" y="257" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">estop()</text>
 <path d="M810,200 L900,200" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="870" y="193" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937">MIDI file</text>
 <path d="M912,380 L850,380" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
