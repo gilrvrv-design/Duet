@@ -1,0 +1,27 @@
+# Duet on Fly.io: the Hub and a simulated rig in one machine (the Dockerfile). It stops
+# when nobody uses it and starts on the first visit, in a few seconds. One machine, one
+# rig: one person plays at a time (docs/design/components.md). The app's name is given
+# when deploying (--app, the FLY_APP variable): see the README.
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8000"
+  DUET_DB = "/data/duet.db"  # songs people add, kept on the volume while the machine sleeps
+
+[[mounts]]
+  source = "duet_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
