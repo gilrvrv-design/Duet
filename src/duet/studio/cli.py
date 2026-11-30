@@ -461,6 +461,8 @@ def cmd_calibrate_lights(args) -> int:
     keys; the lights go off when done (Enter, or after --seconds)."""
     keyboard = _keyboard(args)
     with DeviceGateway(args.device) as gateway:
+        if LED_STRIP not in gateway.channels:
+            raise DeviceMismatch(f"the device at {args.device} has no LED strip")
         ch = gateway.channels[LED_STRIP]
 
         def light(frames) -> None:
@@ -470,15 +472,18 @@ def cmd_calibrate_lights(args) -> int:
             gateway.wait_acked()
 
         light(calibration_frames(keyboard))
-        print(
-            "Every C is red, middle C white. If they sit left or right of the C keys, change\n"
-            f"first_led_mm in the {keyboard.id} profile by that distance (mm), and run this again."
-        )
-        if args.seconds is None:
-            input("Press Enter when done: the lights go off.")
-        else:
-            time.sleep(args.seconds)
-        light([(0, led_count(keyboard), (0, 0, 0))])
+        try:
+            print(
+                "Every C is red, middle C white. Lit to the right of the C keys: raise\n"
+                f"first_led_mm in the {keyboard.id} profile by that distance (mm); to the left:\n"
+                "lower it. Then run this again."
+            )
+            if args.seconds is None:
+                input("Press Enter when done: the lights go off.")
+            else:
+                time.sleep(args.seconds)
+        finally:  # however it ends: Enter, Ctrl-C
+            light([(0, led_count(keyboard), (0, 0, 0))])
     return 0
 
 

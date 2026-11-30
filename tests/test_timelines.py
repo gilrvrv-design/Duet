@@ -1,6 +1,6 @@
 import pytest
 
-from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.instruments.profile import KeyboardProfile, keyboard_profile, robot_profile
 from duet.orchestrator.timelines import (
     InfeasibleSongError,
     carriage_timeline,
@@ -83,3 +83,14 @@ def test_led_plan_cues():
     # waits for it, or that flash's "off" would put it out
     assert (pre[0].on_s, pre[0].off_s) == (-0.25, 0.0)
     assert cues[0].on_s == -2.0
+
+
+def test_the_strip_s_offset_moves_every_key_s_leds_the_same_way_as_its_length():
+    """first_led_mm: how far the strip starts past A0's left edge. The keys' LEDs move
+    back by it, and the strip is that much shorter, so C8's LEDs still end it."""
+    inst = PIANO.instrument
+    guide = PIANO.led.revised({"first_led_mm": 20.0})
+    later = KeyboardProfile(inst.revised({"human": inst.human.revised({"guide": guide})}))
+    first, count = led_span(108, later)
+    assert first + count == led_count(later) == 173
+    assert led_span(60, later)[0] < led_span(60, PIANO)[0]

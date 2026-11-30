@@ -162,8 +162,8 @@ class Keys {
     for (int midi = kb.low; midi <= kb.high; ++midi) {
       double a, b;
       lit_mm(midi, a, b);
-      a += kb.first_led_mm;
-      b += kb.first_led_mm;
+      a -= kb.first_led_mm;  // the strip starts this far past the lowest key's left edge
+      b -= kb.first_led_mm;
       double pitch_mm = 1000 / kb.leds_per_m;
       auto first = static_cast<int64_t>(std::ceil(a / pitch_mm - 0.5));
       auto last = static_cast<int64_t>(std::floor(b / pitch_mm - 0.5));

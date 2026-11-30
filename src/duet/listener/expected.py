@@ -48,6 +48,8 @@ SENSITIVITY = 4.0  # the sound against the room's noise
 SEMITONE = 2 ** (1 / 12)
 BOTTLE_WINDOW_US = 80_000  # a rise this close to a strike may be the bottle
 HISTORY_S = 0.5  # looks kept, to judge a press that came just before the wait began
+PLAYED_FRAMES = 8  # a press is judged in the frames (~0.5 s) after it
+REANCHOR_US = 20_000  # audio that starts this far from where it should: some was lost
 SHARED_CENTS = 0.012  # overtones this close (as a fraction) are the same frequency
 
 
@@ -61,6 +63,7 @@ class ExpectedNotes:
     sensitivity: float = SENSITIVITY
     heard: dict[int, int] = field(default_factory=dict)  # pitch -> when pressed (us)
     _targets: tuple[int, ...] = ()
+    _since_us: int = 0  # presses before this are not the ones waited for
     _strikes: list[tuple[int, int]] = field(default_factory=list)  # (t_us, bottle pitch)
     _audio: np.ndarray = field(default_factory=lambda: np.zeros(0, np.float32))
     _t0_us: int = 0  # the time of _audio[0]
@@ -82,12 +85,13 @@ class ExpectedNotes:
         last moments is judged again, so a press just before the wait began counts, and
         one before ``since_us`` (the previous note, still sounding) does not."""
         self._targets = tuple(sorted(set(pitches)))
+        self._since_us = since_us
         self.heard = {}
         self._attack = {}
         looks = list(self._history)
         for prev, look in zip([None, *looks], looks, strict=False):
             frame, energy, loud, end_us = look
-            if prev is not None and end_us - round(HOP_S * 1e6) >= since_us:
+            if prev is not None:
                 self._judge_all(frame, energy, loud, end_us, prev)
 
     def bottle_struck(self, t_us: int, pitch: int) -> None:
@@ -98,11 +102,14 @@ class ExpectedNotes:
         return bool(self._targets) and set(self._targets) <= set(self.heard)
 
     # the sound ------------------------------------------------------------------------
-    def feed(self, samples: np.ndarray, t0_us: int) -> None:
-        """Add mono samples that start at clock time ``t0_us``, and look at every frame
-        they complete."""
-        if self._audio.size == 0:
-            self._t0_us = t0_us
+    def feed(self, samples: np.ndarray, t0_us: int | None) -> None:
+        """Add mono samples that start at clock time ``t0_us`` (None: just after the last
+        ones), and look at every frame they complete."""
+        expected_us = self._t0_us + round(self._audio.size / self.sr * 1e6)
+        if t0_us is not None and (self._audio.size == 0 or abs(t0_us - expected_us) > REANCHOR_US):
+            # the first audio, or audio after some was lost: what is kept is dropped, so
+            # its time stays right
+            self._audio, self._t0_us = np.zeros(0, np.float32), t0_us
         self._audio = np.concatenate([self._audio, samples.astype(np.float32)])
         while self._audio.size >= self._n:
             self._frame(self._audio[: self._n], self._t0_us + round(self._n / self.sr * 1e6))
@@ -135,13 +142,18 @@ class ExpectedNotes:
         strength, ok, hidden = self._evidence(frame, pitch, energy)
         before = self._evidence(prev[0], pitch, prev[1])[0]
         pressed_us = end_us - round(HOP_S * 1e6)  # the press came within the newest hop
-        if loud and strength > ATTACK_RATIO * before and not self._bottle(pitch, pressed_us):
+        if pressed_us < self._since_us:
+            return  # before the wait: the note before, still sounding
+        if loud and strength > ATTACK_RATIO * before:
             self._attack[pitch] = 0  # a fresh press
         elif pitch in self._attack:
             self._attack[pitch] += 1
         since = self._attack.get(pitch)
-        if since is not None and loud and ok and (not hidden or since <= HIDDEN_FRAMES):
-            self.heard[pitch] = pressed_us - round(since * HOP_S * 1e6)
+        if since is None or since > (HIDDEN_FRAMES if hidden else PLAYED_FRAMES):
+            return  # no press, or long ago: a later sound is not that press
+        when = pressed_us - round(since * HOP_S * 1e6)
+        if loud and ok and not self._bottle(pitch, when, pressed_us):
+            self.heard[pitch] = when
             if len(self._targets) == 1:
                 self._learning = (pitch, 5)  # heard alone: learn how this piano sounds it
 
@@ -247,14 +259,15 @@ class ExpectedNotes:
                     return self._learned[q, m]
         return 0.0
 
-    def _bottle(self, pitch: int, t_us: int) -> bool:
-        """Whether a bottle struck just now could be what got louder at ``pitch``: one
-        whose sound shares its frequency or overtones."""
+    def _bottle(self, pitch: int, from_us: int, to_us: int) -> bool:
+        """Whether a bottle struck from ``from_us`` to ``to_us`` (give or take a moment)
+        could be what sounds at ``pitch``: one whose sound shares its frequency or
+        overtones."""
         if self.robot is None:
             return False
         f = midi_to_hz(pitch)
         for struck_us, bottle_pitch in self._strikes:
-            if abs(struck_us - t_us) > BOTTLE_WINDOW_US:
+            if not from_us - BOTTLE_WINDOW_US <= struck_us <= to_us + BOTTLE_WINDOW_US:
                 continue
             index = self.robot.bottle_index(bottle_pitch)
             hz = self.robot.notes[index].hz if index is not None else midi_to_hz(bottle_pitch)

@@ -596,7 +596,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
     }
     for (let m = lo; m <= hi; m++) {
       if (!black(m)) continue;
-      const cxm = X(whitesBelow(m) * w), kw = w * scale * 0.58;
+      const [ka, kb] = P.keys[m - P.low].mm, cxm = X((ka + kb) / 2), kw = P.black_key_mm * scale;  // where it sits
       ctx.fillStyle = pressed.has(m) ? css.human : css["key-black"];
       rr(ctx, cxm - kw / 2, keyY, kw, keyH * 0.62, [0, 0, 2, 2]); ctx.fill();
     }

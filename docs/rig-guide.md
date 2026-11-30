@@ -258,9 +258,9 @@ that way:
   planner); the picture above is drawn from it. The key sizes are in the piano profile:
   `white_key_mm`, `black_key_mm`, `key_gap_mm`.
 - To line the strip up: `duet calibrate-lights --device <link>` lights every C red and
-  middle C white. If they sit a little left or right of the C keys, change `first_led_mm`
-  in `src/duet/instruments/profiles/piano-88.yaml` by that distance (millimetres from
-  LED 0 to the left edge of A0), and run it again.
+  middle C white. If they sit to the right of the C keys, raise `first_led_mm` in
+  `src/duet/instruments/profiles/piano-88.yaml` by that distance in millimetres (how far
+  the strip starts past A0's left edge); to the left, lower it. Then run it again.
 - Colours: dim white before a note (pre-cue, one beat ahead), bright white to play now,
   blue for the count-in, soft blue over the whole strip for "your turn" in a jam.
 

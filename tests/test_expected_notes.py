@@ -114,3 +114,32 @@ def test_wait_mode_hears_a_chord_through_the_microphone():
     pressed = keys.wait_for(frozenset({C4, E4}), 0, clock)
     assert abs(pressed - 500_000) < 150_000  # not the timeout: both were heard
     assert {C4, E4} <= {n.pitch for n in keys.played}
+
+
+def test_a_press_long_before_the_wait_does_not_count_even_if_heard_late():
+    """Wait mode sleeps until the cue, then hears the audio from meanwhile: a press
+    before ``since`` is the note before, however late its audio arrives."""
+    ears = listen(scene([(0.6, C4)], seconds=2.0), [C4], since_s=1.2, at_s=0.2)
+    assert not ears.heard
+
+
+def test_audio_lost_on_the_way_does_not_shift_the_times():
+    """The driver dropped 200 ms: the next block says where it really starts."""
+    audio = scene([(1.0, C4)], seconds=2.0)
+    ears = ExpectedNotes(SR)
+    ears.expect([C4], 0)
+    lost = slice(round(0.3 * SR), round(0.5 * SR))
+    for start in range(0, audio.size, 512):
+        if lost.start <= start < lost.stop:
+            continue  # never arrives
+        ears.feed(audio[start : start + 512], round(start / SR * 1e6))
+    assert abs(ears.heard[C4] - 1_000_000) < 150_000
+
+
+def test_a_bottle_struck_after_another_sound_is_not_the_pianist():
+    """A wrong press starts a press; a bottle on the note, struck later, must not
+    complete it."""
+    ears = ExpectedNotes(SR, robot=robot_profile())
+    ears.bottle_struck(800_000, C5)
+    audio = scene([(0.5, 73)], bottles=[(0.8, C5)])  # C#5 by mistake, then the bottle C5
+    assert not listen(audio, [C5], ears=ears).heard

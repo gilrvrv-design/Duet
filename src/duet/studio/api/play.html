@@ -287,13 +287,12 @@ function drawPiano() {
     if (c) { ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(x, stripY + 2, dot * 2.6, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     ctx.beginPath(); ctx.arc(x, stripY + 2, dot, 0, 7); ctx.fill();
   }
-  // the key under a lit LED glows, as strongly as the LED is bright: that is the key to play
+  // a key whose LEDs are lit glows, as strongly as they are bright: that is the key to play
   const strength = (c) => 0.25 + 0.5 * Math.max(...c) / 255;
-  const litOver = (from, to) => { for (let i = 0; i < P.leds; i++) { const mm = P.first_led_mm + (i + 0.5) * pitch; if (leds[i] && mm >= from && mm < to) return leds[i]; } return null; };
+  const litKey = (m) => { const [first, count] = P.keys[m - P.low].leds; for (let i = first; i < first + count; i++) if (leds[i]) return leds[i]; return null; };
   keyRects = [];
   whites.forEach((m, i) => {
-    const x = pad + i * kw, down = youDown.has(m), bot = botDown.has(m), from = whitesFromLow(m) * P.white_key_mm;
-    const lit = litOver(from, from + P.white_key_mm);
+    const x = pad + i * kw, down = youDown.has(m), bot = botDown.has(m), lit = litKey(m);
     ctx.fillStyle = down ? css.you : bot ? css.bot : css.key;
     ctx.beginPath(); ctx.roundRect(x + 1, keyY, kw - 2, keyH, [0, 0, 5, 5]); ctx.fill();
     if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
@@ -303,8 +302,8 @@ function drawPiano() {
   });
   for (let m = lo; m <= hi; m++) {
     if (!black(m)) continue;
-    const i = whites.indexOf(m - 1), x = pad + (i + 1) * kw, w = kw * 0.6, down = youDown.has(m), bot = botDown.has(m);
-    const edge = whitesFromLow(m) * P.white_key_mm, lit = litOver(edge - 0.3 * P.white_key_mm, edge + 0.3 * P.white_key_mm);
+    const [a, b] = P.keys[m - P.low].mm, x = X((a + b) / 2), w = P.black_key_mm * scale;  // where it sits
+    const down = youDown.has(m), bot = botDown.has(m), lit = litKey(m);
     ctx.fillStyle = down ? css.you : bot ? css.bot : css["key-black"];
     ctx.beginPath(); ctx.roundRect(x - w / 2, keyY, w, keyH * 0.6, [0, 0, 3, 3]); ctx.fill();
     if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
@@ -398,7 +397,9 @@ $("start").onclick = async () => {
   sound.start();
   piano.load();
   $("result-card").hidden = true; $("play-note").className = "note"; $("play-note").textContent = "Starting…";
-  leds = []; botDown.clear();
+  leds = [];
+  for (const release of botDown.values()) release();  // notes left sounding by the last practice
+  botDown.clear();
   try {
     practice = await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ song_id: $("song").value, link: stage.link, profile: stage.profile, mode, input: mode === "play" ? null : "Browser" }) });

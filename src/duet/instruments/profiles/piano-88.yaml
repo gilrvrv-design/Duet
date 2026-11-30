@@ -15,4 +15,4 @@ human:
     white_key_mm: 23.5
     black_key_mm: 11.0   # a black key's width
     key_gap_mm: 1.5      # dark between neighbouring keys' lights
-    first_led_mm: 0.0    # distance from the strip's first LED to the left edge of the lowest key
+    first_led_mm: 0.0    # how far the strip starts past the left edge of the lowest key

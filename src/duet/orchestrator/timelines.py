@@ -118,11 +118,11 @@ def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int]:
     """(first LED, count) of the LEDs above a key: those whose centres are over its lit
     part (key_span_mm); on a sparse strip where none is, the LED nearest its middle.
     LED i's centre is (i + 0.5) LED pitches past the strip's start, which is
-    ``first_led_mm`` before the lowest key's left edge."""
+    ``first_led_mm`` past the lowest key's left edge (as led_count and the views have it)."""
     if not keyboard.contains(midi):
         raise ValueError(f"key {midi} is not on the keyboard")
     a, b = key_span_mm(midi, keyboard)
-    a, b = a + keyboard.led.first_led_mm, b + keyboard.led.first_led_mm
+    a, b = a - keyboard.led.first_led_mm, b - keyboard.led.first_led_mm
     pitch_mm = 1000 / keyboard.led.leds_per_m
     first, last = math.ceil(a / pitch_mm - 0.5), math.floor(b / pitch_mm - 0.5)
     if first > last:
@@ -137,8 +137,9 @@ RED, WHITE = (255, 0, 0), (255, 255, 255)
 
 def calibration_frames(keyboard: KeyboardProfile) -> list[tuple[int, int, tuple[int, int, int]]]:
     """(first LED, count, colour) to light for lining the strip up with the keys, as
-    KeyGlow does: every C red, middle C white. If they sit off the C keys, change the
-    profile's ``first_led_mm`` by how far, and light them again."""
+    KeyGlow does: every C red, middle C white. Lit to the right of the C keys, the strip
+    starts further right than the profile says: raise its ``first_led_mm`` by how far
+    (to the left: lower it), and light them again."""
     return [
         (*led_span(m, keyboard), WHITE if m == MIDDLE_C else RED)
         for m in range(keyboard.low, keyboard.high + 1)

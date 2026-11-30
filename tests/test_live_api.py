@@ -199,6 +199,8 @@ def test_the_server_offers_the_rig_it_plays_on(device):
     offered = TestClient(app).get("/v1/live/rig").json()
     assert offered["link"] == device.serial_url and offered["profile"] == "bottles-v1"
     assert offered["rig"]["bottles"] and offered["piano"]["leds"] > 0  # enough to draw it
+    keys = offered["piano"]["keys"]  # each key's lit part and its LEDs, low to high
+    assert len(keys) == 88 and keys[0]["leds"] == [0, 3] and keys[-1]["leds"] == [173, 3]
 
 
 def test_a_stop_while_the_rig_homes_ends_the_practice_at_once(client):

@@ -22,7 +22,7 @@ from duet.conductor.perform import Performance
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
-from duet.orchestrator.timelines import led_count
+from duet.orchestrator.timelines import key_span_mm, led_count, led_span
 from duet.record import PlayedNote
 from duet.rig_sim.firmware import FirmwareRun, differences
 from duet.rig_sim.play import SOURCE_LABELS, SOURCES, Source, piano_part
@@ -55,7 +55,14 @@ def stage(profile: RobotProfile, keyboard: KeyboardProfile) -> dict:
             "leds": led_count(keyboard),
             "leds_per_m": keyboard.led.leds_per_m,
             "white_key_mm": keyboard.led.white_key_mm,
+            "black_key_mm": keyboard.led.black_key_mm,
             "first_led_mm": keyboard.led.first_led_mm,
+            # each key, low to high: the part of it that is lit (mm from the lowest key's
+            # left edge) and its LEDs
+            "keys": [
+                {"mm": list(key_span_mm(m, keyboard)), "leds": list(led_span(m, keyboard))}
+                for m in range(keyboard.low, keyboard.high + 1)
+            ],
         },
     }
 
