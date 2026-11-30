@@ -260,6 +260,11 @@ class DeviceGateway:
         if self._failure is not None:
             raise DeviceFault(self._failure)
 
+    def on_console(self, listener: Callable[[str], None]) -> None:
+        """Tell ``listener`` each console line from now on (a serial link has them)."""
+        if isinstance(self._ws, LineLink):
+            self._ws.listeners.append(listener)
+
     @property
     def console(self) -> list[str]:
         """Non-message lines from a serial link (boot log, QEMU hardware reports)."""

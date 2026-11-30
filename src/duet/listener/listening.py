@@ -1,12 +1,14 @@
 """Hearing the pianist (spec §5.6): key input.
 
-Key input comes from a MIDI keyboard (``MidiKeys``, opened with ``midi_keys``) or, for
-demos and tests, a simulated pianist (``SimulatedPianist``). Both record what was played so the
+Key input comes from a MIDI keyboard (``MidiKeys``, opened with ``midi_keys``), the keys
+of a web page (``BrowserKeyboard``) or, for demos and tests, a simulated pianist
+(``SimulatedPianist``). Both record what was played so the
 performance can be graded afterwards (FR-H4, FR-E4) by the teacher (duet.teacher.grading).
 """
 
 from __future__ import annotations
 
+import queue
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -92,6 +94,40 @@ def midi_keys(port_name: str) -> Iterator[MidiKeys]:
 
     with mido.open_input(port_name) as port:
         yield MidiKeys(port)
+
+
+@dataclass(frozen=True)
+class KeyPress:
+    """A key pressed, as a MIDI keyboard's note-on message has it."""
+
+    note: int
+    velocity: int
+    type: str = "note_on"
+
+
+class BrowserKeyboard:
+    """The keys of a web page: the page sends each key pressed (``press``, from any
+    thread), and the performance hears them as it hears a MIDI keyboard (``keys``)."""
+
+    def __init__(self) -> None:
+        self._pressed: queue.SimpleQueue[KeyPress] = queue.SimpleQueue()
+
+    def press(self, pitch: int, velocity: int) -> None:
+        self._pressed.put(KeyPress(pitch, velocity))
+
+    def iter_pending(self) -> Iterator[KeyPress]:
+        while True:
+            try:
+                yield self._pressed.get_nowait()
+            except queue.Empty:
+                return
+
+    @contextmanager
+    def keys(self) -> Iterator[MidiKeys]:
+        """Keys for one performance: what was pressed before it began is not heard."""
+        for _ in self.iter_pending():
+            pass
+        yield MidiKeys(self)
 
 
 def listen_until(keys, clock, deadline_us: int) -> list[PlayedNote]:

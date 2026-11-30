@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections import deque
+from collections.abc import Callable
 from urllib.parse import parse_qs, urlparse
 
 CONSOLE_LINES = 2000  # console lines kept
@@ -28,6 +29,7 @@ class LineLink:
         self._reader = reader
         self._writer = writer
         self.console: deque[str] = deque(maxlen=CONSOLE_LINES)
+        self.listeners: list[Callable[[str], None]] = []  # each told every console line
 
     @classmethod
     async def open(cls, url: str) -> LineLink:
@@ -61,6 +63,8 @@ class LineLink:
                 return line
             if line:
                 self.console.append(line)
+                for listener in self.listeners:
+                    listener(line)
 
     def __aiter__(self) -> LineLink:
         return self

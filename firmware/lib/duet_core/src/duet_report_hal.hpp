@@ -3,6 +3,8 @@
 //   # strike t_us=<device us> position=<steps>
 //   # led t_us=<device us> first=<led> count=<n> rgb=<r>,<g>,<b>
 //   # midi t_us=<device us> bytes=<status>,<data1>,<data2>
+//   # move t_us=<device us> from=<steps> to=<steps> speed=<steps/s> accel=<steps/s²>
+//   # stop t_us=<device us> position=<steps>
 // The carriage always arrives and the home sensor trips at the motor end: stubs that
 // assume the hardware works, so the loop tests the logic, not the parts.
 #pragma once
@@ -17,6 +19,21 @@ class ReportingHal : public SimHal {
   using Out = void (*)(const char* line);
   explicit ReportingHal(Out out) : out_(out) {}
 
+  void move_to(int32_t steps, float speed, float accel) override {
+    int32_t from = position();
+    SimHal::move_to(steps, speed, accel);
+    char line[128];
+    std::snprintf(line, sizeof line, "# move t_us=%lld from=%ld to=%ld speed=%.0f accel=%.0f",
+                  (long long)now_us, (long)from, (long)steps, speed, accel);
+    out_(line);
+  }
+  void stop() override {
+    SimHal::stop();
+    char line[64];
+    std::snprintf(line, sizeof line, "# stop t_us=%lld position=%ld", (long long)now_us,
+                  (long)position());
+    out_(line);
+  }
   void solenoid(bool on) override {
     if (!on) return;
     char line[80];

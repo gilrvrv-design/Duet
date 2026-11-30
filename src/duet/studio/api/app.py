@@ -21,7 +21,7 @@ from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.codecs import store_from_env
-from duet.studio.api.context import AppContext
+from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem, problem_response
 from duet.studio.api.routes import (
     compositions,
@@ -53,6 +53,11 @@ DEVICE_ORIGINS = (
 )
 
 
+def _rig_from_env() -> ServerRig | None:
+    link = os.environ.get("DUET_RIG_LINK")
+    return ServerRig(link, os.environ.get("DUET_RIG_PROFILE", "bottles-v1")) if link else None
+
+
 def create_app(
     composer_factory: Callable[[], Composer] | None = None,
     store: Store | None = None,
@@ -60,13 +65,16 @@ def create_app(
     examples_dir: Path | str | None = None,
     live_inputs: KeyInputs | None = None,
     firmware_lab: bool | None = None,
+    rig: ServerRig | None = None,
 ) -> FastAPI:
     """Build the app. Everything it depends on can be passed in; the defaults read
     ``DUET_DB``, ``DUET_EXAMPLES``, ``DUET_PROTECTED_MELODIES`` and
     ``DUET_DEVICE_ORIGINS`` (a regular expression for the origins of rigs' pages).
     ``live_inputs``: how practices hear the pianist (default: this machine's MIDI inputs
     and microphone). ``firmware_lab``: firmware code may be uploaded, built and run here
-    (default: ``DUET_FIRMWARE_LAB=1``): only on a machine, and for people, you trust."""
+    (default: ``DUET_FIRMWARE_LAB=1``): only on a machine, and for people, you trust.
+    ``rig``: a rig this server plays on, which its pages offer (default: ``DUET_RIG_LINK``,
+    with its carriage instrument in ``DUET_RIG_PROFILE``, bottles-v1 if unset)."""
     store = store or store_from_env(os.environ.get("DUET_DB"))
     if examples_dir is None and os.environ.get("DUET_EXAMPLES"):
         examples_dir = os.environ["DUET_EXAMPLES"]
@@ -80,6 +88,7 @@ def create_app(
         firmware_lab=os.environ.get("DUET_FIRMWARE_LAB") == "1"
         if firmware_lab is None
         else firmware_lab,
+        rig=rig or _rig_from_env(),
     )
 
     @asynccontextmanager

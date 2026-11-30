@@ -23,6 +23,14 @@ from duet.teacher.learning import USER_PATTERN
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 
 
+@dataclass(frozen=True)
+class ServerRig:
+    """A rig the server plays on, which its pages offer."""
+
+    link: str  # tcp://host:port or ws://host:port
+    profile: str  # its carriage instrument
+
+
 @dataclass
 class AppContext:
     store: Store
@@ -31,6 +39,7 @@ class AppContext:
     composer_factory: Callable[[], Composer]
     live: Practices
     firmware_lab: bool = False  # firmware code may be uploaded, built and run here
+    rig: ServerRig | None = None  # a rig this server plays on, offered to its pages
 
     def run_or_submit(self, kind: str, work: Work, background: bool):
         """Run ``work`` now (a Problem it raises is the answer), or as a job."""

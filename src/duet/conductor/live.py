@@ -16,10 +16,11 @@ from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass, field
 
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
+from duet.conductor.link.reports import rig_report
 from duet.conductor.perform import Performance, RealClock, lights_apart, one_rig, perform
 from duet.errors import Problem
 from duet.instruments.profile import RobotProfile
-from duet.listener.listening import KeyInput, midi_keys
+from duet.listener.listening import BrowserKeyboard, KeyInput, midi_keys
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
 from duet.record import Mode, Record
@@ -93,9 +94,11 @@ def play_live(
 
 
 # Live sessions on a server ---------------------------------------------------------
-# The rig's page asks a server to run a practice (docs/device-api.md, "Practice"): the
-# server listens to the pianist through an input on its own machine, a MIDI keyboard or
-# a microphone, and drives the rig over its link.
+# A page asks a server to run a practice (docs/device-api.md, "Practice"): the server
+# drives the rig over its link and listens to the pianist through an input on its own
+# machine, a MIDI keyboard or a microphone, or through the keys of a web page.
+
+BROWSER = "Browser"  # a web page's keys (Practices.browser): asked for by the page that has them
 
 # name -> opens it; it closes when the practice ends
 KeyInputs = Mapping[str, Callable[[RobotProfile], AbstractContextManager[KeyInput]]]
@@ -142,6 +145,17 @@ class Practice:
     detail: str = ""
     record: Record | None = None  # when done: the performance record, for the teacher
     clock: StoppableClock = field(default_factory=StoppableClock, repr=False)
+    # What the rig's hardware did, as a simulated rig reports it (rig_report), each with
+    # ``at_ms``: when the Hub heard it, from the practice's start. A real rig reports none.
+    rig: list[dict] = field(default_factory=list, repr=False)
+
+    def __post_init__(self) -> None:
+        self._started_us = self.clock.now_us()
+
+    def heard(self, line: str) -> None:
+        report = rig_report(line)
+        if report is not None:
+            self.rig.append({**report, "at_ms": (self.clock.now_us() - self._started_us) // 1000})
 
     @property
     def over(self) -> bool:
@@ -156,7 +170,8 @@ class Practices:
     """The server's practices: one at a time, as a rig takes one Hub at a time."""
 
     def __init__(self, inputs: KeyInputs) -> None:
-        self.inputs = inputs
+        self.inputs = inputs  # this machine's: offered to every page
+        self.browser = BrowserKeyboard()  # one, as there is one practice at a time
         self._lock = threading.Lock()
         self._all: dict[str, Practice] = {}
         self._threads: list[threading.Thread] = []
@@ -170,7 +185,7 @@ class Practices:
         mode: Mode,
         input_name: str | None,
     ) -> Practice:
-        if mode != "play" and input_name not in self.inputs:
+        if mode != "play" and input_name not in self.inputs and input_name != BROWSER:
             offered = ", ".join(self.inputs) or "none on this server"
             raise Problem("LIVE_INVALID", f"{mode} mode needs an input (offered: {offered})")
         with self._lock:
@@ -195,7 +210,12 @@ class Practices:
             keys = None
             if practice.mode != "play":
                 try:
-                    keys = stack.enter_context(self.inputs[input_name](robot))
+                    opened = (
+                        self.browser.keys()
+                        if input_name == BROWSER
+                        else self.inputs[input_name](robot)
+                    )
+                    keys = stack.enter_context(opened)
                 except Exception as exc:  # MIDI and audio backends raise their own kinds
                     practice.state = "failed"
                     practice.detail = f"could not open {input_name}: {exc}"
@@ -203,7 +223,8 @@ class Practices:
             self._perform(practice, score, robot, instruments, keys)
 
     def _perform(self, practice, score, robot, instruments, keys) -> None:
-        def connected(_gateway) -> None:
+        def connected(gateway) -> None:
+            gateway.on_console(practice.heard)
             practice.state = "playing"
 
         try:

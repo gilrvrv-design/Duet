@@ -156,3 +156,44 @@ def test_a_microphone_library_without_portaudio_is_no_microphone(monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", no_portaudio)
     assert "Microphone" not in machine_inputs()
+
+
+def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
+    """The page's side of a practice: it hears what the rig's hardware does and presses
+    the pianist's keys, and the server waits for them (wait mode, input "Browser")."""
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    song_id = client.post("/v1/songs", json=two_notes).json()["id"]
+    started = practise(client, device, mode="wait", input="Browser", song_id=song_id)
+    rig, views = [], []
+    with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
+        pressed = False
+        while not views or views[-1]["state"] not in ("done", "stopped", "failed"):
+            message = page.receive_json()
+            if "rig" in message:
+                rig.append(message["rig"])
+                lit = message["rig"]["kind"] == "led" and any(message["rig"]["rgb"])
+                if lit and not pressed:  # the strip shows C4: play it
+                    page.send_text('{"oops": 1}')  # not a key: ignored
+                    page.send_json({"press": 60})
+                    pressed = True
+            else:
+                views.append(message["practice"])
+    kinds = {event["kind"] for event in rig}
+    assert {"move", "stop", "strike", "led"} <= kinds  # homing, the bot's notes, the lights
+    homing = next(event for event in rig if event["kind"] == "move")
+    assert homing["to"] < 0 and homing["speed"] > 0  # toward the motor end
+    assert [event["at_ms"] for event in rig] == sorted(event["at_ms"] for event in rig)
+    assert views[-1]["state"] == "done", views[-1]["detail"]
+    assert views[-1]["detail"].startswith("waited ")  # it waited for the page's key
+
+
+def test_the_server_offers_the_rig_it_plays_on(device):
+    from duet.studio.api.context import ServerRig
+
+    plain = TestClient(app_with({}))
+    assert plain.get("/v1/live/rig").status_code == 404
+    rig = ServerRig(device.serial_url, "bottles-v1")
+    app = create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={}, rig=rig)
+    offered = TestClient(app).get("/v1/live/rig").json()
+    assert offered["link"] == device.serial_url and offered["profile"] == "bottles-v1"
+    assert offered["rig"]["bottles"] and offered["piano"]["leds"] > 0  # enough to draw it

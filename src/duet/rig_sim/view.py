@@ -19,7 +19,7 @@ from importlib import resources
 from pathlib import Path
 
 from duet.conductor.perform import Performance
-from duet.instruments.profile import KeyboardProfile
+from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
 from duet.orchestrator.timelines import led_count
@@ -32,6 +32,31 @@ FRAME_US = 10_000  # how often the carriage's position is given: 100 a second
 TAIL_US = 1_000_000  # shown after the last event
 PLACEHOLDER = "/*DUET_VIEW_DATA*/null"
 EDITOR_PLACEHOLDER = "/*DUET_EDITOR*/false"
+
+
+def stage(profile: RobotProfile, keyboard: KeyboardProfile) -> dict:
+    """The rig as a page draws it: the carriage's rail and its bottles, the piano and the
+    LED strip over its keys."""
+    return {
+        "rig": {
+            "travel_steps": profile.kinematics.travel_steps,
+            "steps_per_mm": profile.kinematics.steps_per_mm,
+            "latency_us": round(profile.striker.latency_ms * 1000),
+            "decay_us": round(profile.sound.decay_ms * 1000),
+            "bottles": [
+                {"midi": b.midi, "name": midi_to_name(b.midi), "hz": b.hz, "steps": b.steps}
+                for b in profile.notes
+            ],
+        },
+        "piano": {
+            "low": keyboard.low,
+            "high": keyboard.high,
+            "leds": led_count(keyboard),
+            "leds_per_m": keyboard.led.leds_per_m,
+            "white_key_mm": keyboard.led.white_key_mm,
+            "first_led_mm": keyboard.led.first_led_mm,
+        },
+    }
 
 
 def view_data(
@@ -84,16 +109,7 @@ def view_data(
         "tempo_bpm": song.meta.tempo_bpm,
         "end_us": us(end),
         "phases": _phases(rig, perf, us, us(last)),
-        "rig": {
-            "travel_steps": profile.kinematics.travel_steps,
-            "steps_per_mm": profile.kinematics.steps_per_mm,
-            "latency_us": round(profile.striker.latency_ms * 1000),
-            "decay_us": round(profile.sound.decay_ms * 1000),
-            "bottles": [
-                {"midi": b.midi, "name": midi_to_name(b.midi), "hz": b.hz, "steps": b.steps}
-                for b in profile.notes
-            ],
-        },
+        **stage(profile, keyboard),
         "carriage": carriage(rig),
         "reference": {"name": reference[0], **carriage(reference[1])} if reference else None,
         "changes": {"against": changes[0], "items": changes[1]} if changes else None,
@@ -116,14 +132,6 @@ def view_data(
             }
             for s, sound in rig.struck
         ],
-        "piano": {
-            "low": keyboard.low,
-            "high": keyboard.high,
-            "leds": led_count(keyboard),
-            "leds_per_m": keyboard.led.leds_per_m,
-            "white_key_mm": keyboard.led.white_key_mm,
-            "first_led_mm": keyboard.led.first_led_mm,
-        },
         "led_frames": [
             {"t": us(f.t_us), "first": f.first, "count": f.count, "rgb": list(f.rgb)}
             for f in rig.led_frames
