@@ -4,10 +4,12 @@ How to wire, flash, test, calibrate and run the Duet rig. For what the firmware 
 Hub say to each other, see the [device protocol](device-protocol.md); for how the
 software fits together, see the [architecture](architecture.md).
 
-> **Status:** the firmware core is tested natively and against the Hub (conformance
-> test), and CI compiles the ESP32 build (`firmware/src/main.cpp`) for every board, but it
-> has **not yet been run on a real board**. Expect to fix small things on first flash. Part numbers below are
-> suggestions; equivalents work.
+> **Status:** the [bench build](#the-bench-build-one-board-for-the-bottles-and-the-pianos-lights)
+> is wired, but the firmware has **not yet been run on real hardware**, and the wiring
+> checks below are on paper: measure before connecting, and expect to fix small things on
+> first flash. The firmware core is tested natively, in QEMU and against the Hub; CI
+> compiles `firmware/src/main.cpp` for every hardware board (the `qemu` board builds
+> `firmware/src/main_qemu.cpp`).
 
 ## What you are building
 
@@ -25,18 +27,18 @@ The bottle positions in the picture come from `src/duet/instruments/profiles/bot
 
 ### Parts
 
-Parts marked **ordered** are the Adafruit parts bought for this build; the rest are still
-needed. Part numbers in the other rows are suggestions; equivalents work.
+Parts in bold are the Adafruit parts bought for this build. Part numbers in the other
+rows are suggestions; equivalents work.
 
 | Part | Used for | Notes |
 |---|---|---|
 | ESP32 DevKit (ESP32-WROOM-32) | the rig's controller | runs `firmware/` |
 | NEMA 17 stepper + GT2 belt + 20T pulley + idler | carriage drive | 1/16 microstepping gives 80 steps per mm (200 × 16 steps per 40 mm) |
-| **Adafruit TMC2209 Stepper Motor Driver Breakout (#6121)** — ordered | drives the motor | VDD from **3.3 V**; **MS1 and MS2 tied to 3.3 V** for 1/16; motor 5–29 V; current set by the onboard knob (up to 2 A) |
+| **Adafruit TMC2209 Stepper Motor Driver Breakout (#6121)** | drives the motor | VDD from **3.3 V**; **MS1 and MS2 tied to 3.3 V** for 1/16; motor 5–29 V; current set by the onboard knob (up to 2 A) |
 | 2 ground steel rods + linear bearings | carriage guides | |
 | JF-1039B push-pull solenoid, 12 V | striker | on the carriage, rod pointing up; about 0.4 A (seller data, no datasheet found) |
-| **Adafruit MOSFET Driver (#5648)** — ordered | switches the solenoid | AO3406 MOSFET, 1N4007 flyback diode and an input pull-down built in; 1.5 A continuous |
-| **STEMMA JST PH 3-pin to female socket cable (#3894)** — ordered | MOSFET driver to ESP32 and 12 V | V+, GND, In |
+| **Adafruit MOSFET Driver (#5648)** | switches the solenoid | AO3406 MOSFET, 1N4007 flyback diode and an input pull-down built in; 1.5 A continuous |
+| **STEMMA JST PH 3-pin to female socket cable (#3894)** | MOSFET driver to ESP32 and 12 V | V+, GND, In |
 | LJ12A3-4-Z/BX inductive sensor (NPN, normally open, 6–36 V) + 4.7 kΩ, 27 kΩ, 10 kΩ | home position | pull-up to 12 V and a divider into GPIO 34; see below |
 | Emergency stop button (normally open) + 10 kΩ | stops everything | pull-up to 3.3 V; see the note on GPIO 35 |
 | Play button (normally open, any momentary push button) | plays a stored plan without a PC | between GPIO 33 and GND; no resistor (internal pull-up) |
@@ -44,10 +46,10 @@ needed. Part numbers in the other rows are suggestions; equivalents work.
 | WS2812B strip, 144 LEDs/m, 1.22 m (176 LEDs) | lights over the keys | |
 | 74AHCT125 quad buffer + 330 Ω | LED data, 3.3 V to 5 V | one channel used; the other three tied off |
 | 1000 µF capacitor | across 5 V at the strip | |
-| **Adafruit 12 V 1 A regulated adapter (#798)** — ordered | motor and solenoid | probably enough; see [power budget](#power-budget). Add an inline fuse |
-| 5 V supply, 3 A or more (4 A for margin) | LED strip, level shifter | the count-in lights all 176 LEDs, about 1.5 A at the firmware's brightness. On the bench build a 12 V → 5 V converter of 3 A or more does this, and the 12 V adapter then needs about 3 A: the 1 A adapter is not enough |
+| **Adafruit 12 V 1 A regulated adapter (#798)** | motor and solenoid | probably enough; see [power budget](#power-budget). Add an inline fuse |
+| 5 V supply, 3 A or more (4 A for margin) | LED strip, level shifter | the count-in lights all 176 LEDs, about 1.5 A at 5 V even at the firmware's brightness. Feed the strip from this supply, never through the ESP32. On the bench build a 12 V → 5 V converter of 3 A or more does this, and the 12 V adapter then needs about 3 A for the motor, the solenoid and the strip together: the 1 A adapter is not enough |
 
-Also in the order, for prototyping: breadboard, jumper wires, a micro-B USB cable (for
+Also bought, for prototyping: breadboard, jumper wires, a micro-B USB cable (for
 the ESP32 board, if it has micro-B), 220 Ω resistors, 3 mm LEDs, heat shrink, 4-wire
 ribbon cable (motor wires) and a 6-pin JST PH cable pair.
 
@@ -87,14 +89,17 @@ the breadboard's 12 V rail; a 12 V → 5 V converter feeds its 5 V rail, which a
 the shifter and the strip; all grounds, the ESP32's included, are joined there. The
 buttons and MIDI out are not wired yet.
 
+The bench's stepper driver is a carrier board with a plug-in driver module, not the
+TMC2209 breakout in the parts list: set its microstepping to 1/16 with its MS pins, which
+the firmware's 80 steps per mm assumes. Its pins are the firmware's (STEP 25, DIR 26,
+EN 27, solenoid 32, home 34).
+
 **One board, not two.** With one board, every way of playing works, the Hub's or none: the
 play button, stored songs and songs the rig plans itself light the piano too. Two boards
 work only with the Hub, which keeps each in time (see the next section). One board needs
 the piano next to the xylophone: keep the strip's data wire to 1–2 m.
 
-**Power for the strip.** The count-in lights all 176 LEDs, about 1.5 A at 5 V even at the
-firmware's brightness: the converter needs 3 A or more, and the 12 V adapter about 3 A for
-the motor, the solenoid and the strip together.
+**Power for the strip:** see the 5 V supply in the [parts](#parts).
 
 Two things to check before power-on:
 
@@ -141,12 +146,8 @@ duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 
 
 The light board is never homed, so its unwired motor pins stay idle. Two changes from the
 sketch, both in the diagram: feed the strip's 5 V from the supply, not through the ESP32
-(the count-in lights all 176 LEDs, about 1.5 A even at the firmware's brightness), with the
-ESP32 on USB alone; and put the 74AHCT125 level shifter on the data line.
-
-The pins are assumed to be the firmware's (STEP 25, DIR 26, EN 27, solenoid 32, home 34).
-The stepper driver is a carrier board with a plug-in module: set its microstepping to 1/16
-(its MS pins), which the firmware's 80 steps per mm assumes.
+([parts](#parts)), with the ESP32 on USB alone; and put the 74AHCT125 level shifter on
+the data line.
 
 ### Why each connection is the way it is
 
@@ -231,18 +232,21 @@ flowchart TD
     f -->|"no"| fix
 ```
 
-### Alternatives
+### Built from discrete parts instead
 
-The design was first checked with discrete parts. Those notes still hold if you build it
-that way:
-
-- **A4988 instead of the TMC2209:** power its VDD from 3.3 V (inputs need 0.7 × VDD);
-  tie MS1, MS2 and MS3 to 3.3 V (internal pull-downs, otherwise full steps: 16 times too
-  far); tie SLEEP and RESET to 3.3 V.
-- **Discrete MOSFET instead of the MOSFET Driver:** the IRLZ44N's on-resistance is only
-  specified from VGS 4 V, so drive its gate at 5 V (for example from a spare 74AHCT125
-  channel, through 220 Ω), add 10 kΩ gate-to-ground, and put a 1N5819 flyback diode
-  across the solenoid, stripe to +12 V.
+The design was first checked with discrete parts, and those notes still hold:
+an **A4988** in place of the TMC2209 needs its VDD from 3.3 V (inputs need 0.7 × VDD),
+MS1, MS2 and MS3 tied to 3.3 V (they have pull-downs, and full steps go 16 times too
+far) and SLEEP and RESET tied to 3.3 V
+([datasheet](https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf):
+all MSx high = 1/16, ENABLE active low, VDD 3–5.5 V, VBB 8–35 V, STEP ≥ 1 µs,
+I = VREF / (8 × Rs)). An **IRLZ44N** in place of the MOSFET Driver has its on-resistance
+specified only at VGS 10, 5 and 4 V
+([datasheet](https://www.infineon.com/dgdl/irlz44npbf.pdf?fileId=5546d462533600a40153567217c32725):
+threshold 1–2 V, VGS max ±16 V), so drive its gate at 5 V (a spare 74AHCT125 channel,
+through 220 Ω), add 10 kΩ gate-to-ground, and put a **1N5819** flyback diode
+([datasheet](https://www.onsemi.com/pdf/datasheet/1n5817-d.pdf): 40 V reverse, 1 A
+average) across the solenoid, stripe to +12 V.
 
 ## The LED strip over the keys
 
@@ -335,18 +339,10 @@ flowchart TD
     ok -->|"no: Duet-setup is back after 20 s"| wifi["Check the name and password;<br/>the ESP32 needs 2.4 GHz Wi-Fi"]
 ```
 
-The first time, the rig has no Wi-Fi to join, so it opens its own open network,
-`Duet-setup`. Join it from a phone, and the setup page opens by itself, as at a hotel or
-café; if it does not, open `http://192.168.4.1`. Choose your Wi-Fi network and save. The
-rig restarts and joins it.
-
-If the rig cannot join within 20 seconds (a wrong password, or the router is still
-starting), `Duet-setup` opens again. The rig keeps trying the saved network meanwhile,
-and closes `Duet-setup` as soon as it has joined.
-
-The rig's own page is at `http://duet-rig-1.local`. Open it from a phone or laptop on the
-same network. It shows what the board can do, plays the plans in the rig's setlist, has
-an emergency stop, and holds the settings (docs/device-api.md).
+The first time, the rig opens its own Wi-Fi network, `Duet-setup`: join it from a phone,
+choose your Wi-Fi on the setup page and save ([how Wi-Fi setup works](device-api.md#wi-fi-setup)).
+The rig's own page is then at `http://duet-rig-1.local`
+([device API](device-api.md)).
 
 Commands, in order:
 
@@ -358,8 +354,8 @@ make -C firmware test
 cd firmware && pio run -e esp32-classic -t upload && pio device monitor
 ```
 
-Until the emergency stop button is wired, flash `-e esp32-bench` instead: unwired, its input
-floats and would stop the rig at random. On an ESP32-S3, use `-e esp32-s3`. To plan MIDI files on the rig with no server, build with the optional Orchestrator Lite: `-e esp32-classic-lite` (or `esp32-s3-lite`; docs/device-api.md).
+Use the environment for your board, say `esp32-bench` until the emergency stop button is
+wired ([boards](../firmware/README.md#boards)).
 
 ## Bench test over serial
 
@@ -367,29 +363,16 @@ With the monitor open, type one JSON message per line. A command with `"t_us":0`
 already due, so it runs at once. That makes hand testing easy, though it also counts as
 "late" in the device's statistics.
 
-```mermaid
-sequenceDiagram
-    participant You as You (serial monitor)
-    participant D as Device
-    You->>D: {"type":"home","seq":1}
-    D-->>You: ack ok
-    D-->>You: telemetry {homed: true, position: 0}
-    You->>D: {"type":"move_at","seq":2,"t_us":0,"target_steps":26800,"v_max_mm_s":200,"a_max_mm_s2":2000,"ch":0}
-    D-->>You: ack ok  (the carriage goes to G5)
-    You->>D: {"type":"strike_at","seq":3,"t_us":0,"pulse_us":20000,"ch":0}
-    D-->>You: ack ok  (G5 rings)
-    You->>D: {"type":"led_frame_at","seq":4,"t_us":0,"first":79,"count":2,"rgb":[255,255,255],"ch":1}
-    D-->>You: ack ok  (the light over C4)
-```
-
 Every timed command names its channel (`"ch"`: 0 the carriage, 1 the LED strip); without it the
-rig refuses the line (`error: cannot parse`). Copy-paste versions:
+rig refuses the line (`error: cannot parse`). Each answers `ack ok`: `home` then sends
+telemetry (homed, position 0), the move takes the carriage to G5, the strike rings G5,
+the first LED frame lights C4, and the last turns the strip off:
 
 ```json
 {"type":"home","seq":1}
 {"type":"move_at","seq":2,"t_us":0,"target_steps":26800,"v_max_mm_s":200,"a_max_mm_s2":2000,"ch":0}
 {"type":"strike_at","seq":3,"t_us":0,"pulse_us":20000,"ch":0}
-{"type":"led_frame_at","seq":4,"t_us":0,"first":79,"count":2,"rgb":[255,255,255],"ch":1}
+{"type":"led_frame_at","seq":4,"t_us":0,"first":78,"count":2,"rgb":[255,255,255],"ch":1}
 {"type":"led_frame_at","seq":5,"t_us":0,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
 ```
 
@@ -440,25 +423,9 @@ sequenceDiagram
 The profile's numbers are placeholders until you measure your rig. Calibration measures
 each bottle's real pitch, how long it rings, and the delay from strike command to sound.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant You
-    participant Hub as Hub (duet CLI)
-    participant Rig
-    participant Mic as Microphone
-
-    You->>Hub: duet sweep sweep.json
-    Hub-->>You: a score: every bottle once per second
-    You->>Mic: start recording
-    You->>Hub: duet play sweep.json --device ws://…
-    Hub->>Rig: strikes C5, D5, … C6, 1 s apart
-    Rig-->>Mic: eight rings
-    You->>Mic: stop, save sweep.wav
-    You->>Hub: duet calibrate sweep.wav --out calibrated.yaml
-    Hub-->>You: pitch, latency and ring time per bottle,<br/>warnings like "bottle 3 (E5) is +25 cents off: add a little water"
-    You->>Hub: use --robot calibrated.yaml from now on
-```
+Write the sweep (every bottle once per second), record the rig with a microphone while it
+plays it (`duet play sweep.json --device ws://…`), then measure the recording and use the
+result from then on:
 
 ```bash
 duet sweep sweep.json
@@ -495,30 +462,20 @@ and note the position that rings best. Put that in `positions:` in the profile.
 
 ## Troubleshooting
 
-```mermaid
-flowchart TD
-    start["Something is wrong"] --> q1{"Does the Hub connect?<br/>(prints 'connected to …')"}
-    q1 -->|"no"| n1["Serial monitor: did it join Wi-Fi?<br/>Same network as the Hub?<br/>Try the IP instead of .local"]
-    q1 -->|"yes"| q2{"Does it home?<br/>(telemetry homed true)"}
-    q2 -->|"no: HOMING_TIMEOUT"| n2["Sensor LED lights near steel?<br/>12 V pull-up (4.7 kΩ) and<br/>27k/10k divider into GPIO 34 fitted?<br/>Carriage moving toward the motor end?"]
-    q2 -->|"yes"| q3{"Faults during the performance?"}
-    q3 -->|"NOT_ARRIVED"| n3["The carriage is slower than the profile says:<br/>check belt tension and driver current,<br/>or lower v_max / a_max in the profile"]
-    q3 -->|"WATCHDOG"| n4["Wi-Fi dropped for a second:<br/>move the router closer,<br/>or use USB serial"]
-    q3 -->|"DUTY_CYCLE"| n5["Too many strikes in 10 s:<br/>the score is too dense;<br/>run duet repair"]
-    q3 -->|"SOFT_LIMIT"| n6["A bottle position is beyond travel:<br/>fix positions in the profile"]
-    q3 -->|"none"| q4{"Notes sound late or early?"}
-    q4 -->|"all by the same amount"| n7["Recalibrate: the latency is off"]
-    q4 -->|"getting worse over time"| n8["Clock drift: check that resync runs<br/>(it is on by default)"]
-    q4 -->|"no"| q5{"Lights over the wrong keys?"}
-    q5 -->|"yes"| n9["Set first_led_mm in piano-88.yaml"]
-```
-
 | Symptom | Likely cause | Check |
 |---|---|---|
-| ESP32 resets when the solenoid fires | supply dip | separate 12 V and 5 V supplies; common ground; see the power budget |
+| The Hub does not connect (no `connected to …`) | Wi-Fi, or a name that does not resolve | serial monitor: did it join? same network as the Hub? try the IP instead of `.local` |
+| It does not home (`HOMING_TIMEOUT`) | the sensor or its wiring | the sensor's LED lights near steel; the 4.7 kΩ pull-up to 12 V and the 27k/10k divider into GPIO 34; the carriage moves toward the motor end |
+| `NOT_ARRIVED` faults | the carriage is slower than the profile says | belt tension and driver current, or lower `v_max` / `a_max` in the profile |
+| `WATCHDOG` faults | Wi-Fi dropped for a second | move the router closer, or use USB serial |
+| `DUTY_CYCLE` faults | too many strikes in 10 s: the score is too dense | `duet repair` |
+| `SOFT_LIMIT` faults | a bottle position beyond travel | fix the positions in the profile |
+| All notes late or early by the same amount | the latency is off | recalibrate |
+| Notes drift later or earlier over time | clock drift | check that resync runs (it is on by default) |
+| Lights over the wrong keys | the strip's offset | set `first_led_mm` in `piano-88.yaml` (`duet calibrate-lights`) |
 | Carriage moves twice as far as it should | TMC2209 in its default 1/8 mode | MS1 and MS2 tied to 3.3 V |
 | Motor does not move at all | TMC2209 disabled, or no current | EN low; current knob not fully counter-clockwise; 12 V on the motor terminals |
-| ESP32 resets when the solenoid fires or the motor accelerates | 12 V adapter overloaded | lower the TMC2209 current, or a bigger 12 V supply; see the power budget |
+| ESP32 resets when the solenoid fires or the motor accelerates | supply dip: the 12 V adapter overloaded | separate 12 V and 5 V supplies; common ground; lower the TMC2209 current, or a bigger 12 V supply; see the power budget |
 | Solenoid never fires | wrong terminals or no V+ | solenoid on + and −; 12 V on the MOSFET Driver's V+; its Sig LED lights when GPIO 32 is high |
 | Emergency stop trips by itself | GPIO 35 floating | external 10 kΩ pull-up to 3.3 V |
 | First LED wrong colour or flickers | 3.3 V data into a 5 V strip | level shifter; 1OE to GND; 330 Ω at DIN; short data wire |
@@ -528,23 +485,10 @@ flowchart TD
 
 ## Safety
 
-```mermaid
-flowchart LR
-    subgraph always["Always on, in the firmware"]
-        w["Watchdog<br/>stop if the Hub is silent 1 s"]
-        d["Solenoid duty limit<br/>20% of any 10 s"]
-        p["Pulse cap 50 ms"]
-        l["Soft travel limits"]
-        e["Emergency stop latches<br/>until power cycle"]
-        h["Nothing moves before homing"]
-    end
-    subgraph you["Your job"]
-        f["Fuse on the 12 V rail"]
-        b["E-stop button in reach"]
-        g["Glass: secure the caps;<br/>check bottles for cracks"]
-        c["Keep fingers off the rail<br/>while homed"]
-    end
-```
+The firmware keeps its own [safety rules](device-protocol.md#safety-rules-the-device-keeps-on-its-own)
+whatever the Hub sends. Yours: a fuse on the 12 V rail, the emergency stop button in
+reach, the bottles' caps secured and the bottles checked for cracks, and fingers off the
+rail while the rig is homed.
 
 - The solenoid coil heats up if held on. The firmware caps every pulse at 50 ms and keeps
   on-time under 20% of any 10 s. **Do not raise these limits** without measuring the
@@ -567,11 +511,8 @@ sites, except the sensor sheet, which is a distributor's):
 | Adafruit TMC2209 breakout (#6121) | [product page](https://www.adafruit.com/product/6121), [learn guide](https://learn.adafruit.com/adafruit-tmc2209-stepper-motor-driver-breakout-board) (Adafruit) | VDD 3–5 V; motor 5–29 V; default 1/8, MS1 and MS2 high = 1/16; EN high disables; current knob up to 2 A |
 | Adafruit MOSFET Driver (#5648) | [product page](https://www.adafruit.com/product/5648), [learn guide](https://learn.adafruit.com/adafruit-mosfet-driver) with schematic (Adafruit) | In accepts 2.5–20 V; V+ 3–30 V; AO3406 + 1N4007; pull-down on the input (schematic R2); 1.5 A continuous, 3 A peak; JST PH 2 A |
 | Adafruit 12 V 1 A adapter (#798) | [product page](https://www.adafruit.com/product/798) (Adafruit) | regulated 12 V, up to 1 A; 5.5/2.1 mm barrel, positive tip |
-| A4988 (alternative) | [A4988 datasheet](https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf) (Allegro) | microstep table (all high = 1/16); MSx pull-downs; ENABLE active low; SLEEP and RESET; VDD 3–5.5 V; input high ≥ 0.7 × VDD; VBB 8–35 V; STEP ≥ 1 µs; I = VREF / (8 × Rs) |
 | 74AHCT125 | [SN74AHCT125](https://www.ti.com/lit/ds/symlink/sn74ahct125.pdf) (Texas Instruments) | VCC 4.5–5.5 V; input high ≥ 2 V; OE active low; output ±25 mA; unused inputs tied |
-| IRLZ44N (alternative) | [IRLZ44NPbF](https://www.infineon.com/dgdl/irlz44npbf.pdf?fileId=5546d462533600a40153567217c32725) (Infineon) | Rds(on) given at VGS 10, 5 and 4 V only; threshold 1–2 V; VGS max ±16 V |
 | WS2812B | [WS2812B](https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf) (Worldsemi, hosted by Adafruit) | supply 3.5–5.3 V (absolute maximum); DIN high ≥ 0.7 × VDD; current per LED not given |
-| 1N5819 (alternative) | [1N5817–1N5819](https://www.onsemi.com/pdf/datasheet/1n5817-d.pdf) (onsemi) | 40 V reverse, 1 A average |
 | LJ12A3-4-Z/BX | [distributor sheet](https://www.electrokit.com/upload/product/41014/41014825/LJ12A3-4.pdf) (Electrokit) | 6–36 V, NPN normally open, sink output, 4 mm range, wire colours; **output circuit not documented** |
 
 **Not verified:**
@@ -582,4 +523,5 @@ sites, except the sensor sheet, which is a distributor's):
   seller listings.
 - **Supply sizes:** whether the 12 V 1 A adapter is enough depends on the motor and the
   current setting (see [power budget](#power-budget)); the 5 V 4 A figure is an estimate.
-- **Nothing has been built yet.** These checks are on paper; measure before connecting.
+- **Not yet measured on the bench build.** These checks are on paper; measure before
+  connecting.
