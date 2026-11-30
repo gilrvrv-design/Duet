@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1850" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 2428" font-family="Helvetica, Arial, sans-serif" font-size="13">
 <title>The rig firmware&#x27;s objects: what each does and its methods, the interfaces they work through, and what implements each on the ESP32, in the simulator and on a PC</title>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
-<rect width="1280" height="1850" fill="#ffffff"/>
+<rect width="1280" height="2428" fill="#ffffff"/>
 <text x="640.0" y="32" text-anchor="middle" font-size="19" font-weight="bold" fill="#111">The rig firmware: its objects and abstractions</text>
 <rect x="40" y="50" width="14" height="14" rx="3" fill="#dcfce7" stroke="#15803d"/>
 <text x="60" y="62" text-anchor="start" font-size="12" font-weight="normal" fill="#334155">the core: plain C++, the same on the ESP32 and in the simulator</text>
@@ -101,26 +101,26 @@
 <text x="696" y="783" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">kKeyboardInstruments</text>
 <text x="932" y="783" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the piano: its range, its LED strip</text>
 <rect x="40" y="590" width="580" height="456" rx="9" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
-<text x="52" y="611" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">Instruments<tspan font-size="11.5" font-weight="normal" fill="#475569">  the hardware&#x27;s rules</tspan></text>
+<text x="52" y="611" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">Instruments<tspan font-size="11.5" font-weight="normal" fill="#475569">  the rig&#x27;s scheduler</tspan></text>
 <text x="608" y="611" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_instruments.hpp/.cpp</text>
-<text x="52" y="629" font-size="12" font-style="italic" fill="#334155">Runs timed commands on the hardware and keeps it safe: duty limit, watchdog</text>
+<text x="52" y="629" font-size="12" font-style="italic" fill="#334155">The scheduler: the clock, the queue, the e-stop and the watchdog</text>
 <line x1="52" y1="637" x2="608" y2="637" stroke="#15803d" stroke-opacity="0.35"/>
 <text x="52" y="651" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">on_message(json, now)</text>
 <text x="272" y="651" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">parses a message, then on_command</text>
 <text x="52" y="668" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">on_command(cmd, now)</text>
-<text x="272" y="668" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">queues a timed command, or acts now</text>
+<text x="272" y="668" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">answers it; queues a timed one, or acts now</text>
 <text x="52" y="685" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">poll(now)</text>
-<text x="272" y="685" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">runs what is due: move, strike, LEDs, MIDI note</text>
+<text x="272" y="685" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">gives each due command to its instrument</text>
 <text x="52" y="702" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">submit(cmd) · accepts(cmd)</text>
-<text x="272" y="702" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">queues a command it can play, or refuses</text>
+<text x="272" y="702" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">queues a command its instrument can play</text>
 <text x="52" y="719" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">start_homing(now)</text>
-<text x="272" y="719" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">drives to the home sensor, then zeroes</text>
-<text x="52" y="736" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">cancel()</text>
-<text x="272" y="736" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">quiet, LEDs off: a stopped song</text>
-<text x="52" y="753" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">estop()</text>
-<text x="272" y="753" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">quiet, latched until power-off</text>
-<text x="52" y="770" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">ack(seq, status)</text>
-<text x="272" y="770" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">answers a command, once per seq</text>
+<text x="272" y="719" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the carriage homes; the queue is emptied</text>
+<text x="52" y="736" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">cancel() · estop()</text>
+<text x="272" y="736" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">every instrument stops; the e-stop latches</text>
+<text x="52" y="753" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">ack(seq, status)</text>
+<text x="272" y="753" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">answers a command, once per seq</text>
+<text x="52" y="770" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">fault · report (Reporter)</text>
+<text x="272" y="770" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">what an instrument tells the Hub</text>
 <rect x="52" y="788" width="556" height="117" rx="9" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
 <text x="64" y="809" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">CommandQueue<tspan font-size="11.5" font-weight="normal" fill="#475569">  </tspan></text>
 <text x="596" y="809" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_queue.hpp</text>
@@ -164,94 +164,180 @@
 <text x="672" y="1113" text-anchor="start" font-size="12.5" font-weight="bold" fill="#14532d">MidiScore</text>
 <text x="1228" y="1113" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_midi.hpp/.cpp</text>
 <text x="672" y="1128" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">a MIDI file&#x27;s notes, by part</text>
-<rect x="40" y="1191" width="580" height="251" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
-<text x="52" y="1212" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">Hal<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
-<text x="608" y="1212" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_hal.hpp</text>
-<text x="52" y="1230" font-size="12" font-style="italic" fill="#334155">The hardware, as the core sees it</text>
-<line x1="52" y1="1238" x2="608" y2="1238" stroke="#15803d" stroke-opacity="0.35"/>
-<text x="52" y="1252" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">move_to(steps, speed, accel)</text>
-<text x="282" y="1252" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">moves the carriage</text>
-<text x="52" y="1269" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">stop() · is_moving()</text>
-<text x="282" y="1269" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">stops it now · is it moving</text>
-<text x="52" y="1286" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">position() · set_position(s)</text>
-<text x="282" y="1286" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">where it is · zero it after homing</text>
-<text x="52" y="1303" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">home_sensor()</text>
-<text x="282" y="1303" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">is it at the motor end</text>
-<text x="52" y="1320" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">solenoid(on)</text>
-<text x="282" y="1320" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">fires or releases the striker</text>
-<text x="52" y="1337" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">led_fill · led_show · led_clear</text>
-<text x="282" y="1337" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">sets, shows, clears the strip</text>
-<text x="52" y="1354" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">midi(status, d1, d2)</text>
-<text x="282" y="1354" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">sends one MIDI message</text>
-<rect x="52.0" y="1372" width="178.66666666666666" height="54" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
-<text x="141.33333333333331" y="1388.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">Esp32Hal</text>
-<text x="141.33333333333331" y="1405.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">stepper, NeoPixels, MIDI</text>
-<text x="141.33333333333331" y="1420.0" text-anchor="middle" font-size="10" fill="#7c2d12" font-family="Menlo, Consolas, monospace">src/main.cpp</text>
-<rect x="240.66666666666666" y="1372" width="178.66666666666666" height="54" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
-<text x="330.0" y="1388.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">SimHal</text>
-<text x="330.0" y="1405.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">modelled motion, recorded</text>
-<text x="330.0" y="1420.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">duet_sim_hal.hpp</text>
-<rect x="429.3333333333333" y="1372" width="178.66666666666666" height="54" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
-<text x="518.6666666666666" y="1388.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">ReportingHal</text>
-<text x="518.6666666666666" y="1405.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">a SimHal that prints</text>
-<text x="518.6666666666666" y="1420.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">duet_report_hal.hpp</text>
-<rect x="660" y="1191" width="580" height="149" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
-<text x="672" y="1212" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">Sink<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
-<text x="1228" y="1212" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_instruments.hpp/.cpp</text>
-<text x="672" y="1230" font-size="12" font-style="italic" fill="#334155">Where the rig&#x27;s answers go</text>
-<line x1="672" y1="1238" x2="1228" y2="1238" stroke="#15803d" stroke-opacity="0.35"/>
-<text x="672" y="1252" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">send(json)</text>
-<text x="792" y="1252" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">one line to the Hub: an ack, telemetry, a fault</text>
-<rect x="672.0" y="1270" width="178.66666666666666" height="54" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
-<text x="761.3333333333334" y="1286.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">Link</text>
-<text x="761.3333333333334" y="1303.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">WebSocket and serial</text>
-<text x="761.3333333333334" y="1318.0" text-anchor="middle" font-size="10" fill="#7c2d12" font-family="Menlo, Consolas, monospace">src/main.cpp</text>
-<rect x="860.6666666666666" y="1270" width="178.66666666666666" height="54" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
-<text x="950.0" y="1286.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">SocketSink</text>
-<text x="950.0" y="1303.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the PC rig&#x27;s socket</text>
-<text x="950.0" y="1318.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">host/duet_device.cpp</text>
-<rect x="1049.3333333333333" y="1270" width="178.66666666666666" height="54" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
-<text x="1138.6666666666665" y="1286.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">Print</text>
-<text x="1138.6666666666665" y="1303.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">what the simulator reads</text>
-<text x="1138.6666666666665" y="1318.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">test/native/duet_core_cli.cpp</text>
-<rect x="40" y="1466" width="580" height="200" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
-<text x="52" y="1487" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">Setlist<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
-<text x="608" y="1487" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_setlist.hpp</text>
-<text x="52" y="1505" font-size="12" font-style="italic" fill="#334155">Where songs are kept</text>
-<line x1="52" y1="1513" x2="608" y2="1513" stroke="#15803d" stroke-opacity="0.35"/>
-<text x="52" y="1527" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">begin(slot, title) · append · finish</text>
-<text x="302" y="1527" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">writes a song; the old stays till finish</text>
-<text x="52" y="1544" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">abort()</text>
-<text x="302" y="1544" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">forgets what was written</text>
-<text x="52" y="1561" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">open(slot) · next(buf)</text>
-<text x="302" y="1561" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">reads a song back, line by line</text>
-<text x="52" y="1578" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">has · title · remove</text>
-<text x="302" y="1578" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">what is stored</text>
-<rect x="52.0" y="1596" width="273.0" height="54" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
-<text x="188.5" y="1612.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">FlashSetlist</text>
-<text x="188.5" y="1629.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">flash (LittleFS)</text>
-<text x="188.5" y="1644.0" text-anchor="middle" font-size="10" fill="#7c2d12" font-family="Menlo, Consolas, monospace">src/flash_setlist.h</text>
-<rect x="335.0" y="1596" width="273.0" height="54" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
-<text x="471.5" y="1612.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">MemorySetlist</text>
-<text x="471.5" y="1629.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">in memory</text>
-<text x="471.5" y="1644.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">duet_setlist.hpp</text>
-<rect x="660" y="1466" width="580" height="166" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
-<text x="672" y="1487" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">SettingsStore<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
-<text x="1228" y="1487" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_settings.hpp/.cpp</text>
-<text x="672" y="1505" font-size="12" font-style="italic" fill="#334155">Where Wi-Fi and the PIN are kept</text>
-<line x1="672" y1="1513" x2="1228" y2="1513" stroke="#15803d" stroke-opacity="0.35"/>
-<text x="672" y="1527" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">load()</text>
-<text x="792" y="1527" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the saved settings, or empty ones</text>
-<text x="672" y="1544" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">save(settings)</text>
-<text x="792" y="1544" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">keeps them</text>
-<rect x="672.0" y="1562" width="273.0" height="54" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
-<text x="808.5" y="1578.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">NvsSettingsStore</text>
-<text x="808.5" y="1595.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the ESP32&#x27;s NVS</text>
-<text x="808.5" y="1610.0" text-anchor="middle" font-size="10" fill="#7c2d12" font-family="Menlo, Consolas, monospace">src/nvs_settings.h</text>
-<rect x="955.0" y="1562" width="273.0" height="54" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
-<text x="1091.5" y="1578.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">MemorySettingsStore</text>
-<text x="1091.5" y="1595.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">in memory</text>
-<text x="1091.5" y="1610.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">duet_settings.hpp/.cpp</text>
+<rect x="40" y="1191" width="1200" height="361" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="52" y="1212" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">Instrument<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
+<text x="1228" y="1212" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_instrument.hpp</text>
+<text x="52" y="1230" font-size="12" font-style="italic" fill="#334155">What every instrument does for the scheduler: it runs its own commands and keeps its own hardware safe</text>
+<line x1="52" y1="1238" x2="1228" y2="1238" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="52" y="1252" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">fits(cmd, channel)</text>
+<text x="352" y="1252" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">can it play this command: asked when it arrives</text>
+<text x="52" y="1269" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">run(cmd, now)</text>
+<text x="352" y="1269" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">plays a command whose time has come</text>
+<text x="52" y="1286" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">poll(now) · check(now)</text>
+<text x="352" y="1286" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">every loop: housekeeping · ready, wait, or halt the rig</text>
+<text x="52" y="1303" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">busy() · at_rest()</text>
+<text x="352" y="1303" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">moving or sounding (the watchdog guards it) · nothing to do</text>
+<text x="52" y="1320" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">quiet() · cancel()</text>
+<text x="352" y="1320" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">stop at once · a stopped song: nothing of it left showing</text>
+<text x="52" y="1337" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">distrust()</text>
+<text x="352" y="1337" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">after a fault: forget what may be wrong</text>
+<rect x="52.0" y="1355" width="384.0" height="185" rx="9" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="64.0" y="1376" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">CarriageStriker<tspan font-size="11.5" font-weight="normal" fill="#475569">  </tspan></text>
+<text x="424.0" y="1376" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_carriage_striker.hpp/.cpp</text>
+<text x="64.0" y="1394" font-size="12" font-style="italic" fill="#334155">The xylophone: moves to a bottle, strikes it; homes</text>
+<line x1="64.0" y1="1402" x2="424.0" y2="1402" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="64.0" y="1416" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">start_homing(now)</text>
+<text x="214.0" y="1416" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">drives to the home sensor</text>
+<text x="64.0" y="1433" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">run: move_at</text>
+<text x="214.0" y="1433" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">moves, within the rail</text>
+<text x="64.0" y="1450" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">run: strike_at</text>
+<text x="214.0" y="1450" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">strikes, once arrived</text>
+<text x="64.0" y="1467" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">poll(now)</text>
+<text x="214.0" y="1467" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">ends a strike&#x27;s pulse</text>
+<text x="64.0" y="1484" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">check(now)</text>
+<text x="214.0" y="1484" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">homing; a stall halts</text>
+<text x="64.0" y="1501" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">busy()</text>
+<text x="214.0" y="1501" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">is the carriage moving</text>
+<text x="64.0" y="1518" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">quiet() · distrust()</text>
+<text x="214.0" y="1518" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">stops · home again first</text>
+<rect x="448.0" y="1355" width="384.0" height="134" rx="9" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="460.0" y="1376" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">LedStrip<tspan font-size="11.5" font-weight="normal" fill="#475569">  </tspan></text>
+<text x="820.0" y="1376" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_led_strip.hpp</text>
+<text x="460.0" y="1394" font-size="12" font-style="italic" fill="#334155">The piano&#x27;s guide: lights the keys to play next</text>
+<line x1="460.0" y1="1402" x2="820.0" y2="1402" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="460.0" y="1416" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">fits(frame, strip)</text>
+<text x="610.0" y="1416" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the frame is on the strip</text>
+<text x="460.0" y="1433" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">run: led_frame_at</text>
+<text x="610.0" y="1433" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">lights the keys</text>
+<text x="460.0" y="1450" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">quiet()</text>
+<text x="610.0" y="1450" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the keys stay lit</text>
+<text x="460.0" y="1467" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">cancel()</text>
+<text x="610.0" y="1467" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">every key off</text>
+<rect x="844.0" y="1355" width="384.0" height="117" rx="9" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="856.0" y="1376" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">MidiOut<tspan font-size="11.5" font-weight="normal" fill="#475569">  </tspan></text>
+<text x="1216.0" y="1376" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_midi_out.hpp</text>
+<text x="856.0" y="1394" font-size="12" font-style="italic" fill="#334155">The bot&#x27;s piano: notes on a digital piano</text>
+<line x1="856.0" y1="1402" x2="1216.0" y2="1402" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="856.0" y="1416" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">run: note_at</text>
+<text x="1006.0" y="1416" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">a note on, or off</text>
+<text x="856.0" y="1433" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">busy()</text>
+<text x="1006.0" y="1433" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">is a note sounding</text>
+<text x="856.0" y="1450" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">quiet() · cancel()</text>
+<text x="1006.0" y="1450" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">All Notes Off</text>
+<rect x="52.0" y="1602" width="384.0" height="134" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="64.0" y="1623" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">CarriageHal<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
+<text x="424.0" y="1623" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_hal.hpp</text>
+<text x="64.0" y="1641" font-size="12" font-style="italic" fill="#334155">The stepper, the home sensor, the solenoid</text>
+<line x1="64.0" y1="1649" x2="424.0" y2="1649" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="64.0" y="1663" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">move_to · stop · is_moving</text>
+<text x="259.0" y="1663" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the stepper motor</text>
+<text x="64.0" y="1680" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">position · set_position</text>
+<text x="259.0" y="1680" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">its step count</text>
+<text x="64.0" y="1697" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">home_sensor()</text>
+<text x="259.0" y="1697" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">at the motor end</text>
+<text x="64.0" y="1714" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">solenoid(on)</text>
+<text x="259.0" y="1714" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the striker</text>
+<path d="M244.0,1540 L244.0,1602" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="250.0" y="1585" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">drives</text>
+<rect x="448.0" y="1602" width="384.0" height="100" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="460.0" y="1623" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">LedStripHal<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
+<text x="820.0" y="1623" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_hal.hpp</text>
+<text x="460.0" y="1641" font-size="12" font-style="italic" fill="#334155">The LED strip</text>
+<line x1="460.0" y1="1649" x2="820.0" y2="1649" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="460.0" y="1663" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">led_fill · led_show</text>
+<text x="655.0" y="1663" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">a frame</text>
+<text x="460.0" y="1680" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">led_clear()</text>
+<text x="655.0" y="1680" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">every LED off</text>
+<path d="M640.0,1489 L640.0,1602" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="646.0" y="1585" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">drives</text>
+<rect x="844.0" y="1602" width="384.0" height="83" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="856.0" y="1623" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">MidiOutHal<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
+<text x="1216.0" y="1623" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_hal.hpp</text>
+<text x="856.0" y="1641" font-size="12" font-style="italic" fill="#334155">The MIDI out port</text>
+<line x1="856.0" y1="1649" x2="1216.0" y2="1649" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="856.0" y="1663" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">midi(status, d1, d2)</text>
+<text x="1051.0" y="1663" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">one message</text>
+<path d="M1036.0,1472 L1036.0,1602" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="1042.0" y="1585" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">drives</text>
+<rect x="40" y="1780" width="1200" height="149" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="52" y="1801" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">Hal<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
+<text x="1228" y="1801" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_hal.hpp</text>
+<text x="52" y="1819" font-size="12" font-style="italic" fill="#334155">A board&#x27;s hardware: all three, in one object</text>
+<line x1="52" y1="1827" x2="1228" y2="1827" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="52" y="1841" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">CarriageHal + LedStripHal + MidiOutHal</text>
+<text x="352" y="1841" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">what each board implements</text>
+<rect x="52.0" y="1859" width="385.3333333333333" height="52" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+<text x="244.66666666666666" y="1874.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">Esp32Hal</text>
+<text x="244.66666666666666" y="1891.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">FastAccelStepper, NeoPixel strip, MIDI out pins</text>
+<text x="244.66666666666666" y="1906.0" text-anchor="middle" font-size="10" fill="#7c2d12" font-family="Menlo, Consolas, monospace">src/main.cpp</text>
+<rect x="447.3333333333333" y="1859" width="385.3333333333333" height="52" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="640.0" y="1874.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">SimHal</text>
+<text x="640.0" y="1891.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">modelled motion; records every strike, frame and note</text>
+<text x="640.0" y="1906.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">duet_sim_hal.hpp</text>
+<rect x="842.6666666666666" y="1859" width="385.3333333333333" height="52" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="1035.3333333333333" y="1874.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">ReportingHal</text>
+<text x="1035.3333333333333" y="1891.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">a SimHal that prints what it does: QEMU, PC</text>
+<text x="1035.3333333333333" y="1906.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">duet_report_hal.hpp</text>
+<path d="M244.0,1736 L244.0,1780" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M640.0,1736 L640.0,1780" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1036.0,1736 L1036.0,1780" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="52.0" y="1979" width="384.0" height="265" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="64.0" y="2000" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">Sink<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
+<text x="424.0" y="2000" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_instruments.hpp/.cpp</text>
+<text x="64.0" y="2018" font-size="12" font-style="italic" fill="#334155">Instruments&#x27; answers go here</text>
+<line x1="64.0" y1="2026" x2="424.0" y2="2026" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="64.0" y="2040" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">send(json)</text>
+<text x="214.0" y="2040" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">one line to the Hub</text>
+<rect x="64.0" y="2058" width="360.0" height="52" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+<text x="244.0" y="2073.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">Link</text>
+<text x="244.0" y="2090.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">WebSocket and serial</text>
+<text x="244.0" y="2105.0" text-anchor="middle" font-size="10" fill="#7c2d12" font-family="Menlo, Consolas, monospace">src/main.cpp</text>
+<rect x="64.0" y="2116" width="360.0" height="52" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="244.0" y="2131.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">SocketSink</text>
+<text x="244.0" y="2148.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the PC rig&#x27;s socket</text>
+<text x="244.0" y="2163.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">host/duet_device.cpp</text>
+<rect x="64.0" y="2174" width="360.0" height="52" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="244.0" y="2189.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">Print</text>
+<text x="244.0" y="2206.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">what the simulator reads</text>
+<text x="244.0" y="2221.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">test/native/duet_core_cli.cpp</text>
+<rect x="448.0" y="1979" width="384.0" height="258" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="460.0" y="2000" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">Setlist<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
+<text x="820.0" y="2000" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_setlist.hpp</text>
+<text x="460.0" y="2018" font-size="12" font-style="italic" fill="#334155">The Player keeps songs here</text>
+<line x1="460.0" y1="2026" x2="820.0" y2="2026" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="460.0" y="2040" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">begin · append · finish</text>
+<text x="625.0" y="2040" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">writes a song</text>
+<text x="460.0" y="2057" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">abort()</text>
+<text x="625.0" y="2057" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the old one stays</text>
+<text x="460.0" y="2074" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">open(slot) · next(buf)</text>
+<text x="625.0" y="2074" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">reads it back</text>
+<text x="460.0" y="2091" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">has · title · remove</text>
+<text x="625.0" y="2091" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">what is stored</text>
+<rect x="460.0" y="2109" width="360.0" height="52" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+<text x="640.0" y="2124.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">FlashSetlist</text>
+<text x="640.0" y="2141.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">flash (LittleFS)</text>
+<text x="640.0" y="2156.0" text-anchor="middle" font-size="10" fill="#7c2d12" font-family="Menlo, Consolas, monospace">src/flash_setlist.h</text>
+<rect x="460.0" y="2167" width="360.0" height="52" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="640.0" y="2182.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">MemorySetlist</text>
+<text x="640.0" y="2199.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">in memory</text>
+<text x="640.0" y="2214.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">duet_setlist.hpp</text>
+<rect x="844.0" y="1979" width="384.0" height="224" rx="9" fill="#ffffff" stroke="#15803d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="856.0" y="2000" font-size="14.5" font-weight="bold" fill="#14532d" xml:space="preserve">SettingsStore<tspan font-size="11.5" font-weight="normal" fill="#475569">  interface</tspan></text>
+<text x="1216.0" y="2000" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_settings.hpp/.cpp</text>
+<text x="856.0" y="2018" font-size="12" font-style="italic" fill="#334155">The Panel keeps Wi-Fi and the PIN here</text>
+<line x1="856.0" y1="2026" x2="1216.0" y2="2026" stroke="#15803d" stroke-opacity="0.35"/>
+<text x="856.0" y="2040" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">load()</text>
+<text x="1006.0" y="2040" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the saved settings</text>
+<text x="856.0" y="2057" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">save(settings)</text>
+<text x="1006.0" y="2057" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">keeps them</text>
+<rect x="856.0" y="2075" width="360.0" height="52" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+<text x="1036.0" y="2090.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">NvsSettingsStore</text>
+<text x="1036.0" y="2107.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the ESP32&#x27;s NVS</text>
+<text x="1036.0" y="2122.0" text-anchor="middle" font-size="10" fill="#7c2d12" font-family="Menlo, Consolas, monospace">src/nvs_settings.h</text>
+<rect x="856.0" y="2133" width="360.0" height="52" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="1036.0" y="2148.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">MemorySettingsStore</text>
+<text x="1036.0" y="2165.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">in memory</text>
+<text x="1036.0" y="2180.0" text-anchor="middle" font-size="10" fill="#0c4a6e" font-family="Menlo, Consolas, monospace">duet_settings.hpp/.cpp</text>
 <path d="M175,132 L175,166" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <path d="M175,249 L175,344" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="180" y="327" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">on_message(line)</text>
@@ -267,27 +353,21 @@
 <path d="M660,414 L620,414" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <path d="M330,546 L330,590" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="336" y="573" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">on_command(), poll()</text>
-<path d="M175,1046 L175,1191" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="181" y="1174" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">drives</text>
-<path d="M500,1046 L500,1165 L950,1165 L950,1191" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="956" y="1180" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">answers</text>
-<path d="M40,444 L20,444 L20,1496 L40,1496" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="26" y="1458" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">keeps songs in</text>
-<path d="M1240,226 L1262,226 L1262,1496 L1240,1496" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="1256" y="1458" text-anchor="end" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">keeps settings in</text>
-<text x="40" y="1710" text-anchor="start" font-size="14" font-weight="bold" fill="#111">Who builds these objects and wires them together</text>
-<rect x="32" y="1724" width="296" height="54" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
-<text x="180.0" y="1747.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">src/main.cpp</text>
-<text x="180.0" y="1764.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the ESP32: also Wi-Fi (NetworkWatch), web server</text>
-<rect x="340" y="1724" width="296" height="54" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
-<text x="488.0" y="1747.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">src/main_qemu.cpp</text>
-<text x="488.0" y="1764.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the ESP32 build in the QEMU emulator (CI)</text>
-<rect x="648" y="1724" width="296" height="54" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
-<text x="796.0" y="1747.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">host/duet_device.cpp</text>
-<text x="796.0" y="1764.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the rig as a PC program: the Hub&#x27;s full-loop tests</text>
-<rect x="956" y="1724" width="296" height="54" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
-<text x="1104.0" y="1747.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">test/native/duet_core_cli.cpp</text>
-<text x="1104.0" y="1764.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">replays a run: what the simulator plays</text>
-<text x="640.0" y="1810" text-anchor="middle" font-size="12.5" font-weight="normal" fill="#475569">Each builds the same core objects (Instruments, Player, Panel, OrchestratorLite) and hands them its own Hal, Sink, Setlist and SettingsStore.</text>
-<text x="640.0" y="1832" text-anchor="middle" font-size="12.5" font-weight="normal" fill="#475569">Files: the core&#x27;s are in firmware/lib/duet_core/src/ (shown by name); the rest are under firmware/.</text>
+<path d="M330,1046 L330,1191" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="336" y="1174" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">run(cmd) when due · poll · quiet</text>
+<text x="40" y="2288" text-anchor="start" font-size="14" font-weight="bold" fill="#111">Who builds these objects and wires them together</text>
+<rect x="32" y="2302" width="296" height="54" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+<text x="180.0" y="2325.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">src/main.cpp</text>
+<text x="180.0" y="2342.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the ESP32: also Wi-Fi (NetworkWatch), web server</text>
+<rect x="340" y="2302" width="296" height="54" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+<text x="488.0" y="2325.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#7c2d12">src/main_qemu.cpp</text>
+<text x="488.0" y="2342.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the ESP32 build in the QEMU emulator (CI)</text>
+<rect x="648" y="2302" width="296" height="54" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="796.0" y="2325.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">host/duet_device.cpp</text>
+<text x="796.0" y="2342.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the rig as a PC program: the Hub&#x27;s full-loop tests</text>
+<rect x="956" y="2302" width="296" height="54" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="1104.0" y="2325.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#0c4a6e">test/native/duet_core_cli.cpp</text>
+<text x="1104.0" y="2342.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">replays a run: what the simulator plays</text>
+<text x="640.0" y="2388" text-anchor="middle" font-size="12.5" font-weight="normal" fill="#475569">Each builds the same core objects (Instruments, Player, Panel, OrchestratorLite) and hands them its own Hal, Sink, Setlist and SettingsStore.</text>
+<text x="640.0" y="2410" text-anchor="middle" font-size="12.5" font-weight="normal" fill="#475569">Files: the core&#x27;s are in firmware/lib/duet_core/src/ (shown by name); the rest are under firmware/.</text>
 </svg>

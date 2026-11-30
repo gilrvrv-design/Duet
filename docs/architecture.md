@@ -266,7 +266,7 @@ simulator and on a PC:
 | Component | Code | Purpose |
 |---|---|---|
 | Player | `Player` (`duet_player`), `duet_protocol`, `duet_queue.hpp` | The protocol, uploads, play and stop, the queue of timed commands |
-| Instruments | `Instruments` (`duet_instruments`), `Hal` (`duet_hal.hpp`), the board layer (`firmware/boards/`) | Run timed actions and keep the hardware safe |
+| Instruments | `Instruments` (`duet_instruments`): the scheduler; one class per instrument behind the `Instrument` interface (`duet_instrument.hpp`): `CarriageStriker` (`duet_carriage_striker`), `LedStrip` (`duet_led_strip.hpp`), `MidiOut` (`duet_midi_out.hpp`), each on its own hardware interface (`CarriageHal`, `LedStripHal`, `MidiOutHal` in `duet_hal.hpp`); the board layer (`firmware/boards/`) | The scheduler queues timed commands, answers them, and owns the e-stop and the watchdog; each instrument runs its own commands and keeps its own hardware safe |
 | Setlist | `Setlist` and `MemorySetlist` (`duet_setlist.hpp`); `FlashSetlist` (`firmware/src/flash_setlist.h`) | Keep up to `kSetlistSlots` plans |
 | Orchestrator Lite | `duet_plan` (the planning), `duet_midi` (the MIDI importer), `OrchestratorLite` (`duet_orchestrator_lite`), the instrument table (`duet_instrument_table.hpp`); installed by `firmware/src/rig_orchestrator.h` | Plan a MIDI file into the setlist (only with `DUET_ORCHESTRATOR_LITE`) |
 | Rig panel | `Panel` (`duet_panel`), the `Orchestrator` interface it calls, `firmware/web/` | The device API and the page |
@@ -475,7 +475,8 @@ never need the network, a GPU or hardware.
 | `Separator.separate(path)` | `songwriter/audio/fullmix.py` | `DemucsSeparator` | `FakeSeparator` |
 | `Player.send(msg)` | `conductor/perform.py` | `DeviceGateway` | `SimulatedRig` |
 | `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys` (`midi_keys`), `MicKeys` (`microphone_keys`) | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
-| `Hal` (C++) | `firmware/lib/duet_core/src/duet_hal.hpp` | `Esp32Hal` | `SimHal` |
+| `Instrument` (C++): `fits`, `run`, `poll`, `check`, `quiet`, `cancel` | `firmware/lib/duet_core/src/duet_instrument.hpp` | `CarriageStriker`, `LedStrip`, `MidiOut` | the same classes, on `SimHal` |
+| `CarriageHal`, `LedStripHal`, `MidiOutHal` (C++), together `Hal` | `firmware/lib/duet_core/src/duet_hal.hpp` | `Esp32Hal` | `SimHal` |
 
 ## Time
 
