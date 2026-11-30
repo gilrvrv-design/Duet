@@ -6,21 +6,11 @@ import json
 import os
 
 import pytest
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import expect
 
 from duet.studio.api.context import ServerRig
 from helpers import ROOT, eventually
 from test_web_servers import LibraryServer
-
-
-@pytest.fixture(scope="module")
-def chromium():
-    """A browser of these tests' own, closed after them: Playwright's event loop must not
-    outlive them, or later tests cannot run theirs."""
-    with sync_playwright() as p:
-        launched = p.chromium.launch(executable_path=os.environ.get("DUET_CHROMIUM"))
-        yield launched
-        launched.close()
 
 
 @pytest.fixture
@@ -31,8 +21,8 @@ def hub(device):
 
 
 @pytest.fixture
-def phone(chromium):
-    opened = chromium.new_page(viewport={"width": 390, "height": 800})
+def phone(browser):
+    opened = browser.new_page(viewport={"width": 390, "height": 800})
     errors = []
     opened.on("pageerror", lambda e: errors.append(str(e)))
     yield opened
@@ -62,10 +52,10 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390  # no sideways scroll
 
 
-def test_without_a_rig_the_page_says_so(chromium):
+def test_without_a_rig_the_page_says_so(browser):
     server = LibraryServer()
     try:
-        opened = chromium.new_page()
+        opened = browser.new_page()
         opened.goto(server.url)
         expect(opened.locator("#status")).to_contain_text("No rig")
         expect(opened.get_by_role("button", name="Start")).to_be_disabled()

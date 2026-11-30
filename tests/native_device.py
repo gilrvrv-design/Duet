@@ -3,7 +3,9 @@ link over TCP, and its device API and web app over HTTP, as on the ESP32."""
 
 import functools
 import json
+import queue
 import subprocess
+import threading
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -24,6 +26,16 @@ class NativeDevice:
     process: subprocess.Popen
     serial_url: str  # tcp://127.0.0.1:<port>, for the Hub's DeviceGateway
     http_url: str  # http://127.0.0.1:<port>, the device API and web app
+    # What it prints after its ports (its hardware's reports), read as it comes: its
+    # output must be read, or the pipe fills and the device stops.
+    lines: queue.Queue[str]
+
+    def next_line(self, timeout_s: float) -> str | None:
+        """The next line it prints; None if none comes within ``timeout_s``."""
+        try:
+            return self.lines.get(timeout=max(0.0, timeout_s))
+        except queue.Empty:
+            return None
 
     def api(
         self, method: str, path: str, body: dict | str | bytes | None = None, pin: str = ""
@@ -86,4 +98,11 @@ def start(lite: bool = True, start_steps: int | None = None) -> NativeDevice:
     )
     serial = int(process.stdout.readline().split()[1])  # "listening <port>"
     http = int(process.stdout.readline().split()[1])  # "http <port>"
-    return NativeDevice(process, f"tcp://127.0.0.1:{serial}", f"http://127.0.0.1:{http}")
+    lines: queue.Queue[str] = queue.Queue()
+
+    def read() -> None:
+        for line in process.stdout:
+            lines.put(line)
+
+    threading.Thread(target=read, daemon=True).start()
+    return NativeDevice(process, f"tcp://127.0.0.1:{serial}", f"http://127.0.0.1:{http}", lines)

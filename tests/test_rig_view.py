@@ -171,6 +171,5 @@ def test_a_title_that_looks_like_the_page_s_own_text_is_only_text(view):
 
     data = views(view)
     data[0]["title"] = SOUND_PLACEHOLDER
-    html = page(data).replace(SOUND_PLACEHOLDER, "", 0)
-    parsed = json.loads(re.search(r"const VIEWS = (.*?);  //", html)[1])
+    parsed = json.loads(re.search(r"const VIEWS = (.*?);  //", page(data))[1])
     assert parsed[0]["title"] == SOUND_PLACEHOLDER

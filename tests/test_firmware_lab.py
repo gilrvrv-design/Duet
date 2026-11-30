@@ -65,6 +65,7 @@ def test_a_change_the_unit_tests_and_the_comparison_both_catch(tmp_path, capsys)
     assert "your firmware core" in page and '"name": "unit tests", "ok": false' in page
 
 
+@BUILDS_FIRMWARE
 def test_a_build_that_fails_says_why(tmp_path, capsys):
     broken = (
         (CORE / "duet_carriage_striker.cpp")
@@ -134,7 +135,9 @@ def finished(client, job_id: str) -> dict:
         state = client.get(f"/v1/jobs/{job_id}").json()
         return state if state["state"] in ("succeeded", "failed") else None
 
-    return eventually(done, timeout_s=BUILD_LIMIT_S, every_s=0.5)
+    state = eventually(done, timeout_s=BUILD_LIMIT_S - 30, every_s=0.5)  # before the test's
+    assert state is not None, "the lab's job did not finish"  # own limit, to say so
+    return state
 
 
 @BUILDS_FIRMWARE

@@ -40,7 +40,12 @@ def test_the_bots_play_on_the_rig_and_the_lights_show_on_the_piano_s_board():
 def test_two_firmware_boards_share_a_performance():
     """The real firmware on both: the native device twice, linked like USB serial ports."""
     song = load_song(EXAMPLE)
-    rig_board, light_board = native_device.start(), native_device.start()
+    rig_board = native_device.start()
+    try:
+        light_board = native_device.start()
+    except BaseException:
+        rig_board.stop()
+        raise
     try:
         with (
             DeviceGateway(rig_board.serial_url, timeout_s=10, profile=BOTTLES) as rig,

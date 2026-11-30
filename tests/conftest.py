@@ -29,9 +29,11 @@ def basic_device():
         running.stop()
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def browser():
-    """Chromium; DUET_CHROMIUM picks an installed one instead of Playwright's own."""
+    """Chromium; DUET_CHROMIUM picks an installed one instead of Playwright's own. One per
+    test file: Playwright's event loop must not outlive the file's tests, or a later test
+    cannot run its own (asyncio.run, or another sync_playwright)."""
     with sync_playwright() as p:
         launched = p.chromium.launch(executable_path=os.environ.get("DUET_CHROMIUM"))
         yield launched

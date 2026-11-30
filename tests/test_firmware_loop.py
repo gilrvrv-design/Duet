@@ -231,7 +231,7 @@ def test_the_firmware_stops_when_the_hub_goes_silent(device_url):
     try:
         hello = None
         while hello is None:  # a serial link: ask for the greeting until it comes
-            assert time.monotonic() < deadline + BOOT_TIMEOUT_S, "no greeting"
+            assert time.monotonic() < deadline, "no greeting"
             send(Greet())
             hello = until("hello", timeout_s=GREET_RETRY_S)
         send(Home(seq=1))
@@ -337,9 +337,11 @@ def test_the_play_button_plays_without_the_hub(device):
     device.process.stdin.flush()
     heard = []
     deadline = time.monotonic() + song.duration_s + 10  # homing, the lead, the song
-    while len(heard) < planned_strikes(song) and time.monotonic() < deadline:
-        match = STRIKE.match(device.process.stdout.readline())
-        if match:
+    while len(heard) < planned_strikes(song):
+        line = device.next_line(deadline - time.monotonic())
+        if line is None:
+            break  # the song is over, or never played: check_song_timing says which
+        if match := STRIKE.match(line):
             heard.append((int(match[1]), int(match[2])))
     check_song_timing(heard, song)
 
@@ -422,8 +424,8 @@ def test_a_live_performance_stops_and_the_rig_goes_quiet():
     playing = threading.Event()
 
     def listen() -> None:
-        for line in device.process.stdout:
-            if STRIKE.match(line):
+        while True:
+            if STRIKE.match(device.lines.get()):
                 heard.append(time.monotonic())
                 playing.set()
 
