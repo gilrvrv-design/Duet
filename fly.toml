@@ -1,7 +1,7 @@
 # Duet on Fly.io: the Hub and a simulated rig in one machine (the Dockerfile). It stops
 # when nobody uses it and starts on the first visit, in a few seconds. One machine, one
 # rig: one person plays at a time (docs/design/components.md). The app's name is given
-# when deploying (--app, the FLY_APP variable): see the README.
+# by Fly when the app is launched from the repository: see the README.
 primary_region = "fra"
 
 [build]
