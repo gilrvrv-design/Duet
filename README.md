@@ -233,7 +233,7 @@ From the command line (every argument has a default: with none, the core as it i
 Rain on the Bottles):
 
 ```bash
-duet firmware-test my/duet_instruments.cpp --wait --view lab.html
+duet firmware-test my/duet_carriage_striker.cpp --wait --view lab.html
 duet firmware-test --example faster-homing
 ```
 

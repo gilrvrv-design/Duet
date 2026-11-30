@@ -1,0 +1,137 @@
+#include "duet_carriage_striker.hpp"
+
+#include <cstdio>
+#include <cstdlib>
+
+namespace duet {
+
+CarriageStriker::CarriageStriker(CarriageHal& hal, Reporter& reporter, const Config& config)
+    : hal_(hal), reporter_(reporter), cfg_(config) {
+  for (size_t i = 0; i < kDutySlots; ++i) duty_time_[i] = INT64_MIN / 2;
+}
+
+void CarriageStriker::start_homing(int64_t now_us) {
+  was_homed_ = homed_;
+  homed_ = false;
+  homing_ = true;
+  homing_started_us_ = now_us;
+  if (hal_.home_sensor()) {
+    finish_homing();
+  } else {
+    hal_.move_to(-cfg_.travel_steps * 2, cfg_.homing_speed_steps_s, cfg_.homing_accel_steps_s2);
+  }
+}
+
+void CarriageStriker::finish_homing() {
+  hal_.stop();
+  int32_t off = hal_.position();  // where the count has the sensor: 0 if no step was lost
+  hal_.set_position(0);
+  homing_ = false;
+  homed_ = true;
+  target_steps_ = 0;
+  reporter_.report();
+  if (was_homed_ && std::abs(off) > cfg_.lost_steps_tolerance) {
+    char detail[80];
+    std::snprintf(detail, sizeof detail, "the carriage was %ld steps from its count; recounted",
+                  static_cast<long>(off));
+    reporter_.fault("LOST_STEPS", detail);
+  }
+}
+
+void CarriageStriker::poll(int64_t now_us) {
+  if (pulse_end_us_ >= 0 && now_us >= pulse_end_us_) {
+    hal_.solenoid(false);
+    pulse_end_us_ = -1;
+  }
+}
+
+Readiness CarriageStriker::check(int64_t now_us) {
+  if (homing_) {
+    if (hal_.home_sensor()) {
+      finish_homing();
+    } else if (now_us - homing_started_us_ > cfg_.homing_timeout_us) {
+      hal_.stop();
+      homing_ = false;
+      reporter_.fault("HOMING_TIMEOUT", "home sensor never triggered");
+    }
+    return Readiness::Wait;
+  }
+  if (homed_ && hal_.home_sensor() && hal_.position() > cfg_.home_window_steps) {
+    reporter_.fault("STALL", "the home sensor sees the carriage where its count is far from home");
+    return Readiness::Halt;
+  }
+  return Readiness::Ready;
+}
+
+void CarriageStriker::run(const Command& c, int64_t now_us) {
+  if (c.type == Type::MoveAt) {
+    move(c);
+  } else {
+    strike(c, now_us);
+  }
+}
+
+void CarriageStriker::move(const Command& c) {
+  if (!homed_) {
+    reporter_.fault("NOT_HOMED", "move before homing");
+    return;
+  }
+  if (c.target_steps < 0 || c.target_steps > cfg_.travel_steps) {
+    reporter_.fault("SOFT_LIMIT", "target outside travel");
+    return;
+  }
+  if (hal_.is_moving()) {
+    reporter_.fault("MOVE_OVERLAP", "move started before the last one ended");
+  }
+  target_steps_ = c.target_steps;
+  hal_.move_to(c.target_steps, c.v_max_mm_s * cfg_.steps_per_mm, c.a_max_mm_s2 * cfg_.steps_per_mm);
+}
+
+void CarriageStriker::strike(const Command& c, int64_t now_us) {
+  if (!homed_) {
+    reporter_.fault("NOT_HOMED", "strike before homing");
+    return;
+  }
+  if (hal_.is_moving() || hal_.position() != target_steps_) {
+    reporter_.fault("NOT_ARRIVED", "strike before the carriage arrived");
+    return;
+  }
+  int32_t pulse = c.pulse_us > cfg_.max_pulse_us ? cfg_.max_pulse_us : c.pulse_us;
+  if (pulse <= 0) return;
+  if (!duty_allows(pulse, now_us)) {
+    reporter_.fault("DUTY_CYCLE", "solenoid duty limit reached");
+    return;
+  }
+  hal_.solenoid(true);
+  pulse_end_us_ = now_us + pulse;
+}
+
+bool CarriageStriker::duty_allows(int32_t pulse_us, int64_t now_us) {
+  // The history holds kDutySlots strikes. If the slot we would overwrite is still inside
+  // the window, older strikes there are no longer counted, so refuse: never undercount.
+  if (now_us - duty_time_[duty_next_] < cfg_.duty_window_us) return false;
+  int64_t on = pulse_us;
+  for (size_t i = 0; i < kDutySlots; ++i) {
+    if (now_us - duty_time_[i] < cfg_.duty_window_us) on += duty_pulse_[i];
+  }
+  if (on > static_cast<int64_t>(cfg_.duty_limit * cfg_.duty_window_us)) return false;
+  duty_time_[duty_next_] = now_us;  // ring buffer of recent strikes
+  duty_pulse_[duty_next_] = pulse_us;
+  duty_next_ = (duty_next_ + 1) % kDutySlots;
+  return true;
+}
+
+void CarriageStriker::quiet() {
+  hal_.stop();
+  hal_.solenoid(false);
+  pulse_end_us_ = -1;
+}
+
+void CarriageStriker::cancel() {
+  quiet();
+  homing_ = false;
+}
+
+void CarriageStriker::distrust() { homed_ = false; }
+
+}  // namespace duet

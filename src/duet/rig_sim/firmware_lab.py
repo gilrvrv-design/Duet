@@ -81,7 +81,7 @@ def check_files(files: Mapping[str, bytes], firmware: Path) -> None:
     known = set(core_files(firmware))
     for name, data in files.items():
         if not NAME.fullmatch(name):
-            raise LabError(f"{name!r}: a core file name, such as duet_instruments.cpp")
+            raise LabError(f"{name!r}: a core file name, such as duet_carriage_striker.cpp")
         if name.endswith(".cpp") and name not in known:
             raise LabError(f"{name}: not one of the core's .cpp files ({', '.join(sorted(known))})")
         if len(data) > MAX_FILE_BYTES:
@@ -327,14 +327,14 @@ EXAMPLES: dict[str, Example] = {
     "strikes-held-longer": Example(
         "the solenoid held on twice as long as asked",
         "the comparison: solenoid pulses",
-        "duet_instruments.cpp",
+        "duet_carriage_striker.cpp",
         "  pulse_end_us_ = now_us + pulse;",
         "  pulse_end_us_ = now_us + 2 * pulse;",
     ),
     "no-duty-limit": Example(
         "the solenoid's duty limit taken out",
         "the unit tests (the fuzzer's rules do not: they count what was refused)",
-        "duet_instruments.cpp",
+        "duet_carriage_striker.cpp",
         "  if (!duty_allows(pulse, now_us)) {",
         "  if (false && !duty_allows(pulse, now_us)) {",
     ),
@@ -348,7 +348,7 @@ EXAMPLES: dict[str, Example] = {
     "last-led-refused": Example(
         "an off-by-one: a frame that ends on the strip's last LED is refused",
         "a unit test, and the comparison: the count-in's frames are refused",
-        "duet_instruments.cpp",
+        "duet_led_strip.hpp",
         "c.first <= strip.count - c.count",
         "c.first < strip.count - c.count",
     ),

@@ -1194,8 +1194,99 @@ static void test_the_api_plans_a_midi_file_with_orchestrator_lite_installed() {
   CHECK(r.store.title(3) == "Three notes" && !r.player.writing_plan());
 }
 
+// Each instrument on its own, through only its own hardware -----------------------
+
+struct Faults : Reporter {  // what an instrument reports, without the scheduler
+  std::vector<std::string> codes;
+  int reports = 0;
+  void fault(const char* code, const char*) override { codes.emplace_back(code); }
+  void report() override { ++reports; }
+};
+
+static Command timed(Type type) {
+  Command c;
+  c.type = type;
+  return c;
+}
+
+static void test_the_led_strip_alone() {
+  struct Strip : LedStripHal {
+    std::vector<std::string> calls;
+    void led_fill(int first, int count, uint8_t r, uint8_t, uint8_t) override {
+      calls.push_back("fill " + std::to_string(first) + "+" + std::to_string(count) + " r" +
+                      std::to_string(r));
+    }
+    void led_show() override { calls.push_back("show"); }
+    void led_clear() override { calls.push_back("clear"); }
+  } hal;
+  LedStrip strip(hal);
+  Channel ten{ChannelKind::LedStrip, 10};
+  Command frame = timed(Type::LedFrameAt);
+  frame.first = 7;
+  frame.count = 3;
+  frame.rgb[0] = 9;
+  CHECK(strip.fits(frame, ten));  // ends on the last LED
+  frame.count = 4;
+  CHECK(!strip.fits(frame, ten));  // one past it
+  frame.count = 3;
+  strip.run(frame, 0);
+  CHECK((hal.calls == std::vector<std::string>{"fill 7+3 r9", "show"}));
+  strip.quiet();  // an e-stop leaves the keys lit, to show where it stopped
+  CHECK(hal.calls.size() == 2 && !strip.busy());
+  strip.cancel();  // a stopped song does not
+  CHECK(hal.calls.back() == "clear");
+}
+
+static void test_midi_out_alone() {
+  struct Port : MidiOutHal {
+    std::vector<int> sent;  // status << 16 | data1 << 8 | data2
+    void midi(uint8_t status, uint8_t d1, uint8_t d2) override { sent.push_back(status << 16 | d1 << 8 | d2); }
+  } hal;
+  MidiOut out(hal);
+  Command on = timed(Type::NoteAt);
+  on.midi = 2;
+  on.pitch = 60;
+  on.vel = 90;
+  out.run(on, 0);
+  CHECK(out.busy() && hal.sent.back() == (0x92 << 16 | 60 << 8 | 90));  // sounding: guarded
+  Command off = on;
+  off.vel = 0;
+  out.run(off, 0);
+  CHECK(!out.busy() && hal.sent.back() == (0x82 << 16 | 60 << 8));
+  out.run(on, 0);
+  out.quiet();  // All Notes Off on every MIDI channel
+  CHECK(!out.busy() && hal.sent.size() == 3 + 16 && hal.sent.back() == (0xBF << 16 | 123 << 8));
+}
+
+static void test_the_carriage_and_striker_alone() {
+  SimHal hal;  // only its carriage, home sensor and solenoid are used
+  hal.set_position(4000);
+  Faults faults;
+  Config cfg;
+  CarriageStriker carriage(hal, faults, cfg);
+  Command strike = timed(Type::StrikeAt);
+  strike.pulse_us = 20000;
+  carriage.run(strike, 0);
+  CHECK((faults.codes == std::vector<std::string>{"NOT_HOMED"}) && hal.events.empty());
+  carriage.start_homing(0);
+  CHECK(carriage.check(0) == Readiness::Wait && carriage.busy());  // homing: run nothing yet
+  while (carriage.homing()) carriage.check(hal.now_us += 1000);
+  CHECK(carriage.homed() && hal.position() == 0 && faults.reports == 1);
+  CHECK(carriage.check(hal.now_us) == Readiness::Ready && carriage.at_rest());
+  carriage.run(strike, hal.now_us);  // at home, where it was told to be: it strikes
+  CHECK(hal.events.size() == 1 && hal.events[0].kind == std::string("strike") &&
+        !carriage.at_rest());
+  carriage.poll(hal.now_us + 20000);
+  CHECK(hal.releases.size() == 1 && carriage.at_rest());
+  carriage.distrust();  // after a fault elsewhere: home again before moving
+  CHECK(!carriage.homed());
+}
+
 int main() {
   test_parse();
+  test_the_led_strip_alone();
+  test_midi_out_alone();
+  test_the_carriage_and_striker_alone();
   test_queue_orders_by_time();
   test_home_move_strike();
   test_the_carriage_moves_as_the_stepper_driver_moves_it();

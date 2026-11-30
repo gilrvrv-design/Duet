@@ -59,15 +59,15 @@ def test_a_change_the_unit_tests_and_the_comparison_both_catch(tmp_path, capsys)
 
 def test_a_build_that_fails_says_why(tmp_path, capsys):
     broken = (
-        (CORE / "duet_instruments.cpp")
+        (CORE / "duet_carriage_striker.cpp")
         .read_text()
         .replace("hal_.solenoid(true);", "hal_.solenoid(true)")
     )
-    (tmp_path / "duet_instruments.cpp").write_text(broken)
-    args = ["firmware-test", str(tmp_path / "duet_instruments.cpp"), "--against", "none"]
+    (tmp_path / "duet_carriage_striker.cpp").write_text(broken)
+    args = ["firmware-test", str(tmp_path / "duet_carriage_striker.cpp"), "--against", "none"]
     assert main(args) == 1
     out = capsys.readouterr().out
-    assert "FAILED  build" in out and "duet_instruments.cpp:" in out and "expected" in out
+    assert "FAILED  build" in out and "duet_carriage_striker.cpp:" in out and "expected" in out
     assert "unit tests" not in out  # nothing to run
 
 

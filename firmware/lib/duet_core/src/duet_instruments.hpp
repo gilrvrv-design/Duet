@@ -1,19 +1,26 @@
-// The instruments (docs/design/components.md; spec §5.10, FR-R5, FR-R6, FR-D6): queue
-// timed commands, run them on time, and keep the hardware safe whatever the Hub sends.
+// The rig's instruments, as one scheduler (docs/design/components.md; spec §5.10, FR-D6):
+// it reads the Hub's commands, answers each, queues the timed ones and gives each to its
+// instrument (the carriage and striker, the LED strip, MIDI out: duet_instrument.hpp)
+// when its time comes. The rules for the whole rig are here: the e-stop latch, and the
+// watchdog that stops what is moving or sounding when the Hub falls silent. Each
+// instrument keeps its own hardware safe.
 #pragma once
 #include <cstddef>
 #include <cstdint>
 
 #include "duet_acks.hpp"
+#include "duet_carriage_striker.hpp"
 #include "duet_config.hpp"
 #include "duet_hal.hpp"
+#include "duet_instrument.hpp"
+#include "duet_led_strip.hpp"
+#include "duet_midi_out.hpp"
 #include "duet_protocol.hpp"
 #include "duet_queue.hpp"
 
 namespace duet {
 
 constexpr size_t kQueueSize = 512;  // more than 2 s of a dense piece
-constexpr size_t kDutySlots = 256;  // strike history; when full inside the window, refuse
 
 // Where replies (acks, pongs, faults) go: a WebSocket, a serial port or a test buffer.
 class Sink {
@@ -28,10 +35,13 @@ struct Stats {  // for the conformance CLI (tests/conformance/test_firmware.py)
   uint32_t faults = 0;
 };
 
-class Instruments {
+class Instruments : private Reporter {
  public:
-  // ``channels``: what the board drives (board.h); timed commands must name one of them.
+  // ``channels``: what the board drives (board.h); timed commands must name one of them,
+  // and each of its instruments is driven through ``hal``.
   Instruments(Hal& hal, Sink& sink, Channels channels, Config config = Config{});
+  Instruments(const Instruments&) = delete;  // its instruments report to it
+  Instruments& operator=(const Instruments&) = delete;
 
   void on_message(const char* json, int64_t now_us);  // parses it, then on_command
   void on_command(const Command& c, int64_t now_us);  // a message already parsed
@@ -43,19 +53,17 @@ class Instruments {
   // For commands that come from the device itself (playing a stored song) instead of
   // the Hub. Every safety rule still applies once a command is queued.
   bool submit(const Command& c);   // queue a timed command; false if refused
-  // a timed command for one of the board's channels: an LED frame within its strip
+  // a timed command for one of the board's channels that its instrument can play
   bool accepts(const Command& c) const;
   void start_homing(int64_t now_us);
   void cancel();  // quiet, LEDs off, homing abandoned: a stopped song or performance
   void estop();   // quiet, and latched until power-off: nothing more plays
   void keepalive(int64_t now_us);  // the device is its own conductor: no watchdog stop
 
-  bool homed() const { return homed_; }
-  bool homing() const { return homing_; }
+  bool homed() const { return carriage_.homed(); }
+  bool homing() const { return carriage_.homing(); }
   // Nothing queued and nothing running: no move, no homing, no solenoid pulse.
-  bool at_rest() const {
-    return queue_.empty() && !homing_ && !hal_.is_moving() && pulse_end_us_ < 0;
-  }
+  bool at_rest() const;
   bool estopped() const { return estopped_; }
   size_t queued() const { return queue_.size(); }
   const Stats& stats() const { return stats_; }
@@ -67,35 +75,24 @@ class Instruments {
   void forget_answers() { acks_.forget(); }  // a Hub has connected: its seqs start again
 
  private:
-  void run(const Command& c, int64_t now_us);
-  void strike(const Command& c, int64_t now_us);
-  void move(const Command& c);
-  bool duty_allows(int32_t pulse_us, int64_t now_us);
-  void fault(const char* code, const char* detail);
-  void report();  // telemetry: homed, position, queue depth
-  void finish_homing();
-  void silence();  // MIDI out: All Notes Off on every MIDI channel, nothing sounding
-  void quiet();    // nothing moving, struck or sounding, and nothing more queued
-  bool sounding() const { return sounding_ > 0; }
+  void fault(const char* code, const char* detail) override;
+  void report() override;  // telemetry: homed, position, queue depth
+  void quiet();  // nothing more queued; each instrument quiet
+  void halt();   // a fault stopped the rig: quiet, positions distrusted, telemetry
+  Instrument& for_kind(ChannelKind kind) const { return *by_kind_[static_cast<size_t>(kind)]; }
 
-  Hal& hal_;
   Sink& sink_;
   Channels channels_;
   Config cfg_;
+  CarriageStriker carriage_;
+  LedStrip strip_;
+  MidiOut midi_;
+  Instrument* by_kind_[3];  // by ChannelKind: who plays a command for a channel of that kind
+  Instrument* present_[3] = {};  // the board's instruments, in the order they are stopped
+  size_t present_count_ = 0;
   CommandQueue<kQueueSize> queue_;
-  bool homed_ = false;
-  bool homing_ = false;
-  bool was_homed_ = false;  // homing from a trusted count: check it for lost steps
-  int64_t homing_started_us_ = 0;
   bool estopped_ = false;
   int64_t last_message_us_ = 0;
-  int64_t pulse_end_us_ = -1;
-  int32_t target_steps_ = 0;
-  uint16_t notes_[128] = {};  // MIDI out: per pitch, a bit per MIDI channel sounding it
-  uint32_t sounding_ = 0;     // how many notes are sounding
-  int64_t duty_time_[kDutySlots] = {};
-  int32_t duty_pulse_[kDutySlots] = {};
-  size_t duty_next_ = 0;
   Stats stats_;
   AckLog acks_;
 };

@@ -1,0 +1,56 @@
+// The xylophone: a carriage on a rail that moves to a bottle, and a solenoid that strikes
+// it (spec §5.10, FR-R5, FR-R6). Homing finds where the carriage is; until then nothing
+// moves or strikes. Its safety rules: the soft limits of the rail, no strike before the
+// carriage arrives, and the solenoid's duty limit; a stall stops the rig.
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+#include "duet_config.hpp"
+#include "duet_hal.hpp"
+#include "duet_instrument.hpp"
+
+namespace duet {
+
+constexpr size_t kDutySlots = 256;  // strike history; when full inside the window, refuse
+
+class CarriageStriker : public Instrument {
+ public:
+  CarriageStriker(CarriageHal& hal, Reporter& reporter, const Config& config);
+
+  void start_homing(int64_t now_us);  // toward the home sensor; done in check()
+  bool homed() const { return homed_; }
+  bool homing() const { return homing_; }
+  int32_t position() const { return hal_.position(); }
+
+  bool fits(const Command&, const Channel&) const override { return true; }
+  void run(const Command& c, int64_t now_us) override;  // move_at, strike_at
+  void poll(int64_t now_us) override;                   // ends a strike's pulse
+  Readiness check(int64_t now_us) override;             // homing, and stalls
+  bool busy() const override { return hal_.is_moving(); }
+  bool at_rest() const override { return !homing_ && !hal_.is_moving() && pulse_end_us_ < 0; }
+  void quiet() override;
+  void cancel() override;    // quiet, and homing abandoned
+  void distrust() override;  // the count may be wrong: home before moving again
+
+ private:
+  void finish_homing();
+  void move(const Command& c);
+  void strike(const Command& c, int64_t now_us);
+  bool duty_allows(int32_t pulse_us, int64_t now_us);
+
+  CarriageHal& hal_;
+  Reporter& reporter_;
+  const Config& cfg_;
+  bool homed_ = false;
+  bool homing_ = false;
+  bool was_homed_ = false;  // homing from a trusted count: check it for lost steps
+  int64_t homing_started_us_ = 0;
+  int64_t pulse_end_us_ = -1;
+  int32_t target_steps_ = 0;
+  int64_t duty_time_[kDutySlots] = {};
+  int32_t duty_pulse_[kDutySlots] = {};
+  size_t duty_next_ = 0;
+};
+
+}  // namespace duet

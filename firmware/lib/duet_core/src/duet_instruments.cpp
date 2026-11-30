@@ -1,13 +1,14 @@
 #include "duet_instruments.hpp"
 
-#include <cstdio>
-#include <cstdlib>
-
 namespace duet {
 
 Instruments::Instruments(Hal& hal, Sink& sink, Channels channels, Config config)
-    : hal_(hal), sink_(sink), channels_(channels), cfg_(config) {
-  for (size_t i = 0; i < kDutySlots; ++i) duty_time_[i] = INT64_MIN / 2;
+    : sink_(sink), channels_(channels), cfg_(config), carriage_(hal, *this, cfg_), strip_(hal),
+      midi_(hal), by_kind_{&carriage_, &strip_, &midi_} {
+  // Stopped in this order: the carriage and striker first, then the piano's notes, then
+  // the lights. An instrument the board lacks is never driven.
+  for (ChannelKind kind : {ChannelKind::CarriageStriker, ChannelKind::MidiOut, ChannelKind::LedStrip})
+    if (channels_.any(kind)) present_[present_count_++] = &for_kind(kind);
 }
 
 void Instruments::ack(int64_t seq, const char* status) {
@@ -26,24 +27,8 @@ void Instruments::fault(const char* code, const char* detail) {
 
 void Instruments::report() {
   char buf[128];
-  write_telemetry(buf, sizeof buf, homed_, hal_.position(), queue_.size());
+  write_telemetry(buf, sizeof buf, carriage_.homed(), carriage_.position(), queue_.size());
   sink_.send(buf);
-}
-
-void Instruments::finish_homing() {
-  hal_.stop();
-  int32_t off = hal_.position();  // where the count has the sensor: 0 if no step was lost
-  hal_.set_position(0);
-  homing_ = false;
-  homed_ = true;
-  target_steps_ = 0;
-  report();
-  if (was_homed_ && std::abs(off) > cfg_.lost_steps_tolerance) {
-    char detail[80];
-    std::snprintf(detail, sizeof detail, "the carriage was %ld steps from its count; recounted",
-                  static_cast<long>(off));
-    fault("LOST_STEPS", detail);
-  }
 }
 
 void Instruments::on_oversize(int64_t now_us) {
@@ -84,6 +69,10 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
     return;
   }
   if (c.type == Type::Home) {
+    if (!channels_.any(ChannelKind::CarriageStriker)) {
+      ack(c.seq, "error: no such channel");
+      return;
+    }
     ack(c.seq, "ok");
     start_homing(now_us);
     return;
@@ -106,24 +95,12 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
 
 void Instruments::start_homing(int64_t now_us) {
   queue_.clear();
-  was_homed_ = homed_;
-  homed_ = false;
-  homing_ = true;
-  homing_started_us_ = now_us;
-  if (hal_.home_sensor()) {
-    finish_homing();
-  } else {
-    hal_.move_to(-cfg_.travel_steps * 2, cfg_.homing_speed_steps_s, cfg_.homing_accel_steps_s2);
-  }
-}
-
-static bool on_strip(const Command& c, const Channel& strip) {
-  return c.type != Type::LedFrameAt ||
-         (c.first >= 0 && c.count >= 1 && c.first <= strip.count - c.count);
+  carriage_.start_homing(now_us);
 }
 
 bool Instruments::accepts(const Command& c) const {
-  return c.timed() && channels_.has(c.ch, c.channel_kind()) && on_strip(c, channels_.items[c.ch]);
+  return c.timed() && channels_.has(c.ch, c.channel_kind()) &&
+         for_kind(c.channel_kind()).fits(c, channels_.items[c.ch]);
 }
 
 bool Instruments::submit(const Command& c) {
@@ -131,18 +108,27 @@ bool Instruments::submit(const Command& c) {
   return queue_.push(c);
 }
 
+bool Instruments::at_rest() const {
+  if (!queue_.empty()) return false;
+  for (size_t i = 0; i < present_count_; ++i)
+    if (!present_[i]->at_rest()) return false;
+  return true;
+}
+
 void Instruments::quiet() {
   queue_.clear();
-  hal_.stop();
-  hal_.solenoid(false);
-  pulse_end_us_ = -1;
-  silence();
+  for (size_t i = 0; i < present_count_; ++i) present_[i]->quiet();
+}
+
+void Instruments::halt() {
+  quiet();
+  for (size_t i = 0; i < present_count_; ++i) present_[i]->distrust();
+  report();
 }
 
 void Instruments::cancel() {
-  quiet();
-  hal_.led_clear();  // a stopped plan must not leave a key lit
-  homing_ = false;
+  queue_.clear();
+  for (size_t i = 0; i < present_count_; ++i) present_[i]->cancel();
 }
 
 void Instruments::estop() {
@@ -152,126 +138,27 @@ void Instruments::estop() {
 
 void Instruments::keepalive(int64_t now_us) { last_message_us_ = now_us; }
 
-void Instruments::silence() {
-  if (!channels_.any(ChannelKind::MidiOut)) return;  // no MIDI port: nothing to silence
-  for (uint8_t ch = 0; ch < 16; ++ch) hal_.midi(static_cast<uint8_t>(0xB0 | ch), 123, 0);
-  for (uint16_t& n : notes_) n = 0;
-  sounding_ = 0;
-}
-
 void Instruments::poll(int64_t now_us) {
-  if (pulse_end_us_ >= 0 && now_us >= pulse_end_us_) {
-    hal_.solenoid(false);
-    pulse_end_us_ = -1;
-  }
+  for (size_t i = 0; i < present_count_; ++i) present_[i]->poll(now_us);
   if (estopped_) return;
-  if (homing_) {
-    if (hal_.home_sensor()) {
-      finish_homing();
-    } else if (now_us - homing_started_us_ > cfg_.homing_timeout_us) {
-      hal_.stop();
-      homing_ = false;
-      fault("HOMING_TIMEOUT", "home sensor never triggered");
-    }
-    return;
+  for (size_t i = 0; i < present_count_; ++i) {
+    Readiness ready = present_[i]->check(now_us);
+    if (ready == Readiness::Halt) halt();
+    if (ready != Readiness::Ready) return;
   }
-  if (homed_ && hal_.home_sensor() && hal_.position() > cfg_.home_window_steps) {
-    quiet();
-    homed_ = false;  // the count is wrong: nothing more moves or strikes until homed
-    fault("STALL", "the home sensor sees the carriage where its count is far from home");
-    report();
-    return;
-  }
-  if ((hal_.is_moving() || sounding()) && now_us - last_message_us_ > cfg_.watchdog_us) {
-    quiet();
-    homed_ = false;  // position is no longer trusted
+  bool busy = false;
+  for (size_t i = 0; i < present_count_; ++i) busy = busy || present_[i]->busy();
+  if (busy && now_us - last_message_us_ > cfg_.watchdog_us) {
     fault("WATCHDOG", "hub silent while playing");
-    report();
+    halt();
     return;
   }
   while (!queue_.empty() && queue_.top().t_us <= now_us) {
     Command c = queue_.pop();
-    int64_t late = now_us - c.t_us;
-    if (late > cfg_.late_tolerance_us) ++stats_.late;
-    run(c, now_us);
+    if (now_us - c.t_us > cfg_.late_tolerance_us) ++stats_.late;
+    ++stats_.executed;
+    for_kind(c.channel_kind()).run(c, now_us);
   }
-}
-
-void Instruments::run(const Command& c, int64_t now_us) {
-  ++stats_.executed;
-  switch (c.type) {
-    case Type::MoveAt:
-      move(c);
-      break;
-    case Type::StrikeAt:
-      strike(c, now_us);
-      break;
-    case Type::LedFrameAt:
-      hal_.led_fill(c.first, c.count, c.rgb[0], c.rgb[1], c.rgb[2]);
-      hal_.led_show();
-      break;
-    case Type::NoteAt: {  // note on, or off (velocity 0): no carriage, no homing needed
-      uint16_t bit = static_cast<uint16_t>(1u << c.midi);
-      bool was = notes_[c.pitch] & bit;
-      if (c.vel && !was) ++sounding_;
-      if (!c.vel && was) --sounding_;
-      notes_[c.pitch] = c.vel ? (notes_[c.pitch] | bit) : (notes_[c.pitch] & ~bit);
-      hal_.midi(static_cast<uint8_t>((c.vel ? 0x90 : 0x80) | c.midi), c.pitch, c.vel);
-      break;
-    }
-    default:
-      break;
-  }
-}
-
-void Instruments::move(const Command& c) {
-  if (!homed_) {
-    fault("NOT_HOMED", "move before homing");
-    return;
-  }
-  if (c.target_steps < 0 || c.target_steps > cfg_.travel_steps) {
-    fault("SOFT_LIMIT", "target outside travel");
-    return;
-  }
-  if (hal_.is_moving()) {
-    fault("MOVE_OVERLAP", "move started before the last one ended");
-  }
-  target_steps_ = c.target_steps;
-  hal_.move_to(c.target_steps, c.v_max_mm_s * cfg_.steps_per_mm, c.a_max_mm_s2 * cfg_.steps_per_mm);
-}
-
-void Instruments::strike(const Command& c, int64_t now_us) {
-  if (!homed_) {
-    fault("NOT_HOMED", "strike before homing");
-    return;
-  }
-  if (hal_.is_moving() || hal_.position() != target_steps_) {
-    fault("NOT_ARRIVED", "strike before the carriage arrived");
-    return;
-  }
-  int32_t pulse = c.pulse_us > cfg_.max_pulse_us ? cfg_.max_pulse_us : c.pulse_us;
-  if (pulse <= 0) return;
-  if (!duty_allows(pulse, now_us)) {
-    fault("DUTY_CYCLE", "solenoid duty limit reached");
-    return;
-  }
-  hal_.solenoid(true);
-  pulse_end_us_ = now_us + pulse;
-}
-
-bool Instruments::duty_allows(int32_t pulse_us, int64_t now_us) {
-  // The history holds kDutySlots strikes. If the slot we would overwrite is still inside
-  // the window, older strikes there are no longer counted, so refuse: never undercount.
-  if (now_us - duty_time_[duty_next_] < cfg_.duty_window_us) return false;
-  int64_t on = pulse_us;
-  for (size_t i = 0; i < kDutySlots; ++i) {
-    if (now_us - duty_time_[i] < cfg_.duty_window_us) on += duty_pulse_[i];
-  }
-  if (on > static_cast<int64_t>(cfg_.duty_limit * cfg_.duty_window_us)) return false;
-  duty_time_[duty_next_] = now_us;  // ring buffer of recent strikes
-  duty_pulse_[duty_next_] = pulse_us;
-  duty_next_ = (duty_next_ + 1) % kDutySlots;
-  return true;
 }
 
 }  // namespace duet
