@@ -66,7 +66,7 @@ details summary{cursor:pointer;font-weight:600}
       <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas></div>
       <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: tap the lit keys"></canvas></div>
       <div class="caption">
-        <span>The rig plays the bottles. You play the piano: the lights show the next key.</span>
+        <span>The rig plays the bottles. You play the piano: the lights show the next key. Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0).</span>
         <span>Keys: <kbd>A</kbd>…<kbd>K</kbd> white, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> black, <kbd>Z</kbd>/<kbd>X</kbd> octave</span>
       </div>
     </div>
@@ -132,10 +132,44 @@ async function api(path, options = {}) {
   return body;
 }
 
+// the piano: the Salamander Grand Piano (Alexander Holm, CC BY 3.0), one recording every
+// 3 semitones from A0, served by the Hub (/piano/<name>.mp3); a note plays the nearest,
+// re-pitched, softer notes quieter and darker. Until they have loaded, the synthesized tone.
+const piano = {
+  samples: [], buffers: {}, loading: null,
+  load() {
+    if (this.loading || !sound.ctx) return;
+    for (let p = 21; p <= 108; p += 3) this.samples.push(p);
+    const name = (p) => ({ 0: "C", 3: "Ds", 6: "Fs", 9: "A" })[p % 12] + (Math.floor(p / 12) - 1);
+    this.loading = Promise.all(this.samples.map(async (p) => {
+      const reply = await fetch(`/piano/${name(p)}.mp3`);
+      this.buffers[p] = await sound.ctx.decodeAudioData(await reply.arrayBuffer());
+    })).catch(() => {});  // no samples: the synthesized tone stays
+  },
+  press(pitch, vel = 90) {  // a key down; returns its release
+    const base = this.samples.reduce((b, s) => (Math.abs(s - pitch) < Math.abs(b - pitch) ? s : b), 0);
+    const buf = this.buffers[base];
+    if (!sound.on || !sound.ctx || !buf) { sound.note(pitch, "piano", 0.9); return () => {}; }
+    const ctx = sound.ctx, now = ctx.currentTime, v = Math.max(1, Math.min(127, vel)) / 127;
+    const src = ctx.createBufferSource(), tone = ctx.createBiquadFilter(), gain = ctx.createGain();
+    src.buffer = buf;
+    src.playbackRate.value = 2 ** ((pitch - base) / 12);
+    tone.type = "lowpass"; tone.frequency.value = 1500 + 12000 * v * v;
+    gain.gain.value = 0.55 * v ** 1.5;
+    src.connect(tone).connect(gain).connect(ctx.destination);
+    src.start(now);
+    return () => {  // the damper falls on the string
+      const t = ctx.currentTime;
+      gain.gain.setTargetAtTime(0, t, 0.09);
+      src.stop(t + 0.6);
+    };
+  },
+};
+
 // what the page knows ---------------------------------------------------------------
 let stage = null, mode = "wait", practice = null, socket = null;
 let lo = 60, hi = 84, octave = 60;  // the piano keys shown; where the computer keys start
-let leds = [], youDown = new Map(), botDown = new Set(), rings = [];
+let leds = [], youDown = new Map(), botDown = new Map(), rings = [];  // pitch -> its release
 let carriage = { at: 0, move: null };  // move: {from, to, speed, accel, t0}
 
 // the carriage, moving as the rig said (a trapezoid, as its stepper driver moves it)
@@ -166,9 +200,9 @@ function heard(event) {  // one thing the rig's hardware did
   } else if (event.kind === "clear") leds = [];
   else if (event.kind === "midi") {
     const [status, pitch, vel] = event.bytes, kind = status & 0xf0;
-    if (kind === 0x90 && vel > 0) { botDown.add(pitch); sound.note(pitch, "piano", 0.9); }
-    else if (kind === 0x80 || kind === 0x90) botDown.delete(pitch);
-    else if (kind === 0xb0) botDown.clear();
+    if (kind === 0x90 && vel > 0) { botDown.get(pitch)?.(); botDown.set(pitch, piano.press(pitch, vel)); }
+    else if (kind === 0x80 || kind === 0x90) { botDown.get(pitch)?.(); botDown.delete(pitch); }
+    else if (kind === 0xb0) { for (const release of botDown.values()) release(); botDown.clear(); }
   }
 }
 
@@ -282,11 +316,12 @@ function frame(now) { drawRig(now); drawPiano(); requestAnimationFrame(frame); }
 // playing the piano -------------------------------------------------------------------
 function press(m) {
   sound.start();
-  sound.note(m, "piano", 0.9);
-  youDown.set(m, performance.now());
+  piano.load();
+  youDown.get(m)?.();
+  youDown.set(m, piano.press(m));
   if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ press: m }));
 }
-function release(m) { youDown.delete(m); }
+function release(m) { youDown.get(m)?.(); youDown.delete(m); }
 const keyAt = (e) => { const r = $("piano").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return keyRects.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); };
 const touching = new Map();
 $("piano").addEventListener("pointerdown", (e) => { const k = keyAt(e); if (k) { touching.set(e.pointerId, k.m); press(k.m); } });
@@ -361,6 +396,7 @@ $("mode-note").textContent = MODES[mode];
 function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; }
 $("start").onclick = async () => {
   sound.start();
+  piano.load();
   $("result-card").hidden = true; $("play-note").className = "note"; $("play-note").textContent = "Starting…";
   leds = []; botDown.clear();
   try {

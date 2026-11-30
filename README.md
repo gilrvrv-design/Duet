@@ -46,6 +46,9 @@ One person plays at a time, by design: the server has one rig and runs one pract
 a time, as with a real rig, so a second person is told the rig is busy until the first
 practice ends ([why](docs/design/components.md#decisions-taken-here-and-why)).
 Microphone input (playing a real piano near the phone) is planned, not built yet.
+The page's piano sound is the Salamander Grand Piano by Alexander Holm
+([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), as trimmed for
+[KeyGlow](https://github.com/gilrvrv-design/KeyGlow).
 
 ## Setup
 

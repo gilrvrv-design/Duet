@@ -35,6 +35,8 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
 
     two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
+    samples = []
+    phone.on("response", lambda r: "/piano/" in r.url and samples.append(r.status))
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.select_option("#song", song["id"])
@@ -49,6 +51,7 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
 
     assert eventually(played_until_done, 30, every_s=0.4), phone.locator("#play-note").inner_text()
     expect(phone.locator("#result")).to_contain_text("waited")
+    assert len(samples) == 30 and set(samples) == {200}  # the piano's recordings, loaded
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390  # no sideways scroll
 
 
@@ -149,3 +152,18 @@ def test_if_the_rig_stops_so_does_the_server_and_it_says_so(tmp_path):
         assert "the rig stopped by itself" in server.stdout.read()
     finally:
         server.kill()
+
+
+def test_the_piano_s_recordings_are_served_and_credited():
+    from fastapi.testclient import TestClient
+
+    from duet.studio.api.app import create_app
+    from duet.studio.api.codecs import new_store
+
+    client = TestClient(create_app(store=new_store(), live_inputs={}))
+    c4 = client.get("/piano/C4.mp3")
+    assert c4.status_code == 200 and c4.headers["content-type"] == "audio/mpeg"
+    assert c4.content[:3] == b"ID3"  # an MP3
+    assert client.get("/piano/B4.mp3").status_code == 404  # recorded every 3 semitones
+    assert client.get("/piano/..%2Fplay.mp3").status_code == 404
+    assert "Salamander Grand Piano by Alexander Holm (CC BY 3.0)" in client.get("/").text
