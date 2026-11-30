@@ -7,12 +7,7 @@ The contract between the **conductor** on the Hub (Python, `src/duet/protocol.py
 (`tests/conformance/test_firmware.py`) runs the Hub's real command stream through the C++
 core and checks that it agrees with the Python simulator.
 
-**Protocol version: 6** (sent by the device in `hello`). Version 3 added channels: the
-device describes what it drives, and every timed command names the channel that plays
-it. Version 4 added `greet`: on a serial link, which has no "connect", the Hub asks for
-the greeting instead of hoping to catch the one sent at boot. Version 5: `stop` also
-clears what the Hub has queued, so a live performance can be stopped. Version 6: the
-upload message is `plan` (it was `song`).
+**Protocol version: 6** (sent by the device in `hello`).
 
 ## Channels
 
@@ -45,17 +40,20 @@ flowchart LR
     subgraph dev["Device (ESP32)"]
         parse["Parser"]
         q[("Command queue<br/>512 slots, time order")]
+        set[("Setlist")]
         ex["Instruments<br/>safety rules"]
-        hw["Motor · solenoid · LEDs"]
+        hw["Motor · solenoid · LEDs · MIDI out"]
     end
-    cond -->|"move_at · strike_at · led_frame_at<br/>home · estop"| gw
+    cond -->|"move_at · strike_at · note_at · led_frame_at<br/>home · estop · plan · play · stop"| gw
     bg --> gw
-    gw -->|"JSON text frames"| parse
+    gw -->|"JSON messages<br/>(greet first on serial)"| parse
     parse -->|"timed"| q
+    parse -->|"plan lines"| set
+    set -->|"play"| q
     q -->|"when due"| ex
-    parse -->|"home · estop · ping · heartbeat<br/>immediately"| ex
+    parse -->|"home · estop · stop · ping · heartbeat<br/>immediately"| ex
     ex --> hw
-    ex -->|"ack · time_pong · telemetry · fault"| gw
+    ex -->|"hello · channel · ack · time_pong · telemetry · fault"| gw
 ```
 
 ## Transport
@@ -381,30 +379,22 @@ Rules the device keeps:
 
 ## Safety rules the device keeps on its own
 
+These hold whatever the Hub sends; the faults they raise are in the
+[fault codes](#fault-codes).
+
+- Timed commands run in time order on the device's own clock; the Hub converts times.
+- Nothing moves before homing, and moves outside `0..travel_steps` are refused.
+- A strike only fires when the carriage has arrived where the last move sent it, and
+  each pulse is capped at 50 ms.
+- Solenoid on-time stays under 20% of any 10 s window.
+- If the Hub is silent for 1 s while the carriage moves or a MIDI note is held, the
+  device stops and asks to re-home (the watchdog). The Hub's gateway sends a heartbeat
+  every 250 ms, so this only fires when the link is lost.
+- Emergency stop (the button, which the firmware reads every loop, or the message)
+  latches until power is cycled.
 - **MIDI out never hangs a note.** Stopping a plan, an emergency stop and the watchdog
-  send All Notes Off (controller 123) on all 16 MIDI channels; the watchdog also fires
-  when the Hub goes silent while a note is held.
-
-These hold whatever the Hub sends:
-
-```mermaid
-flowchart LR
-    cmd["Command"] --> e{"Emergency stop<br/>latched?"}
-    e -->|"yes"| no1["refuse"]
-    e -->|"no"| h{"Homed?"}
-    h -->|"no"| no2["NOT_HOMED"]
-    h -->|"yes"| k{"Kind"}
-    k -->|"move"| lim{"Inside 0 … travel?"}
-    lim -->|"no"| no3["SOFT_LIMIT"]
-    lim -->|"yes"| mv["move"]
-    k -->|"strike"| arr{"Arrived?"}
-    arr -->|"no"| no4["NOT_ARRIVED"]
-    arr -->|"yes"| duty{"Under 20%<br/>in 10 s?"}
-    duty -->|"no"| no5["DUTY_CYCLE"]
-    duty -->|"yes"| fire["pulse, at most 50 ms"]
-```
-
-Plus: the watchdog, and the emergency-stop button, which the firmware reads every loop.
+  send All Notes Off (controller 123) on all 16 MIDI channels.
+- A plan from the setlist plays through the same queue and rules, from home.
 
 ## Changing the protocol
 
@@ -413,7 +403,7 @@ Plus: the watchdog, and the emergency-stop button, which the firmware reads ever
 2. Add it to the firmware: `Type` and `parse()` in `duet_protocol.hpp/.cpp`, and handle it
    in `Player::on_message` (uploads, play, stop) or `Instruments::on_command` (answered and
    queued); a timed command is run by its instrument's `run` (`CarriageStriker`, `LedStrip`
-   or `MidiOut`), which may refuse one it cannot play in `fits`.
+   or `MidiOut`), which may refuse one it cannot play in `refuses`.
 3. Add a round-trip test in `tests/test_device_link.py` and, if it changes what the rig
    does, a case in `tests/conformance/test_firmware.py`.
 4. Update this page. Raise `protocol` in `hello` for any change an old device would not
