@@ -361,7 +361,8 @@ Rules the device keeps:
 - **Uploading.** Only timed commands count as plan lines; heartbeats and clock pings
   in between are handled as usual. Every line must have `0 ≤ t_us ≤ 1 h`
   (`kMaxPlanUs`): a stored plan lasts at most an hour, and the Hub's `plan_file` and
-  Orchestrator Lite refuse a longer one. If any line
+  Orchestrator Lite refuse a longer one ("the plan lasts over an hour: a stored plan
+  holds at most one"). If any line
   is bad, nothing is stored and the slot keeps its old plan. At most 4000 lines
   (`kMaxPlanLines`).
 - **Playing.** Always homes first: a plan is made from the home position. Stored

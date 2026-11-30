@@ -15,26 +15,19 @@ can do and what it cannot, and plays and stops the plans in its setlist (the pag
 
 ## Orchestrator Lite
 
-Orchestrator Lite is an optional module. With it, a MIDI file goes onto the rig with no
-Hub and no server: the device reads it (`duet_midi`) and plans it (`duet_plan`, called
-through `OrchestratorLite` in `duet_orchestrator_lite`). It makes exactly the plan the
-Hub's orchestrator would make of it, which `tests/conformance/test_midi_reader.py` and
-`tests/conformance/test_orchestrator_lite.py` check on about a hundred files. It plans for the rig's own
-instruments (`PROFILE_ID` and `KEYBOARD_ID` in `firmware/src/rig.h`). Their data is
-compiled in from the Hub's instrument files, so a rig's own calibration still goes
-through the Hub (`duet --robot calibrated.yaml plan ...`).
-
-Whoever builds the firmware chooses whether to install it. It adds about 40 KB of
-program and, while it plans, up to about 150 KB of RAM:
+Orchestrator Lite is an optional module: with it, the rig plans a MIDI file itself, with
+no Hub and no server, exactly as the Hub's orchestrator would
+([Orchestrator Full and Lite](architecture.md#orchestrator-full-and-lite)). Whoever builds
+the firmware chooses whether to install it. It adds about 40 KB of program and, while it
+plans, up to about 150 KB of RAM:
 
 ```bash
 cd firmware && pio run -e esp32-classic-lite -t upload
 ```
 
-(`esp32-s3-lite` likewise; both build with `DUET_ORCHESTRATOR_LITE`.) The board then
-reports the `orchestrator-lite` feature, and the page offers MIDI files as well as plan
-files. Every board, with the module or without, takes plan files made by the Hub
-(`duet plan`).
+(`esp32-s3-lite` likewise.) The board then reports the `orchestrator-lite` feature, and
+the page offers MIDI files as well as plan files. Every board, with the module or
+without, takes plan files made by the Hub (`duet plan`).
 
 ## Servers
 
@@ -48,24 +41,27 @@ From then on the plan plays with no server. With no server up, the page says so,
 plans on the rig still play.
 
 The browser talks to the servers itself; the rig never waits on one. A server lets
-pages from `.local` names and local-network addresses call it (CORS, README.md).
+pages served from `.local` names and local-network addresses call it (CORS);
+`DUET_DEVICE_ORIGINS` (a regular expression) replaces that. The server must be reachable
+from the network (`make serve HOST=0.0.0.0`), and its address (say
+`http://192.168.1.20:8000`) saved in the rig's settings.
 `tests/test_web_servers.py` runs the page with servers up, down and failing.
 
-The Hub's real-time link is the device protocol (docs/device-protocol.md). The API is
+The Hub's real-time link is the [device protocol](device-protocol.md). The API is
 for people: it shows what the device is, and it plays the plans stored on it.
 
 | Request | Answer |
 |---|---|
 | `GET /api/info` | `{"hello":{..},"channels":[..],"state":"idle"\|"homing"\|"playing","slot":k,"estopped":bool,"network":"station"\|"setup","link":".."}`. `hello` and `channels` are the messages the Hub hears on connecting. `slot` is the plan playing or last played (-1 before any). `network` is `setup` while the board serves its setup network. `link` is how a Hub reaches the rig: `ws://<its address>:8765` on the ESP32, the serial link's `tcp://` address on the native device. |
 | `GET /api/setlist` | `{"slots":8,"plans":[{"slot":k,"title":".."},..]}`: the slots that hold a plan, and its title |
-| `PUT /api/setlist/<k>` | Store a plan in slot *k*. The body is a plan file (below). A bad line refuses the whole plan, `400 {"error":"bad plan line 12"}`, and the old plan stays. Refused (409) while the rig plays, or while the Hub is storing a plan. |
-| `PUT /api/setlist/<k>/midi?title=..` | On a board with Orchestrator Lite: plan a MIDI file (the body, at most 32 KB) into slot *k*, as the Hub would (above). Answers `{"ok":true,"warnings":[..]}` (what the import ignored), or why not: `400` (not a MIDI file the device reads), `422` (the Hub refuses that song too, say a key off the keyboard). Without the module: `404 {"error":"this board cannot plan MIDI files: it has no Orchestrator Lite"}`. |
+| `PUT /api/setlist/<k>` | Store a plan in slot *k*. The body is a plan file (below). A bad line refuses the whole plan, `400 {"error":"bad plan line 12"}`, and the old plan stays. |
+| `PUT /api/setlist/<k>/midi?title=..` | On a board with Orchestrator Lite: plan a MIDI file (the body) into slot *k*, as the Hub would (above). Answers `{"ok":true,"warnings":[..]}` (what the import ignored), or why not (below). |
 | `DELETE /api/setlist/<k>` | Forget the plan in slot *k* |
 | `POST /api/setlist/<k>/play` | Home, then play stored plan *k* |
 | `POST /api/stop` | Stop playing |
 | `POST /api/estop` | Emergency stop, latched as with the hardware button |
 | `GET /api/settings` | `{"wifi_ssid":..,"wifi_password_set":bool,"pin_set":bool,"servers":[..]}`. The password and the PIN are never sent back. |
-| `POST /api/settings` | Body `{"wifi_ssid":..,"wifi_password":..,"servers":[..],"pin":".."}`. Leave out `wifi_password` or `pin` to keep the saved one; `"pin":""` removes the PIN. A new network answers `{"ok":true,"restart":true}`, and the board restarts to join it. |
+| `POST /api/settings` | Body `{"wifi_ssid":..,"wifi_password":..,"servers":[..],"pin":".."}`; `wifi_ssid` and `servers` are required. Leave out `wifi_password` or `pin` to keep the saved one; `"pin":""` removes the PIN. A new network answers `{"ok":true,"restart":true}`, and the board restarts to join it. |
 
 ### The PIN
 
@@ -81,17 +77,22 @@ A forgotten PIN: hold the play button while the rig powers on. Only someone at t
 can, and the PIN is gone (the Wi-Fi settings and the setlist stay).
 
 Success is `200 {"ok":true}`. Errors are `{"error":"..."}` with one of these statuses:
-- 400: a bad request body (settings: a network name of 1-32 bytes, a password of
-  8-63 characters or none, at most 4 `http://` or `https://` servers, a PIN of 4-8
-  digits or none);
+- 400: a bad request body. Settings: no `wifi_ssid` or `servers`, or not a network name
+  of 1-32 bytes, a password of 8-63 characters or none, at most 4 `http://` or
+  `https://` servers of at most 128 characters each, a PIN of 4-8 digits or none. A plan
+  file: empty, no title line (or a bad title), a bad line (`bad plan line 12`), or no
+  timed command (`bad plan length`). A MIDI file: one the device cannot read, or a bad
+  `title`;
 - 403: the rig has a PIN, and the request did not give it (or gave a wrong one);
-- 404: no such path, or no plan in that slot (`no plan in that slot`);
+- 404: no such path, no plan in that slot (`no plan in that slot`), or a MIDI file on a
+  board without Orchestrator Lite (`this board cannot plan MIDI files: it has no
+  Orchestrator Lite`);
 - 405: the wrong method;
 - 409: the device cannot do it now (`already playing`, `emergency stop`, `the rig is
   busy playing`, `playing from memory`, `another plan is being stored`: the texts the
   firmware sends);
 - 413: a MIDI file larger than 32 KB;
-- 422: a MIDI file whose song the Hub refuses too;
+- 422: a MIDI file whose song the Hub refuses too (say a key off the keyboard);
 - 429: too many wrong PINs; try again in 30 seconds;
 - 500: the device failed (flash it could not write; an Orchestrator Lite bug);
 - 507: no room in flash for the plan.
@@ -104,10 +105,8 @@ The device decides each status from the kind of refusal (`Refusal` in
 A plan file (JSON Lines, `.plan`) is how the device keeps a plan in its setlist, and how
 its API takes one. The first line is the title, `{"title":"Rain on the Bottles"}` (at most
 64 bytes). Then comes one timed command per line, exactly as in the device protocol
-(docs/device-protocol.md), with `t_us` counted from the plan's start. A stored plan lasts
-at most an hour: the device refuses a later line, and the Hub's `plan_file` and
-Orchestrator Lite refuse a longer plan ("the plan lasts over an hour: a stored plan holds
-at most one"). The Hub writes one
+([device protocol](device-protocol.md#play-from-the-setlist), which has the rules a plan
+keeps), with `t_us` counted from the plan's start. The Hub writes one
 with `duet plan song.json -o song.plan`, or in code with `plan_file(...).text()`
 (`duet.orchestrator.planfile`).
 
@@ -162,7 +161,7 @@ lists what it has (`GET /v1/live/inputs`); a server with neither can only play t
 On "Practise" the page asks the server to start (`POST /v1/live`). It sends the song
 (`song_id`), the rig's carriage instrument (`profile`), the `mode`, the `input`, and how
 to reach this rig in the `link` field: the `link` from `/api/info` (`ws://…` or
-`tcp://…`). The server connects to the rig over that link and plays (`duet.conductor.live`). The page follows it
+`tcp://…`), or a serial port (`serial://…`). The server connects to the rig over that link and plays (`duet.conductor.live`). The page follows it
 (`GET /v1/live/{practice_id}`), and at the end shows how long the bot waited, or how it
 followed, and the grade of what was heard. Stop (`POST /v1/live/{practice_id}/stop`) ends it and the rig
 goes quiet: the protocol's `stop` clears what the Hub has queued. A server runs one

@@ -113,12 +113,15 @@ flowchart LR
 
 Orchestrator Lite is a strict subset of Full: for any input within Lite's limits (two
 parts, bot and pianist, on the built-in instruments, from a MIDI file), both give the same
-plan. The conformance suite in `tests/conformance/` checks this:
+plan. The conformance suite in `tests/conformance/` checks this, on about a hundred files:
 `test_orchestrator_lite.py` (Lite's plans equal Full's), `test_midi_reader.py` (Lite's MIDI
 importer equals the songwriter's) and `test_firmware.py` (the rig's player and instruments
-behave as the Hub's simulated rig, and both sides share their constants). Lite is built only
-with `DUET_ORCHESTRATOR_LITE` (the `esp32-classic-lite` and `esp32-s3-lite` environments,
-and the native `firmware/build/duet_device`), and the rig then reports the feature
+behave as the Hub's simulated rig, and both sides share their constants). Lite plans for
+the rig's own instruments (`PROFILE_ID` and `KEYBOARD_ID` in `firmware/src/rig.h`), whose
+data is compiled in from the Hub's instrument files, so a rig's own calibration still goes
+through the Hub (`duet --robot calibrated.yaml plan ...`). Lite is built only with
+`DUET_ORCHESTRATOR_LITE` (the `esp32-classic-lite` and `esp32-s3-lite` environments, and
+the native `firmware/build/duet_device`), and the rig then reports the feature
 `orchestrator-lite`.
 
 The firmware's builds, one per board, are listed in the
