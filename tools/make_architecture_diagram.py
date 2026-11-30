@@ -147,7 +147,7 @@ def system_architecture() -> str:
         660,
         54,
         "Studio API",
-        "REST API /v1 · duet command line · background jobs: it calls the components below",
+        "REST API /v1 · the play page · duet command line · jobs: it calls the components below",
     )
     group(780, 172, 190, 180, "Songwriter", "", HUB)
     box(792, 202, 166, 42, "Compose", "a request, with Claude")
@@ -155,7 +155,7 @@ def system_architecture() -> str:
     box(792, 298, 166, 42, "Import", "a MIDI file or song JSON")
     box(545, 229, 190, 66, "Repertoire", ("songs and their versions",), cyl=True)
     box(310, 229, 190, 66, "Orchestrator Full", ("cast · check · repair", "write the plan"))
-    box(310, 392, 190, 66, "Listener", ("hears the pianist", "MIDI keys · microphone"))
+    box(310, 392, 190, 66, "Listener", ("hears the pianist", "MIDI · microphone · page keys"))
     box(545, 392, 190, 66, "Conductor", ("play · wait · follow", "link: gateway, clock sync"))
     box(780, 392, 190, 66, "Teacher", ("grade · skill model", "next lesson"))
     add(
@@ -174,8 +174,11 @@ def system_architecture() -> str:
     arrow([(875, 392), (875, 354)], "next lesson", (884, 378), anchor="start")
 
     # Around the Hub
-    box(40, 98, 200, 50, "Phone or web app", "", EXT)
-    arrow([(240, 123), (308, 123)], "HTTPS", (274, 115))
+    box(40, 94, 180, 60, "Phone or browser", ("an app, or", "the Hub's play page"), EXT)
+    arrow([(220, 112), (308, 112)], "HTTPS", (250, 104))
+    arrow([(308, 138), (222, 138)], ["live:", "the rig"], (250, 158))
+    arrow([(180, 148), (180, 410), (308, 410)], ["keys pressed", "on the page"], (188, 290),
+          anchor="start")  # fmt: skip
     box(1040, 192, 200, 62, "Claude API", ("composition", "(cloud, optional)"), CLOUD)
     arrow([(958, 223), (1038, 223)], "HTTPS", (1004, 215))
 
@@ -186,6 +189,14 @@ def system_architecture() -> str:
     )
     text(298, 636, "Rig", 15, "bold", "#14532d", "start")
     text(330, 636, "ESP32 · C++ core duet_core (firmware/)", 12, fill="#475569", anchor="start")
+    text(
+        990,
+        978,
+        "To try Duet without hardware, the same core runs as a PC program, simulated hardware",
+        11.5,
+        fill="#475569",
+        anchor="end",
+    )
     box(545, 652, 190, 66, "Player", ("plays a plan on", "the rig's clock"), RIG)
     box(
         780,
