@@ -9,13 +9,14 @@ rig is then told to stop, which clears what it has queued (protocol 5).
 
 from __future__ import annotations
 
+import contextlib
 import threading
 import uuid
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass, field
 
-from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
+from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch, Interrupted
 from duet.conductor.link.reports import rig_report
 from duet.conductor.perform import Performance, RealClock, lights_apart, one_rig, perform
 from duet.errors import Problem
@@ -40,6 +41,10 @@ class StoppableClock(RealClock):
 
     def stop(self) -> None:
         self._stop.set()
+
+    @property
+    def stopped(self) -> bool:
+        return self._stop.is_set()
 
     def sleep_until(self, t_us: int) -> None:
         if self._stop.wait(max(0.0, (t_us - self.now_us()) / 1_000_000)):
@@ -86,9 +91,11 @@ def play_live(
             for gateway in gateways:
                 gateway.wait_acked()
             clock.sleep_until(clock.now_us() + RING_OUT_US)
-        except (Stopped, KeyboardInterrupt):
-            for gateway in gateways:
-                gateway.stop()  # each device clears what it has queued and goes quiet
+        except (Stopped, Interrupted, KeyboardInterrupt):
+            for gateway in gateways:  # each clears what it has queued and goes quiet; one
+                # that has failed already must not keep the others playing
+                with contextlib.suppress(DeviceFault, TimeoutError, ConnectionError):
+                    gateway.stop()
             raise
     return perf
 
@@ -140,6 +147,7 @@ class Practice:
     title: str
     mode: Mode
     link: str  # the rig's link, ws://... or tcp://...
+    input: str | None = None  # how the pianist is heard (None: not listened to)
     state: str = "connecting"  # then "playing"; at the end "done", "stopped" or "failed"
     # Why it stopped or failed; once done, the studio fills it with the teacher's summary.
     detail: str = ""
@@ -148,6 +156,7 @@ class Practice:
     # What the rig's hardware did, as a simulated rig reports it (rig_report), each with
     # ``at_ms``: when the Hub heard it, from the practice's start. A real rig reports none.
     rig: list[dict] = field(default_factory=list, repr=False)
+    gateways: list[DeviceGateway] = field(default_factory=list, repr=False)  # once connected
 
     def __post_init__(self) -> None:
         self._started_us = self.clock.now_us()
@@ -171,7 +180,7 @@ class Practices:
 
     def __init__(self, inputs: KeyInputs) -> None:
         self.inputs = inputs  # this machine's: offered to every page
-        self.browser = BrowserKeyboard()  # one, as there is one practice at a time
+        self.browser = BrowserKeyboard(RealClock())  # one, as there is one practice at a time
         self._lock = threading.Lock()
         self._all: dict[str, Practice] = {}
         self._threads: list[threading.Thread] = []
@@ -192,7 +201,7 @@ class Practices:
             busy = next((p for p in self._all.values() if not p.over), None)
             if busy is not None:
                 raise Problem("PRACTICE_BUSY", f"{busy.title!r} is playing on {busy.link}")
-            practice = Practice(uuid.uuid4().hex[:12], score.meta.title, mode, link)
+            practice = Practice(uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name)
             self._all[practice.id] = practice
         thread = threading.Thread(
             target=self._run,
@@ -225,6 +234,9 @@ class Practices:
     def _perform(self, practice, score, robot, instruments, keys) -> None:
         def connected(gateway) -> None:
             gateway.on_console(practice.heard)
+            practice.gateways.append(gateway)
+            if practice.clock.stopped:  # stopped while it connected
+                gateway.interrupt()
             practice.state = "playing"
 
         try:
@@ -232,7 +244,7 @@ class Practices:
                 score, practice.link, robot, instruments,
                 mode=practice.mode, keys=keys, clock=practice.clock, on_connect=connected,
             )  # fmt: skip
-        except Stopped:
+        except (Stopped, Interrupted):
             practice.state, practice.detail = "stopped", "stopped before the end"
         except (OSError, ConnectionError, TimeoutError, DeviceFault, DeviceMismatch) as exc:
             # The rig is the outside world: it may be off, busy with another Hub, or say no.
@@ -248,12 +260,15 @@ class Practices:
         return self._all[practice_id]
 
     def stop(self, practice_id: str) -> Practice:
+        """Stop a practice, even while its rig is homing."""
         practice = self._all[practice_id]
         practice.clock.stop()
+        for gateway in practice.gateways:
+            gateway.interrupt()
         return practice
 
     def shutdown(self) -> None:
-        for practice in self._all.values():
-            practice.clock.stop()
+        for practice_id in self._all:
+            self.stop(practice_id)
         for thread in self._threads:
             thread.join(timeout=10)

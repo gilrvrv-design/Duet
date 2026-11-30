@@ -171,8 +171,10 @@ def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
             message = page.receive_json()
             if "rig" in message:
                 rig.append(message["rig"])
-                lit = message["rig"]["kind"] == "led" and any(message["rig"]["rgb"])
-                if lit and not pressed:  # the strip shows C4: play it
+                event = message["rig"]
+                # the strip lights C4's few LEDs (not the count-in's whole strip): play it
+                lit = event["kind"] == "led" and any(event["rgb"]) and event["count"] < 10
+                if lit and not pressed:
                     page.send_text('{"oops": 1}')  # not a key: ignored
                     page.send_json({"press": 60})
                     pressed = True
@@ -197,3 +199,43 @@ def test_the_server_offers_the_rig_it_plays_on(device):
     offered = TestClient(app).get("/v1/live/rig").json()
     assert offered["link"] == device.serial_url and offered["profile"] == "bottles-v1"
     assert offered["rig"]["bottles"] and offered["piano"]["leds"] > 0  # enough to draw it
+
+
+def test_a_stop_while_the_rig_homes_ends_the_practice_at_once(client):
+    import native_device
+
+    far = native_device.start(start_steps=40_000)  # ten seconds from home
+    try:
+        started = practise(client, far, mode="play")
+        assert eventually(
+            lambda: client.get(f"/v1/live/{started['id']}").json()["state"] == "playing", 10
+        )
+        stopped_at = time.monotonic()
+        client.post(f"/v1/live/{started['id']}/stop")
+        assert until_over(client, started["id"])["state"] == "stopped"
+        assert time.monotonic() - stopped_at < 3  # not after the homing
+    finally:
+        far.stop()
+
+
+def test_a_page_that_goes_away_stops_its_practice(client, device):
+    """The page plays the piano part: closed, nobody will press the keys it waits for."""
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    song_id = client.post("/v1/songs", json=two_notes).json()["id"]
+    started = practise(client, device, mode="wait", input="Browser", song_id=song_id)
+    with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
+        page.receive_json()  # it is following; then it closes
+    assert until_over(client, started["id"])["state"] == "stopped"
+
+
+def test_a_page_that_comes_late_still_hears_everything(client, device):
+    """The stream sends every report the rig made, and the end, even once it is over."""
+    started = practise(client, device, mode="play")
+    done = until_over(client, started["id"])
+    with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
+        messages = []
+        while not messages or "practice" not in messages[-1]:
+            messages.append(page.receive_json())
+    practice = client.app.state.ctx.live.get(started["id"])
+    assert [m["rig"] for m in messages[:-1]] == practice.rig and practice.rig
+    assert messages[-1]["practice"]["state"] == done["state"]

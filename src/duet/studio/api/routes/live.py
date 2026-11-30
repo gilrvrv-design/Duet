@@ -9,6 +9,7 @@ import asyncio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError
 
+from duet.conductor.live import BROWSER
 from duet.instruments.profile import keyboard_profile
 from duet.record import Mode
 from duet.repertoire.songs import KIND as SONG
@@ -23,7 +24,8 @@ router = APIRouter()
 
 class PracticeIn(BaseModel):
     song_id: str
-    link: str = Field(pattern=r"^(ws|tcp)://[^\s/]+:\d+$")  # the rig's link, as its page says
+    # the rig's link, as its page says, or a serial port (DUET_RIG_LINK)
+    link: str = Field(pattern=r"^((ws|tcp)://[^\s/]+:\d+|serial://\S+)$")
     profile: str = Field(min_length=1, max_length=64)  # the rig's carriage instrument
     mode: Mode
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
@@ -108,30 +110,40 @@ async def stream_practice(websocket: WebSocket, practice_id: str):
         await websocket.send_json({"error": {"code": "NOT_FOUND", "detail": practice_id}})
         await websocket.close()
         return
-    keys = asyncio.create_task(_hear_keys(websocket, ctx.live.browser))
+
+    def gone() -> None:  # the page went away: if it played the piano part, nobody will
+        if practice.input == BROWSER and not practice.over:
+            ctx.live.stop(practice_id)
+
+    keys = asyncio.create_task(_hear_keys(websocket, ctx.live.browser, gone))
     sent, state = 0, None
     try:
         while True:
+            over = practice.over  # read first: every report before the end is sent below
             for event in practice.rig[sent:]:
                 await websocket.send_json({"rig": event})
                 sent += 1
             if practice.state != state:  # once done, the record is there: it is set first
                 state = practice.state
                 await websocket.send_json({"practice": _view(practice)})
-            if practice.over:
+            if over:
                 break
             await asyncio.sleep(STREAM_EVERY_S)
         await websocket.close()
     except WebSocketDisconnect:
-        pass
+        gone()
     finally:
         keys.cancel()
 
 
-async def _hear_keys(websocket: WebSocket, browser) -> None:
+async def _hear_keys(websocket: WebSocket, browser, gone) -> None:
+    """Hear the keys the page presses, and notice when it goes away (``gone``)."""
     while True:
         try:
             key = KeyIn.model_validate_json(await websocket.receive_text())
         except ValidationError:
             continue  # not a key: nothing to hear
+        except WebSocketDisconnect:
+            gone()
+            return
         browser.press(key.press, key.velocity)

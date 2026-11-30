@@ -124,3 +124,18 @@ def test_cli_wait_mode_and_grade(tmp_path, capsys):
     assert main(["grade", str(score), str(played)]) == 0
     out = capsys.readouterr().out
     assert "bar 2: missed" in out and "You played 1 of 2 notes right (50%)" in out
+
+
+def test_a_page_s_keys_are_heard_when_pressed_not_when_listened_to():
+    """Wait mode listens only at its cues: a key pressed long before one keeps its time."""
+    from duet.listener.listening import BrowserKeyboard
+
+    clock = VirtualClock()
+    page = BrowserKeyboard(clock)
+    page.press(59, 80)  # before the performance: not heard
+    with page.keys() as keys:
+        clock.t_us = 1_000_000
+        page.press(60, 90)
+        clock.t_us = 3_000_000  # the cue, two seconds later
+        heard = keys.poll(clock)
+    assert [(n.t_us, n.pitch, n.velocity) for n in heard] == [(1_000_000, 60, 90)]

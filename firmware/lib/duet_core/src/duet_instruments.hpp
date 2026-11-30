@@ -60,7 +60,8 @@ class Instruments : private Reporter {
   void estop();   // quiet, and latched until power-off: nothing more plays
   void keepalive(int64_t now_us);  // the device is its own conductor: no watchdog stop
 
-  bool homed() const { return carriage_.homed(); }
+  // A board with no carriage has nothing to home: it is always ready to play.
+  bool homed() const { return !channels_.any(ChannelKind::CarriageStriker) || carriage_.homed(); }
   bool homing() const { return carriage_.homing(); }
   // Nothing queued and nothing running: no move, no homing, no solenoid pulse.
   bool at_rest() const;
@@ -77,8 +78,8 @@ class Instruments : private Reporter {
  private:
   void fault(const char* code, const char* detail) override;
   void report() override;  // telemetry: homed, position, queue depth
+  void halt(const char* code, const char* detail) override;  // also the watchdog's
   void quiet();  // nothing more queued; each instrument quiet
-  void halt();   // a fault stopped the rig: quiet, positions distrusted, telemetry
   Instrument& for_kind(ChannelKind kind) const { return *by_kind_[static_cast<size_t>(kind)]; }
 
   Sink& sink_;

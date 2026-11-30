@@ -73,10 +73,13 @@ def build() -> None:
     assert built.returncode == 0, built.stderr.decode()
 
 
-def start(lite: bool = True) -> NativeDevice:
+def start(lite: bool = True, start_steps: int | None = None) -> NativeDevice:
+    """``start_steps``: where its carriage stands at power-on (the firmware's default:
+    homing takes about a second)."""
     build()
+    where = [] if start_steps is None else ["--start-steps", str(start_steps)]
     process = subprocess.Popen(
-        [str(BINARY if lite else BASIC), "--port", "0", "--http-port", "0"],
+        [str(BINARY if lite else BASIC), "--port", "0", "--http-port", "0", *where],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,

@@ -67,6 +67,10 @@ class DeviceFault(RuntimeError):
     """The device refused something, faulted, or the connection was lost."""
 
 
+class Interrupted(Exception):
+    """Waiting for the device was given up (``interrupt``): the performance was stopped."""
+
+
 class DeviceMismatch(ConnectionError):
     """The device enforces different limits than the profile the Hub plans with."""
 
@@ -93,6 +97,7 @@ class DeviceGateway:
         self.telemetry: Telemetry | None = None
         self._state = threading.Condition()  # guards everything below; notified on change
         self._homed = False
+        self._interrupted = False  # a stop gave up waiting for homing
         self._failure: str | None = None
         self._unacked: dict[int, int] = {}  # wire seq -> the caller's seq
         self._wire_seq = 0
@@ -356,9 +361,22 @@ class DeviceGateway:
             self._check()
 
     def wait_ready(self, timeout_s: float) -> Telemetry:
-        """Block until the device reports it is homed."""
-        self._wait(lambda: self._homed, timeout_s, "device did not report homed")
+        """Block until the device reports it is homed; raise Interrupted if ``interrupt``
+        gives up first."""
+
+        def ready() -> bool:
+            return self._homed or self._interrupted
+
+        self._wait(ready, timeout_s, "device did not report homed")
+        if self._interrupted:
+            raise Interrupted("stopped while the device was homing")
         return self.telemetry
+
+    def interrupt(self) -> None:
+        """Give up waiting for homing (from any thread): the performance was stopped."""
+        with self._state:
+            self._interrupted = True
+            self._state.notify_all()
 
     def wait_acked(self) -> None:
         """Block until the device acknowledged everything sent (FR-D4)."""

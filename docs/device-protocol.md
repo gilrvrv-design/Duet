@@ -294,6 +294,7 @@ stateDiagram-v2
 | `error: not supported` | A command the device's instruments do not run (an untimed command no handler takes) | log it; it is a Hub bug |
 | `error: no such channel` | A timed command for a channel the device does not have, or of the wrong kind; `home` on a device with no carriage | log it; it is a Hub bug |
 | `error: LEDs outside the strip` | An LED frame past the end of the device's strip | plan for the device's strip (its `channel` count); the Hub refuses before playing |
+| `error: speed out of range` | A `move_at` whose speed or acceleration is not above 0 and within the device's limits (2000 mm/s, 100000 mm/s²) | plan with the instrument profile's speeds, which are far below them |
 | `error: queue full` | 512 commands already waiting | send less far ahead |
 | `error: emergency stop` | The rig is latched in emergency stop | stop the performance; a person must power-cycle |
 | `error: playing from memory` | A live timed command or an upload while a stored plan plays | send `stop` first |

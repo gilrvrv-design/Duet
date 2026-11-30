@@ -22,6 +22,10 @@ struct Config {
   int64_t duty_window_us = 10000000;  // solenoid on-time limit window (FR-R6)
   float duty_limit = 0.2f;
   int32_t max_pulse_us = 50000;
+  // The fastest a move may ask for: past these, a move_at is refused (the profiles ask
+  // for at most 800 mm/s and 8000 mm/s²).
+  float max_speed_mm_s = 2000.0f;
+  float max_accel_mm_s2 = 100000.0f;
   int64_t late_tolerance_us = 5000;   // later than this counts as late (Stats::late)
 };
 

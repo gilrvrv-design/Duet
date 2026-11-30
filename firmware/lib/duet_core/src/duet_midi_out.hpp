@@ -13,7 +13,7 @@ class MidiOut : public Instrument {
  public:
   explicit MidiOut(MidiOutHal& hal) : hal_(hal) {}
 
-  bool fits(const Command&, const Channel&) const override { return true; }
+  const char* refuses(const Command&, const Channel&) const override { return nullptr; }
   void run(const Command& c, int64_t) override {  // note_at: on, or off (velocity 0)
     uint16_t bit = static_cast<uint16_t>(1u << c.midi);
     bool was = notes_[c.pitch] & bit;

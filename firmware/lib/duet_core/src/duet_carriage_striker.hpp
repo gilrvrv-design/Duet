@@ -23,14 +23,14 @@ class CarriageStriker : public Instrument {
   bool homing() const { return homing_; }
   int32_t position() const { return hal_.position(); }
 
-  bool fits(const Command&, const Channel&) const override { return true; }
+  const char* refuses(const Command& c, const Channel&) const override;  // a move's speed
   void run(const Command& c, int64_t now_us) override;  // move_at, strike_at
   void poll(int64_t now_us) override;                   // ends a strike's pulse
   Readiness check(int64_t now_us) override;             // homing, and stalls
   bool busy() const override { return hal_.is_moving(); }
   bool at_rest() const override { return !homing_ && !hal_.is_moving() && pulse_end_us_ < 0; }
-  void quiet() override;
-  void cancel() override;    // quiet, and homing abandoned
+  void quiet() override;  // stopped where it is; a homing is abandoned
+  void cancel() override { quiet(); }
   void distrust() override;  // the count may be wrong: home before moving again
 
  private:

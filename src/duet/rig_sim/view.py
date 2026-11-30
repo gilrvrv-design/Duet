@@ -199,11 +199,11 @@ def page(views: list[dict], editor: bool = False) -> str:
     in its database, run by Claude in the firmware lab; an artifact with ``db``, ``user``
     and ``comments``)."""
     template = (resources.files("duet.rig_sim") / "view.html").read_text(encoding="utf-8")
-    # "</" would end the script element the data sits in
-    html = template.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))
-    return html.replace(EDITOR_PLACEHOLDER, json.dumps(editor)).replace(
-        SOUND_PLACEHOLDER, sound_js()
-    )
+    # The page's own parts first: the data, put in last, may hold any text. "</" in it
+    # would end the script element it sits in.
+    html = template.replace(EDITOR_PLACEHOLDER, json.dumps(editor))
+    html = html.replace(SOUND_PLACEHOLDER, sound_js())
+    return html.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))
 
 
 def sound_js() -> str:

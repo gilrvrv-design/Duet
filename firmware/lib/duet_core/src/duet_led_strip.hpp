@@ -11,8 +11,9 @@ class LedStrip : public Instrument {
  public:
   explicit LedStrip(LedStripHal& hal) : hal_(hal) {}
 
-  bool fits(const Command& c, const Channel& strip) const override {
-    return c.first >= 0 && c.count >= 1 && c.first <= strip.count - c.count;
+  const char* refuses(const Command& c, const Channel& strip) const override {
+    bool on = c.first >= 0 && c.count >= 1 && c.first <= strip.count - c.count;
+    return on ? nullptr : "LEDs outside the strip";
   }
   void run(const Command& c, int64_t) override {  // led_frame_at
     hal_.led_fill(c.first, c.count, c.rgb[0], c.rgb[1], c.rgb[2]);

@@ -1,5 +1,7 @@
 #include "duet_instruments.hpp"
 
+#include <cstdio>
+
 namespace duet {
 
 Instruments::Instruments(Hal& hal, Sink& sink, Channels channels, Config config)
@@ -81,9 +83,15 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
     ack(c.seq, "error: not supported");
     return;
   }
-  if (!accepts(c)) {  // a plan made for another strip would light the wrong keys
-    ack(c.seq, channels_.has(c.ch, c.channel_kind()) ? "error: LEDs outside the strip"
-                                                     : "error: no such channel");
+  if (!channels_.has(c.ch, c.channel_kind())) {
+    ack(c.seq, "error: no such channel");
+    return;
+  }
+  // A plan made for another strip would light the wrong keys.
+  if (const char* why = for_kind(c.channel_kind()).refuses(c, channels_.items[c.ch])) {
+    char status[64];
+    std::snprintf(status, sizeof status, "error: %s", why);
+    ack(c.seq, status);
     return;
   }
   if (!queue_.push(c)) {
@@ -94,13 +102,14 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
 }
 
 void Instruments::start_homing(int64_t now_us) {
-  queue_.clear();
-  carriage_.start_homing(now_us);
+  queue_.clear();  // with it, the note-offs of the notes sounding: silence them instead
+  if (midi_.busy()) midi_.quiet();
+  if (channels_.any(ChannelKind::CarriageStriker)) carriage_.start_homing(now_us);
 }
 
 bool Instruments::accepts(const Command& c) const {
   return c.timed() && channels_.has(c.ch, c.channel_kind()) &&
-         for_kind(c.channel_kind()).fits(c, channels_.items[c.ch]);
+         !for_kind(c.channel_kind()).refuses(c, channels_.items[c.ch]);
 }
 
 bool Instruments::submit(const Command& c) {
@@ -120,9 +129,10 @@ void Instruments::quiet() {
   for (size_t i = 0; i < present_count_; ++i) present_[i]->quiet();
 }
 
-void Instruments::halt() {
-  quiet();
+void Instruments::halt(const char* code, const char* detail) {
+  quiet();  // first: the hardware stops before anything is sent
   for (size_t i = 0; i < present_count_; ++i) present_[i]->distrust();
+  fault(code, detail);
   report();
 }
 
@@ -141,16 +151,14 @@ void Instruments::keepalive(int64_t now_us) { last_message_us_ = now_us; }
 void Instruments::poll(int64_t now_us) {
   for (size_t i = 0; i < present_count_; ++i) present_[i]->poll(now_us);
   if (estopped_) return;
-  for (size_t i = 0; i < present_count_; ++i) {
-    Readiness ready = present_[i]->check(now_us);
-    if (ready == Readiness::Halt) halt();
-    if (ready != Readiness::Ready) return;
-  }
+  // While an instrument gets ready (the carriage homing, bounded by its own timeout, with
+  // the Hub quietly waiting for it), nothing runs: homing silenced every note first.
+  for (size_t i = 0; i < present_count_; ++i)
+    if (present_[i]->check(now_us) == Readiness::Wait) return;
   bool busy = false;
   for (size_t i = 0; i < present_count_; ++i) busy = busy || present_[i]->busy();
   if (busy && now_us - last_message_us_ > cfg_.watchdog_us) {
-    fault("WATCHDOG", "hub silent while playing");
-    halt();
+    halt("WATCHDOG", "hub silent while playing");
     return;
   }
   while (!queue_.empty() && queue_.top().t_us <= now_us) {

@@ -70,12 +70,17 @@ class MidiKeys:
 
     def poll(self, clock: Clock) -> list[PlayedNote]:
         new = [
-            PlayedNote(clock.now_us(), msg.note, msg.velocity)
+            PlayedNote(self.pressed_at(msg, clock), msg.note, msg.velocity)
             for msg in self.port.iter_pending()
             if msg.type == "note_on" and msg.velocity > 0
         ]
         self.played += new
         return new
+
+    def pressed_at(self, msg, clock: Clock) -> int:
+        """When ``msg``'s key was pressed: a port's messages carry no time, so when it is
+        heard, every MIDI_POLL_US while listening."""
+        return clock.now_us()
 
     def next_event_us(self, clock: Clock) -> int:
         return clock.now_us() + MIDI_POLL_US
@@ -98,22 +103,25 @@ def midi_keys(port_name: str) -> Iterator[MidiKeys]:
 
 @dataclass(frozen=True)
 class KeyPress:
-    """A key pressed, as a MIDI keyboard's note-on message has it."""
+    """A key pressed, as a MIDI keyboard's note-on message has it, and when."""
 
     note: int
     velocity: int
+    t_us: int  # on the Hub's clock
     type: str = "note_on"
 
 
 class BrowserKeyboard:
     """The keys of a web page: the page sends each key pressed (``press``, from any
-    thread), and the performance hears them as it hears a MIDI keyboard (``keys``)."""
+    thread), and the performance hears them as it hears a MIDI keyboard (``keys``), each
+    at the moment it arrived: wait mode does not listen between its notes."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: Clock) -> None:
+        self.clock = clock  # the performance's
         self._pressed: queue.SimpleQueue[KeyPress] = queue.SimpleQueue()
 
     def press(self, pitch: int, velocity: int) -> None:
-        self._pressed.put(KeyPress(pitch, velocity))
+        self._pressed.put(KeyPress(pitch, velocity, self.clock.now_us()))
 
     def iter_pending(self) -> Iterator[KeyPress]:
         while True:
@@ -127,7 +135,14 @@ class BrowserKeyboard:
         """Keys for one performance: what was pressed before it began is not heard."""
         for _ in self.iter_pending():
             pass
-        yield MidiKeys(self)
+        yield BrowserKeys(self)
+
+
+class BrowserKeys(MidiKeys):
+    """A page's keys, each heard at the time it was pressed."""
+
+    def pressed_at(self, msg: KeyPress, clock: Clock) -> int:
+        return msg.t_us
 
 
 def listen_until(keys, clock, deadline_us: int) -> list[PlayedNote]:

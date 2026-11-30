@@ -11,14 +11,17 @@
 namespace duet {
 
 // Whether the rig may run commands now: Wait while an instrument gets ready (the carriage
-// homing); Halt when one found something wrong (it has said what): the rig stops.
-enum class Readiness { Ready, Wait, Halt };
+// homing).
+enum class Readiness { Ready, Wait };
 
-// How an instrument tells the Hub what happened.
+// How an instrument tells the Hub what happened, and stops the rig when it must.
 class Reporter {
  public:
   virtual void fault(const char* code, const char* detail) = 0;
   virtual void report() = 0;  // telemetry: homed, position, queue depth
+  // Something is wrong for the whole rig (a stalled carriage): every instrument stops at
+  // once, forgets what may be wrong, and only then is the Hub told why.
+  virtual void halt(const char* code, const char* detail) = 0;
 
  protected:
   ~Reporter() = default;
@@ -28,9 +31,10 @@ class Instrument {
  public:
   virtual ~Instrument() = default;
 
-  // Whether `c`, a timed command for `channel`, is one it can play (an LED frame on the
-  // strip); a command it cannot is refused when it arrives, not when it is due.
-  virtual bool fits(const Command& c, const Channel& channel) const = 0;
+  // Why it cannot play `c`, a timed command for `channel` (an LED frame off the strip, a
+  // move at no sensible speed), or nullptr: a command it cannot play is refused when it
+  // arrives, not when it is due.
+  virtual const char* refuses(const Command& c, const Channel& channel) const = 0;
   virtual void run(const Command& c, int64_t now_us) = 0;  // a command whose time has come
 
   virtual void poll(int64_t now_us) = 0;  // every loop, even after an e-stop

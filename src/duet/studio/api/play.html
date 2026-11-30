@@ -125,7 +125,10 @@ function midiOf(name) {  // "C4", "F#3", "Bb2"
 async function api(path, options = {}) {
   const reply = await fetch(path, options);
   const body = reply.status === 204 ? null : await reply.json();
-  if (!reply.ok) throw new Error(body?.detail || reply.statusText);
+  if (!reply.ok) {
+    const detail = Array.isArray(body?.detail) ? body.detail.map((d) => d.msg).join("; ") : body?.detail;
+    throw new Error(detail || reply.statusText);
+  }
   return body;
 }
 
@@ -140,6 +143,7 @@ function carriageNow(now) {
   const m = carriage.move;
   if (!m) return carriage.at;
   const d = Math.abs(m.to - m.from), dir = Math.sign(m.to - m.from);
+  if (d === 0 || !(m.accel > 0) || !(m.speed > 0)) return m.to;
   const peak = Math.min(m.speed, Math.sqrt(d * m.accel)), ramp = peak / m.accel;
   const total = 2 * ramp + Math.max(0, d - peak * ramp) / peak;
   const t = Math.min((now - m.t0) / 1000, total);
@@ -152,6 +156,7 @@ function heard(event) {  // one thing the rig's hardware did
   const now = performance.now();
   if (event.kind === "move") carriage.move = { ...event, t0: now };
   else if (event.kind === "stop") carriage = { at: event.position, move: null };
+  else if (event.kind === "position") carriage = { at: event.steps, move: null };  // homed
   else if (event.kind === "strike") {
     const bottle = stage.rig.bottles.reduce((a, b) => Math.abs(b.steps - event.position) < Math.abs(a.steps - event.position) ? b : a);
     rings.push({ midi: bottle.midi, t0: now + stage.rig.latency_us / 1000 });
@@ -288,14 +293,18 @@ $("piano").addEventListener("pointerdown", (e) => { const k = keyAt(e); if (k) {
 for (const type of ["pointerup", "pointercancel", "pointerleave"])
   $("piano").addEventListener(type, (e) => { if (touching.has(e.pointerId)) { release(touching.get(e.pointerId)); touching.delete(e.pointerId); } });
 const KEYS = "awsedftgyhujk";  // C C# D D# E F F# G G# A A# B C
+const held = new Map();  // computer key -> the pitch it pressed, whatever the octave since
 document.addEventListener("keydown", (e) => {
   if (e.repeat || e.target.matches("textarea, input, select")) return;
   const k = e.key.toLowerCase();
   if (k === "z") octave = Math.max(stage?.piano.low ?? 21, octave - 12);
   else if (k === "x") octave = Math.min((stage?.piano.high ?? 108) - 12, octave + 12);
-  else if (KEYS.includes(k)) press(octave + KEYS.indexOf(k));
+  else if (KEYS.includes(k)) { held.set(k, octave + KEYS.indexOf(k)); press(held.get(k)); }
 });
-document.addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); if (KEYS.includes(k)) release(octave + KEYS.indexOf(k)); });
+document.addEventListener("keyup", (e) => {
+  const k = e.key.toLowerCase();
+  if (held.has(k)) { release(held.get(k)); held.delete(k); }
+});
 
 // songs --------------------------------------------------------------------------------
 async function loadSongs(select) {

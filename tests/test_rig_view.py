@@ -116,3 +116,14 @@ def test_the_editor_s_files_are_the_firmware_s(tmp_path):
     (tmp_path / "edits").mkdir()
     (tmp_path / "edits/duet_config.hpp.json").write_text('{"data": {"text": "x"}}')
     assert tool.saved_edits(tmp_path / "edits") == {"duet_config.hpp": "x"}
+
+
+def test_a_title_that_looks_like_the_page_s_own_text_is_only_text(view):
+    """The page's own parts go in first, then the data, whatever it holds."""
+    from duet.rig_sim.view import SOUND_PLACEHOLDER, page
+
+    data = views(view)
+    data[0]["title"] = SOUND_PLACEHOLDER
+    html = page(data).replace(SOUND_PLACEHOLDER, "", 0)
+    parsed = json.loads(re.search(r"const VIEWS = (.*?);  //", html)[1])
+    assert parsed[0]["title"] == SOUND_PLACEHOLDER

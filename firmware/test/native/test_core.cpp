@@ -1201,6 +1201,7 @@ struct Faults : Reporter {  // what an instrument reports, without the scheduler
   int reports = 0;
   void fault(const char* code, const char*) override { codes.emplace_back(code); }
   void report() override { ++reports; }
+  void halt(const char* code, const char*) override { codes.emplace_back(std::string("halt ") + code); }
 };
 
 static Command timed(Type type) {
@@ -1225,9 +1226,9 @@ static void test_the_led_strip_alone() {
   frame.first = 7;
   frame.count = 3;
   frame.rgb[0] = 9;
-  CHECK(strip.fits(frame, ten));  // ends on the last LED
+  CHECK(!strip.refuses(frame, ten));  // ends on the last LED
   frame.count = 4;
-  CHECK(!strip.fits(frame, ten));  // one past it
+  CHECK(std::string(strip.refuses(frame, ten)) == "LEDs outside the strip");  // one past it
   frame.count = 3;
   strip.run(frame, 0);
   CHECK((hal.calls == std::vector<std::string>{"fill 7+3 r9", "show"}));
@@ -1282,11 +1283,110 @@ static void test_the_carriage_and_striker_alone() {
   CHECK(!carriage.homed());
 }
 
+// What the code review found -------------------------------------------------------
+
+// A fault stops the hardware first, and only then is the Hub told: sending can block.
+static void test_a_fault_stops_the_hardware_before_it_is_sent() {
+  struct Watching : Sink {
+    SimHal* hal = nullptr;
+    bool moving_when_told = true;
+    void send(const char* json) override {
+      if (std::strstr(json, "WATCHDOG")) moving_when_told = hal->is_moving();
+    }
+  };
+  SimHal hal;
+  Watching out;
+  out.hal = &hal;
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
+  run_until(instruments, hal, 1000);
+  instruments.on_message(R"({"type":"move_at","seq":2,"ch":0,"t_us":2000,"target_steps":46000,"v_max_mm_s":20,"a_max_mm_s2":5000})", hal.now_us);
+  run_until(instruments, hal, 1200000);  // the Hub falls silent while the carriage moves
+  CHECK(!out.moving_when_told);
+}
+
+static void test_moves_at_no_sensible_speed_are_refused() {
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  const char* moves[] = {
+      R"({"type":"move_at","seq":1,"ch":0,"t_us":9,"target_steps":10,"v_max_mm_s":1e39,"a_max_mm_s2":5000})",
+      R"({"type":"move_at","seq":2,"ch":0,"t_us":9,"target_steps":10,"v_max_mm_s":-5,"a_max_mm_s2":5000})",
+      R"({"type":"move_at","seq":3,"ch":0,"t_us":9,"target_steps":10,"v_max_mm_s":500,"a_max_mm_s2":0})",
+      R"({"type":"move_at","seq":4,"ch":0,"t_us":9,"target_steps":10,"v_max_mm_s":500,"a_max_mm_s2":1e9})",
+  };
+  for (const char* move : moves) instruments.on_message(move, 0);
+  for (int seq = 1; seq <= 4; ++seq) {
+    std::string refused = R"("seq":)" + std::to_string(seq) + R"(,"status":"error: speed out of range")";
+    CHECK(out.has(refused.c_str()));
+  }
+  instruments.on_message(R"({"type":"move_at","seq":5,"ch":0,"t_us":9,"target_steps":10,"v_max_mm_s":800,"a_max_mm_s2":8000})", 0);
+  CHECK(out.has(R"({"type":"ack","seq":5,"status":"ok"})") && instruments.queued() == 1);
+}
+
+// A board with no carriage (a lights board) has nothing to home: a song plays at once.
+static void test_a_board_with_no_carriage_never_homes() {
+  static constexpr Channel kLights[] = {{ChannelKind::LedStrip, 10}};
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, Channels{kLights, 1});
+  CHECK(instruments.homed());
+  instruments.start_homing(0);  // as the Player does before a stored song
+  CHECK(!instruments.homing() && hal.moves.empty());
+}
+
+// Homing empties the queue, note-offs too: the notes sounding are silenced instead.
+static void test_homing_silences_the_notes_left_sounding() {
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"note_at","seq":1,"ch":2,"t_us":0,"midi":0,"pitch":60,"vel":90})", 0);
+  instruments.on_message(R"({"type":"note_at","seq":2,"ch":2,"t_us":500000,"midi":0,"pitch":60,"vel":0})", 0);
+  run_until(instruments, hal, 100000);
+  instruments.on_message(R"({"type":"home","seq":3})", hal.now_us);
+  CHECK(midi_count(hal, 0xB0 << 8 | 123) == 1);  // All Notes Off
+}
+
+// An e-stop while homing ends the homing: the rig is stopped, not busy for ever.
+static void test_an_estop_while_homing_ends_the_homing() {
+  SimHal hal;
+  hal.set_position(40000);
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
+  run_until(instruments, hal, 200000);
+  CHECK(instruments.homing());
+  instruments.on_message(R"({"type":"estop","seq":2})", hal.now_us);
+  CHECK(!instruments.homing() && instruments.at_rest() && !hal.is_moving());
+}
+
+// While the carriage homes, with the Hub silent as it waits, nothing can sound: homing
+// silenced the notes, and nothing more plays until it ends.
+static void test_nothing_sounds_while_the_carriage_homes() {
+  SimHal hal;
+  hal.set_position(40000);  // ten seconds from home
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"note_at","seq":1,"ch":2,"t_us":0,"midi":0,"pitch":60,"vel":90})", 0);
+  run_until(instruments, hal, 1000);
+  instruments.on_message(R"({"type":"home","seq":2})", hal.now_us);
+  instruments.on_message(R"({"type":"note_at","seq":3,"ch":2,"t_us":2000000,"midi":0,"pitch":62,"vel":90})", hal.now_us);
+  run_until(instruments, hal, 5000000);  // the Hub silent; the carriage still homing
+  CHECK(instruments.homing() && !out.has("WATCHDOG"));
+  CHECK(midi_count(hal, 0x90 << 8 | 62) == 0 && midi_count(hal, 0xB0 << 8 | 123) == 1);
+}
+
 int main() {
   test_parse();
   test_the_led_strip_alone();
   test_midi_out_alone();
   test_the_carriage_and_striker_alone();
+  test_a_fault_stops_the_hardware_before_it_is_sent();
+  test_moves_at_no_sensible_speed_are_refused();
+  test_a_board_with_no_carriage_never_homes();
+  test_homing_silences_the_notes_left_sounding();
+  test_an_estop_while_homing_ends_the_homing();
+  test_nothing_sounds_while_the_carriage_homes();
   test_queue_orders_by_time();
   test_home_move_strike();
   test_the_carriage_moves_as_the_stepper_driver_moves_it();

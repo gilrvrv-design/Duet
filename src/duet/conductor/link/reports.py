@@ -6,8 +6,9 @@ from __future__ import annotations
 
 import re
 
-KINDS = ("strike", "led", "midi", "move", "stop")
-_LINE = re.compile(r"^# (\w+)(?: (clear))? (\w+=\S+(?: \w+=\S+)*)$")
+KINDS = ("strike", "led", "midi", "move", "stop", "position")
+_VALUE = r"-?\d+(?:\.\d+)?(?:,-?\d+)*"  # 12, -3, 4000.5 or 0,255,10
+_LINE = re.compile(rf"^# (\w+)(?: (clear))? (\w+={_VALUE}(?: \w+={_VALUE})*)$")
 
 
 def _value(text: str) -> int | float | list[int]:
@@ -18,7 +19,8 @@ def _value(text: str) -> int | float | list[int]:
 
 def rig_report(line: str) -> dict | None:
     """``{"kind": ..., field: value, ...}`` for a hardware report; None for any other line
-    (the boot log). ``# led clear`` is the kind ``clear``."""
+    (the boot log, or a report with a value that is not a plain number such as ``inf``).
+    ``# led clear`` is the kind ``clear``."""
     match = _LINE.match(line)
     if match is None or match[1] not in KINDS:
         return None

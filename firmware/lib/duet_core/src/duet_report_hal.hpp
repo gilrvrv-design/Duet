@@ -4,7 +4,8 @@
 //   # led t_us=<device us> first=<led> count=<n> rgb=<r>,<g>,<b>
 //   # midi t_us=<device us> bytes=<status>,<data1>,<data2>
 //   # move t_us=<device us> from=<steps> to=<steps> speed=<steps/s> accel=<steps/s²>
-//   # stop t_us=<device us> position=<steps>
+//   # stop t_us=<device us> position=<steps>     (a moving carriage stopped there)
+//   # position t_us=<device us> steps=<steps>    (its count set: homing found home)
 // The carriage always arrives and the home sensor trips at the motor end: stubs that
 // assume the hardware works, so the loop tests the logic, not the parts.
 #pragma once
@@ -28,10 +29,19 @@ class ReportingHal : public SimHal {
     out_(line);
   }
   void stop() override {
+    bool moving = is_moving();
     SimHal::stop();
+    if (!moving) return;
     char line[64];
     std::snprintf(line, sizeof line, "# stop t_us=%lld position=%ld", (long long)now_us,
                   (long)position());
+    out_(line);
+  }
+  void set_position(int32_t steps) override {
+    SimHal::set_position(steps);
+    char line[64];
+    std::snprintf(line, sizeof line, "# position t_us=%lld steps=%ld", (long long)now_us,
+                  (long)steps);
     out_(line);
   }
   void solenoid(bool on) override {

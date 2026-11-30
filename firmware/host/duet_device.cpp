@@ -183,13 +183,13 @@ int main(int argc, char** argv) {
   duet::LineReader reader;
   Console console;
   hal.now_us = now_us();
-  hal.set_position(opts.start_steps);
   Listener serial = listen_loopback(opts.port, 1, "duet_device");
   int server = serial.fd;
   std::printf("listening %d\n", serial.port);
   panel.set_link("tcp://127.0.0.1:" + std::to_string(serial.port));
   std::printf("http %d\n", http.listen_on(opts.http_port));
   std::fflush(stdout);
+  hal.set_position(opts.start_steps);  // reported: after the two lines that come first
 
   for (;;) {
     fd_set fds;

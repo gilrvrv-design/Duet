@@ -57,10 +57,17 @@ Readiness CarriageStriker::check(int64_t now_us) {
     return Readiness::Wait;
   }
   if (homed_ && hal_.home_sensor() && hal_.position() > cfg_.home_window_steps) {
-    reporter_.fault("STALL", "the home sensor sees the carriage where its count is far from home");
-    return Readiness::Halt;
+    reporter_.halt("STALL", "the home sensor sees the carriage where its count is far from home");
   }
   return Readiness::Ready;
+}
+
+const char* CarriageStriker::refuses(const Command& c, const Channel&) const {
+  // Written so that a speed that is not a number (NaN) is refused too.
+  bool sensible = c.type != Type::MoveAt ||
+                  (c.v_max_mm_s > 0 && c.v_max_mm_s <= cfg_.max_speed_mm_s &&
+                   c.a_max_mm_s2 > 0 && c.a_max_mm_s2 <= cfg_.max_accel_mm_s2);
+  return sensible ? nullptr : "speed out of range";
 }
 
 void CarriageStriker::run(const Command& c, int64_t now_us) {
@@ -125,11 +132,7 @@ void CarriageStriker::quiet() {
   hal_.stop();
   hal_.solenoid(false);
   pulse_end_us_ = -1;
-}
-
-void CarriageStriker::cancel() {
-  quiet();
-  homing_ = false;
+  homing_ = false;  // an e-stop or a fault while homing: it is not homing any more
 }
 
 void CarriageStriker::distrust() { homed_ = false; }
