@@ -6,16 +6,18 @@ Builds the firmware as a PC program (firmware/build/duet_device: the rig's own C
 on simulated hardware), starts it, and starts the Hub's server with that rig as its own
 (DUET_RIG_LINK), with the example songs. Open the server's address in a browser to play a
 duet: GET / is the page. The port is $PORT when it is set (as hosting services set it).
-If the rig stops, so does the server, so that whatever runs it can start both again.
+If either stops, so does the other, so that whatever runs them can start both again.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,24 +53,27 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     args = parser.parse_args()
 
+    # Stopped (as a host stops a container), the cleanup below still runs.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     rig, link = start_rig()
-    os.environ["DUET_RIG_LINK"] = link
-    os.environ.setdefault("DUET_EXAMPLES", str(ROOT / "examples"))
-
-    def watch() -> None:
-        rig.wait()
-        print(f"the rig stopped (exit status {rig.returncode}): stopping", file=sys.stderr)
-        os._exit(1)
-
-    threading.Thread(target=watch, daemon=True).start()
+    env = {**os.environ, "DUET_RIG_LINK": link}
+    env.setdefault("DUET_EXAMPLES", str(ROOT / "examples"))
+    hub = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "--factory", "duet.studio.api:create_app",
+         "--host", args.host, "--port", str(args.port)],
+        env=env,
+    )  # fmt: skip
     print(f"the rig is at {link}; open http://{args.host}:{args.port}/", flush=True)
-
-    import uvicorn
-
     try:
-        uvicorn.run("duet.studio.api:create_app", factory=True, host=args.host, port=args.port)
+        while rig.poll() is None and hub.poll() is None:
+            time.sleep(0.5)
+        if rig.returncode is not None:
+            sys.exit(f"the rig stopped (exit status {rig.returncode})")
+        sys.exit(hub.returncode)
     finally:
-        rig.terminate()
+        for process in (hub, rig):
+            process.terminate()
+            process.wait(timeout=10)
 
 
 if __name__ == "__main__":
