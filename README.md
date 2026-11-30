@@ -32,7 +32,7 @@ rig as it reports what its hardware does, and the Teacher says how it went.
   To write new songs, add an `ANTHROPIC_API_KEY` Codespaces secret first.
 - **Fly.io** (a public site that sleeps when nobody plays; `fly.toml`), set up from a
   browser, a phone's included: at fly.io, launch an app from this GitHub repository's
-  `main` branch; each push then redeploys. To write new songs, add the app secret
+  `main` branch and turn on deploy on push; each push then redeploys. To write new songs, add the app secret
   `ANTHROPIC_API_KEY` (the app's Secrets page).
 - **Docker** (any other host that runs a container):
 
