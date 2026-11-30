@@ -121,11 +121,8 @@ with `DUET_ORCHESTRATOR_LITE` (the `esp32-classic-lite` and `esp32-s3-lite` envi
 and the native `firmware/build/duet_device`), and the rig then reports the feature
 `orchestrator-lite`.
 
-The firmware's builds (`firmware/platformio.ini`): `esp32-classic` and `esp32-s3`, the rig
-as designed; `esp32-bench`, the classic board with no emergency stop button wired yet (it
-then leaves the floating pin alone and does not report `estop_button`); `esp32-lights`,
-the same firmware under its own name (`duet-lights-1`) for a second board that only lights
-the piano; `wokwi` and `qemu`, the simulators.
+The firmware's builds, one per board, are listed in the
+[firmware README](../firmware/README.md#boards).
 
 ## Where it runs
 
@@ -188,9 +185,11 @@ over TCP as a serial rig is. The Hub's play page (`GET /`) lets a person play th
 part in the browser: its keys reach the Listener, and the rig's hardware reports reach
 the page live (`/v1/live/{id}/stream`).
 
-**One person at a time (a design decision).** A rig takes one Hub at a time and the
-server runs one practice at a time, so such a server serves one person at a time; the
-next is told the rig is busy until the practice ends. Serving many at once would mean a
+**One person at a time (a design decision).** A rig takes one Hub at a time, a Hub drives
+one rig per performance, and the server runs one practice at a time (another is refused
+with `PRACTICE_BUSY`). The simulated rig is a rig like the real one, so a server that lets
+people try Duet (`tools/serve_with_rig.py`) serves one person at a time; the next is told
+the rig is busy until the practice ends. Serving many at once would mean a
 simulated rig per person, started on demand and stopped when they leave, under a limit:
 a change to how the server keeps its rigs, not to the components
 ([decisions](design/components.md#decisions-taken-here-and-why)).
@@ -277,13 +276,16 @@ simulator and on a PC:
 
 ![The rig firmware's objects](images/firmware-objects.svg)
 
-| Component | Code | Purpose |
-|---|---|---|
-| Player | `Player` (`duet_player`), `duet_protocol` | The protocol, uploads, play and stop |
-| Instruments | `Instruments` (`duet_instruments`): the scheduler, with its queue (`duet_queue.hpp`); one class per instrument behind the `Instrument` interface (`duet_instrument.hpp`): `CarriageStriker` (`duet_carriage_striker`), `LedStrip` (`duet_led_strip.hpp`), `MidiOut` (`duet_midi_out.hpp`), each on its own hardware interface (`CarriageHal`, `LedStripHal`, `MidiOutHal` in `duet_hal.hpp`); the board layer (`firmware/boards/`) | The scheduler queues timed commands, answers them, and owns the e-stop and the watchdog; each instrument runs its own commands and keeps its own hardware safe |
-| Setlist | `Setlist` and `MemorySetlist` (`duet_setlist.hpp`); `FlashSetlist` (`firmware/src/flash_setlist.h`) | Keep up to `kSetlistSlots` plans |
-| Orchestrator Lite | `duet_plan` (the planning), `duet_midi` (the MIDI importer), `OrchestratorLite` (`duet_orchestrator_lite`), the instrument table (`duet_instrument_table.hpp`); installed by `firmware/src/rig_orchestrator.h` | Plan a MIDI file into the setlist (only with `DUET_ORCHESTRATOR_LITE`) |
-| Rig panel | `Panel` (`duet_panel`), the `Orchestrator` interface it calls, `firmware/web/` | The device API and the page |
+Besides the files in the component table above: the Player speaks the protocol through
+`duet_protocol`; the Instruments' scheduler keeps its queue (`duet_queue.hpp`), answers
+the commands and owns the e-stop and the watchdog, while each instrument runs its own
+commands and keeps its own hardware safe, on its own part of `Hal` (`CarriageHal`,
+`LedStripHal`, `MidiOutHal` in `duet_hal.hpp`; the boards' pins in `firmware/boards/`).
+The Setlist is `Setlist` and `MemorySetlist` (`duet_setlist.hpp`) or `FlashSetlist`, up to
+`kSetlistSlots` plans. Orchestrator Lite also has the instrument table
+(`duet_instrument_table.hpp`) and is installed by `firmware/src/rig_orchestrator.h`; the
+Rig panel calls it through the `Orchestrator` interface. The
+[firmware README](../firmware/README.md#layout) lists the rest of the files.
 
 ## The song: one format for everything
 
@@ -489,7 +491,7 @@ never need the network, a GPU or hardware.
 | `Separator.separate(path)` | `songwriter/audio/fullmix.py` | `DemucsSeparator` | `FakeSeparator` |
 | `Player.send(msg)` | `conductor/perform.py` | `DeviceGateway` | `SimulatedRig` |
 | `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys` (`midi_keys`), `MicKeys` (`microphone_keys`) | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
-| `Instrument` (C++): `fits`, `run`, `poll`, `check`, `busy`, `at_rest`, `quiet`, `cancel`, `distrust` | `firmware/lib/duet_core/src/duet_instrument.hpp` | `CarriageStriker`, `LedStrip`, `MidiOut` | the same classes, on `SimHal` |
+| `Instrument` (C++): `refuses`, `run`, `poll`, `check`, `busy`, `at_rest`, `quiet`, `cancel`, `distrust` | `firmware/lib/duet_core/src/duet_instrument.hpp` | `CarriageStriker`, `LedStrip`, `MidiOut` | the same classes, on `SimHal` |
 | `CarriageHal`, `LedStripHal`, `MidiOutHal` (C++), together `Hal` | `firmware/lib/duet_core/src/duet_hal.hpp` | `Esp32Hal` | `SimHal`, `ReportingHal` |
 
 ## Time
@@ -532,9 +534,5 @@ the native device) and the native firmware tests. CI runs the same.
 
 ![Testing without the hardware](images/test-setup.svg)
 
-In every test the Hub runs its real code; only what is around it is replaced. Four rigs
-stand in for the real one, from the fastest to the closest to it: the simulated rig
-(Python), the native device (the C++ core on Linux), QEMU (the real ESP32 image) and
-Wokwi (the real firmware with virtual parts). Simulated pianists play the human part, and
-fakes stand in for Claude and the stem separator. The
-[README](../README.md#development-tools) lists the tools and how to run them.
+In every test the Hub runs its real code; only what is around it is replaced. The
+[README](../README.md#development-tools) lists the stand-ins and how to run them.
