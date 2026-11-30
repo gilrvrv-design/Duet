@@ -1,0 +1,264 @@
+"""Hearing the notes the pianist is expected to play (wait mode, spec §5.6 FR-H1).
+
+In wait mode the conductor knows which notes it waits for, so the question is not
+"which note is this?" but "was it this note?", which is far more reliable, and works for
+chords. The method is KeyGlow's (github.com/gilrvrv-design/KeyGlow, firmware/KeyGlow_mic/
+mic.h), tested there on recordings of a grand piano: every 64 ms, the last 128 ms of sound
+is checked for each expected note. A note counts as played when
+
+1. its frequency and overtones are much louder than the neighbouring semitones' (so D
+   does not count as C#),
+2. it is not the same note in another octave: the octave below would add energy at 0.5,
+   1.5 and 2.5 times its frequency, and the octave above has only its even overtones,
+3. it just got louder: a fresh press, so the previous note fading does not count,
+4. the sound is clearly louder than the room.
+
+In a chord, each note is judged only on the overtones no other expected note makes. A
+note an octave, an octave and a fifth or two octaves above another hides in its
+overtones: those overtones must then be clearly louder than the lower note makes them
+alone, which is learned from this piano each time the lower note is heard alone (until
+then, careful defaults: it waits rather than moving on early).
+
+For Duet, one more rule: the bottles ring in the piano's range, so a note whose overtones
+a bottle's sound shares does not count when that bottle was just struck.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from duet.instruments.profile import RobotProfile
+from duet.music.pitch import midi_to_hz
+
+FRAME_S = 0.128  # each look at the sound
+HOP_S = 0.064  # a new look this often
+MATCH_RATIO = 2.5  # the note against the neighbouring semitones
+OCTAVE_RATIO = 10.0  # the note against what the octave below would add
+ODD_RATIO = 0.1  # odd overtones against even ones (else it is the octave above)
+ATTACK_RATIO = 1.5  # how much louder a note must get to count as a fresh press
+MIN_SHARE = 0.06  # the note's share of all the sound
+CHORD_SHARE = 0.02  # the same, for one note of a chord
+HIDDEN_VS_LEARNED = 2.0  # a hidden note's overtones against the lower note alone
+HIDDEN_DEFAULT = {2: 3.5, 3: 0.6, 4: 0.25}  # before the lower note was heard alone
+HIDDEN_FRAMES = 6  # a hidden note is judged in the first frames after the press
+SENSITIVITY = 4.0  # the sound against the room's noise
+SEMITONE = 2 ** (1 / 12)
+BOTTLE_WINDOW_US = 80_000  # a rise this close to a strike may be the bottle
+HISTORY_S = 0.5  # looks kept, to judge a press that came just before the wait began
+SHARED_CENTS = 0.012  # overtones this close (as a fraction) are the same frequency
+
+
+@dataclass
+class ExpectedNotes:
+    """Listens for the notes in ``expect`` (call it again for the next notes) in audio
+    fed as it arrives (``feed``); ``heard`` holds each expected note heard, and when."""
+
+    sr: int
+    robot: RobotProfile | None = None
+    sensitivity: float = SENSITIVITY
+    heard: dict[int, int] = field(default_factory=dict)  # pitch -> when pressed (us)
+    _targets: tuple[int, ...] = ()
+    _strikes: list[tuple[int, int]] = field(default_factory=list)  # (t_us, bottle pitch)
+    _audio: np.ndarray = field(default_factory=lambda: np.zeros(0, np.float32))
+    _t0_us: int = 0  # the time of _audio[0]
+    _floor: float = 0.0
+    _history: deque = field(default_factory=deque)  # (frame, energy, loud, end_us)
+    _attack: dict[int, int] = field(default_factory=dict)  # pitch -> frames since its press
+    _learned: dict[tuple[int, int], float] = field(default_factory=dict)  # (pitch, m)
+    _learning: tuple[int, int] | None = None  # (pitch, frames left)
+
+    def __post_init__(self) -> None:
+        self._n = round(FRAME_S * self.sr)
+        self._hop = round(HOP_S * self.sr)
+        self._window = np.hanning(self._n)
+        self._index = np.arange(self._n)
+
+    # what to listen for ---------------------------------------------------------------
+    def expect(self, pitches, since_us: int) -> None:
+        """Listen for these notes, pressed at ``since_us`` or later: what was heard in the
+        last moments is judged again, so a press just before the wait began counts, and
+        one before ``since_us`` (the previous note, still sounding) does not."""
+        self._targets = tuple(sorted(set(pitches)))
+        self.heard = {}
+        self._attack = {}
+        looks = list(self._history)
+        for prev, look in zip([None, *looks], looks, strict=False):
+            frame, energy, loud, end_us = look
+            if prev is not None and end_us - round(HOP_S * 1e6) >= since_us:
+                self._judge_all(frame, energy, loud, end_us, prev)
+
+    def bottle_struck(self, t_us: int, pitch: int) -> None:
+        self._strikes.append((t_us, pitch))
+
+    @property
+    def all_heard(self) -> bool:
+        return bool(self._targets) and set(self._targets) <= set(self.heard)
+
+    # the sound ------------------------------------------------------------------------
+    def feed(self, samples: np.ndarray, t0_us: int) -> None:
+        """Add mono samples that start at clock time ``t0_us``, and look at every frame
+        they complete."""
+        if self._audio.size == 0:
+            self._t0_us = t0_us
+        self._audio = np.concatenate([self._audio, samples.astype(np.float32)])
+        while self._audio.size >= self._n:
+            self._frame(self._audio[: self._n], self._t0_us + round(self._n / self.sr * 1e6))
+            self._audio = self._audio[self._hop :]
+            self._t0_us += round(self._hop / self.sr * 1e6)
+
+    def _frame(self, raw: np.ndarray, end_us: int) -> None:
+        centred = raw - raw.mean()
+        energy = float(np.mean(centred**2))
+        frame = centred * self._window
+        self._floor = energy if self._floor <= 0 else min(energy, self._floor)
+        if energy > self._floor:
+            self._floor += (energy - self._floor) * 0.002  # the room: down fast, up slowly
+        loud = energy > self.sensitivity * max(self._floor, 1e-9)
+        prev = self._history[-1] if self._history else None
+        self._learn(frame, energy, prev)
+        if prev is not None:
+            self._judge_all(frame, energy, loud, end_us, prev)
+        self._history.append((frame, energy, loud, end_us))
+        while self._history and self._history[0][3] < end_us - HISTORY_S * 1e6:
+            self._history.popleft()
+        self._strikes = [s for s in self._strikes if s[0] > end_us - 1_000_000]
+
+    def _judge_all(self, frame, energy: float, loud: bool, end_us: int, prev) -> None:
+        for pitch in self._targets:
+            if pitch not in self.heard:
+                self._judge(pitch, frame, energy, loud, end_us, prev)
+
+    def _judge(self, pitch: int, frame, energy: float, loud: bool, end_us: int, prev) -> None:
+        strength, ok, hidden = self._evidence(frame, pitch, energy)
+        before = self._evidence(prev[0], pitch, prev[1])[0]
+        pressed_us = end_us - round(HOP_S * 1e6)  # the press came within the newest hop
+        if loud and strength > ATTACK_RATIO * before and not self._bottle(pitch, pressed_us):
+            self._attack[pitch] = 0  # a fresh press
+        elif pitch in self._attack:
+            self._attack[pitch] += 1
+        since = self._attack.get(pitch)
+        if since is not None and loud and ok and (not hidden or since <= HIDDEN_FRAMES):
+            self.heard[pitch] = pressed_us - round(since * HOP_S * 1e6)
+            if len(self._targets) == 1:
+                self._learning = (pitch, 5)  # heard alone: learn how this piano sounds it
+
+    # evidence ---------------------------------------------------------------------------
+    def _power(self, frame: np.ndarray, hz: float) -> float:
+        """The power of one frequency in the frame (a sine of amplitude A: about A²/2)."""
+        if hz < 25 or hz > 0.47 * self.sr:
+            return 0.0
+        wave = np.exp(-2j * np.pi * hz * self._index / self.sr)
+        return float(2 * abs(np.dot(frame, wave)) ** 2 / self._window.sum() ** 2)
+
+    def _evidence(self, frame, pitch: int, energy: float) -> tuple[float, bool, bool]:
+        """How strongly ``pitch`` is in the frame, whether it counts as played there, and
+        whether it hides in a lower expected note's overtones."""
+        others = [t for t in self._targets if t != pitch]
+        if not others:
+            on, side, low, odd, even = self._features(frame, pitch)
+            ok = (
+                on > MIN_SHARE * energy
+                and on > MATCH_RATIO * side
+                and odd >= ODD_RATIO * even
+                and on >= OCTAVE_RATIO * low
+            )
+            return on, ok, False
+        for lower in others:
+            m = {12: 2, 19: 3, 24: 4}.get(pitch - lower)
+            if m:
+                ratio, shared = self._hidden_ratio(frame, lower, m)
+                base = self._learned_ratio(lower, m)
+                need = HIDDEN_VS_LEARNED * base if base else HIDDEN_DEFAULT[m]
+                return shared, ratio > need and shared > CHORD_SHARE * energy, True
+        on = side = odd = even = 0.0
+        used, any_odd = 0, False
+        f = midi_to_hz(pitch)
+        for h in range(1, 6):
+            if f * h > 0.45 * self.sr or self._shared(pitch, h, others):
+                continue
+            p = self._power(frame, f * h)
+            on += p
+            used += 1
+            side += max(self._power(frame, f * h * SEMITONE), self._power(frame, f * h / SEMITONE))
+            if h % 2:
+                odd, any_odd = odd + p, True
+            else:
+                even += p
+        odd_ok = not any_odd or odd > ODD_RATIO * even
+        ok = used > 0 and on > CHORD_SHARE * energy and on > MATCH_RATIO * side and odd_ok
+        return on, ok, False
+
+    def _features(self, frame, pitch: int):
+        f = midi_to_hz(pitch)
+        p = {h: self._power(frame, f * h) for h in range(1, 6)}
+        on = side = 0.0
+        for h in range(1, 4):
+            if f * h > 0.45 * self.sr:
+                break
+            on += p[h]
+            side += max(self._power(frame, f * h * SEMITONE), self._power(frame, f * h / SEMITONE))
+        low = sum(self._power(frame, f * k) for k in (0.5, 1.5, 2.5))
+        return on, side, low, p[1] + p[3] + p[5], p[2] + p[4]
+
+    @staticmethod
+    def _shared(pitch: int, h: int, others) -> bool:
+        """Whether ``pitch``'s h-th overtone is also an overtone of another expected note."""
+        fh = midi_to_hz(pitch) * h
+        return any(
+            abs(midi_to_hz(q) * k - fh) < SHARED_CENTS * fh for q in others for k in range(1, 11)
+        )
+
+    def _hidden_ratio(self, frame, lower: int, m: int) -> tuple[float, float]:
+        """For the lower note: its overtones that are multiples of m (shared with the note
+        m times higher) over its other overtones; and the shared ones' power."""
+        f = midi_to_hz(lower)
+        shared = own = 0.0
+        for k in range(1, 9):
+            if f * k > 0.45 * self.sr:
+                break
+            if k % m == 0:
+                shared += self._power(frame, f * k)
+            else:
+                own += self._power(frame, f * k)
+        return shared / (own + 1e-12), shared
+
+    def _learn(self, frame, energy: float, prev) -> None:
+        """After a note heard alone, learn its natural overtone balance for a few frames,
+        unless a new key is pressed meanwhile."""
+        if self._learning is None:
+            return
+        pitch, left = self._learning
+        if prev is not None and energy > ATTACK_RATIO * prev[1]:
+            self._learning = None
+            return
+        for m in (2, 3, 4):
+            ratio = self._hidden_ratio(frame, pitch, m)[0]
+            self._learned[pitch, m] = max(ratio, self._learned.get((pitch, m), 0.0))
+        self._learning = (pitch, left - 1) if left > 1 else None
+
+    def _learned_ratio(self, pitch: int, m: int) -> float:
+        """The balance learned for this note, or one up to 3 semitones away; 0 if none."""
+        for d in range(4):
+            for q in (pitch - d, pitch + d):
+                if self._learned.get((q, m)):
+                    return self._learned[q, m]
+        return 0.0
+
+    def _bottle(self, pitch: int, t_us: int) -> bool:
+        """Whether a bottle struck just now could be what got louder at ``pitch``: one
+        whose sound shares its frequency or overtones."""
+        if self.robot is None:
+            return False
+        f = midi_to_hz(pitch)
+        for struck_us, bottle_pitch in self._strikes:
+            if abs(struck_us - t_us) > BOTTLE_WINDOW_US:
+                continue
+            index = self.robot.bottle_index(bottle_pitch)
+            hz = self.robot.notes[index].hz if index is not None else midi_to_hz(bottle_pitch)
+            partials = [hz * r for r in self.robot.sound.partials]
+            if any(abs(p - f * h) < 0.03 * f * h for p in partials for h in range(1, 4)):
+                return True
+        return False

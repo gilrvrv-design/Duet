@@ -5,7 +5,9 @@ note at each attack (harmonic sum over the piano range). Bottles are filtered ou
 what the conductor already knows: when each one was struck (onset attribution) and what
 it sounds like (spectral masking of its partials while it rings).
 
-Suited to one pianist note at a time, which is what beginner parts are.
+Naming any note suits one pianist note at a time (follow mode). Wait mode knows the notes
+it waits for, and asks whether it was those (duet.listener.expected), which also hears
+chords.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from duet.instruments.profile import RobotProfile
-from duet.listener.listening import wait_for_pitches
+from duet.listener.expected import ExpectedNotes
 from duet.music.pitch import COMFORTABLE_RANGE, midi_to_hz
 from duet.record import PlayedNote
 
@@ -240,28 +242,55 @@ class MicListener:
 @dataclass
 class MicKeys:
     """A microphone as key input for wait and follow modes. ``source.read()`` returns
-    (samples, t0_us) for audio that arrived since the last call (e.g. from sounddevice)."""
+    (samples, t0_us) for audio that arrived since the last call (e.g. from sounddevice).
+
+    Follow mode names whatever the pianist plays (``listener``); wait mode knows the notes
+    it waits for and asks whether it was those (``expected``), which also hears chords.
+    Both hear every sound, so the record has every note."""
 
     listener: MicListener
     source: object
     timeout_s: float | None = None  # None: wait as long as it takes
     played: list[PlayedNote] = field(default_factory=list)
+    expected: ExpectedNotes | None = None
+
+    def __post_init__(self) -> None:
+        if self.expected is None:
+            self.expected = ExpectedNotes(self.listener.sr, robot=self.listener.robot)
 
     def poll(self, clock) -> list[PlayedNote]:
         samples, t0 = self.source.read()
-        new = self.listener.feed(samples, t0) if samples.size else []
+        if not samples.size:
+            return []
+        new = self.listener.feed(samples, t0)
+        self.expected.feed(samples, t0)
         self.played += new
         return new
 
     def robot_strike(self, t_us: int, pitch: int) -> None:
         """The conductor calls this for every strike it sends."""
         self.listener.robot_sounds.append(RobotSound(t_us, pitch))
+        self.expected.bottle_struck(t_us, pitch)
 
     def next_event_us(self, clock) -> int:
         return clock.now_us() + POLL_US
 
     def wait_for(self, pitches, since_us, clock) -> int:
-        return wait_for_pitches(self, pitches, since_us, clock, self.timeout_s, POLL_US)
+        """Wait mode: until every one of ``pitches`` was pressed at or after ``since_us``;
+        when the last one was. After ``timeout_s``, the time now, so the music plays on."""
+        self.expected.expect(pitches, since_us)
+        deadline = None if self.timeout_s is None else clock.now_us() + round(self.timeout_s * 1e6)
+        while True:
+            self.poll(clock)
+            if self.expected.all_heard:
+                for pitch, t_us in self.expected.heard.items():
+                    if not any(n.pitch == pitch and n.t_us >= since_us for n in self.played):
+                        self.played.append(PlayedNote(t_us, pitch))  # what follow mode missed
+                return max(self.expected.heard.values())
+            now = clock.now_us()
+            if deadline is not None and now >= deadline:
+                return now
+            clock.sleep_until(now + POLL_US if deadline is None else min(now + POLL_US, deadline))
 
 
 class SoundDeviceSource:

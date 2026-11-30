@@ -1,0 +1,116 @@
+"""Hearing the expected notes (duet.listener.expected): "was it this note?", as wait mode
+asks it, on synthesized piano tones in a quiet room."""
+
+import numpy as np
+
+from duet.instruments.profile import robot_profile
+from duet.listener.expected import ExpectedNotes
+from duet.rig_sim.audio import bottle_tone, piano_tone
+
+SR = 22050
+C3, C4, CS4, E4, G4, C5 = 48, 60, 61, 64, 67, 72
+
+
+def scene(notes: list[tuple[float, int]], seconds: float = 2.0, bottles=()) -> np.ndarray:
+    """A room (faint noise) with piano notes, (time in s, pitch), and bottles struck."""
+    audio = np.random.default_rng(1).normal(0, 0.002, round(seconds * SR))
+    robot = robot_profile()
+    for t_s, pitch in notes:
+        tone = piano_tone(pitch, 90, SR)
+        start = round(t_s * SR)
+        audio[start : start + tone.size] += tone[: audio.size - start]
+    for t_s, pitch in bottles:
+        bottle = robot.notes[robot.bottle_index(pitch)]
+        tone = 0.5 * bottle_tone(bottle.hz, robot.sound.partials, robot.sound.decay_ms / 1000, SR)
+        start = round(t_s * SR)
+        audio[start : start + tone.size] += tone[: audio.size - start]
+    return audio.astype(np.float32)
+
+
+def listen(audio: np.ndarray, expect, since_s: float = 0.0, at_s: float = 0.0, ears=None):
+    """Feed ``audio`` in blocks as a microphone would; ``expect`` is given at ``at_s``."""
+    ears = ears or ExpectedNotes(SR)
+    block = 512
+    told = False
+    for start in range(0, audio.size, block):
+        t0_us = round(start / SR * 1e6)
+        if not told and t0_us >= at_s * 1e6:
+            ears.expect(expect, round(since_s * 1e6))
+            told = True
+        ears.feed(audio[start : start + block], t0_us)
+    return ears
+
+
+def test_the_note_waited_for_is_heard_when_pressed():
+    ears = listen(scene([(0.5, C4)]), [C4])
+    assert ears.all_heard
+    assert abs(ears.heard[C4] - 500_000) < 150_000  # about when the key went down
+
+
+def test_a_neighbouring_semitone_or_another_octave_is_not_the_note():
+    for wrong in (CS4, C3, C5):
+        assert not listen(scene([(0.5, wrong)]), [C4]).heard, wrong
+
+
+def test_the_room_alone_is_no_note():
+    assert not listen(scene([]), [C4]).heard
+
+
+def test_a_chord_needs_every_note():
+    assert not listen(scene([(0.5, C4), (0.5, E4)]), [C4, E4, G4]).all_heard
+    ears = listen(scene([(0.5, C4), (0.5, E4), (0.5, G4)]), [C4, E4, G4])
+    assert ears.all_heard
+
+
+def test_an_octave_pair_is_heard_once_the_lower_note_was_heard_alone():
+    """C5 hides in C4's overtones: alone, C4 must not pass for the pair. Once C4 was
+    heard alone, the listener knows how this piano sounds it, and hears the pair."""
+    assert not listen(scene([(0.5, C4)]), [C4, C5]).all_heard
+    ears = listen(scene([(0.3, C4)]), [C4])  # heard alone first: learned
+    assert ears.all_heard
+    pair = scene([(0.3, C4), (0.3, C5)])
+    later = listen(pair, [C4, C5], ears=ears)
+    assert later.all_heard
+
+
+def test_the_previous_note_fading_is_not_a_new_press():
+    """E4 again: the one still sounding does not count; pressed again, it does."""
+    still = listen(scene([(0.2, E4)], seconds=1.5), [E4], since_s=0.8, at_s=0.8)
+    assert not still.heard
+    again = listen(scene([(0.2, E4), (1.0, E4)], seconds=1.8), [E4], since_s=0.8, at_s=0.8)
+    assert again.all_heard and again.heard[E4] > 900_000
+
+
+def test_a_press_just_before_the_wait_began_counts():
+    """The conductor allows a press slightly early: what was heard is judged again."""
+    ears = listen(scene([(0.5, C4)], seconds=1.5), [C4], since_s=0.3, at_s=0.9)
+    assert ears.all_heard
+
+
+def test_a_bottle_on_the_note_is_not_the_pianist():
+    ears = ExpectedNotes(SR, robot=robot_profile())
+    ears.bottle_struck(500_000, C5)
+    assert not listen(scene([], bottles=[(0.5, C5)]), [C5], ears=ears).heard
+
+
+def test_wait_mode_hears_a_chord_through_the_microphone():
+    """MicKeys.wait_for, as the conductor calls it: audio arrives as the clock runs."""
+    from duet.conductor.perform import VirtualClock
+    from duet.listener.mic import MicKeys, MicListener
+
+    audio = scene([(0.5, C4), (0.5, E4)], seconds=3.0)
+    clock = VirtualClock()
+
+    class Microphone:
+        sent = 0
+
+        def read(self):  # what arrived up to now
+            upto = min(audio.size, round(clock.now_us() / 1e6 * SR))
+            block, t0 = audio[self.sent : upto], round(self.sent / SR * 1e6)
+            self.sent = upto
+            return block, t0
+
+    keys = MicKeys(MicListener(SR), Microphone(), timeout_s=2.5)
+    pressed = keys.wait_for(frozenset({C4, E4}), 0, clock)
+    assert abs(pressed - 500_000) < 150_000  # not the timeout: both were heard
+    assert {C4, E4} <= {n.pitch for n in keys.played}
