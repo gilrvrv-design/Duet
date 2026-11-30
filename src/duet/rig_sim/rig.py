@@ -358,7 +358,7 @@ class SimulatedRig:
         return None
 
     def _duty_allows(self, t_us: int, pulse_us: int) -> bool:
-        """Same rule as Instruments::duty_allows: on-time within the window, and refuse
+        """Same rule as CarriageStriker::duty_allows: on-time within the window, and refuse
         once the strike history is full of strikes still inside the window."""
         window = self.limits.duty_window_us
         if len(self._strikes) == STRIKE_HISTORY and t_us - self._strikes[0][0] < window:

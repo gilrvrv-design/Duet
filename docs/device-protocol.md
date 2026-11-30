@@ -3,7 +3,7 @@
 The contract between the **conductor** on the Hub (Python, `src/duet/protocol.py`,
 `src/duet/conductor/link/gateway.py`) and the **player** on the rig (ESP32 firmware,
 `firmware/lib/duet_core/`: `Player` in `duet_player`, `Instruments` in
-`duet_instruments`). See [components](design/components.md) for the names. Both sides must follow this page exactly. The contract test
+`duet_instruments`, and one class per instrument: `CarriageStriker`, `LedStrip`, `MidiOut`). See [components](design/components.md) for the names. Both sides must follow this page exactly. The contract test
 (`tests/conformance/test_firmware.py`) runs the Hub's real command stream through the C++
 core and checks that it agrees with the Python simulator.
 
@@ -292,7 +292,7 @@ stateDiagram-v2
 | `error: message too long` | A message longer than 255 bytes; sent with `seq` 0, since the message was cut | log it; it is a Hub bug |
 | `error: cannot parse` | Not valid JSON, unknown type, or missing fields (a timed command without `ch`) | log it; it is a Hub bug |
 | `error: not supported` | A command the device's instruments do not run (an untimed command no handler takes) | log it; it is a Hub bug |
-| `error: no such channel` | A timed command for a channel the device does not have, or of the wrong kind | log it; it is a Hub bug |
+| `error: no such channel` | A timed command for a channel the device does not have, or of the wrong kind; `home` on a device with no carriage | log it; it is a Hub bug |
 | `error: LEDs outside the strip` | An LED frame past the end of the device's strip | plan for the device's strip (its `channel` count); the Hub refuses before playing |
 | `error: queue full` | 512 commands already waiting | send less far ahead |
 | `error: emergency stop` | The rig is latched in emergency stop | stop the performance; a person must power-cycle |
@@ -410,8 +410,9 @@ Plus: the watchdog, and the emergency-stop button, which the firmware reads ever
 1. Add the message to `src/duet/protocol.py`. The Python registry picks up every
    `Message` subclass automatically.
 2. Add it to the firmware: `Type` and `parse()` in `duet_protocol.hpp/.cpp`, and handle it
-   in `Player::on_message` (uploads, play, stop) or `Instruments::on_command` (what the
-   instruments do).
+   in `Player::on_message` (uploads, play, stop) or `Instruments::on_command` (answered and
+   queued); a timed command is run by its instrument's `run` (`CarriageStriker`, `LedStrip`
+   or `MidiOut`), which may refuse one it cannot play in `fits`.
 3. Add a round-trip test in `tests/test_device_link.py` and, if it changes what the rig
    does, a case in `tests/conformance/test_firmware.py`.
 4. Update this page. Raise `protocol` in `hello` for any change an old device would not

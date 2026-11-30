@@ -158,7 +158,7 @@ The system is a band of components, each with one job and a contract
 | Conductor | Hub | Run a plan in real time: prepare, count in, send ahead, wait for or follow the pianist, call and response, several rigs | `duet.conductor` | Built |
 | Conductor link | Hub | Protocol to the ESP32, clock sync, acknowledgements, heartbeats | `duet.conductor.link` | Built |
 | Player | Rig | Play a plan on the rig's clock: streamed from the Conductor, or from the Setlist | `duet_player` | Built |
-| Instruments | Rig | Run timed actions; device-side safety | `duet_instruments` (descriptions: `duet.instruments`) | Built |
+| Instruments | Rig | Run timed actions; device-side safety | `duet_instruments` (the scheduler), `duet_carriage_striker`, `duet_led_strip.hpp`, `duet_midi_out.hpp` (descriptions: `duet.instruments`) | Built |
 | Listener | Hub | Piano input (MIDI, microphone), robot self-filtering | `duet.listener` | Built |
 | Teacher | Hub | Grading, skill model, difficulty targeting, lesson paths | `duet.teacher` | Built |
 | Rig panel | Rig | The rig's page and device API: play, stop, load plans, Wi-Fi and server settings | `duet_panel`, `firmware/web/` | Built |

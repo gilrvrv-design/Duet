@@ -1,4 +1,4 @@
-// A simulated carriage, solenoid and LED strip: for the native tests, and as the hardware
+// A simulated carriage, solenoid, LED strip and MIDI out: for the native tests, and as the hardware
 // of the QEMU build (src/main_qemu.cpp). The carriage moves as the ESP32's stepper driver
 // (FastAccelStepper) moves it: up to speed at the acceleration asked, along, and down
 // again; the Hub times moves with the same model (duet.instruments.kinematics).

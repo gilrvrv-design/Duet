@@ -33,7 +33,7 @@ flowchart LR
     test["pytest tests/test_firmware_loop.py"] --> gw["DeviceGateway<br/>tcp://127.0.0.1:port"]
     gw -->|"JSON lines over the emulated UART"| fw
     subgraph qemu["qemu-system-xtensa -machine esp32"]
-        fw["main_qemu.cpp<br/>real duet_core · esp_timer · Serial"] --> hal["ReportingHal<br/>carriage · solenoid · LEDs"]
+        fw["main_qemu.cpp<br/>real duet_core · esp_timer · Serial"] --> hal["ReportingHal<br/>carriage · solenoid · LEDs · MIDI"]
     end
     hal -->|"# strike t_us=… position=…"| gw
 ```
@@ -42,7 +42,7 @@ flowchart LR
 
 | Tested on the emulated chip | Not tested here |
 |---|---|
-| The core compiled for the ESP32 (Xtensa, the Arduino-ESP32 framework) | The motor, solenoid and LED drivers: QEMU has no stepper or RMT hardware, so `ReportingHal` (a `SimHal` that prints each strike) stands in |
+| The core compiled for the ESP32 (Xtensa, the Arduino-ESP32 framework) | The motor, solenoid and LED drivers: QEMU has no stepper or RMT hardware, so `ReportingHal` (a `SimHal` that prints each strike, LED frame and MIDI message) stands in |
 | The device clock (`esp_timer`), and the device's own timing of a plan from the setlist | Wi-Fi, the WebSocket server and the web app (use Wokwi, see WOKWI.md, or the rig) |
 | The serial link and its greeting, message parsing and size limits on the chip | The Hub's millisecond timing on the device clock (below) |
 | Homing, queueing, timed strikes, MIDI notes, faults, e-stop, end to end with the Hub | Real-world timing jitter |

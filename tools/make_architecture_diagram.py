@@ -437,6 +437,7 @@ FIRMWARE_FILES = {
     "ReportingHal": CORE_DIR + "duet_report_hal.hpp",
     "Sink": CORE_DIR + "duet_instruments.hpp",
     "Link": "src/main.cpp",
+    "SerialSink": "src/main_qemu.cpp",
     "SocketSink": "host/duet_device.cpp",
     "Print": "test/native/duet_core_cli.cpp",
     "Setlist": CORE_DIR + "duet_setlist.hpp",
@@ -552,12 +553,12 @@ def firmware_objects() -> str:
 
     y2 = 166
     reader_end = y2 + klass_height([1])
-    klass(L, y2, 380, "LineReader", "Cuts the Hub's byte stream into lines",
-          [("feed(c, target, now)", "adds a byte; a whole line goes on")], namew=150)  # fmt: skip
+    klass(L, y2, 330, "LineReader", "Cuts the serial link's bytes into lines",
+          [("feed(c, target, now)", "a byte in; whole lines on")], namew=150)  # fmt: skip
     panel = [("handle(method, path, body, pin, now)", "answers one device API request"),
              ("begin_upload · upload_data · end_upload", "takes a file (song or MIDI) in parts"),
              ("install_orchestrator(o)", "lets MIDI uploads be planned here"),
-             ("set_network · set_link", "what it reports about its Wi-Fi")]  # fmt: skip
+             ("set_network · set_link", "its network, and how a Hub reaches it")]  # fmt: skip
     klass(R, y2, CW, "Panel", "Serves the device's web API: songs, settings, Wi-Fi; checks the PIN",
           panel, kind="the device API", namew=280)  # fmt: skip
     panel_end = y2 + klass_height(panel)
@@ -612,7 +613,8 @@ def firmware_objects() -> str:
                    ("submit(cmd) · accepts(cmd)", "queues a command its instrument can play"),
                    ("start_homing(now)", "the carriage homes; the queue is emptied"),
                    ("cancel() · estop()", "every instrument stops; the e-stop latches"),
-                   ("ack(seq, status)", "answers a command, once per seq"),
+                   ("keepalive(now)", "the Hub or the Player is there: no watchdog stop"),
+                   ("ack(seq, status) · answered(seq)", "answers; a repeat gets the same answer"),
                    ("fault · report (Reporter)", "what an instrument tells the Hub")]  # fmt: skip
     queue = [("push(cmd)", "adds one; false when full"),
              ("top() · pop()", "the next one due"),
@@ -707,7 +709,7 @@ def firmware_objects() -> str:
     y7 = hal_end + 44
     board_end = interface(L, y7, full, "Hal", "A board's hardware: all three, in one object",
                           [("CarriageHal + LedStripHal + MidiOutHal", "what each board implements")],
-                          [("Esp32Hal", "FastAccelStepper, NeoPixel strip, MIDI out pins", ESP),
+                          [("Esp32Hal", "FastAccelStepper, NeoPixel strip, MIDI out on a UART", ESP),
                            ("SimHal", "modelled motion; records every strike, frame and note",
                             SIM),
                            ("ReportingHal", "a SimHal that prints what it does: QEMU, PC",
@@ -725,8 +727,9 @@ def firmware_objects() -> str:
     settings = [("load()", "the saved settings"),
                 ("save(settings)", "keeps them")]  # fmt: skip
     ends = [
-        interface(cols[0], y8, col, "Sink", "Instruments' answers go here", sink, [
+        interface(cols[0], y8, col, "Sink", "Where Instruments and the Player answer", sink, [
             ("Link", "WebSocket and serial", ESP),
+            ("SerialSink", "the QEMU build's serial port", ESP),
             ("SocketSink", "the PC rig's socket", SIM),
             ("Print", "what the simulator reads", SIM)], 150, stack=True),
         interface(cols[1], y8, col, "Setlist", "The Player keeps songs here", setlist, [
@@ -738,7 +741,8 @@ def firmware_objects() -> str:
     ]  # fmt: skip
 
     # The calls between them
-    arrow([(175, 132), (175, y2)])
+    arrow([(175, 132), (175, y2)], "serial", (181, y2 - 14), anchor="start")
+    arrow([(395, 132), (395, y3)], "WebSocket", (389, y3 - 14), anchor="end")
     arrow([(175, reader_end), (175, y3)], "on_message(line)", (180, y3 - 14), anchor="start")
     arrow([(535, 132), (535, y3)], ["button()", "estop()"], (541, y3 - 28), anchor="start")
     arrow([(950, 132), (950, y2)])
@@ -746,7 +750,8 @@ def firmware_objects() -> str:
           (596, y3 - 28), anchor="start")  # fmt: skip
     arrow([(950, panel_end), (950, y3)], "a MIDI upload", (956, y3 - 12), anchor="start")
     arrow([(R, y3 + 70), (L + CW, y3 + 70)])
-    arrow([(330, player_end), (330, y4)], "on_command(), poll()", (336, y4 - 14), anchor="start")
+    arrow([(330, player_end), (330, y4)], "on_command · submit · poll · …", (336, y4 - 14),
+          anchor="start")  # fmt: skip
     arrow([(330, inst_end), (330, y5)], "run(cmd) when due · poll · quiet", (336, y5 - 14),
           anchor="start")  # fmt: skip
 
@@ -760,9 +765,9 @@ def firmware_objects() -> str:
         ("test/native/duet_core_cli.cpp", "replays a run: what the simulator plays", SIM),
     ]):  # fmt: skip
         box(32 + i * 308, y9 + 14, 296, 54, name, what, c)
-    text(W / 2, y9 + 100, "Each builds the same core objects (Instruments, Player, Panel, "
-         "OrchestratorLite) and hands them its own Hal, Sink, Setlist and SettingsStore.", 12.5,
-         fill="#475569")  # fmt: skip
+    text(W / 2, y9 + 100, "Each builds Instruments and a Player on its own Hal, Sink and Setlist; "
+         "the ESP32 and the PC rig add a Panel (with a SettingsStore) and, optionally, "
+         "OrchestratorLite.", 12.5, fill="#475569")  # fmt: skip
     text(W / 2, y9 + 122, "Files: the core's are in firmware/lib/duet_core/src/ (shown by name); "
          "the rest are under firmware/.", 12.5, fill="#475569")  # fmt: skip
     for i, part in enumerate(out[:4]):  # the frame, cut to what was drawn
