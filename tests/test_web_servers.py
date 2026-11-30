@@ -1,4 +1,4 @@
-"""The web app with servers up, down and failing (docs/design/esp-first.md, step 4): it
+"""The web app with servers up, down and failing (docs/design/esp-first.md, "Architecture"): it
 uses a server's repertoire when one answers, and falls back to the setlist on the rig."""
 
 import threading
