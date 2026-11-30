@@ -197,6 +197,14 @@ README use the new names.
   file, which hid the most important boundary in the system.
 - **No compatibility shims.** Nothing is deployed; old names would only add code to
   delete later.
+- **One practice at a time, on one rig.** A rig takes one Hub at a time, and a Hub
+  drives one rig per performance, so the server runs one practice at a time: another
+  asked for meanwhile is refused (PRACTICE_BUSY) until it ends. This holds for the
+  simulated rig too, which is a rig like the real one: a server that lets people try
+  Duet (tools/serve_with_rig.py) serves one person at a time. Serving many at once would
+  mean a simulated rig per person, started when they begin and stopped when they leave,
+  with a limit on how many run together: a change to how the server keeps its rigs, not
+  to the components. Not built until it is needed.
 - **The Orchestrator keeps two profiles for now.** Lite lets a rig plan a MIDI file
   alone. The conformance suite keeps the two equal until the shared kernel spike decides
   whether to write the rules once.

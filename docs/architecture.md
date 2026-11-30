@@ -141,7 +141,7 @@ flowchart TB
         sw["Songwriter"]
         orchfull["Orchestrator Full"]
         cond["Conductor<br/>link: gateway · clock sync"]
-        listen["Listener<br/>MIDI keyboard · microphone"]
+        listen["Listener<br/>MIDI keyboard · microphone · page keys"]
         teach["Teacher"]
     end
 
@@ -157,7 +157,7 @@ flowchart TB
         leds["LED strip<br/>over the piano"]
     end
 
-    app["Phone / web app"] -->|"HTTPS"| studio
+    app["Phone / web app<br/>or the Hub's play page"] -->|"HTTPS"| studio
     browser["Browser on the LAN"] -->|"HTTP"| panel
     studio --- db
     studio --> sw
@@ -180,6 +180,20 @@ flowchart TB
 
 Real-time timing never depends on the internet: the Hub and the rig talk on the local
 network, and every command is sent ahead of time with an absolute time stamp.
+
+**Without hardware.** To try Duet, the Hub and a rig run together on one machine or in
+one container (`tools/serve_with_rig.py`, the `Dockerfile`, `.devcontainer`): the rig is
+the firmware's own core built as a PC program, on simulated hardware, linked to the Hub
+over TCP as a serial rig is. The Hub's play page (`GET /`) lets a person play the piano
+part in the browser: its keys reach the Listener, and the rig's hardware reports reach
+the page live (`/v1/live/{id}/stream`).
+
+**One person at a time (a design decision).** A rig takes one Hub at a time and the
+server runs one practice at a time, so such a server serves one person at a time; the
+next is told the rig is busy until the practice ends. Serving many at once would mean a
+simulated rig per person, started on demand and stopped when they leave, under a limit:
+a change to how the server keeps its rigs, not to the components
+([decisions](design/components.md#decisions-taken-here-and-why)).
 
 ## Module map
 

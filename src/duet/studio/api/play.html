@@ -127,7 +127,7 @@ async function api(path, options = {}) {
   const body = reply.status === 204 ? null : await reply.json();
   if (!reply.ok) {
     const detail = Array.isArray(body?.detail) ? body.detail.map((d) => d.msg).join("; ") : body?.detail;
-    throw new Error(detail || reply.statusText);
+    throw Object.assign(new Error(detail || reply.statusText), { code: body?.code });
   }
   return body;
 }
@@ -366,7 +366,13 @@ $("start").onclick = async () => {
   try {
     practice = await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ song_id: $("song").value, link: stage.link, profile: stage.profile, mode, input: mode === "play" ? null : "Browser" }) });
-  } catch (err) { $("play-note").className = "note bad"; $("play-note").textContent = err.message; return; }
+  } catch (err) {
+    $("play-note").className = "note bad";
+    $("play-note").textContent = err.code === "PRACTICE_BUSY"  // one person at a time, by design
+      ? "Someone is playing on the rig right now. Try again when they finish."
+      : err.message;
+    return;
+  }
   playing(true);
   socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${practice.id}/stream`);
   socket.onmessage = (msg) => {

@@ -42,6 +42,9 @@ rig as it reports what its hardware does, and the Teacher says how it went.
   python tools/serve_with_rig.py
   ```
 
+One person plays at a time, by design: the server has one rig and runs one practice at
+a time, as with a real rig, so a second person is told the rig is busy until the first
+practice ends ([why](docs/design/components.md#decisions-taken-here-and-why)).
 Microphone input (playing a real piano near the phone) is planned, not built yet.
 
 ## Setup

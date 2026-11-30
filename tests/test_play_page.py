@@ -52,6 +52,24 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390  # no sideways scroll
 
 
+def test_a_second_person_is_told_the_rig_is_busy(hub, phone):
+    """One person at a time, by design (docs/design/components.md)."""
+    import httpx
+
+    rig = httpx.get(f"{hub}/v1/live/rig").json()
+    songs = httpx.get(f"{hub}/v1/songs").json()
+    first = {"song_id": songs[0]["id"], "link": rig["link"], "profile": rig["profile"],
+             "mode": "play"}  # fmt: skip
+    playing = httpx.post(f"{hub}/v1/live", json=first).json()
+    try:
+        phone.goto(hub)
+        expect(phone.locator("#status")).to_contain_text("bottles-v1")
+        phone.get_by_role("button", name="Start").click()
+        expect(phone.locator("#play-note")).to_contain_text("Someone is playing on the rig")
+    finally:
+        httpx.post(f"{hub}/v1/live/{playing['id']}/stop")
+
+
 def test_without_a_rig_the_page_says_so(browser):
     server = LibraryServer()
     try:
