@@ -30,25 +30,13 @@ rig as it reports what its hardware does, and the Teacher says how it went.
 - **GitHub Codespaces** (nothing to install): on the repository's page, press Code,
   Codespaces, Create codespace. It builds everything and opens the page (port 8000).
   To write new songs, add an `ANTHROPIC_API_KEY` Codespaces secret first.
-- **Fly.io** (a public site that sleeps when nobody plays; `fly.toml`). Once, with
-  [flyctl](https://fly.io/docs/flyctl/install/):
-
-  ```bash
-  fly apps create duet-yourname
-  ```
-
-  ```bash
-  fly volumes create duet_data --app duet-yourname --size 1
-  ```
-
-  ```bash
-  fly secrets set ANTHROPIC_API_KEY=... --app duet-yourname
-  ```
-
-  (the last only to write new songs). Then on GitHub, Settings, Secrets and variables,
-  Actions: a secret `FLY_API_TOKEN` (from `fly tokens create deploy --app duet-yourname`)
-  and a variable `FLY_APP` = `duet-yourname`. Each push to `main` that passes CI then
-  deploys (`.github/workflows/deploy.yml`) to `https://duet-yourname.fly.dev`.
+- **Fly.io** (a public site that sleeps when nobody plays; `fly.toml`), set up from a
+  browser, a phone's included: at fly.io, sign up and create an organization token
+  (Tokens). On GitHub, Settings, Secrets and variables, Actions: the secret
+  `FLY_API_TOKEN` (that token), the variable `FLY_APP` (a name, such as `duet-yourname`)
+  and, to write new songs, the secret `ANTHROPIC_API_KEY`. Each push to `main` that
+  passes CI then deploys (`.github/workflows/deploy.yml`; the first creates the app) to
+  `https://duet-yourname.fly.dev`.
 - **Docker** (any other host that runs a container):
 
   ```bash
