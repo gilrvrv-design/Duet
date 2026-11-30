@@ -540,4 +540,4 @@ the native device) and the native firmware tests. CI runs the same.
 ![Testing without the hardware](images/test-setup.svg)
 
 In every test the Hub runs its real code; only what is around it is replaced. The
-[README](../README.md#development-tools) lists the stand-ins and how to run them.
+[development tools](testing.md#development-tools) list the stand-ins and how to run them.
