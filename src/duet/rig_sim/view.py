@@ -32,6 +32,7 @@ FRAME_US = 10_000  # how often the carriage's position is given: 100 a second
 TAIL_US = 1_000_000  # shown after the last event
 PLACEHOLDER = "/*DUET_VIEW_DATA*/null"
 EDITOR_PLACEHOLDER = "/*DUET_EDITOR*/false"
+SOUND_PLACEHOLDER = "/*DUET_SOUND*/"
 
 
 def stage(profile: RobotProfile, keyboard: KeyboardProfile) -> dict:
@@ -200,7 +201,14 @@ def page(views: list[dict], editor: bool = False) -> str:
     template = (resources.files("duet.rig_sim") / "view.html").read_text(encoding="utf-8")
     # "</" would end the script element the data sits in
     html = template.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))
-    return html.replace(EDITOR_PLACEHOLDER, json.dumps(editor))
+    return html.replace(EDITOR_PLACEHOLDER, json.dumps(editor)).replace(
+        SOUND_PLACEHOLDER, sound_js()
+    )
+
+
+def sound_js() -> str:
+    """The rig's sound, synthesised in the browser: ``sound.start()``, ``sound.note``."""
+    return (resources.files("duet.rig_sim") / "sound.js").read_text(encoding="utf-8")
 
 
 def standalone(views: list[dict]) -> str:

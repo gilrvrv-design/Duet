@@ -29,6 +29,7 @@ from duet.studio.api.routes import (
     jobs,
     learning,
     live,
+    play,
     songs,
     system,
     transcriptions,
@@ -124,6 +125,16 @@ def create_app(
     async def _not_found(_: Request, exc: NotFound):
         return problem_response(Problem("NOT_FOUND", str(exc.args[0])))
 
-    for module in (system, songs, compositions, transcriptions, learning, jobs, live, firmware):
+    for module in (
+        system,
+        songs,
+        compositions,
+        transcriptions,
+        learning,
+        jobs,
+        live,
+        firmware,
+        play,
+    ):
         app.include_router(module.router)
     return app

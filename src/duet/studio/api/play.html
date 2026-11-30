@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Duet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday: a duet with a robot, tried out from a phone
+   IDEA a small stage: the bottle xylophone above, the piano and its guide lights below
+   PICTURE the rig itself, live: carriage, bottles ringing, lit keys, your keys
+   COLOUR warm paper or night stage; water teal for the bot, amber for you
+   TYPE Space Grotesk + Inter
+   LAYOUT laptop: stage left, song and controls right; phone: stage, then controls */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f3ec,#121316);--panel:light-dark(#ffffff,#1b1d22);--ink:light-dark(#18181b,#ecebe7);
+  --muted:light-dark(#5d5b55,#a3a19b);--line:light-dark(#ded7cb,#2e3038);
+  --bot:light-dark(#0f8a7e,#3fd0bf);--you:light-dark(#d97706,#fbbf24);--fault:light-dark(#b91c1c,#f87171);
+  --rail:light-dark(#9a958c,#6b6862);--motor:light-dark(#33312d,#4a4842);--brass:light-dark(#b98b2e,#d4a645);
+  --glass:light-dark(#e6efee,#26302f);--glass-edge:light-dark(#a9bcba,#4c5c5a);--water:light-dark(#5fb3ab,#2f8f86);
+  --key:light-dark(#fffdf8,#e9e6df);--key-edge:light-dark(#cfc8bb,#5a5852);--key-black:#1f1e1c;--led-off:#45423c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-block:20px 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:16px}
+h1{font:600 clamp(32px,5vw,44px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+.status{font-size:14px;color:var(--muted)}
+.status b{color:var(--ink);font-weight:600}
+.grid{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 340px}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fig{position:relative}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#rig-fig{height:clamp(220px,32vw,300px)}
+#piano-fig{height:clamp(150px,22vw,210px);border-top:1px solid var(--line)}
+.caption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:10px 14px;font-size:14px;color:var(--muted);border-top:1px solid var(--line)}
+.caption kbd{font:500 13px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+aside{display:flex;flex-direction:column;gap:16px}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font:600 18px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 10px}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+select,textarea,input[type=file]{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+textarea{resize:vertical;min-height:64px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--bot);border-color:var(--bot);color:#fff;width:100%}
+.row{display:flex;gap:8px;margin-top:10px}
+.row>*{flex:1}
+.note{font-size:14px;color:var(--muted);margin:8px 0 0}
+.note.bad{color:var(--fault)}
+#result{font-size:15px;white-space:pre-wrap}
+details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Duet</h1>
+    <span class="status" id="status">Connecting to the rig…</span>
+  </header>
+  <div class="grid">
+    <div class="stage">
+      <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas></div>
+      <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: tap the lit keys"></canvas></div>
+      <div class="caption">
+        <span>The rig plays the bottles. You play the piano: the lights show the next key.</span>
+        <span>Keys: <kbd>A</kbd>…<kbd>K</kbd> white, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> black, <kbd>Z</kbd>/<kbd>X</kbd> octave</span>
+      </div>
+    </div>
+    <aside>
+      <section class="card">
+        <h2>Song</h2>
+        <label for="song">Choose a song</label>
+        <select id="song"></select>
+        <p class="note" id="song-note"></p>
+        <details style="margin-top:12px">
+          <summary>Add a song</summary>
+          <label for="midi" style="margin-top:10px">From a MIDI file</label>
+          <input id="midi" type="file" accept=".mid,.midi,audio/midi">
+          <label for="prompt" style="margin-top:10px">Or ask the Songwriter</label>
+          <textarea id="prompt" placeholder="A gentle waltz about rain on a window"></textarea>
+          <div class="row"><button id="write">Write it</button></div>
+          <p class="note" id="add-note"></p>
+        </details>
+      </section>
+      <section class="card">
+        <h2>Play</h2>
+        <div class="modes" role="group" aria-label="Mode">
+          <button data-mode="play" aria-pressed="false">Listen</button>
+          <button data-mode="wait" aria-pressed="true">Wait for me</button>
+          <button data-mode="follow" aria-pressed="false">Follow me</button>
+        </div>
+        <p class="note" id="mode-note"></p>
+        <div class="row"><button class="go" id="start">Start</button><button id="stop" disabled>Stop</button></div>
+        <p class="note" id="play-note"></p>
+      </section>
+      <section class="card" id="result-card" hidden>
+        <h2>How it went</h2>
+        <div id="result"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+<script>
+/*DUET_SOUND*/
+
+{
+const $ = (id) => document.getElementById(id);
+const MODES = {
+  play: "The rig plays both parts in time. Just listen, or play along.",
+  wait: "The rig waits for each of your notes, then carries on.",
+  follow: "The rig follows your tempo as you play.",
+};
+const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const black = (m) => [1, 3, 6, 8, 10].includes(m % 12);
+const nameOf = (m) => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+function midiOf(name) {  // "C4", "F#3", "Bb2"
+  const m = /^([A-G])([#b♯♭]?)(-?\d)$/.exec(name);
+  const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]];
+  return 12 * (+m[3] + 1) + base + ({ "#": 1, "♯": 1, b: -1, "♭": -1 }[m[2]] || 0);
+}
+async function api(path, options = {}) {
+  const reply = await fetch(path, options);
+  const body = reply.status === 204 ? null : await reply.json();
+  if (!reply.ok) throw new Error(body?.detail || reply.statusText);
+  return body;
+}
+
+// what the page knows ---------------------------------------------------------------
+let stage = null, mode = "wait", practice = null, socket = null;
+let lo = 60, hi = 84, octave = 60;  // the piano keys shown; where the computer keys start
+let leds = [], youDown = new Map(), botDown = new Set(), rings = [];
+let carriage = { at: 0, move: null };  // move: {from, to, speed, accel, t0}
+
+// the carriage, moving as the rig said (a trapezoid, as its stepper driver moves it)
+function carriageNow(now) {
+  const m = carriage.move;
+  if (!m) return carriage.at;
+  const d = Math.abs(m.to - m.from), dir = Math.sign(m.to - m.from);
+  const peak = Math.min(m.speed, Math.sqrt(d * m.accel)), ramp = peak / m.accel;
+  const total = 2 * ramp + Math.max(0, d - peak * ramp) / peak;
+  const t = Math.min((now - m.t0) / 1000, total);
+  const up = Math.min(t, ramp), down = Math.max(0, t - (total - ramp));
+  const gone = 0.5 * m.accel * up * up + peak * Math.max(0, t - ramp - down) + peak * down - 0.5 * m.accel * down * down;
+  return m.from + dir * Math.min(d, gone);
+}
+
+function heard(event) {  // one thing the rig's hardware did
+  const now = performance.now();
+  if (event.kind === "move") carriage.move = { ...event, t0: now };
+  else if (event.kind === "stop") carriage = { at: event.position, move: null };
+  else if (event.kind === "strike") {
+    const bottle = stage.rig.bottles.reduce((a, b) => Math.abs(b.steps - event.position) < Math.abs(a.steps - event.position) ? b : a);
+    rings.push({ midi: bottle.midi, t0: now + stage.rig.latency_us / 1000 });
+    setTimeout(() => sound.note(bottle.midi, "bottle", stage.rig.decay_us / 1e6), stage.rig.latency_us / 1000);
+  } else if (event.kind === "led") {
+    for (let i = event.first; i < event.first + event.count; i++) leds[i] = event.rgb.some((v) => v) ? event.rgb : null;
+  } else if (event.kind === "clear") leds = [];
+  else if (event.kind === "midi") {
+    const [status, pitch, vel] = event.bytes, kind = status & 0xf0;
+    if (kind === 0x90 && vel > 0) { botDown.add(pitch); sound.note(pitch, "piano", 0.9); }
+    else if (kind === 0x80 || kind === 0x90) botDown.delete(pitch);
+    else if (kind === 0xb0) botDown.clear();
+  }
+}
+
+// drawing ----------------------------------------------------------------------------
+const css = {};
+function tokens() {  // each colour as the theme resolves it: a canvas cannot read light-dark()
+  const probe = document.createElement("span");
+  document.body.append(probe);
+  for (const k of ["panel", "ink", "muted", "line", "bot", "you", "rail", "motor", "brass", "glass", "glass-edge", "water", "key", "key-edge", "key-black", "led-off"]) {
+    probe.style.color = `var(--${k})`;
+    css[k] = getComputedStyle(probe).color;
+  }
+  probe.remove();
+}
+function fit(canvas) {
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(r.width * dpr)) { canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [ctx, r.width, r.height];
+}
+function drawRig(now) {
+  const [ctx, W, H] = fit($("rig"));
+  ctx.clearRect(0, 0, W, H);
+  if (!stage) return;
+  const R = stage.rig, bottles = [...R.bottles].sort((a, b) => a.steps - b.steps);
+  const x0 = 78, x1 = W - 24, xOf = (s) => x0 + (x1 - x0) * Math.max(0, s) / R.travel_steps;
+  const railY = Math.max(36, H * 0.15), shelfY = H - 34;
+  ctx.fillStyle = css.motor; ctx.beginPath(); ctx.roundRect(14, railY - 18, 36, 36, 6); ctx.fill();
+  ctx.fillStyle = css.rail; ctx.fillRect(x0 - 10, railY + 12, x1 - x0 + 20, 6);
+  const spacing = (xOf(bottles.at(-1).steps) - xOf(bottles[0].steps)) / Math.max(1, bottles.length - 1);
+  const bw = Math.min(Math.max(16, spacing * 0.56), 46), bh = Math.min(H * 0.5, bw * 3.1);
+  const byPitch = [...bottles].sort((a, b) => a.midi - b.midi);
+  ctx.fillStyle = css.rail; ctx.fillRect(x0 - 10, shelfY, x1 - x0 + 20, 4);
+  for (const b of bottles) {
+    const x = xOf(b.steps), rank = byPitch.indexOf(b), fill = 0.8 - 0.55 * rank / Math.max(1, bottles.length - 1);
+    const ring = rings.filter((r) => r.midi === b.midi && now >= r.t0).map((r) => 1 - (now - r.t0) / (R.decay_us / 1000)).filter((v) => v > 0);
+    const loud = Math.max(0, ...ring);
+    const top = shelfY - bh, body = bh * 0.66, neck = bw * 0.36;
+    const path = new Path2D();
+    path.moveTo(x - neck / 2, top); path.lineTo(x - neck / 2, shelfY - body - bh * 0.1);
+    path.quadraticCurveTo(x - bw / 2, shelfY - body, x - bw / 2, shelfY - body + bh * 0.1);
+    path.lineTo(x - bw / 2, shelfY); path.lineTo(x + bw / 2, shelfY); path.lineTo(x + bw / 2, shelfY - body + bh * 0.1);
+    path.quadraticCurveTo(x + bw / 2, shelfY - body, x + neck / 2, shelfY - body - bh * 0.1); path.lineTo(x + neck / 2, top); path.closePath();
+    ctx.fillStyle = css.glass; ctx.fill(path);
+    ctx.save(); ctx.clip(path); ctx.fillStyle = css.water; ctx.globalAlpha = 0.7 + 0.3 * loud;
+    ctx.fillRect(x - bw, shelfY - body * fill, bw * 2, body * fill); ctx.restore(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = loud > 0.02 ? css.bot : css["glass-edge"]; ctx.lineWidth = 1.4 + 2 * loud; ctx.stroke(path);
+    if (loud > 0.02) {
+      ctx.strokeStyle = css.bot; ctx.globalAlpha = 0.5 * loud; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, shelfY - body * 0.5, bw * (0.8 + (1 - loud) * 1.4), Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = loud > 0.02 ? css.bot : css.muted; ctx.font = "600 12px Inter, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(nameOf(b.midi), x, shelfY + 20);
+  }
+  const cx = xOf(carriageNow(now)), struck = rings.some((r) => now >= r.t0 - stage.rig.latency_us / 1000 && now < r.t0 + 60);
+  ctx.fillStyle = css.motor; ctx.beginPath(); ctx.roundRect(cx - 18, railY - 12, 36, 32, 5); ctx.fill();
+  ctx.strokeStyle = css.brass; ctx.lineWidth = 3; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(cx, railY + 20); ctx.lineTo(cx, railY + 30 + (struck ? (shelfY - bh - railY - 34) : 0)); ctx.stroke();
+  ctx.fillStyle = css.brass; ctx.beginPath(); ctx.roundRect(cx - 7, railY + 18, 14, 18, 3); ctx.fill();
+  rings = rings.filter((r) => now - r.t0 < R.decay_us / 1000);
+}
+
+const glow = (c) => `rgb(${c.map((v) => Math.round(70 + 185 * v / 255)).join(",")})`;  // a dim LED still shows
+let keyRects = [];
+function drawPiano() {
+  const [ctx, W, H] = fit($("piano"));
+  ctx.clearRect(0, 0, W, H);
+  if (!stage) return;
+  const P = stage.piano, whites = [];
+  for (let m = lo; m <= hi; m++) if (!black(m)) whites.push(m);
+  const pad = 12, kw = (W - pad * 2) / whites.length, stripY = 10, keyY = 30, keyH = H - keyY - 10;
+  const whitesFromLow = (m) => { let n = 0; for (let k = P.low; k < m; k++) if (!black(k)) n++; return n; };
+  const mm0 = whitesFromLow(lo) * P.white_key_mm, scale = kw / P.white_key_mm, X = (mm) => pad + (mm - mm0) * scale;
+  ctx.fillStyle = css["key-black"]; ctx.beginPath(); ctx.roundRect(pad - 4, stripY - 4, W - 2 * pad + 8, 12, 4); ctx.fill();
+  const pitch = 1000 / P.leds_per_m, dot = Math.max(1.2, Math.min(3, pitch * scale * 0.3));
+  for (let i = 0; i < P.leds; i++) {
+    const x = X(P.first_led_mm + i * pitch);
+    if (x < pad - 2 || x > W - pad + 2) continue;
+    const c = leds[i];
+    ctx.fillStyle = c ? glow(c) : css["led-off"];
+    if (c) { ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(x, stripY + 2, dot * 2.6, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.beginPath(); ctx.arc(x, stripY + 2, dot, 0, 7); ctx.fill();
+  }
+  // the key under a lit LED glows, as strongly as the LED is bright: that is the key to play
+  const strength = (c) => 0.25 + 0.5 * Math.max(...c) / 255;
+  const litOver = (from, to) => { for (let i = 0; i < P.leds; i++) { const mm = P.first_led_mm + i * pitch; if (leds[i] && mm >= from && mm < to) return leds[i]; } return null; };
+  keyRects = [];
+  whites.forEach((m, i) => {
+    const x = pad + i * kw, down = youDown.has(m), bot = botDown.has(m), from = whitesFromLow(m) * P.white_key_mm;
+    const lit = litOver(from, from + P.white_key_mm);
+    ctx.fillStyle = down ? css.you : bot ? css.bot : css.key;
+    ctx.beginPath(); ctx.roundRect(x + 1, keyY, kw - 2, keyH, [0, 0, 5, 5]); ctx.fill();
+    if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.strokeStyle = css["key-edge"]; ctx.lineWidth = 1; ctx.stroke();
+    if (m % 12 === 0) { ctx.fillStyle = css.muted; ctx.font = "500 11px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText(nameOf(m), x + kw / 2, keyY + keyH - 8); }
+    keyRects.push({ m, x: x + 1, y: keyY, w: kw - 2, h: keyH, black: false });
+  });
+  for (let m = lo; m <= hi; m++) {
+    if (!black(m)) continue;
+    const i = whites.indexOf(m - 1), x = pad + (i + 1) * kw, w = kw * 0.6, down = youDown.has(m), bot = botDown.has(m);
+    const edge = whitesFromLow(m) * P.white_key_mm, lit = litOver(edge - 0.3 * P.white_key_mm, edge + 0.3 * P.white_key_mm);
+    ctx.fillStyle = down ? css.you : bot ? css.bot : css["key-black"];
+    ctx.beginPath(); ctx.roundRect(x - w / 2, keyY, w, keyH * 0.6, [0, 0, 3, 3]); ctx.fill();
+    if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
+    keyRects.unshift({ m, x: x - w / 2, y: keyY, w, h: keyH * 0.6, black: true });
+  }
+}
+function frame(now) { drawRig(now); drawPiano(); requestAnimationFrame(frame); }
+
+// playing the piano -------------------------------------------------------------------
+function press(m) {
+  sound.start();
+  sound.note(m, "piano", 0.9);
+  youDown.set(m, performance.now());
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ press: m }));
+}
+function release(m) { youDown.delete(m); }
+const keyAt = (e) => { const r = $("piano").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return keyRects.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); };
+const touching = new Map();
+$("piano").addEventListener("pointerdown", (e) => { const k = keyAt(e); if (k) { touching.set(e.pointerId, k.m); press(k.m); } });
+for (const type of ["pointerup", "pointercancel", "pointerleave"])
+  $("piano").addEventListener(type, (e) => { if (touching.has(e.pointerId)) { release(touching.get(e.pointerId)); touching.delete(e.pointerId); } });
+const KEYS = "awsedftgyhujk";  // C C# D D# E F F# G G# A A# B C
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || e.target.matches("textarea, input, select")) return;
+  const k = e.key.toLowerCase();
+  if (k === "z") octave = Math.max(stage?.piano.low ?? 21, octave - 12);
+  else if (k === "x") octave = Math.min((stage?.piano.high ?? 108) - 12, octave + 12);
+  else if (KEYS.includes(k)) press(octave + KEYS.indexOf(k));
+});
+document.addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); if (KEYS.includes(k)) release(octave + KEYS.indexOf(k)); });
+
+// songs --------------------------------------------------------------------------------
+async function loadSongs(select) {
+  const songs = await api("/v1/songs?limit=100");
+  $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${s.title.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}</option>`).join("");
+  if (select) $("song").value = select;
+  await showSong();
+}
+async function showSong() {
+  const id = $("song").value;
+  if (!id) { $("song-note").textContent = "No songs yet: add one below."; return; }
+  const view = await api(`/v1/songs/${id}`), song = view.song;
+  const piano = Object.entries(song.parts).filter(([, p]) => p.instrument.startsWith("piano")).map(([name]) => name);
+  const pitches = song.events.filter((e) => piano.includes(e.part)).flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
+  const yours = song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
+  lo = pitches.length ? Math.min(...pitches) - 2 : 60; hi = pitches.length ? Math.max(...pitches) + 2 : 84;
+  while (hi - lo < 19) { lo -= 1; hi += 1; }
+  if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
+  octave = 12 * Math.floor((yours.length ? Math.min(...yours) : 60) / 12);
+  $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · your notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
+}
+$("song").onchange = showSong;
+$("midi").onchange = async () => {
+  const file = $("midi").files[0];
+  if (!file) return;
+  const form = new FormData(); form.append("file", file);
+  $("add-note").className = "note"; $("add-note").textContent = "Reading the MIDI file…";
+  try { const song = await api("/v1/songs/import", { method: "POST", body: form }); $("add-note").textContent = `Added “${song.song.meta.title}”.`; await loadSongs(song.id); }
+  catch (err) { $("add-note").className = "note bad"; $("add-note").textContent = err.message; }
+};
+$("write").onclick = async () => {
+  const prompt = $("prompt").value.trim();
+  if (!prompt) return;
+  $("write").disabled = true; $("add-note").className = "note"; $("add-note").textContent = "The Songwriter is writing…";
+  try {
+    let job = await api("/v1/compositions?background=true", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt, bars: 8 }) });
+    while (!["succeeded", "failed"].includes(job.state)) {
+      await new Promise((r) => setTimeout(r, 1000));
+      job = await api(`/v1/jobs/${job.id}`);
+      if (job.stage) $("add-note").textContent = `The Songwriter is writing… ${job.stage}`;
+    }
+    if (job.state === "failed") throw new Error(job.error?.detail || "the Songwriter could not write it");
+    $("add-note").textContent = `Added “${job.result.song.meta.title}”.`;
+    await loadSongs(job.result.id);
+  } catch (err) { $("add-note").className = "note bad"; $("add-note").textContent = err.message; }
+  $("write").disabled = false;
+};
+
+// a practice ---------------------------------------------------------------------------
+for (const b of document.querySelectorAll("[data-mode]"))
+  b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll("[data-mode]")) o.setAttribute("aria-pressed", o === b); $("mode-note").textContent = MODES[mode]; };
+$("mode-note").textContent = MODES[mode];
+
+function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; }
+$("start").onclick = async () => {
+  sound.start();
+  $("result-card").hidden = true; $("play-note").className = "note"; $("play-note").textContent = "Starting…";
+  leds = []; botDown.clear();
+  try {
+    practice = await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ song_id: $("song").value, link: stage.link, profile: stage.profile, mode, input: mode === "play" ? null : "Browser" }) });
+  } catch (err) { $("play-note").className = "note bad"; $("play-note").textContent = err.message; return; }
+  playing(true);
+  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${practice.id}/stream`);
+  socket.onmessage = (msg) => {
+    const data = JSON.parse(msg.data);
+    if (data.rig) heard(data.rig);
+    if (data.practice) showPractice(data.practice);
+  };
+  socket.onclose = () => { socket = null; playing(false); };
+};
+$("stop").onclick = () => practice && api(`/v1/live/${practice.id}/stop`, { method: "POST" });
+function showPractice(p) {
+  const words = { connecting: "Connecting to the rig…", playing: "Playing: the rig homes its carriage first.", done: "Done.", stopped: "Stopped.", failed: "It could not play." };
+  $("play-note").className = p.state === "failed" ? "note bad" : "note";
+  $("play-note").textContent = words[p.state] + (p.state === "failed" ? " " + p.detail : "");
+  if (p.state === "done" && p.detail) { $("result").textContent = p.detail; $("result-card").hidden = false; }
+}
+
+// start ------------------------------------------------------------------------------
+tokens();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", tokens);
+api("/v1/live/rig").then(async (rig) => {
+  stage = rig;
+  $("status").innerHTML = `Rig <b>${rig.profile}</b> · ${rig.rig.bottles.length} bottles · ${rig.piano.leds} LEDs`;
+  await loadSongs();
+}).catch((err) => { $("status").textContent = `No rig: ${err.message}`; $("start").disabled = true; });
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
