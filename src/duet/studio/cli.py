@@ -5,10 +5,12 @@ from __future__ import annotations
 import argparse
 import contextlib
 import sys
+import time
 from pathlib import Path
 
 import mido
 
+from duet.clock import hub_now_us
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.conductor.live import StoppableClock, Stopped, play_live
 from duet.conductor.perform import RealClock, VirtualClock, perform
@@ -35,8 +37,8 @@ from duet.orchestrator.performers import (
     song_problems,
 )
 from duet.orchestrator.planfile import SLOTS, PlanError, check_slot, plan_file
-from duet.orchestrator.timelines import HOME_STEPS
-from duet.protocol import RIG_CHANNELS
+from duet.orchestrator.timelines import HOME_STEPS, calibration_frames, led_count
+from duet.protocol import LED_STRIP, RIG_CHANNELS, LedFrameAt
 from duet.record import PlayedNote, Record, RecordError
 from duet.rig_sim.firmware import FirmwareFailed
 from duet.rig_sim.firmware_lab import DEFAULT_CARRIAGE, EXAMPLES, LabError
@@ -355,7 +357,6 @@ def cmd_teach(args) -> int:
 
 def cmd_jam(args) -> int:
     """Call and response: you play a phrase, the robot answers."""
-    from duet.clock import hub_now_us
     from duet.conductor.session import call_and_response
     from duet.listener.listening import PhrasePianist
 
@@ -449,6 +450,35 @@ def cmd_upload(args) -> int:
         if args.play:
             gateway.play(slot)
             print("playing from memory")
+    return 0
+
+
+LIGHT_LEAD_US = 200_000  # sent this far ahead, as every timed command is
+
+
+def cmd_calibrate_lights(args) -> int:
+    """Light every C red and middle C white on the rig's strip, to line it up with the
+    keys; the lights go off when done (Enter, or after --seconds)."""
+    keyboard = _keyboard(args)
+    with DeviceGateway(args.device) as gateway:
+        ch = gateway.channels[LED_STRIP]
+
+        def light(frames) -> None:
+            at = hub_now_us() + LIGHT_LEAD_US
+            for first, count, rgb in frames:
+                gateway.send(LedFrameAt(at, first, count, rgb, ch=ch))
+            gateway.wait_acked()
+
+        light(calibration_frames(keyboard))
+        print(
+            "Every C is red, middle C white. If they sit left or right of the C keys, change\n"
+            f"first_led_mm in the {keyboard.id} profile by that distance (mm), and run this again."
+        )
+        if args.seconds is None:
+            input("Press Enter when done: the lights go off.")
+        else:
+            time.sleep(args.seconds)
+        light([(0, led_count(keyboard), (0, 0, 0))])
     return 0
 
 
@@ -840,6 +870,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--slot", type=int, default=0, help=f"setlist slot 0-{SLOTS - 1} (default 0)")
     p.add_argument("--play", action="store_true", help="play it right away")
     p.set_defaults(func=cmd_upload)
+
+    p = sub.add_parser(
+        "calibrate-lights", help="light every C red, middle C white: line the strip up"
+    )
+    p.add_argument(
+        "--device", required=True, help="ws://host:port, serial:///dev/<port> or tcp://host:port"
+    )
+    p.add_argument("--seconds", type=float, help="keep them lit this long (default: until Enter)")
+    p.set_defaults(func=cmd_calibrate_lights)
 
     p = sub.add_parser(
         "plan", help="write a plan file for the rig's page to load", parents=[shared["source"]]

@@ -573,7 +573,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
     ctx.fillStyle = css.strip; rr(ctx, pad - 4, stripY, W - pad * 2 + 8, stripH, 4); ctx.fill();
     const dot = Math.max(1.2, Math.min(3.2, pitch * scale * 0.34));
     for (let i = 0; i < P.leds; i++) {
-      const x = X(P.first_led_mm + i * pitch);
+      const x = X(P.first_led_mm + (i + 0.5) * pitch);  // the LED's centre
       if (x < pad - 2 || x > W - pad + 2) continue;
       const c = leds[i];
       if (c) {

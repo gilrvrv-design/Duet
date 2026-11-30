@@ -122,6 +122,8 @@ class LedStrip(FrozenModel):
     guide: Literal["led_strip"]
     leds_per_m: float = Field(gt=0)
     white_key_mm: float = Field(gt=0)
+    black_key_mm: float = Field(11.0, gt=0)  # a black key's width
+    key_gap_mm: float = Field(1.5, ge=0)  # dark between neighbouring keys' lights
     first_led_mm: float = 0.0  # from the strip's first LED to the lowest key's left edge
 
 

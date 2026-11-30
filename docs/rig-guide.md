@@ -250,10 +250,17 @@ that way:
 
 - The strip runs along the cabinet edge just above the keys, LED 0 over the left edge of
   the lowest key (A0).
-- Each key lights the LEDs centred over it, about two per semitone. The mapping is
-  `timelines.led_span()`; the picture above is drawn from it.
-- If the lights sit a little left or right of the keys, set `first_led_mm` in
-  `src/duet/instruments/profiles/piano-88.yaml` (millimetres from LED 0 to the left edge of A0).
+- Each key lights the LEDs over the part of it you can see at the back of the keyboard,
+  as KeyGlow does: a white key between its black neighbours, a black key where it really
+  sits (black keys split C–E into 5 equal parts and F–B into 7, so they are off-centre),
+  with a small dark gap between keys, so no LED lights two keys. About two LEDs per key
+  at 144 LED/m. The mapping is `timelines.led_span()` (and the same in the rig's own
+  planner); the picture above is drawn from it. The key sizes are in the piano profile:
+  `white_key_mm`, `black_key_mm`, `key_gap_mm`.
+- To line the strip up: `duet calibrate-lights --device <link>` lights every C red and
+  middle C white. If they sit a little left or right of the C keys, change `first_led_mm`
+  in `src/duet/instruments/profiles/piano-88.yaml` by that distance (millimetres from
+  LED 0 to the left edge of A0), and run it again.
 - Colours: dim white before a note (pre-cue, one beat ahead), bright white to play now,
   blue for the count-in, soft blue over the whole strip for "your turn" in a jam.
 

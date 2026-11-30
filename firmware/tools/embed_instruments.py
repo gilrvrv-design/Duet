@@ -78,7 +78,8 @@ def embed(profiles: Path) -> str:
             led = inst.human.guide
             keyboards.append(
                 f'    {{"{inst.id}", {inst.range[0]}, {inst.range[1]}, {number(led.leds_per_m)}, '
-                f"{number(led.white_key_mm)}, {number(led.first_led_mm)}}},"
+                f"{number(led.white_key_mm)}, {number(led.black_key_mm)}, "
+                f"{number(led.key_gap_mm)}, {number(led.first_led_mm)}}},"
             )
     lines += ["inline constexpr CarriageInstrument kCarriageInstruments[] = {", *carriages, "};"]
     lines += ["", "inline constexpr KeyboardInstrument kKeyboardInstruments[] = {", *keyboards]

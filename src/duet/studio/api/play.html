@@ -280,7 +280,7 @@ function drawPiano() {
   ctx.fillStyle = css["key-black"]; ctx.beginPath(); ctx.roundRect(pad - 4, stripY - 4, W - 2 * pad + 8, 12, 4); ctx.fill();
   const pitch = 1000 / P.leds_per_m, dot = Math.max(1.2, Math.min(3, pitch * scale * 0.3));
   for (let i = 0; i < P.leds; i++) {
-    const x = X(P.first_led_mm + i * pitch);
+    const x = X(P.first_led_mm + (i + 0.5) * pitch);  // the LED's centre
     if (x < pad - 2 || x > W - pad + 2) continue;
     const c = leds[i];
     ctx.fillStyle = c ? glow(c) : css["led-off"];
@@ -289,7 +289,7 @@ function drawPiano() {
   }
   // the key under a lit LED glows, as strongly as the LED is bright: that is the key to play
   const strength = (c) => 0.25 + 0.5 * Math.max(...c) / 255;
-  const litOver = (from, to) => { for (let i = 0; i < P.leds; i++) { const mm = P.first_led_mm + i * pitch; if (leds[i] && mm >= from && mm < to) return leds[i]; } return null; };
+  const litOver = (from, to) => { for (let i = 0; i < P.leds; i++) { const mm = P.first_led_mm + (i + 0.5) * pitch; if (leds[i] && mm >= from && mm < to) return leds[i]; } return null; };
   keyRects = [];
   whites.forEach((m, i) => {
     const x = pad + i * kw, down = youDown.has(m), bot = botDown.has(m), from = whitesFromLow(m) * P.white_key_mm;

@@ -46,7 +46,7 @@ inline constexpr CarriageInstrument kCarriageInstruments[] = {
 };
 
 inline constexpr KeyboardInstrument kKeyboardInstruments[] = {
-    {"piano-88", 21, 108, 144.0, 23.5, 0.0},
+    {"piano-88", 21, 108, 144.0, 23.5, 11.0, 1.5, 0.0},
 };
 
 }  // namespace duet

@@ -51,6 +51,7 @@ QEMU = os.environ.get("DUET_QEMU") or shutil.which("qemu-system-xtensa")
 BOOT_TIMEOUT_S = 30  # QEMU boots in a second or two; slow machines need more
 ONSET_TOLERANCE_US = 5000  # the firmware's own "late" threshold (Config::late_tolerance_us)
 STRIKE = re.compile(r"^# strike t_us=(-?\d+) position=(-?\d+)")
+LED = re.compile(r"^# led t_us=(-?\d+) first=(\d+) count=(\d+) rgb=(\d+,\d+,\d+)")
 
 
 def start_qemu(tmp_path):
@@ -462,3 +463,22 @@ def test_a_live_performance_stops_and_the_rig_goes_quiet():
         device.stop()
     assert heard, "it played before it was stopped"
     assert all(t < stopped_at[0] + 0.2 for t in heard), "a strike after the stop"
+
+
+def test_calibrating_the_lights_lights_every_c(device, capsys):
+    """duet calibrate-lights: every C red and middle C white, on the firmware, then off."""
+    from duet.instruments.profile import keyboard_profile
+    from duet.orchestrator.timelines import led_span
+    from duet.studio.cli import main
+
+    assert main(["calibrate-lights", "--device", device.serial_url, "--seconds", "0.3"]) == 0
+    lit = []
+    while (line := device.next_line(2.0)) is not None:
+        if match := LED.match(line):
+            lit.append((int(match[2]), int(match[3]), match[4]))
+    keyboard = keyboard_profile()
+    expected = [(*led_span(m, keyboard), "255,255,255" if m == 60 else "255,0,0")
+                for m in range(21, 109) if m % 12 == 0]  # fmt: skip
+    assert lit[: len(expected)] == expected
+    assert lit[-1] == (0, 176, "0,0,0")  # and off again
+    assert "Every C is red" in capsys.readouterr().out

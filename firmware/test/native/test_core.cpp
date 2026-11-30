@@ -1119,8 +1119,8 @@ static void test_lite_lights_the_keys_at_both_ends_of_the_keyboard() {
   // Each key: a dim cue a beat ahead, off, white while it sounds, off.
   CHECK(keys.size() == 8);
   for (const Command& c : keys) {
-    bool low = c.first == 1 && c.count == 2;
-    bool high = c.first == 174 && c.count == 2;  // the strip's last two LEDs
+    bool low = c.first == 0 && c.count == 3;    // A0: nothing to its left
+    bool high = c.first == 173 && c.count == 3;  // C8: the strip's last three LEDs
     CHECK(low || high);
   }
   CHECK(keys[0].rgb[0] == 40 && keys[1].rgb[0] == 0 && keys[2].rgb[0] == 255);

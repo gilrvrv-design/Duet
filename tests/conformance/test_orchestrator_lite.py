@@ -216,7 +216,7 @@ def test_the_cases_cover_what_they_claim():
     assert duty and all(c.detail.endswith("duty cycle") for c in duty)
     edges = hub(ALL["keyboard-edges"], "bottles-v1")
     firsts = {(c["first"], c["count"]) for c in edges if c["type"] == "led_frame_at"}
-    assert {(1, 2), (174, 2)} <= firsts  # A0 and C8: the strip's 176 LEDs end at 175
+    assert {(0, 3), (173, 3)} <= firsts  # A0 and C8: the strip's 176 LEDs end at 175
     assert hub(ALL["key-below-the-keyboard"], "bottles-v1") == {
         "error": "key 20 is not on the keyboard"
     }

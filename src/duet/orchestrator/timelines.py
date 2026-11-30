@@ -5,6 +5,7 @@ All times are seconds from the first beat of bar 1. Count-in cues have negative 
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from duet.instruments.kinematics import move_time_s
@@ -82,22 +83,67 @@ def carriage_timeline(
     return CarriageTimeline(tuple(commands), preroll)
 
 
-def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int]:
-    """(first LED, count) of the LEDs above a key.
+WHITES_BELOW_IN_OCTAVE = (0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6)  # by pitch class, from C
 
-    Uses ~1/12 of an octave around the key centre, which gives about two LEDs per
-    semitone on a 144/m strip.
-    """
+
+def key_span_mm(midi: int, keyboard: KeyboardProfile) -> tuple[float, float]:
+    """The part of a key that is lit, in mm from the lowest key's left edge (as KeyGlow
+    does it): a black key where it really sits, a white key between its black neighbours,
+    each with a dark gap at both ends. Black keys split C-E into 5 equal parts and F-B
+    into 7, so they sit off-centre."""
+    w, led = keyboard.led.white_key_mm, keyboard.led
+
+    def white_left(m: int) -> float:  # from the left edge of MIDI 0's octave
+        return m // 12 * 7 * w + WHITES_BELOW_IN_OCTAVE[m % 12] * w
+
+    def black(m: int) -> tuple[float, float]:
+        ce, fb = 3 * w / 5, 4 * w / 7
+        centre = {1: 1.5 * ce, 3: 3.5 * ce, 6: 3 * w + 1.5 * fb, 8: 3 * w + 3.5 * fb,
+                  10: 3 * w + 5.5 * fb}[m % 12] + m // 12 * 7 * w  # fmt: skip
+        return centre - led.black_key_mm / 2, centre + led.black_key_mm / 2
+
+    if is_black_key(midi):
+        a, b = black(midi)
+    else:
+        a, b = white_left(midi), white_left(midi) + w
+        if midi > keyboard.low and is_black_key(midi - 1):
+            a = max(a, black(midi - 1)[1])
+        if midi < keyboard.high and is_black_key(midi + 1):
+            b = min(b, black(midi + 1)[0])
+    origin = white_left(keyboard.low)
+    return a - origin + led.key_gap_mm / 2, b - origin - led.key_gap_mm / 2
+
+
+def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int]:
+    """(first LED, count) of the LEDs above a key: those whose centres are over its lit
+    part (key_span_mm); on a sparse strip where none is, the LED nearest its middle.
+    LED i's centre is (i + 0.5) LED pitches past the strip's start, which is
+    ``first_led_mm`` before the lowest key's left edge."""
     if not keyboard.contains(midi):
         raise ValueError(f"key {midi} is not on the keyboard")
-    w = keyboard.led.white_key_mm
-    whites_below = sum(1 for m in range(keyboard.low, midi) if not is_black_key(m))
-    centre = whites_below * w if is_black_key(midi) else (whites_below + 0.5) * w
-    half = 7 * w / 12 / 2
+    a, b = key_span_mm(midi, keyboard)
+    a, b = a + keyboard.led.first_led_mm, b + keyboard.led.first_led_mm
     pitch_mm = 1000 / keyboard.led.leds_per_m
-    first = round((centre - half - keyboard.led.first_led_mm) / pitch_mm + 0.5)
-    last = round((centre + half - keyboard.led.first_led_mm) / pitch_mm - 0.5)
-    return max(first, 0), max(1, last - first + 1)
+    first, last = math.ceil(a / pitch_mm - 0.5), math.floor(b / pitch_mm - 0.5)
+    if first > last:
+        first = last = math.floor((a + b) / 2 / pitch_mm)
+    first = max(first, 0)
+    return first, max(1, last - first + 1)
+
+
+MIDDLE_C = 60
+RED, WHITE = (255, 0, 0), (255, 255, 255)
+
+
+def calibration_frames(keyboard: KeyboardProfile) -> list[tuple[int, int, tuple[int, int, int]]]:
+    """(first LED, count, colour) to light for lining the strip up with the keys, as
+    KeyGlow does: every C red, middle C white. If they sit off the C keys, change the
+    profile's ``first_led_mm`` by how far, and light them again."""
+    return [
+        (*led_span(m, keyboard), WHITE if m == MIDDLE_C else RED)
+        for m in range(keyboard.low, keyboard.high + 1)
+        if m % 12 == 0
+    ]
 
 
 def led_count(keyboard: KeyboardProfile) -> int:

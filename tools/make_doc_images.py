@@ -14,7 +14,7 @@ from pathlib import Path
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.pitch import is_black_key, midi_to_name
-from duet.orchestrator.timelines import led_span
+from duet.orchestrator.timelines import key_span_mm, led_span
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "images"
 FONT = 'font-family="Helvetica, Arial, sans-serif"'
@@ -82,9 +82,9 @@ def led_strip(low: int = 60, high: int = 72) -> str:
         )
     for m in range(low, high + 1):
         if is_black_key(m):
-            below = whites_before + sum(1 for k in range(low, m) if not is_black_key(k))
-            cx = key_x(below * kb.led.white_key_mm)
-            bw = white_w * 0.58
+            a, b = key_span_mm(m, kb)  # where it really sits: off-centre
+            cx = key_x((a + b) / 2)
+            bw = kb.led.black_key_mm * scale
             parts.append(
                 f'<rect x="{cx - bw / 2:.1f}" y="110" width="{bw:.1f}" height="125" fill="#111"/>'
             )
@@ -107,7 +107,7 @@ def led_strip(low: int = 60, high: int = 72) -> str:
     middle = whites[len(whites) // 2]
     parts.append(
         f'<text x="{width / 2}" y="340" text-anchor="middle" fill="#444">'
-        f"Each key lights the LEDs centred over it (1/12 of an octave). "
+        f"Each key lights the LEDs over its visible part; black keys where they sit. "
         f"{leds_of(low)}, {leds_of(middle)}, {leds_of(high)}.</text>"
     )
     parts.append(

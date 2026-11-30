@@ -4,6 +4,7 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.timelines import (
     InfeasibleSongError,
     carriage_timeline,
+    key_span_mm,
     led_count,
     led_plan,
     led_span,
@@ -36,15 +37,36 @@ def test_led_strip_covers_keyboard():
     assert led_count(PIANO) == 176  # 52 white keys * 23.5 mm at 144/m
 
 
-def test_led_spans_are_about_two_per_semitone_and_ordered():
+def test_each_key_lights_its_own_leds_over_where_it_is():
+    """KeyGlow's geometry: no LED lights two keys, every key lights at least one, and
+    black keys sit where they really are, off-centre (C# left of the C-D line, D# right
+    of D-E's; F# left, A# right)."""
     spans = [led_span(m, PIANO) for m in range(21, 109)]
+    leds = [i for first, count in spans for i in range(first, first + count)]
+    assert len(leds) == len(set(leds)) and leds == sorted(leds)  # in order, none shared
     assert all(1 <= count <= 3 for _, count in spans)
-    starts = [first for first, _ in spans]
-    assert starts == sorted(starts)
-    assert spans[-1][0] + spans[-1][1] <= led_count(PIANO)
-    assert sum(c for _, c in spans) == pytest.approx(176, abs=4)
+    assert spans[0][0] == 0 and spans[-1][0] + spans[-1][1] == led_count(PIANO)  # A0 .. C8
+    w = PIANO.led.white_key_mm
+
+    def middle(m):
+        a, b = key_span_mm(m, PIANO)
+        return (a + b) / 2
+
+    c4 = key_span_mm(60, PIANO)[0] - PIANO.led.key_gap_mm / 2  # C4's left edge
+    assert middle(61) < c4 + w < middle(62)  # C# sits left of the C|D line's centre..
+    assert middle(61) == pytest.approx(c4 + 1.5 * 3 * w / 5)  # .. at 1.5 fifths of C-E
+    assert middle(63) == pytest.approx(c4 + 3.5 * 3 * w / 5)
+    assert middle(70) == pytest.approx(c4 + 3 * w + 5.5 * 4 * w / 7)  # A#: F-B in sevenths
+    a, b = key_span_mm(62, PIANO)  # D: between its black neighbours, with the gaps
+    assert a == pytest.approx(middle(61) + PIANO.led.black_key_mm / 2 + PIANO.led.key_gap_mm / 2)
+    assert b == pytest.approx(middle(63) - PIANO.led.black_key_mm / 2 - PIANO.led.key_gap_mm / 2)
     with pytest.raises(ValueError):
         led_span(10, PIANO)
+
+
+def test_a_sparse_strip_still_lights_one_led_per_key():
+    sparse = PIANO.with_leds_per_m(30)  # 33 mm between LEDs: wider than a key
+    assert all(led_span(m, sparse)[1] == 1 for m in range(21, 109))
 
 
 def test_led_plan_cues():
