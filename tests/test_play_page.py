@@ -103,4 +103,41 @@ def test_one_command_starts_the_hub_with_its_rig(tmp_path):
         assert "<title>Duet</title>" in httpx.get(f"http://127.0.0.1:{port}/").text
     finally:
         server.terminate()
-        server.wait(timeout=10)
+        assert server.wait(timeout=30) == 0  # asked to stop: a clean stop
+
+
+def test_if_the_rig_stops_so_does_the_server_and_it_says_so(tmp_path):
+    """So that whatever runs them (a restart policy) starts both again."""
+    import signal
+    import subprocess
+    import sys
+
+    import httpx
+
+    from helpers import free_port
+
+    port = free_port()
+    server = subprocess.Popen(
+        [sys.executable, str(ROOT / "tools" / "serve_with_rig.py"), "--port", str(port)],
+        cwd=tmp_path,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+
+        def rig_link() -> str | None:
+            try:
+                return httpx.get(f"http://127.0.0.1:{port}/v1/live/rig").json()["link"]
+            except httpx.ConnectError:
+                return None
+
+        assert eventually(rig_link, 120, every_s=0.5)
+        children = subprocess.run(["pgrep", "-P", str(server.pid), "-f", "duet_device"],
+                                  capture_output=True, text=True).stdout.split()  # fmt: skip
+        (rig,) = children  # the script's own rig
+        os.kill(int(rig), signal.SIGKILL)
+        assert server.wait(timeout=30) == 1
+        assert "the rig stopped by itself" in server.stdout.read()
+    finally:
+        server.kill()

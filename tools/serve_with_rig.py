@@ -6,45 +6,73 @@ Builds the firmware as a PC program (firmware/build/duet_device: the rig's own C
 on simulated hardware), starts it, and starts the Hub's server with that rig as its own
 (DUET_RIG_LINK), with the example songs. Open the server's address in a browser to play a
 duet: GET / is the page. The port is $PORT when it is set (as hosting services set it).
-If either stops, so does the other, so that whatever runs them can start both again.
+Stopped (a signal), it stops both. If either stops by itself, so does the other, and the
+script fails, so that whatever runs it (a restart policy) can start both again.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import selectors
 import signal
 import subprocess
 import sys
 import threading
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIRMWARE = ROOT / "firmware"
 RIG = FIRMWARE / "build" / "duet_device"
+RIG_START_S = 60  # to print its first line
+STOP_S = 10  # each is given this long to stop, then killed
 
 
-def start_rig() -> tuple[subprocess.Popen, str]:
-    """The rig, running, and the link the Hub reaches it by."""
+def stop_on_signals() -> threading.Event:
+    """Set when a signal asks the script to stop. Only that: nothing is interrupted, so
+    every process started is stopped again, however many signals come and when."""
+    asked = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: asked.set())
+    signal.signal(signal.SIGINT, lambda *_: asked.set())
+    return asked
+
+
+def start_rig(processes: list[subprocess.Popen]) -> str:
+    """Start the rig (into ``processes``, so it is stopped with the rest), and return the
+    link the Hub reaches it by."""
     subprocess.run(["make", "-s", "-C", str(FIRMWARE), "build/duet_device"], check=True)
     rig = subprocess.Popen(
         [str(RIG), "--port", "0", "--http-port", "0"],
         stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        text=True,
+        stdout=subprocess.PIPE,  # bytes: whatever it prints cannot fail to be read
     )
-    first = rig.stdout.readline().split()  # "listening <port>", then "http <port>"
-    if first[:1] != ["listening"]:
-        rig.kill()
+    processes.append(rig)
+    with selectors.DefaultSelector() as ready:
+        ready.register(rig.stdout, selectors.EVENT_READ)
+        if not ready.select(RIG_START_S):
+            raise SystemExit(f"the rig printed nothing in {RIG_START_S} s")
+    first = rig.stdout.readline().split()  # "listening <port>", then "http <port>", ...
+    if first[:1] != [b"listening"]:
         raise SystemExit(f"the rig did not start: {first}")
 
-    def drain() -> None:  # the rig prints what its hardware does: read it, or the pipe
-        for _ in rig.stdout:  # fills and the rig stops
+    def drain() -> None:  # it prints what its hardware does: read it, or the pipe fills
+        for _ in rig.stdout:  # and the rig stops
             pass
 
     threading.Thread(target=drain, daemon=True).start()
-    return rig, f"tcp://127.0.0.1:{first[1]}"
+    return f"tcp://127.0.0.1:{int(first[1])}"
+
+
+def stop_all(processes: list[subprocess.Popen]) -> None:
+    """Stop every process, each given STOP_S, then killed."""
+    for process in processes:
+        process.terminate()
+    for process in processes:
+        try:
+            process.wait(timeout=STOP_S)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
 
 
 def main() -> None:
@@ -53,27 +81,26 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     args = parser.parse_args()
 
-    # Stopped (as a host stops a container), the cleanup below still runs.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    rig, link = start_rig()
-    env = {**os.environ, "DUET_RIG_LINK": link}
-    env.setdefault("DUET_EXAMPLES", str(ROOT / "examples"))
-    hub = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "--factory", "duet.studio.api:create_app",
-         "--host", args.host, "--port", str(args.port)],
-        env=env,
-    )  # fmt: skip
-    print(f"the rig is at {link}; open http://{args.host}:{args.port}/", flush=True)
+    processes: list[subprocess.Popen] = []
+    asked = stop_on_signals()
     try:
-        while rig.poll() is None and hub.poll() is None:
-            time.sleep(0.5)
-        if rig.returncode is not None:
-            sys.exit(f"the rig stopped (exit status {rig.returncode})")
-        sys.exit(hub.returncode)
+        link = start_rig(processes)
+        env = {**os.environ, "DUET_RIG_LINK": link}
+        env.setdefault("DUET_EXAMPLES", str(ROOT / "examples"))
+        processes.append(
+            subprocess.Popen(
+                [sys.executable, "-m", "uvicorn", "--factory", "duet.studio.api:create_app",
+                 "--host", args.host, "--port", str(args.port)],
+                env=env,
+            )
+        )  # fmt: skip
+        print(f"the rig is at {link}; open http://{args.host}:{args.port}/", flush=True)
+        while not asked.wait(0.5):
+            if any(process.poll() is not None for process in processes):
+                gone = "the rig" if processes[0].returncode is not None else "the Hub"
+                raise SystemExit(f"{gone} stopped by itself: stopping")
     finally:
-        for process in (hub, rig):
-            process.terminate()
-            process.wait(timeout=10)
+        stop_all(processes)
 
 
 if __name__ == "__main__":

@@ -97,15 +97,36 @@ def test_the_page_can_carry_the_firmware_editor(view):
     assert "const EDITOR = true;" in with_editor and 'id="code-card"' in with_editor
 
 
-def test_the_editor_s_files_are_the_firmware_s(tmp_path):
+def page_tool():
     import importlib.util
+    import sys
 
     from helpers import ROOT
 
-    path = ROOT / "tools/make_simulator_page.py"
-    spec = importlib.util.spec_from_file_location("page_tool", path)
+    spec = importlib.util.spec_from_file_location(
+        "page_tool", ROOT / "tools/make_simulator_page.py"
+    )
     tool = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = tool  # its dataclasses look themselves up there
     spec.loader.exec_module(tool)
+    return tool
+
+
+def edit_doc(folder, name: str, text: str, base: str) -> None:
+    """An edit as the page saves it in its database."""
+    from duet.rig_sim.firmware_lab import CORE
+
+    path = f"firmware/{CORE}/{name}"
+    folder.mkdir(exist_ok=True)
+    (folder / f"{name}.json").write_text(
+        json.dumps({"data": {"text": text, "path": path, "base": base}})
+    )
+
+
+def test_the_editor_s_files_are_the_firmware_s(tmp_path):
+    from helpers import ROOT
+
+    tool = page_tool()
     files = tool.firmware_files()["files"]
     by_name = {f["name"]: f for f in files}
     assert by_name["duet_instruments.cpp"]["group"] == "core"
@@ -113,9 +134,35 @@ def test_the_editor_s_files_are_the_firmware_s(tmp_path):
     assert by_name["duet_instrument_data.hpp"]["generated"]
     core = ROOT / "firmware/lib/duet_core/src/duet_config.hpp"
     assert by_name["duet_config.hpp"]["text"] == core.read_text()
-    (tmp_path / "edits").mkdir()
-    (tmp_path / "edits/duet_config.hpp.json").write_text('{"data": {"text": "x"}}')
-    assert tool.saved_edits(tmp_path / "edits") == {"duet_config.hpp": "x"}
+    edit_doc(tmp_path / "edits", "duet_config.hpp", "x", "HEAD")
+    (edit,) = tool.saved_edits(tmp_path / "edits").values()
+    assert (edit.text, edit.path) == ("x", "firmware/lib/duet_core/src/duet_config.hpp")
+    assert not tool.out_of_date(edit)  # made on the file as the branch has it
+
+
+def test_an_edit_made_on_an_older_file_is_not_built(tmp_path):
+    """Built as it is, it would undo what the branch changed in the file since."""
+    tool = page_tool()
+    edit_doc(tmp_path, "duet_config.hpp", "x", "0" * 40)  # a commit this checkout lacks
+    (edit,) = tool.saved_edits(tmp_path).values()
+    assert tool.out_of_date(edit)
+
+
+def test_edits_the_lab_will_not_try_still_make_a_page_that_says_why(tmp_path, monkeypatch):
+    import sys
+
+    from duet.rig_sim.firmware_lab import MAX_FILES, core_files
+
+    tool = page_tool()
+    for name in core_files()[: MAX_FILES + 1]:
+        edit_doc(tmp_path / "edits", name, "// x", "HEAD")
+    monkeypatch.setattr(
+        sys, "argv", ["page", str(tmp_path / "out"), "--edits", str(tmp_path / "edits")]
+    )
+    tool.main()
+    result = json.loads((tmp_path / "out/result.json").read_text())
+    assert not result["ok"] and result["summary"].startswith(f"not tried: {MAX_FILES + 1} files")
+    assert (tmp_path / "out/index.html").exists()  # the Hub's model plays instead
 
 
 def test_a_title_that_looks_like_the_page_s_own_text_is_only_text(view):

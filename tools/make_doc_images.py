@@ -31,22 +31,27 @@ def led_strip(low: int = 60, high: int = 72) -> str:
     width = int(left * 2 + (last_led - first_led) * led_w * scale)
     whites = [m for m in range(low, high + 1) if not is_black_key(m)]
     white_w = kb.led.white_key_mm * scale
-    origin_mm = (first_led) * led_w  # strip mm at the left edge of the drawing
+
+    def led_mm(i: int) -> float:  # where LED i sits, along the keys
+        return kb.led.first_led_mm + i * led_w
+
+    origin_mm = led_mm(first_led)  # strip mm at the left edge of the drawing
     whites_before = sum(1 for m in range(kb.low, low) if not is_black_key(m))
 
     def key_x(mm: float) -> float:
         return left + (mm - origin_mm) * scale
 
+    span = f"{midi_to_name(low)} to {midi_to_name(high)}"
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 380" {FONT} font-size="13">',
-        "<title>Which LEDs light above each key, one octave from C4 to C5</title>",
+        f"<title>Which LEDs light above each key, from {span}</title>",
         f'<rect width="{width}" height="380" fill="#ffffff"/>',
         f'<text x="{width / 2}" y="26" text-anchor="middle" font-size="17" font-weight="bold" '
-        f'fill="#222">LED strip over the keys: C4 to C5 (144 LEDs per metre)</text>',
+        f'fill="#222">LED strip over the keys: {span} ({kb.led.leds_per_m:g} LEDs per metre)</text>',
     ]
     # LEDs
     for i in range(first_led, last_led):
-        x = key_x(i * led_w)
+        x = key_x(led_mm(i))
         lit = next((m for m, (f, c) in spans.items() if f <= i < f + c), None)
         fill = (
             "#facc15"
@@ -88,19 +93,22 @@ def led_strip(low: int = 60, high: int = 72) -> str:
             )
     # light beams from LED spans to key centres
     for m, (f, c) in spans.items():
-        x0 = key_x(f * led_w)
-        x1 = key_x((f + c) * led_w)
+        x0 = key_x(led_mm(f))
+        x1 = key_x(led_mm(f + c))
         colour = "#a78bfa" if is_black_key(m) else "#eab308"
         parts.append(
             f'<path d="M{x0:.1f},78 L{x1:.1f},78 L{(x0 + x1) / 2 + 3:.1f},{105 if is_black_key(m) else 120} '
             f'L{(x0 + x1) / 2 - 3:.1f},{105 if is_black_key(m) else 120} z" fill="{colour}" opacity="0.35"/>'
         )
+
+    def leds_of(m: int) -> str:
+        return f"{midi_to_name(m)} = LEDs {spans[m][0]}–{spans[m][0] + spans[m][1] - 1}"
+
+    middle = whites[len(whites) // 2]
     parts.append(
         f'<text x="{width / 2}" y="340" text-anchor="middle" fill="#444">'
-        f"Each key lights the ~2 LEDs centred over it (1/12 of an octave). "
-        f"C4 = LEDs {spans[low][0]}–{spans[low][0] + spans[low][1] - 1}, "
-        f"E4 = {spans[64][0]}–{spans[64][0] + spans[64][1] - 1}, "
-        f"C5 = {spans[high][0]}–{spans[high][0] + spans[high][1] - 1}.</text>"
+        f"Each key lights the LEDs centred over it (1/12 of an octave). "
+        f"{leds_of(low)}, {leds_of(middle)}, {leds_of(high)}.</text>"
     )
     parts.append(
         f'<text x="{width / 2}" y="362" text-anchor="middle" fill="#666" font-size="12">'

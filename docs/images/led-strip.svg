@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1529 380" font-family="Helvetica, Arial, sans-serif" font-size="13">
-<title>Which LEDs light above each key, one octave from C4 to C5</title>
+<title>Which LEDs light above each key, from C4 to C5</title>
 <rect width="1529" height="380" fill="#ffffff"/>
 <text x="764.5" y="26" text-anchor="middle" font-size="17" font-weight="bold" fill="#222">LED strip over the keys: C4 to C5 (144 LEDs per metre)</text>
 <rect x="61.0" y="60" width="46.6" height="16" rx="3" fill="#e5e7eb" stroke="#9ca3af" stroke-width="0.5"/>
@@ -77,6 +77,6 @@
 <path d="M1080.8,78 L1178.1,78 L1132.4,105 L1126.4,105 z" fill="#a78bfa" opacity="0.35"/>
 <path d="M1129.4,78 L1226.7,78 L1181.1,120 L1175.1,120 z" fill="#eab308" opacity="0.35"/>
 <path d="M1323.9,78 L1421.1,78 L1375.5,120 L1369.5,120 z" fill="#eab308" opacity="0.35"/>
-<text x="764.5" y="340" text-anchor="middle" fill="#444">Each key lights the ~2 LEDs centred over it (1/12 of an octave). C4 = LEDs 79–80, E4 = 86–87, C5 = 103–104.</text>
+<text x="764.5" y="340" text-anchor="middle" fill="#444">Each key lights the LEDs centred over it (1/12 of an octave). C4 = LEDs 79–80, G4 = LEDs 93–94, C5 = LEDs 103–104.</text>
 <text x="764.5" y="362" text-anchor="middle" fill="#666" font-size="12">White key 23.5 mm · LED pitch 6.94 mm · yellow: white keys · violet: black keys · from timelines.led_span()</text>
 </svg>
