@@ -11,6 +11,10 @@ reaches the conductor as the page's WebSocket hands it over. Then what the hardw
 is compared with what the Hub planned and sent, in the firmware lab's terms
 (``rig_sim.firmware.check``).
 
+As a scenario goes, what each of the system's components (``studio.architecture``) is
+doing is told as a progress stage, and each check, once in, settles the component it
+tests (``CHECKED``): the page draws the system with them.
+
 A rig takes one Hub at a time, so the scenarios run one after another; a practice someone
 else is playing is never interrupted: the check says the rig is busy, and stops there.
 """
@@ -20,6 +24,7 @@ from __future__ import annotations
 import functools
 import os
 import subprocess
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -36,6 +41,7 @@ from duet.protocol import TIMED, Home, LedFrameAt, Message, MoveAt, NoteAt, Stop
 from duet.record import Mode
 from duet.rig_sim.firmware import check
 from duet.studio.api.rig import for_the_rig
+from duet.studio.architecture import COMPONENTS
 from duet.teacher.grading import grade, summary
 
 SONG_TITLE = "Rain on the Bottles"  # the stored example every scenario plays
@@ -45,6 +51,8 @@ PRESS_SLACK_US = 50_000  # per note: a key pressed on time still costs the rig t
 SCENARIO_LIMIT_S = 120  # no scenario takes longer: the song is a few bars
 STOP_AFTER_STRIKES = 3  # the stop scenario stops the song after this many strikes
 FOLLOW_US = 120_000  # sped up, the pianist's key and the bot's note due with it are this close
+WATCH_S = 0.25  # how often what the components do is looked at, while a practice plays
+RETELL_S = 1.0  # a component's new count is told at most this often (a new state at once)
 
 
 @dataclass(frozen=True)
@@ -299,16 +307,123 @@ SCENARIOS: tuple[Scenario, ...] = (
 # check looks at once. The page runs them all.
 QUICK = ("listen", "wait-wrong-note", "follow", "stop")
 
-# What the scenarios go through, in order: the page names them under the system diagram.
-CHAIN = (
-    ("Repertoire", "the stored example song"),
-    ("Orchestrator", "check, repair and plan for the rig"),
-    ("Conductor", "play, wait and follow, in real time"),
-    ("Conductor link", "device protocol over TCP, with clock sync"),
-    ("Rig", "the firmware's C++ core: player and instruments, on simulated hardware"),
-    ("Listener", "the page's keys (the Browser input)"),
-    ("Teacher", "the grade"),
-)
+# The system's components in a scenario ---------------------------------------------------
+
+# What each component does in a scenario: the page says it until the component's turn.
+IN_A_SCENARIO = {
+    "repertoire": "the stored example song",
+    "orchestrator": "checks, repairs and plans it for the rig",
+    "conductor": "plays, waits and follows, in real time",
+    "listener": "the page's keys, from a scripted pianist",
+    "link": "the device protocol, with clock sync",
+    "rig": "the firmware's C++ core, on simulated hardware",
+    "teacher": "grades at the end",
+}
+
+# The component each check tests: a failed check fails it. Every check has one (a test
+# reads the checks this module makes).
+CHECKED = {
+    "ended": "conductor",
+    "waited": "conductor",
+    "waited for the right key": "conductor",
+    "kept up": "conductor",
+    "slowed down": "conductor",
+    "second practice refused": "conductor",
+    "stopped mid-song": "conductor",
+    "nobody listened": "listener",
+    "connected": "link",
+    "homing": "rig",
+    "bottles struck": "rig",
+    "strike times": "rig",
+    "carriage": "rig",
+    "LED frames": "rig",
+    "lights over the keys": "rig",
+    "MIDI out": "rig",
+    "faults": "rig",
+    "accepted": "rig",
+    "went quiet": "rig",
+    "strip dark": "rig",
+    "teacher": "teacher",
+}
+
+WAITING, NOW, PASSED, FAILED = "waiting", "now", "passed", "failed"  # a component's states
+CONDUCTING = {  # what the Conductor does while the song plays, by mode
+    "play": "plays both parts in time",
+    "wait": "waiting for the pianist",
+    "follow": "following the pianist's tempo",
+}
+
+
+def stage(scenario: str, component: str, state: str, detail: str) -> str:
+    """A component's state as a progress stage: ``scenario · component=state · detail``."""
+    return f"{scenario} · {component}={state} · {detail}"
+
+
+class Components:
+    """What each component is doing in a scenario, told (``progress``) as it changes: a
+    new state at once, a new detail in the same state (a count) at most every RETELL_S."""
+
+    def __init__(self, scenario: str, progress: Progress) -> None:
+        self.scenario, self.progress = scenario, progress
+        self.states: dict[str, tuple[str, str]] = {}
+        self._told_at: dict[str, float] = {}
+        self._lock = threading.Lock()  # told by the scenario and by its watcher
+
+    def tell(self, key: str, state: str, detail: str, at_once: bool = False) -> None:
+        with self._lock:
+            was, now = self.states.get(key), time.monotonic()
+            if was == (state, detail) or (
+                not at_once and was and was[0] == state and now - self._told_at[key] < RETELL_S
+            ):
+                return
+            self.states[key], self._told_at[key] = (state, detail), now
+            self.progress(stage(self.scenario, key, state, detail))
+
+    def settle(self, checks: list[dict]) -> dict[str, dict]:
+        """Each component once the checks are in, told: failed with its first failed
+        check, passed with what its checks found; one with no check stays passed if it
+        did its part (the Repertoire), else it had none in this scenario."""
+        settled = {}
+        for c in COMPONENTS:
+            mine = [k for k in checks if CHECKED[k["what"]] == c.key]
+            failed = next((k for k in mine if not k["ok"]), None)
+            if failed:
+                state, detail = FAILED, f"{failed['what']}: {failed['detail']}"
+            elif mine:
+                one = len(mine) == 1
+                state, detail = PASSED, mine[0]["detail"] if one else f"{len(mine)} checks passed"
+            elif self.states.get(c.key, (WAITING,))[0] == PASSED:
+                state, detail = self.states[c.key]
+            else:
+                state, detail = WAITING, "not in this scenario"
+            self.tell(c.key, state, detail, at_once=True)
+            settled[c.key] = {"state": state, "detail": detail}
+        return settled
+
+
+def _watch(run: Run, components: Components, stop: threading.Event) -> None:
+    """While the practice plays, every WATCH_S: the link, the rig, the pianist and the
+    Conductor."""
+    scenario, practice = run.scenario, run.practice
+    while not stop.wait(WATCH_S):
+        if not practice.gateways:
+            continue
+        components.tell("link", PASSED, f"connected · {_many(len(run.sent), 'message')} sent")
+        homed = any(r["steps"] == 0 for r in run.reports("position"))
+        struck = _many(len(run.reports("strike")), "strike")
+        components.tell("rig", NOW, f"playing · {struck}" if homed else "homing")
+        if scenario.pianist:
+            heard = len(run.presses)
+            components.tell(
+                "listener", NOW, f"{_many(heard, 'key')} heard" if heard else "count-in"
+            )
+        doing = CONDUCTING[scenario.mode] if homed else "the rig homes first"
+        stopped = run.stopped_at is not None
+        components.tell("conductor", NOW, "stopped mid-song" if stopped else doing)
+
+
+def _many(n: int, thing: str) -> str:
+    return f"{n} {thing}{'' if n == 1 else 's'}"
 
 
 @functools.cache
@@ -377,10 +492,16 @@ def run_scenario(
 ) -> dict:
     """Play ``score`` on the rig in ``scenario``'s way: its result, with every check."""
     start = time.monotonic()
+    components = Components(scenario.name, progress)
+    components.tell("repertoire", PASSED, "song read")
+    components.tell("orchestrator", NOW, "planning")
     playable, instruments = for_the_rig(score, robot)
     plan = build_plan(playable, instruments=instruments)
+    components.tell("orchestrator", PASSED, f"planned · {len(plan.messages)} msgs")
     heard = BROWSER if scenario.pianist else None
     result = {"name": scenario.name, "title": scenario.title, "expect": scenario.expect}
+    components.tell("conductor", NOW, "starting the practice")
+    components.tell("link", NOW, f"connecting · {link.split(':', 1)[0].upper()}")
     try:
         practice = live.start(playable, link, robot, instruments, scenario.mode, heard)
     except Problem as exc:
@@ -389,21 +510,30 @@ def run_scenario(
         return {**result, "verdict": "busy", "ok": False, "detail": exc.detail, "checks": []}
     progress(f"{scenario.name} · practice {practice.id}")
     run = Run(scenario, practice, plan, robot, keyboard_profile())
-    if scenario.fault == "busy":
-        try:
-            live.start(playable, link, robot, instruments, scenario.mode, heard)
-        except Problem as exc:
-            run.refused = exc
-    if scenario.pianist:
-        _play_piano(run, live)
-    if scenario.fault == "stop":
-        _until(lambda: len(run.reports("strike")) >= STOP_AFTER_STRIKES, practice)
-        live.stop(practice.id)
-    _until(lambda: practice.over, practice)
-    if not practice.over:
-        live.stop(practice.id)
+    stop = threading.Event()
+    watcher = threading.Thread(target=_watch, args=(run, components, stop), daemon=True)
+    watcher.start()
+    try:
+        if scenario.fault == "busy":
+            try:
+                live.start(playable, link, robot, instruments, scenario.mode, heard)
+            except Problem as exc:
+                run.refused = exc
+        if scenario.pianist:
+            _play_piano(run, live)
+        if scenario.fault == "stop":
+            _until(lambda: len(run.reports("strike")) >= STOP_AFTER_STRIKES, practice)
+            live.stop(practice.id)
         _until(lambda: practice.over, practice)
+        if not practice.over:
+            live.stop(practice.id)
+            _until(lambda: practice.over, practice)
+    finally:
+        stop.set()
+        watcher.join()
     ended = practice.state == scenario.ends
+    if ended and practice.record:  # a practice played to its end is graded
+        components.tell("teacher", NOW, "grading")
     checks = [
         check("ended", ended, practice.detail or practice.state),
         *(hardware_checks(run) if practice.gateways else []),
@@ -417,6 +547,7 @@ def run_scenario(
         "practice": practice.id,
         "detail": summary(practice.record) if practice.record else practice.detail,
         "checks": checks,
+        "components": components.settle(checks),
         "seconds": round(time.monotonic() - start, 1),
     }
 

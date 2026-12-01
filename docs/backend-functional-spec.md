@@ -538,9 +538,10 @@ Built:
 | `GET /v1/firmware-lab` | The firmware lab's page ([firmware README](../firmware/README.md#firmware-lab-try-your-own-firmware-code)) |
 | `GET /v1/firmware-lab/files` | Whether this server runs the lab, the core's files that can be replaced, the ready-made examples and the limits |
 | `GET /v1/firmware-lab/files/{name}` | The core's current version of a file |
+| `GET /v1/firmware-lab/objects` | The core's objects by part, each with its file (`duet.studio.architecture`, as the firmware diagram draws them), and the files each example changes: the lab's page outlines the objects a change touches |
 | `POST /v1/firmware-tests` | Build and test the core with other files (multipart `files`, or an `example`; `song_id`, `source`, `mode`, `carriage`) and play a song on it: `202` and a job, whose result links the report and the view. Refused with `FIRMWARE_LAB_OFF` unless the server runs with `DUET_FIRMWARE_LAB=1` |
 | `GET /v1/firmware-tests/{id}` · `/view` | A firmware test's report, and its animated view |
-| `GET /v1/system-check` · `/deployed` | The system check's page (§9.7); what runs here: the Hub's version and commit, the protocol, the server's rig and whether it answers, and the scenarios |
+| `GET /v1/system-check` · `/deployed` | The system check's page (§9.7); what runs here: the Hub's version and commit, the protocol, the server's rig and whether it answers, the scenarios, and the system's components they go through (`duet.studio.architecture`). The page (`?scenarios=` runs some, by name) draws the components, each passed, now, failed or not yet, from the job's stream |
 | `POST /v1/system-checks` · `GET` | Run the system check on the server's rig (`{scenarios}`, by name; all by default): `202` and a job, whose result is the run; refused with `PRACTICE_BUSY` while someone plays or another check runs. `GET`: the last runs |
 | `GET /v1/system-checks/{check_id}` | One run: each scenario's checks |
 | `GET /v1/architecture` · `/{name}.svg` | The architecture page, and its diagrams (`system-architecture`, `firmware-objects`, from `docs/images`) |
@@ -748,7 +749,10 @@ deployed system end to end on its own rig: each scenario plays the stored exampl
 a practice (listen; wait with a pianist on time, early, late, and with a wrong note
 first; follow a pianist who speeds up then slows down; a second practice refused; a stop
 mid-song), with a scripted pianist whose keys go in as the play page's do, and compares
-the rig's hardware reports with what the Hub planned and sent. `tests/test_system_check.py`
+the rig's hardware reports with what the Hub planned and sent. As a scenario plays, the
+job's progress stages say what each component is doing (`scenario · component=state ·
+detail`), and each check settles the component it tests: the page draws the system with
+them. `tests/test_system_check.py`
 runs some of the same scenarios in CI. *Built.* Not built: a rig that disconnects
 mid-song (the server's one rig is shared, so the check does not cut it off).
 

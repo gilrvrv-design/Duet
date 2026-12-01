@@ -17,9 +17,19 @@
   #run-note { margin: 4px 0 0; font-size: 13px; }
   .live { margin-top: 12px; }
   .live iframe { display: block; width: 100%; height: 380px; border: 0; border-radius: 12px; background: #171412; }
-  ol.chain { margin: 0; padding-left: 22px; font-size: 14px; display: grid; gap: 4px; }
-  ol.chain b { font-weight: 600; }
-  ol.chain span { color: var(--muted); }
+  /* the system, as the scenario goes through it: two to a row on a phone, four wider */
+  .system { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .system h3 { font: 600 13px/1.3 "IBM Plex Sans", sans-serif; color: var(--muted); margin: 0; }
+  .system .boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .system .boxes > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  @media (min-width: 700px) {
+    .system .boxes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .system .boxes > li:last-child:nth-child(odd) { grid-column: auto; }
+  }
+  .legend .passed { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 25%, var(--panel)); }
+  .legend .now { border-color: var(--now); background: color-mix(in srgb, var(--now) 25%, var(--panel)); }
+  .legend .failed { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 25%, var(--panel)); }
+  .legend .waiting { border-style: dashed; }
   table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
   th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
   th, td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
@@ -46,17 +56,16 @@
     </div>
     <dl class="facts" id="deployed"><div><dt>Hub</dt><dd>…</dd></div></dl>
     <p class="verdict" id="verdict" role="status"></p>
+    <section class="system" aria-labelledby="map-caption">
+      <h3 id="map-caption">The system, as a scenario goes through it</h3>
+      <ul class="boxes" id="map"></ul>
+      <p class="legend"><span><i class="passed"></i>passed</span><span><i class="now"></i>now</span><span><i class="failed"></i>failed</span><span><i class="waiting"></i>not yet</span><a href="/v1/architecture#system">System diagram →</a></p>
+    </section>
     <div class="live" id="live" hidden>
       <iframe id="stage" title="The rig, as it plays the scenario"></iframe>
     </div>
     <ol class="results" id="scenarios"></ol>
   </section>
-
-  <details class="card">
-    <summary>What a scenario goes through</summary>
-    <ol class="chain" id="chain"></ol>
-    <div class="chips"><a href="/v1/architecture#system">System diagram →</a></div>
-  </details>
 
   <section class="card">
     <h2>History</h2>
@@ -66,7 +75,42 @@
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
+const STATE_NAMES = { waiting: "not yet", now: "now", passed: "passed", failed: "failed" };
+// some of the scenarios, by name (?scenarios=listen,stop); all of them without it
+const ASKED = new URLSearchParams(location.search).get("scenarios")?.split(",").filter(Boolean);
 let deployed = null, states = {}, results = {};
+let components = {};  // the map's state: component key -> {state, detail}
+
+// The system's components (deployed.components, the architecture's), each in its state
+function showMap(caption) {
+  if (caption) $("map-caption").textContent = caption;
+  $("map").replaceChildren(...deployed.components.map((c) => {
+    const { state, detail } = components[c.key] || { state: "waiting", detail: c.what };
+    const box = el("li", state);
+    box.dataset.component = c.key; box.dataset.state = state;
+    box.setAttribute("aria-label", `${c.name}: ${STATE_NAMES[state]}, ${detail}`);
+    box.title = detail;
+    box.append(el("b", "", c.name), el("span", "", detail));
+    return box;
+  }));
+}
+
+// A whole run on the map: one scenario as it went; several together, a component failed
+// where any of them failed it
+function runOnMap(run) {
+  const settled = run.results.filter((r) => r.components);
+  if (settled.length === 1) {
+    components = settled[0].components;
+    return showMap(`The system, as ${settled[0].title} went through it`);
+  }
+  components = Object.fromEntries(deployed.components.map((c) => {
+    const failed = settled.find((r) => r.components[c.key].state === "failed");
+    if (failed) return [c.key, { state: "failed", detail: `${failed.title} · ${failed.components[c.key].detail}` }];
+    const passed = settled.filter((r) => r.components[c.key].state === "passed").length;
+    return [c.key, passed ? { state: "passed", detail: `in ${passed} of ${settled.length} scenarios` } : { state: "waiting", detail: c.what }];
+  }));
+  showMap(settled.length ? `The system, over the ${settled.length} scenarios` : "The system, as a scenario goes through it");
+}
 
 async function json(url, options) {
   const r = await fetch(url, options);
@@ -109,6 +153,7 @@ function showRun(run) {
   $("verdict").textContent = run.busy ? `Rig busy: stopped after ${run.passed + run.failed} scenarios`
     : ok ? `All ${run.passed} scenarios passed` : `${run.failed} of ${run.scenarios} scenarios failed`;
   showScenarios();
+  runOnMap(run);
 }
 
 async function showHistory() {
@@ -136,11 +181,21 @@ $("stage").addEventListener("load", () => {  // as tall as the stage it shows
   fit(); setTimeout(fit, 300);
 });
 
+let shown = null;  // the scenario the map shows
 function follow(job) {
+  shown = null;
   const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/jobs/${job}/stream`);
   socket.onmessage = async (msg) => {
     const data = JSON.parse(msg.data);
-    const stage = /^(\S+) · (.*)$/.exec(data.event?.stage || "");
+    const told = /^(\S+) · (\w+)=(waiting|now|passed|failed) · (.*)$/s.exec(data.event?.stage || "");
+    const stage = !told && /^(\S+) · (.*)$/.exec(data.event?.stage || "");
+    if (told) {  // a component's state in the scenario playing: a new scenario starts afresh
+      const [, name, key, state, detail] = told;
+      const title = deployed.scenarios.find((s) => s.name === name).title;
+      if (shown !== name) { shown = name; components = {}; }
+      components[key] = { state, detail };
+      showMap(`The system, as ${title} goes through it`);
+    }
     if (stage) {
       const [, name, what] = stage, practice = /^practice (\w+)$/.exec(what);
       states[name] = practice ? "running" : what;
@@ -158,10 +213,12 @@ function follow(job) {
 
 $("run").onclick = async () => {
   $("run").disabled = true;
-  states = {}; results = {}; showScenarios();
+  states = {}; results = {}; components = {}; showScenarios();
+  showMap("The system, as a scenario goes through it");
   $("verdict").className = "verdict"; $("verdict").textContent = "Starting…";
   try {
-    const job = await json("/v1/system-checks", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const body = JSON.stringify(ASKED ? { scenarios: ASKED } : {});
+    const job = await json("/v1/system-checks", { method: "POST", headers: { "Content-Type": "application/json" }, body });
     follow(job.id);
   } catch (err) {
     $("run").disabled = false;
@@ -174,7 +231,7 @@ async function load() {
   deployed = await json("/v1/system-check/deployed");
   showDeployed(deployed);
   showScenarios();
-  $("chain").replaceChildren(...deployed.chain.map((c) => { const li = el("li"); li.append(el("b", "", c.name), el("span", "", ` · ${c.what}`)); return li; }));
+  showMap();
   $("run").disabled = !deployed.rig;
   if (!deployed.rig) $("run-note").textContent = "No rig on this server (DUET_RIG_LINK unset): nothing to check.";
   await showHistory();
