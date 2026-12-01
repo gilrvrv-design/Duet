@@ -78,6 +78,28 @@ def test_wait_mode_shifts_everything_after_each_pianist_note():
     assert [g.result for g in report.grades] == ["hit", "hit"]
 
 
+def test_wait_mode_holds_the_bot_s_note_due_with_the_pianist_s_until_the_key():
+    """A strike fires its latency before its bottle sounds: it waits with the note it
+    sounds, so the bot's note due with the pianist's comes as soon as it can after the
+    key (its strike's latency), not before it."""
+    together = make_song(
+        robot=[(1, 1, 1, "E5"), (1, 2, 1, "G5")], pianist=[(1, 2, 1, "C4")], tempo=60
+    )
+    rig = SimulatedRig(ROBOT)
+    keys = SimulatedPianist(reaction_s=0.4)
+    perf = perform(
+        together,
+        one_rig(together, [rig]),
+        VirtualClock(),
+        instruments=in_use(ROBOT, PIANO),
+        keys=keys,
+    )
+    rig.run()
+    assert rig.faults == []
+    key = perf.played[0].t_us
+    assert rig.sounds[1].t_us - key == round(ROBOT.striker.latency_ms * 1000)
+
+
 def test_wait_mode_keeps_waiting_through_a_wrong_key():
     perf, rig = run(SimulatedPianist(reaction_s=0.4, wrong_first={0}))
     assert rig.faults == []

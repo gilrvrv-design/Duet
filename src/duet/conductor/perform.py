@@ -229,7 +229,7 @@ def perform(
     sender = _Sender(routes, plan, keys, perf, score, instruments, start_steps or {})
     if keys is not None and mode == "follow":
         return _follow(perf, plan, score, instruments, sender, clock, keys)
-    gates = _WaitGates(perf, clock, keys) if keys is not None and mode == "wait" else None
+    gates = _WaitGates(perf, clock, keys, plan) if keys is not None and mode == "wait" else None
 
     def send(msg: Message) -> None:
         if clock.now_us() >= perf.start_us - LOOKAHEAD_US:
@@ -294,19 +294,31 @@ class _WaitGates:
     """Wait mode (FR-P2): nothing at or after the next human note is sent until that
     note is played, because its time is not known until then; everything after shifts
     by how long the pianist took. The lights due with the note are the exception: they
-    show the pianist what to play, so they are on while the performance waits."""
+    show the pianist what to play, so they are on while the performance waits. A bot's
+    note due with the pianist's waits too, and sounds as soon as its strike can after the
+    key: the wait counts that strike's lead."""
 
-    def __init__(self, perf: Performance, clock: Clock, keys: KeyInput) -> None:
+    def __init__(self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan) -> None:
         self.perf, self.clock, self.keys = perf, clock, keys
         self.pending = _gates(perf.planned)  # (time, pitches) of each human onset
         self.delay = 0  # how long the pianist has been waited for so far
         self.shifts: list[tuple[int, int]] = []  # (original gate time, delay from then on)
+        self.sounds = _strike_sounds(plan)
+        self.leads: dict[int, int] = {}  # sound time -> how long before it a strike fires
+        for m in plan.messages:
+            if m.seq in self.sounds:
+                t = self.sounds[m.seq]
+                self.leads[t] = max(self.leads.get(t, 0), t - message_time_us(m))
 
-    @staticmethod
-    def in_order(messages: list[Message]) -> list[Message]:
-        """Lights first among messages due at the same time, so that a note's own cue
+    def heard_at(self, msg: Message) -> int:
+        """When a message is heard or seen: a strike fires its latency before its bottle
+        sounds, and waits with the note it sounds, not with the time it fires."""
+        return self.sounds.get(msg.seq, message_time_us(msg))
+
+    def in_order(self, messages: list[Message]) -> list[Message]:
+        """Lights first among messages heard at the same time, so that a note's own cue
         is not held behind a bot's note due with it."""
-        return sorted(messages, key=lambda m: (message_time_us(m), not isinstance(m, LedFrameAt)))
+        return sorted(messages, key=lambda m: (self.heard_at(m), not isinstance(m, LedFrameAt)))
 
     def wait_before(self, msg: Message) -> None:
         while self.pending and self._held(msg):
@@ -315,12 +327,12 @@ class _WaitGates:
             self.clock.sleep_until(cue)
             _enter(self.perf, State.WAITING)
             pressed = self.keys.wait_for(pitches, cue - EARLY_PRESS_US, self.clock)
-            self.delay += max(0, pressed - cue)
+            self.delay += max(0, pressed + self.leads.get(gate_t, 0) - cue)
             self.shifts.append((gate_t, self.delay))
             _enter(self.perf, State.PLAYING)
 
     def _held(self, msg: Message) -> bool:
-        gate_t, t = self.pending[0][0], message_time_us(msg)
+        gate_t, t = self.pending[0][0], self.heard_at(msg)
         return t > gate_t or (t == gate_t and not isinstance(msg, LedFrameAt))
 
     def time_of(self, msg: Message) -> int:
@@ -458,6 +470,22 @@ def _move_leads(plan: Plan) -> dict[int, tuple[int, int]]:
             move = pending.pop(part)
             leads[move.seq] = (msg.t_us, msg.t_us - move.t_us)
     return leads
+
+
+def _strike_sounds(plan: Plan) -> dict[int, int]:
+    """When each strike's bottle sounds (by the strike's seq): each carriage bot's planned
+    notes, in turn, as its strikes play them."""
+    notes: dict[str, list[int]] = {}
+    for n in plan.planned:
+        if n.performer == "bot":
+            notes.setdefault(n.part, []).append(n.t_us)
+    strikes: dict[str, list[int]] = {}
+    for m in plan.messages:
+        if isinstance(m, StrikeAt):
+            strikes.setdefault(plan.part_of[m.seq], []).append(m.seq)
+    return {
+        seq: t for part, seqs in strikes.items() for seq, t in zip(seqs, notes[part], strict=True)
+    }
 
 
 def _gates(planned: list[PlannedNote]) -> list[tuple[int, frozenset[int]]]:

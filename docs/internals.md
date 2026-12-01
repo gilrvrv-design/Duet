@@ -141,7 +141,7 @@ The mode is a `Mode` (`duet.record`): `perform()` takes `"play"`, `"wait"` or `"
 | Mode | Who sets the time | How it works | Lookahead |
 |---|---|---|---|
 | **Play** (fixed tempo) | The song | Every command at its planned time | 500 ms |
-| **Wait** | The pianist | Commands up to the next pianist note are sent; later ones wait until the key is pressed, then shift by the wait | 500 ms |
+| **Wait** | The pianist | Commands up to the next pianist note are sent; the rest, a bot's note due with it included, wait until the key is pressed, then shift by the wait | 500 ms |
 | **Follow** | The pianist | Every command is timed through the follower's tempo map; speed-ups are capped by the robot's slack | 150 ms |
 | **Call and response** | Turns | The pianist plays a phrase; the robot answers right after | 500 ms |
 | **Ensemble** | The song | One stream for several rigs; each message goes to its own rig | 500 ms |
