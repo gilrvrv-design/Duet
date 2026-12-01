@@ -51,7 +51,7 @@ PRESS_SLACK_US = 50_000  # per note: a key pressed on time still costs the rig t
 SCENARIO_LIMIT_S = 120  # no scenario takes longer: the song is a few bars
 STOP_AFTER_STRIKES = 3  # the stop scenario stops the song after this many strikes
 FOLLOW_US = 120_000  # sped up, the pianist's key and the bot's note due with it are this close
-WATCH_S = 0.25  # how often what the components do is looked at, while a practice plays
+WATCH_S = 0.5  # how often what the components do is looked at, while a practice plays
 RETELL_S = 1.0  # a component's new count is told at most this often (a new state at once)
 
 
@@ -409,8 +409,9 @@ def _watch(run: Run, components: Components, stop: threading.Event) -> None:
         if not practice.gateways:
             continue
         components.tell("link", PASSED, f"connected · {_many(len(run.sent), 'message')} sent")
-        homed = any(r["steps"] == 0 for r in run.reports("position"))
-        struck = _many(len(run.reports("strike")), "strike")
+        did = practice.rig  # read once a look: the log grows as the song plays
+        homed = any(r["kind"] == "position" and r["steps"] == 0 for r in did)
+        struck = _many(sum(r["kind"] == "strike" for r in did), "strike")
         components.tell("rig", NOW, f"playing · {struck}" if homed else "homing")
         if scenario.pianist:
             heard = len(run.presses)
