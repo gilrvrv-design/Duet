@@ -33,6 +33,7 @@ TAIL_US = 1_000_000  # shown after the last event
 PLACEHOLDER = "/*DUET_VIEW_DATA*/null"
 EDITOR_PLACEHOLDER = "/*DUET_EDITOR*/false"
 SOUND_PLACEHOLDER = "/*DUET_SOUND*/"
+LAB_ABOUT_PLACEHOLDER = "<!--DUET_LAB_ABOUT-->"
 
 
 def stage(profile: RobotProfile, keyboard: KeyboardProfile) -> dict:
@@ -210,12 +211,19 @@ def page(views: list[dict], editor: bool = False) -> str:
     # would end the script element it sits in.
     html = template.replace(EDITOR_PLACEHOLDER, json.dumps(editor))
     html = html.replace(SOUND_PLACEHOLDER, sound_js())
+    html = html.replace(LAB_ABOUT_PLACEHOLDER, lab_about() if editor else "")
     return html.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))
 
 
 def sound_js() -> str:
     """The rig's sound, synthesised in the browser: ``sound.start()``, ``sound.note``."""
     return (resources.files("duet.rig_sim") / "sound.js").read_text(encoding="utf-8")
+
+
+def lab_about() -> str:
+    """What the firmware lab does, with links to the diagrams: for the lab's page and the
+    simulator page with the firmware editor."""
+    return (resources.files("duet.rig_sim") / "lab_about.html").read_text(encoding="utf-8")
 
 
 def standalone(views: list[dict]) -> str:

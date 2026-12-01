@@ -21,8 +21,10 @@
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
   .wrap { max-width: 880px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-right)) 56px max(16px, env(safe-area-inset-left)); }
-  .eyebrow { font: 500 12px/1 "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  h1 { font: 800 clamp(28px, 5vw, 40px)/1.05 Archivo, sans-serif; margin: 8px 0 8px; letter-spacing: -.01em; }
+  .eyebrow { font: 500 12px/1 "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  .eyebrow a { color: var(--fg); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 11px; background: var(--panel); }
+  .eyebrow a:hover { border-color: var(--accent); color: var(--accent); }
+  h1 { font: 800 clamp(28px, 5vw, 40px)/1.05 Archivo, sans-serif; margin: 18px 0 8px; letter-spacing: -.01em; }
   h2 { font: 700 16px/1.2 Archivo, sans-serif; margin: 0 0 4px; }
   p { margin: 0 0 10px; max-width: 64ch; }
   .muted { color: var(--muted); }
@@ -64,9 +66,10 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="eyebrow">Duet · firmware lab</div>
+  <nav class="eyebrow"><a href="/">← Duet</a><span>firmware lab</span></nav>
   <h1>Test your firmware code</h1>
-  <p class="muted">Try a ready-made change, or upload your versions of the rig's firmware core files. This server builds them as the firmware is always built (warnings are errors, with the address and undefined-behaviour sanitizers), runs the core's unit tests and its fuzzer, then plays a song on your core and compares every strike, light and move with the Hub's model of the rig: streamed live by the Hub, or with no server at all, from the rig's own memory. Every choice has a default: press Build and test to try the core as it is.</p>
+  <p class="muted">Try a ready-made bug, or upload your own versions of the rig's firmware core files, and see whether the build, the tests and a song catch it. Every choice has a default: press Build and test to try the core as it is.</p>
+<!--DUET_LAB_ABOUT-->
 
   <section class="card notice" id="off" hidden>
     <h2>The lab is off on this server</h2>

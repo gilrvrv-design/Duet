@@ -103,6 +103,24 @@ def test_the_lab_is_off_unless_the_server_was_started_with_it():
     assert client.get("/v1/firmware-lab/files/..%2FMakefile").status_code == 404
 
 
+def test_the_lab_says_what_it_does_as_the_simulator_page_does():
+    """One text for both pages, linking diagrams that exist; the homepage and the lab
+    link to each other."""
+    import re
+
+    from duet.rig_sim.view import lab_about, page
+
+    client = lab(enabled=False)
+    about, lab_page = lab_about(), client.get("/v1/firmware-lab").text
+    assert about in lab_page and about in page([], editor=True) and about not in page([])
+    blob = "https://github.com/gilrvrv-design/Duet/blob/main/"
+    linked = re.findall(re.escape(blob) + r'([^"]+)"', about)
+    assert {"docs/images/system-architecture.svg", "docs/images/firmware-objects.svg",
+            "docs/testing.md", "docs/architecture.md"} == set(linked)  # fmt: skip
+    assert all((ROOT / path).is_file() for path in linked)
+    assert 'href="/"' in lab_page and 'href="/v1/firmware-lab"' in client.get("/").text
+
+
 def test_files_that_are_not_the_core_s_are_refused_at_once():
     client = lab(enabled=True)
     upload = [("files", ("main.cpp", b"int main(){}", "text/plain"))]

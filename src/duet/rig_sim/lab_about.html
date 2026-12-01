@@ -1,0 +1,33 @@
+<!-- What the firmware lab does, shared by its page (firmware_lab.html) and the simulator
+     page with the firmware editor (view.page(views, editor=True)): one text for both. -->
+<style>
+  .lab-about { padding: 16px 18px 14px; margin-top: 16px; }
+  .lab-about h2 { font: 700 16px/1.2 Archivo, sans-serif; margin: 0 0 6px; padding: 0; border: 0; }
+  .lab-about p { margin: 0 0 10px; max-width: 66ch; font-size: 14px; }
+  .lab-about ol { list-style: none; counter-reset: lab; margin: 4px 0 12px; padding: 0; display: grid; gap: 10px; }
+  .lab-about li { counter-increment: lab; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 4px 10px; font-size: 14px; max-width: 72ch; }
+  .lab-about li::before { content: counter(lab); font: 500 12px/22px "IBM Plex Mono", monospace; text-align: center;
+    width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); color: var(--muted); }
+  .lab-about li b { font-weight: 600; }
+  .lab-about code { font: 400 12.5px "IBM Plex Mono", monospace; }
+  .lab-about .lab-links { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; }
+  .lab-about .lab-links a { font: 500 13px/1 "IBM Plex Sans", sans-serif; color: var(--fg); text-decoration: none;
+    border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; }
+  .lab-about .lab-links a:hover { border-color: var(--muted); }
+</style>
+<section class="card lab-about" aria-labelledby="lab-about-title">
+  <h2 id="lab-about-title">What happens when you run it</h2>
+  <p><b>The goal:</b> catch firmware mistakes here, before they reach a real ESP32 and a real rig.</p>
+  <ol>
+    <li><span><b>The same C++, on a PC.</b> The firmware's core (<code>firmware/lib/duet_core</code>), the code the ESP32 runs, is compiled as a PC program with simulated hardware (<code>SimHal</code>; <code>ReportingHal</code> in the live rig) that records what the stepper motor, solenoid, LED strip and MIDI out would do.</span></li>
+    <li><span><b>Build and checks.</b> Built as always (warnings are errors, with the address and undefined-behaviour sanitizers), then the core's unit tests, then its fuzzer: seeded cases and every input that ever crashed it.</span></li>
+    <li><span><b>A song, through the real protocol.</b> The Hub plans the song and conducts it with device-protocol messages, as it would a real rig; each message is fed to the core at the moment it arrived. Without the Hub, the core plays a plan stored on it, or plans a MIDI file itself.</span></li>
+    <li><span><b>Compared with the Hub's model.</b> The Hub's own model of the rig played the same performance: every strike, light and move of the core is checked against it. The view draws what the core's hardware did, with the model as a faint carriage.</span></li>
+  </ol>
+  <div class="lab-links">
+    <a href="https://github.com/gilrvrv-design/Duet/blob/main/docs/images/system-architecture.svg" target="_blank" rel="noopener">System diagram ↗</a>
+    <a href="https://github.com/gilrvrv-design/Duet/blob/main/docs/images/firmware-objects.svg" target="_blank" rel="noopener">Firmware diagram ↗</a>
+    <a href="https://github.com/gilrvrv-design/Duet/blob/main/docs/testing.md" target="_blank" rel="noopener">How it is tested ↗</a>
+    <a href="https://github.com/gilrvrv-design/Duet/blob/main/docs/architecture.md" target="_blank" rel="noopener">Architecture ↗</a>
+  </div>
+</section>
