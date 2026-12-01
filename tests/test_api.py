@@ -187,7 +187,7 @@ def test_learning_endpoints(client):
     for _ in range(2):
         body = {"song_id": duet["id"], **take_for(duet["song"])}
         result = client.post("/v1/users/ana/performances", json=body).json()
-    assert result["accuracy"] == 1.0 and result["feedback"].startswith("You played 4 of 4")
+    assert result["accuracy"] == 1.0 and result["feedback"].startswith("The pianist played 4 of 4")
     skills = client.get("/v1/users/ana/skills").json()
     assert skills["performances"] == 2 and skills["skills"]["steps"]["known"]
     assert skills["next"]["difficulty"] == 2
@@ -434,6 +434,6 @@ def test_a_performance_record_is_graded(client):
     }  # fmt: skip
     graded = client.post("/v1/performances", json=record).json()
     assert graded["results"] == ["hit", "missed"] and graded["accuracy"] == 0.5
-    assert graded["summary"].startswith("waited 2.0 s for you")
+    assert graded["summary"].startswith("waited 2.0 s for the pianist")
     refused = client.post("/v1/performances", json={**record, "schema": "duetscore/2"})
     assert refused.status_code == 422 and refused.json()["code"] == "RECORD_INVALID"

@@ -21,7 +21,7 @@ def test_play_one_part_alone(only, expect, capsys):
 def test_practise_the_piano_part_alone_in_wait_mode(capsys):
     example = str(EXAMPLE)
     assert main(["play", example, "--sim", "--only", "pianist", "--wait"]) == 0
-    assert "You played 4 of 4 notes right" in capsys.readouterr().out
+    assert "The pianist played 4 of 4 notes right" in capsys.readouterr().out
 
 
 def test_a_part_the_score_does_not_have_is_reported(capsys):

@@ -39,9 +39,13 @@ def test_grading_categories():
 def test_feedback_words():
     exp = expected((0, 60, 1), (500, 62, 1), (1000, 64, 2), (1500, 65, 2))
     late = grade(exp, played((60, 60), (560, 62), (1060, 64), (1560, 65)))
-    assert late.feedback() == "You played 4 of 4 notes right (100%). You tend to play 60 ms late."
+    assert late.feedback() == (
+        "The pianist played 4 of 4 notes right (100%). The pianist tends to play 60 ms late."
+    )
     rough = grade(exp, played((0, 60), (500, 62)))
-    assert rough.feedback().startswith("You played 2 of 4 notes right (50%). Hardest: bar 2.")
+    assert rough.feedback().startswith(
+        "The pianist played 2 of 4 notes right (50%). Hardest: bar 2,"
+    )
     assert grade([], []).accuracy == 1.0
 
 
@@ -109,7 +113,7 @@ def test_cli_wait_mode_and_grade(tmp_path, capsys):
     score.write_text(SCORE.to_json())
     assert main(["play", str(score), "--sim", "--wait", "--reaction", "0.2"]) == 0
     out = capsys.readouterr().out
-    assert "waited 0.4 s" in out and "You played 2 of 2 notes right (100%)" in out
+    assert "waited 0.4 s" in out and "The pianist played 2 of 2 notes right (100%)" in out
 
     # A recording that starts 1 s late, plays C4 on time and G4 1.5 s late (missed).
     midi = mido.MidiFile(ticks_per_beat=480)
@@ -123,7 +127,7 @@ def test_cli_wait_mode_and_grade(tmp_path, capsys):
     midi.save(played)
     assert main(["grade", str(score), str(played)]) == 0
     out = capsys.readouterr().out
-    assert "bar 2: missed" in out and "You played 1 of 2 notes right (50%)" in out
+    assert "bar 2: missed" in out and "The pianist played 1 of 2 notes right (50%)" in out
 
 
 def test_a_page_s_keys_are_heard_when_pressed_not_when_listened_to():

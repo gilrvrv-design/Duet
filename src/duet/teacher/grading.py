@@ -54,18 +54,15 @@ class Report:
         """Plain words for the pianist (FR-E4)."""
         total = len(self.grades)
         good = round(self.accuracy * total)
-        lines = [f"You played {good} of {total} notes right ({self.accuracy:.0%})."]
+        lines = [f"The pianist played {good} of {total} notes right ({self.accuracy:.0%})."]
         hardest = self.hardest_bars()
         if hardest:
             bars = " and ".join(str(b) for b in hardest)
-            lines.append(
-                f"Hardest: bar {bars}. Try {'it' if len(hardest) == 1 else 'them'} slower."
-            )
+            lines.append(f"Hardest: bar {bars}, to practise slower.")
         offset = self.mean_offset_ms
         if abs(offset) >= 40:
-            lines.append(
-                f"You tend to play {abs(offset):.0f} ms {'late' if offset > 0 else 'early'}."
-            )
+            side = "late" if offset > 0 else "early"
+            lines.append(f"The pianist tends to play {abs(offset):.0f} ms {side}.")
         if self.extras:
             lines.append(f"{len(self.extras)} extra note(s).")
         return " ".join(lines)
@@ -129,8 +126,8 @@ def summary(record: Record) -> str:
     if record.mode == "play":
         return f"played {record.sent} commands"
     pace = (
-        f"waited {record.waited_us / 1e6:.1f} s for you"
+        f"waited {record.waited_us / 1e6:.1f} s for the pianist"
         if record.mode == "wait"
-        else f"followed you: tempo now {100 / record.final_rate:.0f}% of written"
+        else f"followed the pianist: tempo now {100 / record.final_rate:.0f}% of written"
     )
     return f"{pace}\n{grade(record.expected, record.played).feedback()}"

@@ -144,7 +144,7 @@ def main() -> None:
     core = set(core_files())
     built = {name: text.encode() for name, text in current.items() if name in core}
     board_only = sorted(set(current) - core)
-    name = "your firmware core" if built else "the ESP32 firmware core"
+    name = "the edited firmware core" if built else "the ESP32 firmware core"
     against = "HEAD" if built else None  # what the edits change, against the branch
     try:
         report = try_firmware(built, TRIALS, lambda stage, _: print(f"{stage}..."), name, against)

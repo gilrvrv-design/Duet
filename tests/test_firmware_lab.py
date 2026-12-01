@@ -62,7 +62,7 @@ def test_a_change_the_unit_tests_and_the_comparison_both_catch(tmp_path, capsys)
     changes = out.split("What changed since HEAD:")[1]  # against the branch's own core
     assert "CHANGED  homing" in changes and "bottles struck" not in changes
     page = view.read_text()
-    assert "your firmware core" in page and '"name": "unit tests", "ok": false' in page
+    assert "the edited firmware core" in page and '"name": "unit tests", "ok": false' in page
 
 
 @BUILDS_FIRMWARE
@@ -97,7 +97,7 @@ def test_the_lab_is_off_unless_the_server_was_started_with_it():
     upload = [("files", ("duet_json.cpp", b"//", "text/plain"))]
     answer = client.post("/v1/firmware-tests", files=upload, data={"song_id": song_id(client)})
     assert answer.status_code == 403 and answer.json()["code"] == "FIRMWARE_LAB_OFF"
-    assert "Test your firmware code" in client.get("/v1/firmware-lab").text
+    assert "Firmware lab" in client.get("/v1/firmware-lab").text
     current = client.get("/v1/firmware-lab/files/duet_json.cpp")
     assert current.text == (CORE / "duet_json.cpp").read_text()
     assert client.get("/v1/firmware-lab/files/..%2FMakefile").status_code == 404
@@ -174,4 +174,4 @@ def test_uploaded_code_is_built_tested_and_played():
     assert client.get(result["links"]["self"]).json()["ok"]
     view = client.get(result["links"]["view"])
     assert view.headers["content-type"].startswith("text/html")
-    assert "your firmware core" in view.text and view.text.startswith("<!doctype html>")
+    assert "the edited firmware core" in view.text and view.text.startswith("<!doctype html>")

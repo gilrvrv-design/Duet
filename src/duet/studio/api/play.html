@@ -13,7 +13,7 @@
    PICTURE the rig itself, live, on black piano lacquer: glass and water, a felt-tipped
      striker on its carriage, amber light over the keys
    COLOUR warm paper (or night) around a lacquer stage; sea-glass green for the rig,
-     LED amber for you
+     LED amber for the pianist
    TYPE Fraunces for the name and headings (a concert programme), Inter for the rest
    LAYOUT phone: stage, then the controls under the thumb; laptop: stage left, controls right */
 :root{color-scheme:light dark;
@@ -99,10 +99,10 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
   <div class="grid">
     <div class="stage">
       <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas></div>
-      <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: tap the lit keys"></canvas></div>
+      <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: the pianist plays the lit keys"></canvas></div>
       <div class="legend">
-        <span><i style="background:var(--water)"></i>The rig plays the bottles</span>
-        <span><i style="background:var(--you);box-shadow:0 0 8px var(--you)"></i>You play the lit keys</span>
+        <span><i style="background:var(--water)"></i>Rig: bottles</span>
+        <span><i style="background:var(--you);box-shadow:0 0 8px var(--you)"></i>Pianist: lit keys</span>
         <span class="k"><kbd>A</kbd>–<kbd>K</kbd> <kbd>W</kbd><kbd>E</kbd><kbd>T</kbd><kbd>Y</kbd><kbd>U</kbd> keys · <kbd>Z</kbd><kbd>X</kbd> octave</span>
       </div>
     </div>
@@ -113,8 +113,8 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <p class="note" id="song-note"></p>
         <div class="modes" role="group" aria-label="Mode">
           <button data-mode="play" aria-pressed="false">Listen</button>
-          <button data-mode="wait" aria-pressed="true">Wait for me</button>
-          <button data-mode="follow" aria-pressed="false">Follow me</button>
+          <button data-mode="wait" aria-pressed="true">Wait</button>
+          <button data-mode="follow" aria-pressed="false">Follow</button>
         </div>
         <p class="note" id="mode-note"></p>
         <div class="row"><button class="go" id="start">Start</button><button id="stop" disabled>Stop</button></div>
@@ -136,9 +136,9 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         </div>
       </details>
       <a class="lab" href="/v1/firmware-lab">
-        <span class="label">For developers</span>
-        <strong>Break the firmware, safely <span>→</span></strong>
-        <p>The bottles here are played by the rig's real C++ firmware, running as a PC program. In the firmware lab you can change that code, or try a ready-made bug, and see the tests and a song catch it.</p>
+        <span class="label">Firmware</span>
+        <strong>Firmware lab <span>→</span></strong>
+        <p>The bottles here are played by the rig's C++ firmware core, built as a PC program. The lab builds and tests changed core files or a ready-made bug, then plays a song on them.</p>
       </a>
     </aside>
   </div>
@@ -150,9 +150,9 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
 {
 const $ = (id) => document.getElementById(id);
 const MODES = {
-  play: "The rig plays both parts in time. Just listen, or play along.",
-  wait: "The rig waits for each of your notes, then carries on.",
-  follow: "The rig follows your tempo as you play.",
+  play: "The rig plays both parts in time; the pianist may play along.",
+  wait: "The rig waits for each of the pianist's notes, then carries on.",
+  follow: "The rig follows the pianist's tempo.",
 };
 const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const black = (m) => [1, 3, 6, 8, 10].includes(m % 12);
@@ -416,7 +416,7 @@ async function showSong() {
   while (hi - lo < 19) { lo -= 1; hi += 1; }
   if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : 60) / 12);
-  $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · your notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
+  $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
 $("song").onchange = showSong;
 $("midi").onchange = async () => {
@@ -464,7 +464,7 @@ $("start").onclick = async () => {
   } catch (err) {
     $("play-note").className = "note bad";
     $("play-note").textContent = err.code === "PRACTICE_BUSY"  // one person at a time, by design
-      ? "Someone is playing on the rig right now. Try again when they finish."
+      ? `Rig busy: ${err.message}`
       : err.message;
     return;
   }

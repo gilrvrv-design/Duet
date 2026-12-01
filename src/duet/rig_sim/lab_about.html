@@ -16,7 +16,7 @@
   .lab-about .lab-links a:hover { border-color: var(--muted); }
 </style>
 <section class="card lab-about" aria-labelledby="lab-about-title">
-  <h2 id="lab-about-title">What happens when you run it</h2>
+  <h2 id="lab-about-title">What a run does</h2>
   <p><b>The goal:</b> catch firmware mistakes here, before they reach a real ESP32 and a real rig.</p>
   <ol>
     <li><span><b>The same C++, on a PC.</b> The firmware's core (<code>firmware/lib/duet_core</code>), the code the ESP32 runs, is compiled as a PC program with simulated hardware (<code>SimHal</code>; <code>ReportingHal</code> in the live rig) that records what the stepper motor, solenoid, LED strip and MIDI out would do.</span></li>

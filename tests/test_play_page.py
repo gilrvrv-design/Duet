@@ -40,8 +40,8 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.select_option("#song", song["id"])
-    expect(phone.locator("#song-note")).to_contain_text("your notes C4–C4")
-    phone.get_by_role("button", name="Wait for me").click()
+    expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
+    phone.get_by_role("button", name="Wait", exact=True).click()
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#play-note")).to_contain_text("Playing")
 
@@ -68,7 +68,7 @@ def test_a_second_person_is_told_the_rig_is_busy(hub, phone):
         phone.goto(hub)
         expect(phone.locator("#status")).to_contain_text("bottles-v1")
         phone.get_by_role("button", name="Start").click()
-        expect(phone.locator("#play-note")).to_contain_text("Someone is playing on the rig")
+        expect(phone.locator("#play-note")).to_contain_text("Rig busy: practice")
     finally:
         httpx.post(f"{hub}/v1/live/{playing['id']}/stop")
 

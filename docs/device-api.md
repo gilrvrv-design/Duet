@@ -151,8 +151,8 @@ Saving a network stands for the restart that joins it.
 A server can also play a song from its repertoire on the rig live, while it listens to
 the pianist:
 - **Play together:** the bot plays in time.
-- **Wait for me:** the bot waits for each of the pianist's notes.
-- **Follow me:** the bot keeps the pianist's tempo.
+- **Wait:** the bot waits for each of the pianist's notes.
+- **Follow:** the bot keeps the pianist's tempo.
 
 The listening needs a MIDI keyboard or a microphone on the **server's** machine. A page
 served over plain `http://` cannot use the browser's own microphone or MIDI. The server

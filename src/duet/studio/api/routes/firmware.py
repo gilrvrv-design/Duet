@@ -53,7 +53,7 @@ def lab_files(ctx: Ctx):
         return {"enabled": False, "reason": str(exc), "files": []}
     return {
         "enabled": ctx.firmware_lab,
-        "reason": None if ctx.firmware_lab else "start the server with DUET_FIRMWARE_LAB=1",
+        "reason": None if ctx.firmware_lab else "the server runs without DUET_FIRMWARE_LAB=1",
         "files": files,
         "examples": {
             name: {"what": e.what, "caught_by": e.caught_by} for name, e in EXAMPLES.items()
@@ -90,11 +90,11 @@ async def create_firmware_test(
         raise Problem(
             "FIRMWARE_LAB_OFF",
             "this server does not build uploaded firmware code: start it with "
-            "DUET_FIRMWARE_LAB=1, on a machine you trust",
+            "DUET_FIRMWARE_LAB=1, on a trusted machine",
         )
     files = [f for f in files or [] if f.filename]  # a form with no file chosen sends one
     if files and example:
-        raise Problem("FIRMWARE_FILES_INVALID", "give your files or an example, not both")
+        raise Problem("FIRMWARE_FILES_INVALID", "give uploaded files or an example, not both")
     if source != "hub" and mode != "play":
         raise Problem("FIRMWARE_FILES_INVALID", f"without the Hub nobody waits: {mode} mode")
     if len(files) > MAX_FILES:

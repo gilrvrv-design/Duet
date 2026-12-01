@@ -67,14 +67,14 @@
 <body>
 <div class="wrap">
   <nav class="eyebrow"><a href="/">← Duet</a><span>firmware lab</span></nav>
-  <h1>Test your firmware code</h1>
-  <p class="muted">Try a ready-made bug, or upload your own versions of the rig's firmware core files, and see whether the build, the tests and a song catch it. Every choice has a default: press Build and test to try the core as it is.</p>
+  <h1>Firmware lab</h1>
+  <p class="muted">Builds the rig's firmware core with a ready-made bug or with uploaded versions of its files, runs its unit tests and fuzzer, and plays a song on it. Every field has a default; with none changed, the run tests the core as it is.</p>
 <!--DUET_LAB_ABOUT-->
 
   <section class="card notice" id="off" hidden>
     <h2>The lab is off on this server</h2>
     <p id="off-reason"></p>
-    <p class="muted">Uploaded code is built and run with the server's rights. Start the server with <code>DUET_FIRMWARE_LAB=1</code> only on a machine you trust, for people you trust.</p>
+    <p class="muted">Uploaded code is built and run with the server's rights. <code>DUET_FIRMWARE_LAB=1</code> belongs only on a trusted machine, reachable only by trusted users.</p>
   </section>
 
   <form id="form">
@@ -83,7 +83,7 @@
       <label for="example">Start from</label>
       <select id="example" name="example"></select>
       <p class="muted" id="example-what"></p>
-      <label for="upload">Or your own files (.cpp, .hpp)</label>
+      <label for="upload">Or uploaded files (.cpp, .hpp)</label>
       <p class="muted">From <code>firmware/lib/duet_core/src</code>, by the same names. The current versions, to start from:</p>
       <div class="files" id="files"></div>
       <input id="upload" name="files" type="file" accept=".cpp,.hpp" multiple>
@@ -100,7 +100,7 @@
           <select id="mode" name="mode"><option value="play">The bot plays on its own</option><option value="wait">Wait for the pianist</option></select></div>
         <div><label for="carriage">Carriage starts at (steps)</label><input id="carriage" name="carriage" type="number" min="0" max="48000"></div>
       </div>
-      <button id="run" type="submit">Build and test</button>
+      <button id="run" type="submit">Run build and tests</button>
       <div class="error" id="error" role="alert"></div>
     </section>
   </form>
@@ -109,7 +109,7 @@
     <p class="verdict" id="verdict"></p>
     <ol class="stages" id="stages"></ol>
     <ul id="checks"></ul>
-    <a class="view" id="view" target="_blank" rel="noopener" hidden>Watch your core play →</a>
+    <a class="view" id="view" target="_blank" rel="noopener" hidden>Watch the core play →</a>
   </section>
 </div>
 <script>
@@ -130,7 +130,7 @@ async function load() {
   $("off").hidden = lab.enabled;
   $("off-reason").textContent = lab.reason || "";
   $("run").disabled = !lab.enabled;
-  $("example").replaceChildren(new Option("My own files (below)", ""),
+  $("example").replaceChildren(new Option("Uploaded files (below)", ""),
     ...Object.entries(lab.examples).map(([name, e]) => new Option(`${name}: ${e.what}`, name)));
   $("example").value = "as-is";
   examples = lab.examples;
@@ -153,7 +153,7 @@ async function load() {
 let examples = {};
 function showExample() {
   const e = examples[$("example").value];
-  $("example-what").textContent = e ? `What should catch it: ${e.caught_by}.` : "Choose your files below.";
+  $("example-what").textContent = e ? `What should catch it: ${e.caught_by}.` : "Files: chosen below.";
 }
 $("example").addEventListener("change", () => {
   if ($("example").value) { $("upload").value = ""; $("chosen").replaceChildren(); }
@@ -197,7 +197,7 @@ function showStages(stage, report) {
 }
 
 function showReport(report) {
-  $("verdict").textContent = report.ok ? "Your core passed, and played the song as the model does" : "Your core needs another look";
+  $("verdict").textContent = report.ok ? "Core passed: it played the song as the model does" : "Core failed: see the steps and checks below";
   $("verdict").className = "verdict " + (report.ok ? "ok" : "failed");
   showStages(null, report);
   $("checks").replaceChildren(...report.checks.map((c) => {

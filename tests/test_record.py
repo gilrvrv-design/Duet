@@ -47,5 +47,5 @@ def test_the_conductor_records_times_from_the_start():
 
 
 def test_the_teacher_sums_a_record_up():
-    assert summary(RECORD).splitlines()[0] == "waited 1.5 s for you"
+    assert summary(RECORD).splitlines()[0] == "waited 1.5 s for the pianist"
     assert summary(Record("Rain", "play", sent=40)) == "played 40 commands"

@@ -209,7 +209,7 @@ class Practices:
         with self._lock:
             busy = self._playing()
             if busy is not None:
-                raise Problem("PRACTICE_BUSY", f"{busy.title!r} is playing on {busy.link}")
+                raise Problem("PRACTICE_BUSY", f"practice {busy.title!r} is running on {busy.link}")
             practice = Practice(uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name)
             self._all[practice.id] = practice
         thread = threading.Thread(

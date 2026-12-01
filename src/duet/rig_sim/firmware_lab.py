@@ -158,7 +158,7 @@ def try_firmware(
     files: Mapping[str, bytes],
     trials: Sequence[Trial] = (Trial(),),
     progress: Progress = lambda stage, fraction: None,
-    core_name: str = "your firmware core",
+    core_name: str = "the edited firmware core",
     against: str | None = None,
 ) -> LabReport:
     """The core with ``files`` (name -> contents; none: the core as it is in this

@@ -28,7 +28,7 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 One command runs the Hub and a rig together: the rig is the firmware's own C++ core,
 built as a PC program on simulated hardware, and the Hub plays on it exactly as it plays
 on the ESP32. Open the server in a browser, on a computer or a phone: pick a song (or add
-one from a MIDI file, or ask the Songwriter), choose Listen, Wait for me or Follow me,
+one from a MIDI file, or ask the Songwriter), choose Listen, Wait or Follow,
 and play the piano part on the page while the rig plays the bottles. The page draws the
 rig as it reports what its hardware does, and the Teacher says how it went.
 

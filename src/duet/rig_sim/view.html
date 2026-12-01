@@ -212,7 +212,7 @@
   <section class="card code" id="code-card" hidden aria-label="The firmware">
     <div class="code-head">
       <h2>The firmware playing this</h2>
-      <p id="code-sub">Edit the rig's C++ here. <b>Run on the simulator</b> sends your edits to Claude, who builds them in the firmware lab (as the firmware is always built, with its unit tests and fuzzer) and republishes this page, so the simulator above plays your version: with the Hub and without it, beside the Hub's model.</p>
+      <p id="code-sub">Edit the rig's C++ here. <b>Run on the simulator</b> sends the edits to Claude, who builds them in the firmware lab (as the firmware is always built, with its unit tests and fuzzer) and republishes this page, so the simulator above plays the edited version: with the Hub and without it, beside the Hub's model.</p>
     </div>
     <div class="code-bar">
       <select id="code-file" aria-label="File"></select>
@@ -254,7 +254,7 @@
     </section>
     <section class="card how">
       <h2 style="margin:0 -16px;padding-top:14px">How to read it</h2>
-      <p>A developer's view of the firmware, without the hardware. The <b>planner</b> turned the song into timed messages and the <b>conductor</b> sent them; the <b>ESP32 firmware's own core</b> (its C++, on simulated hardware) carried them out, each at the moment it arrived. The <b>faint dashed carriage</b> is the reference: the Hub's model of the rig, or the firmware before your change. The lists above say where they differ; scrub the timeline to that moment and read the messages beside it.</p>
+      <p>An engineering view of the firmware, without the hardware. The <b>planner</b> turned the song into timed messages and the <b>conductor</b> sent them; the <b>ESP32 firmware's own core</b> (its C++, on simulated hardware) carried them out, each at the moment it arrived. The <b>faint dashed carriage</b> is the reference: the Hub's model of the rig, or the firmware before the change. The lists above say where they differ; scrub the timeline to that moment and read the messages beside it.</p>
       <p>At power-up the carriage drives toward the motor until the <b>home sensor</b> trips. Then the LED strip flashes the <b>count-in</b>, and each move lands the carriage on its bottle before the <b>solenoid</b> fires. The bottle rings <span class="mono" id="latency"></span> later.</p>
       <p>Struck bottles sound lower with more water: the fullest bottle is the lowest note.</p>
     </section>
@@ -312,7 +312,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   }));
   const steps = D.steps || [];
   $("steps").hidden = !steps.length;
-  $("checks-title").textContent = steps.length ? "Your firmware: built, tested, and compared with the Hub's model" : "Firmware core and the Hub's model";
+  $("checks-title").textContent = steps.length ? "Edited firmware: built, tested, and compared with the Hub's model" : "Firmware core and the Hub's model";
   $("steps").replaceChildren(...steps.map((s) => {
     const li = document.createElement("li"); li.className = s.ok ? "" : "bad";
     li.innerHTML = "<i></i><span></span><small></small>";
@@ -331,7 +331,7 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   $("changes-box").hidden = !D.changes;
   if (D.changes) {
     $("changes-title").textContent = changed.length
-      ? `What your change changed, against ${D.changes.against} (the faint carriage)`
+      ? `What the change changed, against ${D.changes.against} (the faint carriage)`
       : `Nothing changed against ${D.changes.against}: it plays exactly as before`;
     $("changes").replaceChildren(...changed.map((c) => {
       const li = document.createElement("li"); li.className = "bad";
@@ -788,7 +788,7 @@ if (EDITOR) (async () => {
     }
     pick.value = current;
     const list = changedFiles();
-    $("code-changed").textContent = list.length ? "Your edits: " + list.join(", ") : "No edits yet: change a file above, then run it.";
+    $("code-changed").textContent = list.length ? "Edits: " + list.join(", ") : "No edits yet.";
   }
   $("code-file").onchange = (e) => open(e.target.value);
 
@@ -803,8 +803,8 @@ if (EDITOR) (async () => {
     code.readOnly = f.generated;
     const notes = [];
     if (f.generated) notes.push("Generated from the instrument files: read-only here.");
-    if (f.group === "board") notes.push("ESP32-only code: it builds only for the real board, so the simulator cannot run it; your edits are kept for you and Claude.");
-    if (db && !canWrite) notes.push("You can read the code; only the artifact's owner and editors save edits.");
+    if (f.group === "board") notes.push("ESP32-only code: it builds only for the real board, so the simulator cannot run it; edits are kept for the team and Claude.");
+    if (db && !canWrite) notes.push("Read-only: only the artifact's owner and editors save edits.");
     if (!db) notes.push("Edits can't be saved in this view: they stay in this browser.");
     $("code-note").textContent = notes.join(" "); $("code-note").hidden = !notes.length;
     code.scrollTop = 0; code.scrollLeft = 0;
@@ -887,8 +887,8 @@ if (EDITOR) (async () => {
     const box = $("code-result"); box.replaceChildren();
     if (!r) return;
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-    box.append(el("p", "verdict " + (r.ok ? "ok" : "bad"), (r.ok ? "Your firmware passed and plays as the Hub's model does" : "Your firmware needs another look") + (r.summary ? `: ${r.summary}` : "")));
-    box.append(el("p", "meta", `Built ${r.files && r.files.length ? "with your " + r.files.join(", ") : "as on the branch"}${r.at ? " · " + new Date(r.at).toLocaleString() : ""}. ${r.ok || (r.steps || []).some((s) => s.name.startsWith("performance") && s.ok) ? "The simulator above plays this build." : ""}`));
+    box.append(el("p", "verdict " + (r.ok ? "ok" : "bad"), (r.ok ? "Firmware passed: it plays as the Hub's model does" : "Firmware failed: see the steps below") + (r.summary ? `: ${r.summary}` : "")));
+    box.append(el("p", "meta", `Built ${r.files && r.files.length ? "with the edited " + r.files.join(", ") : "as on the branch"}${r.at ? " · " + new Date(r.at).toLocaleString() : ""}. ${r.ok || (r.steps || []).some((s) => s.name.startsWith("performance") && s.ok) ? "The simulator above plays this build." : ""}`));
     const ul = el("ul");
     for (const s of r.steps || []) {
       const li = el("li", s.ok ? "" : "bad"); li.append(el("b", "", s.name), el("span", "", s.detail || (s.ok ? "passed" : "failed")));
@@ -908,11 +908,11 @@ if (EDITOR) (async () => {
     $("code-run").disabled = true;
     try {
       await comments.sendToClaude({ anchor: await comments.anchorFor(card), text });
-      $("code-hint").textContent = "Sent to Claude. The build takes about a minute; then this page reloads playing your firmware.";
+      $("code-hint").textContent = "Sent to Claude. The build takes about a minute; then this page reloads playing the edited firmware.";
     } catch (e) {
       $("code-hint").textContent = e && e.code === "consent_required"
-        ? "Not sent: allow this page to comment for you, then press again."
-        : "Not sent from here: tell Claude in the chat “run my firmware edits”.";
+        ? "Not sent: this page lacks permission to comment; once it is granted, Run on the simulator sends it."
+        : "Not sent from here: the request goes to Claude in the chat as “run my firmware edits”.";
     } finally { $("code-run").disabled = false; }
   };
 
@@ -938,7 +938,7 @@ if (EDITOR) (async () => {
   const reach = comments ? await comments.canSendToClaude().catch(() => "off") : "off";
   if (reach !== "available") {
     $("code-run").disabled = true;
-    $("code-hint").textContent = "Tell Claude in the chat “run my firmware edits”: Claude reads them from this page.";
+    $("code-hint").textContent = "On “run my firmware edits” in the chat, Claude reads the edits from this page.";
   }
   window.addEventListener("pagehide", flush);
 })();
