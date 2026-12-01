@@ -211,7 +211,7 @@ const piano = {
     src.buffer = buf;
     src.playbackRate.value = 2 ** ((pitch - base) / 12);
     tone.type = "lowpass"; tone.frequency.value = 1500 + 12000 * v * v;
-    gain.gain.value = 0.55 * v ** 1.5;
+    gain.gain.value = 1.7 * v ** 1.5;  // measured: a piano note at velocity 90 as loud as a bottle
     src.connect(tone).connect(gain).connect(sound.out("piano"));  // in the room, to the right
     src.start(now);
     return () => {  // the damper falls on the string
