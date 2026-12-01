@@ -16,7 +16,9 @@ from duet.orchestrator.repair import repair_robot
 from duet.protocol import RIG_CHANNELS, RIG_LEDS, Home, MoveAt, StrikeAt
 from duet.rig_sim.rig import SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
-from helpers import EXAMPLE, make_song
+from helpers import EXAMPLE, SLOW_BOTTLES, make_song
+
+BOTTLES = robot_profile()
 
 
 class Recorder:
@@ -32,13 +34,13 @@ class Recorder:
         self.messages.append(msg)
 
 
-def hub_messages(score):
+def hub_messages(score, bottles=BOTTLES):
     recorder = Recorder()
     perform(
         score,
         one_rig(score, [recorder]),
         VirtualClock(5_000_000),
-        instruments=in_use(robot_profile(), keyboard_profile()),
+        instruments=in_use(bottles, keyboard_profile()),
     )
     return recorder.messages
 
@@ -51,8 +53,8 @@ def run_firmware(cli, messages, *args) -> str:
     ).stdout
 
 
-def playable(robot=(), pianist=(), tempo=100):
-    return repair_robot(make_song(robot, pianist, tempo), robot_profile(), part="robot").song
+def playable(robot=(), pianist=(), tempo=100, bottles=BOTTLES):
+    return repair_robot(make_song(robot, pianist, tempo), bottles, part="robot").song
 
 
 @pytest.mark.parametrize(
@@ -68,7 +70,7 @@ def playable(robot=(), pianist=(), tempo=100):
     ids=["example", "jumps"],
 )
 def test_firmware_and_hub_agree(score, firmware_cli):
-    robot = robot_profile()
+    robot = BOTTLES
     messages = hub_messages(score)
     events = [json.loads(line) for line in run_firmware(firmware_cli, messages).splitlines()]
     rig = SimulatedRig(robot)
@@ -97,7 +99,7 @@ def test_firmware_refuses_a_strike_before_arrival(firmware_cli):
 
 
 def test_firmware_and_model_refuse_a_move_while_the_solenoid_strikes(firmware_cli):
-    robot = robot_profile()
+    robot = BOTTLES
     first, second = (b.steps for b in robot.notes[:2])
     messages = [Home(), MoveAt(500_000, first, 500, 5000, seq=1, ch=0),
                 StrikeAt(1_000_000, 20000, seq=2, ch=0),
@@ -112,10 +114,11 @@ def test_firmware_and_model_refuse_a_move_while_the_solenoid_strikes(firmware_cl
 
 
 def test_heartbeats_keep_the_watchdog_quiet(firmware_cli):
-    """Why the gateway sends heartbeats: without them, long moves trip the watchdog."""
-    messages = hub_messages(
-        playable(robot=[(1, 1, 0.5, "C5"), (1, 3, 0.5, "C6"), (2, 3, 0.5, "C5")], tempo=40)
-    )
+    """Why the gateway sends heartbeats: without them, long moves trip the watchdog. On
+    the slow test carriage, C5 to C6 takes longer than the watchdog's second (the move_at
+    commands carry its limits, and the firmware moves as they say)."""
+    leaps = [(1, 1, 0.5, "C5"), (1, 3, 0.5, "C6"), (2, 3, 0.5, "C5")]
+    messages = hub_messages(playable(leaps, tempo=40, bottles=SLOW_BOTTLES), SLOW_BOTTLES)
     assert "WATCHDOG" in run_firmware(firmware_cli, messages, "500000", "0")
     assert "WATCHDOG" not in run_firmware(firmware_cli, messages, "500000", "250000")
 
@@ -142,7 +145,7 @@ def test_firmware_limits_match_the_profile(firmware_cli):
     from duet.conductor.link.limits import FIRMWARE_MAX_PULSE_US, DeviceLimits, mismatches
 
     limits = DeviceLimits.from_channel(firmware_channels(firmware_cli)[0])
-    assert mismatches(limits, robot_profile()) == []
+    assert mismatches(limits, BOTTLES) == []
     assert limits.max_pulse_us == FIRMWARE_MAX_PULSE_US
     # A glockenspiel profile allows a higher duty limit than this firmware enforces.
     assert any("duty_limit" in m for m in mismatches(limits, robot_profile("glock-v1")))
@@ -218,7 +221,7 @@ def fault_codes(output: str) -> list[str]:
     ids=["not-homed", "soft-limit", "not-arrived", "short-pulse-duty", "long-pulse-duty"],
 )
 def test_firmware_and_simulator_refuse_the_same_things(messages, firmware_cli):
-    rig = SimulatedRig(robot_profile())
+    rig = SimulatedRig(BOTTLES)
     for m in messages:
         rig.send(m)
     rig.run()

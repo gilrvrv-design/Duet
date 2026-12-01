@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from duet.instruments.kinematics import reachability
 from duet.instruments.profile import robot_profile
 from duet.music.song import Duo
 from duet.orchestrator.feasibility import check_robot
@@ -108,7 +109,8 @@ def test_schema_is_strict_friendly():
 
 
 def test_prompts_mention_rules():
-    assert "1265" in system_prompt(robot_profile())  # reachability table is included
+    bottles = robot_profile()  # the composer writes for the rig as its profile describes it
+    assert reachability(bottles).as_table() in system_prompt(bottles)
     assert "white keys only" in difficulty_rules(1)
     assert "any speed" in difficulty_rules(5)
 

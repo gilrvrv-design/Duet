@@ -11,6 +11,7 @@ from duet.instruments.profile import (
     load_profile_file,
     robot_profile,
 )
+from helpers import SLOW_BOTTLES
 
 
 def test_builtin_profiles_load():
@@ -74,13 +75,13 @@ def test_travel_time_trapezoid_and_triangle():
 
 
 def test_move_time_adds_settle():
-    kin = robot_profile().kinematics
+    kin = SLOW_BOTTLES.kinematics
     assert move_time_s(1200, 7600, kin) == pytest.approx(0.26 + 0.015)
     assert move_time_s(100, 100, kin) == 0
 
 
 def test_reachability_matrix():
-    bottles = robot_profile()
+    bottles = SLOW_BOTTLES
     matrix = reachability(bottles)
     assert matrix.min_interval(0, 0) == pytest.approx(0.06)
     assert matrix.min_interval(0, 1) == pytest.approx(0.03 + 0.26 + 0.015)

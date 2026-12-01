@@ -9,7 +9,7 @@ from duet.orchestrator.difficulty import pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.songwriter.compose.service import revise
 from duet.songwriter.variations import vary
-from helpers import EXAMPLE, make_song
+from helpers import EXAMPLE, SLOW_BOTTLES, make_song
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
 RAIN = load_song(EXAMPLE)
@@ -32,11 +32,10 @@ def test_slower_and_faster():
 
 
 def test_faster_never_breaks_the_robot():
-    tight = make_song(robot=[(1, 1, 1, "C5"), (1, 2, 1, "C6")], tempo=47)
-    fast, _ = vary(tight, "faster")
-    assert check_robot(fast, ROBOT, part="robot").ok and fast.meta.tempo_bpm == pytest.approx(
-        47, abs=0.5
-    )
+    tight = make_song(robot=[(1, 1, 1, "C5"), (1, 2, 1, "C6")], tempo=47)  # no slack
+    fast, _ = vary(tight, "faster", robot=SLOW_BOTTLES)
+    assert check_robot(fast, SLOW_BOTTLES, part="robot").ok
+    assert fast.meta.tempo_bpm == pytest.approx(47, abs=0.5)
 
 
 def test_easier_steps_down_until_it_fits():

@@ -3,11 +3,26 @@ import socket
 import time
 from pathlib import Path
 
+from duet.instruments.profile import RobotProfile, robot_profile
 from duet.music.song import Song
 from duet.songwriter.compose import CompositionRequest
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples" / "rain-on-the-bottles.json"  # the example duet, 9 bottle notes
+
+
+def _slow_carriage() -> RobotProfile:
+    bottles = robot_profile().instrument
+    kinematics = bottles.bot.kinematics.revised({"v_max_mm_s": 500, "a_max_mm_s2": 5000})
+    return RobotProfile(bottles.revised({"bot": bottles.bot.revised({"kinematics": kinematics})}))
+
+
+# The bottles with a fixed, slow carriage (500 mm/s, 5000 mm/s2), for tests of the rules:
+# a jump too fast to play, a note shifted to the next grid point, a tempo lowered. The
+# shipped carriage's limits are the profile's to change (set from the rig), so a case
+# built on them would stop being one. The same id, positions and striker: in_use() puts
+# it in place of the built-in bottles-v1.
+SLOW_BOTTLES = _slow_carriage()
 
 
 def make_song(robot=(), pianist=(), tempo=120.0, time_signature=(4, 4), **meta) -> Song:

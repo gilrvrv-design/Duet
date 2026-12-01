@@ -1,10 +1,8 @@
 import pytest
 
-from duet.instruments.profile import robot_profile
 from duet.orchestrator.feasibility import Code, check_robot
+from helpers import SLOW_BOTTLES as BOTTLES
 from helpers import make_song
-
-BOTTLES = robot_profile()
 
 
 def test_playable_score_passes():
