@@ -1,5 +1,6 @@
 <!-- The look of the Hub's engineering pages (the firmware lab, the system check, the
-     architecture): fonts, colours and the base elements, in one place (pages.page). -->
+     architecture): fonts, colours, the base elements and the parts they share (a run's
+     button, its verdict, its result list and checks, link chips), in one place (pages.page). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -21,5 +22,70 @@
   h2 { font: 700 16px/1.2 Archivo, sans-serif; margin: 0 0 4px; }
   p { margin: 0 0 10px; max-width: 64ch; }
   .muted { color: var(--muted); }
+  .lede { color: var(--muted); margin-bottom: 4px; }
+  code { font: 400 12.5px "IBM Plex Mono", monospace; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; margin-top: 16px; }
+  .card-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+  .card-head h2 { margin: 0; }
+  /* a secondary part of a page, folded: its summary is its heading */
+  details.card > summary { cursor: pointer; font: 700 16px/1.2 Archivo, sans-serif; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: "+"; font: 400 20px/1 "IBM Plex Sans", sans-serif; color: var(--muted); }
+  details.card[open] > summary { margin-bottom: 10px; }
+  details.card[open] > summary::after { content: "–"; }
+  details.card > summary small { font: 400 13px "IBM Plex Sans", sans-serif; color: var(--muted); margin-left: auto; align-self: center; }
+  /* the one action of a page, and its secondary actions as link chips */
+  button.run { background: var(--fg); color: var(--bg); border: 0; border-radius: 10px; padding: 12px 20px; font: 600 15px "IBM Plex Sans", sans-serif; cursor: pointer; }
+  button.run:disabled { opacity: .45; cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 10px 0 0; }
+  .chips a, .chips button { font: 500 13px/1 "IBM Plex Sans", sans-serif; color: var(--fg); text-decoration: none; cursor: pointer;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; }
+  .chips a:hover, .chips button:hover { border-color: var(--accent); color: var(--accent); }
+  .chips.mono a { font: 400 12px/1 "IBM Plex Mono", monospace; padding: 6px 10px; }
+  /* a run's verdict, its steps (a mark, a name, what it expects, its time, its details)
+     and each step's checks: the lab's and the system check's, alike */
+  .verdict { font: 700 20px/1.25 Archivo, sans-serif; margin: 14px 0 0; }
+  .verdict:empty { display: none; }
+  .verdict.ok { color: var(--ok); } .verdict.failed { color: var(--bad); }
+  ol.results { list-style: none; padding: 0; margin: 12px 0 0; border-top: 1px solid var(--line); }
+  ol.results > li { border-bottom: 1px solid var(--line); padding: 9px 0; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; }
+  ol.results i { font-style: normal; font-weight: 700; color: var(--muted); text-align: center; }
+  ol.results .passed i { color: var(--ok); } ol.results .failed i, ol.results .busy i { color: var(--bad); }
+  ol.results .running i { color: var(--accent); }
+  ol.results b { font-weight: 600; }
+  ol.results .expect { display: block; font-size: 13px; color: var(--muted); }
+  ol.results small { font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); white-space: nowrap; }
+  ol.results details { grid-column: 2 / -1; font-size: 13px; }
+  ol.results summary { cursor: pointer; color: var(--muted); }
+  ol.results pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: auto; font: 400 12px/1.5 "IBM Plex Mono", monospace; max-height: 340px; margin: 6px 0 0; }
+  ul.checks { list-style: none; padding: 0; margin: 6px 0 2px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px 14px; }
+  ul.checks li { min-width: 0; font-size: 14px; }
+  ul.checks b { font-weight: 600; }
+  ul.checks b::before { content: "✓ "; color: var(--ok); }
+  ul.checks li.bad b::before { content: "✗ "; color: var(--bad); }
+  ul.checks span { display: block; font: 400 12px/1.4 "IBM Plex Mono", monospace; color: var(--muted); overflow-wrap: anywhere; white-space: pre-line; }
 </style>
+<script>
+// a run's step as a row of ol.results: its state (waiting, running, passed, failed, busy,
+// skipped), name, what it expects, time, and folded details (a summary, checks, output)
+const RESULT_MARK = { waiting: "○", running: "●", passed: "✓", failed: "✗", busy: "!", skipped: "–" };
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function resultRow({ state, name, expect, time, summary, open, checks, output }) {
+  const li = el("li", state), title = el("span");
+  title.append(el("b", "", name));
+  if (expect) title.append(el("span", "expect", expect));
+  li.append(el("i", "", RESULT_MARK[state]), title, el("small", "", time || ""));
+  if (summary) {
+    const details = el("details"); details.open = !!open;
+    details.append(el("summary", "", summary));
+    if (checks?.length) {
+      const list = el("ul", "checks");
+      for (const c of checks) { const item = el("li", c.ok ? "" : "bad"); item.append(el("b", "", c.what), el("span", "", c.detail)); list.append(item); }
+      details.append(list);
+    }
+    if (output) details.append(el("pre", "", output));
+    li.append(details);
+  }
+  return li;
+}
+</script>
