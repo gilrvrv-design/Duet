@@ -39,6 +39,9 @@ class Plan:
     part_of: dict[int, str]  # message seq -> part
     planned: list[PlannedNote]
     timelines: dict[str, CarriageTimeline]  # bot part -> its carriage timeline
+    # The message that puts out a note's "play now" light -> when that light came on (the
+    # note's start): wait mode puts it out as soon as the note is heard.
+    lit_since: dict[int, int]
 
     def at(self, start_us: int) -> Plan:
         """The same plan with bar 1 beat 1 at ``start_us`` (it was built for 0)."""
@@ -47,6 +50,7 @@ class Plan:
             self.part_of,
             [replace(n, t_us=n.t_us + start_us) for n in self.planned],
             self.timelines,
+            {seq: t + start_us for seq, t in self.lit_since.items()},
         )
 
 
@@ -62,27 +66,30 @@ def build_plan(
     each bot's carriage is now (default: home). Times count from bar 1 beat 1 at 0; see
     :meth:`Plan.at`."""
     start_steps = start_steps or {}
-    tagged: list[tuple[str, Message]] = []
+    tagged: list[tuple[str, Message, int | None]] = []  # part, message, lit since
     planned: list[PlannedNote] = []
     timelines: dict[str, CarriageTimeline] = {}
     counted_in = not count_in
     for p in performers(score, instruments):
         if isinstance(p, Bot) and not p.moves:
             messages, notes = _midi_part(score, p)
+            entries = [(m, None) for m in messages]
         elif isinstance(p, Bot):
             start = start_steps.get(p.part, HOME_STEPS)
             timelines[p.part] = carriage_timeline(score, p.profile, start, part=p.part)
             messages, notes = _carriage_part(p, timelines[p.part])
+            entries = [(m, None) for m in messages]
         else:
-            messages, notes = _light_part(score, p, count_in=not counted_in)
+            entries, notes = _light_part(score, p, count_in=not counted_in)
             counted_in = True
-        tagged += [(p.part, m) for m in messages]
+        tagged += [(p.part, m, since) for m, since in entries]
         planned += notes
     tagged.sort(key=lambda pm: message_time_us(pm[1]))
-    messages = [replace(m, seq=i) for i, (_, m) in enumerate(tagged)]
-    part_of = {i: part for i, (part, _) in enumerate(tagged)}
+    messages = [replace(m, seq=i) for i, (_, m, _) in enumerate(tagged)]
+    part_of = {i: part for i, (part, _, _) in enumerate(tagged)}
+    lit_since = {i: since for i, (_, _, since) in enumerate(tagged) if since is not None}
     planned.sort(key=lambda n: (n.t_us, n.part))
-    return Plan(messages, part_of, planned, timelines)
+    return Plan(messages, part_of, planned, timelines, lit_since)
 
 
 def _us(seconds: float) -> int:
@@ -114,11 +121,18 @@ def _carriage_part(p: Bot, timeline: CarriageTimeline) -> tuple[list[Message], l
     return messages, planned
 
 
-def _light_part(score: Song, p, count_in: bool) -> tuple[list[Message], list[PlannedNote]]:
+def _light_part(
+    score: Song, p, count_in: bool
+) -> tuple[list[tuple[Message, int | None]], list[PlannedNote]]:
     """A person guided by lights: each note's light on, then off; with ``count_in``, the
-    lights also count everyone in."""
+    lights also count everyone in. With each message, for the off of a "play now" light,
+    when that light came on (else None)."""
     cues = led_plan(score, p.profile, count_in_bars=1 if count_in else 0, part=p.part)
-    return [m for cue in cues for m in _led_messages(cue)], _planned(score, p.part, "human")
+    lights: list[tuple[Message, int | None]] = []
+    for cue in cues:
+        on, off = _led_messages(cue)
+        lights += [(on, None), (off, on.t_us if cue.kind == "now" else None)]
+    return lights, _planned(score, p.part, "human")
 
 
 def _planned(score: Song, part: str, performer: PerformerKind) -> list[PlannedNote]:

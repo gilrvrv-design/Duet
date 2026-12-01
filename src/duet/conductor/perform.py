@@ -294,12 +294,14 @@ class _WaitGates:
     """Wait mode (FR-P2): nothing at or after the next human note is sent until that
     note is played, because its time is not known until then; everything after shifts
     by how long the pianist took. The lights due with the note are the exception: they
-    show the pianist what to play, so they are on while the performance waits. A bot's
-    note due with the pianist's waits too, and sounds as soon as its strike can after the
-    key: the wait counts that strike's lead."""
+    show the pianist what to play, so they are on while the performance waits, and they go
+    out as soon as the note is played. A bot's note due with the pianist's waits too, and
+    sounds as soon as its strike can after the key: the wait counts that strike's lead."""
 
     def __init__(self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan) -> None:
         self.perf, self.clock, self.keys = perf, clock, keys
+        self.lit_since = plan.lit_since  # a "play now" light's off -> its note's start
+        self.played_at: dict[int, int] = {}  # gate time -> when it was played, lit or later
         self.pending = _gates(perf.planned)  # (time, pitches) of each human onset
         self.delay = 0  # how long the pianist has been waited for so far
         self.shifts: list[tuple[int, int]] = []  # (original gate time, delay from then on)
@@ -312,7 +314,10 @@ class _WaitGates:
 
     def heard_at(self, msg: Message) -> int:
         """When a message is heard or seen: a strike fires its latency before its bottle
-        sounds, and waits with the note it sounds, not with the time it fires."""
+        sounds, and waits with the note it sounds, not with the time it fires; a note's
+        "play now" light goes out just after the note is played, not when it ends."""
+        if msg.seq in self.lit_since:
+            return self.lit_since[msg.seq] + 1
         return self.sounds.get(msg.seq, message_time_us(msg))
 
     def in_order(self, messages: list[Message]) -> list[Message]:
@@ -327,6 +332,7 @@ class _WaitGates:
             self.clock.sleep_until(cue)
             _enter(self.perf, State.WAITING)
             pressed = self.keys.wait_for(pitches, cue - EARLY_PRESS_US, self.clock)
+            self.played_at[gate_t] = max(pressed, cue)  # never before its light came on
             self.delay += max(0, pressed + self.leads.get(gate_t, 0) - cue)
             self.shifts.append((gate_t, self.delay))
             _enter(self.perf, State.PLAYING)
@@ -336,6 +342,8 @@ class _WaitGates:
         return t > gate_t or (t == gate_t and not isinstance(msg, LedFrameAt))
 
     def time_of(self, msg: Message) -> int:
+        if msg.seq in self.lit_since:
+            return self.played_at[self.lit_since[msg.seq]] + 1
         return message_time_us(msg) + self.delay
 
 

@@ -127,3 +127,22 @@ def test_in_wait_mode_the_pianist_sees_each_note_s_light_before_playing_it():
     quarter_beat_us = round(60 / song.meta.tempo_bpm / 4 * 1e6)
     before = rig.strip_at(perf.start_us - quarter_beat_us, leds)[first_led : first_led + count]
     assert before == [PRE_CUE] * count, "the first note's early light went out"
+
+
+def test_in_wait_mode_a_note_s_light_goes_out_once_it_is_played():
+    """Not at the note's written end: the light says "play this", and it was played.
+    Each note here lasts a whole bar, so the light would otherwise stay on long after."""
+    from duet.listener.listening import SimulatedPianist
+    from duet.orchestrator.timelines import led_count, led_span
+
+    song = make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 4, "C4"), (2, 1, 4, "G4")])
+    clock = VirtualClock()
+    rig = SimulatedRig(BOTTLES, clock=clock)
+    perf = perform(song, one_rig(song, [rig]), clock, instruments=in_use(BOTTLES, PIANO),
+                   keys=SimulatedPianist(reaction_s=0.4), mode="wait")  # fmt: skip
+    rig.run()
+    leds = led_count(PIANO)
+    for note in perf.played:
+        first_led, count = led_span(note.pitch, PIANO)
+        after = rig.strip_at(note.t_us + 10_000, leds)[first_led : first_led + count]
+        assert after == [(0, 0, 0)] * count, f"{note.pitch}'s light stayed on once played"
