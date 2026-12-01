@@ -36,9 +36,8 @@ rig as it reports what its hardware does, and the Teacher says how it went.
   Codespaces, Create codespace. It builds everything and opens the page (port 8000).
   To write new songs, add an `ANTHROPIC_API_KEY` Codespaces secret first.
 - **Fly.io** (https://duet-p8mykg.fly.dev, `fly.toml`; it sleeps when nobody uses it).
-  Each push to `main` that passes CI deploys (`.github/workflows/deploy.yml`, with a
-  Fly deploy token as the GitHub secret `FLY_API_TOKEN`). To write new songs, add the
-  app secret `ANTHROPIC_API_KEY` (the app's Secrets page on fly.io).
+  Each push to `main` deploys (the app's GitHub connection on fly.io). To write new
+  songs, add the app secret `ANTHROPIC_API_KEY` (the app's Secrets page on fly.io).
 - **Docker** (any other host that runs a container):
 
   ```bash
