@@ -8,7 +8,6 @@ core's current files can be read either way.
 
 from __future__ import annotations
 
-from importlib import resources
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, UploadFile
@@ -32,6 +31,7 @@ from duet.rig_sim.play import SOURCES, Source
 from duet.rig_sim.view import LAB_ABOUT_PLACEHOLDER, lab_about, standalone
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
+from duet.studio.api.pages import page
 
 router = APIRouter()
 KIND = "firmware_test"
@@ -40,8 +40,7 @@ Mode = Literal["play", "wait"]
 
 @router.get("/v1/firmware-lab", response_class=HTMLResponse)
 def lab_page():
-    page = (resources.files("duet.studio.api") / "firmware_lab.html").read_text(encoding="utf-8")
-    return page.replace(LAB_ABOUT_PLACEHOLDER, lab_about())
+    return page("firmware_lab.html", "/v1/firmware-lab", {LAB_ABOUT_PLACEHOLDER: lab_about()})
 
 
 @router.get("/v1/firmware-lab/files")

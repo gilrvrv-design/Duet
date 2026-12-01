@@ -21,9 +21,6 @@
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
   .wrap { max-width: 880px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-right)) 56px max(16px, env(safe-area-inset-left)); }
-  .eyebrow { font: 500 12px/1 "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; gap: 10px; align-items: center; }
-  .eyebrow a { color: var(--fg); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 11px; background: var(--panel); }
-  .eyebrow a:hover { border-color: var(--accent); color: var(--accent); }
   h1 { font: 800 clamp(28px, 5vw, 40px)/1.05 Archivo, sans-serif; margin: 18px 0 8px; letter-spacing: -.01em; }
   h2 { font: 700 16px/1.2 Archivo, sans-serif; margin: 0 0 4px; }
   p { margin: 0 0 10px; max-width: 64ch; }
@@ -66,7 +63,7 @@
 </head>
 <body>
 <div class="wrap">
-  <nav class="eyebrow"><a href="/">← Duet</a><span>firmware lab</span></nav>
+<!--DUET_NAV-->
   <h1>Firmware lab</h1>
   <p class="muted">Builds the rig's firmware core with a ready-made bug or with uploaded versions of its files, runs its unit tests and fuzzer, and plays a song on it. Every field has a default; with none changed, the run tests the core as it is.</p>
 <!--DUET_LAB_ABOUT-->

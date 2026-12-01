@@ -10,14 +10,14 @@ from fastapi.responses import HTMLResponse, Response
 
 from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.studio.api.errors import Problem
+from duet.studio.api.pages import page
 
 router = APIRouter()
 
 
 @router.get("/", response_class=HTMLResponse)
 def play_page():
-    page = (resources.files("duet.studio.api") / "play.html").read_text(encoding="utf-8")
-    return page.replace(SOUND_PLACEHOLDER, sound_js())
+    return page("play.html", "/", {SOUND_PLACEHOLDER: sound_js()})
 
 
 PIANO = resources.files("duet.studio.api") / "piano"  # Salamander Grand: see its README
