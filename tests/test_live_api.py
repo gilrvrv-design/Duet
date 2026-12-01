@@ -303,3 +303,34 @@ def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device
     plain = TestClient(app_with({}))
     nowhere = plain.post("/v1/live", json={"song_id": rain(plain), "mode": "play"})
     assert nowhere.status_code == 404  # no link, and no rig of its own
+
+
+def test_a_song_that_is_not_stored_plays_and_stays_unstored(client, device):
+    """A song sent with the practice (as POST /v1/songs/try gives it) is played as a
+    stored one is, and the repertoire is as it was."""
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    stored = client.get("/v1/songs?limit=100").json()
+    body = {"song": two_notes, "link": device.serial_url, "profile": "bottles-v1", "mode": "play"}
+    started = client.post("/v1/live", json=body)
+    assert started.status_code == 201, started.text
+    assert started.json()["title"] == "Two notes"
+    assert until_over(client, started.json()["id"])["state"] == "done"
+    assert client.get("/v1/songs?limit=100").json() == stored
+
+
+def test_a_practice_plays_one_song_and_one_it_can(client, device):
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    base = {"link": device.serial_url, "profile": "bottles-v1", "mode": "play"}
+    for songs in ({}, {"song_id": rain(client), "song": two_notes}):
+        answer = client.post("/v1/live", json=base | songs)
+        assert answer.status_code == 422
+        assert "a practice plays one song: give song_id or song" in answer.text
+    chords = [{"part": "robot", "bar": 1, "beat": 1.0, "dur": 1.0, "pitch": p}
+              for p in ("C5", "E5", "G5")]  # fmt: skip
+    unplayable = two_notes | {"events": two_notes["events"] + chords}
+    refused = client.post("/v1/live", json=base | {"song": unplayable})
+    assert refused.json()["code"] == "SONG_UNPLAYABLE"
+    assert refused.json()["detail"] == (
+        "the robot part would lose 3 of 5 notes (60%) to fit the rig; at most 20%"
+    )
+    assert not client.app.state.ctx.live.busy  # nothing started

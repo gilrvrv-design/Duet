@@ -7,10 +7,11 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from duet.conductor.live import BROWSER
 from duet.instruments.profile import keyboard_profile
+from duet.music.song import Song
 from duet.orchestrator.performers import played_by_bots
 from duet.record import Mode
 from duet.repertoire.songs import KIND as SONG
@@ -18,19 +19,30 @@ from duet.rig_sim.view import stage
 from duet.studio.api.context import Ctx, ServerRig
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import carriage_instrument, for_the_rig
+from duet.studio.api.trial import try_on_the_rig
 from duet.teacher.grading import summary
 
 router = APIRouter()
 
 
 class PracticeIn(BaseModel):
-    song_id: str
+    """A practice of a stored song (``song_id``) or of one sent with it (``song``, as
+    POST /v1/songs/try gives it), which is tried as that route tries it and not stored."""
+
+    song_id: str | None = None
+    song: Song | None = None
     # the rig's link, as its page says, or a serial port; none: the server's own rig,
     # as it is now (its port changes each time the server starts it)
     link: str | None = Field(default=None, pattern=r"^((ws|tcp)://[^\s/]+:\d+|serial://\S+)$")
     profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
     mode: Mode
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
+
+    @model_validator(mode="after")
+    def _one_song(self) -> PracticeIn:
+        if (self.song_id is None) == (self.song is None):
+            raise ValueError("a practice plays one song: give song_id or song")
+        return self
 
 
 class KeyIn(BaseModel):
@@ -64,9 +76,6 @@ def live_inputs(ctx: Ctx):
 
 @router.post("/v1/live", status_code=201)
 def start_practice(ctx: Ctx, practice: PracticeIn):
-    score = ctx.store.get(SONG, practice.song_id).data
-    if practice.mode == "play":  # listen: the rig plays every part, the piano's too
-        score = played_by_bots(score)
     link, profile = practice.link, practice.profile
     if link is None:
         rig = _own_rig(ctx)
@@ -74,6 +83,12 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
     if profile is None:
         raise Problem("LIVE_INVALID", "a rig's link needs its carriage instrument (profile)")
     robot = carriage_instrument(profile, "LIVE_INVALID")
+    if practice.song is None:
+        score = ctx.store.get(SONG, practice.song_id).data
+    else:
+        score = try_on_the_rig(practice.song, robot, ctx.guard).score
+    if practice.mode == "play":  # listen: the rig plays every part, the piano's too
+        score = played_by_bots(score)
     playable, playing = for_the_rig(score, robot)
     started = ctx.live.start(
         playable,
