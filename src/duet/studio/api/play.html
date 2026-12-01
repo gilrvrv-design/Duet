@@ -4,90 +4,113 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Duet</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* VOICE everyday: a duet with a robot, tried out from a phone
-   IDEA a small stage: the bottle xylophone above, the piano and its guide lights below
-   PICTURE the rig itself, live: carriage, bottles ringing, lit keys, your keys
-   COLOUR warm paper or night stage; water teal for the bot, amber for you
-   TYPE Space Grotesk + Inter
-   LAYOUT laptop: stage left, song and controls right; phone: stage, then controls */
+   IDEA a small lit stage: the bottle xylophone above, the piano and its light strip below
+   PICTURE the rig itself, live, on black piano lacquer: glass and water, a felt-tipped
+     striker on its carriage, amber light over the keys
+   COLOUR warm paper (or night) around a lacquer stage; sea-glass green for the rig,
+     LED amber for you
+   TYPE Fraunces for the name and headings (a concert programme), Inter for the rest
+   LAYOUT phone: stage, then the controls under the thumb; laptop: stage left, controls right */
 :root{color-scheme:light dark;
-  --bg:light-dark(#f7f3ec,#121316);--panel:light-dark(#ffffff,#1b1d22);--ink:light-dark(#18181b,#ecebe7);
-  --muted:light-dark(#5d5b55,#a3a19b);--line:light-dark(#ded7cb,#2e3038);
-  --bot:light-dark(#0f8a7e,#3fd0bf);--you:light-dark(#d97706,#fbbf24);--fault:light-dark(#b91c1c,#f87171);
-  --rail:light-dark(#9a958c,#6b6862);--motor:light-dark(#33312d,#4a4842);--brass:light-dark(#b98b2e,#d4a645);
-  --glass:light-dark(#e6efee,#26302f);--glass-edge:light-dark(#a9bcba,#4c5c5a);--water:light-dark(#5fb3ab,#2f8f86);
-  --key:light-dark(#fffdf8,#e9e6df);--key-edge:light-dark(#cfc8bb,#5a5852);--key-black:#1f1e1c;--led-off:#45423c}
+  --bg:light-dark(#f4efe6,#0f0e0d);--panel:light-dark(#fffdf9,#1a1816);--ink:light-dark(#1c1916,#efe9df);
+  --muted:light-dark(#6b645a,#a39b8f);--line:light-dark(#e2d9ca,#2c2925);--soft:light-dark(#f1eadf,#23201d);
+  --bot:light-dark(#1f8a7a,#5cc9b6);--you:light-dark(#e08a0b,#ffb23e);--you-ink:#2a1800;--fault:light-dark(#b42318,#f97066);
+  /* the stage: lit from above, the same in both themes */
+  --lacquer:#171412;--lacquer-2:#211d1a;--stage-ink:#e9e1d4;--stage-muted:#8f8578;
+  --rail:#6d665d;--motor:#3a3530;--brass:#c9a253;--felt:#d8cbb3;--wood:#5a4330;
+  --glass:#2a3533;--glass-edge:#7f9e99;--water:#2f9c8b;--glint:#ffffff;
+  --key:#f4eee3;--key-edge:#c9bfae;--key-black:#121110;--led-off:#3a342e;--strip:#0b0a09}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1240px;margin:0 auto;padding-block:20px 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:16px}
-h1{font:600 clamp(32px,5vw,44px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0}
-.status{font-size:14px;color:var(--muted)}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding-block:max(14px,env(safe-area-inset-top,0px)) 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-bottom:14px}
+.brand{display:flex;align-items:baseline;gap:10px}
+h1{font:600 34px/1 Fraunces,Georgia,serif;font-variation-settings:"opsz" 144;letter-spacing:-.02em;margin:0}
+.tagline{font-size:14px;color:var(--muted)}
+.status{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 11px 5px 9px}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--stage-muted)}
+.status.on::before{background:var(--bot);box-shadow:0 0 0 3px color-mix(in srgb,var(--bot) 22%,transparent)}
+.status.off::before{background:var(--fault)}
 .status b{color:var(--ink);font-weight:600}
-.grid{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 340px}}
-.stage{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}h1{font-size:44px}}
+.stage{background:radial-gradient(120% 70% at 50% 0%,var(--lacquer-2),var(--lacquer) 70%);color:var(--stage-ink);border-radius:18px;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 12px 30px -18px rgba(30,20,10,.55)}
 .fig{position:relative}
 .fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#rig-fig{height:clamp(220px,32vw,300px)}
-#piano-fig{height:clamp(150px,22vw,210px);border-top:1px solid var(--line)}
-.caption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:10px 14px;font-size:14px;color:var(--muted);border-top:1px solid var(--line)}
-.caption kbd{font:500 13px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
-aside{display:flex;flex-direction:column;gap:16px}
-section.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
-h2{font:600 18px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 10px}
-label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
-select,textarea,input[type=file]{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+#rig-fig{height:clamp(190px,26vw,290px)}
+#piano-fig{height:clamp(150px,19vw,210px);border-top:1px solid rgba(255,255,255,.06)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 16px 12px;font-size:13px;color:var(--stage-muted);border-top:1px solid rgba(255,255,255,.06)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:9px;height:9px;border-radius:50%;display:block}
+.legend .k{margin-left:auto}
+.legend kbd{font:500 11px ui-monospace,Menlo,monospace;color:var(--stage-ink);border:1px solid #3d3731;border-radius:4px;padding:0 4px}
+@media(hover:none){.legend .k{display:none}}
+aside{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+h2{font:600 19px/1.2 Fraunces,Georgia,serif;margin:0 0 10px}
+label,.label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+select,textarea,input[type=file]{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+select{appearance:none;-webkit-appearance:none;padding-right:38px;font-weight:500;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 19px) 52%,calc(100% - 14px) 52%;background-size:5px 5px;background-repeat:no-repeat}
 textarea{resize:vertical;min-height:64px}
-.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.modes button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
-button:disabled{opacity:.45;cursor:default}
-button.go{background:var(--bot);border-color:var(--bot);color:#fff;width:100%}
-.row{display:flex;gap:8px;margin-top:10px}
-.row>*{flex:1}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--soft);border:1px solid var(--line);border-radius:14px;margin-top:14px}
+.modes button{border:0;background:transparent;font-size:14px;min-height:40px;border-radius:11px;padding:0 6px;white-space:nowrap;color:var(--muted)}
+.modes button[aria-pressed=true]{background:light-dark(#fff,#3a352f);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 1px var(--line)}
+button{font:600 15px Inter,sans-serif;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;transition:background .15s,box-shadow .15s}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+button.go{background:var(--you);border-color:var(--you);color:var(--you-ink);box-shadow:0 6px 18px -8px var(--you)}
+.row{display:flex;gap:8px;margin-top:12px}
+.row>.go{flex:2}.row>*{flex:1}
 .note{font-size:14px;color:var(--muted);margin:8px 0 0}
+.note:empty{display:none}
 .note.bad{color:var(--fault)}
+#song-note{font-variant-numeric:tabular-nums}
 #result{font-size:15px;white-space:pre-wrap}
-details summary{cursor:pointer;font-weight:600}
+#result-card{border-color:color-mix(in srgb,var(--you) 45%,var(--line))}
+details.card{padding:0}
+details summary{cursor:pointer;font-weight:600;padding:14px 16px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";font:400 22px/1 Inter,sans-serif;color:var(--muted)}
+details[open] summary::after{content:"–"}
+details .body{padding:0 16px 16px}
+details .body label{margin-top:12px}
+a.lab{display:block;text-decoration:none;color:inherit;background:var(--panel);border:1px dashed var(--line);border-radius:18px;padding:14px 16px}
+a.lab:hover{border-color:var(--bot)}
+a.lab .label{color:var(--bot)}
+a.lab p{margin:2px 0 0;font-size:14px;color:var(--muted)}
+a.lab strong{font:600 17px/1.3 Fraunces,Georgia,serif;display:block;color:var(--ink)}
+a.lab strong span{color:var(--bot);font-family:Inter,sans-serif}
+footer{margin-top:22px;font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Duet</h1>
+    <div class="brand"><h1>Duet</h1><span class="tagline">piano &amp; glass bottles</span></div>
     <span class="status" id="status">Connecting to the rig…</span>
   </header>
   <div class="grid">
     <div class="stage">
       <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas></div>
       <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: tap the lit keys"></canvas></div>
-      <div class="caption">
-        <span>The rig plays the bottles. You play the piano: the lights show the next key. Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0).</span>
-        <span>Keys: <kbd>A</kbd>…<kbd>K</kbd> white, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> black, <kbd>Z</kbd>/<kbd>X</kbd> octave</span>
+      <div class="legend">
+        <span><i style="background:var(--water)"></i>The rig plays the bottles</span>
+        <span><i style="background:var(--you);box-shadow:0 0 8px var(--you)"></i>You play the lit keys</span>
+        <span class="k"><kbd>A</kbd>–<kbd>K</kbd> <kbd>W</kbd><kbd>E</kbd><kbd>T</kbd><kbd>Y</kbd><kbd>U</kbd> keys · <kbd>Z</kbd><kbd>X</kbd> octave</span>
       </div>
     </div>
     <aside>
       <section class="card">
-        <h2>Song</h2>
-        <label for="song">Choose a song</label>
+        <label for="song">Song</label>
         <select id="song"></select>
         <p class="note" id="song-note"></p>
-        <details style="margin-top:12px">
-          <summary>Add a song</summary>
-          <label for="midi" style="margin-top:10px">From a MIDI file</label>
-          <input id="midi" type="file" accept=".mid,.midi,audio/midi">
-          <label for="prompt" style="margin-top:10px">Or ask the Songwriter</label>
-          <textarea id="prompt" placeholder="A gentle waltz about rain on a window"></textarea>
-          <div class="row"><button id="write">Write it</button></div>
-          <p class="note" id="add-note"></p>
-        </details>
-      </section>
-      <section class="card">
-        <h2>Play</h2>
         <div class="modes" role="group" aria-label="Mode">
           <button data-mode="play" aria-pressed="false">Listen</button>
           <button data-mode="wait" aria-pressed="true">Wait for me</button>
@@ -101,8 +124,25 @@ details summary{cursor:pointer;font-weight:600}
         <h2>How it went</h2>
         <div id="result"></div>
       </section>
+      <details class="card">
+        <summary>Add a song</summary>
+        <div class="body">
+          <label for="midi">From a MIDI file</label>
+          <input id="midi" type="file" accept=".mid,.midi,audio/midi">
+          <label for="prompt">Or ask the Songwriter</label>
+          <textarea id="prompt" placeholder="A gentle waltz about rain on a window"></textarea>
+          <div class="row"><button id="write">Write it</button></div>
+          <p class="note" id="add-note"></p>
+        </div>
+      </details>
+      <a class="lab" href="/v1/firmware-lab">
+        <span class="label">For developers</span>
+        <strong>Break the firmware, safely <span>→</span></strong>
+        <p>The bottles here are played by the rig's real C++ firmware, running as a PC program. In the firmware lab you can change that code, or try a ready-made bug, and see the tests and a song catch it.</p>
+      </a>
     </aside>
   </div>
+  <footer>Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0).</footer>
 </div>
 <script>
 /*DUET_SOUND*/
@@ -208,10 +248,12 @@ function heard(event) {  // one thing the rig's hardware did
 
 // drawing ----------------------------------------------------------------------------
 const css = {};
+const TOKENS = ["bot", "you", "lacquer", "stage-ink", "stage-muted", "rail", "motor", "brass", "felt", "wood",
+  "glass", "glass-edge", "water", "glint", "key", "key-edge", "key-black", "led-off", "strip"];
 function tokens() {  // each colour as the theme resolves it: a canvas cannot read light-dark()
   const probe = document.createElement("span");
   document.body.append(probe);
-  for (const k of ["panel", "ink", "muted", "line", "bot", "you", "rail", "motor", "brass", "glass", "glass-edge", "water", "key", "key-edge", "key-black", "led-off"]) {
+  for (const k of TOKENS) {
     probe.style.color = `var(--${k})`;
     css[k] = getComputedStyle(probe).color;
   }
@@ -229,40 +271,53 @@ function drawRig(now) {
   ctx.clearRect(0, 0, W, H);
   if (!stage) return;
   const R = stage.rig, bottles = [...R.bottles].sort((a, b) => a.steps - b.steps);
-  const x0 = 78, x1 = W - 24, xOf = (s) => x0 + (x1 - x0) * Math.max(0, s) / R.travel_steps;
-  const railY = Math.max(36, H * 0.15), shelfY = H - 34;
-  ctx.fillStyle = css.motor; ctx.beginPath(); ctx.roundRect(14, railY - 18, 36, 36, 6); ctx.fill();
-  ctx.fillStyle = css.rail; ctx.fillRect(x0 - 10, railY + 12, x1 - x0 + 20, 6);
+  const x0 = 70, x1 = W - 22, xOf = (s) => x0 + (x1 - x0) * Math.max(0, s) / R.travel_steps;
+  const railY = 30, shelfY = H - 30;
+  // the stepper motor at the home end, its belt and the rail
+  ctx.fillStyle = css.motor; ctx.beginPath(); ctx.roundRect(14, railY - 16, 34, 32, 6); ctx.fill();
+  ctx.fillStyle = css.brass; ctx.beginPath(); ctx.arc(31, railY, 4, 0, 7); ctx.fill();
+  ctx.fillStyle = css.rail; ctx.beginPath(); ctx.roundRect(x0 - 14, railY - 2, x1 - x0 + 28, 4, 2); ctx.fill();
   const spacing = (xOf(bottles.at(-1).steps) - xOf(bottles[0].steps)) / Math.max(1, bottles.length - 1);
-  const bw = Math.min(Math.max(16, spacing * 0.56), 46), bh = Math.min(H * 0.5, bw * 3.1);
+  const bw = Math.min(Math.max(16, spacing * 0.58), 48), bh = Math.min(shelfY - railY - 56, bw * 3.6);
   const byPitch = [...bottles].sort((a, b) => a.midi - b.midi);
-  ctx.fillStyle = css.rail; ctx.fillRect(x0 - 10, shelfY, x1 - x0 + 20, 4);
+  // the wooden shelf they stand on
+  ctx.fillStyle = css.wood; ctx.beginPath(); ctx.roundRect(x0 - 16, shelfY, x1 - x0 + 32, 6, 2); ctx.fill();
   for (const b of bottles) {
-    const x = xOf(b.steps), rank = byPitch.indexOf(b), fill = 0.8 - 0.55 * rank / Math.max(1, bottles.length - 1);
+    const x = xOf(b.steps), rank = byPitch.indexOf(b), fill = 0.82 - 0.55 * rank / Math.max(1, bottles.length - 1);
     const ring = rings.filter((r) => r.midi === b.midi && now >= r.t0).map((r) => 1 - (now - r.t0) / (R.decay_us / 1000)).filter((v) => v > 0);
     const loud = Math.max(0, ...ring);
-    const top = shelfY - bh, body = bh * 0.66, neck = bw * 0.36;
+    const top = shelfY - bh, body = bh * 0.64, neck = bw * 0.34;
     const path = new Path2D();
     path.moveTo(x - neck / 2, top); path.lineTo(x - neck / 2, shelfY - body - bh * 0.1);
-    path.quadraticCurveTo(x - bw / 2, shelfY - body, x - bw / 2, shelfY - body + bh * 0.1);
-    path.lineTo(x - bw / 2, shelfY); path.lineTo(x + bw / 2, shelfY); path.lineTo(x + bw / 2, shelfY - body + bh * 0.1);
+    path.quadraticCurveTo(x - bw / 2, shelfY - body, x - bw / 2, shelfY - body + bh * 0.12);
+    path.lineTo(x - bw / 2, shelfY - 3); path.quadraticCurveTo(x - bw / 2, shelfY, x - bw / 2 + 3, shelfY);
+    path.lineTo(x + bw / 2 - 3, shelfY); path.quadraticCurveTo(x + bw / 2, shelfY, x + bw / 2, shelfY - 3);
+    path.lineTo(x + bw / 2, shelfY - body + bh * 0.12);
     path.quadraticCurveTo(x + bw / 2, shelfY - body, x + neck / 2, shelfY - body - bh * 0.1); path.lineTo(x + neck / 2, top); path.closePath();
-    ctx.fillStyle = css.glass; ctx.fill(path);
-    ctx.save(); ctx.clip(path); ctx.fillStyle = css.water; ctx.globalAlpha = 0.7 + 0.3 * loud;
-    ctx.fillRect(x - bw, shelfY - body * fill, bw * 2, body * fill); ctx.restore(); ctx.globalAlpha = 1;
-    ctx.strokeStyle = loud > 0.02 ? css.bot : css["glass-edge"]; ctx.lineWidth = 1.4 + 2 * loud; ctx.stroke(path);
-    if (loud > 0.02) {
-      ctx.strokeStyle = css.bot; ctx.globalAlpha = 0.5 * loud; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(x, shelfY - body * 0.5, bw * (0.8 + (1 - loud) * 1.4), Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); ctx.globalAlpha = 1;
+    if (loud > 0.02) {  // the glass rings: a halo of the rig's colour
+      ctx.save(); ctx.shadowColor = css.bot; ctx.shadowBlur = 22 * loud; ctx.fillStyle = css.glass; ctx.fill(path); ctx.restore();
     }
-    ctx.fillStyle = loud > 0.02 ? css.bot : css.muted; ctx.font = "600 12px Inter, sans-serif"; ctx.textAlign = "center";
-    ctx.fillText(nameOf(b.midi), x, shelfY + 20);
+    ctx.fillStyle = css.glass; ctx.fill(path);
+    ctx.save(); ctx.clip(path);
+    ctx.fillStyle = css.water; ctx.globalAlpha = 0.75 + 0.25 * loud;
+    const surface = shelfY - body * fill;
+    ctx.fillRect(x - bw, surface, bw * 2, shelfY - surface);
+    ctx.globalAlpha = 0.35; ctx.fillStyle = css.glint;  // light on the water and down the glass
+    ctx.fillRect(x - bw, surface, bw * 2, 1.2);
+    ctx.globalAlpha = 0.22; ctx.fillRect(x - bw / 2 + bw * 0.16, shelfY - body + bh * 0.1, Math.max(2, bw * 0.12), body * 0.75);
+    ctx.restore(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = loud > 0.02 ? css.bot : css["glass-edge"]; ctx.lineWidth = 1.2 + 1.6 * loud; ctx.stroke(path);
+    ctx.fillStyle = loud > 0.02 ? css.bot : css["stage-muted"]; ctx.font = "600 11px Inter, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(nameOf(b.midi), x, shelfY + 21);
   }
+  // the carriage on its rail, the solenoid's felt-tipped striker below it
   const cx = xOf(carriageNow(now)), struck = rings.some((r) => now >= r.t0 - stage.rig.latency_us / 1000 && now < r.t0 + 60);
-  ctx.fillStyle = css.motor; ctx.beginPath(); ctx.roundRect(cx - 18, railY - 12, 36, 32, 5); ctx.fill();
-  ctx.strokeStyle = css.brass; ctx.lineWidth = 3; ctx.lineCap = "round";
-  ctx.beginPath(); ctx.moveTo(cx, railY + 20); ctx.lineTo(cx, railY + 30 + (struck ? (shelfY - bh - railY - 34) : 0)); ctx.stroke();
-  ctx.fillStyle = css.brass; ctx.beginPath(); ctx.roundRect(cx - 7, railY + 18, 14, 18, 3); ctx.fill();
+  const rest = railY + 26, reach = struck ? Math.max(0, shelfY - bh - rest - 6) : 0;
+  ctx.fillStyle = css.motor; ctx.beginPath(); ctx.roundRect(cx - 17, railY - 10, 34, 24, 5); ctx.fill();
+  ctx.fillStyle = css.rail; ctx.fillRect(cx - 11, railY - 6, 22, 2);
+  ctx.strokeStyle = css.brass; ctx.lineWidth = 2.5; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(cx, railY + 14); ctx.lineTo(cx, rest + reach); ctx.stroke();
+  ctx.fillStyle = css.felt; ctx.beginPath(); ctx.roundRect(cx - 6, rest + reach - 2, 12, 10, 5); ctx.fill();
   rings = rings.filter((r) => now - r.t0 < R.decay_us / 1000);
 }
 
@@ -274,41 +329,44 @@ function drawPiano() {
   if (!stage) return;
   const P = stage.piano, whites = [];
   for (let m = lo; m <= hi; m++) if (!black(m)) whites.push(m);
-  const pad = 12, kw = (W - pad * 2) / whites.length, stripY = 10, keyY = 30, keyH = H - keyY - 10;
+  const pad = 12, kw = (W - pad * 2) / whites.length, stripY = 16, keyY = 32, keyH = H - keyY - 12;
   const whitesFromLow = (m) => { let n = 0; for (let k = P.low; k < m; k++) if (!black(k)) n++; return n; };
   const mm0 = whitesFromLow(lo) * P.white_key_mm, scale = kw / P.white_key_mm, X = (mm) => pad + (mm - mm0) * scale;
-  ctx.fillStyle = css["key-black"]; ctx.beginPath(); ctx.roundRect(pad - 4, stripY - 4, W - 2 * pad + 8, 12, 4); ctx.fill();
-  const pitch = 1000 / P.leds_per_m, dot = Math.max(1.2, Math.min(3, pitch * scale * 0.3));
+  // the LED strip in its channel, over the keys
+  ctx.fillStyle = css.strip; ctx.beginPath(); ctx.roundRect(pad - 4, stripY - 6, W - 2 * pad + 8, 12, 6); ctx.fill();
+  const pitch = 1000 / P.leds_per_m, dot = Math.max(1.2, Math.min(2.6, pitch * scale * 0.3));
   for (let i = 0; i < P.leds; i++) {
     const x = X(P.first_led_mm + (i + 0.5) * pitch);  // the LED's centre
     if (x < pad - 2 || x > W - pad + 2) continue;
     const c = leds[i];
-    ctx.fillStyle = c ? glow(c) : css["led-off"];
-    if (c) { ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(x, stripY + 2, dot * 2.6, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
-    ctx.beginPath(); ctx.arc(x, stripY + 2, dot, 0, 7); ctx.fill();
+    if (c) { ctx.save(); ctx.shadowColor = glow(c); ctx.shadowBlur = 10; ctx.fillStyle = glow(c); ctx.beginPath(); ctx.arc(x, stripY, dot * 1.3, 0, 7); ctx.fill(); ctx.restore(); }
+    else { ctx.fillStyle = css["led-off"]; ctx.beginPath(); ctx.arc(x, stripY, dot, 0, 7); ctx.fill(); }
   }
   // a key whose LEDs are lit glows, as strongly as they are bright: that is the key to play
-  const strength = (c) => 0.25 + 0.5 * Math.max(...c) / 255;
+  const strength = (c) => 0.3 + 0.5 * Math.max(...c) / 255;
   const litKey = (m) => { const [first, count] = P.keys[m - P.low].leds; for (let i = first; i < first + count; i++) if (leds[i]) return leds[i]; return null; };
   keyRects = [];
   whites.forEach((m, i) => {
     const x = pad + i * kw, down = youDown.has(m), bot = botDown.has(m), lit = litKey(m);
     ctx.fillStyle = down ? css.you : bot ? css.bot : css.key;
-    ctx.beginPath(); ctx.roundRect(x + 1, keyY, kw - 2, keyH, [0, 0, 5, 5]); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x + 1, keyY, kw - 2, keyH - (down ? 0 : 2), [0, 0, 5, 5]); ctx.fill();
     if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
-    ctx.strokeStyle = css["key-edge"]; ctx.lineWidth = 1; ctx.stroke();
-    if (m % 12 === 0) { ctx.fillStyle = css.muted; ctx.font = "500 11px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText(nameOf(m), x + kw / 2, keyY + keyH - 8); }
+    ctx.fillStyle = css["key-edge"]; ctx.globalAlpha = down ? 0 : 0.9;  // the key's front edge
+    ctx.fillRect(x + 1, keyY + keyH - 4, kw - 2, 2); ctx.globalAlpha = 1;
+    if (m % 12 === 0) { ctx.fillStyle = "rgba(60,50,40,.55)"; ctx.font = "500 10px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText(nameOf(m), x + kw / 2, keyY + keyH - 10); }
     keyRects.push({ m, x: x + 1, y: keyY, w: kw - 2, h: keyH, black: false });
   });
   for (let m = lo; m <= hi; m++) {
     if (!black(m)) continue;
     const [a, b] = P.keys[m - P.low].mm, x = X((a + b) / 2), w = P.black_key_mm * scale;  // where it sits
-    const down = youDown.has(m), bot = botDown.has(m), lit = litKey(m);
+    const down = youDown.has(m), bot = botDown.has(m), lit = litKey(m), h = keyH * 0.6;
     ctx.fillStyle = down ? css.you : bot ? css.bot : css["key-black"];
-    ctx.beginPath(); ctx.roundRect(x - w / 2, keyY, w, keyH * 0.6, [0, 0, 3, 3]); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - w / 2, keyY, w, h, [0, 0, 3, 3]); ctx.fill();
     if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
-    keyRects.unshift({ m, x: x - w / 2, y: keyY, w, h: keyH * 0.6, black: true });
+    if (!down && !bot) { ctx.fillStyle = "rgba(255,255,255,.10)"; ctx.fillRect(x - w / 2 + 2, keyY + h - 7, w - 4, 3); }  // ebony's sheen
+    keyRects.unshift({ m, x: x - w / 2, y: keyY, w, h, black: true });
   }
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(pad, keyY, W - 2 * pad, 3);  // the fallboard's shadow
 }
 function frame(now) { drawRig(now); drawPiano(); requestAnimationFrame(frame); }
 
@@ -432,9 +490,10 @@ tokens();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", tokens);
 api("/v1/live/rig").then(async (rig) => {
   stage = rig;
-  $("status").innerHTML = `Rig <b>${rig.profile}</b> · ${rig.rig.bottles.length} bottles · ${rig.piano.leds} LEDs`;
+  $("status").className = "status on";
+  $("status").innerHTML = `Rig <b>${rig.profile}</b> · ${rig.rig.bottles.length} bottles`;
   await loadSongs();
-}).catch((err) => { $("status").textContent = `No rig: ${err.message}`; $("start").disabled = true; });
+}).catch((err) => { $("status").className = "status off"; $("status").textContent = `No rig: ${err.message}`; $("start").disabled = true; });
 requestAnimationFrame(frame);
 }
 </script>
