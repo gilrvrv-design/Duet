@@ -229,8 +229,9 @@ def test_lessons_from_a_transcription(client):
 
 def test_repertoire_featured_search_versions_and_forks(client):
     featured = client.get("/v1/songs?featured=true").json()
-    assert [d["title"] for d in featured] == ["Rain on the Bottles"]
-    original = featured[0]
+    titles = {d["title"] for d in featured}
+    assert titles == {"Rain on the Bottles", "Night walk", "Sunrise", "Rain"}
+    original = next(d for d in featured if d["title"] == "Rain on the Bottles")
     assert original["version"] == 1 and original["root"] == original["id"]
 
     easier = client.post(f"/v1/songs/{original['id']}/variations", json={"instruction": "slower"})
@@ -279,7 +280,8 @@ def test_publishing_and_copyright(tmp_path):
     protected.write_text(json.dumps({"melodies": [{"title": "Invented Hit", "notes": notes}]}))
     client = make_client(new_store(), guard=CopyrightGuard.load(protected))
 
-    duet = client.get("/v1/songs?featured=true").json()[0]
+    featured = client.get("/v1/songs?featured=true").json()
+    duet = next(d for d in featured if d["title"] == "Rain on the Bottles")
     assert client.get(f"/v1/songs/{duet['id']}").json()["copyright"] == "protected"
     blocked = client.post(f"/v1/songs/{duet['id']}/publish", json={})
     assert blocked.status_code == 422 and blocked.json()["code"] == "COPYRIGHT_MATCH"
