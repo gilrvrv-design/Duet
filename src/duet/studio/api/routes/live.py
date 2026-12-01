@@ -15,7 +15,7 @@ from duet.orchestrator.performers import played_by_bots
 from duet.record import Mode
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim.view import stage
-from duet.studio.api.context import Ctx
+from duet.studio.api.context import Ctx, ServerRig
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import carriage_instrument, for_the_rig
 from duet.teacher.grading import summary
@@ -25,9 +25,10 @@ router = APIRouter()
 
 class PracticeIn(BaseModel):
     song_id: str
-    # the rig's link, as its page says, or a serial port (DUET_RIG_LINK)
-    link: str = Field(pattern=r"^((ws|tcp)://[^\s/]+:\d+|serial://\S+)$")
-    profile: str = Field(min_length=1, max_length=64)  # the rig's carriage instrument
+    # the rig's link, as its page says, or a serial port; none: the server's own rig,
+    # as it is now (its port changes each time the server starts it)
+    link: str | None = Field(default=None, pattern=r"^((ws|tcp)://[^\s/]+:\d+|serial://\S+)$")
+    profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
     mode: Mode
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
 
@@ -42,13 +43,18 @@ class KeyIn(BaseModel):
 STREAM_EVERY_S = 0.02
 
 
+def _own_rig(ctx: Ctx) -> ServerRig:
+    if ctx.rig is None:
+        raise Problem("NOT_FOUND", "this server has no rig of its own (DUET_RIG_LINK)")
+    return ctx.rig
+
+
 @router.get("/v1/live/rig")
 def server_rig(ctx: Ctx):
     """The rig this server plays on, as a page draws it."""
-    if ctx.rig is None:
-        raise Problem("NOT_FOUND", "this server has no rig of its own (DUET_RIG_LINK)")
-    robot = carriage_instrument(ctx.rig.profile, "LIVE_INVALID")
-    return {"link": ctx.rig.link, "profile": ctx.rig.profile, **stage(robot, keyboard_profile())}
+    rig = _own_rig(ctx)
+    robot = carriage_instrument(rig.profile, "LIVE_INVALID")
+    return {"link": rig.link, "profile": rig.profile, **stage(robot, keyboard_profile())}
 
 
 @router.get("/v1/live/inputs")
@@ -61,11 +67,17 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
     score = ctx.store.get(SONG, practice.song_id).data
     if practice.mode == "play":  # listen: the rig plays every part, the piano's too
         score = played_by_bots(score)
-    robot = carriage_instrument(practice.profile, "LIVE_INVALID")
+    link, profile = practice.link, practice.profile
+    if link is None:
+        rig = _own_rig(ctx)
+        link, profile = rig.link, rig.profile
+    if profile is None:
+        raise Problem("LIVE_INVALID", "a rig's link needs its carriage instrument (profile)")
+    robot = carriage_instrument(profile, "LIVE_INVALID")
     playable, playing = for_the_rig(score, robot)
     started = ctx.live.start(
         playable,
-        practice.link,
+        link,
         robot,
         playing,
         practice.mode,

@@ -532,7 +532,7 @@ $("start").onclick = async () => {
   botDown.clear();
   try {
     practice = await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ song_id: $("song").value, link: stage.link, profile: stage.profile, mode, input: mode === "play" ? null : "Browser" }) });
+      body: JSON.stringify({ song_id: $("song").value, mode, input: mode === "play" ? null : "Browser" }) });
   } catch (err) {
     $("play-note").className = "note bad";
     $("play-note").textContent = err.code === "PRACTICE_BUSY"  // one person at a time, by design

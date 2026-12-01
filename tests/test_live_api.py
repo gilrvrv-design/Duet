@@ -259,3 +259,19 @@ def test_in_listen_mode_the_rig_plays_the_piano_part_too(client, device):
     assert until_over(client, started["id"])["state"] == "done"
     practice = client.app.state.ctx.live.get(started["id"])
     assert [r for r in practice.rig if r["kind"] == "midi"]
+
+
+def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device):
+    """The page sends no link: the server's rig gets a new port each time the server
+    starts, and a page left open from before would send the old one."""
+    from duet.studio.api.context import ServerRig
+
+    app = app_with({})
+    with TestClient(app) as client:
+        app.state.ctx.rig = ServerRig(device.serial_url, "bottles-v1")  # after the page loaded
+        reply = client.post("/v1/live", json={"song_id": rain(client), "mode": "play"})
+        assert reply.status_code == 201, reply.text
+        assert until_over(client, reply.json()["id"])["state"] == "done"
+    plain = TestClient(app_with({}))
+    nowhere = plain.post("/v1/live", json={"song_id": rain(plain), "mode": "play"})
+    assert nowhere.status_code == 404  # no link, and no rig of its own
