@@ -18,5 +18,8 @@ midi_program: 13  # General MIDI xylophone
 bot:
   mechanism: carriage_striker
   positions: [1200, 7600, 14000, 20400, 26800, 33200, 39600, 46000]  # carriage steps
-  kinematics: { steps_per_mm: 80, v_max_mm_s: 500, a_max_mm_s2: 5000, settle_ms: 15, travel_steps: 48000 }
+  # The carriage's top speed and acceleration: the planner's limits, and the firmware's
+  # (make -C firmware instruments). Not measured yet: set from the rig with duet calibrate.
+  # The firmware refuses more than 2000 mm/s and 100000 mm/s2 (duet_config.hpp).
+  kinematics: { steps_per_mm: 80, v_max_mm_s: 2000, a_max_mm_s2: 40000, settle_ms: 15, travel_steps: 48000 }
   striker: { pulse_us: [15000, 30000], recovery_ms: 60, latency_ms: 12, duty_limit: 0.2 }

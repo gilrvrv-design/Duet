@@ -230,15 +230,15 @@ instrument file (`bottles-v1.yaml`; physics in `duet.instruments.kinematics`). *
 | Steps per mm | 80 (GT2 belt, 20T pulley, 1/16 microstepping) |
 | Bottle positions | in steps from home (placeholders until measured) |
 | Travel | 0 … 48 000 steps |
-| v_max | 500 mm/s |
-| a_max | 5 000 mm/s² |
+| v_max | 2 000 mm/s |
+| a_max | 40 000 mm/s² |
 | Strike pulse width | 15–30 ms, mapped from velocity |
 | Strike-to-sound latency | 12 ms (measured by calibration) |
 | Solenoid recovery | 60 ms |
 | Settle time after move | 15 ms |
 
-With these defaults, adjacent bottles (80 mm apart) need about 0.31 s between strikes and
-the full span (560 mm) about 1.27 s. The **reachability matrix** (8×8 minimum
+With these defaults, adjacent bottles (80 mm apart) need about 0.13 s between strikes and
+the full span (560 mm) about 0.38 s. The **reachability matrix** (8×8 minimum
 intervals) goes into the LLM prompt and is served at
 `GET /v1/profiles/{profile_id}/reachability`.
 

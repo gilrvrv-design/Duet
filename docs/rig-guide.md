@@ -497,7 +497,7 @@ rail while the rig is homed.
   cycled. Consider wiring it to also cut the 12 V rail through a relay.
 - Glass can crack if struck too hard. Start with short pulses (15 ms) and raise them only
   as far as the sound needs.
-- Children will want to touch it. The carriage moves fast (up to 500 mm/s): keep hands
+- Children will want to touch it. The carriage moves fast (up to 2000 mm/s): keep hands
   away from the rail and belt while the rig is homed.
 
 ## Checked against datasheets

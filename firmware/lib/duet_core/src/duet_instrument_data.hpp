@@ -36,8 +36,8 @@ inline constexpr CarriageNote kCarriageNotes1[] = {
 
 inline constexpr CarriageInstrument kCarriageInstruments[] = {
     {"bottles-v1", kCarriageNotes0, 8, 50.0,
-     80.0, 500.0, 5000.0, 15.0,
-     "500.0", "5000.0",
+     80.0, 2000.0, 40000.0, 15.0,
+     "2000.0", "40000.0",
      15000, 30000, 60.0, 12.0, 0.2, 10.0},
     {"glock-v1", kCarriageNotes1, 15, 50.0,
      80.0, 800.0, 8000.0, 10.0,
