@@ -100,3 +100,18 @@ def test_unknown_kind_and_env(tmp_path):
         new_store().add("kazoo", 1)
     assert store_from_env(None).path == ":memory:"
     assert store_from_env(str(tmp_path / "e.db")).path == str(tmp_path / "e.db")
+
+
+def test_examples_added_since_join_a_kept_store(store, tmp_path):
+    """The deployed server keeps its songs on a disk: examples added to the repository
+    after it was first seeded still arrive, each once."""
+    from duet.repertoire.songs import KIND, seed_featured
+
+    examples = tmp_path / "examples"
+    examples.mkdir()
+    (examples / "a.json").write_text(make_song(robot=[(1, 1, 1, "C5")], title="A").to_json())
+    seed_featured(store, examples)
+    (examples / "b.json").write_text(make_song(robot=[(1, 1, 1, "D5")], title="B").to_json())
+    seed_featured(store, examples)
+    seed_featured(store, examples)
+    assert sorted(r.data.meta.title for r in store.list(KIND)) == ["A", "B"]

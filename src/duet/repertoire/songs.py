@@ -40,14 +40,15 @@ def versions(store: Store, song_id: str) -> list[Entry]:
 
 
 def seed_featured(store: Store, examples_dir: Path | None) -> None:
-    """Add the example duets once, marked as featured."""
+    """Add each example duet once (by title), marked as featured: a store kept from an
+    earlier version gets the examples added since."""
     if examples_dir is None or not Path(examples_dir).is_dir():
         return
-    if any(r.meta.get("featured") for r in store.list(KIND)):
-        return
+    featured = {r.data.meta.title for r in store.list(KIND) if r.meta.get("featured")}
     for path in sorted(Path(examples_dir).glob("*.json")):
         score = Song.model_validate_json(path.read_text(encoding="utf-8"))
-        add_song(store, score, source="example", featured=True)
+        if score.meta.title not in featured:
+            add_song(store, score, source="example", featured=True)
 
 
 def search(
