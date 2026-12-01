@@ -11,7 +11,9 @@
 
     python tools/make_architecture_diagram.py
 
-Edit this file, not the SVGs, when a component, a link or a stand-in changes.
+Edit this file, not the SVGs, when a link or a stand-in changes; the system's components
+and the firmware's objects with their files are described in duet.studio.architecture,
+which the System check and Firmware lab pages draw from too.
 """
 
 from __future__ import annotations
@@ -19,6 +21,8 @@ from __future__ import annotations
 import argparse
 from html import escape
 from pathlib import Path
+
+from duet.studio.architecture import COMPONENT, CORE_DIR, FIRMWARE_FILES
 
 IMAGES = Path(__file__).resolve().parents[1] / "docs" / "images"
 
@@ -69,6 +73,12 @@ def box(x, y, w, h, title, sub=(), c=HUB, dashed=False, cyl=False, code=None):
             f'font-size="10" fill="{ink}" font-family="Menlo, Consolas, monospace">'
             f"{escape(code)}</text>"
         )
+
+
+def component(x, y, key, **how):
+    """One of the system's components (duet.studio.architecture), in a box of its own."""
+    c = COMPONENT[key]
+    box(x, y, 190, 66, c.title, c.what, **how)
 
 
 def group(x, y, w, h, title, kind, c, played_by=""):
@@ -153,11 +163,11 @@ def system_architecture() -> str:
     box(792, 202, 166, 42, "Compose", "a request, with Claude")
     box(792, 250, 166, 42, "Transcribe", "a recording → notes")
     box(792, 298, 166, 42, "Import", "a MIDI file or song JSON")
-    box(545, 229, 190, 66, "Repertoire", ("songs and their versions",), cyl=True)
-    box(310, 229, 190, 66, "Orchestrator Full", ("cast · check · repair", "write the plan"))
-    box(310, 392, 190, 66, "Listener", ("hears the pianist", "MIDI · microphone · page keys"))
-    box(545, 392, 190, 66, "Conductor", ("play · wait · follow", "link: gateway, clock sync"))
-    box(780, 392, 190, 66, "Teacher", ("grade · skill model", "next lesson"))
+    component(545, 229, "repertoire", cyl=True)
+    component(310, 229, "orchestrator")
+    component(310, 392, "listener")
+    component(545, 392, "conductor")
+    component(780, 392, "teacher")
     add(
         '<rect x="780" y="476" width="190" height="60" rx="6" fill="#ffffff" stroke="#94a3b8" '
         'stroke-dasharray="4 3"/>'
@@ -187,8 +197,12 @@ def system_architecture() -> str:
         '<rect x="280" y="612" width="720" height="372" rx="14" fill="#f7fef9" stroke="#15803d" '
         'stroke-width="2"/>'
     )
-    text(298, 636, "Rig", 15, "bold", "#14532d", "start")
-    text(330, 636, "ESP32 · C++ core duet_core (firmware/)", 12, fill="#475569", anchor="start")
+    rig = COMPONENT["rig"]
+    add(
+        f'<text x="298" y="636" font-size="15" font-weight="bold" fill="#14532d" '
+        f'xml:space="preserve">{escape(rig.title)}<tspan font-size="12" font-weight="normal" '
+        f'fill="#475569">  {escape(rig.what[0])}</tspan></text>'
+    )
     text(
         990,
         978,
@@ -221,15 +235,11 @@ def system_architecture() -> str:
 
     # The link
     arrow([(640, 458), (640, 650)], both=True)
-    text(652, 578, "protocol 6 · WebSocket on the LAN or USB serial", 12, "bold", "#111", "start")
-    text(
-        652,
-        595,
-        "timed commands · plan uploads · clock sync · state",
-        11.5,
-        fill="#374151",
-        anchor="start",
-    )
+    link = COMPONENT["link"]
+    text(652, 561, link.title, 12.5, "bold", "#111", "start")
+    for i, line in enumerate(link.what):
+        text(652, 578 + 17 * i, line, 12 - 0.5 * i, fill="#111" if i == 0 else "#374151",
+             anchor="start")  # fmt: skip
 
     arrow([(780, 685), (737, 685)], "play", (758, 677))
     arrow([(875, 718), (875, 750)], "MIDI file", (884, 739), anchor="start")
@@ -414,50 +424,6 @@ def test_setup() -> str:
 ESP = ("#ffedd5", "#c2410c", "#7c2d12")  # the ESP32's own code
 SIM = ("#e0f2fe", "#0369a1", "#0c4a6e")  # the simulator, the tests and the PC builds
 IFACE = ("#ffffff", "#15803d", "#14532d")  # an interface: what the core asks for
-CORE_DIR = "lib/duet_core/src/"
-# Where each class or function in the firmware drawing is defined, under firmware/ (the
-# test checks that each file defines it). The core's files are shown by name alone.
-FIRMWARE_FILES = {
-    "LineReader": CORE_DIR + "duet_line_reader.hpp",
-    "Panel": CORE_DIR + "duet_panel.hpp",
-    "Orchestrator": CORE_DIR + "duet_panel.hpp",
-    "OrchestratorLite": CORE_DIR + "duet_orchestrator_lite.hpp",
-    "read_midi": CORE_DIR + "duet_midi.hpp",
-    "plan_song": CORE_DIR + "duet_plan.hpp",
-    "CarriageInstrument": CORE_DIR + "duet_instrument_table.hpp",
-    "Player": CORE_DIR + "duet_player.hpp",
-    "Instruments": CORE_DIR + "duet_instruments.hpp",
-    "Instrument": CORE_DIR + "duet_instrument.hpp",
-    "CarriageStriker": CORE_DIR + "duet_carriage_striker.hpp",
-    "LedStrip": CORE_DIR + "duet_led_strip.hpp",
-    "MidiOut": CORE_DIR + "duet_midi_out.hpp",
-    "CarriageHal": CORE_DIR + "duet_hal.hpp",
-    "LedStripHal": CORE_DIR + "duet_hal.hpp",
-    "MidiOutHal": CORE_DIR + "duet_hal.hpp",
-    "CommandQueue": CORE_DIR + "duet_queue.hpp",
-    "AckLog": CORE_DIR + "duet_acks.hpp",
-    "Command": CORE_DIR + "duet_protocol.hpp",
-    "Channels": CORE_DIR + "duet_channels.hpp",
-    "Config": CORE_DIR + "duet_config.hpp",
-    "Identity": CORE_DIR + "duet_protocol.hpp",
-    "Settings": CORE_DIR + "duet_settings.hpp",
-    "MidiScore": CORE_DIR + "duet_midi.hpp",
-    "Hal": CORE_DIR + "duet_hal.hpp",
-    "Esp32Hal": "src/main.cpp",
-    "SimHal": CORE_DIR + "duet_sim_hal.hpp",
-    "ReportingHal": CORE_DIR + "duet_report_hal.hpp",
-    "Sink": CORE_DIR + "duet_instruments.hpp",
-    "Link": "src/main.cpp",
-    "SerialSink": "src/main_qemu.cpp",
-    "SocketSink": "host/duet_device.cpp",
-    "Print": "test/native/duet_core_cli.cpp",
-    "Setlist": CORE_DIR + "duet_setlist.hpp",
-    "FlashSetlist": "src/flash_setlist.h",
-    "MemorySetlist": CORE_DIR + "duet_setlist.hpp",
-    "SettingsStore": CORE_DIR + "duet_settings.hpp",
-    "NvsSettingsStore": "src/nvs_settings.h",
-    "MemorySettingsStore": CORE_DIR + "duet_settings.hpp",
-}
 
 
 def file_of(name: str) -> str:

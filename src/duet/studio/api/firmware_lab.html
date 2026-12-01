@@ -26,6 +26,21 @@
   .error { color: var(--bad); margin-top: 10px; }
   .error:empty { display: none; }
   #progress .verdict { margin-top: 0; }
+  /* the core's objects, by part: those in a changed file outlined, the rest dimmed */
+  .objects { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .objects h3 { font: 600 13px/1.3 "IBM Plex Sans", sans-serif; color: var(--muted); margin: 0; }
+  .part { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 12px; align-items: baseline; margin-top: 8px; }
+  .part > small { font-size: 12px; color: var(--muted); }
+  @media (max-width: 640px) { .part { grid-template-columns: minmax(0, 1fr); } }
+  .objects .boxes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+  .objects .boxes > li { padding: 4px 9px; border-style: solid; border-width: 1px; }
+  .objects .boxes b { font: 500 12.5px/1.35 "IBM Plex Mono", monospace; }
+  .objects .boxes span { display: none; font: 400 11px/1.3 "IBM Plex Mono", monospace; }
+  .objects .boxes > li.changed { border: 2px solid var(--accent); padding: 3px 8px; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .objects .boxes > li.changed span { display: block; color: color-mix(in srgb, var(--accent) 75%, var(--fg)); }
+  .objects .boxes > li.same { opacity: .42; }
+  .legend .changed { border: 2px solid var(--accent); }
+  .legend .same { opacity: .5; border: 1px solid var(--muted); }
   a.view { display: inline-block; margin-top: 16px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; border-radius: 10px; padding: 11px 18px; }
 </style>
 </head>
@@ -43,7 +58,7 @@
 
   <form id="form">
     <section class="card">
-      <div class="card-head"><h2>1 · The code</h2><a href="/v1/architecture#firmware">Firmware diagram →</a></div>
+      <h2>1 · The code</h2>
       <label for="example">Start from</label>
       <select id="example" name="example"></select>
       <p class="hint muted" id="example-what"></p>
@@ -54,6 +69,11 @@
         <summary>The current files, from <code>firmware/lib/duet_core/src</code></summary>
         <div class="chips mono" id="files"></div>
       </details>
+      <section class="objects" aria-labelledby="objects-note">
+        <h3 id="objects-note">The core's objects</h3>
+        <div id="objects"></div>
+        <p class="legend"><span><i class="changed"></i>in a changed file</span><span><i class="same"></i>unchanged</span><a href="/v1/architecture#firmware">Firmware diagram →</a></p>
+      </section>
     </section>
 
     <section class="card">
@@ -83,6 +103,35 @@
 const $ = (id) => document.getElementById(id);
 const STAGES = ["build", "unit tests", "fuzzer", "performance"];
 let known = [];
+let objects = null;  // the core's objects by part, and the files each example changes
+
+const stem = (file) => file.replace(/\.(cpp|hpp)$/, "");  // a class's .hpp and .cpp are one
+function chosenFiles() {  // the files the change on the form replaces
+  return $("example").value ? objects.examples[$("example").value] || [] : [...$("upload").files].map((f) => f.name);
+}
+
+// The core's objects: those in a file of ``files`` outlined, the rest dimmed (no files:
+// all alike); ``ran``: the files a run changed, else the ones chosen
+function showObjects(files, ran) {
+  const changed = new Set(files.map(stem)), drawn = new Set();
+  $("objects").replaceChildren(...objects.parts.map((part) => {
+    const row = el("div", "part"), list = el("ul", "boxes");
+    list.append(...part.objects.map((o) => {
+      const hit = changed.has(stem(o.file));
+      if (hit) drawn.add(stem(o.file));
+      const box = el("li", files.length ? (hit ? "changed" : "same") : "");
+      box.dataset.object = o.name; box.title = o.file;
+      box.append(el("b", "", o.name), el("span", "", o.file));
+      return box;
+    }));
+    row.append(el("small", "", part.name), list);
+    return row;
+  }));
+  const undrawn = files.filter((f) => !drawn.has(stem(f)));
+  $("objects-note").textContent = !files.length ? "The core's objects: none changed"
+    : `The core's objects ${ran ? "the run changed" : "the change touches"}: ${files.join(", ")}`
+      + (undrawn.length ? ` (${undrawn.join(", ")}: no object drawn)` : "");
+}
 
 async function json(url, options) {
   const r = await fetch(url, options);
@@ -93,6 +142,7 @@ async function json(url, options) {
 
 async function load() {
   const lab = await json("/v1/firmware-lab/files");
+  objects = await json("/v1/firmware-lab/objects");
   known = lab.files;
   $("off").hidden = lab.enabled;
   $("off-reason").textContent = lab.reason || "";
@@ -102,6 +152,7 @@ async function load() {
   $("example").value = "as-is";
   examples = lab.examples;
   showExample();
+  showObjects(chosenFiles());
   $("source").replaceChildren(...Object.entries(lab.sources).map(([name, what]) =>
     new Option(what[0].toUpperCase() + what.slice(1), name)));
   $("source").value = lab.defaults.source;
@@ -125,6 +176,7 @@ function showExample() {
 $("example").addEventListener("change", () => {
   if ($("example").value) { $("upload").value = ""; $("chosen").replaceChildren(); }
   showExample();
+  showObjects(chosenFiles());
 });
 $("source").addEventListener("change", () => {  // without the Hub nobody listens
   $("mode").disabled = $("source").value !== "hub";
@@ -133,6 +185,7 @@ $("source").addEventListener("change", () => {  // without the Hub nobody listen
 
 $("upload").addEventListener("change", () => {
   if ($("upload").files.length) { $("example").value = ""; showExample(); }
+  showObjects(chosenFiles());
   $("chosen").replaceChildren(...[...$("upload").files].map((f) => {
     const li = document.createElement("li");
     const fits = known.includes(f.name) || /^[a-z][a-z0-9_]*\.hpp$/.test(f.name);
@@ -173,6 +226,7 @@ $("form").addEventListener("submit", async (e) => {
   $("progress").scrollIntoView({ block: "nearest", behavior: "smooth" });
   $("verdict").textContent = "Building…"; $("verdict").className = "verdict";
   showStages("build");
+  const ran = chosenFiles();
   try {
     const form = new FormData($("form"));
     form.set("mode", $("mode").value);  // a disabled field is left out of the form
@@ -185,6 +239,7 @@ $("form").addEventListener("submit", async (e) => {
     }
     if (job.state === "failed") throw new Error(job.error.detail);
     showReport(job.result);
+    showObjects(ran, true);
   } catch (err) {
     $("progress").hidden = true;
     $("error").textContent = err.message;

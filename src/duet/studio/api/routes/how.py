@@ -29,7 +29,8 @@ from duet.rig_sim.view import lab_about
 from duet.studio.api.context import Ctx
 from duet.studio.api.pages import page
 from duet.studio.api.rig import carriage_instrument
-from duet.studio.system_check import CHAIN, SCENARIOS
+from duet.studio.architecture import COMPONENTS
+from duet.studio.system_check import IN_A_SCENARIO, SCENARIOS
 from duet.teacher.grading import HIT_MS, WINDOW_MS
 
 router = APIRouter()
@@ -47,7 +48,8 @@ def how_page(ctx: Ctx):
     parts["scenario_count"] = str(len(SCENARIOS))
     parts["scenario_titles"] = escape(" · ".join(s.title for s in SCENARIOS))
     parts["chain"] = "\n".join(
-        f"<li><b>{escape(name)}</b><span> · {escape(what)}</span></li>" for name, what in CHAIN
+        f"<li><b>{escape(c.name)}</b><span> · {escape(IN_A_SCENARIO[c.key])}</span></li>"
+        for c in COMPONENTS
     )
     return page("how.html", PATH, {f"<!--HOW {key}-->": text for key, text in parts.items()})
 

@@ -25,7 +25,7 @@ flowchart TB
     conductor["conductor<br/>perform · follow · session · live · link/"]
     teacher["teacher<br/>grading · pedagogy · learning"]
     rig_sim["rig_sim<br/>rig · server · audio · view · firmware · firmware_lab · play"]
-    studio["studio<br/>api/ · cli · jobs"]
+    studio["studio<br/>api/ · cli · jobs<br/>system_check · architecture"]
 
     instruments --> music
     songwriter --> orchestrator
@@ -75,7 +75,7 @@ Every package may import the shared modules at the top. Every component may impo
 | `duet.listener` | `listening`, `mic` | Key input: MIDI keys, a microphone, simulated pianists |
 | `duet.teacher` | `grading`, `pedagogy`, `learning` | Grade a record, the skill model, lessons |
 | `duet.rig_sim` | `rig`, `server`, `audio`, `view`, `firmware`, `firmware_lab`, `play` | A simulated player and instruments, for tests and `duet device-sim`, what they sound like (`duet play --sim --audio`) and an animated page of them playing (`duet play --sim --view`), also replayed on the firmware's own core to compare (`--firmware`); changed core files built, tested and played (`duet firmware-test`, the Studio's firmware lab) |
-| `duet.studio` | `api/`, `cli`, `jobs` | The outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area) |
+| `duet.studio` | `api/`, `cli`, `jobs`, `system_check`, `architecture` | The outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area), the system check, and the description of the system's components and the firmware's objects that the diagrams and the pages share |
 
 ### Firmware (`firmware/lib/duet_core/src/`)
 

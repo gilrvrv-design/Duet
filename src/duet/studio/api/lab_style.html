@@ -7,12 +7,12 @@
 <style>
   :root {
     --bg: #f3f0e8; --panel: #fffdf8; --fg: #1c1e22; --muted: #686c74; --line: #dcd6c8;
-    --accent: #d4532a; --ok: #2e9b58; --bad: #c62f2f; --code: #f6f3ec;
+    --accent: #d4532a; --ok: #2e9b58; --bad: #c62f2f; --code: #f6f3ec; --now: #d98a0b;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #111317; --panel: #191c21; --fg: #e9e6df; --muted: #979ba3; --line: #2c3037;
-      --accent: #f0714a; --ok: #47b86f; --bad: #ef5a5a; --code: #14161a; color-scheme: dark; }
+      --accent: #f0714a; --ok: #47b86f; --bad: #ef5a5a; --code: #14161a; --now: #f0a83c; color-scheme: dark; }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -64,6 +64,28 @@
   ul.checks b::before { content: "✓ "; color: var(--ok); }
   ul.checks li.bad b::before { content: "✗ "; color: var(--bad); }
   ul.checks span { display: block; font: 400 12px/1.4 "IBM Plex Mono", monospace; color: var(--muted); overflow-wrap: anywhere; white-space: pre-line; }
+  /* a working diagram: the architecture's boxes, each marked with what a run does to it
+     (the system check's components, the firmware lab's objects), its legend and its link */
+  .boxes { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .boxes > li { min-width: 0; border: 1.5px dashed var(--line); border-radius: 10px; padding: 8px 10px; background: var(--panel); transition: border-color .25s, background-color .25s, box-shadow .25s, opacity .25s; }
+  .boxes b { display: block; font-weight: 600; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+  .boxes span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12.5px; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
+  .boxes .passed { border-style: solid; border-color: var(--ok); background: color-mix(in srgb, var(--ok) 9%, var(--panel)); }
+  .boxes .passed span { color: color-mix(in srgb, var(--ok) 70%, var(--fg)); }
+  .boxes .passed span::before { content: "✓ "; font-weight: 700; }
+  .boxes .now { border: 2px solid var(--now); background: color-mix(in srgb, var(--now) 13%, var(--panel)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--now) 20%, transparent); padding: 7.5px 9.5px; }
+  .boxes .now span { color: color-mix(in srgb, var(--now) 55%, var(--fg)); }
+  .boxes .failed { border-style: solid; border-color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, var(--panel)); }
+  .boxes .failed span { color: color-mix(in srgb, var(--bad) 80%, var(--fg)); }
+  .boxes .failed span::before { content: "✗ "; font-weight: 700; }
+  @media (prefers-reduced-motion: no-preference) {
+    .boxes .now { animation: now 1.6s ease-in-out infinite; }
+    @keyframes now { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--now) 8%, transparent); } }
+  }
+  .legend { max-width: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 1.5px solid var(--line); }
+  .legend a { margin-left: auto; color: var(--fg); font-weight: 500; text-decoration: none; }
+  .legend a:hover { color: var(--accent); }
 </style>
 <script>
 // a run's step as a row of ol.results: its state (waiting, running, passed, failed, busy,

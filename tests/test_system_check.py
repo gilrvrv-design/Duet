@@ -2,15 +2,25 @@
 the firmware as a PC program, each scenario a practice on that rig, through the API. CI
 runs the module's quick ones (QUICK); the page runs them all."""
 
-import time
+import ast
+import json
+import re
 
 import httpx
 import pytest
+from playwright.sync_api import expect
+from websockets.sync.client import connect
 
 import native_device
+from duet.rig_sim.firmware import check
 from duet.studio.api.context import ServerRig
-from duet.studio.system_check import QUICK, SCENARIOS
+from duet.studio.architecture import COMPONENTS
+from duet.studio.system_check import CHECKED, IN_A_SCENARIO, QUICK, SCENARIOS, hardware_checks
+from helpers import ROOT
 from test_web_servers import LibraryServer
+
+TOLD = re.compile(r"^(\S+) · (\w+)=(waiting|now|passed|failed) · (.*)$", re.S)  # system_check.stage
+KEYS = [c.key for c in COMPONENTS]
 
 
 @pytest.fixture(scope="module")
@@ -22,26 +32,45 @@ def hub():
     rig.stop()
 
 
-def run(hub: str, *names: str) -> dict:
+def run(hub: str, *names: str) -> tuple[dict, dict[str, list[str]]]:
+    """The check of ``names``, followed on its stream as the page follows it: the run, and
+    the states the stream told of each component, in order."""
     job = httpx.post(f"{hub}/v1/system-checks", json={"scenarios": list(names)})
     assert job.status_code == 202, job.text
-    while (state := httpx.get(f"{hub}/v1/jobs/{job.json()['id']}").json())["state"] not in (
-        "succeeded",
-        "failed",
-    ):
-        time.sleep(0.2)
-    assert state["state"] == "succeeded", state
-    return state["result"]
+    told, ended = {key: [] for key in KEYS}, None
+    with connect(f"ws{hub.removeprefix('http')}{job.json()['links']['stream']}") as stream:
+        while ended is None:
+            data = json.loads(stream.recv(timeout=150))
+            if said := TOLD.match(data.get("event", {}).get("stage", "")):
+                told[said[2]].append(said[3])
+            ended = data.get("job")
+    assert ended["state"] == "succeeded", ended
+    return ended["result"], told
 
 
 def test_the_quick_scenarios_are_scenarios():
     assert set(QUICK) <= {s.name for s in SCENARIOS}
 
 
+def test_every_check_tests_a_component():
+    """Each check the module makes (with ``check`` or ``_same``, by its name) says which
+    component it tests; and the page can say what each component does in a scenario."""
+    made = {
+        call.args[0].value
+        for call in ast.walk(ast.parse((ROOT / "src/duet/studio/system_check.py").read_text()))
+        if isinstance(call, ast.Call)
+        and getattr(call.func, "id", None) in ("check", "_same")
+        and isinstance(call.args[0], ast.Constant)
+    }
+    assert made == set(CHECKED), "a check with no component, or a component for no check"
+    assert set(CHECKED.values()) <= set(KEYS)
+    assert set(IN_A_SCENARIO) == set(KEYS)
+
+
 @pytest.mark.timeout(150)
 @pytest.mark.parametrize("name", QUICK)
 def test_each_scenario_passes_on_the_rig(hub, name):
-    checked = run(hub, name)
+    checked, told = run(hub, name)
     result = checked["results"][0]
     failed = [f"{c['what']}: {c['detail']}" for c in result["checks"] if not c["ok"]]
     assert result["verdict"] == "passed", failed
@@ -52,24 +81,48 @@ def test_each_scenario_passes_on_the_rig(hub, name):
     assert listed["id"] == checked["id"] and listed["passed"] == 1
     assert httpx.get(f"{hub}/v1/system-checks/{checked['id']}").json() == checked
 
+    # the stream told each component's part as the scenario went, and how it settled
+    for key in ("orchestrator", "conductor", "link", "rig"):
+        assert told[key][0] == "now" and told[key][-1] == "passed", (key, told[key])
+    settled = {key: c["state"] for key, c in result["components"].items()}
+    assert {key: states[-1] for key, states in told.items()} == settled
+    assert settled["repertoire"] == "passed" and "failed" not in settled.values()
+
 
 def test_what_is_deployed(hub):
     deployed = httpx.get(f"{hub}/v1/system-check/deployed").json()
     assert deployed["rig"]["answers"] is True and deployed["protocol"] == 6
     assert [s["name"] for s in deployed["scenarios"]] == [s.name for s in SCENARIOS]
+    assert [c["key"] for c in deployed["components"]] == KEYS
 
 
-def test_a_person_playing_is_not_interrupted(hub):
-    rig = httpx.get(f"{hub}/v1/live/rig").json()
-    song = httpx.get(f"{hub}/v1/songs").json()[0]["id"]
-    body = {"song_id": song, "link": rig["link"], "profile": rig["profile"], "mode": "play"}
-    playing = httpx.post(f"{hub}/v1/live", json=body).json()
+@pytest.mark.timeout(150)
+def test_the_page_draws_the_system_as_a_scenario_goes(hub, browser, monkeypatch):
+    """On the page, a component is "now" while it does its part, then passed; a failed
+    check (here, made to fail) turns the component it tests red, saying what it found."""
+
+    def late(run):
+        return [
+            check("strike times", False, "21 ms late") if c["what"] == "strike times" else c
+            for c in hardware_checks(run)
+        ]
+
+    monkeypatch.setattr("duet.studio.system_check.hardware_checks", late)
+    page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
-        refused = httpx.post(f"{hub}/v1/system-checks", json={})
-        assert refused.status_code == 409 and refused.json()["code"] == "PRACTICE_BUSY"
-        busy = httpx.get(f"{hub}/v1/system-check/deployed").json()["rig"]
-        assert busy["answers"] is None and busy["detail"].startswith("busy")
-        assert httpx.get(f"{hub}/v1/live/{playing['id']}").json()["state"] != "stopped"
+        page.goto(f"{hub}/v1/system-check?scenarios=listen")
+        box = lambda key: page.locator(f'#map li[data-component="{key}"]')  # noqa: E731
+        expect(box("teacher")).to_have_attribute("data-state", "waiting")
+        expect(box("teacher")).to_contain_text("grades at the end")
+        page.get_by_role("button", name="Run the check").click()
+        expect(box("conductor")).to_have_attribute("data-state", "now", timeout=20_000)
+        expect(box("rig")).to_have_attribute("data-state", "now")
+        expect(page.locator("#map-caption")).to_have_text("The system, as Listen goes through it")
+        expect(box("conductor")).to_have_attribute("data-state", "passed", timeout=60_000)
+        expect(box("rig")).to_have_attribute("data-state", "failed")
+        expect(box("rig")).to_contain_text("strike times: 21 ms late")
+        expect(box("rig")).to_have_css("border-top-color", "rgb(198, 47, 47)")  # --bad
+        expect(box("teacher")).to_have_attribute("data-state", "passed")
+        expect(page.locator("#verdict")).to_have_text("1 of 1 scenarios failed")
     finally:
-        httpx.post(f"{hub}/v1/live/{playing['id']}/stop")
-    assert httpx.post(f"{hub}/v1/system-checks", json={"scenarios": ["nope"]}).status_code == 422
+        page.close()

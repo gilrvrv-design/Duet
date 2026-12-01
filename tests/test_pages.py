@@ -53,13 +53,14 @@ def test_the_how_page_shows_the_lab_s_own_text_and_the_scenarios_way():
     """One source each: the lab's text, unfolded; the scenarios' chain, which the system
     check links to instead of carrying."""
     from duet.rig_sim.view import lab_about
-    from duet.studio.system_check import CHAIN
+    from duet.studio.architecture import COMPONENTS
+    from duet.studio.system_check import IN_A_SCENARIO
 
     client = TestClient(create_app(store=new_store(), live_inputs={}))
     html = client.get("/v1/how").text
     assert lab_about(unfolded=True) in html and lab_about() != lab_about(unfolded=True)
-    for name, what in CHAIN:
-        assert f"<b>{escape(name)}</b><span> · {escape(what)}</span>" in html
+    for c in COMPONENTS:
+        assert f"<b>{escape(c.name)}</b><span> · {escape(IN_A_SCENARIO[c.key])}</span>" in html
     check = client.get("/v1/system-check").text
     assert 'href="/v1/how#scenario"' in check and 'id="chain"' not in check
 

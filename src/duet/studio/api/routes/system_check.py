@@ -19,8 +19,10 @@ from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import page
 from duet.studio.api.rig import carriage_instrument
+from duet.studio.architecture import COMPONENTS
 from duet.studio.jobs import TERMINAL
 from duet.studio.system_check import (
+    IN_A_SCENARIO,
     SCENARIOS,
     SONG_TITLE,
     commit,
@@ -44,8 +46,9 @@ def check_page():
 
 @router.get("/v1/system-check/deployed")
 def deployed(ctx: Ctx):
-    """What runs here (the Hub, its protocol, its rig and whether that rig answers), and
-    the scenarios a check plays (what they go through: the How page, GET /v1/how)."""
+    """What runs here (the Hub, its protocol, its rig and whether that rig answers), the
+    scenarios a check plays, and the system's components they go through (what each does:
+    the How page, GET /v1/how#scenario)."""
     rig, song = None, _song(ctx)
     if ctx.rig is not None:
         rig = {"link": ctx.rig.link, "profile": ctx.rig.profile, **_greeting(ctx)}
@@ -56,6 +59,9 @@ def deployed(ctx: Ctx):
         "rig": rig,
         "song": song.id if song else None,
         "scenarios": [{"name": s.name, "title": s.title, "expect": s.expect} for s in SCENARIOS],
+        "components": [
+            {"key": c.key, "name": c.name, "what": IN_A_SCENARIO[c.key]} for c in COMPONENTS
+        ],
     }
 
 
