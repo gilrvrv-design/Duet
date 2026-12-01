@@ -645,6 +645,7 @@ the Orchestrator and the Conductor stay the same.
 | `DUET_DEVICE_ORIGINS` | A regular expression for the origins of rigs' pages allowed to call the server (CORS); by default `.local` names and local-network addresses, on any port |
 | `DUET_FIRMWARE_LAB` | `1` lets the server build and run uploaded firmware code (§9.6): only on a machine, and for people, you trust |
 | `DUET_FIRMWARE` | The firmware sources the lab builds; by default the checkout's `firmware/` |
+| `DUET_IDLE_STOP_S` | The server stops itself after this many seconds with nothing to do (no request or WebSocket open, no job, no practice), so that a host which starts it on the next visit (Fly.io, `fly.toml`) runs it only while it is used |
 
 ---
 

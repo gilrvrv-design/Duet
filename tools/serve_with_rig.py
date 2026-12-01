@@ -7,7 +7,9 @@ on simulated hardware), starts it, and starts the Hub's server with that rig as 
 (DUET_RIG_LINK), with the example songs. Open the server's address in a browser to play a
 duet: GET / is the page. The port is $PORT when it is set (as hosting services set it).
 Stopped (a signal), it stops both. If either stops by itself, so does the other, and the
-script fails, so that whatever runs it (a restart policy) can start both again.
+script fails, so that whatever runs it (a restart policy) can start both again; except
+when the Hub stopped because nobody used it (DUET_IDLE_STOP_S): then the script ends
+well, and a host that starts it on the next visit does so.
 """
 
 from __future__ import annotations
@@ -95,9 +97,14 @@ def main() -> None:
             )
         )  # fmt: skip
         print(f"the rig is at {link}; open http://{args.host}:{args.port}/", flush=True)
+        rig, hub = processes
         while not asked.wait(0.5):
-            if any(process.poll() is not None for process in processes):
-                gone = "the rig" if processes[0].returncode is not None else "the Hub"
+            if hub.poll() == -signal.SIGTERM:  # it stopped itself, as if asked: idle
+                # (DUET_IDLE_STOP_S); this script asks it only once this loop is over
+                print("the Hub stopped: nobody uses it", flush=True)
+                return
+            if rig.poll() is not None or hub.returncode is not None:
+                gone = "the rig" if rig.returncode is not None else "the Hub"
                 raise SystemExit(f"{gone} stopped by itself: stopping")
     finally:
         stop_all(processes)

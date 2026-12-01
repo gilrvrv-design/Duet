@@ -5,7 +5,9 @@ Errors use RFC 9457 problem details with stable codes (spec §6.3).
 
 from __future__ import annotations
 
+import asyncio
 import os
+import signal
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -23,6 +25,7 @@ from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.codecs import store_from_env
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem, problem_response
+from duet.studio.api.idle import Activity, IdleStop, TrackActivity
 from duet.studio.api.routes import (
     compositions,
     firmware,
@@ -67,6 +70,7 @@ def create_app(
     live_inputs: KeyInputs | None = None,
     firmware_lab: bool | None = None,
     rig: ServerRig | None = None,
+    idle_stop: Callable[[], None] | None = None,
 ) -> FastAPI:
     """Build the app. Everything it depends on can be passed in; the defaults read
     ``DUET_DB``, ``DUET_EXAMPLES``, ``DUET_PROTECTED_MELODIES`` and
@@ -75,7 +79,10 @@ def create_app(
     and microphone). ``firmware_lab``: firmware code may be uploaded, built and run here
     (default: ``DUET_FIRMWARE_LAB=1``): only on a machine, and for people, you trust.
     ``rig``: a rig this server plays on, which its pages offer (default: ``DUET_RIG_LINK``,
-    with its carriage instrument in ``DUET_RIG_PROFILE``, bottles-v1 if unset)."""
+    with its carriage instrument in ``DUET_RIG_PROFILE``, bottles-v1 if unset).
+    ``DUET_IDLE_STOP_S``: once nothing has happened for this long (no request or
+    WebSocket open, no job, no practice), ``idle_stop`` is called (default: the server
+    stops, as if asked to)."""
     store = store or store_from_env(os.environ.get("DUET_DB"))
     if examples_dir is None and os.environ.get("DUET_EXAMPLES"):
         examples_dir = os.environ["DUET_EXAMPLES"]
@@ -92,9 +99,23 @@ def create_app(
         rig=rig or _rig_from_env(),
     )
 
+    activity = Activity()
+    idle_after_s = os.environ.get("DUET_IDLE_STOP_S")
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        watching = None
+        if idle_after_s:
+            idle = IdleStop(
+                activity,
+                busy=lambda: ctx.jobs.busy or ctx.live.busy,
+                after_s=float(idle_after_s),
+                stop=idle_stop or (lambda: os.kill(os.getpid(), signal.SIGTERM)),
+            )
+            watching = asyncio.create_task(idle.watch())
         yield
+        if watching:
+            watching.cancel()
         ctx.jobs.shutdown()
         ctx.live.shutdown()
 
@@ -106,6 +127,7 @@ def create_app(
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
+    app.add_middleware(TrackActivity, activity=activity)
     app.state.ctx = ctx
 
     @app.exception_handler(Problem)

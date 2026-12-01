@@ -154,6 +154,32 @@ def test_if_the_rig_stops_so_does_the_server_and_it_says_so(tmp_path):
         server.kill()
 
 
+def test_when_nobody_uses_it_the_server_stops_well_and_takes_its_rig(tmp_path):
+    """DUET_IDLE_STOP_S, as on Fly.io: a clean end (0), so that the host does not
+    restart it but starts it on the next visit."""
+    import subprocess
+    import sys
+
+    from helpers import free_port
+
+    port = free_port()
+    server = subprocess.Popen(
+        [sys.executable, str(ROOT / "tools" / "serve_with_rig.py"), "--port", str(port)],
+        cwd=tmp_path,
+        env={**os.environ, "DUET_IDLE_STOP_S": "2"},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        assert server.wait(timeout=150) == 0
+        assert "nobody uses it" in server.stdout.read()
+        orphans = subprocess.run(["pgrep", "-P", str(server.pid)], capture_output=True)
+        assert orphans.stdout == b""  # the rig went with it
+    finally:
+        server.kill()
+
+
 def test_the_piano_s_recordings_are_served_and_credited():
     from fastapi.testclient import TestClient
 

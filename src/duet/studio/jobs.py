@@ -7,6 +7,7 @@ so the same mechanism works with one process or many.
 
 from __future__ import annotations
 
+import threading
 import time
 import traceback
 from collections.abc import Callable
@@ -37,6 +38,8 @@ class JobRunner:
     def __init__(self, store: Store, workers: int = 2) -> None:
         self.store = store
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="duet-job")
+        self._lock = threading.Lock()
+        self._unfinished = 0
 
     def submit(self, job_type: str, work: Work) -> Entry:
         """Start ``work(progress) -> result dict`` in the background; returns the job record."""
@@ -44,6 +47,8 @@ class JobRunner:
             "job", {"type": job_type}, type=job_type, state=JobState.QUEUED, events=[]
         )
         self._add_event(record.id, "queued", 0.0)
+        with self._lock:
+            self._unfinished += 1
         self._pool.submit(self._run, record.id, work)
         return self.store.get("job", record.id)
 
@@ -55,7 +60,20 @@ class JobRunner:
 
         self.store.update("job", job_id, append)  # one step: no event is ever lost
 
+    @property
+    def busy(self) -> bool:
+        """A job is queued or running."""
+        with self._lock:
+            return self._unfinished > 0
+
     def _run(self, job_id: str, work: Work) -> None:
+        try:
+            self._work(job_id, work)
+        finally:
+            with self._lock:
+                self._unfinished -= 1
+
+    def _work(self, job_id: str, work: Work) -> None:
         self._add_event(job_id, "started", 0.0, state=JobState.RUNNING)
         try:
             result = work(lambda stage, fraction=None: self._add_event(job_id, stage, fraction))

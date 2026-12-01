@@ -185,6 +185,15 @@ class Practices:
         self._all: dict[str, Practice] = {}
         self._threads: list[threading.Thread] = []
 
+    @property
+    def busy(self) -> bool:
+        """A practice is playing."""
+        with self._lock:
+            return self._playing() is not None
+
+    def _playing(self) -> Practice | None:
+        return next((p for p in self._all.values() if not p.over), None)
+
     def start(
         self,
         score: Song,
@@ -198,7 +207,7 @@ class Practices:
             offered = ", ".join(self.inputs) or "none on this server"
             raise Problem("LIVE_INVALID", f"{mode} mode needs an input (offered: {offered})")
         with self._lock:
-            busy = next((p for p in self._all.values() if not p.over), None)
+            busy = self._playing()
             if busy is not None:
                 raise Problem("PRACTICE_BUSY", f"{busy.title!r} is playing on {busy.link}")
             practice = Practice(uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name)
