@@ -153,6 +153,39 @@ def test_a_second_person_is_told_the_rig_is_busy(hub, phone):
         httpx.post(f"{hub}/v1/live/{playing['id']}/stop")
 
 
+def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
+    """A MIDI file loaded on the page is checked for the rig (POST /v1/songs/try), kept by
+    the page alone and sent with the practice; one that cannot be played says why."""
+    import httpx
+
+    from duet.music.song import load_song
+    from duet.songwriter.midi_io import song_to_midi_bytes
+
+    stored = httpx.get(f"{hub}/v1/songs?limit=100").json()
+    two_notes = song_to_midi_bytes(load_song(ROOT / "tests" / "data" / "two-notes.json"))
+    midi = lambda name, data: {"name": name, "mimeType": "audio/midi", "buffer": data}  # noqa: E731
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.set_input_files("#midi", files=[midi("Two notes.mid", two_notes)])
+    expect(phone.locator("#song option:checked")).to_have_text("Two notes · this session")
+    expect(phone.locator("#try-note")).to_have_text("Plays on the rig as written.")
+    expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
+    phone.get_by_role("button", name="Listen", exact=True).click()
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+
+    phone.set_input_files("#midi", files=[midi("notes.mid", b"not a song at all")])
+    expect(phone.locator("#try-note")).to_have_text(
+        "“notes.mid”: cannot read the MIDI file: MThd not found. Probably not a MIDI file"
+    )
+    expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
+    expect(phone.locator("#song option:checked")).to_have_text("Two notes · this session")
+    assert httpx.get(f"{hub}/v1/songs?limit=100").json() == stored
+    phone.reload()  # kept by the page alone
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#song option", has_text="this session")).to_have_count(0)
+
+
 def test_without_a_rig_the_page_says_so(browser):
     server = LibraryServer()
     try:

@@ -129,6 +129,14 @@ button.go{background:var(--you);border-color:var(--you);color:var(--you-ink);box
 .note:empty{display:none}
 .note.bad{color:var(--fault)}
 #song-note{font-variant-numeric:tabular-nums}
+/* a MIDI file tried for the rig (POST /v1/songs/try): kept by this page only */
+.try{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:10px}
+.try input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0}
+.try label{display:inline-flex;align-items:center;margin:0;min-height:34px;padding:0 12px;border:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);border-radius:10px;font:600 13px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--ink);cursor:pointer;transition:background .15s}
+.try label:hover{background:var(--soft)}
+.try:has(input:focus-visible) label{outline:2px solid var(--you);outline-offset:2px}
+.try:has(input:disabled) label{opacity:.4;cursor:default}
+.try small{font-size:12px;color:var(--muted)}
 #result{font-size:15px;white-space:pre-wrap}
 #result-card{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 footer{margin-top:22px;font-size:12px;color:var(--muted)}
@@ -164,6 +172,12 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <label for="song">Song</label>
         <select id="song"></select>
         <p class="note" id="song-note"></p>
+        <div class="try" title="Checked for the rig and kept on this page only: not added to the server's songs, gone on reload">
+          <label for="midi">Load a MIDI file</label>
+          <input id="midi" type="file" accept=".mid,.midi,audio/midi">
+          <small>Checked for the rig; kept on this page until reload</small>
+        </div>
+        <p class="note" id="try-note" role="status"></p>
         <div class="modes" role="group" aria-label="Mode">
           <button data-mode="play" aria-pressed="false">Listen</button>
           <button data-mode="wait" aria-pressed="true">Wait</button>
@@ -470,7 +484,7 @@ function keyUp(k) {
   held.delete(k);
 }
 document.addEventListener("keydown", (e) => {
-  if (!e.repeat && !e.target.matches("select")) keyDown(e.key.toLowerCase());
+  if (!e.repeat && !e.target.matches("select, input")) keyDown(e.key.toLowerCase());
 });
 document.addEventListener("keyup", (e) => keyUp(e.key.toLowerCase()));
 $("kb").innerHTML = ROWS.map((row, r) => `<div class="kb-row">${[...row].map((k) => {
@@ -509,9 +523,12 @@ async function loadSongs() {
   $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join("");
   await showSong();
 }
+// MIDI files tried for the rig on this page (POST /v1/songs/try), by their option's value:
+// stored nowhere, so a practice is sent the song itself; gone on reload
+const tried = new Map();
 async function showSong(id = $("song").value) {
   if (!id) { $("song-note").textContent = "No songs on this server yet."; return; }
-  const view = await api(`/v1/songs/${id}`), song = view.song;
+  const view = tried.get(id) || await api(`/v1/songs/${id}`), song = view.song;
   const piano = Object.entries(song.parts).filter(([, p]) => p.instrument.startsWith("piano")).map(([name]) => name);
   const pitches = song.events.filter((e) => piano.includes(e.part)).flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
   const yours = song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
@@ -522,7 +539,37 @@ async function showSong(id = $("song").value) {
   nameKeys();
   $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
-$("song").onchange = () => showSong();
+$("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); showSong(); };
+function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
+const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+function adjusted(report) {  // what repair changed for the rig, in one line
+  const changes = [
+    report.shifted && count(report.shifted, "note moved", "notes moved"),
+    report.dropped && `${report.dropped} dropped`,
+    report.folded && `${report.folded} folded into the bottles' octave`,
+    report.tempo && `slowed from ${report.tempo.from} to ${report.tempo.to} bpm`,
+  ].filter(Boolean);
+  return changes.length ? `Adjusted for the rig: ${changes.join(", ")}.` : "Plays on the rig as written.";
+}
+$("midi").onchange = async () => {
+  const file = $("midi").files[0];
+  if (!file) return;
+  const form = new FormData(); form.append("file", file);
+  $("midi").disabled = true;
+  tryNote("note", `Checking “${file.name}” for the rig…`);
+  try {
+    const view = await api("/v1/songs/try", { method: "POST", body: form });
+    const id = `tried-${tried.size + 1}`;
+    tried.set(id, { ...view, adjusted: adjusted(view.report) });
+    $("song").insertAdjacentHTML("beforeend", `<option value="${id}">${esc(view.title)} · this session</option>`);
+    $("song").value = id;
+    tryNote("note", tried.get(id).adjusted);
+    $("try-note").title = view.report.warnings.join("\n");
+    await showSong();
+  } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
+  $("midi").disabled = false;
+  $("midi").value = "";  // the same file may be chosen again
+};
 
 // the wire ----------------------------------------------------------------------------
 // What the Hub's conductor writes to the rig (→), each as soon as it is written, and what
@@ -657,7 +704,7 @@ for (const b of document.querySelectorAll("[data-mode]"))
   b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll("[data-mode]")) o.setAttribute("aria-pressed", o === b); $("mode-note").textContent = MODES[mode]; };
 $("mode-note").textContent = MODES[mode];
 
-function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; }
+function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("midi").disabled = on; }
 $("start").onclick = async () => {
   sound.start();
   piano.load();
@@ -668,7 +715,8 @@ $("start").onclick = async () => {
   botDown.clear();
   try {
     practice = await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ song_id: $("song").value, mode, input: mode === "play" ? null : "Browser" }) });
+      body: JSON.stringify({ ...(tried.has($("song").value) ? { song: tried.get($("song").value).song } : { song_id: $("song").value }),
+        mode, input: mode === "play" ? null : "Browser" }) });
   } catch (err) {
     $("play-note").className = "note bad";
     $("play-note").textContent = err.code === "PRACTICE_BUSY"  // one person at a time, by design
