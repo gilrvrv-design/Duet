@@ -54,7 +54,6 @@ h1{font:600 34px/1 Fraunces,Georgia,serif;font-variation-settings:"opsz" 144;let
 @media(hover:none){.legend .k{display:none}}
 aside{display:flex;flex-direction:column;gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
-h2{font:600 19px/1.2 Fraunces,Georgia,serif;margin:0 0 10px}
 label,.label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 select,textarea,input[type=file]{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
 select{appearance:none;-webkit-appearance:none;padding-right:38px;font-weight:500;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 19px) 52%,calc(100% - 14px) 52%;background-size:5px 5px;background-repeat:no-repeat}
@@ -73,7 +72,7 @@ button.go{background:var(--you);border-color:var(--you);color:var(--you-ink);box
 .note.bad{color:var(--fault)}
 #song-note{font-variant-numeric:tabular-nums}
 #result{font-size:15px;white-space:pre-wrap}
-#result-card{border-color:color-mix(in srgb,var(--you) 45%,var(--line))}
+#result-card{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 details.card{padding:0}
 details summary{cursor:pointer;font-weight:600;padding:14px 16px;list-style:none;display:flex;justify-content:space-between;align-items:center}
 details summary::-webkit-details-marker{display:none}
@@ -81,12 +80,6 @@ details summary::after{content:"+";font:400 22px/1 Inter,sans-serif;color:var(--
 details[open] summary::after{content:"–"}
 details .body{padding:0 16px 16px}
 details .body label{margin-top:12px}
-a.lab{display:block;text-decoration:none;color:inherit;background:var(--panel);border:1px dashed var(--line);border-radius:18px;padding:14px 16px}
-a.lab:hover{border-color:var(--bot)}
-a.lab .label{color:var(--bot)}
-a.lab p{margin:2px 0 0;font-size:14px;color:var(--muted)}
-a.lab strong{font:600 17px/1.3 Fraunces,Georgia,serif;display:block;color:var(--ink)}
-a.lab strong span{color:var(--bot);font-family:Inter,sans-serif}
 footer{margin-top:22px;font-size:12px;color:var(--muted)}
 /* watching another page's practice (?watch=<practice>&song=<song>, the system check's):
    the stage alone */
@@ -127,10 +120,10 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <p class="note" id="mode-note"></p>
         <div class="row"><button class="go" id="start">Start</button><button id="stop" disabled>Stop</button></div>
         <p class="note" id="play-note"></p>
-      </section>
-      <section class="card" id="result-card" hidden>
-        <h2>How it went</h2>
-        <div id="result"></div>
+        <div id="result-card" hidden>
+          <span class="label">How it went</span>
+          <div id="result"></div>
+        </div>
       </section>
       <details class="card">
         <summary>Add a song</summary>
@@ -143,11 +136,6 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <p class="note" id="add-note"></p>
         </div>
       </details>
-      <a class="lab" href="/v1/firmware-lab">
-        <span class="label">Firmware</span>
-        <strong>Firmware lab <span>→</span></strong>
-        <p>The bottles here are played by the rig's C++ firmware core, built as a PC program. The lab builds and tests changed core files or a ready-made bug, then plays a song on them.</p>
-      </a>
     </aside>
   </div>
   <footer>Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0).</footer>
