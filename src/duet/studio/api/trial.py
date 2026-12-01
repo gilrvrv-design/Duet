@@ -1,0 +1,158 @@
+"""A song tried before it is played, and never stored (``POST /v1/songs/try``, and a
+practice of a song sent with it): made into a duet, checked, repaired and planned for the
+rig as a practice would be, so a song that would fail at Start fails here, saying what
+stops it, with its numbers."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from duet.instruments.profile import RobotProfile
+from duet.music.pitch import midi_to_name
+from duet.music.song import Song
+from duet.music.timing import timed_events
+from duet.orchestrator.performers import Human, Instruments, human_difficulty, performers
+from duet.orchestrator.plan import build_plan
+from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
+from duet.songwriter.copyright import MATCH, CopyrightGuard
+from duet.songwriter.midi_io import read_midi
+from duet.studio.api.errors import Problem
+from duet.studio.api.rig import repaired_for_the_rig
+
+MAX_NOTES = 20_000  # a song sent with a practice is no bigger
+MAX_PLAYING_S = 15 * 60
+
+
+def duet_from_midi(data: bytes, title: str) -> tuple[Song, list[str]]:
+    """The duet a MIDI file makes (duet.songwriter.midi_io), and what reading it had to
+    ignore or change; a file that cannot be read is a MIDI_INVALID problem."""
+    try:
+        return read_midi(data, title=title)
+    except EOFError as exc:  # mido says nothing more
+        raise Problem(
+            "MIDI_INVALID", "cannot read the MIDI file: it ends early (cut short, or not MIDI)"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise Problem("MIDI_INVALID", f"cannot read the MIDI file: {exc}") from exc
+
+
+@dataclass(frozen=True)
+class Trial:
+    score: Song  # as it was given
+    repaired: RepairResult  # for the rig
+    playing: Instruments  # what plays each part
+
+
+def try_on_the_rig(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> Trial:
+    """Everything a practice of ``score`` on the rig whose carriage is ``robot`` needs,
+    done once; the first thing that would stop it is a problem (SONG_TOO_LONG,
+    COPYRIGHT_MATCH, SONG_UNPLAYABLE)."""
+    if len(score.events) > MAX_NOTES:
+        raise Problem(
+            "SONG_TOO_LONG", f"the song has {len(score.events):,} notes; at most {MAX_NOTES:,}"
+        )
+    _has_its_parts(score, robot)
+    _not_protected(score, guard)
+    repaired, playing = repaired_for_the_rig(score, robot)
+    _keeps_its_notes(score, repaired)
+    _fits_the_time(repaired.song)
+    _on_the_lit_keys(repaired.song, playing)
+    try:
+        build_plan(repaired.song, instruments=playing)
+    except ValueError as exc:
+        raise Problem("SONG_UNPLAYABLE", f"the plan for the rig cannot be built: {exc}") from exc
+    return Trial(score, repaired, playing)
+
+
+def _has_its_parts(score: Song, robot: RobotProfile) -> None:
+    if not any(info.instrument == robot.id for info in score.parts.values()):
+        raise Problem(
+            "SONG_UNPLAYABLE", f"no part is for the rig's {robot.instrument.name} ({robot.id})"
+        )
+    if not score.parts_played_by("human"):
+        raise Problem("SONG_UNPLAYABLE", "no part is for the pianist: a bot plays every part")
+    for name in score.parts:
+        if not score.part_events(name):
+            raise Problem(
+                "SONG_UNPLAYABLE", f"the {name} part has no notes: a duet needs notes in each part"
+            )
+
+
+def _not_protected(score: Song, guard: CopyrightGuard) -> None:
+    for m in guard.check(score).matches:
+        if m.protected and m.length >= MATCH:
+            raise Problem(
+                "COPYRIGHT_MATCH",
+                f'the {m.part} part copies {m.length + 1} notes of "{m.title}", a protected work',
+            )
+
+
+def _keeps_its_notes(score: Song, repaired: RepairResult) -> None:
+    """Repair drops what a bot cannot play, slowing the song first when it would drop more
+    than MAX_DROP_RATIO of a part; a part that still loses more is not the song."""
+    slower = repaired.song.meta.tempo_bpm != score.meta.tempo_bpm
+    for name in score.parts:
+        before = len(score.part_events(name))
+        lost = before - len(repaired.song.part_events(name))
+        if lost / before > MAX_DROP_RATIO:
+            even = (
+                f", even slowed from {score.meta.tempo_bpm:g} to "
+                f"{repaired.song.meta.tempo_bpm:g} bpm"
+                if slower
+                else ""
+            )
+            raise Problem(
+                "SONG_UNPLAYABLE",
+                f"the {name} part would lose {lost} of {before} notes ({lost / before:.0%}) "
+                f"to fit the rig{even}; at most {MAX_DROP_RATIO:.0%}",
+            )
+
+
+def _fits_the_time(score: Song) -> None:
+    playing_s = max(t.end_s for t in timed_events(score))
+    if playing_s > MAX_PLAYING_S:
+        minutes, seconds = divmod(round(playing_s), 60)
+        raise Problem(
+            "SONG_TOO_LONG",
+            f"the song plays for {minutes} min {seconds} s; at most {MAX_PLAYING_S // 60} min",
+        )
+
+
+def _on_the_lit_keys(score: Song, playing: Instruments) -> None:
+    for person in (p for p in performers(score, playing) if isinstance(p, Human)):
+        keys = person.profile
+        off = [e for e in score.part_events(person.part) if not keys.contains(e.pitch)]
+        if off:
+            first, notes = off[0], "note" if len(off) == 1 else "notes"
+            raise Problem(
+                "SONG_UNPLAYABLE",
+                f"the {person.part} part has {len(off)} {notes} outside the lit keys "
+                f"({midi_to_name(keys.low)}–{midi_to_name(keys.high)}), the first "
+                f"{midi_to_name(first.pitch)} in bar {first.bar} beat {first.beat:g}",
+            )
+
+
+def trial_view(trial: Trial, warnings: list[str]) -> dict:
+    """The song as tried: as a stored one is sent, with what repair changed for the rig
+    and what reading it had to ignore (``warnings``)."""
+    score, repaired = trial.score, trial.repaired
+    people = [e.pitch for e in score.events if score.parts[e.part].performer == "human"]
+    tempo = repaired.song.meta.tempo_bpm
+    return {
+        "song": score.to_dict(),
+        "title": score.meta.title,
+        "bars": score.bar_count,
+        "tempo_bpm": score.meta.tempo_bpm,
+        "pianist_range": [midi_to_name(min(people)), midi_to_name(max(people))],
+        "difficulty": human_difficulty(score),
+        "report": {
+            "shifted": repaired.count("shift"),
+            "dropped": repaired.count("drop"),
+            "folded": repaired.count("fold"),
+            "tempo": {"from": score.meta.tempo_bpm, "to": tempo}
+            if tempo != score.meta.tempo_bpm
+            else None,
+            "changes": repaired.summary().splitlines(),
+            "warnings": warnings,
+        },
+    }

@@ -488,3 +488,112 @@ def test_songs_are_read_only_only_when_the_server_is_started_so(monkeypatch):
     assert not read_only()
     monkeypatch.setenv("DUET_SONGS_READ_ONLY", "1")
     assert read_only()
+
+
+# Trying a MIDI file (POST /v1/songs/try): what a practice would need, nothing stored -----
+
+
+def midi_file(score, name="tried.mid") -> dict:
+    return {"file": (name, song_to_midi_bytes(score), "audio/midi")}
+
+
+@pytest.mark.parametrize("read_only", [False, True])
+def test_a_midi_file_is_tried_for_the_rig_and_not_stored(read_only):
+    from duet.music.song import load_song
+
+    client = TestClient(
+        create_app(store=new_store(), examples_dir=ROOT / "examples", songs_read_only=read_only)
+    )
+    stored = client.get("/v1/songs?limit=100").json()
+    sunrise = load_song(ROOT / "examples" / "sunrise.json")
+    tried = client.post("/v1/songs/try", files=midi_file(sunrise, "Sunrise again.mid"))
+    assert tried.status_code == 200, tried.text
+    view = tried.json()
+    assert view["title"] == view["song"]["meta"]["title"] == "Sunrise again"
+    assert (view["bars"], view["tempo_bpm"], view["pianist_range"]) == (14, 100.0, ["C4", "A4"])
+    assert len(view["song"]["events"]) == len(sunrise.events)  # the duet, as made: unrepaired
+    report = view["report"]
+    assert (report["shifted"], report["dropped"], report["folded"], report["tempo"]) == (
+        2,
+        0,
+        0,
+        None,
+    )
+    assert report["changes"][0] == "shift: bar 13 beat 3: D5 moved 0.25 beat later"
+    assert client.get("/v1/songs?limit=100").json() == stored  # nothing was stored
+
+
+def test_a_slower_song_says_so():
+    client = TestClient(create_app(store=new_store()))
+    jumps = make_song(robot=[(1, 1 + i / 2, 0.5, "C5" if i % 2 else "C6") for i in range(8)],
+                      pianist=[(1, 1, 4, "C4")], tempo=300)  # fmt: skip
+    report = client.post("/v1/songs/try", files=midi_file(jumps)).json()["report"]
+    assert report["tempo"] == {"from": 300.0, "to": report["tempo"]["to"]}
+    assert report["tempo"]["to"] < 300 and report["changes"][0].startswith("tempo: ")
+
+
+def _no_notes() -> bytes:
+    import mido
+
+    midi = mido.MidiFile()
+    midi.tracks.append(mido.MidiTrack([mido.MetaMessage("set_tempo", tempo=500_000)]))
+    buffer = io.BytesIO()
+    midi.save(file=buffer)
+    return buffer.getvalue()
+
+
+CHORDS = [(b, bt, 0.5, p) for b in range(1, 5) for bt in (1, 2, 3, 4) for p in ("C5", "E5", "G5")]
+
+
+@pytest.mark.parametrize(
+    ("upload", "code", "detail"),
+    [
+        (b"not a song at all", "MIDI_INVALID",
+         "cannot read the MIDI file: MThd not found. Probably not a MIDI file"),
+        (b"MThd", "MIDI_INVALID",
+         "cannot read the MIDI file: it ends early (cut short, or not MIDI)"),
+        (_no_notes(), "MIDI_INVALID", "cannot read the MIDI file: the file has no notes"),
+        (make_song(robot=[(1, 1, 1, "C5"), (1, 2, 1, "D5")]), "SONG_UNPLAYABLE",
+         "the pianist part has no notes: a duet needs notes in each part"),
+        # chords on the bottles: one carriage strikes one bottle at a time, at any tempo
+        (make_song(robot=CHORDS, pianist=[(1, 1, 1, "C4")]), "SONG_UNPLAYABLE",
+         "the robot part would lose 32 of 48 notes (67%) to fit the rig; at most 20%"),
+        (make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 1, 12), (2, 1, 1, "C4")]),
+         "SONG_UNPLAYABLE", "the pianist part has 1 note outside the lit keys (A0–C8), "
+         "the first C0 in bar 1 beat 1"),
+        (make_song(robot=[(b, 1, 1, "C5") for b in range(1, 140)], pianist=[(1, 1, 1, "C4")],
+                   tempo=30),
+         "SONG_TOO_LONG", "the song plays for 18 min 26 s; at most 15 min"),
+    ],
+)  # fmt: skip
+def test_trying_a_midi_file_says_what_stops_it(client, upload, code, detail):
+    data = upload if isinstance(upload, bytes) else song_to_midi_bytes(upload)
+    stored = client.get("/v1/songs?limit=100").json()
+    answer = client.post("/v1/songs/try", files={"file": ("x.mid", data, "audio/midi")})
+    assert answer.status_code == 422
+    assert (answer.json()["code"], answer.json()["detail"]) == (code, detail)
+    assert client.get("/v1/songs?limit=100").json() == stored
+
+
+def test_trying_a_protected_melody_says_whose(tmp_path):
+    from duet.music.song import load_song
+    from duet.songwriter.copyright import CopyrightGuard
+
+    protected = tmp_path / "p.yaml"
+    notes = ["E5", "G5", "E5", "D5", "C5", "E5", "F5", "G5", "C6"]  # the example's robot tune
+    protected.write_text(json.dumps({"melodies": [{"title": "Invented Hit", "notes": notes}]}))
+    client = make_client(new_store(), guard=CopyrightGuard.load(protected))
+    answer = client.post("/v1/songs/try", files=midi_file(load_song(EXAMPLE)))
+    assert answer.json()["code"] == "COPYRIGHT_MATCH"
+    assert answer.json()["detail"] == (
+        'the robot part copies 9 notes of "Invented Hit", a protected work'
+    )
+
+
+def test_import_and_try_make_the_same_duet(client):
+    from duet.music.song import load_song
+
+    files = midi_file(load_song(ROOT / "examples" / "rain.json"), "rain.mid")
+    imported = client.post("/v1/songs/import", files=files).json()
+    tried = client.post("/v1/songs/try", files=files).json()
+    assert imported["song"] == tried["song"]

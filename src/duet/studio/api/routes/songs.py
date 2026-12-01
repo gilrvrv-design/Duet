@@ -12,17 +12,18 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
 from duet.instruments.profile import keyboard_profile
-from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
+from duet.music.song import DUO, MAX_LEVEL, MIN_LEVEL, Song
 from duet.orchestrator.performers import performers, repair_bots
 from duet.orchestrator.planfile import PlanError, plan_file
 from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.compose.service import revise
-from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
+from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import CHANGES_SONGS, Ctx, read_upload
 from duet.studio.api.errors import Problem, composer_problems
 from duet.studio.api.rig import carriage_instrument, for_the_rig
+from duet.studio.api.trial import duet_from_midi, trial_view, try_on_the_rig
 from duet.studio.api.views import song_view, summary_view
 
 router = APIRouter()
@@ -70,20 +71,37 @@ def create_song(ctx: Ctx, song: dict):
     return song_view(repertoire.add_song(ctx.store, parsed, source="json"), ctx.guard)
 
 
+def _title(file: UploadFile) -> str:
+    return Path(file.filename or "imported").stem
+
+
 @router.post("/v1/songs/import", status_code=201, dependencies=CHANGES_SONGS)
 async def import_midi(ctx: Ctx, file: Annotated[UploadFile, File()]):
     data = await read_upload(file)
-    title = Path(file.filename or "imported").stem
 
     def work():
-        try:
-            score, warnings = read_midi(data, title=title)
-        except (OSError, EOFError, ValueError) as exc:
-            raise Problem("MIDI_INVALID", f"cannot read MIDI: {exc}") from exc
+        score, warnings = duet_from_midi(data, _title(file))
         record = repertoire.add_song(ctx.store, score, source="midi", warnings=warnings)
         return song_view(record, ctx.guard)
 
     return await run_in_threadpool(work)  # parsing must not block other requests
+
+
+@router.post("/v1/songs/try")
+async def try_midi(ctx: Ctx, file: Annotated[UploadFile, File()]):
+    """The duet a MIDI file makes, tried as a practice on the server's rig would play it
+    (duet.studio.api.trial), and not stored: a page plays it by sending it with the
+    practice."""
+    data = await read_upload(file)
+    robot = carriage_instrument(
+        ctx.rig.profile if ctx.rig else DUO.bot_instrument, "SONG_UNPLAYABLE"
+    )
+
+    def work():
+        score, warnings = duet_from_midi(data, _title(file))
+        return trial_view(try_on_the_rig(score, robot, ctx.guard), warnings)
+
+    return await run_in_threadpool(work)
 
 
 @router.get("/v1/songs/{song_id}")

@@ -510,6 +510,7 @@ Built:
 | `GET /v1/songs?q=&difficulty=&max_bars=&featured=&public=&limit=` | Search the Repertoire |
 | `POST /v1/songs` | Add a song (song JSON) |
 | `POST /v1/songs/import` | Upload MIDI |
+| `POST /v1/songs/try` | Try a MIDI file (multipart `file`) without storing it: the duet it makes, checked, repaired and planned for the server's rig as a practice would be, with `{song, title, bars, tempo_bpm, pianist_range, difficulty, report}` (the report: notes shifted, dropped and folded, a tempo change, each change, the reader's warnings); what would stop a practice is a problem (`MIDI_INVALID`, `SONG_UNPLAYABLE`, `SONG_TOO_LONG`, `COPYRIGHT_MATCH`) saying what and how much. Open with `DUET_SONGS_READ_ONLY=1` |
 | `GET /v1/songs/{song_id}` · `DELETE` | A song, with each part's problems, its difficulty and copyright status |
 | `GET /v1/songs/{song_id}/midi` | MIDI download |
 | `POST /v1/songs/{song_id}/plan` | The song as a plan file for a rig: `{profile, channels}`, as the rig's `/api/info` says |
@@ -593,7 +594,7 @@ Errors use RFC 9457 problem details (`application/problem+json`), with stable co
 | 404 | `NOT_FOUND` |
 | 409 | `PRACTICE_BUSY` |
 | 413 | `FILE_TOO_LARGE` |
-| 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `ROUTE_UNAVAILABLE`, `VARIATION_INVALID`, `PLAN_INVALID`, `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
+| 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `ROUTE_UNAVAILABLE`, `VARIATION_INVALID`, `PLAN_INVALID`, `SONG_UNPLAYABLE` (the rig or the pianist could not play the song: a part with no notes, too many notes dropped to fit the rig, notes outside the lit keys, no plan), `SONG_TOO_LONG` (more notes, or longer, than a practice plays: 20,000 notes, 15 minutes), `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
 | 500 | `SEPARATION_FAILED`, `INTERNAL` |
 | 502 | `COMPOSITION_FAILED`, `LLM_ERROR` |
 

@@ -17,6 +17,8 @@ STATUS = {
     "AUDIO_INVALID": 422,
     "ROUTE_UNAVAILABLE": 422,
     "VARIATION_INVALID": 422,
+    "SONG_UNPLAYABLE": 422,  # the rig or the pianist could not play the song as it is
+    "SONG_TOO_LONG": 422,  # more notes, or longer, than a practice plays
     "PLAN_INVALID": 422,  # the song cannot be planned for that rig
     "RECORD_INVALID": 422,  # not a performance record
     "LIVE_INVALID": 422,  # a practice asked for a mode or input this server cannot give
