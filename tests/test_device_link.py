@@ -148,7 +148,8 @@ def test_cli_play_on_device(sim_device, capsys):
     score = ROOT / "tests" / "data" / "two-notes.json"
     assert main(["play", str(score), "--device", url]) == 0
     out = capsys.readouterr().out
-    assert "connected to sim-1" in out and "played 12 commands" in out  # errors would raise
+    # 12 for the song, and the park at home after it; errors would raise
+    assert "connected to sim-1" in out and "played 13 commands" in out
 
 
 def test_drift_estimate_maths():
