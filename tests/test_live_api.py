@@ -241,3 +241,13 @@ def test_a_page_that_comes_late_still_hears_everything(client, device):
     practice = client.app.state.ctx.live.get(started["id"])
     assert [m["rig"] for m in messages[:-1]] == practice.rig and practice.rig
     assert messages[-1]["practice"]["state"] == done["state"]
+
+
+def test_after_a_practice_the_carriage_is_parked_at_home(client, device):
+    """At full speed, once the song is over: the next practice's homing, a slow creep
+    toward the sensor, then starts beside it rather than across the rail."""
+    started = practise(client, device, mode="play")
+    assert until_over(client, started["id"])["state"] == "done"
+    practice = client.app.state.ctx.live.get(started["id"])
+    moves = [r for r in practice.rig if r["kind"] == "move"]
+    assert moves[-1]["to"] == 0 and moves[-1]["speed"] > 4000  # faster than homing

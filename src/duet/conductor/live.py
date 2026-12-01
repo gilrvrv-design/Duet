@@ -18,13 +18,23 @@ from dataclasses import dataclass, field
 
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch, Interrupted
 from duet.conductor.link.reports import rig_report
-from duet.conductor.perform import Performance, RealClock, lights_apart, one_rig, perform
+from duet.conductor.perform import (
+    LOOKAHEAD_US,
+    Performance,
+    RealClock,
+    lights_apart,
+    one_rig,
+    perform,
+    send_to,
+)
 from duet.errors import Problem
+from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import BrowserKeyboard, KeyInput, midi_keys
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
-from duet.protocol import Hello
+from duet.orchestrator.timelines import HOME_STEPS
+from duet.protocol import Hello, MoveAt
 from duet.record import Mode, Record
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
@@ -51,6 +61,17 @@ class StoppableClock(RealClock):
     def sleep_until(self, t_us: int) -> None:
         if self._stop.wait(max(0.0, (t_us - self.now_us()) / 1_000_000)):
             raise Stopped
+
+
+def park(rig: DeviceGateway, robot: RobotProfile, clock: RealClock, at_steps: int) -> None:
+    """Drive the carriage home at full speed once the song is over: the next practice's
+    homing, which creeps toward the sensor, then starts beside it, not across the rail.
+    Connected until it is there: a rig its Hub has left stops a moving carriage."""
+    kin = robot.kinematics
+    start = clock.now_us() + LOOKAHEAD_US
+    send_to(rig, MoveAt(start, HOME_STEPS, kin.v_max_mm_s, kin.a_max_mm_s2))
+    rig.wait_acked()
+    clock.sleep_until(start + round(move_time_s(at_steps, HOME_STEPS, kin) * 1_000_000))
 
 
 def play_live(
@@ -93,6 +114,9 @@ def play_live(
             for gateway in gateways:
                 gateway.wait_acked()
             clock.sleep_until(clock.now_us() + RING_OUT_US)
+            (at_steps,) = perf.end_steps.values()  # the rig's one carriage
+            park(rig, robot, clock, at_steps)
+            perf.sent += 1  # the park: one more command the rig was sent
         except (Stopped, Interrupted, KeyboardInterrupt):
             for gateway in gateways:  # each clears what it has queued and goes quiet; one
                 # that has failed already must not keep the others playing
