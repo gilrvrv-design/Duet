@@ -507,6 +507,7 @@ nameKeys();
 async function loadSongs() {
   const songs = await api("/v1/songs?limit=100");
   $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join("");
+  if (songs.some((s) => s.id === watching.get("song"))) $("song").value = watching.get("song");  // ?song=<id>: the Songs page's
   await showSong();
 }
 async function showSong(id = $("song").value) {
