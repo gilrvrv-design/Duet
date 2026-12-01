@@ -10,6 +10,7 @@ primary_region = "fra"
 [env]
   PORT = "8080"  # Fly routes to 8080 (its launcher sets that), so the app listens there
   DUET_DB = "/data/duet.db"  # songs people add, kept on the volume while the machine sleeps
+  DUET_FIRMWARE_LAB = "1"  # visitors may build and run their own firmware code (the owner chose it)
 
 [[mounts]]
   source = "duet_data"
