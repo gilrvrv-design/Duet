@@ -20,6 +20,7 @@ RUN uv sync --frozen --no-dev --extra api --extra llm
 COPY firmware firmware
 COPY tools tools
 COPY examples examples
+COPY docs/images docs/images
 RUN make -s -C firmware build/duet_device
 
 ENV PORT=8000

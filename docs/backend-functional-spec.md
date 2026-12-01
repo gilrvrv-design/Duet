@@ -540,6 +540,7 @@ Built:
 | `GET /v1/firmware-lab/files/{name}` | The core's current version of a file |
 | `POST /v1/firmware-tests` | Build and test the core with other files (multipart `files`, or an `example`; `song_id`, `source`, `mode`, `carriage`) and play a song on it: `202` and a job, whose result links the report and the view. Refused with `FIRMWARE_LAB_OFF` unless the server runs with `DUET_FIRMWARE_LAB=1` |
 | `GET /v1/firmware-tests/{id}` · `/view` | A firmware test's report, and its animated view |
+| `GET /v1/architecture` · `/{name}.svg` | The architecture page, and its diagrams (`system-architecture`, `firmware-objects`, from `docs/images`) |
 | `GET /` | The page for playing a duet with the server's rig |
 | `GET /piano/{name}.mp3` | One of that page's piano recordings |
 

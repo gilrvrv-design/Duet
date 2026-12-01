@@ -4,28 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duet Firmware Lab</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<!--DUET_LAB_STYLE-->
 <style>
-  :root {
-    --bg: #f3f0e8; --panel: #fffdf8; --fg: #1c1e22; --muted: #686c74; --line: #dcd6c8;
-    --accent: #d4532a; --ok: #2e9b58; --bad: #c62f2f; --code: #f6f3ec;
-    color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #111317; --panel: #191c21; --fg: #e9e6df; --muted: #979ba3; --line: #2c3037;
-      --accent: #f0714a; --ok: #47b86f; --bad: #ef5a5a; --code: #14161a; color-scheme: dark; }
-  }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-right)) 56px max(16px, env(safe-area-inset-left)); }
-  h1 { font: 800 clamp(28px, 5vw, 40px)/1.05 Archivo, sans-serif; margin: 18px 0 8px; letter-spacing: -.01em; }
-  h2 { font: 700 16px/1.2 Archivo, sans-serif; margin: 0 0 4px; }
-  p { margin: 0 0 10px; max-width: 64ch; }
-  .muted { color: var(--muted); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; margin-top: 16px; }
+  .about { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; align-items: start; }
+  @media (min-width: 760px) { .about { grid-template-columns: minmax(0, 1fr) 220px; } }
+  .firmware-map { display: block; padding: 10px; color: var(--muted); text-decoration: none; font-size: 13px; line-height: 1.4; }
+  .firmware-map img { display: block; width: 100%; height: 240px; object-fit: cover; object-position: top; background: #fff; border-radius: 8px; border: 1px solid var(--line); margin-bottom: 8px; }
+  .firmware-map b { color: var(--fg); font-weight: 600; white-space: nowrap; }
+  .firmware-map:hover { border-color: var(--accent); }
   .notice { border-color: var(--bad); }
   .notice code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
   .files { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 10px 0 14px; }
@@ -66,7 +52,13 @@
 <!--DUET_NAV-->
   <h1>Firmware lab</h1>
   <p class="muted">Builds the rig's firmware core with a ready-made bug or with uploaded versions of its files, runs its unit tests and fuzzer, and plays a song on it. Every field has a default; with none changed, the run tests the core as it is.</p>
+  <div class="about">
 <!--DUET_LAB_ABOUT-->
+    <a class="card firmware-map" href="/v1/architecture#firmware">
+      <img src="/v1/architecture/firmware-objects.svg" width="1280" height="2486" alt="The rig firmware's objects">
+      <span>The firmware's objects, drawn from the code · <b>Architecture →</b></span>
+    </a>
+  </div>
 
   <section class="card notice" id="off" hidden>
     <h2>The lab is off on this server</h2>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duet Architecture</title>
+<!--DUET_LAB_STYLE-->
+<style>
+  .lede { color: var(--muted); }
+  .docs { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 14px 0 4px; }
+  .docs a, .tools a, .tools button { font: 500 13px/1 "IBM Plex Sans", sans-serif; color: var(--fg); text-decoration: none;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; cursor: pointer; }
+  .docs a:hover, .tools a:hover, .tools button:hover { border-color: var(--accent); color: var(--accent); }
+  figure { margin: 0; }
+  .diagram { padding: 16px; }
+  .diagram header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 12px; margin-bottom: 10px; }
+  .diagram h2 { margin: 0; }
+  .tools { display: flex; gap: 6px; }
+  .tools button[aria-pressed=true] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  /* the diagram on its own white, as drawn; fitted to the width, or at a readable size to pan */
+  .frame { overflow: auto; overscroll-behavior: contain; background: #fff; border: 1px solid var(--line); border-radius: 10px; max-height: 78vh; }
+  .frame img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+  .zoomed .frame img { width: 1180px; max-width: none; cursor: zoom-out; }
+  figcaption { font-size: 14px; color: var(--muted); margin-top: 10px; max-width: 72ch; }
+  figcaption code { font: 400 12.5px "IBM Plex Mono", monospace; color: var(--fg); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<!--DUET_NAV-->
+  <h1>Architecture</h1>
+  <p class="lede">How the system fits together: the Hub, the rig and its firmware, as the code builds them. Each diagram is drawn by a script from a description kept with the code, and a test fails while a diagram is out of date.</p>
+  <div class="docs">
+    <a href="https://github.com/gilrvrv-design/Duet/blob/main/docs/architecture.md" target="_blank" rel="noopener">docs/architecture.md ↗</a>
+    <a href="https://github.com/gilrvrv-design/Duet/blob/main/docs/modules.md" target="_blank" rel="noopener">docs/modules.md ↗</a>
+  </div>
+
+  <figure class="card diagram" id="system">
+    <header>
+      <h2>The system</h2>
+      <div class="tools"><button type="button" aria-pressed="false">Zoom</button><a href="/v1/architecture/system-architecture.svg" target="_blank" rel="noopener">SVG ↗</a></div>
+    </header>
+    <div class="frame"><img src="/v1/architecture/system-architecture.svg" width="1280" height="1066" alt="The Duet system: the Hub's components, the rig's components and hardware, and the people and services around them"></div>
+    <figcaption>The Hub's components, the rig's components and its hardware, and the people and services around them. Generated from the code by <code>tools/make_architecture_diagram.py</code>.</figcaption>
+  </figure>
+
+  <figure class="card diagram" id="firmware">
+    <header>
+      <h2>The rig's firmware</h2>
+      <div class="tools"><button type="button" aria-pressed="false">Zoom</button><a href="/v1/architecture/firmware-objects.svg" target="_blank" rel="noopener">SVG ↗</a></div>
+    </header>
+    <div class="frame"><img src="/v1/architecture/firmware-objects.svg" width="1280" height="2486" alt="The rig firmware's objects, the interfaces they work through, and what implements each on the ESP32, in the simulator and on a PC"></div>
+    <figcaption>The firmware's objects and what each does, the interfaces they work through, and what implements each on the ESP32, in the simulator and on a PC. Generated from the code by <code>tools/make_architecture_diagram.py</code>.</figcaption>
+  </figure>
+</div>
+<script>
+for (const figure of document.querySelectorAll(".diagram")) {  // fit the width, or a readable size to pan
+  const button = figure.querySelector("button"), image = figure.querySelector("img");
+  const zoom = () => {
+    const on = figure.classList.toggle("zoomed");
+    button.setAttribute("aria-pressed", on);
+    button.textContent = on ? "Fit" : "Zoom";
+  };
+  button.addEventListener("click", zoom);
+  image.addEventListener("click", zoom);
+}
+</script>
+</body>
+</html>

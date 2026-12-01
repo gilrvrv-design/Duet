@@ -1,0 +1,25 @@
+<!-- The look of the Hub's engineering pages (the firmware lab, the system check, the
+     architecture): fonts, colours and the base elements, in one place (pages.page). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --bg: #f3f0e8; --panel: #fffdf8; --fg: #1c1e22; --muted: #686c74; --line: #dcd6c8;
+    --accent: #d4532a; --ok: #2e9b58; --bad: #c62f2f; --code: #f6f3ec;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111317; --panel: #191c21; --fg: #e9e6df; --muted: #979ba3; --line: #2c3037;
+      --accent: #f0714a; --ok: #47b86f; --bad: #ef5a5a; --code: #14161a; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: max(4px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 56px max(16px, env(safe-area-inset-left)); }
+  h1 { font: 800 clamp(28px, 5vw, 40px)/1.05 Archivo, sans-serif; margin: 22px 0 8px; letter-spacing: -.01em; }
+  h2 { font: 700 16px/1.2 Archivo, sans-serif; margin: 0 0 4px; }
+  p { margin: 0 0 10px; max-width: 64ch; }
+  .muted { color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; margin-top: 16px; }
+</style>

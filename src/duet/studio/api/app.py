@@ -27,6 +27,7 @@ from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem, problem_response
 from duet.studio.api.idle import Activity, IdleStop, TrackActivity
 from duet.studio.api.routes import (
+    architecture,
     compositions,
     firmware,
     jobs,
@@ -156,6 +157,7 @@ def create_app(
         jobs,
         live,
         firmware,
+        architecture,
         play,
     ):
         app.include_router(module.router)
