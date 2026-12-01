@@ -299,7 +299,7 @@ SCENARIOS: tuple[Scenario, ...] = (
 # check looks at once. The page runs them all.
 QUICK = ("listen", "wait-wrong-note", "follow", "stop")
 
-# What the scenarios go through, in order: the page names them under the system diagram.
+# What the scenarios go through, in order: the How page lists them (GET /v1/how#scenario).
 CHAIN = (
     ("Repertoire", "the stored example song"),
     ("Orchestrator", "check, repair and plan for the rig"),

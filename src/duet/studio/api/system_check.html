@@ -17,9 +17,6 @@
   #run-note { margin: 4px 0 0; font-size: 13px; }
   .live { margin-top: 12px; }
   .live iframe { display: block; width: 100%; height: 380px; border: 0; border-radius: 12px; background: #171412; }
-  ol.chain { margin: 0; padding-left: 22px; font-size: 14px; display: grid; gap: 4px; }
-  ol.chain b { font-weight: 600; }
-  ol.chain span { color: var(--muted); }
   table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
   th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
   th, td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
@@ -50,13 +47,9 @@
       <iframe id="stage" title="The rig, as it plays the scenario"></iframe>
     </div>
     <ol class="results" id="scenarios"></ol>
+    <div class="chips"><a href="/v1/how#scenario">What a scenario goes through →</a></div>
   </section>
 
-  <details class="card">
-    <summary>What a scenario goes through</summary>
-    <ol class="chain" id="chain"></ol>
-    <div class="chips"><a href="/v1/architecture#system">System diagram →</a></div>
-  </details>
 
   <section class="card">
     <h2>History</h2>
@@ -174,7 +167,6 @@ async function load() {
   deployed = await json("/v1/system-check/deployed");
   showDeployed(deployed);
   showScenarios();
-  $("chain").replaceChildren(...deployed.chain.map((c) => { const li = el("li"); li.append(el("b", "", c.name), el("span", "", ` · ${c.what}`)); return li; }));
   $("run").disabled = !deployed.rig;
   if (!deployed.rig) $("run-note").textContent = "No rig on this server (DUET_RIG_LINK unset): nothing to check.";
   await showHistory();

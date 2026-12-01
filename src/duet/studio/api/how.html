@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Duet Works</title>
+<!--DUET_LAB_STYLE-->
+<style>
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  .how > section, .how > div { scroll-margin-top: 12px; }
+  .jump { margin-top: 14px; }
+  .card > h2 { margin-bottom: 10px; }
+  .card > p.muted { font-size: 14px; }
+  code.src { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+
+  /* the steps of a practice, numbered as the lab's run is */
+  ol.steps { list-style: none; counter-reset: step; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; }
+  ol.steps li { counter-increment: step; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 4px 10px; font-size: 14px; max-width: 72ch; }
+  ol.steps li::before { content: counter(step); font: 500 12px/22px "IBM Plex Mono", monospace; text-align: center;
+    width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); color: var(--muted); }
+  ol.steps b { font-weight: 600; }
+  ol.steps code.src { display: block; margin-top: 2px; }
+
+  /* reading a replay: what each mark means, beside a sketch of the carriage */
+  .sketch { display: block; width: 100%; max-width: 460px; height: auto; margin: 2px 0 12px; }
+  .sketch .rail { stroke: var(--muted); stroke-width: 2; }
+  .sketch .solid { fill: var(--fg); }
+  .sketch .ghost { fill: none; stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .45; }
+  .sketch .glass { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+  .sketch .water { fill: #3f86b6; opacity: .55; }
+  .sketch text { font: 400 11px "IBM Plex Mono", monospace; fill: var(--muted); }
+  dl.marks { margin: 0; display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 8px 16px; font-size: 14px; }
+  dl.marks dt { font-weight: 600; }
+  dl.marks dd { margin: 0; max-width: 60ch; }
+  @media (max-width: 560px) { dl.marks { grid-template-columns: minmax(0, 1fr); gap: 2px; } dl.marks dd { margin-bottom: 8px; } }
+
+  /* a lab run: the lab's own text, read here unfolded, its summary a heading */
+  #lab-run .lab-about > summary { cursor: default; pointer-events: none; }
+  #lab-run .lab-about > summary::after { content: none; }
+
+  /* a scenario's way through the system */
+  ol.chain { margin: 0; padding-left: 22px; font-size: 14px; display: grid; gap: 4px; }
+  ol.chain b { font-weight: 600; }
+  ol.chain span { color: var(--muted); }
+
+  /* how fast the carriage moves: each pair of bottles, coloured by its time */
+  .table-scroll { overflow-x: auto; margin: 6px 0 0; }
+  table.reach { border-collapse: separate; border-spacing: 3px; font: 400 12px/1 "IBM Plex Mono", monospace; text-align: center; width: 100%; max-width: 640px; min-width: 300px; }
+  table.reach th { font-weight: 500; color: var(--muted); padding: 4px 2px; }
+  table.reach thead th:first-child { text-align: left; font: 400 11px "IBM Plex Sans", sans-serif; }
+  table.reach td { padding: 7px 2px; border-radius: 5px; font-variant-numeric: tabular-nums;
+    background: color-mix(in srgb, var(--accent) var(--heat), var(--panel)); }
+  table.reach td.same { box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+  .scale { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); }
+  .scale i { flex: 0 1 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--panel), color-mix(in srgb, var(--accent) var(--heat-max), var(--panel))); border: 1px solid var(--line); }
+  .profile-note { font-size: 13px; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap how">
+<!--DUET_NAV-->
+  <h1>How it works</h1>
+  <p class="lede">Each number on this page is read from the code that uses it, or from the instrument profile of the rig, <code><!--HOW profile--></code>.</p>
+  <nav class="chips jump" aria-label="On this page">
+    <a href="#practice">A practice</a>
+    <a href="#replay">Reading a replay</a>
+    <a href="#lab-run">A lab run</a>
+    <a href="#scenario">A scenario</a>
+    <a href="#carriage">The carriage</a>
+  </nav>
+
+  <section class="card" id="practice">
+    <h2>A practice, step by step</h2>
+    <ol class="steps">
+      <li><span><b>Plan.</b> The planner turns the song into timed messages: for the carriage, a move to each bottle, leaving as late as it can, then a strike; for the pianist, the lights over the keys. <code class="src">duet/orchestrator/plan.py</code></span></li>
+      <li><span><b>Home.</b> The rig homes: the carriage creeps toward its sensor until it trips. The conductor waits up to <!--HOW homing_timeout--> for it. <code class="src">duet/conductor/perform.py</code></span></li>
+      <li><span><b>Count in.</b> The whole LED strip flashes on each beat of <!--HOW count_in-->, while the carriage drives to its first bottle; when that takes longer, the count-in starts later. <code class="src">duet/orchestrator/timelines.py</code></span></li>
+      <li><span><b>Send ahead.</b> The conductor sends each message <!--HOW lookahead--> before its time; the rig acts on it at that time, on the clock it shares with the Hub. Following the pianist's tempo, <!--HOW follow_lookahead--> before, so a change of tempo reaches the rig sooner. Waiting for the pianist, nothing at or after the next note is sent until it is played; a key up to <!--HOW early_press--> early counts. <code class="src">duet/conductor/perform.py</code></span></li>
+      <li><span><b>Strike.</b> The solenoid fires <!--HOW latency--> before the beat, the striker's latency in the profile, so the bottle sounds on the beat. <code class="src">duet/orchestrator/timelines.py</code></span></li>
+      <li><span><b>Grade.</b> The teacher grades the pianist's part: the right key within <!--HOW hit--> of its time is a hit, within <!--HOW window--> early or late; another key within <!--HOW hit--> is a wrong note; nothing, a miss. <code class="src">duet/teacher/grading.py</code></span></li>
+      <li><span><b>Park.</b> After the last notes ring out (<!--HOW ring_out-->), the carriage is driven home at full speed, <!--HOW v_max-->, so the next practice's homing starts beside the sensor. <code class="src">duet/conductor/live.py</code></span></li>
+    </ol>
+  </section>
+
+  <section class="card" id="replay">
+    <h2>Reading a replay</h2>
+    <p class="muted">The firmware lab's replay draws what the rig recorded, as it happened: its homings, moves, strikes, lights and the messages it received.</p>
+    <svg class="sketch" viewBox="0 0 460 92" role="img" aria-label="Sketch: the solid carriage and the faint dashed one on the rail, over bottles that are fuller for lower notes">
+      <line class="rail" x1="10" y1="22" x2="450" y2="22"/>
+      <rect class="ghost" x="118" y="8" width="34" height="28" rx="4"/>
+      <rect class="solid" x="176" y="8" width="34" height="28" rx="4"/>
+      <text x="135" y="50" text-anchor="middle">faint</text>
+      <text x="193" y="50" text-anchor="middle">solid</text>
+      <g transform="translate(268 0)">
+        <path class="water" d="M2 88 V64 H18 V88 Z"/><path class="glass" d="M2 88 V58 Q2 54 7 52 V44 H13 V52 Q18 54 18 58 V88 Z"/>
+        <path class="water" d="M30 88 V69 H46 V88 Z"/><path class="glass" d="M30 88 V58 Q30 54 35 52 V44 H41 V52 Q46 54 46 58 V88 Z"/>
+        <path class="water" d="M58 88 V75 H74 V88 Z"/><path class="glass" d="M58 88 V58 Q58 54 63 52 V44 H69 V52 Q74 54 74 58 V88 Z"/>
+        <path class="water" d="M86 88 V81 H102 V88 Z"/><path class="glass" d="M86 88 V58 Q86 54 91 52 V44 H97 V52 Q102 54 102 58 V88 Z"/>
+        <text x="10" y="38" text-anchor="middle">low</text><text x="94" y="38" text-anchor="middle">high</text>
+      </g>
+    </svg>
+    <dl class="marks">
+      <dt>The solid carriage</dt>
+      <dd>What the rig being replayed did: in a lab run, the firmware core's simulated hardware.</dd>
+      <dt>The faint, dashed carriage</dt>
+      <dd>The reference: the Hub's model of the rig, or the firmware before the change. The list next to the messages says where the two differ.</dd>
+      <dt>The count-in</dt>
+      <dd>After the homing, the whole LED strip flashes on each beat of <!--HOW count_in-->.</dd>
+      <dt>The bottles</dt>
+      <dd>Fuller bottles sound lower: the fullest is the lowest note.</dd>
+      <dt>Strike to sound</dt>
+      <dd>A bottle rings <!--HOW latency--> after the solenoid fires; the stage's label gives the delay.</dd>
+      <dt>The timeline</dt>
+      <dd>Drag it to scrub to any moment. The band under it marks homing, counting in, playing and done; squares are the bottles struck, rings the pianist's notes as planned, dots as played, red lines faults.</dd>
+      <dt>The messages</dt>
+      <dd>Every message the rig had received by that moment, the newest marked, faults in red; a rig playing a plan from its memory lists what its player took from it.</dd>
+    </dl>
+    <div class="chips"><a href="/v1/firmware-lab">Firmware lab →</a></div>
+  </section>
+
+<!--HOW lab_about-->
+
+  <section class="card" id="scenario">
+    <h2>What a system check scenario goes through</h2>
+    <p class="muted">The system check plays its <!--HOW scenario_count--> scenarios (<!--HOW scenario_titles-->) one at a time on the server's own rig. Each goes through, in order:</p>
+    <ol class="chain">
+<!--HOW chain-->
+    </ol>
+    <div class="chips"><a href="/v1/system-check">System check →</a><a href="/v1/architecture#system">System diagram →</a></div>
+  </section>
+
+  <section class="card" id="carriage">
+    <h2>How fast the carriage moves</h2>
+    <p class="muted">The shortest time, in milliseconds, from a strike on one bottle to a strike on the next: the longest pulse (<!--HOW pulse-->), the travel at up to <!--HOW v_max--> and <!--HOW a_max-->, then <!--HOW settle--> to settle. The diagonal is the solenoid's recovery (<!--HOW recovery-->). The planner keeps every song to these.</p>
+    <div class="table-scroll">
+<!--HOW reach_table-->
+    </div>
+    <p class="scale" style="--heat-max: <!--HOW heat_max-->%"><span><!--HOW fastest--></span><i></i><span><!--HOW slowest--></span></p>
+    <p class="profile-note muted"><!--HOW measured--></p>
+    <div class="chips mono"><a href="<!--HOW profile_url-->" target="_blank" rel="noopener"><!--HOW profile_file--> ↗</a><a href="/v1/profiles/<!--HOW profile-->/reachability">/v1/profiles/<!--HOW profile-->/reachability</a></div>
+  </section>
+</div>
+</body>
+</html>

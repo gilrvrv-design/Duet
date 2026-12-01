@@ -2,6 +2,7 @@
 page, and marks its own."""
 
 import re
+from html import escape
 
 from fastapi.testclient import TestClient
 
@@ -37,3 +38,49 @@ def test_the_container_has_the_diagrams():
     """The image is built without docs/, but for the diagrams the Hub serves."""
     assert "!docs/images" in (ROOT / ".dockerignore").read_text().split()
     assert "COPY docs/images docs/images" in (ROOT / "Dockerfile").read_text()
+
+
+def test_the_how_page_has_each_section_and_jumps_to_it():
+    from duet.studio.api.routes.how import SECTIONS
+
+    html = TestClient(create_app(store=new_store(), live_inputs={})).get("/v1/how").text
+    for anchor in SECTIONS:
+        assert f'id="{anchor}"' in html and f'href="#{anchor}"' in html
+    assert "<!--HOW" not in html  # every number filled in
+
+
+def test_the_how_page_shows_the_lab_s_own_text_and_the_scenarios_way():
+    """One source each: the lab's text, unfolded; the scenarios' chain, which the system
+    check links to instead of carrying."""
+    from duet.rig_sim.view import lab_about
+    from duet.studio.system_check import CHAIN
+
+    client = TestClient(create_app(store=new_store(), live_inputs={}))
+    html = client.get("/v1/how").text
+    assert lab_about(unfolded=True) in html and lab_about() != lab_about(unfolded=True)
+    for name, what in CHAIN:
+        assert f"<b>{escape(name)}</b><span> · {escape(what)}</span>" in html
+    check = client.get("/v1/system-check").text
+    assert 'href="/v1/how#scenario"' in check and 'id="chain"' not in check
+
+
+def test_the_how_page_s_numbers_are_the_code_s():
+    from duet.conductor.perform import LOOKAHEAD_US
+    from duet.instruments.kinematics import reachability
+    from duet.instruments.profile import robot_profile
+    from duet.music.pitch import midi_to_name
+    from duet.studio.api.routes.how import profile_file
+
+    robot = robot_profile()
+    html = TestClient(create_app(store=new_store(), live_inputs={})).get("/v1/how").text
+    table = re.search(r'<table class="reach">.*?</table>', html, re.S).group(0)
+    matrix = reachability(robot)
+    rows = re.findall(r'<th scope="row">([^<]+)</th>(.*?)</tr>', table)
+    assert [name for name, _ in rows] == [midi_to_name(p) for p in matrix.pitches]
+    shown = [[int(ms) for ms in re.findall(r"<td[^>]*>(\d+)</td>", cells)] for _, cells in rows]
+    assert shown == [[round(s * 1000) for s in row] for row in matrix.seconds]
+    kin, striker = robot.kinematics, robot.striker
+    assert f"{kin.v_max_mm_s:,g} mm/s" in html and f"{kin.a_max_mm_s2:,g} mm/s²" in html
+    assert f"{striker.latency_ms:g} ms before the beat" in html
+    assert f"{LOOKAHEAD_US / 1e6:g} s before its time" in html
+    assert (ROOT / profile_file(robot)).is_file() and profile_file(robot) in html
