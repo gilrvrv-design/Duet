@@ -37,8 +37,8 @@ def test_what_is_not_a_record_is_refused(data, why):
 
 def test_the_conductor_records_times_from_the_start():
     perf = Performance(start_us=1_000_000, waited_us=200, sent=3)
-    perf.planned.append(PlannedNote("pianist", "human", 1_500_000, 60, 1))
-    perf.planned.append(PlannedNote("robot", "bot", 1_400_000, 72, 1))
+    perf.planned.append(PlannedNote("pianist", "human", 1_500_000, 500_000, 60, 1))
+    perf.planned.append(PlannedNote("robot", "bot", 1_400_000, 500_000, 72, 1))
     perf.played.append(PlayedNote(1_510_000, 60))
     record = perf.record("Rain", "wait")
     assert record.expected == [Expected(500_000, 60, 1)]  # the pianist's notes only

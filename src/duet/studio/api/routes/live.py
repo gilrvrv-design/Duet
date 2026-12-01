@@ -20,7 +20,7 @@ from duet.studio.api.context import Ctx, ServerRig
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import carriage_instrument, for_the_rig
 from duet.studio.api.trial import try_on_the_rig
-from duet.teacher.grading import summary
+from duet.teacher.grading import HIT_MS, WINDOW_MS, grade, summary
 
 router = APIRouter()
 
@@ -120,10 +120,18 @@ def _practice(ctx: Ctx, practice_id: str):
 
 
 def _view(practice) -> dict:
-    """The practice as the page sees it; once done, the teacher says how it went."""
-    view = practice.view()
+    """The practice as the page sees it, with how the teacher grades a note (``grading``:
+    a hit within ``hit_ms`` of its time, early or late within ``window_ms``). Once done,
+    the teacher says how it went, and grades each of the pianist's notes (``grades``: in
+    the order of their planned time, then pitch)."""
+    view = practice.view() | {"grading": {"hit_ms": HIT_MS, "window_ms": WINDOW_MS}}
     if practice.record is not None:
         view["detail"] = summary(practice.record)
+        view["grades"] = [
+            {"pitch": g.expected.pitch, "bar": g.expected.bar, "result": g.result,
+             "offset_ms": g.offset_ms}
+            for g in grade(practice.record.expected, practice.record.played).grades
+        ]  # fmt: skip
     return view
 
 
@@ -131,7 +139,9 @@ def _view(practice) -> dict:
 async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = False):
     """Follow a practice: the server sends its conversation with the rig as it happens
     (``Practice.log``: each message the Hub sent, ``{"sent": ...}``, each the rig answered,
-    ``{"reply": ...}``, and what its hardware did, ``{"rig": ...}``), from its start,
+    ``{"reply": ...}``, and what its hardware did, ``{"rig": ...}``; the song as it is
+    played, ``{"planned": ...}``, and where the practice is in it, ``{"timing": ...}``),
+    from its start,
     its state as it changes (``{"practice": ...}``, with the teacher's summary at the end),
     and hears each key the pianist presses on the page (``{"press": pitch}``). ``watch``:
     only watch it (the system check's page): no key is heard, and leaving stops nothing."""

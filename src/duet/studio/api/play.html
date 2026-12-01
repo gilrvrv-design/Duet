@@ -16,7 +16,8 @@
      LED amber for the pianist
    TYPE Fraunces for the name and headings (a concert programme), Inter for the rest,
      JetBrains Mono for the messages on the wire
-   LAYOUT phone: stage, then the controls under the thumb; laptop: stage left, controls right;
+   LAYOUT phone: the score, the stage, then the controls under the thumb; laptop: the score
+     over the stage, left, controls right;
      under the controls, the Hub's messages to the rig as they go (a terminal) */
 :root{color-scheme:light dark;
   --bg:light-dark(#f4efe6,#0f0e0d);--panel:light-dark(#fffdf9,#1a1816);--ink:light-dark(#1c1916,#efe9df);
@@ -29,7 +30,10 @@
   --lacquer:#171412;--lacquer-2:#211d1a;--stage-ink:#e9e1d4;--stage-muted:#8f8578;
   --rail:#6d665d;--motor:#3a3530;--brass:#c9a253;--felt:#d8cbb3;--wood:#5a4330;
   --glass:#2a3533;--glass-edge:#7f9e99;--water:#2f9c8b;--glint:#ffffff;
-  --key:#f4eee3;--key-edge:#c9bfae;--key-black:#121110;--led-off:#3a342e;--strip:#0b0a09}
+  --key:#f4eee3;--key-edge:#c9bfae;--key-black:#121110;--led-off:#3a342e;--strip:#0b0a09;
+  /* the score: each of the pianist's notes in the teacher's grade */
+  --hit:light-dark(#2e8b57,#5ccf8f);--near:light-dark(#c98f00,#f2c14e);--miss:var(--fault);
+  --come:light-dark(#e9c48a,#6e5634)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -46,6 +50,22 @@ h1{font:600 34px/1 Fraunces,Georgia,serif;font-variation-settings:"opsz" 144;let
 .status b{color:var(--ink);font-weight:600}
 .grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){.log-lines{height:330px}.grid{grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}h1{font-size:44px}}
+.main{display:flex;flex-direction:column;gap:12px}
+/* the score, over the stage: the song as the rig plays it, the playhead where the practice is */
+.score{padding:12px 14px 10px}
+.score-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:8px}
+.score-head .label{margin:0}
+#score-bar{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#score-bar b{font-weight:600;color:var(--ink)}
+#score-bar.waits b{color:var(--w-led)}
+.score-view{position:relative;height:clamp(150px,13vw,166px);border-radius:10px;overflow:hidden;background:var(--soft)}
+.score-view canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.score-scroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
+.score-scroll>div{height:1px}
+.score-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:9px;font-size:12px;color:var(--muted)}
+.score-legend span{display:inline-flex;align-items:center;gap:6px}
+.score-legend i{width:12px;height:6px;border-radius:3px;display:block}
+.score-legend b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .stage{background:radial-gradient(120% 70% at 50% 0%,var(--lacquer-2),var(--lacquer) 70%);color:var(--stage-ink);border-radius:18px;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 12px 30px -18px rgba(30,20,10,.55)}
 .fig{position:relative}
 .fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -144,7 +164,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
    the stage alone */
 .watching body{background:var(--lacquer)}
 .watching .wrap{padding:0;max-width:none}
-.watching .site-nav,.watching header,.watching aside,.watching .log,.watching footer,.watching .keymap,.watching .kb-toggle{display:none}
+.watching .site-nav,.watching header,.watching aside,.watching .log,.watching footer,.watching .score,.watching .keymap,.watching .kb-toggle{display:none}
 .watching .grid{grid-template-columns:minmax(0,1fr)}
 .watching .stage{border-radius:0;box-shadow:none}
 </style>
@@ -157,14 +177,31 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
     <span class="status" id="status">Connecting to the rig…</span>
   </header>
   <div class="grid">
-    <div class="stage">
-      <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas></div>
-      <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: the pianist plays the lit keys"></canvas></div>
-      <div class="keymap" id="keymap" hidden><div class="kb" id="kb" aria-label="The computer keyboard: its lit keys play the lit piano keys"></div></div>
-      <div class="legend">
-        <span><i style="background:var(--water)"></i>Rig: bottles</span>
-        <span><i style="background:var(--you);box-shadow:0 0 8px var(--you)"></i>Pianist: lit keys</span>
-        <button class="kb-toggle" id="keys-toggle" aria-pressed="false">Computer keys</button>
+    <div class="main">
+      <section class="card score" id="score-card" aria-label="The score">
+        <div class="score-head"><span class="label">Score</span><span id="score-bar"></span></div>
+        <div class="score-view">
+          <canvas id="score"></canvas>
+          <div class="score-scroll" id="score-scroll"><div id="score-track"></div></div>
+        </div>
+        <div class="score-legend" id="score-legend">
+          <span><i style="background:var(--bot)"></i>Bottles</span>
+          <span data-grade="rig" hidden><i style="background:var(--you)"></i>Piano · the rig plays it</span>
+          <span data-grade="come"><i style="background:var(--come)"></i>to come <b>0</b></span>
+          <span data-grade="hit"><i style="background:var(--hit)"></i>hit <b>0</b></span>
+          <span data-grade="near"><i style="background:var(--near)"></i>early / late <b>0</b></span>
+          <span data-grade="missed"><i style="background:var(--miss)"></i>missed <b>0</b></span>
+        </div>
+      </section>
+      <div class="stage">
+        <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas></div>
+        <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: the pianist plays the lit keys"></canvas></div>
+        <div class="keymap" id="keymap" hidden><div class="kb" id="kb" aria-label="The computer keyboard: its lit keys play the lit piano keys"></div></div>
+        <div class="legend">
+          <span><i style="background:var(--water)"></i>Rig: bottles</span>
+          <span><i style="background:var(--you);box-shadow:0 0 8px var(--you)"></i>Pianist: lit keys</span>
+          <button class="kb-toggle" id="keys-toggle" aria-pressed="false">Computer keys</button>
+        </div>
       </div>
     </div>
     <aside>
@@ -312,7 +349,8 @@ function heard(event) {  // one thing the rig's hardware did
 // drawing ----------------------------------------------------------------------------
 const css = {};
 const TOKENS = ["bot", "you", "lacquer", "stage-ink", "stage-muted", "rail", "motor", "brass", "felt", "wood",
-  "glass", "glass-edge", "water", "glint", "key", "key-edge", "key-black", "led-off", "strip"];
+  "glass", "glass-edge", "water", "glint", "key", "key-edge", "key-black", "led-off", "strip",
+  "panel", "ink", "muted", "line", "soft", "w-led", "hit", "near", "miss", "come"];
 function tokens() {  // each colour as the theme resolves it: a canvas cannot read light-dark()
   const probe = document.createElement("span");
   document.body.append(probe);
@@ -453,7 +491,165 @@ function drawKeymap() {
     el.classList.toggle("down", held.has(k));
   }
 }
-function frame(now) { drawRig(now); drawPiano(); drawKeymap(); requestAnimationFrame(frame); }
+// the score ----------------------------------------------------------------------------
+// The song as the rig plays it, as the practice planned it ({"planned"}: repaired for the
+// rig, its notes from bar 1 beat 1): the bottles' part(s) above, the piano's below, each
+// note a bar (x: time, y: pitch in its lane). The playhead is where the practice is in it
+// ({"timing"}: from a moment on the practice's clock, a score time and a rate; 0 while
+// the rig waits for the pianist), on that clock as the page reckons it from the times
+// of the messages as they arrive. The pianist's notes take their grade: from the keys
+// heard as they are played, then the teacher's at the end.
+const BEAT_PX = 30;  // the score's scale
+const score = {
+  planned: null, timings: [], zero: Infinity, grading: null, until: Infinity,
+  notes: [], piano: [],  // every note; the pianist's, in the order the teacher grades them
+  low: 0, high: 0, keysLow: 0, keysHigh: 0,  // each lane's pitches
+  heldUntil: 0, shown: "",
+};
+const GRADE = { come: "come", hit: "hit", early: "near", late: "near", missed: "miss", wrong: "miss" };
+function planScore(planned) {
+  const lane = (part) => (planned.parts[part].instrument.startsWith("piano") ? "piano" : "bottles");
+  score.planned = planned;
+  score.notes = planned.notes.map((n) => ({ ...n, lane: lane(n.part), grade: planned.parts[n.part].performer === "human" ? "come" : null }));
+  score.piano = score.notes.filter((n) => n.grade).sort((a, b) => a.at_ms - b.at_ms || a.pitch - b.pitch);
+  const span = (lane, more) => {
+    const pitches = [...more, ...score.notes.filter((n) => n.lane === lane).map((n) => n.pitch)];
+    let low = Math.min(...pitches), high = Math.max(...pitches);
+    while (high - low < 7) { low -= 1; high += 1; }
+    return [low, high];
+  };
+  [score.low, score.high] = span("bottles", stage.rig.bottles.map((b) => b.midi));
+  [score.keysLow, score.keysHigh] = span("piano", []);
+  const listened = score.piano.length > 0;
+  for (const el of $("score-legend").querySelectorAll("[data-grade]")) el.hidden = (el.dataset.grade === "rig") === listened;
+  $("score-track").style.width = `${Math.ceil(pxOf(planned.bars * planned.bar_ms)) + 24}px`;
+  $("score-scroll").scrollLeft = 0;
+  countGrades();
+}
+function clearScore() {
+  Object.assign(score, { planned: null, timings: [], zero: Infinity, until: Infinity, notes: [], piano: [] });
+  $("score-track").style.width = "";
+  countGrades();
+}
+function heardScore(data) {
+  const at = (data.sent || data.reply || data.rig)?.at_ms;  // written as it happened
+  if (at !== undefined) score.zero = Math.min(score.zero, performance.now() - at);
+  if (data.planned) planScore(data.planned);
+  if (data.timing) score.timings.push(data.timing);
+  if (data.practice) score.grading = data.practice.grading;
+  if (data.practice?.grades) {  // the teacher's, at the end
+    data.practice.grades.forEach((g, i) => { score.piano[i].grade = g.result; });
+    countGrades();
+  }
+}
+// where the practice is in the song (ms from bar 1 beat 1), or null before it is known
+function scoreAt(now) {
+  const t = Math.min(now, score.until) - score.zero;
+  const from = score.timings.findLast((s) => s.at_ms <= t) ?? score.timings[0];
+  if (!from) return null;
+  const P = score.planned;
+  return Math.max(-P.bar_ms, Math.min(P.bars * P.bar_ms, from.score_ms + (t - from.at_ms) * from.rate));
+}
+const pxOf = (ms) => (ms + score.planned.bar_ms) * BEAT_PX * score.planned.beats_per_bar / score.planned.bar_ms;  // the count-in bar first
+function gradeKey(m) {  // a key the pianist pressed: the nearest of their notes it plays, graded as the teacher does
+  const at = scoreAt(performance.now());
+  if (at === null) return;
+  const { hit_ms, window_ms } = score.grading;
+  const near = score.piano.filter((n) => n.grade === "come" && n.pitch === m && Math.abs(n.at_ms - at) <= window_ms);
+  if (!near.length) return;
+  const n = near.reduce((a, b) => (Math.abs(b.at_ms - at) < Math.abs(a.at_ms - at) ? b : a)), off = at - n.at_ms;
+  n.grade = Math.abs(off) <= hit_ms ? "hit" : off < 0 ? "early" : "late";
+  countGrades();
+}
+function countGrades() {
+  const counts = { come: 0, hit: 0, near: 0, miss: 0 };
+  for (const n of score.piano) counts[GRADE[n.grade]]++;
+  for (const [grade, count] of Object.entries({ come: counts.come, hit: counts.hit, near: counts.near, missed: counts.miss }))
+    $("score-legend").querySelector(`[data-grade=${grade}] b`).textContent = count;
+}
+function showBar(at) {  // "bar N of M", and the score described for a screen reader
+  const P = score.planned, waits = at !== null && score.timings.findLast((s) => s.at_ms <= performance.now() - score.zero)?.rate === 0;
+  const where = !P ? "" : at === null ? `${P.bars} bars` : at < 0 ? "count-in" : `bar <b>${Math.min(P.bars, Math.floor(at / P.bar_ms) + 1)}</b> of ${P.bars}`;
+  const shown = (waits ? "waits for the pianist · " : "") + where;
+  if (shown === score.shown) return;
+  score.shown = shown;
+  $("score-bar").innerHTML = shown;
+  $("score-bar").classList.toggle("waits", waits);
+  const bottles = score.notes.filter((n) => n.lane === "bottles").length;
+  $("score").setAttribute("aria-label", P
+    ? `The score: ${count(bottles, "bottle note")}, ${count(score.notes.length - bottles, "piano note")}; ${$("score-bar").textContent}`
+    : "The score: shown once a practice starts");
+}
+function drawScore(now) {
+  const [ctx, W, H] = fit($("score")), P = score.planned, at = P ? scoreAt(now) : null;
+  ctx.clearRect(0, 0, W, H);
+  showBar(at);
+  if (!P) {
+    ctx.fillStyle = css.muted; ctx.font = "13px Inter, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("The song as the rig plays it shows here once a practice starts.", W / 2, H / 2, W - 24);
+    return;
+  }
+  if (at !== null && now > score.heldUntil) $("score-scroll").scrollLeft = pxOf(at) - W * 0.3;  // the playhead in view
+  const passed = score.piano.filter((n) => n.grade === "come" && at - n.at_ms > score.grading.window_ms);
+  for (const n of passed) n.grade = "missed";  // the playhead left it unplayed
+  if (passed.length) countGrades();
+  const left = $("score-scroll").scrollLeft, X = (ms) => pxOf(ms) - left;
+  const band = P.sections.length ? 34 : 18, bottom = H - 10, split = band + (bottom - band) * 0.42;
+  // the count-in bar, the sections and the bars
+  ctx.fillStyle = css.line; ctx.globalAlpha = 0.45; ctx.fillRect(X(-P.bar_ms), band, X(0) - X(-P.bar_ms), bottom - band); ctx.globalAlpha = 1;
+  ctx.font = "500 10px Inter, sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = css.muted;
+  ctx.fillText("count-in", X(0) - 5, band + 11);
+  ctx.textAlign = "left";
+  P.sections.forEach((s, i) => {
+    const x0 = X((s.bars[0] - 1) * P.bar_ms) + 1, x1 = X(s.bars[1] * P.bar_ms) - 1;
+    ctx.fillStyle = [css.line, css.bot, css.line, css.you][i % 4]; ctx.globalAlpha = i % 2 ? 0.2 : 0.7;
+    ctx.beginPath(); ctx.roundRect(x0, 4, x1 - x0, 16, 4); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = css.ink; ctx.font = "500 10.5px Inter, sans-serif";
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0 - 4, band); ctx.clip(); ctx.fillText(s.name, x0 + 6, 15.5); ctx.restore();
+  });
+  for (let b = 0; b <= P.bars; b++) {
+    const x = Math.round(X(b * P.bar_ms)) + 0.5;
+    if (x < -40 || x > W + 40) continue;
+    ctx.fillStyle = css.line; ctx.fillRect(x - 0.5, band, 1, bottom - band);
+    for (let beat = 1; beat < P.beats_per_bar && b < P.bars; beat++) {  // the beats, faintly
+      ctx.globalAlpha = 0.4; ctx.fillRect(Math.round(X((b + beat / P.beats_per_bar) * P.bar_ms)), band + 14, 1, bottom - band - 14); ctx.globalAlpha = 1;
+    }
+    if (b < P.bars) { ctx.fillStyle = css.muted; ctx.font = "500 10px Inter, sans-serif"; ctx.fillText(b + 1, x + 4, band + 11); }
+  }
+  ctx.fillStyle = css.line; ctx.fillRect(0, Math.round(split), W, 1);  // between the lanes
+  // the notes: the bottles' sounding as they ring, the pianist's in their grades
+  const lanes = { bottles: [band + 16, split - 6, score.low, score.high], piano: [split + 8, bottom - 4, score.keysLow, score.keysHigh] };
+  for (const n of score.notes) {
+    const x = X(n.at_ms), w = Math.max(4, X(n.at_ms + n.dur_ms) - x - 2);
+    if (x + w < 0 || x > W) continue;
+    const [top, foot, low, high] = lanes[n.lane], h = Math.max(3, Math.min(7, (foot - top) / (high - low + 1)));
+    const y = top + (foot - top - h) * (high - n.pitch) / (high - low);
+    const ahead = at === null || n.at_ms > at, sounding = !ahead && at < n.at_ms + n.dur_ms;
+    ctx.fillStyle = n.grade ? css[GRADE[n.grade]] : n.lane === "bottles" ? css.bot : css.you;
+    ctx.globalAlpha = n.grade || !ahead ? 1 : 0.45;
+    if (sounding) { ctx.save(); ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8; }
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+    if (sounding) ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+  // each lane's name, at its left, over the notes passing under it
+  for (const [name, y, colour] of [["Bottles", band + 4, css.bot], ["Piano", split + 4, css["w-led"]]]) {
+    ctx.font = "600 10.5px Inter, sans-serif";
+    const w = ctx.measureText(name).width + 12;
+    ctx.fillStyle = css.panel; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.roundRect(6, y, w, 16, 8); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = colour; ctx.fillText(name, 12, y + 11.5);
+  }
+  if (at === null) return;
+  // the playhead: amber while the rig waits for the pianist
+  const x = Math.round(X(at)), waits = score.shown.startsWith("waits");
+  ctx.fillStyle = waits ? css.you : css.ink;
+  ctx.fillRect(x - 1, band - 2, 2, bottom - band + 2);
+  ctx.beginPath(); ctx.moveTo(x - 5, band - 6); ctx.lineTo(x + 5, band - 6); ctx.lineTo(x, band); ctx.fill();
+}
+for (const type of ["wheel", "pointerdown", "touchstart"])  // read by hand: it stops following the playhead a while
+  $("score-scroll").addEventListener(type, () => { score.heldUntil = performance.now() + 4000; }, { passive: true });
+
+function frame(now) { drawRig(now); drawPiano(); drawKeymap(); drawScore(now); requestAnimationFrame(frame); }
 
 // playing the piano -------------------------------------------------------------------
 function press(m) {
@@ -461,7 +657,7 @@ function press(m) {
   piano.load();
   youDown.get(m)?.();
   youDown.set(m, piano.press(m));
-  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ press: m }));
+  if (socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify({ press: m })); gradeKey(m); }
 }
 function release(m) { youDown.get(m)?.(); youDown.delete(m); }
 const keyAt = (e) => { const r = $("piano").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return keyRects.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); };
@@ -539,7 +735,7 @@ async function showSong(id = $("song").value) {
   nameKeys();
   $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
-$("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); showSong(); };
+$("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); clearScore(); showSong(); };
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
 const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 function adjusted(report) {  // what repair changed for the rig, in one line
@@ -711,6 +907,7 @@ $("start").onclick = async () => {
   $("result-card").hidden = true; $("play-note").className = "note"; $("play-note").textContent = "Starting…";
   leds = [];
   clearWire();
+  clearScore();
   for (const release of botDown.values()) release();  // notes left sounding by the last practice
   botDown.clear();
   try {
@@ -730,9 +927,10 @@ $("start").onclick = async () => {
     const data = JSON.parse(msg.data);
     if (data.rig) heard(data.rig);
     if (data.sent || data.reply || data.rig) logWire(data);
+    heardScore(data);
     if (data.practice) showPractice(data.practice);
   };
-  socket.onclose = () => { socket = null; playing(false); $("log-card").classList.remove("live"); };
+  socket.onclose = () => { socket = null; playing(false); $("log-card").classList.remove("live"); score.until = performance.now(); };
 };
 $("stop").onclick = () => practice && api(`/v1/live/${practice.id}/stop`, { method: "POST" });
 function showPractice(p) {

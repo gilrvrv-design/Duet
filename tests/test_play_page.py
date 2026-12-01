@@ -52,6 +52,7 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
 
     assert eventually(played_until_done, 30, every_s=0.4), phone.locator("#play-note").inner_text()
     expect(phone.locator("#result")).to_contain_text("waited")
+    expect(phone.locator("#score-legend [data-grade=come] b")).to_have_text("0")  # graded
     assert len(samples) == 30 and set(samples) == {200}  # the piano's recordings, loaded
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390  # no sideways scroll
 
@@ -114,6 +115,63 @@ def test_the_page_shows_the_messages_the_hub_sends_the_rig_as_it_plays(hub, brow
     assert desk.locator("#log li").count() <= 200
     desk.get_by_role("button", name="Stop").click()
     expect(desk.locator(".ln.out .ty").last).to_have_text("stop", timeout=10_000)
+    desk.close()
+
+
+def test_the_score_shows_both_parts_and_its_playhead_follows_the_practice(hub, phone):
+    """Listening: over the bottles, the song as the rig plays it, the bottles' part and the
+    piano's, its section, and a playhead that moves on through its bars."""
+    song = json.loads((ROOT / "examples" / "rain-on-the-bottles.json").read_text())
+    bottles = sum(e["part"] == "robot" for e in song["events"])
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.select_option("#song", label=song["meta"]["title"])
+    above = (
+        phone.locator("#score-card").bounding_box()["y"] < phone.locator("#rig").bounding_box()["y"]
+    )
+    assert above  # the score, over the stage
+    phone.get_by_role("button", name="Listen", exact=True).click()
+    phone.get_by_role("button", name="Start").click()
+    notes = f"{bottles} bottle notes, {len(song['events']) - bottles} piano notes"
+    expect(phone.locator("#score")).to_have_attribute(
+        "aria-label", re.compile(notes), timeout=60_000
+    )
+    expect(phone.locator("#score-bar")).to_have_text("bar 1 of 4", timeout=10_000)
+    expect(phone.locator("#score-bar")).to_have_text("bar 2 of 4", timeout=5_000)  # 2.1 s a bar
+    expect(phone.locator("#score-legend")).to_contain_text("Piano · the rig plays it")
+    expect(phone.locator("[data-grade=hit]")).to_be_hidden()  # nobody to grade
+    assert phone.evaluate("document.documentElement.scrollWidth") <= 390
+    expect(phone.locator("#score-bar")).to_have_text("bar 4 of 4", timeout=10_000)
+
+
+def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, browser):
+    """The playhead stops while the rig waits for the pianist's note; the lit key, pressed,
+    colours that note a hit, at once and in the teacher's grade at the end."""
+    import httpx
+
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
+    desk = browser.new_page(viewport={"width": 1280, "height": 800})
+    desk.goto(hub)
+    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    desk.select_option("#song", song["id"])
+    desk.get_by_role("button", name="Wait", exact=True).click()
+    desk.get_by_role("button", name="Start").click()
+    grade = lambda g: desk.locator(f"#score-legend [data-grade={g}] b")  # noqa: E731
+    expect(grade("come")).to_have_text("1", timeout=60_000)
+    expect(desk.locator("#score-bar")).to_have_text(
+        "waits for the pianist · bar 1 of 1", timeout=30_000
+    )
+    expect(desk.locator("#kb [data-key=a]")).to_have_class(re.compile(r"\blit\b"))  # C4
+    desk.wait_for_timeout(500)
+    expect(desk.locator("#score-bar")).to_have_text("waits for the pianist · bar 1 of 1")  # held
+    desk.keyboard.press("a")
+    expect(grade("hit")).to_have_text("1")
+    expect(grade("come")).to_have_text("0")
+    expect(desk.locator("#score-bar")).not_to_contain_text("waits")  # on it goes
+    expect(desk.locator("#result-card")).to_be_visible(timeout=30_000)
+    expect(grade("hit")).to_have_text("1")  # the teacher agrees
+    assert [grade(g).inner_text() for g in ("near", "missed")] == ["0", "0"]
     desk.close()
 
 

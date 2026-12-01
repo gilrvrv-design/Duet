@@ -82,6 +82,21 @@ class VirtualClock:
         self.t_us = max(self.t_us, t_us)
 
 
+@dataclass(frozen=True)
+class Timing:
+    """Where a performance is in its score from a moment on: at ``clock_us`` the score is
+    at ``score_us`` (from bar 1 beat 1, at the score's own tempo), and from then it moves
+    ``rate`` score time per clock time (0: the bots wait for the pianist)."""
+
+    clock_us: int
+    score_us: int
+    rate: float
+
+
+def _unheard(_: object) -> None:
+    """Nobody follows the performance as it goes."""
+
+
 @dataclass
 class Performance:
     start_us: int = 0  # clock time of bar 1 beat 1
@@ -201,10 +216,18 @@ def perform(
     count_in: bool = True,
     start_steps: Mapping[str, int] | None = None,
     start_at_us: int | None = None,
+    on_planned: Callable[[Performance], None] = _unheard,
+    on_timing: Callable[[Timing], None] = _unheard,
 ) -> Performance:
     """Play a score: home, count in, then stream every part's messages to its devices
     (``routes``) ahead of time. ``instruments``: the ones in use, before
     the built-in ones (say, a calibrated rig).
+
+    Followed as it goes: ``on_planned`` once its start and its planned notes are known
+    (``Performance.start_us``, ``Performance.planned``), before the count-in;
+    ``on_timing`` with each change of where it is in the score (``Timing``), from the
+    start: in wait mode as it waits for the pianist and goes on, in follow mode as it
+    follows them.
 
     With ``keys``: in "wait" mode the performance pauses at every note of the human
     parts until it is played, and everything after shifts by the wait; in "follow" mode
@@ -225,11 +248,17 @@ def perform(
     if home:
         _home_carriages(score, routes, instruments, HOMING_TIMEOUT_S)
     plan = _schedule(plan, score, perf, clock, start_steps, count_in, buffer_s, start_at_us)
+    on_planned(perf)
+    on_timing(Timing(perf.start_us, 0, 1.0))
     _enter(perf, State.COUNT_IN)
     sender = _Sender(routes, plan, keys, perf, score, instruments, start_steps or {})
     if keys is not None and mode == "follow":
-        return _follow(perf, plan, score, instruments, sender, clock, keys)
-    gates = _WaitGates(perf, clock, keys, plan) if keys is not None and mode == "wait" else None
+        return _follow(perf, plan, score, instruments, sender, clock, keys, on_timing)
+    gates = (
+        _WaitGates(perf, clock, keys, plan, on_timing)
+        if keys is not None and mode == "wait"
+        else None
+    )
 
     def send(msg: Message) -> None:
         if clock.now_us() >= perf.start_us - LOOKAHEAD_US:
@@ -298,8 +327,10 @@ class _WaitGates:
     out as soon as the note is played. A bot's note due with the pianist's waits too, and
     sounds as soon as its strike can after the key: the wait counts that strike's lead."""
 
-    def __init__(self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan) -> None:
-        self.perf, self.clock, self.keys = perf, clock, keys
+    def __init__(
+        self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan, on_timing
+    ) -> None:
+        self.perf, self.clock, self.keys, self.on_timing = perf, clock, keys, on_timing
         self.lit_since = plan.lit_since  # a "play now" light's off -> its note's start
         self.played_at: dict[int, int] = {}  # gate time -> when it was played, lit or later
         self.pending = _gates(perf.planned)  # (time, pitches) of each human onset
@@ -329,12 +360,15 @@ class _WaitGates:
         while self.pending and self._held(msg):
             gate_t, pitches = self.pending.pop(0)
             cue = gate_t + self.delay
+            score_us = gate_t - self.perf.start_us
+            self.on_timing(Timing(cue, score_us, 0.0))  # the score holds at the note
             self.clock.sleep_until(cue)
             _enter(self.perf, State.WAITING)
             pressed = self.keys.wait_for(pitches, cue - EARLY_PRESS_US, self.clock)
             self.played_at[gate_t] = max(pressed, cue)  # never before its light came on
             self.delay += max(0, pressed + self.leads.get(gate_t, 0) - cue)
             self.shifts.append((gate_t, self.delay))
+            self.on_timing(Timing(gate_t + self.delay, score_us, 1.0))  # and goes on
             _enter(self.perf, State.PLAYING)
 
     def _held(self, msg: Message) -> bool:
@@ -412,7 +446,7 @@ class _Carriage:
     latency_us: int
 
 
-def _follow(perf, plan, score, instruments, sender, clock, keys) -> Performance:
+def _follow(perf, plan, score, instruments, sender, clock, keys, on_timing) -> Performance:
     """Follow mode: every command is timed through the follower's current tempo map."""
     follower = _follower(perf, score, instruments, keys)
     timing = _FollowTiming(plan, follower)
@@ -421,7 +455,14 @@ def _follow(perf, plan, score, instruments, sender, clock, keys) -> Performance:
         # Listen until it is time to send: the tempo, and so the time, may change meanwhile.
         while (target := timing.when(msg) - FOLLOW_LOOKAHEAD_US) > clock.now_us():
             for note in listen_until(keys, clock, target):
-                follower.hear(note)
+                if follower.hear(note):
+                    on_timing(
+                        Timing(
+                            follower.anchor_clock_us,
+                            follower.anchor_score_us - perf.start_us,
+                            1 / follower.rate,
+                        )
+                    )
         sender.send(timing.sent(msg, max(clock.now_us(), timing.when(msg))))
     perf.played = list(keys.played)
     perf.final_rate = follower.rate
