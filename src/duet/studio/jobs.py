@@ -19,6 +19,7 @@ from typing import Any
 from duet.errors import Problem
 from duet.progress import Progress
 from duet.repertoire.storage import Entry, Store
+from duet.rig_sim import sandbox
 
 
 class JobState(StrEnum):
@@ -32,25 +33,65 @@ TERMINAL = frozenset({JobState.SUCCEEDED, JobState.FAILED})
 
 
 Work = Callable[[Progress], dict]
+LIMIT_S = 3600  # a job's time, from when it was asked for, unless it says otherwise
+
+
+class Busy(Exception):
+    """A job of a type that runs alone is queued or running already."""
 
 
 class JobRunner:
+    """Jobs, each ended by its time limit at the latest: failed (JOB_TIMEOUT), and the
+    processes it started (through ``sandbox``) killed. So the runner is never busy for
+    ever, whatever a job does."""
+
     def __init__(self, store: Store, workers: int = 2) -> None:
         self.store = store
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="duet-job")
-        self._lock = threading.Lock()
-        self._unfinished = 0
+        self._lock = threading.RLock()
+        self._open: dict[str, str] = {}  # unfinished jobs: id -> type
 
-    def submit(self, job_type: str, work: Work) -> Entry:
-        """Start ``work(progress) -> result dict`` in the background; returns the job record."""
-        record = self.store.add(
-            "job", {"type": job_type}, type=job_type, state=JobState.QUEUED, events=[]
-        )
-        self._add_event(record.id, "queued", 0.0)
+    def submit(
+        self, job_type: str, work: Work, *, limit_s: float = LIMIT_S, alone: bool = False
+    ) -> Entry:
+        """Start ``work(progress) -> result dict`` in the background; returns the job record.
+        It fails if it has not ended ``limit_s`` after this. ``alone``: raises ``Busy`` if a
+        job of ``job_type`` is queued or running already."""
         with self._lock:
-            self._unfinished += 1
-        self._pool.submit(self._run, record.id, work)
+            if alone and job_type in self._open.values():
+                raise Busy(job_type)
+            record = self.store.add(
+                "job", {"type": job_type}, type=job_type, state=JobState.QUEUED, events=[]
+            )
+            self._open[record.id] = job_type
+        self._add_event(record.id, "queued", 0.0)
+        processes = sandbox.Processes()
+        timer = threading.Timer(limit_s, self._expire, (record.id, limit_s, processes))
+        timer.daemon = True
+        timer.start()
+        self._pool.submit(self._run, record.id, work, processes, timer)
         return self.store.get("job", record.id)
+
+    def _record(
+        self, job_id: str, stage: str, fraction: float | None, end: bool = False, **fields: Any
+    ) -> bool:
+        """An event of a job still open (and, with ``end``, its last: whoever ends the job
+        first records how). False, and nothing recorded, if the job had ended."""
+        with self._lock:
+            if job_id not in self._open:
+                return False
+            if end:
+                del self._open[job_id]
+            self._add_event(job_id, stage, fraction, **fields)
+            return True
+
+    def _fail(self, job_id: str, code: str, detail: str) -> bool:
+        error = {"code": code, "detail": detail}
+        return self._record(job_id, "failed", None, True, state=JobState.FAILED, error=error)
+
+    def _expire(self, job_id: str, limit_s: float, processes: sandbox.Processes) -> None:
+        if self._fail(job_id, "JOB_TIMEOUT", f"stopped: not done after {limit_s:g} s"):
+            processes.stop()
 
     def _add_event(self, job_id: str, stage: str, fraction: float | None, **fields: Any) -> None:
         def append(job: Entry) -> Entry:
@@ -64,31 +105,28 @@ class JobRunner:
     def busy(self) -> bool:
         """A job is queued or running."""
         with self._lock:
-            return self._unfinished > 0
+            return bool(self._open)
 
-    def _run(self, job_id: str, work: Work) -> None:
+    def _run(
+        self, job_id: str, work: Work, processes: sandbox.Processes, timer: threading.Timer
+    ) -> None:
+        if not self._record(job_id, "started", 0.0, state=JobState.RUNNING):
+            return  # it ran out of time in the queue
+        owner = sandbox.OWNER.set(processes)
         try:
-            self._work(job_id, work)
-        finally:
-            with self._lock:
-                self._unfinished -= 1
-
-    def _work(self, job_id: str, work: Work) -> None:
-        self._add_event(job_id, "started", 0.0, state=JobState.RUNNING)
-        try:
-            result = work(lambda stage, fraction=None: self._add_event(job_id, stage, fraction))
+            result = work(lambda stage, fraction=None: self._record(job_id, stage, fraction))
         except Problem as exc:
             self._fail(job_id, exc.code, exc.detail)
         except Exception as exc:  # report every failure on the job, never lose it
-            self._fail(job_id, "INTERNAL", f"{type(exc).__name__}: {exc}")
-            traceback.print_exc()
+            if self._fail(job_id, "INTERNAL", f"{type(exc).__name__}: {exc}"):
+                traceback.print_exc()
         else:
-            self._add_event(job_id, "done", 1.0, state=JobState.SUCCEEDED, result=result)
-
-    def _fail(self, job_id: str, code: str, detail: str) -> None:
-        self._add_event(
-            job_id, "failed", None, state=JobState.FAILED, error={"code": code, "detail": detail}
-        )
+            self._record(job_id, "done", 1.0, True, state=JobState.SUCCEEDED, result=result)
+        finally:
+            sandbox.OWNER.reset(owner)
+            with self._lock:
+                if job_id not in self._open:  # else the timer ends it
+                    timer.cancel()
 
     def wait(self, job_id: str, timeout_s: float = 30.0) -> Entry:
         """Block until a job ends (for tests and the CLI)."""

@@ -82,7 +82,7 @@ def create_app(
     ``DUET_DEVICE_ORIGINS`` (a regular expression for the origins of rigs' pages).
     ``live_inputs``: how practices hear the pianist (default: this machine's MIDI inputs
     and microphone). ``firmware_lab``: firmware code may be uploaded, built and run here
-    (default: ``DUET_FIRMWARE_LAB=1``): only on a machine, and for people, you trust.
+    (default: ``DUET_FIRMWARE_LAB=1``), in its sandbox (``duet.rig_sim.sandbox``).
     ``songs_read_only``: no route adds or changes a stored song (default:
     ``DUET_SONGS_READ_ONLY=1``); songs are still read and practised.
     ``rig``: a rig this server plays on, which its pages offer (default: ``DUET_RIG_LINK``,

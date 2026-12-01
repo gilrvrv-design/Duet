@@ -540,7 +540,7 @@ Built:
 | `GET /v1/firmware-lab/files` | Whether this server runs the lab, the core's files that can be replaced, the ready-made examples and the limits |
 | `GET /v1/firmware-lab/files/{name}` | The core's current version of a file |
 | `GET /v1/firmware-lab/objects` | The core's objects by part, each with its file (`duet.studio.architecture`, as the firmware diagram draws them), and the files each example changes: the lab's page outlines the objects a change touches |
-| `POST /v1/firmware-tests` | Build and test the core with other files (multipart `files`, or an `example`; `song_id`, `source`, `mode`, `carriage`) and play a song on it: `202` and a job, whose result links the report and the view. Refused with `FIRMWARE_LAB_OFF` unless the server runs with `DUET_FIRMWARE_LAB=1` |
+| `POST /v1/firmware-tests` | Build and test the core with other files (multipart `files`, or an `example`; `song_id`, `source`, `mode`, `carriage`) and play a song on it: `202` and a job, whose result links the report and the view. Refused with `FIRMWARE_LAB_OFF` unless the server runs with `DUET_FIRMWARE_LAB=1` and can sandbox the code (§9.6), and with `FIRMWARE_LAB_BUSY` while another upload is being built |
 | `GET /v1/firmware-tests/{id}` · `/view` | A firmware test's report, and its animated view |
 | `GET /v1/system-check` · `/deployed` | The system check's page (§9.7); what runs here: the Hub's version and commit, the protocol, the server's rig and whether it answers, the scenarios, and the system's components they go through (`duet.studio.architecture`). The page (`?scenarios=` runs some, by name) draws the components, each passed, now, failed or not yet, from the job's stream |
 | `POST /v1/system-checks` · `GET` | Run the system check on the server's rig (`{scenarios}`, by name; all by default): `202` and a job, whose result is the run; refused with `PRACTICE_BUSY` while someone plays or another check runs. `GET`: the last runs |
@@ -601,10 +601,12 @@ Errors use RFC 9457 problem details (`application/problem+json`), with stable co
 | 403 | `FIRMWARE_LAB_OFF` (this server does not build and run uploaded firmware code), `SONGS_READ_ONLY` (this server's songs are read-only: `DUET_SONGS_READ_ONLY=1`) |
 | 404 | `NOT_FOUND` |
 | 409 | `PRACTICE_BUSY` |
+| 429 | `FIRMWARE_LAB_BUSY` (the lab is building another upload: one at a time) |
 | 413 | `FILE_TOO_LARGE` |
 | 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `ROUTE_UNAVAILABLE`, `VARIATION_INVALID`, `PLAN_INVALID`, `SONG_UNPLAYABLE` (the rig or the pianist could not play the song: a part with no notes, too many notes dropped to fit the rig, notes outside the lit keys, no plan), `SONG_TOO_LONG` (more notes, or longer, than a practice plays: 20,000 notes, 15 minutes), `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
 | 500 | `SEPARATION_FAILED`, `INTERNAL` |
 | 502 | `COMPOSITION_FAILED`, `LLM_ERROR` |
+| 504 | `JOB_TIMEOUT` (a background job ran out of time: failed, and the processes it started killed) |
 
 Not built yet: `RIG_OFFLINE`, `CALIBRATION_STALE`, `LLM_TIMEOUT` and `CONTENT_BLOCKED`.
 
@@ -660,7 +662,7 @@ the Orchestrator and the Conductor stay the same.
 | `DUET_PROTECTED_MELODIES` | A file of protected melodies for the copyright guard (FR-C5) |
 | `DUET_RIG_LINK`, `DUET_RIG_PROFILE` | A rig this server plays on, which its pages offer, and its carriage instrument (`bottles-v1` if unset) |
 | `DUET_DEVICE_ORIGINS` | A regular expression for the origins of rigs' pages allowed to call the server (CORS); by default `.local` names and local-network addresses, on any port |
-| `DUET_FIRMWARE_LAB` | `1` lets the server build and run uploaded firmware code (§9.6): only on a machine, and for people, you trust |
+| `DUET_FIRMWARE_LAB` | `1` lets the server build and run uploaded firmware code (§9.6), in its sandbox: on a machine with bubblewrap and user namespaces, else the lab stays off |
 | `DUET_SONGS_READ_ONLY` | `1` makes the server's songs read-only: every route that adds or changes a stored song (adding, importing, composing, arranging, lessons, variations, repairs, publishing, forking, deleting) answers `SONGS_READ_ONLY`; reading songs and practising them stay open |
 | `DUET_FIRMWARE` | The firmware sources the lab builds; by default the checkout's `firmware/` |
 | `DUET_COMMIT` | The git commit the server runs, which the system check shows; the `Dockerfile` takes it as a build argument (`--build-arg DUET_COMMIT=$(git rev-parse --short HEAD)`); from a checkout, git says |
@@ -749,7 +751,10 @@ firmware against a new Hub.
 fuzzer on them, and play a song on them, compared with the Hub's model of the rig and
 with the firmware at another commit
 ([firmware README](../firmware/README.md#firmware-lab-try-your-own-firmware-code)).
-*Built.*
+Every build and program runs in a sandbox (`duet.rig_sim.sandbox`: bubblewrap, as a user
+that is not the server's, with no network and nothing of the machine but the toolchain,
+within limits of time, memory, processes, disk and output); one upload is built at a time,
+and every background job has a time limit. *Built.*
 
 ### 9.7 System check
 The server's system check (`/v1/system-check`, `duet.studio.system_check`) tries the

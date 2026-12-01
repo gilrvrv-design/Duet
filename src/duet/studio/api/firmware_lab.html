@@ -53,7 +53,7 @@
   <section class="card notice" id="off" hidden>
     <h2>The lab is off on this server</h2>
     <p id="off-reason"></p>
-    <p class="muted">Uploaded code is built and run with the server's rights. <code>DUET_FIRMWARE_LAB=1</code> belongs only on a trusted machine, reachable only by trusted users.</p>
+    <p class="muted">Uploaded code is built and run in a sandbox: as another user, with no network and nothing of the server's files, within limits of time and memory. The lab runs with <code>DUET_FIRMWARE_LAB=1</code>, on a machine where that sandbox can start (bubblewrap and user namespaces).</p>
   </section>
 
   <form id="form">

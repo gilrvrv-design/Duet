@@ -11,7 +11,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap uidmap
+      # The firmware lab's sandbox (firmware/README.md#sandbox), as on the server: user
+      # namespaces (Ubuntu's AppArmor restricts them by default) and a subordinate uid
+      # for the runner, so sandboxed code runs as another user. Its tests run, never skip.
+      - run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          for ids in /etc/subuid /etc/subgid; do
+            grep -q "^$USER:" "$ids" || echo "$USER:100000:65536" | sudo tee -a "$ids"
+          done
       - run: make install
       # The web app's browser tests (tests/test_web_app.py).
       - run: .venv/bin/playwright install --with-deps chromium
@@ -91,7 +99,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap uidmap
+      # The firmware lab's sandbox (firmware/README.md#sandbox), as on the server: user
+      # namespaces (Ubuntu's AppArmor restricts them by default) and a subordinate uid
+      # for the runner, so sandboxed code runs as another user. Its tests run, never skip.
+      - run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          for ids in /etc/subuid /etc/subgid; do
+            grep -q "^$USER:" "$ids" || echo "$USER:100000:65536" | sudo tee -a "$ids"
+          done
       - run: make install
       - run: .venv/bin/playwright install --with-deps chromium
       - shell: bash  # with pipefail: a failing test fails the job despite the tee

@@ -134,14 +134,50 @@ With or without a server (`--source`, for `duet play --sim` too):
 
 In each, the firmware core and the Hub's model of the rig are compared, and agree.
 
-From the browser, upload the files at http://127.0.0.1:8000/v1/firmware-lab. The lab
-builds and runs the uploaded code with the server's rights, so it is off unless the
-server is started with it, on a machine and for people you trust (`DUET_FIRMWARE` points
-it at another checkout's `firmware/`):
+From the browser, upload the files at http://127.0.0.1:8000/v1/firmware-lab. The lab is
+off unless the server is started with it (`DUET_FIRMWARE` points it at another checkout's
+`firmware/`):
 
 ```bash
 DUET_FIRMWARE_LAB=1 make serve
 ```
+
+### Sandbox
+
+Every build and every program the lab runs (the compiler, the unit tests, the fuzzer and
+the performance) runs in a sandbox (`src/duet/rig_sim/sandbox.py`, with
+[bubblewrap](https://github.com/containers/bubblewrap)), from the command line too:
+
+- **What it sees**: the toolchain (`/usr`, read-only), its own `/proc` and `/dev`, a
+  128 MB `/tmp`, a read-only copy of the firmware tree it builds, and the programs it
+  built. Not the server's database (`/data`), the checkout, other jobs' files, the
+  server's processes, or its environment: it starts with only `PATH`, `HOME`, `TMPDIR`,
+  `LANG` and the sanitizers' options. So `#include "/data/duet.db"`,
+  `asm(".incbin ...")` or `#include "/proc/self/environ"` find nothing of the server's.
+- **Who it is**: not the server's user. A subordinate uid of it (`/etc/subuid`, mapped
+  by `newuidmap`; the Docker image gives `duet` 100000), or uid 100000 when the server
+  runs as root. On a machine with neither it is the server's own uid, kept apart by the
+  namespaces alone (`GET /v1/firmware-lab/files` says which, as `sandbox`).
+- **What it cannot do**: reach the network (its own loopback only), see or signal the
+  server's processes (its own pid namespace), or make a new user namespace.
+- **Its limits**: wall and CPU time (10 minutes to build, 5 for the tests and the
+  fuzzer, 2 for a performance), 64 MB per file, 256 open files, 64 processes, the
+  compiler's address space 768 MB, the sanitized programs' memory 384 MB
+  (AddressSanitizer's allocator and RSS limits:
+  RLIMIT_AS would stop it starting), 1 MB of output per step (64 MB for the
+  performance's events). Its processes are the first the kernel kills when memory runs
+  out. When a step ends or is stopped, every process it started ends with it, those that
+  left its session too (its pid namespace ends with its first process).
+- **One at a time**: a second upload while one is building is refused
+  (`429 FIRMWARE_LAB_BUSY`), and the lab's job is stopped after 30 minutes, whatever
+  it does.
+
+The sandbox needs bubblewrap, user namespaces and permission to mount a new `/proc` (a
+Fly machine has them; a Linux desktop or CI runner too, with `apt install bubblewrap
+uidmap`; Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor:
+`sysctl kernel.apparmor_restrict_unprivileged_userns=0`). Plain `docker run` refuses
+them (its seccomp profile, capabilities and masked `/proc`). Without them, nothing is
+built, and the server's lab stays off, saying why.
 
 The API behind the page: `POST /v1/firmware-tests` (the files, `song_id`, `mode`,
 `carriage`; a job), `GET /v1/firmware-tests/{id}` and `/view`, and
