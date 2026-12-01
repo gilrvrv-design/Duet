@@ -2,9 +2,10 @@
 # stops itself after 10 minutes with nobody using it (DUET_IDLE_STOP_S: no visitor, no
 # firmware build, no practice), and Fly starts it on the next visit, in a few seconds.
 # Fly's own auto-stop is off: it sees only connections, and stopped firmware builds.
-# One machine, one rig: one person plays at a time (docs/design/components.md). The
-# app's name is given by Fly when the app is launched from the repository: see the README.
-primary_region = "fra"
+# One machine, one rig: one person plays at a time (docs/design/components.md).
+# Deployed by .github/workflows/deploy.yml after CI passes on main.
+app = "duet-p8mykg"
+primary_region = "iad"  # where the machine and its volume are
 
 [build]
   dockerfile = "Dockerfile"

@@ -35,10 +35,10 @@ rig as it reports what its hardware does, and the Teacher says how it went.
 - **GitHub Codespaces** (nothing to install): on the repository's page, press Code,
   Codespaces, Create codespace. It builds everything and opens the page (port 8000).
   To write new songs, add an `ANTHROPIC_API_KEY` Codespaces secret first.
-- **Fly.io** (a public site that sleeps when nobody plays; `fly.toml`), set up from a
-  browser, a phone's included: at fly.io, launch an app from this GitHub repository's
-  `main` branch and turn on deploy on push; each push then redeploys. To write new songs, add the app secret
-  `ANTHROPIC_API_KEY` (the app's Secrets page).
+- **Fly.io** (https://duet-p8mykg.fly.dev, `fly.toml`; it sleeps when nobody uses it).
+  Each push to `main` that passes CI deploys (`.github/workflows/deploy.yml`, with a
+  Fly deploy token as the GitHub secret `FLY_API_TOKEN`). To write new songs, add the
+  app secret `ANTHROPIC_API_KEY` (the app's Secrets page on fly.io).
 - **Docker** (any other host that runs a container):
 
   ```bash
