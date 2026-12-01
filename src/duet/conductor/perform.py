@@ -21,7 +21,7 @@ from duet.music.timing import seconds_per_beat
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import NO_OVERRIDES, Bot, Human, Instruments, performers
 from duet.orchestrator.plan import Plan, PlannedNote, build_plan
-from duet.orchestrator.timelines import HOME_STEPS
+from duet.orchestrator.timelines import COUNT_IN_BARS, HOME_STEPS
 from duet.protocol import (
     CHANNEL_KIND,
     Home,
@@ -273,9 +273,8 @@ def _schedule(
 ) -> Plan:  # fmt: skip
     """When the performance starts (after the count-in, and the carriages' way to their
     first notes), the ``plan``'s messages at that time, and where each carriage ends up."""
-    count_in_s = (
-        score.meta.beats_per_bar * seconds_per_beat(score.meta.tempo_bpm) if count_in else 0
-    )
+    count_in_beats = score.meta.beats_per_bar * COUNT_IN_BARS if count_in else 0
+    count_in_s = count_in_beats * seconds_per_beat(score.meta.tempo_bpm)
     preroll_s = max((t.preroll_s for t in plan.timelines.values()), default=0.0)
     earliest = clock.now_us() + round((buffer_s + max(count_in_s, preroll_s)) * 1_000_000)
     perf.start_us = earliest if start_at_us is None else max(start_at_us, earliest)

@@ -220,10 +220,18 @@ def sound_js() -> str:
     return (resources.files("duet.rig_sim") / "sound.js").read_text(encoding="utf-8")
 
 
-def lab_about() -> str:
+LAB_ABOUT_FOLDED = '<details class="card lab-about">'
+
+
+def lab_about(*, unfolded: bool = False) -> str:
     """What the firmware lab does, with links to the diagrams: for the lab's page and the
-    simulator page with the firmware editor."""
-    return (resources.files("duet.rig_sim") / "lab_about.html").read_text(encoding="utf-8")
+    simulator page with the firmware editor, folded under their action; ``unfolded`` for
+    the How page (GET /v1/how), where it is read on its own."""
+    html = (resources.files("duet.rig_sim") / "lab_about.html").read_text(encoding="utf-8")
+    if unfolded:
+        assert html.count(LAB_ABOUT_FOLDED) == 1, "lab_about.html: one folded card"
+        html = html.replace(LAB_ABOUT_FOLDED, LAB_ABOUT_FOLDED[:-1] + " open>")
+    return html
 
 
 def standalone(views: list[dict]) -> str:

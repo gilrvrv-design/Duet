@@ -16,6 +16,7 @@ from duet.music.timing import seconds_per_beat, timed_events
 from duet.orchestrator.feasibility import check_robot, robot_strikes
 
 HOME_STEPS = 0
+COUNT_IN_BARS = 1  # the lights count everyone in for this many bars
 
 Color = tuple[int, int, int]
 PRE_CUE: Color = (40, 40, 40)
@@ -167,7 +168,7 @@ def led_plan(
     score: Song,
     keyboard: KeyboardProfile,
     lead_beats: float = 1.0,
-    count_in_bars: int = 1,
+    count_in_bars: int = COUNT_IN_BARS,
     *,
     part: str,
 ) -> list[LedCue]:

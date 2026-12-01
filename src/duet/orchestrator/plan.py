@@ -12,6 +12,7 @@ from duet.music.timing import timed_events
 from duet.orchestrator import midi_bot
 from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, performers
 from duet.orchestrator.timelines import (
+    COUNT_IN_BARS,
     HOME_STEPS,
     OFF,
     CarriageTimeline,
@@ -127,7 +128,7 @@ def _light_part(
     """A person guided by lights: each note's light on, then off; with ``count_in``, the
     lights also count everyone in. With each message, for the off of a "play now" light,
     when that light came on (else None)."""
-    cues = led_plan(score, p.profile, count_in_bars=1 if count_in else 0, part=p.part)
+    cues = led_plan(score, p.profile, count_in_bars=COUNT_IN_BARS if count_in else 0, part=p.part)
     lights: list[tuple[Message, int | None]] = []
     for cue in cues:
         on, off = _led_messages(cue)

@@ -30,6 +30,7 @@ from duet.studio.api.routes import (
     architecture,
     compositions,
     firmware,
+    how,
     jobs,
     learning,
     live,
@@ -166,6 +167,7 @@ def create_app(
         firmware,
         system_check,
         architecture,
+        how,
         play,
     ):
         app.include_router(module.router)

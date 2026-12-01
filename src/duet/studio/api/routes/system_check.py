@@ -21,7 +21,6 @@ from duet.studio.api.pages import page
 from duet.studio.api.rig import carriage_instrument
 from duet.studio.jobs import TERMINAL
 from duet.studio.system_check import (
-    CHAIN,
     SCENARIOS,
     SONG_TITLE,
     commit,
@@ -45,8 +44,8 @@ def check_page():
 
 @router.get("/v1/system-check/deployed")
 def deployed(ctx: Ctx):
-    """What runs here (the Hub, its protocol, its rig and whether that rig answers), the
-    scenarios a check plays, and what they go through."""
+    """What runs here (the Hub, its protocol, its rig and whether that rig answers), and
+    the scenarios a check plays (what they go through: the How page, GET /v1/how)."""
     rig, song = None, _song(ctx)
     if ctx.rig is not None:
         rig = {"link": ctx.rig.link, "profile": ctx.rig.profile, **_greeting(ctx)}
@@ -57,7 +56,6 @@ def deployed(ctx: Ctx):
         "rig": rig,
         "song": song.id if song else None,
         "scenarios": [{"name": s.name, "title": s.title, "expect": s.expect} for s in SCENARIOS],
-        "chain": [{"name": name, "what": what} for name, what in CHAIN],
     }
 
 
