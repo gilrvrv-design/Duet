@@ -11,7 +11,6 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from duet import __version__
-from duet.release import commit
 from duet.repertoire.songs import KIND as SONG
 from duet.repertoire.storage import Entry
 from duet.studio.api.context import AppContext, Ctx
@@ -19,6 +18,7 @@ from duet.studio.api.errors import Problem
 from duet.studio.api.pages import page
 from duet.studio.api.rig import carriage_instrument
 from duet.studio.jobs import TERMINAL
+from duet.studio.release import commit
 from duet.studio.system_check import (
     CHAIN,
     SCENARIOS,

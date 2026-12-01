@@ -1,6 +1,6 @@
 """The status bar at the top of every page (duet.studio.api.status_bar.html), and the
-release it shows (duet.release): which commit runs here, read from the little of the git
-metadata an image's build is given, without git."""
+release it shows (duet.studio.release): which commit runs here, read from the little of
+the git metadata an image's build is given, without git."""
 
 import json
 import re
@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from duet import release
 from duet.protocol import PROTOCOL
+from duet.studio import release
 from duet.studio.api.context import ServerRig
 from helpers import ROOT
 from test_web_servers import LibraryServer
@@ -77,7 +77,7 @@ def test_an_images_build_writes_down_its_commit_and_time(tmp_path, monkeypatch):
 def test_the_image_build_is_given_the_git_metadata_and_reads_it():
     ignored = (ROOT / ".dockerignore").read_text().split()
     assert {".git", "!.git/HEAD", "!.git/refs/heads", "!.git/packed-refs"} <= set(ignored)
-    assert "-m duet.release /tmp/checkout" in (ROOT / "Dockerfile").read_text()
+    assert "-m duet.studio.release /tmp/checkout" in (ROOT / "Dockerfile").read_text()
 
 
 @pytest.fixture

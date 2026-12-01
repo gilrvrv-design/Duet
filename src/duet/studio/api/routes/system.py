@@ -8,10 +8,10 @@ from duet import __version__
 from duet.conductor.link.gateway import DeviceFault, DeviceMismatch
 from duet.instruments.kinematics import reachability
 from duet.protocol import PROTOCOL
-from duet.release import built_at, commit
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import carriage_instrument
+from duet.studio.release import built_at, commit
 
 router = APIRouter()
 STARTED = datetime.now(UTC).isoformat(timespec="seconds")

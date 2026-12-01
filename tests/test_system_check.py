@@ -10,8 +10,9 @@ import httpx
 import pytest
 
 import native_device
-from duet import __version__, release
+from duet import __version__
 from duet.protocol import PROTOCOL
+from duet.studio import release
 from duet.studio.api.context import ServerRig
 from duet.studio.system_check import QUICK, SCENARIOS
 from test_web_servers import LibraryServer

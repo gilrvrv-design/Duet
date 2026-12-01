@@ -655,7 +655,7 @@ the Orchestrator and the Conductor stay the same.
 | `DUET_FIRMWARE_LAB` | `1` lets the server build and run uploaded firmware code (§9.6): only on a machine, and for people, you trust |
 | `DUET_SONGS_READ_ONLY` | `1` makes the server's songs read-only: every route that adds or changes a stored song (adding, importing, composing, arranging, lessons, variations, repairs, publishing, forking, deleting) answers `SONGS_READ_ONLY`; reading songs and practising them stay open |
 | `DUET_FIRMWARE` | The firmware sources the lab builds; by default the checkout's `firmware/` |
-| `DUET_COMMIT` | The git commit the server runs, which the status bar and the system check show, if given. Otherwise an image's build reads it from the checkout's git metadata (`.git/HEAD` and its ref: the `Dockerfile`, `duet.release`), and a server run from a checkout reads the checkout's; the `Dockerfile` also takes it as a build argument |
+| `DUET_COMMIT` | The git commit the server runs, which the status bar and the system check show, if given. Otherwise an image's build reads it from the checkout's git metadata (`.git/HEAD` and its ref: the `Dockerfile`, `duet.studio.release`), and a server run from a checkout reads the checkout's; the `Dockerfile` also takes it as a build argument |
 | `DUET_IDLE_STOP_S` | The server stops itself after this many seconds with nothing to do (no request or WebSocket open, no job, no practice), so that a host which starts it on the next visit (Fly.io, `fly.toml`) runs it only while it is used |
 
 ---

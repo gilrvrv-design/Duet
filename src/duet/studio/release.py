@@ -1,8 +1,8 @@
 """Which release of Duet runs here: its git commit, and when its image was built.
 
 The commit is ``DUET_COMMIT`` where it is set, else the one an image's build wrote down
-(``_release.json``, by ``python -m duet.release <checkout>``: the Dockerfile), else the
-checkout's this module is in; None where none is known. Git itself is not needed: the
+(``_release.json``, by ``python -m duet.studio.release <checkout>``: the Dockerfile),
+else the checkout's this module is in; None where none is known. Git itself is not needed: the
 commit is read from the git metadata's own files (HEAD, the ref it names, packed-refs),
 which is all an image's build is given of the checkout (.dockerignore)."""
 
@@ -82,5 +82,5 @@ def write(checkout: Path, to: Path = BUILT) -> dict:
     return release
 
 
-if __name__ == "__main__":  # python -m duet.release <checkout>: in the Dockerfile
+if __name__ == "__main__":  # python -m duet.studio.release <checkout>: in the Dockerfile
     print(write(Path(sys.argv[1])))
