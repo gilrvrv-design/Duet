@@ -9,3 +9,6 @@ build/
 .coverage
 /out/
 .hypothesis/
+
+# Claude Code agents' working copies (git worktrees)
+.claude/
