@@ -2,12 +2,16 @@
 the firmware as a PC program, each scenario a practice on that rig, through the API. CI
 runs the module's quick ones (QUICK); the page runs them all."""
 
+import re
 import time
+from datetime import UTC, datetime
 
 import httpx
 import pytest
 
 import native_device
+from duet import __version__, release
+from duet.protocol import PROTOCOL
 from duet.studio.api.context import ServerRig
 from duet.studio.system_check import QUICK, SCENARIOS
 from test_web_servers import LibraryServer
@@ -54,9 +58,16 @@ def test_each_scenario_passes_on_the_rig(hub, name):
 
 
 def test_what_is_deployed(hub):
-    deployed = httpx.get(f"{hub}/v1/system-check/deployed").json()
-    assert deployed["rig"]["answers"] is True and deployed["protocol"] == 6
-    assert [s["name"] for s in deployed["scenarios"]] == [s.name for s in SCENARIOS]
+    """What every page's status bar shows, and the system check."""
+    deployed = httpx.get(f"{hub}/v1/deployed").json()
+    assert deployed["rig"]["answers"] is True and deployed["protocol"] == PROTOCOL
+    assert deployed["version"] == __version__ and deployed["commit"] == release.commit()
+    assert re.fullmatch(r"[0-9a-f]{40}", deployed["commit"])  # this checkout's
+    assert deployed["built"] is None  # not an image
+    assert datetime.fromisoformat(deployed["started"]) <= datetime.now(UTC)
+    plan = httpx.get(f"{hub}/v1/system-check/scenarios").json()
+    assert [s["name"] for s in plan["scenarios"]] == [s.name for s in SCENARIOS]
+    assert plan["song"] and plan["chain"]
 
 
 def test_a_person_playing_is_not_interrupted(hub):
@@ -67,7 +78,7 @@ def test_a_person_playing_is_not_interrupted(hub):
     try:
         refused = httpx.post(f"{hub}/v1/system-checks", json={})
         assert refused.status_code == 409 and refused.json()["code"] == "PRACTICE_BUSY"
-        busy = httpx.get(f"{hub}/v1/system-check/deployed").json()["rig"]
+        busy = httpx.get(f"{hub}/v1/deployed").json()["rig"]
         assert busy["answers"] is None and busy["detail"].startswith("busy")
         assert httpx.get(f"{hub}/v1/live/{playing['id']}").json()["state"] != "stopped"
     finally:

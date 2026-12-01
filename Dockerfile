@@ -23,7 +23,16 @@ COPY examples examples
 COPY docs/images docs/images
 RUN make -s -C firmware build/duet_device
 
-# The commit the system check page shows: fly deploy --build-arg DUET_COMMIT=$(git rev-parse --short HEAD)
+# The release: the commit this image is built from and when, which every page's status bar
+# shows (duet.release). Fly's GitHub deploy builds from a checkout but passes no build
+# argument, and Fly's machines know their image only by a deployment id, not a commit. So
+# the build reads the commit from the checkout itself: .dockerignore keeps out .git but
+# for the files that name HEAD's commit (.git/HEAD, the branch refs, packed-refs), and
+# duet.release reads them, without git, into src/duet/_release.json with the build time.
+# ".gi[t]" matches nothing in a context without them (an export, a worktree's .git file):
+# the commit is then unknown, unless given: --build-arg DUET_COMMIT=<sha>.
+COPY .gi[t] /tmp/checkout/.git/
+RUN .venv/bin/python -m duet.release /tmp/checkout && rm -rf /tmp/checkout
 ARG DUET_COMMIT=""
 ENV DUET_COMMIT=$DUET_COMMIT PORT=8000
 EXPOSE 8000

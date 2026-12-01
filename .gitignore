@@ -9,3 +9,4 @@ build/
 .coverage
 /out/
 .hypothesis/
+src/duet/_release.json

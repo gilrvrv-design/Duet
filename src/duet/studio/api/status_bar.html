@@ -1,0 +1,111 @@
+<!-- The status bar, at the top of every page the Hub serves (duet.studio.api.pages): what
+     runs here and whether the rig answers, from GET /v1/deployed. Asked once the page has
+     loaded, then every 15 s while the page is in view and someone uses it (so that a tab
+     left open does not keep a server awake that stops when nobody uses it), and again
+     whenever the page comes back into view. Amber when the rig or the server does not
+     answer. Not shown in a frame (the system check's stage): the page around it has it.
+     Its own colours, the same in both themes; the mono font is whichever the page loads. -->
+<style>
+  body:has(> .duet-status) { margin: 0; }
+  .duet-status { --ds-bg: #1a1714; --ds-fg: #d8d0c0; --ds-dim: #9a907f; --ds-dot: #3fd1b4;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; min-height: 26px; box-sizing: border-box;
+    padding: 5px max(16px, env(safe-area-inset-right, 0px)) 5px max(16px, env(safe-area-inset-left, 0px));
+    background: var(--ds-bg); color: var(--ds-fg); border-bottom: 1px solid rgb(255 255 255 / .07);
+    font: 400 11px/16px "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0;
+    -webkit-font-smoothing: antialiased; transition: background-color .3s, color .3s; }
+  .duet-status[data-state="warn"] { --ds-bg: #5c3c00; --ds-fg: #ffe2b0; --ds-dim: #e0b878; --ds-dot: #ffb23e; }
+  .duet-status[data-state="none"], .duet-status[data-state="loading"] { --ds-dot: #6f675b; }
+  .duet-status > * { white-space: nowrap; }
+  /* nothing known yet: the facts' places kept while asking, left out if nothing answers */
+  .duet-status:not([data-known]) :is(.ds-hub, .ds-commit, .ds-protocol) { visibility: hidden; }
+  .duet-status[data-state="warn"]:not([data-known]) :is(.ds-hub, .ds-commit, .ds-protocol) { display: none; }
+  .duet-status .ds-rig { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+  .duet-status .ds-rig::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ds-dot); flex: none; }
+  .duet-status[data-state="ok"] .ds-rig::before { box-shadow: 0 0 0 3px rgb(63 209 180 / .18); }
+  .duet-status[data-state="warn"] .ds-rig::before { box-shadow: 0 0 0 3px rgb(255 178 62 / .25); }
+  .duet-status .ds-dim { color: var(--ds-dim); }
+  .duet-status a { color: inherit; text-decoration: underline dotted rgb(255 255 255 / .35); text-underline-offset: 3px; }
+  .duet-status a:hover { text-decoration-style: solid; text-decoration-color: currentColor; }
+  .duet-status a:focus-visible { outline: 2px solid var(--ds-dot); outline-offset: 2px; border-radius: 2px; }
+  .duet-status .ds-when { margin-left: auto; }
+  @media (max-width: 560px) { .duet-status .ds-when { margin-left: 0; } }
+</style>
+<div class="duet-status" data-state="loading" aria-label="What runs here">
+  <span class="ds-rig" role="status">checking the rig…</span>
+  <span class="ds-hub"><span class="ds-dim">Hub</span> …</span>
+  <span class="ds-commit"><span class="ds-dim">commit</span> …</span>
+  <span class="ds-protocol"><span class="ds-dim">protocol</span> …</span>
+  <span class="ds-when"></span>
+</div>
+<script>
+(() => {
+  const bar = document.currentScript.previousElementSibling;
+  if (window.self !== window.top) { bar.remove(); return; }
+  const EVERY_MS = 15000, UNUSED_MS = 10 * 60 * 1000, ASK_MS = 8000;
+  const REPO = "https://github.com/gilrvrv-design/Duet/commit/";
+  const part = (name) => bar.querySelector(".ds-" + name);
+  let facts = null, timer = 0, used = Date.now();
+
+  function labelled(name, label, value) {
+    const dim = document.createElement("span");
+    dim.className = "ds-dim"; dim.textContent = label;
+    part(name).replaceChildren(dim, " ", value);
+  }
+  function ago(iso) {
+    const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+    return `${Math.floor(s / 86400)} d ago`;
+  }
+  function show(serverAnswers) {
+    const rig = facts?.rig;
+    const [state, text, detail] = !serverAnswers ? ["warn", "server not answering", "GET /v1/deployed failed"]
+      : !rig ? ["none", "no rig here", "this server has no rig of its own"]
+      : rig.answers === true ? ["ok", "rig answers", rig.detail]
+      : rig.answers === null ? ["ok", "rig playing", rig.detail]
+      : ["warn", "rig not answering", rig.detail];
+    bar.dataset.state = state;
+    part("rig").textContent = text;
+    part("rig").title = detail || "";
+    if (!facts) return;
+    bar.dataset.known = "";
+    labelled("hub", "Hub", facts.version);
+    let commit = "unknown";
+    if (/^[0-9a-f]{7,40}$/.test(facts.commit || "")) {
+      commit = document.createElement("a");
+      commit.href = REPO + facts.commit; commit.textContent = facts.commit.slice(0, 7);
+      commit.title = `${facts.commit} on GitHub`;
+    }
+    labelled("commit", "commit", commit);
+    labelled("protocol", "protocol", String(facts.protocol));
+    const [verb, when] = facts.built ? ["deployed", facts.built] : ["started", facts.started];
+    part("when").textContent = `${verb} ${ago(when)}`;
+    part("when").title = `${facts.built ? "image built" : "server started"} ${new Date(when).toLocaleString()}`;
+  }
+  async function refresh() {
+    clearTimeout(timer);
+    try {
+      const r = await fetch("/v1/deployed", { cache: "no-store", signal: AbortSignal.timeout(ASK_MS) });
+      if (!r.ok) throw new Error(r.statusText);
+      facts = await r.json();
+      show(true);
+    } catch {
+      show(false);
+    }
+    if (document.visibilityState === "visible" && Date.now() - used < UNUSED_MS) timer = setTimeout(refresh, EVERY_MS);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refresh(); else clearTimeout(timer);
+  });
+  for (const kind of ["pointerdown", "keydown", "wheel", "touchstart"]) {
+    addEventListener(kind, () => {
+      const resting = Date.now() - used >= UNUSED_MS;
+      used = Date.now();
+      if (resting) refresh();
+    }, { passive: true, capture: true });
+  }
+  if (document.readyState === "complete") setTimeout(refresh);
+  else addEventListener("load", () => setTimeout(refresh), { once: true });
+})();
+</script>

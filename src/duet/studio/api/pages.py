@@ -1,10 +1,12 @@
 """The Hub's pages, each read from its file in this package with its shared parts put in:
-the site's nav bar on every page (``nav.html``), the look of the engineering pages
+the status bar at the top of every page (``status_bar.html``: what runs here, and whether
+the rig answers), the site's nav bar on every page (``nav.html``), the look of the engineering pages
 (``lab_style.html``), and whatever else a page shares with another (the rig's sound, what
 the firmware lab does)."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from html import escape
 from importlib import resources
@@ -17,6 +19,9 @@ PAGES = (  # (path, name): the nav bar, in order
 )
 NAV_PLACEHOLDER = "<!--DUET_NAV-->"
 LAB_STYLE_PLACEHOLDER = "<!--DUET_LAB_STYLE-->"
+# Where the status bar goes: first in the body, or, in a page without a <body> tag (a
+# firmware test's view, a standalone file), before its content.
+STATUS_BAR_AT = re.compile(r'<body[^>]*>|(?=<div class="wrap">)')
 
 
 def _text(name: str) -> str:
@@ -32,10 +37,17 @@ def nav(current: str) -> str:
     return _text("nav.html").replace("<!--DUET_NAV_LINKS-->", links)
 
 
+def with_status_bar(html: str) -> str:
+    """The page ``html`` with the status bar at its top."""
+    bar = _text("status_bar.html")
+    return STATUS_BAR_AT.sub(lambda at: at.group(0) + bar, html, count=1)
+
+
 def page(file: str, path: str, parts: Mapping[str, str] | None = None) -> str:
-    """The page in ``file``, served at ``path``, with its nav bar, the engineering pages'
-    look where it asks for it, and each placeholder in ``parts`` replaced by its text."""
-    html = _text(file).replace(NAV_PLACEHOLDER, nav(path))
+    """The page in ``file``, served at ``path``, with the status bar, its nav bar, the
+    engineering pages' look where it asks for it, and each placeholder in ``parts``
+    replaced by its text."""
+    html = with_status_bar(_text(file)).replace(NAV_PLACEHOLDER, nav(path))
     html = html.replace(LAB_STYLE_PLACEHOLDER, _text("lab_style.html"))
     for placeholder, text in (parts or {}).items():
         html = html.replace(placeholder, text)

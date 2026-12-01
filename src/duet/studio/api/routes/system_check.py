@@ -11,8 +11,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from duet import __version__
-from duet.conductor.link.gateway import DeviceFault, DeviceMismatch
-from duet.protocol import PROTOCOL
+from duet.release import commit
 from duet.repertoire.songs import KIND as SONG
 from duet.repertoire.storage import Entry
 from duet.studio.api.context import AppContext, Ctx
@@ -24,7 +23,6 @@ from duet.studio.system_check import (
     CHAIN,
     SCENARIOS,
     SONG_TITLE,
-    commit,
     run_check,
     scenarios_named,
 )
@@ -43,37 +41,15 @@ def check_page():
     return page("system_check.html", "/v1/system-check")
 
 
-@router.get("/v1/system-check/deployed")
-def deployed(ctx: Ctx):
-    """What runs here (the Hub, its protocol, its rig and whether that rig answers), the
-    scenarios a check plays, and what they go through."""
-    rig, song = None, _song(ctx)
-    if ctx.rig is not None:
-        rig = {"link": ctx.rig.link, "profile": ctx.rig.profile, **_greeting(ctx)}
+@router.get("/v1/system-check/scenarios")
+def scenarios(ctx: Ctx):
+    """The scenarios a check plays, the stored song they play, and what they go through.
+    What runs here (the Hub, its rig) is ``GET /v1/deployed``, as on every page."""
+    song = _song(ctx)
     return {
-        "version": __version__,
-        "commit": commit(),
-        "protocol": PROTOCOL,
-        "rig": rig,
         "song": song.id if song else None,
         "scenarios": [{"name": s.name, "title": s.title, "expect": s.expect} for s in SCENARIOS],
         "chain": [{"name": name, "what": what} for name, what in CHAIN],
-    }
-
-
-def _greeting(ctx: AppContext) -> dict:
-    """Whether the rig answers, and who it says it is. While a practice plays, the rig is
-    not asked: it takes one Hub at a time."""
-    robot = carriage_instrument(ctx.rig.profile, "LIVE_INVALID")
-    try:
-        hello = ctx.live.greet(ctx.rig.link, robot)
-    except Problem as exc:  # PRACTICE_BUSY
-        return {"answers": None, "detail": f"busy: {exc.detail}"}
-    except (OSError, ConnectionError, TimeoutError, DeviceFault, DeviceMismatch) as exc:
-        return {"answers": False, "detail": str(exc) or type(exc).__name__}
-    return {
-        "answers": True,
-        "detail": f"{hello.board} {hello.device_id}, protocol {hello.protocol}",
     }
 
 
