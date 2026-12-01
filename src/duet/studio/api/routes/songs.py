@@ -8,7 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from duet.instruments.profile import keyboard_profile
@@ -22,6 +22,7 @@ from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import CHANGES_SONGS, Ctx, read_upload
 from duet.studio.api.errors import Problem, composer_problems
+from duet.studio.api.pages import page
 from duet.studio.api.rig import carriage_instrument, for_the_rig
 from duet.studio.api.trial import duet_from_midi, trial_view, try_on_the_rig
 from duet.studio.api.views import song_view, summary_view
@@ -45,6 +46,13 @@ class RigIn(BaseModel):
 
 class PublishIn(BaseModel):
     own_work: bool = False  # the user wrote this music or holds the rights
+
+
+@router.get("/v1/repertoire", response_class=HTMLResponse)
+def songs_page():
+    """The Songs page: the repertoire searched, each song's score, its variations."""
+    levels = "".join(f"<option>{n}</option>" for n in range(MIN_LEVEL, MAX_LEVEL + 1))
+    return page("songs.html", "/v1/repertoire", {"<!--DUET_LEVELS-->": levels})
 
 
 @router.get("/v1/songs")

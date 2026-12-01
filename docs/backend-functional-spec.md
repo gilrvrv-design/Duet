@@ -504,7 +504,7 @@ Built:
 
 | Method & Path | Purpose |
 |---|---|
-| `GET /v1/health` | Status and version (the rig's page checks it) |
+| `GET /v1/health` | Status, version and whether the server's songs are read-only (`songs_read_only`: `DUET_SONGS_READ_ONLY`); the rig's page checks it |
 | `GET /v1/profiles/{profile_id}/reachability` | The reachability matrix of a carriage instrument |
 | `POST /v1/compositions` | Compose a song from a request (`CompositionRequest`); `?background=true` returns a job |
 | `GET /v1/songs?q=&difficulty=&max_bars=&featured=&public=&limit=` | Search the Repertoire |
@@ -545,7 +545,8 @@ Built:
 | `POST /v1/system-checks` · `GET` | Run the system check on the server's rig (`{scenarios}`, by name; all by default): `202` and a job, whose result is the run; refused with `PRACTICE_BUSY` while someone plays or another check runs. `GET`: the last runs |
 | `GET /v1/system-checks/{check_id}` | One run: each scenario's checks |
 | `GET /v1/architecture` · `/{name}.svg` | The architecture page, and its diagrams (`system-architecture`, `firmware-objects`, from `docs/images`) |
-| `GET /` | The page for playing a duet with the server's rig |
+| `GET /` | The page for playing a duet with the server's rig; `?song=<song_id>` picks the song |
+| `GET /v1/repertoire` | The Songs page: search the songs, see each one's score, play it, download its MIDI, make its variations and add one from a recording (those last two off while the songs are read-only) |
 | `GET /piano/{name}.mp3` | One of that page's piano recordings |
 
 The rig's own HTTP API (`/api/info`, `/api/setlist`, `/api/stop`, `/api/estop`,
