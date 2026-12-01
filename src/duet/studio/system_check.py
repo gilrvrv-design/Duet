@@ -21,14 +21,10 @@ else is playing is never interrupted: the check says the rig is busy, and stops 
 
 from __future__ import annotations
 
-import functools
-import os
-import subprocess
 import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from duet.conductor.live import BROWSER, Practice, Practices, Stopped
 from duet.errors import Problem
@@ -425,26 +421,6 @@ def _watch(run: Run, components: Components, stop: threading.Event) -> None:
 
 def _many(n: int, thing: str) -> str:
     return f"{n} {thing}{'' if n == 1 else 's'}"
-
-
-@functools.cache
-def commit() -> str | None:
-    """The git commit the server runs: ``DUET_COMMIT`` (the Dockerfile's build argument),
-    else the checkout's; None where neither is known (an image built without it has no
-    git)."""
-    if os.environ.get("DUET_COMMIT"):
-        return os.environ["DUET_COMMIT"]
-    try:
-        asked = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=Path(__file__).parent,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except FileNotFoundError:  # no git
-        return None
-    return asked.stdout.strip() if asked.returncode == 0 else None
 
 
 # Running ------------------------------------------------------------------------------

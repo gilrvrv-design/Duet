@@ -5,6 +5,7 @@ runs the module's quick ones (QUICK); the page runs them all."""
 import ast
 import json
 import re
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -12,7 +13,10 @@ from playwright.sync_api import expect
 from websockets.sync.client import connect
 
 import native_device
+from duet import __version__
+from duet.protocol import PROTOCOL
 from duet.rig_sim.firmware import check
+from duet.studio import release
 from duet.studio.api.context import ServerRig
 from duet.studio.architecture import COMPONENTS
 from duet.studio.system_check import CHECKED, IN_A_SCENARIO, QUICK, SCENARIOS, hardware_checks
@@ -90,10 +94,16 @@ def test_each_scenario_passes_on_the_rig(hub, name):
 
 
 def test_what_is_deployed(hub):
-    deployed = httpx.get(f"{hub}/v1/system-check/deployed").json()
-    assert deployed["rig"]["answers"] is True and deployed["protocol"] == 6
-    assert [s["name"] for s in deployed["scenarios"]] == [s.name for s in SCENARIOS]
-    assert [c["key"] for c in deployed["components"]] == KEYS
+    """What every page's status bar shows, and the system check."""
+    deployed = httpx.get(f"{hub}/v1/deployed").json()
+    assert deployed["rig"]["answers"] is True and deployed["protocol"] == PROTOCOL
+    assert deployed["version"] == __version__ and deployed["commit"] == release.commit()
+    assert re.fullmatch(r"[0-9a-f]{40}", deployed["commit"])  # this checkout's
+    assert deployed["built"] is None  # not an image
+    assert datetime.fromisoformat(deployed["started"]) <= datetime.now(UTC)
+    plan = httpx.get(f"{hub}/v1/system-check/scenarios").json()
+    assert [s["name"] for s in plan["scenarios"]] == [s.name for s in SCENARIOS]
+    assert plan["song"] and [c["key"] for c in plan["components"]] == KEYS
 
 
 @pytest.mark.timeout(150)
@@ -126,3 +136,19 @@ def test_the_page_draws_the_system_as_a_scenario_goes(hub, browser, monkeypatch)
         expect(page.locator("#verdict")).to_have_text("1 of 1 scenarios failed")
     finally:
         page.close()
+
+
+def test_a_person_playing_is_not_interrupted(hub):
+    rig = httpx.get(f"{hub}/v1/live/rig").json()
+    song = httpx.get(f"{hub}/v1/songs").json()[0]["id"]
+    body = {"song_id": song, "link": rig["link"], "profile": rig["profile"], "mode": "play"}
+    playing = httpx.post(f"{hub}/v1/live", json=body).json()
+    try:
+        refused = httpx.post(f"{hub}/v1/system-checks", json={})
+        assert refused.status_code == 409 and refused.json()["code"] == "PRACTICE_BUSY"
+        busy = httpx.get(f"{hub}/v1/deployed").json()["rig"]
+        assert busy["answers"] is None and busy["detail"].startswith("busy")
+        assert httpx.get(f"{hub}/v1/live/{playing['id']}").json()["state"] != "stopped"
+    finally:
+        httpx.post(f"{hub}/v1/live/{playing['id']}/stop")
+    assert httpx.post(f"{hub}/v1/system-checks", json={"scenarios": ["nope"]}).status_code == 422
