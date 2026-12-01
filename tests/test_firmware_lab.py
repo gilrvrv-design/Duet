@@ -85,8 +85,8 @@ def lab(enabled: bool) -> TestClient:
     return TestClient(app)
 
 
-def song_id(client) -> str:
-    return client.get("/v1/songs").json()[0]["id"]
+def song_id(client, title: str = "Rain on the Bottles") -> str:
+    return next(s["id"] for s in client.get("/v1/songs").json() if s["title"] == title)
 
 
 def test_the_lab_is_off_unless_the_server_was_started_with_it():
@@ -162,7 +162,8 @@ def finished(client, job_id: str) -> dict:
 def test_uploaded_code_is_built_tested_and_played():
     client = lab(enabled=True)
     upload = [("files", ("duet_json.cpp", (CORE / "duet_json.cpp").read_bytes(), "text/x-c"))]
-    form = {"song_id": song_id(client), "mode": "wait", "carriage": "8000"}
+    # Sunrise as written is too fast for the carriage: repaired for the rig, as Play does.
+    form = {"song_id": song_id(client, "Sunrise"), "mode": "wait", "carriage": "8000"}
     job = client.post("/v1/firmware-tests", files=upload, data=form)
     assert job.status_code == 202
 

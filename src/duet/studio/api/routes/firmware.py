@@ -13,6 +13,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
+from duet.instruments.profile import robot_profile
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim.firmware_lab import (
     DEFAULT_CARRIAGE,
@@ -32,6 +33,7 @@ from duet.rig_sim.view import LAB_ABOUT_PLACEHOLDER, lab_about, standalone
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import nav, page
+from duet.studio.api.rig import for_the_rig
 
 router = APIRouter()
 KIND = "firmware_test"
@@ -99,14 +101,15 @@ async def create_firmware_test(
     if len(files) > MAX_FILES:
         raise Problem("FIRMWARE_FILES_INVALID", f"{len(files)} files; at most {MAX_FILES}")
     uploaded = {f.filename: await f.read(MAX_FILE_BYTES + 1) for f in files}
-    song = ctx.store.get(SONG, song_id).data if song_id else None
+    robot = robot_profile()
+    song = for_the_rig(ctx.store.get(SONG, song_id).data, robot)[0] if song_id else None
     try:
         if example:
             uploaded = example_files(example)
         check_files(uploaded, firmware_dir())  # said now, not after a queue
     except LabError as exc:
         raise Problem("FIRMWARE_FILES_INVALID", str(exc)) from exc
-    trial = Trial(song=song, source=source, mode=mode, carriage=carriage)
+    trial = Trial(song=song, source=source, mode=mode, carriage=carriage, robot=robot)
 
     def work(progress) -> dict:
         return _run(ctx, uploaded, trial, progress)
