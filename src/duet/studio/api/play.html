@@ -212,7 +212,7 @@ const piano = {
     src.playbackRate.value = 2 ** ((pitch - base) / 12);
     tone.type = "lowpass"; tone.frequency.value = 1500 + 12000 * v * v;
     gain.gain.value = 0.55 * v ** 1.5;
-    src.connect(tone).connect(gain).connect(ctx.destination);
+    src.connect(tone).connect(gain).connect(sound.out("piano"));  // in the room, to the right
     src.start(now);
     return () => {  // the damper falls on the string
       const t = ctx.currentTime;
