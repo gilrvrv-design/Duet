@@ -49,9 +49,28 @@ h1{font:600 34px/1 Fraunces,Georgia,serif;font-variation-settings:"opsz" 144;let
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 16px 12px;font-size:13px;color:var(--stage-muted);border-top:1px solid rgba(255,255,255,.06)}
 .legend span{display:inline-flex;align-items:center;gap:7px}
 .legend i{width:9px;height:9px;border-radius:50%;display:block}
-.legend .k{margin-left:auto}
-.legend kbd{font:500 11px ui-monospace,Menlo,monospace;color:var(--stage-ink);border:1px solid #3d3731;border-radius:4px;padding:0 4px}
-@media(hover:none){.legend .k{display:none}}
+/* the computer keyboard as it looks, its note keys capped like the piano's */
+.keymap{container-type:inline-size;padding:14px 12px 4px;border-top:1px solid rgba(255,255,255,.06);touch-action:none;user-select:none;-webkit-user-select:none}
+.kb{--u:min(44px,calc((100cqi - 2px)/10));width:calc(var(--u)*10);margin:0 auto}
+.kb-row{display:flex;align-items:center;gap:calc(var(--u)*.1);margin-bottom:calc(var(--u)*.1)}
+.kb-row:nth-child(2){padding-left:calc(var(--u)*.25)}
+.kb-row:nth-child(3){padding-left:calc(var(--u)*.75)}
+.kk{--lit:0;width:calc(var(--u)*.9);height:calc(var(--u)*.9);flex:none;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--u)*.08) 0 calc(var(--u)*.07);border-radius:calc(var(--u)*.14);text-align:center;font:600 calc(var(--u)*.32)/1 Inter,sans-serif;color:var(--stage-muted);background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);opacity:.55;transition:background .08s,box-shadow .08s,transform .05s}
+.kk small{font:500 calc(var(--u)*.22)/1 Inter,sans-serif;white-space:nowrap}
+.kk.pitch,.kk.oct{opacity:1;cursor:pointer}
+.kk.pitch{color:#2a241e;background:color-mix(in srgb,var(--you) calc(var(--lit)*100%),var(--key));border-color:var(--key-edge);box-shadow:0 2px 0 var(--key-edge)}
+.kk.pitch small{color:#6f6558}
+.kk.sharp{color:var(--stage-ink);background:color-mix(in srgb,var(--you) calc(var(--lit)*100%),var(--key-black));border-color:#3d3731;box-shadow:0 2px 0 #000}
+.kk.sharp small{color:var(--stage-muted)}
+.kk.oct{color:var(--stage-ink);background:color-mix(in srgb,var(--you) calc(var(--lit)*100%),var(--lacquer-2));border-color:var(--rail)}
+.kk.oct small{color:var(--stage-muted)}
+.kk.lit{box-shadow:0 0 calc(var(--lit)*22px) var(--you)}
+.kk.lit,.kk.lit small,.kk.down small{color:var(--you-ink)}
+.kk.down{background:var(--you);border-color:var(--you);color:var(--you-ink);box-shadow:none;transform:translateY(2px)}
+.kb-range{margin-left:auto;font:500 calc(var(--u)*.28)/1 Inter,sans-serif;color:var(--stage-muted);white-space:nowrap}
+.kb-range b{color:var(--stage-ink);font-weight:600}
+.legend .kb-toggle{margin-left:auto;min-height:0;padding:2px 10px;font:500 12px/1.5 Inter,sans-serif;color:var(--stage-muted);border:1px solid #3d3731;border-radius:999px}
+.legend .kb-toggle[aria-pressed=true]{color:var(--stage-ink);border-color:var(--stage-muted)}
 aside{display:flex;flex-direction:column;gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
 label,.label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
@@ -85,7 +104,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
    the stage alone */
 .watching body{background:var(--lacquer)}
 .watching .wrap{padding:0;max-width:none}
-.watching .site-nav,.watching header,.watching aside,.watching footer,.watching .legend .k{display:none}
+.watching .site-nav,.watching header,.watching aside,.watching footer,.watching .keymap,.watching .kb-toggle{display:none}
 .watching .grid{grid-template-columns:minmax(0,1fr)}
 .watching .stage{border-radius:0;box-shadow:none}
 </style>
@@ -101,10 +120,11 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
     <div class="stage">
       <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas></div>
       <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: the pianist plays the lit keys"></canvas></div>
+      <div class="keymap" id="keymap" hidden><div class="kb" id="kb" aria-label="The computer keyboard: its lit keys play the lit piano keys"></div></div>
       <div class="legend">
         <span><i style="background:var(--water)"></i>Rig: bottles</span>
         <span><i style="background:var(--you);box-shadow:0 0 8px var(--you)"></i>Pianist: lit keys</span>
-        <span class="k"><kbd>A</kbd>–<kbd>K</kbd> <kbd>W</kbd><kbd>E</kbd><kbd>T</kbd><kbd>Y</kbd><kbd>U</kbd> keys · <kbd>Z</kbd><kbd>X</kbd> octave</span>
+        <button class="kb-toggle" id="keys-toggle" aria-pressed="false">Computer keys</button>
       </div>
     </div>
     <aside>
@@ -318,6 +338,13 @@ function drawRig(now) {
 }
 
 const glow = (c) => `rgb(${c.map((v) => Math.round(70 + 185 * v / 255)).join(",")})`;  // a dim LED still shows
+// a key whose LEDs are lit glows, as strongly as they are bright: that is the key to play
+const strength = (c) => 0.3 + 0.5 * Math.max(...c) / 255;
+function litKey(m) {  // the colour of the first lit LED over piano key m, or null
+  const [first, count] = stage.piano.keys[m - stage.piano.low].leds;
+  for (let i = first; i < first + count; i++) if (leds[i]) return leds[i];
+  return null;
+}
 let keyRects = [];
 function drawPiano() {
   const [ctx, W, H] = fit($("piano"));
@@ -338,9 +365,6 @@ function drawPiano() {
     if (c) { ctx.save(); ctx.shadowColor = glow(c); ctx.shadowBlur = 10; ctx.fillStyle = glow(c); ctx.beginPath(); ctx.arc(x, stripY, dot * 1.3, 0, 7); ctx.fill(); ctx.restore(); }
     else { ctx.fillStyle = css["led-off"]; ctx.beginPath(); ctx.arc(x, stripY, dot, 0, 7); ctx.fill(); }
   }
-  // a key whose LEDs are lit glows, as strongly as they are bright: that is the key to play
-  const strength = (c) => 0.3 + 0.5 * Math.max(...c) / 255;
-  const litKey = (m) => { const [first, count] = P.keys[m - P.low].leds; for (let i = first; i < first + count; i++) if (leds[i]) return leds[i]; return null; };
   keyRects = [];
   whites.forEach((m, i) => {
     const x = pad + i * kw, down = youDown.has(m), bot = botDown.has(m), lit = litKey(m);
@@ -364,7 +388,25 @@ function drawPiano() {
   }
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(pad, keyY, W - 2 * pad, 3);  // the fallboard's shadow
 }
-function frame(now) { drawRig(now); drawPiano(); requestAnimationFrame(frame); }
+// the computer keyboard: the keys that play the lit piano keys light with them; a lit
+// piano key outside the computer keys' octave lights Z or X, the way to reach it
+function drawKeymap() {
+  if (!stage || $("keymap").hidden) return;
+  const P = stage.piano, light = new Map();  // computer key -> the brightest LED lighting it
+  for (let m = P.low; m <= P.high; m++) {
+    const c = litKey(m);
+    if (!c) continue;
+    const k = m < octave ? "z" : m > octave + 12 ? "x" : KEYS[m - octave];
+    if (!light.has(k) || Math.max(...c) > Math.max(...light.get(k))) light.set(k, c);
+  }
+  for (const el of $("kb").querySelectorAll(".kk")) {
+    const k = el.dataset.key, c = light.get(k);
+    el.classList.toggle("lit", !!c);
+    el.style.setProperty("--lit", c ? strength(c) : 0);
+    el.classList.toggle("down", held.has(k));
+  }
+}
+function frame(now) { drawRig(now); drawPiano(); drawKeymap(); requestAnimationFrame(frame); }
 
 // playing the piano -------------------------------------------------------------------
 function press(m) {
@@ -381,18 +423,52 @@ $("piano").addEventListener("pointerdown", (e) => { const k = keyAt(e); if (k) {
 for (const type of ["pointerup", "pointercancel", "pointerleave"])
   $("piano").addEventListener(type, (e) => { if (touching.has(e.pointerId)) { release(touching.get(e.pointerId)); touching.delete(e.pointerId); } });
 const KEYS = "awsedftgyhujk";  // C C# D D# E F F# G G# A A# B C
-const held = new Map();  // computer key -> the pitch it pressed, whatever the octave since
+const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];  // the letters, as a QWERTY keyboard lays them out
+const held = new Map();  // computer key -> the pitch it pressed (Z, X: none), whatever the octave since
+function keyDown(k) {
+  if (k === "z" || k === "x") {
+    held.set(k, null);
+    octave = k === "z" ? Math.max(stage?.piano.low ?? 21, octave - 12) : Math.min((stage?.piano.high ?? 108) - 12, octave + 12);
+    nameKeys();
+  } else if (KEYS.includes(k)) { held.set(k, octave + KEYS.indexOf(k)); press(held.get(k)); }
+}
+function keyUp(k) {
+  if (held.get(k) != null) release(held.get(k));
+  held.delete(k);
+}
 document.addEventListener("keydown", (e) => {
-  if (e.repeat || e.target.matches("textarea, input, select")) return;
-  const k = e.key.toLowerCase();
-  if (k === "z") octave = Math.max(stage?.piano.low ?? 21, octave - 12);
-  else if (k === "x") octave = Math.min((stage?.piano.high ?? 108) - 12, octave + 12);
-  else if (KEYS.includes(k)) { held.set(k, octave + KEYS.indexOf(k)); press(held.get(k)); }
+  if (!e.repeat && !e.target.matches("textarea, input, select")) keyDown(e.key.toLowerCase());
 });
-document.addEventListener("keyup", (e) => {
-  const k = e.key.toLowerCase();
-  if (held.has(k)) { release(held.get(k)); held.delete(k); }
+document.addEventListener("keyup", (e) => keyUp(e.key.toLowerCase()));
+$("kb").innerHTML = ROWS.map((row, r) => `<div class="kb-row">${[...row].map((k) => {
+  const kind = k === "z" || k === "x" ? "oct" : KEYS.includes(k) ? (black(KEYS.indexOf(k)) ? "pitch sharp" : "pitch") : "";
+  return `<span class="kk ${kind}" data-key="${k}">${k.toUpperCase()}<small>${{ z: "oct −", x: "oct +" }[k] ?? ""}</small></span>`;
+}).join("")}${r === 2 ? '<span class="kb-range" id="kb-range"></span>' : ""}</div>`).join("");
+function nameKeys() {  // each note key's note in the current octave
+  for (const el of $("kb").querySelectorAll(".pitch")) el.lastChild.textContent = nameOf(octave + KEYS.indexOf(el.dataset.key));
+  $("kb-range").innerHTML = `keys <b>${nameOf(octave)}–${nameOf(octave + 12)}</b>`;
+}
+const tapping = new Map();  // pointer -> the computer key it holds down on the map
+$("kb").addEventListener("pointerdown", (e) => {
+  const k = e.target.closest(".pitch, .oct")?.dataset.key;
+  if (k) { tapping.set(e.pointerId, k); keyDown(k); }
 });
+for (const type of ["pointerup", "pointercancel", "pointerleave"])
+  $("kb").addEventListener(type, (e) => { if (tapping.has(e.pointerId)) { keyUp(tapping.get(e.pointerId)); tapping.delete(e.pointerId); } });
+// shown where a computer keyboard is likely, or as last chosen
+const SHOW_KEYS = "duet.play.computer-keys";
+function showKeymap(on) {
+  $("keymap").hidden = !on;
+  $("keys-toggle").setAttribute("aria-pressed", on);
+}
+$("keys-toggle").onclick = () => {
+  showKeymap($("keymap").hidden);
+  try { localStorage.setItem(SHOW_KEYS, !$("keymap").hidden); } catch {}
+};
+let remembered = null;
+try { remembered = localStorage.getItem(SHOW_KEYS); } catch {}
+showKeymap(remembered ? remembered === "true" : matchMedia("(hover: hover) and (pointer: fine)").matches);
+nameKeys();
 
 // songs --------------------------------------------------------------------------------
 async function loadSongs(select) {
@@ -411,6 +487,7 @@ async function showSong(id = $("song").value) {
   while (hi - lo < 19) { lo -= 1; hi += 1; }
   if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : 60) / 12);
+  nameKeys();
   $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
 $("song").onchange = () => showSong();

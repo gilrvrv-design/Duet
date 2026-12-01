@@ -4,6 +4,7 @@ bottles. The browser, the Hub and the firmware, end to end."""
 
 import json
 import os
+import re
 
 import pytest
 from playwright.sync_api import expect
@@ -53,6 +54,58 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     expect(phone.locator("#result")).to_contain_text("waited")
     assert len(samples) == 30 and set(samples) == {200}  # the piano's recordings, loaded
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390  # no sideways scroll
+
+
+def test_the_computer_keyboard_lights_with_the_piano_and_plays_it(hub, browser):
+    """The keys to press on a computer keyboard light when the piano's do: the note's
+    own key in the computer keys' octave, else Z or X to reach it. Pressed, or tapped on
+    the map, they play the piano."""
+    import httpx
+
+    from helpers import make_song
+
+    score = make_song(robot=[(1, 1, 1, "C5"), (2, 1, 1, "E5")],
+                      pianist=[(1, 1, 2, "C4"), (2, 1, 2, "D5")])  # fmt: skip
+    song = httpx.post(f"{hub}/v1/songs", json=score.model_dump(mode="json")).json()
+    desk = browser.new_page(viewport={"width": 1280, "height": 800})  # a computer keyboard
+    desk.goto(hub)
+    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    desk.select_option("#song", song["id"])
+    expect(desk.locator("#keymap")).to_be_visible()
+    key = lambda k: desk.locator(f"#kb [data-key={k}]")  # noqa: E731
+    expect(key("a")).to_contain_text("C4")
+    desk.get_by_role("button", name="Wait", exact=True).click()
+    desk.get_by_role("button", name="Start").click()
+    expect(desk.locator(".kk.lit")).to_have_count(1, timeout=60_000)  # after the LED test
+    expect(key("a")).to_have_class(re.compile(r"\blit\b"))  # C4, as the piano's C4
+
+    desk.keyboard.press("a")  # heard: the rig carries on, to the pianist's D5
+    expect(key("x")).to_have_class(re.compile(r"\blit\b"), timeout=30_000)  # an octave up
+    expect(desk.locator(".kk.lit")).to_have_count(1)
+
+    key("x").click()  # tapped on the map: the octave up
+    expect(key("s")).to_contain_text("D5")
+    expect(key("s")).to_have_class(re.compile(r"\blit\b"))
+    key("s").dispatch_event("pointerdown")
+    expect(key("s")).to_have_class(re.compile(r"\bdown\b"))
+    key("s").dispatch_event("pointerup")
+    expect(desk.locator("#result-card")).to_be_visible(timeout=30_000)
+    desk.close()
+
+
+def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):
+    touch = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True,
+                                is_mobile=True)  # fmt: skip
+    phone = touch.new_page()
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#keymap")).to_be_hidden()
+    phone.get_by_role("button", name="Computer keys").click()
+    expect(phone.locator("#keymap")).to_be_visible()
+    assert phone.evaluate("document.documentElement.scrollWidth") <= 390
+    phone.reload()  # as last chosen
+    expect(phone.locator("#keymap")).to_be_visible()
+    touch.close()
 
 
 def test_a_second_person_is_told_the_rig_is_busy(hub, phone):
