@@ -87,6 +87,10 @@ void CarriageStriker::move(const Command& c) {
     reporter_.fault("SOFT_LIMIT", "target outside travel");
     return;
   }
+  if (pulse_end_us_ >= 0) {  // the hammer is out against the bottle: moving would drag it
+    reporter_.fault("STRIKING", "move while the solenoid strikes");
+    return;
+  }
   if (hal_.is_moving()) {
     reporter_.fault("MOVE_OVERLAP", "move started before the last one ended");
   }

@@ -96,6 +96,21 @@ def test_firmware_refuses_a_strike_before_arrival(firmware_cli):
     assert "NOT_ARRIVED" in run_firmware(firmware_cli, messages)
 
 
+def test_firmware_and_model_refuse_a_move_while_the_solenoid_strikes(firmware_cli):
+    robot = robot_profile()
+    first, second = (b.steps for b in robot.notes[:2])
+    messages = [Home(), MoveAt(500_000, first, 500, 5000, seq=1, ch=0),
+                StrikeAt(1_000_000, 20000, seq=2, ch=0),
+                MoveAt(1_010_000, second, 500, 5000, seq=3, ch=0)]  # fmt: skip
+    assert "STRIKING" in run_firmware(firmware_cli, messages)
+    rig = SimulatedRig(robot)
+    for msg in messages:
+        rig.send(msg, at_us=0)
+    rig.run(until_us=2_000_000)
+    assert rig.fault_codes == ["STRIKING"]
+    assert [m.to_steps for m in rig.moves] == [first]  # the move to the second never began
+
+
 def test_heartbeats_keep_the_watchdog_quiet(firmware_cli):
     """Why the gateway sends heartbeats: without them, long moves trip the watchdog."""
     messages = hub_messages(

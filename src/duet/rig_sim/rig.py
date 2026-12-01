@@ -329,6 +329,8 @@ class SimulatedRig:
             return self._fault(msg.t_us, "NOT_HOMED", "move before homing")
         if not 0 <= msg.target_steps <= self.limits.travel_steps:
             return self._fault(msg.t_us, "SOFT_LIMIT", "target outside travel")
+        if self.strikes and msg.t_us < self.strikes[-1].t_us + self.strikes[-1].pulse_us:
+            return self._fault(msg.t_us, "STRIKING", "move while the solenoid strikes")
         if msg.t_us < self.arrives_us:
             self._fault(msg.t_us, "MOVE_OVERLAP", "move started before the last one ended")
         kin = self.profile.kinematics

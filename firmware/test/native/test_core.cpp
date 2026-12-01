@@ -157,6 +157,32 @@ static void test_strike_before_arrival_is_refused() {
   CHECK(hal.events.empty());
 }
 
+static void test_a_move_while_the_solenoid_strikes_is_refused() {
+  // Found by the fuzzer: a strike and a move due in the same poll started the carriage
+  // with the hammer still out against the bottle.
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
+  instruments.on_message(R"({"type":"strike_at","seq":2,"ch":0,"t_us":1000,"pulse_us":20000})", 0);
+  instruments.on_message(R"({"type":"move_at","seq":3,"ch":0,"t_us":1000,"target_steps":6400,"v_max_mm_s":500,"a_max_mm_s2":5000})", 0);
+  run_until(instruments, hal, 15000);  // inside the pulse
+  CHECK(out.has("STRIKING") && !hal.is_moving() && hal.position() == 0);
+  instruments.on_message(R"({"type":"move_at","seq":4,"ch":0,"t_us":30000,"target_steps":6400,"v_max_mm_s":500,"a_max_mm_s2":5000})", hal.now_us);
+  run_until(instruments, hal, 35000);  // after it
+  CHECK(hal.is_moving());
+}
+
+static void test_a_command_at_the_earliest_time_runs_late_without_overflow() {
+  // Found by the fuzzer, under the undefined-behaviour sanitizer.
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"led_frame_at","seq":1,"ch":1,"t_us":-9223372036854775808,"first":0,"count":1,"rgb":[9,9,9]})", 1000);
+  run_until(instruments, hal, 2000);
+  CHECK(instruments.stats().late == 1);
+}
+
 static void test_safety_rules() {
   SimHal hal;
   Capture out;
@@ -1395,6 +1421,8 @@ int main() {
   test_a_repeated_command_runs_once();
   test_lost_steps_are_found();
   test_strike_before_arrival_is_refused();
+  test_a_move_while_the_solenoid_strikes_is_refused();
+  test_a_command_at_the_earliest_time_runs_late_without_overflow();
   test_safety_rules();
   test_duty_cycle_limit();
   test_duty_cannot_be_bypassed_with_short_pulses();

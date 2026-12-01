@@ -163,7 +163,7 @@ void Instruments::poll(int64_t now_us) {
   }
   while (!queue_.empty() && queue_.top().t_us <= now_us) {
     Command c = queue_.pop();
-    if (now_us - c.t_us > cfg_.late_tolerance_us) ++stats_.late;
+    if (c.t_us < now_us - cfg_.late_tolerance_us) ++stats_.late;  // any t_us: no overflow
     ++stats_.executed;
     for_kind(c.channel_kind()).run(c, now_us);
   }

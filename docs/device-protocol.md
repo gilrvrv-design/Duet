@@ -325,6 +325,7 @@ stateDiagram-v2
 |---|---|---|---|
 | `NOT_HOMED` | A move or strike before homing | refuses it | send `home` and wait for telemetry |
 | `SOFT_LIMIT` | `target_steps` outside 0 … travel | refuses the move | fix the profile's bottle positions |
+| `STRIKING` | A move while the solenoid was still striking | refuses the move | a Hub bug: the planner waits for the pulse before moving |
 | `MOVE_OVERLAP` | A move began before the last one ended | starts the new move | the plan is too tight; check the profile's speed numbers |
 | `NOT_ARRIVED` | Strike while the carriage was still moving | skips the strike | recalibrate; the real carriage is slower than the profile says |
 | `DUTY_CYCLE` | Solenoid over 20% on-time in 10 s | skips the strike | the score is too dense; repair should have caught it |
