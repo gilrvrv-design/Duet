@@ -1,9 +1,10 @@
 """The firmware lab: changed firmware core files, uploaded, built and tested here
 (duet.rig_sim.firmware_lab), with the animated view of the core playing a song.
 
-Building and running uploaded C++ runs that code with the server's rights, so the lab is
-off unless the server was started with it (``DUET_FIRMWARE_LAB=1``). The page and the
-core's current files can be read either way.
+The lab is off unless the server was started with it (``DUET_FIRMWARE_LAB=1``) and can
+sandbox what it builds and runs (``duet.rig_sim.sandbox``); one upload is built at a time
+(a second is refused with FIRMWARE_LAB_BUSY). The page and the core's current files can be
+read either way.
 """
 
 from __future__ import annotations
@@ -15,9 +16,11 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from duet.instruments.profile import robot_profile
 from duet.repertoire.songs import KIND as SONG
+from duet.rig_sim import sandbox
 from duet.rig_sim.firmware_lab import (
     DEFAULT_CARRIAGE,
     EXAMPLES,
+    LAB_JOB_LIMIT_S,
     MAX_FILE_BYTES,
     MAX_FILES,
     LabError,
@@ -34,6 +37,7 @@ from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import nav, page
 from duet.studio.api.rig import for_the_rig
+from duet.studio.jobs import Busy
 
 router = APIRouter()
 KIND = "firmware_test"
@@ -52,9 +56,11 @@ def lab_files(ctx: Ctx):
         files = core_files()
     except LabError as exc:
         return {"enabled": False, "reason": str(exc), "files": []}
+    why = _why_off(ctx)
     return {
-        "enabled": ctx.firmware_lab,
-        "reason": None if ctx.firmware_lab else "the server runs without DUET_FIRMWARE_LAB=1",
+        "enabled": why is None,
+        "reason": why,
+        "sandbox": sandbox.describe() if why is None else None,  # who the code runs as
         "files": files,
         "examples": {
             name: {"what": e.what, "caught_by": e.caught_by} for name, e in EXAMPLES.items()
@@ -87,11 +93,10 @@ async def create_firmware_test(
     """Build and test the core with ``files`` (or a ready-made ``example``; neither:
     the core as it is) in place of its own, and play a song on it (by default Rain on
     the Bottles, with the Hub): a job, whose result links the report and the view."""
-    if not ctx.firmware_lab:
+    why = _why_off(ctx)
+    if why:
         raise Problem(
-            "FIRMWARE_LAB_OFF",
-            "this server does not build uploaded firmware code: start it with "
-            "DUET_FIRMWARE_LAB=1, on a trusted machine",
+            "FIRMWARE_LAB_OFF", f"this server does not build uploaded firmware code: {why}"
         )
     files = [f for f in files or [] if f.filename]  # a form with no file chosen sends one
     if files and example:
@@ -114,7 +119,24 @@ async def create_firmware_test(
     def work(progress) -> dict:
         return _run(ctx, uploaded, trial, progress)
 
-    return ctx.run_or_submit("firmware_test", work, background=True)
+    try:
+        return ctx.run_or_submit(
+            "firmware_test", work, background=True, limit_s=LAB_JOB_LIMIT_S, alone=True
+        )
+    except Busy:
+        raise Problem(
+            "FIRMWARE_LAB_BUSY",
+            "the lab is building and testing another upload (one at a time, a few minutes "
+            "each): try again when it is done",
+        ) from None
+
+
+def _why_off(ctx: AppContext) -> str | None:
+    """Why this server's lab is off, or None."""
+    if not ctx.firmware_lab:
+        return "the server runs without DUET_FIRMWARE_LAB=1"
+    why = sandbox.unavailable()
+    return f"it cannot sandbox the code it would build and run ({why})" if why else None
 
 
 def _run(ctx: AppContext, files, trial: Trial, progress) -> dict:

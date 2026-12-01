@@ -1,9 +1,12 @@
 """The firmware lab: changed firmware core files built, tested and played
 (duet.rig_sim.firmware_lab), from the command line and uploaded to the server."""
 
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
+from duet.rig_sim import sandbox
 from duet.rig_sim.firmware_lab import (
     EXAMPLES,
     LabError,
@@ -24,7 +27,16 @@ CORE = ROOT / "firmware/lib/duet_core/src"
 # usual 60 s. Tighter than the lab's own limits (firmware_lab.BUILD_TIMEOUT_S) on purpose:
 # a build that slow is a problem for the test to report, whoever stops it.
 BUILD_LIMIT_S = 300
-BUILDS_FIRMWARE = pytest.mark.timeout(BUILD_LIMIT_S)
+# The lab builds and runs in its sandbox (duet.rig_sim.sandbox): bubblewrap and user
+# namespaces. A machine without them skips these tests, saying why; CI never does (it
+# sets the machine up for them: .github/workflows/ci.yml).
+NO_SANDBOX = None if os.environ.get("CI") else sandbox.unavailable()
+NEEDS_SANDBOX = pytest.mark.skipif(NO_SANDBOX is not None, reason=f"no sandbox: {NO_SANDBOX}")
+
+
+# A mark, named as one.
+def BUILDS_FIRMWARE(test):  # noqa: N802
+    return pytest.mark.timeout(BUILD_LIMIT_S)(NEEDS_SANDBOX(test))
 
 
 def test_only_the_core_s_files_can_be_replaced():
@@ -121,6 +133,7 @@ def test_the_lab_says_what_it_does_as_the_simulator_page_does():
     assert 'href="/"' in lab_page and 'href="/v1/firmware-lab"' in client.get("/").text
 
 
+@NEEDS_SANDBOX  # else the lab is off
 def test_files_that_are_not_the_core_s_are_refused_at_once():
     client = lab(enabled=True)
     upload = [("files", ("main.cpp", b"int main(){}", "text/plain"))]
@@ -142,6 +155,7 @@ def test_with_no_choices_the_core_as_it_is_plays_the_default_song_with_no_server
     assert '"source": "rig"' in view and "Rain on the Bottles" in view
 
 
+@NEEDS_SANDBOX
 def test_waiting_for_the_pianist_needs_the_hub():
     client = lab(enabled=True)
     answer = client.post("/v1/firmware-tests", data={"source": "stored", "mode": "wait"})

@@ -11,9 +11,6 @@ sound can be made from either, and the two compared (``differences``).
 from __future__ import annotations
 
 import json
-import os
-import signal
-import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,6 +20,7 @@ import numpy as np
 from duet.instruments.kinematics import travel_time_s
 from duet.instruments.profile import RobotProfile
 from duet.protocol import MIDI_OUT, RIG_CHANNELS, RIG_LEDS, Message, NoteAt
+from duet.rig_sim import sandbox
 from duet.rig_sim.rig import (
     Homing,
     LedFrame,
@@ -33,6 +31,7 @@ from duet.rig_sim.rig import (
     Sound,
     Strike,
 )
+from duet.rig_sim.sandbox import MB, Limits, View
 
 NOTE_ON, NOTE_OFF = 0x90, 0x80
 TICK_US = 50  # the core's loop runs every 50 µs (duet_core_cli)
@@ -68,35 +67,22 @@ class FirmwareFailed(Exception):
 
 
 def contained(
-    command: list[str], *, timeout_s: float, cwd: Path | None = None, stdin: str = ""
+    command: list[str], *, view: View, limits: Limits, stdin: bytes = b""
 ) -> tuple[int, str, str]:
-    """Run ``command`` in its own process group, killed with everything it started if it
-    takes longer than ``timeout_s``; at most ``CPU_LIMIT_S`` of CPU time and files of at
-    most ``FILE_LIMIT_BYTES`` each. Its exit status, standard output and error."""
-    limited = f'ulimit -t {CPU_LIMIT_S} && ulimit -f {FILE_LIMIT_BYTES // 512} && exec "$@"'
-    process = subprocess.Popen(
-        ["/bin/sh", "-c", limited, "sh", *command],
-        cwd=cwd,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        start_new_session=True,
-    )
+    """Run ``command`` in the sandbox (``sandbox.run_sandboxed``: code nobody vouched
+    for, as the firmware lab builds and runs), seeing ``view``, within ``limits``. Its
+    exit status, standard output and error; ``FirmwareFailed`` if it was stopped or
+    cannot be sandboxed here."""
     try:
-        out, err = process.communicate(stdin, timeout=timeout_s)
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
-        out, err = process.communicate()
-        raise FirmwareFailed(f"{Path(command[0]).name} took longer than {timeout_s:g} s") from None
-    return process.returncode, out, err
+        result = sandbox.run_sandboxed(command, view, limits, stdin=stdin)
+    except (sandbox.Stopped, sandbox.Unavailable) as exc:
+        raise FirmwareFailed(f"{Path(command[0]).name}: {exc}") from None
+    return result.status, result.out, result.err
 
 
-CPU_LIMIT_S = 600
-FILE_LIMIT_BYTES = 256 * 2**20  # a multiple of 512: ulimit -f counts 512-byte blocks
-
-
-REPLAY_TIMEOUT_S = 120
+# The core's command line tool replaying a performance: built with AddressSanitizer (no
+# limit on its address space: its allocator's instead); it prints a line per event.
+REPLAY_LIMITS = Limits(wall_s=120, cpu_s=120, address_space_bytes=None, output_bytes=64 * MB)
 
 
 def replay(
@@ -105,19 +91,36 @@ def replay(
     cli: str | Path,
     inputs: list[tuple[int, str]] | None = None,
     midi: bytes | None = None,
+    sandboxed: bool = False,
 ) -> FirmwareRun:
     """What ``rig`` played, played again on the firmware core, whose carriage stands at
     ``start_steps`` before it is homed: by default the messages ``rig`` received, at the
     moments they arrived; or ``inputs`` (``(t_us, "<json>")``, ``(t_us, "press")`` for
-    the play button), with ``midi`` for the rig's own planner (``play.Played``)."""
+    the play button), with ``midi`` for the rig's own planner (``play.Played``).
+    ``sandboxed``: ``cli`` was built from code nobody vouched for (the firmware lab);
+    else it is the checkout's own."""
     lines = inputs if inputs is not None else [(t, m.to_json()) for t, m in rig.wire]
-    stdin = "".join(f"{t} {text}\n" for t, text in lines)
+    stdin = "".join(f"{t} {text}\n" for t, text in lines).encode()
     with tempfile.TemporaryDirectory(prefix="duet-replay-") as scratch:
-        command = [str(cli), "--replay", str(start_steps)]
+        song = Path(scratch) / "song.mid"
         if midi is not None:
-            (Path(scratch) / "song.mid").write_bytes(midi)
-            command.append(str(Path(scratch) / "song.mid"))
-        status, out, err = contained(command, timeout_s=REPLAY_TIMEOUT_S, stdin=stdin)
+            song.write_bytes(midi)
+        if sandboxed:
+            Path(scratch).chmod(0o755)  # for the sandbox's user, which is not this one
+            read = {"/in/duet_core_cli": Path(cli)} | ({"/in/song.mid": song} if midi else {})
+            command = ["/in/duet_core_cli", "--replay", str(start_steps)]
+            command += ["/in/song.mid"] if midi is not None else []
+            status, out, err = contained(
+                command, view=View(read=read), limits=REPLAY_LIMITS, stdin=stdin
+            )
+        else:
+            command = [str(cli), "--replay", str(start_steps)]
+            command += [str(song)] if midi is not None else []
+            try:
+                done = sandbox.run_trusted(command, REPLAY_LIMITS, stdin=stdin)
+            except sandbox.Stopped as exc:
+                raise FirmwareFailed(f"{Path(cli).name}: {exc}") from None
+            status, out, err = done.status, done.out, done.err
     if status != 0:
         raise FirmwareFailed(f"the replay stopped (exit status {status}):\n{err or out}")
     return _read(rig, [json.loads(line) for line in out.splitlines()])

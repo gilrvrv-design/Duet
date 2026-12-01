@@ -11,8 +11,11 @@ user's, in a scratch copy of the firmware tree; then, as ``make -C firmware test
    on the changed core at the moment it arrived, and the two compared
    (``rig_sim.firmware``), with the animated view of both.
 
-The code runs with the rights of whoever runs this, so only for code they trust; the
-build and every program are stopped when they run too long (``firmware.contained``).
+Every build and every program runs in the sandbox (``sandbox``, by way of
+``firmware.contained``): not as this server's user, with no network, nothing of the
+machine but the toolchain and the tree it builds, and limits on time, memory, processes,
+disk and output. Without a sandbox here (no bubblewrap or user namespaces), nothing is
+built.
 """
 
 from __future__ import annotations
@@ -32,16 +35,27 @@ from pathlib import Path
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.listener.listening import SimulatedPianist
 from duet.music.song import Song, load_song
+from duet.rig_sim import sandbox
 from duet.rig_sim.firmware import FirmwareFailed, contained, replay
 from duet.rig_sim.play import SOURCE_LABELS, Source, play
+from duet.rig_sim.sandbox import MB, Limits, View
 from duet.rig_sim.view import compared_views
 
 CORE = Path("lib/duet_core/src")
 NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\.(cpp|hpp)")
 MAX_FILES = 32
 MAX_FILE_BYTES = 512 * 1024
-BUILD_TIMEOUT_S = 900
-RUN_TIMEOUT_S = 300
+# The build: the compiler's address space limited (two at a time: -j2); its scratch
+# space, /tmp in the sandbox, holds the tree's copy, the compiler's temporary files and
+# the programs (about 10 MB).
+BUILD_JOBS = 2
+BUILD_LIMITS = Limits(wall_s=600, cpu_s=600, address_space_bytes=768 * MB, scratch_bytes=192 * MB)
+# The core's tests and fuzzer: built with AddressSanitizer, which needs terabytes of
+# address space; its allocator's limits instead (sandbox.Limits.sanitizer_memory_mb).
+RUN_LIMITS = Limits(wall_s=300, cpu_s=300, address_space_bytes=None)
+LAB_JOB_LIMIT_S = 1800  # a lab job, all its steps (the job runner's limit)
+WORK = "/tmp/firmware"  # where the sandbox builds
+PROGRAMS = ["test_core", "fuzz_core", "duet_core_cli"]
 FUZZ_CASES = 2000
 TAIL_CHARS = 6000  # of what a step printed, kept for the report
 DEFAULT_SONG = Path("examples/rain-on-the-bottles.json")  # in the checkout
@@ -169,46 +183,44 @@ def try_firmware(
     changed is reported."""
     firmware = firmware_dir()
     check_files(files, firmware)
+    why = sandbox.unavailable()
+    if why:
+        raise LabError(f"this machine cannot sandbox the code it builds: {why}")
     report = LabReport(against=against)
     with tempfile.TemporaryDirectory(prefix="duet-firmware-") as scratch:
-        tree = _tree(firmware, files, Path(scratch))
-        build = tree / "build"
-        stages = [
-            (
-                "build",
-                ["make", "-s", "-j4", "build/test_core", "build/fuzz_core", "build/duet_core_cli"],
-                BUILD_TIMEOUT_S,
-            ),
-            ("unit tests", [str(build / "test_core")], RUN_TIMEOUT_S),
-            (
-                "fuzzer",
-                [str(build / "fuzz_core"), str(FUZZ_CASES), *_regressions(tree)],
-                RUN_TIMEOUT_S,
-            ),
+        Path(scratch).chmod(0o755)  # the sandbox's user reads the tree, and is not ours
+        tree = _tree(firmware, files, Path(scratch) / "firmware")
+        built = _shared(Path(scratch) / "built")
+        progress("build", 0.0)
+        report.steps.append(_build("build", tree, built, PROGRAMS))
+        if not report.steps[-1].ok:
+            return report  # nothing to run
+        runs = [
+            ("unit tests", ["/built/test_core"]),
+            ("fuzzer", ["/built/fuzz_core", str(FUZZ_CASES), *_regressions(tree)]),
         ]
-        for i, (name, command, timeout_s) in enumerate(stages):
-            progress(name, i / (len(stages) + 1))
-            step = _step(name, command, timeout_s, tree)
-            report.steps.append(step)
-            if not step.ok and name == "build":
-                return report  # nothing to run
+        view = View(read={"/built": built, "/in/firmware": tree})
+        for i, (name, command) in enumerate(runs, start=1):
+            progress(name, i / (len(runs) + 2))
+            report.steps.append(_step(name, command, view, RUN_LIMITS))
         before = None
         if against:
             progress(f"build at {against}", None)
             before = _build_at(against, firmware, Path(scratch) / "before", report)
             if before is None:
                 return report
-        progress("performance", len(stages) / (len(stages) + 1))
+        progress("performance", (len(runs) + 1) / (len(runs) + 2))
         for trial in trials:
             named = len(trials) > 1  # say which, when there are several
-            _performance(report, build / "duet_core_cli", trial, named, core_name, before)
+            _performance(report, built / "duet_core_cli", trial, named, core_name, before)
     for view in report.views:  # the page shows how the build and tests went, too
         view["steps"] = [asdict(s) for s in report.steps]
     return report
 
 
-def _tree(firmware: Path, files: Mapping[str, bytes], scratch: Path) -> Path:
-    tree = scratch / "firmware"
+def _tree(firmware: Path, files: Mapping[str, bytes], tree: Path) -> Path:
+    """What the build needs of the firmware tree, with ``files`` in place of the core's,
+    readable by the sandbox's user."""
     for part in TREE:
         source = firmware / part
         if source.is_dir():
@@ -218,7 +230,32 @@ def _tree(firmware: Path, files: Mapping[str, bytes], scratch: Path) -> Path:
             shutil.copy2(source, tree / part)
     for name, data in files.items():
         (tree / CORE / name).write_bytes(data)
+    _readable(tree)
     return tree
+
+
+def _readable(tree: Path) -> None:
+    for path in [tree, *tree.rglob("*")]:
+        path.chmod(path.stat().st_mode | (0o555 if path.is_dir() else 0o444))
+
+
+def _shared(path: Path) -> Path:
+    """A directory the sandbox's user can write its programs to, and this one delete."""
+    path.mkdir()
+    path.chmod(0o777)
+    return path
+
+
+def _build(name: str, tree: Path, built: Path, programs: list[str]) -> Step:
+    """``programs`` built in the sandbox, from a copy of ``tree`` in its own scratch
+    space, and copied to ``built``."""
+    targets = " ".join(f"build/{p}" for p in programs)
+    script = (
+        f"cp -R /in/firmware {WORK} && cd {WORK} && make -s -j{BUILD_JOBS} {targets}"
+        f" && cp {targets} /built/"
+    )
+    view = View(read={"/in/firmware": tree}, write={"/built": built})
+    return _step(name, ["sh", "-c", script], view, BUILD_LIMITS)
 
 
 def _build_at(ref: str, firmware: Path, scratch: Path, report: LabReport) -> Path | None:
@@ -226,6 +263,7 @@ def _build_at(ref: str, firmware: Path, scratch: Path, report: LabReport) -> Pat
     failed step) if that cannot be built."""
     start = time.monotonic()
     scratch.mkdir(parents=True)
+    scratch.chmod(0o755)
     repo = firmware.parent
     archive = subprocess.run(
         ["git", "-C", str(repo), "archive", ref, "firmware"], capture_output=True, check=False
@@ -236,26 +274,28 @@ def _build_at(ref: str, firmware: Path, scratch: Path, report: LabReport) -> Pat
         return None
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
         tar.extractall(scratch, filter="data")
-    step = _step(
-        f"build at {ref}", ["make", "-s", "build/duet_core_cli"], BUILD_TIMEOUT_S,
-        scratch / "firmware",
-    )  # fmt: skip
+    _readable(scratch / "firmware")
+    built = _shared(scratch / "built")
+    step = _build(f"build at {ref}", scratch / "firmware", built, ["duet_core_cli"])
     report.steps.append(step)
-    return scratch / "firmware/build/duet_core_cli" if step.ok else None
+    return built / "duet_core_cli" if step.ok else None
 
 
 def _regressions(tree: Path) -> list[str]:
-    return sorted(str(p) for p in (tree / "test/native/fuzz-regressions").iterdir())
+    """The fuzzer's regression inputs, as the sandbox sees them."""
+    found = sorted((tree / "test/native/fuzz-regressions").iterdir())
+    return [f"/in/firmware/test/native/fuzz-regressions/{p.name}" for p in found]
 
 
-def _step(name: str, command: list[str], timeout_s: float, cwd: Path) -> Step:
+def _step(name: str, command: list[str], view: View, limits: Limits) -> Step:
     start = time.monotonic()
     try:
-        status, out, err = contained(command, timeout_s=timeout_s, cwd=cwd)
+        status, out, err = contained(command, view=view, limits=limits)
         ok, output = status == 0, (out + err)
     except FirmwareFailed as exc:
         ok, output = False, str(exc)
-    output = output.replace(str(cwd) + "/", "")  # paths as in the repository
+    for prefix in (f"{WORK}/", "/in/firmware/", "/built/"):  # paths as in the repository
+        output = output.replace(prefix, "build/" if prefix == "/built/" else "")
     return Step(name, ok, output[-TAIL_CHARS:], time.monotonic() - start)
 
 
@@ -275,8 +315,10 @@ def _performance(
         carriage=trial.carriage,
     )
     try:
-        core = replay(played.rig, trial.carriage, cli, played.inputs, played.midi)
-        then = before and replay(played.rig, trial.carriage, before, played.inputs, played.midi)
+        core = replay(played.rig, trial.carriage, cli, played.inputs, played.midi, True)
+        then = before and replay(
+            played.rig, trial.carriage, before, played.inputs, played.midi, True
+        )
     except FirmwareFailed as exc:
         report.steps.append(Step(step, False, str(exc)[-TAIL_CHARS:], time.monotonic() - start))
         return

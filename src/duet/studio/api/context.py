@@ -42,10 +42,11 @@ class AppContext:
     rig: ServerRig | None = None  # a rig this server plays on, offered to its pages
     songs_read_only: bool = False  # no route adds or changes a stored song
 
-    def run_or_submit(self, kind: str, work: Work, background: bool):
-        """Run ``work`` now (a Problem it raises is the answer), or as a job."""
+    def run_or_submit(self, kind: str, work: Work, background: bool, **submit):
+        """Run ``work`` now (a Problem it raises is the answer), or as a job
+        (``JobRunner.submit``, with ``submit``)."""
         if background:
-            job = self.jobs.submit(kind, work)
+            job = self.jobs.submit(kind, work, **submit)
             view = job_view(job)
             view["links"] = {"self": f"/v1/jobs/{job.id}", "stream": f"/v1/jobs/{job.id}/stream"}
             return JSONResponse(view, status_code=202)
