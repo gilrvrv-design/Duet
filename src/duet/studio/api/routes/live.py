@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from duet.conductor.live import BROWSER
 from duet.instruments.profile import keyboard_profile
+from duet.orchestrator.performers import played_by_bots
 from duet.record import Mode
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim.view import stage
@@ -58,6 +59,8 @@ def live_inputs(ctx: Ctx):
 @router.post("/v1/live", status_code=201)
 def start_practice(ctx: Ctx, practice: PracticeIn):
     score = ctx.store.get(SONG, practice.song_id).data
+    if practice.mode == "play":  # listen: the rig plays every part, the piano's too
+        score = played_by_bots(score)
     robot = carriage_instrument(practice.profile, "LIVE_INVALID")
     playable, playing = for_the_rig(score, robot)
     started = ctx.live.start(

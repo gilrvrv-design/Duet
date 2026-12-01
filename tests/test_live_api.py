@@ -251,3 +251,11 @@ def test_after_a_practice_the_carriage_is_parked_at_home(client, device):
     practice = client.app.state.ctx.live.get(started["id"])
     moves = [r for r in practice.rig if r["kind"] == "move"]
     assert moves[-1]["to"] == 0 and moves[-1]["speed"] > 4000  # faster than homing
+
+
+def test_in_listen_mode_the_rig_plays_the_piano_part_too(client, device):
+    """Nobody plays: the piano part is heard, through the rig's MIDI out."""
+    started = practise(client, device, mode="play")
+    assert until_over(client, started["id"])["state"] == "done"
+    practice = client.app.state.ctx.live.get(started["id"])
+    assert [r for r in practice.rig if r["kind"] == "midi"]

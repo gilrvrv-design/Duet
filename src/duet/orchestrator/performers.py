@@ -107,6 +107,13 @@ def performers(score: Song, instruments: Instruments = NO_OVERRIDES) -> list[Per
     return [performer(score, name, instruments) for name in score.parts]
 
 
+def played_by_bots(score: Song) -> Song:
+    """Every part played by a bot, as when nobody plays along and everything is heard
+    (a piano part through the rig's MIDI out)."""
+    parts = {name: info.revised({"performer": "bot"}) for name, info in score.parts.items()}
+    return score.revised({"parts": parts})
+
+
 def song_problems(score: Song, instruments: Instruments = NO_OVERRIDES) -> dict[str, list[str]]:
     """What each part's performer cannot play; empty lists when the score is playable."""
     return {p.part: p.problems(score) for p in performers(score, instruments)}
