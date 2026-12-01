@@ -7,7 +7,7 @@ from fastapi import APIRouter
 from duet.progress import Progress
 from duet.repertoire.songs import add_song
 from duet.songwriter.compose import CompositionRequest, compose
-from duet.studio.api.context import AppContext, Ctx
+from duet.studio.api.context import CHANGES_SONGS, AppContext, Ctx
 from duet.studio.api.errors import composer_problems
 from duet.studio.api.views import song_view
 
@@ -29,6 +29,6 @@ def run_composition(ctx: AppContext, request: CompositionRequest, progress: Prog
     return song_view(record, ctx.guard)
 
 
-@router.post("/v1/compositions", status_code=201)
+@router.post("/v1/compositions", status_code=201, dependencies=CHANGES_SONGS)
 def create_composition(ctx: Ctx, request: CompositionRequest, background: bool = False):
     return ctx.run_or_submit("composition", lambda p: run_composition(ctx, request, p), background)

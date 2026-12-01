@@ -586,7 +586,7 @@ Errors use RFC 9457 problem details (`application/problem+json`), with stable co
 
 | Status | Codes |
 |---|---|
-| 403 | `FIRMWARE_LAB_OFF` (this server does not build and run uploaded firmware code) |
+| 403 | `FIRMWARE_LAB_OFF` (this server does not build and run uploaded firmware code), `SONGS_READ_ONLY` (this server's songs are read-only: `DUET_SONGS_READ_ONLY=1`) |
 | 404 | `NOT_FOUND` |
 | 409 | `PRACTICE_BUSY` |
 | 413 | `FILE_TOO_LARGE` |
@@ -649,6 +649,7 @@ the Orchestrator and the Conductor stay the same.
 | `DUET_RIG_LINK`, `DUET_RIG_PROFILE` | A rig this server plays on, which its pages offer, and its carriage instrument (`bottles-v1` if unset) |
 | `DUET_DEVICE_ORIGINS` | A regular expression for the origins of rigs' pages allowed to call the server (CORS); by default `.local` names and local-network addresses, on any port |
 | `DUET_FIRMWARE_LAB` | `1` lets the server build and run uploaded firmware code (§9.6): only on a machine, and for people, you trust |
+| `DUET_SONGS_READ_ONLY` | `1` makes the server's songs read-only: every route that adds or changes a stored song (adding, importing, composing, arranging, lessons, variations, repairs, publishing, forking, deleting) answers `SONGS_READ_ONLY`; reading songs and practising them stay open |
 | `DUET_FIRMWARE` | The firmware sources the lab builds; by default the checkout's `firmware/` |
 | `DUET_COMMIT` | The git commit the server runs, which the system check shows; the `Dockerfile` takes it as a build argument (`--build-arg DUET_COMMIT=$(git rev-parse --short HEAD)`); from a checkout, git says |
 | `DUET_IDLE_STOP_S` | The server stops itself after this many seconds with nothing to do (no request or WebSocket open, no job, no practice), so that a host which starts it on the next visit (Fly.io, `fly.toml`) runs it only while it is used |

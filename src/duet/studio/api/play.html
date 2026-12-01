@@ -74,15 +74,14 @@ h1{font:600 34px/1 Fraunces,Georgia,serif;font-variation-settings:"opsz" 144;let
 aside{display:flex;flex-direction:column;gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
 label,.label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-select,textarea,input[type=file]{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+select{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
 select{appearance:none;-webkit-appearance:none;padding-right:38px;font-weight:500;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 19px) 52%,calc(100% - 14px) 52%;background-size:5px 5px;background-repeat:no-repeat}
-textarea{resize:vertical;min-height:64px}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--soft);border:1px solid var(--line);border-radius:14px;margin-top:14px}
 .modes button{border:0;background:transparent;font-size:14px;min-height:40px;border-radius:11px;padding:0 6px;white-space:nowrap;color:var(--muted)}
 .modes button[aria-pressed=true]{background:light-dark(#fff,#3a352f);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 1px var(--line)}
 button{font:600 15px Inter,sans-serif;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;transition:background .15s,box-shadow .15s}
 button:disabled{opacity:.4;cursor:default}
-button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--you);outline-offset:2px}
 button.go{background:var(--you);border-color:var(--you);color:var(--you-ink);box-shadow:0 6px 18px -8px var(--you)}
 .row{display:flex;gap:8px;margin-top:12px}
 .row>.go{flex:2}.row>*{flex:1}
@@ -92,13 +91,6 @@ button.go{background:var(--you);border-color:var(--you);color:var(--you-ink);box
 #song-note{font-variant-numeric:tabular-nums}
 #result{font-size:15px;white-space:pre-wrap}
 #result-card{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-details.card{padding:0}
-details summary{cursor:pointer;font-weight:600;padding:14px 16px;list-style:none;display:flex;justify-content:space-between;align-items:center}
-details summary::-webkit-details-marker{display:none}
-details summary::after{content:"+";font:400 22px/1 Inter,sans-serif;color:var(--muted)}
-details[open] summary::after{content:"–"}
-details .body{padding:0 16px 16px}
-details .body label{margin-top:12px}
 footer{margin-top:22px;font-size:12px;color:var(--muted)}
 /* watching another page's practice (?watch=<practice>&song=<song>, the system check's):
    the stage alone */
@@ -145,17 +137,6 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <div id="result"></div>
         </div>
       </section>
-      <details class="card">
-        <summary>Add a song</summary>
-        <div class="body">
-          <label for="midi">From a MIDI file</label>
-          <input id="midi" type="file" accept=".mid,.midi,audio/midi">
-          <label for="prompt">Or ask the Songwriter</label>
-          <textarea id="prompt" placeholder="A gentle waltz about rain on a window"></textarea>
-          <div class="row"><button id="write">Write it</button></div>
-          <p class="note" id="add-note"></p>
-        </div>
-      </details>
     </aside>
   </div>
   <footer>Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0).</footer>
@@ -437,7 +418,7 @@ function keyUp(k) {
   held.delete(k);
 }
 document.addEventListener("keydown", (e) => {
-  if (!e.repeat && !e.target.matches("textarea, input, select")) keyDown(e.key.toLowerCase());
+  if (!e.repeat && !e.target.matches("select")) keyDown(e.key.toLowerCase());
 });
 document.addEventListener("keyup", (e) => keyUp(e.key.toLowerCase()));
 $("kb").innerHTML = ROWS.map((row, r) => `<div class="kb-row">${[...row].map((k) => {
@@ -471,14 +452,13 @@ showKeymap(remembered ? remembered === "true" : matchMedia("(hover: hover) and (
 nameKeys();
 
 // songs --------------------------------------------------------------------------------
-async function loadSongs(select) {
+async function loadSongs() {
   const songs = await api("/v1/songs?limit=100");
   $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${s.title.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}</option>`).join("");
-  if (select) $("song").value = select;
   await showSong();
 }
 async function showSong(id = $("song").value) {
-  if (!id) { $("song-note").textContent = "No songs yet: add one below."; return; }
+  if (!id) { $("song-note").textContent = "No songs on this server yet."; return; }
   const view = await api(`/v1/songs/${id}`), song = view.song;
   const piano = Object.entries(song.parts).filter(([, p]) => p.instrument.startsWith("piano")).map(([name]) => name);
   const pitches = song.events.filter((e) => piano.includes(e.part)).flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
@@ -491,31 +471,6 @@ async function showSong(id = $("song").value) {
   $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
 $("song").onchange = () => showSong();
-$("midi").onchange = async () => {
-  const file = $("midi").files[0];
-  if (!file) return;
-  const form = new FormData(); form.append("file", file);
-  $("add-note").className = "note"; $("add-note").textContent = "Reading the MIDI file…";
-  try { const song = await api("/v1/songs/import", { method: "POST", body: form }); $("add-note").textContent = `Added “${song.song.meta.title}”.`; await loadSongs(song.id); }
-  catch (err) { $("add-note").className = "note bad"; $("add-note").textContent = err.message; }
-};
-$("write").onclick = async () => {
-  const prompt = $("prompt").value.trim();
-  if (!prompt) return;
-  $("write").disabled = true; $("add-note").className = "note"; $("add-note").textContent = "The Songwriter is writing…";
-  try {
-    let job = await api("/v1/compositions?background=true", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt, bars: 8 }) });
-    while (!["succeeded", "failed"].includes(job.state)) {
-      await new Promise((r) => setTimeout(r, 1000));
-      job = await api(`/v1/jobs/${job.id}`);
-      if (job.stage) $("add-note").textContent = `The Songwriter is writing… ${job.stage}`;
-    }
-    if (job.state === "failed") throw new Error(job.error?.detail || "the Songwriter could not write it");
-    $("add-note").textContent = `Added “${job.result.song.meta.title}”.`;
-    await loadSongs(job.result.id);
-  } catch (err) { $("add-note").className = "note bad"; $("add-note").textContent = err.message; }
-  $("write").disabled = false;
-};
 
 // a practice ---------------------------------------------------------------------------
 for (const b of document.querySelectorAll("[data-mode]"))

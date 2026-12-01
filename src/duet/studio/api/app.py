@@ -71,6 +71,7 @@ def create_app(
     examples_dir: Path | str | None = None,
     live_inputs: KeyInputs | None = None,
     firmware_lab: bool | None = None,
+    songs_read_only: bool | None = None,
     rig: ServerRig | None = None,
     idle_stop: Callable[[], None] | None = None,
 ) -> FastAPI:
@@ -80,6 +81,8 @@ def create_app(
     ``live_inputs``: how practices hear the pianist (default: this machine's MIDI inputs
     and microphone). ``firmware_lab``: firmware code may be uploaded, built and run here
     (default: ``DUET_FIRMWARE_LAB=1``): only on a machine, and for people, you trust.
+    ``songs_read_only``: no route adds or changes a stored song (default:
+    ``DUET_SONGS_READ_ONLY=1``); songs are still read and practised.
     ``rig``: a rig this server plays on, which its pages offer (default: ``DUET_RIG_LINK``,
     with its carriage instrument in ``DUET_RIG_PROFILE``, bottles-v1 if unset).
     ``DUET_IDLE_STOP_S``: once nothing has happened for this long (no request or
@@ -98,6 +101,9 @@ def create_app(
         firmware_lab=os.environ.get("DUET_FIRMWARE_LAB") == "1"
         if firmware_lab is None
         else firmware_lab,
+        songs_read_only=os.environ.get("DUET_SONGS_READ_ONLY") == "1"
+        if songs_read_only is None
+        else songs_read_only,
         rig=rig or _rig_from_env(),
     )
 

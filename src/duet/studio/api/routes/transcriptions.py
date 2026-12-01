@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from duet.music.song import Level
 from duet.progress import Progress
 from duet.repertoire.songs import add_song
-from duet.studio.api.context import AppContext, Ctx, read_upload
+from duet.studio.api.context import CHANGES_SONGS, AppContext, Ctx, read_upload
 from duet.studio.api.errors import Problem
 from duet.studio.api.views import song_view, transcription_view
 
@@ -89,7 +89,7 @@ def transcription_midi(ctx: Ctx, tid: str, quantize: Annotated[float, Query(ge=0
     return Response(buffer.getvalue(), media_type="audio/midi")
 
 
-@router.post("/v1/transcriptions/{tid}/arrangements", status_code=201)
+@router.post("/v1/transcriptions/{tid}/arrangements", status_code=201, dependencies=CHANGES_SONGS)
 def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = None):
     from duet.songwriter.audio.arranger import arrange
 
