@@ -24,9 +24,11 @@ from duet.instruments.profile import RobotProfile
 from duet.listener.listening import BrowserKeyboard, KeyInput, midi_keys
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
+from duet.protocol import Hello
 from duet.record import Mode, Record
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
+GREET_TIMEOUT_S = 2.0  # a rig asked who it is answers within this
 
 
 class Stopped(Exception):
@@ -207,9 +209,7 @@ class Practices:
             offered = ", ".join(self.inputs) or "none on this server"
             raise Problem("LIVE_INVALID", f"{mode} mode needs an input (offered: {offered})")
         with self._lock:
-            busy = self._playing()
-            if busy is not None:
-                raise Problem("PRACTICE_BUSY", f"practice {busy.title!r} is running on {busy.link}")
+            self._refuse_while_playing()
             practice = Practice(uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name)
             self._all[practice.id] = practice
         thread = threading.Thread(
@@ -221,6 +221,19 @@ class Practices:
         self._threads.append(thread)
         thread.start()
         return practice
+
+    def _refuse_while_playing(self) -> None:
+        busy = self._playing()
+        if busy is not None:
+            raise Problem("PRACTICE_BUSY", f"practice {busy.title!r} is running on {busy.link}")
+
+    def greet(self, link: str, robot: RobotProfile) -> Hello:
+        """Who the rig at ``link`` says it is, asked only while no practice plays, and no
+        practice starts meanwhile: a rig takes one Hub at a time."""
+        with self._lock:
+            self._refuse_while_playing()
+            with DeviceGateway(link, GREET_TIMEOUT_S, resync_every_s=None, profile=robot) as rig:
+                return rig.hello
 
     def _run(self, practice, score, robot, instruments, input_name) -> None:
         """Open the input (if the mode listens), play, and close the input again."""

@@ -78,5 +78,15 @@ the level, songs survive JSON and MIDI, every timed message survives the wire, a
 repaired song plays on the simulated rig with no fault and every note on time. A
 failure is shrunk to its smallest example.
 
+**System check.** The server's System check page (`/v1/system-check`) tries the deployed
+system end to end on its own rig, the firmware's core on simulated hardware: the stored
+example song, played as a practice in each mode, with a scripted pianist on time, early,
+late, with a wrong note and changing tempo, whose keys reach the conductor as the play
+page's do; then a second practice refused, and a stop mid-song. Each scenario compares
+the rig's hardware reports with what the Hub planned and sent (bottles, strike times,
+lights over the keys, the carriage, MIDI out, faults, refusals) and checks the grade or
+the wait it should give. The scenarios are defined once (`duet.studio.system_check`);
+`tests/test_system_check.py` runs its quick ones (`QUICK`) against a local Hub and rig.
+
 CI (`.github/workflows/ci.yml`) runs `make check` and compiles the firmware for every
 board.

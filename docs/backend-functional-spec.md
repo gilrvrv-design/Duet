@@ -540,6 +540,9 @@ Built:
 | `GET /v1/firmware-lab/files/{name}` | The core's current version of a file |
 | `POST /v1/firmware-tests` | Build and test the core with other files (multipart `files`, or an `example`; `song_id`, `source`, `mode`, `carriage`) and play a song on it: `202` and a job, whose result links the report and the view. Refused with `FIRMWARE_LAB_OFF` unless the server runs with `DUET_FIRMWARE_LAB=1` |
 | `GET /v1/firmware-tests/{id}` · `/view` | A firmware test's report, and its animated view |
+| `GET /v1/system-check` · `/deployed` | The system check's page (§9.7); what runs here: the Hub's version and commit, the protocol, the server's rig and whether it answers, and the scenarios |
+| `POST /v1/system-checks` · `GET` | Run the system check on the server's rig (`{scenarios}`, by name; all by default): `202` and a job, whose result is the run; refused with `PRACTICE_BUSY` while someone plays or another check runs. `GET`: the last runs |
+| `GET /v1/system-checks/{check_id}` | One run: each scenario's checks |
 | `GET /v1/architecture` · `/{name}.svg` | The architecture page, and its diagrams (`system-architecture`, `firmware-objects`, from `docs/images`) |
 | `GET /` | The page for playing a duet with the server's rig |
 | `GET /piano/{name}.mp3` | One of that page's piano recordings |
@@ -570,7 +573,8 @@ Not built yet:
 - `/v1/live/{practice_id}/stream` — follow a practice: what the rig's hardware does (a
   simulated rig reports it), the practice's state as it changes, and the grade at the
   end; the page sends the keys it presses (`{"press": pitch}`), heard when the
-  practice's input is `Browser`. *Built;* the Hub's play page uses it, while the rig's
+  practice's input is `Browser`; with `?watch=true` it only watches (no key is heard, and
+  leaving stops nothing: the system check's page). *Built;* the Hub's play page uses it, while the rig's
   page polls `GET /v1/live/{practice_id}`. *Not built yet:* the current bar and beat,
   upcoming cues, hit grades and the tempo as they happen, for drawing an on-screen
   keyboard and robot.
@@ -646,6 +650,7 @@ the Orchestrator and the Conductor stay the same.
 | `DUET_DEVICE_ORIGINS` | A regular expression for the origins of rigs' pages allowed to call the server (CORS); by default `.local` names and local-network addresses, on any port |
 | `DUET_FIRMWARE_LAB` | `1` lets the server build and run uploaded firmware code (§9.6): only on a machine, and for people, you trust |
 | `DUET_FIRMWARE` | The firmware sources the lab builds; by default the checkout's `firmware/` |
+| `DUET_COMMIT` | The git commit the server runs, which the system check shows; the `Dockerfile` takes it as a build argument (`--build-arg DUET_COMMIT=$(git rev-parse --short HEAD)`); from a checkout, git says |
 | `DUET_IDLE_STOP_S` | The server stops itself after this many seconds with nothing to do (no request or WebSocket open, no job, no practice), so that a host which starts it on the next visit (Fly.io, `fly.toml`) runs it only while it is used |
 
 ---
@@ -732,6 +737,16 @@ fuzzer on them, and play a song on them, compared with the Hub's model of the ri
 with the firmware at another commit
 ([firmware README](../firmware/README.md#firmware-lab-try-your-own-firmware-code)).
 *Built.*
+
+### 9.7 System check
+The server's system check (`/v1/system-check`, `duet.studio.system_check`) tries the
+deployed system end to end on its own rig: each scenario plays the stored example song as
+a practice (listen; wait with a pianist on time, early, late, and with a wrong note
+first; follow a pianist who speeds up then slows down; a second practice refused; a stop
+mid-song), with a scripted pianist whose keys go in as the play page's do, and compares
+the rig's hardware reports with what the Hub planned and sent. `tests/test_system_check.py`
+runs some of the same scenarios in CI. *Built.* Not built: a rig that disconnects
+mid-song (the server's one rig is shared, so the check does not cut it off).
 
 ---
 

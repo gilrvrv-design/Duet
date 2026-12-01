@@ -98,10 +98,11 @@ def _view(practice) -> dict:
 
 
 @router.websocket("/v1/live/{practice_id}/stream")
-async def stream_practice(websocket: WebSocket, practice_id: str):
+async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = False):
     """Follow a practice: the server sends what the rig's hardware does (``{"rig": ...}``),
     its state as it changes (``{"practice": ...}``, with the teacher's summary at the end),
-    and hears each key the pianist presses on the page (``{"press": pitch}``)."""
+    and hears each key the pianist presses on the page (``{"press": pitch}``). ``watch``:
+    only watch it (the system check's page): no key is heard, and leaving stops nothing."""
     ctx = websocket.app.state.ctx
     await websocket.accept()
     try:
@@ -112,10 +113,11 @@ async def stream_practice(websocket: WebSocket, practice_id: str):
         return
 
     def gone() -> None:  # the page went away: if it played the piano part, nobody will
-        if practice.input == BROWSER and not practice.over:
+        if practice.input == BROWSER and not practice.over and not watch:
             ctx.live.stop(practice_id)
 
-    keys = asyncio.create_task(_hear_keys(websocket, ctx.live.browser, gone))
+    browser = None if watch else ctx.live.browser
+    keys = asyncio.create_task(_hear_keys(websocket, browser, gone))
     sent, state = 0, None
     try:
         while True:
@@ -137,7 +139,8 @@ async def stream_practice(websocket: WebSocket, practice_id: str):
 
 
 async def _hear_keys(websocket: WebSocket, browser, gone) -> None:
-    """Hear the keys the page presses, and notice when it goes away (``gone``)."""
+    """Hear the keys the page presses (none without a ``browser``), and notice when it goes
+    away (``gone``)."""
     while True:
         try:
             key = KeyIn.model_validate_json(await websocket.receive_text())
@@ -146,4 +149,5 @@ async def _hear_keys(websocket: WebSocket, browser, gone) -> None:
         except WebSocketDisconnect:
             gone()
             return
-        browser.press(key.press, key.velocity)
+        if browser is not None:
+            browser.press(key.press, key.velocity)

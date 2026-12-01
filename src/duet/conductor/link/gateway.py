@@ -95,6 +95,9 @@ class DeviceGateway:
         self.errors: list[str] = []
         self.faults: list[Fault] = []
         self.telemetry: Telemetry | None = None
+        # Each message sent, as sent (a timed one in device time), and when, on the device's
+        # clock: what the rig was told, to compare with what its hardware did.
+        self.sent: list[tuple[int, Message]] = []
         self._state = threading.Condition()  # guards everything below; notified on change
         self._homed = False
         self._interrupted = False  # a stop gave up waiting for homing
@@ -320,6 +323,7 @@ class DeviceGateway:
             if isinstance(msg, Home):
                 self._homed = False
             self._unacked[wire] = msg.seq
+            self.sent.append((self.sync.to_device(hub_now_us()), msg))
         self._call(self._ws.send(dataclasses.replace(msg, seq=wire).to_json()))
 
     # plans stored in the rig's setlist ---------------------------------------------

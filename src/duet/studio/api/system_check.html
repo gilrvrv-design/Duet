@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duet System Check</title>
+<!--DUET_LAB_STYLE-->
+<style>
+  .lede { color: var(--muted); }
+  code { font: 400 12.5px "IBM Plex Mono", monospace; }
+  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 12px 0 0; font-size: 14px; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; overflow-wrap: anywhere; }
+  .facts dd.ok::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+  .facts dd.bad::before { content: "✗ "; color: var(--bad); font-weight: 700; }
+  .run-head { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-start; justify-content: space-between; }
+  .run-head > div { flex: 1 1 320px; }
+  button#run { background: var(--fg); color: var(--bg); border: 0; border-radius: 10px; padding: 12px 20px; font: 600 15px "IBM Plex Sans", sans-serif; cursor: pointer; }
+  button#run:disabled { opacity: .45; cursor: default; }
+  .verdict { font: 700 20px/1.25 Archivo, sans-serif; margin: 14px 0 0; }
+  .verdict:empty { display: none; }
+  .verdict.ok { color: var(--ok); } .verdict.failed { color: var(--bad); }
+  .live { margin-top: 14px; }
+  .live iframe { display: block; width: 100%; height: 380px; border: 0; border-radius: 12px; background: #171412; }
+  .live p { font-size: 13px; margin: 6px 0 0; }
+  ol.scenarios { list-style: none; padding: 0; margin: 14px 0 0; border-top: 1px solid var(--line); }
+  ol.scenarios > li { border-bottom: 1px solid var(--line); padding: 10px 0; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; }
+  ol.scenarios i { font-style: normal; font-weight: 700; color: var(--muted); text-align: center; }
+  ol.scenarios .passed i { color: var(--ok); } ol.scenarios .failed i, ol.scenarios .busy i { color: var(--bad); }
+  ol.scenarios .running i { color: var(--accent); }
+  ol.scenarios b { font-weight: 600; }
+  ol.scenarios .expect { display: block; font-size: 13px; color: var(--muted); }
+  ol.scenarios small { font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); white-space: nowrap; }
+  ol.scenarios details { grid-column: 2 / -1; font-size: 13px; }
+  ol.scenarios summary { cursor: pointer; color: var(--muted); }
+  ul.checks { list-style: none; padding: 0; margin: 6px 0 2px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 14px; }
+  ul.checks li { min-width: 0; }
+  ul.checks b::before { content: "✓ "; color: var(--ok); }
+  ul.checks li.bad b::before { content: "✗ "; color: var(--bad); }
+  ul.checks span { display: block; font: 400 12px/1.4 "IBM Plex Mono", monospace; color: var(--muted); overflow-wrap: anywhere; white-space: pre-line; }
+  .map { display: block; margin-top: 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .map img { display: block; width: 100%; height: auto; }
+  ol.chain { margin: 12px 0 0; padding-left: 22px; font-size: 14px; display: grid; gap: 4px; }
+  ol.chain b { font-weight: 600; }
+  ol.chain span { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+  th, td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+  td code { color: var(--muted); }
+  tr[data-id] { cursor: pointer; }
+  tr[data-id]:hover td { color: var(--accent); }
+  .ok-text { color: var(--ok); } .bad-text { color: var(--bad); }
+  .empty { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<!--DUET_NAV-->
+  <h1>System check</h1>
+  <p class="lede">Plays the stored example song through the deployed system on the server's own rig, in each mode, with a scripted pianist whose keys reach the Hub the way a person's do from the play page. Then it compares what the rig's hardware did with what the Hub planned and sent.</p>
+
+  <section class="card">
+    <h2>Deployed</h2>
+    <dl class="facts" id="deployed"><dt>Hub</dt><dd>…</dd></dl>
+  </section>
+
+  <section class="card">
+    <div class="run-head">
+      <div>
+        <h2>Scenarios</h2>
+        <p class="muted" id="run-note">One at a time on the one rig, about three minutes in all. It does not start while someone plays, and stops at a scenario that finds the rig busy.</p>
+      </div>
+      <button id="run" type="button" disabled>Run the check</button>
+    </div>
+    <p class="verdict" id="verdict" role="status"></p>
+    <div class="live" id="live" hidden>
+      <iframe id="stage" title="The rig, as it plays the scenario"></iframe>
+      <p class="muted" id="live-note"></p>
+    </div>
+    <ol class="scenarios" id="scenarios"></ol>
+  </section>
+
+  <section class="card">
+    <h2>What the scenarios go through</h2>
+    <a class="map" href="/v1/architecture#system"><img src="/v1/architecture/system-architecture.svg" width="1280" height="1066" alt="The Duet system diagram"></a>
+    <ol class="chain" id="chain"></ol>
+  </section>
+
+  <section class="card">
+    <h2>History</h2>
+    <table hidden id="history"><thead><tr><th>When</th><th>Commit</th><th>Result</th></tr></thead><tbody></tbody></table>
+    <p class="empty" id="no-history">No runs yet.</p>
+  </section>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const MARK = { waiting: "○", running: "●", passed: "✓", failed: "✗", busy: "!", skipped: "–" };
+let deployed = null, states = {}, results = {};
+
+async function json(url, options) {
+  const r = await fetch(url, options);
+  const body = await r.json();
+  if (!r.ok) throw Object.assign(new Error(body.detail || r.statusText), { code: body.code });
+  return body;
+}
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+function showDeployed(d) {
+  const rig = d.rig;
+  const facts = [
+    ["Hub", `Duet ${d.version}`],
+    ["Commit", d.commit || "not known (DUET_COMMIT unset)"],
+    ["Protocol", String(d.protocol)],
+    ["Rig", rig ? `${rig.profile} at ${rig.link}` : "none (DUET_RIG_LINK unset)"],
+  ];
+  $("deployed").replaceChildren(...facts.flatMap(([k, v]) => [el("dt", "", k), el("dd", "", v)]));
+  if (rig) {
+    const answers = el("dd", rig.answers === true ? "ok" : rig.answers === false ? "bad" : "", rig.answers === true ? `answers: ${rig.detail}` : rig.detail);
+    $("deployed").append(el("dt", "", "Rig answers"), answers);
+  }
+}
+
+function showScenarios() {
+  $("scenarios").replaceChildren(...deployed.scenarios.map((s) => {
+    const state = states[s.name] || "waiting", result = results[s.name];
+    const li = el("li", state);
+    const title = el("span"); title.append(el("b", "", s.title), el("span", "expect", s.expect));
+    li.append(el("i", "", MARK[state]), title, el("small", "", result?.seconds != null ? `${result.seconds.toFixed(0)} s` : state === "running" ? "playing" : state === "skipped" ? "not run" : ""));
+    if (result) {
+      const details = el("details"); details.open = !result.ok;
+      details.append(el("summary", "", result.verdict === "busy" ? `Rig busy: ${result.detail}` : `${result.checks.filter((c) => c.ok).length} of ${result.checks.length} checks passed`));
+      const checks = el("ul", "checks");
+      for (const c of result.checks) { const item = el("li", c.ok ? "" : "bad"); item.append(el("b", "", c.what), el("span", "", c.detail)); checks.append(item); }
+      if (result.checks.length) details.append(checks);
+      li.append(details);
+    }
+    return li;
+  }));
+}
+
+function showRun(run) {
+  states = {}; results = {};
+  for (const r of run.results) { states[r.name] = r.verdict; results[r.name] = r; }
+  for (const s of deployed.scenarios) if (!states[s.name]) states[s.name] = "skipped";
+  const ok = !run.failed && !run.busy && run.passed === run.scenarios;
+  $("verdict").className = "verdict " + (ok ? "ok" : "failed");
+  $("verdict").textContent = run.busy ? `Rig busy: stopped after ${run.passed + run.failed} scenarios`
+    : ok ? `All ${run.passed} scenarios passed` : `${run.failed} of ${run.scenarios} scenarios failed`;
+  showScenarios();
+}
+
+async function showHistory() {
+  const runs = await json("/v1/system-checks");
+  $("history").hidden = !runs.length; $("no-history").hidden = !!runs.length;
+  $("history").tBodies[0].replaceChildren(...runs.map((r) => {
+    const tr = el("tr"); tr.dataset.id = r.id;
+    const when = new Date(r.started).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const code = el("code", "", r.commit || "–");
+    const result = r.busy ? "rig busy" : r.failed ? `${r.failed} failed, ${r.passed} passed` : `${r.passed} passed`;
+    const cells = [el("td", "", when), el("td"), el("td", r.failed || r.busy ? "bad-text" : "ok-text", result)];
+    cells[1].append(code);
+    tr.append(...cells);
+    tr.onclick = async () => { showRun(await json(`/v1/system-checks/${r.id}`)); $("verdict").scrollIntoView({ block: "center", behavior: "smooth" }); };
+    return tr;
+  }));
+}
+
+function watch(name, practice) {  // the play page draws the rig, watching the practice
+  const s = deployed.scenarios.find((x) => x.name === name);
+  $("live").hidden = false;
+  $("live-note").textContent = `Live: ${s.title}. ${s.expect}`;
+  $("stage").src = `/?watch=${practice}&song=${deployed.song}`;
+}
+$("stage").addEventListener("load", () => {  // as tall as the stage it shows
+  const fit = () => { const doc = $("stage").contentDocument; if (doc) $("stage").style.height = doc.querySelector(".stage")?.getBoundingClientRect().height + "px"; };
+  fit(); setTimeout(fit, 300);
+});
+
+function follow(job) {
+  const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/jobs/${job}/stream`);
+  socket.onmessage = async (msg) => {
+    const data = JSON.parse(msg.data);
+    const stage = /^(\S+) · (.*)$/.exec(data.event?.stage || "");
+    if (stage) {
+      const [, name, what] = stage, practice = /^practice (\w+)$/.exec(what);
+      states[name] = practice ? "running" : what;
+      if (practice) { watch(name, practice[1]); $("verdict").textContent = `Playing: ${deployed.scenarios.find((s) => s.name === name).title}`; }
+      showScenarios();
+    }
+    if (data.job) {
+      $("run").disabled = false; $("live").hidden = true; $("stage").src = "about:blank";
+      if (data.job.state === "failed") { $("verdict").className = "verdict failed"; $("verdict").textContent = `The check could not run: ${data.job.error.detail}`; }
+      else showRun(data.job.result);
+      await showHistory();
+    }
+  };
+}
+
+$("run").onclick = async () => {
+  $("run").disabled = true;
+  states = {}; results = {}; showScenarios();
+  $("verdict").className = "verdict"; $("verdict").textContent = "Starting…";
+  try {
+    const job = await json("/v1/system-checks", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    follow(job.id);
+  } catch (err) {
+    $("run").disabled = false;
+    $("verdict").className = "verdict failed";
+    $("verdict").textContent = err.code === "PRACTICE_BUSY" ? `Rig busy: ${err.message}` : err.message;
+  }
+};
+
+async function load() {
+  deployed = await json("/v1/system-check/deployed");
+  showDeployed(deployed);
+  showScenarios();
+  $("chain").replaceChildren(...deployed.chain.map((c) => { const li = el("li"); li.append(el("b", "", c.name), el("span", "", ` · ${c.what}`)); return li; }));
+  $("run").disabled = !deployed.rig;
+  if (!deployed.rig) $("run-note").textContent = "This server has no rig of its own (DUET_RIG_LINK): there is nothing to check.";
+  await showHistory();
+}
+load().catch((err) => { $("verdict").className = "verdict failed"; $("verdict").textContent = err.message; });
+</script>
+</body>
+</html>

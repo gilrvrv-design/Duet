@@ -23,6 +23,8 @@ COPY examples examples
 COPY docs/images docs/images
 RUN make -s -C firmware build/duet_device
 
-ENV PORT=8000
+# The commit the system check page shows: fly deploy --build-arg DUET_COMMIT=$(git rev-parse --short HEAD)
+ARG DUET_COMMIT=""
+ENV DUET_COMMIT=$DUET_COMMIT PORT=8000
 EXPOSE 8000
 CMD [".venv/bin/python", "tools/serve_with_rig.py"]

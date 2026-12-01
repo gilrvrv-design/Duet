@@ -218,40 +218,40 @@ def differences(model: RigRecords, firmware: FirmwareRun, name: str = "the model
     # tick it sees home) and when it was sampled, and a step for rounding.
     a_tick = 2 * kin.v_max_mm_s * kin.steps_per_mm * TICK_US / 1e6 + 1
     return [
-        _check(
+        check(
             "bottles struck",
             [p for _, p in strikes] == [p for _, p in hub],
             f"{len(strikes)} strikes; {name} {len(hub)}",
         ),
-        _check(
+        check(
             "strike times",
             len(strikes) == len(hub) and _worst(strikes, hub) <= 2 * TICK_US,
             f"at most {_worst(strikes, hub)} µs apart" if len(strikes) == len(hub) else "–",
         ),
-        _check(
+        check(
             "solenoid pulses",
             len(firmware.strikes) == len(model.strikes) and pulse_gap <= 2 * TICK_US,
             f"at most {pulse_gap} µs apart",
         ),
-        _check(
+        check(
             "LED frames",
             frames == hub_frames,
             f"{len(frames)} frames; {name} {len(hub_frames)}",
         ),
-        _check(
+        check(
             "homing",
             [h.found for h in firmware.homings] == [h.found for h in model.homings]
             and _worst(_ends(firmware), _ends(model)) <= 2 * TICK_US,
             f"home found {_worst(_ends(firmware), _ends(model))} µs apart",
         ),
-        _check("carriage", apart <= a_tick, f"at most {apart:.0f} steps apart"),
-        _check(
+        check("carriage", apart <= a_tick, f"at most {apart:.0f} steps apart"),
+        check(
             "faults",
             [f.code for f in firmware.faults] == [f.code for f in model.faults],
             ", ".join(f.code for f in firmware.faults) or "none",
         ),
-        _check("on time", firmware.late == 0, f"{firmware.late} commands late"),
-        _check(
+        check("on time", firmware.late == 0, f"{firmware.late} commands late"),
+        check(
             "accepted",
             not firmware.refused,
             f"{len(firmware.refused)} refused: {', '.join(sorted(set(firmware.refused)))}"
@@ -269,5 +269,7 @@ def _worst(a: list[tuple[int, object]], b: list[tuple[int, object]]) -> int:
     return max((abs(x[0] - y[0]) for x, y in zip(a, b, strict=False)), default=0)
 
 
-def _check(what: str, ok: bool, detail: str) -> dict:
+def check(what: str, ok: bool, detail: str) -> dict:
+    """One thing compared: what, whether it agrees, and what was found (the lab's and the
+    system check's line)."""
     return {"what": what, "ok": bool(ok), "detail": detail}

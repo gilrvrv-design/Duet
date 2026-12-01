@@ -12,6 +12,7 @@ from importlib import resources
 PAGES = (  # (path, name): the nav bar, in order
     ("/", "Play"),
     ("/v1/firmware-lab", "Firmware lab"),
+    ("/v1/system-check", "System check"),
     ("/v1/architecture", "Architecture"),
 )
 NAV_PLACEHOLDER = "<!--DUET_NAV-->"

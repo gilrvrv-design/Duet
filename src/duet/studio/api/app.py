@@ -36,6 +36,7 @@ from duet.studio.api.routes import (
     play,
     songs,
     system,
+    system_check,
     transcriptions,
 )
 from duet.studio.jobs import JobRunner
@@ -157,6 +158,7 @@ def create_app(
         jobs,
         live,
         firmware,
+        system_check,
         architecture,
         play,
     ):

@@ -22,6 +22,7 @@ def default_codecs() -> dict[str, Codec]:
         "job": (_same, _same),
         "lesson": (_same, _same),
         "firmware_test": (_same, _same),
+        "system_check": (_same, _same),
     }
 
 
