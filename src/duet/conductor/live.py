@@ -34,7 +34,7 @@ from duet.listener.listening import BrowserKeyboard, KeyInput, midi_keys
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
 from duet.orchestrator.timelines import HOME_STEPS
-from duet.protocol import Hello, MoveAt
+from duet.protocol import Hello, Message, MoveAt
 from duet.record import Mode, Record
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
@@ -179,18 +179,38 @@ class Practice:
     detail: str = ""
     record: Record | None = None  # when done: the performance record, for the teacher
     clock: StoppableClock = field(default_factory=StoppableClock, repr=False)
-    # What the rig's hardware did, as a simulated rig reports it (rig_report), each with
-    # ``at_ms``: when the Hub heard it, from the practice's start. A real rig reports none.
-    rig: list[dict] = field(default_factory=list, repr=False)
+    # The conversation with the rig, in order, as the page follows it, each with ``at_ms``:
+    # when, from the practice's start. ``{"sent": ...}``: a message the Hub wrote to the
+    # rig (``message``, its fields; ``hub_us``: when, on the Hub's clock, as its ``t_us``);
+    # ``{"reply": ...}``: one the rig wrote back; ``{"rig": ...}``: what its hardware did,
+    # as a simulated rig reports it (rig_report; a real rig reports none).
+    log: list[dict] = field(default_factory=list, repr=False)
     gateways: list[DeviceGateway] = field(default_factory=list, repr=False)  # once connected
 
     def __post_init__(self) -> None:
         self._started_us = self.clock.now_us()
 
+    def _since_start_ms(self, hub_us: int) -> int:
+        return (hub_us - self._started_us) // 1000
+
     def heard(self, line: str) -> None:
         report = rig_report(line)
         if report is not None:
-            self.rig.append({**report, "at_ms": (self.clock.now_us() - self._started_us) // 1000})
+            self.log.append({"rig": {**report, "at_ms": self._since_start_ms(self.clock.now_us())}})
+
+    def told(self, msg: Message, hub_us: int) -> None:
+        entry = {"message": msg.to_dict(), "hub_us": hub_us, "at_ms": self._since_start_ms(hub_us)}
+        self.log.append({"sent": entry})
+
+    def answered(self, msg: Message, hub_us: int) -> None:
+        self.log.append(
+            {"reply": {"message": msg.to_dict(), "at_ms": self._since_start_ms(hub_us)}}
+        )
+
+    @property
+    def rig(self) -> list[dict]:
+        """What the rig's hardware did, in order."""
+        return [entry["rig"] for entry in self.log if "rig" in entry]
 
     @property
     def over(self) -> bool:
@@ -280,6 +300,8 @@ class Practices:
     def _perform(self, practice, score, robot, instruments, keys) -> None:
         def connected(gateway) -> None:
             gateway.on_console(practice.heard)
+            gateway.on_sent(practice.told)
+            gateway.on_received(practice.answered)
             practice.gateways.append(gateway)
             if practice.clock.stopped:  # stopped while it connected
                 gateway.interrupt()

@@ -570,9 +570,12 @@ Not built yet:
   ends. Composition events: `drafting`, `checking`, `revising:<round>`, `repairing`,
   `ready`. Transcription events: `decoding`, `analysing`, `transcribing:melody`,
   `separating`, `rhythm`, `ready`. *Built.*
-- `/v1/live/{practice_id}/stream` — follow a practice: what the rig's hardware does (a
-  simulated rig reports it), the practice's state as it changes, and the grade at the
-  end; the page sends the keys it presses (`{"press": pitch}`), heard when the
+- `/v1/live/{practice_id}/stream` — follow a practice: its conversation with the rig in
+  order, from its start (to a page that comes late too): each message the Hub writes to
+  the rig (`{"sent": {message, hub_us, at_ms}}`, heartbeats and clock pings included),
+  each the rig answers (`{"reply": {message, at_ms}}`) and what its hardware does
+  (`{"rig": ...}`, as a simulated rig reports it); the practice's state as it changes,
+  and the grade at the end; the page sends the keys it presses (`{"press": pitch}`), heard when the
   practice's input is `Browser`; with `?watch=true` it only watches (no key is heard, and
   leaving stops nothing: the system check's page). *Built;* the Hub's play page uses it, while the rig's
   page polls `GET /v1/live/{practice_id}`. *Not built yet:* the current bar and beat,

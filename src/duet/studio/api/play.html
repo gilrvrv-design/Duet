@@ -6,7 +6,7 @@
 <title>Duet</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 /* VOICE everyday: a duet with a robot, tried out from a phone
    IDEA a small lit stage: the bottle xylophone above, the piano and its light strip below
@@ -14,12 +14,17 @@
      striker on its carriage, amber light over the keys
    COLOUR warm paper (or night) around a lacquer stage; sea-glass green for the rig,
      LED amber for the pianist
-   TYPE Fraunces for the name and headings (a concert programme), Inter for the rest
-   LAYOUT phone: stage, then the controls under the thumb; laptop: stage left, controls right */
+   TYPE Fraunces for the name and headings (a concert programme), Inter for the rest,
+     JetBrains Mono for the messages on the wire
+   LAYOUT phone: stage, then the controls under the thumb; laptop: stage left, controls right;
+     under the controls, the Hub's messages to the rig as they go (a terminal) */
 :root{color-scheme:light dark;
   --bg:light-dark(#f4efe6,#0f0e0d);--panel:light-dark(#fffdf9,#1a1816);--ink:light-dark(#1c1916,#efe9df);
   --muted:light-dark(#6b645a,#a39b8f);--line:light-dark(#e2d9ca,#2c2925);--soft:light-dark(#f1eadf,#23201d);
   --bot:light-dark(#1f8a7a,#5cc9b6);--you:light-dark(#e08a0b,#ffb23e);--you-ink:#2a1800;--fault:light-dark(#b42318,#f97066);
+  /* the wire: each kind of message in its instrument's colour (text, so amber darkens) */
+  --term:light-dark(#fbf8f2,#141210);--w-strike:var(--bot);--w-led:light-dark(#a35f00,#ffb23e);
+  --w-note:light-dark(#4c47c4,#a9a5ff);--w-move:var(--ink);
   /* the stage: lit from above, the same in both themes */
   --lacquer:#171412;--lacquer-2:#211d1a;--stage-ink:#e9e1d4;--stage-muted:#8f8578;
   --rail:#6d665d;--motor:#3a3530;--brass:#c9a253;--felt:#d8cbb3;--wood:#5a4330;
@@ -40,7 +45,7 @@ h1{font:600 34px/1 Fraunces,Georgia,serif;font-variation-settings:"opsz" 144;let
 .status.off::before{background:var(--fault)}
 .status b{color:var(--ink);font-weight:600}
 .grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}h1{font-size:44px}}
+@media(min-width:900px){.log-lines{height:330px}.grid{grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}h1{font-size:44px}}
 .stage{background:radial-gradient(120% 70% at 50% 0%,var(--lacquer-2),var(--lacquer) 70%);color:var(--stage-ink);border-radius:18px;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 12px 30px -18px rgba(30,20,10,.55)}
 .fig{position:relative}
 .fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -72,6 +77,41 @@ h1{font:600 34px/1 Fraunces,Georgia,serif;font-variation-settings:"opsz" 144;let
 .legend .kb-toggle{margin-left:auto;min-height:0;padding:2px 10px;font:500 12px/1.5 Inter,sans-serif;color:var(--stage-muted);border:1px solid #3d3731;border-radius:999px}
 .legend .kb-toggle[aria-pressed=true]{color:var(--stage-ink);border-color:var(--stage-muted)}
 aside{display:flex;flex-direction:column;gap:14px}
+/* the wire: what the Hub writes to the rig (→) and what comes back (←), newest last */
+.log{padding:0;overflow:hidden;background:var(--term)}
+.log-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:10px 10px 10px 16px;border-bottom:1px solid var(--line)}
+.log.shut .log-head{border-bottom:0}
+.log-title{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.log-title::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--stage-muted)}
+.log.live .log-title::before{background:var(--bot);box-shadow:0 0 0 3px color-mix(in srgb,var(--bot) 22%,transparent);animation:beat 1.2s ease-in-out infinite}
+@keyframes beat{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--bot) 0%,transparent)}}
+@media(prefers-reduced-motion:reduce){.log.live .log-title::before{animation:none}}
+.log-count{grid-row:2;grid-column:1/-1;font:400 11.5px/1.4 "JetBrains Mono",ui-monospace,monospace;color:var(--muted);font-variant-numeric:tabular-nums}
+.log-count span{white-space:nowrap}
+.log-count b{font-weight:500;color:var(--ink)}
+.log-head button{grid-row:1;grid-column:2;min-height:30px;padding:0 12px;font-size:13px;border-radius:999px}
+.log-body{position:relative}
+.log-lines{list-style:none;margin:0;padding:8px 0 10px;height:260px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;font:400 12px/1.55 "JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.log-lines:empty::before{content:"The messages the Hub sends the rig show here as a practice plays.";display:block;padding:6px 16px;font:14px/1.5 Inter,sans-serif;color:var(--muted)}
+.ln{display:grid;grid-template-columns:10ch 1ch 12.5ch minmax(0,1fr) auto;column-gap:.8ch;padding:1px 12px;color:var(--ink)}
+.ln.out{padding-top:3px}
+.ln.out .fx{grid-row:2;grid-column:3/-1;color:var(--muted)}
+.ln.in .fx{grid-row:1;grid-column:4/-1}
+.ln:hover{background:var(--soft)}
+.ln .at,.ln .dir,.ln .due{color:var(--muted)}
+.ln .at{text-align:right;white-space:nowrap}
+.ln .ty{font-weight:500;overflow-wrap:anywhere}
+.ln .fx{overflow-wrap:anywhere}
+.ln .due{grid-column:5;text-align:right;white-space:nowrap}
+.ln.acked .fx::after{content:"✓";margin-left:1ch;color:var(--bot)}
+.ln.in{opacity:.6}
+.ln.in .ty{font-weight:400}
+.k-strike .ty{color:var(--w-strike)}.k-led .ty{color:var(--w-led)}.k-note .ty{color:var(--w-note)}.k-move .ty{color:var(--w-move)}
+.k-ctl .ty{color:var(--muted)}
+.k-fault,.k-fault .ty{color:var(--fault);opacity:1}
+.sw{display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-.12em;margin-right:.6ch;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 20%,transparent)}
+.log-more{position:absolute;right:14px;bottom:10px;min-height:28px;padding:0 12px;font:500 12px/1 Inter,sans-serif;border-radius:999px;background:var(--panel);box-shadow:0 4px 14px -6px rgba(0,0,0,.35)}
+
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
 label,.label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 select{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
@@ -96,7 +136,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
    the stage alone */
 .watching body{background:var(--lacquer)}
 .watching .wrap{padding:0;max-width:none}
-.watching .site-nav,.watching header,.watching aside,.watching footer,.watching .keymap,.watching .kb-toggle{display:none}
+.watching .site-nav,.watching header,.watching aside,.watching .log,.watching footer,.watching .keymap,.watching .kb-toggle{display:none}
 .watching .grid{grid-template-columns:minmax(0,1fr)}
 .watching .stage{border-radius:0;box-shadow:none}
 </style>
@@ -137,6 +177,17 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <div id="result"></div>
         </div>
       </section>
+      <section class="card log" id="log-card" aria-label="The messages between the Hub and the rig">
+        <div class="log-head">
+          <span class="log-title">Hub ⇄ rig</span>
+          <span class="log-count" id="log-count"></span>
+          <button id="log-toggle" aria-expanded="true" aria-controls="log-body">Hide</button>
+        </div>
+        <div class="log-body" id="log-body">
+          <ol class="log-lines" id="log"></ol>
+          <button class="log-more" id="log-more" hidden></button>
+        </div>
+      </section>
     </aside>
   </div>
   <footer>Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0).</footer>
@@ -154,6 +205,7 @@ const MODES = {
 const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const black = (m) => [1, 3, 6, 8, 10].includes(m % 12);
 const nameOf = (m) => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function midiOf(name) {  // "C4", "F#3", "Bb2"
   const m = /^([A-G])([#b♯♭]?)(-?\d)$/.exec(name);
   const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]];
@@ -454,7 +506,7 @@ nameKeys();
 // songs --------------------------------------------------------------------------------
 async function loadSongs() {
   const songs = await api("/v1/songs?limit=100");
-  $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${s.title.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}</option>`).join("");
+  $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join("");
   await showSong();
 }
 async function showSong(id = $("song").value) {
@@ -472,6 +524,134 @@ async function showSong(id = $("song").value) {
 }
 $("song").onchange = () => showSong();
 
+// the wire ----------------------------------------------------------------------------
+// What the Hub's conductor writes to the rig (→), each as soon as it is written, and what
+// comes back (←): the rig's faults and what its hardware did. An acknowledged message is
+// ticked; heartbeats and clock pings are only counted. The newest line is last; the log
+// holds still while the pointer is over it or it is scrolled up.
+const LOG_LINES = 200;
+const wire = { queue: [], frame: 0, sent: 0, back: 0, beats: 0, pings: 0, hover: false, bottom: true, unseen: 0 };
+const KIND = { strike_at: "strike", led_frame_at: "led", note_at: "note", move_at: "move",
+  strike: "strike", led: "led", clear: "led", midi: "note", move: "move", stop: "move", position: "move" };
+const swatch = (rgb) => rgb.some((v) => v)
+  ? `<i class="sw" style="background:rgb(${rgb.join(",")})"></i>rgb ${rgb.join(",")}` : "off";
+const SAYS = {  // what each message tells the rig, compactly
+  move_at: (m) => `${m.target_steps} steps · ${Math.round(m.v_max_mm_s)} mm/s`,
+  strike_at: (m) => `pulse ${(m.pulse_us / 1000).toFixed(1)} ms`,
+  led_frame_at: (m) => `leds ${m.first}+${m.count} · ${swatch(m.rgb)}`,
+  note_at: (m) => `${nameOf(m.pitch)} ${m.vel ? `on · vel ${m.vel}` : "off"}`,
+  play: (m) => `slot ${m.slot}`,
+  fault: (m) => `${esc(m.code)} ${esc(m.detail)}`,
+  ack: (m) => `seq ${m.seq} · ${esc(m.status)}`,
+  telemetry: (m) => `${m.homed ? "homed" : "not homed"} · ${m.position} steps · ${m.queued} queued`,
+};
+const DID = {  // what the rig's hardware did
+  strike: (r) => `at ${r.position} steps`,
+  move: (r) => `${r.from} → ${r.to} steps`,
+  stop: (r) => `at ${r.position} steps`,
+  position: (r) => `${r.steps} steps`,
+  led: (r) => `leds ${r.first}+${r.count} · ${swatch(r.rgb)}`,
+  clear: () => "every led",
+  midi: ({ bytes: [status, pitch, vel] }) => (status & 0xf0) === 0xb0 ? "all notes off"
+    : `${nameOf(pitch)} ${(status & 0xf0) === 0x90 && vel ? `on · vel ${vel}` : "off"}`,
+};
+function wireLine(at_ms, dir, type, says, kind, due = "") {
+  const li = document.createElement("li");
+  li.className = `ln ${dir === "→" ? "out" : "in"} k-${kind}`;
+  li.innerHTML = `<span class="at">+${(at_ms / 1000).toFixed(3)} s</span><span class="dir">${dir}</span><span class="ty">${esc(type)}</span><span class="due">${due}</span><span class="fx">${says}</span>`;
+  return li;
+}
+// one entry of the practice's stream as a line, or null: counted, or a tick on its message
+function describeWire(entry, fresh) {
+  if (entry.sent) {
+    const { message: m, hub_us, at_ms } = entry.sent;
+    if (m.type === "heartbeat") { wire.beats++; return null; }
+    if (m.type === "time_ping") { wire.pings++; return null; }
+    wire.sent++;
+    const ahead = m.t_us - hub_us, due = "t_us" in m ? `due ${ahead > 0 ? `+${(ahead / 1e6).toFixed(2)} s` : "now"}` : "";
+    const li = wireLine(at_ms, "→", m.type, SAYS[m.type]?.(m) ?? "", KIND[m.type] ?? "ctl", due);
+    li.dataset.seq = m.seq;
+    return li;
+  }
+  if (entry.reply) {
+    const { message: m, at_ms } = entry.reply;
+    if (m.type === "time_pong") return null;  // its ping's answer: counted with it
+    wire.back++;
+    if (m.type === "ack" && m.status === "ok") {
+      const told = fresh.findLast((li) => li.dataset.seq == m.seq) ?? $("log").querySelector(`[data-seq="${m.seq}"]`);
+      told?.classList.add("acked");
+      return null;
+    }
+    return wireLine(at_ms, "←", m.type, SAYS[m.type]?.(m) ?? "", m.type === "fault" || m.type === "ack" ? "fault" : "ctl");
+  }
+  wire.back++;
+  const r = entry.rig;
+  return wireLine(r.at_ms, "←", r.kind, DID[r.kind](r), KIND[r.kind]);
+}
+function logWire(entry) {
+  wire.queue.push(entry);
+  wire.frame ||= requestAnimationFrame(flushWire);
+}
+function flushWire() {
+  wire.frame = 0;
+  const box = $("log"), fresh = [];
+  for (const entry of wire.queue.splice(0)) {
+    const li = describeWire(entry, fresh);
+    if (li) fresh.push(li);
+  }
+  box.append(...fresh.slice(-LOG_LINES));
+  const drop = box.children.length - LOG_LINES;
+  const following = wire.bottom && !wire.hover;
+  if (drop > 0) {
+    const gone = box.children[drop].offsetTop - box.children[0].offsetTop;
+    for (let i = 0; i < drop; i++) box.firstElementChild.remove();
+    if (!following) box.scrollTop -= gone;  // the lines being read stay put
+  }
+  if (following) box.scrollTop = box.scrollHeight;
+  else wire.unseen += fresh.length;
+  showWireCount();
+}
+function showWireCount() {
+  $("log-count").innerHTML = `<span><b>${wire.sent}</b> sent · <b>${wire.back}</b> back</span> · <span>${wire.beats} heartbeats · ${wire.pings} clock pings</span>`;
+  $("log-more").hidden = !wire.unseen;
+  $("log-more").textContent = `Paused · ${wire.unseen} new ↓`;
+}
+function clearWire() {
+  Object.assign(wire, { queue: [], sent: 0, back: 0, beats: 0, pings: 0, unseen: 0 });
+  $("log").replaceChildren();
+  showWireCount();
+}
+function followWire() {
+  $("log").scrollTop = $("log").scrollHeight;
+  wire.bottom = true; wire.unseen = 0;
+  showWireCount();
+}
+$("log").addEventListener("scroll", () => {
+  const box = $("log");
+  wire.bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 8;
+  if (wire.bottom) { wire.unseen = 0; showWireCount(); }
+});
+$("log").addEventListener("pointerenter", (e) => { wire.hover = e.pointerType === "mouse"; });
+$("log").addEventListener("pointerleave", () => { wire.hover = false; if (wire.bottom) followWire(); });
+$("log-more").onclick = followWire;
+// shown on a wide screen, folded on a phone, or as last chosen
+const SHOW_WIRE = "duet.play.wire";
+function showWire(on) {
+  $("log-body").hidden = !on;
+  $("log-card").classList.toggle("shut", !on);
+  $("log-toggle").setAttribute("aria-expanded", on);
+  $("log-toggle").textContent = on ? "Hide" : "Show";
+  if (on) followWire();
+}
+$("log-toggle").onclick = () => {
+  showWire($("log-body").hidden);
+  try { localStorage.setItem(SHOW_WIRE, !$("log-body").hidden); } catch {}
+};
+let wireShown = null;
+try { wireShown = localStorage.getItem(SHOW_WIRE); } catch {}
+showWire(wireShown ? wireShown === "true" : matchMedia("(min-width: 900px)").matches);
+showWireCount();
+
 // a practice ---------------------------------------------------------------------------
 for (const b of document.querySelectorAll("[data-mode]"))
   b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll("[data-mode]")) o.setAttribute("aria-pressed", o === b); $("mode-note").textContent = MODES[mode]; };
@@ -483,6 +663,7 @@ $("start").onclick = async () => {
   piano.load();
   $("result-card").hidden = true; $("play-note").className = "note"; $("play-note").textContent = "Starting…";
   leds = [];
+  clearWire();
   for (const release of botDown.values()) release();  // notes left sounding by the last practice
   botDown.clear();
   try {
@@ -500,12 +681,14 @@ $("start").onclick = async () => {
   socket.onmessage = (msg) => {
     const data = JSON.parse(msg.data);
     if (data.rig) heard(data.rig);
+    if (data.sent || data.reply || data.rig) logWire(data);
     if (data.practice) showPractice(data.practice);
   };
-  socket.onclose = () => { socket = null; playing(false); };
+  socket.onclose = () => { socket = null; playing(false); $("log-card").classList.remove("live"); };
 };
 $("stop").onclick = () => practice && api(`/v1/live/${practice.id}/stop`, { method: "POST" });
 function showPractice(p) {
+  $("log-card").classList.toggle("live", p.state === "playing");
   const words = { connecting: "Connecting to the rig…", playing: "Playing: the rig homes its carriage first.", done: "Done.", stopped: "Stopped.", failed: "It could not play." };
   $("play-note").className = p.state === "failed" ? "note bad" : "note";
   $("play-note").textContent = words[p.state] + (p.state === "failed" ? " " + p.detail : "");

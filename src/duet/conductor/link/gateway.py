@@ -98,6 +98,10 @@ class DeviceGateway:
         # Each message sent, as sent (a timed one in device time), and when, on the device's
         # clock: what the rig was told, to compare with what its hardware did.
         self.sent: list[tuple[int, Message]] = []
+        # Told each message written (on_sent) and each received (on_received), with the
+        # Hub time it was: the conversation as it happens.
+        self._on_sent: list[Callable[[Message, int], None]] = []
+        self._on_received: list[Callable[[Message, int], None]] = []
         self._state = threading.Condition()  # guards everything below; notified on change
         self._homed = False
         self._interrupted = False  # a stop gave up waiting for homing
@@ -206,7 +210,7 @@ class DeviceGateway:
         a greeting heard twice is harmless."""
         deadline = self._loop.time() + self.timeout_s
         while True:
-            await self._ws.send(Greet().to_json())
+            await self._write(Greet())
             try:
                 return await asyncio.wait_for(self._ws.recv(), GREET_RETRY_S)
             except TimeoutError:
@@ -241,6 +245,8 @@ class DeviceGateway:
         async for text in self._ws:
             received = hub_now_us()
             msg = parse_message(text)
+            for listener in self._on_received:
+                listener(msg, received)
             if isinstance(msg, TimePong):
                 await self._pongs.put((msg, received))
             else:
@@ -273,6 +279,17 @@ class DeviceGateway:
         if isinstance(self._ws, LineLink):
             self._ws.listeners.append(listener)
 
+    def on_sent(self, listener: Callable[[Message, int], None]) -> None:
+        """Tell ``listener`` each message written to the device from now on, and the Hub
+        time it was written: with its wire ``seq``, a timed one's ``t_us`` in Hub time (a
+        stored plan's, from the plan's start)."""
+        self._on_sent.append(listener)
+
+    def on_received(self, listener: Callable[[Message, int], None]) -> None:
+        """Tell ``listener`` each message from the device from now on (acks, faults,
+        telemetry, pongs), and the Hub time it arrived."""
+        self._on_received.append(listener)
+
     @property
     def console(self) -> list[str]:
         """Non-message lines from a serial link (boot log, QEMU hardware reports)."""
@@ -292,8 +309,7 @@ class DeviceGateway:
         async with self._sync_lock:  # one exchange at a time, so pongs match pings
             samples = []
             for _ in range(SYNC_SAMPLES):
-                ping = TimePing(hub_now_us(), seq=self._next_wire_seq())
-                await self._ws.send(ping.to_json())
+                await self._write(TimePing(hub_now_us(), seq=self._next_wire_seq()))
                 pong, t4 = await asyncio.wait_for(self._pongs.get(), self.timeout_s)
                 samples.append(SyncSample(pong.t1, pong.t2, pong.t3, t4))
             return best_sync(samples, previous=self.sync)
@@ -306,25 +322,34 @@ class DeviceGateway:
 
     async def _heartbeat_forever(self) -> None:
         """Never let the device go a whole watchdog period without hearing from us."""
-        beat = Heartbeat().to_json()
+        beat = Heartbeat()
         while True:
-            await self._ws.send(beat)
+            await self._write(beat)
             await asyncio.sleep(HEARTBEAT_EVERY_S)
 
     # sending -----------------------------------------------------------------
+    async def _write(self, msg: Message, told: Message | None = None) -> None:
+        """Write ``msg`` to the device; tell the on_sent listeners ``told`` (the same
+        message on the Hub's clock; by default ``msg`` itself) first, so that they hear of
+        it before its acknowledgement."""
+        written = hub_now_us()
+        for listener in self._on_sent:
+            listener(told or msg, written)
+        await self._ws.send(msg.to_json())
+
     def send(self, msg: Message) -> None:
         if self.sync is None:
             raise RuntimeError("connect() before sending")
+        told = dataclasses.replace(msg, seq=self._next_wire_seq())
         if isinstance(msg, TIMED):
             msg = dataclasses.replace(msg, t_us=self.sync.to_device(msg.t_us))
-        wire = self._next_wire_seq()
         with self._state:
             self._check()
             if isinstance(msg, Home):
                 self._homed = False
-            self._unacked[wire] = msg.seq
+            self._unacked[told.seq] = msg.seq
             self.sent.append((self.sync.to_device(hub_now_us()), msg))
-        self._call(self._ws.send(dataclasses.replace(msg, seq=wire).to_json()))
+        self._call(self._write(dataclasses.replace(msg, seq=told.seq), told))
 
     # plans stored in the rig's setlist ---------------------------------------------
     def upload(self, slot: int, plan: PlanFile) -> None:
@@ -336,13 +361,12 @@ class DeviceGateway:
             self._check()
             self._unacked[wire] = wire
         header = PlanUpload(slot=slot, lines=len(plan.commands), title=plan.title, seq=wire)
-        lines = [header.to_json()] + [m.to_json() for m in plan.commands]
-        self._call(self._send_lines(lines))
+        self._call(self._write_all([header, *plan.commands]))
         self.wait_acked()
 
-    async def _send_lines(self, lines: list[str]) -> None:
-        for line in lines:
-            await self._ws.send(line)
+    async def _write_all(self, messages: list[Message]) -> None:
+        for msg in messages:
+            await self._write(msg)
 
     def play(self, slot: int) -> None:
         """Play a stored plan: the rig homes, then plays it on its own."""

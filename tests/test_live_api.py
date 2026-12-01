@@ -8,6 +8,7 @@ from contextlib import contextmanager
 import pytest
 from fastapi.testclient import TestClient
 
+from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
@@ -178,7 +179,7 @@ def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
                     page.send_text('{"oops": 1}')  # not a key: ignored
                     page.send_json({"press": 60})
                     pressed = True
-            else:
+            elif "practice" in message:
                 views.append(message["practice"])
     kinds = {event["kind"] for event in rig}
     assert {"move", "stop", "strike", "led"} <= kinds  # homing, the bot's notes, the lights
@@ -239,8 +240,35 @@ def test_a_page_that_comes_late_still_hears_everything(client, device):
         while not messages or "practice" not in messages[-1]:
             messages.append(page.receive_json())
     practice = client.app.state.ctx.live.get(started["id"])
-    assert [m["rig"] for m in messages[:-1]] == practice.rig and practice.rig
+    assert messages[:-1] == practice.log and practice.rig
+    assert {"sent", "reply", "rig"} == {key for m in messages[:-1] for key in m}
     assert messages[-1]["practice"]["state"] == done["state"]
+
+
+def test_a_page_follows_every_message_the_hub_sends_the_rig(client, device):
+    """As they are written: the homing first, the song's commands each due about half a
+    second ahead, the park last; each acknowledged by the rig, and the heartbeats too."""
+    started = practise(client, device, mode="play")
+    with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
+        messages = [page.receive_json()]
+        over = ("done", "stopped", "failed")
+        while "practice" not in messages[-1] or messages[-1]["practice"]["state"] not in over:
+            messages.append(page.receive_json())
+    assert messages[-1]["practice"]["state"] == "done"
+    sent = [m["sent"] for m in messages if "sent" in m]
+    told = [s["message"] for s in sent]
+    assert [s["hub_us"] for s in sent] == sorted(s["hub_us"] for s in sent)
+    commands = [m for m in told if m["type"] not in ("heartbeat", "time_ping")]
+    assert [m["seq"] for m in commands] == sorted({m["seq"] for m in commands})  # once each
+    gateway = client.app.state.ctx.live.get(started["id"]).gateways[0]
+    assert [m["type"] for m in commands] == [m.type for _, m in gateway.sent]  # all of them
+    assert commands[0]["type"] == "home" and commands[-1]["type"] == "move_at"  # the park
+    assert {"strike_at", "move_at", "note_at"} <= {m["type"] for m in commands}  # listen: no lights
+    assert {"heartbeat", "time_ping"} <= {m["type"] for m in told}
+    park = next(s for s in reversed(sent) if s["message"]["type"] == "move_at")
+    assert park["message"]["t_us"] - park["hub_us"] == pytest.approx(LOOKAHEAD_US, abs=20_000)
+    acked = {m["reply"]["message"]["seq"] for m in messages if "reply" in m}
+    assert {m["seq"] for m in commands} <= acked
 
 
 def test_after_a_practice_the_carriage_is_parked_at_home(client, device):

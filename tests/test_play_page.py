@@ -93,6 +93,30 @@ def test_the_computer_keyboard_lights_with_the_piano_and_plays_it(hub, browser):
     desk.close()
 
 
+def test_the_page_shows_the_messages_the_hub_sends_the_rig_as_it_plays(hub, browser):
+    """Listening: the log under the controls shows the conductor's commands as they are
+    written, each due ahead and ticked once the rig acknowledged it."""
+    desk = browser.new_page(viewport={"width": 1280, "height": 800})
+    desk.goto(hub)
+    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    expect(desk.locator("#log")).to_be_visible()  # shown on a wide screen
+    desk.get_by_role("button", name="Listen", exact=True).click()
+    desk.get_by_role("button", name="Start").click()
+    expect(desk.locator(".ln.out .ty").first).to_have_text("home")
+    strike = desk.locator(".ln.out.k-strike").first
+    expect(strike).to_contain_text("strike_at", timeout=60_000)
+    expect(strike).to_contain_text(re.compile(r"pulse [\d.]+ ms"))
+    expect(strike).to_contain_text(re.compile(r"due \+0\.\d\d s"))
+    expect(strike).to_have_class(re.compile(r"\backed\b"))
+    expect(desk.locator(".ln.out.k-move").first).to_contain_text(re.compile(r"move_at.*mm/s"))
+    expect(desk.locator(".ln.in.k-strike").first).to_contain_text("strike")  # what it did
+    expect(desk.locator("#log-count")).to_contain_text("heartbeats")
+    assert desk.locator("#log li").count() <= 200
+    desk.get_by_role("button", name="Stop").click()
+    expect(desk.locator(".ln.out .ty").last).to_have_text("stop", timeout=10_000)
+    desk.close()
+
+
 def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):
     touch = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True,
                                 is_mobile=True)  # fmt: skip
@@ -100,6 +124,9 @@ def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#keymap")).to_be_hidden()
+    expect(phone.locator("#log")).to_be_hidden()  # the messages, folded until asked for
+    phone.get_by_role("button", name="Show").click()
+    expect(phone.locator("#log")).to_be_visible()
     phone.get_by_role("button", name="Computer keys").click()
     expect(phone.locator("#keymap")).to_be_visible()
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390

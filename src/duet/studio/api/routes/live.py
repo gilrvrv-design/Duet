@@ -114,7 +114,9 @@ def _view(practice) -> dict:
 
 @router.websocket("/v1/live/{practice_id}/stream")
 async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = False):
-    """Follow a practice: the server sends what the rig's hardware does (``{"rig": ...}``),
+    """Follow a practice: the server sends its conversation with the rig as it happens
+    (``Practice.log``: each message the Hub sent, ``{"sent": ...}``, each the rig answered,
+    ``{"reply": ...}``, and what its hardware did, ``{"rig": ...}``), from its start,
     its state as it changes (``{"practice": ...}``, with the teacher's summary at the end),
     and hears each key the pianist presses on the page (``{"press": pitch}``). ``watch``:
     only watch it (the system check's page): no key is heard, and leaving stops nothing."""
@@ -137,8 +139,8 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
     try:
         while True:
             over = practice.over  # read first: every report before the end is sent below
-            for event in practice.rig[sent:]:
-                await websocket.send_json({"rig": event})
+            for entry in practice.log[sent:]:
+                await websocket.send_json(entry)
                 sent += 1
             if practice.state != state:  # once done, the record is there: it is set first
                 state = practice.state
