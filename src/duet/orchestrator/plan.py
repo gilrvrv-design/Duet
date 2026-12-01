@@ -28,6 +28,7 @@ class PlannedNote:
     part: str
     performer: PerformerKind
     t_us: int
+    dur_us: int  # as written: a bottle rings on, but the score holds the note this long
     pitch: int
     bar: int = 0
 
@@ -118,7 +119,7 @@ def _carriage_part(p: Bot, timeline: CarriageTimeline) -> tuple[list[Message], l
             messages.append(MoveAt(start, cmd.target_steps, kin.v_max_mm_s, kin.a_max_mm_s2))
         messages.append(StrikeAt(fire, cmd.pulse_us))
         pitch = robot.pitches[cmd.bottle]
-        planned.append(PlannedNote(p.part, "bot", _us(cmd.sound_s), pitch, cmd.bar))
+        planned.append(PlannedNote(p.part, "bot", _us(cmd.sound_s), _us(cmd.dur_s), pitch, cmd.bar))
     return messages, planned
 
 
@@ -139,7 +140,7 @@ def _light_part(
 def _planned(score: Song, part: str, performer: PerformerKind) -> list[PlannedNote]:
     """When each of the part's notes is due, as written."""
     return [
-        PlannedNote(part, performer, _us(t.start_s), t.event.pitch, t.event.bar)
+        PlannedNote(part, performer, _us(t.start_s), _us(t.duration_s), t.event.pitch, t.event.bar)
         for t in timed_events(score, part)
     ]
 

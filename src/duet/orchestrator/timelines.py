@@ -36,6 +36,7 @@ class InfeasibleSongError(PlanError):
 @dataclass(frozen=True)
 class RobotCommand:
     sound_s: float  # when the bottle should be heard
+    dur_s: float  # the note's length as written
     bar: int  # the score's bar of the note
     fire_s: float  # when to pulse the solenoid (sound time minus latency)
     bottle: int
@@ -61,6 +62,7 @@ def carriage_timeline(
         raise InfeasibleSongError(report.feedback())
     strikes, _ = robot_strikes(score, profile, part=part)
     latency = profile.striker.latency_ms / 1000
+    spb = seconds_per_beat(score.meta.tempo_bpm)
     commands = []
     position = start_steps
     for strike in strikes:
@@ -70,6 +72,7 @@ def carriage_timeline(
         commands.append(
             RobotCommand(
                 sound_s=strike.time_s,
+                dur_s=score.events[strike.index].dur * spb,
                 bar=strike.bar,
                 fire_s=fire,
                 bottle=strike.bottle,

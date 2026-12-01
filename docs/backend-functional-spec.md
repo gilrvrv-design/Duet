@@ -577,13 +577,18 @@ Not built yet:
   order, from its start (to a page that comes late too): each message the Hub writes to
   the rig (`{"sent": {message, hub_us, at_ms}}`, heartbeats and clock pings included),
   each the rig answers (`{"reply": {message, at_ms}}`) and what its hardware does
-  (`{"rig": ...}`, as a simulated rig reports it); the practice's state as it changes,
-  and the grade at the end; the page sends the keys it presses (`{"press": pitch}`), heard when the
-  practice's input is `Browser`; with `?watch=true` it only watches (no key is heard, and
-  leaving stops nothing: the system check's page). *Built;* the Hub's play page uses it, while the rig's
-  page polls `GET /v1/live/{practice_id}`. *Not built yet:* the current bar and beat,
-  upcoming cues, hit grades and the tempo as they happen, for drawing an on-screen
-  keyboard and robot.
+  (`{"rig": ...}`, as a simulated rig reports it); once, before the count-in, the song as
+  the rig plays it (`{"planned": {start_ms, bar_ms, bars, beats_per_bar, parts, sections,
+  notes}}`: repaired for the rig, each planned note `at_ms` from bar 1 beat 1), then where
+  the practice is in it (`{"timing": {at_ms, score_ms, rate}}`: from `at_ms` on the
+  practice's clock, at `score_ms`, moving `rate` score time per clock time; 0 while the rig
+  waits for the pianist, the follower's tempo in follow mode); the practice's state as it
+  changes, with how a note is graded (`grading`), and at the end the summary and the
+  teacher's grade of each of the pianist's notes (`grades`); the page sends the keys it
+  presses (`{"press": pitch}`), heard when the practice's input is `Browser`; with
+  `?watch=true` it only watches (no key is heard, and leaving stops nothing: the system
+  check's page). *Built;* the Hub's play page uses it (its score: the song, a playhead
+  and each note's grade), while the rig's page polls `GET /v1/live/{practice_id}`.
 
 ### 6.3 Errors
 

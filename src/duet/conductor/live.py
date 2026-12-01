@@ -22,6 +22,7 @@ from duet.conductor.perform import (
     LOOKAHEAD_US,
     Performance,
     RealClock,
+    Timing,
     lights_apart,
     one_rig,
     perform,
@@ -32,6 +33,7 @@ from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import BrowserKeyboard, KeyInput, midi_keys
 from duet.music.song import Song
+from duet.music.timing import seconds_per_beat
 from duet.orchestrator.performers import Instruments
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import Hello, Message, MoveAt
@@ -84,12 +86,15 @@ def play_live(
     keys: KeyInput | None,
     clock: StoppableClock,
     on_connect=lambda gateway: None,
+    on_planned=lambda perf: None,
+    on_timing=lambda timing: None,
     lights_url: str | None = None,
 ) -> Performance:
     """Play ``score`` on the rig at ``url`` in ``mode``, hearing the pianist through ``keys``
     (wait and follow modes need them); with ``lights_url``, the pianist's lights on that
     board instead (a piano with its own LED strip). Stopped through ``clock``, or by
-    Ctrl-C, it stops every device too and raises."""
+    Ctrl-C, it stops every device too and raises. ``on_planned``, ``on_timing``: as
+    ``perform`` calls them."""
     if mode != "play" and keys is None:
         raise ValueError(f"{mode} mode listens to the pianist: give a key input")
     with ExitStack() as devices:
@@ -110,6 +115,8 @@ def play_live(
                 instruments=instruments,
                 keys=None if mode == "play" else keys,
                 mode=mode,
+                on_planned=on_planned,
+                on_timing=on_timing,
             )
             for gateway in gateways:
                 gateway.wait_acked()
@@ -183,7 +190,10 @@ class Practice:
     # when, from the practice's start. ``{"sent": ...}``: a message the Hub wrote to the
     # rig (``message``, its fields; ``hub_us``: when, on the Hub's clock, as its ``t_us``);
     # ``{"reply": ...}``: one the rig wrote back; ``{"rig": ...}``: what its hardware did,
-    # as a simulated rig reports it (rig_report; a real rig reports none).
+    # as a simulated rig reports it (rig_report; a real rig reports none). Once, before
+    # the count-in, ``{"planned": ...}``: the song as it is played (``Practice.planned``);
+    # then ``{"timing": ...}`` at each change of where the practice is in it, the first at
+    # the start (``Practice.timed``).
     log: list[dict] = field(default_factory=list, repr=False)
     gateways: list[DeviceGateway] = field(default_factory=list, repr=False)  # once connected
 
@@ -206,6 +216,37 @@ class Practice:
         self.log.append(
             {"reply": {"message": msg.to_dict(), "at_ms": self._since_start_ms(hub_us)}}
         )
+
+    def planned(self, perf: Performance, score: Song) -> None:
+        """The song as the rig plays it (repaired for it, and in listen mode with the piano
+        part on MIDI out): its parts, bars and sections, and every note the performance
+        planned, ``at_ms`` from bar 1 beat 1 at the song's tempo. ``start_ms``: when bar 1
+        beat 1 is due, from the practice's start."""
+        bar_ms = score.meta.beats_per_bar * seconds_per_beat(score.meta.tempo_bpm) * 1000
+        self.log.append({"planned": {
+            "start_ms": self._since_start_ms(perf.start_us),
+            "bar_ms": bar_ms,
+            "bars": score.bar_count,
+            "beats_per_bar": score.meta.beats_per_bar,
+            "parts": {name: {"instrument": p.instrument, "performer": p.performer}
+                      for name, p in score.parts.items()},
+            "sections": [{"name": s.name, "bars": list(s.bars)} for s in score.sections],
+            "notes": [
+                {"part": n.part, "pitch": n.pitch, "bar": n.bar,
+                 "at_ms": (n.t_us - perf.start_us) / 1000, "dur_ms": n.dur_us / 1000}
+                for n in perf.planned
+            ],
+        }})  # fmt: skip
+
+    def timed(self, timing: Timing) -> None:
+        """From ``at_ms`` (from the practice's start, maybe still to come), the practice is
+        at ``score_ms`` in the song (from bar 1 beat 1, at its tempo) and moves ``rate``
+        score time per clock time: 0 while the rig waits for the pianist."""
+        self.log.append({"timing": {
+            "at_ms": self._since_start_ms(timing.clock_us),
+            "score_ms": timing.score_us / 1000,
+            "rate": timing.rate,
+        }})  # fmt: skip
 
     @property
     def rig(self) -> list[dict]:
@@ -311,6 +352,7 @@ class Practices:
             perf = play_live(
                 score, practice.link, robot, instruments,
                 mode=practice.mode, keys=keys, clock=practice.clock, on_connect=connected,
+                on_planned=lambda perf: practice.planned(perf, score), on_timing=practice.timed,
             )  # fmt: skip
         except (Stopped, Interrupted):
             practice.state, practice.detail = "stopped", "stopped before the end"

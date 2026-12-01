@@ -241,7 +241,13 @@ def test_a_page_that_comes_late_still_hears_everything(client, device):
             messages.append(page.receive_json())
     practice = client.app.state.ctx.live.get(started["id"])
     assert messages[:-1] == practice.log and practice.rig
-    assert {"sent", "reply", "rig"} == {key for m in messages[:-1] for key in m}
+    assert {key for m in messages[:-1] for key in m} == {
+        "sent",
+        "reply",
+        "rig",
+        "planned",
+        "timing",
+    }
     assert messages[-1]["practice"]["state"] == done["state"]
 
 
@@ -249,11 +255,7 @@ def test_a_page_follows_every_message_the_hub_sends_the_rig(client, device):
     """As they are written: the homing first, the song's commands each due about half a
     second ahead, the park last; each acknowledged by the rig, and the heartbeats too."""
     started = practise(client, device, mode="play")
-    with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
-        messages = [page.receive_json()]
-        over = ("done", "stopped", "failed")
-        while "practice" not in messages[-1] or messages[-1]["practice"]["state"] not in over:
-            messages.append(page.receive_json())
+    messages = follow(client, started)
     assert messages[-1]["practice"]["state"] == "done"
     sent = [m["sent"] for m in messages if "sent" in m]
     told = [s["message"] for s in sent]
@@ -269,6 +271,58 @@ def test_a_page_follows_every_message_the_hub_sends_the_rig(client, device):
     assert park["message"]["t_us"] - park["hub_us"] == pytest.approx(LOOKAHEAD_US, abs=20_000)
     acked = {m["reply"]["message"]["seq"] for m in messages if "reply" in m}
     assert {m["seq"] for m in commands} <= acked
+
+
+def follow(client, started) -> list[dict]:
+    """Every message a page following the practice is sent, to its end."""
+    with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
+        messages = [page.receive_json()]
+        over = ("done", "stopped", "failed")
+        while "practice" not in messages[-1] or messages[-1]["practice"]["state"] not in over:
+            messages.append(page.receive_json())
+    return messages
+
+
+def test_the_stream_carries_the_song_as_played_and_when(client, device):
+    """For the page's score: once, before the count-in, the song as the rig plays it (its
+    planned notes, from bar 1 beat 1), when bar 1 starts, then where the practice is in
+    the song. The bottles sound when the plan said they would."""
+    started = practise(client, device, mode="play")
+    messages = follow(client, started)
+    (planned,) = [m["planned"] for m in messages if "planned" in m]
+    song = json.loads((ROOT / "examples" / "rain-on-the-bottles.json").read_text())
+    assert planned["bars"] == 4 and planned["beats_per_bar"] == 3
+    assert planned["bar_ms"] == pytest.approx(3 * 60_000 / 84)
+    assert planned["sections"] == [{"name": "A", "bars": [1, 4]}]  # as the song has them
+    assert planned["parts"]["pianist"] == {"instrument": "piano-88", "performer": "bot"}  # listen
+    notes = planned["notes"]
+    assert len(notes) == len(song["events"]) and notes[0]["at_ms"] == 0
+    assert all(n["dur_ms"] > 0 for n in notes)
+    before = messages[: messages.index({"planned": planned})]
+    assert not [m for m in before if "sent" in m and m["sent"]["message"]["type"] == "strike_at"]
+    (timing,) = [m["timing"] for m in messages if "timing" in m]  # listen: in time throughout
+    assert timing == {"at_ms": planned["start_ms"], "score_ms": 0, "rate": 1.0}
+    struck = [m["rig"]["at_ms"] for m in messages if "rig" in m and m["rig"]["kind"] == "strike"]
+    bottles = [n["at_ms"] for n in notes if n["part"] == "robot"]
+    for at, due in zip(struck, bottles, strict=True):  # each strike: its latency before
+        assert at == pytest.approx(planned["start_ms"] + due, abs=80)
+
+
+def test_in_wait_mode_the_stream_says_when_the_rig_waits_and_grades_each_note(client, device):
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    song_id = client.post("/v1/songs", json=two_notes).json()["id"]
+    started = practise(client, device, mode="wait", input=SIMULATED_PIANIST, song_id=song_id)
+    messages = follow(client, started)
+    planned = next(m["planned"] for m in messages if "planned" in m)
+    timings = [m["timing"] for m in messages if "timing" in m]
+    # in time from bar 1; held at the pianist's C4 (bar 1 beat 1) until it is played (the
+    # simulated pianist: 0.2 s after its light), then on from there
+    assert [(t["score_ms"], t["rate"]) for t in timings] == [(0, 1.0), (0, 0.0), (0, 1.0)]
+    assert timings[0]["at_ms"] == timings[1]["at_ms"] == planned["start_ms"]
+    assert timings[2]["at_ms"] - planned["start_ms"] == pytest.approx(200, abs=60)
+    view = messages[-1]["practice"]
+    assert view["grading"] == {"hit_ms": 100, "window_ms": 300}
+    assert [(g["pitch"], g["bar"], g["result"]) for g in view["grades"]] == [(60, 1, "hit")]
 
 
 def test_after_a_practice_the_carriage_is_parked_at_home(client, device):
