@@ -106,6 +106,9 @@ label.file {
 }
 label.file input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 label.file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+label.file:has(input:disabled), select:disabled, input:disabled, textarea:disabled {
+  opacity: 0.45; cursor: default;
+}
 
 /* The setlist and the repertoire */
 .songs li {

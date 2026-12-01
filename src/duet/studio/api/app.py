@@ -34,6 +34,7 @@ from duet.studio.api.routes import (
     learning,
     live,
     play,
+    rig_page,
     songs,
     system,
     system_check,
@@ -61,7 +62,8 @@ DEVICE_ORIGINS = (
 
 def _rig_from_env() -> ServerRig | None:
     link = os.environ.get("DUET_RIG_LINK")
-    return ServerRig(link, os.environ.get("DUET_RIG_PROFILE", "bottles-v1")) if link else None
+    profile = os.environ.get("DUET_RIG_PROFILE", "bottles-v1")
+    return ServerRig(link, profile, os.environ.get("DUET_RIG_HTTP")) if link else None
 
 
 def create_app(
@@ -73,6 +75,7 @@ def create_app(
     firmware_lab: bool | None = None,
     songs_read_only: bool | None = None,
     rig: ServerRig | None = None,
+    rig_proxy_full: bool | None = None,
     idle_stop: Callable[[], None] | None = None,
 ) -> FastAPI:
     """Build the app. Everything it depends on can be passed in; the defaults read
@@ -84,7 +87,11 @@ def create_app(
     ``songs_read_only``: no route adds or changes a stored song (default:
     ``DUET_SONGS_READ_ONLY=1``); songs are still read and practised.
     ``rig``: a rig this server plays on, which its pages offer (default: ``DUET_RIG_LINK``,
-    with its carriage instrument in ``DUET_RIG_PROFILE``, bottles-v1 if unset).
+    with its carriage instrument in ``DUET_RIG_PROFILE``, bottles-v1 if unset, and its web
+    app's address in ``DUET_RIG_HTTP``, which the Rig page shows through ``/rig/``).
+    ``rig_proxy_full``: ``/rig/`` passes every request to the rig, its settings, uploads
+    and emergency stop too (default: ``DUET_RIG_PROXY_FULL=1``); otherwise only reads,
+    play and stop, so that no visitor changes or stops a shared rig for everyone.
     ``DUET_IDLE_STOP_S``: once nothing has happened for this long (no request or
     WebSocket open, no job, no practice), ``idle_stop`` is called (default: the server
     stops, as if asked to)."""
@@ -105,6 +112,9 @@ def create_app(
         if songs_read_only is None
         else songs_read_only,
         rig=rig or _rig_from_env(),
+        rig_proxy_full=os.environ.get("DUET_RIG_PROXY_FULL") == "1"
+        if rig_proxy_full is None
+        else rig_proxy_full,
     )
 
     activity = Activity()
@@ -166,6 +176,7 @@ def create_app(
         firmware,
         system_check,
         architecture,
+        rig_page,
         play,
     ):
         app.include_router(module.router)

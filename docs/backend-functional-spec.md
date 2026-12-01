@@ -545,6 +545,8 @@ Built:
 | `GET /v1/system-checks/{check_id}` | One run: each scenario's checks |
 | `GET /v1/architecture` · `/{name}.svg` | The architecture page, and its diagrams (`system-architecture`, `firmware-objects`, from `docs/images`) |
 | `GET /` | The page for playing a duet with the server's rig |
+| `GET /v1/rig` | The Rig page: the rig's own web app, the page the ESP32 serves on the home network, as the server's rig serves it |
+| `GET /rig/{path}` · `POST` · `PUT` · `DELETE` | The server's rig's web app and [device API](device-api.md) (`DUET_RIG_HTTP`), passed through from the site's origin. Unless `DUET_RIG_PROXY_FULL=1`, only `GET`s, play and stop reach the shared rig; its settings and PIN, uploads and removals, and the emergency stop (it latches until the rig restarts) are refused with `RIG_RESTRICTED`. `RIG_OFFLINE` when the server has no rig's web app or it does not answer |
 | `GET /piano/{name}.mp3` | One of that page's piano recordings |
 
 The rig's own HTTP API (`/api/info`, `/api/setlist`, `/api/stop`, `/api/estop`,
@@ -589,15 +591,16 @@ Errors use RFC 9457 problem details (`application/problem+json`), with stable co
 
 | Status | Codes |
 |---|---|
-| 403 | `FIRMWARE_LAB_OFF` (this server does not build and run uploaded firmware code), `SONGS_READ_ONLY` (this server's songs are read-only: `DUET_SONGS_READ_ONLY=1`) |
+| 403 | `FIRMWARE_LAB_OFF` (this server does not build and run uploaded firmware code), `SONGS_READ_ONLY` (this server's songs are read-only: `DUET_SONGS_READ_ONLY=1`), `RIG_RESTRICTED` (not passed to the shared rig: `/rig/`) |
 | 404 | `NOT_FOUND` |
 | 409 | `PRACTICE_BUSY` |
 | 413 | `FILE_TOO_LARGE` |
 | 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `ROUTE_UNAVAILABLE`, `VARIATION_INVALID`, `PLAN_INVALID`, `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
 | 500 | `SEPARATION_FAILED`, `INTERNAL` |
 | 502 | `COMPOSITION_FAILED`, `LLM_ERROR` |
+| 503 | `RIG_OFFLINE` (the server's rig has no web app here, or it does not answer: `/rig/`) |
 
-Not built yet: `RIG_OFFLINE`, `CALIBRATION_STALE`, `LLM_TIMEOUT` and `CONTENT_BLOCKED`.
+Not built yet: `CALIBRATION_STALE`, `LLM_TIMEOUT` and `CONTENT_BLOCKED`.
 
 ---
 
@@ -650,6 +653,8 @@ the Orchestrator and the Conductor stay the same.
 | `DUET_EXAMPLES` | A folder of songs added once to the Repertoire as featured (FR-B4); `make serve` sets `examples` |
 | `DUET_PROTECTED_MELODIES` | A file of protected melodies for the copyright guard (FR-C5) |
 | `DUET_RIG_LINK`, `DUET_RIG_PROFILE` | A rig this server plays on, which its pages offer, and its carriage instrument (`bottles-v1` if unset) |
+| `DUET_RIG_HTTP` | That rig's web app and device API (`http://host:port`), which the Rig page shows through `/rig/`; `tools/serve_with_rig.py` sets it |
+| `DUET_RIG_PROXY_FULL` | `1` passes every request under `/rig/` to the rig: its settings, PIN, uploads and emergency stop too. Unset, only reads, play and stop, so that no visitor changes or stops a shared rig for everyone |
 | `DUET_DEVICE_ORIGINS` | A regular expression for the origins of rigs' pages allowed to call the server (CORS); by default `.local` names and local-network addresses, on any port |
 | `DUET_FIRMWARE_LAB` | `1` lets the server build and run uploaded firmware code (§9.6): only on a machine, and for people, you trust |
 | `DUET_SONGS_READ_ONLY` | `1` makes the server's songs read-only: every route that adds or changes a stored song (adding, importing, composing, arranging, lessons, variations, repairs, publishing, forking, deleting) answers `SONGS_READ_ONLY`; reading songs and practising them stay open |

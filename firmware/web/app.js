@@ -70,13 +70,16 @@ async function call(url, { method = "GET", body, type, timeoutMs, pin }) {
   const json = (reply.headers.get("Content-Type") || "").includes("json");
   const answer = json ? await reply.json() : await reply.text();
   if (!reply.ok) {
-    if (reply.status === 403) askForPin();  // the rig has a PIN, and this was not it
-    // The rig says {"error": ..}; a server, a problem with its "detail".
+    // The rig says {"error": ..}; a server, a problem with its "detail". A 403 from the
+    // rig itself: it has a PIN, and this was not it.
+    if (reply.status === 403 && answer.error) askForPin();
     throw new Failure(answer.error || answer.detail || `error ${reply.status}`, true);
   }
   return answer;
 }
 
+// ``path`` is relative to the page (api/info), so the app works wherever it is served:
+// at the board's root, or under a prefix, as the Hub's Rig page shows it (/rig/).
 function device(method, path, options = {}) {
   return call(path, { method, timeoutMs: DEVICE_TIMEOUT_MS, pin: storedPin(), ...options });
 }
@@ -192,7 +195,7 @@ function showSongs(songs) {
   $("songs").replaceChildren(
     ...songs.map(({ slot }) => {
       const play = button("Play", `Play ${songLabel(slot)}`, () =>
-        command(`/api/setlist/${slot}/play`),
+        command(`api/setlist/${slot}/play`),
       );
       const li = el("li", {}, el("span", { className: "name", textContent: songLabel(slot) }), play);
       li.dataset.slot = slot;
@@ -227,7 +230,7 @@ function showBoard(info) {
 async function refresh() {
   let info, setlist;
   try {
-    [info, setlist] = await Promise.all([device("GET", "/api/info"), device("GET", "/api/setlist")]);
+    [info, setlist] = await Promise.all([device("GET", "api/info"), device("GET", "api/setlist")]);
   } catch {
     $("state").dataset.state = "offline";
     $("state").textContent = "Not answering";
@@ -276,7 +279,7 @@ async function afterStore() {
 async function storeSong(file, title) {
   const slot = Number($("slot").value);
   try {
-    await device("PUT", `/api/setlist/${slot}`, {
+    await device("PUT", `api/setlist/${slot}`, {
       body: file,
       type: "text/plain",
       timeoutMs: UPLOAD_TIMEOUT_MS,
@@ -302,7 +305,7 @@ async function loadMidiFile(file) {
   try {
     const { warnings } = await device(
       "PUT",
-      `/api/setlist/${slot}/midi?title=${encodeURIComponent(title)}`,
+      `api/setlist/${slot}/midi?title=${encodeURIComponent(title)}`,
       { body: file, type: "audio/midi", timeoutMs: UPLOAD_TIMEOUT_MS },
     );
     const notes = warnings.length ? ` (${warnings.join("; ")})` : "";
@@ -331,7 +334,7 @@ async function loadFile(input) {
 // Settings ------------------------------------------------------------------------
 
 async function loadSettings() {
-  state.settings = await device("GET", "/api/settings");
+  state.settings = await device("GET", "api/settings");
   $("wifi-ssid").value = state.settings.wifi_ssid;
   $("wifi-password").value = "";
   $("servers").value = state.settings.servers.join("\n");
@@ -375,7 +378,7 @@ async function saveSettings(event) {
   else if ($("no-pin").checked) wanted.pin = "";
   let answer;
   try {
-    answer = await device("POST", "/api/settings", asJson(wanted));
+    answer = await device("POST", "api/settings", asJson(wanted));
   } catch (failure) {
     say(`Not saved: ${failure.message}.`);
     return;
@@ -596,8 +599,8 @@ async function every(ms, task) {
   setTimeout(() => every(ms, task), ms);
 }
 
-$("estop").addEventListener("click", () => command("/api/estop"));
-$("stop").addEventListener("click", () => command("/api/stop"));
+$("estop").addEventListener("click", () => command("api/estop"));
+$("stop").addEventListener("click", () => command("api/stop"));
 $("settings-form").addEventListener("submit", saveSettings);
 $("unlock").addEventListener("submit", unlock);
 $("practice-start").addEventListener("click", startPractice);

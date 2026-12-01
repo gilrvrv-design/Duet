@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duet Rig</title>
+<!--DUET_LAB_STYLE-->
+<style>
+  /* the rig's page in a browser's window: its address, then the page as the rig serves it */
+  .browser { margin: 16px 0 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--code); border-bottom: 1px solid var(--line);
+    font: 400 12px/1.3 "IBM Plex Mono", monospace; color: var(--muted); min-width: 0; }
+  .bar .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .bar[data-state=up] .dot { background: var(--ok); }
+  .bar[data-state=down] .dot { background: var(--bad); }
+  .bar span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .browser iframe { display: block; width: 100%; height: 560px; border: 0; }
+  .note { font-size: 13px; margin: 0; }
+  .down { padding: 18px; margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<!--DUET_NAV-->
+  <h1>Rig</h1>
+  <p class="lede">The page the ESP32 serves on the home network, here from the simulated rig.</p>
+  <p id="note" class="note muted" hidden>The rig is shared: from this site it plays and stops its setlist. Its settings, uploads and emergency stop are off.</p>
+
+  <figure class="browser" data-proxy="<!--DUET_RIG_PROXY-->">
+    <div class="bar" id="bar"><span class="dot" aria-hidden="true"></span><span id="address">http://duet.local</span></div>
+    <iframe id="app" title="The rig's own page"></iframe>
+    <p id="down" class="down muted" hidden></p>
+  </figure>
+</div>
+<script>
+const RIG = "/rig/";
+// What a visitor may not do to the shared rig (the server refuses it too): shown disabled.
+const LOCKED = "#estop, #song-file, #slot, #settings-form :is(input, textarea, button)";
+const restricted = document.querySelector(".browser").dataset.proxy === "restricted";
+const frame = document.getElementById("app"), bar = document.getElementById("bar");
+
+// The frame as tall as the rig's page, so the site's page scrolls, not the frame.
+function fit(doc) {
+  new ResizeObserver(() => { frame.style.height = `${doc.documentElement.offsetHeight}px`; })
+    .observe(doc.documentElement);
+}
+
+function lock(doc) {
+  for (const control of doc.querySelectorAll(LOCKED)) {
+    control.disabled = true;
+    control.title = "Not from this site: the rig is shared";
+  }
+}
+
+frame.addEventListener("load", () => {
+  const doc = frame.contentDocument;
+  fit(doc);
+  if (restricted) lock(doc);
+});
+
+async function open() {
+  const reply = await fetch(`${RIG}api/info`);
+  const answer = await reply.json();
+  if (!reply.ok) {
+    bar.dataset.state = "down";
+    frame.hidden = true;
+    const down = document.getElementById("down");
+    down.textContent = `No rig to show: ${answer.detail}.`;
+    down.hidden = false;
+    return;
+  }
+  bar.dataset.state = "up";
+  document.getElementById("address").textContent = `http://duet.local · ${answer.hello.device_id}`;
+  document.getElementById("note").hidden = !restricted;
+  frame.src = RIG;
+}
+open();
+</script>
+</body>
+</html>

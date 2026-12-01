@@ -29,6 +29,7 @@ class ServerRig:
 
     link: str  # tcp://host:port or ws://host:port
     profile: str  # its carriage instrument
+    http: str | None = None  # http://host:port: its own web app and device API, if reachable
 
 
 @dataclass
@@ -41,6 +42,7 @@ class AppContext:
     firmware_lab: bool = False  # firmware code may be uploaded, built and run here
     rig: ServerRig | None = None  # a rig this server plays on, offered to its pages
     songs_read_only: bool = False  # no route adds or changes a stored song
+    rig_proxy_full: bool = False  # /rig/ passes every request to the rig's web app
 
     def run_or_submit(self, kind: str, work: Work, background: bool):
         """Run ``work`` now (a Problem it raises is the answer), or as a job."""

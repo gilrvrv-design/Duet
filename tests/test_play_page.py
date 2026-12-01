@@ -191,6 +191,8 @@ def test_one_command_starts_the_hub_with_its_rig(tmp_path):
 
         assert eventually(offers_its_rig, 120, every_s=0.5)
         assert "Rain on the Bottles" in httpx.get(f"http://127.0.0.1:{port}/v1/songs").text
+        setlist = httpx.get(f"http://127.0.0.1:{port}/rig/api/setlist").json()  # its web app
+        assert "Rain on the Bottles" in [plan["title"] for plan in setlist["plans"]]
         assert "<title>Duet</title>" in httpx.get(f"http://127.0.0.1:{port}/").text
     finally:
         server.terminate()

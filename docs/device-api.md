@@ -11,7 +11,10 @@ JavaScript, with no build step). `firmware/tools/embed_web.py` compiles it into 
 firmware gzipped, so a board serves it from program flash. It shows what the board
 can do and what it cannot, and plays and stops the plans in its setlist (the page's
 "Setlist" section).
-`tests/test_web_app.py` drives it in Chromium against the native device.
+`tests/test_web_app.py` drives it in Chromium against the native device. The app
+addresses its files and the API relative to its own page (`api/info`), so it works under
+a prefix too: the Hub's Rig page (`GET /v1/rig`) shows the server's rig's app through
+`/rig/` ([spec §6.1](backend-functional-spec.md#61-rest)).
 
 ## Orchestrator Lite
 
