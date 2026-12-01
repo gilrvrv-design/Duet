@@ -995,6 +995,19 @@ static const CarriageInstrument& kBottles =
 static const KeyboardInstrument& kPiano88 =
     kKeyboardInstruments[instrument_index(kKeyboardInstruments, "piano-88")];
 
+// The cases of Lite's rules (a note moved to the next grid point, one dropped, a slower
+// tempo) are played on bottles-v1 with a fixed, slow carriage: 500 mm/s and 5000 mm/s2.
+// The shipped carriage's limits are its profile's to change, set from the rig; a case
+// built on them would stop being one. (The Hub's tests have the same: tests/helpers.py.)
+static CarriageInstrument with_slow_carriage(CarriageInstrument bottles) {
+  bottles.v_max_mm_s = 500.0;
+  bottles.a_max_mm_s2 = 5000.0;
+  bottles.v_max_json = "500.0";
+  bottles.a_max_json = "5000.0";
+  return bottles;
+}
+static const CarriageInstrument kSlowBottles = with_slow_carriage(kBottles);
+
 struct PlanLines : PlanSink {
   std::vector<Command> commands;
   void line(const char* json) override {
@@ -1028,7 +1041,7 @@ static void human(MidiScore& s, int32_t bar, double beat, uint8_t pitch) {
 static PlanLines plan(const MidiScore& s, const Channels& channels = kRig) {
   PlanLines lines;
   std::string why;
-  CHECK(plan_song(s, kBottles, kPiano88, channels, lines, why));
+  CHECK(plan_song(s, kSlowBottles, kPiano88, channels, lines, why));
   CHECK(why.empty());
   return lines;
 }
@@ -1036,7 +1049,7 @@ static PlanLines plan(const MidiScore& s, const Channels& channels = kRig) {
 static std::string plan_refusal(const MidiScore& s, const Channels& channels = kRig) {
   PlanLines lines;
   std::string why;
-  CHECK(!plan_song(s, kBottles, kPiano88, channels, lines, why));
+  CHECK(!plan_song(s, kSlowBottles, kPiano88, channels, lines, why));
   CHECK(lines.commands.empty());
   return why;
 }

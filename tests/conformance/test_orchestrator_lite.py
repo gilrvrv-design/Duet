@@ -17,6 +17,7 @@ from test_midi_reader import CASES, meta, midi, notes, signature, tempo
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import Duo
+from duet.orchestrator.feasibility import robot_strikes, strike_gaps
 from duet.orchestrator.performers import in_use, repair_bots
 from duet.orchestrator.planfile import MAX_LINES, PlanError, plan_file
 from duet.protocol import RIG_CHANNELS
@@ -100,6 +101,10 @@ def random_duet(seed: int) -> bytes:
     )
 
 
+# The device plans on the shipped carriage (its instrument table is compiled in from the
+# profile), so the cases that claim a repair (a shift, a tempo retry) are built on its
+# limits, with notes much closer together than it can move them, so small changes to the
+# limits leave the claims standing; test_the_cases_cover_what_they_claim says if not.
 LITE_CASES = {
     # At 30 bpm, 1875 beats is over an hour: the player could not store the last line.
     "over-an-hour": midi(
@@ -116,30 +121,30 @@ LITE_CASES = {
         track("robot", *[(t, t + 480, p, 80) for t in (0, 960, 1920) for p in (72, 76, 79)]),
         ACCOMPANIMENT,
     ),
-    # Pairs of neighbouring bottles half a beat apart: each second note moves later.
+    # Pairs of neighbouring bottles an eighth of a beat apart: each second note moves later.
     "near-pairs-shift": midi(
         [tempo(120)],
         track(
             "robot",
             *[
-                (t, t + 240, p, 80)
+                (t, t + 60, p, 80)
                 for i, t in enumerate(range(0, 6720, 960))
-                for t, p in ((t, SCALE[i % 7]), (t + 240, SCALE[i % 7 + 1]))
+                for t, p in ((t, SCALE[i % 7]), (t + 60, SCALE[i % 7 + 1]))
             ],
         ),
         ACCOMPANIMENT,
     ),
     "faster-leaps-drop": midi([tempo(150)], track("robot", *run(0, 60, LEAPS)), ACCOMPANIMENT),
-    # Too many drops, so the Hub tries a slower tempo: here it plays the scale at 95 bpm.
+    # Too many drops, so the Hub tries a slower tempo: here it plays the scale at 51 bpm.
     "tempo-retry": midi(
-        [tempo(120)], track("robot", *run(0, 240, SCALE + SCALE[-2::-1])), ACCOMPANIMENT
+        [tempo(120)], track("robot", *run(0, 60, SCALE + SCALE[-2::-1])), ACCOMPANIMENT
     ),
     "tempo-retry-to-the-slowest": midi(
         [tempo(300)], track("robot", *run(0, 40, [72, 84, 76, 83] * 10)), ACCOMPANIMENT
     ),
     # Even 40 bpm drops as many: the tempo stays.
     "tempo-retry-no-better": midi(
-        [tempo(240)], track("robot", *run(0, 120, LEAPS * 2)), ACCOMPANIMENT
+        [tempo(200)], track("robot", *run(0, 30, LEAPS * 2)), ACCOMPANIMENT
     ),
     "duty-limit": midi(
         [tempo(120)], track("robot", *run(0, 120, [79] * 160, length=60, vel=127)), ACCOMPANIMENT
@@ -166,9 +171,10 @@ LITE_CASES = {
         track("pianist", (960, 1200, 109, 70), (480, 960, 127, 70)),  # the first in time counts
     ),
     # A gap that is the travel time give or take float noise: repair and check must agree
-    # it is enough (they once disagreed, and repair failed).
+    # it is enough (they once disagreed, and repair failed). F5 to C5 reaches top speed,
+    # so its time is a round number of seconds, as is the gap.
     "gap-a-hair-short": midi(
-        [tempo(40)], track("robot", (0, 21, 74, 80), (21, 50, 72, 80)), ticks_per_beat=100
+        [tempo(40)], track("robot", (0, 15, 77, 80), (15, 50, 72, 80)), ticks_per_beat=100
     ),
     "only-the-pianist": midi(track("pianist", *run(0, 240, [60, 64, 67, 72]))),
     "only-the-bot": midi(track("robot", *run(0, 240, SCALE))),
@@ -207,7 +213,7 @@ def test_the_cases_cover_what_they_claim():
     assert changes("near-pairs-shift") == {"shift"}
     assert changes("faster-leaps-drop") == {"drop"}
     assert "tempo" in changes("tempo-retry")
-    assert repaired(ALL["tempo-retry"], "bottles-v1")[0].song.meta.tempo_bpm == 95
+    assert repaired(ALL["tempo-retry"], "bottles-v1")[0].song.meta.tempo_bpm == 51
     slowest = repaired(ALL["tempo-retry-to-the-slowest"], "bottles-v1")[0].song.meta.tempo_bpm
     assert slowest == 40.0
     no_better = repaired(ALL["tempo-retry-no-better"], "bottles-v1")[0]
@@ -223,6 +229,10 @@ def test_the_cases_cover_what_they_claim():
     assert hub(ALL["key-above-the-keyboard"], "bottles-v1") == {
         "error": "key 127 is not on the keyboard"
     }
+    bottles = robot_profile("bottles-v1")
+    strikes, _ = robot_strikes(read_midi(ALL["gap-a-hair-short"])[0], bottles, part="robot")
+    (hair,) = strike_gaps(strikes, bottles)
+    assert hair.gap_s < hair.needed_s and hair.gap_s == pytest.approx(hair.needed_s, abs=1e-15)
     assert [c["type"] for c in hub(ALL["gap-a-hair-short"], "bottles-v1")].count("strike_at") == 2
     assert f"at most {MAX_LINES}" in hub(ALL["too-many-commands"], "bottles-v1")["error"]
     kinds = [changes(f"random-duet-{seed}") for seed in range(60)]
