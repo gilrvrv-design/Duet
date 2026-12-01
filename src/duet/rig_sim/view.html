@@ -46,6 +46,7 @@
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
+  .wrap:has(> .site-nav) { padding-top: 4px; }  /* as the Hub serves it, under its nav bar */
   .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
   header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
   .eyebrow { font: 500 12px/1 "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -87,8 +88,7 @@
   .roll { margin-top: 16px; padding-bottom: 8px; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 16px 6px; font-size: 12px; color: var(--muted); }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-  .below { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; margin-top: 16px; }
-  @media (max-width: 760px) { .below { grid-template-columns: minmax(0, 1fr); } }
+  .below { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
   .below h2 { font: 700 15px/1.2 Archivo, sans-serif; margin: 0; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
   .below h2 small { font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); margin-left: 6px; }
   #wire { list-style: none; margin: 0; padding: 6px 0; height: 300px; overflow: auto; font: 400 12px/1.5 "IBM Plex Mono", monospace; }
@@ -96,7 +96,6 @@
   #wire li code { color: var(--fg); overflow-wrap: anywhere; }
   #wire li.new { background: color-mix(in srgb, var(--human) 12%, transparent); }
   #wire li.fault code { color: var(--fault); }
-  .how { padding: 6px 16px 14px; font-size: 14px; }
   .code { margin-top: 16px; overflow: hidden; }
   .code-head { padding: 14px 16px 4px; }
   .code-head h2 { font: 700 17px/1.2 Archivo, sans-serif; margin: 0 0 4px; }
@@ -157,8 +156,6 @@
   #steps li small { font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); }
   #steps details { grid-column: 2 / -1; }
   #steps pre { margin: 4px 0 0; padding: 8px; max-height: 260px; overflow: auto; font: 400 12px/1.5 "IBM Plex Mono", monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
-  .how p { margin: 10px 0 0; max-width: 62ch; }
-  .how b { font-weight: 600; }
 </style>
 
 <div class="wrap">
@@ -172,10 +169,10 @@
   </header>
 
   <section class="card stage" aria-label="The two instruments">
-    <div class="stage-label"><span>Bottle xylophone · played by the bot</span><span id="rig-scale"></span></div>
+    <div class="stage-label"><span>Bottle xylophone</span><span id="rig-scale"></span></div>
     <canvas id="rig" role="img" aria-label="The bottle xylophone: stepper, home sensor, carriage with solenoid, and the bottles"></canvas>
     <div class="divider"></div>
-    <div class="stage-label"><span>Piano · the LED strip shows the pianist what to play</span><span id="piano-scale"></span></div>
+    <div class="stage-label"><span>Piano and its LED strip</span><span id="piano-scale"></span></div>
     <canvas id="piano" role="img" aria-label="The piano keys with the LED strip above them"></canvas>
     <div class="controls">
       <button id="play" type="button">Play</button>
@@ -252,12 +249,6 @@
       <h2><span id="wire-title">What the Hub sent the rig</span> <small id="wire-count"></small></h2>
       <ul id="wire"></ul>
     </section>
-    <section class="card how">
-      <h2 style="margin:0 -16px;padding-top:14px">How to read it</h2>
-      <p>An engineering view of the firmware, without the hardware. The <b>planner</b> turned the song into timed messages and the <b>conductor</b> sent them; the <b>ESP32 firmware's own core</b> (its C++, on simulated hardware) carried them out, each at the moment it arrived. The <b>faint dashed carriage</b> is the reference: the Hub's model of the rig, or the firmware before the change. The lists above say where they differ; scrub the timeline to that moment and read the messages beside it.</p>
-      <p>At power-up the carriage drives toward the motor until the <b>home sensor</b> trips. Then the LED strip flashes the <b>count-in</b>, and each move lands the carriage on its bottle before the <b>solenoid</b> fires. The bottle rings <span class="mono" id="latency"></span> later.</p>
-      <p>Struck bottles sound lower with more water: the fullest bottle is the lowest note.</p>
-    </section>
   </div>
 </div>
 
@@ -291,17 +282,16 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   const fmtS = (us) => (us / 1e6).toFixed(2) + " s";
 
   $("title").textContent = D.title;
-  const modes = { wait: "wait mode: the bot waits for each of the pianist's notes",
-    follow: "follow mode: the bot keeps the pianist's tempo", play: "the bot plays on its own" };
+  const modes = { play: "Listen mode", wait: "Wait mode", follow: "Follow mode" };
   $("sub").textContent = `${D.source_text[0].toUpperCase()}${D.source_text.slice(1)}. `
     + `${D.tempo_bpm} bpm · ${modes[D.mode] || D.mode} · ${R.bottles.length} bottles over `
     + `${Math.round(R.travel_steps * mmPerStep)} mm of rail`;
   $("wire-title").textContent = D.source === "hub" ? "What the Hub sent the rig"
     : "What the rig's player took from its memory";
-  $("latency").textContent = (R.latency_us / 1000) + " ms";
   $("rig-scale").textContent = `${R.travel_steps.toLocaleString()} steps · ${R.steps_per_mm} steps/mm`;
   $("roll-scale").textContent = fmtS(D.end_us);
-  $("rig-scale").textContent += ` · ${D.rig_name}`;
+  $("rig-scale").textContent += ` · strike to sound ${R.latency_us / 1000} ms · ${D.rig_name}`
+    + (D.reference ? ` · faint: ${D.reference.name}` : "");
   $("checks-card").hidden = !D.checks.length;
   $("checks").replaceChildren(...D.checks.map((c) => {
     const li = document.createElement("li"); li.className = c.ok ? "" : "bad";

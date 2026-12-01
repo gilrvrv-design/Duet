@@ -31,7 +31,7 @@ from duet.rig_sim.play import SOURCES, Source
 from duet.rig_sim.view import LAB_ABOUT_PLACEHOLDER, lab_about, standalone
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
-from duet.studio.api.pages import page
+from duet.studio.api.pages import nav, page
 
 router = APIRouter()
 KIND = "firmware_test"
@@ -142,4 +142,9 @@ def firmware_test_view(ctx: Ctx, test_id: str):
     html = ctx.store.get(KIND, test_id).data["html"]
     if html is None:
         raise Problem("NOT_FOUND", f"firmware test {test_id} has no view: it did not get to play")
-    return html
+    return with_nav(html)
+
+
+def with_nav(html: str) -> str:
+    """The view, as the Hub serves it: with the site's nav bar, under the lab that ran it."""
+    return html.replace('<div class="wrap">', '<div class="wrap">\n' + nav("/v1/firmware-lab"), 1)

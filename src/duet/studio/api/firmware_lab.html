@@ -6,44 +6,26 @@
 <title>Duet Firmware Lab</title>
 <!--DUET_LAB_STYLE-->
 <style>
-  .about { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; align-items: start; }
-  @media (min-width: 760px) { .about { grid-template-columns: minmax(0, 1fr) 220px; } }
-  .firmware-map { display: block; padding: 10px; color: var(--muted); text-decoration: none; font-size: 13px; line-height: 1.4; }
-  .firmware-map img { display: block; width: 100%; height: 240px; object-fit: cover; object-position: top; background: #fff; border-radius: 8px; border: 1px solid var(--line); margin-bottom: 8px; }
-  .firmware-map b { color: var(--fg); font-weight: 600; white-space: nowrap; }
-  .firmware-map:hover { border-color: var(--accent); }
   .notice { border-color: var(--bad); }
   .notice code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
-  .files { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 10px 0 14px; }
-  .files a { font: 400 12px/1 "IBM Plex Mono", monospace; color: var(--fg); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; }
-  .files a:hover { border-color: var(--accent); color: var(--accent); }
+  .card-head a { font-size: 13px; color: var(--muted); text-decoration: none; }
+  .card-head a:hover { color: var(--accent); }
   label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
   input, select, button { font: inherit; color: var(--fg); }
   input[type=file] { max-width: 100%; }
-  select, input[type=number] { background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; min-width: 0; max-width: 100%; }
-  .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  select, input[type=number] { background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; min-width: 0; max-width: 100%; width: 100%; }
+  .hint { font-size: 13px; margin: 6px 0 0; }
+  .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
   @media (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } }
-  .row > div > * { width: 100%; }
   #chosen { list-style: none; padding: 0; margin: 8px 0 0; font: 400 13px/1.6 "IBM Plex Mono", monospace; }
+  #chosen:empty { display: none; }
   #chosen .bad { color: var(--bad); }
-  button#run { margin-top: 18px; background: var(--fg); color: var(--bg); border: 0; border-radius: 10px; padding: 12px 20px; font-weight: 600; cursor: pointer; }
-  button#run:disabled { opacity: .45; cursor: default; }
+  details.files { margin-top: 12px; font-size: 13px; }
+  details.files summary { cursor: pointer; color: var(--muted); }
+  button.run { margin-top: 18px; }
   .error { color: var(--bad); margin-top: 10px; }
-  ol.stages { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
-  ol.stages li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
-  ol.stages i { font-style: normal; font-weight: 700; color: var(--muted); }
-  ol.stages li.ok i { color: var(--ok); } ol.stages li.failed i { color: var(--bad); }
-  ol.stages li.running i { color: var(--accent); }
-  ol.stages small { font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); }
-  details { grid-column: 2 / -1; }
-  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: auto; font: 400 12px/1.5 "IBM Plex Mono", monospace; max-height: 340px; margin: 6px 0 0; }
-  .verdict { font: 700 20px/1.2 Archivo, sans-serif; margin: 0 0 8px; }
-  .verdict.ok { color: var(--ok); } .verdict.failed { color: var(--bad); }
-  #checks { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 16px; }
-  #checks li { font-size: 14px; min-width: 0; }
-  #checks li span { display: block; font: 400 12px/1.4 "IBM Plex Mono", monospace; color: var(--muted); }
-  #checks li b::before { content: "✓ "; color: var(--ok); }
-  #checks li.bad b::before { content: "✗ "; color: var(--bad); }
+  .error:empty { display: none; }
+  #progress .verdict { margin-top: 0; }
   a.view { display: inline-block; margin-top: 16px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; border-radius: 10px; padding: 11px 18px; }
 </style>
 </head>
@@ -51,14 +33,7 @@
 <div class="wrap">
 <!--DUET_NAV-->
   <h1>Firmware lab</h1>
-  <p class="muted">Builds the rig's firmware core with a ready-made bug or with uploaded versions of its files, runs its unit tests and fuzzer, and plays a song on it. Every field has a default; with none changed, the run tests the core as it is.</p>
-  <div class="about">
-<!--DUET_LAB_ABOUT-->
-    <a class="card firmware-map" href="/v1/architecture#firmware">
-      <img src="/v1/architecture/firmware-objects.svg" width="1280" height="2486" alt="The rig firmware's objects">
-      <span>The firmware's objects, drawn from the code · <b>Architecture →</b></span>
-    </a>
-  </div>
+  <p class="lede">The rig's firmware core with a change: built, tested and played on a PC.</p>
 
   <section class="card notice" id="off" hidden>
     <h2>The lab is off on this server</h2>
@@ -68,38 +43,41 @@
 
   <form id="form">
     <section class="card">
-      <h2>1 · The code</h2>
+      <div class="card-head"><h2>1 · The code</h2><a href="/v1/architecture#firmware">Firmware diagram →</a></div>
       <label for="example">Start from</label>
       <select id="example" name="example"></select>
-      <p class="muted" id="example-what"></p>
+      <p class="hint muted" id="example-what"></p>
       <label for="upload">Or uploaded files (.cpp, .hpp)</label>
-      <p class="muted">From <code>firmware/lib/duet_core/src</code>, by the same names. The current versions, to start from:</p>
-      <div class="files" id="files"></div>
       <input id="upload" name="files" type="file" accept=".cpp,.hpp" multiple>
       <ul id="chosen"></ul>
+      <details class="files">
+        <summary>The current files, from <code>firmware/lib/duet_core/src</code></summary>
+        <div class="chips mono" id="files"></div>
+      </details>
     </section>
 
     <section class="card">
       <h2>2 · The performance</h2>
       <label for="source">How the rig gets the song</label>
-      <select id="source" name="source" style="width:100%"></select>
+      <select id="source" name="source"></select>
       <div class="row">
         <div><label for="song">Song</label><select id="song" name="song_id"></select></div>
         <div><label for="mode">Mode</label>
-          <select id="mode" name="mode"><option value="play">The bot plays on its own</option><option value="wait">Wait for the pianist</option></select></div>
+          <select id="mode" name="mode"><option value="play">Listen</option><option value="wait">Wait</option></select></div>
         <div><label for="carriage">Carriage starts at (steps)</label><input id="carriage" name="carriage" type="number" min="0" max="48000"></div>
       </div>
-      <button id="run" type="submit">Run build and tests</button>
+      <button class="run" id="run" type="submit">Run build and tests</button>
       <div class="error" id="error" role="alert"></div>
     </section>
   </form>
 
   <section class="card" id="progress" hidden aria-live="polite">
     <p class="verdict" id="verdict"></p>
-    <ol class="stages" id="stages"></ol>
-    <ul id="checks"></ul>
-    <a class="view" id="view" target="_blank" rel="noopener" hidden>Watch the core play →</a>
+    <ol class="results" id="stages"></ol>
+    <a class="view" id="view" target="_blank" rel="noopener" hidden>Replay the performance →</a>
   </section>
+
+<!--DUET_LAB_ABOUT-->
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -119,7 +97,7 @@ async function load() {
   $("off").hidden = lab.enabled;
   $("off-reason").textContent = lab.reason || "";
   $("run").disabled = !lab.enabled;
-  $("example").replaceChildren(new Option("Uploaded files (below)", ""),
+  $("example").replaceChildren(new Option("Uploaded files", ""),
     ...Object.entries(lab.examples).map(([name, e]) => new Option(`${name}: ${e.what}`, name)));
   $("example").value = "as-is";
   examples = lab.examples;
@@ -130,8 +108,8 @@ async function load() {
   $("mode").value = lab.defaults.mode;
   $("carriage").value = lab.defaults.carriage;
   $("files").replaceChildren(...lab.files.map((name) => {
-    const a = document.createElement("a");
-    a.href = `/v1/firmware-lab/files/${name}`; a.download = name; a.textContent = name;
+    const a = el("a", "", name);
+    a.href = `/v1/firmware-lab/files/${name}`; a.download = name;
     return a;
   }));
   const songs = await json("/v1/songs?limit=100");
@@ -142,7 +120,7 @@ async function load() {
 let examples = {};
 function showExample() {
   const e = examples[$("example").value];
-  $("example-what").textContent = e ? `What should catch it: ${e.caught_by}.` : "Files: chosen below.";
+  $("example-what").textContent = e ? `What should catch it: ${e.caught_by}.` : "";
 }
 $("example").addEventListener("change", () => {
   if ($("example").value) { $("upload").value = ""; $("chosen").replaceChildren(); }
@@ -168,33 +146,21 @@ function showStages(stage, report) {
   const steps = report ? Object.fromEntries(report.steps.map((s) => [s.name, s])) : {};
   const at = STAGES.indexOf(stage);
   $("stages").replaceChildren(...STAGES.map((name, i) => {
-    const li = document.createElement("li"), s = steps[name];
-    const state = s ? (s.ok ? "ok" : "failed") : report ? "skipped" : i < at ? "ok" : i === at ? "running" : "waiting";
-    li.className = state;
-    li.innerHTML = "<i></i><span></span><small></small>";
-    li.children[0].textContent = { ok: "✓", failed: "✗", running: "●", waiting: "○", skipped: "–" }[state];
-    li.children[1].textContent = name;
-    li.children[2].textContent = s ? `${s.seconds.toFixed(1)} s` : state === "skipped" ? "not run" : "";
-    if (s && !s.ok && s.output) {
-      const d = document.createElement("details"); d.open = true;
-      d.innerHTML = "<summary>What it printed</summary><pre></pre>";
-      d.lastChild.textContent = s.output;
-      li.append(d);
-    }
-    return li;
+    const s = steps[name], checks = name === "performance" && report ? report.checks : [];
+    const state = s ? (s.ok ? "passed" : "failed") : report ? "skipped" : i < at ? "passed" : i === at ? "running" : "waiting";
+    const failedOutput = s && !s.ok && s.output;
+    return resultRow({
+      state, name, checks, output: failedOutput || null, open: (s && !s.ok) || checks.some((c) => !c.ok),
+      time: s ? `${s.seconds.toFixed(1)} s` : state === "skipped" ? "not run" : "",
+      summary: failedOutput ? "What it printed" : checks.length ? `${checks.filter((c) => c.ok).length} of ${checks.length} agree with the Hub's model` : null,
+    });
   }));
 }
 
 function showReport(report) {
-  $("verdict").textContent = report.ok ? "Core passed: it played the song as the model does" : "Core failed: see the steps and checks below";
+  $("verdict").textContent = report.ok ? "Core passed" : "Core failed";
   $("verdict").className = "verdict " + (report.ok ? "ok" : "failed");
   showStages(null, report);
-  $("checks").replaceChildren(...report.checks.map((c) => {
-    const li = document.createElement("li"); li.className = c.ok ? "" : "bad";
-    li.innerHTML = "<b></b><span></span>";
-    li.children[0].textContent = c.what; li.children[1].textContent = c.detail;
-    return li;
-  }));
   $("view").hidden = !report.links.view;
   if (report.links.view) $("view").href = report.links.view;
 }
@@ -203,7 +169,8 @@ $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("error").textContent = "";
   $("run").disabled = true;
-  $("progress").hidden = false; $("checks").replaceChildren(); $("view").hidden = true;
+  $("progress").hidden = false; $("view").hidden = true;
+  $("progress").scrollIntoView({ block: "nearest", behavior: "smooth" });
   $("verdict").textContent = "Building…"; $("verdict").className = "verdict";
   showStages("build");
   try {

@@ -104,8 +104,8 @@ def test_the_lab_is_off_unless_the_server_was_started_with_it():
 
 
 def test_the_lab_says_what_it_does_as_the_simulator_page_does():
-    """One text for both pages, linking diagrams that exist; the homepage and the lab
-    link to each other."""
+    """One text for both pages, linking docs that exist; the lab links its diagram, and
+    the homepage and the lab link to each other (the nav bar)."""
     import re
 
     from duet.rig_sim.view import lab_about, page
@@ -115,9 +115,9 @@ def test_the_lab_says_what_it_does_as_the_simulator_page_does():
     assert about in lab_page and about in page([], editor=True) and about not in page([])
     blob = "https://github.com/gilrvrv-design/Duet/blob/main/"
     linked = re.findall(re.escape(blob) + r'([^"]+)"', about)
-    assert {"docs/images/system-architecture.svg", "docs/images/firmware-objects.svg",
-            "docs/testing.md", "docs/architecture.md"} == set(linked)  # fmt: skip
+    assert {"docs/testing.md", "docs/architecture.md"} == set(linked)
     assert all((ROOT / path).is_file() for path in linked)
+    assert 'href="/v1/architecture#firmware"' in lab_page
     assert 'href="/"' in lab_page and 'href="/v1/firmware-lab"' in client.get("/").text
 
 
@@ -175,3 +175,4 @@ def test_uploaded_code_is_built_tested_and_played():
     view = client.get(result["links"]["view"])
     assert view.headers["content-type"].startswith("text/html")
     assert "the edited firmware core" in view.text and view.text.startswith("<!doctype html>")
+    assert '<a href="/v1/firmware-lab" aria-current="page">' in view.text  # the way back
