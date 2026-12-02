@@ -15,6 +15,7 @@ from typing import Protocol
 
 from duet.clock import Clock, hub_now_us
 from duet.conductor.follow import Follower
+from duet.conductor.link.limits import HOMING_TIMEOUT_US
 from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
@@ -35,7 +36,11 @@ from duet.record import MODES, Expected, Mode, Record
 
 EARLY_PRESS_US = 300_000  # a key pressed this soon before its cue still counts
 LOOKAHEAD_US = 500_000  # how long before its time each message is sent
-HOMING_TIMEOUT_S = 30.0
+# The conductor waits for homing longer than the firmware tries (it gives up after
+# HOMING_TIMEOUT_US with a HOMING_TIMEOUT fault), so the device's fault arrives and says
+# why, rather than the conductor timing out first; the margin covers the report's way back.
+HOMING_REPORT_MARGIN_S = 10.0
+HOMING_TIMEOUT_S = HOMING_TIMEOUT_US / 1_000_000 + HOMING_REPORT_MARGIN_S
 FOLLOW_LOOKAHEAD_US = 150_000  # short, so tempo changes reach the robot quickly
 
 
