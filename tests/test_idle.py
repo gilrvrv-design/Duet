@@ -69,3 +69,17 @@ def test_the_server_calls_stop_once_quiet(monkeypatch):
     with TestClient(app) as client:
         assert client.get("/v1/health").status_code == 200
         assert stopped.wait(5)
+
+
+def test_the_status_bar_s_poll_does_not_keep_it_up(monkeypatch):
+    """An open page's status bar asks GET /v1/deployed every few seconds by itself: the
+    server stops all the same."""
+    from fastapi.testclient import TestClient
+
+    from duet.studio.api.app import create_app
+
+    monkeypatch.setenv("DUET_IDLE_STOP_S", "0.2")
+    stopped = threading.Event()
+    app = create_app(store=new_store(), live_inputs={}, idle_stop=stopped.set)
+    with TestClient(app) as client:
+        assert eventually(lambda: client.get("/v1/deployed").is_success and stopped.is_set(), 5)

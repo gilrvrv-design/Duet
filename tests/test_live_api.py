@@ -388,3 +388,45 @@ def test_a_practice_plays_one_song_and_one_it_can(client, device):
         "the robot part would lose 3 of 5 notes (60%) to fit the rig; at most 20%"
     )
     assert not client.app.state.ctx.live.busy  # nothing started
+
+
+def test_a_practice_starts_at_once_while_the_status_bar_asks_the_rig():
+    """Asking the rig who it is (GET /v1/deployed) holds no practice up: one started
+    meanwhile starts at once, and connects once the asking is over (a rig takes one Hub
+    at a time). The rig here never answers, so the asking takes its whole timeout."""
+    import socket
+    import threading
+
+    from duet.conductor.live import GREET_TIMEOUT_S
+    from duet.studio.api.context import ServerRig
+
+    server = socket.create_server(("127.0.0.1", 0))
+    events = []
+
+    def drain(conn, n):
+        with conn:
+            while conn.recv(1024):
+                pass
+        events.append(("closed", n))
+
+    def serve():
+        for n in range(2):
+            conn, _ = server.accept()
+            events.append(("open", n))
+            threading.Thread(target=drain, args=(conn, n), daemon=True).start()
+
+    threading.Thread(target=serve, daemon=True).start()
+    rig = ServerRig(f"tcp://127.0.0.1:{server.getsockname()[1]}", "bottles-v1")
+    app = create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={}, rig=rig)
+    with TestClient(app) as client, server:
+        asking = threading.Thread(target=client.get, args=("/v1/deployed",))
+        asking.start()
+        assert eventually(lambda: ("open", 0) in events, 5)
+        began = time.monotonic()
+        started = client.post("/v1/live", json={"song_id": rain(client), "mode": "play"})
+        assert started.status_code == 201, started.text
+        assert time.monotonic() - began < GREET_TIMEOUT_S / 2
+        asking.join()
+        assert eventually(lambda: ("open", 1) in events, 10)
+        assert events.index(("closed", 0)) < events.index(("open", 1))
+        assert until_over(client, started.json()["id"])["state"] == "failed"  # no answer

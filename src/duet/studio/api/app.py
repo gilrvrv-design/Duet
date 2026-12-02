@@ -135,7 +135,7 @@ def create_app(
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
-    app.add_middleware(TrackActivity, activity=activity)
+    app.add_middleware(TrackActivity, activity=activity, unwatched=frozenset({system.DEPLOYED}))
     app.state.ctx = ctx
 
     @app.exception_handler(Problem)
