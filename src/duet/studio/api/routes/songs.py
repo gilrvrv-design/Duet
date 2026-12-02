@@ -20,7 +20,7 @@ from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.compose.service import revise
 from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
-from duet.studio.api.context import CHANGES_SONGS, Ctx, read_upload
+from duet.studio.api.context import WRITES, Ctx, read_upload
 from duet.studio.api.errors import Problem, composer_problems
 from duet.studio.api.rig import carriage_instrument, for_the_rig
 from duet.studio.api.trial import duet_from_midi, trial_view, try_on_the_rig
@@ -61,7 +61,7 @@ def search_songs(
     return [summary_view(r) for r in found]
 
 
-@router.post("/v1/songs", status_code=201, dependencies=CHANGES_SONGS)
+@router.post("/v1/songs", status_code=201, dependencies=WRITES)
 def create_song(ctx: Ctx, song: dict):
     try:
         parsed = Song.model_validate(song)
@@ -75,7 +75,7 @@ def _title(file: UploadFile) -> str:
     return Path(file.filename or "imported").stem
 
 
-@router.post("/v1/songs/import", status_code=201, dependencies=CHANGES_SONGS)
+@router.post("/v1/songs/import", status_code=201, dependencies=WRITES)
 async def import_midi(ctx: Ctx, file: Annotated[UploadFile, File()]):
     data = await read_upload(file)
 
@@ -109,7 +109,7 @@ def get_song(ctx: Ctx, song_id: str):
     return song_view(ctx.store.get(SONG, song_id), ctx.guard)
 
 
-@router.delete("/v1/songs/{song_id}", status_code=204, dependencies=CHANGES_SONGS)
+@router.delete("/v1/songs/{song_id}", status_code=204, dependencies=WRITES)
 def delete_song(ctx: Ctx, song_id: str):
     ctx.store.delete(SONG, song_id)
     return Response(status_code=204)
@@ -135,7 +135,7 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
     return Response(plan.text(), media_type=PLAN_FILE)
 
 
-@router.post("/v1/songs/{song_id}/repair", status_code=201, dependencies=CHANGES_SONGS)
+@router.post("/v1/songs/{song_id}/repair", status_code=201, dependencies=WRITES)
 def repair_song(ctx: Ctx, song_id: str):
     score = ctx.store.get(SONG, song_id).data
     result = repair_bots(score)
@@ -143,7 +143,7 @@ def repair_song(ctx: Ctx, song_id: str):
     return {**song_view(record, ctx.guard), "changes": result.summary().splitlines()}
 
 
-@router.post("/v1/songs/{song_id}/variations", status_code=201, dependencies=CHANGES_SONGS)
+@router.post("/v1/songs/{song_id}/variations", status_code=201, dependencies=WRITES)
 def create_variation(ctx: Ctx, song_id: str, body: VariationIn, background: bool = False):
     parent = ctx.store.get(SONG, song_id)
 
@@ -171,7 +171,7 @@ def song_versions(ctx: Ctx, song_id: str):
     return [summary_view(r) for r in repertoire.versions(ctx.store, song_id)]
 
 
-@router.post("/v1/songs/{song_id}/publish", dependencies=CHANGES_SONGS)
+@router.post("/v1/songs/{song_id}/publish", dependencies=WRITES)
 def publish_song(ctx: Ctx, song_id: str, body: PublishIn | None = None):
     """Make a duet public (spec FR-B2, FR-C5, FR-A11)."""
     body = body or PublishIn()
@@ -190,7 +190,7 @@ def publish_song(ctx: Ctx, song_id: str, body: PublishIn | None = None):
     return song_view(record, ctx.guard)
 
 
-@router.post("/v1/songs/{song_id}/fork", status_code=201, dependencies=CHANGES_SONGS)
+@router.post("/v1/songs/{song_id}/fork", status_code=201, dependencies=WRITES)
 def fork_song(ctx: Ctx, song_id: str):
     original = ctx.store.get(SONG, song_id)
     record = repertoire.add_song(ctx.store, original.data, source="fork", forked_from=song_id)

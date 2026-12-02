@@ -26,7 +26,7 @@ STATUS = {
     "FIRMWARE_LAB_OFF": 403,  # this server does not build and run uploaded firmware code
     "FIRMWARE_LAB_BUSY": 429,  # the lab is building and running another upload
     "JOB_TIMEOUT": 504,  # a background job ran out of time, and was stopped
-    "SONGS_READ_ONLY": 403,  # this server's songs are read-only (DUET_SONGS_READ_ONLY)
+    "READ_ONLY": 403,  # this server keeps nothing sent to it (DUET_READ_ONLY)
     "FIRMWARE_FILES_INVALID": 422,  # not the core's files, or too many or too large
     "COMPOSITION_FAILED": 502,
     "LLM_ERROR": 502,

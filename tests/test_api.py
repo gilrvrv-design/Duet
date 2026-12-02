@@ -441,7 +441,7 @@ def test_a_performance_record_is_graded(client):
     assert refused.status_code == 422 and refused.json()["code"] == "RECORD_INVALID"
 
 
-SONG_CHANGES = [  # every route that adds or changes a stored song: (method, path, body)
+WRITES = [  # every route that stores what it is sent: (method, path, body)
     ("POST", "/v1/songs", {"json": json.loads(EXAMPLE)}),
     ("POST", "/v1/songs/import", {"files": {"file": ("a.mid", b"MThd", "audio/midi")}}),
     ("POST", "/v1/compositions", {"json": {"prompt": "happy", "bars": 2}}),
@@ -453,24 +453,39 @@ SONG_CHANGES = [  # every route that adds or changes a stored song: (method, pat
     ("DELETE", "/v1/songs/{id}", {}),
     ("POST", "/v1/transcriptions/t1/arrangements", {"json": {"difficulty": 2}}),
     ("POST", "/v1/transcriptions/t1/lessons", {"json": {"target_level": 2}}),
+    ("POST", "/v1/lessons/l1/steps/0/attempts", {"json": {"played": []}}),
+    ("POST", "/v1/users/ben/performances", {"json": {"song_id": "s1", "played": []}}),
+    (
+        "POST",
+        "/v1/transcriptions",
+        {
+            "files": {"file": ("a.wav", b"RIFF", "audio/wav")},
+            "data": {"rights_confirmed": "true"},
+        },
+    ),
 ]
 
 
-def test_a_server_with_read_only_songs_refuses_every_change_and_still_plays_them():
+def test_a_read_only_server_refuses_every_write_and_still_plays_its_songs(monkeypatch):
+    def unread(file):
+        raise AssertionError("a refused upload was read")
+
+    monkeypatch.setattr("duet.studio.api.routes.songs.read_upload", unread)
+    monkeypatch.setattr("duet.studio.api.routes.transcriptions.read_upload", unread)
     app = create_app(
         composer_factory=lambda: ScriptedComposer(GOOD),
         store=new_store(),
         examples_dir=ROOT / "examples",
-        songs_read_only=True,
+        read_only=True,
     )
     client = TestClient(app)
     songs = client.get("/v1/songs").json()
     song_id = songs[0]["id"]
-    for method, path, body in SONG_CHANGES:
+    for method, path, body in WRITES:
         answer = client.request(method, path.format(id=song_id), **body)
         assert answer.status_code == 403, path
-        assert answer.json()["code"] == "SONGS_READ_ONLY", path
-        assert answer.json()["detail"] == "this server's songs are read-only"
+        assert answer.json()["code"] == "READ_ONLY", path
+        assert answer.json()["detail"] == "this server is read-only: it keeps nothing sent to it"
     assert client.get("/v1/songs").json() == songs  # nothing was added, changed or deleted
     assert client.get(f"/v1/songs/{song_id}").status_code == 200
     assert client.get(f"/v1/songs/{song_id}/versions").status_code == 200
@@ -480,13 +495,13 @@ def test_a_server_with_read_only_songs_refuses_every_change_and_still_plays_them
     assert practice.json()["code"] == "NOT_FOUND"  # not refused: this server has no rig
 
 
-def test_songs_are_read_only_only_when_the_server_is_started_so(monkeypatch):
+def test_the_server_is_read_only_only_when_it_is_started_so(monkeypatch):
     def read_only() -> bool:
-        return create_app(store=new_store()).state.ctx.songs_read_only
+        return create_app(store=new_store()).state.ctx.read_only
 
-    monkeypatch.delenv("DUET_SONGS_READ_ONLY", raising=False)
+    monkeypatch.delenv("DUET_READ_ONLY", raising=False)
     assert not read_only()
-    monkeypatch.setenv("DUET_SONGS_READ_ONLY", "1")
+    monkeypatch.setenv("DUET_READ_ONLY", "1")
     assert read_only()
 
 
@@ -502,7 +517,7 @@ def test_a_midi_file_is_tried_for_the_rig_and_not_stored(read_only):
     from duet.music.song import load_song
 
     client = TestClient(
-        create_app(store=new_store(), examples_dir=ROOT / "examples", songs_read_only=read_only)
+        create_app(store=new_store(), examples_dir=ROOT / "examples", read_only=read_only)
     )
     stored = client.get("/v1/songs?limit=100").json()
     sunrise = load_song(ROOT / "examples" / "sunrise.json")

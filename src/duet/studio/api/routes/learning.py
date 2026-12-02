@@ -12,7 +12,7 @@ from duet.record import PlayedNote, Record, RecordError
 from duet.repertoire.songs import KIND as SONG
 from duet.repertoire.storage import Store
 from duet.songwriter.compose import CompositionRequest
-from duet.studio.api.context import CHANGES_SONGS, Ctx, UserId
+from duet.studio.api.context import WRITES, Ctx, UserId
 from duet.studio.api.errors import Problem
 from duet.studio.api.routes.compositions import run_composition
 from duet.studio.api.views import lesson_view, skills_view
@@ -87,7 +87,7 @@ def learned(store: Store, user: str | None, score: Song, report: Report) -> dict
     return {"newly_mastered": newly, **skills_view(model)}
 
 
-@router.post("/v1/users/{user}/performances", status_code=201)
+@router.post("/v1/users/{user}/performances", status_code=201, dependencies=WRITES)
 def add_performance(ctx: Ctx, user: UserId, body: PerformanceIn):
     score = ctx.store.get(SONG, body.song_id).data
     report, view = graded(score, body)
@@ -99,7 +99,7 @@ def get_skills(ctx: Ctx, user: UserId):
     return skills_view(learning.skill_model(ctx.store, user))
 
 
-@router.post("/v1/users/{user}/compositions", status_code=201, dependencies=CHANGES_SONGS)
+@router.post("/v1/users/{user}/compositions", status_code=201, dependencies=WRITES)
 def compose_next(ctx: Ctx, user: UserId, body: NextRequest, background: bool = False):
     difficulty, focus = learning.skill_model(ctx.store, user).next_request()
     request = CompositionRequest(
@@ -108,7 +108,7 @@ def compose_next(ctx: Ctx, user: UserId, body: NextRequest, background: bool = F
     return ctx.run_or_submit("composition", lambda p: run_composition(ctx, request, p), background)
 
 
-@router.post("/v1/transcriptions/{tid}/lessons", status_code=201, dependencies=CHANGES_SONGS)
+@router.post("/v1/transcriptions/{tid}/lessons", status_code=201, dependencies=WRITES)
 def create_lesson(ctx: Ctx, tid: str, options: LessonOptions | None = None):
     options = options or LessonOptions()
     return lesson_view(learning.create_lesson(ctx.store, tid, options.target_level, options.user))
@@ -119,7 +119,7 @@ def get_lesson(ctx: Ctx, lesson_id: str):
     return lesson_view(ctx.store.get("lesson", lesson_id))
 
 
-@router.post("/v1/lessons/{lesson_id}/steps/{n}/attempts", status_code=201)
+@router.post("/v1/lessons/{lesson_id}/steps/{n}/attempts", status_code=201, dependencies=WRITES)
 def attempt_step(ctx: Ctx, lesson_id: str, n: int, take: Take):
     steps = ctx.store.get("lesson", lesson_id).data["steps"]
     if not 0 <= n < len(steps):
