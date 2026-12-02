@@ -97,7 +97,8 @@ def test_one_practice_at_a_time_and_stop(client, device):
               "mode": "play"},
     )  # fmt: skip
     assert busy.status_code == 409 and busy.json()["code"] == "PRACTICE_BUSY"
-    time.sleep(1)
+    state = lambda: client.get(f"/v1/live/{first['id']}").json()["state"]  # noqa: E731
+    assert eventually(lambda: state() == "playing", 10)  # stopped while it plays
     stopped = client.post(f"/v1/live/{first['id']}/stop").json()
     assert until_over(client, stopped["id"])["state"] == "stopped"
     second = practise(client, device, mode="play")  # the server and the rig are free again

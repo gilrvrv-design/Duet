@@ -417,18 +417,25 @@ def test_the_rig_waits_for_the_pianist(device_url):
 
 
 def test_a_live_performance_stops_and_the_rig_goes_quiet():
-    """Stopped mid-piece: the rig clears what the Hub queued, and no strike follows."""
+    """Stopped mid-piece: the rig clears what the Hub queued, and no strike follows. A
+    light queued after the stop, for later than any strike the Hub had queued, marks the
+    time by which every one of them would have been reported."""
     from duet.conductor.live import StoppableClock, Stopped, play_live
+    from duet.conductor.perform import LOOKAHEAD_US, send_to
+    from duet.protocol import LedFrameAt
 
     device = native_device.start()
     heard: list[float] = []  # when each strike was reported, Hub time
-    playing = threading.Event()
+    marker = (1, 2, 3)
+    marked = threading.Event()
 
     def listen() -> None:
         while True:
-            if STRIKE.match(device.lines.get()):
+            line = device.lines.get()
+            if STRIKE.match(line):
                 heard.append(time.monotonic())
-                playing.set()
+            elif (led := LED.match(line)) and led[4] == ",".join(map(str, marker)):
+                marked.set()
 
     threading.Thread(target=listen, daemon=True).start()
     long = load_song(
@@ -444,9 +451,8 @@ def test_a_live_performance_stops_and_the_rig_goes_quiet():
     stopped_at: list[float] = []
 
     def stop_soon(gateway) -> None:
-        def stop() -> None:  # a second and a half into the music
-            playing.wait(timeout=30)
-            time.sleep(1.5)
+        def stop() -> None:  # after the second strike: mid-piece
+            assert eventually(lambda: len(heard) >= 2, 30)
             stopped_at.append(time.monotonic())
             clock.stop()
 
@@ -458,10 +464,12 @@ def test_a_live_performance_stops_and_the_rig_goes_quiet():
                 long, device.serial_url, robot_profile(), in_use(robot_profile()),
                 mode="play", keys=None, clock=clock, on_connect=stop_soon,
             )  # fmt: skip
-        time.sleep(2)  # the strikes queued half a second ahead would have played by now
+        with DeviceGateway(device.serial_url) as gateway:
+            send_to(gateway, LedFrameAt(hub_now_us() + 2 * LOOKAHEAD_US, 0, 1, marker))
+            assert eventually(marked.is_set, 10), "the marker light was not shown"
     finally:
         device.stop()
-    assert heard, "it played before it was stopped"
+    assert len(heard) >= 2, "it played before it was stopped"
     assert all(t < stopped_at[0] + 0.2 for t in heard), "a strike after the stop"
 
 
