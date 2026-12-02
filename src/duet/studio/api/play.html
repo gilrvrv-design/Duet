@@ -913,7 +913,7 @@ $("start").onclick = async () => {
   try {
     practice = await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...(tried.has($("song").value) ? { song: tried.get($("song").value).song } : { song_id: $("song").value }),
-        mode, input: mode === "play" ? null : "Browser" }) });
+        mode, input: mode === "play" ? null : "Browser", take_over: true }) });  // Start always plays: one rig, so it stops what plays
   } catch (err) {
     $("play-note").className = "note bad";
     $("play-note").textContent = err.code === "PRACTICE_BUSY"  // one person at a time, by design

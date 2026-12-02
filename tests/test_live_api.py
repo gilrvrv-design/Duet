@@ -105,6 +105,17 @@ def test_one_practice_at_a_time_and_stop(client, device):
     assert until_over(client, second["id"])["state"] == "stopped"
 
 
+def test_a_practice_can_take_over_the_rig(client, device):
+    """As Start on the Play page does: the practice that plays (here one waiting for a
+    pianist who left) is stopped, and the new one plays."""
+    first = practise(client, device, mode="wait", input=SIMULATED_PIANIST)
+    second = practise(client, device, mode="play", take_over=True)
+    assert client.get(f"/v1/live/{first['id']}").json()["state"] == "stopped"
+    assert second["state"] in ("connecting", "playing")
+    client.post(f"/v1/live/{second['id']}/stop")
+    assert until_over(client, second["id"])["state"] == "stopped"
+
+
 def test_what_cannot_start_says_why(client, device):
     duet = rain(client)
     base = {"song_id": duet, "link": device.serial_url, "profile": "bottles-v1"}

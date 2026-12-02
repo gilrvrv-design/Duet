@@ -37,6 +37,7 @@ class PracticeIn(BaseModel):
     profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
     mode: Mode
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
+    take_over: bool = False  # stop the practice that plays, if one does, instead of refusing
 
     @model_validator(mode="after")
     def _one_song(self) -> PracticeIn:
@@ -97,6 +98,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         playing,
         practice.mode,
         practice.input,
+        practice.take_over,
     )
     return _view(started)
 

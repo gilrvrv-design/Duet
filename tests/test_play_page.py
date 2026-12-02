@@ -193,8 +193,9 @@ def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):
     touch.close()
 
 
-def test_a_second_person_is_told_the_rig_is_busy(hub, phone):
-    """One person at a time, by design (docs/design/components.md)."""
+def test_start_takes_the_rig_over_from_a_practice_left_playing(hub, phone):
+    """One practice at a time, by design (docs/design/components.md): Start stops the one
+    that plays (a tab left open, a pianist who left a wait) and plays."""
     import httpx
 
     rig = httpx.get(f"{hub}/v1/live/rig").json()
@@ -206,7 +207,12 @@ def test_a_second_person_is_told_the_rig_is_busy(hub, phone):
         phone.goto(hub)
         expect(phone.locator("#status")).to_contain_text("bottles-v1")
         phone.get_by_role("button", name="Start").click()
-        expect(phone.locator("#play-note")).to_contain_text("Rig busy: practice")
+        state = lambda: httpx.get(f"{hub}/v1/live/{playing['id']}").json()["state"]  # noqa: E731
+        assert eventually(lambda: state() == "stopped", 15)
+        stop = phone.get_by_role("button", name="Stop")
+        expect(stop).to_be_enabled()  # the page's own practice plays
+        expect(phone.locator("#play-note")).not_to_contain_text("Rig busy")
+        stop.click()
     finally:
         httpx.post(f"{hub}/v1/live/{playing['id']}/stop")
 

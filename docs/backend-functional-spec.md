@@ -532,7 +532,7 @@ Built:
 | `POST /v1/users/{user}/compositions` | Compose the next song at the user's level: `{prompt, bars}` |
 | `GET /v1/jobs/{job_id}` | A background job's state and result |
 | `GET /v1/live/inputs` | How this server can hear the pianist (MIDI inputs, microphone) |
-| `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, input}`; `link` is `ws://`, `tcp://` or `serial://`. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
+| `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, input, take_over}`; `link` is `ws://`, `tcp://` or `serial://`. Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
 | `GET /v1/live/{practice_id}` | The practice's state; once done, its grade |
 | `POST /v1/live/{practice_id}/stop` | Stop the practice; the rig goes quiet |
 | `GET /v1/live/rig` | The rig this server plays on (`DUET_RIG_LINK`, `DUET_RIG_PROFILE`), with what a page needs to draw it |

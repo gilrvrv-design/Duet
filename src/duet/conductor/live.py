@@ -41,6 +41,7 @@ from duet.record import Mode, Record
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
 GREET_TIMEOUT_S = 2.0  # a rig asked who it is answers within this
+TAKE_OVER_S = 10.0  # a stopped practice ends within this; if not, the next is refused
 
 
 class Stopped(Exception):
@@ -270,7 +271,7 @@ class Practices:
         self.browser = BrowserKeyboard(RealClock())  # one, as there is one practice at a time
         self._lock = threading.Lock()
         self._all: dict[str, Practice] = {}
-        self._threads: list[threading.Thread] = []
+        self._threads: dict[str, threading.Thread] = {}  # by practice id
 
     @property
     def busy(self) -> bool:
@@ -289,10 +290,15 @@ class Practices:
         instruments: Instruments,
         mode: Mode,
         input_name: str | None,
+        take_over: bool = False,
     ) -> Practice:
+        """Start a practice; refused while another plays, unless ``take_over``: then that
+        one is stopped first, and this one starts once it has ended."""
         if mode != "play" and input_name not in self.inputs and input_name != BROWSER:
             offered = ", ".join(self.inputs) or "none on this server"
             raise Problem("LIVE_INVALID", f"{mode} mode needs an input (offered: {offered})")
+        if take_over:
+            self._stop_playing()
         with self._lock:
             self._refuse_while_playing()
             practice = Practice(uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name)
@@ -303,9 +309,17 @@ class Practices:
             name=f"practice-{practice.id}",
             daemon=True,
         )
-        self._threads.append(thread)
+        self._threads[practice.id] = thread
         thread.start()
         return practice
+
+    def _stop_playing(self) -> None:
+        """Stop the practice that plays, and wait for it to end (up to TAKE_OVER_S)."""
+        with self._lock:
+            playing = self._playing()
+        if playing is not None:
+            self.stop(playing.id)
+            self._threads[playing.id].join(TAKE_OVER_S)
 
     def _refuse_while_playing(self) -> None:
         busy = self._playing()
@@ -380,5 +394,5 @@ class Practices:
     def shutdown(self) -> None:
         for practice_id in self._all:
             self.stop(practice_id)
-        for thread in self._threads:
+        for thread in self._threads.values():
             thread.join(timeout=10)
