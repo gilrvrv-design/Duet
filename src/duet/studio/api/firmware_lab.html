@@ -8,24 +8,50 @@
 <style>
   .notice { border-color: var(--bad); }
   .notice code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
-  .card-head a { font-size: 13px; color: var(--muted); text-decoration: none; }
-  .card-head a:hover { color: var(--accent); }
   label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
   input, select, button { font: inherit; color: var(--fg); }
-  input[type=file] { max-width: 100%; }
+  input[type=file] { max-width: 100%; font-size: 13px; }
   select, input[type=number] { background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; min-width: 0; max-width: 100%; width: 100%; }
   .hint { font-size: 13px; margin: 6px 0 0; }
+  .hint:empty { display: none; }
+  .start { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 12px; }
+  .start label { margin-top: 10px; }
   .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
   @media (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 640px) { #editor { margin: 0 -19px; border-radius: 0; border-left: 0; border-right: 0; } }  /* the code, edge to edge */
+  details.upload { margin-top: 10px; font-size: 13px; }
+  details.upload summary { cursor: pointer; color: var(--muted); width: fit-content; }
+  details.upload summary:hover { color: var(--accent); }
+  details.upload[open] summary { margin-bottom: 8px; }
   #chosen { list-style: none; padding: 0; margin: 8px 0 0; font: 400 13px/1.6 "IBM Plex Mono", monospace; }
   #chosen:empty { display: none; }
   #chosen .bad { color: var(--bad); }
-  details.files { margin-top: 12px; font-size: 13px; }
-  details.files summary { cursor: pointer; color: var(--muted); }
-  button.run { margin-top: 18px; }
+  .compare { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-weight: 400; cursor: pointer; }
+  .compare input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+  .compare b { display: block; font-weight: 600; }
+  .compare span { display: block; font-size: 13px; color: var(--muted); }
+  button.run { margin-top: 16px; width: 100%; min-height: 46px; }
+  @media (min-width: 641px) { button.run { width: auto; } }
   .error { color: var(--bad); margin-top: 10px; }
   .error:empty { display: none; }
   #progress .verdict { margin-top: 0; }
+  /* what the run changed: the files, and the lines each adds and takes out */
+  .changed { margin: 6px 0 0; font: 400 13px/1.6 "IBM Plex Mono", monospace; color: var(--muted); max-width: none; overflow-wrap: anywhere; }
+  .changed b { color: var(--fg); font-weight: 500; }
+  .changed .plus { color: var(--ok); } .changed .minus { color: var(--bad); }
+  ol.results details.output summary { font-size: 12.5px; }
+  /* the three ways it played, side by side */
+  .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .way { min-width: 0; border-radius: 10px; padding: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 13px; line-height: 1.35; }
+  .way b { display: block; font-weight: 600; margin-bottom: 4px; }
+  .way span { display: block; font-weight: 600; }
+  .way small { display: block; margin-top: 3px; font: 400 11.5px/1.4 "IBM Plex Mono", monospace; color: var(--muted); overflow-wrap: anywhere; }
+  .way.passed { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 9%, var(--panel)); }
+  .way.passed span { color: var(--ok); }
+  .way.failed { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); background: color-mix(in srgb, var(--bad) 9%, var(--panel)); }
+  .way.failed span { color: var(--bad); }
+  .way.skipped span { color: var(--muted); }
+  @media (max-width: 420px) { .way { padding: 8px; font-size: 12.5px; } }
   /* the core's objects, by part: those in a changed file outlined, the rest dimmed */
   .objects { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
   .objects h3 { font: 600 13px/1.3 "IBM Plex Sans", sans-serif; color: var(--muted); margin: 0; }
@@ -48,26 +74,29 @@
 <div class="wrap">
 <!--DUET_NAV-->
   <h1>Firmware lab</h1>
-  <p class="lede">The rig's firmware core with a change: built, tested and played on a PC.</p>
+  <p class="lede">The rig's firmware core with a change: edited here, then built, tested and played on a PC.</p>
 
   <section class="card notice" id="off" hidden>
     <h2>The lab is off on this server</h2>
     <p id="off-reason"></p>
-    <p class="muted">Uploaded code is built and run in a sandbox: as another user, with no network and nothing of the server's files, within limits of time and memory. The lab runs with <code>DUET_FIRMWARE_LAB=1</code>, on a machine where that sandbox can start (bubblewrap and user namespaces).</p>
+    <p class="muted">The files and the examples can be read here; nothing is built. Edited code is built and run in a sandbox: as another user, with no network and nothing of the server's files, within limits of time and memory. The lab runs with <code>DUET_FIRMWARE_LAB=1</code>, on a machine where that sandbox can start (bubblewrap and user namespaces).</p>
   </section>
 
   <form id="form">
     <section class="card">
       <h2>1 · The code</h2>
-      <label for="example">Start from</label>
-      <select id="example" name="example"></select>
-      <p class="hint muted" id="example-what"></p>
-      <label for="upload">Or uploaded files (.cpp, .hpp)</label>
-      <input id="upload" name="files" type="file" accept=".cpp,.hpp" multiple>
-      <ul id="chosen"></ul>
-      <details class="files">
-        <summary>The current files, from <code>firmware/lib/duet_core/src</code></summary>
-        <div class="chips mono" id="files"></div>
+      <p class="hint muted">The core's files, from <code>firmware/lib/duet_core/src</code>. Edits stay in this browser until reverted; Run sends the changed files.</p>
+      <div class="start">
+        <label for="example">Start from an example</label>
+        <select id="example"></select>
+        <p class="hint muted" id="example-what"></p>
+      </div>
+      <div id="editor"></div>
+      <details class="upload">
+        <summary>or upload files (.cpp, .hpp)</summary>
+        <input id="upload" type="file" accept=".cpp,.hpp" multiple aria-label="Files to upload">
+        <p class="hint muted">Each goes into the editor: a core file in place of its text, a new header as a new file.</p>
+        <ul id="chosen"></ul>
       </details>
       <section class="objects" aria-labelledby="objects-note">
         <h3 id="objects-note">The core's objects</h3>
@@ -86,6 +115,8 @@
           <select id="mode" name="mode"><option value="play">Listen</option><option value="wait">Wait</option></select></div>
         <div><label for="carriage">Carriage starts at (steps)</label><input id="carriage" name="carriage" type="number" min="0" max="48000"></div>
       </div>
+      <label class="compare"><input type="checkbox" id="compare" name="compare" value="true">
+        <span><b>Compare all three ways</b><span>One run plays the song with the Hub streaming it, from a plan stored on the rig, and with the rig planning the MIDI itself.</span></span></label>
       <button class="run" id="run" type="submit">Run build and tests</button>
       <div class="error" id="error" role="alert"></div>
     </section>
@@ -93,25 +124,27 @@
 
   <section class="card" id="progress" hidden aria-live="polite">
     <p class="verdict" id="verdict"></p>
+    <p class="changed" id="changed"></p>
     <ol class="results" id="stages"></ol>
+    <div class="ways" id="ways" hidden></div>
     <a class="view" id="view" target="_blank" rel="noopener" hidden>Replay the performance →</a>
   </section>
 
 <!--DUET_LAB_ABOUT-->
 </div>
+<!--DUET_CODE_EDITOR-->
 <script>
 const $ = (id) => document.getElementById(id);
 const STAGES = ["build", "unit tests", "fuzzer", "performance"];
-let known = [];
-let objects = null;  // the core's objects by part, and the files each example changes
+let lab = null;  // GET /v1/firmware-lab/files: whether the lab is on, the files, the examples
+let objects = null;  // the core's objects by part
+let editor = null;  // the shared C++ editor (codeEditor)
 
 const stem = (file) => file.replace(/\.(cpp|hpp)$/, "");  // a class's .hpp and .cpp are one
-function chosenFiles() {  // the files the change on the form replaces
-  return $("example").value ? objects.examples[$("example").value] || [] : [...$("upload").files].map((f) => f.name);
-}
+const upper = (text) => text[0].toUpperCase() + text.slice(1);
 
 // The core's objects: those in a file of ``files`` outlined, the rest dimmed (no files:
-// all alike); ``ran``: the files a run changed, else the ones chosen
+// all alike); ``ran``: the files a run changed, else the ones edited
 function showObjects(files, ran) {
   const changed = new Set(files.map(stem)), drawn = new Set();
   $("objects").replaceChildren(...objects.parts.map((part) => {
@@ -129,8 +162,16 @@ function showObjects(files, ran) {
   }));
   const undrawn = files.filter((f) => !drawn.has(stem(f)));
   $("objects-note").textContent = !files.length ? "The core's objects: none changed"
-    : `The core's objects ${ran ? "the run changed" : "the change touches"}: ${files.join(", ")}`
+    : `The core's objects ${ran ? "the run changed" : "the edits touch"}: ${files.join(", ")}`
       + (undrawn.length ? ` (${undrawn.join(", ")}: no object drawn)` : "");
+}
+
+// What changed: each file, and the lines it adds and takes out
+function showChanged(changes) {
+  $("changed").replaceChildren(...(changes.length
+    ? ["What changed: ", ...changes.flatMap((c, i) => [...(i ? [" · "] : []), el("b", "", c.name), " ",
+        el("span", "plus", `+${c.added}`), " ", el("span", "minus", `−${c.removed}`)])]
+    : ["Nothing changed: the core as it is."]));
 }
 
 async function json(url, options) {
@@ -141,79 +182,116 @@ async function json(url, options) {
 }
 
 async function load() {
-  const lab = await json("/v1/firmware-lab/files");
-  objects = await json("/v1/firmware-lab/objects");
-  known = lab.files;
+  [lab, objects] = await Promise.all([json("/v1/firmware-lab/files"), json("/v1/firmware-lab/objects")]);
   $("off").hidden = lab.enabled;
-  $("off-reason").textContent = lab.reason || "";
+  $("off-reason").textContent = lab.reason ? upper(lab.reason) + "." : "";
   $("run").disabled = !lab.enabled;
-  $("example").replaceChildren(new Option("Uploaded files", ""),
+  editor = await codeEditor($("editor"), {
+    files: lab.files.map((name) => ({ name })),
+    base: async (name) => (await fetch(`/v1/firmware-lab/files/${name}`)).text(),
+    store: "duet-lab-draft:",
+    newFiles: true,
+    onChange: () => {
+      showObjects(editor.changes().map((c) => c.name));
+      if (!examplesText()) { $("example").value = ""; $("example-what").textContent = ""; }  // edited since
+    },
+  });
+  if (!lab.enabled) await editor.lock(`Read-only: ${lab.reason}.`);
+  $("example").replaceChildren(new Option("The edits in the editor", ""),
     ...Object.entries(lab.examples).map(([name, e]) => new Option(`${name}: ${e.what}`, name)));
-  $("example").value = "as-is";
-  examples = lab.examples;
-  showExample();
-  showObjects(chosenFiles());
-  $("source").replaceChildren(...Object.entries(lab.sources).map(([name, what]) =>
-    new Option(what[0].toUpperCase() + what.slice(1), name)));
+  showObjects(editor.changes().map((c) => c.name));
+  $("source").replaceChildren(...Object.entries(lab.sources).map(([name, what]) => new Option(upper(what), name)));
   $("source").value = lab.defaults.source;
   $("mode").value = lab.defaults.mode;
   $("carriage").value = lab.defaults.carriage;
-  $("files").replaceChildren(...lab.files.map((name) => {
-    const a = el("a", "", name);
-    a.href = `/v1/firmware-lab/files/${name}`; a.download = name;
-    return a;
-  }));
   const songs = await json("/v1/songs?limit=100");
   $("song").replaceChildren(new Option(`${lab.defaults.song} (the default)`, ""),
     ...songs.map((s) => new Option(s.title, s.id)));
 }
 
-let examples = {};
-function showExample() {
-  const e = examples[$("example").value];
-  $("example-what").textContent = e ? `What should catch it: ${e.caught_by}.` : "";
-}
-$("example").addEventListener("change", () => {
-  if ($("example").value) { $("upload").value = ""; $("chosen").replaceChildren(); }
-  showExample();
-  showObjects(chosenFiles());
+// The example loaded last, while the editor still holds exactly its files
+let loadedExample = null;
+const examplesText = () => loadedExample && editor.changes().map((c) => `${c.name}\n${c.text}`).join("\n") === loadedExample;
+
+$("example").addEventListener("change", async () => {  // its files, into the editor
+  const name = $("example").value;
+  if (!name) return;
+  if (editor.changes().length && !examplesText() && !confirm("Replace the edits in the editor with this example?")) {
+    $("example").value = ""; return;
+  }
+  const { files } = await json(`/v1/firmware-lab/examples/${name}`);
+  loadedExample = null;
+  editor.revertAll();
+  for (const [file, text] of Object.entries(files)) await editor.setText(file, text);
+  loadedExample = editor.changes().map((c) => `${c.name}\n${c.text}`).join("\n");
+  if (Object.keys(files).length) await editor.open(Object.keys(files)[0]);
+  $("example").value = name;
+  $("example-what").textContent = `What should catch it: ${lab.examples[name].caught_by}.`;
 });
-$("source").addEventListener("change", () => {  // without the Hub nobody listens
-  $("mode").disabled = $("source").value !== "hub";
+
+$("upload").addEventListener("change", async () => {
+  const loaded = [];
+  $("chosen").replaceChildren(...await Promise.all([...$("upload").files].map(async (f) => {
+    const known = lab.files.includes(f.name), header = /^[a-z][a-z0-9_]{0,63}\.hpp$/.test(f.name);
+    if (known || header) { await editor.setText(f.name, await f.text()); loaded.push(f.name); }
+    return el("li", known || header ? "" : "bad", `${f.name}: ${known ? "in place of the core's" : header ? "a new header" : "not one of the core's files, so left out"}`);
+  })));
+  if (loaded.length) await editor.open(loaded[0]);
+  $("upload").value = "";
+});
+
+function setWays() {  // all three, or the one chosen; the mode is the Hub's alone
+  $("source").disabled = $("compare").checked;
+  $("mode").disabled = !$("compare").checked && $("source").value !== "hub";
   if ($("mode").disabled) $("mode").value = "play";
-});
+}
+$("source").addEventListener("change", setWays);
+$("compare").addEventListener("change", setWays);
 
-$("upload").addEventListener("change", () => {
-  if ($("upload").files.length) { $("example").value = ""; showExample(); }
-  showObjects(chosenFiles());
-  $("chosen").replaceChildren(...[...$("upload").files].map((f) => {
-    const li = document.createElement("li");
-    const fits = known.includes(f.name) || /^[a-z][a-z0-9_]*\.hpp$/.test(f.name);
-    li.className = fits ? "" : "bad";
-    li.textContent = `${f.name} · ${(f.size / 1024).toFixed(1)} KB` + (fits ? (known.includes(f.name) ? " · replaces the core's" : " · a new header") : " · not one of the core's files");
-    return li;
-  }));
-});
-
-function showStages(stage, report) {
-  const steps = report ? Object.fromEntries(report.steps.map((s) => [s.name, s])) : {};
+// The steps while they run: each of STAGES, waiting, running or passed
+function showStages(stage) {
   const at = STAGES.indexOf(stage);
-  $("stages").replaceChildren(...STAGES.map((name, i) => {
-    const s = steps[name], checks = name === "performance" && report ? report.checks : [];
-    const state = s ? (s.ok ? "passed" : "failed") : report ? "skipped" : i < at ? "passed" : i === at ? "running" : "waiting";
-    const failedOutput = s && !s.ok && s.output;
+  $("stages").replaceChildren(...STAGES.map((name, i) =>
+    resultRow({ state: i < at ? "passed" : i === at ? "running" : "waiting", name })));
+}
+
+// The run's steps, each with what it printed; the stages it never reached, skipped
+function showSteps(report) {
+  const reached = (name) => report.steps.some((s) => s.name === name || s.name.startsWith(name + ","));
+  const rows = report.steps.map((s) => {
+    const trial = report.trials.find((t) => t.step === s.name);
+    const agree = trial && trial.checks.filter((c) => c.ok).length;
     return resultRow({
-      state, name, checks, output: failedOutput || null, open: (s && !s.ok) || checks.some((c) => !c.ok),
-      time: s ? `${s.seconds.toFixed(1)} s` : state === "skipped" ? "not run" : "",
-      summary: failedOutput ? "What it printed" : checks.length ? `${checks.filter((c) => c.ok).length} of ${checks.length} agree with the Hub's model` : null,
+      state: s.ok && (!trial || trial.ok) ? "passed" : "failed", name: s.name,  // played, and agreed time: `${s.seconds.toFixed(1)} s`,
+      output: s.output, outputOpen: !s.ok,
+      summary: trial?.checks.length ? `${agree} of ${trial.checks.length} agree with the Hub's model` : null,
+      checks: trial?.checks, open: trial && !trial.ok && report.trials.length === 1,  // several: side by side below
     });
+  });
+  const skipped = STAGES.filter((name) => !reached(name)).map((name) => resultRow({ state: "skipped", name, time: "not run" }));
+  $("stages").replaceChildren(...rows, ...skipped);
+}
+
+// The three ways, side by side: each passed or failed, and its first failing check
+function showWays(report) {
+  $("ways").replaceChildren(...Object.entries(lab.source_labels).map(([source, label]) => {
+    const trial = report.trials.find((t) => t.source === source);
+    const first = trial && trial.checks.find((c) => !c.ok);
+    const box = el("div", "way " + (!trial ? "skipped" : trial.ok ? "passed" : "failed"));
+    box.dataset.source = source;
+    box.append(el("b", "", upper(label)), el("span", "", !trial ? "– not played" : trial.ok ? "✓ agrees" : first ? `✗ ${first.what}` : "✗ the core stopped"));
+    if (first) box.append(el("small", "", first.detail));
+    else if (trial && !trial.ok) box.append(el("small", "", report.steps.find((s) => s.name === trial.step).output.split("\n")[0]));
+    return box;
   }));
 }
 
-function showReport(report) {
+function showReport(report, compare) {
   $("verdict").textContent = report.ok ? "Core passed" : "Core failed";
   $("verdict").className = "verdict " + (report.ok ? "ok" : "failed");
-  showStages(null, report);
+  showSteps(report);
+  $("ways").hidden = !compare;
+  if (compare) showWays(report);
   $("view").hidden = !report.links.view;
   if (report.links.view) $("view").href = report.links.view;
 }
@@ -222,29 +300,34 @@ $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("error").textContent = "";
   $("run").disabled = true;
-  $("progress").hidden = false; $("view").hidden = true;
+  $("progress").hidden = false; $("view").hidden = true; $("ways").hidden = true;
   $("progress").scrollIntoView({ block: "nearest", behavior: "smooth" });
   $("verdict").textContent = "Building…"; $("verdict").className = "verdict";
+  const sent = editor.changes(), compare = $("compare").checked;
+  showChanged(sent);
   showStages("build");
-  const ran = chosenFiles();
   try {
-    const form = new FormData($("form"));
-    form.set("mode", $("mode").value);  // a disabled field is left out of the form
-    if (!$("song").value) form.delete("song_id");
+    const form = new FormData();  // the changed files, as an upload sends them
+    for (const c of sent) form.append("files", new Blob([c.text], { type: "text/x-c" }), c.name);
+    form.set("source", $("source").value);
+    form.set("mode", $("mode").value);
+    form.set("carriage", $("carriage").value);
+    if ($("song").value) form.set("song_id", $("song").value);
+    if (compare) form.set("compare", "true");
     let job = await json("/v1/firmware-tests", { method: "POST", body: form });
     while (job.state !== "succeeded" && job.state !== "failed") {
       await new Promise((r) => setTimeout(r, 700));
       job = await json(`/v1/jobs/${job.id}`);
-      if (STAGES.includes(job.stage)) { showStages(job.stage); $("verdict").textContent = `${job.stage[0].toUpperCase() + job.stage.slice(1)}…`; }
+      if (STAGES.includes(job.stage)) { showStages(job.stage); $("verdict").textContent = `${upper(job.stage)}…`; }
     }
     if (job.state === "failed") throw new Error(job.error.detail);
-    showReport(job.result);
-    showObjects(ran, true);
+    showReport(job.result, compare);
+    showObjects(sent.map((c) => c.name), true);
   } catch (err) {
     $("progress").hidden = true;
     $("error").textContent = err.message;
   } finally {
-    $("run").disabled = false;
+    $("run").disabled = !lab.enabled;
   }
 });
 

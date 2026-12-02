@@ -539,6 +539,7 @@ Built:
 | `GET /v1/firmware-lab` | The firmware lab's page ([firmware README](../firmware/README.md#firmware-lab-try-your-own-firmware-code)) |
 | `GET /v1/firmware-lab/files` | Whether this server runs the lab, the core's files that can be replaced, the ready-made examples and the limits |
 | `GET /v1/firmware-lab/files/{name}` | The core's current version of a file |
+| `GET /v1/firmware-lab/examples/{name}` | A ready-made change's files (name → text), to read and edit in the lab's editor before trying it |
 | `GET /v1/firmware-lab/objects` | The core's objects by part, each with its file (`duet.studio.architecture`, as the firmware diagram draws them), and the files each example changes: the lab's page outlines the objects a change touches |
 | `POST /v1/firmware-tests` | Build and test the core with other files (multipart `files`, or an `example`; `song_id`, `source`, `mode`, `carriage`) and play a song on it: `202` and a job, whose result links the report and the view. Refused with `FIRMWARE_LAB_OFF` unless the server runs with `DUET_FIRMWARE_LAB=1` and can sandbox the code (§9.6), and with `FIRMWARE_LAB_BUSY` while another upload is being built |
 | `GET /v1/firmware-tests/{id}` · `/view` | A firmware test's report, and its animated view |

@@ -89,10 +89,11 @@
 </style>
 <script>
 // a run's step as a row of ol.results: its state (waiting, running, passed, failed, busy,
-// skipped), name, what it expects, time, and folded details (a summary, checks, output)
+// skipped), name, what it expects, time, folded details (a summary and its checks) and,
+// folded on its own, what it printed (``output``; ``outputOpen``: unfolded)
 const RESULT_MARK = { waiting: "○", running: "●", passed: "✓", failed: "✗", busy: "!", skipped: "–" };
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-function resultRow({ state, name, expect, time, summary, open, checks, output }) {
+function resultRow({ state, name, expect, time, summary, open, checks, output, outputOpen }) {
   const li = el("li", state), title = el("span");
   title.append(el("b", "", name));
   if (expect) title.append(el("span", "expect", expect));
@@ -105,8 +106,12 @@ function resultRow({ state, name, expect, time, summary, open, checks, output })
       for (const c of checks) { const item = el("li", c.ok ? "" : "bad"); item.append(el("b", "", c.what), el("span", "", c.detail)); list.append(item); }
       details.append(list);
     }
-    if (output) details.append(el("pre", "", output));
     li.append(details);
+  }
+  if (output != null) {
+    const shown = el("details", "output"); shown.open = !!outputOpen;
+    shown.append(el("summary", "", "Show output"), el("pre", "", output || "(it printed nothing)"));
+    li.append(shown);
   }
   return li;
 }

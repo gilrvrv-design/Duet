@@ -2,6 +2,7 @@
 (duet.rig_sim.firmware_lab), from the command line and uploaded to the server."""
 
 import os
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -118,8 +119,6 @@ def test_the_lab_is_off_unless_the_server_was_started_with_it():
 def test_the_lab_says_what_it_does_as_the_simulator_page_does():
     """One text for both pages, linking docs that exist; the lab links its diagram, and
     the homepage and the lab link to each other (the nav bar)."""
-    import re
-
     from duet.rig_sim.view import lab_about, page
 
     client = lab(enabled=False)
@@ -196,3 +195,97 @@ def test_uploaded_code_is_built_tested_and_played():
     assert view.headers["content-type"].startswith("text/html")
     assert "the edited firmware core" in view.text and view.text.startswith("<!doctype html>")
     assert '<a href="/v1/firmware-lab" aria-current="page">' in view.text  # the way back
+
+
+def test_the_lab_and_the_simulator_page_share_one_editor():
+    """The C++ editor is one source (view.code_editor), put in both pages, not copied."""
+    from importlib import resources
+
+    from duet.rig_sim.view import code_editor, page
+
+    editor = code_editor()
+    assert "function codeEditor(root, options)" in editor
+    assert editor in lab(enabled=False).get("/v1/firmware-lab").text
+    assert editor in page([], editor=True) and editor not in page([])
+    for package, name in [("duet.rig_sim", "view.html"), ("duet.studio.api", "firmware_lab.html")]:
+        own = (resources.files(package) / name).read_text()
+        assert "function highlight(" not in own and "function diff(" not in own
+
+
+def test_an_example_s_files_are_given_to_read_and_edit():
+    client = lab(enabled=False)  # read either way
+    files = client.get("/v1/firmware-lab/examples/faster-homing").json()["files"]
+    assert files == {k: v.decode() for k, v in example_files("faster-homing").items()}
+    assert client.get("/v1/firmware-lab/examples/as-is").json() == {"files": {}}
+    assert client.get("/v1/firmware-lab/examples/nothing").status_code == 404
+
+
+def lab_server(enabled: bool):
+    from test_web_servers import LibraryServer
+
+    return LibraryServer(firmware_lab=enabled)
+
+
+def test_with_the_lab_off_the_code_is_read_only_and_run_is_off(browser):
+    from playwright.sync_api import expect
+
+    server = lab_server(enabled=False)
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    try:
+        page.goto(f"{server.url}/v1/firmware-lab")
+        expect(page.locator("#off-reason")).to_contain_text("DUET_FIRMWARE_LAB=1")
+        expect(page.locator("#run")).to_be_disabled()
+        expect(page.locator(".ce-note")).to_contain_text("Read-only: the server runs without")
+        expect(page.locator(".ce-text")).to_have_attribute("readonly", "")
+        # an example still loads into the editor, to be read
+        page.locator("#example").select_option("strikes-held-longer")
+        expect(page.locator(".ce-file")).to_have_value("duet_carriage_striker.cpp")
+        expect(page.locator(".ce-text")).to_have_value(
+            example_files("strikes-held-longer")["duet_carriage_striker.cpp"].decode()
+        )
+        expect(page.locator(".ce-gutter .a")).to_have_count(1)
+        expect(page.locator(".ce-summary")).to_contain_text("duet_carriage_striker.cpp +1 −1")
+    finally:
+        page.close()
+        server.stop()
+
+
+@BUILDS_FIRMWARE
+def test_an_edit_is_built_tested_and_played_all_three_ways(browser):
+    from playwright.sync_api import expect
+
+    server = lab_server(enabled=True)
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    try:
+        page.goto(f"{server.url}/v1/firmware-lab")
+        page.locator(".ce-file").select_option("duet_config.hpp")
+        code = page.locator(".ce-text")
+        expect(code).to_have_value((CORE / "duet_config.hpp").read_text())
+        old, new = EXAMPLES["faster-homing"].old, EXAMPLES["faster-homing"].new
+        code.fill(code.input_value().replace(old, new))
+        expect(page.locator(".ce-gutter .a")).to_have_count(1)
+        page.click(".ce-diff")
+        expect(page.locator(".ce-changes .d")).to_contain_text(old)
+        expect(page.locator(".ce-changes .a")).to_contain_text(new)
+        page.reload()  # the edit is kept in the browser
+        expect(page.locator(".ce-summary")).to_contain_text("duet_config.hpp +1 −1")
+
+        page.check("#compare")
+        page.click("#run")
+        expect(page.locator("#ways .way")).to_have_count(3, timeout=(BUILD_LIMIT_S - 30) * 1000)
+        expect(page.locator("#changed")).to_contain_text("duet_config.hpp +1 −1")
+        steps = page.locator("#stages > li")
+        names = steps.locator(":scope > span > b").all_inner_texts()
+        assert names[:3] == ["build", "unit tests", "fuzzer"] and len(names) == 6, names
+        expect(steps.locator(":scope > details.output")).to_have_count(6)  # every step's output
+        expect(steps.nth(1)).to_have_class("failed")  # a unit test catches it
+        expect(steps.nth(1).locator("details.output pre")).to_contain_text("FAIL")
+        for source in ["hub", "stored", "rig"]:  # and the comparison, each way
+            way = page.locator(f'#ways .way[data-source="{source}"]')
+            expect(way).to_have_class("way failed")
+            first_failing = re.compile(r"^✗ \w")  # a check's name
+            expect(way.locator("span")).to_have_text(first_failing)
+        expect(page.locator("#view")).to_be_visible()
+    finally:
+        page.close()
+        server.stop()

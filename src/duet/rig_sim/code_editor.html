@@ -1,0 +1,302 @@
+<!-- The firmware's C++ editor, one source for the two pages that edit it: the firmware
+     lab's (GET /v1/firmware-lab) and the simulator page with its editor
+     (view.page(views, editor=True)), each put in by duet.rig_sim.view.code_editor().
+     A file picker, line numbers with the changed lines marked, C++ highlighting, the
+     changes as a diff, a file or all of them reverted. Edits are kept in the browser
+     (localStorage, a key per file) until the page keeps them elsewhere. It takes the
+     page's --bg, --panel, --fg, --muted and --line. -->
+<style>
+  :root {
+    --ce-bg: #fbf9f4; --ce-gutter: #f1ede3; --ce-sel: rgba(212, 83, 42, 0.18);
+    --ce-add: rgba(46, 155, 88, 0.16); --ce-del: rgba(198, 47, 47, 0.13); --ce-add-mark: #2e9b58; --ce-del-mark: #c62f2f; --ce-edit: #d4532a;
+    --t-comment: #7c8088; --t-string: #2f7d4a; --t-keyword: #b03b19; --t-type: #2d5fb8; --t-number: #8a4fb8; --t-pre: #9b6a12;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ce-bg: #15171b; --ce-gutter: #1b1e23; --ce-sel: rgba(240, 113, 74, 0.25);
+      --ce-add: rgba(71, 184, 111, 0.18); --ce-del: rgba(239, 90, 90, 0.16); --ce-add-mark: #47b86f; --ce-del-mark: #ef5a5a; --ce-edit: #f0714a;
+      --t-comment: #80858e; --t-string: #7fc795; --t-keyword: #f08a63; --t-type: #82a9f0; --t-number: #c49be8; --t-pre: #dcb365;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ce-bg: #15171b; --ce-gutter: #1b1e23; --ce-sel: rgba(240, 113, 74, 0.25);
+    --ce-add: rgba(71, 184, 111, 0.18); --ce-del: rgba(239, 90, 90, 0.16); --ce-add-mark: #47b86f; --ce-del-mark: #ef5a5a; --ce-edit: #f0714a;
+    --t-comment: #80858e; --t-string: #7fc795; --t-keyword: #f08a63; --t-type: #82a9f0; --t-number: #c49be8; --t-pre: #dcb365;
+  }
+  .ce { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+  .ce [hidden] { display: none !important; }
+  .ce-bar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .ce-bar select { flex: 1 1 240px; min-width: 0; font: 500 14px/1.2 "IBM Plex Mono", ui-monospace, monospace; color: var(--fg);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; }
+  .ce-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ce-actions button { font: 600 13px/1 "IBM Plex Sans", system-ui, sans-serif; color: var(--fg); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; cursor: pointer; min-height: 36px; }
+  .ce-actions button:hover:not(:disabled) { border-color: var(--ce-edit); }
+  .ce-actions button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .ce-actions button:disabled { opacity: .45; cursor: default; }
+  .ce-status { font: 500 12px/1.2 "IBM Plex Mono", ui-monospace, monospace; color: var(--muted); white-space: nowrap; }
+  .ce-status.edited { color: var(--ce-edit); } .ce-status.bad { color: var(--ce-del-mark); }
+  .ce-note { margin: 0; padding: 8px 12px; font-size: 13px; color: var(--muted); background: var(--ce-gutter); border-bottom: 1px solid var(--line); max-width: none; }
+  .ce-editor { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); height: min(60vh, 600px); min-height: 300px; background: var(--ce-bg); }
+  .ce-gutter, .ce-hl, .ce-text { font: 400 13px/20px "IBM Plex Mono", ui-monospace, monospace; tab-size: 2; }
+  @media (max-width: 600px) { .ce-gutter, .ce-hl, .ce-text { font-size: 16px; line-height: 24px; } .ce-editor { height: 52vh; } }
+  .ce-gutter { background: var(--ce-gutter); color: var(--muted); text-align: right; padding: 10px 0; user-select: none; overflow: hidden; white-space: pre; border-right: 1px solid var(--line); }
+  .ce-gutter span { display: block; padding: 0 8px 0 12px; border-left: 3px solid transparent; }
+  .ce-gutter .a { color: var(--fg); background: var(--ce-add); border-left-color: var(--ce-add-mark); }
+  .ce-gutter .d { border-left-color: var(--ce-del-mark); }  /* lines were taken out just above */
+  .ce-pane { position: relative; overflow: hidden; }
+  .ce-hl, .ce-text { margin: 0; padding: 10px 12px; white-space: pre; overflow-wrap: normal; word-break: normal; border: 0; box-sizing: border-box; }
+  .ce-hl { position: absolute; inset: 0; pointer-events: none; color: var(--fg); will-change: transform; }
+  .ce-text { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; background: transparent; color: transparent; caret-color: var(--fg);
+    -webkit-text-fill-color: transparent; outline: none; overflow: auto; border-radius: 0; }
+  .ce-text::selection { background: var(--ce-sel); }
+  .ce-text:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ce-edit) 45%, transparent); }
+  .tc { color: var(--t-comment); font-style: italic; } .ts { color: var(--t-string); } .tk { color: var(--t-keyword); font-weight: 500; }
+  .tt { color: var(--t-type); } .tn { color: var(--t-number); } .tp { color: var(--t-pre); }
+  .ce-changes { margin: 0; padding: 8px 0; max-height: min(60vh, 600px); min-height: 160px; overflow: auto; font: 400 12.5px/19px "IBM Plex Mono", ui-monospace, monospace; background: var(--ce-bg); }
+  .ce-changes div { padding: 0 12px; white-space: pre; }
+  .ce-changes .a { background: var(--ce-add); } .ce-changes .d { background: var(--ce-del); }
+  .ce-changes .h { color: var(--muted); padding-top: 8px; }
+  .ce-summary { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); font: 400 12.5px/1.5 "IBM Plex Mono", ui-monospace, monospace; color: var(--muted); overflow-wrap: anywhere; max-width: none; }
+  .ce-summary b { color: var(--fg); font-weight: 500; }
+  .ce-plus { color: var(--ce-add-mark); } .ce-minus { color: var(--ce-del-mark); }
+</style>
+<script>
+// codeEditor(root, options): the editor, built in ``root``. Options:
+//   files: [{name, group}]: the files to pick from; groups: [[group, title]] (none: one list)
+//   base(name): the file as it is, or a promise of it
+//   saved(name): the file as the page keeps it elsewhere (say, a database), or undefined
+//   readOnly(file): whether a file cannot be edited (a generated one); notes(file): [text]
+//   store: the localStorage key prefix for drafts; newFiles: a draft of a file not in
+//   ``files`` is restored as a new one (its base: empty); first: the file opened first
+//   onChange(): after every change to any file's text
+function codeEditor(root, options) {
+  const { files, groups = null, base, saved = () => undefined, readOnly = () => false,
+    notes = () => [], store, newFiles = false, onChange = () => {} } = options;
+  root.classList.add("ce");
+  root.innerHTML = `
+    <div class="ce-bar">
+      <select class="ce-file" aria-label="File"></select>
+      <span class="ce-status" role="status"></span>
+      <div class="ce-actions">
+        <button type="button" class="ce-diff" aria-pressed="false">Changes</button>
+        <button type="button" class="ce-revert">Revert file</button>
+        <button type="button" class="ce-revert-all">Revert all</button>
+      </div>
+    </div>
+    <p class="ce-note" hidden></p>
+    <div class="ce-editor">
+      <div class="ce-gutter" aria-hidden="true"></div>
+      <div class="ce-pane">
+        <pre class="ce-hl" aria-hidden="true"></pre>
+        <textarea class="ce-text" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Code"></textarea>
+      </div>
+    </div>
+    <div class="ce-changes" hidden></div>
+    <p class="ce-summary"></p>`;
+  const part = (cls) => root.querySelector("." + cls);
+  const pick = part("ce-file"), code = part("ce-text"), hl = part("ce-hl"), gutter = part("ce-gutter");
+  const bases = new Map(), drafts = new Map();
+  let current = null, locked = null, pending = 0, statusText = null;
+
+  // ---- the browser's copy: one key per file, read and written as the browser allows ----
+  const local = {
+    get: (name) => { try { return localStorage.getItem(store + name); } catch { return null; } },
+    set: (name, text) => { try { localStorage.setItem(store + name, text); } catch {} },
+    drop: (name) => { try { localStorage.removeItem(store + name); } catch {} },
+    names: () => { try { return Object.keys(localStorage).filter((k) => k.startsWith(store)).map((k) => k.slice(store.length)); } catch { return []; } },
+  };
+
+  // ---- C++ highlighting ----
+  const KEYWORDS = new Set(("alignas alignof auto bool break case catch char class const constexpr const_cast continue decltype default delete do double " +
+    "dynamic_cast else enum explicit extern false float for friend goto if inline int long mutable namespace new noexcept nullptr " +
+    "operator override private protected public reinterpret_cast return short signed sizeof static static_assert static_cast struct switch " +
+    "template this throw true try typedef typename union unsigned using virtual void volatile while").split(" "));
+  const TOKEN = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(^[ \t]*#[^\n]*)|\b(\d[\w.']*)\b|\b([A-Za-z_]\w*)\b/gm;
+  const esc = (t) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  function highlight(text) {  // comments, strings, preprocessor lines, numbers, keywords, types
+    let out = "", last = 0, m;
+    TOKEN.lastIndex = 0;
+    while ((m = TOKEN.exec(text))) {
+      const [all, comment, string, pre, number, word] = m;
+      out += esc(text.slice(last, m.index));
+      const cls = comment ? "tc" : string ? "ts" : pre ? "tp" : number ? "tn" : KEYWORDS.has(word) ? "tk"
+        : /^(u?int\d+_t|size_t|std|[A-Z][A-Za-z0-9]*)$/.test(word) ? "tt" : "";
+      out += cls ? `<span class="${cls}">${esc(all)}</span>` : esc(all);
+      last = m.index + all.length;
+      if (!all.length) TOKEN.lastIndex++;
+    }
+    return out + esc(text.slice(last)) + "\n";
+  }
+
+  // ---- a line diff: [op, line, the new text's line index], op " ", "-" or "+" ----
+  function diff(a, b) {
+    let head = 0, tail = 0;  // the lines both share at the start and the end, set aside
+    while (head < a.length && head < b.length && a[head] === b[head]) head++;
+    while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+    const A = a.slice(head, a.length - tail), B = b.slice(head, b.length - tail), n = A.length, m = B.length;
+    const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const out = a.slice(0, head).map((line, k) => [" ", line, k]);
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (A[i] === B[j]) { out.push([" ", A[i++], head + j++]); }
+      else if (L[i + 1][j] >= L[i][j + 1]) out.push(["-", A[i++], head + j]);
+      else out.push(["+", B[j], head + j++]);
+    }
+    while (i < n) out.push(["-", A[i++], head + j]);
+    while (j < m) out.push(["+", B[j], head + j++]);
+    return out.concat(a.slice(a.length - tail).map((line, k) => [" ", line, head + m + k]));
+  }
+  const opsOf = (name) => diff(bases.get(name).split("\n"), textOf(name).split("\n"));
+  const counted = (ops) => ({ added: ops.filter((o) => o[0] === "+").length, removed: ops.filter((o) => o[0] === "-").length });
+
+  // ---- the files ----
+  const fileOf = (name) => files.find((f) => f.name === name);
+  const textOf = (name) => drafts.get(name) ?? saved(name) ?? bases.get(name);
+  const isChanged = (name) => bases.has(name) && textOf(name) !== bases.get(name);
+  const locks = (name) => locked !== null || readOnly(fileOf(name));
+  async function loaded(name) {
+    if (!bases.has(name)) bases.set(name, await base(name));
+  }
+  function setDraft(name, text) {
+    if (text === (saved(name) ?? bases.get(name))) { drafts.delete(name); local.drop(name); }
+    else { drafts.set(name, text); local.set(name, text); }
+  }
+
+  function changes() {  // the changed files: their text, and how many lines each adds and takes out
+    return files.filter((f) => isChanged(f.name)).map((f) => ({ name: f.name, text: textOf(f.name), ...counted(opsOf(f.name)) }));
+  }
+  const tally = (c) => `<span class="ce-plus">+${c.added}</span> <span class="ce-minus">−${c.removed}</span>`;
+
+  function renderFiles() {
+    const option = (f) => {
+      const c = isChanged(f.name) ? counted(opsOf(f.name)) : null;
+      return new Option(f.name + (c ? ` · +${c.added} −${c.removed}` : readOnly(f) ? " · read-only" : ""), f.name);
+    };
+    pick.replaceChildren(...(groups ? groups.map(([g, title]) => {
+      const og = document.createElement("optgroup"); og.label = title;
+      og.append(...files.filter((f) => f.group === g).map(option));
+      return og;
+    }) : files.map(option)));
+    pick.value = current;
+    const list = changes();
+    part("ce-summary").innerHTML = list.length
+      ? "Changed: " + list.map((c) => `<b>${esc(c.name)}</b> ${tally(c)}`).join(" · ")
+      : "No changes: the files as they are.";
+    part("ce-revert-all").disabled = locked !== null || !list.length;
+  }
+
+  function paint() {  // the highlighted text and the gutter, the changed lines marked
+    pending = 0;
+    hl.innerHTML = highlight(code.value);
+    const added = new Set(), cut = new Set();
+    for (const [op, , at] of opsOf(current)) (op === "+" ? added : op === "-" ? cut : null)?.add(at);
+    const lines = code.value.split("\n").length;
+    gutter.innerHTML = Array.from({ length: lines }, (_, i) =>
+      `<span${added.has(i) ? ' class="a"' : cut.has(i) ? ' class="d"' : ""}>${i + 1}</span>`).join("") + "<span>&nbsp;</span>";
+    sync();
+  }
+  function sync() { hl.style.transform = `translate(${-code.scrollLeft}px, ${-code.scrollTop}px)`; gutter.scrollTop = code.scrollTop; }
+
+  function status(text = null, bad = false) {  // the current file's state; a page's own word for a while
+    statusText = text;
+    const s = part("ce-status"), edited = isChanged(current);
+    s.className = "ce-status" + (bad ? " bad" : edited && !text ? " edited" : "");
+    s.textContent = text ?? (locks(current) ? "read-only" : edited ? "edited" : "unchanged");
+  }
+
+  function showChanges() {
+    const box = part("ce-changes"); box.replaceChildren();
+    const ops = opsOf(current);
+    const line = (cls, text) => { const d = document.createElement("div"); d.className = cls; d.textContent = text; box.append(d); };
+    if (!ops.some((o) => o[0] !== " ")) return line("h", "No changes in this file.");
+    let gap = true;
+    ops.forEach((op, k) => {
+      if (!ops.slice(Math.max(0, k - 3), k + 4).some((o) => o[0] !== " ")) { gap = true; return; }
+      if (gap) { line("h", `@@ line ${op[2] + 1}`); gap = false; }
+      line(op[0] === "+" ? "a" : op[0] === "-" ? "d" : "", (op[0] === "-" ? "−" : op[0]) + " " + op[1]);
+    });
+  }
+  function changed() {  // after the text changed: redrawn, kept, and told
+    renderFiles(); status(statusText);
+    if (!part("ce-changes").hidden) showChanges();
+    onChange();
+  }
+
+  async function open(name) {
+    await loaded(name);
+    current = name;
+    const f = fileOf(name), said = [...notes(f)];
+    if (locked !== null) said.unshift(locked);
+    code.value = textOf(name);
+    code.readOnly = locks(name);
+    part("ce-revert").disabled = locks(name);
+    part("ce-note").textContent = said.join(" "); part("ce-note").hidden = !said.length;
+    code.scrollTop = 0; code.scrollLeft = 0;
+    paint(); status(); renderFiles();
+    if (!part("ce-changes").hidden) showChanges();
+  }
+
+  code.addEventListener("scroll", sync);
+  code.addEventListener("input", () => {
+    setDraft(current, code.value);
+    if (!pending) pending = requestAnimationFrame(paint);
+    statusText = null; changed();
+  });
+  code.addEventListener("keydown", (e) => {
+    if (e.key === "Tab" && !e.shiftKey && !code.readOnly) {
+      e.preventDefault();
+      code.setRangeText("  ", code.selectionStart, code.selectionEnd, "end");
+      code.dispatchEvent(new Event("input"));
+    }
+  });
+  pick.addEventListener("change", () => open(pick.value));
+  part("ce-diff").addEventListener("click", (e) => {
+    const on = part("ce-changes").hidden;
+    part("ce-changes").hidden = !on; part("ce-editor").hidden = on;
+    e.target.setAttribute("aria-pressed", String(on)); e.target.textContent = on ? "Edit" : "Changes";
+    if (on) showChanges();
+  });
+  const revert = (name) => setDraft(name, bases.get(name));
+  part("ce-revert").addEventListener("click", () => { revert(current); code.value = textOf(current); paint(); statusText = null; changed(); });
+  part("ce-revert-all").addEventListener("click", () => editor.revertAll());
+
+  const editor = {
+    get current() { return current; },
+    open, changes, status,
+    text: (name = current) => textOf(name),
+    drafts: () => [...drafts.keys()],
+    // the page keeps ``text`` of ``name`` elsewhere now: the browser's draft, if the same, goes
+    kept(name, text) { if (drafts.get(name) === text) { drafts.delete(name); local.drop(name); } status(); },
+    // ``name`` holds ``text`` now (an example, an upload): a new file is added, as a header is
+    async setText(name, text) {
+      if (!fileOf(name)) { files.push({ name, group: files[0].group }); bases.set(name, ""); }
+      await loaded(name);
+      setDraft(name, text);
+      if (name === current) { code.value = textOf(name); paint(); }
+      changed();
+    },
+    revertAll() {
+      for (const f of files) if (isChanged(f.name)) revert(f.name);
+      code.value = textOf(current); paint(); statusText = null; changed();
+    },
+    // read-only, all of it, saying ``why`` (null: editable again)
+    lock(why) { locked = why; return open(current); },
+    refresh() {  // after the page's saved copy changed: the file shown follows it, unless being edited
+      if (document.activeElement !== code && !drafts.has(current) && code.value !== textOf(current)) { code.value = textOf(current); paint(); }
+      renderFiles(); status(statusText);
+    },
+  };
+
+  return (async () => {  // ready once the drafts are back, and the first file is open
+    for (const name of local.names()) {
+      if (!fileOf(name)) { if (!newFiles) continue; files.push({ name, group: files[0].group }); bases.set(name, ""); }
+      drafts.set(name, local.get(name));
+    }
+    await Promise.all([...drafts.keys()].map(loaded));
+    await open(options.first ?? [...drafts.keys()][0] ?? files[0].name);
+    return editor;
+  })();
+}
+</script>
