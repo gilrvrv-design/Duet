@@ -33,6 +33,9 @@ class Recorder:
     def send(self, msg):
         self.messages.append(msg)
 
+    def wait_ready(self, timeout_s):
+        """Nothing to home: ready at once."""
+
 
 def hub_messages(score, bottles=BOTTLES):
     recorder = Recorder()

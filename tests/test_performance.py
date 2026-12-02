@@ -89,6 +89,9 @@ def test_a_part_needs_a_device_with_its_kind_of_channel():
         def send(self, msg):
             pass
 
+        def wait_ready(self, timeout_s):
+            pass
+
     score = make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 2, "C4")])
     with pytest.raises(ValueError, match=r"part 'pianist'.*no \['led_strip'\]"):
         perform(

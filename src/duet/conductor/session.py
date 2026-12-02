@@ -99,9 +99,7 @@ class _Turns:
         for device in self.devices:
             send_to(device, LedFrameAt(start, 0, led_count(self.keyboard), YOUR_TURN))
             send_to(device, LedFrameAt(end, 0, led_count(self.keyboard), OFF))
-        begin = getattr(self.keys, "start_turn", None)  # a scripted pianist's cue
-        if begin is not None:
-            begin(number, start)
+        self.keys.start_turn(number, start)  # a scripted pianist's cue
         self.position = _listen_and_preposition(
             self.keys, self.clock, start, end, self.responder, self.robot, self.devices,
             self.position,

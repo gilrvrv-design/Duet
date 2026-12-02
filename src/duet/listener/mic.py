@@ -20,6 +20,7 @@ import numpy as np
 
 from duet.instruments.profile import RobotProfile
 from duet.listener.expected import ExpectedNotes
+from duet.listener.listening import KeyInput
 from duet.music.pitch import COMFORTABLE_RANGE, midi_to_hz
 from duet.record import PlayedNote
 
@@ -240,7 +241,7 @@ class MicListener:
 
 
 @dataclass
-class MicKeys:
+class MicKeys(KeyInput):
     """A microphone as key input for wait and follow modes. ``source.read()`` returns
     (samples, t0_us) for audio that arrived since the last call (e.g. from sounddevice).
 
@@ -268,7 +269,6 @@ class MicKeys:
         return new
 
     def robot_strike(self, t_us: int, pitch: int) -> None:
-        """The conductor calls this for every strike it sends."""
         self.listener.robot_sounds.append(RobotSound(t_us, pitch))
         self.expected.bottle_struck(t_us, pitch)
 
