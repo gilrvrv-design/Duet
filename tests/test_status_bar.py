@@ -141,3 +141,18 @@ def test_the_bar_is_on_the_replays_and_not_in_a_frame(hub, browser):
     expect(frame.locator("#rig")).to_be_attached()
     expect(frame.locator(".duet-status")).to_have_count(0)
     page.close()
+
+
+def test_the_nav_bar_is_one_line_on_every_page_at_phone_width(hub, browser):
+    """Each page's font differs in width, so the bar scrolls sideways when it does not
+    fit, rather than wrapping on some pages only; the page itself never does."""
+    from duet.studio.api.pages import LINKED_PAGES, PAGES
+
+    page = browser.new_page(viewport={"width": 340, "height": 700})
+    for path in [p for p, _ in PAGES] + list(LINKED_PAGES):
+        page.goto(f"{hub}{path}")
+        nav = page.locator("nav.site-nav")
+        heights = nav.locator("a").evaluate_all("as => as.map(a => a.getBoundingClientRect().top)")
+        assert len(set(heights)) == 1, path
+        assert page.evaluate("document.documentElement.scrollWidth") == 340, path
+    page.close()
