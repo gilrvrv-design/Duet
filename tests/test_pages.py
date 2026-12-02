@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from duet.rig_sim.view import standalone
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
-from duet.studio.api.pages import LINKED_PAGES, PAGES
+from duet.studio.api.pages import PAGES
 from duet.studio.api.routes.firmware import served_view
-from helpers import ROOT
+from helpers import ROOT, served_pages
 
 
 def test_every_page_has_the_nav_bar_with_itself_marked():
@@ -21,7 +21,8 @@ def test_every_page_has_the_nav_bar_with_itself_marked():
         nav = re.search(r'<nav class="site-nav".*?</nav>', html, re.S).group(0)
         assert re.findall(r'href="([^"]+)"', nav) == [p for p, _ in PAGES]
         assert re.findall(r'aria-current="page">([^<]+)<', nav) == [name]
-    for path in LINKED_PAGES:
+    assert {p for p, _ in PAGES} <= set(served_pages())
+    for path in set(served_pages()) - {p for p, _ in PAGES}:  # reached from a page's links
         nav = re.search(r'<nav class="site-nav".*?</nav>', client.get(path).text, re.S).group(0)
         assert re.findall(r'href="([^"]+)"', nav) == [p for p, _ in PAGES]
         assert "aria-current" not in nav
@@ -30,7 +31,7 @@ def test_every_page_has_the_nav_bar_with_itself_marked():
 def test_every_page_defines_the_colours_its_nav_bar_uses():
     """The nav bar is the same on every page, so each page names its colours the same."""
     client = TestClient(create_app(store=new_store(), live_inputs={}))
-    for path in [p for p, _ in PAGES] + list(LINKED_PAGES):
+    for path in served_pages():
         html = client.get(path).text
         nav = re.search(r"<style>[^<]*\.site-nav.*?</style>", html, re.S).group(0)
         for token in set(re.findall(r"var\((--[a-z-]+)", nav)):
@@ -41,7 +42,7 @@ def test_every_page_has_the_status_bar_first():
     """Every page the Hub serves, a firmware test's view (stored without one) too: the bar
     first in the page's body, once."""
     client = TestClient(create_app(store=new_store(), live_inputs={}))
-    pages = {path: client.get(path).text for path in [p for p, _ in PAGES] + list(LINKED_PAGES)}
+    pages = {path: client.get(path).text for path in served_pages()}
     pages["a firmware test's view"] = served_view(standalone([]))
     for name, html in pages.items():
         assert html.count('<div class="duet-status"') == 1, name
@@ -55,7 +56,7 @@ def test_every_page_links_to_the_source_through_its_one_url():
     from duet.rig_sim.view import lab_about
 
     client = TestClient(create_app(store=new_store(), live_inputs={}))
-    pages = {path: client.get(path).text for path in [p for p, _ in PAGES] + list(LINKED_PAGES)}
+    pages = {path: client.get(path).text for path in served_pages()}
     pages["a firmware test's view"] = served_view(standalone([]))
     pages["the lab's text"] = lab_about()
     for name, html in pages.items():

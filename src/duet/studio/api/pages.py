@@ -19,7 +19,6 @@ PAGES = (  # (path, name): the nav bar, in order
     ("/v1/system-check", "System check"),
     ("/v1/how", "How it works"),
 )
-LINKED_PAGES = ("/v1/architecture",)  # with the nav bar, reached from a page's links, not from it
 NAV_PLACEHOLDER = "<!--DUET_NAV-->"
 LAB_STYLE_PLACEHOLDER = "<!--DUET_LAB_STYLE-->"
 # Where the status bar goes: first in the body, or, in a page without a <body> tag (a
