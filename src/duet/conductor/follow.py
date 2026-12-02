@@ -1,9 +1,10 @@
 """Follow mode (spec §5.6 FR-H3, FR-H5): the robot keeps the pianist's tempo.
 
 ``Follower`` maps score time to clock time. Every pianist note that matches the next
-expected note re-anchors the map at that moment (phase), and the tempo estimate is
-updated from the last two matches, smoothed and limited (rate). Times are microseconds;
-"score time" means the planned clock time at the score's own tempo.
+expected note re-anchors the map at that moment (phase), and the tempo is the line that
+best fits the last few matches, limited (rate): it settles after two notes, and one
+uneven note moves it a little. Times are microseconds; "score time" means the planned
+clock time at the score's own tempo.
 """
 
 from __future__ import annotations
@@ -14,8 +15,8 @@ from duet.orchestrator.feasibility import MAX_SPEED_UP
 from duet.record import Expected, PlayedNote
 
 MATCH_WINDOW_US = 400_000  # a played note this close to the expected time can match
-SMOOTHING = 0.5  # weight of the newest tempo measurement
-MAX_SLOW_DOWN = 1.6  # rate = clock time per score time; > 1 is slower
+FIT_NOTES = 3  # the tempo fits this many of the latest matches: few, to follow a change soon
+MAX_SLOW_DOWN = 2.0  # rate = clock time per score time; > 1 is slower
 
 
 @dataclass
@@ -35,27 +36,43 @@ class Follower:
     def to_clock(self, score_us: int) -> int:
         return round(self.anchor_clock_us + (score_us - self.anchor_score_us) * self.rate)
 
+    def due(self, score_us: int, now_us: int) -> int:
+        """When ``score_us`` is due, now: at the map's time, and later by as long as the
+        pianist is late on the next note they have to play, if it comes before it (up to
+        that note's window: then it is missed, and the music goes on)."""
+        if self.position >= len(self.expected) or score_us < self.expected[self.position].t_us:
+            return self.to_clock(score_us)
+        late = now_us - self.to_clock(self.expected[self.position].t_us)
+        return self.to_clock(score_us) + min(max(0, late), self._window(self.position))
+
     def hear(self, note: PlayedNote) -> bool:
         """Feed one played note. Returns True if it moved the follower.
 
-        It matches one of the next few expected notes: the right key, or any key for the
-        very next note, close to when the map expects it. Close is MATCH_WINDOW_US, or the
-        time until the note after it, when that is longer: a pianist slower than the map
-        still matches the note they are on. The first note matches however late it is:
-        the pianist starts when they start."""
-        for k in range(self.position, min(self.position + 3, len(self.expected))):
-            exp = self.expected[k]
-            due = self.to_clock(exp.t_us)
-            starting = not self.matches and k == self.position
-            close = (
-                note.t_us >= due - MATCH_WINDOW_US
-                if starting
-                else abs(note.t_us - due) <= max(MATCH_WINDOW_US, self._gap_after(k))
-            )
-            if close and (note.pitch == exp.pitch or k == self.position):
-                self._match(k, note.t_us)
-                return True
-        return False
+        It matches one of the next few expected notes close to when the map expects it:
+        the right key first, else any key for the very next note (a wrong note still
+        keeps the place). Close is MATCH_WINDOW_US, or the time until the note after it,
+        when that is longer: a pianist slower than the map still matches the note they
+        are on. The first note matches however late it is: the pianist starts when they
+        start."""
+        upcoming = range(self.position, min(self.position + 3, len(self.expected)))
+        close = [k for k in upcoming if self._close(k, note.t_us)]
+        k = next((k for k in close if self.expected[k].pitch == note.pitch), None)
+        if k is None and self.position in close:
+            k = self.position
+        if k is None:
+            return False
+        self._match(k, note.t_us)
+        return True
+
+    def _close(self, k: int, t_us: int) -> bool:
+        due = self.to_clock(self.expected[k].t_us)
+        if not self.matches and k == self.position:
+            return t_us >= due - MATCH_WINDOW_US
+        return abs(t_us - due) <= self._window(k)
+
+    def _window(self, k: int) -> int:
+        """How far from its time expected note ``k`` still matches."""
+        return max(MATCH_WINDOW_US, self._gap_after(k))
 
     def _gap_after(self, k: int) -> int:
         """Clock time, by the map, from expected note ``k`` to the next later one."""
@@ -65,14 +82,23 @@ class Follower:
 
     def _match(self, k: int, clock_us: int) -> None:
         score_us = self.expected[k].t_us
-        if self.matches and score_us > self.matches[-1][0]:
-            last_score, last_clock = self.matches[-1]
-            measured = (clock_us - last_clock) / (score_us - last_score)
-            blended = (1 - SMOOTHING) * self.rate + SMOOTHING * measured
-            self.rate = min(self.max_rate, max(self.min_rate, blended))
         self.matches.append((score_us, clock_us))
+        fitted = _slope(self.matches[-FIT_NOTES:])
+        if fitted is not None:
+            self.rate = min(self.max_rate, max(self.min_rate, fitted))
         self.anchor_score_us, self.anchor_clock_us = score_us, clock_us
         # Skip notes of the same chord and anything we jumped past.
         self.position = k + 1
         while self.position < len(self.expected) and self.expected[self.position].t_us == score_us:
             self.position += 1
+
+
+def _slope(points: list[tuple[int, int]]) -> float | None:
+    """Clock time per score time: the least-squares slope through ``points`` (score us,
+    clock us); None until they span some score time."""
+    mean_s = sum(s for s, _ in points) / len(points)
+    mean_c = sum(c for _, c in points) / len(points)
+    spread = sum((s - mean_s) ** 2 for s, _ in points)
+    if spread == 0:
+        return None
+    return sum((s - mean_s) * (c - mean_c) for s, c in points) / spread

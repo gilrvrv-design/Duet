@@ -456,7 +456,7 @@ class _Carriage:
 def _follow(perf, plan, score, instruments, sender, clock, keys, on_timing) -> Performance:
     """Follow mode: every command is timed through the follower's current tempo map."""
     follower = _follower(perf, score, instruments, keys)
-    timing = _FollowTiming(plan, follower)
+    timing = _FollowTiming(plan, follower, clock)
     _enter(perf, State.PLAYING)
     for msg in plan.messages:
         # Listen until it is time to send: the tempo, and so the time, may change meanwhile.
@@ -492,16 +492,16 @@ class _FollowTiming:
     physical: it is timed back from its own strike, never scaled; a strike waits for
     its carriage to arrive."""
 
-    def __init__(self, plan: Plan, follower: Follower) -> None:
-        self.plan, self.follower = plan, follower
+    def __init__(self, plan: Plan, follower: Follower, clock: Clock) -> None:
+        self.plan, self.follower, self.clock = plan, follower, clock
         self.lead_of = _move_leads(plan)
         self.arrival: dict[str, int] = {}  # part -> when its carriage reaches its target
 
     def when(self, msg: Message) -> int:
         if isinstance(msg, MoveAt):
             strike_t, lead = self.lead_of[msg.seq]
-            return self.follower.to_clock(strike_t) - lead
-        t = self.follower.to_clock(message_time_us(msg))
+            return self.follower.due(strike_t, self.clock.now_us()) - lead
+        t = self.follower.due(message_time_us(msg), self.clock.now_us())
         if isinstance(msg, StrikeAt):
             return max(t, self.arrival.get(self.plan.part_of[msg.seq], 0))
         return t

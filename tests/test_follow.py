@@ -61,6 +61,17 @@ def test_follower_keeps_a_pianist_who_starts_late_plays_slowly_and_misses_a_note
     assert follow(300_000, 1.2, {3, 9}).position == 16
 
 
+def test_the_bottles_hold_back_while_the_pianist_is_late_on_a_note():
+    """A bottle note after the pianist's next note waits as long as they are late on it,
+    up to that note's window; one before it does not."""
+    beat = 500_000
+    f = Follower([Expected(i * 2 * beat, 60, 1) for i in range(4)])  # the pianist: every 2 beats
+    assert f.hear(PlayedNote(0, 60))
+    assert f.due(beat, now_us=1_300_000) == beat  # before their next note: on time
+    assert f.due(3 * beat, now_us=1_300_000) == 3 * beat + 300_000  # they are 0.3 s late
+    assert f.due(3 * beat, now_us=9_000_000) == 3 * beat + 2 * beat  # missed: at most a gap
+
+
 def test_max_speed_up_comes_from_robot_slack():
     # On the slow test carriage (helpers.SLOW_BOTTLES):
     # C5 -> C6 needs 1.275 s with margin; at 47 bpm a beat is 1.277 s: almost no slack.
