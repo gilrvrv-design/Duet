@@ -31,8 +31,14 @@ from duet.rig_sim.firmware_lab import (
     firmware_dir,
     try_firmware,
 )
-from duet.rig_sim.play import SOURCES, Source
-from duet.rig_sim.view import LAB_ABOUT_PLACEHOLDER, lab_about, standalone
+from duet.rig_sim.play import SOURCE_LABELS, SOURCES, Source
+from duet.rig_sim.view import (
+    CODE_EDITOR_PLACEHOLDER,
+    LAB_ABOUT_PLACEHOLDER,
+    code_editor,
+    lab_about,
+    standalone,
+)
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import nav, page
@@ -46,7 +52,8 @@ Mode = Literal["play", "wait"]
 
 @router.get("/v1/firmware-lab", response_class=HTMLResponse)
 def lab_page():
-    return page("firmware_lab.html", "/v1/firmware-lab", {LAB_ABOUT_PLACEHOLDER: lab_about()})
+    parts = {LAB_ABOUT_PLACEHOLDER: lab_about(), CODE_EDITOR_PLACEHOLDER: code_editor()}
+    return page("firmware_lab.html", "/v1/firmware-lab", parts)
 
 
 @router.get("/v1/firmware-lab/files")
@@ -66,6 +73,7 @@ def lab_files(ctx: Ctx):
             name: {"what": e.what, "caught_by": e.caught_by} for name, e in EXAMPLES.items()
         },
         "sources": SOURCES,
+        "source_labels": SOURCE_LABELS,
         "defaults": {"source": "hub", "mode": "play", "carriage": DEFAULT_CARRIAGE},
         "max_files": MAX_FILES,
         "max_file_bytes": MAX_FILE_BYTES,
@@ -80,6 +88,16 @@ def lab_file(name: str):
     return (firmware_dir() / "lib/duet_core/src" / name).read_text(encoding="utf-8")
 
 
+@router.get("/v1/firmware-lab/examples/{name}")
+def lab_example(name: str):
+    """A ready-made change's files (name -> text), to read and edit before trying it."""
+    try:
+        files = example_files(name)
+    except LabError as exc:
+        raise Problem("NOT_FOUND", str(exc)) from exc
+    return {"files": {file: data.decode() for file, data in files.items()}}
+
+
 @router.post("/v1/firmware-tests", status_code=202)
 async def create_firmware_test(
     ctx: Ctx,
@@ -89,10 +107,13 @@ async def create_firmware_test(
     source: Annotated[Source, Form()] = "hub",
     mode: Annotated[Mode, Form()] = "play",
     carriage: Annotated[int, Form(ge=0, le=1_000_000)] = DEFAULT_CARRIAGE,
+    compare: Annotated[bool, Form()] = False,
 ):
     """Build and test the core with ``files`` (or a ready-made ``example``; neither:
     the core as it is) in place of its own, and play a song on it (by default Rain on
-    the Bottles, with the Hub): a job, whose result links the report and the view."""
+    the Bottles, with the Hub): a job, whose result links the report and the view.
+    ``compare``: the song is played all three ways (play.SOURCES) instead of ``source``'s,
+    ``mode`` the Hub's."""
     why = _why_off(ctx)
     if why:
         raise Problem(
@@ -101,7 +122,7 @@ async def create_firmware_test(
     files = [f for f in files or [] if f.filename]  # a form with no file chosen sends one
     if files and example:
         raise Problem("FIRMWARE_FILES_INVALID", "give uploaded files or an example, not both")
-    if source != "hub" and mode != "play":
+    if source != "hub" and mode != "play" and not compare:
         raise Problem("FIRMWARE_FILES_INVALID", f"without the Hub nobody waits: {mode} mode")
     if len(files) > MAX_FILES:
         raise Problem("FIRMWARE_FILES_INVALID", f"{len(files)} files; at most {MAX_FILES}")
@@ -114,10 +135,19 @@ async def create_firmware_test(
         check_files(uploaded, firmware_dir())  # said now, not after a queue
     except LabError as exc:
         raise Problem("FIRMWARE_FILES_INVALID", str(exc)) from exc
-    trial = Trial(song=song, source=source, mode=mode, carriage=carriage, robot=robot)
+    trials = [
+        Trial(
+            song=song,
+            source=way,
+            mode=mode if way == "hub" else "play",
+            carriage=carriage,
+            robot=robot,
+        )
+        for way in (SOURCES if compare else [source])
+    ]
 
     def work(progress) -> dict:
-        return _run(ctx, uploaded, trial, progress)
+        return _run(ctx, uploaded, trials, progress)
 
     try:
         return ctx.run_or_submit(
@@ -139,9 +169,9 @@ def _why_off(ctx: AppContext) -> str | None:
     return f"it cannot sandbox the code it would build and run ({why})" if why else None
 
 
-def _run(ctx: AppContext, files, trial: Trial, progress) -> dict:
+def _run(ctx: AppContext, files, trials: list[Trial], progress) -> dict:
     try:
-        report = try_firmware(files, [trial], progress)
+        report = try_firmware(files, trials, progress)
     except LabError as exc:
         raise Problem("FIRMWARE_FILES_INVALID", str(exc)) from exc
     html = standalone(report.views) if report.views else None

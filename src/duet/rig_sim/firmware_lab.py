@@ -121,6 +121,8 @@ class LabReport:
     views: list[dict] = field(default_factory=list)  # for view.page: the core's runs
     against: str | None = None  # the git ref the change is compared with
     changes: list[dict] = field(default_factory=list)  # firmware.differences, from it
+    # each trial played: its source and label, its step, whether it agreed, and its checks
+    trials: list[dict] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -135,6 +137,7 @@ class LabReport:
             "checks": self.checks,
             "against": self.against,
             "changes": self.changes,
+            "trials": self.trials,
         }
 
     def text(self) -> str:
@@ -142,15 +145,19 @@ class LabReport:
         for s in self.steps:
             if not s.ok:
                 lines += ["", f"--- {s.name} ---", s.output.rstrip()]
-        lines += ["", "Against the Hub's model:"]
-        lines += [
-            f"  {'ok' if c['ok'] else 'DIFFERENT'}  {c['what']}: {c['detail']}" for c in self.checks
-        ]
+        lines += ["", "Against the Hub's model:", *compared(self.checks, "  ")]
         if self.against:
             changed = [c for c in self.changes if not c["ok"]]
             lines += ["", f"What changed since {self.against}: {len(changed) or 'nothing'}"]
             lines += [f"  CHANGED  {c['what']}: {c['detail']}" for c in changed]
         return "\n".join(lines)
+
+
+def compared(checks: list[dict], indent: str = "") -> list[str]:
+    """``firmware.differences`` as lines of text: what agrees, and what does not."""
+    return [
+        f"{indent}{'ok' if c['ok'] else 'DIFFERENT'}  {c['what']}: {c['detail']}" for c in checks
+    ]
 
 
 @dataclass(frozen=True)
@@ -321,8 +328,8 @@ def _performance(
         )
     except FirmwareFailed as exc:
         report.steps.append(Step(step, False, str(exc)[-TAIL_CHARS:], time.monotonic() - start))
+        report.trials.append(_trial(trial, step, False, []))
         return
-    report.steps.append(Step(step, True, "", time.monotonic() - start))
     checks, views = compared_views(
         played.rig,
         core,
@@ -339,10 +346,19 @@ def _performance(
         label = SOURCE_LABELS[trial.source]
         return [{**c, "what": f"{label}: {c['what']}"} for c in items] if named else items
 
+    output = "\n".join(compared(checks))  # what the step printed: its comparison
+    report.steps.append(Step(step, True, output, time.monotonic() - start))
+    report.trials.append(_trial(trial, step, all(c["ok"] for c in checks), checks))
     report.checks += named_after(checks)
     if then:
         report.changes += named_after(views[0]["changes"]["items"])
     report.views += views
+
+
+def _trial(trial: Trial, step: str, ok: bool, checks: list[dict]) -> dict:
+    """A trial in the report: how it played, its step, and its checks (not named after it)."""
+    label = SOURCE_LABELS[trial.source]
+    return {"source": trial.source, "label": label, "step": step, "ok": ok, "checks": checks}
 
 
 @dataclass(frozen=True)

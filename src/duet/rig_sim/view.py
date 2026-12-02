@@ -34,6 +34,7 @@ PLACEHOLDER = "/*DUET_VIEW_DATA*/null"
 EDITOR_PLACEHOLDER = "/*DUET_EDITOR*/false"
 SOUND_PLACEHOLDER = "/*DUET_SOUND*/"
 LAB_ABOUT_PLACEHOLDER = "<!--DUET_LAB_ABOUT-->"
+CODE_EDITOR_PLACEHOLDER = "<!--DUET_CODE_EDITOR-->"
 
 
 def stage(profile: RobotProfile, keyboard: KeyboardProfile) -> dict:
@@ -212,12 +213,19 @@ def page(views: list[dict], editor: bool = False) -> str:
     html = template.replace(EDITOR_PLACEHOLDER, json.dumps(editor))
     html = html.replace(SOUND_PLACEHOLDER, sound_js())
     html = html.replace(LAB_ABOUT_PLACEHOLDER, lab_about() if editor else "")
+    html = html.replace(CODE_EDITOR_PLACEHOLDER, code_editor() if editor else "")
     return html.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))
 
 
 def sound_js() -> str:
     """The rig's sound, synthesised in the browser: ``sound.start()``, ``sound.note``."""
     return (resources.files("duet.rig_sim") / "sound.js").read_text(encoding="utf-8")
+
+
+def code_editor() -> str:
+    """The firmware's C++ editor (its style and ``codeEditor(root, options)``): one source
+    for the firmware lab's page and the simulator page with its editor."""
+    return (resources.files("duet.rig_sim") / "code_editor.html").read_text(encoding="utf-8")
 
 
 LAB_ABOUT_FOLDED = '<details class="card lab-about">'
