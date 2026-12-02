@@ -11,6 +11,8 @@ from collections.abc import Mapping
 from html import escape
 from importlib import resources
 
+import duet
+
 PAGES = (  # (path, name): the nav bar, in order
     ("/", "Play"),
     ("/v1/firmware-lab", "Firmware lab"),
@@ -39,9 +41,10 @@ def nav(current: str) -> str:
 
 
 def with_status_bar(html: str) -> str:
-    """The page ``html`` with the status bar at its top."""
+    """The page ``html`` with the status bar at its top, and the source's link put in."""
     bar = _text("status_bar.html")
-    return STATUS_BAR_AT.sub(lambda at: at.group(0) + bar, html, count=1)
+    html = STATUS_BAR_AT.sub(lambda at: at.group(0) + bar, html, count=1)
+    return html.replace(duet.REPO_PLACEHOLDER, duet.REPO_URL)
 
 
 def page(file: str, path: str, parts: Mapping[str, str] | None = None) -> str:

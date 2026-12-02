@@ -38,6 +38,23 @@ def test_every_page_has_the_status_bar_first():
         assert html.index("<nav") > html.index("</script>", html.index("duet-status")), name
 
 
+def test_every_page_links_to_the_source_through_its_one_url():
+    """The repository's URL is put in where a page asks for it (REPO_PLACEHOLDER): the
+    status bar's commit link, the architecture page's docs, the lab's text."""
+    from duet import REPO_PLACEHOLDER, REPO_URL
+    from duet.rig_sim.view import lab_about
+
+    client = TestClient(create_app(store=new_store(), live_inputs={}))
+    pages = {path: client.get(path).text for path in [p for p, _ in PAGES] + list(LINKED_PAGES)}
+    pages["a firmware test's view"] = served_view(standalone([]))
+    pages["the lab's text"] = lab_about()
+    for name, html in pages.items():
+        assert REPO_PLACEHOLDER not in html, name
+        assert REPO_URL in html, name
+    assert f'href="{REPO_URL}/blob/main/docs/modules.md"' in pages["/v1/architecture"]
+    assert f'const REPO = "{REPO_URL}/commit/";' in pages["/"]
+
+
 def test_the_architecture_page_shows_the_diagrams_the_docs_draw():
     client = TestClient(create_app(store=new_store(), live_inputs={}))
     html = client.get("/v1/architecture").text
@@ -47,7 +64,6 @@ def test_the_architecture_page_shows_the_diagrams_the_docs_draw():
         assert svg.headers["content-type"] == "image/svg+xml"
         assert svg.content == (ROOT / "docs" / "images" / f"{name}.svg").read_bytes()
     assert client.get("/v1/architecture/wiring.svg").status_code == 404
-    assert "github.com/gilrvrv-design/Duet/blob/main/docs/modules.md" in html
     assert 'href="/v1/architecture#firmware"' in client.get("/v1/firmware-lab").text
 
 

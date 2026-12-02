@@ -23,6 +23,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from duet import REPO_URL
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import SimulatedPianist
 from duet.rig_sim.firmware_lab import (
@@ -38,7 +39,6 @@ from duet.rig_sim.firmware_lab import (
 from duet.rig_sim.play import piano_part, play
 from duet.rig_sim.view import page, view_data
 
-REPO_URL = "https://github.com/gilrvrv-design/Duet"
 TRIALS = [Trial(source="hub", mode="wait"), Trial(source="stored"), Trial(source="rig")]
 
 

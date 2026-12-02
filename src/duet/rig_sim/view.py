@@ -18,6 +18,7 @@ import json
 from importlib import resources
 from pathlib import Path
 
+import duet
 from duet.conductor.perform import Performance
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import midi_to_name
@@ -228,6 +229,7 @@ def lab_about(*, unfolded: bool = False) -> str:
     simulator page with the firmware editor, folded under their action; ``unfolded`` for
     the How page (GET /v1/how), where it is read on its own."""
     html = (resources.files("duet.rig_sim") / "lab_about.html").read_text(encoding="utf-8")
+    html = html.replace(duet.REPO_PLACEHOLDER, duet.REPO_URL)
     if unfolded:
         assert html.count(LAB_ABOUT_FOLDED) == 1, "lab_about.html: one folded card"
         html = html.replace(LAB_ABOUT_FOLDED, LAB_ABOUT_FOLDED[:-1] + " open>")

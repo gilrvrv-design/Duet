@@ -42,7 +42,7 @@
   const bar = document.currentScript.previousElementSibling;
   if (window.self !== window.top) { bar.remove(); return; }
   const EVERY_MS = 15000, UNUSED_MS = 10 * 60 * 1000, ASK_MS = 8000;
-  const REPO = "https://github.com/gilrvrv-design/Duet/commit/";
+  const REPO = "<!--DUET_REPO-->/commit/";
   const part = (name) => bar.querySelector(".ds-" + name);
   let facts = null, timer = 0, used = Date.now();
 
