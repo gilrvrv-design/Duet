@@ -27,6 +27,16 @@ def test_every_page_has_the_nav_bar_with_itself_marked():
         assert "aria-current" not in nav
 
 
+def test_every_page_defines_the_colours_its_nav_bar_uses():
+    """The nav bar is the same on every page, so each page names its colours the same."""
+    client = TestClient(create_app(store=new_store(), live_inputs={}))
+    for path in [p for p, _ in PAGES] + list(LINKED_PAGES):
+        html = client.get(path).text
+        nav = re.search(r"<style>[^<]*\.site-nav.*?</style>", html, re.S).group(0)
+        for token in set(re.findall(r"var\((--[a-z-]+)", nav)):
+            assert f"{token}:" in html, (path, token)
+
+
 def test_every_page_has_the_status_bar_first():
     """Every page the Hub serves, a firmware test's view (stored without one) too: the bar
     first in the page's body, once."""
