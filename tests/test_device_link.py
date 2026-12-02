@@ -33,7 +33,7 @@ from duet.protocol import (
     parse_message,
 )
 from duet.rig_sim.server import SimulatedDevice
-from helpers import EXAMPLE, ROOT
+from helpers import EXAMPLE, ROOT, eventually
 
 
 def test_offset_and_delay_maths():
@@ -113,8 +113,7 @@ def test_clock_sync_over_a_real_socket(sim_device):
         error = abs(gateway.sync.offset_us - sim.clock_offset_us)
         assert error < 2000, f"sync error {error} us"  # spec target: under 2 ms
         assert gateway.sync.samples == 16
-        time.sleep(0.6)
-        assert sim.heartbeats >= 2
+        assert eventually(lambda: sim.heartbeats >= 2, 5)
 
 
 def test_performance_over_the_socket_lands_on_time(sim_device):
@@ -164,9 +163,13 @@ def test_drift_estimate_maths():
 def test_periodic_resync_tracks_a_drifting_clock(sim_device):
     sim, url = sim_device
     with DeviceGateway(url, resync_every_s=0.25) as gateway:
-        time.sleep(1.2)
-        sync = gateway.sync
-        assert sync.drift_ppm == pytest.approx(2000, rel=0.25)
+
+        def tracked():  # the sync, once its drift is the device's
+            sync = gateway.sync
+            return sync if sync.drift_ppm == pytest.approx(2000, rel=0.25) else None
+
+        sync = eventually(tracked, 10)
+        assert sync, f"drift {gateway.sync.drift_ppm:.0f} ppm"
         target = hub_now_us() + 1_000_000  # predict one second ahead
         error = abs(sync.to_device(target) - sim.true_device_time(target))
         # Without drift compensation the error here would be over 3 ms.

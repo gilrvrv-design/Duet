@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from duet.music.song import Song
+from duet.music.song import Song, examples
 from duet.orchestrator.performers import human_difficulty
 from duet.repertoire.storage import Entry, Store, new_id
 
@@ -45,8 +45,7 @@ def seed_featured(store: Store, examples_dir: Path | None) -> None:
     if examples_dir is None or not Path(examples_dir).is_dir():
         return
     featured = {r.data.meta.title for r in store.list(KIND) if r.meta.get("featured")}
-    for path in sorted(Path(examples_dir).glob("*.json")):
-        score = Song.model_validate_json(path.read_text(encoding="utf-8"))
+    for score in examples(examples_dir):
         if score.meta.title not in featured:
             add_song(store, score, source="example", featured=True)
 

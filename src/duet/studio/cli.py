@@ -26,7 +26,7 @@ from duet.instruments.profile import (
 )
 from duet.listener.listening import SimulatedPianist, TempoPianist, midi_keys
 from duet.music.pitch import COMFORTABLE_RANGE, PitchError, midi_to_name
-from duet.music.song import COMMON_TIME, DUO, Duo, LineUpError, Song, load_song
+from duet.music.song import COMMON_TIME, DUO, REFERENCE_SONG, Duo, LineUpError, Song, load_song
 from duet.music.timing import position
 from duet.orchestrator.performers import (
     Bot,
@@ -42,7 +42,7 @@ from duet.protocol import LED_STRIP, RIG_CHANNELS, LedFrameAt
 from duet.record import PlayedNote, Record, RecordError
 from duet.rig_sim.firmware import FirmwareFailed
 from duet.rig_sim.firmware_lab import DEFAULT_CARRIAGE, EXAMPLES, LabError
-from duet.rig_sim.play import SOURCES, piano_part, play
+from duet.rig_sim.play import DEFAULT_SOURCE, SOURCES, piano_part, play
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
 from duet.songwriter.audio.io import AudioError
@@ -790,7 +790,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--view", help="with --sim: save an animated view of the rig playing, as an .html page"
     )
-    p.add_argument("--source", choices=SOURCE_NAMES, default="hub", help=SOURCE_HELP)
+    p.add_argument("--source", choices=SOURCE_NAMES, default=DEFAULT_SOURCE, help=SOURCE_HELP)
     p.add_argument(
         "--firmware",
         metavar="DUET_CORE_CLI",
@@ -901,8 +901,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="your versions of files in firmware/lib/duet_core/src (none: the core as it is)",
     )
     p.add_argument("--example", choices=EXAMPLE_NAMES, help="a ready-made change to try instead")
-    p.add_argument("--song", help="the song to perform (default: Rain on the Bottles)")
-    p.add_argument("--source", choices=SOURCE_NAMES, default="hub", help=SOURCE_HELP)
+    p.add_argument("--song", help=f"the song to perform (default: {REFERENCE_SONG})")
+    p.add_argument("--source", choices=SOURCE_NAMES, default=DEFAULT_SOURCE, help=SOURCE_HELP)
     p.add_argument("--wait", action="store_true", help="wait mode, with a simulated pianist")
     p.add_argument(
         "--carriage", type=int, default=DEFAULT_CARRIAGE, help="where the carriage starts"

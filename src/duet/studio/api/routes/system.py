@@ -15,6 +15,7 @@ from duet.studio.release import built_at, commit
 
 router = APIRouter()
 STARTED = datetime.now(UTC).isoformat(timespec="seconds")
+DEPLOYED = "/v1/deployed"  # what runs here: the status bar asks every few seconds
 
 
 @router.get("/v1/health")
@@ -22,7 +23,7 @@ def health():
     return {"status": "ok", "version": __version__}
 
 
-@router.get("/v1/deployed")
+@router.get(DEPLOYED)
 def deployed(ctx: Ctx):
     """What runs here: the Hub's version and commit, when its image was built (the
     release; None outside an image) and when the server started, the protocol, and the

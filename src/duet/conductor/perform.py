@@ -15,6 +15,7 @@ from typing import Protocol
 
 from duet.clock import Clock, hub_now_us
 from duet.conductor.follow import Follower
+from duet.conductor.link.limits import HOMING_TIMEOUT_US
 from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
@@ -35,7 +36,11 @@ from duet.record import MODES, Expected, Mode, Record
 
 EARLY_PRESS_US = 300_000  # a key pressed this soon before its cue still counts
 LOOKAHEAD_US = 500_000  # how long before its time each message is sent
-HOMING_TIMEOUT_S = 30.0
+# The conductor waits for homing longer than the firmware tries (it gives up after
+# HOMING_TIMEOUT_US with a HOMING_TIMEOUT fault), so the device's fault arrives and says
+# why, rather than the conductor timing out first; the margin covers the report's way back.
+HOMING_REPORT_MARGIN_S = 10.0
+HOMING_TIMEOUT_S = HOMING_TIMEOUT_US / 1_000_000 + HOMING_REPORT_MARGIN_S
 FOLLOW_LOOKAHEAD_US = 150_000  # short, so tempo changes reach the robot quickly
 
 
@@ -59,6 +64,11 @@ class Player(Protocol):
     leds: int
 
     def send(self, msg: Message) -> None: ...
+
+    def wait_ready(self, timeout_s: float) -> object:
+        """Block until the device reports it is homed; raise if it cannot home within
+        ``timeout_s``. A device without a carriage is ready at once."""
+        ...
 
 
 class RealClock:
@@ -135,9 +145,7 @@ def home_all(devices: list[Player], timeout_s: float = HOMING_TIMEOUT_S) -> None
     for device in devices:
         device.send(Home())
     for device in devices:  # a real carriage takes time to find home
-        wait_ready = getattr(device, "wait_ready", None)
-        if wait_ready is not None:
-            wait_ready(timeout_s)
+        device.wait_ready(timeout_s)
 
 
 Routes = Mapping[str, Sequence[Player]]  # part -> the devices that play it
@@ -409,7 +417,7 @@ class _Sender:
         self.routes = routes
         self.part_of = plan.part_of
         self.perf = perf
-        self.hook = getattr(keys, "robot_strike", None)
+        self.keys = keys
         self.carriages: dict[str, _Carriage] = {}
         for p in performers(score, instruments):
             if isinstance(p, Bot) and p.moves:
@@ -432,10 +440,10 @@ class _Sender:
             return
         if isinstance(msg, MoveAt):
             carriage.position = msg.target_steps
-        elif isinstance(msg, StrikeAt) and self.hook is not None:
+        elif isinstance(msg, StrikeAt) and self.keys is not None:
             pitch = carriage.pitch_at.get(carriage.position)
             if pitch is not None:
-                self.hook(msg.t_us + carriage.latency_us, pitch)
+                self.keys.robot_strike(msg.t_us + carriage.latency_us, pitch)
 
 
 @dataclass
@@ -474,9 +482,7 @@ def _follower(perf: Performance, score, instruments, keys) -> Follower:
     bots = [p for p in performers(score, instruments) if isinstance(p, Bot) and p.moves]
     fastest = min((max_speed_up(score, b.profile, part=b.part) for b in bots), default=1.0)
     follower = Follower(perf.expected_pianist(), min_rate=1 / fastest)
-    begin = getattr(keys, "begin", None)
-    if begin is not None:  # a simulated pianist needs to know when to play
-        begin(perf.expected_pianist())
+    keys.begin(perf.expected_pianist())  # a simulated pianist needs to know when to play
     follower.anchor_score_us = follower.anchor_clock_us = perf.start_us
     return follower
 

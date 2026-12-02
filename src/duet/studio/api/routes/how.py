@@ -35,9 +35,8 @@ from duet.teacher.grading import HIT_MS, WINDOW_MS
 
 router = APIRouter()
 PATH = "/v1/how"
-# the page's anchors
+# The page's anchors.
 SECTIONS = ("simulated", "practice", "replay", "lab-run", "scenario", "carriage")
-REPO = "https://github.com/gilrvrv-design/Duet/blob/main/"
 HEAT_MAX = 45  # % of the accent in the slowest cell: its digits stay readable on it
 
 
@@ -125,7 +124,7 @@ def _carriage(robot: RobotProfile) -> dict[str, str]:
         "fastest": f"{round(fastest * 1000)} ms",
         "slowest": f"{round(slowest * 1000)} ms",
         "profile_file": escape(file),
-        "profile_url": REPO + file,
+        "profile_url": f"{duet.REPO_URL}/blob/main/{file}",
         "measured": (
             f"Speed, acceleration and settling are set by hand in <code>{escape(file)}</code>, "
             "not measured on the rig. Calibration (<code>duet calibrate</code>) measures the "

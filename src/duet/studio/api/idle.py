@@ -32,14 +32,17 @@ class Activity:
 
 
 class TrackActivity:
-    """ASGI middleware: every request and WebSocket counts as activity while it is open."""
+    """ASGI middleware: every request and WebSocket counts as activity while it is open,
+    except those to ``unwatched`` paths: what a page asks on its own while it is open (the
+    status bar's poll), which would keep an unused server up."""
 
-    def __init__(self, app, activity: Activity) -> None:
+    def __init__(self, app, activity: Activity, unwatched: frozenset[str]) -> None:
         self.app = app
         self.activity = activity
+        self.unwatched = unwatched
 
     async def __call__(self, scope, receive, send) -> None:
-        if scope["type"] not in ("http", "websocket"):
+        if scope["type"] not in ("http", "websocket") or scope["path"] in self.unwatched:
             await self.app(scope, receive, send)
             return
         self.activity.begin()

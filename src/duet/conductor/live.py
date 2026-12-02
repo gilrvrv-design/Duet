@@ -269,8 +269,13 @@ class Practices:
     def __init__(self, inputs: KeyInputs) -> None:
         self.inputs = inputs  # this machine's: offered to every page
         self.browser = BrowserKeyboard(RealClock())  # one, as there is one practice at a time
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()  # held only briefly: never while the rig is asked
         self._all: dict[str, Practice] = {}
+        # A rig takes one Hub at a time: one greeting at a time, and a practice connects
+        # once the greeting asked before it began has ended.
+        self._one_greeting = threading.Lock()
+        self._greeting = False
+        self._greeted = threading.Condition(self._lock)
         self._threads: dict[str, threading.Thread] = {}  # by practice id
 
     @property
@@ -327,15 +332,26 @@ class Practices:
             raise Problem("PRACTICE_BUSY", f"practice {busy.title!r} is running on {busy.link}")
 
     def greet(self, link: str, robot: RobotProfile) -> Hello:
-        """Who the rig at ``link`` says it is, asked only while no practice plays, and no
-        practice starts meanwhile: a rig takes one Hub at a time."""
-        with self._lock:
-            self._refuse_while_playing()
-            with DeviceGateway(link, GREET_TIMEOUT_S, resync_every_s=None, profile=robot) as rig:
-                return rig.hello
+        """Who the rig at ``link`` says it is, asked only while no practice plays. A
+        practice started meanwhile starts at once, and connects once the rig has answered."""
+        with self._one_greeting:
+            with self._lock:
+                self._refuse_while_playing()
+                self._greeting = True
+            try:
+                with DeviceGateway(
+                    link, GREET_TIMEOUT_S, resync_every_s=None, profile=robot
+                ) as rig:
+                    return rig.hello
+            finally:
+                with self._lock:
+                    self._greeting = False
+                    self._greeted.notify_all()
 
     def _run(self, practice, score, robot, instruments, input_name) -> None:
         """Open the input (if the mode listens), play, and close the input again."""
+        with self._lock:
+            self._greeted.wait_for(lambda: not self._greeting)
         with ExitStack() as stack:
             keys = None
             if practice.mode != "play":

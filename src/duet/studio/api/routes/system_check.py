@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from duet import __version__
+from duet.music.song import REFERENCE_SONG
 from duet.repertoire.songs import KIND as SONG
 from duet.repertoire.storage import Entry
 from duet.studio.api.context import AppContext, Ctx
@@ -23,7 +24,6 @@ from duet.studio.release import commit
 from duet.studio.system_check import (
     IN_A_SCENARIO,
     SCENARIOS,
-    SONG_TITLE,
     run_check,
     scenarios_named,
 )
@@ -58,7 +58,7 @@ def scenarios(ctx: Ctx):
 
 def _song(ctx: AppContext) -> Entry | None:
     """The stored example the scenarios play, if it is stored here (DUET_EXAMPLES)."""
-    return next((e for e in ctx.store.list(SONG) if e.data.meta.title == SONG_TITLE), None)
+    return next((e for e in ctx.store.list(SONG) if e.data.meta.title == REFERENCE_SONG), None)
 
 
 @router.post("/v1/system-checks", status_code=202)
@@ -72,7 +72,7 @@ def start_check(ctx: Ctx, asked: CheckIn | None = None):
     robot = carriage_instrument(ctx.rig.profile, "LIVE_INVALID")
     song = _song(ctx)
     if song is None:
-        raise Problem("NOT_FOUND", f"no song {SONG_TITLE!r} stored here (DUET_EXAMPLES)")
+        raise Problem("NOT_FOUND", f"no song {REFERENCE_SONG!r} stored here (DUET_EXAMPLES)")
     if ctx.live.busy:
         raise Problem("PRACTICE_BUSY", "the rig is playing someone's practice: try again after it")
     running = [

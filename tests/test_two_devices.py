@@ -4,7 +4,6 @@ pianist's lights on another, and boards plugged in over USB serial."""
 import asyncio
 import os
 import re
-import time
 
 import pytest
 
@@ -15,9 +14,10 @@ from duet.conductor.perform import RealClock, VirtualClock, lights_apart, perfor
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
+from duet.protocol import LedFrameAt
 from duet.rig_sim.rig import SimulatedRig
 from duet.studio.cli import main
-from helpers import EXAMPLE
+from helpers import EXAMPLE, eventually
 
 BOTTLES = robot_profile()
 INSTRUMENTS = in_use(BOTTLES, keyboard_profile())
@@ -55,7 +55,13 @@ def test_two_firmware_boards_share_a_performance():
             perform(song, routes, RealClock(), instruments=INSTRUMENTS)
             for gateway in (rig, lights):
                 gateway.wait_acked()
-            time.sleep(1.0)  # the last notes and lights
+            frames = sum(isinstance(msg, LedFrameAt) for _, msg in lights.sent)
+
+            def all_shown() -> bool:  # the last notes and lights
+                strikes = sum(1 for line in rig.console if STRIKE.match(line))
+                return strikes == 9 and sum(1 for ln in lights.console if LED.match(ln)) == frames
+
+            assert eventually(all_shown, 10)
             rig_lines, light_lines = list(rig.console), list(lights.console)
             assert rig.errors == lights.errors == [] and rig.faults == lights.faults == []
     finally:

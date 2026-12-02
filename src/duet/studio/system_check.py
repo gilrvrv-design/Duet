@@ -40,7 +40,6 @@ from duet.studio.api.rig import for_the_rig
 from duet.studio.architecture import COMPONENTS
 from duet.teacher.grading import grade, summary
 
-SONG_TITLE = "Rain on the Bottles"  # the stored example every scenario plays
 TOLERANCE_US = 5_000  # the core, run in real time, does a command this close to its time
 WRONG_FIX_MS = 300  # after a wrong key, the right one this much later
 PRESS_SLACK_US = 50_000  # per note: a key pressed on time still costs the rig this wait

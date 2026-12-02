@@ -40,7 +40,7 @@ class AppContext:
     live: Practices
     firmware_lab: bool = False  # firmware code may be uploaded, built and run here
     rig: ServerRig | None = None  # a rig this server plays on, offered to its pages
-    songs_read_only: bool = False  # no route adds or changes a stored song
+    read_only: bool = False  # no route stores what it is sent
 
     def run_or_submit(self, kind: str, work: Work, background: bool, **submit):
         """Run ``work`` now (a Problem it raises is the answer), or as a job
@@ -60,13 +60,14 @@ def get_context(request: Request) -> AppContext:
 Ctx = Annotated[AppContext, Depends(get_context)]
 
 
-def _songs_writable(ctx: Ctx) -> None:
-    if ctx.songs_read_only:
-        raise Problem("SONGS_READ_ONLY", "this server's songs are read-only")
+def _writable(ctx: Ctx) -> None:
+    if ctx.read_only:
+        raise Problem("READ_ONLY", "this server is read-only: it keeps nothing sent to it")
 
 
-# A route that adds or changes stored songs: refused while the server's songs are read-only.
-CHANGES_SONGS = [Depends(_songs_writable)]
+# A route that stores what it is sent (songs, transcriptions, lessons, what a user played):
+# refused while the server is read-only, before the route reads an upload.
+WRITES = [Depends(_writable)]
 UserId = Annotated[str, PathParam(pattern=USER_PATTERN)]
 
 

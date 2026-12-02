@@ -164,7 +164,7 @@ async function load() {
     return a;
   }));
   const songs = await json("/v1/songs?limit=100");
-  $("song").replaceChildren(new Option("Rain on the Bottles (the default)", ""),
+  $("song").replaceChildren(new Option(`${lab.defaults.song} (the default)`, ""),
     ...songs.map((s) => new Option(s.title, s.id)));
 }
 

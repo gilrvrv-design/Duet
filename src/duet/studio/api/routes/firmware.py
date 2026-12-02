@@ -15,6 +15,7 @@ from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from duet.instruments.profile import robot_profile
+from duet.music.song import REFERENCE_SONG
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim import sandbox
 from duet.rig_sim.firmware_lab import (
@@ -31,7 +32,7 @@ from duet.rig_sim.firmware_lab import (
     firmware_dir,
     try_firmware,
 )
-from duet.rig_sim.play import SOURCES, Source
+from duet.rig_sim.play import DEFAULT_SOURCE, SOURCES, Source
 from duet.rig_sim.view import LAB_ABOUT_PLACEHOLDER, lab_about, standalone
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
@@ -66,7 +67,12 @@ def lab_files(ctx: Ctx):
             name: {"what": e.what, "caught_by": e.caught_by} for name, e in EXAMPLES.items()
         },
         "sources": SOURCES,
-        "defaults": {"source": "hub", "mode": "play", "carriage": DEFAULT_CARRIAGE},
+        "defaults": {
+            "song": REFERENCE_SONG,
+            "source": DEFAULT_SOURCE,
+            "mode": "play",
+            "carriage": DEFAULT_CARRIAGE,
+        },
         "max_files": MAX_FILES,
         "max_file_bytes": MAX_FILE_BYTES,
     }
@@ -86,7 +92,7 @@ async def create_firmware_test(
     files: Annotated[list[UploadFile] | None, File()] = None,
     example: Annotated[str | None, Form()] = None,
     song_id: Annotated[str | None, Form()] = None,
-    source: Annotated[Source, Form()] = "hub",
+    source: Annotated[Source, Form()] = DEFAULT_SOURCE,
     mode: Annotated[Mode, Form()] = "play",
     carriage: Annotated[int, Form(ge=0, le=1_000_000)] = DEFAULT_CARRIAGE,
 ):

@@ -20,12 +20,12 @@
      over the stage, left, controls right;
      under the controls, the Hub's messages to the rig as they go (a terminal) */
 :root{color-scheme:light dark;
-  --bg:light-dark(#f4efe6,#0f0e0d);--panel:light-dark(#fffdf9,#1a1816);--ink:light-dark(#1c1916,#efe9df);
+  --bg:light-dark(#f4efe6,#0f0e0d);--panel:light-dark(#fffdf9,#1a1816);--fg:light-dark(#1c1916,#efe9df);
   --muted:light-dark(#6b645a,#a39b8f);--line:light-dark(#e2d9ca,#2c2925);--soft:light-dark(#f1eadf,#23201d);
   --bot:light-dark(#1f8a7a,#5cc9b6);--you:light-dark(#e08a0b,#ffb23e);--you-ink:#2a1800;--fault:light-dark(#b42318,#f97066);
   /* the wire: each kind of message in its instrument's colour (text, so amber darkens) */
   --term:light-dark(#fbf8f2,#141210);--w-strike:var(--bot);--w-led:light-dark(#a35f00,#ffb23e);
-  --w-note:light-dark(#4c47c4,#a9a5ff);--w-move:var(--ink);
+  --w-note:light-dark(#4c47c4,#a9a5ff);--w-move:var(--fg);
   /* the stage: lit from above, the same in both themes */
   --lacquer:#171412;--lacquer-2:#211d1a;--stage-ink:#e9e1d4;--stage-muted:#8f8578;
   --rail:#6d665d;--motor:#3a3530;--brass:#c9a253;--felt:#d8cbb3;--wood:#5a4330;
@@ -37,7 +37,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 .wrap{max-width:1180px;margin:0 auto;padding-block:max(14px,env(safe-area-inset-top,0px)) 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-bottom:14px}
 .brand{display:flex;align-items:baseline;gap:10px}
@@ -47,7 +47,7 @@ h1{font:600 34px/1 Fraunces,Georgia,serif;font-variation-settings:"opsz" 144;let
 .status::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--stage-muted)}
 .status.on::before{background:var(--bot);box-shadow:0 0 0 3px color-mix(in srgb,var(--bot) 22%,transparent)}
 .status.off::before{background:var(--fault)}
-.status b{color:var(--ink);font-weight:600}
+.status b{color:var(--fg);font-weight:600}
 .grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){.log-lines{height:330px}.grid{grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}h1{font-size:44px}}
 .main{display:flex;flex-direction:column;gap:12px}
@@ -56,7 +56,7 @@ h1{font:600 34px/1 Fraunces,Georgia,serif;font-variation-settings:"opsz" 144;let
 .score-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:8px}
 .score-head .label{margin:0}
 #score-bar{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-#score-bar b{font-weight:600;color:var(--ink)}
+#score-bar b{font-weight:600;color:var(--fg)}
 #score-bar.waits b{color:var(--w-led)}
 .score-view{position:relative;height:clamp(150px,13vw,166px);border-radius:10px;overflow:hidden;background:var(--soft)}
 .score-view canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -65,7 +65,7 @@ h1{font:600 34px/1 Fraunces,Georgia,serif;font-variation-settings:"opsz" 144;let
 .score-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:9px;font-size:12px;color:var(--muted)}
 .score-legend span{display:inline-flex;align-items:center;gap:6px}
 .score-legend i{width:12px;height:6px;border-radius:3px;display:block}
-.score-legend b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.score-legend b{font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
 .stage{background:radial-gradient(120% 70% at 50% 0%,var(--lacquer-2),var(--lacquer) 70%);color:var(--stage-ink);border-radius:18px;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 12px 30px -18px rgba(30,20,10,.55)}
 .fig{position:relative}
 .fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -108,12 +108,12 @@ aside{display:flex;flex-direction:column;gap:14px}
 @media(prefers-reduced-motion:reduce){.log.live .log-title::before{animation:none}}
 .log-count{grid-row:2;grid-column:1/-1;font:400 11.5px/1.4 "JetBrains Mono",ui-monospace,monospace;color:var(--muted);font-variant-numeric:tabular-nums}
 .log-count span{white-space:nowrap}
-.log-count b{font-weight:500;color:var(--ink)}
+.log-count b{font-weight:500;color:var(--fg)}
 .log-head button{grid-row:1;grid-column:2;min-height:30px;padding:0 12px;font-size:13px;border-radius:999px}
 .log-body{position:relative}
 .log-lines{list-style:none;margin:0;padding:8px 0 10px;height:260px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;font:400 12px/1.55 "JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
 .log-lines:empty::before{content:"The messages the Hub sends the rig show here as a practice plays.";display:block;padding:6px 16px;font:14px/1.5 Inter,sans-serif;color:var(--muted)}
-.ln{display:grid;grid-template-columns:10ch 1ch 12.5ch minmax(0,1fr) auto;column-gap:.8ch;padding:1px 12px;color:var(--ink)}
+.ln{display:grid;grid-template-columns:10ch 1ch 12.5ch minmax(0,1fr) auto;column-gap:.8ch;padding:1px 12px;color:var(--fg)}
 .ln.out{padding-top:3px}
 .ln.out .fx{grid-row:2;grid-column:3/-1;color:var(--muted)}
 .ln.in .fx{grid-row:1;grid-column:4/-1}
@@ -129,17 +129,17 @@ aside{display:flex;flex-direction:column;gap:14px}
 .k-strike .ty{color:var(--w-strike)}.k-led .ty{color:var(--w-led)}.k-note .ty{color:var(--w-note)}.k-move .ty{color:var(--w-move)}
 .k-ctl .ty{color:var(--muted)}
 .k-fault,.k-fault .ty{color:var(--fault);opacity:1}
-.sw{display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-.12em;margin-right:.6ch;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 20%,transparent)}
+.sw{display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-.12em;margin-right:.6ch;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 20%,transparent)}
 .log-more{position:absolute;right:14px;bottom:10px;min-height:28px;padding:0 12px;font:500 12px/1 Inter,sans-serif;border-radius:999px;background:var(--panel);box-shadow:0 4px 14px -6px rgba(0,0,0,.35)}
 
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
 label,.label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-select{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+select{width:100%;font:16px Inter,sans-serif;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
 select{appearance:none;-webkit-appearance:none;padding-right:38px;font-weight:500;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 19px) 52%,calc(100% - 14px) 52%;background-size:5px 5px;background-repeat:no-repeat}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--soft);border:1px solid var(--line);border-radius:14px;margin-top:14px}
 .modes button{border:0;background:transparent;font-size:14px;min-height:40px;border-radius:11px;padding:0 6px;white-space:nowrap;color:var(--muted)}
-.modes button[aria-pressed=true]{background:light-dark(#fff,#3a352f);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 1px var(--line)}
-button{font:600 15px Inter,sans-serif;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;transition:background .15s,box-shadow .15s}
+.modes button[aria-pressed=true]{background:light-dark(#fff,#3a352f);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 1px var(--line)}
+button{font:600 15px Inter,sans-serif;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;transition:background .15s,box-shadow .15s}
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--you);outline-offset:2px}
 button.go{background:var(--you);border-color:var(--you);color:var(--you-ink);box-shadow:0 6px 18px -8px var(--you)}
@@ -152,7 +152,7 @@ button.go{background:var(--you);border-color:var(--you);color:var(--you-ink);box
 /* a MIDI file tried for the rig (POST /v1/songs/try): kept by this page only */
 .try{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:10px}
 .try input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0}
-.try label{display:inline-flex;align-items:center;margin:0;min-height:34px;padding:0 12px;border:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);border-radius:10px;font:600 13px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--ink);cursor:pointer;transition:background .15s}
+.try label{display:inline-flex;align-items:center;margin:0;min-height:34px;padding:0 12px;border:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);border-radius:10px;font:600 13px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--fg);cursor:pointer;transition:background .15s}
 .try label:hover{background:var(--soft)}
 .try:has(input:focus-visible) label{outline:2px solid var(--you);outline-offset:2px}
 .try:has(input:disabled) label{opacity:.4;cursor:default}
@@ -281,10 +281,17 @@ const piano = {
     if (this.loading || !sound.ctx) return;
     for (let p = 21; p <= 108; p += 3) this.samples.push(p);
     const name = (p) => ({ 0: "C", 3: "Ds", 6: "Fs", 9: "A" })[p % 12] + (Math.floor(p / 12) - 1);
+    // Each on its own: one that does not load leaves its notes the synthesized tone, and says so.
     this.loading = Promise.all(this.samples.map(async (p) => {
-      const reply = await fetch(`/piano/${name(p)}.mp3`);
-      this.buffers[p] = await sound.ctx.decodeAudioData(await reply.arrayBuffer());
-    })).catch(() => {});  // no samples: the synthesized tone stays
+      const file = `/piano/${name(p)}.mp3`;
+      try {
+        const reply = await fetch(file);
+        if (!reply.ok) throw new Error(`${reply.status} ${reply.statusText}`);
+        this.buffers[p] = await sound.ctx.decodeAudioData(await reply.arrayBuffer());
+      } catch (error) {
+        console.error(`piano: ${file} did not load, its notes play the synthesized tone`, error);
+      }
+    }));
   },
   press(pitch, vel = 90) {  // a key down; returns its release
     const base = this.samples.reduce((b, s) => (Math.abs(s - pitch) < Math.abs(b - pitch) ? s : b), 0);

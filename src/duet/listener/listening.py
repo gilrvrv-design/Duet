@@ -34,9 +34,23 @@ class KeyInput(Protocol):
         """Follow mode: when to poll next (None: nothing expected)."""
         ...
 
+    # What the conductor tells a key input as it goes. A simulated pianist plays from
+    # these cues and a microphone tells the robot's sounds from the piano's; a keyboard
+    # needs none of them, so by default they do nothing (implementations subclass
+    # KeyInput to inherit that).
+
+    def begin(self, expected: list[Expected]) -> None:
+        """Follow mode: the performance starts, and these are the pianist's notes."""
+
+    def start_turn(self, number: int, start_us: int) -> None:
+        """Call and response: the pianist's turn ``number`` starts at ``start_us``."""
+
+    def robot_strike(self, t_us: int, pitch: int) -> None:
+        """A bot will sound ``pitch`` at ``t_us``."""
+
 
 @dataclass
-class SimulatedPianist:
+class SimulatedPianist(KeyInput):
     """Presses the right keys ``reaction_s`` after each cue. ``wrong_first`` makes it hit a
     neighbouring key first at those cue numbers, to exercise wrong-note handling."""
 
@@ -61,7 +75,7 @@ class MidiPort(Protocol):
 
 
 @dataclass
-class MidiKeys:
+class MidiKeys(KeyInput):
     """A MIDI keyboard (any mido input port; ``midi_keys`` opens one by name)."""
 
     port: MidiPort
@@ -175,7 +189,7 @@ def wait_for_pitches(keys, pitches, since_us: int, clock, timeout_s: float | Non
 
 
 @dataclass
-class ScriptedPianist:
+class ScriptedPianist(KeyInput):
     """A simulated pianist who plays notes set out in advance (``schedule``), each when
     its time comes, whatever the robot does."""
 
@@ -201,7 +215,6 @@ class TempoPianist(ScriptedPianist):
     accelerate: float = 0.0
 
     def begin(self, expected: list[Expected]) -> None:
-        """Called by the conductor when the performance starts."""
         notes = sorted(expected, key=lambda e: (e.t_us, e.pitch))
         if not notes:
             return

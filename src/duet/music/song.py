@@ -296,6 +296,10 @@ class Song(_Model):
         return json.dumps(self.to_dict(), indent=indent)
 
 
+# The example duet (examples/) the system check and the firmware lab play.
+REFERENCE_SONG = "Rain on the Bottles"
+
+
 def load_song(source: str | Path | dict) -> Song:
     """Load a Song from a dict, a JSON string or a path to a JSON file."""
     if isinstance(source, dict):
@@ -305,3 +309,16 @@ def load_song(source: str | Path | dict) -> Song:
     ):
         source = Path(source).read_text(encoding="utf-8")
     return Song.model_validate_json(source)
+
+
+def examples(examples_dir: Path) -> list[Song]:
+    """The example duets in ``examples_dir``, in the order of their files' names."""
+    return [load_song(path) for path in sorted(Path(examples_dir).glob("*.json"))]
+
+
+def example(examples_dir: Path, title: str) -> Song:
+    """The example duet in ``examples_dir`` titled ``title``."""
+    for score in examples(examples_dir):
+        if score.meta.title == title:
+            return score
+    raise FileNotFoundError(f"no example duet {title!r} in {examples_dir}")

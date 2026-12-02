@@ -145,7 +145,12 @@ def test_files_that_are_not_the_core_s_are_refused_at_once():
 def test_with_no_choices_the_core_as_it_is_plays_the_default_song_with_no_server():
     client = lab(enabled=True)
     files = client.get("/v1/firmware-lab/files").json()
-    assert files["defaults"] == {"source": "hub", "mode": "play", "carriage": 12_000}
+    assert files["defaults"] == {
+        "song": "Rain on the Bottles",
+        "source": "hub",
+        "mode": "play",
+        "carriage": 12_000,
+    }
     assert set(files["sources"]) == {"hub", "stored", "rig"} and "as-is" in files["examples"]
     job = client.post("/v1/firmware-tests", data={"source": "rig"})
     assert job.status_code == 202, job.json()

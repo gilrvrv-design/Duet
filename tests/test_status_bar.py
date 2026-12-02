@@ -13,7 +13,7 @@ from playwright.sync_api import expect
 from duet.protocol import PROTOCOL
 from duet.studio import release
 from duet.studio.api.context import ServerRig
-from helpers import ROOT
+from helpers import ROOT, served_pages
 from test_web_servers import LibraryServer
 
 A, B = "a" * 40, "b" * 40
@@ -146,10 +146,8 @@ def test_the_bar_is_on_the_replays_and_not_in_a_frame(hub, browser):
 def test_the_nav_bar_is_one_line_on_every_page_at_phone_width(hub, browser):
     """Each page's font differs in width, so the bar scrolls sideways when it does not
     fit, rather than wrapping on some pages only; the page itself never does."""
-    from duet.studio.api.pages import LINKED_PAGES, PAGES
-
     page = browser.new_page(viewport={"width": 340, "height": 700})
-    for path in [p for p, _ in PAGES] + list(LINKED_PAGES):
+    for path in served_pages():
         page.goto(f"{hub}{path}")
         nav = page.locator("nav.site-nav")
         heights = nav.locator("a").evaluate_all("as => as.map(a => a.getBoundingClientRect().top)")

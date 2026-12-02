@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from duet.rig_sim.view import standalone
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
-from duet.studio.api.pages import LINKED_PAGES, PAGES
+from duet.studio.api.pages import PAGES
 from duet.studio.api.routes.firmware import served_view
-from helpers import ROOT
+from helpers import ROOT, served_pages
 
 
 def test_every_page_has_the_nav_bar_with_itself_marked():
@@ -21,21 +21,49 @@ def test_every_page_has_the_nav_bar_with_itself_marked():
         nav = re.search(r'<nav class="site-nav".*?</nav>', html, re.S).group(0)
         assert re.findall(r'href="([^"]+)"', nav) == [p for p, _ in PAGES]
         assert re.findall(r'aria-current="page">([^<]+)<', nav) == [name]
-    for path in LINKED_PAGES:
+    assert {p for p, _ in PAGES} <= set(served_pages())
+    for path in set(served_pages()) - {p for p, _ in PAGES}:  # reached from a page's links
         nav = re.search(r'<nav class="site-nav".*?</nav>', client.get(path).text, re.S).group(0)
         assert re.findall(r'href="([^"]+)"', nav) == [p for p, _ in PAGES]
         assert "aria-current" not in nav
+
+
+def test_every_page_defines_the_colours_its_nav_bar_uses():
+    """The nav bar is the same on every page, so each page names its colours the same."""
+    client = TestClient(create_app(store=new_store(), live_inputs={}))
+    for path in served_pages():
+        html = client.get(path).text
+        nav = re.search(r"<style>[^<]*\.site-nav.*?</style>", html, re.S).group(0)
+        for token in set(re.findall(r"var\((--[a-z-]+)", nav)):
+            assert f"{token}:" in html, (path, token)
 
 
 def test_every_page_has_the_status_bar_first():
     """Every page the Hub serves, a firmware test's view (stored without one) too: the bar
     first in the page's body, once."""
     client = TestClient(create_app(store=new_store(), live_inputs={}))
-    pages = {path: client.get(path).text for path in [p for p, _ in PAGES] + list(LINKED_PAGES)}
+    pages = {path: client.get(path).text for path in served_pages()}
     pages["a firmware test's view"] = served_view(standalone([]))
     for name, html in pages.items():
         assert html.count('<div class="duet-status"') == 1, name
         assert html.index("<nav") > html.index("</script>", html.index("duet-status")), name
+
+
+def test_every_page_links_to_the_source_through_its_one_url():
+    """The repository's URL is put in where a page asks for it (REPO_PLACEHOLDER): the
+    status bar's commit link, the architecture page's docs, the lab's text."""
+    from duet import REPO_PLACEHOLDER, REPO_URL
+    from duet.rig_sim.view import lab_about
+
+    client = TestClient(create_app(store=new_store(), live_inputs={}))
+    pages = {path: client.get(path).text for path in served_pages()}
+    pages["a firmware test's view"] = served_view(standalone([]))
+    pages["the lab's text"] = lab_about()
+    for name, html in pages.items():
+        assert REPO_PLACEHOLDER not in html, name
+        assert REPO_URL in html, name
+    assert f'href="{REPO_URL}/blob/main/docs/modules.md"' in pages["/v1/architecture"]
+    assert f'const REPO = "{REPO_URL}/commit/";' in pages["/"]
 
 
 def test_the_architecture_page_shows_the_diagrams_the_docs_draw():
@@ -47,7 +75,6 @@ def test_the_architecture_page_shows_the_diagrams_the_docs_draw():
         assert svg.headers["content-type"] == "image/svg+xml"
         assert svg.content == (ROOT / "docs" / "images" / f"{name}.svg").read_bytes()
     assert client.get("/v1/architecture/wiring.svg").status_code == 404
-    assert "github.com/gilrvrv-design/Duet/blob/main/docs/modules.md" in html
     assert 'href="/v1/architecture#firmware"' in client.get("/v1/firmware-lab").text
 
 
@@ -102,3 +129,16 @@ def test_the_how_page_s_numbers_are_the_code_s():
     assert f"{striker.latency_ms:g} ms before the beat" in html
     assert f"{LOOKAHEAD_US / 1e6:g} s before its time" in html
     assert (ROOT / profile_file(robot)).is_file() and profile_file(robot) in html
+
+
+def test_every_piano_sample_the_play_page_asks_for_is_served():
+    """The page names each recording by a formula (every 3 semitones, C, D♯, F♯ or A and
+    the octave); each name it makes is a file in piano/, and each file is one it asks for."""
+    html = (ROOT / "src" / "duet" / "studio" / "api" / "play.html").read_text()
+    loop = re.search(r"for \(let p = (\d+); p <= (\d+); p \+= (\d+)\)", html)
+    low, high, step = map(int, loop.groups())
+    letters = re.search(r"const name = \(p\) => \(\{ ([^}]+) \}\)\[p % 12\]", html).group(1)
+    letter = {int(k): v.strip('"') for k, v in (pair.split(": ") for pair in letters.split(", "))}
+    asked = {f"{letter[p % 12]}{p // 12 - 1}.mp3" for p in range(low, high + 1, step)}
+    served = {p.name for p in (ROOT / "src" / "duet" / "studio" / "api" / "piano").glob("*.mp3")}
+    assert asked == served and len(asked) == 30

@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from duet.protocol import PROTOCOL
+
 
 @dataclass(frozen=True)
 class Component:
@@ -42,7 +44,7 @@ COMPONENTS: tuple[Component, ...] = (
         "link",
         "Conductor link",
         (
-            "protocol 6 · WebSocket on the LAN or USB serial",
+            f"protocol {PROTOCOL} · WebSocket on the LAN or USB serial",
             "timed commands · plan uploads · clock sync · state",
         ),
     ),

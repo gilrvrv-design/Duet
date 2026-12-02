@@ -99,6 +99,22 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def served_pages() -> list[str]:
+    """Every page the Hub serves, as its routes describe them (a GET answering HTML), but
+    those of one thing (a path with a parameter: a firmware test's view)."""
+    from duet.studio.api.app import create_app
+    from duet.studio.api.codecs import new_store
+
+    paths = create_app(store=new_store(), live_inputs={}).openapi()["paths"]
+    return [
+        path
+        for path, operations in paths.items()
+        if "{" not in path
+        and "get" in operations
+        and "text/html" in operations["get"]["responses"].get("200", {}).get("content", {})
+    ]
+
+
 def eventually(probe, timeout_s: float, *, every_s: float = 0.05):
     """Ask ``probe`` until its answer is truthy or ``timeout_s`` has passed; its last
     answer, for the caller to check."""

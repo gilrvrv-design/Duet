@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from duet import __version__
 from duet.conductor.live import KeyInputs, Practices, machine_inputs
-from duet.music.song import LineUpError
+from duet.music.song import DUO, LineUpError
 from duet.repertoire.songs import seed_featured
 from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.compose.service import Composer
@@ -63,7 +63,7 @@ DEVICE_ORIGINS = (
 
 def _rig_from_env() -> ServerRig | None:
     link = os.environ.get("DUET_RIG_LINK")
-    return ServerRig(link, os.environ.get("DUET_RIG_PROFILE", "bottles-v1")) if link else None
+    return ServerRig(link, os.environ.get("DUET_RIG_PROFILE", DUO.bot_instrument)) if link else None
 
 
 def create_app(
@@ -73,7 +73,7 @@ def create_app(
     examples_dir: Path | str | None = None,
     live_inputs: KeyInputs | None = None,
     firmware_lab: bool | None = None,
-    songs_read_only: bool | None = None,
+    read_only: bool | None = None,
     rig: ServerRig | None = None,
     idle_stop: Callable[[], None] | None = None,
 ) -> FastAPI:
@@ -83,10 +83,10 @@ def create_app(
     ``live_inputs``: how practices hear the pianist (default: this machine's MIDI inputs
     and microphone). ``firmware_lab``: firmware code may be uploaded, built and run here
     (default: ``DUET_FIRMWARE_LAB=1``), in its sandbox (``duet.rig_sim.sandbox``).
-    ``songs_read_only``: no route adds or changes a stored song (default:
-    ``DUET_SONGS_READ_ONLY=1``); songs are still read and practised.
+    ``read_only``: no route stores what it is sent (default: ``DUET_READ_ONLY=1``); songs
+    are still read and practised.
     ``rig``: a rig this server plays on, which its pages offer (default: ``DUET_RIG_LINK``,
-    with its carriage instrument in ``DUET_RIG_PROFILE``, bottles-v1 if unset).
+    with its carriage instrument in ``DUET_RIG_PROFILE``, the duo's bot's if unset).
     ``DUET_IDLE_STOP_S``: once nothing has happened for this long (no request or
     WebSocket open, no job, no practice), ``idle_stop`` is called (default: the server
     stops, as if asked to)."""
@@ -103,9 +103,7 @@ def create_app(
         firmware_lab=os.environ.get("DUET_FIRMWARE_LAB") == "1"
         if firmware_lab is None
         else firmware_lab,
-        songs_read_only=os.environ.get("DUET_SONGS_READ_ONLY") == "1"
-        if songs_read_only is None
-        else songs_read_only,
+        read_only=os.environ.get("DUET_READ_ONLY") == "1" if read_only is None else read_only,
         rig=rig or _rig_from_env(),
     )
 
@@ -137,7 +135,7 @@ def create_app(
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
-    app.add_middleware(TrackActivity, activity=activity)
+    app.add_middleware(TrackActivity, activity=activity, unwatched=frozenset({system.DEPLOYED}))
     app.state.ctx = ctx
 
     @app.exception_handler(Problem)
