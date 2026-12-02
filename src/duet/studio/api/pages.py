@@ -13,7 +13,6 @@ from importlib import resources
 
 PAGES = (  # (path, name): the nav bar, in order
     ("/", "Play"),
-    ("/v1/repertoire", "Songs"),
     ("/v1/firmware-lab", "Firmware lab"),
     ("/v1/system-check", "System check"),
     ("/v1/architecture", "Architecture"),

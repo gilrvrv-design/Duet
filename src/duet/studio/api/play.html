@@ -717,7 +717,6 @@ nameKeys();
 async function loadSongs() {
   const songs = await api("/v1/songs?limit=100");
   $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join("");
-  if (songs.some((s) => s.id === watching.get("song"))) $("song").value = watching.get("song");  // ?song=<id>: the Songs page's
   await showSong();
 }
 // MIDI files tried for the rig on this page (POST /v1/songs/try), by their option's value:

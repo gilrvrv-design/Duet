@@ -18,9 +18,8 @@ STARTED = datetime.now(UTC).isoformat(timespec="seconds")
 
 
 @router.get("/v1/health")
-def health(ctx: Ctx):
-    """Up, its version, and whether its songs are read-only (the Songs page asks)."""
-    return {"status": "ok", "version": __version__, "songs_read_only": ctx.songs_read_only}
+def health():
+    return {"status": "ok", "version": __version__}
 
 
 @router.get("/v1/deployed")
