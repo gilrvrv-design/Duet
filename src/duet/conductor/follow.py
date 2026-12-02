@@ -36,15 +36,32 @@ class Follower:
         return round(self.anchor_clock_us + (score_us - self.anchor_score_us) * self.rate)
 
     def hear(self, note: PlayedNote) -> bool:
-        """Feed one played note. Returns True if it moved the follower."""
+        """Feed one played note. Returns True if it moved the follower.
+
+        It matches one of the next few expected notes: the right key, or any key for the
+        very next note, close to when the map expects it. Close is MATCH_WINDOW_US, or the
+        time until the note after it, when that is longer: a pianist slower than the map
+        still matches the note they are on. The first note matches however late it is:
+        the pianist starts when they start."""
         for k in range(self.position, min(self.position + 3, len(self.expected))):
             exp = self.expected[k]
             due = self.to_clock(exp.t_us)
-            close = abs(note.t_us - due) <= MATCH_WINDOW_US
+            starting = not self.matches and k == self.position
+            close = (
+                note.t_us >= due - MATCH_WINDOW_US
+                if starting
+                else abs(note.t_us - due) <= max(MATCH_WINDOW_US, self._gap_after(k))
+            )
             if close and (note.pitch == exp.pitch or k == self.position):
                 self._match(k, note.t_us)
                 return True
         return False
+
+    def _gap_after(self, k: int) -> int:
+        """Clock time, by the map, from expected note ``k`` to the next later one."""
+        later = (e.t_us for e in self.expected[k + 1 :] if e.t_us > self.expected[k].t_us)
+        nxt = next(later, None)
+        return 0 if nxt is None else self.to_clock(nxt) - self.to_clock(self.expected[k].t_us)
 
     def _match(self, k: int, clock_us: int) -> None:
         score_us = self.expected[k].t_us

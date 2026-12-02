@@ -42,6 +42,25 @@ def test_follower_limits_and_wrong_notes():
     assert g.position == 1
 
 
+def test_follower_keeps_a_pianist_who_starts_late_plays_slowly_and_misses_a_note():
+    """As a person on the Play page does: the first key a second late (and a network
+    away), 60% slower than written, one note left out. Each used to lose the pianist
+    for good, and the bottles played on at the written tempo."""
+    beat = 667_000
+    expected = [Expected(i * beat, 60 + i % 5, 1) for i in range(16)]
+
+    def follow(start_us: int, slower: float, missed: set[int]) -> Follower:
+        f = Follower(expected)
+        for i in range(16):
+            if i not in missed:
+                assert f.hear(PlayedNote(start_us + round(i * beat * slower), 60 + i % 5)), i
+        return f
+
+    assert follow(1_000_000, 1.3, set()).rate == pytest.approx(1.3, abs=0.01)
+    assert follow(0, 1.6, {3}).rate == pytest.approx(1.6, abs=0.01)  # the slowest it follows
+    assert follow(300_000, 1.2, {3, 9}).position == 16
+
+
 def test_max_speed_up_comes_from_robot_slack():
     # On the slow test carriage (helpers.SLOW_BOTTLES):
     # C5 -> C6 needs 1.275 s with margin; at 47 bpm a beat is 1.277 s: almost no slack.
