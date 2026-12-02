@@ -15,6 +15,7 @@ from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from duet.instruments.profile import robot_profile
+from duet.music.song import REFERENCE_SONG
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim import sandbox
 from duet.rig_sim.firmware_lab import (
@@ -66,7 +67,12 @@ def lab_files(ctx: Ctx):
             name: {"what": e.what, "caught_by": e.caught_by} for name, e in EXAMPLES.items()
         },
         "sources": SOURCES,
-        "defaults": {"source": "hub", "mode": "play", "carriage": DEFAULT_CARRIAGE},
+        "defaults": {
+            "song": REFERENCE_SONG,
+            "source": "hub",
+            "mode": "play",
+            "carriage": DEFAULT_CARRIAGE,
+        },
         "max_files": MAX_FILES,
         "max_file_bytes": MAX_FILE_BYTES,
     }

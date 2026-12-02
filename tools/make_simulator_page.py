@@ -25,15 +25,14 @@ from pathlib import Path
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import SimulatedPianist
-from duet.music.song import load_song
 from duet.rig_sim.firmware_lab import (
     CORE,
     DEFAULT_CARRIAGE,
-    DEFAULT_SONG,
     LabError,
     Trial,
     core_files,
     firmware_dir,
+    reference_song,
     try_firmware,
 )
 from duet.rig_sim.play import piano_part, play
@@ -100,7 +99,7 @@ def model_views() -> list[dict]:
     """The Hub's model alone, played the three ways: what the page shows when there is
     no build of the firmware to play."""
     song, robot, keyboard = (
-        load_song(firmware_dir().parent / DEFAULT_SONG),
+        reference_song(),
         robot_profile(),
         keyboard_profile(),
     )

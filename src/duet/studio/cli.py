@@ -26,7 +26,7 @@ from duet.instruments.profile import (
 )
 from duet.listener.listening import SimulatedPianist, TempoPianist, midi_keys
 from duet.music.pitch import COMFORTABLE_RANGE, PitchError, midi_to_name
-from duet.music.song import COMMON_TIME, DUO, Duo, LineUpError, Song, load_song
+from duet.music.song import COMMON_TIME, DUO, REFERENCE_SONG, Duo, LineUpError, Song, load_song
 from duet.music.timing import position
 from duet.orchestrator.performers import (
     Bot,
@@ -901,7 +901,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="your versions of files in firmware/lib/duet_core/src (none: the core as it is)",
     )
     p.add_argument("--example", choices=EXAMPLE_NAMES, help="a ready-made change to try instead")
-    p.add_argument("--song", help="the song to perform (default: Rain on the Bottles)")
+    p.add_argument("--song", help=f"the song to perform (default: {REFERENCE_SONG})")
     p.add_argument("--source", choices=SOURCE_NAMES, default="hub", help=SOURCE_HELP)
     p.add_argument("--wait", action="store_true", help="wait mode, with a simulated pianist")
     p.add_argument(

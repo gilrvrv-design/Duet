@@ -34,7 +34,7 @@ from pathlib import Path
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.listener.listening import SimulatedPianist
-from duet.music.song import Song, load_song
+from duet.music.song import REFERENCE_SONG, Song, example
 from duet.rig_sim import sandbox
 from duet.rig_sim.firmware import FirmwareFailed, contained, replay
 from duet.rig_sim.play import SOURCE_LABELS, Source, play
@@ -58,12 +58,16 @@ WORK = "/tmp/firmware"  # where the sandbox builds
 PROGRAMS = ["test_core", "fuzz_core", "duet_core_cli"]
 FUZZ_CASES = 2000
 TAIL_CHARS = 6000  # of what a step printed, kept for the report
-DEFAULT_SONG = Path("examples/rain-on-the-bottles.json")  # in the checkout
 DEFAULT_CARRIAGE = 12_000  # 150 mm from home: homing takes its time, and is seen
 # What the native builds need, copied from the firmware tree (not its build outputs).
 TREE = ["Makefile", "lib/duet_core/src", "src", "test/native"]
 
 Progress = Callable[[str, float | None], None]
+
+
+def reference_song() -> Song:
+    """The song a trial plays unless it is given one: the checkout's example of it."""
+    return example(firmware_dir().parent / "examples", REFERENCE_SONG)
 
 
 class LabError(Exception):
@@ -157,7 +161,7 @@ class LabReport:
 class Trial:
     """What the changed core plays, and how; every part has a default."""
 
-    song: Song | None = None  # None: DEFAULT_SONG
+    song: Song | None = None  # None: the reference song
     source: Source = "hub"  # with the Hub, or without it (play.SOURCES)
     mode: str = "play"  # "wait": a simulated pianist is waited for (with the Hub only)
     carriage: int = DEFAULT_CARRIAGE  # steps from home, before it is homed
@@ -165,7 +169,7 @@ class Trial:
     keyboard: KeyboardProfile = field(default_factory=keyboard_profile)
 
     def the_song(self) -> Song:
-        return self.song or load_song(firmware_dir().parent / DEFAULT_SONG)
+        return self.song or reference_song()
 
 
 def try_firmware(
