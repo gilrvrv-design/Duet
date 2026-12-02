@@ -32,7 +32,7 @@ from duet.rig_sim.firmware_lab import (
     firmware_dir,
     try_firmware,
 )
-from duet.rig_sim.play import SOURCES, Source
+from duet.rig_sim.play import DEFAULT_SOURCE, SOURCES, Source
 from duet.rig_sim.view import LAB_ABOUT_PLACEHOLDER, lab_about, standalone
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
@@ -69,7 +69,7 @@ def lab_files(ctx: Ctx):
         "sources": SOURCES,
         "defaults": {
             "song": REFERENCE_SONG,
-            "source": "hub",
+            "source": DEFAULT_SOURCE,
             "mode": "play",
             "carriage": DEFAULT_CARRIAGE,
         },
@@ -92,7 +92,7 @@ async def create_firmware_test(
     files: Annotated[list[UploadFile] | None, File()] = None,
     example: Annotated[str | None, Form()] = None,
     song_id: Annotated[str | None, Form()] = None,
-    source: Annotated[Source, Form()] = "hub",
+    source: Annotated[Source, Form()] = DEFAULT_SOURCE,
     mode: Annotated[Mode, Form()] = "play",
     carriage: Annotated[int, Form(ge=0, le=1_000_000)] = DEFAULT_CARRIAGE,
 ):

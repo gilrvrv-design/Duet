@@ -37,7 +37,7 @@ from duet.listener.listening import SimulatedPianist
 from duet.music.song import REFERENCE_SONG, Song, example
 from duet.rig_sim import sandbox
 from duet.rig_sim.firmware import FirmwareFailed, contained, replay
-from duet.rig_sim.play import SOURCE_LABELS, Source, play
+from duet.rig_sim.play import DEFAULT_SOURCE, SOURCE_LABELS, Source, play
 from duet.rig_sim.sandbox import MB, Limits, View
 from duet.rig_sim.view import compared_views
 
@@ -162,7 +162,7 @@ class Trial:
     """What the changed core plays, and how; every part has a default."""
 
     song: Song | None = None  # None: the reference song
-    source: Source = "hub"  # with the Hub, or without it (play.SOURCES)
+    source: Source = DEFAULT_SOURCE  # with the Hub, or without it (play.SOURCES)
     mode: str = "play"  # "wait": a simulated pianist is waited for (with the Hub only)
     carriage: int = DEFAULT_CARRIAGE  # steps from home, before it is homed
     robot: RobotProfile = field(default_factory=robot_profile)

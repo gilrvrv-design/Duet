@@ -26,7 +26,7 @@ from duet.music.song import Song
 from duet.orchestrator.timelines import key_span_mm, led_count, led_span
 from duet.record import PlayedNote
 from duet.rig_sim.firmware import FirmwareRun, differences
-from duet.rig_sim.play import SOURCE_LABELS, SOURCES, Source, piano_part
+from duet.rig_sim.play import DEFAULT_SOURCE, SOURCE_LABELS, SOURCES, Source, piano_part
 from duet.rig_sim.rig import RigRecords, SimulatedRig
 
 FRAME_US = 10_000  # how often the carriage's position is given: 100 a second
@@ -78,7 +78,7 @@ def view_data(
     piano: list[PlayedNote],
     rig_name: str = "the Hub's rig model",
     checks: list[dict] | None = None,
-    source: Source = "hub",
+    source: Source = DEFAULT_SOURCE,
     reference: tuple[str, RigRecords] | None = None,
     changes: tuple[str, list[dict]] | None = None,
 ) -> dict:
@@ -160,7 +160,7 @@ def compared_views(
     keyboard: KeyboardProfile,
     mode: str,
     core_name: str,
-    source: Source = "hub",
+    source: Source = DEFAULT_SOURCE,
     before: tuple[str, FirmwareRun] | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """A performance on the simulated rig and replayed on a firmware core: where the two

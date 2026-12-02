@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from duet import __version__
 from duet.conductor.live import KeyInputs, Practices, machine_inputs
-from duet.music.song import LineUpError
+from duet.music.song import DUO, LineUpError
 from duet.repertoire.songs import seed_featured
 from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.compose.service import Composer
@@ -63,7 +63,7 @@ DEVICE_ORIGINS = (
 
 def _rig_from_env() -> ServerRig | None:
     link = os.environ.get("DUET_RIG_LINK")
-    return ServerRig(link, os.environ.get("DUET_RIG_PROFILE", "bottles-v1")) if link else None
+    return ServerRig(link, os.environ.get("DUET_RIG_PROFILE", DUO.bot_instrument)) if link else None
 
 
 def create_app(
@@ -86,7 +86,7 @@ def create_app(
     ``read_only``: no route stores what it is sent (default: ``DUET_READ_ONLY=1``); songs
     are still read and practised.
     ``rig``: a rig this server plays on, which its pages offer (default: ``DUET_RIG_LINK``,
-    with its carriage instrument in ``DUET_RIG_PROFILE``, bottles-v1 if unset).
+    with its carriage instrument in ``DUET_RIG_PROFILE``, the duo's bot's if unset).
     ``DUET_IDLE_STOP_S``: once nothing has happened for this long (no request or
     WebSocket open, no job, no practice), ``idle_stop`` is called (default: the server
     stops, as if asked to)."""
