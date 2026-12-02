@@ -12,7 +12,7 @@ primary_region = "iad"  # where the machine and its volume are
 
 [env]
   PORT = "8080"  # Fly routes to 8080 (its launcher sets that), so the app listens there
-  DUET_DB = "/data/duet.db"  # songs people add, kept on the volume while the machine sleeps
+  DUET_DB = "/data/duet.db"  # the examples and the system check's runs, kept on the volume
   DUET_IDLE_STOP_S = "600"
   DUET_READ_ONLY = "1"  # visitors play the songs here; the server keeps nothing they send
   # No DUET_FIRMWARE_LAB: the firmware lab stays off here. It now builds and runs uploaded
