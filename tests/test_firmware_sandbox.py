@@ -53,9 +53,30 @@ def processes(columns: str = "args") -> list[str]:
 
 
 def left_behind(marker: str) -> list[str]:
-    """Processes whose command line has ``marker``, after the sandbox had time to end."""
-    eventually(lambda: not any(marker in p for p in processes()), 10)
-    return [p for p in processes() if marker in p]
+    """This run's processes whose command line has ``marker``, after the sandbox had time
+    to end: those still below this test, and orphans (one that escaped its run would be
+    adopted by init). Another job's lab run on the same machine is neither."""
+
+    def ours() -> list[str]:
+        table = [line.split(None, 2) for line in processes("pid,ppid,args")]
+        parent = {int(pid): int(ppid) for pid, ppid, *_ in table}
+
+        def below_us(pid: int) -> bool:
+            while pid > 1:
+                if pid == os.getpid():
+                    return True
+                pid = parent.get(pid, 1)
+            return False
+
+        return [
+            args
+            for pid, ppid, *rest in table
+            for args in rest
+            if marker in args and (int(ppid) == 1 or below_us(int(pid)))
+        ]
+
+    eventually(lambda: not ours(), 10)
+    return ours()
 
 
 @BUILDS_FIRMWARE
