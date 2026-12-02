@@ -16,8 +16,8 @@
      LED amber for the pianist
    TYPE Fraunces for the name and headings (a concert programme), Inter for the rest,
      JetBrains Mono for the messages on the wire
-   LAYOUT phone: the score, the stage, then the controls under the thumb; laptop: the score
-     over the stage, left, controls right;
+   LAYOUT phone: the bottles, the score, the piano, then the controls under the thumb;
+     laptop: the same, left, controls right;
      under the controls, the Hub's messages to the rig as they go (a terminal) */
 :root{color-scheme:light dark;
   --bg:light-dark(#f4efe6,#0f0e0d);--panel:light-dark(#fffdf9,#1a1816);--fg:light-dark(#1c1916,#efe9df);
@@ -167,6 +167,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
 .watching .site-nav,.watching header,.watching aside,.watching .log,.watching footer,.watching .score,.watching .keymap,.watching .kb-toggle{display:none}
 .watching .grid{grid-template-columns:minmax(0,1fr)}
 .watching .stage{border-radius:0;box-shadow:none}
+.watching .main{gap:0}
 </style>
 </head>
 <body>
@@ -178,6 +179,9 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
   </header>
   <div class="grid">
     <div class="main">
+      <div class="stage">
+        <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas></div>
+      </div>
       <section class="card score" id="score-card" aria-label="The score">
         <div class="score-head"><span class="label">Score</span><span id="score-bar"></span></div>
         <div class="score-view">
@@ -194,7 +198,6 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         </div>
       </section>
       <div class="stage">
-        <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas></div>
         <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: the pianist plays the lit keys"></canvas></div>
         <div class="keymap" id="keymap" hidden><div class="kb" id="kb" aria-label="The computer keyboard: its lit keys play the lit piano keys"></div></div>
         <div class="legend">

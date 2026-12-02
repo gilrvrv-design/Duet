@@ -126,10 +126,8 @@ def test_the_score_shows_both_parts_and_its_playhead_follows_the_practice(hub, p
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.select_option("#song", label=song["meta"]["title"])
-    above = (
-        phone.locator("#score-card").bounding_box()["y"] < phone.locator("#rig").bounding_box()["y"]
-    )
-    assert above  # the score, over the stage
+    top = lambda selector: phone.locator(selector).bounding_box()["y"]  # noqa: E731
+    assert top("#rig") < top("#score-card") < top("#piano")  # the score, between the two
     phone.get_by_role("button", name="Listen", exact=True).click()
     phone.get_by_role("button", name="Start").click()
     notes = f"{bottles} bottle notes, {len(song['events']) - bottles} piano notes"
