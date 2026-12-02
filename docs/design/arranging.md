@@ -1,0 +1,95 @@
+# Arranging a MIDI file for the duet
+
+Status: proposed. Owner's go-ahead on 2026-12-02 to write it up; nothing built yet.
+
+## The problem
+
+A MIDI file is written for other players. Today it is fitted to the duet note by note:
+
+- `songwriter/midi_io.py` gives the bottles the highest track (or, for one track, the
+  top note of each onset: `music/track.skyline`), and the piano everything else.
+- `orchestrator/repair.py` then fixes the bottles' notes one at a time: folds each
+  unplayable pitch by octaves, keeps the top note of a chord, pushes or drops a note
+  that comes too fast, and lowers the tempo when more than 20% would go.
+
+The result keeps the notes the rig can reach and loses the music: a melody that jumps
+octaves mid-phrase, holes where notes were dropped, a piano part that is "the rest" at
+any difficulty, and both parts in the same register.
+
+## How people arrange for two unequal players
+
+Arrangers who reduce a piece for a limited instrument and a learner work by phrase:
+
+1. Separate the layers: melody, bass, harmony, counter-line, rhythm.
+2. Give each player what suits the instrument. The bottles are a glockenspiel with eight
+   pitches, one note at a time and travel between them: the melody where it fits; the
+   hook, the long notes, a counter-line or an ostinato where it does not.
+3. Transpose the whole piece once, to the key that suits the limited instrument.
+4. Change octave per phrase, never per note: the contour survives.
+5. Simplify before dropping: ornaments and passing notes go first; strong beats and the
+   first and last note of each phrase stay.
+6. Hand the melody over at phrase boundaries: what the bottles cannot play, the piano
+   plays whole.
+7. Write the piano to the player's level: a bass note on beat 1, then root and fifth,
+   block chords, broken chords; a beginner's hand stays in one position.
+8. Keep the registers apart: the piano stays out of the bottles' octave while they play.
+9. Lead with one voice at a time; leave space.
+10. Write for the player's hands (here the carriage): fast passages on neighbouring bottles.
+
+## The plan
+
+Two steps. The first needs no judgment and helps every file; the second adds Claude
+where judgment is needed. In both, the code keeps the last word on what the rig can play.
+
+### Step 1: rules in the code
+
+A new `songwriter/arrange_midi.py`, run by MIDI import before repair:
+
+- **Analysis**: per bar, the melody (the existing track choice or skyline), the bass,
+  the chord (`songwriter/audio/arranger._bar_chords`, reused), and phrase boundaries
+  (rests, long notes, repeated bars; a `Section` where the file marks one).
+- **Key**: transpose the whole song to the key that puts most melody notes on the bottles
+  (`music.pitch.best_transpose`, as audio import already does).
+- **Octave per phrase**: one fold for the whole phrase, the one that leaves the fewest
+  notes off the bottles.
+- **Simplify**: within a phrase, drop the notes the carriage cannot reach in time
+  (`instruments.kinematics.reachability`) weakest first: off the beat, short, passing;
+  never the first or last note of the phrase.
+- **Hand over**: a phrase that keeps under a set share of its notes (say 70%) goes to the
+  piano whole; the bottles rest or take its long notes.
+- **Piano by level**: the piano part is rebuilt from the chords at the song's difficulty
+  (`arranger._pianist_part`, reused), plus the melody phrases handed over, kept an
+  octave or more below the bottles while they play.
+- Repair then runs as now; it should find little left to fix. Its changes are reported
+  as today.
+
+### Step 2: Claude decides, the code checks
+
+Reusing the composer's Claude client and prompts (`songwriter/compose/claude.py`,
+`prompts.py`, built from the instrument profiles):
+
+1. The code sends a summary per bar (melody, chord, bass, phrase, section) and the rig's
+   limits (the bottles, the travel times, the pianist's level).
+2. Claude returns a plan per phrase, as structured output: who has the melody, the
+   octave, what to simplify, the piano's pattern, where the handoffs are.
+3. The code renders the plan with step 1's functions, checks it (feasibility, repair)
+   and scores it: melody notes kept, notes dropped, difficulty against the target.
+4. The problems go back to Claude for up to two more rounds; the best-scoring version is
+   kept. Without an API key, or if Claude fails, step 1's arrangement is used.
+
+## How it is tested
+
+- Each rule has a unit test on a small made-up song (a phrase that needs one octave, a
+  run too fast for the carriage, a phrase handed over whole).
+- A set of reference MIDI files (the xylophonebot songs and a few public-domain pieces)
+  with numbers that must not get worse: share of melody notes the bottles play, notes
+  dropped, octave changes inside a phrase, piano notes in the bottles' register.
+- Step 2 is tested with a recorded Claude reply, so the tests make no API call.
+
+## Open decisions
+
+- Step 2 needs an Anthropic API key on the server, and costs one to three calls per
+  file. On the public site, with read-only songs, it would run on "Load MIDI" (the
+  session-only try): a rate limit and a spend cap come first (security item #65).
+- Whether the bottles may also take a counter-line or ostinato when the melody does not
+  fit, rather than resting.
