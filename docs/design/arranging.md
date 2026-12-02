@@ -1,6 +1,6 @@
 # Arranging a MIDI file for the duet
 
-Status: proposed. Owner's go-ahead on 2026-12-02 to write it up; nothing built yet.
+Status: on hold (the owner's call, 2026-12-02): research models may do better; nothing built.
 
 ## The problem
 
