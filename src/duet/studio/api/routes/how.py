@@ -35,7 +35,8 @@ from duet.teacher.grading import HIT_MS, WINDOW_MS
 
 router = APIRouter()
 PATH = "/v1/how"
-SECTIONS = ("simulated", "practice", "replay", "lab-run", "scenario", "carriage")  # the page's anchors
+# The page's anchors.
+SECTIONS = ("simulated", "practice", "replay", "lab-run", "scenario", "carriage")
 HEAT_MAX = 45  # % of the accent in the slowest cell: its digits stay readable on it
 
 
