@@ -15,15 +15,14 @@ primary_region = "iad"  # where the machine and its volume are
   DUET_DB = "/data/duet.db"  # the examples and the system check's runs, kept on the volume
   DUET_IDLE_STOP_S = "600"
   DUET_READ_ONLY = "1"  # visitors play the songs here; the server keeps nothing they send
-  # No DUET_FIRMWARE_LAB: the firmware lab stays off here. It now builds and runs uploaded
-  # code in a sandbox (bubblewrap as uid 100000, no network, nothing of /data; firmware/
-  # README.md#sandbox), as the non-root user duet (Dockerfile). To turn it on, once this
-  # image is deployed: check that the sandbox starts on the machine
+  # The firmware lab builds and runs uploaded code in a sandbox (bubblewrap as uid 100000,
+  # no network, nothing of /data; firmware/README.md#sandbox), as the non-root user duet
+  # (Dockerfile). To check that the sandbox starts on the machine:
   #   fly ssh console -C "setpriv --reuid=duet --regid=duet --init-groups /app/.venv/bin/python -c 'from duet.rig_sim import sandbox; print(sandbox.unavailable() or sandbox.describe())'"
-  # (it prints who sandboxed code runs as, or why it cannot start), then add
-  #   DUET_FIRMWARE_LAB = "1"
-  # A lab job holds the machine up to 30 minutes (one at a time): up to 768 MB for the
-  # compiler, 384 MB for a program, on this 1 GB machine.
+  # (it prints who sandboxed code runs as, or why it cannot start). A lab job holds the
+  # machine up to 30 minutes (one at a time): up to 768 MB for the compiler, 384 MB for a
+  # program, on this 1 GB machine.
+  DUET_FIRMWARE_LAB = "1"
 
 [[mounts]]
   source = "duet_data"
