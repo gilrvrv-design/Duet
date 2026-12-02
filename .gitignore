@@ -9,6 +9,7 @@ build/
 .coverage
 /out/
 .hypothesis/
+src/duet/studio/_release.json
 
 # Claude Code agents' working copies (git worktrees)
 .claude/

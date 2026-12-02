@@ -19,15 +19,12 @@ from helpers import ROOT, SIMULATED_PIANIST, eventually, free_port
 class LibraryServer:
     """The real server app, with the example duets in its repertoire."""
 
-    def __init__(
-        self, live_inputs=None, rig=None, songs_read_only=False, firmware_lab=False
-    ) -> None:
+    def __init__(self, live_inputs=None, rig=None, firmware_lab=False) -> None:
         app = create_app(
             store=new_store(),
             examples_dir=ROOT / "examples",
             live_inputs=live_inputs or {},
             rig=rig,
-            songs_read_only=songs_read_only,
             firmware_lab=firmware_lab,
         )
         self.url = f"http://127.0.0.1:{free_port()}"

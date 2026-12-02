@@ -41,7 +41,7 @@ from duet.rig_sim.view import (
 )
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
-from duet.studio.api.pages import nav, page
+from duet.studio.api.pages import nav, page, with_status_bar
 from duet.studio.api.rig import for_the_rig
 from duet.studio.jobs import Busy
 
@@ -197,9 +197,12 @@ def firmware_test_view(ctx: Ctx, test_id: str):
     html = ctx.store.get(KIND, test_id).data["html"]
     if html is None:
         raise Problem("NOT_FOUND", f"firmware test {test_id} has no view: it did not get to play")
-    return with_nav(html)
+    return served_view(html)
 
 
-def with_nav(html: str) -> str:
-    """The view, as the Hub serves it: with the site's nav bar, under the lab that ran it."""
-    return html.replace('<div class="wrap">', '<div class="wrap">\n' + nav("/v1/firmware-lab"), 1)
+def served_view(html: str) -> str:
+    """The view, as the Hub serves it: with the status bar and the site's nav bar, under
+    the lab that ran it."""
+    return with_status_bar(html).replace(
+        '<div class="wrap">', '<div class="wrap">\n' + nav("/v1/firmware-lab"), 1
+    )

@@ -124,7 +124,7 @@ function showDeployed(d) {
   const rig = d.rig;
   const facts = [
     ["Hub", `Duet ${d.version}`],
-    ["Commit", d.commit || "not known (DUET_COMMIT unset)"],
+    ["Commit", d.commit ? d.commit.slice(0, 7) : "not known"],
     ["Protocol", String(d.protocol)],
     ["Rig", rig ? `${rig.profile} at ${rig.link}` : "none (DUET_RIG_LINK unset)"],
   ];
@@ -163,7 +163,7 @@ async function showHistory() {
   $("history").tBodies[0].replaceChildren(...runs.map((r) => {
     const tr = el("tr"); tr.dataset.id = r.id;
     const when = new Date(r.started).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-    const code = el("code", "", r.commit || "–");
+    const code = el("code", "", r.commit ? r.commit.slice(0, 7) : "–");
     const result = r.busy ? "rig busy" : r.failed ? `${r.failed} failed, ${r.passed} passed` : `${r.passed} passed`;
     const cells = [el("td", "", when), el("td"), el("td", r.failed || r.busy ? "bad-text" : "ok-text", result)];
     cells[1].append(code);
@@ -229,7 +229,8 @@ $("run").onclick = async () => {
 };
 
 async function load() {
-  deployed = await json("/v1/system-check/deployed");
+  const [here, plan] = await Promise.all([json("/v1/deployed"), json("/v1/system-check/scenarios")]);
+  deployed = { ...here, ...plan };
   showDeployed(deployed);
   showScenarios();
   showMap();
