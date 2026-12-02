@@ -76,6 +76,8 @@ def test_the_architecture_page_shows_the_diagrams_the_docs_draw():
         assert svg.content == (ROOT / "docs" / "images" / f"{name}.svg").read_bytes()
     assert client.get("/v1/architecture/wiring.svg").status_code == 404
     assert 'href="/v1/architecture#firmware"' in client.get("/v1/firmware-lab").text
+    how = client.get("/v1/how").text
+    assert 'href="/v1/architecture#system"' in how and 'href="/v1/architecture#firmware"' in how
 
 
 def test_the_container_has_the_diagrams():
