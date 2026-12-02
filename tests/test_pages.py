@@ -118,3 +118,16 @@ def test_the_how_page_s_numbers_are_the_code_s():
     assert f"{striker.latency_ms:g} ms before the beat" in html
     assert f"{LOOKAHEAD_US / 1e6:g} s before its time" in html
     assert (ROOT / profile_file(robot)).is_file() and profile_file(robot) in html
+
+
+def test_every_piano_sample_the_play_page_asks_for_is_served():
+    """The page names each recording by a formula (every 3 semitones, C, D♯, F♯ or A and
+    the octave); each name it makes is a file in piano/, and each file is one it asks for."""
+    html = (ROOT / "src" / "duet" / "studio" / "api" / "play.html").read_text()
+    loop = re.search(r"for \(let p = (\d+); p <= (\d+); p \+= (\d+)\)", html)
+    low, high, step = map(int, loop.groups())
+    letters = re.search(r"const name = \(p\) => \(\{ ([^}]+) \}\)\[p % 12\]", html).group(1)
+    letter = {int(k): v.strip('"') for k, v in (pair.split(": ") for pair in letters.split(", "))}
+    asked = {f"{letter[p % 12]}{p // 12 - 1}.mp3" for p in range(low, high + 1, step)}
+    served = {p.name for p in (ROOT / "src" / "duet" / "studio" / "api" / "piano").glob("*.mp3")}
+    assert asked == served and len(asked) == 30

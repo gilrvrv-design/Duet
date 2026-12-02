@@ -281,10 +281,17 @@ const piano = {
     if (this.loading || !sound.ctx) return;
     for (let p = 21; p <= 108; p += 3) this.samples.push(p);
     const name = (p) => ({ 0: "C", 3: "Ds", 6: "Fs", 9: "A" })[p % 12] + (Math.floor(p / 12) - 1);
+    // Each on its own: one that does not load leaves its notes the synthesized tone, and says so.
     this.loading = Promise.all(this.samples.map(async (p) => {
-      const reply = await fetch(`/piano/${name(p)}.mp3`);
-      this.buffers[p] = await sound.ctx.decodeAudioData(await reply.arrayBuffer());
-    })).catch(() => {});  // no samples: the synthesized tone stays
+      const file = `/piano/${name(p)}.mp3`;
+      try {
+        const reply = await fetch(file);
+        if (!reply.ok) throw new Error(`${reply.status} ${reply.statusText}`);
+        this.buffers[p] = await sound.ctx.decodeAudioData(await reply.arrayBuffer());
+      } catch (error) {
+        console.error(`piano: ${file} did not load, its notes play the synthesized tone`, error);
+      }
+    }));
   },
   press(pitch, vel = 90) {  // a key down; returns its release
     const base = this.samples.reduce((b, s) => (Math.abs(s - pitch) < Math.abs(b - pitch) ? s : b), 0);
