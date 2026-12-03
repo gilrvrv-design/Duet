@@ -125,17 +125,25 @@ class KeyPress:
     type: str = "note_on"
 
 
+KEY_AGE_US = 1_000_000  # a key a page says it pressed longer ago is heard this long ago
+
+
 class BrowserKeyboard:
     """The keys of a web page: the page sends each key pressed (``press``, from any
     thread), and the performance hears them as it hears a MIDI keyboard (``keys``), each
-    at the moment it arrived: wait mode does not listen between its notes."""
+    at the moment it was pressed: wait mode does not listen between its notes."""
 
     def __init__(self, clock: Clock) -> None:
         self.clock = clock  # the performance's
         self._pressed: queue.SimpleQueue[KeyPress] = queue.SimpleQueue()
 
-    def press(self, pitch: int, velocity: int) -> None:
-        self._pressed.put(KeyPress(pitch, velocity, self.clock.now_us()))
+    def press(self, pitch: int, velocity: int, at_us: int | None = None) -> None:
+        """A key pressed at ``at_us`` on the clock, as the page tells it (so the network's
+        delay is not the pianist's), or now: never in the future, nor older than
+        KEY_AGE_US."""
+        now = self.clock.now_us()
+        t_us = now if at_us is None else min(now, max(now - KEY_AGE_US, at_us))
+        self._pressed.put(KeyPress(pitch, velocity, t_us))
 
     def iter_pending(self) -> Iterator[KeyPress]:
         while True:

@@ -51,6 +51,9 @@ class KeyIn(BaseModel):
 
     press: int = Field(ge=0, le=127)  # its MIDI pitch
     velocity: int = Field(default=80, ge=1, le=127)
+    # When, in ms from the practice's start, as the page maps its clock onto the log's
+    # ``at_ms``; without it, when it arrives.
+    at_ms: float | None = Field(default=None, ge=0)
 
 
 STREAM_EVERY_S = 0.02
@@ -143,10 +146,10 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
     (``Practice.log``: each message the Hub sent, ``{"sent": ...}``, each the rig answered,
     ``{"reply": ...}``, and what its hardware did, ``{"rig": ...}``; the song as it is
     played, ``{"planned": ...}``, and where the practice is in it, ``{"timing": ...}``),
-    from its start,
-    its state as it changes (``{"practice": ...}``, with the teacher's summary at the end),
-    and hears each key the pianist presses on the page (``{"press": pitch}``). ``watch``:
-    only watch it (the system check's page): no key is heard, and leaving stops nothing."""
+    from its start, its state as it changes (``{"practice": ...}``, with the teacher's
+    summary at the end), and hears each key the pianist presses on the page (``{"press":
+    pitch, "at_ms": when}``, KeyIn). ``watch``: only watch it (the system check's page):
+    no key is heard, and leaving stops nothing."""
     ctx = websocket.app.state.ctx
     await websocket.accept()
     try:
@@ -161,7 +164,7 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
             ctx.live.stop(practice_id)
 
     browser = None if watch else ctx.live.browser
-    keys = asyncio.create_task(_hear_keys(websocket, browser, gone))
+    keys = asyncio.create_task(_hear_keys(websocket, practice, browser, gone))
     sent, state = 0, None
     try:
         while True:
@@ -182,7 +185,7 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
         keys.cancel()
 
 
-async def _hear_keys(websocket: WebSocket, browser, gone) -> None:
+async def _hear_keys(websocket: WebSocket, practice, browser, gone) -> None:
     """Hear the keys the page presses (none without a ``browser``), and notice when it goes
     away (``gone``)."""
     while True:
@@ -194,4 +197,5 @@ async def _hear_keys(websocket: WebSocket, browser, gone) -> None:
             gone()
             return
         if browser is not None:
-            browser.press(key.press, key.velocity)
+            at_us = None if key.at_ms is None else practice.hub_us(key.at_ms)
+            browser.press(key.press, key.velocity, at_us)

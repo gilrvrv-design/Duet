@@ -165,3 +165,20 @@ def test_a_page_s_keys_are_heard_when_pressed_not_when_listened_to():
         clock.t_us = 3_000_000  # the cue, two seconds later
         heard = keys.poll(clock)
     assert [(n.t_us, n.pitch, n.velocity) for n in heard] == [(1_000_000, 60, 90)]
+
+
+def test_a_page_s_key_keeps_the_time_the_page_gives_it_within_reason():
+    """The page sends when it pressed a key, so the network's delay is not the pianist's;
+    a time to come is now, and one too long ago is KEY_AGE_US ago."""
+    from duet.listener.listening import KEY_AGE_US, BrowserKeyboard
+
+    clock = VirtualClock()
+    page = BrowserKeyboard(clock)
+    with page.keys() as keys:
+        clock.t_us = 5_000_000
+        page.press(60, 80, at_us=4_900_000)
+        page.press(62, 80, at_us=6_000_000)
+        page.press(64, 80, at_us=1_000_000)
+        page.press(65, 80)
+        heard = keys.poll(clock)
+    assert [n.t_us for n in heard] == [4_900_000, 5_000_000, 5_000_000 - KEY_AGE_US, 5_000_000]

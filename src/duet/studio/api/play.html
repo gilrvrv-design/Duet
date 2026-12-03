@@ -511,12 +511,17 @@ function drawKeymap() {
 // rig, its notes from bar 1 beat 1): the bottles' part(s) above, the piano's below, each
 // note a bar (x: time, y: pitch in its lane). The playhead is where the practice is in it
 // ({"timing"}: from a moment on the practice's clock, a score time and a rate; 0 while
-// the rig waits for the pianist), on that clock as the page reckons it from the times
-// of the messages as they arrive. The pianist's notes take their grade: from the keys
+// the rig waits for the pianist), on that clock as the page reckons it (score.zero: from
+// the message that arrived soonest after it was written, plus score.playout). The rig's
+// hardware is heard on that clock too, and each key is sent with its time on it: one
+// map both ways, so its error cancels, and the network's delay up to score.playout is
+// no one's. Wait mode has none: there the rig answers a key, and sooner is better.
+// The pianist's notes take their grade: from the keys
 // heard as they are played, then the teacher's at the end.
 const BEAT_PX = 30;  // the score's scale
+const PLAYOUT_MS = 150;  // what the rig did is heard this much after it could first arrive
 const score = {
-  planned: null, timings: [], zero: Infinity, grading: null, until: Infinity,
+  planned: null, timings: [], zero: Infinity, playout: 0, grading: null, until: Infinity,
   notes: [], piano: [],  // every note; the pianist's, in the order the teacher grades them
   low: 0, high: 0, keysLow: 0, keysHigh: 0,  // each lane's pitches
   heldUntil: 0, shown: "",
@@ -548,7 +553,7 @@ function clearScore() {
 }
 function heardScore(data) {
   const at = (data.sent || data.reply || data.rig)?.at_ms;  // written as it happened
-  if (at !== undefined) score.zero = Math.min(score.zero, performance.now() - at);
+  if (at !== undefined) score.zero = Math.min(score.zero, performance.now() - at + score.playout);
   if (data.planned) planScore(data.planned);
   if (data.timing) score.timings.push(data.timing);
   if (data.practice) score.grading = data.practice.grading;
@@ -672,7 +677,11 @@ function press(m) {
   piano.load();
   youDown.get(m)?.();
   youDown.set(m, piano.press(m));
-  if (socket && socket.readyState === WebSocket.OPEN) { socket.send(JSON.stringify({ press: m })); gradeKey(m); }
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    const at = performance.now() - score.zero;  // when, on the practice's clock
+    socket.send(JSON.stringify(at >= 0 ? { press: m, at_ms: at } : { press: m }));
+    gradeKey(m);
+  }
 }
 function release(m) { youDown.get(m)?.(); youDown.delete(m); }
 const keyAt = (e) => { const r = $("piano").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return keyRects.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); };
@@ -923,6 +932,7 @@ $("start").onclick = async () => {
   leds = [];
   clearWire();
   clearScore();
+  score.playout = mode === "wait" ? 0 : PLAYOUT_MS;
   for (const release of botDown.values()) release();  // notes left sounding by the last practice
   botDown.clear();
   try {
@@ -940,9 +950,9 @@ $("start").onclick = async () => {
   socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${practice.id}/stream`);
   socket.onmessage = (msg) => {
     const data = JSON.parse(msg.data);
-    if (data.rig) heard(data.rig);
-    if (data.sent || data.reply || data.rig) logWire(data);
     heardScore(data);
+    if (data.rig) setTimeout(() => heard(data.rig), score.zero + data.rig.at_ms - performance.now());
+    if (data.sent || data.reply || data.rig) logWire(data);
     if (data.practice) showPractice(data.practice);
   };
   socket.onclose = () => { socket = null; playing(false); $("log-card").classList.remove("live"); score.until = performance.now(); };

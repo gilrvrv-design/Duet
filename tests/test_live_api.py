@@ -173,15 +173,18 @@ def test_a_microphone_library_without_portaudio_is_no_microphone(monkeypatch):
 
 def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
     """The page's side of a practice: it hears what the rig's hardware does and presses
-    the pianist's keys, and the server waits for them (wait mode, input "Browser")."""
+    the pianist's keys, and the server waits for them (wait mode, input "Browser"); a key
+    is heard when the page says it was pressed (here, as the lights came on)."""
     two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
     song_id = client.post("/v1/songs", json=two_notes).json()["id"]
     started = practise(client, device, mode="wait", input="Browser", song_id=song_id)
     rig, views = [], []
     with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
-        pressed = False
+        pressed, start_ms = None, None
         while not views or views[-1]["state"] not in ("done", "stopped", "failed"):
             message = page.receive_json()
+            if "planned" in message:
+                start_ms = message["planned"]["start_ms"]
             if "rig" in message:
                 rig.append(message["rig"])
                 event = message["rig"]
@@ -189,8 +192,8 @@ def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
                 lit = event["kind"] == "led" and any(event["rgb"]) and event["count"] < 10
                 if lit and not pressed:
                     page.send_text('{"oops": 1}')  # not a key: ignored
-                    page.send_json({"press": 60})
-                    pressed = True
+                    page.send_json({"press": 60, "at_ms": event["at_ms"]})
+                    pressed = event["at_ms"]
             elif "practice" in message:
                 views.append(message["practice"])
     kinds = {event["kind"] for event in rig}
@@ -200,6 +203,8 @@ def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
     assert [event["at_ms"] for event in rig] == sorted(event["at_ms"] for event in rig)
     assert views[-1]["state"] == "done", views[-1]["detail"]
     assert views[-1]["detail"].startswith("waited ")  # it waited for the page's key
+    (key,) = client.app.state.ctx.live.get(started["id"]).record.played
+    assert abs(start_ms + key.t_us / 1000 - pressed) <= 1  # the record's times: from bar 1
 
 
 def test_the_server_offers_the_rig_it_plays_on(device):

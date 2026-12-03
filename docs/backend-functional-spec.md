@@ -587,7 +587,7 @@ Not built yet:
   waits for the pianist, the follower's tempo in follow mode); the practice's state as it
   changes, with how a note is graded (`grading`), and at the end the summary and the
   teacher's grade of each of the pianist's notes (`grades`); the page sends the keys it
-  presses (`{"press": pitch}`), heard when the practice's input is `Browser`; with
+  presses (`{"press": pitch, "at_ms": when}`: `at_ms` is when it was pressed, in the log's time from the practice's start, as the page maps its own clock onto it; heard no later than it arrives and no more than 1 s before), heard when the practice's input is `Browser`; with
   `?watch=true` it only watches (no key is heard, and leaving stops nothing: the system
   check's page). *Built;* the Hub's play page uses it (its score: the song, a playhead
   and each note's grade), while the rig's page polls `GET /v1/live/{practice_id}`.

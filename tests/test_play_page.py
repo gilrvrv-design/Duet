@@ -37,8 +37,9 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
 
     two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
-    samples = []
+    samples, keys = [], []
     phone.on("response", lambda r: "/piano/" in r.url and samples.append(r.status))
+    phone.on("websocket", lambda ws: ws.on("framesent", lambda f: keys.append(json.loads(f))))
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.select_option("#song", song["id"])
@@ -54,6 +55,8 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     assert eventually(played_until_done, 30, every_s=0.4), phone.locator("#play-note").inner_text()
     expect(phone.locator("#result")).to_contain_text("waited")
     expect(phone.locator("#score-legend [data-grade=come] b")).to_have_text("0")  # graded
+    # each key with when it was pressed, on the practice's clock as the page reckons it
+    assert keys and all(k["press"] == 60 and k["at_ms"] > 0 for k in keys)
     assert len(samples) == 30 and set(samples) == {200}  # the piano's recordings, loaded
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390  # no sideways scroll
 

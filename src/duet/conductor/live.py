@@ -204,6 +204,10 @@ class Practice:
     def _since_start_ms(self, hub_us: int) -> int:
         return (hub_us - self._started_us) // 1000
 
+    def hub_us(self, at_ms: float) -> int:
+        """The Hub's clock at ``at_ms`` from the practice's start (as its log counts)."""
+        return self._started_us + round(at_ms * 1000)
+
     def heard(self, line: str) -> None:
         report = rig_report(line)
         if report is not None:
