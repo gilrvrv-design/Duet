@@ -53,7 +53,8 @@ class Follower:
         keeps the place). Close is MATCH_WINDOW_US, or the time until the note after it,
         when that is longer: a pianist slower than the map still matches the note they
         are on. The first note matches however late it is: the pianist starts when they
-        start."""
+        start; the second, as late as the slowest tempo followed (max_rate), as there is
+        no tempo yet to expect it by."""
         upcoming = range(self.position, min(self.position + 3, len(self.expected)))
         close = [k for k in upcoming if self._close(k, note.t_us)]
         k = next((k for k in close if self.expected[k].pitch == note.pitch), None)
@@ -66,8 +67,14 @@ class Follower:
 
     def _close(self, k: int, t_us: int) -> bool:
         due = self.to_clock(self.expected[k].t_us)
-        if not self.matches and k == self.position:
+        if k == self.position and not self.matches:
             return t_us >= due - MATCH_WINDOW_US
+        if k == self.position and len(self.matches) == 1:  # no tempo yet: up to the slowest
+            slowest = (
+                self.anchor_clock_us
+                + (self.expected[k].t_us - self.anchor_score_us) * self.max_rate
+            )
+            return due - self._window(k) <= t_us <= slowest + MATCH_WINDOW_US
         return abs(t_us - due) <= self._window(k)
 
     def _window(self, k: int) -> int:

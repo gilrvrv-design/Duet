@@ -58,6 +58,13 @@ def test_follower_keeps_a_pianist_who_starts_late_plays_slowly_and_misses_a_note
 
     assert follow(1_000_000, 1.3, set()).rate == pytest.approx(1.3, abs=0.01)
     assert follow(0, 1.6, {3}).rate == pytest.approx(1.6, abs=0.01)  # the slowest it follows
+    # twice as slow, the second key a little later still: it is still the second note
+    late = follow(0, 2.0, set())
+    assert late.rate == pytest.approx(2.0) and late.position == 16
+    f = Follower(expected)
+    f.hear(PlayedNote(0, 60))
+    f.hear(PlayedNote(round(beat * 2.0) + 30_000, 61))
+    assert f.position == 2 and f.rate == pytest.approx(2.0)
     assert follow(300_000, 1.2, {3, 9}).position == 16
 
 
