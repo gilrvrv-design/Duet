@@ -130,6 +130,12 @@ uint32_t restart_at_ms = 0;  // 0: none due
 constexpr uint32_t RESTART_AFTER_MS = 500;
 const char* kPinHeader = "X-Duet-PIN";  // the rig's PIN, when one is set (docs/device-api.md)
 
+// Who sent the request being served: its PIN, the page it came from, the rig's name in it.
+duet::Caller caller() {
+  return {web.header(kPinHeader).c_str(), web.header("Origin").c_str(),
+          web.hostHeader().c_str()};
+}
+
 // Every request: the device API under /api/, else a file of the web app. Requests are
 // small and quick (the page asks once a second), so the main loop is not held up.
 void serve_web() {
@@ -139,8 +145,8 @@ void serve_web() {
                          : web.method() == HTTP_POST   ? "POST"
                          : web.method() == HTTP_DELETE ? "DELETE"
                                                        : "";
-    duet::Response r = panel.handle(method, path.c_str(), web.arg("plain").c_str(),
-                                    web.header(kPinHeader).c_str(), now_us());
+    duet::Response r =
+        panel.handle(method, path.c_str(), web.arg("plain").c_str(), caller(), now_us());
     web.sendHeader("Cache-Control", "no-store");
     web.send(r.status, "application/json", r.body.c_str());
     if (r.restart) {  // new Wi-Fi settings: the rig goes quiet, then restarts to join
@@ -170,8 +176,8 @@ duet::Response upload_answer{0, ""};
 void receive_plan() {
   HTTPRaw& raw = web.raw();
   if (raw.status == RAW_START) {
-    upload_answer = panel.begin_upload(web.uri().c_str(), web.arg("title").c_str(),
-                                       web.header(kPinHeader).c_str(), now_us());
+    upload_answer =
+        panel.begin_upload(web.uri().c_str(), web.arg("title").c_str(), caller(), now_us());
   } else if (raw.status == RAW_WRITE && upload_answer.status == 200) {
     panel.upload_data(reinterpret_cast<const char*>(raw.buf), raw.currentSize);
   } else if (raw.status == RAW_ABORTED) {
@@ -332,6 +338,10 @@ void setup() {
   MDNS.begin(DEVICE_ID);
   MDNS.addService("duet", "tcp", WS_PORT);  // the Hub finds the rig as _duet._tcp
   MDNS.addService("http", "tcp", HTTP_PORT);
+  // A web page's WebSocket always carries an Origin; the Hub's never does. Refusing it
+  // keeps any page a browser on the network opens from driving the rig over the link.
+  server.onValidateHttpHeader(
+      [](String name, String) { return !name.equalsIgnoreCase("Origin"); }, nullptr, 0);
   server.begin();
   server.onEvent(on_ws_event);
   web.on(UriBraces("/api/setlist/{}"), HTTP_PUT, plan_received, receive_plan);
@@ -340,8 +350,8 @@ void setup() {
   panel.install_orchestrator(orchestrator);
 #endif
   web.onNotFound(serve_web);
-  const char* headers[] = {kPinHeader};
-  web.collectHeaders(headers, 1);
+  const char* headers[] = {kPinHeader, "Origin"};
+  web.collectHeaders(headers, 2);
   web.begin();
   if (!setup_network)
     Serial.printf("duet: %s on ws://%s:%u, the app on http://%s.local\n", DEVICE_ID,

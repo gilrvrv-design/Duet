@@ -96,10 +96,13 @@ Options options(int argc, char** argv) {
 HttpReply serve(duet::Panel& panel, int64_t now, const std::string& method, const std::string& path,
                 const std::string& query, const HttpServer::Headers& headers,
                 const std::string& body) {
-  auto given = headers.find("x-duet-pin");
-  const std::string pin = given == headers.end() ? "" : given->second;
+  auto header = [&headers](const char* name) {
+    auto given = headers.find(name);
+    return given == headers.end() ? std::string() : given->second;
+  };
+  const duet::Caller caller{header("x-duet-pin"), header("origin"), header("host")};
   if (method == "PUT" && path.rfind("/api/setlist/", 0) == 0) {  // as the ESP32 streams it
-    duet::Response r = panel.begin_upload(path.c_str(), query_param(query, "title"), pin, now);
+    duet::Response r = panel.begin_upload(path.c_str(), query_param(query, "title"), caller, now);
     if (r.status == 200) {
       panel.upload_data(body.data(), body.size());
       r = panel.end_upload();
@@ -107,7 +110,7 @@ HttpReply serve(duet::Panel& panel, int64_t now, const std::string& method, cons
     return HttpReply{r.status, "application/json", r.body};
   }
   if (path.rfind("/api/", 0) == 0) {
-    duet::Response r = panel.handle(method.c_str(), path.c_str(), body.c_str(), pin, now);
+    duet::Response r = panel.handle(method.c_str(), path.c_str(), body.c_str(), caller, now);
     if (r.restart) panel.set_network(duet::Network::Station);  // "restarted and joined"
     return HttpReply{r.status, "application/json", r.body};
   }

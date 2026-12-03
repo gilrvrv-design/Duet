@@ -38,13 +38,21 @@ class NativeDevice:
             return None
 
     def api(
-        self, method: str, path: str, body: dict | str | bytes | None = None, pin: str = ""
+        self,
+        method: str,
+        path: str,
+        body: dict | str | bytes | None = None,
+        pin: str = "",
+        origin: str = "",
     ) -> tuple[int, dict]:
         """Call the device API: the status and the JSON answer. A str or bytes body goes
-        as is; a dict as JSON. ``pin``: the rig's PIN, sent as the page sends it."""
+        as is; a dict as JSON. ``pin``: the rig's PIN, sent as the page sends it;
+        ``origin``: the page the request comes from, as a browser sends it."""
         data = json.dumps(body) if isinstance(body, dict) else body
         data = data.encode() if isinstance(data, str) else data
         headers = {"X-Duet-PIN": pin} if pin else {}
+        if origin:
+            headers["Origin"] = origin
         request = urllib.request.Request(
             self.http_url + path, data=data, method=method, headers=headers
         )

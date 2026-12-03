@@ -89,6 +89,16 @@ def test_a_pin_guards_changes_over_http(device):
     assert device.api("GET", "/api/settings")[1]["pin_set"] is True
 
 
+def test_only_the_rigs_own_page_uses_the_api_over_http(device):
+    """The rules are the core's (firmware test_only_the_rigs_own_page_uses_the_api); this
+    is the Origin and Host headers."""
+    device.store_example(1)
+    other = device.api("POST", "/api/setlist/1/play", origin="https://evil.example")
+    assert other == (403, {"error": "only the rig's own page may use its API"})
+    assert device.api("GET", "/api/info")[1]["state"] == "idle"
+    assert device.api("POST", "/api/stop", origin=device.http_url)[0] == 200
+
+
 def test_a_bad_plan_file_is_refused_whole_and_a_plan_can_be_deleted(device):
     song = device.store_example(7)
     broken = song.text().replace('"t_us":', '"t_us":-1', 1)  # line 2: before 0

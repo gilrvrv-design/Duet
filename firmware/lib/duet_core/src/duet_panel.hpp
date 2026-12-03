@@ -24,7 +24,13 @@
 //                                 answers {"ok":true,"restart":true}: the board restarts
 //                                 to join it.
 //
-// Errors are {"error":"..."} with 400 (a bad request body), 404 (no such path or plan),
+// A request from a web page other than the rig's own (its Origin header is not
+// http://<its Host>) is refused, 403: another site's page in a browser on the rig's
+// network cannot play, stop or change it. One without an Origin (not from a page: the
+// Hub, curl) is not.
+//
+// Errors are {"error":"..."} with 400 (a bad request body), 403 (another site's page, no
+// PIN or a wrong one), 404 (no such path or plan),
 // 405 (wrong method), 409 (the device cannot do it now: already playing, emergency stop,
 // busy), 413 (a MIDI file too large), 422 (a MIDI file Orchestrator Lite cannot plan),
 // 500 (the device failed: flash, or an Orchestrator Lite bug) or 507 (no room to store
@@ -70,6 +76,13 @@ class Orchestrator {
 // its own setup network for a phone to connect to ("setup").
 enum class Network { Station, Setup };
 
+// Who asks: the request's X-Duet-PIN, Origin and Host headers (each empty without one).
+struct Caller {
+  std::string pin;
+  std::string origin;
+  std::string host;
+};
+
 class Panel {
  public:
   Panel(Player& player, SettingsStore& settings) : player_(player), settings_(settings) {}
@@ -77,17 +90,17 @@ class Panel {
   void set_network(Network network) { network_ = network; }
   void set_link(const std::string& link) { link_ = link; }  // as the board serves it
   void install_orchestrator(Orchestrator& orchestrator) { orchestrator_ = &orchestrator; }
-  // ``pin``: the request's X-Duet-PIN header (empty without one). Changing the settings,
-  // storing or deleting a plan needs it once a PIN is set; play, stop and e-stop never do.
+  // Changing the settings, storing or deleting a plan needs the caller's PIN once one is
+  // set; play, stop and e-stop never do.
   Response handle(const char* method, const char* path, const char* body,
-                  const std::string& pin, int64_t now_us);
+                  const Caller& caller, int64_t now_us);
 
   // PUT /api/setlist/<k> and /api/setlist/<k>/midi, streamed for transports that receive
   // the body in pieces (the ESP32 holds a 4000-line song in flash, not in RAM):
   // begin_upload with the path (and a MIDI song's title, from the query); if it answers
   // 200, upload_data for each piece, then end_upload (or abort_upload if the client goes
   // away). Every transport streams them so; handle() does not take them.
-  Response begin_upload(const char* path, const std::string& title, const std::string& pin,
+  Response begin_upload(const char* path, const std::string& title, const Caller& caller,
                         int64_t now_us);
   void upload_data(const char* data, size_t n);
   Response end_upload();

@@ -34,6 +34,7 @@ int http_status(Refusal why) {
 }
 
 const Response kOk{200, "{\"ok\":true}"};
+const Response kAnotherPage{403, "{\"error\":\"only the rig's own page may use its API\"}"};
 
 // The slot in "/api/setlist/<k><rest>", or -1 if the path is not that.
 int setlist_slot(const char* path, const char* rest) {
@@ -47,6 +48,11 @@ int setlist_slot(const char* path, const char* rest) {
   return static_cast<int>(slot);
 }
 
+// Whether a web page other than the rig's own sent the request.
+bool another_page(const Caller& caller) {
+  return !caller.origin.empty() && caller.origin != "http://" + caller.host;
+}
+
 }  // namespace
 
 Response refused(int status, const std::string& why) {
@@ -56,7 +62,9 @@ Response refused(int status, const std::string& why) {
 Response refused(Refusal why) { return refused(http_status(why), refusal_text(why)); }
 
 Response Panel::handle(const char* method, const char* path, const char* body,
-                       const std::string& pin, int64_t now_us) {
+                       const Caller& caller, int64_t now_us) {
+  if (another_page(caller)) return kAnotherPage;
+  const std::string& pin = caller.pin;
   bool get = std::strcmp(method, "GET") == 0;
   bool post = std::strcmp(method, "POST") == 0;
   if (std::strcmp(path, "/api/info") == 0) return get ? info() : refused(405, "use GET");
@@ -96,7 +104,9 @@ Response Panel::handle(const char* method, const char* path, const char* body,
 }
 
 Response Panel::begin_upload(const char* path, const std::string& title,
-                             const std::string& pin, int64_t now_us) {
+                             const Caller& caller, int64_t now_us) {
+  if (another_page(caller)) return kAnotherPage;
+  const std::string& pin = caller.pin;
   int midi_slot = setlist_slot(path, "/midi");
   int slot = midi_slot >= 0 ? midi_slot : setlist_slot(path, "");
   if (slot < 0) return refused(404, "no such path");

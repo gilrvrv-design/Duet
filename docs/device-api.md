@@ -76,6 +76,16 @@ PIN when the rig has one and keeps it for the tab.
 A forgotten PIN: hold the play button while the rig powers on. Only someone at the rig
 can, and the PIN is gone (the Wi-Fi settings and the setlist stay).
 
+### Other sites' pages
+
+A browser on the rig's network would carry out any web page's requests to it. So the API
+answers only the rig's own page: a request whose `Origin` header is not
+`http://<its Host header>` is refused with `403`
+(`only the rig's own page may use its API`), playing and stopping included. A request
+with no `Origin` (the Hub, curl, a script) is not a page's, and is answered. The ESP32's
+WebSocket link (`ws://<address>:8765`) refuses any handshake with an `Origin`: the Hub's
+never has one, and a page's always does.
+
 Success is `200 {"ok":true}`. Errors are `{"error":"..."}` with one of these statuses:
 - 400: a bad request body. Settings: no `wifi_ssid` or `servers`, or not a network name
   of 1-32 bytes, a password of 8-63 characters or none, at most 4 `http://` or
@@ -83,7 +93,8 @@ Success is `200 {"ok":true}`. Errors are `{"error":"..."}` with one of these sta
   file: empty, no title line (or a bad title), a bad line (`bad plan line 12`), or no
   timed command (`bad plan length`). A MIDI file: one the device cannot read, or a bad
   `title`;
-- 403: the rig has a PIN, and the request did not give it (or gave a wrong one);
+- 403: another site's page sent it, or the rig has a PIN and the request did not give it
+  (or gave a wrong one);
 - 404: no such path, no plan in that slot (`no plan in that slot`), or a MIDI file on a
   board without Orchestrator Lite (`this board cannot plan MIDI files: it has no
   Orchestrator Lite`);

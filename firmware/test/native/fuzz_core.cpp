@@ -221,7 +221,7 @@ Bytes midi_file() {  // two tracks: C5 D5 E5 over C3
 }
 
 void upload(Rig& rig, const char* path, const Bytes& body, const std::string& pin, Random& rnd) {
-  Response r = rig.panel.begin_upload(path, "Fuzz", pin, rig.hal.now_us);
+  Response r = rig.panel.begin_upload(path, "Fuzz", Caller{pin, "", ""}, rig.hal.now_us);
   if (r.status != 200) return;
   for (size_t at = 0; at < body.size();) {
     size_t n = 1 + rnd.below(64);
@@ -248,13 +248,14 @@ void fuzz_panel(const uint8_t* data, size_t size) {
         break;
       case 1:
         rig.panel.handle("POST", "/api/settings",
-                         text(mutate(bytes(settings), bytes(settings), rnd)).c_str(), pin,
+                         text(mutate(bytes(settings), bytes(settings), rnd)).c_str(),
+                         Caller{pin, "", ""},
                          rig.hal.now_us);
         break;
       default: {
         Bytes body = rnd.below(2) ? Bytes{} : mutate(bytes(settings), Bytes{}, rnd);
         rig.panel.handle(kMethods[rnd.below(5)], kPaths[rnd.below(10)], text(body).c_str(),
-                         rnd.below(4) ? pin : "0000", rig.hal.now_us);
+                         Caller{rnd.below(4) ? pin : "0000", "", ""}, rig.hal.now_us);
       }
     }
     rig.check();
