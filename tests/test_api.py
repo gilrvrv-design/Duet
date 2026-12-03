@@ -627,3 +627,27 @@ def test_import_and_try_make_the_same_duet(client):
     imported = client.post("/v1/songs/import", files=files).json()
     tried = client.post("/v1/songs/try", files=files).json()
     assert imported["song"] == tried["song"]
+
+
+def test_too_large_is_refused_before_it_is_read():
+    """Each file kind has its cap, and a request over the largest is refused from its
+    Content-Length, or as it arrives when it has none."""
+    from duet.studio.api.limits import BODY_BYTES, MIDI_BYTES
+
+    client = TestClient(create_app(store=new_store()))
+    big_midi = {"file": ("big.mid", b"M" * (MIDI_BYTES + 1), "audio/midi")}
+    refused = client.post("/v1/songs/try", files=big_midi)
+    assert refused.status_code == 413 and refused.json()["detail"].endswith("2 MB")
+
+    def chunks():  # no Content-Length: counted as it comes
+        for _ in range(BODY_BYTES // 2**20 + 2):
+            yield b"x" * 2**20
+
+    for body in (b"x" * (BODY_BYTES + 1), chunks()):
+        response = client.post(
+            "/v1/songs/try",
+            content=body,
+            headers={"Content-Type": "multipart/form-data; boundary=b"},
+        )
+        assert response.status_code == 413, response.text
+        assert response.json()["code"] == "FILE_TOO_LARGE"

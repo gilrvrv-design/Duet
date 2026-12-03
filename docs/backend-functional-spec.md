@@ -424,7 +424,7 @@ Code: `duet.songwriter.audio` (`io`, `analysis`, `melody`, `fullmix`, `notes`,
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|
-| FR-A1 Formats | Accept WAV, AIFF, FLAC, MP3, AAC/M4A, OGG/Vorbis, Opus, WMA, and the audio track of MP4, MOV, MKV and WebM video. Reject DRM-protected files with a clear message. Limits: 200 MB and 15 minutes per file by default (configurable per plan). | WAV, FLAC, OGG and AIFF are read directly; everything else goes through FFmpeg. Uploads are limited to 200 MB (`FILE_TOO_LARGE`) and audio to 15 minutes | a specific message for DRM-protected files; limits per plan |
+| FR-A1 Formats | Accept WAV, AIFF, FLAC, MP3, AAC/M4A, OGG/Vorbis, Opus, WMA, and the audio track of MP4, MOV, MKV and WebM video. Reject DRM-protected files with a clear message. Limits: 200 MB and 15 minutes per file by default (configurable per plan). | WAV, FLAC, OGG and AIFF are read directly; everything else goes through FFmpeg. Audio uploads are limited to 64 MB (`FILE_TOO_LARGE`: six minutes of CD-quality WAV, far more compressed) and 15 minutes | a specific message for DRM-protected files; limits per plan |
 | FR-A2 Input sources | File upload (resumable, chunked); recording in the app (microphone, for humming or singing); recording on the Hub's microphone ("play it to the robot"); and a cloud-storage link the user owns. | a file upload (`POST /v1/transcriptions`, multipart) and a file on the command line | resumable uploads; recording in the app or on the Hub; storage links |
 | FR-A3 Routes | The analyser picks the cheapest route that gives good results; the user can override it (`route`: `auto`, `melody`, `full`). `auto` takes the full-mix route for chords or a band when it is installed; otherwise it takes the melody route and warns. | the routes marked built below | the routes marked not built below |
 | FR-A4 Outputs | For every job: a MIDI file with all transcribed instruments, one track each; a report with tempo, key, duration, route, model, note count and warnings (including low-confidence notes); a separate melody-only MIDI file; a chord MIDI file and chord list with timings; a MusicXML lead sheet; stems as audio files; per-track confidence and a list of uncertain passages. | the MIDI file (`GET /v1/transcriptions/{tid}/midi?quantize=`) and the report (`GET /v1/transcriptions/{tid}`) | the melody-only and chord MIDI files, the chord list, the MusicXML lead sheet, stems as audio, per-track confidence, uncertain passages |
@@ -603,7 +603,7 @@ Errors use RFC 9457 problem details (`application/problem+json`), with stable co
 | 404 | `NOT_FOUND` |
 | 409 | `PRACTICE_BUSY` |
 | 429 | `FIRMWARE_LAB_BUSY` (the lab is building another upload: one at a time) |
-| 413 | `FILE_TOO_LARGE` |
+| 413 | `FILE_TOO_LARGE` (a MIDI file over 2 MB, audio over 64 MB, or any request over 65 MB, refused before it is read) |
 | 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `ROUTE_UNAVAILABLE`, `VARIATION_INVALID`, `PLAN_INVALID`, `SONG_UNPLAYABLE` (the rig or the pianist could not play the song: a part with no notes, too many notes dropped to fit the rig, notes outside the lit keys, no plan), `SONG_TOO_LONG` (more notes, or longer, than a practice plays: 20,000 notes, 15 minutes), `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
 | 500 | `SEPARATION_FAILED`, `INTERNAL` |
 | 502 | `COMPOSITION_FAILED`, `LLM_ERROR` |

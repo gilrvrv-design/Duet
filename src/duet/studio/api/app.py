@@ -26,6 +26,7 @@ from duet.studio.api.codecs import store_from_env
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem, problem_response
 from duet.studio.api.idle import Activity, IdleStop, TrackActivity
+from duet.studio.api.limits import LimitBody
 from duet.studio.api.routes import (
     architecture,
     compositions,
@@ -136,6 +137,7 @@ def create_app(
         allow_headers=["Content-Type"],
     )
     app.add_middleware(TrackActivity, activity=activity, unwatched=frozenset({system.DEPLOYED}))
+    app.add_middleware(LimitBody)
     app.state.ctx = ctx
 
     @app.exception_handler(Problem)

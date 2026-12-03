@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, Request, UploadFile
+from fastapi import Depends, Request
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
@@ -19,8 +19,6 @@ from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.errors import Problem
 from duet.studio.jobs import JobRunner, Work, job_view
 from duet.teacher.learning import USER_PATTERN
-
-MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -69,12 +67,3 @@ def _writable(ctx: Ctx) -> None:
 # refused while the server is read-only, before the route reads an upload.
 WRITES = [Depends(_writable)]
 UserId = Annotated[str, PathParam(pattern=USER_PATTERN)]
-
-
-async def read_upload(file: UploadFile) -> bytes:
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise Problem("FILE_TOO_LARGE", f"uploads are limited to {MAX_UPLOAD_BYTES // 2**20} MB")
-    if not data:
-        raise Problem("FILE_EMPTY", "the uploaded file is empty")
-    return data

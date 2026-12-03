@@ -14,8 +14,9 @@ from pydantic import BaseModel, Field
 from duet.music.song import Level
 from duet.progress import Progress
 from duet.repertoire.songs import add_song
-from duet.studio.api.context import WRITES, AppContext, Ctx, read_upload
+from duet.studio.api.context import WRITES, AppContext, Ctx
 from duet.studio.api.errors import Problem
+from duet.studio.api.limits import AUDIO_BYTES, read_upload
 from duet.studio.api.views import song_view, transcription_view
 
 router = APIRouter()
@@ -57,7 +58,7 @@ async def create_transcription(
 ):
     if not rights_confirmed:
         raise Problem("RIGHTS_NOT_CONFIRMED", "confirm you have the right to use this audio")
-    data = await read_upload(file)
+    data = await read_upload(file, AUDIO_BYTES)
     suffix = Path(file.filename or "upload.wav").suffix or ".wav"
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
         tmp.write(data)

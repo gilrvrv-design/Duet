@@ -20,8 +20,9 @@ from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.compose.service import revise
 from duet.songwriter.midi_io import Split, song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
-from duet.studio.api.context import WRITES, Ctx, read_upload
+from duet.studio.api.context import WRITES, Ctx
 from duet.studio.api.errors import Problem, composer_problems
+from duet.studio.api.limits import MIDI_BYTES, read_upload
 from duet.studio.api.rig import carriage_instrument, for_the_rig
 from duet.studio.api.trial import duet_from_midi, trial_view, try_on_the_rig
 from duet.studio.api.views import song_view, summary_view
@@ -79,7 +80,7 @@ def _title(file: UploadFile) -> str:
 async def import_midi(
     ctx: Ctx, file: Annotated[UploadFile, File()], split: Annotated[Split, Form()] = "top"
 ):
-    data = await read_upload(file)
+    data = await read_upload(file, MIDI_BYTES)
 
     def work():
         score, warnings = duet_from_midi(data, _title(file), split)
@@ -96,7 +97,7 @@ async def try_midi(
     """The duet a MIDI file makes, tried as a practice on the server's rig would play it
     (duet.studio.api.trial), and not stored: a page plays it by sending it with the
     practice."""
-    data = await read_upload(file)
+    data = await read_upload(file, MIDI_BYTES)
     robot = carriage_instrument(
         ctx.rig.profile if ctx.rig else DUO.bot_instrument, "SONG_UNPLAYABLE"
     )
