@@ -2,12 +2,16 @@
 
 Status: step 1 built in part (2026-12-03), as a choice on MIDI import (`split=line`,
 `songwriter/arrange_midi.py`): the melody line (a skyline that hides notes under a held
-one), one transposition for the song, and a new level-1 piano part from the chords.
-Measured on 30 POP909 songs against their melody track: 89% of the melody notes found
-(today's split: 97%), 48% of the bottles' notes are melody (37%), 6% dropped by repair
-(13%), no song slowed (3 of 30). Closest-pitch, tried first, did worse. Octave per
-phrase, simplifying, handing phrases over and step 2 are not built. A model that finds
-the melody (MidiBERT) was the third option: its released weights are no longer online.
+one and notes an octave below its register, where the tune rests), one transposition for
+the song, and a new level-1 piano part from the chords. Measured against the melody
+track of POP909 songs 1-30 (used to choose the rules) and 31-60 (to check them), after
+repair, with today's split in brackets: 88% and 95% of the melody notes found (97%,
+99%); 55% and 61% of the bottles' notes are melody (37%, 38%); 4% and 3% dropped (13%,
+8%); no song slowed (3 of 30 in each). Closest-pitch, and leaving out softer notes, did
+worse. Octave per phrase, simplifying, handing phrases over and step 2 are not built. A
+model that finds the melody (MidiBERT) was the third option: its released weights are
+no longer online, and no other was found with weights (ByteDance's ISMIR 2022 model
+publishes code only).
 
 ## The problem
 

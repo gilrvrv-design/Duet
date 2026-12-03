@@ -128,3 +128,14 @@ def test_the_piano_rests_in_a_bar_with_no_notes():
     gap = timed_midi((0, 2, 72), (8, 2, 79))  # bars 1 and 3
     piano = read_midi(gap, split="line")[0].part_events("pianist")
     assert [e.bar for e in piano] == [1, 3]
+
+
+def test_where_the_tune_rests_the_line_leaves_the_accompaniment_below_it():
+    """Eight tune notes in the bottles' octave, then a rest the chords go on through two
+    octaves down: the bottles rest too. After two silent bars a low tune is the line."""
+    tune = [(i, 1, 72 + i % 5) for i in range(8)]
+    rest = [(8 + i, 1, 48) for i in range(4)]
+    low_tune = [(22 + i, 1, 55) for i in range(2)]  # 10 beats after the tune's last note
+    line = read_midi(timed_midi(*tune, *rest, *low_tune), split="line")[0]
+    starts = [(e.bar - 1) * 4 + e.beat - 1 for e in line.part_events("robot")]
+    assert starts == list(range(8)) + [22, 23]
