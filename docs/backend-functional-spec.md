@@ -607,6 +607,7 @@ Errors use RFC 9457 problem details (`application/problem+json`), with stable co
 | 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `ROUTE_UNAVAILABLE`, `VARIATION_INVALID`, `PLAN_INVALID`, `SONG_UNPLAYABLE` (the rig or the pianist could not play the song: a part with no notes, too many notes dropped to fit the rig, notes outside the lit keys, no plan), `SONG_TOO_LONG` (more notes, or longer, than a practice plays: 20,000 notes, 15 minutes), `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
 | 500 | `SEPARATION_FAILED`, `INTERNAL` |
 | 502 | `COMPOSITION_FAILED`, `LLM_ERROR` |
+| 503 | `JOB_INTERRUPTED` (the server stopped while a background job ran: failed when it starts again) |
 | 504 | `JOB_TIMEOUT` (a background job ran out of time: failed, and the processes it started killed) |
 
 Not built yet: `RIG_OFFLINE`, `CALIBRATION_STALE`, `LLM_TIMEOUT` and `CONTENT_BLOCKED`.

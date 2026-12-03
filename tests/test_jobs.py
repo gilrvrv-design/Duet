@@ -64,3 +64,18 @@ def test_compose_and_transcribe_report_stages():
         soundfile.write(tmp.name, synth([(72, 0, 0.4)]), 22050)
         transcribe_file(tmp.name, route="melody", progress=lambda s, f=None: stages.append(s))
     assert stages == ["decoding", "analysing", "transcribing:melody", "ready"]
+
+
+def test_a_job_a_stopped_server_left_running_fails_when_the_next_starts(tmp_path):
+    """The machine stopped mid-job: nothing runs it any more, so it must not stay
+    "running" (and hold the lab, which runs one job at a time) for ever."""
+    store = new_store(str(tmp_path / "duet.db"))
+    left = store.add("job", {"type": "lab"}, type="lab", state="running", events=[])
+    done = store.add("job", {"type": "lab"}, type="lab", state="succeeded", events=[])
+    runner = JobRunner(store)
+    try:
+        assert job_view(store.get("job", left.id))["error"]["code"] == "JOB_INTERRUPTED"
+        assert store.get("job", done.id).meta["state"] == "succeeded"
+        assert not runner.busy
+    finally:
+        runner.shutdown()

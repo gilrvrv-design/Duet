@@ -43,13 +43,20 @@ class Busy(Exception):
 class JobRunner:
     """Jobs, each ended by its time limit at the latest: failed (JOB_TIMEOUT), and the
     processes it started (through ``sandbox``) killed. So the runner is never busy for
-    ever, whatever a job does."""
+    ever, whatever a job does.
+
+    A runner runs its store's jobs: one that starts ends those a stopped server left
+    unfinished, failed (JOB_INTERRUPTED), as nothing runs them any more."""
 
     def __init__(self, store: Store, workers: int = 2) -> None:
         self.store = store
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="duet-job")
         self._lock = threading.RLock()
         self._open: dict[str, str] = {}  # unfinished jobs: id -> type
+        for job in store.list("job"):
+            if job.meta["state"] not in TERMINAL:
+                self._open[job.id] = job.meta["type"]
+                self._fail(job.id, "JOB_INTERRUPTED", "the server stopped before it ended")
 
     def submit(
         self, job_type: str, work: Work, *, limit_s: float = LIMIT_S, alone: bool = False
