@@ -8,7 +8,8 @@ Import makes a duet for a ``Duo`` (by default the rig's: a bot on the bottles, a
 at the piano). Tracks named after the duo's parts are used as is. Otherwise the track
 with the highest average pitch becomes the bot's melody and the rest goes to the human;
 a single track is split by taking the top note of each onset for the bot (a "skyline"
-split).
+split). That is the "top" split; the "line" split arranges the notes by rules instead
+(duet.songwriter.arrange_midi).
 """
 
 from __future__ import annotations
@@ -17,15 +18,19 @@ import io
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import mido
 
 from duet.instruments.instrument import instrument
-from duet.music.song import COMMON_TIME, DUO, Duo, Event, PartName, Song, clamp_tempo
-from duet.music.timing import bar_and_beat, beat_index
+from duet.music.song import COMMON_TIME, DUO, Duo, PartName, Song, clamp_tempo
+from duet.music.timing import beat_index, position
 from duet.music.track import TrackNote, skyline
+from duet.songwriter import arrange_midi
+from duet.songwriter.accompaniment import PIANIST_RANGE
 
 TICKS_PER_QUARTER = 480
+Split = Literal["top", "line"]  # as written, or arranged by rules (arrange_midi)
 DRUMS = 9  # General MIDI's percussion channel: never a part's
 
 
@@ -198,6 +203,7 @@ def read_midi(
     title: str | None = None,
     quantize_beats: float | None = None,
     duo: Duo = DUO,
+    split: Split = "top",
 ) -> tuple[Song, list[str]]:
     """The score, and what the import had to ignore or change to make it."""
     warnings: list[str] = []
@@ -206,10 +212,12 @@ def read_midi(
     if not notes:
         raise ValueError("the file has no notes")
     tpb = midi.ticks_per_beat * 4 / unit
-    tempo_bpm = _bpm(tempo_us, unit)
-
-    by_track = _assign_parts(notes, names, duo)
-    parts = [by_track[n.track] for n in notes] if by_track else _skyline(notes, duo)
+    tempo_bpm = clamp_tempo(_bpm(tempo_us, unit))
+    if tempo_bpm != _bpm(tempo_us, unit):
+        warnings.append(
+            f"tempo {_bpm(tempo_us, unit):g} bpm is outside what a score allows; "
+            f"using {tempo_bpm:g}"
+        )
 
     def to_beats(ticks: int) -> float:
         value = ticks / tpb
@@ -217,27 +225,39 @@ def read_midi(
             value = round(value / quantize_beats) * quantize_beats
         return round(value, 6)
 
-    events = []
-    for i in sorted(range(len(notes)), key=lambda i: (notes[i].start, notes[i].pitch)):
+    order = sorted(range(len(notes)), key=lambda i: (notes[i].start, notes[i].pitch))
+    placed = []
+    for i in order:
         n = notes[i]
         start = to_beats(n.start)
         dur = max(to_beats(n.end) - start, quantize_beats or 1 / 64)
-        bar, beat = bar_and_beat(start, beats)
-        events.append(
-            Event(part=parts[i], bar=bar, beat=beat, dur=round(dur, 6), pitch=n.pitch, vel=n.vel)
-        )
+        placed.append(arrange_midi.Placed(start, round(dur, 6), n.pitch, n.vel))
 
-    allowed = clamp_tempo(tempo_bpm)
-    if allowed != tempo_bpm:
-        warnings.append(
-            f"tempo {tempo_bpm:g} bpm is outside what a score allows; using {allowed:g}"
-        )
-    meta = {"tempo_bpm": allowed, "time_signature": (beats, unit)}
+    meta: dict = {"tempo_bpm": tempo_bpm, "time_signature": (beats, unit)}
     if title:
         meta["title"] = title
-    score = Song.model_validate(
-        {"meta": meta, "parts": duo.parts(), "events": [e.model_dump() for e in events]}
-    )
+    if split == "line":
+        arranged = arrange_midi.arrange(placed, beats, duo)
+        events = arranged.events
+        meta |= {"key": arranged.key, "difficulty_target": arrange_midi.PIANIST_LEVEL}
+        parts = duo.parts(human_range=PIANIST_RANGE, hand="left")
+        if arranged.transpose:
+            warnings.append(f"moved {arranged.transpose:+d} semitones to fit the bottles")
+    else:
+        by_track = _assign_parts(notes, names, duo)
+        part_of = [by_track[n.track] for n in notes] if by_track else _skyline(notes, duo)
+        events = [
+            {
+                "part": part_of[i],
+                **position(p.start, beats),
+                "dur": p.dur,
+                "pitch": p.pitch,
+                "vel": p.vel,
+            }
+            for i, p in zip(order, placed, strict=True)
+        ]
+        parts = duo.parts()
+    score = Song.model_validate({"meta": meta, "parts": parts, "events": events})
     return score, warnings
 
 

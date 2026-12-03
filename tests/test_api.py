@@ -538,6 +538,21 @@ def test_a_midi_file_is_tried_for_the_rig_and_not_stored(read_only):
     assert client.get("/v1/songs?limit=100").json() == stored  # nothing was stored
 
 
+def test_a_midi_file_can_be_arranged_instead_of_split_as_written():
+    """split=line (songwriter.arrange_midi): the melody line to the bottles, and a new
+    beginner's piano part below them; any other split is refused."""
+    from duet.music.pitch import name_to_midi
+    from duet.music.song import load_song
+
+    client = TestClient(create_app(store=new_store()))
+    sunrise = midi_file(load_song(ROOT / "examples" / "sunrise.json"))
+    view = client.post("/v1/songs/try", files=sunrise, data={"split": "line"}).json()
+    assert view["difficulty"] == 1
+    low, high = (name_to_midi(p) for p in view["pianist_range"])
+    assert name_to_midi("C3") <= low <= high <= name_to_midi("C5")
+    assert client.post("/v1/songs/try", files=sunrise, data={"split": "x"}).status_code == 422
+
+
 def test_a_slower_song_says_so():
     client = TestClient(create_app(store=new_store()))
     jumps = make_song(robot=[(1, 1 + i / 2, 0.5, "C5" if i % 2 else "C6") for i in range(8)],

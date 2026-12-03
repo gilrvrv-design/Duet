@@ -2,6 +2,7 @@
 plays the piano part on the page while the rig, the firmware as a PC program, plays the
 bottles. The browser, the Hub and the firmware, end to end."""
 
+import io
 import json
 import os
 import re
@@ -10,7 +11,7 @@ import pytest
 from playwright.sync_api import expect
 
 from duet.studio.api.context import ServerRig
-from helpers import ROOT, eventually
+from helpers import HELD_TUNE, ROOT, eventually, timed_midi
 from test_web_servers import LibraryServer
 
 
@@ -228,6 +229,17 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     midi = lambda name, data: {"name": name, "mimeType": "audio/midi", "buffer": data}  # noqa: E731
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#split")).to_have_value("line")  # arranged, unless chosen
+    # Arranged, the bottles take the tune, moved up, over a held piano note a bar; as
+    # written, they take the chord under it too, folded up to them.
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    phone.set_input_files("#midi", files=[midi("Held.mid", held.getvalue())])
+    expect(phone.locator("#try-note")).to_have_text("Plays on the rig as written.")
+    expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
+    phone.select_option("#split", "top")
+    phone.set_input_files("#midi", files=[midi("Held.mid", held.getvalue())])
+    expect(phone.locator("#try-note")).to_contain_text("folded into the bottles' octave")
     phone.set_input_files("#midi", files=[midi("Two notes.mid", two_notes)])
     expect(phone.locator("#song option:checked")).to_have_text("Two notes · this session")
     expect(phone.locator("#try-note")).to_have_text("Plays on the rig as written.")

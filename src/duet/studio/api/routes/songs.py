@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, Query, UploadFile
+from fastapi import APIRouter, File, Form, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
@@ -18,7 +18,7 @@ from duet.orchestrator.planfile import PlanError, plan_file
 from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.compose.service import revise
-from duet.songwriter.midi_io import song_to_midi_bytes
+from duet.songwriter.midi_io import Split, song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import WRITES, Ctx, read_upload
 from duet.studio.api.errors import Problem, composer_problems
@@ -76,11 +76,13 @@ def _title(file: UploadFile) -> str:
 
 
 @router.post("/v1/songs/import", status_code=201, dependencies=WRITES)
-async def import_midi(ctx: Ctx, file: Annotated[UploadFile, File()]):
+async def import_midi(
+    ctx: Ctx, file: Annotated[UploadFile, File()], split: Annotated[Split, Form()] = "top"
+):
     data = await read_upload(file)
 
     def work():
-        score, warnings = duet_from_midi(data, _title(file))
+        score, warnings = duet_from_midi(data, _title(file), split)
         record = repertoire.add_song(ctx.store, score, source="midi", warnings=warnings)
         return song_view(record, ctx.guard)
 
@@ -88,7 +90,9 @@ async def import_midi(ctx: Ctx, file: Annotated[UploadFile, File()]):
 
 
 @router.post("/v1/songs/try")
-async def try_midi(ctx: Ctx, file: Annotated[UploadFile, File()]):
+async def try_midi(
+    ctx: Ctx, file: Annotated[UploadFile, File()], split: Annotated[Split, Form()] = "top"
+):
     """The duet a MIDI file makes, tried as a practice on the server's rig would play it
     (duet.studio.api.trial), and not stored: a page plays it by sending it with the
     practice."""
@@ -98,7 +102,7 @@ async def try_midi(ctx: Ctx, file: Annotated[UploadFile, File()]):
     )
 
     def work():
-        score, warnings = duet_from_midi(data, _title(file))
+        score, warnings = duet_from_midi(data, _title(file), split)
         return trial_view(try_on_the_rig(score, robot, ctx.guard), warnings)
 
     return await run_in_threadpool(work)

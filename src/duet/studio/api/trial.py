@@ -15,7 +15,7 @@ from duet.orchestrator.performers import Human, Instruments, human_difficulty, p
 from duet.orchestrator.plan import build_plan
 from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
 from duet.songwriter.copyright import MATCH, CopyrightGuard
-from duet.songwriter.midi_io import read_midi
+from duet.songwriter.midi_io import Split, read_midi
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import repaired_for_the_rig
 
@@ -23,11 +23,12 @@ MAX_NOTES = 20_000  # a song sent with a practice is no bigger
 MAX_PLAYING_S = 15 * 60
 
 
-def duet_from_midi(data: bytes, title: str) -> tuple[Song, list[str]]:
-    """The duet a MIDI file makes (duet.songwriter.midi_io), and what reading it had to
-    ignore or change; a file that cannot be read is a MIDI_INVALID problem."""
+def duet_from_midi(data: bytes, title: str, split: Split) -> tuple[Song, list[str]]:
+    """The duet a MIDI file makes (duet.songwriter.midi_io), split as ``split`` says, and
+    what reading it had to ignore or change; a file that cannot be read is a MIDI_INVALID
+    problem."""
     try:
-        return read_midi(data, title=title)
+        return read_midi(data, title=title, split=split)
     except EOFError as exc:  # mido says nothing more
         raise Problem(
             "MIDI_INVALID", "cannot read the MIDI file: it ends early (cut short, or not MIDI)"

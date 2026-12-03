@@ -3,7 +3,7 @@ import pytest
 
 from duet.music.song import load_song
 from duet.songwriter.midi_io import read_midi, save_midi, song_to_midi, song_to_midi_bytes
-from helpers import make_song
+from helpers import make_song, timed_midi
 
 
 def notes(score):
@@ -88,3 +88,43 @@ def test_quantize_and_running_status_note_on_zero():
     score = read_midi(midi, quantize_beats=0.25)[0]
     (event,) = score.events
     assert (event.beat, event.dur, event.vel) == (1.0, 1.0, 90)
+
+
+# A melody note held for a bar over a broken chord below it, then a step up: the tune
+# is two notes, an octave below the bottles.
+HELD = timed_midi(
+    (0, 4, 64), (0, 1, 48), (1, 1, 55), (2, 1, 52), (3, 1, 55), (4, 4, 65), (4, 4, 53)
+)
+
+
+def test_the_line_split_gives_the_bottles_the_tune_not_what_starts_under_it():
+    top = read_midi(HELD)[0]
+    assert [e.pitch for e in top.part_events("robot")] == [64, 55, 52, 55, 65]
+    line, warnings = read_midi(HELD, split="line")
+    assert [e.pitch for e in line.part_events("robot")] == [76, 77]  # E5 F5: up an octave
+    assert "moved +12 semitones to fit the bottles" in warnings
+
+
+def test_the_line_split_writes_a_beginner_s_piano_part_below_the_bottles():
+    from duet.music.pitch import name_to_midi
+    from duet.orchestrator.difficulty import pianist_difficulty
+    from duet.songwriter.accompaniment import PIANIST_RANGE
+
+    line = read_midi(HELD, split="line")[0]
+    piano = line.part_events("pianist")
+    assert [(e.bar, e.beat, e.dur) for e in piano] == [(1, 1, 4), (2, 1, 4)]  # one per bar
+    low, high = (name_to_midi(p) for p in PIANIST_RANGE)
+    assert all(low <= e.pitch <= high for e in piano)
+    assert pianist_difficulty(line, part="pianist") == line.meta.difficulty_target == 1
+    assert line.parts["pianist"].hand == "left"
+
+
+def test_the_line_split_takes_a_higher_note_that_starts_under_a_held_one():
+    rising = timed_midi((0, 2, 72), (1, 1, 76), (1, 1, 60))
+    assert [e.pitch for e in read_midi(rising, split="line")[0].part_events("robot")] == [72, 76]
+
+
+def test_the_piano_rests_in_a_bar_with_no_notes():
+    gap = timed_midi((0, 2, 72), (8, 2, 79))  # bars 1 and 3
+    piano = read_midi(gap, split="line")[0].part_events("pianist")
+    assert [e.bar for e in piano] == [1, 3]

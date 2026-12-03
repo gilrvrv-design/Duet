@@ -3,6 +3,8 @@ import socket
 import time
 from pathlib import Path
 
+import mido
+
 from duet.instruments.profile import RobotProfile, robot_profile
 from duet.music.song import Song
 from duet.songwriter.compose import CompositionRequest
@@ -134,3 +136,23 @@ def open_link(host: str, port: int, timeout_s: float) -> socket.socket:
             if time.monotonic() > deadline:
                 raise
             time.sleep(0.2)
+
+
+def timed_midi(*notes, ticks=480):
+    """One track of (start beat, beats, pitch) notes."""
+    messages = []
+    for start, dur, pitch in notes:
+        messages += [(round(start * ticks), 1, pitch), (round((start + dur) * ticks), 0, pitch)]
+    track, now = mido.MidiTrack(), 0
+    for at, on, pitch in sorted(messages):
+        kind = "note_on" if on else "note_off"
+        track.append(mido.Message(kind, note=pitch, velocity=64, time=at - now))
+        now = at
+    midi = mido.MidiFile(type=1, ticks_per_beat=ticks)
+    midi.tracks.append(track)
+    return midi
+
+
+# A tune held a bar over a broken chord below it, then a step up, an octave below the
+# bottles: the bottles' notes are E and F, moved up to them.
+HELD_TUNE = ((0, 4, 64), (0, 1, 48), (1, 1, 55), (2, 1, 52), (3, 1, 55), (4, 4, 65), (4, 4, 53))

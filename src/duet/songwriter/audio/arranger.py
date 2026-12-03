@@ -13,7 +13,6 @@ from dataclasses import dataclass, field
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import (
-    PITCH_CLASSES,
     best_transpose,
     cents_between,
     coverage,
@@ -24,21 +23,12 @@ from duet.music.pitch import (
 from duet.music.song import Duo, Song
 from duet.music.timing import position
 from duet.orchestrator.repair import Change, repair_robot
+from duet.songwriter.accompaniment import PIANIST_RANGE, bar_chords, pianist_part
 from duet.songwriter.audio.analysis import estimate_key, quantize
 from duet.songwriter.audio.notes import NoteEvent
 from duet.songwriter.audio.pipeline import Transcription
 
 BEATS_PER_BAR = 4
-# Diatonic triads used for simple accompaniment: (root offset from tonic, is minor).
-MAJOR_TRIADS = ((0, False), (5, False), (7, False), (9, True), (2, True))  # I IV V vi ii
-MINOR_TRIADS = (
-    (0, True),
-    (5, True),
-    (7, False),
-    (8, False),
-    (3, False),
-    (10, False),
-)  # i iv V VI III VII
 
 
 @dataclass(frozen=True)
@@ -119,39 +109,12 @@ def suggest_retuning(
     return sorted(suggestions, key=lambda r: -r.coverage_after)[:2]
 
 
-def _triad(root: int, minor: bool) -> tuple[int, int, int]:
-    return (root % 12, (root + (3 if minor else 4)) % 12, (root + 7) % 12)
-
-
-def _bar_chords(placed, tonic: int, mode: str, bars: int) -> list[tuple[str, tuple[int, ...]]]:
-    """Pick, for each bar, the triad that covers the most melody time. Ties go to the
-    earlier chord in the list (tonic first)."""
-    options = [
-        (f"{PITCH_CLASSES[(tonic + r) % 12]}{'m' if minor else ''}", _triad(tonic + r, minor))
-        for r, minor in (MAJOR_TRIADS if mode == "major" else MINOR_TRIADS)
-    ]
-    chords = []
-    for bar in range(bars):
-        weight = [0.0] * 12
-        for start, dur, n in placed:
-            if bar * BEATS_PER_BAR <= start < (bar + 1) * BEATS_PER_BAR:
-                weight[n.pitch % 12] += dur
-        chords.append(max(options, key=lambda o: sum(weight[pc] for pc in o[1])))
-    return chords
-
-
-def _nearest(pitch_classes, near: int, low: int, high: int) -> int:
-    """The pitch in [low, high] with one of the pitch classes, closest to ``near``."""
-    candidates = [p for p in range(low, high + 1) if p % 12 in pitch_classes]
-    return min(candidates, key=lambda p: (abs(p - near), p)) if candidates else low
-
-
 def arrange(
     t: Transcription,
     difficulty: int = 1,
     robot: RobotProfile | None = None,
     keyboard: KeyboardProfile | None = None,
-    pianist_range: tuple[str, str] = ("C3", "C5"),
+    pianist_range: tuple[str, str] = PIANIST_RANGE,
     title: str = "Transcribed duet",
 ) -> Arrangement:
     """A playable duet from a transcription: its melody for the bot, moved to where the
@@ -172,9 +135,9 @@ def arrange(
     events = _melody_events(duo.bot, quantize(moved, t.tempo_bpm, origin_s=origin))
     bars = max((e["bar"] for e in events), default=1)
     harmony = quantize(moved + backing, t.tempo_bpm, origin_s=origin)
-    chords = _bar_chords(harmony, tonic, mode, bars)
+    chords = bar_chords([(s, d, n.pitch) for s, d, n in harmony], tonic, mode, bars, BEATS_PER_BAR)
     low, high = (name_to_midi(p) for p in pianist_range)
-    events += _pianist_part(duo.human, chords, difficulty, low, high)
+    events += pianist_part(duo.human, chords, difficulty, low, high, BEATS_PER_BAR)
 
     score = Song.model_validate(
         {
@@ -196,7 +159,7 @@ def arrange(
         transpose=shift,
         coverage_before=round(coverage(pitches, robot.pitches), 3),
         coverage_after=round(coverage([n.pitch for n in moved], robot.pitches), 3),
-        chords=[name for name, _ in chords],
+        chords=[chord[0] if chord else "rest" for chord in chords],
         repairs=repaired.changes,
         retuning=suggest_retuning([n.pitch for n in moved], robot),
     )
@@ -223,35 +186,4 @@ def _melody_events(part: str, placed) -> list[dict]:
                 "confidence": n.confidence,
             }
         )
-    return events
-
-
-def _pianist_part(part: str, chords, difficulty: int, low: int, high: int) -> list[dict]:
-    """Simple accompaniment with smooth voice leading (each note is the chord tone nearest
-    the previous one).
-
-    Level 1: one chord tone held for the bar. Level 2-3: two chord tones on half notes.
-    Level 4-5: the full triad on each half bar.
-    """
-    events = []
-    previous = _nearest({chords[0][1][0]}, (low + high) // 2, low, high) if chords else low
-    for bar, (_, triad) in enumerate(chords, start=1):
-        first = _nearest(set(triad), previous, low, high)
-        if difficulty <= 1:
-            notes = [(1, 4, [first])]
-        elif difficulty <= 3:
-            second = _nearest(set(triad) - {first % 12}, first, low, high)
-            notes = [(1, 2, [first]), (3, 2, [second])]
-        else:
-            root = _nearest({triad[0]}, previous, low, high - 7)
-            voicing = sorted(
-                {root, *(_nearest({pc}, root + 4, root, root + 11) for pc in triad[1:])}
-            )
-            notes = [(1, 2, voicing), (3, 2, voicing)]
-        previous = notes[-1][2][0]
-        for beat, dur, pitches in notes:
-            events += [
-                {"part": part, "bar": bar, "beat": beat, "dur": dur, "pitch": p, "vel": 70}
-                for p in pitches
-            ]
     return events

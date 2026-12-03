@@ -157,6 +157,7 @@ button.go{background:var(--you);border-color:var(--you);color:var(--you-ink);box
 .try:has(input:focus-visible) label{outline:2px solid var(--you);outline-offset:2px}
 .try:has(input:disabled) label{opacity:.4;cursor:default}
 .try small{font-size:12px;color:var(--muted)}
+.try select{font-size:14px;padding:8px 38px 8px 10px;border-radius:10px}
 #result{font-size:15px;white-space:pre-wrap}
 #result-card{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 footer{margin-top:22px;font-size:12px;color:var(--muted)}
@@ -213,6 +214,10 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <select id="song"></select>
         <p class="note" id="song-note"></p>
         <div class="try" title="Checked for the rig and kept on this page only: not added to the server's songs, gone on reload">
+          <select id="split" aria-label="How a MIDI file is split between the bottles and the piano">
+            <option value="line">Melody to the bottles, new easy piano part</option>
+            <option value="top">As written: top notes to the bottles, the rest to the piano</option>
+          </select>
           <label for="midi">Load a MIDI file</label>
           <input id="midi" type="file" accept=".mid,.midi,audio/midi">
           <small>Checked for the rig; kept on this page until reload</small>
@@ -760,7 +765,7 @@ function adjusted(report) {  // what repair changed for the rig, in one line
 $("midi").onchange = async () => {
   const file = $("midi").files[0];
   if (!file) return;
-  const form = new FormData(); form.append("file", file);
+  const form = new FormData(); form.append("file", file); form.append("split", $("split").value);
   $("midi").disabled = true;
   tryNote("note", `Checking “${file.name}” for the rig…`);
   try {
@@ -910,7 +915,7 @@ for (const b of document.querySelectorAll("[data-mode]"))
   b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll("[data-mode]")) o.setAttribute("aria-pressed", o === b); $("mode-note").textContent = MODES[mode]; };
 $("mode-note").textContent = MODES[mode];
 
-function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("midi").disabled = on; }
+function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("midi").disabled = on; $("split").disabled = on; }
 $("start").onclick = async () => {
   sound.start();
   piano.load();

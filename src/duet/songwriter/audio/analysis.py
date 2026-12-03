@@ -6,31 +6,14 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from duet.music.pitch import PITCH_CLASSES
 from duet.music.timing import seconds_per_beat
+from duet.songwriter.accompaniment import key_of
 from duet.songwriter.audio.notes import NoteEvent
-
-_MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
-_MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
 
 
 def estimate_key(notes: Sequence[NoteEvent]) -> tuple[str, int, str]:
-    """Krumhansl-Schmuckler key estimate from note durations: (name, tonic pitch class, mode)."""
-    histogram = np.zeros(12)
-    for n in notes:
-        histogram[n.pitch % 12] += n.duration_s
-    if not histogram.any():
-        return "C major", 0, "major"
-    best = max(
-        (
-            (np.corrcoef(histogram, np.roll(profile, tonic))[0, 1], tonic, mode)
-            for tonic in range(12)
-            for mode, profile in (("major", _MAJOR), ("minor", _MINOR))
-        ),
-        key=lambda r: r[0],
-    )
-    _, tonic, mode = best
-    return f"{PITCH_CLASSES[tonic]} {mode}", tonic, mode
+    """The key of transcribed notes, weighted by how long each sounds (key_of)."""
+    return key_of([(n.pitch, n.duration_s) for n in notes])
 
 
 def estimate_tempo(

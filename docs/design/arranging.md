@@ -1,6 +1,13 @@
 # Arranging a MIDI file for the duet
 
-Status: on hold (the owner's call, 2026-12-02): research models may do better; nothing built.
+Status: step 1 built in part (2026-12-03), as a choice on MIDI import (`split=line`,
+`songwriter/arrange_midi.py`): the melody line (a skyline that hides notes under a held
+one), one transposition for the song, and a new level-1 piano part from the chords.
+Measured on 30 POP909 songs against their melody track: 89% of the melody notes found
+(today's split: 97%), 48% of the bottles' notes are melody (37%), 6% dropped by repair
+(13%), no song slowed (3 of 30). Closest-pitch, tried first, did worse. Octave per
+phrase, simplifying, handing phrases over and step 2 are not built. A model that finds
+the melody (MidiBERT) was the third option: its released weights are no longer online.
 
 ## The problem
 
