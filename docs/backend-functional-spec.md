@@ -602,7 +602,7 @@ Errors use RFC 9457 problem details (`application/problem+json`), with stable co
 | 403 | `FIRMWARE_LAB_OFF` (this server does not build and run uploaded firmware code), `READ_ONLY` (this server keeps nothing sent to it: `DUET_READ_ONLY=1`) |
 | 404 | `NOT_FOUND` |
 | 409 | `PRACTICE_BUSY` |
-| 429 | `FIRMWARE_LAB_BUSY` (the lab is building another upload: one at a time) |
+| 429 | `FIRMWARE_LAB_BUSY` (the lab is building another upload: one at a time), `JOBS_BUSY` (8 background jobs are queued or running) |
 | 413 | `FILE_TOO_LARGE` (a MIDI file over 2 MB, audio over 64 MB, or any request over 65 MB, refused before it is read) |
 | 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `ROUTE_UNAVAILABLE`, `VARIATION_INVALID`, `PLAN_INVALID`, `SONG_UNPLAYABLE` (the rig or the pianist could not play the song: a part with no notes, too many notes dropped to fit the rig, notes outside the lit keys, no plan), `SONG_TOO_LONG` (more notes, or longer, than a practice plays: 20,000 notes, 15 minutes), `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
 | 500 | `SEPARATION_FAILED`, `INTERNAL` |

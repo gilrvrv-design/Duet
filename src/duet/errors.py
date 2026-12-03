@@ -27,6 +27,7 @@ STATUS = {
     "FIRMWARE_LAB_BUSY": 429,  # the lab is building and running another upload
     "JOB_TIMEOUT": 504,  # a background job ran out of time, and was stopped
     "JOB_INTERRUPTED": 503,  # the server stopped while a background job ran
+    "JOBS_BUSY": 429,  # too many background jobs queued or running
     "READ_ONLY": 403,  # this server keeps nothing sent to it (DUET_READ_ONLY)
     "FIRMWARE_FILES_INVALID": 422,  # not the core's files, or too many or too large
     "COMPOSITION_FAILED": 502,

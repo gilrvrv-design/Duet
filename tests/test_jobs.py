@@ -79,3 +79,26 @@ def test_a_job_a_stopped_server_left_running_fails_when_the_next_starts(tmp_path
         assert not runner.busy
     finally:
         runner.shutdown()
+
+
+def test_jobs_past_the_cap_are_refused_until_one_ends():
+    import threading
+
+    from duet.studio.jobs import MAX_OPEN
+
+    release = threading.Event()
+    runner = JobRunner(new_store(), workers=1)
+    try:
+        held = [
+            runner.submit("t", lambda progress: release.wait(5) and {}) for _ in range(MAX_OPEN)
+        ]
+        with pytest.raises(Problem) as refused:
+            runner.submit("t", lambda progress: {})
+        assert refused.value.code == "JOBS_BUSY"
+        release.set()
+        for job in held:
+            runner.wait(job.id)
+        assert runner.wait(runner.submit("t", lambda progress: {}).id).meta["state"] == "succeeded"
+    finally:
+        release.set()
+        runner.shutdown()

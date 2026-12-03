@@ -34,6 +34,7 @@ TERMINAL = frozenset({JobState.SUCCEEDED, JobState.FAILED})
 
 Work = Callable[[Progress], dict]
 LIMIT_S = 3600  # a job's time, from when it was asked for, unless it says otherwise
+MAX_OPEN = 8  # jobs queued or running at once; more are refused (JOBS_BUSY)
 
 
 class Busy(Exception):
@@ -63,10 +64,12 @@ class JobRunner:
     ) -> Entry:
         """Start ``work(progress) -> result dict`` in the background; returns the job record.
         It fails if it has not ended ``limit_s`` after this. ``alone``: raises ``Busy`` if a
-        job of ``job_type`` is queued or running already."""
+        job of ``job_type`` is queued or running already; and JOBS_BUSY if MAX_OPEN are."""
         with self._lock:
             if alone and job_type in self._open.values():
                 raise Busy(job_type)
+            if len(self._open) >= MAX_OPEN:
+                raise Problem("JOBS_BUSY", f"{MAX_OPEN} jobs are queued or running: try later")
             record = self.store.add(
                 "job", {"type": job_type}, type=job_type, state=JobState.QUEUED, events=[]
             )
