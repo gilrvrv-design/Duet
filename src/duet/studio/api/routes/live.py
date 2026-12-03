@@ -84,6 +84,9 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
     if link is None:
         rig = _own_rig(ctx)
         link, profile = rig.link, rig.profile
+    elif ctx.read_only and (ctx.rig is None or link != ctx.rig.link):
+        # a public server: it does not connect wherever a visitor says
+        raise Problem("READ_ONLY", "this server plays only on its own rig")
     if profile is None:
         raise Problem("LIVE_INVALID", "a rig's link needs its carriage instrument (profile)")
     robot = carriage_instrument(profile, "LIVE_INVALID")

@@ -447,3 +447,22 @@ def test_a_practice_starts_at_once_while_the_status_bar_asks_the_rig():
         assert eventually(lambda: ("open", 1) in events, 10)
         assert events.index(("closed", 0)) < events.index(("open", 1))
         assert until_over(client, started.json()["id"])["state"] == "failed"  # no answer
+
+
+def test_a_read_only_server_plays_only_on_its_own_rig(device):
+    """On the public site a practice cannot make the server connect anywhere else."""
+    from duet.studio.api.context import ServerRig
+
+    rig = ServerRig(device.serial_url, "bottles-v1")
+    app = create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={},
+                     rig=rig, read_only=True)  # fmt: skip
+    client = TestClient(app)
+    song_id = client.get("/v1/songs?limit=1").json()[0]["id"]
+    elsewhere = {"song_id": song_id, "mode": "play", "link": "tcp://10.0.0.1:80",
+                 "profile": "bottles-v1"}  # fmt: skip
+    refused = client.post("/v1/live", json=elsewhere)
+    assert refused.status_code == 403 and refused.json()["code"] == "READ_ONLY"
+    own = client.post("/v1/live", json={**elsewhere, "link": device.serial_url})
+    assert own.status_code == 201, own.text
+    client.post(f"/v1/live/{own.json()['id']}/stop")
+    assert until_over(client, own.json()["id"])["state"] == "stopped"
