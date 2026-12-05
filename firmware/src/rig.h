@@ -20,6 +20,7 @@ constexpr bool HOME_ACTIVE_LOW = true;  // LJ12A3 NPN sensor: low when it sees t
 constexpr int LED_COUNT = 176;          // 1.22 m of 144 LED/m strip over 88 keys
 constexpr uint8_t LED_BRIGHTNESS = 80;  // keeps the 5 V supply within budget (FR-L5)
 constexpr uint32_t PLAY_DEBOUNCE_MS = 30;
+constexpr int NO_PIN = 255;  // a line the board does not drive (FastAccelStepper's PIN_UNDEFINED)
 
 // What the rig drives, one channel each, whatever board drives it (docs/device-protocol.md):
 // 0 the carriage and its striker, 1 the LED strip over the keys, 2 MIDI out.

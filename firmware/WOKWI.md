@@ -23,9 +23,9 @@ flowchart LR
 | On the rig | In the simulator | Notes |
 |---|---|---|
 | ESP32 DevKit | `board-esp32-devkit-c-v4` | Same pins as `boards/esp32-classic/board.h` |
-| TMC2209 driver | `wokwi-a4988` | Wokwi has no TMC2209. Both take STEP/DIR/ENABLE, and the firmware only uses those. Set to 1/16 microstepping, like the rig |
+| Stepper driver | `wokwi-a4988` | Takes STEP and DIR, the only lines the firmware drives; ENABLE is tied to GND, as on the rig. Set to 1/16 microstepping, like the rig |
 | NEMA 17 + belt carriage | `wokwi-stepper-motor` | Shows the step count. There is no belt: 80 steps = 1 mm |
-| Solenoid + MOSFET driver | red LED on pin 32 | Lights for each strike pulse (15 to 30 ms) |
+| Solenoid + its relay or MOSFET driver | red LED on pin 26 | Lights for each strike pulse (15 to 30 ms) |
 | LJ12A3 home sensor | virtual sensor in firmware, plus a button | See below |
 | E-stop button | red button on pin 35, key **E** | Latches the e-stop, as on the rig: restart the simulation to clear it |
 | Play button | green button on pin 33, key **P** | Plays the next stored song, or stops it (see below) |

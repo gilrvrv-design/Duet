@@ -34,6 +34,8 @@ namespace {
 
 int64_t now_us() { return esp_timer_get_time(); }  // 64-bit microseconds since boot
 
+static_assert(NO_PIN == PIN_UNDEFINED, "a board without a pin leaves it to FastAccelStepper");
+
 class Esp32Hal : public duet::Hal {
  public:
   void begin() {

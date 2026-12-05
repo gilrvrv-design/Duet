@@ -35,7 +35,7 @@
       "left": 260,
       "attrs": {
         "color": "red",
-        "label": "solenoid (pin 32)"
+        "label": "solenoid (pin 26)"
       }
     },
     {
@@ -138,15 +138,15 @@
       []
     ],
     [
-      "esp:26",
+      "esp:27",
       "drv:DIR",
       "blue",
       []
     ],
     [
-      "esp:27",
       "drv:ENABLE",
-      "orange",
+      "esp:GND.1",
+      "black",
       []
     ],
     [
@@ -210,7 +210,7 @@
       []
     ],
     [
-      "esp:32",
+      "esp:26",
       "r_sol:1",
       "violet",
       []
@@ -301,13 +301,13 @@
     ],
     [
       "logic:D1",
-      "esp:26",
+      "esp:27",
       "blue",
       []
     ],
     [
       "logic:D2",
-      "esp:32",
+      "esp:26",
       "violet",
       []
     ],

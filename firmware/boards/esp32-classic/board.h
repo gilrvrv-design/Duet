@@ -23,9 +23,10 @@ constexpr uint32_t FEATURES = duet::kWifi | duet::kFlash | duet::kPlayButton | E
                               duet::kWeb | duet::kModules;  // + the optional modules installed
 
 constexpr int PIN_STEP = 25;
-constexpr int PIN_DIR = 26;
-constexpr int PIN_ENABLE = 27;
-constexpr int PIN_SOLENOID = 32;  // "In" of the Adafruit MOSFET Driver (#5648)
+constexpr int PIN_DIR = 27;
+constexpr int PIN_ENABLE = NO_PIN;  // the driver's EN is tied to GND: always enabled
+constexpr int PIN_SOLENOID = 26;    // high = strike: the signal of the bench's relay module,
+                                    // or "In" of the Adafruit MOSFET Driver (#5648)
 constexpr int PIN_HOME = 34;      // through the sensor's divider; input-only, no pull-up
 constexpr int PIN_LEDS = 13;      // through the 74AHCT125 to the strip
 constexpr int PIN_PLAY = 33;      // play button to GND; internal pull-up
