@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 1010" font-family="Helvetica, Arial, sans-serif" font-size="13">
-  <title>The xylophone rig on one ESP32: stepper driver and motor, home sensor, MOSFET driver and solenoid, and the piano's LED strip, from one 12 V supply</title>
+  <title>The xylophone rig on one ESP32: stepper driver and motor, home sensor, relay module and solenoid, and the piano's LED strip, from one 12 V supply</title>
   <rect width="1160" height="1010" fill="#ffffff"/>
   <text x="580" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">The xylophone rig: one ESP32 for the bottles and the piano's lights</text>
   <text x="580" y="50" text-anchor="middle" font-size="12" fill="#555">One ESP32 drives the xylophone and the piano's LED strip. From the sketches and photos; pins as in firmware/boards/esp32-classic/board.h.</text>
@@ -39,9 +39,9 @@
   <g font-size="12" fill="#0c4a6e">
     <text x="475" y="318" text-anchor="middle">↑ HOME  GPIO 34</text>
     <text x="648" y="347" text-anchor="end">STEP  GPIO 25</text>
-    <text x="648" y="372" text-anchor="end">DIR  GPIO 26</text>
-    <text x="648" y="397" text-anchor="end">EN  GPIO 27</text>
-    <text x="648" y="451" text-anchor="end">SOLENOID  GPIO 32</text>
+    <text x="648" y="372" text-anchor="end">DIR  GPIO 27</text>
+    <text x="648" y="397" text-anchor="end">3V3 · 5V</text>
+    <text x="648" y="451" text-anchor="end">SOLENOID  GPIO 26</text>
     <text x="560" y="476" text-anchor="middle">LEDS  GPIO 13 ↓</text>
     <text x="432" y="506">GND ← common GND</text>
     <text x="432" y="524" font-size="11">powered by USB (not in the sketch)</text>
@@ -76,17 +76,15 @@
   <text x="950" y="275" text-anchor="middle" font-weight="bold" fill="#3b0764">Stepper driver board</text>
   <text x="950" y="293" text-anchor="middle" font-size="11" fill="#3b0764">carrier with a plug-in driver module</text>
   <g font-size="12" fill="#3b0764">
-    <text x="802" y="326">STEP · DIR · EN  ← ESP32</text>
+    <text x="802" y="326">STEP · DIR ← ESP32 · EN → GND · V ← 3V3</text>
     <text x="802" y="346">VIN screw terminal: + 12 V · − GND</text>
     <text x="802" y="366">4-pin motor connector → stepper</text>
     <text x="802" y="386">microstepping 1/16 (the firmware's 80 steps/mm)</text>
   </g>
   <polyline points="660,343 720,343 720,322 790,322" fill="none" stroke="#2563eb" stroke-width="2"/>
   <line x1="660" y1="368" x2="790" y2="368" stroke="#2563eb" stroke-width="2"/>
-  <polyline points="660,393 740,393 740,380 790,380" fill="none" stroke="#2563eb" stroke-width="2"/>
   <text x="755" y="316" text-anchor="middle" font-size="11" fill="#1e3a8a">STEP (yellow)</text>
   <text x="725" y="362" text-anchor="middle" font-size="11" fill="#1e3a8a">DIR (yellow)</text>
-  <text x="700" y="410" text-anchor="middle" font-size="11" fill="#1e3a8a">EN (grey/white)</text>
 
   <rect x="860" y="110" width="250" height="96" rx="8" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
   <text x="985" y="136" text-anchor="middle" font-weight="bold" fill="#0f172a">NEMA 17 stepper</text>
@@ -102,12 +100,12 @@
 
   <!-- ===== solenoid ===== -->
   <rect x="790" y="470" width="320" height="130" rx="8" fill="#fff1f2" stroke="#be123c" stroke-width="2"/>
-  <text x="950" y="495" text-anchor="middle" font-weight="bold" fill="#881337">Adafruit MOSFET Driver (#5648)</text>
+  <text x="950" y="495" text-anchor="middle" font-weight="bold" fill="#881337">5 V relay module (Songle SRD-05VDC-SL-C)</text>
   <g font-size="12" fill="#881337">
-    <text x="802" y="522">In ← GPIO 32 (white)</text>
-    <text x="802" y="542">V+ ← 12 V rail (red) · GND ← GND rail (black)</text>
-    <text x="802" y="562">+ / − terminals → solenoid</text>
-    <text x="802" y="582">built in: flyback diode, pull-down on In</text>
+    <text x="802" y="522">S ← GPIO 26 (blue, then purple)</text>
+    <text x="802" y="542">+ ← ESP32 5V (orange, teal) · − ← GND (yellow)</text>
+    <text x="802" y="562">COM ← 12 V + (teal) · NO → solenoid (black)</text>
+    <text x="802" y="582">NC not used · solenoid → 12 V − (blue)</text>
   </g>
   <line x1="660" y1="447" x2="720" y2="447" stroke="#2563eb" stroke-width="2"/>
   <polyline points="720,447 720,518 790,518" fill="none" stroke="#2563eb" stroke-width="2"/>
@@ -120,8 +118,8 @@
   <text x="985" y="711" text-anchor="middle" font-size="12" fill="#1e293b">its plunger strikes the bottle</text>
   <line x1="960" y1="600" x2="960" y2="650" stroke="#dc2626" stroke-width="3"/>
   <line x1="1010" y1="600" x2="1010" y2="650" stroke="#111" stroke-width="3"/>
-  <text x="954" y="630" text-anchor="end" font-size="11" fill="#7f1d1d">+ (red)</text>
-  <text x="1016" y="630" font-size="11" fill="#111">− (black)</text>
+  <text x="954" y="630" text-anchor="end" font-size="11" fill="#7f1d1d">NO (black)</text>
+  <text x="1016" y="630" font-size="11" fill="#111">12 V − (blue)</text>
 
   <!-- ===== LED strip, on the same board ===== -->
   <line x1="560" y1="540" x2="560" y2="750" stroke="#2563eb" stroke-width="2"/>
@@ -153,6 +151,6 @@
   <text x="44" y="922" font-weight="bold" fill="#0f172a">Power, and what is not wired yet</text>
   <text x="44" y="940" font-size="12" fill="#334155">The count-in lights all 176 LEDs (about 1.5 A at 5 V): the converter needs 3 A or more, and the 12 V adapter about 3 A for the motor, solenoid and strip together.</text>
   <text x="44" y="958" font-size="12" fill="#334155">Not wired yet: play button (GPIO 33) · emergency stop (GPIO 35: build env:esp32-bench until it is) · MIDI out (GPIO 17).</text>
-  <text x="44" y="976" font-size="12" fill="#334155">Pins assumed from the firmware (STEP 25 · DIR 26 · EN 27 · solenoid 32 · home 34 · LEDs 13): check the shield's labels; other pins, change board.h to match.</text>
+  <text x="44" y="976" font-size="12" fill="#334155">Pins as in board.h (STEP 25 · DIR 27 · solenoid 26 · home 34 · LEDs 13); the driver's EN is tied to GND. Other pins: change board.h to match.</text>
   <text x="44" y="994" font-size="12" fill="#334155">Stepper driver module: set microstepping to 1/16 (its MS pins), or every move goes too far or too short.</text>
 </svg>

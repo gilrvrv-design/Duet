@@ -16,10 +16,9 @@
   <text x="530" y="255" text-anchor="middle" font-weight="bold" fill="#0c4a6e">ESP32 DevKit</text>
   <g font-size="12" fill="#0c4a6e">
     <text x="432" y="290">GPIO 25  STEP</text>
-    <text x="432" y="315">GPIO 26  DIR</text>
-    <text x="432" y="340">GPIO 27  EN</text>
+    <text x="432" y="315">GPIO 27  DIR</text>
     <text x="432" y="426">GPIO 33  PLAY</text>
-    <text x="432" y="470">GPIO 32  SOLENOID</text>
+    <text x="432" y="470">GPIO 26  SOLENOID</text>
     <text x="628" y="420" text-anchor="end">HOME  GPIO 34</text>
     <text x="628" y="490" text-anchor="end">ESTOP  GPIO 35</text>
     <text x="628" y="530" text-anchor="end">LEDS  GPIO 13</text>
@@ -32,7 +31,7 @@
   <text x="190" y="222" text-anchor="middle" font-weight="bold">Adafruit TMC2209 breakout (#6121)</text>
   <g font-size="11" fill="#222">
     <text x="52" y="244">STEP · DIR from the ESP32</text>
-    <text x="52" y="260">EN (high = disabled) from GPIO 27</text>
+    <text x="52" y="260">EN → GND: always enabled (high = disabled)</text>
     <text x="52" y="280" fill="#a16207" font-weight="bold">VDD (logic) → 3.3 V</text>
     <text x="52" y="300" fill="#a16207" font-weight="bold">MS1 and MS2 → 3.3 V  (1/16 step)</text>
     <text x="52" y="314" fill="#555">open = 1/8: every move would go twice too far</text>
@@ -43,9 +42,6 @@
   </g>
   <line x1="420" y1="286" x2="340" y2="286" stroke="#2563eb" stroke-width="2"/>
   <line x1="420" y1="311" x2="340" y2="311" stroke="#2563eb" stroke-width="2"/>
-  <line x1="420" y1="336" x2="370" y2="336" stroke="#2563eb" stroke-width="2"/>
-  <line x1="370" y1="336" x2="370" y2="256" stroke="#2563eb" stroke-width="2"/>
-  <line x1="370" y1="256" x2="340" y2="256" stroke="#2563eb" stroke-width="2"/>
 
   <!-- NEMA 17 -->
   <rect x="150" y="90" width="80" height="80" rx="4" fill="#374151"/>
@@ -60,7 +56,7 @@
   <g font-size="11" fill="#222">
     <text x="52" y="494">STEMMA JST PH cable: V+ · GND · In</text>
     <text x="52" y="512" fill="#b91c1c">V+ → 12 V (3–30 V)</text>
-    <text x="52" y="530" fill="#a16207" font-weight="bold">In ← GPIO 32 directly (needs 2.5–20 V)</text>
+    <text x="52" y="530" fill="#a16207" font-weight="bold">In ← GPIO 26 directly (needs 2.5–20 V)</text>
     <text x="52" y="548">built in: AO3406 MOSFET, 1N4007 flyback diode,</text>
     <text x="52" y="562">pull-down on In (off while the ESP32 boots)</text>
     <text x="52" y="582">terminals + and −: − goes to GND when In is high</text>
@@ -73,7 +69,7 @@
   <text x="104" y="640" font-size="11" fill="#b91c1c">+</text>
   <line x1="240" y1="610" x2="240" y2="660" stroke="#111" stroke-width="3"/>
   <text x="248" y="640" font-size="11">−</text>
-  <!-- GPIO32 -> In -->
+  <!-- GPIO26 -> In -->
   <line x1="420" y1="466" x2="380" y2="466" stroke="#2563eb" stroke-width="2"/>
   <line x1="380" y1="466" x2="380" y2="526" stroke="#2563eb" stroke-width="2"/>
   <line x1="380" y1="526" x2="340" y2="526" stroke="#2563eb" stroke-width="2"/>

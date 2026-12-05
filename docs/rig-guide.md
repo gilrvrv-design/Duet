@@ -38,6 +38,7 @@ rows are suggestions; equivalents work.
 | 2 ground steel rods + linear bearings | carriage guides | |
 | JF-1039B push-pull solenoid, 12 V | striker | on the carriage, rod pointing up; about 0.4 A (seller data, no datasheet found) |
 | **Adafruit MOSFET Driver (#5648)** | switches the solenoid | AO3406 MOSFET, 1N4007 flyback diode and an input pull-down built in; 1.5 A continuous |
+| 5 V relay module (Songle SRD-05VDC-SL-C) | switches the solenoid on the bench, until the MOSFET Driver is fitted | see [the relay on the bench](#the-relay-on-the-bench); too slow and short-lived for regular playing |
 | **STEMMA JST PH 3-pin to female socket cable (#3894)** | MOSFET driver to ESP32 and 12 V | V+, GND, In |
 | LJ12A3-4-Z/BX inductive sensor (NPN, normally open, 6–36 V) + 4.7 kΩ, 27 kΩ, 10 kΩ | home position | pull-up to 12 V and a divider into GPIO 34; see below |
 | Emergency stop button (normally open) + 10 kΩ | stops everything | pull-up to 3.3 V; see the note on GPIO 35 |
@@ -60,16 +61,15 @@ ribbon cable (motor wires) and a 6-pin JST PH cable pair.
 | ESP32 pin | Goes to | Direction | Notes |
 |---|---|---|---|
 | GPIO 25 | TMC2209 STEP | out | step pulses from FastAccelStepper |
-| GPIO 26 | TMC2209 DIR | out | if the carriage homes the wrong way, swap one motor coil pair |
-| GPIO 27 | TMC2209 EN | out | active low ("pull high to disable"); enabled automatically while moving |
-| GPIO 32 | MOSFET Driver **In** (STEMMA cable) | out | high = solenoid on; the board's pull-down keeps it off during boot |
+| GPIO 27 | TMC2209 DIR | out | if the carriage homes the wrong way, swap one motor coil pair |
+| GPIO 26 | MOSFET Driver **In** (STEMMA cable), or the bench relay's signal | out | high = solenoid on; the MOSFET Driver's pull-down keeps it off during boot |
 | GPIO 34 | home sensor, through the divider | in | active low (`HOME_ACTIVE_LOW = true`) |
 | GPIO 35 | emergency stop button | in | active low; **external** 10 kΩ pull-up to 3.3 V |
 | GPIO 33 | play button, other side to GND | in | active low; internal pull-up; plays the next plan in the setlist, or stops it; held at power-on, it removes a forgotten PIN (docs/device-api.md) |
 | GPIO 17 | MIDI FeatherWing **TX** pad (optional) | out | MIDI out at 31250 baud (UART2); free on a WROOM-32 DevKitC |
 | GPIO 13 | 74AHCT125 1A → 1Y → 330 Ω → strip DIN | out | |
 | 3V3 | TMC2209 VDD, MS1, MS2, e-stop pull-up | — | |
-| GND | every ground | — | 12 V, 5 V, ESP32, TMC2209, MOSFET Driver, sensor, strip |
+| GND | TMC2209 EN, and every ground | — | EN is active low ("pull high to disable"): tied to GND, the driver is always enabled, and the firmware drives no enable pin on this board. Grounds: 12 V, 5 V, ESP32, TMC2209, MOSFET Driver, sensor, strip |
 
 > **GPIO 34 and 35 are input-only and have no internal pull-up resistors** (ESP32
 > datasheet). Without the external resistors the pins float, and the emergency stop can
@@ -83,7 +83,7 @@ Change pins in `firmware/boards/esp32-classic/board.h` (or your board's folder) 
 ![The xylophone rig on one ESP32](images/wiring-bench.svg)
 
 The rig on the bench: the ESP32 on a terminal-block shield (powered over USB), a stepper
-driver board and the NEMA 17, the home sensor, the MOSFET Driver and the solenoid, and the
+driver board and the NEMA 17, the home sensor, a relay module and the solenoid, and the
 piano's LED strip, on GPIO 13 through the 74AHCT125 level shifter. One 12 V adapter feeds
 the breadboard's 12 V rail; a 12 V → 5 V converter feeds its 5 V rail, which also powers
 the shifter and the strip; all grounds, the ESP32's included, are joined there. The
@@ -91,8 +91,44 @@ buttons and MIDI out are not wired yet.
 
 The bench's stepper driver is a carrier board with a plug-in driver module, not the
 TMC2209 breakout in the parts list: set its microstepping to 1/16 with its MS pins, which
-the firmware's 80 steps per mm assumes. Its pins are the firmware's (STEP 25, DIR 26,
-EN 27, solenoid 32, home 34).
+the firmware's 80 steps per mm assumes. Its 3×3 header (rows S, V, G) is wired STEP → GPIO 25,
+DIR → GPIO 27, EN → the GND rail (always enabled), V → 3V3 and G → the GND rail. These are
+the firmware's pins (`firmware/boards/esp32-classic/board.h`).
+
+#### The relay on the bench
+
+On the bench a 5 V relay module (Songle SRD-05VDC-SL-C) switches the solenoid, in place of
+the MOSFET Driver. The colours are the bench's jumper wires.
+
+```mermaid
+flowchart LR
+    esp5["ESP32 5V"] -->|"orange"| rp["breadboard right rail +"] -->|"teal"| plus["relay +"]
+    espg["ESP32 GND"] -->|"yellow"| rm["breadboard right rail −"] -->|"yellow"| minus["relay −"]
+    esps["ESP32 GPIO 26"] -->|"blue"| row["breadboard row 10"] -->|"purple"| sig["relay S"]
+    v12["12 V + (left rail)"] -->|"teal"| com["relay COM"]
+    no["relay NO"] -->|"black"| sol["solenoid"]
+    sol -->|"blue, through a lever connector"| g12["12 V − (left rail)"]
+```
+
+![The relay module on the bench, its six connections numbered](images/relay-bench.jpg)
+
+| No. | Relay pin | Wire | Goes to |
+|---|---|---|---|
+| 1 | − | yellow | right rail −, ESP32 GND |
+| 2 | + | teal | right rail +, ESP32 5V |
+| 3 | S (signal) | purple | row 10, then blue to GPIO 26 |
+| 4 | NO | black | solenoid |
+| 5 | COM | teal | left rail +, 12 V |
+| 6 | NC | none | not used |
+
+The firmware pulses GPIO 26 high for each strike. **Not checked on the rig yet:** that this
+module switches on a high signal. If the solenoid is on at rest and drops out for each
+strike, the module is active low.
+
+The relay is for first tests. It takes up to 10 ms to close and 5 ms to open, against a
+strike pulse of 15–30 ms, and its contacts are rated for about 100,000 operations. For
+playing songs, fit the MOSFET Driver from the parts list: its **In** takes the same
+GPIO 26.
 
 **One board, not two.** With one board, every way of playing works, the Hub's or none: the
 play button, stored songs and songs the rig plans itself light the piano too. Two boards
@@ -157,7 +193,7 @@ These come from the datasheets and Adafruit's guides (see
 ```mermaid
 flowchart LR
     esp["ESP32 output<br/>high ≥ 2.64 V"]
-    esp -->|"VDD 3.3 V: inputs accept 3.3 V logic ✓"| tmc["TMC2209 breakout<br/>STEP · DIR · EN"]
+    esp -->|"VDD 3.3 V: inputs accept 3.3 V logic ✓"| tmc["TMC2209 breakout<br/>STEP · DIR"]
     esp -->|"needs ≥ 2.5 V ✓"| mos["MOSFET Driver In<br/>AO3406 + 1N4007"]
     esp -->|"needs ≥ 0.7 × 5 V = 3.5 V ✗"| ws["WS2812B DIN"]
     esp -->|"needs ≥ 2 V ✓"| ahct["74AHCT125<br/>outputs 5 V"]
@@ -171,10 +207,10 @@ flowchart LR
   MS2 high". The firmware's 80 steps per mm assumes 1/16. With them open, every move goes
   **twice** too far.
 - **TMC2209 EN is active low.** "Pull this pin high to disable the output to the motors."
-  The firmware drives it low while moving.
+  It is tied to GND, so the driver is always enabled and holds the carriage at rest.
 - **TMC2209 current.** Turn the onboard knob to set the motor current (up to 2 A, fully
   clockwise). Start low; more current means more heat and more draw from the 12 V adapter.
-- **MOSFET Driver from GPIO 32 directly.** Its input takes "between 2.5V and 20V", and the
+- **MOSFET Driver from GPIO 26 directly.** Its input takes "between 2.5V and 20V", and the
   ESP32 gives at least 2.64 V. The board's own schematic has a pull-down on the input
   (so the solenoid stays off while the ESP32 boots) and a flyback diode across the output.
   Wire the solenoid to the output's **+** and **−** terminals; **−** is switched to ground
@@ -310,9 +346,9 @@ are in `firmware/boards/esp32-s3/board.h`:
 | Signal | ESP32 classic | ESP32-S3 | Notes on the S3 |
 |---|---|---|---|
 | STEP | GPIO 25 | GPIO 4 | |
-| DIR | GPIO 26 | GPIO 5 | |
-| EN | GPIO 27 | GPIO 6 | |
-| Solenoid (MOSFET Driver In) | GPIO 32 | GPIO 7 | |
+| DIR | GPIO 27 | GPIO 5 | |
+| EN | tied to GND | GPIO 6 | the S3 build drives it: low while moving |
+| Solenoid (MOSFET Driver In) | GPIO 26 | GPIO 7 | |
 | Home sensor (through the divider) | GPIO 34 | GPIO 15 | |
 | Emergency stop | GPIO 35 | GPIO 16 | internal pull-up: the external 10 kΩ is not needed |
 | Play button | GPIO 33 | GPIO 17 | |
@@ -474,9 +510,9 @@ and note the position that rings best. Put that in `positions:` in the profile.
 | Notes drift later or earlier over time | clock drift | check that resync runs (it is on by default) |
 | Lights over the wrong keys | the strip's offset | set `first_led_mm` in `piano-88.yaml` (`duet calibrate-lights`) |
 | Carriage moves twice as far as it should | TMC2209 in its default 1/8 mode | MS1 and MS2 tied to 3.3 V |
-| Motor does not move at all | TMC2209 disabled, or no current | EN low; current knob not fully counter-clockwise; 12 V on the motor terminals |
+| Motor does not move at all | TMC2209 disabled, or no current | EN on GND; current knob not fully counter-clockwise; 12 V on the motor terminals |
 | ESP32 resets when the solenoid fires or the motor accelerates | supply dip: the 12 V adapter overloaded | separate 12 V and 5 V supplies; common ground; lower the TMC2209 current, or a bigger 12 V supply; see the power budget |
-| Solenoid never fires | wrong terminals or no V+ | solenoid on + and −; 12 V on the MOSFET Driver's V+; its Sig LED lights when GPIO 32 is high |
+| Solenoid never fires | wrong terminals or no V+ | solenoid on + and −; 12 V on the MOSFET Driver's V+; its Sig LED lights when GPIO 26 is high. On the bench relay: 5 V on its +, the two switched wires on COM and NO |
 | Emergency stop trips by itself | GPIO 35 floating | external 10 kΩ pull-up to 3.3 V |
 | First LED wrong colour or flickers | 3.3 V data into a 5 V strip | level shifter; 1OE to GND; 330 Ω at DIN; short data wire |
 | LEDs dim or red at the far end | voltage drop | feed 5 V at both ends of the strip |
