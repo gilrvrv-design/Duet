@@ -80,7 +80,7 @@
     <p>On the deployed site there is no hardware: the rig is the real firmware, built as a Linux program and connected to the Hub over TCP instead of a serial cable. <code class="src">firmware/host/duet_device.cpp</code></p>
     <p>The firmware drives the hardware only through one interface, the HAL (hardware abstraction layer): the ESP32 implements it with real drivers, the simulation with stubs. Everything above it is the same code in both. <code class="src">firmware/lib/duet_core/src/duet_hal.hpp</code></p>
     <ul>
-      <li><b>Motor, solenoid, home sensor, MIDI output:</b> stubs that report each action. The Play page draws them.</li>
+      <li><b>Motor, solenoid, home sensor, LED strip, MIDI output:</b> stubs that report each action. The Play page draws them.</li>
       <li><b>Sound:</b> made in the browser. The bottles are synthesised; the piano plays recorded samples.</li>
       <li><b>Pianist:</b> the on-screen piano or the computer keyboard, in place of a MIDI keyboard.</li>
       <li><b>Microphone:</b> not used on the deployed site. The code that hears the expected notes exists, and a server with a microphone offers it as an input.</li>
