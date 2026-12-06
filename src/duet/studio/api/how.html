@@ -22,19 +22,6 @@
   ol.steps b { font-weight: 600; }
   ol.steps code.src { display: block; margin-top: 2px; }
 
-  /* reading a replay: what each mark means, beside a sketch of the carriage */
-  .sketch { display: block; width: 100%; max-width: 460px; height: auto; margin: 2px 0 12px; }
-  .sketch .rail { stroke: var(--muted); stroke-width: 2; }
-  .sketch .solid { fill: var(--fg); }
-  .sketch .ghost { fill: none; stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .45; }
-  .sketch .glass { fill: none; stroke: var(--muted); stroke-width: 1.2; }
-  .sketch .water { fill: #3f86b6; opacity: .55; }
-  .sketch text { font: 400 11px "IBM Plex Mono", monospace; fill: var(--muted); }
-  dl.marks { margin: 0; display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 8px 16px; font-size: 14px; }
-  dl.marks dt { font-weight: 600; }
-  dl.marks dd { margin: 0; max-width: 60ch; }
-  @media (max-width: 560px) { dl.marks { grid-template-columns: minmax(0, 1fr); gap: 2px; } dl.marks dd { margin-bottom: 8px; } }
-
   /* a lab run: the lab's own text, read here unfolded, its summary a heading */
   #lab-run .lab-about > summary { cursor: default; pointer-events: none; }
   #lab-run .lab-about > summary::after { content: none; }
@@ -68,7 +55,6 @@
   <nav class="chips jump" aria-label="On this page">
     <a href="#simulated">What is simulated</a>
     <a href="#practice">A practice</a>
-    <a href="#replay">Reading a replay</a>
     <a href="#lab-run">A lab run</a>
     <a href="#scenario">A scenario</a>
     <a href="#carriage">The carriage</a>
@@ -101,42 +87,6 @@
       <li><span><b>Grade.</b> The teacher grades the pianist's part: the right key within <!--HOW hit--> of its time is a hit, within <!--HOW window--> early or late; another key within <!--HOW hit--> is a wrong note; nothing, a miss. <code class="src">duet/teacher/grading.py</code></span></li>
       <li><span><b>Park.</b> After the last notes ring out (<!--HOW ring_out-->), the carriage is driven home at full speed, <!--HOW v_max-->, so the next practice's homing starts beside the sensor. <code class="src">duet/conductor/live.py</code></span></li>
     </ol>
-  </section>
-
-  <section class="card" id="replay">
-    <h2>Reading a replay</h2>
-    <p class="muted">The firmware lab's replay draws what the rig recorded, as it happened: its homings, moves, strikes, lights and the messages it received.</p>
-    <svg class="sketch" viewBox="0 0 460 92" role="img" aria-label="Sketch: the solid carriage and the faint dashed one on the rail, over bottles that are fuller for lower notes">
-      <line class="rail" x1="10" y1="22" x2="450" y2="22"/>
-      <rect class="ghost" x="118" y="8" width="34" height="28" rx="4"/>
-      <rect class="solid" x="176" y="8" width="34" height="28" rx="4"/>
-      <text x="135" y="50" text-anchor="middle">faint</text>
-      <text x="193" y="50" text-anchor="middle">solid</text>
-      <g transform="translate(268 0)">
-        <path class="water" d="M2 88 V64 H18 V88 Z"/><path class="glass" d="M2 88 V58 Q2 54 7 52 V44 H13 V52 Q18 54 18 58 V88 Z"/>
-        <path class="water" d="M30 88 V69 H46 V88 Z"/><path class="glass" d="M30 88 V58 Q30 54 35 52 V44 H41 V52 Q46 54 46 58 V88 Z"/>
-        <path class="water" d="M58 88 V75 H74 V88 Z"/><path class="glass" d="M58 88 V58 Q58 54 63 52 V44 H69 V52 Q74 54 74 58 V88 Z"/>
-        <path class="water" d="M86 88 V81 H102 V88 Z"/><path class="glass" d="M86 88 V58 Q86 54 91 52 V44 H97 V52 Q102 54 102 58 V88 Z"/>
-        <text x="10" y="38" text-anchor="middle">low</text><text x="94" y="38" text-anchor="middle">high</text>
-      </g>
-    </svg>
-    <dl class="marks">
-      <dt>The solid carriage</dt>
-      <dd>What the rig being replayed did: in a lab run, the firmware core's simulated hardware.</dd>
-      <dt>The faint, dashed carriage</dt>
-      <dd>The reference: the Hub's model of the rig, or the firmware before the change. The list next to the messages says where the two differ.</dd>
-      <dt>The count-in</dt>
-      <dd>After the homing, the whole LED strip flashes on each beat of <!--HOW count_in-->.</dd>
-      <dt>The bottles</dt>
-      <dd>Fuller bottles sound lower: the fullest is the lowest note.</dd>
-      <dt>Strike to sound</dt>
-      <dd>A bottle rings <!--HOW latency--> after the solenoid fires; the stage's label gives the delay.</dd>
-      <dt>The timeline</dt>
-      <dd>Drag it to scrub to any moment. The band under it marks homing, counting in, playing and done; squares are the bottles struck, rings the pianist's notes as planned, dots as played, red lines faults.</dd>
-      <dt>The messages</dt>
-      <dd>Every message the rig had received by that moment, the newest marked, faults in red; a rig playing a plan from its memory lists what its player took from it.</dd>
-    </dl>
-    <div class="chips"><a href="/v1/firmware-lab">Firmware lab →</a></div>
   </section>
 
 <!--HOW lab_about-->

@@ -1,4 +1,4 @@
-"""The How page: a practice step by step, how to read a replay, what a lab run and a
+"""The How page: a practice step by step, what a lab run and a
 system check scenario go through, and how fast the carriage moves. Each number on it is
 read, as the page is served, from the code that uses it or from the instrument profile
 of the server's rig (the built-in bot instrument where the server has no rig). It also
@@ -39,7 +39,7 @@ from duet.teacher.grading import HIT_MS, WINDOW_MS
 router = APIRouter()
 PATH = "/v1/how"
 # The page's anchors.
-SECTIONS = ("simulated", "practice", "replay", "lab-run", "scenario", "carriage", "wiring")
+SECTIONS = ("simulated", "practice", "lab-run", "scenario", "carriage", "wiring")
 DOCS = Path(__file__).resolve().parents[5] / "docs"
 WIRING = ("bench-wiring",)  # the wiring pages the How page shows
 HEAT_MAX = 45  # % of the accent in the slowest cell: its digits stay readable on it

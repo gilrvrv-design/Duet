@@ -548,7 +548,7 @@ Built:
 | `POST /v1/system-checks` · `GET` | Run the system check on the server's rig (`{scenarios}`, by name; all by default): `202` and a job, whose result is the run; refused with `PRACTICE_BUSY` while someone plays or another check runs. `GET`: the last runs |
 | `GET /v1/system-checks/{check_id}` | One run: each scenario's checks |
 | `GET /v1/architecture` · `/{name}.svg` | The architecture page, and its diagrams (`system-architecture`, `firmware-objects`, from `docs/images`) |
-| `GET /v1/how` · `/wiring/{name}.html` | How it works: a practice step by step, reading a replay, a lab run, a system check scenario, and how fast the carriage moves (the reachability of the server's rig's profile); every number read from the code and the profile. Its last section frames the bench's wiring page (`bench-wiring`, from `docs/`) |
+| `GET /v1/how` · `/wiring/{name}.html` | How it works: a practice step by step, a lab run, a system check scenario, and how fast the carriage moves (the reachability of the server's rig's profile); every number read from the code and the profile. Its last section frames the bench's wiring page (`bench-wiring`, from `docs/`) |
 | `GET /` | The page for playing a duet with the server's rig |
 | `GET /piano/{name}.mp3` | One of that page's piano recordings |
 
