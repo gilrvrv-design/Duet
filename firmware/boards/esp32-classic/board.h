@@ -14,7 +14,8 @@ constexpr const char* BOARD = "esp32-classic";
 #endif
 // DUET_NO_ESTOP_BUTTON (env:esp32-bench): the bench build, with no emergency stop button
 // wired. GPIO 35 has no pull-up of its own, so unwired it floats and would trip the e-stop
-// at random: the firmware then leaves it alone.
+// at random; on the bench it carries the joystick's VRy instead (docs/bench-wiring.html).
+// The firmware then leaves it alone.
 #ifdef DUET_NO_ESTOP_BUTTON
 constexpr uint32_t ESTOP_FEATURE = 0;
 #else

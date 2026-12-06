@@ -186,8 +186,9 @@ divider (for a 5 V output, 10 kΩ from the signal to GPIO 33 and 20 kΩ from GPI
 gives 3.3 V). A 6–36 V sensor on the 12 V rail takes the divider in the
 [parts](#parts): 4.7 kΩ to 12 V, then 27 kΩ and 10 kΩ to GPIO 33.
 
-Flash the bench build, which leaves the unwired emergency stop pin alone (unwired, GPIO 35
-floats and would trip the e-stop at random):
+Flash the bench build, which leaves the emergency stop pin, GPIO 35, alone. The bench has
+no emergency stop button, and the joystick's VRy is wired to that pin: the standard build
+(`esp32-classic`) would read the stick as an emergency stop, so it is not for this bench.
 
 ```bash
 pio run -d firmware -e esp32-bench -t upload

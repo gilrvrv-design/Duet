@@ -34,7 +34,7 @@ core runs on the ESP32, in the simulator and on a PC:
 |---|---|---|
 | `esp32-classic` | ESP32 DevKitC, 4 MB flash: the rig as wired in the rig guide | wifi, flash, play_button, estop_button, web |
 | `esp32-classic-lite` | `esp32-classic` with Orchestrator Lite (`DUET_ORCHESTRATOR_LITE`) | as `esp32-classic`, and orchestrator-lite |
-| `esp32-bench` | `esp32-classic` with no emergency stop button wired yet (`DUET_NO_ESTOP_BUTTON`): the floating pin is left alone; and a stepper driver set to full steps (`DUET_DRIVER_MICROSTEPS=1`) | wifi, flash, play_button, web |
+| `esp32-bench` | `esp32-classic` with no emergency stop button wired yet (`DUET_NO_ESTOP_BUTTON`): its pin, which carries the bench's joystick, is left alone; and a stepper driver set to full steps (`DUET_DRIVER_MICROSTEPS=1`) | wifi, flash, play_button, web |
 | `xylophone-demo` | The bench's xylophone alone (`src/main_demo.cpp`): it homes and plays a short built-in sequence, for showing and debugging it. Play button, or `p` in the Serial Monitor | none: no Wi-Fi, no Hub, no web app |
 | `esp32-lights` | `esp32-bench` named `duet-lights-1`: a second board that only lights the piano | as `esp32-bench` |
 | `esp32-s3` | ESP32-S3-DevKitC-1 N16R8: 16 MB flash, 8 MB PSRAM (pins in the rig guide) | wifi, flash, play_button, estop_button, web |
