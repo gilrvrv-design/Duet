@@ -89,11 +89,24 @@ the breadboard's 12 V rail; a 12 V → 5 V converter feeds its 5 V rail, which a
 the shifter and the strip; all grounds, the ESP32's included, are joined there. The
 buttons and MIDI out are not wired yet.
 
-The bench's stepper driver is a carrier board with a plug-in driver module, not the
-TMC2209 breakout in the parts list: set its microstepping to 1/16 with its MS pins, which
-the firmware's 80 steps per mm assumes. Its 3×3 header (rows S, V, G) is wired STEP → GPIO 25,
-DIR → GPIO 27, EN → the GND rail (always enabled), V → 3V3 and G → the GND rail. These are
-the firmware's pins (`firmware/boards/esp32-classic/board.h`).
+The bench's stepper driver is a carrier board with a plug-in DRV8825 module, not the
+TMC2209 breakout in the parts list. Its 3×3 header (rows S, V, G) is wired to the firmware's
+pins (`firmware/boards/esp32-classic/board.h`); each wire changes colour at the breadboard:
+
+| Driver pin | Wire at the driver | Wire at the ESP32 | ESP32 pin |
+|---|---|---|---|
+| STEP (S row) | black | grey | GPIO 25 |
+| DIR (S row) | teal | orange | GPIO 27 |
+| EN (S row) | blue | yellow, through the GND rail | GND (always enabled) |
+| V | orange | red | 3V3 |
+| G | purple | yellow, through the GND rail | GND |
+
+The board's VIN and GND screw terminals take the 12 V rail, and the motor socket
+(2B 2A 1A 1B) takes the NEMA 17's blue, red, green and black wires.
+
+**Microstepping.** The firmware's 80 steps per mm assumes 1/16 steps. On a DRV8825 that is
+MS3 on with MS1 and MS2 off. On 6 December 2026 all three switches were off, which is full
+steps: with the firmware every move would be 16 times too long. Set MS3 on before running it.
 
 #### The relay on the bench
 
