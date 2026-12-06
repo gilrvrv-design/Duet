@@ -212,6 +212,12 @@ does `p` in the Serial Monitor at 115200 baud; `h` homes only. Each note and eac
 printed there. The bar positions, the sequence, the tempo and the speed are the constants
 at the top of `firmware/src/main_demo.cpp`.
 
+The same demo for the Arduino IDE, in one file with no libraries, is
+`firmware/tools/xylophone_demo/xylophone_demo.ino`. It steps the motor itself, at the
+timing that runs on the bench, instead of going through the firmware's carriage code. The
+joystick's button plays and stops the song; while no song plays, the stick moves the
+carriage (left and right) and strikes (up and down).
+
 ### Optional: a second board for the piano's lights
 
 Only if the piano is too far from the xylophone for the strip's data wire. The lights then
