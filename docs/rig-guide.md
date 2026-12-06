@@ -82,6 +82,9 @@ Change pins in `firmware/boards/esp32-classic/board.h` (or your board's folder) 
 
 ![The xylophone rig on one ESP32](images/wiring-bench.svg)
 
+The bench as wired, wire by wire, with numbered photos of the relay and the stepper
+driver: [bench-wiring.html](bench-wiring.html).
+
 The rig on the bench: the ESP32 on a terminal-block shield (powered over USB), a stepper
 driver board and the NEMA 17, the home sensor, a relay module and the solenoid, and the
 piano's LED strip, on GPIO 13 through the 74AHCT125 level shifter. One 12 V adapter feeds
