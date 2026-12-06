@@ -28,7 +28,7 @@ flowchart LR
 | Solenoid + its relay or MOSFET driver | red LED on pin 26 | Lights for each strike pulse (15 to 30 ms) |
 | LJ12A3 home sensor | virtual sensor in firmware, plus a button | See below |
 | E-stop button | red button on pin 35, key **E** | Latches the e-stop, as on the rig: restart the simulation to clear it |
-| Play button | green button on pin 33, key **P** | Plays the next stored song, or stops it (see below) |
+| Play button | green button on pin 32, key **P** | Plays the next stored song, or stops it (see below) |
 | LED strip | `wokwi-led-strip`, 176 pixels on pin 13 | |
 | Wi-Fi network | `Wokwi-GUEST` | Open network on channel 6 |
 

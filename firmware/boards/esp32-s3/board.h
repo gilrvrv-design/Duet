@@ -22,6 +22,7 @@ constexpr int PIN_DIR = 5;
 constexpr int PIN_ENABLE = 6;
 constexpr int PIN_SOLENOID = 7;
 constexpr int PIN_HOME = 15;
+constexpr bool HOME_INTERNAL_PULLUP = false;  // the sensor's divider holds the pin
 constexpr int PIN_LEDS = 18;
 constexpr int PIN_PLAY = 17;   // play button to GND; internal pull-up
 constexpr int PIN_ESTOP = 16;  // e-stop button to GND; every S3 GPIO has an internal pull-up

@@ -47,7 +47,7 @@ class Esp32Hal : public duet::Hal {
     stepper_->setAutoEnable(true);
     pinMode(PIN_SOLENOID, OUTPUT);
     digitalWrite(PIN_SOLENOID, LOW);
-    pinMode(PIN_HOME, INPUT);
+    pinMode(PIN_HOME, HOME_INTERNAL_PULLUP ? INPUT_PULLUP : INPUT);
     Serial2.begin(31250, SERIAL_8N1, -1, PIN_MIDI_TX);  // MIDI out: transmit only
     strip_.begin();
     strip_.setBrightness(LED_BRIGHTNESS);

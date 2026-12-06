@@ -11,7 +11,7 @@
 const int PIN_STEP   = 25;  // stepper driver STEP
 const int PIN_DIR    = 27;  // stepper driver DIR   (EN is wired to GND)
 const int PIN_RELAY  = 26;  // relay module S
-const int PIN_SENSOR = 34;  // proximity sensor, through its divider
+const int PIN_SENSOR = 33;  // proximity sensor signal (black wire, white at the ESP32)
 
 // ---- Stepper settings -------------------------------------------------------
 const int STEPS_PER_MOVE = 800;   // steps each way
@@ -86,7 +86,7 @@ void setup() {
 #endif
 
 #ifdef TEST_SENSOR
-  pinMode(PIN_SENSOR, INPUT);  // GPIO 34 has no internal pull-up
+  pinMode(PIN_SENSOR, INPUT_PULLUP);  // an NPN sensor only pulls the pin low
 #endif
 }
 

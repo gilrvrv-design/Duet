@@ -36,9 +36,10 @@ constexpr int PIN_DIR = 27;
 constexpr int PIN_ENABLE = NO_PIN;  // the driver's EN is tied to GND: always enabled
 constexpr int PIN_SOLENOID = 26;    // high = strike: the signal of the bench's relay module,
                                     // or "In" of the Adafruit MOSFET Driver (#5648)
-constexpr int PIN_HOME = 34;      // through the sensor's divider; input-only, no pull-up
+constexpr int PIN_HOME = 33;      // the home sensor's output, straight in or through its divider
+constexpr bool HOME_INTERNAL_PULLUP = true;  // an NPN sensor only sinks: the pin needs a pull-up
 constexpr int PIN_LEDS = 13;      // through the 74AHCT125 to the strip
-constexpr int PIN_PLAY = 33;      // play button to GND; internal pull-up
+constexpr int PIN_PLAY = 32;      // play button to GND; internal pull-up
 constexpr int PIN_ESTOP = 35;     // e-stop button to GND; input-only, so an EXTERNAL
                                   // 10 kOhm pull-up to 3.3 V is required
 constexpr bool ESTOP_NEEDS_EXTERNAL_PULLUP = true;
