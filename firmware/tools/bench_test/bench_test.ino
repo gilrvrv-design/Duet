@@ -98,7 +98,9 @@ void manualControl() {
 
   if (abs(push) > JOY_DEAD_ZONE) {
     digitalWrite(PIN_DIR, push > 0 ? JOY_FORWARD : !JOY_FORWARD);
-    int stepDelay = map(abs(push), JOY_DEAD_ZONE, 2000, JOY_SLOW_US, JOY_FAST_US);
+    // On 5 V the stick rests above the middle of the 0..4095 range, so each side has its own reach.
+    int reach = push > 0 ? 4095 - joyRest : joyRest;
+    int stepDelay = map(abs(push), JOY_DEAD_ZONE, reach, JOY_SLOW_US, JOY_FAST_US);
     stepDelay = constrain(stepDelay, JOY_FAST_US, JOY_SLOW_US);
     digitalWrite(PIN_STEP, HIGH);
     delayMicroseconds(10);
