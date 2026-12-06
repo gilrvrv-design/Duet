@@ -37,7 +37,7 @@
   <text x="540" y="276" text-anchor="middle" font-weight="bold" fill="#0c4a6e">ESP32 DevKit</text>
   <text x="540" y="293" text-anchor="middle" font-size="11" fill="#0c4a6e">on the ElectroCookie terminal-block shield</text>
   <g font-size="12" fill="#0c4a6e">
-    <text x="475" y="318" text-anchor="middle">↑ HOME  GPIO 34</text>
+    <text x="475" y="318" text-anchor="middle">↑ HOME  GPIO 33</text>
     <text x="648" y="347" text-anchor="end">STEP  GPIO 25</text>
     <text x="648" y="372" text-anchor="end">DIR  GPIO 27</text>
     <text x="648" y="397" text-anchor="end">3V3 · 5V</text>
@@ -54,22 +54,22 @@
 
   <!-- ===== home sensor ===== -->
   <rect x="300" y="110" width="300" height="96" rx="8" fill="#f0fdf4" stroke="#15803d" stroke-width="2"/>
-  <text x="450" y="134" text-anchor="middle" font-weight="bold" fill="#14532d">Home sensor LJ12A3-4-Z/BX</text>
-  <text x="450" y="153" text-anchor="middle" font-size="12" fill="#14532d">inductive, NPN, normally open, needs 6–36 V</text>
-  <text x="450" y="172" text-anchor="middle" font-size="12" fill="#14532d">brown → 5 V (as built) · blue → GND · black → out</text>
+  <text x="450" y="134" text-anchor="middle" font-weight="bold" fill="#14532d">Home sensor (inductive, three-wire)</text>
+  <text x="450" y="153" text-anchor="middle" font-size="12" fill="#14532d">label appears to read 5 V DC</text>
+  <text x="450" y="172" text-anchor="middle" font-size="12" fill="#14532d">brown → 5 V · blue → GND · black → out</text>
   <text x="450" y="191" text-anchor="middle" font-size="12" fill="#14532d">at the motor end: trips when the carriage is home</text>
   <polyline points="300,150 260,150 260,288 230,288" fill="none" stroke="#ea580c" stroke-width="3"/>
   <text x="266" y="210" font-size="11" fill="#7c2d12">brown (5 V)</text>
   <polyline points="300,170 248,170 248,300 230,300" fill="none" stroke="#111" stroke-width="3"/>
   <text x="254" y="246" font-size="11" fill="#111">blue</text>
   <line x1="460" y1="206" x2="460" y2="250" stroke="#2563eb" stroke-width="2"/>
-  <text x="468" y="233" font-size="11" fill="#1e3a8a">output (black) → GPIO 34</text>
+  <text x="468" y="233" font-size="11" fill="#1e3a8a">output (black) → GPIO 33 (white)</text>
   <rect x="612" y="110" width="210" height="96" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
   <text x="717" y="132" text-anchor="middle" font-weight="bold" font-size="12" fill="#713f12">⚠ check before power-on</text>
-  <text x="717" y="150" text-anchor="middle" font-size="11" fill="#713f12">Rated 6–36 V: on the 5 V rail it may</text>
-  <text x="717" y="165" text-anchor="middle" font-size="11" fill="#713f12">not detect. Move brown to 12 V.</text>
-  <text x="717" y="183" text-anchor="middle" font-size="11" fill="#713f12">Black straight to the ESP32 can put</text>
-  <text x="717" y="198" text-anchor="middle" font-size="11" fill="#713f12">5–12 V on a 3.3 V pin: use the divider.</text>
+  <text x="717" y="150" text-anchor="middle" font-size="11" fill="#713f12">Not measured: if the output idles</text>
+  <text x="717" y="165" text-anchor="middle" font-size="11" fill="#713f12">above 3.3 V, fit a divider.</text>
+  <text x="717" y="183" text-anchor="middle" font-size="11" fill="#713f12">Measure black against GND with</text>
+  <text x="717" y="198" text-anchor="middle" font-size="11" fill="#713f12">nothing near the sensor first.</text>
 
   <!-- ===== stepper driver and motor ===== -->
   <rect x="790" y="250" width="320" height="150" rx="8" fill="#f5f3ff" stroke="#6d28d9" stroke-width="2"/>
@@ -150,7 +150,7 @@
   <rect x="30" y="900" width="1080" height="100" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
   <text x="44" y="922" font-weight="bold" fill="#0f172a">Power, and what is not wired yet</text>
   <text x="44" y="940" font-size="12" fill="#334155">The count-in lights all 176 LEDs (about 1.5 A at 5 V): the converter needs 3 A or more, and the 12 V adapter about 3 A for the motor, solenoid and strip together.</text>
-  <text x="44" y="958" font-size="12" fill="#334155">Not wired yet: play button (GPIO 33) · emergency stop (GPIO 35: build env:esp32-bench until it is) · MIDI out (GPIO 17).</text>
-  <text x="44" y="976" font-size="12" fill="#334155">Pins as in board.h (STEP 25 · DIR 27 · solenoid 26 · home 34 · LEDs 13); the driver's EN is tied to GND. Other pins: change board.h to match.</text>
-  <text x="44" y="994" font-size="12" fill="#334155">Stepper driver module: set microstepping to 1/16 (its MS pins), or every move goes too far or too short.</text>
+  <text x="44" y="958" font-size="12" fill="#334155">Not wired yet: play button (GPIO 32) · emergency stop (GPIO 35: build env:esp32-bench until it is) · MIDI out (GPIO 17).</text>
+  <text x="44" y="976" font-size="12" fill="#334155">Pins as in board.h (STEP 25 · DIR 27 · solenoid 26 · home 33 · LEDs 13); the driver's EN is tied to GND. Other pins: change board.h to match.</text>
+  <text x="44" y="994" font-size="12" fill="#334155">Stepper driver module: MS switches all off (full steps); build env:esp32-bench, which drives full steps. 5 V rail on the bench: from the ESP32's 5V pin (relay, sensor).</text>
 </svg>

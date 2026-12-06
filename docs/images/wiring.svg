@@ -17,9 +17,9 @@
   <g font-size="12" fill="#0c4a6e">
     <text x="432" y="290">GPIO 25  STEP</text>
     <text x="432" y="315">GPIO 27  DIR</text>
-    <text x="432" y="426">GPIO 33  PLAY</text>
+    <text x="432" y="426">GPIO 32  PLAY</text>
     <text x="432" y="470">GPIO 26  SOLENOID</text>
-    <text x="628" y="420" text-anchor="end">HOME  GPIO 34</text>
+    <text x="628" y="420" text-anchor="end">HOME  GPIO 33</text>
     <text x="628" y="490" text-anchor="end">ESTOP  GPIO 35</text>
     <text x="628" y="530" text-anchor="end">LEDS  GPIO 13</text>
     <text x="432" y="548">3V3 out · GND · 5V in</text>
@@ -120,7 +120,7 @@
   <text x="836" y="410" font-size="10">27 kΩ</text>
   <text x="912" y="452" font-size="10">10 kΩ to GND</text>
   <text x="770" y="424" font-size="11" font-weight="bold">A</text>
-  <text x="940" y="410" font-size="11" fill="#1d4ed8">→ GPIO 34</text>
+  <text x="940" y="410" font-size="11" fill="#1d4ed8">→ GPIO 33</text>
   <text x="990" y="430" font-size="10" fill="#555">idle: 2.73–3.40 V</text>
   <text x="990" y="444" font-size="10" fill="#555">triggered: low (see guide)</text>
   <text x="990" y="458" font-size="10" fill="#555">either sensor variant</text>
@@ -131,7 +131,7 @@
   <!-- ===== Play button ===== -->
   <rect x="40" y="405" width="300" height="34" rx="6" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
   <text x="52" y="419" font-size="12" font-weight="bold" fill="#065f46">Play button (normally open)</text>
-  <text x="52" y="433" font-size="11">GPIO 33 to GND · internal pull-up, no resistor</text>
+  <text x="52" y="433" font-size="11">GPIO 32 to GND · internal pull-up, no resistor</text>
   <line x1="340" y1="422" x2="420" y2="422" stroke="#2563eb" stroke-width="2"/>
 
   <!-- ===== E-stop ===== -->

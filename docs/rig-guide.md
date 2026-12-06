@@ -40,9 +40,9 @@ rows are suggestions; equivalents work.
 | **Adafruit MOSFET Driver (#5648)** | switches the solenoid | AO3406 MOSFET, 1N4007 flyback diode and an input pull-down built in; 1.5 A continuous |
 | 5 V relay module (Songle SRD-05VDC-SL-C) | switches the solenoid on the bench, until the MOSFET Driver is fitted | see [the relay on the bench](#the-relay-on-the-bench); too slow and short-lived for regular playing |
 | **STEMMA JST PH 3-pin to female socket cable (#3894)** | MOSFET driver to ESP32 and 12 V | V+, GND, In |
-| LJ12A3-4-Z/BX inductive sensor (NPN, normally open, 6–36 V) + 4.7 kΩ, 27 kΩ, 10 kΩ | home position | pull-up to 12 V and a divider into GPIO 34; see below |
+| LJ12A3-4-Z/BX inductive sensor (NPN, normally open, 6–36 V) + 4.7 kΩ, 27 kΩ, 10 kΩ | home position | pull-up to 12 V and a divider into GPIO 33; see below. The bench has a 5 V sensor wired straight in: see [the home sensor on the bench](#the-home-sensor-on-the-bench) |
 | Emergency stop button (normally open) + 10 kΩ | stops everything | pull-up to 3.3 V; see the note on GPIO 35 |
-| Play button (normally open, any momentary push button) | plays a stored plan without a PC | between GPIO 33 and GND; no resistor (internal pull-up) |
+| Play button (normally open, any momentary push button) | plays a stored plan without a PC | between GPIO 32 and GND; no resistor (internal pull-up) |
 | **Adafruit MIDI FeatherWing Kit (#4740)** — optional | MIDI out to a digital piano or synth: a bot can play it | DIN-5 jacks and a 3 V-safe circuit; its TX pad from GPIO 17, 3V and GND (Adafruit's guide: 3.3 V logic, 31250 baud) |
 | WS2812B strip, 144 LEDs/m, 1.22 m (176 LEDs) | lights over the keys | |
 | 74AHCT125 quad buffer + 330 Ω | LED data, 3.3 V to 5 V | one channel used; the other three tied off |
@@ -63,18 +63,18 @@ ribbon cable (motor wires) and a 6-pin JST PH cable pair.
 | GPIO 25 | TMC2209 STEP | out | step pulses from FastAccelStepper |
 | GPIO 27 | TMC2209 DIR | out | if the carriage homes the wrong way, swap one motor coil pair |
 | GPIO 26 | MOSFET Driver **In** (STEMMA cable), or the bench relay's signal | out | high = solenoid on; the MOSFET Driver's pull-down keeps it off during boot |
-| GPIO 34 | home sensor, through the divider | in | active low (`HOME_ACTIVE_LOW = true`) |
+| GPIO 33 | home sensor, through the divider (on the bench, straight in) | in | active low (`HOME_ACTIVE_LOW = true`); internal pull-up on |
 | GPIO 35 | emergency stop button | in | active low; **external** 10 kΩ pull-up to 3.3 V |
-| GPIO 33 | play button, other side to GND | in | active low; internal pull-up; plays the next plan in the setlist, or stops it; held at power-on, it removes a forgotten PIN (docs/device-api.md) |
+| GPIO 32 | play button, other side to GND | in | active low; internal pull-up; plays the next plan in the setlist, or stops it; held at power-on, it removes a forgotten PIN (docs/device-api.md) |
 | GPIO 17 | MIDI FeatherWing **TX** pad (optional) | out | MIDI out at 31250 baud (UART2); free on a WROOM-32 DevKitC |
 | GPIO 13 | 74AHCT125 1A → 1Y → 330 Ω → strip DIN | out | |
 | 3V3 | TMC2209 VDD, MS1, MS2, e-stop pull-up | — | |
 | GND | TMC2209 EN, and every ground | — | EN is active low ("pull high to disable"): tied to GND, the driver is always enabled, and the firmware drives no enable pin on this board. Grounds: 12 V, 5 V, ESP32, TMC2209, MOSFET Driver, sensor, strip |
 
-> **GPIO 34 and 35 are input-only and have no internal pull-up resistors** (ESP32
-> datasheet). Without the external resistors the pins float, and the emergency stop can
-> trip at random or never. The firmware sets them as plain inputs and relies on those
-> resistors.
+> **GPIO 35 is input-only and has no internal pull-up resistor** (ESP32 datasheet, as for
+> all of GPIO 34–39). Without the external resistor the pin floats, and the emergency stop
+> can trip at random or never. The firmware sets it as a plain input and relies on that
+> resistor.
 
 Change pins in `firmware/boards/esp32-classic/board.h` (or your board's folder) if your wiring differs.
 
@@ -85,9 +85,11 @@ Change pins in `firmware/boards/esp32-classic/board.h` (or your board's folder) 
 The rig on the bench: the ESP32 on a terminal-block shield (powered over USB), a stepper
 driver board and the NEMA 17, the home sensor, a relay module and the solenoid, and the
 piano's LED strip, on GPIO 13 through the 74AHCT125 level shifter. One 12 V adapter feeds
-the breadboard's 12 V rail; a 12 V → 5 V converter feeds its 5 V rail, which also powers
-the shifter and the strip. How the grounds meet is under "Grounds" below. The
-buttons and MIDI out are not wired yet.
+the breadboard's 12 V rail (its left rail). Its right rail is 5 V from the ESP32's 5V pin,
+which is USB power: it feeds the relay module and the home sensor. The strip and its
+shifter need their own 5 V supply (a 12 V → 5 V converter, see the [parts](#parts)), never
+the ESP32's pin; they are not in the bench photos of 6 December 2026. How the grounds meet
+is under "Grounds" below. The buttons and MIDI out are not wired yet.
 
 The bench's stepper driver is a carrier board with a plug-in DRV8825 module, not the
 TMC2209 breakout in the parts list. Its 3×3 header (rows S, V, G) is wired to the firmware's
@@ -159,14 +161,27 @@ the piano next to the xylophone: keep the strip's data wire to 1–2 m.
 
 **Power for the strip:** see the 5 V supply in the [parts](#parts).
 
-Two things to check before power-on:
+#### The home sensor on the bench
 
-- **The home sensor is on the 5 V rail, but it is rated 6–36 V.** It may not detect the
-  carriage reliably on 5 V: move its brown wire to the 12 V rail.
-- **Its black output goes straight to the ESP32.** Some of these sensors pull their output
-  up to their own supply, which would put 5 or 12 V on a pin that takes at most 3.6 V; and
-  GPIO 34 has no pull-up, so a sensor without one leaves the pin floating. Use the divider
-  above (4.7 kΩ to 12 V, then 27 kΩ and 10 kΩ to GPIO 34), which works for either kind.
+The bench's sensor is a three-wire inductive sensor at the motor end of the rail. Its
+label appears to give a 5 V DC supply, so it is on the 5 V rail, not on 12 V. Its cable
+ends in three lever connectors, and no divider is fitted:
+
+| Sensor wire | Jumper | Goes to |
+|---|---|---|
+| brown (+) | red | right rail +, the ESP32's 5V pin |
+| blue (−) | blue | right rail −, the ESP32's GND |
+| black (signal) | black to a breadboard row, then white | GPIO 33 |
+
+The firmware turns on GPIO 33's internal pull-up (`HOME_INTERNAL_PULLUP` in the board's
+`board.h`): an NPN sensor only pulls its output low, so without a pull-up the pin floats.
+
+**Not measured: the signal's idle voltage.** Some of these sensors pull their output up to
+their own supply. That would put about 5 V on a pin that takes at most 3.6 V. With nothing
+near the sensor, measure the black wire against GND. If it reads above 3.3 V, fit a
+divider (for a 5 V output, 10 kΩ from the signal to GPIO 33 and 20 kΩ from GPIO 33 to GND
+gives 3.3 V). A 6–36 V sensor on the 12 V rail takes the divider in the
+[parts](#parts): 4.7 kΩ to 12 V, then 27 kΩ and 10 kΩ to GPIO 33.
 
 Flash the bench build, which leaves the unwired emergency stop pin alone (unwired, GPIO 35
 floats and would trip the e-stop at random):
@@ -245,14 +260,14 @@ flowchart LR
   So the output is pulled up to 12 V (4.7 kΩ) and divided down (27 kΩ / 10 kΩ). The sheet
   gives no output-low voltage either, which is why the triggered case is a condition:
 
-  | Sensor state | GPIO 34 voltage | ESP32 needs |
+  | Sensor state | GPIO 33 voltage | ESP32 needs |
   |---|---|---|
   | idle, 11.4 V supply, no internal pull-up | 11.4 × (37 / 41.7) × (10 / 37) = **2.73 V** | high ≥ 2.475 V |
   | idle, 12.6 V supply, strong internal pull-up | 12.6 × (10 / 37) = **3.40 V** | at most 3.6 V |
   | triggered (output sinking) | V_low × 10 / 37: **under 0.825 V while the sensor's low output is under 3 V** | low ≤ 0.825 V |
 
   **Measure before connecting:** power the sensor, hold steel near it and away from it,
-  and check GPIO 34's side of the divider reads in those ranges before you plug it in.
+  and check GPIO 33's side of the divider reads in those ranges before you plug it in.
 
 ### Power budget
 
@@ -274,7 +289,7 @@ bigger 12 V supply. The LED strip is on its own 5 V supply.
 flowchart TD
     a["All grounds joined?"] -->|"yes"| b["Solenoid on the MOSFET Driver's<br/>+ and − terminals?"]
     b -->|"yes"| c["10 kΩ pull-up on GPIO 35<br/>goes to 3.3 V, not 5 V or 12 V?"]
-    c -->|"yes"| c2["Sensor divider measured:<br/>GPIO 34 side 2.7–3.4 V idle?"]
+    c -->|"yes"| c2["Sensor divider measured:<br/>GPIO 33 side 2.7–3.4 V idle?"]
     c2 -->|"yes"| c3["TMC2209 VDD, MS1 and MS2<br/>on 3.3 V?"]
     c3 -->|"yes"| d["LED strip powered from the 5 V supply,<br/>not the ESP32?"]
     d -->|"yes"| e["TMC2209 current knob turned low?<br/>Motor coils paired correctly?"]
@@ -371,9 +386,9 @@ are in `firmware/boards/esp32-s3/board.h`:
 | DIR | GPIO 27 | GPIO 5 | |
 | EN | tied to GND | GPIO 6 | the S3 build drives it: low while moving |
 | Solenoid (MOSFET Driver In) | GPIO 26 | GPIO 7 | |
-| Home sensor (through the divider) | GPIO 34 | GPIO 15 | |
+| Home sensor (through the divider) | GPIO 33 | GPIO 15 | the classic build turns on the pin's pull-up; the S3 build relies on the divider |
 | Emergency stop | GPIO 35 | GPIO 16 | internal pull-up: the external 10 kΩ is not needed |
-| Play button | GPIO 33 | GPIO 17 | |
+| Play button | GPIO 32 | GPIO 17 | |
 | LED strip (through the 74AHCT125) | GPIO 13 | GPIO 18 | |
 | MIDI out (FeatherWing TX pad) | GPIO 17 | GPIO 8 | |
 
@@ -523,7 +538,7 @@ and note the position that rings best. Put that in `positions:` in the profile.
 | Symptom | Likely cause | Check |
 |---|---|---|
 | The Hub does not connect (no `connected to …`) | Wi-Fi, or a name that does not resolve | serial monitor: did it join? same network as the Hub? try the IP instead of `.local` |
-| It does not home (`HOMING_TIMEOUT`) | the sensor or its wiring | the sensor's LED lights near steel; the 4.7 kΩ pull-up to 12 V and the 27k/10k divider into GPIO 34; the carriage moves toward the motor end |
+| It does not home (`HOMING_TIMEOUT`) | the sensor or its wiring | the sensor's LED lights near steel; the 4.7 kΩ pull-up to 12 V and the 27k/10k divider into GPIO 33 (on the bench: the white wire on GPIO 33, and 5 V on the sensor's brown wire); the carriage moves toward the motor end |
 | `NOT_ARRIVED` faults | the carriage is slower than the profile says | belt tension and driver current, or lower `v_max` / `a_max` in the profile |
 | `WATCHDOG` faults | Wi-Fi dropped for a second | move the router closer, or use USB serial |
 | `DUTY_CYCLE` faults | too many strikes in 10 s: the score is too dense | `duet repair` |
