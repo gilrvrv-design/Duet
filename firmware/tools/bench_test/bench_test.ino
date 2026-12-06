@@ -39,7 +39,8 @@ const int SENSOR_ACTIVE_LEVEL = LOW;  // level on the pin when metal is detected
 
 // ---- Joystick settings ------------------------------------------------------
 const int JOY_DEAD_ZONE = 300;   // readings this close to rest count as "not pushed"
-const int JOY_SLOW_US   = 4000;  // time between steps with the stick barely pushed
+const int JOY_SLOW_US   = 2000;  // time between steps with the stick barely pushed
+                                 // (on the bench the motor only buzzed at slower rates)
 const int JOY_FAST_US   = 600;   // time between steps with the stick fully pushed
 const int JOY_FORWARD   = HIGH;  // change to LOW if the motor turns the wrong way
 
