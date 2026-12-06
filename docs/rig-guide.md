@@ -196,6 +196,22 @@ pio run -d firmware -e esp32-bench -t upload
 While the strip is unplugged nothing needs changing: the firmware sends the pianist's
 lights to GPIO 13, where they go nowhere until the strip is back.
 
+### The xylophone demo
+
+A second firmware for the bench plays the xylophone alone, with no Wi-Fi, no Hub and no
+piano: it homes the carriage and plays a short sequence built into it. It drives the
+carriage through the same code as the bench build, so it is also the first check of that
+code on the real hardware.
+
+```bash
+pio run -d firmware -e xylophone-demo -t upload
+```
+
+The play button on GPIO 32 (on the bench, the joystick's button) starts and stops it, as
+does `p` in the Serial Monitor at 115200 baud; `h` homes only. Each note and each fault is
+printed there. The bar positions, the sequence, the tempo and the speed are the constants
+at the top of `firmware/src/main_demo.cpp`.
+
 ### Optional: a second board for the piano's lights
 
 Only if the piano is too far from the xylophone for the strip's data wire. The lights then

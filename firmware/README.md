@@ -16,6 +16,9 @@ its own. The names follow [components](../docs/design/components.md): the rig ru
 | `src/flash_setlist.h` | `FlashSetlist`: the setlist in flash (LittleFS) | compiled for every hardware board |
 | `src/rig_orchestrator.h` | Installs Orchestrator Lite for the rig's own instruments, when built with `DUET_ORCHESTRATOR_LITE` | the `-lite` boards and the native device |
 | `src/main.cpp` | Board glue: FastAccelStepper, NeoPixel, WebSocket server, mDNS, serial, the flash setlist, buttons | compiled for every hardware board |
+| `src/esp32_carriage.h`, `src/play_button.h` | The xylophone's hardware on an ESP32 (stepper driver, solenoid, home sensor) and the play button, shared by `main.cpp` and the demo | compiled for every hardware board |
+| `boards/esp32-classic/xylophone_pins.h`, `src/xylophone_rig.h` | The xylophone's pins on the DevKitC, and its facts on any board | compiled |
+| `src/main_demo.cpp` | The xylophone demo (`xylophone-demo`): homing and a built-in sequence through the core's `CarriageStriker` | compiled, also in CI |
 | `src/main_qemu.cpp` | The core in Espressif's QEMU emulator, with stubbed hardware (QEMU.md) | compiled; run by the full loop when QEMU is installed |
 | `host/duet_device.cpp` | The core as a Linux process, with stubbed hardware: the full-loop tests' device. Built twice: `build/duet_device` (with Orchestrator Lite) and `build/duet_device_basic` (without) | the full loop, in `make check` |
 | `test/native/` | Unit tests, and `duet_core_cli` for the conformance suite | `make test` |
@@ -32,6 +35,7 @@ core runs on the ESP32, in the simulator and on a PC:
 | `esp32-classic` | ESP32 DevKitC, 4 MB flash: the rig as wired in the rig guide | wifi, flash, play_button, estop_button, web |
 | `esp32-classic-lite` | `esp32-classic` with Orchestrator Lite (`DUET_ORCHESTRATOR_LITE`) | as `esp32-classic`, and orchestrator-lite |
 | `esp32-bench` | `esp32-classic` with no emergency stop button wired yet (`DUET_NO_ESTOP_BUTTON`): the floating pin is left alone; and a stepper driver set to full steps (`DUET_DRIVER_MICROSTEPS=1`) | wifi, flash, play_button, web |
+| `xylophone-demo` | The bench's xylophone alone (`src/main_demo.cpp`): it homes and plays a short built-in sequence, for showing and debugging it. Play button, or `p` in the Serial Monitor | none: no Wi-Fi, no Hub, no web app |
 | `esp32-lights` | `esp32-bench` named `duet-lights-1`: a second board that only lights the piano | as `esp32-bench` |
 | `esp32-s3` | ESP32-S3-DevKitC-1 N16R8: 16 MB flash, 8 MB PSRAM (pins in the rig guide) | wifi, flash, play_button, estop_button, web |
 | `esp32-s3-lite` | `esp32-s3` with Orchestrator Lite | as `esp32-s3`, and orchestrator-lite |

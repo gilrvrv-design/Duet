@@ -5,7 +5,6 @@
 #include <Arduino.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
-#include <FastAccelStepper.h>
 #include <WebServer.h>
 #include <uri/UriBraces.h>
 #include <WebSocketsServer.h>
@@ -13,6 +12,7 @@
 #include <esp_timer.h>
 
 #include "board.h"  // from boards/<name>/, chosen by the PlatformIO environment
+#include "esp32_carriage.h"
 #include "identity.h"
 #include "rig.h"
 #include "duet_panel.hpp"
@@ -21,6 +21,7 @@
 #include "flash_setlist.h"
 #include "duet_network_watch.hpp"
 #include "nvs_settings.h"
+#include "play_button.h"
 #include "serial_link.h"
 #include "web_assets.h"  // generated from firmware/web/ (tools/embed_web.py)
 #ifdef DUET_ORCHESTRATOR_LITE
@@ -34,20 +35,10 @@ namespace {
 
 int64_t now_us() { return esp_timer_get_time(); }  // 64-bit microseconds since boot
 
-static_assert(NO_PIN == PIN_UNDEFINED, "a board without a pin leaves it to FastAccelStepper");
-static_assert(duet::divides_the_count(DRIVER_MICROSTEPS), "the count is in 1/16 steps");
-
-class Esp32Hal : public duet::Hal {
+class Esp32Hal : public Esp32Carriage<duet::Hal> {
  public:
   void begin() {
-    engine_.init();
-    stepper_ = engine_.stepperConnectToPin(PIN_STEP);
-    stepper_->setDirectionPin(PIN_DIR);
-    stepper_->setEnablePin(PIN_ENABLE);
-    stepper_->setAutoEnable(true);
-    pinMode(PIN_SOLENOID, OUTPUT);
-    digitalWrite(PIN_SOLENOID, LOW);
-    pinMode(PIN_HOME, HOME_INTERNAL_PULLUP ? INPUT_PULLUP : INPUT);
+    begin_carriage();
     Serial2.begin(31250, SERIAL_8N1, -1, PIN_MIDI_TX);  // MIDI out: transmit only
     strip_.begin();
     strip_.setBrightness(LED_BRIGHTNESS);
@@ -55,33 +46,6 @@ class Esp32Hal : public duet::Hal {
     strip_.show();
   }
 
-  void move_to(int32_t steps, float speed, float accel) override {
-    stepper_->setSpeedInHz(static_cast<uint32_t>(driver_.rate(speed)));
-    stepper_->setAcceleration(static_cast<int32_t>(driver_.rate(accel)));
-    stepper_->moveTo(driver_.aim(steps));
-  }
-  void stop() override { stepper_->forceStop(); }
-  bool is_moving() const override { return stepper_->isRunning(); }
-  int32_t position() const override { return driver_.count(stepper_->getCurrentPosition()); }
-  void set_position(int32_t steps) override {
-    int32_t step = driver_.aim(steps);
-#ifdef DUET_WOKWI
-    home_offset_ += stepper_->getCurrentPosition() - step;  // the carriage does not move
-#endif
-    stepper_->setCurrentPosition(step);
-  }
-  bool home_sensor() const override {
-    bool level = digitalRead(PIN_HOME) == HIGH;
-    bool sensed = HOME_ACTIVE_LOW ? !level : level;
-#ifdef DUET_WOKWI
-    // Nothing in the simulator trips the sensor, so the carriage's true distance from
-    // the home end is tracked here, in driver steps. The home button in the diagram still
-    // works too.
-    sensed = sensed || stepper_->getCurrentPosition() + home_offset_ <= 0;
-#endif
-    return sensed;
-  }
-  void solenoid(bool on) override { digitalWrite(PIN_SOLENOID, on ? HIGH : LOW); }
   void led_fill(int first, int count, uint8_t r, uint8_t g, uint8_t b) override {
     strip_.fill(Adafruit_NeoPixel::Color(r, g, b), first, count);
   }
@@ -96,13 +60,6 @@ class Esp32Hal : public duet::Hal {
   }
 
  private:
-  FastAccelStepperEngine engine_;
-  FastAccelStepper* stepper_ = nullptr;
-  duet::DriverSteps driver_{DRIVER_MICROSTEPS};  // the count, in the driver's own steps
-#ifdef DUET_WOKWI
-  // Power-on: the carriage is this far from home.
-  int32_t home_offset_ = duet::DriverSteps(DRIVER_MICROSTEPS).aim(SIM_START_STEPS);
-#endif
   Adafruit_NeoPixel strip_{LED_COUNT, PIN_LEDS, NEO_GRB + NEO_KHZ800};
 };
 
@@ -124,6 +81,7 @@ duet::Instruments instruments(hal, link, BOARD_CHANNELS);
 FlashSetlist setlist;
 duet::Player player(instruments, setlist, link, IDENTITY);  // plans in flash, played alone
 NvsSettingsStore settings;
+PlayButton play_button;
 duet::Panel panel(player, settings);
 #ifdef DUET_ORCHESTRATOR_LITE
 duet::OrchestratorLite orchestrator = rig_orchestrator(player);
@@ -197,21 +155,6 @@ void plan_received() {
   duet::Response r = upload_answer.status == 200 ? panel.end_upload() : upload_answer;
   web.sendHeader("Cache-Control", "no-store");
   web.send(r.status, "application/json", r.body.c_str());
-}
-
-// The play button: a press (stable low for PLAY_DEBOUNCE_MS) plays the next stored song,
-// or stops the one playing.
-void read_play_button() {
-  static bool pressed = false;
-  static uint32_t changed_ms = 0;
-  bool low = digitalRead(PIN_PLAY) == LOW;
-  uint32_t now = millis();
-  if (low == pressed) {
-    changed_ms = now;
-  } else if (now - changed_ms >= PLAY_DEBOUNCE_MS) {
-    pressed = low;
-    if (pressed) player.button(now_us());
-  }
 }
 
 void on_ws_event(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
@@ -324,7 +267,7 @@ void leave_setup_network_once_joined() {
 // Only someone at the rig can do that.
 void forget_pin_if_play_is_held() {
   delay(50);  // the pull-up settles
-  if (digitalRead(PIN_PLAY) != LOW) return;
+  if (!play_button.held()) return;
   duet::Settings s = settings.load();
   if (s.pin.empty()) return;
   s.pin.clear();
@@ -337,7 +280,7 @@ void setup() {
   hal.begin();
   if (FEATURES & duet::kEstopButton)
     pinMode(PIN_ESTOP, ESTOP_NEEDS_EXTERNAL_PULLUP ? INPUT : INPUT_PULLUP);
-  pinMode(PIN_PLAY, INPUT_PULLUP);
+  play_button.begin();
   forget_pin_if_play_is_held();
   if (!setlist.begin_fs()) Serial.println("duet: flash storage failed; plans cannot be stored");
   start_network();
@@ -373,7 +316,8 @@ void loop() {
   leave_setup_network_once_joined();
   watch_network();
   read_serial(player, now_us());
-  read_play_button();
+  // A press plays the next stored song, or stops the one playing.
+  if (play_button.pressed()) player.button(now_us());
   // Only where a button is wired: an unwired input-only pin floats.
   if ((FEATURES & duet::kEstopButton) && digitalRead(PIN_ESTOP) == LOW &&
       !instruments.estopped()) {
