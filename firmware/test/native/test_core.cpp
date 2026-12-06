@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "duet_driver_steps.hpp"
 #include "duet_network_watch.hpp"
 #include "duet_panel.hpp"
 #include "rig.h"
@@ -1440,8 +1441,32 @@ static void test_nothing_sounds_while_the_carriage_homes() {
   CHECK(midi_count(hal, 0x90 << 8 | 62) == 0 && midi_count(hal, 0xB0 << 8 | 123) == 1);
 }
 
+void test_a_coarser_driver_keeps_the_protocols_count() {
+  // A 1/16 driver: the count is the driver's own.
+  DriverSteps fine(16);
+  CHECK(fine.aim(1234) == 1234 && fine.count(1234) == 1234 && fine.count(-7) == -7);
+  CHECK(fine.rate(4000.0f) == 4000.0f);
+
+  // Full steps: 16 counts to a driver step, sent to the nearest one.
+  DriverSteps full(1);
+  CHECK(divides_the_count(1) && divides_the_count(16) && !divides_the_count(3) && !divides_the_count(32));
+  CHECK(full.aim(0) == 0 && full.aim(7) == 0 && full.aim(8) == 1 && full.aim(6400) == 400);
+  CHECK(full.aim(-96000) == -6000 && full.aim(-9) == -1 && full.aim(-8) == 0);
+  CHECK(full.rate(4000.0f) == 250.0f);
+
+  // On the way the count follows the driver; at the step it was sent to, the count is
+  // the one asked for, so the core sees the carriage arrive.
+  CHECK(full.aim(6407) == 400);
+  CHECK(full.count(399) == 6384 && full.count(400) == 6407 && full.count(401) == 6416);
+  // Homing: sent far past home, stopped at the sensor, then set to zero.
+  full.aim(-96000);
+  CHECK(full.count(-3) == -48);
+  CHECK(full.aim(0) == 0 && full.count(0) == 0);
+}
+
 int main() {
   test_parse();
+  test_a_coarser_driver_keeps_the_protocols_count();
   test_the_led_strip_alone();
   test_midi_out_alone();
   test_the_carriage_and_striker_alone();

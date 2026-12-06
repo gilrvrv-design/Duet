@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "duet_channels.hpp"
+#include "duet_driver_steps.hpp"
 #include "duet_features.hpp"
 #include "rig.h"
 
@@ -21,6 +22,14 @@ constexpr uint32_t ESTOP_FEATURE = duet::kEstopButton;
 #endif
 constexpr uint32_t FEATURES = duet::kWifi | duet::kFlash | duet::kPlayButton | ESTOP_FEATURE |
                               duet::kWeb | duet::kModules;  // + the optional modules installed
+
+// The stepper driver's microstepping. DUET_DRIVER_MICROSTEPS (env:esp32-bench): the bench's
+// DRV8825 has MS1, MS2 and MS3 off, which is full steps (1). The guide's TMC2209, and the
+// DRV8825 with only MS3 on, give 1/16.
+#ifndef DUET_DRIVER_MICROSTEPS
+#define DUET_DRIVER_MICROSTEPS duet::kProtocolMicrosteps
+#endif
+constexpr int32_t DRIVER_MICROSTEPS = DUET_DRIVER_MICROSTEPS;
 
 constexpr int PIN_STEP = 25;
 constexpr int PIN_DIR = 27;
