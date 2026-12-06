@@ -209,8 +209,9 @@ pio run -d firmware -e xylophone-demo -t upload
 
 The play button on GPIO 32 (on the bench, the joystick's button) starts and stops it, as
 does `p` in the Serial Monitor at 115200 baud; `h` homes only. Each note and each fault is
-printed there. The bar positions, the sequence, the tempo and the speed are the constants
-at the top of `firmware/src/main_demo.cpp`.
+printed there. The bar positions, the song, the tempo and the speed are in
+`firmware/src/demo_song.h`. The firmware's tests play the same song on a simulated
+carriage (`make -C firmware test`).
 
 The same demo for the Arduino IDE, in one file with no libraries, is
 `firmware/tools/xylophone_demo/xylophone_demo.ino`. It steps the motor itself, at the

@@ -19,6 +19,8 @@
 #include "duet_protocol.hpp"
 #include "duet_queue.hpp"
 #include "duet_sim_hal.hpp"
+#include "duet_xylophone_demo.hpp"
+#include "demo_song.h"
 #include "duet_instrument_data.hpp"
 
 using namespace duet;
@@ -1464,6 +1466,120 @@ void test_a_coarser_driver_keeps_the_protocols_count() {
   CHECK(full.aim(0) == 0 && full.count(0) == 0);
 }
 
+// ---- The xylophone demo (duet_xylophone_demo): the song of src/demo_song.h, as the
+// xylophone-demo firmware plays it, on the simulated carriage. -------------------------
+
+struct DemoRun : DemoLog {
+  SimHal hal;
+  Config config = demo_config();
+  XylophoneDemo demo{hal, *this, config, DEMO_SONG};
+  std::vector<std::string> lines;
+
+  DemoRun() { hal.set_position(4000); }  // away from home, so homing is real
+  void line(const char* text) override { lines.emplace_back(text); }
+  bool said(const char* text) const {
+    return std::any_of(lines.begin(), lines.end(),
+                       [&](const std::string& l) { return l.find(text) != std::string::npos; });
+  }
+  void run_until(int64_t end_us) {
+    for (; hal.now_us <= end_us; hal.now_us += 100) demo.poll(hal.now_us);
+  }
+  void run_until_idle() {
+    for (int64_t end = hal.now_us + 60000000; !demo.idle() && hal.now_us < end; hal.now_us += 100)
+      demo.poll(hal.now_us);
+  }
+  static int32_t bar_steps(int bar) {
+    return static_cast<int32_t>(
+        std::lround((DEMO_SONG.first_bar_mm + bar * DEMO_SONG.bar_spacing_mm) * 80.0f));
+  }
+};
+
+static void test_the_demo_homes_then_plays_its_song_in_time() {
+  DemoRun r;
+  r.demo.toggle(0);
+  r.run_until_idle();
+  CHECK(r.said("homed") && r.said("the sequence is over") && !r.said("FAULT"));
+  CHECK(r.hal.moves[0].to < 0);  // first of all, toward the home sensor
+  CHECK(r.hal.events.size() == DEMO_SONG.count && r.hal.releases.size() == DEMO_SONG.count);
+  int64_t due = r.hal.events[0].t_us;  // the first note sounds once the carriage is there
+  for (size_t i = 0; i < DEMO_SONG.count; ++i) {
+    const SimEvent& strike = r.hal.events[i];
+    CHECK(std::string(strike.kind) == "strike" && strike.a == DemoRun::bar_steps(DEMO_NOTES[i].bar));
+    CHECK(strike.t_us >= due && strike.t_us < due + 200);  // each note on its beat
+    CHECK(r.hal.releases[i] - strike.t_us >= DEMO_SONG.strike_us);
+    CHECK(r.hal.releases[i] - strike.t_us < DEMO_SONG.strike_us + 200);
+    due += static_cast<int64_t>(DEMO_NOTES[i].beats * static_cast<float>(DEMO_SONG.beat_us));
+  }
+  CHECK(!r.hal.is_moving());
+}
+
+static void test_the_demo_stops_at_once_when_toggled_again() {
+  DemoRun r;
+  r.demo.toggle(0);
+  while (r.hal.events.empty()) r.demo.poll(r.hal.now_us += 100);  // the first note sounds
+  r.demo.toggle(r.hal.now_us);
+  CHECK(r.demo.idle() && !r.hal.is_moving() && r.hal.releases.size() == 1);
+  size_t moves = r.hal.moves.size();
+  r.run_until(r.hal.now_us + 3000000);
+  CHECK(r.hal.events.size() == 1 && r.hal.moves.size() == moves && r.said("stopped"));
+}
+
+// A note the carriage cannot reach by its beat sounds late; the notes after it keep to
+// the beats they were due on.
+static void test_a_late_note_in_the_demo_does_not_delay_the_rest() {
+  static constexpr DemoNote kNotes[] = {{0, 1}, {4, 1}, {4, 1}, {4, 1}};
+  DemoSong song = DEMO_SONG;
+  song.notes = kNotes;
+  song.count = 4;
+  song.beat_us = 600000;  // bar 0 to bar 4 takes longer than this
+  struct Quiet : DemoLog {
+    void line(const char*) override {}
+  } quiet;
+  SimHal hal;
+  Config config = demo_config();
+  XylophoneDemo demo(hal, quiet, config, song);
+  demo.toggle(0);
+  for (int64_t end = 30000000; !demo.idle() && hal.now_us < end; hal.now_us += 100) demo.poll(hal.now_us);
+  CHECK(hal.events.size() == 4);
+  int64_t start = hal.events[0].t_us;
+  CHECK(hal.events[1].t_us > start + song.beat_us + 100000);  // late
+  CHECK(hal.events[3].t_us >= start + 3 * song.beat_us && hal.events[3].t_us < start + 3 * song.beat_us + 200);
+}
+
+// The home sensor never sees the carriage: the demo gives up, says why, and is idle.
+static void test_the_demo_gives_up_when_homing_finds_no_sensor() {
+  DemoRun r;
+  r.hal.slip = -1000000;  // the sensor is out of the carriage's reach
+  r.demo.toggle(0);
+  r.run_until_idle();
+  CHECK(r.demo.idle() && r.said("FAULT HOMING_TIMEOUT") && r.said("stopped on a fault"));
+  CHECK(!r.hal.is_moving() && r.hal.events.empty());
+}
+
+// Homing asked for while the hammer is out: the solenoid lets go before the carriage moves.
+static void test_the_demo_never_homes_with_the_hammer_out() {
+  DemoRun r;
+  r.demo.toggle(0);
+  while (r.hal.events.empty()) r.demo.poll(r.hal.now_us += 100);
+  size_t moves = r.hal.moves.size();
+  r.demo.home_only(r.hal.now_us);
+  CHECK(r.hal.releases.size() == 1 && r.hal.moves.size() == moves + 1);
+  CHECK(r.hal.releases[0] <= r.hal.moves.back().t_us);
+  r.run_until_idle();
+  CHECK(r.said("homed") && r.hal.position() == 0 && r.hal.events.size() == 1);
+}
+
+// A second play homes afresh: a count that drifted since the first is no fault.
+static void test_the_demo_plays_again_after_the_carriage_slipped() {
+  DemoRun r;
+  r.demo.toggle(0);
+  r.run_until_idle();
+  r.hal.slip = 300;  // the motor lost steps: the carriage is not where the count has it
+  r.demo.toggle(r.hal.now_us);
+  r.run_until_idle();
+  CHECK(!r.said("FAULT") && r.hal.events.size() == 2 * DEMO_SONG.count);
+}
+
 int main() {
   test_parse();
   test_a_coarser_driver_keeps_the_protocols_count();
@@ -1528,6 +1644,12 @@ int main() {
   test_lite_slows_down_rather_than_drop_many_notes();
   test_lite_lights_the_keys_at_both_ends_of_the_keyboard();
   test_lite_refuses_what_the_rig_cannot_store_or_play();
+  test_the_demo_homes_then_plays_its_song_in_time();
+  test_the_demo_stops_at_once_when_toggled_again();
+  test_a_late_note_in_the_demo_does_not_delay_the_rest();
+  test_the_demo_gives_up_when_homing_finds_no_sensor();
+  test_the_demo_never_homes_with_the_hammer_out();
+  test_the_demo_plays_again_after_the_carriage_slipped();
   if (failures) {
     std::printf("%d check(s) failed\n", failures);
     return 1;

@@ -9,7 +9,7 @@ CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Werror -ffp-contract=off
 SANITIZE ?= -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 override CXXFLAGS += $(SANITIZE)
 CORE := lib/duet_core/src
-SRCS := $(addprefix $(CORE)/,duet_protocol.cpp duet_instruments.cpp duet_carriage_striker.cpp duet_player.cpp duet_panel.cpp duet_json.cpp duet_settings.cpp duet_midi.cpp duet_plan.cpp duet_orchestrator_lite.cpp)
+SRCS := $(addprefix $(CORE)/,duet_protocol.cpp duet_instruments.cpp duet_carriage_striker.cpp duet_player.cpp duet_panel.cpp duet_json.cpp duet_settings.cpp duet_midi.cpp duet_plan.cpp duet_orchestrator_lite.cpp duet_xylophone_demo.cpp)
 INC := -I$(CORE)
 
 .PHONY: test clean qemu-image device instruments fuzz coverage

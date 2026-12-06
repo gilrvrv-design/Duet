@@ -93,7 +93,10 @@ commands and keeps its own hardware safe, on its own part of `Hal` (`CarriageHal
 The Setlist is `Setlist` and `MemorySetlist` (`duet_setlist.hpp`) or `FlashSetlist`, up to
 `kSetlistSlots` plans. Orchestrator Lite also has the instrument table
 (`duet_instrument_table.hpp`) and is installed by `firmware/src/rig_orchestrator.h`; the
-Rig panel calls it through the `Orchestrator` interface. The
+Rig panel calls it through the `Orchestrator` interface. The xylophone demo
+(`duet_xylophone_demo`) stands apart from all of these: a firmware of its own
+(`xylophone-demo`) that homes the carriage and plays one built-in song through
+`CarriageStriker`. The
 [firmware README](../firmware/README.md#layout) lists the rest of the files.
 
 ## Extension points
