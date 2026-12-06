@@ -41,7 +41,7 @@ rows are suggestions; equivalents work.
 | 5 V relay module (Songle SRD-05VDC-SL-C) | switches the solenoid on the bench, until the MOSFET Driver is fitted | see [the relay on the bench](#the-relay-on-the-bench); too slow and short-lived for regular playing |
 | **STEMMA JST PH 3-pin to female socket cable (#3894)** | MOSFET driver to ESP32 and 12 V | V+, GND, In |
 | LJ12A3-4-Z/BX inductive sensor (NPN, normally open, 6–36 V) + 4.7 kΩ, 27 kΩ, 10 kΩ | home position | pull-up to 12 V and a divider into GPIO 33; see below. The bench has a 5 V sensor wired straight in: see [the home sensor on the bench](#the-home-sensor-on-the-bench) |
-| Emergency stop button (normally open) + 10 kΩ | stops everything | pull-up to 3.3 V; see the note on GPIO 35 |
+| Emergency stop button (normally open) | stops everything | between GPIO 23 and GND; no resistor (internal pull-up) |
 | Play button (normally open, any momentary push button) | plays a stored plan without a PC | between GPIO 32 and GND; no resistor (internal pull-up) |
 | **Adafruit MIDI FeatherWing Kit (#4740)** — optional | MIDI out to a digital piano or synth: a bot can play it | DIN-5 jacks and a 3 V-safe circuit; its TX pad from GPIO 17, 3V and GND (Adafruit's guide: 3.3 V logic, 31250 baud) |
 | WS2812B strip, 144 LEDs/m, 1.22 m (176 LEDs) | lights over the keys | |
@@ -64,17 +64,17 @@ ribbon cable (motor wires) and a 6-pin JST PH cable pair.
 | GPIO 27 | TMC2209 DIR | out | if the carriage homes the wrong way, swap one motor coil pair |
 | GPIO 26 | MOSFET Driver **In** (STEMMA cable), or the bench relay's signal | out | high = solenoid on; the MOSFET Driver's pull-down keeps it off during boot |
 | GPIO 33 | home sensor, through the divider (on the bench, straight in) | in | active low (`HOME_ACTIVE_LOW = true`); internal pull-up on |
-| GPIO 35 | emergency stop button | in | active low; **external** 10 kΩ pull-up to 3.3 V |
+| GPIO 23 | emergency stop button, other side to GND | in | active low; internal pull-up |
 | GPIO 32 | play button, other side to GND | in | active low; internal pull-up; plays the next plan in the setlist, or stops it; held at power-on, it removes a forgotten PIN (docs/device-api.md) |
 | GPIO 17 | MIDI FeatherWing **TX** pad (optional) | out | MIDI out at 31250 baud (UART2); free on a WROOM-32 DevKitC |
 | GPIO 13 | 74AHCT125 1A → 1Y → 330 Ω → strip DIN | out | |
-| 3V3 | TMC2209 VDD, MS1, MS2, e-stop pull-up | — | |
+| 3V3 | TMC2209 VDD, MS1, MS2 | — | |
 | GND | TMC2209 EN, and every ground | — | EN is active low ("pull high to disable"): tied to GND, the driver is always enabled, and the firmware drives no enable pin on this board. Grounds: 12 V, 5 V, ESP32, TMC2209, MOSFET Driver, sensor, strip |
 
-> **GPIO 35 is input-only and has no internal pull-up resistor** (ESP32 datasheet, as for
-> all of GPIO 34–39). Without the external resistor the pin floats, and the emergency stop
-> can trip at random or never. The firmware sets it as a plain input and relies on that
-> resistor.
+> **GPIO 34–39 are input-only and have no internal pull-up resistor** (ESP32 datasheet): a
+> button on one of them needs an external pull-up, or it floats. The firmware uses none of
+> them, which leaves GPIO 34 and 35 to the bench's joystick
+> ([bench-wiring.html](bench-wiring.html)).
 
 Change pins in `firmware/boards/esp32-classic/board.h` (or your board's folder) if your wiring differs.
 
@@ -186,9 +186,8 @@ divider (for a 5 V output, 10 kΩ from the signal to GPIO 33 and 20 kΩ from GPI
 gives 3.3 V). A 6–36 V sensor on the 12 V rail takes the divider in the
 [parts](#parts): 4.7 kΩ to 12 V, then 27 kΩ and 10 kΩ to GPIO 33.
 
-Flash the bench build, which leaves the emergency stop pin, GPIO 35, alone. The bench has
-no emergency stop button, and the joystick's VRy is wired to that pin: the standard build
-(`esp32-classic`) would read the stick as an emergency stop, so it is not for this bench.
+Flash the bench build: the bench has no emergency stop button, and this build claims
+none (the rig's page then offers its own stop button instead) and uses full steps.
 
 ```bash
 pio run -d firmware -e esp32-bench -t upload
@@ -315,7 +314,7 @@ bigger 12 V supply. The LED strip is on its own 5 V supply.
 ```mermaid
 flowchart TD
     a["All grounds joined?"] -->|"yes"| b["Solenoid on the MOSFET Driver's<br/>+ and − terminals?"]
-    b -->|"yes"| c["10 kΩ pull-up on GPIO 35<br/>goes to 3.3 V, not 5 V or 12 V?"]
+    b -->|"yes"| c["Emergency stop button<br/>between GPIO 23 and GND?"]
     c -->|"yes"| c2["Sensor divider measured:<br/>GPIO 33 side 2.7–3.4 V idle?"]
     c2 -->|"yes"| c3["TMC2209 VDD, MS1 and MS2<br/>on 3.3 V?"]
     c3 -->|"yes"| d["LED strip powered from the 5 V supply,<br/>not the ESP32?"]
@@ -414,7 +413,7 @@ are in `firmware/boards/esp32-s3/board.h`:
 | EN | tied to GND | GPIO 6 | the S3 build drives it: low while moving |
 | Solenoid (MOSFET Driver In) | GPIO 26 | GPIO 7 | |
 | Home sensor (through the divider) | GPIO 33 | GPIO 15 | the classic build turns on the pin's pull-up; the S3 build relies on the divider |
-| Emergency stop | GPIO 35 | GPIO 16 | internal pull-up: the external 10 kΩ is not needed |
+| Emergency stop | GPIO 23 | GPIO 16 | |
 | Play button | GPIO 32 | GPIO 17 | |
 | LED strip (through the 74AHCT125) | GPIO 13 | GPIO 18 | |
 | MIDI out (FeatherWing TX pad) | GPIO 17 | GPIO 8 | |
@@ -577,7 +576,7 @@ and note the position that rings best. Put that in `positions:` in the profile.
 | Motor does not move at all | TMC2209 disabled, or no current | EN on GND; current knob not fully counter-clockwise; 12 V on the motor terminals |
 | ESP32 resets when the solenoid fires or the motor accelerates | supply dip: the 12 V adapter overloaded | separate 12 V and 5 V supplies; common ground; lower the TMC2209 current, or a bigger 12 V supply; see the power budget |
 | Solenoid never fires | wrong terminals or no V+ | solenoid on + and −; 12 V on the MOSFET Driver's V+; its Sig LED lights when GPIO 26 is high. On the bench relay: 5 V on its +, the two switched wires on COM and NO |
-| Emergency stop trips by itself | GPIO 35 floating | external 10 kΩ pull-up to 3.3 V |
+| Emergency stop trips by itself | its wire touches GND, or the button is a normally closed one | a normally open button between GPIO 23 and GND |
 | First LED wrong colour or flickers | 3.3 V data into a 5 V strip | level shifter; 1OE to GND; 330 Ω at DIN; short data wire |
 | LEDs dim or red at the far end | voltage drop | feed 5 V at both ends of the strip |
 | Strikes miss the bottle | belt slip or wrong positions | belt tension; strike positions |

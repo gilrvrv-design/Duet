@@ -150,7 +150,7 @@
   <rect x="30" y="900" width="1080" height="100" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
   <text x="44" y="922" font-weight="bold" fill="#0f172a">Power, and what is not wired yet</text>
   <text x="44" y="940" font-size="12" fill="#334155">The count-in lights all 176 LEDs (about 1.5 A at 5 V): the converter needs 3 A or more, and the 12 V adapter about 3 A for the motor, solenoid and strip together.</text>
-  <text x="44" y="958" font-size="12" fill="#334155">Not wired yet: play button (GPIO 32) · emergency stop (GPIO 35: build env:esp32-bench until it is) · MIDI out (GPIO 17).</text>
+  <text x="44" y="958" font-size="12" fill="#334155">Not wired yet: play button (GPIO 32) · emergency stop (GPIO 23: build env:esp32-bench until it is) · MIDI out (GPIO 17).</text>
   <text x="44" y="976" font-size="12" fill="#334155">Pins as in board.h (STEP 25 · DIR 27 · solenoid 26 · home 33 · LEDs 13); the driver's EN is tied to GND. Other pins: change board.h to match.</text>
   <text x="44" y="994" font-size="12" fill="#334155">Stepper driver module: MS switches all off (full steps); build env:esp32-bench, which drives full steps. 5 V rail on the bench: from the ESP32's 5V pin (relay, sensor).</text>
 </svg>

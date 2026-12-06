@@ -13,9 +13,7 @@ constexpr const char* BOARD = "wokwi";  // the same board, in the Wokwi simulato
 constexpr const char* BOARD = "esp32-classic";
 #endif
 // DUET_NO_ESTOP_BUTTON (env:esp32-bench): the bench build, with no emergency stop button
-// wired. GPIO 35 has no pull-up of its own, so unwired it floats and would trip the e-stop
-// at random; on the bench it carries the joystick's VRy instead (docs/bench-wiring.html).
-// The firmware then leaves it alone.
+// wired. The firmware then claims none, and leaves the pin alone.
 #ifdef DUET_NO_ESTOP_BUTTON
 constexpr uint32_t ESTOP_FEATURE = 0;
 #else
@@ -25,9 +23,7 @@ constexpr uint32_t FEATURES = duet::kWifi | duet::kFlash | duet::kPlayButton | E
                               duet::kWeb | duet::kModules;  // + the optional modules installed
 
 constexpr int PIN_LEDS = 13;      // through the 74AHCT125 to the strip
-constexpr int PIN_ESTOP = 35;     // e-stop button to GND; input-only, so an EXTERNAL
-                                  // 10 kOhm pull-up to 3.3 V is required
-constexpr bool ESTOP_NEEDS_EXTERNAL_PULLUP = true;
+constexpr int PIN_ESTOP = 23;     // e-stop button to GND; internal pull-up
 
 constexpr int PIN_MIDI_TX = 17;  // MIDI out, 31250 baud: UART2's TX; free on a WROOM-32 DevKitC (WROVER modules use it for PSRAM)
 

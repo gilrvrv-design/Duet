@@ -25,8 +25,7 @@ constexpr int PIN_HOME = 15;
 constexpr bool HOME_INTERNAL_PULLUP = false;  // the sensor's divider holds the pin
 constexpr int PIN_LEDS = 18;
 constexpr int PIN_PLAY = 17;   // play button to GND; internal pull-up
-constexpr int PIN_ESTOP = 16;  // e-stop button to GND; every S3 GPIO has an internal pull-up
-constexpr bool ESTOP_NEEDS_EXTERNAL_PULLUP = false;
+constexpr int PIN_ESTOP = 16;  // e-stop button to GND; internal pull-up
 
 constexpr int PIN_MIDI_TX = 8;  // MIDI out, 31250 baud: free on the DevKitC-1, not a strapping pin
 

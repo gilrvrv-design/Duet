@@ -278,8 +278,7 @@ void forget_pin_if_play_is_held() {
 void setup() {
   Serial.begin(115200);
   hal.begin();
-  if (FEATURES & duet::kEstopButton)
-    pinMode(PIN_ESTOP, ESTOP_NEEDS_EXTERNAL_PULLUP ? INPUT : INPUT_PULLUP);
+  if (FEATURES & duet::kEstopButton) pinMode(PIN_ESTOP, INPUT_PULLUP);
   play_button.begin();
   forget_pin_if_play_is_held();
   if (!setlist.begin_fs()) Serial.println("duet: flash storage failed; plans cannot be stored");
@@ -318,7 +317,7 @@ void loop() {
   read_serial(player, now_us());
   // A press plays the next stored song, or stops the one playing.
   if (play_button.pressed()) player.button(now_us());
-  // Only where a button is wired: an unwired input-only pin floats.
+  // Only where a button is wired.
   if ((FEATURES & duet::kEstopButton) && digitalRead(PIN_ESTOP) == LOW &&
       !instruments.estopped()) {
     player.estop(now_us());  // also ends a song

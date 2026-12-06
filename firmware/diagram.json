@@ -79,15 +79,6 @@
       }
     },
     {
-      "type": "wokwi-resistor",
-      "id": "r_estop",
-      "top": 340,
-      "left": -200,
-      "attrs": {
-        "value": "10000"
-      }
-    },
-    {
       "type": "wokwi-led-strip",
       "id": "strip",
       "top": 480,
@@ -252,19 +243,7 @@
       []
     ],
     [
-      "esp:35",
-      "r_estop:2",
-      "orange",
-      []
-    ],
-    [
-      "r_estop:1",
-      "esp:3V3",
-      "red",
-      []
-    ],
-    [
-      "esp:35",
+      "esp:23",
       "btn_estop:1.l",
       "orange",
       []
