@@ -31,6 +31,7 @@ COPY firmware firmware
 COPY tools tools
 COPY examples examples
 COPY docs/images docs/images
+COPY docs/bench-wiring.html docs/bench-wiring.html
 RUN make -s -C firmware build/duet_device && chown -R duet:duet firmware/build
 
 # The release: the commit this image is built from and when, which every page's status

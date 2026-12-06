@@ -86,6 +86,22 @@ def test_the_container_has_the_diagrams():
     assert "COPY docs/images docs/images" in (ROOT / "Dockerfile").read_text()
 
 
+def test_the_how_page_shows_the_bench_wiring_the_docs_draw():
+    """The wiring page, as it is in docs/, framed on the How page; the image is built
+    without docs/, but for it and the diagrams."""
+    client = TestClient(create_app(store=new_store(), live_inputs={}))
+    assert (
+        '<iframe class="wiring" src="/v1/how/wiring/bench-wiring.html"'
+        in client.get("/v1/how").text
+    )
+    wiring = client.get("/v1/how/wiring/bench-wiring.html")
+    assert wiring.headers["content-type"].startswith("text/html")
+    assert wiring.text == (ROOT / "docs" / "bench-wiring.html").read_text(encoding="utf-8")
+    assert client.get("/v1/how/wiring/rig-guide.html").status_code == 404
+    assert "!docs/bench-wiring.html" in (ROOT / ".dockerignore").read_text().split()
+    assert "COPY docs/bench-wiring.html docs/bench-wiring.html" in (ROOT / "Dockerfile").read_text()
+
+
 def test_the_how_page_has_each_section_and_jumps_to_it():
     from duet.studio.api.routes.how import SECTIONS
 

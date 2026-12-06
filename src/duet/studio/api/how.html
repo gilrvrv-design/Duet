@@ -55,6 +55,9 @@
   .scale { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); }
   .scale i { flex: 0 1 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--panel), color-mix(in srgb, var(--accent) var(--heat-max), var(--panel))); border: 1px solid var(--line); }
   .profile-note { font-size: 13px; margin: 12px 0 0; }
+
+  /* the bench wiring: the docs' own page, to scroll within the card */
+  iframe.wiring { display: block; width: 100%; height: 78vh; margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 </style>
 </head>
 <body>
@@ -69,6 +72,7 @@
     <a href="#lab-run">A lab run</a>
     <a href="#scenario">A scenario</a>
     <a href="#carriage">The carriage</a>
+    <a href="#wiring">Bench wiring</a>
   </nav>
 
   <section class="card" id="simulated">
@@ -155,6 +159,13 @@
     <p class="scale" style="--heat-max: <!--HOW heat_max-->%"><span><!--HOW fastest--></span><i></i><span><!--HOW slowest--></span></p>
     <p class="profile-note muted"><!--HOW measured--></p>
     <div class="chips mono"><a href="<!--HOW profile_url-->" target="_blank" rel="noopener"><!--HOW profile_file--> ↗</a><a href="/v1/profiles/<!--HOW profile-->/reachability">/v1/profiles/<!--HOW profile-->/reachability</a></div>
+  </section>
+
+  <section class="card" id="wiring">
+    <h2>The bench wiring</h2>
+    <p class="muted">The bench rig as wired: the ESP32 to the relay and solenoid, the stepper driver and motor, the home sensor and the joystick. Each has its diagram, a photo with the connections numbered, and a table of pins and wire colours.</p>
+    <div class="chips"><a href="/v1/how/wiring/bench-wiring.html" target="_blank" rel="noopener">Full page ↗</a></div>
+    <iframe class="wiring" src="/v1/how/wiring/bench-wiring.html" title="Bench wiring: diagrams, photos and pin tables" loading="lazy"></iframe>
   </section>
 </div>
 </body>

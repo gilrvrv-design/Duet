@@ -1,7 +1,9 @@
 """The How page: a practice step by step, how to read a replay, what a lab run and a
 system check scenario go through, and how fast the carriage moves. Each number on it is
 read, as the page is served, from the code that uses it or from the instrument profile
-of the server's rig (the built-in bot instrument where the server has no rig)."""
+of the server's rig (the built-in bot instrument where the server has no rig). It also
+shows the bench's wiring, as the docs draw it (docs/bench-wiring.html), served from the
+checkout this package is in (the container copies it in: Dockerfile)."""
 
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ from duet.music.song import DUO
 from duet.orchestrator.timelines import COUNT_IN_BARS
 from duet.rig_sim.view import lab_about
 from duet.studio.api.context import Ctx
+from duet.studio.api.errors import Problem
 from duet.studio.api.pages import page
 from duet.studio.api.rig import carriage_instrument
 from duet.studio.architecture import COMPONENTS
@@ -36,7 +39,9 @@ from duet.teacher.grading import HIT_MS, WINDOW_MS
 router = APIRouter()
 PATH = "/v1/how"
 # The page's anchors.
-SECTIONS = ("simulated", "practice", "replay", "lab-run", "scenario", "carriage")
+SECTIONS = ("simulated", "practice", "replay", "lab-run", "scenario", "carriage", "wiring")
+DOCS = Path(__file__).resolve().parents[5] / "docs"
+WIRING = ("bench-wiring",)  # the wiring pages the How page shows
 HEAT_MAX = 45  # % of the accent in the slowest cell: its digits stay readable on it
 
 
@@ -52,6 +57,14 @@ def how_page(ctx: Ctx):
         for c in COMPONENTS
     )
     return page("how.html", PATH, {f"<!--HOW {key}-->": text for key, text in parts.items()})
+
+
+@router.get(PATH + "/wiring/{name}.html", response_class=HTMLResponse)
+def wiring_page(name: str):
+    """One of the docs' wiring pages, as it is: diagrams, photos and tables."""
+    if name not in WIRING:
+        raise Problem("NOT_FOUND", f"no wiring page {name!r}: one of {', '.join(WIRING)}")
+    return (DOCS / f"{name}.html").read_text(encoding="utf-8")
 
 
 def _s(seconds: float) -> str:
