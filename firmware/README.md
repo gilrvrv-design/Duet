@@ -31,7 +31,7 @@ core runs on the ESP32, in the simulator and on a PC:
 |---|---|---|
 | `esp32-classic` | ESP32 DevKitC, 4 MB flash: the rig as wired in the rig guide | wifi, flash, play_button, estop_button, web |
 | `esp32-classic-lite` | `esp32-classic` with Orchestrator Lite (`DUET_ORCHESTRATOR_LITE`) | as `esp32-classic`, and orchestrator-lite |
-| `esp32-bench` | `esp32-classic` with no emergency stop button wired yet (`DUET_NO_ESTOP_BUTTON`): the floating pin is left alone | wifi, flash, play_button, web |
+| `esp32-bench` | `esp32-classic` with no emergency stop button wired yet (`DUET_NO_ESTOP_BUTTON`): the floating pin is left alone; and a stepper driver set to full steps (`DUET_DRIVER_MICROSTEPS=1`) | wifi, flash, play_button, web |
 | `esp32-lights` | `esp32-bench` named `duet-lights-1`: a second board that only lights the piano | as `esp32-bench` |
 | `esp32-s3` | ESP32-S3-DevKitC-1 N16R8: 16 MB flash, 8 MB PSRAM (pins in the rig guide) | wifi, flash, play_button, estop_button, web |
 | `esp32-s3-lite` | `esp32-s3` with Orchestrator Lite | as `esp32-s3`, and orchestrator-lite |
@@ -50,7 +50,8 @@ features in `hello` ([device protocol](../docs/device-protocol.md)); the Hub and
 in `lib/duet_core/src/duet_features.hpp` and, for the Hub, `duet.conductor.link.features`;
 a conformance test keeps them in step.
 
-**Adding a board:** a `boards/<name>/board.h` with `BOARD`, `FEATURES` and the pins, and
+**Adding a board:** a `boards/<name>/board.h` with `BOARD`, `FEATURES`, the pins and the
+stepper driver's microstepping (`DRIVER_MICROSTEPS`), and
 a `[env:<name>]` in `platformio.ini` that adds `-Iboards/<name>`. Declare only features
 the code has; add the board to the CI matrix (`.github/workflows/ci.yml`).
 

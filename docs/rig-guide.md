@@ -86,7 +86,7 @@ The rig on the bench: the ESP32 on a terminal-block shield (powered over USB), a
 driver board and the NEMA 17, the home sensor, a relay module and the solenoid, and the
 piano's LED strip, on GPIO 13 through the 74AHCT125 level shifter. One 12 V adapter feeds
 the breadboard's 12 V rail; a 12 V → 5 V converter feeds its 5 V rail, which also powers
-the shifter and the strip; all grounds, the ESP32's included, are joined there. The
+the shifter and the strip. How the grounds meet is under "Grounds" below. The
 buttons and MIDI out are not wired yet.
 
 The bench's stepper driver is a carrier board with a plug-in DRV8825 module, not the
@@ -104,9 +104,18 @@ pins (`firmware/boards/esp32-classic/board.h`); each wire changes colour at the 
 The board's VIN and GND screw terminals take the 12 V rail, and the motor socket
 (2B 2A 1A 1B) takes the NEMA 17's blue, red, green and black wires.
 
-**Microstepping.** The firmware's 80 steps per mm assumes 1/16 steps. On a DRV8825 that is
-MS3 on with MS1 and MS2 off. On 6 December 2026 all three switches were off, which is full
-steps: with the firmware every move would be 16 times too long. Set MS3 on before running it.
+**Microstepping.** The bench runs **full steps**: MS1, MS2 and MS3 are all off, which on a
+DRV8825 is 200 steps per turn, 5 per mm. The Hub and the plans still count the carriage in
+1/16 steps, 80 per mm; the bench firmware (`esp32-bench`) converts each move to the nearest
+full step, at most 0.1 mm from the count. 1/16 steps (MS3 on, MS1 and MS2 off) run smoother
+and quieter. If the switches are changed, change `-DDUET_DRIVER_MICROSTEPS=1` in
+`firmware/platformio.ini` to the new setting (2, 4, 8 or 16) and flash again; with the wrong
+value every move is too long or too short by that factor.
+
+**Grounds.** The 12 V ground and the ESP32's ground meet through the stepper driver board:
+the G pin of its header (to the ESP32's GND rail) and the GND screw terminal (to the 12 V
+rail) are one net on the board, and no wire joins the two rails directly. The relay's
+contact side needs no shared ground: its contacts are separate from its coil.
 
 #### The relay on the bench
 
