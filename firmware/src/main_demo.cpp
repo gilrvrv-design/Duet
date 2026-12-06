@@ -70,6 +70,7 @@ class Demo : public duet::Reporter {
   }
 
   void home_only(int64_t now) {
+    if (state_ != State::Idle) stop("stopped");  // never a move while the hammer is out
     Serial.println("demo: homing");
     plays_ = false;
     home(now);
@@ -80,7 +81,8 @@ class Demo : public duet::Reporter {
     striker_.poll(now);
     if (state_ == State::Idle) return;
     striker_.check(now);  // homing; a stall or a timeout arrives as fault() or halt()
-    if (state_ == State::Homing && striker_.homed()) {
+    // Homed, and at a standstill: the stepper takes a moment to stop at the sensor.
+    if (state_ == State::Homing && striker_.homed() && !hal_.is_moving()) {
       Serial.println("demo: homed");
       if (plays_) {
         next_ = 0;
@@ -98,12 +100,16 @@ class Demo : public duet::Reporter {
         move_to_next();
       }
     }
+    if (faulted_) {  // only now, with the striker's own work for this turn done
+      faulted_ = false;
+      stop("stopped on a fault");
+    }
   }
 
   // duet::Reporter: the striker refused something, or the carriage is not where it should be.
   void fault(const char* code, const char* detail) override {
     Serial.printf("demo: FAULT %s: %s\n", code, detail);
-    stop("stopped on a fault");
+    faulted_ = true;  // poll() stops the demo
   }
   void halt(const char* code, const char* detail) override {
     striker_.distrust();  // the count may be wrong: the next play homes first anyway
@@ -113,6 +119,7 @@ class Demo : public duet::Reporter {
 
  private:
   void home(int64_t now) {
+    striker_.distrust();  // every play homes afresh: the old count is not checked against
     state_ = State::Homing;
     striker_.start_homing(now);
   }
@@ -135,7 +142,8 @@ class Demo : public duet::Reporter {
     duet::Command c;
     c.type = duet::Type::StrikeAt;
     c.pulse_us = STRIKE_US;
-    due_us_ = now + static_cast<int64_t>(SEQUENCE[next_].beats * static_cast<float>(BEAT_US));
+    // From when it was due, not from when it sounded: a late note does not delay the rest.
+    due_us_ += static_cast<int64_t>(SEQUENCE[next_].beats * static_cast<float>(BEAT_US));
     state_ = State::Sounding;
     striker_.run(c, now);
   }
@@ -152,6 +160,7 @@ class Demo : public duet::Reporter {
   duet::CarriageStriker striker_{hal_, *this, config_};
   State state_ = State::Idle;
   bool plays_ = false;  // after homing: the sequence
+  bool faulted_ = false;  // a fault was reported since poll() last looked
   size_t next_ = 0;     // the note being moved to, or sounding
   int64_t due_us_ = 0;  // when it should sound
 };

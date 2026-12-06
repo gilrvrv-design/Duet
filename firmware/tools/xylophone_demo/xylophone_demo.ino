@@ -158,8 +158,10 @@ void manualControl() {
   int dx = analogRead(PIN_JOY_X) - centerX;
   int dy = analogRead(PIN_JOY_Y) - centerY;
 
-  if (abs(dx) > JOY_PUSHED) {
-    setDirection(dx > 0 ? AWAY_FROM_HOME : !AWAY_FROM_HOME);
+  bool towardHome = dx < 0;
+  bool atHome = USE_HOME_SENSOR && sensorSeesCarriage();  // no further: the rail ends there
+  if (abs(dx) > JOY_PUSHED && !(towardHome && atHome)) {
+    setDirection(towardHome ? !AWAY_FROM_HOME : AWAY_FROM_HOME);
     takeStep();
   } else {
     delay(2);
