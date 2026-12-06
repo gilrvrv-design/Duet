@@ -179,10 +179,11 @@ ends in three lever connectors, and no divider is fitted:
 The firmware turns on GPIO 33's internal pull-up (`HOME_INTERNAL_PULLUP` in the board's
 `board.h`): an NPN sensor only pulls its output low, so without a pull-up the pin floats.
 
-**Not measured: the signal's idle voltage.** Some of these sensors pull their output up to
-their own supply. That would put about 5 V on a pin that takes at most 3.6 V. With nothing
-near the sensor, measure the black wire against GND. If it reads above 3.3 V, fit a
-divider (for a 5 V output, 10 kΩ from the signal to GPIO 33 and 20 kΩ from GPIO 33 to GND
+**Measured on the bench:** the signal reads low when the sensor sees the carriage, and
+2.5 to 4 V at GPIO 33 with nothing near it. The top of that range is above the 3.6 V the
+pin is rated for: this sensor pulls its output up toward its own 5 V supply. A divider
+keeps the pin within its rating (for a 5 V output, 10 kΩ from the signal to GPIO 33 and
+20 kΩ from GPIO 33 to GND
 gives 3.3 V). A 6–36 V sensor on the 12 V rail takes the divider in the
 [parts](#parts): 4.7 kΩ to 12 V, then 27 kΩ and 10 kΩ to GPIO 33.
 

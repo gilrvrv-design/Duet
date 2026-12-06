@@ -344,7 +344,7 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <tr><td>black (signal)</td><td>black</td><td>row 5</td><td>GPIO 33, via white</td></tr>
 </table>
 </div>
-<p class="sub" style="margin-top:8px"><span class="no">To measure:</span> the sensor runs on 5 V and its signal goes straight to a 3.3 V pin. With nothing near the sensor, the black wire should read 3.3 V or less against ground. If it reads close to 5 V, it needs a two-resistor divider before GPIO 33.</p>
+<p class="sub" style="margin-top:8px"><span class="no">Measured:</span> the signal reads low when the sensor sees the carriage, and 2.5 to 4 V at GPIO 33 with nothing near it. The sensor runs on 5 V and its signal goes straight to the pin; 4 V is above the ESP32's rated input limit of 3.6 V.</p>
 
 <h2>Joystick (manual control)</h2>
 <div class="fig">
