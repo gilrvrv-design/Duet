@@ -4,15 +4,12 @@
 //
 //   stick X  : move the carriage
 //   stick Y  : one strike
-//   button   : motor test, 100 pulses forward and 100 back
 //
-// The Serial Monitor shows the position each time the carriage stops, and the
-// position where the sensor starts and stops seeing the carriage.
-// Nothing stops the carriage at either end.
+// The Serial Monitor shows the position when the carriage reaches the sensor
+// and at each strike. Nothing stops the carriage at either end.
 
 const int X_PIN = 34;
 const int Y_PIN = 35;
-const int BUTTON_PIN = 32;
 
 const int STEP_PIN = 25;
 const int DIR_PIN = 27;
@@ -26,23 +23,9 @@ const int SENSOR_ON = LOW;  // level on the pin when the sensor sees metal
 int centerX;
 int centerY;
 bool readyToTap = true;
-unsigned long lastDebug = 0;
 
 long position = 0;  // in pulses from where the board started, up while DIR is HIGH
-bool wasMoving = false;
 bool sensorWasOn = false;
-
-void printPosition(const char* label) {
-  Serial.printf("%s | position=%ld | sensor=%s\n", label, position, sensorWasOn ? "ON" : "off");
-}
-
-void checkSensor() {
-  bool sensorOn = digitalRead(SENSOR_PIN) == SENSOR_ON;
-  if (sensorOn != sensorWasOn) {
-    sensorWasOn = sensorOn;
-    printPosition(sensorOn ? "SENSOR ON" : "SENSOR OFF");
-  }
-}
 
 void takeStep() {
   // Timing from the working motor test.
@@ -52,32 +35,6 @@ void takeStep() {
   delayMicroseconds(1000);
 
   position += digitalRead(DIR_PIN) == HIGH ? 1 : -1;
-  checkSensor();
-}
-
-void move100Pulses(int direction) {
-  digitalWrite(DIR_PIN, direction);
-  delay(10);
-
-  for (int i = 0; i < 100; i++) {
-    takeStep();
-  }
-}
-
-void testMotor() {
-  digitalWrite(RELAY_PIN, RELAY_OFF);
-
-  Serial.println("Forward: sending 100 pulses");
-  move100Pulses(HIGH);
-  printPosition("Forward pulses complete");
-  delay(1000);
-
-  Serial.println("Backward: sending 100 pulses");
-  move100Pulses(LOW);
-  printPosition("Backward pulses complete");
-  delay(1000);
-
-  Serial.println("Test finished. Release button and center joystick.");
 }
 
 void setup() {
@@ -92,7 +49,6 @@ void setup() {
   digitalWrite(DIR_PIN, LOW);
   pinMode(DIR_PIN, OUTPUT);
 
-  pinMode(BUTTON_PIN, INPUT_PULLUP);
   pinMode(SENSOR_PIN, INPUT_PULLUP);
   analogReadResolution(12);
 
@@ -111,52 +67,12 @@ void setup() {
   centerX = sumX / 40;
   centerY = sumY / 40;
 
-  Serial.printf("Center: X=%d, Y=%d\n", centerX, centerY);
-  Serial.println("Ready: X=move, Y=tap, button=motor test.");
-  checkSensor();
+  Serial.println("Ready: X=move, Y=strike.");
 }
 
 void loop() {
-  // Button: run the motor test once per press.
-  if (digitalRead(BUTTON_PIN) == LOW) {
-    delay(30);
-
-    if (digitalRead(BUTTON_PIN) == LOW) {
-      testMotor();
-
-      // Wait until the button is released.
-      while (digitalRead(BUTTON_PIN) == LOW) {
-        delay(10);
-      }
-
-      // Wait until both axes are centered.
-      while (abs(analogRead(X_PIN) - centerX) > 250 ||
-             abs(analogRead(Y_PIN) - centerY) > 250) {
-        delay(10);
-      }
-
-      readyToTap = true;
-      Serial.println("Joystick control resumed.");
-      return;
-    }
-  }
-
-  int x = analogRead(X_PIN);
-  int y = analogRead(Y_PIN);
-
-  int dx = x - centerX;
-  int dy = y - centerY;
-
-  // Debug readings every 300 ms while off-center.
-  if ((abs(dx) > 500 || abs(dy) > 500) &&
-      millis() - lastDebug >= 300) {
-    lastDebug = millis();
-
-    Serial.printf(
-      "OFF CENTER | X=%d (offset=%d) | Y=%d (offset=%d)\n",
-      x, dx, y, dy
-    );
-  }
+  int dx = analogRead(X_PIN) - centerX;
+  int dy = analogRead(Y_PIN) - centerY;
 
   // X: move the stepper while tilted.
   if (abs(dx) > 500) {
@@ -168,23 +84,20 @@ void loop() {
     }
 
     takeStep();
-    wasMoving = true;
   } else {
-    if (wasMoving) {
-      wasMoving = false;
-      printPosition("STOPPED");
-    }
-    checkSensor();
     delay(2);
   }
 
-  // Solenoid: X MUST be centered, and Y must be tilted.
+  // Sensor: print once, at the point where it starts to see the carriage.
+  bool sensorOn = digitalRead(SENSOR_PIN) == SENSOR_ON;
+  if (sensorOn && !sensorWasOn) {
+    Serial.printf("SENSOR at %ld\n", position);
+  }
+  sensorWasOn = sensorOn;
+
+  // Solenoid: X must be centered, and Y must be tilted.
   if (readyToTap && abs(dx) < 250 && abs(dy) > 500) {
-    Serial.printf(
-      "SOLENOID TRIGGER | X=%d (offset=%d) | Y=%d (offset=%d)\n",
-      x, dx, y, dy
-    );
-    printPosition("STRIKE");
+    Serial.printf("STRIKE at %ld\n", position);
 
     readyToTap = false;
 
@@ -195,7 +108,7 @@ void loop() {
     delay(500);
   }
 
-  // Return Y to center before another tap.
+  // Return Y to center before another strike.
   if (abs(dy) < 250) {
     readyToTap = true;
   }
