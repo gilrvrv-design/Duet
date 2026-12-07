@@ -599,17 +599,21 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
   <text x="170" y="76" text-anchor="middle">GND</text>
   <text x="270" y="76" text-anchor="middle">26</text>
 
-  <path class="w" stroke="var(--w-red)" d="M70 86V258"/>
+  <path class="w" stroke="var(--w-red)" d="M70 86V150M70 194V258"/>
   <path class="w" stroke="var(--w-black)" d="M170 86V150"/>
   <path class="w" stroke="var(--w-purple)" d="M270 86V258"/>
-  <text class="m" x="77" y="176">red</text>
+  <text class="m" x="77" y="122">red</text>
+  <text class="m" x="77" y="230">red</text>
   <text class="m" x="177" y="122">black</text>
   <text class="m" x="277" y="176">purple</text>
 
   <!-- ground lever connector -->
-  <rect x="120" y="150" width="100" height="44" rx="6" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.2"/>
+  <rect x="124" y="150" width="92" height="44" rx="6" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.2"/>
   <text x="170" y="169" text-anchor="middle">lever connector</text>
   <text class="m" x="170" y="184" text-anchor="middle">ground, 5 slots</text>
+  <rect x="24" y="150" width="92" height="44" rx="6" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.2"/>
+  <text x="70" y="169" text-anchor="middle">lever connector</text>
+  <text class="m" x="70" y="184" text-anchor="middle">5 V</text>
 
   <path class="w" stroke="var(--w-yellow)" d="M170 194V258"/>
   <text class="m" x="177" y="230">yellow</text>
@@ -672,7 +676,7 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <table>
 <tr><th>No.</th><th>Relay pin</th><th>Wire</th><th>Goes to</th></tr>
 <tr><td>1</td><td>−</td><td>yellow</td><td>ground lever connector, then black to GND</td></tr>
-<tr><td>2</td><td>+</td><td>red</td><td>5V on the terminal board</td></tr>
+<tr><td>2</td><td>+</td><td>red</td><td>5 V lever connector, then red to 5V</td></tr>
 <tr><td>3</td><td>S (signal)</td><td>purple</td><td>26 on the terminal board</td></tr>
 <tr><td>4</td><td>NO</td><td>black</td><td>solenoid</td></tr>
 <tr><td>5</td><td>COM</td><td>teal</td><td>left rail +, 12 V</td></tr>
@@ -685,7 +689,8 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <div class="tw">
 <table>
 <tr><th>From</th><th>Wire</th><th>To</th><th>Status</th></tr>
-<tr><td>Terminal board 5V</td><td>red</td><td>relay +</td><td><span class="ok">from photo</span></td></tr>
+<tr><td>Terminal board 5V</td><td>red</td><td>5 V lever connector</td><td><span class="ok">confirmed</span></td></tr>
+<tr><td>5 V lever connector</td><td>red</td><td>relay +</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>Terminal board GND</td><td>black</td><td>ground lever connector</td><td><span class="ok">from photo</span></td></tr>
 <tr><td>Ground lever connector</td><td>yellow</td><td>relay −</td><td><span class="ok">from photo</span></td></tr>
 <tr><td>Terminal board 26</td><td>purple</td><td>relay S</td><td><span class="ok">from photo</span></td></tr>
