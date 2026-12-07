@@ -296,7 +296,7 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 
 <h2>Proximity sensor (home)</h2>
 <div class="fig">
-<svg viewBox="0 0 360 500" role="img" aria-label="Wiring diagram: the proximity sensor through lever connectors to the ESP32 terminal board">
+<svg viewBox="0 0 360 500" role="img" aria-label="Wiring diagram: the proximity sensor to the 5 volt and ground lever connectors and the ESP32 terminal board">
   <rect class="box" x="20" y="16" width="320" height="70" rx="8"/>
   <text class="t" x="180" y="42" text-anchor="middle">ESP32 on the terminal board</text>
   <text x="70" y="76" text-anchor="middle">5V</text>
@@ -304,10 +304,10 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
   <text x="270" y="76" text-anchor="middle">33</text>
   <path class="w" stroke="var(--w-red)" d="M70 86V150"/>
   <path class="w" stroke="var(--w-black)" d="M170 86V150"/>
-  <path class="w" stroke="var(--w-black)" d="M270 86V268"/>
+  <path class="w" stroke="var(--w-black)" d="M270 86V400"/>
   <text class="m" x="77" y="122">red</text>
   <text class="m" x="177" y="122">black</text>
-  <text class="m" x="277" y="176">black</text>
+  <text class="m" x="277" y="246">black</text>
 
   <g fill="var(--panel)" stroke="var(--muted)" stroke-width="1.2"><rect x="24" y="150" width="92" height="44" rx="6"/><rect x="124" y="150" width="92" height="44" rx="6"/></g>
   <text x="70" y="169" text-anchor="middle">lever connector</text>
@@ -315,22 +315,10 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
   <text x="170" y="169" text-anchor="middle">lever connector</text>
   <text class="m" x="170" y="184" text-anchor="middle">ground</text>
 
-  <path class="w" stroke="var(--w-teal)" d="M70 194V268"/>
-  <path class="w" stroke="var(--w-blue)" d="M170 194V268"/>
-  <text class="m" x="77" y="234">green</text>
-  <text class="m" x="177" y="234">blue</text>
-
-  <g fill="var(--panel)" stroke="var(--muted)" stroke-width="1.2">
-    <rect x="48" y="268" width="44" height="26" rx="4"/><rect x="148" y="268" width="44" height="26" rx="4"/><rect x="248" y="268" width="44" height="26" rx="4"/>
-  </g>
-  <text class="m" x="180" y="312" text-anchor="middle">three lever connectors</text>
-
-  <path class="w" stroke="var(--w-brown)" d="M70 294V400"/>
-  <path class="w" stroke="var(--w-blue)" d="M170 294V400"/>
-  <path class="w" stroke="var(--w-black)" d="M270 294V400"/>
-  <text class="m" x="77" y="356">brown</text>
-  <text class="m" x="177" y="356">blue</text>
-  <text class="m" x="277" y="356">black</text>
+  <path class="w" stroke="var(--w-teal)" d="M70 194V400"/>
+  <path class="w" stroke="var(--w-blue)" d="M170 194V400"/>
+  <text class="m" x="77" y="300">green</text>
+  <text class="m" x="177" y="300">blue</text>
 
   <rect class="box" x="20" y="400" width="320" height="84" rx="8"/>
   <text x="70" y="419" text-anchor="middle">+</text>
@@ -342,10 +330,10 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 </div>
 <div class="tw">
 <table>
-<tr><th>Sensor wire</th><th>Jumper</th><th>Goes to</th></tr>
-<tr><td>brown (+)</td><td>green</td><td>5 V lever connector</td></tr>
-<tr><td>blue (−)</td><td>blue</td><td>ground lever connector</td></tr>
-<tr><td>black (signal)</td><td>black</td><td>terminal 33</td></tr>
+<tr><th>Sensor wire</th><th>Goes to</th></tr>
+<tr><td>green (+)</td><td>5 V lever connector</td></tr>
+<tr><td>blue (−)</td><td>ground lever connector</td></tr>
+<tr><td>black (signal)</td><td>terminal 33</td></tr>
 </table>
 </div>
 <p class="sub" style="margin-top:8px"><span class="no">Measured:</span> the signal reads low when the sensor sees the carriage, and 2.5 to 4 V at GPIO 33 with nothing near it. The sensor runs on 5 V and its signal goes straight to the pin; 4 V is above the ESP32's rated input limit of 3.6 V.</p>
