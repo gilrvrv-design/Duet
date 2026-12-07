@@ -53,7 +53,7 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <body>
 <main>
 <h1>Bench wiring: relay, stepper, sensor and joystick</h1>
-<p class="sub">As wired on the bench, 6 December 2026. Confirmed at the bench, except where a status reads "from photo".</p>
+<p class="sub">As wired on the bench, 6 December 2026. Confirmed at the bench, except the two relay connections whose status reads "from photo".</p>
 
 <h2>Breadboard map</h2>
 <div class="tw">
@@ -61,16 +61,18 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <tr><th>Breadboard</th><th>ESP32 pin</th><th>Wire from ESP32</th><th>Wire to part</th><th>Part pin</th><th>Status</th></tr>
 <tr><td>right rail +</td><td>5V</td><td>red</td><td>teal · red · olive</td><td>relay + · sensor + · joystick +5V</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>right rail −</td><td>GND</td><td>yellow</td><td>yellow · blue · black · blue · purple</td><td>relay − · sensor − · joystick GND · driver EN · driver G</td><td><span class="ok">confirmed</span></td></tr>
-<tr><td>rows 28 to 30</td><td>GPIO 34 · GPIO 35 · GPIO 32</td><td>blue · teal · yellow</td><td>orange · red · olive</td><td>joystick VRx · VRy · SW</td><td><span class="no">rows not readable</span></td></tr>
-<tr><td>row ≈26</td><td>3V3</td><td>red</td><td>orange</td><td>driver V</td><td><span class="ok">from photo</span></td></tr>
-<tr><td>row ≈20</td><td>GPIO 27</td><td>orange</td><td>teal</td><td>driver DIR</td><td><span class="ok">from photo</span></td></tr>
-<tr><td>row ≈15</td><td>GPIO 25</td><td>grey</td><td>black</td><td>driver STEP</td><td><span class="ok">from photo</span></td></tr>
+<tr><td>row 30</td><td>GPIO 34</td><td>blue</td><td>orange</td><td>joystick VRx</td><td><span class="ok">confirmed</span></td></tr>
+<tr><td>row 29</td><td>GPIO 35</td><td>teal</td><td>red</td><td>joystick VRy</td><td><span class="ok">confirmed</span></td></tr>
+<tr><td>row 28</td><td>GPIO 32</td><td>yellow</td><td>olive</td><td>joystick SW</td><td><span class="ok">confirmed</span></td></tr>
+<tr><td>row 25</td><td>3V3</td><td>red</td><td>orange</td><td>driver V</td><td><span class="ok">confirmed</span></td></tr>
+<tr><td>row 20</td><td>GPIO 27</td><td>orange</td><td>teal</td><td>driver DIR</td><td><span class="ok">confirmed</span></td></tr>
+<tr><td>row 15</td><td>GPIO 25</td><td>grey</td><td>black</td><td>driver STEP</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>row 10</td><td>GPIO 26</td><td>blue</td><td>purple</td><td>relay S</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>row 5</td><td>GPIO 33</td><td>white</td><td>black</td><td>sensor signal</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>left rail + / −</td><td>none</td><td>none</td><td>teal · grey / blue · olive</td><td>relay COM · driver VIN / solenoid · driver GND</td><td><span class="ok">confirmed</span></td></tr>
 </table>
 </div>
-<p class="sub" style="margin-top:8px">All the numbered rows are in columns a to e, the half of the board beside the right rail. A row marked ≈ was counted on a blurred photo and can be one row off; the two wire colours identify it. The three joystick rows sit together at the top of the board, but the photo does not show which wire is in which row.</p>
+<p class="sub" style="margin-top:8px">All the numbered rows are in columns a to e, the half of the board beside the right rail.</p>
 
 <h2>Relay and solenoid</h2>
 <div class="fig">
@@ -207,9 +209,9 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 
   <rect class="bb" x="20" y="150" width="320" height="44" rx="6"/>
   <text class="m" x="28" y="163">breadboard</text>
-  <text x="55" y="184" text-anchor="middle">row ≈26</text>
-  <text x="130" y="184" text-anchor="middle">row ≈15</text>
-  <text x="205" y="184" text-anchor="middle">row ≈20</text>
+  <text x="55" y="184" text-anchor="middle">row 25</text>
+  <text x="130" y="184" text-anchor="middle">row 15</text>
+  <text x="205" y="184" text-anchor="middle">row 20</text>
   <text x="290" y="184" text-anchor="middle">rail −</text>
 
   <path class="w" stroke="var(--w-orange)" d="M55 194V268"/>
@@ -365,7 +367,7 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 
 <h2>Joystick (manual control)</h2>
 <div class="fig">
-<svg viewBox="0 0 360 368" role="img" aria-label="Wiring diagram: the joystick module through the breadboard to the ESP32"><rect class="box" x="20" y="16" width="320" height="70" rx="8"/><text class="t" x="180" y="42" text-anchor="middle">ESP32 DevKitC V4</text><text x="50" y="76" text-anchor="middle">5V</text><path class="w" stroke="var(--w-red)" d="M50 86V150"/><text class="m" x="56" y="122">red</text><text x="50" y="184" text-anchor="middle">rail +</text><path class="w" stroke="var(--w-olive)" d="M50 194V268"/><text class="m" x="56" y="234">olive</text><text x="50" y="287" text-anchor="middle">+5V</text><text x="112" y="76" text-anchor="middle">GND</text><path class="w" stroke="var(--w-yellow)" d="M112 86V150"/><text class="m" x="118" y="122">yellow</text><text x="112" y="184" text-anchor="middle">rail −</text><path class="w" stroke="var(--w-black)" d="M112 194V268"/><text class="m" x="118" y="234">black</text><text x="112" y="287" text-anchor="middle">GND</text><text x="180" y="76" text-anchor="middle">34</text><path class="w" stroke="var(--w-blue)" d="M180 86V150"/><text class="m" x="186" y="122">blue</text><text x="180" y="184" text-anchor="middle">row</text><path class="w" stroke="var(--w-orange)" d="M180 194V268"/><text class="m" x="186" y="234">orange</text><text x="180" y="287" text-anchor="middle">VRx</text><text x="245" y="76" text-anchor="middle">35</text><path class="w" stroke="var(--w-teal)" d="M245 86V150"/><text class="m" x="251" y="122">teal</text><text x="245" y="184" text-anchor="middle">row</text><path class="w" stroke="var(--w-red)" d="M245 194V268"/><text class="m" x="251" y="234">red</text><text x="245" y="287" text-anchor="middle">VRy</text><text x="310" y="76" text-anchor="middle">32</text><path class="w" stroke="var(--w-yellow)" d="M310 86V150"/><text class="m" x="316" y="122">yellow</text><text x="310" y="184" text-anchor="middle">row</text><path class="w" stroke="var(--w-olive)" d="M310 194V268"/><text class="m" x="316" y="234">olive</text><text x="310" y="287" text-anchor="middle">SW</text><rect class="bb" x="20" y="150" width="320" height="44" rx="6"/><text class="m" x="28" y="163">breadboard</text><rect class="box" x="20" y="268" width="320" height="84" rx="8" style="fill:none"/><text class="t" x="180" y="318" text-anchor="middle">Joystick module</text><text class="m" x="180" y="334" text-anchor="middle">for manual control while testing</text></svg>
+<svg viewBox="0 0 360 368" role="img" aria-label="Wiring diagram: the joystick module through the breadboard to the ESP32"><rect class="box" x="20" y="16" width="320" height="70" rx="8"/><text class="t" x="180" y="42" text-anchor="middle">ESP32 DevKitC V4</text><text x="50" y="76" text-anchor="middle">5V</text><path class="w" stroke="var(--w-red)" d="M50 86V150"/><text class="m" x="56" y="122">red</text><text x="50" y="184" text-anchor="middle">rail +</text><path class="w" stroke="var(--w-olive)" d="M50 194V268"/><text class="m" x="56" y="234">olive</text><text x="50" y="287" text-anchor="middle">+5V</text><text x="112" y="76" text-anchor="middle">GND</text><path class="w" stroke="var(--w-yellow)" d="M112 86V150"/><text class="m" x="118" y="122">yellow</text><text x="112" y="184" text-anchor="middle">rail −</text><path class="w" stroke="var(--w-black)" d="M112 194V268"/><text class="m" x="118" y="234">black</text><text x="112" y="287" text-anchor="middle">GND</text><text x="180" y="76" text-anchor="middle">34</text><path class="w" stroke="var(--w-blue)" d="M180 86V150"/><text class="m" x="186" y="122">blue</text><text x="180" y="184" text-anchor="middle">row 30</text><path class="w" stroke="var(--w-orange)" d="M180 194V268"/><text class="m" x="186" y="234">orange</text><text x="180" y="287" text-anchor="middle">VRx</text><text x="245" y="76" text-anchor="middle">35</text><path class="w" stroke="var(--w-teal)" d="M245 86V150"/><text class="m" x="251" y="122">teal</text><text x="245" y="184" text-anchor="middle">row 29</text><path class="w" stroke="var(--w-red)" d="M245 194V268"/><text class="m" x="251" y="234">red</text><text x="245" y="287" text-anchor="middle">VRy</text><text x="310" y="76" text-anchor="middle">32</text><path class="w" stroke="var(--w-yellow)" d="M310 86V150"/><text class="m" x="316" y="122">yellow</text><text x="310" y="184" text-anchor="middle">row 28</text><path class="w" stroke="var(--w-olive)" d="M310 194V268"/><text class="m" x="316" y="234">olive</text><text x="310" y="287" text-anchor="middle">SW</text><rect class="bb" x="20" y="150" width="320" height="44" rx="6"/><text class="m" x="28" y="163">breadboard</text><rect class="box" x="20" y="268" width="320" height="84" rx="8" style="fill:none"/><text class="t" x="180" y="318" text-anchor="middle">Joystick module</text><text class="m" x="180" y="334" text-anchor="middle">for manual control while testing</text></svg>
 </div>
 <h2>The joystick on the bench</h2>
 <div class="fig">
