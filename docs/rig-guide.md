@@ -221,8 +221,8 @@ joystick's button plays and stops the song; while no song plays, the stick moves
 carriage (left and right) and strikes (up and down).
 
 The numbers that demo needs (which way is away from home, where each bar is, how long
-the rail is) are measured with `firmware/tools/rail_measure/rail_measure.ino`: the stick
-moves the carriage, the sensor sets 0 mm, and the joystick's button prints the position.
+the rail is) are measured with `firmware/tools/calibrate/calibrate.ino`: the stick moves
+the carriage, the joystick's button sets 0, and each stop prints the position in steps.
 
 ### Optional: a second board for the piano's lights
 
