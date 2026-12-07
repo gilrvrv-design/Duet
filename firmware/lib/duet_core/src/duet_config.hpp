@@ -8,7 +8,7 @@ namespace duet {
 
 struct Config {
   float steps_per_mm = 80.0f;         // GT2 belt, 20T pulley, counted in 1/16 steps (duet_driver_steps.hpp)
-  int32_t travel_steps = 48000;       // soft limit: 0 .. travel_steps
+  int32_t travel_steps = 18288;       // soft limit: 0 .. travel_steps. Measured: 1143 full steps, 229 mm
   // Homing: toward the motor end until the home sensor triggers, then stop at once.
   int32_t homing_speed_steps_s = 4000;
   float homing_accel_steps_s2 = 16000.0f;

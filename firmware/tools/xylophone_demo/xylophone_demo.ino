@@ -3,9 +3,11 @@
 //
 // Arduino IDE: board "ESP32 Dev Module", Serial Monitor at 115200 baud. No libraries.
 //
-//   joystick button     : play the song; press again to stop it
+//   joystick button     : home, then play the song; press again to stop it
 //   stick left / right  : move the carriage by hand   (only while no song plays)
 //   stick up / down     : one strike                  (only while no song plays)
+// Until the carriage has been at the home sensor, the stick only moves it toward
+// the sensor: before that, the sketch does not know where the far end is.
 // Leave the stick alone while the board starts: its rest position is read then.
 
 // ---- Pins (the bench wiring) ------------------------------------------------
@@ -17,13 +19,13 @@ const int PIN_JOY_X  = 34;  // joystick VRx
 const int PIN_JOY_Y  = 35;  // joystick VRy
 const int PIN_JOY_SW = 32;  // joystick SW (button)
 
-// ---- The song: which bar (0 is the first), and how many beats until the next --
+// ---- The song: which bottle (0 is the first), and how many beats until the next --
 struct Note {
-  int bar;
+  int bottle;
   float beats;
 };
 const Note SONG[] = {
-  {0, 1}, {1, 1}, {2, 1}, {0, 1},  // Frere Jacques, on the first five bars
+  {0, 1}, {1, 1}, {2, 1}, {0, 1},  // Frere Jacques, on the first five bottles
   {0, 1}, {1, 1}, {2, 1}, {0, 1},
   {2, 1}, {3, 1}, {4, 2},
   {2, 1}, {3, 1}, {4, 2},
@@ -31,10 +33,13 @@ const Note SONG[] = {
 const int SONG_LENGTH = sizeof(SONG) / sizeof(SONG[0]);
 const int BEAT_MS = 700;  // a note the carriage cannot reach in time sounds late
 
-// ---- The xylophone: where its bars are ----------------------------------------
-const float FIRST_BAR_MM   = 15.0;  // from the home position to the first bar
-const float BAR_SPACING_MM = 40.0;  // from one bar to the next
-const float STEPS_PER_MM   = 5.0;   // full steps: 200 per turn, 40 mm of belt per turn
+// ---- The xylophone: where its bottles are --------------------------------------
+// One entry per bottle, in steps from the home sensor; bottle 0 is the first entry.
+// Assumed for now: the first at 15 mm, then every 28 mm. Replace each with the
+// position the calibrate sketch prints over that bottle.
+const long BOTTLE_STEPS[] = {75, 215, 355, 495, 635, 775, 915, 1055};
+const long RAIL_STEPS = 1143;      // measured: the last safe step before the far end
+const float STEPS_PER_MM = 5.0;    // full steps: 200 per turn, 40 mm of belt per turn
 
 // ---- Motor ------------------------------------------------------------------
 const int STEP_HALF_US = 1000;  // STEP high this long, then low this long (500 steps a second)
@@ -46,7 +51,8 @@ const int AWAY_FROM_HOME = HIGH;  // DIR level that moves away from the sensor;
 // false: no homing; put the carriage at the home position by hand before pressing play.
 const bool USE_HOME_SENSOR = true;
 const int SENSOR_ACTIVE_LEVEL = LOW;  // level on the pin when the sensor sees metal
-const float HOME_GIVE_UP_MM = 700.0;  // stop homing after this far with no sensor
+const long HOME_BACKOFF_STEPS = 200;  // off the sensor first, at most this far, to approach it afresh
+const long HOME_EXTRA_STEPS = 50;     // homing gives up this far past where the sensor should be
 
 // ---- Relay ------------------------------------------------------------------
 const int RELAY_ON_LEVEL = HIGH;  // change to LOW if the relay is on at rest
@@ -57,7 +63,8 @@ const int JOY_PUSHED = 500;    // this far from rest counts as pushed
 const int JOY_CENTERED = 250;  // this close to rest counts as centered
 
 int centerX, centerY;
-long positionSteps = 0;  // where the carriage is, in steps from home
+long positionSteps = 0;  // where the carriage is, in steps from home; only true once homed
+bool homed = false;
 bool readyToTap = true;
 
 bool buttonDown() { return digitalRead(PIN_JOY_SW) == LOW; }
@@ -89,16 +96,30 @@ void strike() {
   digitalWrite(PIN_RELAY, !RELAY_ON_LEVEL);
 }
 
-// Toward the sensor until it sees the carriage. False if stopped or never seen.
+// Off the sensor if the carriage is on it, then toward the sensor until it sees the
+// carriage: zero is always the same point, approached from the same side.
+// False if stopped or never seen.
 bool home() {
   if (!USE_HOME_SENSOR) {
     Serial.println("Home: where the carriage is now");
     positionSteps = 0;
+    homed = true;
     return true;
   }
   Serial.println("Homing...");
+  setDirection(AWAY_FROM_HOME);
+  for (long i = 0; i < HOME_BACKOFF_STEPS && sensorSeesCarriage(); i++) {
+    if (buttonDown()) return false;
+    takeStep();
+  }
+  if (sensorSeesCarriage()) {
+    Serial.println("Homing FAILED: the sensor still sees the carriage after backing off");
+    return false;
+  }
+  // The sensor is at most this far away: the counted distance, or the whole rail.
+  long limit = (homed ? positionSteps : RAIL_STEPS) + HOME_EXTRA_STEPS;
+  homed = false;
   setDirection(!AWAY_FROM_HOME);
-  long limit = HOME_GIVE_UP_MM * STEPS_PER_MM;
   for (long i = 0; i < limit && !sensorSeesCarriage(); i++) {
     if (buttonDown()) return false;
     takeStep();
@@ -108,13 +129,14 @@ bool home() {
     return false;
   }
   positionSteps = 0;
+  homed = true;
   Serial.println("Homed");
   return true;
 }
 
-// To a bar. False if the button stopped it.
-bool moveToBar(int bar) {
-  long target = lround((FIRST_BAR_MM + bar * BAR_SPACING_MM) * STEPS_PER_MM);
+// To a bottle. False if the button stopped it.
+bool moveToBottle(int bottle) {
+  long target = BOTTLE_STEPS[bottle];
   setDirection(target > positionSteps ? AWAY_FROM_HOME : !AWAY_FROM_HOME);
   while (positionSteps != target) {
     if (buttonDown()) return false;
@@ -133,18 +155,38 @@ bool waitUntil(unsigned long due) {
 }
 
 bool playNotes() {
-  if (!home()) return false;
-  unsigned long due = millis();
+  if (!home() || !moveToBottle(SONG[0].bottle)) return false;
+  unsigned long due = millis();  // the song's clock starts with the carriage at the first note
   for (int i = 0; i < SONG_LENGTH; i++) {
-    if (!moveToBar(SONG[i].bar) || !waitUntil(due)) return false;
-    Serial.printf("Note %d: bar %d, %ld ms late\n", i + 1, SONG[i].bar, (long)(millis() - due));
+    if (!moveToBottle(SONG[i].bottle) || !waitUntil(due) || buttonDown()) return false;
+    Serial.printf("Note %d: bottle %d at %ld steps, %ld ms late\n", i + 1, SONG[i].bottle,
+                  positionSteps, (long)(millis() - due));
     strike();
     due += SONG[i].beats * BEAT_MS;
   }
   return true;
 }
 
+// The song and the bottle list are edited by hand: every note on a listed bottle, and
+// every bottle on the rail.
+bool songFitsTheRail() {
+  const int bottles = sizeof(BOTTLE_STEPS) / sizeof(BOTTLE_STEPS[0]);
+  for (int i = 0; i < bottles; i++) {
+    if (BOTTLE_STEPS[i] < 0 || BOTTLE_STEPS[i] > RAIL_STEPS) return false;
+  }
+  for (int i = 0; i < SONG_LENGTH; i++) {
+    if (SONG[i].bottle < 0 || SONG[i].bottle >= bottles) return false;
+  }
+  return true;
+}
+
 void playSong() {
+  if (!songFitsTheRail()) {
+    Serial.println("Song: not played. A note names a bottle that is not in BOTTLE_STEPS, "
+                   "or a bottle is beyond RAIL_STEPS");
+    waitForButtonRelease();
+    return;
+  }
   Serial.println("Song: start");
   waitForButtonRelease();
   bool finished = playNotes();
@@ -160,7 +202,13 @@ void manualControl() {
 
   bool towardHome = dx < 0;
   bool atHome = USE_HOME_SENSOR && sensorSeesCarriage();  // no further: the rail ends there
-  if (abs(dx) > JOY_PUSHED && !(towardHome && atHome)) {
+  if (atHome && !homed) {
+    positionSteps = 0;
+    homed = true;
+    Serial.println("At the sensor: the stick now moves both ways");
+  }
+  bool mayMove = towardHome ? !atHome : homed && positionSteps < RAIL_STEPS;
+  if (abs(dx) > JOY_PUSHED && mayMove) {
     setDirection(towardHome ? !AWAY_FROM_HOME : AWAY_FROM_HOME);
     takeStep();
   } else {
@@ -196,7 +244,7 @@ void setup() {
   }
   centerX = sumX / 40;
   centerY = sumY / 40;
-  Serial.println("Ready. Button: play the song. Stick: left/right moves, up/down strikes.");
+  Serial.println("Ready. Button: home and play the song. Stick: left/right moves, up/down strikes.");
 }
 
 void loop() {

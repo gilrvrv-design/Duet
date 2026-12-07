@@ -24,6 +24,6 @@ sound: { decay_ms: 2500, partials: [1.0, 2.76, 5.40] }
 midi_program: 9  # General MIDI glockenspiel
 bot:
   mechanism: carriage_striker
-  positions: [1200, 4400, 7600, 10800, 14000, 17200, 20400, 23600, 26800, 30000, 33200, 36400, 39600, 42800, 46000]
-  kinematics: { steps_per_mm: 80, v_max_mm_s: 800, a_max_mm_s2: 8000, settle_ms: 10, travel_steps: 48000 }
+  positions: [1200, 2320, 3440, 4560, 5680, 6800, 7920, 9040, 10160, 11280, 12400, 13520, 14640, 15760, 16880]
+  kinematics: { steps_per_mm: 80, v_max_mm_s: 800, a_max_mm_s2: 8000, settle_ms: 10, travel_steps: 18288 }
   striker: { pulse_us: [8000, 15000], recovery_ms: 40, latency_ms: 8, duty_limit: 0.25 }

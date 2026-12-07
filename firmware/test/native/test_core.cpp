@@ -153,7 +153,7 @@ static void test_strike_before_arrival_is_refused() {
   Capture out;
   Instruments instruments(hal, out, kRig);
   instruments.on_message(R"({"type":"home","seq":1})", 0);
-  instruments.on_message(R"({"type":"move_at","seq":2,"ch":0,"t_us":1000,"target_steps":46000,"v_max_mm_s":500,"a_max_mm_s2":5000})", 0);
+  instruments.on_message(R"({"type":"move_at","seq":2,"ch":0,"t_us":1000,"target_steps":16880,"v_max_mm_s":500,"a_max_mm_s2":5000})", 0);
   instruments.on_message(R"({"type":"strike_at","seq":3,"ch":0,"t_us":200000,"pulse_us":20000})", 0);
   run_until(instruments, hal, 300000);
   CHECK(out.has("NOT_ARRIVED"));
@@ -200,7 +200,7 @@ static void test_safety_rules() {
   CHECK(out.has("SOFT_LIMIT"));
 
   // Watchdog: a long move, then silence from the Hub.
-  instruments.on_message(R"({"type":"move_at","seq":4,"ch":0,"t_us":4000,"target_steps":46000,"v_max_mm_s":20,"a_max_mm_s2":5000})", hal.now_us);
+  instruments.on_message(R"({"type":"move_at","seq":4,"ch":0,"t_us":4000,"target_steps":16880,"v_max_mm_s":20,"a_max_mm_s2":5000})", hal.now_us);
   run_until(instruments, hal, 1200000);
   CHECK(out.has("WATCHDOG") && !hal.is_moving() && !instruments.homed());
 
@@ -267,7 +267,7 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
           R"({"type":"hello","seq":0,"protocol":6,"device_id":"duet-rig-1","board":"esp32-classic",)"
           R"("profile":"bottles-v1","features":["wifi","play_button"],"channels":3})");
     CHECK(out.sent[1].find(R"({"type":"channel","seq":0,"ch":0,"kind":"carriage_striker")") == 0);
-    CHECK(out.sent[1].find(R"("travel_steps":48000)") != std::string::npos);
+    CHECK(out.sent[1].find(R"("travel_steps":18288)") != std::string::npos);
     CHECK(out.sent[1].find(R"("duty_limit":0.200)") != std::string::npos);
     CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176})");
     CHECK(out.sent[3] == R"({"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0})");
@@ -1120,15 +1120,15 @@ static void test_lite_folds_notes_onto_bottles() {
   bot(s, 3, 1.0, 76);  // E5 is a bottle
   std::vector<Command> moves = plan(s).of(Type::MoveAt);
   CHECK(moves.size() == 3);
-  CHECK(moves[0].target_steps == 1200 && moves[1].target_steps == 46000);
-  CHECK(moves[2].target_steps == 14000);
+  CHECK(moves[0].target_steps == 1200 && moves[1].target_steps == 16880);
+  CHECK(moves[2].target_steps == 5680);
 }
 
 static void test_lite_moves_a_too_fast_note_to_the_next_grid_point() {
-  // C5 to D5 takes 0.315 s; half a beat at 120 bpm is 0.25 s, so D5 waits a quarter beat.
+  // C5 to E5 takes 0.267 s; half a beat at 120 bpm is 0.25 s, so E5 waits a quarter beat.
   MidiScore s = duet_score(120);
   bot(s, 1, 1.0, 72);
-  bot(s, 1, 1.5, 74);
+  bot(s, 1, 1.5, 76);
   std::vector<Command> strikes = plan(s).of(Type::StrikeAt);
   CHECK(strikes.size() == 2 && strikes[1].t_us - strikes[0].t_us == 375000);
 }
@@ -1161,9 +1161,9 @@ static void test_lite_drops_strikes_over_the_duty_limit() {
 }
 
 static void test_lite_slows_down_rather_than_drop_many_notes() {
-  // A scale in half beats at 120 bpm: every step comes too soon, and moving them drops
-  // too many, so the piece plays at the tempo that fits them all: 95 bpm.
-  MidiScore s = duet_score(120);
+  // A scale in half beats at 160 bpm: every step comes too soon, and moving them drops
+  // too many, so the piece plays at the tempo that fits them all: 146 bpm.
+  MidiScore s = duet_score(160);
   const uint8_t scale[] = {72, 74, 76, 77, 79, 81, 83, 84};
   for (int i = 0; i < 8; ++i) bot(s, 1 + i / 8, 1 + (i % 8) * 0.5, scale[i]);
   PlanLines lines = plan(s);
@@ -1171,9 +1171,9 @@ static void test_lite_slows_down_rather_than_drop_many_notes() {
   CHECK(strikes.size() == 8);
   for (size_t i = 1; i < strikes.size(); ++i) {
     int64_t gap = strikes[i].t_us - strikes[i - 1].t_us;
-    CHECK(gap >= 315789 && gap <= 315790);  // half a beat at 95 bpm
+    CHECK(gap >= 205479 && gap <= 205480);  // half a beat at 146 bpm
   }
-  CHECK(lines.of(Type::LedFrameAt)[2].t_us - lines.of(Type::LedFrameAt)[0].t_us == 631579);
+  CHECK(lines.of(Type::LedFrameAt)[2].t_us - lines.of(Type::LedFrameAt)[0].t_us == 410959);
 }
 
 static void test_lite_lights_the_keys_at_both_ends_of_the_keyboard() {
@@ -1367,7 +1367,7 @@ static void test_a_fault_stops_the_hardware_before_it_is_sent() {
   Instruments instruments(hal, out, kRig);
   instruments.on_message(R"({"type":"home","seq":1})", 0);
   run_until(instruments, hal, 1000);
-  instruments.on_message(R"({"type":"move_at","seq":2,"ch":0,"t_us":2000,"target_steps":46000,"v_max_mm_s":20,"a_max_mm_s2":5000})", hal.now_us);
+  instruments.on_message(R"({"type":"move_at","seq":2,"ch":0,"t_us":2000,"target_steps":16880,"v_max_mm_s":20,"a_max_mm_s2":5000})", hal.now_us);
   run_until(instruments, hal, 1200000);  // the Hub falls silent while the carriage moves
   CHECK(!out.moving_when_told);
 }
