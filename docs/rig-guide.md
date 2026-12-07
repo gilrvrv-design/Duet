@@ -222,7 +222,8 @@ carriage (left and right) and strikes (up and down).
 
 The numbers that demo needs (which way is away from home, where each bar is, how long
 the rail is) are measured with `firmware/tools/calibrate/calibrate.ino`: the stick moves
-the carriage, and the position is printed at the sensor and at each strike.
+the carriage, the joystick's button homes it, and the position in steps from the sensor is
+printed at the sensor and at each strike.
 
 ### Optional: a second board for the piano's lights
 
