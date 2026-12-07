@@ -37,9 +37,9 @@ const int BEAT_MS = 700;  // a note the carriage cannot reach in time sounds lat
 
 // ---- The xylophone: where its bottles are --------------------------------------
 // One entry per bottle, in steps from the home sensor; bottle 0 is the first entry.
-// Assumed for now: the first at 15 mm, then every 28 mm. Replace each with the
-// position the calibrate sketch prints over that bottle.
-const long BOTTLE_STEPS[] = {75, 215, 355, 495, 635, 775, 915, 1055};
+// Six bottles. Assumed for now: the first at 15 mm, then every 40 mm. Replace each
+// with the position the calibrate sketch prints over that bottle.
+const long BOTTLE_STEPS[] = {75, 275, 475, 675, 875, 1075};
 const long RAIL_STEPS = 1143;      // measured: the last safe step before the far end
 const float STEPS_PER_MM = 5.0;    // full steps: 200 per turn, 40 mm of belt per turn
 
