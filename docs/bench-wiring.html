@@ -53,7 +53,7 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <body>
 <main>
 <h1>Bench wiring: relay, stepper, sensor and joystick</h1>
-<p class="sub">As wired on the bench, 7 December 2026. The relay and the stepper driver are wired to the ESP32 terminal board, and the motor runs from it. The sensor is wired to it too. The joystick is not moved yet. Confirmed at the bench, except where a status reads "from photo".</p>
+<p class="sub">As wired on the bench, 7 December 2026. The relay and the stepper driver are wired to the ESP32 terminal board, and the motor runs from it. The sensor and the joystick are wired to it too. Confirmed at the bench, except where a status reads "from photo".</p>
 
 <h2>Terminal board</h2>
 <div class="tw">
@@ -67,10 +67,12 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <tr><td>26</td><td>purple</td><td>relay S</td><td><span class="ok">from photo</span></td></tr>
 <tr><td>27</td><td>teal</td><td>driver DIR</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>33</td><td>black</td><td>sensor signal</td><td><span class="ok">confirmed</span></td></tr>
-<tr><td>32, 34, 35</td><td>none</td><td>empty: joystick not moved yet</td><td><span class="ok">from photo</span></td></tr>
+<tr><td>32</td><td>olive</td><td>joystick SW</td><td><span class="no">to confirm</span></td></tr>
+<tr><td>34</td><td>orange</td><td>joystick VRx</td><td><span class="no">to confirm</span></td></tr>
+<tr><td>35</td><td>red</td><td>joystick VRy</td><td><span class="no">to confirm</span></td></tr>
 </table>
 </div>
-<p class="sub" style="margin-top:8px">The ground lever connector joins black from GND, yellow to relay −, blue to driver EN, purple to driver G, purple to the capacitor on EN, and blue to the sensor's minus. The 5 V lever connector joins red from 5V, red to relay + and green to the sensor's plus. The breadboard now carries only 12 V on its left rail: the supply, relay COM, driver VIN and GND, and the solenoid.</p>
+<p class="sub" style="margin-top:8px">The ground lever connector joins black from GND, yellow to relay −, blue to driver EN, purple to driver G, purple to the capacitor on EN, blue to the sensor's minus, and black to the joystick's GND. The 5 V lever connector joins red from 5V, red to relay +, green to the sensor's plus, and olive to the joystick's +5V. The breadboard now carries only 12 V on its left rail: the supply, relay COM, driver VIN and GND, and the solenoid.</p>
 
 <h2>Relay and solenoid</h2>
 <div class="fig">
@@ -339,9 +341,9 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <p class="sub" style="margin-top:8px"><span class="no">Measured:</span> the signal reads low when the sensor sees the carriage, and 2.5 to 4 V at GPIO 33 with nothing near it. The sensor runs on 5 V and its signal goes straight to the pin; 4 V is above the ESP32's rated input limit of 3.6 V.</p>
 
 <h2>Joystick (manual control)</h2>
-<p class="sub" style="margin:0 0 8px"><span class="no">Not moved yet.</span> This is the breadboard wiring it had; in the latest photo it is not connected to the ESP32.</p>
+<p class="sub" style="margin:0 0 8px"><span class="no">To confirm.</span> The joystick end is read from the photo. The other ends are out of focus there: terminals 34, 35 and 32 are the pins the firmware reads, and the two lever connectors are assumed.</p>
 <div class="fig">
-<svg viewBox="0 0 360 368" role="img" aria-label="Wiring diagram: the joystick module through the breadboard to the ESP32"><rect class="box" x="20" y="16" width="320" height="70" rx="8"/><text class="t" x="180" y="42" text-anchor="middle">ESP32 DevKitC V4</text><text x="50" y="76" text-anchor="middle">5V</text><path class="w" stroke="var(--w-red)" d="M50 86V150"/><text class="m" x="56" y="122">red</text><text x="50" y="184" text-anchor="middle">rail +</text><path class="w" stroke="var(--w-olive)" d="M50 194V268"/><text class="m" x="56" y="234">olive</text><text x="50" y="287" text-anchor="middle">+5V</text><text x="112" y="76" text-anchor="middle">GND</text><path class="w" stroke="var(--w-yellow)" d="M112 86V150"/><text class="m" x="118" y="122">yellow</text><text x="112" y="184" text-anchor="middle">rail −</text><path class="w" stroke="var(--w-black)" d="M112 194V268"/><text class="m" x="118" y="234">black</text><text x="112" y="287" text-anchor="middle">GND</text><text x="180" y="76" text-anchor="middle">34</text><path class="w" stroke="var(--w-blue)" d="M180 86V150"/><text class="m" x="186" y="122">blue</text><text x="180" y="184" text-anchor="middle">row 30</text><path class="w" stroke="var(--w-orange)" d="M180 194V268"/><text class="m" x="186" y="234">orange</text><text x="180" y="287" text-anchor="middle">VRx</text><text x="245" y="76" text-anchor="middle">35</text><path class="w" stroke="var(--w-teal)" d="M245 86V150"/><text class="m" x="251" y="122">teal</text><text x="245" y="184" text-anchor="middle">row 29</text><path class="w" stroke="var(--w-red)" d="M245 194V268"/><text class="m" x="251" y="234">red</text><text x="245" y="287" text-anchor="middle">VRy</text><text x="310" y="76" text-anchor="middle">32</text><path class="w" stroke="var(--w-yellow)" d="M310 86V150"/><text class="m" x="316" y="122">yellow</text><text x="310" y="184" text-anchor="middle">row 28</text><path class="w" stroke="var(--w-olive)" d="M310 194V268"/><text class="m" x="316" y="234">olive</text><text x="310" y="287" text-anchor="middle">SW</text><rect class="bb" x="20" y="150" width="320" height="44" rx="6"/><text class="m" x="28" y="163">breadboard</text><rect class="box" x="20" y="268" width="320" height="84" rx="8" style="fill:none"/><text class="t" x="180" y="318" text-anchor="middle">Joystick module</text><text class="m" x="180" y="334" text-anchor="middle">for manual control while testing</text></svg>
+<svg viewBox="0 0 360 368" role="img" aria-label="Wiring diagram: the joystick module to the ESP32 terminal board"><rect class="box" x="20" y="16" width="320" height="70" rx="8"/><text class="t" x="180" y="42" text-anchor="middle">ESP32 on the terminal board</text><text x="58" y="76" text-anchor="middle">5V</text><path class="w" stroke="var(--w-red)" d="M58 86V150"/><text class="m" x="64" y="122">red</text><rect x="24" y="150" width="68" height="44" rx="6" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.2"/><text x="58" y="169" text-anchor="middle">5 V</text><text class="m" x="58" y="184" text-anchor="middle">lever</text><path class="w" stroke="var(--w-olive)" d="M58 194V268"/><text class="m" x="64" y="234">olive</text><text x="58" y="287" text-anchor="middle">+5V</text><text x="132" y="76" text-anchor="middle">GND</text><path class="w" stroke="var(--w-black)" d="M132 86V150"/><text class="m" x="138" y="122">black</text><rect x="98" y="150" width="68" height="44" rx="6" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.2"/><text x="132" y="169" text-anchor="middle">ground</text><text class="m" x="132" y="184" text-anchor="middle">lever</text><path class="w" stroke="var(--w-black)" d="M132 194V268"/><text class="m" x="138" y="234">black</text><text x="132" y="287" text-anchor="middle">GND</text><text x="196" y="76" text-anchor="middle">34</text><path class="w" stroke="var(--w-orange)" d="M196 86V268"/><text class="m" x="202" y="176">orange</text><text x="196" y="287" text-anchor="middle">VRx</text><text x="253" y="76" text-anchor="middle">35</text><path class="w" stroke="var(--w-red)" d="M253 86V268"/><text class="m" x="259" y="176">red</text><text x="253" y="287" text-anchor="middle">VRy</text><text x="310" y="76" text-anchor="middle">32</text><path class="w" stroke="var(--w-olive)" d="M310 86V268"/><text class="m" x="316" y="176">olive</text><text x="310" y="287" text-anchor="middle">SW</text><rect class="box" x="20" y="268" width="320" height="84" rx="8" style="fill:none"/><text class="t" x="180" y="318" text-anchor="middle">Joystick module</text><text class="m" x="180" y="334" text-anchor="middle">for manual control while testing</text></svg>
 </div>
 <h2>The joystick on the bench</h2>
 <div class="fig">
@@ -352,15 +354,15 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 </div>
 <div class="tw">
 <table>
-<tr><th>No.</th><th>Joystick pin</th><th>Wire at joystick</th><th>Wire at ESP32</th><th>ESP32 pin</th></tr>
-<tr><td>1</td><td>+5V</td><td>olive</td><td>red, via rail +</td><td>5V</td></tr>
-<tr><td>2</td><td>GND</td><td>black</td><td>yellow, via rail −</td><td>GND</td></tr>
-<tr><td>3</td><td>VRx</td><td>orange</td><td>blue</td><td>GPIO 34</td></tr>
-<tr><td>4</td><td>VRy</td><td>red</td><td>teal</td><td>GPIO 35</td></tr>
-<tr><td>5</td><td>SW</td><td>olive</td><td>yellow</td><td>GPIO 32</td></tr>
+<tr><th>No.</th><th>Joystick pin</th><th>Wire</th><th>Goes to</th></tr>
+<tr><td>1</td><td>+5V</td><td>olive</td><td>5 V lever connector</td></tr>
+<tr><td>2</td><td>GND</td><td>black</td><td>ground lever connector</td></tr>
+<tr><td>3</td><td>VRx</td><td>orange</td><td>terminal 34</td></tr>
+<tr><td>4</td><td>VRy</td><td>red</td><td>terminal 35</td></tr>
+<tr><td>5</td><td>SW</td><td>olive</td><td>terminal 32</td></tr>
 </table>
 </div>
-<p class="sub" style="margin-top:8px">The joystick is fed from the 5 V rail, so its X and Y outputs rest near 2.5 V and reach 5 V at full push, above the ESP32's 3.3 V input limit.</p>
+<p class="sub" style="margin-top:8px">The joystick is fed from 5 V, so its X and Y outputs rest near 2.5 V and reach 5 V at full push, above the ESP32's 3.3 V input limit.</p>
 
 <h2>Notes</h2>
 <ul>
