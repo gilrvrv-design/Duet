@@ -8,6 +8,8 @@
 //   stick up / down     : one strike                  (only while no song plays)
 // Until the carriage has been at the home sensor, the stick only moves it toward
 // the sensor: before that, the sketch does not know where the far end is.
+// If the carriage reaches the sensor when the count says it is elsewhere, the count
+// is corrected to 0 and the difference is printed: that is how many steps were lost.
 // Leave the stick alone while the board starts: its rest position is read then.
 
 // ---- Pins (the bench wiring) ------------------------------------------------
@@ -65,6 +67,7 @@ const int JOY_CENTERED = 250;  // this close to rest counts as centered
 int centerX, centerY;
 long positionSteps = 0;  // where the carriage is, in steps from home; only true once homed
 bool homed = false;
+bool sensorSawCarriage = false;  // at the step before this one
 bool readyToTap = true;
 
 bool buttonDown() { return digitalRead(PIN_JOY_SW) == LOW; }
@@ -87,7 +90,16 @@ void takeStep() {
   delayMicroseconds(STEP_HALF_US);
   digitalWrite(PIN_STEP, LOW);
   delayMicroseconds(STEP_HALF_US);
-  positionSteps += digitalRead(PIN_DIR) == AWAY_FROM_HOME ? 1 : -1;
+  bool towardHome = digitalRead(PIN_DIR) != AWAY_FROM_HOME;
+  positionSteps += towardHome ? -1 : 1;
+
+  // Arriving at the sensor is step 0, whatever the count says: the motor lost steps.
+  bool sees = sensorSeesCarriage();
+  if (homed && towardHome && sees && !sensorSawCarriage) {
+    Serial.printf("Sensor reached at a count of %ld steps: corrected to 0\n", positionSteps);
+    positionSteps = 0;
+  }
+  sensorSawCarriage = sees;
 }
 
 void strike() {
@@ -137,9 +149,10 @@ bool home() {
 // To a bottle. False if the button stopped it.
 bool moveToBottle(int bottle) {
   long target = BOTTLE_STEPS[bottle];
-  setDirection(target > positionSteps ? AWAY_FROM_HOME : !AWAY_FROM_HOME);
   while (positionSteps != target) {
     if (buttonDown()) return false;
+    // Chosen at every step: a correction at the sensor can put the target on the other side.
+    setDirection(target > positionSteps ? AWAY_FROM_HOME : !AWAY_FROM_HOME);
     takeStep();
   }
   return true;
@@ -244,6 +257,7 @@ void setup() {
   }
   centerX = sumX / 40;
   centerY = sumY / 40;
+  sensorSawCarriage = sensorSeesCarriage();
   Serial.println("Ready. Button: home and play the song. Stick: left/right moves, up/down strikes.");
 }
 
