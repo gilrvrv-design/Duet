@@ -57,8 +57,8 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 
 <h2>Breadboard map</h2>
 <div class="fig">
-<svg viewBox="0 0 380 500" role="img" aria-label="Diagram of the breadboard: which row joins which ESP32 pin to which part pin">
-<rect class="box" x="18" y="24" width="184" height="466" rx="8"/>
+<svg viewBox="0 0 380 662" role="img" aria-label="Diagram of the breadboard: which row joins which ESP32 pin to which part pin, and what is on the 12 volt and 5 volt rails">
+<rect class="box" x="18" y="12" width="184" height="468" rx="8"/>
 <text class="m" x="60" y="44" text-anchor="middle">j</text>
 <text class="m" x="70" y="44" text-anchor="middle">i</text>
 <text class="m" x="80" y="44" text-anchor="middle">h</text>
@@ -69,8 +69,6 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <text class="m" x="142" y="44" text-anchor="middle">c</text>
 <text class="m" x="152" y="44" text-anchor="middle">b</text>
 <text class="m" x="162" y="44" text-anchor="middle">a</text>
-<text class="m" x="35" y="38" text-anchor="middle">12 V</text><text class="m" x="185" y="38" text-anchor="middle">5 V</text>
-<text class="m" x="35" y="484" text-anchor="middle">left rail</text><text class="m" x="185" y="484" text-anchor="middle">right rail</text>
 <circle cx="30" cy="464" r="2" fill="var(--line)"/>
 <circle cx="40" cy="464" r="2" fill="var(--line)"/>
 <circle cx="180" cy="464" r="2" fill="var(--line)"/>
@@ -533,9 +531,55 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <circle cx="162" cy="58" r="2" fill="var(--fg)"/>
 <text x="111" y="62" text-anchor="middle" font-weight="600">30</text>
 <text class="m" x="214" y="38">ESP32 wire</text><text class="m" x="276" y="38">part wire</text>
+<text x="30" y="46" text-anchor="middle" font-weight="600" fill="var(--w-blue)">−</text>
+<path d="M30 52V470" stroke="var(--w-blue)" stroke-width="6" stroke-linecap="round" opacity=".16"/>
+<text x="40" y="46" text-anchor="middle" font-weight="600" fill="var(--w-red)">+</text>
+<path d="M40 52V470" stroke="var(--w-red)" stroke-width="6" stroke-linecap="round" opacity=".16"/>
+<text x="180" y="46" text-anchor="middle" font-weight="600" fill="var(--w-blue)">−</text>
+<path d="M180 52V470" stroke="var(--w-blue)" stroke-width="6" stroke-linecap="round" opacity=".16"/>
+<text x="190" y="46" text-anchor="middle" font-weight="600" fill="var(--w-red)">+</text>
+<path d="M190 52V470" stroke="var(--w-red)" stroke-width="6" stroke-linecap="round" opacity=".16"/>
+<text class="m" x="35" y="30" text-anchor="middle">12 V</text><text class="m" x="185" y="30" text-anchor="middle">5 V</text>
+<path d="M35 480V492" stroke="var(--muted)" stroke-dasharray="2 2"/><path d="M185 480V492H200" stroke="var(--muted)" stroke-dasharray="2 2" fill="none"/>
+<text class="t" x="20" y="506">Left rail: 12 V</text>
+<text x="20" y="524" font-weight="600" fill="var(--w-red)">+</text>
+<text x="46" y="524">12 V supply +</text>
+<circle cx="38" cy="534" r="4" fill="var(--w-teal)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="46" y="538">relay COM</text>
+<circle cx="38" cy="548" r="4" fill="var(--w-grey)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="46" y="552">driver VIN</text>
+<text x="20" y="570" font-weight="600" fill="var(--w-blue)">−</text>
+<text x="46" y="570">12 V supply −</text>
+<circle cx="38" cy="580" r="4" fill="var(--w-blue)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="46" y="584">solenoid</text>
+<circle cx="38" cy="594" r="4" fill="var(--w-olive)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="46" y="598">driver GND</text>
+<text class="t" x="200" y="506">Right rail: 5 V from the ESP32</text>
+<text x="200" y="524" font-weight="600" fill="var(--w-red)">+</text>
+<circle cx="218" cy="520" r="4" fill="var(--w-red)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="226" y="524">ESP32 5V</text>
+<circle cx="218" cy="534" r="4" fill="var(--w-teal)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="226" y="538">relay +</text>
+<circle cx="218" cy="548" r="4" fill="var(--w-red)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="226" y="552">sensor +</text>
+<circle cx="218" cy="562" r="4" fill="var(--w-olive)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="226" y="566">joystick +5V</text>
+<text x="200" y="584" font-weight="600" fill="var(--w-blue)">−</text>
+<circle cx="218" cy="580" r="4" fill="var(--w-yellow)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="226" y="584">ESP32 GND</text>
+<circle cx="218" cy="594" r="4" fill="var(--w-yellow)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="226" y="598">relay −</text>
+<circle cx="218" cy="608" r="4" fill="var(--w-blue)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="226" y="612">sensor −</text>
+<circle cx="218" cy="622" r="4" fill="var(--w-black)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="226" y="626">joystick GND</text>
+<circle cx="218" cy="636" r="4" fill="var(--w-blue)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="226" y="640">driver EN</text>
+<circle cx="218" cy="650" r="4" fill="var(--w-purple)" stroke="var(--fg)" stroke-width=".6"/>
+<text x="226" y="654">driver G</text>
 </svg>
 </div>
-<p class="sub" style="margin:8px 0">Drawn as the board lies on the bench, row 30 at the top. Each marked row joins the two wires beside it; the dots are the wire colours. Which of the five holes a wire sits in makes no difference.</p>
+<p class="sub" style="margin:8px 0">Drawn as the board lies on the bench, row 30 at the top. Each marked row joins the two wires beside it; the dots are the wire colours. In each rail the + column is the one beside the red line. Which of the five holes a wire sits in makes no difference.</p>
 <div class="tw">
 <table>
 <tr><th>Breadboard</th><th>ESP32 pin</th><th>Wire from ESP32</th><th>Wire to part</th><th>Part pin</th><th>Status</th></tr>
