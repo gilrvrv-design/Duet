@@ -19,7 +19,7 @@
 const int PIN_STEP   = 25;  // stepper driver STEP
 const int PIN_DIR    = 27;  // stepper driver DIR   (EN is wired to GND)
 const int PIN_RELAY  = 26;  // relay module S
-const int PIN_SENSOR = 33;  // proximity sensor signal (black wire, white at the ESP32)
+const int PIN_SENSOR = 33;  // proximity sensor signal (black wire)
 const int PIN_JOY_X  = 34;  // joystick VRx
 const int PIN_JOY_Y  = 35;  // joystick VRy (printed only)
 const int PIN_JOY_SW = 32;  // joystick SW (button)

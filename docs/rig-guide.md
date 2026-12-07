@@ -220,6 +220,10 @@ timing that runs on the bench, instead of going through the firmware's carriage 
 joystick's button plays and stops the song; while no song plays, the stick moves the
 carriage (left and right) and strikes (up and down).
 
+The numbers that demo needs (which way is away from home, where each bar is, how long
+the rail is) are measured with `firmware/tools/rail_measure/rail_measure.ino`: the stick
+moves the carriage, the sensor sets 0 mm, and the joystick's button prints the position.
+
 ### Optional: a second board for the piano's lights
 
 Only if the piano is too far from the xylophone for the strip's data wire. The lights then
