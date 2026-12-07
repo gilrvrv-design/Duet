@@ -181,22 +181,30 @@ bool playNotes() {
 }
 
 // The song and the bottle list are edited by hand: every note on a listed bottle, and
-// every bottle on the rail.
+// every bottle on the rail. Says what is wrong, if anything is.
 bool songFitsTheRail() {
   const int bottles = sizeof(BOTTLE_STEPS) / sizeof(BOTTLE_STEPS[0]);
+  bool fits = true;
   for (int i = 0; i < bottles; i++) {
-    if (BOTTLE_STEPS[i] < 0 || BOTTLE_STEPS[i] > RAIL_STEPS) return false;
+    if (BOTTLE_STEPS[i] < 0 || BOTTLE_STEPS[i] > RAIL_STEPS) {
+      Serial.printf("BOTTLE_STEPS: bottle %d is at %ld steps; the rail is 0 to %ld\n", i,
+                    BOTTLE_STEPS[i], RAIL_STEPS);
+      fits = false;
+    }
   }
   for (int i = 0; i < SONG_LENGTH; i++) {
-    if (SONG[i].bottle < 0 || SONG[i].bottle >= bottles) return false;
+    if (SONG[i].bottle < 0 || SONG[i].bottle >= bottles) {
+      Serial.printf("SONG: note %d is on bottle %d; BOTTLE_STEPS lists bottles 0 to %d\n", i + 1,
+                    SONG[i].bottle, bottles - 1);
+      fits = false;
+    }
   }
-  return true;
+  return fits;
 }
 
 void playSong() {
   if (!songFitsTheRail()) {
-    Serial.println("Song: not played. A note names a bottle that is not in BOTTLE_STEPS, "
-                   "or a bottle is beyond RAIL_STEPS");
+    Serial.println("Song: not played");
     waitForButtonRelease();
     return;
   }
