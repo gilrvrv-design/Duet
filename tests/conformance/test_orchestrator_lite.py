@@ -134,8 +134,8 @@ LITE_CASES = {
         ),
         ACCOMPANIMENT,
     ),
-    "faster-leaps-drop": midi([tempo(150)], track("robot", *run(0, 60, LEAPS)), ACCOMPANIMENT),
-    # Too many drops, so the Hub tries a slower tempo: here it plays the scale at 51 bpm.
+    "faster-leaps-drop": midi([tempo(150)], track("robot", *run(0, 20, LEAPS)), ACCOMPANIMENT),
+    # Too many drops, so the Hub tries a slower tempo: here it plays the scale at 69 bpm.
     "tempo-retry": midi(
         [tempo(120)], track("robot", *run(0, 60, SCALE + SCALE[-2::-1])), ACCOMPANIMENT
     ),
@@ -144,7 +144,7 @@ LITE_CASES = {
     ),
     # Even 40 bpm drops as many: the tempo stays.
     "tempo-retry-no-better": midi(
-        [tempo(200)], track("robot", *run(0, 30, LEAPS * 2)), ACCOMPANIMENT
+        [tempo(200)], track("robot", *run(0, 15, LEAPS * 2)), ACCOMPANIMENT
     ),
     "duty-limit": midi(
         [tempo(120)], track("robot", *run(0, 120, [79] * 160, length=60, vel=127)), ACCOMPANIMENT
@@ -171,10 +171,10 @@ LITE_CASES = {
         track("pianist", (960, 1200, 109, 70), (480, 960, 127, 70)),  # the first in time counts
     ),
     # A gap that is the travel time give or take float noise: repair and check must agree
-    # it is enough (they once disagreed, and repair failed). F5 to C5 reaches top speed,
+    # it is enough (they once disagreed, and repair failed). C6 to C5 reaches top speed,
     # so its time is a round number of seconds, as is the gap.
     "gap-a-hair-short": midi(
-        [tempo(40)], track("robot", (0, 15, 77, 80), (15, 50, 72, 80)), ticks_per_beat=100
+        [tempo(120)], track("robot", (0, 406, 84, 80), (406, 900, 72, 80)), ticks_per_beat=1000
     ),
     "only-the-pianist": midi(track("pianist", *run(0, 240, [60, 64, 67, 72]))),
     "only-the-bot": midi(track("robot", *run(0, 240, SCALE))),
@@ -211,9 +211,9 @@ def test_the_cases_cover_what_they_claim():
     assert "fold" in changes("out-of-range-bot-notes")
     assert changes("bot-chords") == {"drop"}
     assert changes("near-pairs-shift") == {"shift"}
-    assert changes("faster-leaps-drop") == {"drop"}
+    assert changes("faster-leaps-drop") == {"drop", "shift"}
     assert "tempo" in changes("tempo-retry")
-    assert repaired(ALL["tempo-retry"], "bottles-v1")[0].song.meta.tempo_bpm == 51
+    assert repaired(ALL["tempo-retry"], "bottles-v1")[0].song.meta.tempo_bpm == 69
     slowest = repaired(ALL["tempo-retry-to-the-slowest"], "bottles-v1")[0].song.meta.tempo_bpm
     assert slowest == 40.0
     no_better = repaired(ALL["tempo-retry-no-better"], "bottles-v1")[0]

@@ -229,7 +229,7 @@ instrument file (`bottles-v1.yaml`; physics in `duet.instruments.kinematics`). *
 |---|---|
 | Steps per mm | 80 (GT2 belt, 20T pulley, 1/16 microstepping) |
 | Bottle positions | in steps from home (placeholders until measured) |
-| Travel | 0 … 48 000 steps |
+| Travel | 0 … 18 288 steps (229 mm, measured on the bench) |
 | v_max | 2 000 mm/s |
 | a_max | 40 000 mm/s² |
 | Strike pulse width | 15–30 ms, mapped from velocity |
@@ -643,8 +643,8 @@ sound: { decay_ms: 1800 }
 midi_program: 13  # General MIDI xylophone
 bot:
   mechanism: carriage_striker
-  positions: [1200, 7600, 14000, 20400, 26800, 33200, 39600, 46000]  # carriage steps
-  kinematics: { steps_per_mm: 80, v_max_mm_s: 500, a_max_mm_s2: 5000, settle_ms: 15, travel_steps: 48000 }
+  positions: [1200, 3440, 5680, 7920, 10160, 12400, 14640, 16880]  # carriage steps
+  kinematics: { steps_per_mm: 80, v_max_mm_s: 500, a_max_mm_s2: 5000, settle_ms: 15, travel_steps: 18288 }
   striker: { pulse_us: [15000, 30000], recovery_ms: 60, latency_ms: 12, duty_limit: 0.2 }
 ```
 

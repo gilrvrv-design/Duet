@@ -51,7 +51,7 @@ def test_simulator_catches_a_bad_plan():
     rig = SimulatedRig(BOTTLES)
     for msg in (
         Home(),
-        MoveAt(0, 46000, 500, 5000, seq=1, ch=0),
+        MoveAt(0, 16880, 500, 5000, seq=1, ch=0),
         StrikeAt(100_000, 20000, seq=2, ch=0),
     ):
         rig.send(msg)
@@ -70,7 +70,7 @@ def test_cli_check_play_convert_repair(tmp_path, capsys):
     assert "robot (bot): 9/9 notes, max timing error 0 us" in capsys.readouterr().out
 
     hard = tmp_path / "hard.json"
-    hard.write_text(make_song(robot=[(1, 1, 0.5, "C5"), (1, 1.5, 0.5, "C6")]).to_json())
+    hard.write_text(make_song(robot=[(1, 1, 0.25, "C5"), (1, 1.25, 0.25, "C6")]).to_json())
     assert main(["check", str(hard)]) == 1
     fixed = tmp_path / "fixed.json"
     assert main(["repair", str(hard), str(fixed)]) == 0

@@ -26,7 +26,7 @@ MIDDLE = BOTTLES.kinematics.travel_steps // 2
         (0, 0),  # already on the sensor: homed at once, as the firmware
         (500, 250_000),  # just reaches homing speed
         (2_500, 750_000),  # then 2000 steps at 4000 steps/s
-        (MIDDLE, 6_125_000),
+        (MIDDLE, 2_411_000),
     ],
 )
 def test_homing_takes_the_firmware_s_speed_and_acceleration(steps, us):

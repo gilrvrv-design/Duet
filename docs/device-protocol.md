@@ -136,7 +136,7 @@ reported with the plan's number.
 
 ```json
 {"type":"hello","seq":0,"protocol":6,"device_id":"duet-rig-1","board":"esp32-classic","profile":"bottles-v1","features":["wifi","flash","play_button","estop_button","web"],"channels":3}
-{"type":"channel","seq":0,"ch":0,"kind":"carriage_striker","steps_per_mm":80.000,"travel_steps":48000,"duty_limit":0.200,"duty_window_us":10000000,"max_pulse_us":50000}
+{"type":"channel","seq":0,"ch":0,"kind":"carriage_striker","steps_per_mm":80.000,"travel_steps":18288,"duty_limit":0.200,"duty_window_us":10000000,"max_pulse_us":50000}
 {"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176}
 {"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0}
 {"type":"home","seq":0}
@@ -156,7 +156,7 @@ reported with the plan's number.
 | Field | Unit | Notes |
 |---|---|---|
 | `t_us`, `t1`, `t2`, `t3` | µs, 64-bit | device clock on the wire (`esp_timer_get_time()`) |
-| `target_steps`, `position` | microsteps from home | `bottles-v1`: 80 steps per mm, 0 … 48 000 |
+| `target_steps`, `position` | microsteps from home | `bottles-v1`: 80 steps per mm, 0 … 18 288 |
 | `v_max_mm_s`, `a_max_mm_s2` | mm/s, mm/s² | the device converts with its `steps_per_mm` |
 | `pulse_us` | µs | the Hub maps velocity 1–127 to 15–30 ms; the device caps at 50 ms |
 | `first`, `count` | LED index, LED count | 0 … 175 on the 88-key strip |

@@ -32,19 +32,17 @@ def test_two_notes_at_once():
 
 
 def test_jump_too_fast():
-    # At 120 bpm an eighth note is 0.25 s; C5 to C6 needs about 1.28 s.
+    # At 120 bpm an eighth note is 0.25 s; C5 to C6 needs about 0.55 s.
     report = check_robot(
         make_song(robot=[(1, 1, 0.5, "C5"), (1, 1.5, 0.5, "C6")]), BOTTLES, part="robot"
     )
     (violation,) = report.violations
     assert violation.code == Code.TOO_FAST
     assert violation.available_s == pytest.approx(0.25)
-    assert violation.needed_s == pytest.approx(1.275)
-    assert violation.shortfall_s == pytest.approx(1.025)
+    assert violation.needed_s == pytest.approx(0.547)
+    assert violation.shortfall_s == pytest.approx(0.297)
     assert (
-        report.feedback()
-        == ("bar 1 beat 1.5: robot needs 1.27 s to go from C5 to C6 but has 0.25 s")
-        or "needs 1.28 s" in report.feedback()
+        report.feedback() == "bar 1 beat 1.5: robot needs 0.55 s to go from C5 to C6 but has 0.25 s"
     )
 
 

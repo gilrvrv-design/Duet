@@ -65,9 +65,10 @@ def test_a_struck_bottle_rings_at_its_measured_pitch_after_the_latency():
 
 
 def test_the_stepper_whines_at_its_full_step_rate_while_the_carriage_travels():
-    rig = to_e5()
-    (move,) = rig.moves
     kin = PROFILE.kinematics
+    far = PROFILE.notes[-1].steps  # far enough to reach the top speed on the way
+    rig = played(Home(seq=1), MoveAt(MOVE_US, far, kin.v_max_mm_s, kin.a_max_mm_s2, seq=2, ch=0))
+    (move,) = rig.moves
     top_hz = kin.v_max_mm_s * kin.steps_per_mm / MICROSTEPS
     start, end = seconds(move.start_us, rig), seconds(move.end_us, rig)
     middle = (start + end) / 2

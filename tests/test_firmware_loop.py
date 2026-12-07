@@ -147,7 +147,7 @@ def test_the_firmware_plays_a_score_on_time(device_url):
     try:
         assert gateway.hello.device_id == "duet-rig-1"  # the firmware's own hello
         assert gateway.hello.board in ("native", "qemu")
-        assert gateway.limits.travel_steps == 48000
+        assert gateway.limits.travel_steps == 18288
         perf = perform(
             score,
             one_rig(score, [gateway]),
@@ -239,7 +239,7 @@ def test_the_firmware_stops_when_the_hub_goes_silent(device_url):
         assert until("telemetry").homed
         # A slow, long move on the device's own clock (no clock sync on a raw link):
         # t_us 0 is in the past, so it starts at once.
-        send(MoveAt(0, 40_000, 50.0, 5000.0, seq=2, ch=0))
+        send(MoveAt(0, 16_000, 50.0, 5000.0, seq=2, ch=0))
         send(Heartbeat())
         started = time.monotonic()
         fault = until("fault")

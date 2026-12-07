@@ -227,16 +227,18 @@ def calibrate_from_sweep(
 
 
 def best_strike_positions(
-    profile: RobotProfile, samples: list[tuple[int, float]], window_steps: int = 1600
+    profile: RobotProfile, samples: list[tuple[int, float]]
 ) -> tuple[RobotProfile, list[str]]:
     """Loudness sweep (FR-K1): ``samples`` are (carriage steps, loudness of the strike).
 
-    For each bottle, the loudest strike within ``window_steps`` of its current position
-    becomes its new position.
+    For each bottle, the loudest strike nearer to it than to any other bottle (within half
+    the smallest gap between bottles) becomes its new position.
     """
+    steps_of = [note.steps for note in profile.notes]
+    reach = min(b - a for a, b in zip(steps_of, steps_of[1:], strict=False)) / 2
     positions, report = [], []
     for i, bottle in enumerate(profile.notes):
-        near = [(s, loud) for s, loud in samples if abs(s - bottle.steps) <= window_steps]
+        near = [(s, loud) for s, loud in samples if abs(s - bottle.steps) < reach]
         if not near:
             positions.append(bottle.steps)
             report.append(f"bottle {i + 1}: no samples near {bottle.steps} steps; kept")

@@ -13,9 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples" / "rain-on-the-bottles.json"  # the example duet, 9 bottle notes
 
 
-def _slow_carriage() -> RobotProfile:
+def bottles_on_a_carriage(v_max_mm_s: float, a_max_mm_s2: float) -> RobotProfile:
+    """The bottles, on a carriage with these limits in place of the profile's."""
     bottles = robot_profile().instrument
-    kinematics = bottles.bot.kinematics.revised({"v_max_mm_s": 500, "a_max_mm_s2": 5000})
+    kinematics = bottles.bot.kinematics.revised(
+        {"v_max_mm_s": v_max_mm_s, "a_max_mm_s2": a_max_mm_s2}
+    )
     return RobotProfile(bottles.revised({"bot": bottles.bot.revised({"kinematics": kinematics})}))
 
 
@@ -24,7 +27,7 @@ def _slow_carriage() -> RobotProfile:
 # shipped carriage's limits are the profile's to change (set from the rig), so a case
 # built on them would stop being one. The same id, positions and striker: in_use() puts
 # it in place of the built-in bottles-v1.
-SLOW_BOTTLES = _slow_carriage()
+SLOW_BOTTLES = bottles_on_a_carriage(500, 5000)
 
 
 def make_song(robot=(), pianist=(), tempo=120.0, time_signature=(4, 4), **meta) -> Song:
@@ -76,7 +79,7 @@ def draft(robot, pianist, **meta):
 GOOD = draft(
     [(1, 1, 2, "E5"), (1, 3, 2, "G5"), (2, 1, 4, "C6")], [(1, 1, 4, "C4"), (2, 1, 4, "E4")]
 )
-TOO_FAST = draft([(1, 1, 0.5, "C5"), (1, 1.5, 0.5, "C6")], [(1, 1, 4, "C4")])
+TOO_FAST = draft([(1, 1, 0.25, "C5"), (1, 1.25, 0.25, "C6")], [(1, 1, 4, "C4")])
 
 
 class ScriptedComposer:

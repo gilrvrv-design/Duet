@@ -397,9 +397,9 @@ flowchart LR
   motor coil pair (or invert DIR).
 - **Sensor gap:** the LJ12A3 sees steel at up to about 4 mm. Put a small steel target on
   the carriage. Homing gives up after 20 s with `HOMING_TIMEOUT`.
-- **Travel:** the firmware refuses moves outside 0 … 48 000 steps (600 mm). Make sure the
-  carriage can really travel that far, or lower `travel_steps` in
-  `firmware/lib/duet_core/src/duet_config.hpp` and in the profile.
+- **Travel:** the firmware refuses moves outside 0 … 18 288 steps (229 mm), the bench
+  rail's length as measured with the calibrate sketch (1143 full steps). On another rail,
+  set `travel_steps` in `firmware/lib/duet_core/src/duet_config.hpp` and in the profile.
 - **Belt tension:** firm, no slack. A slipping belt shows up as `NOT_ARRIVED` faults or
   strikes that miss the bottle.
 - **Bottles:** rubber caps on the necks let the glass ring and stop it swinging. The

@@ -60,7 +60,7 @@ def test_invalid_score(client):
 
 
 def test_import_and_repair(client):
-    hard = make_song(robot=[(1, 1, 0.5, "C5"), (1, 1.5, 0.5, "C6")])
+    hard = make_song(robot=[(1, 1, 0.25, "C5"), (1, 1.25, 0.25, "C6")])
     files = {"file": ("hard.mid", song_to_midi_bytes(hard), "audio/midi")}
     duet = client.post("/v1/songs/import", files=files).json()
     assert not duet["playable"] and duet["parts"]["robot"]["problems"]
@@ -529,12 +529,12 @@ def test_a_midi_file_is_tried_for_the_rig_and_not_stored(read_only):
     assert len(view["song"]["events"]) == len(sunrise.events)  # the duet, as made: unrepaired
     report = view["report"]
     assert (report["shifted"], report["dropped"], report["folded"], report["tempo"]) == (
-        2,
+        0,
         0,
         0,
         None,
     )
-    assert report["changes"][0] == "shift: bar 13 beat 3: D5 moved 0.25 beat later"
+    assert report["changes"] == []  # the bottles reach every note of it as written
     assert client.get("/v1/songs?limit=100").json() == stored  # nothing was stored
 
 

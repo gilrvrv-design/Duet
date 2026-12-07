@@ -16,7 +16,7 @@ from duet.orchestrator.repair import repair_robot
 from duet.protocol import RIG_CHANNELS, RIG_LEDS, Home, MoveAt, StrikeAt
 from duet.rig_sim.rig import SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
-from helpers import EXAMPLE, SLOW_BOTTLES, make_song
+from helpers import EXAMPLE, bottles_on_a_carriage, make_song
 
 BOTTLES = robot_profile()
 
@@ -95,7 +95,7 @@ def test_firmware_and_hub_agree(score, firmware_cli):
 def test_firmware_refuses_a_strike_before_arrival(firmware_cli):
     messages = [
         Home(),
-        MoveAt(1_000_000, 46000, 500, 5000, seq=1, ch=0),
+        MoveAt(1_000_000, 16880, 500, 5000, seq=1, ch=0),
         StrikeAt(1_100_000, 20000, seq=2, ch=0),
     ]
     assert "NOT_ARRIVED" in run_firmware(firmware_cli, messages)
@@ -117,11 +117,12 @@ def test_firmware_and_model_refuse_a_move_while_the_solenoid_strikes(firmware_cl
 
 
 def test_heartbeats_keep_the_watchdog_quiet(firmware_cli):
-    """Why the gateway sends heartbeats: without them, long moves trip the watchdog. On
-    the slow test carriage, C5 to C6 takes longer than the watchdog's second (the move_at
+    """Why the gateway sends heartbeats: without them, long moves trip the watchdog. On a
+    carriage at 150 mm/s, C5 to C6 takes longer than the watchdog's second (the move_at
     commands carry its limits, and the firmware moves as they say)."""
+    crawling = bottles_on_a_carriage(150, 5000)
     leaps = [(1, 1, 0.5, "C5"), (1, 3, 0.5, "C6"), (2, 3, 0.5, "C5")]
-    messages = hub_messages(playable(leaps, tempo=40, bottles=SLOW_BOTTLES), SLOW_BOTTLES)
+    messages = hub_messages(playable(leaps, tempo=40, bottles=crawling), crawling)
     assert "WATCHDOG" in run_firmware(firmware_cli, messages, "500000", "0")
     assert "WATCHDOG" not in run_firmware(firmware_cli, messages, "500000", "250000")
 
@@ -215,7 +216,7 @@ def fault_codes(output: str) -> list[str]:
         [Home(), MoveAt(1_000_000, 99_999, 500, 5000, seq=1, ch=0)],  # beyond travel
         [
             Home(),
-            MoveAt(1_000_000, 46000, 500, 5000, seq=1, ch=0),
+            MoveAt(1_000_000, 16880, 500, 5000, seq=1, ch=0),
             StrikeAt(1_100_000, 20000, seq=2, ch=0),
         ],
         [Home()] + [StrikeAt(1_000_000 + i * 10_000, 5000, seq=i + 1, ch=0) for i in range(1000)],

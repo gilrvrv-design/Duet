@@ -31,12 +31,13 @@ def test_simultaneous_keeps_highest():
 
 
 def test_small_shift_instead_of_drop():
-    # C5 -> E5 needs 0.38 s; at 120 bpm an eighth note gives 0.25 s; next grid point is 0.75 beat.
+    # C5 -> E5 needs 0.27 s; at 120 bpm an eighth note gives 0.25 s; the next grid point,
+    # three quarters of a beat after C5, is in reach.
     score = make_song(robot=[(1, 1, 1, "C5"), (1, 1.5, 1, "E5"), (2, 1, 1, "C5")])
     result = repair_robot(score, BOTTLES, part="robot")
-    assert robot_notes(result.song) == [(1, 1, 72), (1, 2.0, 76), (2, 1, 72)]
+    assert robot_notes(result.song) == [(1, 1, 72), (1, 1.75, 76), (2, 1, 72)]
     assert result.count("shift") == 1
-    assert result.song.part_events("robot")[1].dur == 0.5
+    assert result.song.part_events("robot")[1].dur == 0.75
 
 
 def test_big_jump_is_dropped():

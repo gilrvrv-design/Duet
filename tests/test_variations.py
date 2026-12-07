@@ -32,10 +32,10 @@ def test_slower_and_faster():
 
 
 def test_faster_never_breaks_the_robot():
-    tight = make_song(robot=[(1, 1, 1, "C5"), (1, 2, 1, "C6")], tempo=47)  # no slack
+    tight = make_song(robot=[(1, 1, 1, "C5"), (1, 2, 1, "C6")], tempo=109)  # no slack
     fast, _ = vary(tight, "faster", robot=SLOW_BOTTLES)
     assert check_robot(fast, SLOW_BOTTLES, part="robot").ok
-    assert fast.meta.tempo_bpm == pytest.approx(47, abs=0.5)
+    assert fast.meta.tempo_bpm == pytest.approx(109, abs=1)
 
 
 def test_easier_steps_down_until_it_fits():

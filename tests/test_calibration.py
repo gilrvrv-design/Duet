@@ -71,7 +71,7 @@ def test_badly_detuned_bottle_is_renamed_and_silent_bottle_reported():
 
 
 def test_strike_positions_from_loudness_sweep():
-    samples = [(s, 1.0 - abs(s - 1500) / 2000) for s in range(800, 2400, 100)]  # loudest at 1500
+    samples = [(s, 1.0 - abs(s - 1500) / 2000) for s in range(800, 2300, 100)]  # loudest at 1500
     profile, report = best_strike_positions(BOTTLES, samples)
     assert profile.notes[0].steps == 1500
     assert report[0] == "bottle 1: 1200 -> 1500 steps"

@@ -22,7 +22,7 @@ def test_the_carriage_timeline_moves_just_in_time():
     assert first.sound_s == 0 and first.fire_s == pytest.approx(-0.012)
     assert first.move_start_s < first.fire_s
     assert plan.preroll_s == pytest.approx(-first.move_start_s)
-    assert second.target_steps == 14000
+    assert second.target_steps == 5680
     assert second.move_start_s == pytest.approx(second.fire_s - second.move_s)
     assert second.move_start_s > first.fire_s + first.pulse_us / 1e6
     assert third.move_s == 0
