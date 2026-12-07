@@ -56,6 +56,486 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <p class="sub">As wired on the bench, 6 December 2026. Confirmed at the bench, except the two relay connections whose status reads "from photo".</p>
 
 <h2>Breadboard map</h2>
+<div class="fig">
+<svg viewBox="0 0 380 500" role="img" aria-label="Diagram of the breadboard: which row joins which ESP32 pin to which part pin">
+<rect class="box" x="18" y="24" width="184" height="466" rx="8"/>
+<text class="m" x="60" y="44" text-anchor="middle">j</text>
+<text class="m" x="70" y="44" text-anchor="middle">i</text>
+<text class="m" x="80" y="44" text-anchor="middle">h</text>
+<text class="m" x="90" y="44" text-anchor="middle">g</text>
+<text class="m" x="100" y="44" text-anchor="middle">f</text>
+<text class="m" x="122" y="44" text-anchor="middle">e</text>
+<text class="m" x="132" y="44" text-anchor="middle">d</text>
+<text class="m" x="142" y="44" text-anchor="middle">c</text>
+<text class="m" x="152" y="44" text-anchor="middle">b</text>
+<text class="m" x="162" y="44" text-anchor="middle">a</text>
+<text class="m" x="35" y="38" text-anchor="middle">12 V</text><text class="m" x="185" y="38" text-anchor="middle">5 V</text>
+<text class="m" x="35" y="484" text-anchor="middle">left rail</text><text class="m" x="185" y="484" text-anchor="middle">right rail</text>
+<circle cx="30" cy="464" r="2" fill="var(--line)"/>
+<circle cx="40" cy="464" r="2" fill="var(--line)"/>
+<circle cx="180" cy="464" r="2" fill="var(--line)"/>
+<circle cx="190" cy="464" r="2" fill="var(--line)"/>
+<circle cx="60" cy="464" r="2" fill="var(--line)"/>
+<circle cx="70" cy="464" r="2" fill="var(--line)"/>
+<circle cx="80" cy="464" r="2" fill="var(--line)"/>
+<circle cx="90" cy="464" r="2" fill="var(--line)"/>
+<circle cx="100" cy="464" r="2" fill="var(--line)"/>
+<circle cx="122" cy="464" r="2" fill="var(--line)"/>
+<circle cx="132" cy="464" r="2" fill="var(--line)"/>
+<circle cx="142" cy="464" r="2" fill="var(--line)"/>
+<circle cx="152" cy="464" r="2" fill="var(--line)"/>
+<circle cx="162" cy="464" r="2" fill="var(--line)"/>
+<text class="m" x="111" y="468" text-anchor="middle">1</text>
+<circle cx="30" cy="450" r="2" fill="var(--line)"/>
+<circle cx="40" cy="450" r="2" fill="var(--line)"/>
+<circle cx="180" cy="450" r="2" fill="var(--line)"/>
+<circle cx="190" cy="450" r="2" fill="var(--line)"/>
+<circle cx="60" cy="450" r="2" fill="var(--line)"/>
+<circle cx="70" cy="450" r="2" fill="var(--line)"/>
+<circle cx="80" cy="450" r="2" fill="var(--line)"/>
+<circle cx="90" cy="450" r="2" fill="var(--line)"/>
+<circle cx="100" cy="450" r="2" fill="var(--line)"/>
+<circle cx="122" cy="450" r="2" fill="var(--line)"/>
+<circle cx="132" cy="450" r="2" fill="var(--line)"/>
+<circle cx="142" cy="450" r="2" fill="var(--line)"/>
+<circle cx="152" cy="450" r="2" fill="var(--line)"/>
+<circle cx="162" cy="450" r="2" fill="var(--line)"/>
+<circle cx="30" cy="436" r="2" fill="var(--line)"/>
+<circle cx="40" cy="436" r="2" fill="var(--line)"/>
+<circle cx="180" cy="436" r="2" fill="var(--line)"/>
+<circle cx="190" cy="436" r="2" fill="var(--line)"/>
+<circle cx="60" cy="436" r="2" fill="var(--line)"/>
+<circle cx="70" cy="436" r="2" fill="var(--line)"/>
+<circle cx="80" cy="436" r="2" fill="var(--line)"/>
+<circle cx="90" cy="436" r="2" fill="var(--line)"/>
+<circle cx="100" cy="436" r="2" fill="var(--line)"/>
+<circle cx="122" cy="436" r="2" fill="var(--line)"/>
+<circle cx="132" cy="436" r="2" fill="var(--line)"/>
+<circle cx="142" cy="436" r="2" fill="var(--line)"/>
+<circle cx="152" cy="436" r="2" fill="var(--line)"/>
+<circle cx="162" cy="436" r="2" fill="var(--line)"/>
+<circle cx="30" cy="422" r="2" fill="var(--line)"/>
+<circle cx="40" cy="422" r="2" fill="var(--line)"/>
+<circle cx="180" cy="422" r="2" fill="var(--line)"/>
+<circle cx="190" cy="422" r="2" fill="var(--line)"/>
+<circle cx="60" cy="422" r="2" fill="var(--line)"/>
+<circle cx="70" cy="422" r="2" fill="var(--line)"/>
+<circle cx="80" cy="422" r="2" fill="var(--line)"/>
+<circle cx="90" cy="422" r="2" fill="var(--line)"/>
+<circle cx="100" cy="422" r="2" fill="var(--line)"/>
+<circle cx="122" cy="422" r="2" fill="var(--line)"/>
+<circle cx="132" cy="422" r="2" fill="var(--line)"/>
+<circle cx="142" cy="422" r="2" fill="var(--line)"/>
+<circle cx="152" cy="422" r="2" fill="var(--line)"/>
+<circle cx="162" cy="422" r="2" fill="var(--line)"/>
+<circle cx="30" cy="408" r="2" fill="var(--line)"/>
+<circle cx="40" cy="408" r="2" fill="var(--line)"/>
+<circle cx="180" cy="408" r="2" fill="var(--line)"/>
+<circle cx="190" cy="408" r="2" fill="var(--line)"/>
+<circle cx="60" cy="408" r="2" fill="var(--line)"/>
+<circle cx="70" cy="408" r="2" fill="var(--line)"/>
+<circle cx="80" cy="408" r="2" fill="var(--line)"/>
+<circle cx="90" cy="408" r="2" fill="var(--line)"/>
+<circle cx="100" cy="408" r="2" fill="var(--line)"/>
+<path d="M122 408H162" stroke="var(--fg)" stroke-width="7" stroke-linecap="round" opacity=".18"/>
+<path d="M168 408H206" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="214" cy="408" r="4" fill="var(--w-white)" stroke="var(--fg)" stroke-width=".6"/><text x="222" y="412">GPIO 33</text>
+<circle cx="276" cy="408" r="4" fill="var(--w-black)" stroke="var(--fg)" stroke-width=".6"/><text x="284" y="412">sensor signal</text>
+<circle cx="122" cy="408" r="2" fill="var(--fg)"/>
+<circle cx="132" cy="408" r="2" fill="var(--fg)"/>
+<circle cx="142" cy="408" r="2" fill="var(--fg)"/>
+<circle cx="152" cy="408" r="2" fill="var(--fg)"/>
+<circle cx="162" cy="408" r="2" fill="var(--fg)"/>
+<text x="111" y="412" text-anchor="middle" font-weight="600">5</text>
+<circle cx="30" cy="394" r="2" fill="var(--line)"/>
+<circle cx="40" cy="394" r="2" fill="var(--line)"/>
+<circle cx="180" cy="394" r="2" fill="var(--line)"/>
+<circle cx="190" cy="394" r="2" fill="var(--line)"/>
+<circle cx="60" cy="394" r="2" fill="var(--line)"/>
+<circle cx="70" cy="394" r="2" fill="var(--line)"/>
+<circle cx="80" cy="394" r="2" fill="var(--line)"/>
+<circle cx="90" cy="394" r="2" fill="var(--line)"/>
+<circle cx="100" cy="394" r="2" fill="var(--line)"/>
+<circle cx="122" cy="394" r="2" fill="var(--line)"/>
+<circle cx="132" cy="394" r="2" fill="var(--line)"/>
+<circle cx="142" cy="394" r="2" fill="var(--line)"/>
+<circle cx="152" cy="394" r="2" fill="var(--line)"/>
+<circle cx="162" cy="394" r="2" fill="var(--line)"/>
+<circle cx="30" cy="380" r="2" fill="var(--line)"/>
+<circle cx="40" cy="380" r="2" fill="var(--line)"/>
+<circle cx="180" cy="380" r="2" fill="var(--line)"/>
+<circle cx="190" cy="380" r="2" fill="var(--line)"/>
+<circle cx="60" cy="380" r="2" fill="var(--line)"/>
+<circle cx="70" cy="380" r="2" fill="var(--line)"/>
+<circle cx="80" cy="380" r="2" fill="var(--line)"/>
+<circle cx="90" cy="380" r="2" fill="var(--line)"/>
+<circle cx="100" cy="380" r="2" fill="var(--line)"/>
+<circle cx="122" cy="380" r="2" fill="var(--line)"/>
+<circle cx="132" cy="380" r="2" fill="var(--line)"/>
+<circle cx="142" cy="380" r="2" fill="var(--line)"/>
+<circle cx="152" cy="380" r="2" fill="var(--line)"/>
+<circle cx="162" cy="380" r="2" fill="var(--line)"/>
+<circle cx="30" cy="366" r="2" fill="var(--line)"/>
+<circle cx="40" cy="366" r="2" fill="var(--line)"/>
+<circle cx="180" cy="366" r="2" fill="var(--line)"/>
+<circle cx="190" cy="366" r="2" fill="var(--line)"/>
+<circle cx="60" cy="366" r="2" fill="var(--line)"/>
+<circle cx="70" cy="366" r="2" fill="var(--line)"/>
+<circle cx="80" cy="366" r="2" fill="var(--line)"/>
+<circle cx="90" cy="366" r="2" fill="var(--line)"/>
+<circle cx="100" cy="366" r="2" fill="var(--line)"/>
+<circle cx="122" cy="366" r="2" fill="var(--line)"/>
+<circle cx="132" cy="366" r="2" fill="var(--line)"/>
+<circle cx="142" cy="366" r="2" fill="var(--line)"/>
+<circle cx="152" cy="366" r="2" fill="var(--line)"/>
+<circle cx="162" cy="366" r="2" fill="var(--line)"/>
+<circle cx="30" cy="352" r="2" fill="var(--line)"/>
+<circle cx="40" cy="352" r="2" fill="var(--line)"/>
+<circle cx="180" cy="352" r="2" fill="var(--line)"/>
+<circle cx="190" cy="352" r="2" fill="var(--line)"/>
+<circle cx="60" cy="352" r="2" fill="var(--line)"/>
+<circle cx="70" cy="352" r="2" fill="var(--line)"/>
+<circle cx="80" cy="352" r="2" fill="var(--line)"/>
+<circle cx="90" cy="352" r="2" fill="var(--line)"/>
+<circle cx="100" cy="352" r="2" fill="var(--line)"/>
+<circle cx="122" cy="352" r="2" fill="var(--line)"/>
+<circle cx="132" cy="352" r="2" fill="var(--line)"/>
+<circle cx="142" cy="352" r="2" fill="var(--line)"/>
+<circle cx="152" cy="352" r="2" fill="var(--line)"/>
+<circle cx="162" cy="352" r="2" fill="var(--line)"/>
+<circle cx="30" cy="338" r="2" fill="var(--line)"/>
+<circle cx="40" cy="338" r="2" fill="var(--line)"/>
+<circle cx="180" cy="338" r="2" fill="var(--line)"/>
+<circle cx="190" cy="338" r="2" fill="var(--line)"/>
+<circle cx="60" cy="338" r="2" fill="var(--line)"/>
+<circle cx="70" cy="338" r="2" fill="var(--line)"/>
+<circle cx="80" cy="338" r="2" fill="var(--line)"/>
+<circle cx="90" cy="338" r="2" fill="var(--line)"/>
+<circle cx="100" cy="338" r="2" fill="var(--line)"/>
+<path d="M122 338H162" stroke="var(--fg)" stroke-width="7" stroke-linecap="round" opacity=".18"/>
+<path d="M168 338H206" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="214" cy="338" r="4" fill="var(--w-blue)" stroke="var(--fg)" stroke-width=".6"/><text x="222" y="342">GPIO 26</text>
+<circle cx="276" cy="338" r="4" fill="var(--w-purple)" stroke="var(--fg)" stroke-width=".6"/><text x="284" y="342">relay S</text>
+<circle cx="122" cy="338" r="2" fill="var(--fg)"/>
+<circle cx="132" cy="338" r="2" fill="var(--fg)"/>
+<circle cx="142" cy="338" r="2" fill="var(--fg)"/>
+<circle cx="152" cy="338" r="2" fill="var(--fg)"/>
+<circle cx="162" cy="338" r="2" fill="var(--fg)"/>
+<text x="111" y="342" text-anchor="middle" font-weight="600">10</text>
+<circle cx="30" cy="324" r="2" fill="var(--line)"/>
+<circle cx="40" cy="324" r="2" fill="var(--line)"/>
+<circle cx="180" cy="324" r="2" fill="var(--line)"/>
+<circle cx="190" cy="324" r="2" fill="var(--line)"/>
+<circle cx="60" cy="324" r="2" fill="var(--line)"/>
+<circle cx="70" cy="324" r="2" fill="var(--line)"/>
+<circle cx="80" cy="324" r="2" fill="var(--line)"/>
+<circle cx="90" cy="324" r="2" fill="var(--line)"/>
+<circle cx="100" cy="324" r="2" fill="var(--line)"/>
+<circle cx="122" cy="324" r="2" fill="var(--line)"/>
+<circle cx="132" cy="324" r="2" fill="var(--line)"/>
+<circle cx="142" cy="324" r="2" fill="var(--line)"/>
+<circle cx="152" cy="324" r="2" fill="var(--line)"/>
+<circle cx="162" cy="324" r="2" fill="var(--line)"/>
+<circle cx="30" cy="310" r="2" fill="var(--line)"/>
+<circle cx="40" cy="310" r="2" fill="var(--line)"/>
+<circle cx="180" cy="310" r="2" fill="var(--line)"/>
+<circle cx="190" cy="310" r="2" fill="var(--line)"/>
+<circle cx="60" cy="310" r="2" fill="var(--line)"/>
+<circle cx="70" cy="310" r="2" fill="var(--line)"/>
+<circle cx="80" cy="310" r="2" fill="var(--line)"/>
+<circle cx="90" cy="310" r="2" fill="var(--line)"/>
+<circle cx="100" cy="310" r="2" fill="var(--line)"/>
+<circle cx="122" cy="310" r="2" fill="var(--line)"/>
+<circle cx="132" cy="310" r="2" fill="var(--line)"/>
+<circle cx="142" cy="310" r="2" fill="var(--line)"/>
+<circle cx="152" cy="310" r="2" fill="var(--line)"/>
+<circle cx="162" cy="310" r="2" fill="var(--line)"/>
+<circle cx="30" cy="296" r="2" fill="var(--line)"/>
+<circle cx="40" cy="296" r="2" fill="var(--line)"/>
+<circle cx="180" cy="296" r="2" fill="var(--line)"/>
+<circle cx="190" cy="296" r="2" fill="var(--line)"/>
+<circle cx="60" cy="296" r="2" fill="var(--line)"/>
+<circle cx="70" cy="296" r="2" fill="var(--line)"/>
+<circle cx="80" cy="296" r="2" fill="var(--line)"/>
+<circle cx="90" cy="296" r="2" fill="var(--line)"/>
+<circle cx="100" cy="296" r="2" fill="var(--line)"/>
+<circle cx="122" cy="296" r="2" fill="var(--line)"/>
+<circle cx="132" cy="296" r="2" fill="var(--line)"/>
+<circle cx="142" cy="296" r="2" fill="var(--line)"/>
+<circle cx="152" cy="296" r="2" fill="var(--line)"/>
+<circle cx="162" cy="296" r="2" fill="var(--line)"/>
+<circle cx="30" cy="282" r="2" fill="var(--line)"/>
+<circle cx="40" cy="282" r="2" fill="var(--line)"/>
+<circle cx="180" cy="282" r="2" fill="var(--line)"/>
+<circle cx="190" cy="282" r="2" fill="var(--line)"/>
+<circle cx="60" cy="282" r="2" fill="var(--line)"/>
+<circle cx="70" cy="282" r="2" fill="var(--line)"/>
+<circle cx="80" cy="282" r="2" fill="var(--line)"/>
+<circle cx="90" cy="282" r="2" fill="var(--line)"/>
+<circle cx="100" cy="282" r="2" fill="var(--line)"/>
+<circle cx="122" cy="282" r="2" fill="var(--line)"/>
+<circle cx="132" cy="282" r="2" fill="var(--line)"/>
+<circle cx="142" cy="282" r="2" fill="var(--line)"/>
+<circle cx="152" cy="282" r="2" fill="var(--line)"/>
+<circle cx="162" cy="282" r="2" fill="var(--line)"/>
+<circle cx="30" cy="268" r="2" fill="var(--line)"/>
+<circle cx="40" cy="268" r="2" fill="var(--line)"/>
+<circle cx="180" cy="268" r="2" fill="var(--line)"/>
+<circle cx="190" cy="268" r="2" fill="var(--line)"/>
+<circle cx="60" cy="268" r="2" fill="var(--line)"/>
+<circle cx="70" cy="268" r="2" fill="var(--line)"/>
+<circle cx="80" cy="268" r="2" fill="var(--line)"/>
+<circle cx="90" cy="268" r="2" fill="var(--line)"/>
+<circle cx="100" cy="268" r="2" fill="var(--line)"/>
+<path d="M122 268H162" stroke="var(--fg)" stroke-width="7" stroke-linecap="round" opacity=".18"/>
+<path d="M168 268H206" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="214" cy="268" r="4" fill="var(--w-grey)" stroke="var(--fg)" stroke-width=".6"/><text x="222" y="272">GPIO 25</text>
+<circle cx="276" cy="268" r="4" fill="var(--w-black)" stroke="var(--fg)" stroke-width=".6"/><text x="284" y="272">driver STEP</text>
+<circle cx="122" cy="268" r="2" fill="var(--fg)"/>
+<circle cx="132" cy="268" r="2" fill="var(--fg)"/>
+<circle cx="142" cy="268" r="2" fill="var(--fg)"/>
+<circle cx="152" cy="268" r="2" fill="var(--fg)"/>
+<circle cx="162" cy="268" r="2" fill="var(--fg)"/>
+<text x="111" y="272" text-anchor="middle" font-weight="600">15</text>
+<circle cx="30" cy="254" r="2" fill="var(--line)"/>
+<circle cx="40" cy="254" r="2" fill="var(--line)"/>
+<circle cx="180" cy="254" r="2" fill="var(--line)"/>
+<circle cx="190" cy="254" r="2" fill="var(--line)"/>
+<circle cx="60" cy="254" r="2" fill="var(--line)"/>
+<circle cx="70" cy="254" r="2" fill="var(--line)"/>
+<circle cx="80" cy="254" r="2" fill="var(--line)"/>
+<circle cx="90" cy="254" r="2" fill="var(--line)"/>
+<circle cx="100" cy="254" r="2" fill="var(--line)"/>
+<circle cx="122" cy="254" r="2" fill="var(--line)"/>
+<circle cx="132" cy="254" r="2" fill="var(--line)"/>
+<circle cx="142" cy="254" r="2" fill="var(--line)"/>
+<circle cx="152" cy="254" r="2" fill="var(--line)"/>
+<circle cx="162" cy="254" r="2" fill="var(--line)"/>
+<circle cx="30" cy="240" r="2" fill="var(--line)"/>
+<circle cx="40" cy="240" r="2" fill="var(--line)"/>
+<circle cx="180" cy="240" r="2" fill="var(--line)"/>
+<circle cx="190" cy="240" r="2" fill="var(--line)"/>
+<circle cx="60" cy="240" r="2" fill="var(--line)"/>
+<circle cx="70" cy="240" r="2" fill="var(--line)"/>
+<circle cx="80" cy="240" r="2" fill="var(--line)"/>
+<circle cx="90" cy="240" r="2" fill="var(--line)"/>
+<circle cx="100" cy="240" r="2" fill="var(--line)"/>
+<circle cx="122" cy="240" r="2" fill="var(--line)"/>
+<circle cx="132" cy="240" r="2" fill="var(--line)"/>
+<circle cx="142" cy="240" r="2" fill="var(--line)"/>
+<circle cx="152" cy="240" r="2" fill="var(--line)"/>
+<circle cx="162" cy="240" r="2" fill="var(--line)"/>
+<circle cx="30" cy="226" r="2" fill="var(--line)"/>
+<circle cx="40" cy="226" r="2" fill="var(--line)"/>
+<circle cx="180" cy="226" r="2" fill="var(--line)"/>
+<circle cx="190" cy="226" r="2" fill="var(--line)"/>
+<circle cx="60" cy="226" r="2" fill="var(--line)"/>
+<circle cx="70" cy="226" r="2" fill="var(--line)"/>
+<circle cx="80" cy="226" r="2" fill="var(--line)"/>
+<circle cx="90" cy="226" r="2" fill="var(--line)"/>
+<circle cx="100" cy="226" r="2" fill="var(--line)"/>
+<circle cx="122" cy="226" r="2" fill="var(--line)"/>
+<circle cx="132" cy="226" r="2" fill="var(--line)"/>
+<circle cx="142" cy="226" r="2" fill="var(--line)"/>
+<circle cx="152" cy="226" r="2" fill="var(--line)"/>
+<circle cx="162" cy="226" r="2" fill="var(--line)"/>
+<circle cx="30" cy="212" r="2" fill="var(--line)"/>
+<circle cx="40" cy="212" r="2" fill="var(--line)"/>
+<circle cx="180" cy="212" r="2" fill="var(--line)"/>
+<circle cx="190" cy="212" r="2" fill="var(--line)"/>
+<circle cx="60" cy="212" r="2" fill="var(--line)"/>
+<circle cx="70" cy="212" r="2" fill="var(--line)"/>
+<circle cx="80" cy="212" r="2" fill="var(--line)"/>
+<circle cx="90" cy="212" r="2" fill="var(--line)"/>
+<circle cx="100" cy="212" r="2" fill="var(--line)"/>
+<circle cx="122" cy="212" r="2" fill="var(--line)"/>
+<circle cx="132" cy="212" r="2" fill="var(--line)"/>
+<circle cx="142" cy="212" r="2" fill="var(--line)"/>
+<circle cx="152" cy="212" r="2" fill="var(--line)"/>
+<circle cx="162" cy="212" r="2" fill="var(--line)"/>
+<circle cx="30" cy="198" r="2" fill="var(--line)"/>
+<circle cx="40" cy="198" r="2" fill="var(--line)"/>
+<circle cx="180" cy="198" r="2" fill="var(--line)"/>
+<circle cx="190" cy="198" r="2" fill="var(--line)"/>
+<circle cx="60" cy="198" r="2" fill="var(--line)"/>
+<circle cx="70" cy="198" r="2" fill="var(--line)"/>
+<circle cx="80" cy="198" r="2" fill="var(--line)"/>
+<circle cx="90" cy="198" r="2" fill="var(--line)"/>
+<circle cx="100" cy="198" r="2" fill="var(--line)"/>
+<path d="M122 198H162" stroke="var(--fg)" stroke-width="7" stroke-linecap="round" opacity=".18"/>
+<path d="M168 198H206" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="214" cy="198" r="4" fill="var(--w-orange)" stroke="var(--fg)" stroke-width=".6"/><text x="222" y="202">GPIO 27</text>
+<circle cx="276" cy="198" r="4" fill="var(--w-teal)" stroke="var(--fg)" stroke-width=".6"/><text x="284" y="202">driver DIR</text>
+<circle cx="122" cy="198" r="2" fill="var(--fg)"/>
+<circle cx="132" cy="198" r="2" fill="var(--fg)"/>
+<circle cx="142" cy="198" r="2" fill="var(--fg)"/>
+<circle cx="152" cy="198" r="2" fill="var(--fg)"/>
+<circle cx="162" cy="198" r="2" fill="var(--fg)"/>
+<text x="111" y="202" text-anchor="middle" font-weight="600">20</text>
+<circle cx="30" cy="184" r="2" fill="var(--line)"/>
+<circle cx="40" cy="184" r="2" fill="var(--line)"/>
+<circle cx="180" cy="184" r="2" fill="var(--line)"/>
+<circle cx="190" cy="184" r="2" fill="var(--line)"/>
+<circle cx="60" cy="184" r="2" fill="var(--line)"/>
+<circle cx="70" cy="184" r="2" fill="var(--line)"/>
+<circle cx="80" cy="184" r="2" fill="var(--line)"/>
+<circle cx="90" cy="184" r="2" fill="var(--line)"/>
+<circle cx="100" cy="184" r="2" fill="var(--line)"/>
+<circle cx="122" cy="184" r="2" fill="var(--line)"/>
+<circle cx="132" cy="184" r="2" fill="var(--line)"/>
+<circle cx="142" cy="184" r="2" fill="var(--line)"/>
+<circle cx="152" cy="184" r="2" fill="var(--line)"/>
+<circle cx="162" cy="184" r="2" fill="var(--line)"/>
+<circle cx="30" cy="170" r="2" fill="var(--line)"/>
+<circle cx="40" cy="170" r="2" fill="var(--line)"/>
+<circle cx="180" cy="170" r="2" fill="var(--line)"/>
+<circle cx="190" cy="170" r="2" fill="var(--line)"/>
+<circle cx="60" cy="170" r="2" fill="var(--line)"/>
+<circle cx="70" cy="170" r="2" fill="var(--line)"/>
+<circle cx="80" cy="170" r="2" fill="var(--line)"/>
+<circle cx="90" cy="170" r="2" fill="var(--line)"/>
+<circle cx="100" cy="170" r="2" fill="var(--line)"/>
+<circle cx="122" cy="170" r="2" fill="var(--line)"/>
+<circle cx="132" cy="170" r="2" fill="var(--line)"/>
+<circle cx="142" cy="170" r="2" fill="var(--line)"/>
+<circle cx="152" cy="170" r="2" fill="var(--line)"/>
+<circle cx="162" cy="170" r="2" fill="var(--line)"/>
+<circle cx="30" cy="156" r="2" fill="var(--line)"/>
+<circle cx="40" cy="156" r="2" fill="var(--line)"/>
+<circle cx="180" cy="156" r="2" fill="var(--line)"/>
+<circle cx="190" cy="156" r="2" fill="var(--line)"/>
+<circle cx="60" cy="156" r="2" fill="var(--line)"/>
+<circle cx="70" cy="156" r="2" fill="var(--line)"/>
+<circle cx="80" cy="156" r="2" fill="var(--line)"/>
+<circle cx="90" cy="156" r="2" fill="var(--line)"/>
+<circle cx="100" cy="156" r="2" fill="var(--line)"/>
+<circle cx="122" cy="156" r="2" fill="var(--line)"/>
+<circle cx="132" cy="156" r="2" fill="var(--line)"/>
+<circle cx="142" cy="156" r="2" fill="var(--line)"/>
+<circle cx="152" cy="156" r="2" fill="var(--line)"/>
+<circle cx="162" cy="156" r="2" fill="var(--line)"/>
+<circle cx="30" cy="142" r="2" fill="var(--line)"/>
+<circle cx="40" cy="142" r="2" fill="var(--line)"/>
+<circle cx="180" cy="142" r="2" fill="var(--line)"/>
+<circle cx="190" cy="142" r="2" fill="var(--line)"/>
+<circle cx="60" cy="142" r="2" fill="var(--line)"/>
+<circle cx="70" cy="142" r="2" fill="var(--line)"/>
+<circle cx="80" cy="142" r="2" fill="var(--line)"/>
+<circle cx="90" cy="142" r="2" fill="var(--line)"/>
+<circle cx="100" cy="142" r="2" fill="var(--line)"/>
+<circle cx="122" cy="142" r="2" fill="var(--line)"/>
+<circle cx="132" cy="142" r="2" fill="var(--line)"/>
+<circle cx="142" cy="142" r="2" fill="var(--line)"/>
+<circle cx="152" cy="142" r="2" fill="var(--line)"/>
+<circle cx="162" cy="142" r="2" fill="var(--line)"/>
+<circle cx="30" cy="128" r="2" fill="var(--line)"/>
+<circle cx="40" cy="128" r="2" fill="var(--line)"/>
+<circle cx="180" cy="128" r="2" fill="var(--line)"/>
+<circle cx="190" cy="128" r="2" fill="var(--line)"/>
+<circle cx="60" cy="128" r="2" fill="var(--line)"/>
+<circle cx="70" cy="128" r="2" fill="var(--line)"/>
+<circle cx="80" cy="128" r="2" fill="var(--line)"/>
+<circle cx="90" cy="128" r="2" fill="var(--line)"/>
+<circle cx="100" cy="128" r="2" fill="var(--line)"/>
+<path d="M122 128H162" stroke="var(--fg)" stroke-width="7" stroke-linecap="round" opacity=".18"/>
+<path d="M168 128H206" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="214" cy="128" r="4" fill="var(--w-red)" stroke="var(--fg)" stroke-width=".6"/><text x="222" y="132">3V3</text>
+<circle cx="276" cy="128" r="4" fill="var(--w-orange)" stroke="var(--fg)" stroke-width=".6"/><text x="284" y="132">driver V</text>
+<circle cx="122" cy="128" r="2" fill="var(--fg)"/>
+<circle cx="132" cy="128" r="2" fill="var(--fg)"/>
+<circle cx="142" cy="128" r="2" fill="var(--fg)"/>
+<circle cx="152" cy="128" r="2" fill="var(--fg)"/>
+<circle cx="162" cy="128" r="2" fill="var(--fg)"/>
+<text x="111" y="132" text-anchor="middle" font-weight="600">25</text>
+<circle cx="30" cy="114" r="2" fill="var(--line)"/>
+<circle cx="40" cy="114" r="2" fill="var(--line)"/>
+<circle cx="180" cy="114" r="2" fill="var(--line)"/>
+<circle cx="190" cy="114" r="2" fill="var(--line)"/>
+<circle cx="60" cy="114" r="2" fill="var(--line)"/>
+<circle cx="70" cy="114" r="2" fill="var(--line)"/>
+<circle cx="80" cy="114" r="2" fill="var(--line)"/>
+<circle cx="90" cy="114" r="2" fill="var(--line)"/>
+<circle cx="100" cy="114" r="2" fill="var(--line)"/>
+<circle cx="122" cy="114" r="2" fill="var(--line)"/>
+<circle cx="132" cy="114" r="2" fill="var(--line)"/>
+<circle cx="142" cy="114" r="2" fill="var(--line)"/>
+<circle cx="152" cy="114" r="2" fill="var(--line)"/>
+<circle cx="162" cy="114" r="2" fill="var(--line)"/>
+<circle cx="30" cy="100" r="2" fill="var(--line)"/>
+<circle cx="40" cy="100" r="2" fill="var(--line)"/>
+<circle cx="180" cy="100" r="2" fill="var(--line)"/>
+<circle cx="190" cy="100" r="2" fill="var(--line)"/>
+<circle cx="60" cy="100" r="2" fill="var(--line)"/>
+<circle cx="70" cy="100" r="2" fill="var(--line)"/>
+<circle cx="80" cy="100" r="2" fill="var(--line)"/>
+<circle cx="90" cy="100" r="2" fill="var(--line)"/>
+<circle cx="100" cy="100" r="2" fill="var(--line)"/>
+<circle cx="122" cy="100" r="2" fill="var(--line)"/>
+<circle cx="132" cy="100" r="2" fill="var(--line)"/>
+<circle cx="142" cy="100" r="2" fill="var(--line)"/>
+<circle cx="152" cy="100" r="2" fill="var(--line)"/>
+<circle cx="162" cy="100" r="2" fill="var(--line)"/>
+<circle cx="30" cy="86" r="2" fill="var(--line)"/>
+<circle cx="40" cy="86" r="2" fill="var(--line)"/>
+<circle cx="180" cy="86" r="2" fill="var(--line)"/>
+<circle cx="190" cy="86" r="2" fill="var(--line)"/>
+<circle cx="60" cy="86" r="2" fill="var(--line)"/>
+<circle cx="70" cy="86" r="2" fill="var(--line)"/>
+<circle cx="80" cy="86" r="2" fill="var(--line)"/>
+<circle cx="90" cy="86" r="2" fill="var(--line)"/>
+<circle cx="100" cy="86" r="2" fill="var(--line)"/>
+<path d="M122 86H162" stroke="var(--fg)" stroke-width="7" stroke-linecap="round" opacity=".18"/>
+<path d="M168 86H206" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="214" cy="86" r="4" fill="var(--w-yellow)" stroke="var(--fg)" stroke-width=".6"/><text x="222" y="90">GPIO 32</text>
+<circle cx="276" cy="86" r="4" fill="var(--w-olive)" stroke="var(--fg)" stroke-width=".6"/><text x="284" y="90">joystick SW</text>
+<circle cx="122" cy="86" r="2" fill="var(--fg)"/>
+<circle cx="132" cy="86" r="2" fill="var(--fg)"/>
+<circle cx="142" cy="86" r="2" fill="var(--fg)"/>
+<circle cx="152" cy="86" r="2" fill="var(--fg)"/>
+<circle cx="162" cy="86" r="2" fill="var(--fg)"/>
+<text x="111" y="90" text-anchor="middle" font-weight="600">28</text>
+<circle cx="30" cy="72" r="2" fill="var(--line)"/>
+<circle cx="40" cy="72" r="2" fill="var(--line)"/>
+<circle cx="180" cy="72" r="2" fill="var(--line)"/>
+<circle cx="190" cy="72" r="2" fill="var(--line)"/>
+<circle cx="60" cy="72" r="2" fill="var(--line)"/>
+<circle cx="70" cy="72" r="2" fill="var(--line)"/>
+<circle cx="80" cy="72" r="2" fill="var(--line)"/>
+<circle cx="90" cy="72" r="2" fill="var(--line)"/>
+<circle cx="100" cy="72" r="2" fill="var(--line)"/>
+<path d="M122 72H162" stroke="var(--fg)" stroke-width="7" stroke-linecap="round" opacity=".18"/>
+<path d="M168 72H206" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="214" cy="72" r="4" fill="var(--w-teal)" stroke="var(--fg)" stroke-width=".6"/><text x="222" y="76">GPIO 35</text>
+<circle cx="276" cy="72" r="4" fill="var(--w-red)" stroke="var(--fg)" stroke-width=".6"/><text x="284" y="76">joystick VRy</text>
+<circle cx="122" cy="72" r="2" fill="var(--fg)"/>
+<circle cx="132" cy="72" r="2" fill="var(--fg)"/>
+<circle cx="142" cy="72" r="2" fill="var(--fg)"/>
+<circle cx="152" cy="72" r="2" fill="var(--fg)"/>
+<circle cx="162" cy="72" r="2" fill="var(--fg)"/>
+<text x="111" y="76" text-anchor="middle" font-weight="600">29</text>
+<circle cx="30" cy="58" r="2" fill="var(--line)"/>
+<circle cx="40" cy="58" r="2" fill="var(--line)"/>
+<circle cx="180" cy="58" r="2" fill="var(--line)"/>
+<circle cx="190" cy="58" r="2" fill="var(--line)"/>
+<circle cx="60" cy="58" r="2" fill="var(--line)"/>
+<circle cx="70" cy="58" r="2" fill="var(--line)"/>
+<circle cx="80" cy="58" r="2" fill="var(--line)"/>
+<circle cx="90" cy="58" r="2" fill="var(--line)"/>
+<circle cx="100" cy="58" r="2" fill="var(--line)"/>
+<path d="M122 58H162" stroke="var(--fg)" stroke-width="7" stroke-linecap="round" opacity=".18"/>
+<path d="M168 58H206" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>
+<circle cx="214" cy="58" r="4" fill="var(--w-blue)" stroke="var(--fg)" stroke-width=".6"/><text x="222" y="62">GPIO 34</text>
+<circle cx="276" cy="58" r="4" fill="var(--w-orange)" stroke="var(--fg)" stroke-width=".6"/><text x="284" y="62">joystick VRx</text>
+<circle cx="122" cy="58" r="2" fill="var(--fg)"/>
+<circle cx="132" cy="58" r="2" fill="var(--fg)"/>
+<circle cx="142" cy="58" r="2" fill="var(--fg)"/>
+<circle cx="152" cy="58" r="2" fill="var(--fg)"/>
+<circle cx="162" cy="58" r="2" fill="var(--fg)"/>
+<text x="111" y="62" text-anchor="middle" font-weight="600">30</text>
+<text class="m" x="214" y="38">ESP32 wire</text><text class="m" x="276" y="38">part wire</text>
+</svg>
+</div>
+<p class="sub" style="margin:8px 0">Drawn as the board lies on the bench, row 30 at the top. Each marked row joins the two wires beside it; the dots are the wire colours. Which of the five holes a wire sits in makes no difference.</p>
 <div class="tw">
 <table>
 <tr><th>Breadboard</th><th>ESP32 pin</th><th>Wire from ESP32</th><th>Wire to part</th><th>Part pin</th><th>Status</th></tr>
