@@ -93,6 +93,7 @@ int distanceMm = 0;         // the last reading; 0 when the sensor saw nothing i
 bool underBottle = false;   // true once two readings in a row are near, false once two are far
 bool lastReadingNear = false;
 int bottlesEntered = 0;     // times underBottle turned true since this was last set to 0
+unsigned long longestStepUs = 0;  // the slowest step since this was last set to 0
 
 bool scanned = false;
 long bottleFrom[BOTTLE_COUNT];  // where the distance sensor starts to see each bottle,
@@ -151,6 +152,7 @@ void takeStep() {
   while (micros() - start < (unsigned long)STEP_HALF_US) {}
   digitalWrite(PIN_STEP, LOW);
   while (micros() - start < 2UL * STEP_HALF_US) {}
+  longestStepUs = max(longestStepUs, micros() - start);
 
   bool towardHome = digitalRead(PIN_DIR) != AWAY_FROM_HOME;
   positionSteps += towardHome ? -1 : 1;
@@ -329,9 +331,12 @@ void playSong() {
   }
   Serial.println("Song: start");
   waitForButtonRelease();
+  longestStepUs = 0;
   bool finished = playNotes();
   digitalWrite(PIN_RELAY, !RELAY_ON_LEVEL);
   Serial.println(finished ? "Song: finished" : "Song: stopped");
+  // Every step should take the same time; a longer one is the distance sensor being slow.
+  Serial.printf("Steps took %d us each; the longest took %lu us\n", 2 * STEP_HALF_US, longestStepUs);
   waitForButtonRelease();
 }
 
@@ -376,6 +381,7 @@ void setup() {
   pinMode(PIN_JOY_SW, INPUT_PULLUP);  // the button connects the pin to GND
 
   Wire.begin(PIN_SDA, PIN_SCL);
+  Wire.setClock(400000);  // a reading must fit inside one step
   while (!distanceSensor.begin(0x29, &Wire)) {
     Serial.printf("Distance sensor not found on SDA %d, SCL %d: check PIN_SDA and PIN_SCL\n",
                   PIN_SDA, PIN_SCL);
