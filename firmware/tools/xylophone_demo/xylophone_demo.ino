@@ -79,7 +79,7 @@ const int STRIKE_MS = 80;
 
 // ---- Joystick ---------------------------------------------------------------
 const int JOY_PUSHED = 500;    // this far from rest counts as pushed
-const int JOY_CENTERED = 250;  // this close to rest counts as centered
+const int JOY_CENTERED = 250;  // back this close to rest before the next strike
 
 Adafruit_VL53L1X distanceSensor;
 
@@ -341,9 +341,11 @@ void playSong() {
 }
 
 // The stick, while no song plays: X moves the carriage, Y strikes once per push.
+// Only the axis pushed further counts: pushing one way also shifts the other's reading.
 void manualControl() {
   int dx = analogRead(PIN_JOY_X) - centerX;
   int dy = analogRead(PIN_JOY_Y) - centerY;
+  bool sideways = abs(dx) >= abs(dy);
 
   bool towardHome = dx < 0;
   bool atHome = sensorSeesCarriage();  // no further: the rail ends there
@@ -353,7 +355,7 @@ void manualControl() {
     Serial.println("At the home sensor: the stick now moves both ways");
   }
   bool mayMove = towardHome ? !atHome : homed && positionSteps < RAIL_STEPS;
-  if (abs(dx) > JOY_PUSHED && mayMove) {
+  if (sideways && abs(dx) > JOY_PUSHED && mayMove) {
     setDirection(towardHome ? !AWAY_FROM_HOME : AWAY_FROM_HOME);
     takeStep();
   } else {
@@ -361,9 +363,9 @@ void manualControl() {
     delay(2);
   }
 
-  if (readyToTap && abs(dx) < JOY_CENTERED && abs(dy) > JOY_PUSHED) {
-    Serial.printf("Strike at %ld steps: %d mm, %s\n", positionSteps, distanceMm,
-                  underBottle ? "under a bottle" : "not under a bottle");
+  if (readyToTap && !sideways && abs(dy) > JOY_PUSHED) {
+    Serial.printf("Strike at %ld steps: %d mm, %s (stick X %d, Y %d from rest)\n", positionSteps,
+                  distanceMm, underBottle ? "under a bottle" : "not under a bottle", dx, dy);
     readyToTap = false;
     strike();
   }
