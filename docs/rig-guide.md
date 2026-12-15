@@ -217,12 +217,13 @@ carriage (`make -C firmware test`).
 The same demo for the Arduino IDE, in one file, is
 `firmware/tools/xylophone_demo/xylophone_demo.ino` (library: Adafruit VL53L1X). It steps
 the motor itself, at the timing that runs on the bench, instead of going through the
-firmware's carriage code. The joystick's button plays and stops the song; while no song
-plays, the stick moves the carriage (left and right) and strikes (up and down).
+firmware's carriage code. The joystick's button plays and stops a song of random bottles;
+while no song plays, the stick moves the carriage (left and right) and strikes (up and
+down), with no limit but the home sensor.
 
 That sketch does not trust the step count alone. A distance sensor on the carriage (a
-VL53L1X, looking at the bottles) shows where each bottle begins and ends: the first play
-after power-up runs the whole rail and strikes go to the middle of each bottle found.
+VL53L1X, looking at the bottles) shows where each bottle begins and ends: every play
+homes, runs the whole rail, and sends its strikes to the middle of each bottle found.
 On the way to every note the sketch counts the bottles the carriage goes under, and
 before the strike it must be under a bottle with the count as expected. If not, the
 carriage homes again and returns to the note.
