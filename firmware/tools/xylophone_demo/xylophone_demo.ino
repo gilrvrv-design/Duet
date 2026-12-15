@@ -72,7 +72,9 @@ const int STRIKE_MS = 80;
 const int JOY_PUSHED = 500;    // this far from rest counts as pushed
 const int JOY_CENTERED = 250;  // back this close to rest before the next strike
 
+const int DISTANCE_SENSOR_ADDRESS = 0x29;
 Adafruit_VL53L1X distanceSensor;
+bool distanceSensorStarted = false;  // the stick works without it; the song does not
 
 int centerX, centerY;
 long positionSteps = 0;  // where the carriage is, in steps from home; only true once homed,
@@ -98,9 +100,23 @@ void waitForButtonRelease() {
   delay(30);
 }
 
+// Starts the distance sensor if it answers on the bus. Asked first, because the
+// library's begin() waits for ever on a sensor that is not there.
+void startDistanceSensor() {
+  Wire.beginTransmission(DISTANCE_SENSOR_ADDRESS);
+  if (Wire.endTransmission() != 0 || !distanceSensor.begin(DISTANCE_SENSOR_ADDRESS, &Wire)) {
+    Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
+    return;
+  }
+  distanceSensor.setTimingBudget(READING_MS);
+  distanceSensor.VL53L1X_SetInterMeasurementInMs(READING_MS);  // one reading after another
+  distanceSensor.startRanging();
+  distanceSensorStarted = true;
+}
+
 // Takes a reading if the sensor has one. True if it had.
 bool readDistance() {
-  if (!distanceSensor.dataReady()) return false;
+  if (!distanceSensorStarted || !distanceSensor.dataReady()) return false;
   int mm = distanceSensor.distance();  // -1: nothing it could range
   distanceSensor.clearInterrupt();
   distanceMm = mm > 0 ? mm : 0;
@@ -303,8 +319,13 @@ bool playNotes() {
 }
 
 void playSong() {
-  Serial.println("Song: start");
   waitForButtonRelease();
+  if (!distanceSensorStarted) startDistanceSensor();
+  if (!distanceSensorStarted) {
+    Serial.println("Song: not played, it needs the distance sensor");
+    return;
+  }
+  Serial.println("Song: start");
   randomSeed(micros());  // the moment of the press: a different song every time
   longestStepUs = 0;
   bool finished = playNotes();
@@ -351,18 +372,10 @@ void setup() {
   pinMode(PIN_SENSOR, INPUT_PULLUP);  // an NPN sensor only pulls the pin low
   pinMode(PIN_JOY_SW, INPUT_PULLUP);  // the button connects the pin to GND
 
+  Serial.println("Duet xylophone demo. Keep the joystick centered...");
   Wire.begin(PIN_SDA, PIN_SCL);
   Wire.setClock(400000);  // a reading must fit inside one step
-  while (!distanceSensor.begin(0x29, &Wire)) {
-    Serial.printf("Distance sensor not found on SDA %d, SCL %d: check PIN_SDA and PIN_SCL\n",
-                  PIN_SDA, PIN_SCL);
-    delay(2000);
-  }
-  distanceSensor.setTimingBudget(READING_MS);
-  distanceSensor.VL53L1X_SetInterMeasurementInMs(READING_MS);  // one reading after another
-  distanceSensor.startRanging();
-
-  Serial.println("Duet xylophone demo. Keep the joystick centered...");
+  startDistanceSensor();
   delay(2000);
   long sumX = 0, sumY = 0;
   for (int i = 0; i < 40; i++) {
