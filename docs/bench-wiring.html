@@ -63,6 +63,8 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <tr><td>3V3</td><td>orange</td><td>driver V</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>GND</td><td>black</td><td>ground lever connector</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>EN</td><td>orange, 10 µF capacitor, purple</td><td>ground lever connector</td><td><span class="ok">from photo</span></td></tr>
+<tr><td>16</td><td>yellow</td><td>bottle sensor SCL</td><td><span class="no">to confirm</span></td></tr>
+<tr><td>17</td><td>blue</td><td>bottle sensor SDA</td><td><span class="no">to confirm</span></td></tr>
 <tr><td>25</td><td>black</td><td>driver STEP</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>26</td><td>purple</td><td>relay S</td><td><span class="ok">from photo</span></td></tr>
 <tr><td>27</td><td>teal</td><td>driver DIR</td><td><span class="ok">confirmed</span></td></tr>
@@ -389,6 +391,18 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 </table>
 </div>
 <p class="sub" style="margin-top:8px">The joystick is fed from 5 V, so its X and Y outputs rest near 2.5 V and reach 5 V at full push, above the ESP32's 3.3 V input limit.</p>
+
+<h2>Bottle sensor (distance)</h2>
+<div class="tw">
+<table>
+<tr><th>Sensor pin</th><th>Wire</th><th>Goes to</th><th>Status</th></tr>
+<tr><td>VIN</td><td>red</td><td>5 V</td><td><span class="ok">reported</span></td></tr>
+<tr><td>GND</td><td>black</td><td>ground</td><td><span class="ok">reported</span></td></tr>
+<tr><td>SDA</td><td>blue</td><td>17 on the terminal board</td><td><span class="no">to confirm</span></td></tr>
+<tr><td>SCL</td><td>yellow</td><td>16 on the terminal board</td><td><span class="no">to confirm</span></td></tr>
+</table>
+</div>
+<p class="sub" style="margin-top:8px">An Adafruit VL53L1X time-of-flight sensor rides on the carriage, on a longer cable because it moves. It reads 80 to 90 mm under a bottle and 330 to 340 mm beside one. The demo sketch uses it to find the bottles and to check, before each strike, that the carriage is under the right one. The two data terminals were reported as one number, so they are to confirm.</p>
 
 <h2>Notes</h2>
 <ul>
