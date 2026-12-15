@@ -63,8 +63,8 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <tr><td>3V3</td><td>orange</td><td>driver V</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>GND</td><td>black</td><td>ground lever connector</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>EN</td><td>orange, 10 µF capacitor, purple</td><td>ground lever connector</td><td><span class="ok">from photo</span></td></tr>
-<tr><td>16</td><td>yellow</td><td>bottle sensor SCL</td><td><span class="no">to confirm</span></td></tr>
-<tr><td>17</td><td>blue</td><td>bottle sensor SDA</td><td><span class="no">to confirm</span></td></tr>
+<tr><td>16</td><td>blue</td><td>bottle sensor SCL</td><td><span class="ok">reported</span></td></tr>
+<tr><td>17</td><td>yellow</td><td>bottle sensor SDA</td><td><span class="ok">reported</span></td></tr>
 <tr><td>25</td><td>black</td><td>driver STEP</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>26</td><td>purple</td><td>relay S</td><td><span class="ok">from photo</span></td></tr>
 <tr><td>27</td><td>teal</td><td>driver DIR</td><td><span class="ok">confirmed</span></td></tr>
@@ -393,16 +393,42 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <p class="sub" style="margin-top:8px">The joystick is fed from 5 V, so its X and Y outputs rest near 2.5 V and reach 5 V at full push, above the ESP32's 3.3 V input limit.</p>
 
 <h2>Bottle sensor (distance)</h2>
-<div class="tw">
+<div class="fig">
+<svg viewBox="0 0 360 270" role="img" aria-label="Wiring diagram: the distance sensor's four wires, red to 5 volts, black to ground, blue from SCL to terminal 16, yellow from SDA to terminal 17">
+  <rect class="box" x="20" y="16" width="320" height="70" rx="8"/>
+  <text class="t" x="180" y="42" text-anchor="middle">Distance sensor (VL53L1X) on the carriage</text>
+  <text x="62" y="76" text-anchor="middle">VIN</text>
+  <text x="142" y="76" text-anchor="middle">GND</text>
+  <text x="222" y="76" text-anchor="middle">SCL</text>
+  <text x="298" y="76" text-anchor="middle">SDA</text>
+  <path class="w" stroke="var(--w-red)" d="M62 86V190"/>
+  <path class="w" stroke="var(--w-black)" d="M142 86V190"/>
+  <path class="w" stroke="var(--w-blue)" d="M222 86V190"/>
+  <path class="w" stroke="var(--w-yellow)" d="M298 86V190"/>
+  <text class="m" x="69" y="140">red</text>
+  <text class="m" x="149" y="140">black</text>
+  <text class="m" x="229" y="140">blue</text>
+  <text class="m" x="305" y="140">yellow</text>
+
+  <g fill="var(--panel)" stroke="var(--muted)" stroke-width="1.2"><rect x="26" y="190" width="72" height="56" rx="6"/><rect x="106" y="190" width="72" height="56" rx="6"/></g>
+  <text x="62" y="223" text-anchor="middle">5 V</text>
+  <text x="142" y="223" text-anchor="middle">ground</text>
+  <rect class="box" x="186" y="190" width="154" height="56" rx="8"/>
+  <text x="222" y="210" text-anchor="middle">16</text>
+  <text x="298" y="210" text-anchor="middle">17</text>
+  <text class="m" x="263" y="234" text-anchor="middle">ESP32 terminal board</text>
+</svg>
+</div>
+<div class="tw" style="margin-top:10px">
 <table>
 <tr><th>Sensor pin</th><th>Wire</th><th>Goes to</th><th>Status</th></tr>
 <tr><td>VIN</td><td>red</td><td>5 V</td><td><span class="ok">reported</span></td></tr>
 <tr><td>GND</td><td>black</td><td>ground</td><td><span class="ok">reported</span></td></tr>
-<tr><td>SDA</td><td>blue</td><td>17 on the terminal board</td><td><span class="no">to confirm</span></td></tr>
-<tr><td>SCL</td><td>yellow</td><td>16 on the terminal board</td><td><span class="no">to confirm</span></td></tr>
+<tr><td>SCL</td><td>blue</td><td>16 on the terminal board</td><td><span class="ok">reported</span></td></tr>
+<tr><td>SDA</td><td>yellow</td><td>17 on the terminal board</td><td><span class="ok">reported</span></td></tr>
 </table>
 </div>
-<p class="sub" style="margin-top:8px">An Adafruit VL53L1X time-of-flight sensor rides on the carriage, on a longer cable because it moves. It reads 80 to 90 mm under a bottle and 330 to 340 mm beside one. The demo sketch uses it to find the bottles and to check, before each strike, that the carriage is under the right one. The two data terminals were reported as one number, so they are to confirm.</p>
+<p class="sub" style="margin-top:8px">An Adafruit VL53L1X time-of-flight sensor rides on the carriage, on a longer cable because it moves. It reads 80 to 90 mm under a bottle and 330 to 340 mm beside one. The demo sketch uses it to find the bottles and to check, before each strike, that the carriage is under the right one.</p>
 
 <h2>Notes</h2>
 <ul>
