@@ -8,7 +8,6 @@
 .pytest_cache
 .ruff_cache
 .hypothesis
-site
 docs
 !docs/images
 !docs/bench-wiring.html

@@ -7,7 +7,7 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 
 | Read this | When you want to |
 |---|---|
-| [Web page](site/) ([xylophonebot.com](https://xylophonebot.com/)) | see what Duet is, with photos of the rig and the build video |
+| [Web page](https://xylophonebot.com/) ([its source](https://github.com/gilrvrv-design/xylophonebot)) | see what Duet is, with photos of the rig and the build video |
 | [Architecture](docs/architecture.md) | understand how the code fits together, with diagrams |
 | [How the Hub works](docs/internals.md) | follow a song through check, repair, plan, the conductor, jobs and time |
 | [Modules](docs/modules.md) | find which package or file does what, and the extension points |
