@@ -51,8 +51,9 @@ const int BOTTLE_NEAR_MM = 200;        // closer than this is a bottle (measured
 const int READING_MS = 20;             // one distance reading takes this long
 const int STEPS_PER_SENSOR_CHECK = 4;  // while moving, ask the sensor every this many steps
 const long MIN_BOTTLE_STEPS = 25;      // 5 mm: anything narrower is not a bottle
-const long STRIKER_AHEAD_STEPS = 0;    // how far the striker sits from the distance sensor,
-                                       // toward the far end (negative: toward home)
+const float STRIKE_SHIFT_MM = 0;       // strikes land this far from the middle the scan found:
+                                       // + is away from home, - is toward home. Small: the
+                                       // distance sensor must still be under the bottle
 
 // ---- Motor ------------------------------------------------------------------
 const int STEP_HALF_US = 1000;  // half the time of one step (500 steps a second)
@@ -260,9 +261,9 @@ bool scanBottles() {
   return true;
 }
 
-// Where the carriage stands to strike a bottle: the striker under its middle.
+// Where the carriage stands to strike a bottle: the middle the scan found, shifted.
 long strikePosition(int bottle) {
-  return (bottleFrom[bottle] + bottleTo[bottle]) / 2 - STRIKER_AHEAD_STEPS;
+  return (bottleFrom[bottle] + bottleTo[bottle]) / 2 + lround(STRIKE_SHIFT_MM * STEPS_PER_MM);
 }
 
 // How many bottles the distance sensor comes under on the way from one position to
