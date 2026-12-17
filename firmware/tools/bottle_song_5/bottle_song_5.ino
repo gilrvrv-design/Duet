@@ -1,7 +1,8 @@
-// bottle_song_4: finds the bottles with the distance sensor, then plays a tune on them.
-// Changed from bottle_song_3: the sensor's bus is back at its normal speed, which is
-// all the long cable carries. To keep the scan at the song's speed, each step of the
-// scan does only one small piece of the sensor's work.
+// bottle_song_5: finds the bottles with the distance sensor, then plays a tune on them.
+// Changed from bottle_song_4: a bottle that reaches the end of the rail is counted,
+// the song's clock starts at the first bottle instead of at the far end of the rail,
+// the beat is long enough for the longest jump, and the sensor is restarted at
+// start-up.
 //
 // Press the joystick button. The carriage homes and runs along the rail once,
 // noting the middle of every bottle the distance sensor passes. Then it plays SONG
@@ -26,7 +27,7 @@ const int PIN_SCL = 17;
 // ---- The song: which bottle (0 is the one nearest home), one beat each ----------
 const int SONG[] = {0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4};  // Frere Jacques, opening
 const int SONG_LENGTH = sizeof(SONG) / sizeof(SONG[0]);
-const int BEAT_MS = 700;
+const int BEAT_MS = 1000;  // the longest jump in the song takes about 950
 
 // ---- Settings ---------------------------------------------------------------
 const long RAIL_STEPS = 1143;      // the rail, in steps from the home sensor
@@ -135,6 +136,11 @@ void findBottles() {
       bottles++;
     }
   }
+  if (underBottle && bottles < MAX_BOTTLES) {  // the last bottle reaches the end of the rail
+    bottleMiddle[bottles] = (from + position) / 2 + lround(STRIKE_SHIFT_MM * STEPS_PER_MM);
+    Serial.printf("Bottle %d: middle at %ld steps\n", bottles, bottleMiddle[bottles]);
+    bottles++;
+  }
   Serial.printf("Scan: %d bottles in %lu ms\n", bottles, millis() - started);
 }
 
@@ -150,12 +156,13 @@ bool reachBottle(int bottle) {
 }
 
 void play() {
-  unsigned long due = millis();
+  unsigned long due = 0;
   for (int i = 0; i < SONG_LENGTH; i++) {
     if (!reachBottle(SONG[i])) {
       Serial.printf("Stopped at note %d: the sensor does not see bottle %d\n", i + 1, SONG[i]);
       return;
     }
+    if (i == 0) due = millis();  // the clock starts once the first bottle is reached
     while ((long)(millis() - due) < 0) delay(1);
     if (buttonDown()) {
       Serial.println("Stopped by the button");
@@ -190,6 +197,18 @@ bool sensorAnswers() {
   return Wire.endTransmission() == 0;
 }
 
+// Restarts the sensor, as if its power had been switched off and on.
+void restartSensor() {
+  for (int value = 0; value <= 1; value++) {
+    Wire.beginTransmission(SENSOR_ADDRESS);
+    Wire.write(0x00);  // the restart register, 0x0000
+    Wire.write(0x00);
+    Wire.write(value);
+    Wire.endTransmission();
+    delay(2);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   pinMode(PIN_RELAY, OUTPUT);
@@ -198,13 +217,14 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_song_4");
+  Serial.println("bottle_song_5");
   Wire.begin(PIN_SDA, PIN_SCL);
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {
     Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
     delay(2000);
   }
+  restartSensor();
   sensor.begin(SENSOR_ADDRESS, &Wire);
   sensor.setTimingBudget(20);
   sensor.VL53L1X_SetInterMeasurementInMs(20);
