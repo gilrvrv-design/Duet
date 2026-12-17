@@ -1,9 +1,9 @@
-// bottle_song_6: finds the bottles with the distance sensor, then plays a tune on them.
-// Changed from bottle_song_5: the beat is 700 ms again. A note that needs a longer
-// drive is struck as soon as the carriage arrives, and the beat carries on from
-// there, so one long jump no longer makes the notes after it late.
+// bottle_song_7: the joystick moves the carriage and strikes; its button plays a tune.
+// Changed from bottle_song_6: the stick works while no song plays, and the song is
+// the whole of Frere Jacques, with rests.
 //
-// Press the joystick button. The carriage homes and runs along the rail once,
+// Stick left / right moves the carriage. Stick up / down strikes once.
+// Press the joystick button for the song. The carriage homes and runs along the rail once,
 // noting the middle of every bottle the distance sensor passes. Then it plays SONG
 // at full speed. Before each strike the sensor must see the bottle; if it does not,
 // the carriage homes again and retries once. Press the button again to stop.
@@ -20,11 +20,18 @@ const int PIN_DIR = 27;
 const int PIN_RELAY = 26;
 const int PIN_HOME = 33;    // home sensor: LOW when it sees the carriage
 const int PIN_BUTTON = 32;  // joystick SW: LOW when pressed
+const int PIN_STICK_X = 34;
+const int PIN_STICK_Y = 35;
 const int PIN_SDA = 16;
 const int PIN_SCL = 17;
 
 // ---- The song: which bottle (0 is the one nearest home), one beat each ----------
-const int SONG[] = {0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4};  // Frere Jacques, opening
+const int REST = -1;  // a beat with no strike
+const int SONG[] = {  // Frere Jacques; the last line is changed to stay on six bottles
+    0, 1, 2, 0,          0, 1, 2, 0,
+    2, 3, 4, REST,       2, 3, 4, REST,
+    4, 5, 4, 3, 2, 0,    4, 5, 4, 3, 2, 0,
+    2, 1, 0, REST,       2, 1, 0};
 const int SONG_LENGTH = sizeof(SONG) / sizeof(SONG[0]);
 const int BEAT_MS = 700;  // a longer drive than this makes that one note late
 
@@ -37,6 +44,9 @@ const int STEP_HALF_US = 1000;     // STEP high this long, then low this long
 const int AWAY_FROM_HOME = HIGH;   // DIR level that moves away from the home sensor
 const int STRIKE_MS = 80;
 const int MAX_BOTTLES = 8;
+const int STICK_REST = 2700;    // what either axis reads when the stick is let go
+const int STICK_PUSHED = 800;   // this far from rest counts as pushed
+const int STICK_BACK = 400;     // back this close to rest before the next strike
 
 const int SENSOR_ADDRESS = 0x29;
 Adafruit_VL53L1X sensor;
@@ -157,6 +167,10 @@ bool reachBottle(int bottle) {
 void play() {
   unsigned long due = 0;
   for (int i = 0; i < SONG_LENGTH; i++) {
+    if (SONG[i] == REST) {
+      due += BEAT_MS;
+      continue;
+    }
     if (!reachBottle(SONG[i])) {
       Serial.printf("Stopped at note %d: the sensor does not see bottle %d\n", i + 1, SONG[i]);
       return;
@@ -191,6 +205,24 @@ void run() {
   play();
 }
 
+// The stick, while no song plays: X moves the carriage, Y strikes once per push.
+// Only the axis pushed further counts: pushing one way also shifts the other's reading.
+void stick() {
+  static bool readyToStrike = true;
+  int dx = analogRead(PIN_STICK_X) - STICK_REST;
+  int dy = analogRead(PIN_STICK_Y) - STICK_REST;
+  bool sideways = abs(dx) >= abs(dy);
+  bool towardHome = dx < 0;
+  if (sideways && abs(dx) > STICK_PUSHED && !(towardHome && atHome())) {
+    step(towardHome ? !AWAY_FROM_HOME : AWAY_FROM_HOME);
+  }
+  if (readyToStrike && !sideways && abs(dy) > STICK_PUSHED) {
+    readyToStrike = false;
+    strike();
+  }
+  if (abs(dy) < STICK_BACK) readyToStrike = true;
+}
+
 bool sensorAnswers() {
   Wire.beginTransmission(SENSOR_ADDRESS);
   return Wire.endTransmission() == 0;
@@ -216,7 +248,7 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_song_6");
+  Serial.println("bottle_song_7");
   Wire.begin(PIN_SDA, PIN_SCL);
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {
@@ -228,11 +260,14 @@ void setup() {
   sensor.setTimingBudget(20);
   sensor.VL53L1X_SetInterMeasurementInMs(20);
   sensor.startRanging();
-  Serial.println("Ready: press the joystick button");
+  Serial.println("Ready: stick moves and strikes, button plays the song");
 }
 
 void loop() {
-  if (!buttonDown()) return;
+  if (!buttonDown()) {
+    stick();
+    return;
+  }
   run();
   while (buttonDown()) delay(10);
 }
