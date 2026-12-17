@@ -1,7 +1,7 @@
-// bottle_song_9: the joystick moves the carriage and strikes; its button plays a tune.
-// Changed from bottle_song_8: the bottles are measured twice, once on the way out and
-// once on the way back. A bottle is then approached at the middle that was measured
-// while moving the same way, so slack in the belt no longer shifts the strike.
+// bottle_song_10: the joystick moves the carriage and strikes; its button plays a tune.
+// Changed from bottle_song_9: every drive to a bottle starts and stops gently, so the
+// motor is not asked to jump to full speed. After the song the carriage homes and
+// prints how many steps the count was off by.
 //
 // Stick left / right moves the carriage. Stick up / down strikes once.
 // Press the joystick button for the song. The carriage homes, runs along the rail and
@@ -42,6 +42,8 @@ const float STEPS_PER_MM = 5.0;
 const int BOTTLE_NEAR_MM = 200;    // closer than this: the sensor is under a bottle
 const float STRIKE_SHIFT_MM = 0;   // moves every strike: + away from home, - toward home
 const int STEP_HALF_US = 1000;     // STEP high this long, then low this long
+const int START_HALF_US = 2500;    // the same, for the first and last step of a drive
+const int RAMP_STEPS = 25;         // steps to get from one to the other
 const int AWAY_FROM_HOME = HIGH;   // DIR level that moves away from the home sensor
 const int STRIKE_MS = 80;
 const int MAX_BOTTLES = 8;
@@ -68,20 +70,26 @@ bool buttonDown() { return digitalRead(PIN_BUTTON) == LOW; }
 
 // One step, always the same length. work() runs inside it, so it costs no time
 // as long as it is shorter than the step.
-void step(int direction, void (*work)() = nullptr) {
+void step(int direction, void (*work)() = nullptr, unsigned long halfUs = STEP_HALF_US) {
   unsigned long start = micros();
   digitalWrite(PIN_DIR, direction);
   delayMicroseconds(2);
   digitalWrite(PIN_STEP, HIGH);
   position += direction == AWAY_FROM_HOME ? 1 : -1;
   if (work) work();
-  while (micros() - start < (unsigned long)STEP_HALF_US) {}
+  while (micros() - start < halfUs) {}
   digitalWrite(PIN_STEP, LOW);
-  while (micros() - start < 2UL * STEP_HALF_US) {}
+  while (micros() - start < 2 * halfUs) {}
 }
 
+// A drive that starts and stops gently: slow near either end, full speed between.
 void moveTo(long target) {
-  while (position != target) step(target > position ? AWAY_FROM_HOME : !AWAY_FROM_HOME);
+  long from = position;
+  while (position != target) {
+    long fromEnd = min(labs(position - from), labs(target - position) - 1);
+    long slowBy = (START_HALF_US - STEP_HALF_US) * max(RAMP_STEPS - fromEnd, 0L) / RAMP_STEPS;
+    step(target > position ? AWAY_FROM_HOME : !AWAY_FROM_HOME, nullptr, STEP_HALF_US + slowBy);
+  }
 }
 
 void strike() {
@@ -214,6 +222,8 @@ void play() {
     strike();
   }
   Serial.println("Song finished");
+  while (!atHome() && position > -50) step(!AWAY_FROM_HOME);
+  Serial.printf("Count off by %ld steps after the song\n", position);
 }
 
 void run() {
@@ -278,7 +288,7 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_song_9");
+  Serial.println("bottle_song_10");
   Wire.begin(PIN_SDA, PIN_SCL);
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {
