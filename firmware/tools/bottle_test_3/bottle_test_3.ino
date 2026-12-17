@@ -1,6 +1,6 @@
-// bottle_test_2: checks the distance sensor and the striker, one bottle at a time.
-// Changed from bottle_test: the sensor's bus runs at its normal speed, not the fast
-// one, which a long cable may not carry.
+// bottle_test_3: checks the distance sensor and the striker, one bottle at a time.
+// Changed from bottle_test_2: the sensor's data wires are SDA 16 and SCL 17, where
+// bench_check found it answering.
 //
 // Press the joystick button. The carriage homes, then runs slowly along the rail.
 // Each time the distance sensor has passed over a whole bottle, the carriage goes
@@ -18,8 +18,8 @@ const int PIN_DIR = 27;
 const int PIN_RELAY = 26;
 const int PIN_HOME = 33;    // home sensor: LOW when it sees the carriage
 const int PIN_BUTTON = 32;  // joystick SW: LOW when pressed
-const int PIN_SDA = 17;
-const int PIN_SCL = 16;
+const int PIN_SDA = 16;
+const int PIN_SCL = 17;
 
 // ---- Settings ---------------------------------------------------------------
 const long RAIL_STEPS = 1143;      // the rail, in steps from the home sensor
@@ -136,7 +136,7 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_test_2");
+  Serial.println("bottle_test_3");
   Wire.begin(PIN_SDA, PIN_SCL);
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {

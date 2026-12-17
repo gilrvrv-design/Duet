@@ -63,8 +63,8 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <tr><td>3V3</td><td>orange</td><td>driver V</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>GND</td><td>black</td><td>ground lever connector</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>EN</td><td>orange, 10 µF capacitor, purple</td><td>ground lever connector</td><td><span class="ok">from photo</span></td></tr>
-<tr><td>16</td><td>blue</td><td>bottle sensor SCL</td><td><span class="ok">reported</span></td></tr>
-<tr><td>17</td><td>yellow</td><td>bottle sensor SDA</td><td><span class="ok">reported</span></td></tr>
+<tr><td>16</td><td>blue</td><td>bottle sensor SDA</td><td><span class="ok">confirmed</span></td></tr>
+<tr><td>17</td><td>yellow</td><td>bottle sensor SCL</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>25</td><td>black</td><td>driver STEP</td><td><span class="ok">confirmed</span></td></tr>
 <tr><td>26</td><td>purple</td><td>relay S</td><td><span class="ok">from photo</span></td></tr>
 <tr><td>27</td><td>teal</td><td>driver DIR</td><td><span class="ok">confirmed</span></td></tr>
@@ -394,13 +394,13 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 
 <h2>Bottle sensor (distance)</h2>
 <div class="fig">
-<svg viewBox="0 0 360 270" role="img" aria-label="Wiring diagram: the distance sensor's four wires, red to 5 volts, black to ground, blue from SCL to terminal 16, yellow from SDA to terminal 17">
+<svg viewBox="0 0 360 270" role="img" aria-label="Wiring diagram: the distance sensor's four wires, red to 5 volts, black to ground, blue from SDA to terminal 16, yellow from SCL to terminal 17">
   <rect class="box" x="20" y="16" width="320" height="70" rx="8"/>
   <text class="t" x="180" y="42" text-anchor="middle">Distance sensor (VL53L1X) on the carriage</text>
   <text x="62" y="76" text-anchor="middle">VIN</text>
   <text x="142" y="76" text-anchor="middle">GND</text>
-  <text x="222" y="76" text-anchor="middle">SCL</text>
-  <text x="298" y="76" text-anchor="middle">SDA</text>
+  <text x="222" y="76" text-anchor="middle">SDA</text>
+  <text x="298" y="76" text-anchor="middle">SCL</text>
   <path class="w" stroke="var(--w-red)" d="M62 86V190"/>
   <path class="w" stroke="var(--w-black)" d="M142 86V190"/>
   <path class="w" stroke="var(--w-blue)" d="M222 86V190"/>
@@ -424,8 +424,8 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <tr><th>Sensor pin</th><th>Wire</th><th>Goes to</th><th>Status</th></tr>
 <tr><td>VIN</td><td>red</td><td>5 V</td><td><span class="ok">reported</span></td></tr>
 <tr><td>GND</td><td>black</td><td>ground</td><td><span class="ok">reported</span></td></tr>
-<tr><td>SCL</td><td>blue</td><td>16 on the terminal board</td><td><span class="ok">reported</span></td></tr>
-<tr><td>SDA</td><td>yellow</td><td>17 on the terminal board</td><td><span class="ok">reported</span></td></tr>
+<tr><td>SDA</td><td>blue</td><td>16 on the terminal board</td><td><span class="ok">confirmed</span></td></tr>
+<tr><td>SCL</td><td>yellow</td><td>17 on the terminal board</td><td><span class="ok">confirmed</span></td></tr>
 </table>
 </div>
 <p class="sub" style="margin-top:8px">An Adafruit VL53L1X time-of-flight distance sensor, mounted on the carriage. Its four wires run in a longer cable because the carriage moves.</p>
