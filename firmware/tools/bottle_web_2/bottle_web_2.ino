@@ -1,10 +1,14 @@
-// bottle_web_1: the bottles played from a web page, as well as by the joystick.
-// Changed from bottle_song_10: the board joins the Wi-Fi and serves a page. On the
-// page, a click on a bottle sends the carriage there and strikes it; other buttons
-// find the bottles again and play the song.
+// bottle_web_2: the bottles played from a web page, as well as by the joystick.
+// Changed from bottle_web_1: when the distance sensor stops giving readings in the
+// middle of a song, it is started again and the song carries on.
 //
-// Before uploading, put the Wi-Fi's name and password in WIFI_NAME and WIFI_PASSWORD
-// below (a 2.4 GHz network; the board cannot use 5 GHz). The Serial Monitor at 115200
+// The board joins the Wi-Fi and serves a page. On the page, a click on a bottle sends
+// the carriage there and strikes it; other buttons find the bottles again and play
+// the song.
+//
+// Before uploading, put the name and password of the Wi-Fi the computer is on in
+// WIFI_NAME and WIFI_PASSWORD below: an existing network, not a new name (a 2.4 GHz
+// network; the board cannot use 5 GHz). The Serial Monitor at 115200
 // then prints the address to open, from a computer or phone on the same Wi-Fi.
 //
 // Stick left / right moves the carriage. Stick up / down strikes once.
@@ -105,16 +109,48 @@ void strike() {
   digitalWrite(PIN_RELAY, LOW);
 }
 
-// The next reading the sensor makes, in mm; 0 when it ranges nothing or gives none.
-int freshReading() {
+bool sensorAnswers() {
+  Wire.beginTransmission(SENSOR_ADDRESS);
+  return Wire.endTransmission() == 0;
+}
+
+// Restarts the sensor, as if its power had been switched off and on, and sets it
+// ranging. False when it does not answer. Asked first: the library waits for ever
+// on a sensor that does not answer.
+bool startSensor() {
+  if (!sensorAnswers()) return false;
+  for (int value = 0; value <= 1; value++) {
+    Wire.beginTransmission(SENSOR_ADDRESS);
+    Wire.write(0x00);  // the restart register, 0x0000
+    Wire.write(0x00);
+    Wire.write(value);
+    Wire.endTransmission();
+    delay(2);
+  }
+  sensor.begin(SENSOR_ADDRESS, &Wire);
+  sensor.setTimingBudget(20);
+  sensor.VL53L1X_SetInterMeasurementInMs(20);
+  sensor.startRanging();
+  return true;
+}
+
+// Waits for the next reading the sensor makes. False when none comes.
+bool readingReady() {
   sensor.clearInterrupt();
   unsigned long asked = millis();
   while (!sensor.dataReady()) {
-    if (millis() - asked > SENSOR_WAIT_MS) {
-      Serial.println("The distance sensor gave no reading");
-      return 0;
-    }
+    if (millis() - asked > SENSOR_WAIT_MS) return false;
     delay(1);
+  }
+  return true;
+}
+
+// The next reading, in mm; 0 when it ranges nothing. A sensor that has stopped
+// giving readings is started again.
+int freshReading() {
+  if (!readingReady()) {
+    Serial.println("The distance sensor stopped: starting it again");
+    if (!startSensor() || !readingReady()) return 0;
   }
   int mm = sensor.distance();
   sensor.clearInterrupt();
@@ -348,23 +384,6 @@ void stick() {
   if (abs(dy) < STICK_BACK) readyToStrike = true;
 }
 
-bool sensorAnswers() {
-  Wire.beginTransmission(SENSOR_ADDRESS);
-  return Wire.endTransmission() == 0;
-}
-
-// Restarts the sensor, as if its power had been switched off and on.
-void restartSensor() {
-  for (int value = 0; value <= 1; value++) {
-    Wire.beginTransmission(SENSOR_ADDRESS);
-    Wire.write(0x00);  // the restart register, 0x0000
-    Wire.write(0x00);
-    Wire.write(value);
-    Wire.endTransmission();
-    delay(2);
-  }
-}
-
 const char READY[] = "Ready: stick moves and strikes, button plays the song";
 
 void setup() {
@@ -375,18 +394,12 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_web_1");
+  Serial.println("bottle_web_2");
   Wire.begin(PIN_SDA, PIN_SCL);
-  // Asked first: the library waits for ever on a sensor that does not answer.
-  while (!sensorAnswers()) {
+  while (!startSensor()) {
     Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
     delay(2000);
   }
-  restartSensor();
-  sensor.begin(SENSOR_ADDRESS, &Wire);
-  sensor.setTimingBudget(20);
-  sensor.VL53L1X_SetInterMeasurementInMs(20);
-  sensor.startRanging();
   joinWifi();
   Serial.println(READY);
 }
