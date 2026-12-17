@@ -1,6 +1,7 @@
-// bottle_song_2: finds the bottles with the distance sensor, then plays a tune on them.
-// Changed from bottle_song: the scan runs at the same speed as the song, twice as
-// fast as before.
+// bottle_song_3: finds the bottles with the distance sensor, then plays a tune on them.
+// Changed from bottle_song_2: the scan truly runs at the song's speed. Talking to the
+// sensor used to stretch every step of the scan; now it happens inside the step, on
+// a faster bus (400 kHz).
 //
 // Press the joystick button. The carriage homes and runs along the rail once,
 // noting the middle of every bottle the distance sensor passes. Then it plays SONG
@@ -51,14 +52,17 @@ long edgeAt = 0;           // where it was at the first of the two readings that
 bool atHome() { return digitalRead(PIN_HOME) == LOW; }
 bool buttonDown() { return digitalRead(PIN_BUTTON) == LOW; }
 
-void step(int direction) {
+// One step, always the same length. work() runs inside it, so it costs no time.
+void step(int direction, void (*work)() = nullptr) {
+  unsigned long start = micros();
   digitalWrite(PIN_DIR, direction);
   delayMicroseconds(2);
   digitalWrite(PIN_STEP, HIGH);
-  delayMicroseconds(STEP_HALF_US);
-  digitalWrite(PIN_STEP, LOW);
-  delayMicroseconds(STEP_HALF_US);
   position += direction == AWAY_FROM_HOME ? 1 : -1;
+  if (work) work();
+  while (micros() - start < (unsigned long)STEP_HALF_US) {}
+  digitalWrite(PIN_STEP, LOW);
+  while (micros() - start < 2UL * STEP_HALF_US) {}
 }
 
 void moveTo(long target) {
@@ -110,10 +114,10 @@ void findBottles() {
   sensor.clearInterrupt();
   bottles = 0;
   long from = 0;
+  unsigned long started = millis();
   while (position < RAIL_STEPS && bottles < MAX_BOTTLES) {
     bool wasUnder = underBottle;
-    step(AWAY_FROM_HOME);
-    watchSensor();
+    step(AWAY_FROM_HOME, watchSensor);
     if (!wasUnder && underBottle) from = edgeAt;
     if (wasUnder && !underBottle) {
       bottleMiddle[bottles] = (from + edgeAt) / 2 + lround(STRIKE_SHIFT_MM * STEPS_PER_MM);
@@ -121,6 +125,7 @@ void findBottles() {
       bottles++;
     }
   }
+  Serial.printf("Scan: %d bottles in %lu ms\n", bottles, millis() - started);
 }
 
 // To a bottle, with the sensor seeing it. If it does not, the count has drifted:
@@ -183,8 +188,9 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_song_2");
+  Serial.println("bottle_song_3");
   Wire.begin(PIN_SDA, PIN_SCL);
+  Wire.setClock(400000);  // fast enough for a reading to fit inside one step
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {
     Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
