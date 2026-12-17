@@ -1,7 +1,7 @@
-// bottle_song_3: finds the bottles with the distance sensor, then plays a tune on them.
-// Changed from bottle_song_2: the scan truly runs at the song's speed. Talking to the
-// sensor used to stretch every step of the scan; now it happens inside the step, on
-// a faster bus (400 kHz).
+// bottle_song_4: finds the bottles with the distance sensor, then plays a tune on them.
+// Changed from bottle_song_3: the sensor's bus is back at its normal speed, which is
+// all the long cable carries. To keep the scan at the song's speed, each step of the
+// scan does only one small piece of the sensor's work.
 //
 // Press the joystick button. The carriage homes and runs along the rail once,
 // noting the middle of every bottle the distance sensor passes. Then it plays SONG
@@ -47,12 +47,14 @@ int bottles = 0;           // how many the last scan found
 bool underBottle = false;  // what the last two readings agree on
 bool lastNear = false;
 long lastReadingAt = 0;    // where the carriage was at the reading before this one
+int sensorJob = 0;         // which piece of the sensor's work the next step does
 long edgeAt = 0;           // where it was at the first of the two readings that agreed
 
 bool atHome() { return digitalRead(PIN_HOME) == LOW; }
 bool buttonDown() { return digitalRead(PIN_BUTTON) == LOW; }
 
-// One step, always the same length. work() runs inside it, so it costs no time.
+// One step, always the same length. work() runs inside it, so it costs no time
+// as long as it is shorter than the step.
 void step(int direction, void (*work)() = nullptr) {
   unsigned long start = micros();
   digitalWrite(PIN_DIR, direction);
@@ -86,18 +88,25 @@ int freshReading() {
 
 bool isNear(int mm) { return mm > 0 && mm < BOTTLE_NEAR_MM; }
 
-// While moving: takes a reading if one is ready. Two readings in a row must agree
-// before underBottle changes, so one stray reading changes nothing.
+// While moving, one piece per step so that no step is stretched: ask whether a
+// reading is ready, then take it, then tell the sensor it was taken. Two readings in
+// a row must agree before underBottle changes, so one stray reading changes nothing.
 void watchSensor() {
-  if (!sensor.dataReady()) return;
-  bool near = isNear(sensor.distance());
-  sensor.clearInterrupt();
-  if (near == lastNear && near != underBottle) {
-    underBottle = near;
-    edgeAt = lastReadingAt;
+  if (sensorJob == 0) {
+    if (sensor.dataReady()) sensorJob = 1;
+  } else if (sensorJob == 1) {
+    bool near = isNear(sensor.distance());
+    if (near == lastNear && near != underBottle) {
+      underBottle = near;
+      edgeAt = lastReadingAt;
+    }
+    lastNear = near;
+    lastReadingAt = position;
+    sensorJob = 2;
+  } else {
+    sensor.clearInterrupt();
+    sensorJob = 0;
   }
-  lastNear = near;
-  lastReadingAt = position;
 }
 
 // Off the home sensor, then back onto it: zero is always approached the same way.
@@ -112,6 +121,7 @@ bool home() {
 void findBottles() {
   underBottle = lastNear = false;
   sensor.clearInterrupt();
+  sensorJob = 0;
   bottles = 0;
   long from = 0;
   unsigned long started = millis();
@@ -188,9 +198,8 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_song_3");
+  Serial.println("bottle_song_4");
   Wire.begin(PIN_SDA, PIN_SCL);
-  Wire.setClock(400000);  // fast enough for a reading to fit inside one step
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {
     Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
