@@ -1,4 +1,6 @@
-// bottle_test: checks the distance sensor and the striker, one bottle at a time.
+// bottle_test_2: checks the distance sensor and the striker, one bottle at a time.
+// Changed from bottle_test: the sensor's bus runs at its normal speed, not the fast
+// one, which a long cable may not carry.
 //
 // Press the joystick button. The carriage homes, then runs slowly along the rail.
 // Each time the distance sensor has passed over a whole bottle, the carriage goes
@@ -134,9 +136,8 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_test");
+  Serial.println("bottle_test_2");
   Wire.begin(PIN_SDA, PIN_SCL);
-  Wire.setClock(400000);
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {
     Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
