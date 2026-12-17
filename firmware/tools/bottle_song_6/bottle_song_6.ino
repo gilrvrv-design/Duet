@@ -1,8 +1,7 @@
-// bottle_song_5: finds the bottles with the distance sensor, then plays a tune on them.
-// Changed from bottle_song_4: a bottle that reaches the end of the rail is counted,
-// the song's clock starts at the first bottle instead of at the far end of the rail,
-// the beat is long enough for the longest jump, and the sensor is restarted at
-// start-up.
+// bottle_song_6: finds the bottles with the distance sensor, then plays a tune on them.
+// Changed from bottle_song_5: the beat is 700 ms again. A note that needs a longer
+// drive is struck as soon as the carriage arrives, and the beat carries on from
+// there, so one long jump no longer makes the notes after it late.
 //
 // Press the joystick button. The carriage homes and runs along the rail once,
 // noting the middle of every bottle the distance sensor passes. Then it plays SONG
@@ -27,7 +26,7 @@ const int PIN_SCL = 17;
 // ---- The song: which bottle (0 is the one nearest home), one beat each ----------
 const int SONG[] = {0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4};  // Frere Jacques, opening
 const int SONG_LENGTH = sizeof(SONG) / sizeof(SONG[0]);
-const int BEAT_MS = 1000;  // the longest jump in the song takes about 950
+const int BEAT_MS = 700;  // a longer drive than this makes that one note late
 
 // ---- Settings ---------------------------------------------------------------
 const long RAIL_STEPS = 1143;      // the rail, in steps from the home sensor
@@ -162,15 +161,15 @@ void play() {
       Serial.printf("Stopped at note %d: the sensor does not see bottle %d\n", i + 1, SONG[i]);
       return;
     }
-    if (i == 0) due = millis();  // the clock starts once the first bottle is reached
-    while ((long)(millis() - due) < 0) delay(1);
+    while (i > 0 && (long)(millis() - due) < 0) delay(1);
     if (buttonDown()) {
       Serial.println("Stopped by the button");
       return;
     }
-    Serial.printf("Note %d: bottle %d, %ld ms late\n", i + 1, SONG[i], (long)(millis() - due));
+    long late = i == 0 ? 0 : (long)(millis() - due);  // the first note starts the clock
+    Serial.printf("Note %d: bottle %d, %ld ms late\n", i + 1, SONG[i], late);
+    due = millis() + BEAT_MS;
     strike();
-    due += BEAT_MS;
   }
   Serial.println("Song finished");
 }
@@ -217,7 +216,7 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_song_5");
+  Serial.println("bottle_song_6");
   Wire.begin(PIN_SDA, PIN_SCL);
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {
