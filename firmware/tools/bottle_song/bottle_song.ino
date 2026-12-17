@@ -1,0 +1,198 @@
+// bottle_song: finds the bottles with the distance sensor, then plays a tune on them.
+// Built on bottle_test_3, which found and struck all six bottles on the bench.
+//
+// Press the joystick button. The carriage homes and runs slowly along the rail once,
+// noting the middle of every bottle the distance sensor passes. Then it plays SONG
+// at full speed. Before each strike the sensor must see the bottle; if it does not,
+// the carriage homes again and retries once. Press the button again to stop.
+// Serial Monitor at 115200.
+//
+// Library: "Adafruit VL53L1X" (Arduino IDE: Tools > Manage Libraries).
+
+#include <Wire.h>
+#include <Adafruit_VL53L1X.h>
+
+// ---- Pins -------------------------------------------------------------------
+const int PIN_STEP = 25;
+const int PIN_DIR = 27;
+const int PIN_RELAY = 26;
+const int PIN_HOME = 33;    // home sensor: LOW when it sees the carriage
+const int PIN_BUTTON = 32;  // joystick SW: LOW when pressed
+const int PIN_SDA = 16;
+const int PIN_SCL = 17;
+
+// ---- The song: which bottle (0 is the one nearest home), one beat each ----------
+const int SONG[] = {0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4};  // Frere Jacques, opening
+const int SONG_LENGTH = sizeof(SONG) / sizeof(SONG[0]);
+const int BEAT_MS = 700;
+
+// ---- Settings ---------------------------------------------------------------
+const long RAIL_STEPS = 1143;      // the rail, in steps from the home sensor
+const float STEPS_PER_MM = 5.0;
+const int BOTTLE_NEAR_MM = 200;    // closer than this: the sensor is under a bottle
+const float STRIKE_SHIFT_MM = 0;   // moves every strike: + away from home, - toward home
+const int SCAN_HALF_US = 2000;     // slow while finding the bottles: each edge within 2 mm
+const int MOVE_HALF_US = 1000;     // full speed while playing
+const int AWAY_FROM_HOME = HIGH;   // DIR level that moves away from the home sensor
+const int STRIKE_MS = 80;
+const int MAX_BOTTLES = 8;
+
+const int SENSOR_ADDRESS = 0x29;
+Adafruit_VL53L1X sensor;
+
+long position = 0;         // steps from the home sensor
+long bottleMiddle[MAX_BOTTLES];
+int bottles = 0;           // how many the last scan found
+bool underBottle = false;  // what the last two readings agree on
+bool lastNear = false;
+
+bool atHome() { return digitalRead(PIN_HOME) == LOW; }
+bool buttonDown() { return digitalRead(PIN_BUTTON) == LOW; }
+
+void step(int direction, int halfUs) {
+  digitalWrite(PIN_DIR, direction);
+  delayMicroseconds(2);
+  digitalWrite(PIN_STEP, HIGH);
+  delayMicroseconds(halfUs);
+  digitalWrite(PIN_STEP, LOW);
+  delayMicroseconds(halfUs);
+  position += direction == AWAY_FROM_HOME ? 1 : -1;
+}
+
+void moveTo(long target) {
+  while (position != target) step(target > position ? AWAY_FROM_HOME : !AWAY_FROM_HOME, MOVE_HALF_US);
+}
+
+void strike() {
+  digitalWrite(PIN_RELAY, HIGH);
+  delay(STRIKE_MS);
+  digitalWrite(PIN_RELAY, LOW);
+}
+
+// The next reading the sensor makes, in mm; 0 when it ranges nothing.
+int freshReading() {
+  sensor.clearInterrupt();
+  while (!sensor.dataReady()) delay(1);
+  int mm = sensor.distance();
+  sensor.clearInterrupt();
+  return mm > 0 ? mm : 0;
+}
+
+bool isNear(int mm) { return mm > 0 && mm < BOTTLE_NEAR_MM; }
+
+// While moving: takes a reading if one is ready. Two readings in a row must agree
+// before underBottle changes, so one stray reading changes nothing.
+void watchSensor() {
+  if (!sensor.dataReady()) return;
+  bool near = isNear(sensor.distance());
+  sensor.clearInterrupt();
+  if (near == lastNear) underBottle = near;
+  lastNear = near;
+}
+
+// Off the home sensor, then back onto it: zero is always approached the same way.
+bool home() {
+  for (long i = 0; i < 200 && atHome(); i++) step(AWAY_FROM_HOME, MOVE_HALF_US);
+  for (long i = 0; i < RAIL_STEPS + 50 && !atHome(); i++) step(!AWAY_FROM_HOME, MOVE_HALF_US);
+  position = 0;
+  return atHome();
+}
+
+// One slow pass along the rail: the middle of every bottle the sensor passes.
+void findBottles() {
+  underBottle = lastNear = false;
+  sensor.clearInterrupt();
+  bottles = 0;
+  long from = 0;
+  while (position < RAIL_STEPS && bottles < MAX_BOTTLES) {
+    bool wasUnder = underBottle;
+    step(AWAY_FROM_HOME, SCAN_HALF_US);
+    watchSensor();
+    if (!wasUnder && underBottle) from = position;
+    if (wasUnder && !underBottle) {
+      bottleMiddle[bottles] = (from + position) / 2 + lround(STRIKE_SHIFT_MM * STEPS_PER_MM);
+      Serial.printf("Bottle %d: middle at %ld steps\n", bottles, bottleMiddle[bottles]);
+      bottles++;
+    }
+  }
+}
+
+// To a bottle, with the sensor seeing it. If it does not, the count has drifted:
+// home again and retry once. False if the sensor still does not see the bottle.
+bool reachBottle(int bottle) {
+  moveTo(bottleMiddle[bottle]);
+  if (isNear(freshReading())) return true;
+  Serial.printf("Not under bottle %d: homing again\n", bottle);
+  if (!home()) return false;
+  moveTo(bottleMiddle[bottle]);
+  return isNear(freshReading());
+}
+
+void play() {
+  unsigned long due = millis();
+  for (int i = 0; i < SONG_LENGTH; i++) {
+    if (!reachBottle(SONG[i])) {
+      Serial.printf("Stopped at note %d: the sensor does not see bottle %d\n", i + 1, SONG[i]);
+      return;
+    }
+    while ((long)(millis() - due) < 0) delay(1);
+    if (buttonDown()) {
+      Serial.println("Stopped by the button");
+      return;
+    }
+    Serial.printf("Note %d: bottle %d, %ld ms late\n", i + 1, SONG[i], (long)(millis() - due));
+    strike();
+    due += BEAT_MS;
+  }
+  Serial.println("Song finished");
+}
+
+void run() {
+  Serial.println("Homing...");
+  if (!home()) {
+    Serial.println("Stopped: the home sensor never saw the carriage");
+    return;
+  }
+  findBottles();
+  int needed = 0;
+  for (int i = 0; i < SONG_LENGTH; i++) needed = max(needed, SONG[i] + 1);
+  if (bottles < needed) {
+    Serial.printf("Stopped: the song needs %d bottles, the sensor found %d\n", needed, bottles);
+    return;
+  }
+  while (buttonDown()) delay(10);  // the press that started it
+  play();
+}
+
+bool sensorAnswers() {
+  Wire.beginTransmission(SENSOR_ADDRESS);
+  return Wire.endTransmission() == 0;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PIN_RELAY, OUTPUT);
+  pinMode(PIN_STEP, OUTPUT);
+  pinMode(PIN_DIR, OUTPUT);
+  pinMode(PIN_HOME, INPUT_PULLUP);
+  pinMode(PIN_BUTTON, INPUT_PULLUP);
+
+  Serial.println("bottle_song");
+  Wire.begin(PIN_SDA, PIN_SCL);
+  // Asked first: the library waits for ever on a sensor that does not answer.
+  while (!sensorAnswers()) {
+    Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
+    delay(2000);
+  }
+  sensor.begin(SENSOR_ADDRESS, &Wire);
+  sensor.setTimingBudget(20);
+  sensor.VL53L1X_SetInterMeasurementInMs(20);
+  sensor.startRanging();
+  Serial.println("Ready: press the joystick button");
+}
+
+void loop() {
+  if (!buttonDown()) return;
+  run();
+  while (buttonDown()) delay(10);
+}
