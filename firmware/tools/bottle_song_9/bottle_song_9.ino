@@ -1,12 +1,12 @@
-// bottle_song_8: the joystick moves the carriage and strikes; its button plays a tune.
-// Changed from bottle_song_7: the song no longer waits for ever on the distance
-// sensor. If the sensor gives no reading the song stops and says so, and the stick
-// and the button work again. "Ready" is printed every time they do.
+// bottle_song_9: the joystick moves the carriage and strikes; its button plays a tune.
+// Changed from bottle_song_8: the bottles are measured twice, once on the way out and
+// once on the way back. A bottle is then approached at the middle that was measured
+// while moving the same way, so slack in the belt no longer shifts the strike.
 //
 // Stick left / right moves the carriage. Stick up / down strikes once.
-// Press the joystick button for the song. The carriage homes and runs along the rail once,
-// noting the middle of every bottle the distance sensor passes. Then it plays SONG
-// at full speed. Before each strike the sensor must see the bottle; if it does not,
+// Press the joystick button for the song. The carriage homes, runs along the rail and
+// back, noting the middle of every bottle the distance sensor passes each way. Then it
+// plays SONG at full speed. Before each strike the sensor must see the bottle; if it does not,
 // the carriage homes again and retries once. Press the button again to stop.
 // Serial Monitor at 115200.
 //
@@ -54,7 +54,8 @@ const int SENSOR_ADDRESS = 0x29;
 Adafruit_VL53L1X sensor;
 
 long position = 0;         // steps from the home sensor
-long bottleMiddle[MAX_BOTTLES];
+long middleOut[MAX_BOTTLES];   // each bottle's middle, measured moving away from home
+long middleBack[MAX_BOTTLES];  // the same, measured moving toward home
 int bottles = 0;           // how many the last scan found
 bool underBottle = false;  // what the last two readings agree on
 bool lastNear = false;
@@ -136,40 +137,58 @@ bool home() {
   return atHome();
 }
 
-// One pass along the rail: the middle of every bottle the sensor passes.
-void findBottles() {
-  underBottle = lastNear = false;
-  sensor.clearInterrupt();
+// One pass along the rail, in one direction: the middle of every bottle the sensor
+// passes, in the order it passes them. Returns how many.
+int scan(int direction, long middles[]) {
+  underBottle = lastNear = isNear(freshReading());
   sensorJob = 0;
-  bottles = 0;
-  long from = 0;
-  unsigned long started = millis();
-  while (position < RAIL_STEPS && bottles < MAX_BOTTLES) {
+  int found = 0;
+  long from = position;
+  long end = direction == AWAY_FROM_HOME ? RAIL_STEPS : 0;
+  while (position != end && found < MAX_BOTTLES) {
     bool wasUnder = underBottle;
-    step(AWAY_FROM_HOME, watchSensor);
+    step(direction, watchSensor);
     if (!wasUnder && underBottle) from = edgeAt;
-    if (wasUnder && !underBottle) {
-      bottleMiddle[bottles] = (from + edgeAt) / 2 + lround(STRIKE_SHIFT_MM * STEPS_PER_MM);
-      Serial.printf("Bottle %d: middle at %ld steps\n", bottles, bottleMiddle[bottles]);
-      bottles++;
-    }
+    if (wasUnder && !underBottle) middles[found++] = (from + edgeAt) / 2;
   }
-  if (underBottle && bottles < MAX_BOTTLES) {  // the last bottle reaches the end of the rail
-    bottleMiddle[bottles] = (from + position) / 2 + lround(STRIKE_SHIFT_MM * STEPS_PER_MM);
-    Serial.printf("Bottle %d: middle at %ld steps\n", bottles, bottleMiddle[bottles]);
-    bottles++;
-  }
-  Serial.printf("Scan: %d bottles in %lu ms\n", bottles, millis() - started);
+  // A bottle that reaches the end of the rail ends there.
+  if (underBottle && found < MAX_BOTTLES) middles[found++] = (from + position) / 2;
+  return found;
 }
+
+// Out and back. False when the two passes do not count the same bottles.
+bool findBottles() {
+  long backward[MAX_BOTTLES];
+  bottles = scan(AWAY_FROM_HOME, middleOut);
+  int back = scan(!AWAY_FROM_HOME, backward);
+  if (back != bottles) {
+    Serial.printf("Stopped: %d bottles on the way out, %d on the way back\n", bottles, back);
+    return false;
+  }
+  for (int i = 0; i < bottles; i++) {
+    middleBack[i] = backward[bottles - 1 - i];
+    Serial.printf("Bottle %d: middle at %ld out, %ld back\n", i, middleOut[i], middleBack[i]);
+  }
+  return true;
+}
+
+// Where to stop for a bottle: the middle measured while moving the way the carriage
+// will now move. Already there: stay.
+long middleFor(int bottle) {
+  if (position == middleOut[bottle] || position == middleBack[bottle]) return position;
+  return position < middleOut[bottle] ? middleOut[bottle] : middleBack[bottle];
+}
+
+void reach(int bottle) { moveTo(middleFor(bottle) + lround(STRIKE_SHIFT_MM * STEPS_PER_MM)); }
 
 // To a bottle, with the sensor seeing it. If it does not, the count has drifted:
 // home again and retry once. False if the sensor still does not see the bottle.
 bool reachBottle(int bottle) {
-  moveTo(bottleMiddle[bottle]);
+  reach(bottle);
   if (isNear(freshReading())) return true;
   Serial.printf("Not under bottle %d: homing again\n", bottle);
   if (!home()) return false;
-  moveTo(bottleMiddle[bottle]);
+  reach(bottle);
   return isNear(freshReading());
 }
 
@@ -203,7 +222,7 @@ void run() {
     Serial.println("Stopped: the home sensor never saw the carriage");
     return;
   }
-  findBottles();
+  if (!findBottles()) return;
   int needed = 0;
   for (int i = 0; i < SONG_LENGTH; i++) needed = max(needed, SONG[i] + 1);
   if (bottles < needed) {
@@ -259,7 +278,7 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_song_8");
+  Serial.println("bottle_song_9");
   Wire.begin(PIN_SDA, PIN_SCL);
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {
