@@ -1,7 +1,8 @@
-// bottle_song: finds the bottles with the distance sensor, then plays a tune on them.
-// Built on bottle_test_3, which found and struck all six bottles on the bench.
+// bottle_song_2: finds the bottles with the distance sensor, then plays a tune on them.
+// Changed from bottle_song: the scan runs at the same speed as the song, twice as
+// fast as before.
 //
-// Press the joystick button. The carriage homes and runs slowly along the rail once,
+// Press the joystick button. The carriage homes and runs along the rail once,
 // noting the middle of every bottle the distance sensor passes. Then it plays SONG
 // at full speed. Before each strike the sensor must see the bottle; if it does not,
 // the carriage homes again and retries once. Press the button again to stop.
@@ -31,8 +32,7 @@ const long RAIL_STEPS = 1143;      // the rail, in steps from the home sensor
 const float STEPS_PER_MM = 5.0;
 const int BOTTLE_NEAR_MM = 200;    // closer than this: the sensor is under a bottle
 const float STRIKE_SHIFT_MM = 0;   // moves every strike: + away from home, - toward home
-const int SCAN_HALF_US = 2000;     // slow while finding the bottles: each edge within 2 mm
-const int MOVE_HALF_US = 1000;     // full speed while playing
+const int STEP_HALF_US = 1000;     // STEP high this long, then low this long
 const int AWAY_FROM_HOME = HIGH;   // DIR level that moves away from the home sensor
 const int STRIKE_MS = 80;
 const int MAX_BOTTLES = 8;
@@ -45,22 +45,24 @@ long bottleMiddle[MAX_BOTTLES];
 int bottles = 0;           // how many the last scan found
 bool underBottle = false;  // what the last two readings agree on
 bool lastNear = false;
+long lastReadingAt = 0;    // where the carriage was at the reading before this one
+long edgeAt = 0;           // where it was at the first of the two readings that agreed
 
 bool atHome() { return digitalRead(PIN_HOME) == LOW; }
 bool buttonDown() { return digitalRead(PIN_BUTTON) == LOW; }
 
-void step(int direction, int halfUs) {
+void step(int direction) {
   digitalWrite(PIN_DIR, direction);
   delayMicroseconds(2);
   digitalWrite(PIN_STEP, HIGH);
-  delayMicroseconds(halfUs);
+  delayMicroseconds(STEP_HALF_US);
   digitalWrite(PIN_STEP, LOW);
-  delayMicroseconds(halfUs);
+  delayMicroseconds(STEP_HALF_US);
   position += direction == AWAY_FROM_HOME ? 1 : -1;
 }
 
 void moveTo(long target) {
-  while (position != target) step(target > position ? AWAY_FROM_HOME : !AWAY_FROM_HOME, MOVE_HALF_US);
+  while (position != target) step(target > position ? AWAY_FROM_HOME : !AWAY_FROM_HOME);
 }
 
 void strike() {
@@ -86,19 +88,23 @@ void watchSensor() {
   if (!sensor.dataReady()) return;
   bool near = isNear(sensor.distance());
   sensor.clearInterrupt();
-  if (near == lastNear) underBottle = near;
+  if (near == lastNear && near != underBottle) {
+    underBottle = near;
+    edgeAt = lastReadingAt;
+  }
   lastNear = near;
+  lastReadingAt = position;
 }
 
 // Off the home sensor, then back onto it: zero is always approached the same way.
 bool home() {
-  for (long i = 0; i < 200 && atHome(); i++) step(AWAY_FROM_HOME, MOVE_HALF_US);
-  for (long i = 0; i < RAIL_STEPS + 50 && !atHome(); i++) step(!AWAY_FROM_HOME, MOVE_HALF_US);
+  for (long i = 0; i < 200 && atHome(); i++) step(AWAY_FROM_HOME);
+  for (long i = 0; i < RAIL_STEPS + 50 && !atHome(); i++) step(!AWAY_FROM_HOME);
   position = 0;
   return atHome();
 }
 
-// One slow pass along the rail: the middle of every bottle the sensor passes.
+// One pass along the rail: the middle of every bottle the sensor passes.
 void findBottles() {
   underBottle = lastNear = false;
   sensor.clearInterrupt();
@@ -106,11 +112,11 @@ void findBottles() {
   long from = 0;
   while (position < RAIL_STEPS && bottles < MAX_BOTTLES) {
     bool wasUnder = underBottle;
-    step(AWAY_FROM_HOME, SCAN_HALF_US);
+    step(AWAY_FROM_HOME);
     watchSensor();
-    if (!wasUnder && underBottle) from = position;
+    if (!wasUnder && underBottle) from = edgeAt;
     if (wasUnder && !underBottle) {
-      bottleMiddle[bottles] = (from + position) / 2 + lround(STRIKE_SHIFT_MM * STEPS_PER_MM);
+      bottleMiddle[bottles] = (from + edgeAt) / 2 + lround(STRIKE_SHIFT_MM * STEPS_PER_MM);
       Serial.printf("Bottle %d: middle at %ld steps\n", bottles, bottleMiddle[bottles]);
       bottles++;
     }
@@ -177,7 +183,7 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_song");
+  Serial.println("bottle_song_2");
   Wire.begin(PIN_SDA, PIN_SCL);
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {
