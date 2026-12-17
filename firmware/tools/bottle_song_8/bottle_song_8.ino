@@ -1,6 +1,7 @@
-// bottle_song_7: the joystick moves the carriage and strikes; its button plays a tune.
-// Changed from bottle_song_6: the stick works while no song plays, and the song is
-// the whole of Frere Jacques, with rests.
+// bottle_song_8: the joystick moves the carriage and strikes; its button plays a tune.
+// Changed from bottle_song_7: the song no longer waits for ever on the distance
+// sensor. If the sensor gives no reading the song stops and says so, and the stick
+// and the button work again. "Ready" is printed every time they do.
 //
 // Stick left / right moves the carriage. Stick up / down strikes once.
 // Press the joystick button for the song. The carriage homes and runs along the rail once,
@@ -44,6 +45,7 @@ const int STEP_HALF_US = 1000;     // STEP high this long, then low this long
 const int AWAY_FROM_HOME = HIGH;   // DIR level that moves away from the home sensor
 const int STRIKE_MS = 80;
 const int MAX_BOTTLES = 8;
+const int SENSOR_WAIT_MS = 200;  // a reading takes about 20
 const int STICK_REST = 2700;    // what either axis reads when the stick is let go
 const int STICK_PUSHED = 800;   // this far from rest counts as pushed
 const int STICK_BACK = 400;     // back this close to rest before the next strike
@@ -87,10 +89,17 @@ void strike() {
   digitalWrite(PIN_RELAY, LOW);
 }
 
-// The next reading the sensor makes, in mm; 0 when it ranges nothing.
+// The next reading the sensor makes, in mm; 0 when it ranges nothing or gives none.
 int freshReading() {
   sensor.clearInterrupt();
-  while (!sensor.dataReady()) delay(1);
+  unsigned long asked = millis();
+  while (!sensor.dataReady()) {
+    if (millis() - asked > SENSOR_WAIT_MS) {
+      Serial.println("The distance sensor gave no reading");
+      return 0;
+    }
+    delay(1);
+  }
   int mm = sensor.distance();
   sensor.clearInterrupt();
   return mm > 0 ? mm : 0;
@@ -240,6 +249,8 @@ void restartSensor() {
   }
 }
 
+const char READY[] = "Ready: stick moves and strikes, button plays the song";
+
 void setup() {
   Serial.begin(115200);
   pinMode(PIN_RELAY, OUTPUT);
@@ -248,7 +259,7 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_song_7");
+  Serial.println("bottle_song_8");
   Wire.begin(PIN_SDA, PIN_SCL);
   // Asked first: the library waits for ever on a sensor that does not answer.
   while (!sensorAnswers()) {
@@ -260,7 +271,7 @@ void setup() {
   sensor.setTimingBudget(20);
   sensor.VL53L1X_SetInterMeasurementInMs(20);
   sensor.startRanging();
-  Serial.println("Ready: stick moves and strikes, button plays the song");
+  Serial.println(READY);
 }
 
 void loop() {
@@ -270,4 +281,5 @@ void loop() {
   }
   run();
   while (buttonDown()) delay(10);
+  Serial.println(READY);
 }
