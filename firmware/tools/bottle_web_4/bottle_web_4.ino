@@ -1,6 +1,7 @@
-// bottle_web_3: the bottles played from a web page, as well as by the joystick.
-// Changed from bottle_web_2: when the board cannot join the Wi-Fi, it makes its own
-// network, so the page can always be reached.
+// bottle_web_4: the bottles played from a web page, as well as by the joystick.
+// Changed from bottle_web_3: the page draws the bottles with their note names, C on
+// the bottle nearest home. A click, a tap, the note's letter key or its number key
+// plays that bottle.
 //
 // The board serves a page. On the page, a click on a bottle sends the carriage there
 // and strikes it; other buttons find the bottles again and play the song.
@@ -296,17 +297,34 @@ const char* playSong() {
 const char PAGE_START[] = R"HTML(<!doctype html><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Bottles</title>
 <style>
-body{font-family:sans-serif;margin:16px;text-align:center}
-button{font-size:1.3rem;padding:14px 18px;margin:6px;border-radius:10px;border:1px solid #888}
-.bottle{width:72px;height:110px;font-size:2rem}
+body{font-family:sans-serif;margin:0;padding:16px;text-align:center;background:#10202b;color:#e8f1f5}
+#bottles{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin:20px 0}
+.bottle{flex:1;max-width:90px;padding:0;border:0;background:none;color:inherit;font-size:1.3rem;cursor:pointer}
+.bottle svg{width:100%;display:block}
+.glass{fill:#1d3646;stroke:#9cc3d5;stroke-width:1.5}
+.water{fill:#3fa7d6}
+.struck .water{fill:#ffd166}
+.plain{font-size:1.1rem;padding:12px 16px;margin:6px;border-radius:10px;border:1px solid #9cc3d5;background:#1d3646;color:inherit}
 </style>
-<h2>Bottles</h2><div>)HTML";
-
-const char PAGE_END[] = R"HTML(</div>
-<div><button onclick="go('/scan')">Find bottles</button>
-<button onclick="go('/song')">Play song</button></div>
-<p id=says>Click a bottle, or press its number key.</p>
+<h2>Bottles</h2>
+<div id=bottles></div>
+<div><button class=plain onclick="go('/scan')">Find bottles</button>
+<button class=plain onclick="go('/song')">Play song</button></div>
+<p id=says>Click a bottle, or press its letter or number key.</p>
 <script>
+const count = )HTML";
+
+const char PAGE_END[] = R"HTML(;
+const NAMES = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C'];  // bottle nearest home first
+const SHAPE = 'M15 2h10v22c0 8 11 10 11 20v50a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V44c0-10 11-12 11-20z';
+for (let i = 0; i < count; i++) {
+  const top = 30 + i * 8;  // a higher note has less water
+  bottles.insertAdjacentHTML('beforeend', `<button class=bottle onclick="hit(${i})">
+    <svg viewBox="0 0 40 100"><clipPath id=c${i}><path d="${SHAPE}"/></clipPath>
+    <path class=glass d="${SHAPE}"/>
+    <rect class=water clip-path="url(#c${i})" x=0 y=${top} width=40 height=100 /></svg>
+    ${NAMES[i]}</button>`);
+}
 let busy = false;
 async function go(path) {
   if (busy) return;
@@ -317,17 +335,20 @@ async function go(path) {
   busy = false;
   if (path == '/scan') location.reload();
 }
-onkeydown = e => { if (e.key >= '1' && e.key <= '8') go('/hit?bottle=' + (e.key - 1)); };
+async function hit(i) {
+  if (i < 0 || i >= count) return;
+  const bottle = bottles.children[i];
+  bottle.classList.add('struck');
+  await go('/hit?bottle=' + i);
+  bottle.classList.remove('struck');
+}
+onkeydown = e => {
+  if (e.key >= '1' && e.key <= '8') hit(e.key - 1);
+  else hit(NAMES.indexOf(e.key.toUpperCase()));
+};
 </script>)HTML";
 
-void sendPage() {
-  String page = PAGE_START;
-  for (int i = 0; i < bottles; i++) {
-    page += "<button class=bottle onclick=\"go('/hit?bottle=" + String(i) + "')\">" +
-            String(i + 1) + "</button>";
-  }
-  server.send(200, "text/html", page + PAGE_END);
-}
+void sendPage() { server.send(200, "text/html", PAGE_START + String(bottles) + PAGE_END); }
 
 void say(const char* text) { server.send(200, "text/plain", text); }
 
@@ -402,7 +423,7 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_web_3");
+  Serial.println("bottle_web_4");
   Wire.begin(PIN_SDA, PIN_SCL);
   while (!startSensor()) {
     Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
