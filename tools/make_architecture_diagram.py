@@ -138,7 +138,7 @@ W = 1280
 def system_architecture() -> str:
     start(
         W,
-        1066,
+        1126,
         "Duet system architecture",
         "Duet system architecture: the Hub's components, the rig's components and "
         "hardware, and the people and services around them",
@@ -194,7 +194,7 @@ def system_architecture() -> str:
 
     # The rig
     add(
-        '<rect x="280" y="612" width="720" height="372" rx="14" fill="#f7fef9" stroke="#15803d" '
+        '<rect x="280" y="612" width="720" height="432" rx="14" fill="#f7fef9" stroke="#15803d" '
         'stroke-width="2"/>'
     )
     rig = COMPONENT["rig"]
@@ -205,7 +205,7 @@ def system_architecture() -> str:
     )
     text(
         990,
-        978,
+        1038,
         "To try Duet without hardware, the same core runs as a PC program, simulated hardware",
         11.5,
         fill="#475569",
@@ -249,34 +249,32 @@ def system_architecture() -> str:
     # The instruments, each with its hardware
     arrow([(545, 685), (405, 685), (405, 852)], ["timed", "commands"], (415, 760), anchor="start")
     arrow([(405, 834), (757, 834), (757, 852)])
-    group(310, 854, 190, 110, "Piano", "instrument piano-88", RIG, "played by the pianist")
-    box(322, 900, 166, 52, "LED strip", "lights the next keys", HW)
-    group(545, 854, 425, 110, "Xylophone", "instrument bottles-v1", RIG, "played by the bot")
-    for x, (t, s) in zip(
-        (557, 694, 831),
+    group(310, 854, 190, 170, "Piano", "instrument piano-88", RIG, "played by the pianist")
+    box(322, 900, 166, 52, "Microphone", "hears the piano", HW)
+    box(322, 960, 166, 52, "LED strip", "lights the next keys", HW)
+    group(545, 854, 425, 170, "Xylophone", "instrument bottles-v1", RIG, "played by the bot")
+    for (x, y), (t, s) in zip(
+        ((557, 900), (762, 900), (557, 960), (762, 960)),
         (
             ("Stepper + belt", "moves the carriage"),
             ("Solenoid", "strikes a bottle"),
             ("Home sensor", "finds position 0"),
+            ("Distance sensor", "finds the bottles"),
         ),
         strict=True,
     ):
-        box(x, 900, 127, 52, t, s, HW)
+        box(x, y, 196, 52, t, s, HW)
 
     # Around the rig
     box(1040, 652, 200, 66, "Browser on the LAN", ("the rig's own page", "(no Hub needed)"), EXT)
     arrow([(1040, 685), (972, 685)], "HTTP", (1006, 677))
-    box(40, 892, 200, 56, "Pianist", ("plays the piano", "following the lights"), EXT)
-    arrow([(322, 920), (242, 920)], "light guide", (276, 912))
-    arrow(
-        [(140, 892), (140, 425), (308, 425)],
-        ["MIDI keys", "or microphone"],
-        (150, 650),
-        anchor="start",
-    )
+    box(40, 958, 200, 56, "Pianist", ("plays the piano", "following the lights"), EXT)
+    arrow([(322, 986), (242, 986)], "light guide", (276, 978))
+    arrow([(140, 958), (140, 425), (308, 425)], "MIDI keys", (150, 650), anchor="start")
+    arrow([(322, 926), (262, 926), (262, 440), (308, 440)], "sound", (270, 586), anchor="start")
 
     # Legend
-    y = 1012
+    y = 1072
     add(
         f'<line x1="40" y1="{y}" x2="80" y2="{y}" stroke="#334155" stroke-width="1.6" '
         'marker-end="url(#a)"/>'
@@ -300,7 +298,7 @@ def system_architecture() -> str:
     text(940, y + 4, "optional (lite builds)", 12, anchor="start", fill="#374151")
     text(
         W / 2,
-        1044,
+        1104,
         "Real-time timing never depends on the internet: the Hub and the rig talk on "
         "the local network, and every command carries an absolute time.",
         12,
