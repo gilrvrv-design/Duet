@@ -147,7 +147,7 @@ class LedFrame:
 @dataclass(frozen=True)
 class SimFault:
     t_us: int
-    code: str  # firmware fault codes (OFF_BOTTLE as a rig with a distance sensor), plus WHILE_HOMING
+    code: str  # the firmware's fault codes (OFF_BOTTLE: as with a distance sensor), and WHILE_HOMING
     detail: str
 
     def __str__(self) -> str:
