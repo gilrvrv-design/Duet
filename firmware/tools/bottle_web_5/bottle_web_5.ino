@@ -1,7 +1,6 @@
-// bottle_web_4: the bottles played from a web page, as well as by the joystick.
-// Changed from bottle_web_3: the page draws the bottles with their note names, C on
-// the bottle nearest home. A click, a tap, the note's letter key or its number key
-// plays that bottle.
+// bottle_web_5: the bottles played from a web page, as well as by the joystick.
+// Changed from bottle_web_4: the network the board makes is named "xylophone WIFI".
+// Its password is OWN_WIFI_PASSWORD below.
 //
 // The board serves a page. On the page, a click on a bottle sends the carriage there
 // and strikes it; other buttons find the bottles again and play the song.
@@ -9,8 +8,8 @@
 // The Serial Monitor at 115200 prints how to reach the page, one of two ways:
 //   - It joined the Wi-Fi named in WIFI_NAME: open the address it prints, from a
 //     computer or phone on that same Wi-Fi.
-//   - It could not: join the Wi-Fi "Bottles" (password bottles123) on the computer or
-//     phone, then open http://192.168.4.1. That device has no internet meanwhile.
+//   - It could not: join the Wi-Fi "xylophone WIFI" on the computer or phone, then
+//     open http://192.168.4.1. That device has no internet meanwhile.
 // With nothing changed below, it is always the second way.
 //
 // Stick left / right moves the carriage. Stick up / down strikes once.
@@ -26,7 +25,7 @@
 // ---- Wi-Fi ------------------------------------------------------------------
 const char WIFI_NAME[] = "your Wi-Fi name";
 const char WIFI_PASSWORD[] = "your Wi-Fi password";
-const char OWN_WIFI_NAME[] = "Bottles";         // the network the board makes itself
+const char OWN_WIFI_NAME[] = "xylophone WIFI";  // the network the board makes itself
 const char OWN_WIFI_PASSWORD[] = "bottles123";  // at least 8 characters
 
 // ---- Pins -------------------------------------------------------------------
@@ -423,7 +422,7 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_web_4");
+  Serial.println("bottle_web_5");
   Wire.begin(PIN_SDA, PIN_SCL);
   while (!startSensor()) {
     Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
