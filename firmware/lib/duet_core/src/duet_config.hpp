@@ -18,6 +18,12 @@ struct Config {
   // the carriage while the count says it is further away than home_window (STALL).
   int32_t lost_steps_tolerance = 80;  // 1 mm: the sensor's repeatability, with margin
   int32_t home_window_steps = 800;    // 10 mm: past the sensor's reach
+  // The distance sensor on the carriage: a reading nearer than bottle_near_mm is a bottle.
+  // 0: the board has no such sensor. With one, a strike where it sees no bottle is
+  // refused (OFF_BOTTLE), and a sensor that gives no reading for sensor_silent_us is
+  // reported (SENSOR_SILENT).
+  int32_t bottle_near_mm = 0;
+  int64_t sensor_silent_us = 1000000;
   int64_t watchdog_us = 1000000;      // stop moving and sounding if the Hub is silent this long (FR-D6)
   int64_t duty_window_us = 10000000;  // solenoid on-time limit window (FR-R6)
   float duty_limit = 0.2f;

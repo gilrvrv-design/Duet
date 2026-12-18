@@ -25,5 +25,11 @@ constexpr uint32_t FEATURES = duet::kWifi | duet::kFlash | duet::kPlayButton | E
 constexpr int PIN_LEDS = 13;      // through the 74AHCT125 to the strip
 constexpr int PIN_ESTOP = 23;     // e-stop button to GND; internal pull-up
 
-constexpr int PIN_MIDI_TX = 17;  // MIDI out, 31250 baud: UART2's TX; free on a WROOM-32 DevKitC (WROVER modules use it for PSRAM)
+// MIDI out, 31250 baud. UART2's TX, GPIO 17, is free on a WROOM-32 DevKitC (WROVER
+// modules use it for PSRAM); where the distance sensor is wired to 16 and 17, GPIO 4.
+#ifdef DUET_BOTTLE_SENSOR
+constexpr int PIN_MIDI_TX = 4;
+#else
+constexpr int PIN_MIDI_TX = 17;
+#endif
 

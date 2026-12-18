@@ -279,6 +279,10 @@ stateDiagram-v2
 - `home` and `estop` clear the queue.
 - A `strike_at` only fires if the carriage is **not moving and is at the target of the
   last `move_at`**. Otherwise it is refused with `NOT_ARRIVED`.
+- On a rig with a distance sensor on the carriage, a `strike_at` is also refused
+  (`OFF_BOTTLE`) when the sensor, reading since the carriage stopped, sees no bottle
+  above it. A strike sooner after arriving than the sensor's next reading (about 20 ms)
+  is not judged.
 
 ## Answers and faults
 
@@ -328,6 +332,8 @@ stateDiagram-v2
 | `STRIKING` | A move while the solenoid was still striking | refuses the move | a Hub bug: the planner waits for the pulse before moving |
 | `MOVE_OVERLAP` | A move began before the last one ended | starts the new move | the plan is too tight; check the profile's speed numbers |
 | `NOT_ARRIVED` | Strike while the carriage was still moving | skips the strike | recalibrate; the real carriage is slower than the profile says |
+| `OFF_BOTTLE` | Strike where the distance sensor sees no bottle above the carriage (rigs with that sensor) | skips the strike | check the bottle positions in the profile, and that no bottle has moved |
+| `SENSOR_SILENT` | The distance sensor gave no reading for 1 s (reported once, until it reads again) | plays on, striking unchecked | check the sensor's wiring; the board restarts it by itself |
 | `DUTY_CYCLE` | Solenoid over 20% on-time in 10 s | skips the strike | the score is too dense; repair should have caught it |
 | `WATCHDOG` | 1 s with no message while moving or holding a MIDI note | stops, silences MIDI, clears the queue, un-homes | check Wi-Fi; re-home and restart |
 | `HOMING_TIMEOUT` | The sensor never triggered within 20 s | stops | check the sensor wiring and its distance to the carriage |

@@ -15,7 +15,8 @@ teaches the pianist. The songwriter takes a song from three sources: it composes
 a request (with Claude), transcribes a recording, or imports a MIDI file or song JSON. The
 **rig** (an ESP32) plays two instruments. The bot plays the **bottle xylophone**
 (`bottles-v1`): a stepper and belt move the carriage, a solenoid strikes the tuned glass
-bottles, a home sensor finds position 0. The pianist plays the **piano** (`piano-88`),
+bottles, a home sensor finds position 0, and on the bench a distance sensor checks there is a
+bottle to strike. The pianist plays the **piano** (`piano-88`),
 guided by the LED strip over its keys. The Hub and the rig talk
 [protocol 6](device-protocol.md) on the local network or over USB. The
 rig also works alone: its own page, served to any browser on the network, plays the plans

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "duet_channels.hpp"
+#include "duet_config.hpp"
 #include "xylophone_rig.h"
 
 // Its name on the network (<id>.local) and to the Hub; a second board, such as the piano's
@@ -29,6 +30,13 @@ constexpr duet::Channel RIG_CHANNELS[] = {
 };
 static_assert(duet::at_most_one_carriage(RIG_CHANNELS), "one carriage per rig");
 constexpr duet::Channels BOARD_CHANNELS{RIG_CHANNELS, sizeof RIG_CHANNELS / sizeof RIG_CHANNELS[0]};
+
+// The core's settings on this rig: its defaults, and the distance sensor if it has one.
+inline duet::Config rig_config() {
+  duet::Config config;
+  config.bottle_near_mm = BOTTLE_NEAR_MM;
+  return config;
+}
 
 // Where a simulated carriage is at power-on (QEMU, Wokwi, the native device): away from
 // home, so homing is exercised. Homing at 4000 steps/s takes about a second.

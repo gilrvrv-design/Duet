@@ -21,4 +21,7 @@ constexpr int PIN_SOLENOID = 26;    // high = strike: the signal of the bench's 
                                     // or "In" of the Adafruit MOSFET Driver (#5648)
 constexpr int PIN_HOME = 33;      // the home sensor's output, straight in or through its divider
 constexpr bool HOME_INTERNAL_PULLUP = true;  // an NPN sensor only sinks: the pin needs a pull-up
+// The distance sensor (DUET_BOTTLE_SENSOR), on I2C at 100 kHz.
+constexpr int PIN_SENSOR_SDA = 16;
+constexpr int PIN_SENSOR_SCL = 17;
 constexpr int PIN_PLAY = 32;      // play button to GND; internal pull-up

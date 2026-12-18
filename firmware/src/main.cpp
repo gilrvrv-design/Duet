@@ -77,7 +77,7 @@ class Link : public duet::Sink {
 
 Esp32Hal hal;
 Link link;
-duet::Instruments instruments(hal, link, BOARD_CHANNELS);
+duet::Instruments instruments(hal, link, BOARD_CHANNELS, rig_config());
 FlashSetlist setlist;
 duet::Player player(instruments, setlist, link, IDENTITY);  // plans in flash, played alone
 NvsSettingsStore settings;

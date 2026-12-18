@@ -11,6 +11,7 @@ CarriageStriker::CarriageStriker(CarriageHal& hal, Reporter& reporter, const Con
 }
 
 void CarriageStriker::start_homing(int64_t now_us) {
+  above_ = Above::Unknown;
   was_homed_ = homed_;
   homed_ = false;
   homing_ = true;
@@ -45,7 +46,26 @@ void CarriageStriker::poll(int64_t now_us) {
   }
 }
 
+// Takes the distance sensor's readings. One made while the carriage stands still says
+// what is above it there; a move forgets that, so a strike just after arriving, before
+// the sensor has read again, is not judged by what it passed on the way.
+void CarriageStriker::watch_above(int64_t now_us) {
+  int32_t mm = 0;
+  if (hal_.distance_reading(mm)) {
+    last_reading_us_ = now_us;
+    sensor_silent_ = false;
+    if (!hal_.is_moving()) {
+      above_ = mm > 0 && mm < cfg_.bottle_near_mm ? Above::Bottle : Above::Nothing;
+    }
+  } else if (cfg_.bottle_near_mm > 0 && !sensor_silent_ &&
+             now_us - last_reading_us_ > cfg_.sensor_silent_us) {
+    sensor_silent_ = true;
+    reporter_.fault("SENSOR_SILENT", "the distance sensor gives no readings");
+  }
+}
+
 Readiness CarriageStriker::check(int64_t now_us) {
+  watch_above(now_us);
   if (homing_) {
     if (hal_.home_sensor()) {
       finish_homing();
@@ -95,6 +115,7 @@ void CarriageStriker::move(const Command& c) {
     reporter_.fault("MOVE_OVERLAP", "move started before the last one ended");
   }
   target_steps_ = c.target_steps;
+  above_ = Above::Unknown;
   hal_.move_to(c.target_steps, c.v_max_mm_s * cfg_.steps_per_mm, c.a_max_mm_s2 * cfg_.steps_per_mm);
 }
 
@@ -105,6 +126,10 @@ void CarriageStriker::strike(const Command& c, int64_t now_us) {
   }
   if (hal_.is_moving() || hal_.position() != target_steps_) {
     reporter_.fault("NOT_ARRIVED", "strike before the carriage arrived");
+    return;
+  }
+  if (above_ == Above::Nothing) {
+    reporter_.fault("OFF_BOTTLE", "the distance sensor sees no bottle above the carriage");
     return;
   }
   int32_t pulse = c.pulse_us > cfg_.max_pulse_us ? cfg_.max_pulse_us : c.pulse_us;

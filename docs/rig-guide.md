@@ -189,6 +189,8 @@ gives 3.3 V). A 6–36 V sensor on the 12 V rail takes the divider in the
 
 Flash the bench build: the bench has no emergency stop button, and this build claims
 none (the rig's page then offers its own stop button instead) and uses full steps.
+It also reads the distance sensor on the carriage (a VL53L1X looking up, SDA on GPIO 16,
+SCL on GPIO 17): a strike where the sensor sees no bottle is refused (`OFF_BOTTLE`).
 
 ```bash
 pio run -d firmware -e esp32-bench -t upload

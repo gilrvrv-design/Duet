@@ -1,4 +1,4 @@
-// A simulated carriage, solenoid, LED strip and MIDI out: for the native tests, and as the hardware
+// A simulated carriage, solenoid, distance sensor, LED strip and MIDI out: for the native tests, and as the hardware
 // of the QEMU build (src/main_qemu.cpp). The carriage moves as the ESP32's stepper driver
 // (FastAccelStepper) moves it: up to speed at the acceleration asked, along, and down
 // again; the Hub times moves with the same model (duet.instruments.kinematics).
@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 #include "duet_hal.hpp"
@@ -33,6 +34,12 @@ class SimHal : public Hal {
   std::vector<SimEvent> events;
   std::vector<SimMove> moves;
   std::vector<int64_t> releases;  // when the solenoid let go
+  // The distance sensor, on a carriage that has bottles above it: one reading every
+  // kReadingUs, a bottle within kBottleHalfSteps of its middle.
+  std::vector<int32_t> bottles;  // their middles, in steps; empty: no sensor
+  static constexpr int64_t kReadingUs = 20000;
+  static constexpr int32_t kBottleHalfSteps = 1200;  // 15 mm
+  static constexpr int32_t kBottleMm = 120;          // how far above the carriage a bottle is
 
   void move_to(int32_t steps, float v, float a) override {
     from_ = position();
@@ -71,6 +78,16 @@ class SimHal : public Hal {
     if (!on && on_) releases.push_back(now_us);
     on_ = on;
   }
+  bool distance_reading(int32_t& mm) override {
+    if (bottles.empty() || now_us - read_us_ < kReadingUs) return false;
+    read_us_ = now_us;
+    int32_t at = position() - slip;
+    bool under = std::any_of(bottles.begin(), bottles.end(), [at](int32_t middle) {
+      return std::abs(at - middle) <= kBottleHalfSteps;
+    });
+    mm = under ? kBottleMm : 0;
+    return true;
+  }
   void led_fill(int first, int count, uint8_t r, uint8_t g, uint8_t b) override {
     events.push_back({"led", now_us, first, count, uint32_t{r} << 16 | uint32_t{g} << 8 | b});
   }
@@ -85,6 +102,7 @@ class SimHal : public Hal {
   int64_t depart_ = 0, arrive_ = 0;
   double peak_ = 0, accel_ = 1, ramp_ = 0;  // the move's top speed, acceleration, ramp time
   bool on_ = false;
+  int64_t read_us_ = 0;  // when the distance sensor last read
 };
 
 }  // namespace duet

@@ -230,5 +230,5 @@ def test_firmware_and_simulator_refuse_the_same_things(messages, firmware_cli):
         rig.send(m)
     rig.run()
     firmware = fault_codes(run_firmware(firmware_cli, messages))
-    hub = [c for c in rig.fault_codes if c != "OFF_BOTTLE"]  # the firmware does not know bottles
+    hub = [c for c in rig.fault_codes if c != "OFF_BOTTLE"]  # this firmware has no distance sensor
     assert firmware == hub and firmware  # each stream breaks a rule

@@ -7,7 +7,8 @@
 namespace duet {
 
 // The xylophone: a carriage on a rail driven by a stepper motor, a home sensor at the
-// motor end, and a solenoid striker on the carriage.
+// motor end, and a solenoid striker on the carriage. Some carriages also carry a distance
+// sensor that looks up at the bottles.
 class CarriageHal {
  public:
   virtual ~CarriageHal() = default;
@@ -18,6 +19,10 @@ class CarriageHal {
   virtual void set_position(int32_t steps) = 0;  // after homing
   virtual bool home_sensor() const = 0;          // true at the motor end
   virtual void solenoid(bool on) = 0;
+  // The distance sensor's next reading: mm to what is above the carriage, 0 for nothing
+  // in range. False when it has made none since the last call; a carriage without the
+  // sensor never has one.
+  virtual bool distance_reading(int32_t& /*mm*/) { return false; }
 };
 
 // The LED strip over the piano's keys.

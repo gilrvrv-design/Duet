@@ -160,6 +160,65 @@ static void test_strike_before_arrival_is_refused() {
   CHECK(hal.events.empty());
 }
 
+static Config with_distance_sensor() {
+  Config config;
+  config.bottle_near_mm = 200;
+  return config;
+}
+
+static const char* const kMoveTo = R"({"type":"move_at","seq":%d,"ch":0,"t_us":%d,"target_steps":%d,"v_max_mm_s":500,"a_max_mm_s2":5000})";
+static const char* const kStrikeAt = R"({"type":"strike_at","seq":%d,"ch":0,"t_us":%d,"pulse_us":20000})";
+
+static void send(Instruments& instruments, const char* format, int seq, int t_us, int value = 0) {
+  char json[200];
+  std::snprintf(json, sizeof json, format, seq, t_us, value);
+  instruments.on_message(json, 0);
+}
+
+static void test_the_distance_sensor_refuses_a_strike_off_a_bottle() {
+  SimHal hal;
+  hal.bottles = {6400};
+  Capture out;
+  Instruments instruments(hal, out, kRig, with_distance_sensor());
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
+  send(instruments, kMoveTo, 2, 1000, 6400);  // under the bottle
+  send(instruments, kStrikeAt, 3, 1000000);
+  send(instruments, kMoveTo, 4, 1100000, 12000);  // under nothing
+  send(instruments, kStrikeAt, 5, 2100000);
+  for (; hal.now_us <= 2200000; hal.now_us += 100) {  // the Hub keeps talking: no watchdog
+    if (hal.now_us % 500000 == 0) instruments.on_message(R"({"type":"heartbeat","seq":0})", hal.now_us);
+    instruments.poll(hal.now_us);
+  }
+  CHECK(out.has("OFF_BOTTLE") && !out.has("SENSOR_SILENT"));
+  CHECK(hal.events.size() == 1 && hal.events[0].a == 6400);
+}
+
+static void test_a_strike_before_the_sensor_reads_again_is_not_judged() {
+  // The carriage arrives under nothing and strikes at once, sooner than the sensor's
+  // next reading: what it saw on the way says nothing about where it stopped.
+  SimHal hal;
+  hal.bottles = {6400};
+  Capture out;
+  Instruments instruments(hal, out, kRig, with_distance_sensor());
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
+  send(instruments, kMoveTo, 2, 1000, 12000);
+  run_until(instruments, hal, 1000);
+  while (hal.is_moving()) instruments.poll(hal.now_us += 100);
+  send(instruments, kStrikeAt, 3, static_cast<int>(hal.now_us) + 1000);
+  run_until(instruments, hal, hal.now_us + 2000);
+  CHECK(!out.has("OFF_BOTTLE") && hal.events.size() == 1);
+}
+
+static void test_a_silent_distance_sensor_is_reported_once() {
+  SimHal hal;  // no bottles: its sensor never reads
+  Capture out;
+  Instruments instruments(hal, out, kRig, with_distance_sensor());
+  run_until(instruments, hal, 3000000);
+  int reports = 0;
+  for (auto& line : out.sent) reports += line.find("SENSOR_SILENT") != std::string::npos;
+  CHECK(reports == 1);
+}
+
 static void test_a_move_while_the_solenoid_strikes_is_refused() {
   // Found by the fuzzer: a strike and a move due in the same poll started the carriage
   // with the hammer still out against the bottle.
@@ -1600,6 +1659,9 @@ int main() {
   test_a_repeated_command_runs_once();
   test_lost_steps_are_found();
   test_strike_before_arrival_is_refused();
+  test_the_distance_sensor_refuses_a_strike_off_a_bottle();
+  test_a_strike_before_the_sensor_reads_again_is_not_judged();
+  test_a_silent_distance_sensor_is_reported_once();
   test_a_move_while_the_solenoid_strikes_is_refused();
   test_a_command_at_the_earliest_time_runs_late_without_overflow();
   test_safety_rules();
