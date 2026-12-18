@@ -1,23 +1,27 @@
-// bottle_web_6: the bottles played from a web page, as well as by the joystick.
-// Changed from bottle_web_5: with WIFI_NAME left empty the board goes straight to
-// making its own network, without first trying to join one, and prints whether that
-// network started.
+// bottle_web_7: the bottles played from a web page, as well as by the joystick.
+// Changed from bottle_web_6: songs can be typed on the page, tried, saved and played;
+// they are kept on the board. The bottles are found once when the board starts. On a
+// home Wi-Fi the page also answers at http://xylophone.local.
 //
 // The board serves a page. On the page, a click on a bottle sends the carriage there
-// and strikes it; other buttons find the bottles again and play the song.
+// and strikes it. A song is typed as note letters: C D E F G A B, c for the high C,
+// - for a pause; anything else is ignored.
 //
 // To reach the page, join the Wi-Fi "xylophone WIFI" on the computer or phone, then
 // open http://192.168.4.1. That device has no internet meanwhile.
-// To use an existing Wi-Fi instead, put its name and password in WIFI_NAME and
+// To keep the internet, put the home Wi-Fi's name and password in WIFI_NAME and
 // WIFI_PASSWORD; the Serial Monitor at 115200 then prints the address to open.
 //
 // Stick left / right moves the carriage. Stick up / down strikes once.
-// The joystick button homes, finds the bottles and plays SONG; press again to stop.
+// The joystick button homes, finds the bottles and plays SONG. During any song, the
+// joystick button stops it.
 //
 // Library: "Adafruit VL53L1X" (Arduino IDE: Tools > Manage Libraries).
 
 #include <WiFi.h>
 #include <WebServer.h>
+#include <ESPmDNS.h>
+#include <Preferences.h>
 #include <Wire.h>
 #include <Adafruit_VL53L1X.h>
 
@@ -38,14 +42,9 @@ const int PIN_STICK_Y = 35;
 const int PIN_SDA = 16;
 const int PIN_SCL = 17;
 
-// ---- The song: which bottle (0 is the one nearest home), one beat each ----------
-const int REST = -1;  // a beat with no strike
-const int SONG[] = {  // Frere Jacques; the last line is changed to stay on six bottles
-    0, 1, 2, 0,          0, 1, 2, 0,
-    2, 3, 4, REST,       2, 3, 4, REST,
-    4, 5, 4, 3, 2, 0,    4, 5, 4, 3, 2, 0,
-    2, 1, 0, REST,       2, 1, 0};
-const int SONG_LENGTH = sizeof(SONG) / sizeof(SONG[0]);
+// ---- The song the joystick button plays, and the first one in the page's list ----
+const char SONG_NAME[] = "Frere Jacques";
+const char SONG[] = "CDEC CDEC EFG- EFG- GAGFEC GAGFEC EDC- EDC";  // last line changed to fit six bottles
 const int BEAT_MS = 700;  // a longer drive than this makes that one note late
 
 // ---- Settings ---------------------------------------------------------------
@@ -67,6 +66,8 @@ const int STICK_BACK = 400;     // back this close to rest before the next strik
 const int SENSOR_ADDRESS = 0x29;
 Adafruit_VL53L1X sensor;
 WebServer server(80);
+Preferences flash;
+String songs;  // the saved songs, one a line: name, tab, notes, tab, beat in ms
 
 long position = 0;         // steps from the home sensor
 long middleOut[MAX_BOTTLES];   // each bottle's middle, measured moving away from home
@@ -245,31 +246,43 @@ bool reachBottle(int bottle) {
   return isNear(freshReading());
 }
 
-void play() {
+const int REST = -1;    // a beat with no strike
+const int NO_NOTE = -2;  // a character that is not a note: skipped
+
+// Which bottle a character of a song means: C is the bottle nearest home.
+int bottleFor(char letter) {
+  if (letter == '-') return REST;
+  if (letter == 'c') return 7;
+  const char* found = strchr("CDEFGAB", toupper(letter));
+  return found && letter ? found - "CDEFGAB" : NO_NOTE;
+}
+
+// Plays a song at one note a beat. What happened, for whoever asked.
+const char* play(const String& notes, int beatMs) {
+  for (char letter : notes) {
+    if (bottleFor(letter) >= bottles) return "The song has a note with no bottle";
+  }
+  while (buttonDown()) delay(10);  // the press that started it
   unsigned long due = 0;
-  for (int i = 0; i < SONG_LENGTH; i++) {
-    if (SONG[i] == REST) {
-      due += BEAT_MS;
+  bool first = true;
+  for (char letter : notes) {
+    int bottle = bottleFor(letter);
+    if (bottle == NO_NOTE) continue;
+    if (bottle == REST) {
+      due += beatMs;
       continue;
     }
-    if (!reachBottle(SONG[i])) {
-      Serial.printf("Stopped at note %d: the sensor does not see bottle %d\n", i + 1, SONG[i]);
-      return;
-    }
-    while (i > 0 && (long)(millis() - due) < 0) delay(1);
-    if (buttonDown()) {
-      Serial.println("Stopped by the button");
-      return;
-    }
-    long late = i == 0 ? 0 : (long)(millis() - due);  // the first note starts the clock
-    Serial.printf("Note %d: bottle %d, %ld ms late\n", i + 1, SONG[i], late);
-    due = millis() + BEAT_MS;
+    if (!reachBottle(bottle)) return "Stopped: the sensor does not see a bottle";
+    while (!first && (long)(millis() - due) < 0) delay(1);
+    if (buttonDown()) return "Stopped by the button";
+    first = false;
+    due = millis() + beatMs;
     strike();
   }
-  Serial.println("Song finished");
   while (!atHome() && position > -50) step(!AWAY_FROM_HOME);
   Serial.printf("Count off by %ld steps after the song\n", position);
   position = 0;
+  return "Song done";
 }
 
 // Homes and finds the bottles. The reason it could not, or nullptr.
@@ -281,39 +294,42 @@ const char* prepare() {
   return nullptr;
 }
 
-// The song, if the bottles it needs were found.
-const char* playSong() {
-  int needed = 0;
-  for (int i = 0; i < SONG_LENGTH; i++) needed = max(needed, SONG[i] + 1);
-  if (bottles < needed) return "The song needs more bottles than were found";
-  while (buttonDown()) delay(10);  // the press that started it
-  play();
-  return "Song done";
-}
-
 // ---- The web page -----------------------------------------------------------
 const char PAGE_START[] = R"HTML(<!doctype html><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Bottles</title>
 <style>
-body{font-family:sans-serif;margin:0;padding:16px;text-align:center;background:#10202b;color:#e8f1f5}
+body{font-family:sans-serif;margin:0 auto;padding:16px;max-width:640px;text-align:center;background:#10202b;color:#e8f1f5}
 #bottles{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin:20px 0}
 .bottle{flex:1;max-width:90px;padding:0;border:0;background:none;color:inherit;font-size:1.3rem;cursor:pointer}
 .bottle svg{width:100%;display:block}
 .glass{fill:#1d3646;stroke:#9cc3d5;stroke-width:1.5}
 .water{fill:#3fa7d6}
 .struck .water{fill:#ffd166}
-.plain{font-size:1.1rem;padding:12px 16px;margin:6px;border-radius:10px;border:1px solid #9cc3d5;background:#1d3646;color:inherit}
+.plain,input,textarea{font:inherit;font-size:1.05rem;padding:10px 14px;margin:4px;border-radius:10px;border:1px solid #9cc3d5;background:#1d3646;color:inherit}
+input,textarea{width:100%;box-sizing:border-box;margin:4px 0}
+.song{display:flex;gap:4px}.song .plain:first-child{flex:1;text-align:left}
+h3{margin:28px 0 6px;text-align:left}p.help{text-align:left;opacity:.8;margin:4px 0}
 </style>
 <h2>Bottles</h2>
 <div id=bottles></div>
-<div><button class=plain onclick="go('/scan')">Find bottles</button>
-<button class=plain onclick="go('/song')">Play song</button></div>
 <p id=says>Click a bottle, or press its letter or number key.</p>
+<h3>Songs</h3>
+<div id=list></div>
+<h3>Add a song</h3>
+<input id=nameBox placeholder="Name">
+<textarea id=notesBox rows=3 placeholder="Notes, for example: CDEC CDEC EFG- EFG-"></textarea>
+<p class=help>Notes: C D E F G A B, c for the high C. A - is a pause. Spaces are ignored.</p>
+<label class=help>Milliseconds a note (700 is a steady walk; lower is faster)
+<input id=beatBox type=number value=700 min=300 max=2000></label>
+<button class=plain onclick="go(playPath(notesBox.value, beatBox.value))">Try it</button>
+<button class=plain onclick="save()">Save</button>
+<h3>Bottles moved?</h3>
+<button class=plain onclick="go('/scan')">Find bottles again</button>
 <script>
 const count = )HTML";
 
 const char PAGE_END[] = R"HTML(;
-const NAMES = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C'];  // bottle nearest home first
+const NAMES = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'c'];  // bottle nearest home first
 const SHAPE = 'M15 2h10v22c0 8 11 10 11 20v50a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V44c0-10 11-12 11-20z';
 for (let i = 0; i < count; i++) {
   const top = 30 + i * 8;  // a higher note has less water
@@ -341,9 +357,37 @@ async function hit(i) {
   bottle.classList.remove('struck');
 }
 onkeydown = e => {
+  if (e.target.matches('input, textarea')) return;
   if (e.key >= '1' && e.key <= '8') hit(e.key - 1);
-  else hit(NAMES.indexOf(e.key.toUpperCase()));
+  else hit(NAMES.indexOf(e.key == 'c' ? 'C' : e.key.toUpperCase()));
 };
+const playPath = (notes, beat) => '/play?notes=' + encodeURIComponent(notes) + '&beat=' + beat;
+function button(text, action) {
+  const made = document.createElement('button');
+  made.className = 'plain';
+  made.textContent = text;
+  made.onclick = action;
+  return made;
+}
+async function showSongs() {
+  const lines = (await (await fetch('/songs')).text()).split('\n').filter(line => line);
+  list.replaceChildren(...lines.map(line => {
+    const [name, notes, beat] = line.split('\t');
+    const row = document.createElement('div');
+    row.className = 'song';
+    row.append(
+      button('\u25B6 ' + name, () => go(playPath(notes, beat))),
+      button('Edit', () => { nameBox.value = name; notesBox.value = notes; beatBox.value = beat; }),
+      button('Delete', async () => { await go('/delete?name=' + encodeURIComponent(name)); showSongs(); }));
+    return row;
+  }));
+}
+async function save() {
+  await go('/save?name=' + encodeURIComponent(nameBox.value) + '&notes=' +
+           encodeURIComponent(notesBox.value) + '&beat=' + beatBox.value);
+  showSongs();
+}
+showSongs();
 </script>)HTML";
 
 void sendPage() { server.send(200, "text/html", PAGE_START + String(bottles) + PAGE_END); }
@@ -368,9 +412,53 @@ void webHit() {
   say("Struck");
 }
 
-void webSong() {
+void webPlay() {
   const char* problem = prepareOnce();
-  say(problem ? problem : playSong());
+  say(problem ? problem : play(server.arg("notes"), constrain(server.arg("beat").toInt(), 300, 2000)));
+}
+
+// ---- Saved songs ------------------------------------------------------------
+// One part of a song's line: tabs and line ends would break the line apart.
+String part(const char* name) {
+  String text = server.arg(name);
+  text.replace('\t', ' ');
+  text.replace('\n', ' ');
+  text.trim();
+  return text;
+}
+
+void removeSong(const String& name) {
+  for (int at = 0; at < (int)songs.length();) {
+    int end = songs.indexOf('\n', at);
+    if (songs.substring(at, end).startsWith(name + "\t")) {
+      songs.remove(at, end - at + 1);
+      return;
+    }
+    at = end + 1;
+  }
+}
+
+void keepSongs() { flash.putString("songs", songs); }
+
+void webSave() {
+  String name = part("name"), notes = part("notes");
+  if (name == "" || notes == "") return say("A song needs a name and notes");
+  if (songs.length() + name.length() + notes.length() > 3500) return say("No room for more songs");
+  removeSong(name);
+  songs += name + "\t" + notes + "\t" + String(constrain(server.arg("beat").toInt(), 300, 2000)) + "\n";
+  keepSongs();
+  say("Saved");
+}
+
+void webDelete() {
+  removeSong(part("name"));
+  keepSongs();
+  say("Deleted");
+}
+
+void loadSongs() {
+  flash.begin("bottles");
+  songs = flash.getString("songs", String(SONG_NAME) + "\t" + SONG + "\t" + BEAT_MS + "\n");
 }
 
 // Joins the Wi-Fi named in WIFI_NAME. False when there is none or it does not join.
@@ -389,7 +477,8 @@ bool joinWifi() {
 // Joins the Wi-Fi, or failing that makes its own, and starts serving the page.
 void startWifi() {
   if (joinWifi()) {
-    Serial.printf("Open http://%s\n", WiFi.localIP().toString().c_str());
+    MDNS.begin("xylophone");
+    Serial.printf("Open http://%s or http://xylophone.local\n", WiFi.localIP().toString().c_str());
   } else {
     WiFi.mode(WIFI_AP);
     bool started = WiFi.softAP(OWN_WIFI_NAME, OWN_WIFI_PASSWORD);
@@ -400,7 +489,10 @@ void startWifi() {
   server.on("/", sendPage);
   server.on("/scan", webScan);
   server.on("/hit", webHit);
-  server.on("/song", webSong);
+  server.on("/play", webPlay);
+  server.on("/songs", [] { say(songs.c_str()); });
+  server.on("/save", webSave);
+  server.on("/delete", webDelete);
   server.begin();
 }
 
@@ -424,6 +516,10 @@ void stick() {
 
 const char READY[] = "Ready: stick moves and strikes, button plays the song";
 
+void report(const char* text) {
+  if (text) Serial.println(text);
+}
+
 void setup() {
   Serial.begin(115200);
   pinMode(PIN_RELAY, OUTPUT);
@@ -432,13 +528,15 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_web_6");
+  Serial.println("bottle_web_7");
   Wire.begin(PIN_SDA, PIN_SCL);
   while (!startSensor()) {
     Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
     delay(2000);
   }
+  loadSongs();
   startWifi();
+  report(prepare());  // the bottles are found once, at the start
   Serial.println(READY);
 }
 
@@ -449,7 +547,7 @@ void loop() {
     return;
   }
   const char* problem = prepare();
-  Serial.println(problem ? problem : playSong());
+  report(problem ? problem : play(SONG, BEAT_MS));
   while (buttonDown()) delay(10);
   Serial.println(READY);
 }
