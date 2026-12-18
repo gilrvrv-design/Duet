@@ -1,16 +1,15 @@
-// bottle_web_5: the bottles played from a web page, as well as by the joystick.
-// Changed from bottle_web_4: the network the board makes is named "xylophone WIFI".
-// Its password is OWN_WIFI_PASSWORD below.
+// bottle_web_6: the bottles played from a web page, as well as by the joystick.
+// Changed from bottle_web_5: with WIFI_NAME left empty the board goes straight to
+// making its own network, without first trying to join one, and prints whether that
+// network started.
 //
 // The board serves a page. On the page, a click on a bottle sends the carriage there
 // and strikes it; other buttons find the bottles again and play the song.
 //
-// The Serial Monitor at 115200 prints how to reach the page, one of two ways:
-//   - It joined the Wi-Fi named in WIFI_NAME: open the address it prints, from a
-//     computer or phone on that same Wi-Fi.
-//   - It could not: join the Wi-Fi "xylophone WIFI" on the computer or phone, then
-//     open http://192.168.4.1. That device has no internet meanwhile.
-// With nothing changed below, it is always the second way.
+// To reach the page, join the Wi-Fi "xylophone WIFI" on the computer or phone, then
+// open http://192.168.4.1. That device has no internet meanwhile.
+// To use an existing Wi-Fi instead, put its name and password in WIFI_NAME and
+// WIFI_PASSWORD; the Serial Monitor at 115200 then prints the address to open.
 //
 // Stick left / right moves the carriage. Stick up / down strikes once.
 // The joystick button homes, finds the bottles and plays SONG; press again to stop.
@@ -23,8 +22,8 @@
 #include <Adafruit_VL53L1X.h>
 
 // ---- Wi-Fi ------------------------------------------------------------------
-const char WIFI_NAME[] = "your Wi-Fi name";
-const char WIFI_PASSWORD[] = "your Wi-Fi password";
+const char WIFI_NAME[] = "";      // empty: the board makes its own network
+const char WIFI_PASSWORD[] = "";
 const char OWN_WIFI_NAME[] = "xylophone WIFI";  // the network the board makes itself
 const char OWN_WIFI_PASSWORD[] = "bottles123";  // at least 8 characters
 
@@ -374,18 +373,29 @@ void webSong() {
   say(problem ? problem : playSong());
 }
 
-// Joins the Wi-Fi, or failing that makes its own, and starts serving the page.
-void startWifi() {
+// Joins the Wi-Fi named in WIFI_NAME. False when there is none or it does not join.
+bool joinWifi() {
+  if (WIFI_NAME[0] == 0) return false;
+  WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_NAME, WIFI_PASSWORD);
   for (int i = 0; i < 30 && WiFi.status() != WL_CONNECTED; i++) delay(500);
-  if (WiFi.status() == WL_CONNECTED) {
+  if (WiFi.status() == WL_CONNECTED) return true;
+  Serial.printf("Could not join \"%s\"\n", WIFI_NAME);
+  WiFi.disconnect(true);
+  delay(500);
+  return false;
+}
+
+// Joins the Wi-Fi, or failing that makes its own, and starts serving the page.
+void startWifi() {
+  if (joinWifi()) {
     Serial.printf("Open http://%s\n", WiFi.localIP().toString().c_str());
   } else {
-    WiFi.disconnect(true);
     WiFi.mode(WIFI_AP);
-    WiFi.softAP(OWN_WIFI_NAME, OWN_WIFI_PASSWORD);
-    Serial.printf("Could not join \"%s\". Join the Wi-Fi \"%s\" (password %s), then open http://%s\n",
-                  WIFI_NAME, OWN_WIFI_NAME, OWN_WIFI_PASSWORD, WiFi.softAPIP().toString().c_str());
+    bool started = WiFi.softAP(OWN_WIFI_NAME, OWN_WIFI_PASSWORD);
+    Serial.printf("Own Wi-Fi \"%s\" %s. Join it (password %s), then open http://%s\n", OWN_WIFI_NAME,
+                  started ? "started" : "DID NOT START", OWN_WIFI_PASSWORD,
+                  WiFi.softAPIP().toString().c_str());
   }
   server.on("/", sendPage);
   server.on("/scan", webScan);
@@ -422,7 +432,7 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_web_5");
+  Serial.println("bottle_web_6");
   Wire.begin(PIN_SDA, PIN_SCL);
   while (!startSensor()) {
     Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
