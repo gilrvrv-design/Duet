@@ -1,15 +1,16 @@
-// bottle_web_2: the bottles played from a web page, as well as by the joystick.
-// Changed from bottle_web_1: when the distance sensor stops giving readings in the
-// middle of a song, it is started again and the song carries on.
+// bottle_web_3: the bottles played from a web page, as well as by the joystick.
+// Changed from bottle_web_2: when the board cannot join the Wi-Fi, it makes its own
+// network, so the page can always be reached.
 //
-// The board joins the Wi-Fi and serves a page. On the page, a click on a bottle sends
-// the carriage there and strikes it; other buttons find the bottles again and play
-// the song.
+// The board serves a page. On the page, a click on a bottle sends the carriage there
+// and strikes it; other buttons find the bottles again and play the song.
 //
-// Before uploading, put the name and password of the Wi-Fi the computer is on in
-// WIFI_NAME and WIFI_PASSWORD below: an existing network, not a new name (a 2.4 GHz
-// network; the board cannot use 5 GHz). The Serial Monitor at 115200
-// then prints the address to open, from a computer or phone on the same Wi-Fi.
+// The Serial Monitor at 115200 prints how to reach the page, one of two ways:
+//   - It joined the Wi-Fi named in WIFI_NAME: open the address it prints, from a
+//     computer or phone on that same Wi-Fi.
+//   - It could not: join the Wi-Fi "Bottles" (password bottles123) on the computer or
+//     phone, then open http://192.168.4.1. That device has no internet meanwhile.
+// With nothing changed below, it is always the second way.
 //
 // Stick left / right moves the carriage. Stick up / down strikes once.
 // The joystick button homes, finds the bottles and plays SONG; press again to stop.
@@ -24,6 +25,8 @@
 // ---- Wi-Fi ------------------------------------------------------------------
 const char WIFI_NAME[] = "your Wi-Fi name";
 const char WIFI_PASSWORD[] = "your Wi-Fi password";
+const char OWN_WIFI_NAME[] = "Bottles";         // the network the board makes itself
+const char OWN_WIFI_PASSWORD[] = "bottles123";  // at least 8 characters
 
 // ---- Pins -------------------------------------------------------------------
 const int PIN_STEP = 25;
@@ -351,19 +354,24 @@ void webSong() {
   say(problem ? problem : playSong());
 }
 
-void joinWifi() {
+// Joins the Wi-Fi, or failing that makes its own, and starts serving the page.
+void startWifi() {
   WiFi.begin(WIFI_NAME, WIFI_PASSWORD);
-  for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) delay(500);
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.printf("Could not join the Wi-Fi \"%s\": the stick and button still work\n", WIFI_NAME);
-    return;
+  for (int i = 0; i < 30 && WiFi.status() != WL_CONNECTED; i++) delay(500);
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("Open http://%s\n", WiFi.localIP().toString().c_str());
+  } else {
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_AP);
+    WiFi.softAP(OWN_WIFI_NAME, OWN_WIFI_PASSWORD);
+    Serial.printf("Could not join \"%s\". Join the Wi-Fi \"%s\" (password %s), then open http://%s\n",
+                  WIFI_NAME, OWN_WIFI_NAME, OWN_WIFI_PASSWORD, WiFi.softAPIP().toString().c_str());
   }
   server.on("/", sendPage);
   server.on("/scan", webScan);
   server.on("/hit", webHit);
   server.on("/song", webSong);
   server.begin();
-  Serial.printf("Open http://%s\n", WiFi.localIP().toString().c_str());
 }
 
 // The stick, while no song plays: X moves the carriage, Y strikes once per push.
@@ -394,13 +402,13 @@ void setup() {
   pinMode(PIN_HOME, INPUT_PULLUP);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  Serial.println("bottle_web_2");
+  Serial.println("bottle_web_3");
   Wire.begin(PIN_SDA, PIN_SCL);
   while (!startSensor()) {
     Serial.printf("Distance sensor not answering on SDA %d, SCL %d\n", PIN_SDA, PIN_SCL);
     delay(2000);
   }
-  joinWifi();
+  startWifi();
   Serial.println(READY);
 }
 
