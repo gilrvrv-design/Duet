@@ -177,6 +177,89 @@ def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, b
     desk.close()
 
 
+# Each (part, state) the page's system shows, as it changes: a part is lit only a moment.
+SEEN = """
+window.seen = new Set();
+new MutationObserver((changes) => {
+  for (const c of changes) for (const box of c.target.querySelectorAll?.("[data-part]") ?? [])
+    window.seen.add(`${box.dataset.part}=${box.dataset.state}`);
+}).observe(document, { childList: true, subtree: true });
+"""
+
+
+@pytest.mark.timeout(120)
+def test_the_system_lights_each_part_as_a_note_goes_through_it(hub, browser, monkeypatch):
+    """Waiting for the pianist: the Conductor waits, the key is heard, then the carriage,
+    the solenoid and the bottle each light as they work. A strike done after its time (here,
+    the first made 40 ms late) marks the solenoid and its bottle late; a fault the rig
+    reports (here, one made up) marks the part it is about."""
+    import httpx
+
+    from duet.conductor import live
+    from duet.protocol import Fault
+
+    strikes = []
+
+    def report(line):
+        done = rig_report(line)
+        if done and done["kind"] == "strike":
+            strikes.append(done)
+            if len(strikes) == 1:
+                done = {**done, "t_us": done["t_us"] + 40_000}
+        return done
+
+    def reported(practice, line, to_hub):
+        real_reported(practice, line, to_hub)
+        if line.startswith("# strike") and len(strikes) == 2:
+            fault = Fault(code="NOT_ARRIVED", detail="strike before the carriage arrived")
+            practice.answered(fault, practice.clock.now_us())
+
+    rig_report, real_reported = live.rig_report, live.Practice.reported
+    monkeypatch.setattr(live, "rig_report", report)
+    monkeypatch.setattr(live.Practice, "reported", reported)
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
+    desk = browser.new_page(viewport={"width": 1280, "height": 800})
+    desk.add_init_script(SEEN)
+    desk.goto(hub)
+    box = lambda key: desk.locator(f'#way li[data-part="{key}"]')  # noqa: E731
+    expect(box("piano")).to_have_attribute("data-state", "waiting")
+    expect(box("piano")).to_contain_text("a key the pianist plays, heard by the Hub")
+    desk.select_option("#song", song["id"])
+    desk.get_by_role("button", name="Wait", exact=True).click()
+    desk.get_by_role("button", name="Start").click()
+    expect(box("carriage")).to_contain_text("homes", timeout=10_000)
+    expect(box("conductor")).to_contain_text("waits for the pianist", timeout=60_000)
+    expect(box("conductor")).to_have_attribute("data-state", "now")
+    desk.keyboard.press("a")  # C4
+    expect(box("piano")).to_contain_text("C4 heard")
+    expect(box("solenoid")).to_contain_text(re.compile(r"struck C5 4\d ms late"), timeout=10_000)
+    expect(box("bottle")).to_contain_text(re.compile(r"C5 sounded 4\d ms late"))
+    expect(box("carriage")).to_contain_text("NOT_ARRIVED: strike before the carriage arrived")
+    expect(desk.locator("#result-card")).to_be_visible(timeout=30_000)
+    settled = {"piano": "passed", "conductor": "passed", "carriage": "failed",
+               "solenoid": "late", "bottle": "late"}  # fmt: skip
+    for key, state in settled.items():  # once each has done its work
+        expect(box(key)).to_have_attribute("data-state", state)
+    expect(box("solenoid")).to_have_css("border-top-color", "rgb(201, 143, 0)")  # --near
+    expect(box("carriage")).to_have_css("border-top-color", "rgb(180, 35, 24)")  # --fault
+    seen = set(desk.evaluate("[...window.seen]"))
+    assert {f"{key}=now" for key in settled} <= seen  # each lit as it worked
+    desk.close()
+
+
+def test_every_fault_the_rig_reports_is_about_a_part():
+    """Each fault code the device protocol lists (docs/device-protocol.md) marks one of the
+    parts the Play page shows; those that skip a strike say so there."""
+    from duet.studio.architecture import FAULT_PART, NOTE_PARTS, SKIPS_STRIKE
+
+    rows = re.findall(r"^\| `([A-Z_]+)` \| [^|]+ \| ([^|]+) \|", (ROOT / "docs" /
+                      "device-protocol.md").read_text(), re.M)  # fmt: skip
+    assert {code for code, _ in rows} == set(FAULT_PART)
+    assert set(FAULT_PART.values()) <= {p.key for p in NOTE_PARTS}
+    assert {code for code, action in rows if "skips the strike" in action} == set(SKIPS_STRIKE)
+
+
 def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):
     touch = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True,
                                 is_mobile=True)  # fmt: skip

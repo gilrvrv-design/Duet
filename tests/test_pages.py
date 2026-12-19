@@ -38,6 +38,20 @@ def test_every_page_defines_the_colours_its_nav_bar_uses():
             assert f"{token}:" in html, (path, token)
 
 
+def test_every_working_diagram_is_the_one_and_its_page_defines_its_colours():
+    """The system check, the firmware lab and the Play page draw their diagrams with the
+    one working diagram (working_diagram.html), each in its own colours."""
+    client = TestClient(create_app(store=new_store(), live_inputs={}))
+    diagram = (ROOT / "src" / "duet" / "studio" / "api" / "working_diagram.html").read_text()
+    drawn = {path: client.get(path).text for path in served_pages()}
+    drawn = {path: html for path, html in drawn.items() if diagram in html}
+    assert set(drawn) == {"/", "/v1/firmware-lab", "/v1/system-check"}
+    for path, html in drawn.items():
+        assert html.count(diagram) == 1
+        for token in set(re.findall(r"var\((--[a-z-]+)", diagram)):
+            assert f"{token}:" in html, (path, token)
+
+
 def test_every_page_has_the_status_bar_first():
     """Every page the Hub serves, a firmware test's view (stored without one) too: the bar
     first in the page's body, once."""
