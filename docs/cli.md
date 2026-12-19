@@ -121,8 +121,9 @@ duet repair song.mid song-fixed.json
 duet convert examples/rain-on-the-bottles.json rain.mid
 ```
 
-Turn a recording (humming, a single instrument, or a song) into MIDI and a playable duet.
-The MIDI is what was heard, a track per instrument; `--duet` arranges that MIDI as MIDI
+Turn a recording (humming, singing, a single instrument, or a whole song) into MIDI and a
+playable duet, with SheetSage2 ([below](#sheetsage2-audio-to-midi)). The MIDI is the
+melody that was heard, with its tempo and key; `--duet` arranges that MIDI as MIDI
 import does with `split=line` (the tune to the bottles, moved to their key, a new piano
 part at `--difficulty`, repaired), and prints the transposition, the melody's share on
 the bottles, the chords, the repairs and any retuning tip:
@@ -178,15 +179,82 @@ tests and plays your own changes to the rig's firmware, from `duet firmware-test
 server's `/v1/firmware-lab` page. For the rig's page to use the server, see the
 [device API](device-api.md#servers).
 
-## Optional full-mix transcription
+## SheetSage2: audio to MIDI
 
-Separating full songs into instruments uses Demucs and Basic Pitch, which bring large ML frameworks:
+Recordings become MIDI with one model, SheetSage2, on the CPU. It is an optional extra
+(PyTorch for the CPU and transformers, about 1 GB):
 
 ```bash
-uv pip install demucs basic-pitch
+make install-sheetsage
 ```
 
-`make install` keeps the environment exactly as `uv.lock` says, so it removes them again:
-install them after it.
+(`make install` keeps the environment exactly as `uv.lock` says without it, so run this
+one after it.) The first transcription downloads the weights from Hugging Face, 2.6 GB
+with the MERT-v2-FullSong model it is built on, into the Hugging Face cache
+(`~/.cache/huggingface`). A song then takes about a minute on 4 cores and 3.7 GB of
+memory at its peak; MP3, M4A and the like also need FFmpeg.
 
-Without them, songs are transcribed with the melody route and a warning.
+Without the extra, `duet transcribe`, `duet teach` and the server send recordings to a
+transcription service when `DUET_TRANSCRIBER_URL` names one (as the live site does,
+[below](#the-transcription-service-on-fly)), else say how to install it.
+
+SheetSage2 is by Junyan Jiang, Ruibin Yuan et al. (m-a-p:
+[model card](https://huggingface.co/m-a-p/SheetSage2),
+[report](https://arxiv.org/abs/2610.05336)). Its weights and MERT-v2-FullSong's are
+licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): for
+non-commercial use only, with credit.
+
+## The transcription service on Fly
+
+The live site's server (`fly.toml`, a 1 GB machine) does not run SheetSage2 itself: it
+sends each recording to the transcription service, a second Fly app
+(`fly.transcriber.toml`, `Dockerfile.transcriber`) on a performance-4x machine with
+8 GB, reached at `DUET_TRANSCRIBER_URL` (set in `fly.toml`) over Fly's private network
+(Flycast) and never from the internet. Fly starts its machine when a recording comes, in
+a few seconds, and stops it once none has come for a few minutes. The image holds the
+weights, so a start downloads nothing.
+
+It is billed only while it runs: about $0.004 a song (a minute of the machine), plus
+about $1–1.5 a month for its stopped machine's disk.
+
+One-time setup, with `flyctl` signed in to the organisation that runs `duet-p8mykg`:
+
+1. Create the app, with a private Flycast address and no public one:
+
+   ```bash
+   fly apps create duet-p8mykg-transcriber
+   fly ips allocate-v6 --private -a duet-p8mykg-transcriber
+   ```
+
+2. Deploy it once, as one machine, with no public address:
+
+   ```bash
+   fly deploy -c fly.transcriber.toml --no-public-ips --ha=false
+   ```
+
+   `fly ips list -a duet-p8mykg-transcriber` then lists only the private address; any
+   public one goes with `fly ips release <address> -a duet-p8mykg-transcriber`.
+
+3. Deploy it on each push to main, as the Hub is: in the Fly dashboard, open the app
+   `duet-p8mykg-transcriber`, connect it to the GitHub repository (branch `main`) and
+   give it the configuration file `fly.transcriber.toml`. Where the dashboard takes no
+   configuration file, step 2's `fly deploy` deploys it after a change to the service.
+
+4. The Hub's `DUET_TRANSCRIBER_URL` is in `fly.toml` (`http://duet-p8mykg-transcriber.flycast`)
+   and takes effect with its next deploy; an app named otherwise needs it changed there.
+   To check that the Hub reaches the service (it starts it):
+
+   ```bash
+   fly ssh console -a duet-p8mykg -C "/app/.venv/bin/python -c \"import httpx; print(httpx.get('http://duet-p8mykg-transcriber.flycast/v1/health', timeout=60).text)\""
+   ```
+
+Until the service is set up, the Play page's "Load a recording" says that the
+transcription service cannot be reached.
+
+The service runs anywhere Docker does:
+
+```bash
+docker build -f Dockerfile.transcriber -t duet-transcriber .
+docker run -p 8080:8080 duet-transcriber
+DUET_TRANSCRIBER_URL=http://127.0.0.1:8080 make serve
+```

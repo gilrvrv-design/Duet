@@ -28,7 +28,7 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 One command runs the Hub and a rig together: the rig is the firmware's own C++ core,
 built as a PC program on simulated hardware, and the Hub plays on it exactly as it plays
 on the ESP32. Open the server in a browser, on a computer or a phone: pick a song (or add
-one from a MIDI file, or ask the Songwriter), choose Listen, Wait or Follow,
+one from a MIDI file or a recording, or ask the Songwriter), choose Listen, Wait or Follow,
 and play the piano part on the page while the rig plays the bottles. The page draws the
 rig as it reports what its hardware does, and the Teacher says how it went.
 
@@ -38,6 +38,8 @@ rig as it reports what its hardware does, and the Teacher says how it went.
 - **Fly.io** (https://duet-p8mykg.fly.dev, `fly.toml`; it sleeps when nobody uses it).
   Each push to `main` deploys (the app's GitHub connection on fly.io). To write new
   songs, add the app secret `ANTHROPIC_API_KEY` (the app's Secrets page on fly.io).
+  Recordings are transcribed by a second app, started only for them
+  ([the transcription service on Fly](docs/cli.md#the-transcription-service-on-fly)).
 - **Docker** (any other host that runs a container):
 
   ```bash
@@ -84,8 +86,9 @@ make check
 
 To use a Chromium that is already installed, set `DUET_CHROMIUM` to its path.
 
-Full-mix transcription needs extra packages
-([optional full-mix transcription](docs/cli.md#optional-full-mix-transcription)).
+Recordings to MIDI need SheetSage2, an optional extra, or the transcription service
+([SheetSage2: audio to MIDI](docs/cli.md#sheetsage2-audio-to-midi); its weights are
+CC BY-NC 4.0, non-commercial).
 
 ## Command line
 

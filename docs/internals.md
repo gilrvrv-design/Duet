@@ -53,8 +53,8 @@ classDiagram
   instruments as data); features made for duets (swap, teaching a part) ask for
   `song.part_played_by("bot")`, which says clearly when a song is not a duet.
 - A recording becomes a duet in two steps. `songwriter/audio` writes down what was
-  played or sung as MIDI, a track per instrument (`transcription_to_midi`), and knows
-  nothing of the rig. MIDI import's arrangement (`midi_io.arrange_midi_file`, the rules
+  played or sung as MIDI, its melody in a track (`transcription_to_midi`; SheetSage2
+  hears it, `songwriter/audio/sheetsage.py`), and knows nothing of the rig. MIDI import's arrangement (`midi_io.arrange_midi_file`, the rules
   in `songwriter/arrange_midi.py`) is the only code that makes a duet of notes: it takes
   the tune from the bot's track (named after its part, else the highest; a single track
   is all tune), moves the song to the bottles, writes the piano part at a level, repairs
@@ -202,6 +202,30 @@ sequenceDiagram
 ```
 
 Jobs live in the store, so they work the same with the in-memory store and SQLite.
+
+Work whose result must not be kept, a visitor's recording tried as a duet
+(`POST /v1/transcriptions/try`, open on a read-only server), is not a job: its answer is
+the progress itself, a stream of JSON lines (`studio/api/streams.py`), each stage as it
+begins and said again every 10 s (no proxy on the way takes the connection for idle),
+then the result or the problem. The transcription service answers the same way, and the
+Hub relays its stages (`studio/api/transcriber.py`).
+
+```mermaid
+sequenceDiagram
+    participant Page as Play page
+    participant Hub
+    participant Service as Transcription service (SheetSage2)
+
+    Page->>Hub: POST /v1/transcriptions/try (recording)
+    Hub-->>Page: {stage: started}
+    Hub->>Service: POST /v1/transcribe (Flycast; Fly starts the machine)
+    Hub-->>Page: {stage: connecting}
+    Service-->>Hub: {stage: listening} ... {stage: ready}
+    Hub-->>Page: {stage: listening} ... {stage: ready}
+    Service-->>Hub: {result: transcription}
+    Hub-->>Page: {stage: arranging}
+    Hub-->>Page: {result: the duet, tried for the rig}
+```
 
 ## Time
 

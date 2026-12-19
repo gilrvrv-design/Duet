@@ -73,9 +73,9 @@ configuration.
 | A6 | The LLM is a hosted frontier model (the Claude family), set by `DUET_MODEL`. Not built yet: a fast model for interactive composition and a stronger one for hard or long pieces. |
 | A7 | Target users are beginners, families, classrooms, makers and live audiences (exhibitions and demos). |
 | A8 | The first deployment is one rig. Multi-rig and multi-user features come later (Phase 4); one Conductor can already play an ensemble on several rigs. |
-| A9 | Transcription runs on the Hub today: the melody route always, the full-mix route when its optional libraries are installed. Not built yet: cloud GPU workers for separation and polyphonic transcription. |
+| A9 | Transcription runs SheetSage2 on a CPU: on the Hub when its optional extra is installed, else on the transcription service, a machine of its own started for each recording and stopped when idle (§5.14.5). |
 | A10 | Users upload only audio they have the right to use. Duet keeps the transcription (notes, tempo, key) and the songs made from it, not the original audio: the server deletes the upload when the job ends. Download from streaming sites is not supported (§5.14 FR-A12). |
-| A11 | Open-source libraries are used where their licence allows commercial use. Libraries or model weights with non-commercial or copyleft licences are kept out of the shipped product unless the licence is cleared (§5.14.4). |
+| A11 | Open-source libraries are used where their licence allows commercial use. Libraries or model weights with non-commercial or copyleft licences are kept out of the shipped product unless the licence is cleared (§5.14.4). One exception, for this non-commercial project: SheetSage2's weights (CC BY-NC 4.0), credited on the page that uses them; a commercial product needs a licence from their authors or another model. |
 
 ---
 
@@ -90,7 +90,7 @@ The system is a band of components, each with one job and a contract
 | Component | Where | Code | Status |
 |---|---|---|---|
 | Robot mechanics | Rig | — | Done (on the site): 8 tuned bottles, NEMA 17 + timing belt carriage, push-pull solenoid striker (JF-1039B), inductive homing sensor (LJ12A3), ESP32 |
-| Songwriter | Hub | `duet.songwriter` | Built: a typed request becomes a checked song through Claude; recordings by the melody route, the full-mix route as optional extras (Demucs, Basic Pitch); MIDI import and export (`duet.songwriter.midi_io`); variations, call-and-response answers, the copyright guard, the evaluation set |
+| Songwriter | Hub | `duet.songwriter` | Built: a typed request becomes a checked song through Claude; recordings to MIDI by SheetSage2 (an optional extra, or the transcription service); MIDI import and export (`duet.songwriter.midi_io`); variations, call-and-response answers, the copyright guard, the evaluation set |
 | Song model | Hub | `duet.music.song` | Built: one format for everything |
 | Repertoire | Hub | `duet.repertoire` | Built: songs with versions, forks, featured examples and keyword search, in memory or SQLite |
 | Orchestrator Full | Hub | `duet.orchestrator` | Built: casting, checks, repair, timelines, plans |
@@ -154,9 +154,9 @@ Rules:
 - Pitches are resolved against the instrument.
 - `turns` makes call-and-response explicit.
 - Optional pedagogy fields (`finger`, `hint`) support beginner guidance; `confidence`
-  (0–1) can carry how sure a note is. Nothing fills it yet: a transcription's notes have
-  a confidence, but a duet is arranged from the transcription's MIDI, which has no
-  place for it (FR-A7).
+  (0–1) can carry how sure a note is. Nothing fills it yet: SheetSage2 gives no
+  confidence for a note, and a duet is arranged from the transcription's MIDI, which has
+  no place for it (FR-A7).
 - The Orchestrator adds the derived data: absolute times, carriage positions, LED indices
   and the protocol commands of the plan. Feasibility is reported as a list of problems,
   not as scores per event.
@@ -170,7 +170,7 @@ an entry is identified by its kind and its id):
 | Entity (store kind) | Key fields | Status |
 |---|---|---|
 | Song (`song`) | id, Song, source (json, midi, composition, transcription, variation, repair, fork, example), version line (root, parent, version), forked_from, visibility, own_work, provenance (prompt, explanation, rounds, repairs, warnings) | Built |
-| Transcription (`transcription`) | id, filename, notes (pitch, start, end, velocity, confidence, track), tempo, key, duration, model, route, warnings | Built |
+| Transcription (`transcription`) | id, filename, notes (pitch, start, end), tempo, key, duration, model, warnings | Built |
 | Skill model (`skills`) | user id, per-feature mastery estimates | Built |
 | Lesson (`lesson`) | id, title, user, steps (title, difficulty, tempo factor, song id, passed) | Built |
 | Job (`job`) | id, type, state, progress events, result or error | Built |
@@ -395,66 +395,61 @@ Code: `duet.instruments.calibration`. CLI: `duet sweep`, `duet calibrate`,
 
 ### 5.14 Songwriter: audio to MIDI
 
-This part of the Songwriter takes **any audio file** and turns it into MIDI: one track
-per instrument, with tempo and key. It is a first-class way to create songs, next to
+This part of the Songwriter takes **any audio file** and turns it into MIDI: its
+melody, with tempo and key. It is a first-class way to create songs, next to
 text requests. It writes down what was played or sung and nothing more: it knows
 nothing of the bottles, the robot or the pianist. A duet is made from its MIDI in a
 second step, the one that makes a duet of an imported MIDI file (§5.14.3, FR-S7), so a
 recording and a MIDI file with the same notes make the same duet.
 
-Code: `duet.songwriter.audio` (`io`, `analysis`, `melody`, `fullmix`, `notes`,
-`pipeline`). CLI: `duet transcribe`, `duet teach`. API: `/v1/transcriptions`.
+Code: `duet.songwriter.audio` (`io`, `sheetsage`, `pipeline`), and the transcription
+service and its client, `duet.studio.api.transcriber`. CLI: `duet transcribe`,
+`duet teach`. API: `/v1/transcriptions`, `/v1/transcriptions/try`.
+
+One model does it all: **SheetSage2** (m-a-p, https://huggingface.co/m-a-p/SheetSage2;
+weights CC BY-NC 4.0, §5.14.4). On 12 test clips (piano, singing, a harmonica and four
+band recordings) it was the best of the open models and of Duet's earlier routes (pYIN
+for one voice, Demucs and Basic Pitch for a full mix) on whole songs (note F1 0.71
+against 0.27), and as good as any on clean piano (1.00) and singing (0.36; the notes'
+order 0.99), at 50–60 s a song on 4 CPU cores and 3.7 GB at its peak.
 
 #### 5.14.1 Pipeline
 
 ```
- upload ─► 1 decode ─► 2 analyse ─► 3 separate ─► 4 transcribe ─► 5 rhythm
-        ─► 6 key & chords ─► 7 clean ─► 8 export ─► 9 arrange
+ upload ─► 1 decode ─► 2 transcribe (SheetSage2) ─► 3 export ─► 4 arrange
 ```
 
 | Stage | What it does | Library | Status |
 |---|---|---|---|
-| 1 Decode | Accept common audio and video files; decode to mono at 22.05 kHz; refuse files over 15 minutes | `soundfile` (WAV, FLAC, OGG, AIFF), **FFmpeg** for the rest | Built. Not built yet: trimming silence, loudness normalisation |
-| 2 Analyse | Detect whether the input is one voice or chords and a band; choose a route | `looks_polyphonic` (in-house) | Partly built. Not built yet: music vs. speech detection, a solo-piano route |
-| 3 Separate | Split a full mix into stems: vocals, drums, bass, piano, guitar, other | **Demucs** (`htdemucs_6s`) | Built (optional extra) |
-| 4 Transcribe | Turn each stem into notes: pitch, onset, offset, velocity, confidence | `librosa.pyin` for one voice and for the vocal and bass stems; **Basic Pitch** for the other stems | Built. Not built yet: a piano transcription model, MT3, drums |
-| 5 Rhythm | Tempo | `librosa` beat tracker, or the most common gap between onsets | Partly built. Not built yet: downbeats, time signature, a tempo curve |
-| 6 Key & chords | Global key; a chord per bar for the arrangement | Krumhansl–Schmuckler key profiles (in-house); the chords are found when the MIDI is arranged (§5.14.3) | Partly built. Not built yet: key changes, a chord recognition model |
-| 7 Clean | Merge flickering notes, drop very short ones, flag low-confidence notes, quantise to the beat grid at a chosen strength (0–1) | in-house, `numpy` | Built |
-| 8 Export | Type 1 MIDI with one track per instrument, named after it (`melody` on the melody route, the stem on the full-mix route), on one beat grid that starts at the first note heard; tempo, and the key as a marker | `mido` | Built. Not built yet: General MIDI programs per stem, MusicXML, stem audio files |
-| 9 Arrange | Reduce the MIDI to a robot part and a pianist part, as an imported MIDI file is (§5.14.3) | MIDI import's arrangement + Orchestrator | Built |
+| 1 Decode | Accept common audio and video files; decode to mono at 24 kHz; refuse files over 15 minutes | `soundfile` (WAV, FLAC, OGG, AIFF), **FFmpeg** for the rest | Built. Not built yet: trimming silence, loudness normalisation |
+| 2 Transcribe | The melody, vocal and instrumental, as one line of notes (pitch, onset, offset), on the model's own beat grid; the beats; the key, section by section | **SheetSage2** (`songwriter/audio/sheetsage.py`), on the Hub or on the transcription service | Built. Not used yet: its chords, downbeats, time signature, structure and ABC score |
+| 3 Export | Type 1 MIDI: the tempo (from the most common time between beats), the key heard longest as a marker, and the melody in a track of its own, quantised to the beat grid at a chosen strength (0–1), beat 0 at the first note heard | `mido` | Built. Not built yet: the metre and the downbeats SheetSage2 hears, a chord track, MusicXML |
+| 4 Arrange | Reduce the MIDI to a robot part and a pianist part, as an imported MIDI file is (§5.14.3) | MIDI import's arrangement + Orchestrator | Built |
 
 #### 5.14.2 Functional requirements
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|
 | FR-A1 Formats | Accept WAV, AIFF, FLAC, MP3, AAC/M4A, OGG/Vorbis, Opus, WMA, and the audio track of MP4, MOV, MKV and WebM video. Reject DRM-protected files with a clear message. Limits: 200 MB and 15 minutes per file by default (configurable per plan). | WAV, FLAC, OGG and AIFF are read directly; everything else goes through FFmpeg. Audio uploads are limited to 64 MB (`FILE_TOO_LARGE`: six minutes of CD-quality WAV, far more compressed) and 15 minutes | a specific message for DRM-protected files; limits per plan |
-| FR-A2 Input sources | File upload (resumable, chunked); recording in the app (microphone, for humming or singing); recording on the Hub's microphone ("play it to the robot"); and a cloud-storage link the user owns. | a file upload (`POST /v1/transcriptions`, multipart) and a file on the command line | resumable uploads; recording in the app or on the Hub; storage links |
-| FR-A3 Routes | The analyser picks the cheapest route that gives good results; the user can override it (`route`: `auto`, `melody`, `full`). `auto` takes the full-mix route for chords or a band when it is installed; otherwise it takes the melody route and warns. | the routes marked built below | the routes marked not built below |
-| FR-A4 Outputs | For every job: a MIDI file with all transcribed instruments, one track each; a report with tempo, key, duration, route, model, note count and warnings (including low-confidence notes); a separate melody-only MIDI file; a chord MIDI file and chord list with timings; a MusicXML lead sheet; stems as audio files; per-track confidence and a list of uncertain passages. | the MIDI file (`GET /v1/transcriptions/{tid}/midi?quantize=`) and the report (`GET /v1/transcriptions/{tid}`) | the melody-only and chord MIDI files, the chord list, the MusicXML lead sheet, stems as audio, per-track confidence, uncertain passages |
-| FR-A5 Progress and preview | Stream stage progress over the job stream (§6.2): `decoding`, `analysing`, `transcribing:melody`, `separating`, `rhythm`, `ready`. Return a first rough preview within 10 seconds so the user hears something before the full job ends. | the progress stream | the preview |
+| FR-A2 Input sources | File upload (resumable, chunked); recording in the app (microphone, for humming or singing); recording on the Hub's microphone ("play it to the robot"); and a cloud-storage link the user owns. | a file upload (`POST /v1/transcriptions`, and `POST /v1/transcriptions/try`, multipart; the Play page loads MP3, WAV and M4A) and a file on the command line | resumable uploads; recording in the app or on the Hub; storage links |
+| FR-A3 One model | One model transcribes every recording, from humming to a band: SheetSage2 (§5.14.1). | all | — |
+| FR-A4 Outputs | For every job: a MIDI file with all transcribed instruments, one track each; a report with tempo, key, duration, model, note count and warnings; a separate melody-only MIDI file; a chord MIDI file and chord list with timings; a MusicXML lead sheet; stems as audio files; per-track confidence and a list of uncertain passages. | the MIDI file (`GET /v1/transcriptions/{tid}/midi?quantize=`) and the report (`GET /v1/transcriptions/{tid}`) | the melody-only and chord MIDI files, the chord list, the MusicXML lead sheet, stems as audio, per-track confidence, uncertain passages |
+| FR-A5 Progress and preview | Stream stage progress (§6.2): `decoding`, `waiting` (for the recording before it), `loading` (the model), `listening`, `transcribing`, `ready`; through the transcription service, `connecting` first. Return a first rough preview within 10 seconds so the user hears something before the full job ends. | the progress, over the job stream, or as the answer of `POST /v1/transcriptions/try` | the preview |
 | FR-A6 Editing | The user can fix the result before arranging: change tempo or downbeat, transpose, delete or move notes, choose which stem is "the melody", and change quantise strength. Each edit makes a new version, kept so a model upgrade can re-run the job and keep the user's corrections. | quantise strength, when the MIDI is fetched or written (`?quantize=`, `duet transcribe --quantize`) | the other edits; versions of a transcription |
-| FR-A7 Confidence everywhere | Every note has a confidence value. Low-confidence notes show up faded in the editor and are the first to go when the arranger needs to simplify. | every note of a transcription has a confidence, and low-confidence notes are reported | the editor; carrying confidence through the MIDI into the arranged song (MIDI has no place for it); the arrangement dropping low-confidence notes first |
+| FR-A7 Confidence everywhere | Every note has a confidence value. Low-confidence notes show up faded in the editor and are the first to go when the arranger needs to simplify. | — | all (SheetSage2 gives no confidence for a note) |
 | FR-A8 Re-runnable | Jobs record the model versions used. When a better model ships, the user can re-run an old job with one click. | each transcription records the models used | re-running |
 | FR-A9 Caching and de-duplication | Cache by file hash and options. The same file uploaded twice returns the stored result immediately. | — | all |
-| FR-A10 Privacy and retention | Original audio is deleted when the job ends unless the user keeps it. Stems follow the same rule. Recordings of children follow the stricter minor settings (§5.12). | the server deletes the upload as soon as the job ends, and keeps no stems | keeping audio on request; minor settings |
-| FR-A11 Rights confirmation | Before upload, the user confirms they have the right to use the audio. Public sharing of an arrangement made from a recording is blocked unless the user marks it as their own work or it is a public-domain piece, and the copyright guard (FR-C5) checks melody similarity. | all (`rights_confirmed` on `POST /v1/transcriptions`; `own_work` on `POST /v1/songs/{song_id}/publish`; codes `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`) | — |
+| FR-A10 Privacy and retention | Original audio is deleted when the job ends unless the user keeps it. Stems follow the same rule. Recordings of children follow the stricter minor settings (§5.12). | the server, and the transcription service, keep the upload on disk only while it is transcribed; `POST /v1/transcriptions/try` stores nothing at all | keeping audio on request; minor settings |
+| FR-A11 Rights confirmation | Before upload, the user confirms they have the right to use the audio. Public sharing of an arrangement made from a recording is blocked unless the user marks it as their own work or it is a public-domain piece, and the copyright guard (FR-C5) checks melody similarity. | all (`rights_confirmed` on `POST /v1/transcriptions` and `POST /v1/transcriptions/try`, a box to tick on the Play page; `own_work` on `POST /v1/songs/{song_id}/publish`; codes `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`) | — |
 | FR-A12 No ripping | The service does not download from streaming platforms (YouTube, Spotify and similar). Only files and storage links the user owns. | all (it takes uploaded files only) | — |
-| FR-A13 MIDI also in, not only out | The same editor and arranger accept MIDI imports (FR-S7). Audio and MIDI inputs share one path after stage 7. | the arrangement: a transcription's MIDI is arranged as an imported MIDI file is with split `line` (§5.14.3) | the editor |
-
-| Route (FR-A3) | Used for | Stages | Status |
-|---|---|---|---|
-| **Melody** | humming, whistling, singing, a single instrument | decode → pitch track (pYIN) → rhythm → clean → export. Runs on the Hub, no GPU | Built |
-| **Piano** | solo piano recordings | decode → piano transcription → rhythm → clean → export | Not built yet |
-| **Full mix** | songs and bands | all stages, including separation | Built (optional extras: `uv pip install demucs basic-pitch`, and FFmpeg) |
-| **Full mix, high quality** | when the user asks for best quality | full mix with MT3 and a longer model ensemble | Not built yet |
+| FR-A13 MIDI also in, not only out | The same editor and arranger accept MIDI imports (FR-S7). Audio and MIDI inputs share one path after stage 3. | the arrangement: a transcription's MIDI is arranged as an imported MIDI file is with split `line` (§5.14.3) | the editor |
 
 #### 5.14.3 From MIDI to duet (the arrangement)
 
 One step makes a duet of notes, whatever brought them: an imported MIDI file (FR-S7,
-split `line`) or a transcription's MIDI (stage 8). Of several tracks, the tune is the
-track named after the robot's part, else the one with the highest average pitch (on a
-full mix, usually the vocals); a single track is all tune. The other tracks shape the
+split `line`) or a transcription's MIDI (stage 3). Of several tracks, the tune is the
+track named after the robot's part, else the one with the highest average pitch; a
+single track (a transcription's) is all tune. The other tracks shape the
 chords. The robot takes the tune's melody line, the whole song moves to the bottles' key,
 the pianist gets a new part from the chords at the chosen level, repair makes the
 robot's part playable, and a bottle retuning is suggested where it helps. The stored
@@ -463,8 +458,8 @@ chord of each bar, the repairs and the retuning advice.
 
 Code: `arrange_midi_file` in `duet.songwriter.midi_io`, the rules in
 `duet.songwriter.arrange_midi`. CLI: `duet transcribe --duet`. API:
-`POST /v1/transcriptions/{tid}/arrangements`, and `POST /v1/songs/import` and
-`POST /v1/songs/try` with `split=line`.
+`POST /v1/transcriptions/{tid}/arrangements`, `POST /v1/transcriptions/try`, and
+`POST /v1/songs/import` and `POST /v1/songs/try` with `split=line`.
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|
@@ -481,30 +476,32 @@ Code: `arrange_midi_file` in `duet.songwriter.midi_io`, the rules in
 | Library / model | Licence (to be confirmed by legal before ship) | Use | Used today |
 |---|---|---|---|
 | FFmpeg | LGPL 2.1+ (if built without GPL parts) | Decode; use an LGPL build | Yes (an external program) |
-| librosa | ISC | pYIN pitch tracking, beats, features | Yes |
+| librosa | ISC | Resampling | Yes |
 | mido | MIT | MIDI reading and writing | Yes |
-| Demucs | MIT | Source separation | Yes (optional extra) |
-| Basic Pitch | Apache 2.0 | Polyphonic transcription | Yes (optional extra) |
+| SheetSage2 (Junyan Jiang, Ruibin Yuan et al., m-a-p; arXiv:2610.05336) and the MERT-v2-FullSong model it is built on | Code: see the model card. Weights: **CC BY-NC 4.0, non-commercial only** | Transcription (§5.14.1), credited on the Play page, in `docs/cli.md` and in `Dockerfile.transcriber` | Yes (optional extra `sheetsage`; the transcription service) |
+| PyTorch, transformers | BSD-style, Apache 2.0 | Run SheetSage2 | Yes (optional extra `sheetsage`) |
 
 Not used today: ByteDance piano transcription (piano route; check the repository's and
 the weights' licence), MT3 (high-quality route; Apache 2.0 code, check the weights),
-torchcrepe (MIT; the melody route uses pYIN), Beat This! (MIT; beats and downbeats),
+Demucs (MIT) and Basic Pitch (Apache 2.0), which an earlier full-mix route used,
+torchcrepe (MIT), Beat This! (MIT; beats and downbeats),
 music21 (BSD; MusicXML), pyrubberband / Rubber Band (time-stretch; Rubber Band is GPL or
 commercial, so it needs a commercial licence or an alternative), madmom (chords, beats;
 code BSD, but its **model weights are non-commercial**: research only unless licensed)
 and Essentia (**AGPL**: avoid it in the shipped product, or license it commercially).
 
-Every model runs behind a small interface: `Transcriber.transcribe(audio, sr)`
-(`songwriter/audio/notes.py`; `PyinTranscriber`, `BasicPitchTranscriber`) and
-`Separator.separate(path)` (`songwriter/audio/fullmix.py`; `DemucsSeparator`). Any one
-of them can be replaced without changing the rest of the pipeline.
+The model runs behind a small interface, `Transcriber.transcribe(path, progress)`
+(`songwriter/audio/pipeline.py`; `SheetSage2`, and `RemoteTranscriber`, the transcription
+service's client): another model can replace it without changing the rest of the
+pipeline.
 
 #### 5.14.5 Infrastructure
 
 | What | Built | Not built yet |
 |---|---|---|
 | Background jobs (`duet.studio.jobs`) | composition, transcription, variations and firmware tests can run in the background (`?background=true`; firmware tests always do), with their state and progress events kept in the store | a job queue with separate CPU and GPU pools; GPU workers that autoscale on queue depth and scale to zero; an object store with lifecycle rules for audio and stems |
-| Hub light path | the melody route runs on the Hub's CPU, so humming to duet works offline | — |
+| Transcription service (`duet.studio.api.transcriber`, `Dockerfile.transcriber`, `fly.transcriber.toml`) | SheetSage2 on a machine of its own (4 performance CPUs, 8 GB), with its weights in its image; the Hub sends it a recording when `DUET_TRANSCRIBER_URL` names it, over Fly's private network (Flycast); Fly starts it for a recording and stops it when idle, so it is billed only while it runs (about $0.004 a song, a minute's work; plus about $1–1.5 a month for its stopped disk). One recording at a time; the answer is a stream of its stages, then the transcription; nothing kept | more than one machine; GPU |
+| Hub light path | with the `sheetsage` extra, the Hub transcribes on its own CPU (4 cores, 4 GB free), offline once the weights are downloaded | — |
 
 ---
 
@@ -535,7 +532,8 @@ Built:
 | `GET /v1/songs/{song_id}/versions` | The song's versions |
 | `POST /v1/songs/{song_id}/publish` | Make public: `{own_work}` |
 | `POST /v1/songs/{song_id}/fork` | Fork |
-| `POST /v1/transcriptions` | Transcribe an upload: multipart `file`, `rights_confirmed`, `route` (`auto`, `melody`, `full`); `?background=true` |
+| `POST /v1/transcriptions` | Transcribe an upload: multipart `file`, `rights_confirmed`; `?background=true` |
+| `POST /v1/transcriptions/try` | A recording made into a duet without storing anything (multipart `file`, `rights_confirmed`, the pianist's `difficulty`): transcribed, its MIDI arranged as `POST /v1/songs/try` with `split=line` arranges a file, and tried as that route tries it. The answer is a stream of JSON lines (`application/x-ndjson`, `duet.studio.api.streams`): each stage as it begins (`{"stage", "progress"}`, said again every 10 s while it lasts), then `{"result"}`, what `POST /v1/songs/try` answers and `heard` (`{model, tempo_bpm, key, duration_s, notes, warnings}`), or `{"problem"}` (`AUDIO_INVALID`, `TRANSCRIBER_UNAVAILABLE`, `TRANSCRIPTION_FAILED`, and that route's). Open with `DUET_READ_ONLY=1` |
 | `GET /v1/transcriptions/{tid}` | The transcription report |
 | `GET /v1/transcriptions/{tid}/midi?quantize=` | MIDI download, quantised at a strength 0–1 |
 | `POST /v1/transcriptions/{tid}/arrangements` | Arrange a duet from the transcription's MIDI, as `POST /v1/songs/import` with `split=line` would: `{difficulty, title}`. A transcription with no notes is `SONG_UNPLAYABLE` |
@@ -589,8 +587,8 @@ Not built yet:
 
 - `/v1/jobs/{job_id}/stream` — a background job's progress events, then the job when it
   ends. Composition events: `drafting`, `checking`, `revising:<round>`, `repairing`,
-  `ready`. Transcription events: `decoding`, `analysing`, `transcribing:melody`,
-  `separating`, `rhythm`, `ready`. *Built.*
+  `ready`. Transcription events: `connecting` (to the transcription service),
+  `decoding`, `waiting`, `loading`, `listening`, `transcribing`, `ready`. *Built.*
 - `/v1/live/{practice_id}/stream` — follow a practice: its conversation with the rig in
   order, from its start (to a page that comes late too): each message the Hub writes to
   the rig (`{"sent": {message, hub_us, at_ms}}`, heartbeats and clock pings included),
@@ -623,10 +621,10 @@ Errors use RFC 9457 problem details (`application/problem+json`), with stable co
 | 409 | `PRACTICE_BUSY` |
 | 429 | `FIRMWARE_LAB_BUSY` (the lab is building another upload: one at a time), `JOBS_BUSY` (8 background jobs are queued or running) |
 | 413 | `FILE_TOO_LARGE` (a MIDI file over 2 MB, audio over 64 MB, or any request over 65 MB, refused before it is read) |
-| 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `ROUTE_UNAVAILABLE`, `VARIATION_INVALID`, `PLAN_INVALID`, `SONG_UNPLAYABLE` (the rig or the pianist could not play the song: a part with no notes, a transcription with no notes to arrange, too many notes dropped to fit the rig, notes outside the lit keys, no plan), `SONG_TOO_LONG` (more notes, or longer, than a practice plays: 20,000 notes, 15 minutes), `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
-| 500 | `SEPARATION_FAILED`, `INTERNAL` |
-| 502 | `COMPOSITION_FAILED`, `LLM_ERROR` |
-| 503 | `JOB_INTERRUPTED` (the server stopped while a background job ran: failed when it starts again) |
+| 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `VARIATION_INVALID`, `PLAN_INVALID`, `SONG_UNPLAYABLE` (the rig or the pianist could not play the song: a part with no notes, a transcription with no notes to arrange, too many notes dropped to fit the rig, notes outside the lit keys, no plan), `SONG_TOO_LONG` (more notes, or longer, than a practice plays: 20,000 notes, 15 minutes), `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
+| 500 | `INTERNAL` |
+| 502 | `COMPOSITION_FAILED`, `LLM_ERROR`, `TRANSCRIPTION_FAILED` (the transcription service did not answer with a transcription) |
+| 503 | `JOB_INTERRUPTED` (the server stopped while a background job ran: failed when it starts again), `TRANSCRIBER_UNAVAILABLE` (SheetSage2 is not installed here and no transcription service is named, or it cannot be reached) |
 | 504 | `JOB_TIMEOUT` (a background job ran out of time: failed, and the processes it started killed) |
 
 Not built yet: `RIG_OFFLINE`, `CALIBRATION_STALE`, `LLM_TIMEOUT` and `CONTENT_BLOCKED`.
@@ -684,9 +682,10 @@ the Orchestrator and the Conductor stay the same.
 | `DUET_RIG_LINK`, `DUET_RIG_PROFILE` | A rig this server plays on, which its pages offer, and its carriage instrument (`bottles-v1` if unset) |
 | `DUET_DEVICE_ORIGINS` | A regular expression for the origins of rigs' pages allowed to call the server (CORS); by default `.local` names and local-network addresses, on any port |
 | `DUET_FIRMWARE_LAB` | `1` lets the server build and run uploaded firmware code (§9.6), in its sandbox: on a machine with bubblewrap and user namespaces, else the lab stays off |
-| `DUET_READ_ONLY` | `1` makes the server read-only: every route that stores what it is sent (adding, importing, composing, arranging, variations, repairs, publishing, forking and deleting songs; transcriptions, lessons and their attempts; a user's performances) answers `READ_ONLY`, before it reads an upload; reading songs, trying a MIDI file, grading a record, practising and the system check (which keeps the server's own runs) stay open |
+| `DUET_READ_ONLY` | `1` makes the server read-only: every route that stores what it is sent (adding, importing, composing, arranging, variations, repairs, publishing, forking and deleting songs; transcriptions, lessons and their attempts; a user's performances) answers `READ_ONLY`, before it reads an upload; reading songs, trying a MIDI file or a recording (`POST /v1/transcriptions/try`), grading a record, practising and the system check (which keeps the server's own runs) stay open |
 | `DUET_FIRMWARE` | The firmware sources the lab builds; by default the checkout's `firmware/` |
 | `DUET_COMMIT` | The git commit the server runs, which the status bar and the system check show, if given. Otherwise an image's build reads it from the checkout's git metadata (`.git/HEAD` and its ref: the `Dockerfile`, `duet.studio.release`), and a server run from a checkout reads the checkout's; the `Dockerfile` also takes it as a build argument |
+| `DUET_TRANSCRIBER_URL` | The transcription service that turns recordings into MIDI (§5.14.5), e.g. `http://duet-p8mykg-transcriber.flycast`; unset, SheetSage2 runs on this machine (the `sheetsage` extra). The command line reads it too |
 | `DUET_IDLE_STOP_S` | The server stops itself after this many seconds with nothing to do (no request or WebSocket open, no job, no practice; the status bar's own poll of `GET /v1/deployed` does not count), so that a host which starts it on the next visit (Fly.io, `fly.toml`) runs it only while it is used |
 
 ---
@@ -701,7 +700,7 @@ These are targets. What has been measured so far is in the last column.
 | Listening latency | MIDI input→grade ≤ 20 ms; microphone input→grade ≤ 60 ms | Not yet |
 | Composition latency | First progress in ≤ 3 s; checked 16-bar duet ready in ≤ 10 s p90; ≤ 25 s for 64 bars | Not yet |
 | Composition quality | ≥ 98% of generated duets pass the checks after repair; ≥ 90% pass with no deterministic repair (by Phase 2) | The evaluation set measures it; not yet run against the live API |
-| Transcription speed | Melody route on the Hub ≤ 2× real time on CPU; full mix ≤ 0.5× real time on one GPU; first preview ≤ 10 s | Not yet |
+| Transcription speed | ≤ 2× real time on CPU; first preview ≤ 10 s | SheetSage2 on 4 CPU cores: 40–60 s a recording of 20–60 s (most of it the model's decoding, whatever the length up to a 300 s window), 3.7 GB at its peak; its service on Fly adds its start, a few seconds |
 | Transcription quality | Note-level F1 (onset, `mir_eval`): ≥ 0.90 on solo piano (MAESTRO), ≥ 0.85 on monophonic melody, ≥ 0.60 per stem on full mixes (Slakh2100); beat F-measure ≥ 0.90; key accuracy ≥ 85% | Not yet |
 | Call and response | The robot answers within one beat | About 62 ms after the turn, in tests |
 | Availability | Cloud 99.9%; the Hub plays songs fully offline; the rig plays its Setlist with no Hub | The Hub and the rig work offline (except composition) |
@@ -848,8 +847,8 @@ The risks whose mitigations are not requirements above:
 | Wi-Fi jitter at exhibitions | Absolute-time commands sent 500 ms ahead; USB serial fallback; device watchdog; plans in the Setlist play with no link at all |
 | Bottle tuning drift | Calibration warnings; pitch-tolerant mapping (±50 cents); water-level hints |
 | LLM cost and latency | Caching, fast default model, partial repair, streaming |
-| Transcription errors on dense mixes | Separation first; confidence-based simplification; quick preview plus editor; melody-first arrangement only needs one good line |
-| GPU cost of transcription | Route selection (cheapest route that works); hash cache; scale-to-zero workers; Hub light path for humming |
+| Transcription errors on dense mixes | A model that hears the melody of a whole song (SheetSage2); quick preview plus editor; melody-first arrangement only needs one good line |
+| Cost of transcription | A CPU machine started for each recording and stopped when idle (§5.14.5); hash cache; the Hub's own CPU with the `sheetsage` extra |
 
 ---
 
