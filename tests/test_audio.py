@@ -1,65 +1,123 @@
 import subprocess
+import threading
 
 import numpy as np
 import pytest
 import soundfile
 
-from duet.songwriter.audio.analysis import estimate_key, estimate_tempo, quantize
+from duet.songwriter.audio import sheetsage
 from duet.songwriter.audio.io import AudioError, load_audio
-from duet.songwriter.audio.melody import PyinTranscriber
-from duet.songwriter.audio.notes import NoteEvent
 from duet.songwriter.audio.pipeline import (
+    NoteEvent,
+    TranscriberUnavailable,
     Transcription,
-    transcribe,
-    transcribe_file,
+    quantize,
     transcription_to_midi,
 )
-from helpers import synth
+from helpers import FakeSheetSage2, hearing, synth
 
 SR = 22050
-TUNE = [(72, 0.0, 0.45), (76, 0.5, 0.45), (79, 1.0, 0.45), (84, 1.5, 0.9)]
+TUNE = [(72, 0.5, 0.45), (76, 1.0, 0.45), (79, 1.5, 0.45), (84, 2.0, 0.9)]
 
 
-def test_melody_transcription_finds_pitches_and_timing():
-    notes = PyinTranscriber().transcribe(synth(TUNE), SR)
-    assert [n.pitch for n in notes] == [72, 76, 79, 84]
-    for found, (_, start, dur) in zip(notes, TUNE, strict=True):
-        assert found.start_s == pytest.approx(start, abs=0.05)
-        assert found.duration_s == pytest.approx(dur, abs=0.08)
-        assert found.confidence > 0.5
+def stages():
+    said = []
+    return said, lambda stage, fraction=None: said.append((stage, fraction))
 
 
-def test_repeated_notes_are_split():
-    repeated = [(74, 0.0, 0.3), (74, 0.4, 0.3), (74, 0.8, 0.3)]
-    assert [n.pitch for n in PyinTranscriber().transcribe(synth(repeated), SR)] == [74, 74, 74]
+def tune_file(tmp_path, name="tune.wav"):
+    path = tmp_path / name
+    soundfile.write(path, synth(TUNE), SR)
+    return path
 
 
-def test_silence_gives_no_notes_and_a_warning():
-    result = transcribe(np.zeros(SR, dtype=np.float32), SR)
-    assert result.notes == [] and "no notes found" in result.warnings[0]
-
-
-def test_key_estimate():
-    scale = [
-        NoteEvent(i * 0.5, i * 0.5 + 0.4, p)
-        for i, p in enumerate([60, 62, 64, 65, 67, 69, 71, 72, 67, 60])
+def test_sheetsage2_hears_the_melody_its_key_and_its_tempo(tmp_path):
+    """Its melody, vocal and instrumental, is one line; the tempo is the most common
+    time between its beats; the key the one it heard longest, said as Duet says keys."""
+    said, progress = stages()
+    heard = hearing(TUNE, key="Eb:major", bpm=96).transcribe(tune_file(tmp_path), progress)
+    assert [(n.pitch, n.start_s, n.end_s) for n in heard.notes] == [
+        (72, 0.5, 0.95),
+        (76, 1.0, 1.45),
+        (79, 1.5, 1.95),
+        (84, 2.0, 2.9),
     ]
-    assert estimate_key(scale)[0] == "C major"
-    a_minor = [
-        NoteEvent(i * 0.5, i * 0.5 + 0.4, p)
-        for i, p in enumerate([57, 60, 64, 57, 59, 60, 62, 64, 57, 52])
+    assert (heard.key, heard.tempo_bpm, heard.model) == ("Eb major", 96.0, "SheetSage2")
+    assert heard.duration_s == pytest.approx(3.2) and heard.warnings == []
+    assert said == [
+        ("decoding", 0.0),
+        ("loading", 0.05),
+        ("listening", 0.1),
+        ("transcribing", 0.18),  # once, however many steps the model reports
+        ("ready", 1.0),
     ]
-    assert estimate_key(a_minor)[0] == "A minor"
-    assert estimate_key([])[0] == "C major"
 
 
-def test_tempo_from_onsets_and_audio():
-    at_120 = [NoteEvent(i * 0.5, i * 0.5 + 0.3, 72) for i in range(8)]
-    assert estimate_tempo(at_120) == pytest.approx(120, abs=1)
-    at_240 = [NoteEvent(i * 0.25, i * 0.25 + 0.2, 72) for i in range(8)]
-    assert estimate_tempo(at_240) == pytest.approx(120, abs=1)  # folded into 60-180
-    clicks = synth([(84, i * 0.5, 0.1) for i in range(16)])
-    assert estimate_tempo([], clicks, SR) == pytest.approx(120, rel=0.05)
+def test_the_longest_key_and_the_models_warnings():
+    labs = {
+        "melody_full": "0.5\t1.0\t62\t0\n1.0\t1.5\t64\t1\n",
+        "key": "0.0\t1.0\tD:major\n1.0\t9.0\tB:minor\n",
+        "beat": "0.5\t1\t4\t4\n",
+    }
+    heard = sheetsage.transcription({"labs": labs, "warnings": ["window 1"]}, 9.0, "SheetSage2")
+    assert heard.key == "B minor" and heard.warnings == ["window 1"]
+    assert heard.tempo_bpm == sheetsage.NO_BEATS_BPM  # one beat is no tempo
+
+
+def test_silence_has_no_notes_and_says_so(tmp_path):
+    silence = tmp_path / "silence.wav"
+    soundfile.write(silence, np.zeros(SR, np.float32), SR)
+    heard = hearing().transcribe(silence, lambda *_: None)
+    assert heard.notes == [] and heard.key == "C major"
+    assert heard.warnings == [sheetsage.SILENT]
+
+
+def test_sheetsage2_listens_at_24_khz_to_any_format(tmp_path):
+    transcriber = hearing(TUNE)
+    mp3 = tmp_path / "tune.mp3"
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(tune_file(tmp_path)), str(mp3)], check=True)
+    assert len(transcriber.transcribe(mp3, lambda *_: None).notes) == 4
+    seconds, rate = transcriber.model.heard[0]
+    assert rate == 24_000 and seconds == pytest.approx(3.2, abs=0.1)
+
+
+def test_one_recording_at_a_time(tmp_path):
+    """The model takes 3.7 GB at its peak: a second recording waits for the first."""
+    started, release = threading.Event(), threading.Event()
+
+    class Slow(FakeSheetSage2):
+        def transcribe(self, audio, sampling_rate, progress):
+            started.set()
+            release.wait(10)
+            return super().transcribe(audio, sampling_rate, progress)
+
+    transcriber = sheetsage.SheetSage2(loader=lambda: Slow(TUNE))
+    first = threading.Thread(
+        target=transcriber.transcribe, args=(tune_file(tmp_path), lambda *_: None)
+    )
+    first.start()
+    assert started.wait(10)
+    said, progress = stages()
+    threading.Timer(0.2, release.set).start()
+    assert len(transcriber.transcribe(tune_file(tmp_path, "again.wav"), progress).notes) == 4
+    first.join()
+    assert ("waiting", 0.0) in said
+
+
+@pytest.fixture
+def not_installed(monkeypatch):
+    """As without the sheetsage extra: no transformers."""
+    find_spec = sheetsage.importlib.util.find_spec
+    monkeypatch.setattr(
+        sheetsage.importlib.util,
+        "find_spec",
+        lambda name, *rest: None if name == "transformers" else find_spec(name, *rest),
+    )
+
+
+def test_without_the_extra_sheetsage2_says_how_to_install_it(not_installed, tmp_path):
+    with pytest.raises(TranscriberUnavailable, match=r"duet\[sheetsage\].*DUET_TRANSCRIBER_URL"):
+        sheetsage.SheetSage2().transcribe(tune_file(tmp_path), lambda *_: None)
 
 
 def test_quantize_strength():
@@ -70,28 +128,18 @@ def test_quantize_strength():
     assert none[1][0] == pytest.approx(1.1)
 
 
-def test_file_formats_and_midi(tmp_path):
-    wav = tmp_path / "tune.wav"
-    soundfile.write(wav, synth(TUNE), 44100 // 2)
-    result = transcribe_file(wav)
-    assert [n.pitch for n in result.notes] == [72, 76, 79, 84]
-    assert result.model == "pyin" and result.key.endswith("major")
-    midi = transcription_to_midi(result)
-    pitches = [m.note for m in midi.tracks[1] if m.type == "note_on"]
-    assert pitches == [72, 76, 79, 84]
-
-    mp3 = tmp_path / "tune.mp3"
-    subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav), str(mp3)], check=True)
-    assert [n.pitch for n in transcribe_file(mp3).notes] == [72, 76, 79, 84]
-
-
-def test_midi_tracks_keep_their_places_in_time():
-    """Beat 0 is the first note heard in any track: a stem that comes in later does so in
-    the MIDI too."""
-    heard = [NoteEvent(1.0, 1.5, 48, track="bass"), NoteEvent(2.0, 2.5, 72, track="vocals")]
-    midi = transcription_to_midi(Transcription(heard, 120, "C major", 3, "test", "full"))
-    first = {t.name: next(m.time for m in t if m.type == "note_on") for t in midi.tracks[1:]}
-    assert first == {"bass": 0, "vocals": 960}  # two beats at 120 bpm
+def test_the_midi_is_the_melody_on_the_beat_grid():
+    """Beat 0 is the first note heard; the tempo and key are the transcription's."""
+    heard = Transcription(
+        [NoteEvent(1.0, 1.5, 72), NoteEvent(2.0, 2.5, 76)], 120, "G major", 3, "t"
+    )
+    midi = transcription_to_midi(heard)
+    meta = {m.type: m for m in midi.tracks[0]}
+    assert meta["set_tempo"].tempo == 500_000 and meta["marker"].text == "key:G major"
+    assert midi.tracks[1].name == "melody"
+    ticks = np.cumsum([m.time for m in midi.tracks[1]])
+    ons = [(m.note, t) for m, t in zip(midi.tracks[1], ticks, strict=True) if m.type == "note_on"]
+    assert ons == [(72, 0), (76, 960)]  # two beats at 120 bpm
 
 
 def test_bad_files(tmp_path):
@@ -119,26 +167,48 @@ def test_long_files_are_refused_without_decoding_them_whole(tmp_path):
     assert load_audio(mp3, max_seconds=5)[0].size > 0
 
 
-def test_cli_transcribe(tmp_path, capsys):
+@pytest.fixture
+def cli_hears(monkeypatch):
+    """The command line's transcriber, SheetSage2 here, with a fake model."""
+
+    def hears(tune):
+        monkeypatch.setattr(
+            "duet.studio.api.transcriber.transcriber_from_env", lambda: hearing(tune)
+        )
+
+    return hears
+
+
+def test_cli_transcribe(tmp_path, capsys, cli_hears):
     from duet.studio.cli import main
 
-    wav = tmp_path / "hum.wav"
-    soundfile.write(wav, synth(TUNE), SR)
+    cli_hears(TUNE)
     out = tmp_path / "hum.mid"
-    assert main(["transcribe", str(wav), str(out)]) == 0
-    assert out.exists() and "4 notes" in capsys.readouterr().out
+    assert main(["transcribe", str(tune_file(tmp_path)), str(out)]) == 0
+    said = capsys.readouterr()
+    assert out.exists() and said.out.startswith("4 notes, 120 bpm, C major, 3.2 s (SheetSage2)")
+    assert "transcribing…" in said.err
     duet = tmp_path / "hum.json"
-    assert main(["transcribe", str(wav), str(out), "--duet", str(duet)]) == 0
+    assert main(["transcribe", str(tune_file(tmp_path)), str(out), "--duet", str(duet)]) == 0
     assert "melody on bottles 100% -> 100%" in capsys.readouterr().out
     assert main(["play", str(duet), "--sim"]) == 0
 
 
-def test_cli_transcribe_of_silence_writes_the_midi_and_no_duet(tmp_path):
+def test_cli_transcribe_of_silence_writes_the_midi_and_no_duet(tmp_path, cli_hears):
     from duet.studio.cli import main
 
+    cli_hears([])
     wav = tmp_path / "silence.wav"
     soundfile.write(wav, np.zeros(SR, np.float32), SR)
     out, duet = tmp_path / "silence.mid", tmp_path / "silence.json"
     with pytest.raises(SystemExit, match="no notes to arrange"):
         main(["transcribe", str(wav), str(out), "--duet", str(duet)])
     assert out.exists() and not duet.exists()
+
+
+def test_cli_without_sheetsage2(tmp_path, capsys, monkeypatch, not_installed):
+    from duet.studio.cli import main
+
+    monkeypatch.delenv("DUET_TRANSCRIBER_URL", raising=False)
+    assert main(["transcribe", str(tune_file(tmp_path)), str(tmp_path / "out.mid")]) == 2
+    assert "pip install 'duet[sheetsage]'" in capsys.readouterr().err

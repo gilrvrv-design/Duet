@@ -9,8 +9,7 @@ from duet.music.pitch import best_transpose, coverage
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.songwriter.arrange_midi import suggest_retuning
-from duet.songwriter.audio.notes import NoteEvent
-from duet.songwriter.audio.pipeline import Transcription, transcription_to_midi
+from duet.songwriter.audio.pipeline import NoteEvent, Transcription, transcription_to_midi
 from duet.songwriter.midi_io import arrange_midi_file
 from helpers import timed_midi
 
@@ -119,38 +118,32 @@ def test_the_tune_is_the_bot_s_track_and_the_others_are_harmony():
 
 
 def test_a_transcription_makes_the_duet_its_notes_make_as_a_midi_file():
-    """Audio to MIDI, then MIDI to a duet: a recording's stems arrange as a MIDI file with
-    the same notes in the same tracks does."""
+    """Audio to MIDI, then MIDI to a duet: a recording's melody arranges as a MIDI file
+    with the same notes does."""
     beat_s = 0.5  # 120 bpm
     sung = [(i, 0.75, p) for i, p in enumerate([67, 71, 74, 71, 74, 78, 81, 78])]
-    bass = [(0, 3.75, 43), (4, 3.75, 38)]
     heard = Transcription(
-        notes=sorted(
-            (
-                NoteEvent(s * beat_s, (s + d) * beat_s, p, 80, 0.9, stem)
-                for stem, notes in (("vocals", sung), ("bass", bass))
-                for s, d, p in notes
-            ),
-            key=lambda n: (n.start_s, n.pitch),
-        ),  # fmt: skip
+        notes=[NoteEvent(s * beat_s, (s + d) * beat_s, p) for s, d, p in sung],
         tempo_bpm=120,
         key="G major",
         duration_s=4.0,
         model="test",
-        route="full",
     )
     from_audio = arrange_midi_file(transcription_to_midi(heard), "Song", level=2)
-    from_file = arrange_midi_file(tracks(120, vocals=sung, bass=bass), "Song", level=2)
+    from_file = arrange_midi_file(tracks(120, melody=sung), "Song", level=2)
     assert from_audio[0].song == from_file[0].song
     assert from_audio[0].record() == from_file[0].record()
     assert from_audio[1] == from_file[1] == ["moved +3 semitones to fit the bottles"]
 
 
-def test_end_to_end_from_audio():
-    from duet.songwriter.audio.pipeline import transcribe
-    from helpers import synth
+def test_end_to_end_from_audio(tmp_path):
+    import soundfile
 
-    audio = synth([(p, i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67, 64, 60])])
-    result = arrange_midi_file(transcription_to_midi(transcribe(audio, 22050)))[0]
+    from helpers import hearing, synth
+
+    tune = [(p, i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67, 64, 60])]
+    soundfile.write(tmp_path / "hum.wav", synth(tune), 22050)
+    heard = hearing(tune).transcribe(tmp_path / "hum.wav", lambda *_: None)
+    result = arrange_midi_file(transcription_to_midi(heard))[0]
     assert result.coverage_after == 1.0
     assert check_robot(result.song, BOTTLES, part="robot").ok

@@ -44,8 +44,8 @@ from duet.rig_sim.firmware import FirmwareFailed
 from duet.rig_sim.firmware_lab import DEFAULT_CARRIAGE, EXAMPLES, LabError
 from duet.rig_sim.play import DEFAULT_SOURCE, SOURCES, piano_part, play
 from duet.rig_sim.rig import SimulatedRig
-from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
 from duet.songwriter.audio.io import AudioError
+from duet.songwriter.audio.pipeline import TranscriberUnavailable, TranscriptionFailed
 from duet.songwriter.compose.service import ComposerError, CompositionError
 from duet.songwriter.copyright import CopyrightGuard
 from duet.songwriter.midi_io import arrange_midi_file, read_midi, save_midi
@@ -343,11 +343,11 @@ def _play_ensemble(score: Song, members, instruments) -> int:
 
 def cmd_teach(args) -> int:
     """ "Teach me this song": a lesson path of duets from an audio recording."""
-    from duet.songwriter.audio.pipeline import transcribe_file, transcription_to_midi
+    from duet.songwriter.audio.pipeline import transcription_to_midi
     from duet.teacher.pedagogy import teach_song
 
     robot = _robot(args)
-    midi = transcription_to_midi(transcribe_file(args.audio))
+    midi = transcription_to_midi(_transcribe(args.audio))
     path = teach_song(midi, args.target, Path(args.audio).stem, _duo(args, robot), robot)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -672,12 +672,24 @@ def cmd_compose(args) -> int:
     return 0
 
 
+def _transcribe(audio: str):
+    """The recording at ``audio``, transcribed by SheetSage2 here, or by the transcription
+    service DUET_TRANSCRIBER_URL names (duet.studio.api.transcriber); each stage said on
+    stderr, as it takes a minute or so."""
+    from duet.studio.api.transcriber import transcriber_from_env
+
+    def said(stage: str, fraction: float | None = None) -> None:
+        print(f"{stage}…", file=sys.stderr)
+
+    return transcriber_from_env().transcribe(Path(audio), said)
+
+
 def cmd_transcribe(args) -> int:
     """A recording to MIDI, as heard; with --duet, that MIDI arranged as MIDI import
     arranges a file (duet.songwriter.midi_io)."""
-    from duet.songwriter.audio.pipeline import transcribe_file, transcription_to_midi
+    from duet.songwriter.audio.pipeline import transcription_to_midi
 
-    result = transcribe_file(args.audio, route=args.route)
+    result = _transcribe(args.audio)
     midi = transcription_to_midi(result, strength=args.quantize)
     midi.save(args.out)
     print(
@@ -767,7 +779,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("audio")
     p.add_argument("out", help="output .mid")
     p.add_argument("--quantize", type=float, default=1.0, help="0 = as played, 1 = on the grid")
-    p.add_argument("--route", choices=["auto", "melody", "full"], default="auto")
     p.add_argument("--duet", help="also arrange a playable duet into this .json or .mid file")
     p.add_argument("--difficulty", type=int, default=1, help="pianist level for --duet")
     p.set_defaults(func=cmd_transcribe)
@@ -938,14 +949,14 @@ FAILURES: tuple[tuple[type[Exception], int], ...] = (
     (VariationError, 2),
     (AudioError, 2),
     (PitchError, 2),
-    (RouteUnavailable, 2),
+    (TranscriberUnavailable, 2),
     (DeviceMismatch, 2),
     (LabError, 2),
     (DeviceFault, 1),
     (FirmwareFailed, 1),
     (CompositionError, 1),
     (ComposerError, 1),
-    (SeparationFailed, 1),
+    (TranscriptionFailed, 1),
     (OSError, 1),  # a rig or a file that is not there
 )
 

@@ -5,11 +5,10 @@ import pytest
 import soundfile
 from fastapi.testclient import TestClient
 
-from duet.songwriter.audio.fullmix import full_mix_available
 from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 from duet.studio.api import create_app
 from duet.studio.api.codecs import new_store
-from helpers import EXAMPLE, GOOD, ROOT, ScriptedComposer, eventually, make_song, synth
+from helpers import EXAMPLE, GOOD, ROOT, ScriptedComposer, eventually, hearing, make_song, synth
 
 EXAMPLE = (EXAMPLE).read_text()
 
@@ -79,22 +78,24 @@ def test_composition(client):
     assert client.post("/v1/compositions", json={"prompt": ""}).status_code == 422
 
 
-def hum(pitches) -> dict:
-    """An upload of a hummed tune, a note each half second."""
+def hum(client, pitches) -> dict:
+    """An upload of a hummed tune, a note each half second, which the server's
+    transcriber (SheetSage2 with a fake model) hears."""
+    tune = [(p, i * 0.5, 0.45) for i, p in enumerate(pitches)]
+    client.app.state.ctx.transcriber = hearing(tune)
     buffer = io.BytesIO()
-    soundfile.write(buffer, synth([(p, i * 0.5, 0.45) for i, p in enumerate(pitches)]), 22050,
-                    format="WAV")  # fmt: skip
+    soundfile.write(buffer, synth(tune), 22050, format="WAV")
     return {"file": ("hum.wav", buffer.getvalue(), "audio/wav")}
 
 
 def test_transcription_and_arrangement(client):
-    files = hum([60, 64, 67, 72, 67, 64, 60])
+    files = hum(client, [60, 64, 67, 72, 67, 64, 60])
 
     refused = client.post("/v1/transcriptions", files=files, data={"rights_confirmed": "false"})
     assert refused.json()["code"] == "RIGHTS_NOT_CONFIRMED"
 
     t = client.post("/v1/transcriptions", files=files, data={"rights_confirmed": "true"}).json()
-    assert t["notes"] == 7 and t["model"] == "pyin"
+    assert t["notes"] == 7 and t["model"] == "SheetSage2"
     assert client.get(f"/v1/transcriptions/{t['id']}").json() == t
     midi = client.get(f"/v1/transcriptions/{t['id']}/midi")
     assert midi.status_code == 200 and midi.content.startswith(b"MThd")
@@ -102,11 +103,6 @@ def test_transcription_and_arrangement(client):
     duet = client.post(f"/v1/transcriptions/{t['id']}/arrangements", json={"difficulty": 2}).json()
     assert duet["playable"] and duet["coverage_after"] == 1.0
     assert duet["song"]["meta"]["title"] == "hum"
-
-    if not full_mix_available():
-        data = {"rights_confirmed": "true", "route": "full"}
-        unavailable = client.post("/v1/transcriptions", files=files, data=data)
-        assert unavailable.json()["code"] == "ROUTE_UNAVAILABLE"
 
     junk = {"file": ("junk.mp3", b"not audio", "audio/mpeg")}
     bad = client.post("/v1/transcriptions", files=junk, data={"rights_confirmed": "true"})
@@ -117,7 +113,9 @@ def test_a_recording_arranges_as_its_midi_file_does(client):
     """Audio to MIDI, then MIDI to a duet: a transcription's arrangement is the duet its
     MIDI file makes when it is imported with split=line, and says the same about it."""
     data = {"rights_confirmed": "true"}
-    t = client.post("/v1/transcriptions", files=hum([55, 59, 62, 66, 62, 59, 55]), data=data)
+    t = client.post(
+        "/v1/transcriptions", files=hum(client, [55, 59, 62, 66, 62, 59, 55]), data=data
+    )
     tid = t.json()["id"]
     heard = client.post(f"/v1/transcriptions/{tid}/arrangements", json={"difficulty": 3}).json()
     midi = {"file": ("hum.mid", client.get(f"/v1/transcriptions/{tid}/midi").content)}
@@ -132,6 +130,7 @@ def test_a_recording_arranges_as_its_midi_file_does(client):
 
 
 def test_a_silent_recording_has_nothing_to_arrange(client):
+    client.app.state.ctx.transcriber = hearing([])
     silence = io.BytesIO()
     soundfile.write(silence, synth([(60, 0, 0.01)]) * 0, 22050, format="WAV")
     files = {"file": ("quiet.wav", silence.getvalue(), "audio/wav")}
@@ -177,10 +176,8 @@ def test_background_composition_with_stream(client):
 
 
 def test_background_transcription_and_failure(client):
-    buffer = io.BytesIO()
-    soundfile.write(buffer, synth([(72, 0, 0.4), (76, 0.5, 0.4)]), 22050, format="WAV")
-    files = {"file": ("two.wav", buffer.getvalue(), "audio/wav")}
-    data = {"rights_confirmed": "true", "route": "melody"}
+    files = hum(client, [72, 76])
+    data = {"rights_confirmed": "true"}
     job = client.post("/v1/transcriptions?background=true", files=files, data=data).json()
     done = wait_for(client, job["id"])
     assert done["state"] == "succeeded" and done["result"]["notes"] == 2
@@ -230,10 +227,7 @@ def test_learning_endpoints(client):
 
 
 def test_lessons_from_a_transcription(client):
-    buffer = io.BytesIO()
-    tune = [(p, i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67, 64, 60, 62])]
-    soundfile.write(buffer, synth(tune), 22050, format="WAV")
-    files = {"file": ("song.wav", buffer.getvalue(), "audio/wav")}
+    files = hum(client, [60, 64, 67, 72, 67, 64, 60, 62])
     t = client.post("/v1/transcriptions", files=files, data={"rights_confirmed": "true"}).json()
     lesson = client.post(
         f"/v1/transcriptions/{t['id']}/lessons", json={"target_level": 2, "user": "ben"}
@@ -323,16 +317,9 @@ def test_publishing_and_copyright(tmp_path):
     assert ok["visibility"] == "public"
     assert [d["id"] for d in client.get("/v1/songs?public=true").json()] == [duet["id"]]
 
-    buffer = io.BytesIO()
-    soundfile.write(
-        buffer,
-        synth([(p, i * 0.5, 0.45) for i, p in enumerate([60, 67, 64, 71, 62])]),
-        22050,
-        format="WAV",
-    )
     t = client.post(
         "/v1/transcriptions",
-        files={"file": ("x.wav", buffer.getvalue(), "audio/wav")},
+        files=hum(client, [60, 67, 64, 71, 62]),
         data={"rights_confirmed": "true"},
     ).json()
     arranged = client.post(f"/v1/transcriptions/{t['id']}/arrangements").json()

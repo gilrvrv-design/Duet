@@ -1,0 +1,118 @@
+"""SheetSage2 (spec §5.14): a recording, a sung line or a whole song, to its melody, key
+and beats. Needs the sheetsage extra: pip install "duet[sheetsage]" (PyTorch for the CPU
+and transformers); the first run downloads its weights from Hugging Face (2.6 GB, with
+the MERT-v2-FullSong model it is built on).
+
+SheetSage2 is by Junyan Jiang, Ruibin Yuan et al. (m-a-p, https://huggingface.co/m-a-p/SheetSage2,
+arXiv:2610.05336). Its weights, and MERT-v2-FullSong's, are licensed CC BY-NC 4.0: for
+non-commercial use only.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from functools import cached_property
+from itertools import pairwise
+from pathlib import Path
+from statistics import median
+
+from duet.progress import Progress
+from duet.songwriter.accompaniment import key_of
+from duet.songwriter.audio.io import load_audio
+from duet.songwriter.audio.pipeline import NoteEvent, TranscriberUnavailable, Transcription
+
+MODEL = "m-a-p/SheetSage2"
+REVISION = "fc5537d158e6045d5f45b3410c831fce638ca4c1"  # the weights and code measured
+SAMPLE_RATE = 24_000  # what the model listens at
+SILENT = "no notes found; is the recording silent or very noisy?"
+NO_BEATS_BPM = 120.0  # MIDI's own tempo, for a recording with fewer than two beats heard
+# Its progress, as Duet's stages (duet.progress), each with where it starts in a window.
+STAGES = {"encoding": ("listening", 0.0), "decoding": ("transcribing", 0.1)}
+
+
+def load_model():
+    """SheetSage2 at REVISION, from the Hugging Face cache (downloaded on first use)."""
+    if importlib.util.find_spec("transformers") is None:
+        raise TranscriberUnavailable(
+            "SheetSage2 is not installed: pip install 'duet[sheetsage]', "
+            "or set DUET_TRANSCRIBER_URL to a transcription service"
+        )
+    from transformers import AutoModel
+
+    return AutoModel.from_pretrained(
+        MODEL, revision=REVISION, code_revision=REVISION, trust_remote_code=True
+    ).eval()
+
+
+@dataclass
+class SheetSage2:
+    """The model, loaded on first use and kept; one recording at a time (a transcription
+    takes 3.7 GB at its peak)."""
+
+    loader: Callable[[], object] = load_model  # tests give a fake model
+    name: str = "SheetSage2"
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
+
+    @cached_property
+    def model(self):
+        return self.loader()
+
+    def transcribe(self, path: Path, progress: Progress) -> Transcription:
+        progress("decoding", 0.0)
+        audio, sr = load_audio(path, SAMPLE_RATE)
+        if not self._lock.acquire(blocking=False):
+            progress("waiting", 0.0)  # for the recording before it
+            self._lock.acquire()
+        try:
+            progress("loading", 0.05)
+            result = self.model.transcribe(audio, sampling_rate=sr, progress=_stages(progress))
+        finally:
+            self._lock.release()
+        progress("ready", 1.0)
+        return transcription(result, audio.size / sr, self.name)
+
+
+def _stages(progress: Progress):
+    """SheetSage2's progress (a dict for each step, many for each window) as Duet's
+    stages, each said once, between 0.1 and 0.9."""
+    said = set()
+
+    def report(event: dict) -> None:
+        stage, share = STAGES.get(event["stage"], (None, 0.0))
+        if stage is None or (stage, event["window"]) in said:
+            return
+        said.add((stage, event["window"]))
+        progress(stage, round(0.1 + 0.8 * (event["window"] - 1 + share) / event["windows"], 3))
+
+    return report
+
+
+def transcription(result: dict, duration_s: float, model: str) -> Transcription:
+    """What SheetSage2 answered (its timed annotations, ``result["labs"]``) as a
+    Transcription: the melody, vocal and instrumental as one line; the tempo from its
+    beats; the key it heard longest."""
+    labs = {
+        name: [row.split("\t") for row in text.splitlines()]
+        for name, text in result["labs"].items()
+    }
+    notes = [NoteEvent(float(a), float(b), int(p)) for a, b, p, _ in labs["melody_full"]]
+    keys = sorted(labs["key"], key=lambda row: float(row[1]) - float(row[0]))
+    heard = [(n.pitch, n.end_s - n.start_s) for n in notes]
+    return Transcription(
+        notes=notes,
+        tempo_bpm=_tempo([float(row[0]) for row in labs["beat"]]),
+        key=keys[-1][2].replace(":", " ") if keys else key_of(heard)[0],
+        duration_s=round(duration_s, 3),
+        model=model,
+        warnings=([] if notes else [SILENT]) + result["warnings"],
+    )
+
+
+def _tempo(beats: list[float]) -> float:
+    """Beats per minute: the most common time between the beats heard."""
+    if len(beats) < 2:
+        return NO_BEATS_BPM
+    return round(60 / median(b - a for a, b in pairwise(beats)), 1)

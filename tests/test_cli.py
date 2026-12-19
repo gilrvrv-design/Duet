@@ -58,9 +58,8 @@ def test_a_midi_import_says_what_it_ignored(tmp_path, capsys):
 
 def test_an_expected_failure_is_one_line_not_a_traceback(tmp_path, capsys):
     assert main(["transcribe", str(tmp_path / "nothing.wav"), str(tmp_path / "out.mid")]) == 2
-    assert (
-        capsys.readouterr().err.strip() == f"duet transcribe: no such file: {tmp_path}/nothing.wav"
-    )
+    said = capsys.readouterr().err.strip().splitlines()
+    assert said == ["decoding…", f"duet transcribe: no such file: {tmp_path}/nothing.wav"]
 
 
 def test_a_performance_is_recorded_and_graded_later(tmp_path, capsys):

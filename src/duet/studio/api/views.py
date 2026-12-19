@@ -5,6 +5,7 @@ from __future__ import annotations
 from duet.music.song import Song
 from duet.orchestrator.performers import human_difficulty, song_problems
 from duet.repertoire.storage import Entry
+from duet.songwriter.audio.pipeline import Transcription
 from duet.songwriter.copyright import CopyrightGuard
 from duet.teacher.pedagogy import SkillModel, current_step
 
@@ -78,12 +79,13 @@ def lesson_view(record: Entry) -> dict:
 
 
 def transcription_view(record: Entry) -> dict:
-    t = record.data
+    return {"id": record.id, "filename": record.meta.get("filename"), **heard_view(record.data)}
+
+
+def heard_view(t: Transcription) -> dict:
+    """What a transcription heard, in short."""
     return {
-        "id": record.id,
-        "filename": record.meta.get("filename"),
         "model": t.model,
-        "route": t.route,
         "tempo_bpm": t.tempo_bpm,
         "key": t.key,
         "duration_s": t.duration_s,

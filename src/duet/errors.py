@@ -15,7 +15,6 @@ STATUS = {
     "RIGHTS_NOT_CONFIRMED": 422,
     "COPYRIGHT_MATCH": 422,
     "AUDIO_INVALID": 422,
-    "ROUTE_UNAVAILABLE": 422,
     "VARIATION_INVALID": 422,
     "SONG_UNPLAYABLE": 422,  # the rig or the pianist could not play the song as it is
     "SONG_TOO_LONG": 422,  # more notes, or longer, than a practice plays
@@ -32,7 +31,8 @@ STATUS = {
     "FIRMWARE_FILES_INVALID": 422,  # not the core's files, or too many or too large
     "COMPOSITION_FAILED": 502,
     "LLM_ERROR": 502,
-    "SEPARATION_FAILED": 500,  # the full-mix route's source separation (Demucs) failed
+    "TRANSCRIBER_UNAVAILABLE": 503,  # SheetSage2 is not installed, or its service is not reached
+    "TRANSCRIPTION_FAILED": 502,  # the transcription service did not answer with one
     "INTERNAL": 500,
 }
 

@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from duet.errors import STATUS, Problem
 from duet.songwriter.compose.service import ComposerError, CompositionError
 
-__all__ = ["STATUS", "Problem", "composer_problems", "problem_response"]
+__all__ = ["STATUS", "Problem", "composer_problems", "problem_body", "problem_response"]
 
 
 @contextmanager
@@ -27,15 +27,19 @@ def composer_problems() -> Iterator[None]:
         raise Problem("LLM_ERROR", str(exc)) from exc
 
 
+def problem_body(exc: Problem) -> dict:
+    return {
+        "type": f"https://duet.dev/problems/{exc.code}",
+        "title": exc.code,
+        "status": exc.status,
+        "detail": exc.detail,
+        "code": exc.code,
+    }
+
+
 def problem_response(exc: Problem) -> JSONResponse:
     return JSONResponse(
-        {
-            "type": f"https://duet.dev/problems/{exc.code}",
-            "title": exc.code,
-            "status": exc.status,
-            "detail": exc.detail,
-            "code": exc.code,
-        },
+        problem_body(exc),
         status_code=exc.status,
         media_type="application/problem+json",
     )

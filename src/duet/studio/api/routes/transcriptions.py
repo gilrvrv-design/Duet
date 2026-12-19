@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import io
-import tempfile
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -15,14 +15,18 @@ from duet.music.song import Level
 from duet.progress import Progress
 from duet.repertoire.songs import add_song
 from duet.repertoire.storage import Entry
+from duet.songwriter.arrange_midi import PIANIST_LEVEL
+from duet.songwriter.audio.pipeline import Transcription, transcription_to_midi
 from duet.songwriter.midi_io import arrange_midi_file
 from duet.studio.api.context import WRITES, AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.limits import AUDIO_BYTES, read_upload
-from duet.studio.api.views import song_view, transcription_view
+from duet.studio.api.streams import progress_stream
+from duet.studio.api.transcriber import transcribed
+from duet.studio.api.trial import tried
+from duet.studio.api.views import heard_view, song_view, transcription_view
 
 router = APIRouter()
-Route = Literal["auto", "melody", "full"]
 
 
 class ArrangementOptions(BaseModel):
@@ -30,24 +34,11 @@ class ArrangementOptions(BaseModel):
     title: str | None = Field(None, max_length=200)
 
 
-def run_transcription(
-    ctx: AppContext, path: str, filename: str | None, route: Route, progress: Progress
-) -> dict:
-    from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
-    from duet.songwriter.audio.io import AudioError
-    from duet.songwriter.audio.pipeline import transcribe_file
-
-    try:
-        result = transcribe_file(path, route=route, progress=progress)
-    except AudioError as exc:
-        raise Problem("AUDIO_INVALID", str(exc)) from exc
-    except RouteUnavailable as exc:
-        raise Problem("ROUTE_UNAVAILABLE", str(exc)) from exc
-    except SeparationFailed as exc:
-        raise Problem("SEPARATION_FAILED", str(exc)) from exc
-    finally:
-        Path(path).unlink(missing_ok=True)  # audio is not kept (FR-A10)
-    return transcription_view(ctx.store.add("transcription", result, filename=filename))
+async def recording(file: UploadFile, rights_confirmed: bool) -> bytes:
+    """An uploaded recording, once its sender says they may use it (spec FR-A11)."""
+    if not rights_confirmed:
+        raise Problem("RIGHTS_NOT_CONFIRMED", "confirm you have the right to use this audio")
+    return await read_upload(file, AUDIO_BYTES)
 
 
 @router.post("/v1/transcriptions", status_code=201, dependencies=WRITES)
@@ -55,25 +46,42 @@ async def create_transcription(
     ctx: Ctx,
     file: Annotated[UploadFile, File()],
     rights_confirmed: Annotated[bool, Form()],
-    route: Annotated[Route, Form()] = "auto",
     background: bool = False,
 ):
-    if not rights_confirmed:
-        raise Problem("RIGHTS_NOT_CONFIRMED", "confirm you have the right to use this audio")
-    data = await read_upload(file, AUDIO_BYTES)
-    suffix = Path(file.filename or "upload.wav").suffix or ".wav"
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-        tmp.write(data)
+    data = await recording(file, rights_confirmed)
 
     def work(progress: Progress) -> dict:
-        return run_transcription(ctx, tmp.name, file.filename, route, progress)
+        transcription = transcribed(ctx.transcriber, data, file.filename, progress)
+        record = ctx.store.add("transcription", transcription, filename=file.filename)
+        return transcription_view(record)
 
     if background:
         return ctx.run_or_submit("transcription", work, background=True)
-    from fastapi.concurrency import run_in_threadpool
-
-    # Transcription takes seconds to minutes: keep it off the event loop.
+    # Transcription takes a minute or so: keep it off the event loop.
     return await run_in_threadpool(ctx.run_or_submit, "transcription", work, False)
+
+
+@router.post("/v1/transcriptions/try")
+async def try_recording(
+    ctx: Ctx,
+    file: Annotated[UploadFile, File()],
+    rights_confirmed: Annotated[bool, Form()],
+    difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
+):
+    """A recording transcribed, its MIDI arranged as MIDI import arranges a file with
+    split=line, and the duet tried on the server's rig as ``POST /v1/songs/try`` tries
+    one; answered as it goes (duet.studio.api.streams), and nothing stored: a page plays
+    it by sending it with the practice."""
+    data = await recording(file, rights_confirmed)
+    title = Path(file.filename or "recording").stem
+
+    def work(progress: Progress) -> dict:
+        transcription = arrangeable(transcribed(ctx.transcriber, data, file.filename, progress))
+        progress("arranging", 0.95)
+        trial = tried(ctx, transcription_to_midi(transcription), title, "line", difficulty)
+        return {**trial, "heard": heard_view(transcription)}
+
+    return progress_stream(work)
 
 
 @router.get("/v1/transcriptions/{tid}")
@@ -83,8 +91,6 @@ def get_transcription(ctx: Ctx, tid: str):
 
 @router.get("/v1/transcriptions/{tid}/midi")
 def transcription_midi(ctx: Ctx, tid: str, quantize: Annotated[float, Query(ge=0, le=1)] = 1.0):
-    from duet.songwriter.audio.pipeline import transcription_to_midi
-
     buffer = io.BytesIO()
     transcription_to_midi(ctx.store.get("transcription", tid).data, strength=quantize).save(
         file=buffer
@@ -92,11 +98,17 @@ def transcription_midi(ctx: Ctx, tid: str, quantize: Annotated[float, Query(ge=0
     return Response(buffer.getvalue(), media_type="audio/midi")
 
 
+def arrangeable(heard: Transcription) -> Transcription:
+    """A transcription to make duets of: one with no notes is SONG_UNPLAYABLE."""
+    if not heard.notes:
+        raise Problem("SONG_UNPLAYABLE", "the recording has no notes to arrange")
+    return heard
+
+
 def heard(ctx: AppContext, tid: str) -> Entry:
-    """The transcription ``tid``, to make duets of: one with no notes is SONG_UNPLAYABLE."""
+    """The stored transcription ``tid``, to make duets of (``arrangeable``)."""
     record = ctx.store.get("transcription", tid)
-    if not record.data.notes:
-        raise Problem("SONG_UNPLAYABLE", "the transcription has no notes to arrange")
+    arrangeable(record.data)
     return record
 
 
@@ -104,8 +116,6 @@ def heard(ctx: AppContext, tid: str) -> Entry:
 def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = None):
     """The transcription's MIDI (as GET .../midi sends it) arranged as MIDI import arranges
     a file with split=line (duet.songwriter.midi_io)."""
-    from duet.songwriter.audio.pipeline import transcription_to_midi
-
     options = options or ArrangementOptions()
     record = heard(ctx, tid)
     title = options.title or Path(record.meta.get("filename") or "Transcribed duet").stem

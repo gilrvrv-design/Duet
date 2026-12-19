@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
 from duet.instruments.profile import keyboard_profile
-from duet.music.song import DUO, MAX_LEVEL, MIN_LEVEL, Level, Song
+from duet.music.song import MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.performers import performers, repair_bots
 from duet.orchestrator.planfile import PlanError, plan_file
 from duet.repertoire import songs as repertoire
@@ -25,7 +25,7 @@ from duet.studio.api.context import WRITES, Ctx
 from duet.studio.api.errors import Problem, composer_problems
 from duet.studio.api.limits import MIDI_BYTES, read_upload
 from duet.studio.api.rig import carriage_instrument, for_the_rig
-from duet.studio.api.trial import duet_from_midi, trial_view, try_on_the_rig
+from duet.studio.api.trial import duet_from_midi, tried
 from duet.studio.api.views import song_view, summary_view
 
 router = APIRouter()
@@ -109,15 +109,7 @@ async def try_midi(
     (duet.studio.api.trial), and not stored: a page plays it by sending it with the
     practice."""
     data = await read_upload(file, MIDI_BYTES)
-    robot = carriage_instrument(
-        ctx.rig.profile if ctx.rig else DUO.bot_instrument, "SONG_UNPLAYABLE"
-    )
-
-    def work():
-        score, _, warnings = duet_from_midi(data, _title(file), split, difficulty)
-        return trial_view(try_on_the_rig(score, robot, ctx.guard), warnings)
-
-    return await run_in_threadpool(work)
+    return await run_in_threadpool(tried, ctx, data, _title(file), split, difficulty)
 
 
 @router.get("/v1/songs/{song_id}")

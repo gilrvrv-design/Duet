@@ -1,7 +1,12 @@
-.PHONY: install check test lint format serve firmware qemu-test coverage
+.PHONY: install install-sheetsage check test lint format serve firmware qemu-test coverage
+
+EXTRAS = --extra dev --extra llm --extra audio --extra api --extra mic
 
 install:  # exactly the versions in uv.lock; run `uv lock` after changing dependencies
-	uv sync -q --frozen --extra dev --extra llm --extra audio --extra api --extra mic
+	uv sync -q --frozen $(EXTRAS)
+
+install-sheetsage:  # and SheetSage2, audio to MIDI (PyTorch for the CPU; docs/cli.md)
+	uv sync -q --frozen $(EXTRAS) --extra sheetsage
 
 lint:
 	ruff check src tests tools firmware/tools

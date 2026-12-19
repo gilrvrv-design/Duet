@@ -7,36 +7,28 @@ from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
-import uvicorn
 from playwright.sync_api import expect
 
 from duet.listener.listening import SimulatedPianist
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
-from helpers import ROOT, SIMULATED_PIANIST, eventually, free_port
+from helpers import ROOT, SIMULATED_PIANIST, Served, free_port
 
 
-class LibraryServer:
+class LibraryServer(Served):
     """The real server app, with the example duets in its repertoire."""
 
-    def __init__(self, live_inputs=None, rig=None, firmware_lab=False) -> None:
-        app = create_app(
-            store=new_store(),
-            examples_dir=ROOT / "examples",
-            live_inputs=live_inputs or {},
-            rig=rig,
-            firmware_lab=firmware_lab,
+    def __init__(self, live_inputs=None, rig=None, firmware_lab=False, **options) -> None:
+        super().__init__(
+            create_app(
+                store=new_store(),
+                examples_dir=ROOT / "examples",
+                live_inputs=live_inputs or {},
+                rig=rig,
+                firmware_lab=firmware_lab,
+                **options,
+            )
         )
-        self.url = f"http://127.0.0.1:{free_port()}"
-        port = int(self.url.rsplit(":", 1)[1])
-        self._server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
-        self._thread = threading.Thread(target=self._server.run, daemon=True)
-        self._thread.start()
-        assert eventually(lambda: self._server.started, 10, every_s=0.02), "did not start"
-
-    def stop(self) -> None:
-        self._server.should_exit = True
-        self._thread.join(timeout=10)
 
 
 @pytest.fixture

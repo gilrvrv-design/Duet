@@ -95,7 +95,80 @@ class ScriptedComposer:
 REQUEST = CompositionRequest(prompt="a happy tune", difficulty=1, bars=2)
 
 
+# SheetSage2's model as Duet uses it (duet.songwriter.audio.sheetsage), without its weights.
+
+
+class FakeSheetSage2:
+    """Hears ``tune`` ((pitch, start_s, dur_s) notes, as ``synth`` takes) in any recording,
+    in ``key``, with a beat every 60 / ``bpm`` s; says what it was given in ``heard``."""
+
+    def __init__(self, tune=(), key="C:major", bpm=120.0, warnings=()):
+        self.tune, self.key, self.bpm, self.warnings = list(tune), key, bpm, list(warnings)
+        self.heard = []  # (seconds of audio, sampling rate), each recording
+
+    def transcribe(self, audio, sampling_rate, progress):
+        self.heard.append((audio.size / sampling_rate, sampling_rate))
+        duration = audio.size / sampling_rate
+        progress({"stage": "audio"})
+        progress({"stage": "encoding", "window": 1, "windows": 1, "start": 0.0})
+        for tokens in (64, 128, 192):
+            progress({"stage": "decoding", "window": 1, "windows": 1, "tokens": tokens})
+        progress({"stage": "notation"})
+        rows = lambda rows: "".join("\t".join(map(str, r)) + "\n" for r in rows)  # noqa: E731
+        beats = [
+            [round(i * 60 / self.bpm, 3), i % 4 + 1, 4, 4]
+            for i in range(int(duration * self.bpm / 60))
+        ]
+        return {
+            "labs": {
+                "melody_full": rows([[s, s + d, p, 1] for p, s, d in self.tune]),
+                "key": rows([[0.0, duration, self.key]] if self.tune else []),
+                "beat": rows(beats),
+            },
+            "warnings": self.warnings,
+        }
+
+
+def hearing(tune=(), **fake):
+    """SheetSage2 with a FakeSheetSage2 that hears ``tune``."""
+    from duet.songwriter.audio.sheetsage import SheetSage2
+
+    model = FakeSheetSage2(tune, **fake)
+    return SheetSage2(loader=lambda: model)
+
+
+def wav(tune, name="hum.wav") -> dict:
+    """``tune`` synthesized as a WAV upload (``files`` for an HTTP client)."""
+    import io
+
+    import soundfile
+
+    buffer = io.BytesIO()
+    soundfile.write(buffer, synth(tune), 22050, format="WAV")
+    return {"file": (name, buffer.getvalue(), "audio/wav")}
+
+
 SIMULATED_PIANIST = "Simulated pianist"  # the name practices know the simulated pianist by
+
+
+class Served:
+    """An ASGI app served by uvicorn on a free port, in a thread, until ``stop``."""
+
+    def __init__(self, app) -> None:
+        import threading
+
+        import uvicorn
+
+        self.url = f"http://127.0.0.1:{free_port()}"
+        port = int(self.url.rsplit(":", 1)[1])
+        self._server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
+        self._thread = threading.Thread(target=self._server.run, daemon=True)
+        self._thread.start()
+        assert eventually(lambda: self._server.started, 10, every_s=0.02), "did not start"
+
+    def stop(self) -> None:
+        self._server.should_exit = True
+        self._thread.join(timeout=10)
 
 
 def free_port() -> int:

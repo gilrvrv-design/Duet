@@ -46,24 +46,20 @@ def test_job_failures_are_recorded(runner, capsys):
     assert error == {"code": "INTERNAL", "detail": "ValueError: boom"}
 
 
-def test_compose_and_transcribe_report_stages():
-    from duet.songwriter.audio.pipeline import transcribe_file
+def test_compose_and_transcribe_report_stages(tmp_path):
+    import soundfile
+
     from duet.songwriter.compose import compose
-    from helpers import GOOD, REQUEST, ScriptedComposer, synth
+    from helpers import GOOD, REQUEST, ScriptedComposer, hearing, synth
 
     stages = []
     compose(REQUEST, ScriptedComposer(GOOD), progress=lambda s, f=None: stages.append(s))
     assert stages == ["drafting", "checking", "ready"]
 
-    import soundfile
-
     stages.clear()
-    import tempfile
-
-    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
-        soundfile.write(tmp.name, synth([(72, 0, 0.4)]), 22050)
-        transcribe_file(tmp.name, route="melody", progress=lambda s, f=None: stages.append(s))
-    assert stages == ["decoding", "analysing", "transcribing:melody", "ready"]
+    soundfile.write(tmp_path / "one.wav", synth([(72, 0, 0.4)]), 22050)
+    hearing([(72, 0, 0.4)]).transcribe(tmp_path / "one.wav", lambda s, f=None: stages.append(s))
+    assert stages == ["decoding", "loading", "listening", "transcribing", "ready"]
 
 
 def test_a_job_a_stopped_server_left_running_fails_when_the_next_starts(tmp_path):

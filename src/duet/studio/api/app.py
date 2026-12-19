@@ -20,6 +20,7 @@ from duet.conductor.live import KeyInputs, Practices, machine_inputs
 from duet.music.song import DUO, LineUpError
 from duet.repertoire.songs import seed_featured
 from duet.repertoire.storage import NotFound, Store
+from duet.songwriter.audio.pipeline import Transcriber
 from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.codecs import store_from_env
@@ -42,6 +43,7 @@ from duet.studio.api.routes import (
     system_check,
     transcriptions,
 )
+from duet.studio.api.transcriber import transcriber_from_env
 from duet.studio.jobs import JobRunner
 
 
@@ -77,6 +79,7 @@ def create_app(
     read_only: bool | None = None,
     rig: ServerRig | None = None,
     idle_stop: Callable[[], None] | None = None,
+    transcriber: Transcriber | None = None,
 ) -> FastAPI:
     """Build the app. Everything it depends on can be passed in; the defaults read
     ``DUET_DB``, ``DUET_EXAMPLES``, ``DUET_PROTECTED_MELODIES`` and
@@ -90,7 +93,9 @@ def create_app(
     with its carriage instrument in ``DUET_RIG_PROFILE``, the duo's bot's if unset).
     ``DUET_IDLE_STOP_S``: once nothing has happened for this long (no request or
     WebSocket open, no job, no practice), ``idle_stop`` is called (default: the server
-    stops, as if asked to)."""
+    stops, as if asked to). ``transcriber``: turns recordings into MIDI (default: the
+    transcription service at ``DUET_TRANSCRIBER_URL``, else SheetSage2 on this machine;
+    duet.studio.api.transcriber)."""
     store = store or store_from_env(os.environ.get("DUET_DB"))
     if examples_dir is None and os.environ.get("DUET_EXAMPLES"):
         examples_dir = os.environ["DUET_EXAMPLES"]
@@ -101,6 +106,7 @@ def create_app(
         guard=guard or CopyrightGuard.load(),
         composer_factory=composer_factory or _claude,
         live=Practices(machine_inputs() if live_inputs is None else live_inputs),
+        transcriber=transcriber or transcriber_from_env(),
         firmware_lab=os.environ.get("DUET_FIRMWARE_LAB") == "1"
         if firmware_lab is None
         else firmware_lab,

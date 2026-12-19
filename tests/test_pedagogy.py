@@ -93,8 +93,7 @@ def test_composition_request_carries_the_focus():
 
 
 def test_teach_me_this_song():
-    from duet.songwriter.audio.notes import NoteEvent
-    from duet.songwriter.audio.pipeline import Transcription, transcription_to_midi
+    from duet.songwriter.audio.pipeline import NoteEvent, Transcription, transcription_to_midi
 
     tune = [55, 55, 62, 62, 64, 64, 62, 60, 60, 59, 59, 57, 57, 55]
     t = Transcription(
@@ -118,14 +117,15 @@ def test_teach_me_this_song():
     assert current_step([True, False]) == 1 and current_step([True, True]) is None
 
 
-def test_cli_teach(tmp_path, capsys):
+def test_cli_teach(tmp_path, monkeypatch):
     import soundfile
 
     from duet.studio.cli import main
-    from helpers import synth
+    from helpers import hearing, synth
 
     wav = tmp_path / "song.wav"
     tune = [(p, i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67])]
+    monkeypatch.setattr("duet.studio.api.transcriber.transcriber_from_env", lambda: hearing(tune))
     soundfile.write(wav, synth(tune), 22050)
     assert main(["teach", str(wav), "--target", "2", "--out", str(tmp_path / "lesson")]) == 0
     files = sorted(p.name for p in (tmp_path / "lesson").iterdir())

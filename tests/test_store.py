@@ -4,8 +4,7 @@ from dataclasses import replace
 import pytest
 
 from duet.repertoire.storage import NotFound
-from duet.songwriter.audio.notes import NoteEvent
-from duet.songwriter.audio.pipeline import Transcription
+from duet.songwriter.audio.pipeline import NoteEvent, Transcription
 from duet.studio.api.codecs import new_store, store_from_env
 from helpers import make_song
 
@@ -85,7 +84,7 @@ def test_a_failed_change_writes_nothing(store):
 
 
 def test_transcriptions_round_trip(store):
-    t = Transcription([NoteEvent(0.0, 0.5, 72, 90, 0.9, "vocals")], 120.0, "C major", 1.0, "pyin")
+    t = Transcription([NoteEvent(0.0, 0.5, 72)], 120.0, "C major", 1.0, "SheetSage2", ["w"])
     assert store.get("transcription", store.add("transcription", t).id).data == t
 
 

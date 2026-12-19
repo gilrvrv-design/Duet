@@ -1,5 +1,5 @@
 """What every route needs: the store, the job runner, the copyright guard, the composer,
-and the shared ways of running work and reading uploads."""
+the transcriber, and the shared ways of running work and reading uploads."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from duet.conductor.live import Practices
 from duet.progress import no_progress
 from duet.repertoire.storage import Store
+from duet.songwriter.audio.pipeline import Transcriber
 from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.errors import Problem
@@ -36,6 +37,7 @@ class AppContext:
     guard: CopyrightGuard
     composer_factory: Callable[[], Composer]
     live: Practices
+    transcriber: Transcriber  # recordings to MIDI: SheetSage2, here or as a service
     firmware_lab: bool = False  # firmware code may be uploaded, built and run here
     rig: ServerRig | None = None  # a rig this server plays on, offered to its pages
     read_only: bool = False  # no route stores what it is sent
