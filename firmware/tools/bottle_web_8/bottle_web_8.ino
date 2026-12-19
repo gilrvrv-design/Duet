@@ -1,7 +1,9 @@
-// bottle_web_7: the bottles played from a web page, as well as by the joystick.
-// Changed from bottle_web_6: songs can be typed on the page, tried, saved and played;
-// they are kept on the board. The bottles are found once when the board starts. On a
-// home Wi-Fi the page also answers at http://xylophone.local.
+// bottle_web_8: the bottles played from a web page, as well as by the joystick.
+// Changed from bottle_web_7: the home Wi-Fi's name and password come from home_wifi.h,
+// typed once in the Arduino libraries folder, not in this sketch.
+// Songs can be typed on the page, tried, saved and played; they are kept on the board.
+// The bottles are found once when the board starts. On a home Wi-Fi the page also
+// answers at http://xylophone.local.
 //
 // The board serves a page. On the page, a click on a bottle sends the carriage there
 // and strikes it. A song is typed as note letters: C D E F G A B, c for the high C,
@@ -9,8 +11,8 @@
 //
 // To reach the page, join the Wi-Fi "xylophone WIFI" on the computer or phone, then
 // open http://192.168.4.1. That device has no internet meanwhile.
-// To keep the internet, put the home Wi-Fi's name and password in WIFI_NAME and
-// WIFI_PASSWORD; the Serial Monitor at 115200 then prints the address to open.
+// To keep the internet, put the home Wi-Fi's name and password in home_wifi.h (see that
+// file); the Serial Monitor at 115200 then prints the address to open.
 //
 // Stick left / right moves the carriage. Stick up / down strikes once.
 // The joystick button homes, finds the bottles and plays SONG. During any song, the
@@ -24,10 +26,9 @@
 #include <Preferences.h>
 #include <Wire.h>
 #include <Adafruit_VL53L1X.h>
+#include <home_wifi.h>  // WIFI_NAME, WIFI_PASSWORD
 
 // ---- Wi-Fi ------------------------------------------------------------------
-const char WIFI_NAME[] = "";      // empty: the board makes its own network
-const char WIFI_PASSWORD[] = "";
 const char OWN_WIFI_NAME[] = "xylophone WIFI";  // the network the board makes itself
 const char OWN_WIFI_PASSWORD[] = "bottles123";  // at least 8 characters
 
@@ -461,7 +462,7 @@ void loadSongs() {
   songs = flash.getString("songs", String(SONG_NAME) + "\t" + SONG + "\t" + BEAT_MS + "\n");
 }
 
-// Joins the Wi-Fi named in WIFI_NAME. False when there is none or it does not join.
+// Joins the home Wi-Fi (home_wifi.h). False when there is none or it does not join.
 bool joinWifi() {
   if (WIFI_NAME[0] == 0) return false;
   WiFi.mode(WIFI_STA);
