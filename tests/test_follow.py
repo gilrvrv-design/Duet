@@ -40,6 +40,9 @@ def test_follower_limits_and_wrong_notes():
     g = Follower(expected)
     assert g.hear(PlayedNote(10_000, 99))  # wrong key, right time: still advances
     assert g.position == 1
+    h = Follower(expected, wrong_notes=False)  # a microphone: a wrong key is another sound
+    assert not h.hear(PlayedNote(10_000, 99)) and h.position == 0
+    assert h.hear(PlayedNote(20_000, 60)) and h.position == 1
 
 
 def test_follower_keeps_a_pianist_who_starts_late_plays_slowly_and_misses_a_note():

@@ -29,6 +29,7 @@ class Follower:
     anchor_clock_us: int = 0
     position: int = 0  # index of the next expected note
     matches: list[tuple[int, int]] = field(default_factory=list)  # (score us, clock us)
+    wrong_notes: bool = True  # whether a wrong key is the pianist's (KeyInput.hears_wrong_notes)
 
     def __post_init__(self) -> None:
         self.expected = sorted(self.expected, key=lambda e: (e.t_us, e.pitch))
@@ -50,7 +51,8 @@ class Follower:
 
         It matches one of the next few expected notes close to when the map expects it:
         the right key first, else any key for the very next note (a wrong note still
-        keeps the place). Close is MATCH_WINDOW_US, or the time until the note after it,
+        keeps the place), unless wrong keys are not heard as the pianist's
+        (``wrong_notes``). Close is MATCH_WINDOW_US, or the time until the note after it,
         when that is longer: a pianist slower than the map still matches the note they
         are on. The first note matches however late it is: the pianist starts when they
         start; the second, as late as the slowest tempo followed (max_rate), as there is
@@ -58,7 +60,7 @@ class Follower:
         upcoming = range(self.position, min(self.position + 3, len(self.expected)))
         close = [k for k in upcoming if self._close(k, note.t_us)]
         k = next((k for k in close if self.expected[k].pitch == note.pitch), None)
-        if k is None and self.position in close:
+        if k is None and self.wrong_notes and self.position in close:
             k = self.position
         if k is None:
             return False

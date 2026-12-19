@@ -19,8 +19,11 @@ overtones: those overtones must then be clearly louder than the lower note makes
 alone, which is learned from this piano each time the lower note is heard alone (until
 then, careful defaults: it waits rather than moving on early).
 
-For Duet, one more rule: the bottles ring in the piano's range, so a note whose overtones
-a bottle's sound shares does not count when that bottle was just struck.
+For Duet, two more rules: the bottles ring in the piano's range, so a note whose overtones
+a bottle's sound shares does not count when that bottle was just struck; and a bottle
+still ringing is no evidence of a neighbouring semitone (rule 1) or of the octave below
+(rule 2), so a bottle a semitone from one of the note's overtones, or a fifth above the
+note, does not hide it.
 """
 
 from __future__ import annotations
@@ -51,6 +54,46 @@ HISTORY_S = 0.5  # looks kept, to judge a press that came just before the wait b
 PLAYED_FRAMES = 8  # a press is judged in the frames (~0.5 s) after it
 REANCHOR_US = 20_000  # audio that starts this far from where it should: some was lost
 SHARED_CENTS = 0.012  # overtones this close (as a fraction) are the same frequency
+SAME_HZ = 0.03  # a bottle's partial this close (as a fraction) to a frequency is on it
+
+
+def bottle_partials(robot: RobotProfile, pitch: int) -> list[float]:
+    """The frequencies a bottle tuned to ``pitch`` sounds."""
+    index = robot.bottle_index(pitch)
+    hz = robot.notes[index].hz if index is not None else midi_to_hz(pitch)
+    return [hz * r for r in robot.sound.partials]
+
+
+def struck_on(
+    robot: RobotProfile | None, strikes, pitch: int, from_us: int, to_us: int, overtones: int = 3
+) -> bool:
+    """Whether a bottle struck from ``from_us`` to ``to_us`` (give or take a moment), from
+    ``strikes`` (t_us, pitch) pairs, could be what sounds at ``pitch``: one whose sound
+    shares its frequency or its first ``overtones`` (1: the frequency alone)."""
+    if robot is None:
+        return False
+    f = midi_to_hz(pitch)
+    return any(
+        abs(p - f * h) < SAME_HZ * f * h
+        for struck_us, bottle_pitch in strikes
+        if from_us - BOTTLE_WINDOW_US <= struck_us <= to_us + BOTTLE_WINDOW_US
+        for p in bottle_partials(robot, bottle_pitch)
+        for h in range(1, overtones + 1)
+    )
+
+
+def ringing(robot: RobotProfile | None, strikes, t_us: int) -> list[float]:
+    """The frequencies of the bottles still ringing at ``t_us``, from ``strikes``
+    (t_us, pitch) pairs."""
+    if robot is None:
+        return []
+    ring_us = robot.sound.decay_ms * 1000
+    return [
+        hz
+        for struck_us, pitch in strikes
+        if struck_us <= t_us <= struck_us + ring_us
+        for hz in bottle_partials(robot, pitch)
+    ]
 
 
 @dataclass
@@ -134,13 +177,14 @@ class ExpectedNotes:
         self._strikes = [s for s in self._strikes if s[0] > end_us - 1_000_000]
 
     def _judge_all(self, frame, energy: float, loud: bool, end_us: int, prev) -> None:
+        rings = ringing(self.robot, self._strikes, end_us)
         for pitch in self._targets:
             if pitch not in self.heard:
-                self._judge(pitch, frame, energy, loud, end_us, prev)
+                self._judge(pitch, frame, energy, loud, end_us, prev, rings)
 
-    def _judge(self, pitch: int, frame, energy: float, loud: bool, end_us: int, prev) -> None:
-        strength, ok, hidden = self._evidence(frame, pitch, energy)
-        before = self._evidence(prev[0], pitch, prev[1])[0]
+    def _judge(self, pitch: int, frame, energy, loud, end_us: int, prev, rings) -> None:
+        strength, ok, hidden = self._evidence(frame, pitch, energy, rings)
+        before = self._evidence(prev[0], pitch, prev[1], rings)[0]
         pressed_us = end_us - round(HOP_S * 1e6)  # the press came within the newest hop
         if pressed_us < self._since_us:
             return  # before the wait: the note before, still sounding
@@ -152,7 +196,7 @@ class ExpectedNotes:
         if since is None or since > (HIDDEN_FRAMES if hidden else PLAYED_FRAMES):
             return  # no press, or long ago: a later sound is not that press
         when = pressed_us - round(since * HOP_S * 1e6)
-        if loud and ok and not self._bottle(pitch, when, pressed_us):
+        if loud and ok and not struck_on(self.robot, self._strikes, pitch, when, pressed_us):
             self.heard[pitch] = when
             if len(self._targets) == 1:
                 self._learning = (pitch, 5)  # heard alone: learn how this piano sounds it
@@ -165,12 +209,13 @@ class ExpectedNotes:
         wave = np.exp(-2j * np.pi * hz * self._index / self.sr)
         return float(2 * abs(np.dot(frame, wave)) ** 2 / self._window.sum() ** 2)
 
-    def _evidence(self, frame, pitch: int, energy: float) -> tuple[float, bool, bool]:
+    def _evidence(self, frame, pitch: int, energy: float, rings) -> tuple[float, bool, bool]:
         """How strongly ``pitch`` is in the frame, whether it counts as played there, and
-        whether it hides in a lower expected note's overtones."""
+        whether it hides in a lower expected note's overtones. ``rings``: the frequencies
+        of the bottles ringing."""
         others = [t for t in self._targets if t != pitch]
         if not others:
-            on, ok = self._alone(frame, pitch, energy)
+            on, ok = self._alone(frame, pitch, energy, rings)
             return on, ok, False
         for lower in others:
             m = {12: 2, 19: 3, 24: 4}.get(pitch - lower)
@@ -197,10 +242,10 @@ class ExpectedNotes:
         ok = used > 0 and on > CHORD_SHARE * energy and on > MATCH_RATIO * side and odd_ok
         return on, ok, False
 
-    def _alone(self, frame, pitch: int, energy: float) -> tuple[float, bool]:
+    def _alone(self, frame, pitch: int, energy: float, rings) -> tuple[float, bool]:
         """How strongly ``pitch`` is in the frame, and whether it counts as that one note
         played there (rules 1 and 2 above, and a fair share of all the sound)."""
-        on, side, low, odd, even = self._features(frame, pitch)
+        on, side, low, odd, even = self._features(frame, pitch, rings)
         ok = (
             on > MIN_SHARE * energy
             and on > MATCH_RATIO * side
@@ -209,13 +254,22 @@ class ExpectedNotes:
         )
         return on, ok
 
-    def is_note(self, raw: np.ndarray, pitch: int) -> bool:
+    def is_note(self, raw: np.ndarray, pitch: int, rings=()) -> bool:
         """Whether one look of sound (``FRAME_S`` long) is ``pitch`` played on a piano,
-        and not speech, a knock or another note: for a listener that named the note."""
+        and not speech, a knock or another note, while bottles ring at ``rings`` (Hz): for
+        a listener that named the note."""
         centred = raw - raw.mean()
-        return self._alone(centred * self._window, pitch, float(np.mean(centred**2)))[1]
+        energy = float(np.mean(centred**2))
+        return self._alone(centred * self._window, pitch, energy, rings)[1]
 
-    def _features(self, frame, pitch: int):
+    def _features(self, frame, pitch: int, rings):
+        """The note's power, its neighbouring semitones', the octave below's and its odd and
+        even overtones'. A bottle ringing at ``rings`` (Hz) is no evidence of another note:
+        where it sounds, a neighbour or the octave below is not listened to."""
+
+        def other(hz: float) -> float:
+            return 0.0 if any(abs(r - hz) < SAME_HZ * hz for r in rings) else self._power(frame, hz)
+
         f = midi_to_hz(pitch)
         p = {h: self._power(frame, f * h) for h in range(1, 6)}
         on = side = 0.0
@@ -223,8 +277,8 @@ class ExpectedNotes:
             if f * h > 0.45 * self.sr:
                 break
             on += p[h]
-            side += max(self._power(frame, f * h * SEMITONE), self._power(frame, f * h / SEMITONE))
-        low = sum(self._power(frame, f * k) for k in (0.5, 1.5, 2.5))
+            side += max(other(f * h * SEMITONE), other(f * h / SEMITONE))
+        low = sum(other(f * k) for k in (0.5, 1.5, 2.5))
         return on, side, low, p[1] + p[3] + p[5], p[2] + p[4]
 
     @staticmethod
@@ -270,20 +324,3 @@ class ExpectedNotes:
                 if self._learned.get((q, m)):
                     return self._learned[q, m]
         return 0.0
-
-    def _bottle(self, pitch: int, from_us: int, to_us: int) -> bool:
-        """Whether a bottle struck from ``from_us`` to ``to_us`` (give or take a moment)
-        could be what sounds at ``pitch``: one whose sound shares its frequency or
-        overtones."""
-        if self.robot is None:
-            return False
-        f = midi_to_hz(pitch)
-        for struck_us, bottle_pitch in self._strikes:
-            if not from_us - BOTTLE_WINDOW_US <= struck_us <= to_us + BOTTLE_WINDOW_US:
-                continue
-            index = self.robot.bottle_index(bottle_pitch)
-            hz = self.robot.notes[index].hz if index is not None else midi_to_hz(bottle_pitch)
-            partials = [hz * r for r in self.robot.sound.partials]
-            if any(abs(p - f * h) < 0.03 * f * h for p in partials for h in range(1, 4)):
-                return True
-        return False

@@ -12,7 +12,7 @@ import queue
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from duet.clock import Clock
 from duet.music.timing import seconds_per_beat
@@ -21,6 +21,9 @@ from duet.record import Expected, PlayedNote
 
 class KeyInput(Protocol):
     played: list[PlayedNote]
+    # Whether a note on a key not expected is the pianist's wrong note (a keyboard: it is),
+    # which keeps their place in follow mode; else it is ignored.
+    hears_wrong_notes: ClassVar[bool] = True
 
     def wait_for(self, pitches: frozenset[int], since_us: int, clock: Clock) -> int:
         """Wait mode: block until every pitch was pressed at or after ``since_us``."""

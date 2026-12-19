@@ -481,7 +481,9 @@ def _follower(perf: Performance, score, instruments, keys) -> Follower:
     """A follower of the human parts, never faster than the slowest bot can go."""
     bots = [p for p in performers(score, instruments) if isinstance(p, Bot) and p.moves]
     fastest = min((max_speed_up(score, b.profile, part=b.part) for b in bots), default=1.0)
-    follower = Follower(perf.expected_pianist(), min_rate=1 / fastest)
+    follower = Follower(
+        perf.expected_pianist(), min_rate=1 / fastest, wrong_notes=keys.hears_wrong_notes
+    )
     keys.begin(perf.expected_pianist())  # a simulated pianist needs to know when to play
     follower.anchor_score_us = follower.anchor_clock_us = perf.start_us
     return follower

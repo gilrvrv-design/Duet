@@ -6,6 +6,7 @@ from duet.listener.mic import MicKeys, MicListener, RobotSound
 from duet.music.pitch import midi_to_hz
 from duet.orchestrator.performers import in_use
 from duet.record import Expected
+from duet.rig_sim.audio import bottle_tone
 from duet.teacher.grading import grade
 
 SR = 22050
@@ -216,3 +217,42 @@ def test_a_loud_knock_does_not_make_it_deaf_to_the_piano():
     for k, t in enumerate((0.75, 1.75, 2.25)):  # between the notes, ten times as loud
         knock(audio, t, level=2.5, seed=k)
     assert [n.pitch for n in listen(audio, MicListener(SR))] == [m for m, _ in MELODY]
+
+
+RIG = robot_profile()
+
+
+def struck(out, midi, t):
+    """A bottle of the rig as the simulator sounds it, louder than the piano."""
+    robot = RIG
+    bottle = robot.notes[robot.bottle_index(midi)]
+    tone = bottle_tone(bottle.hz, robot.sound.partials, robot.sound.decay_ms / 1000, SR)
+    i = int(SR * t)
+    out[i : i + tone.size] += (0.5 * tone[: out.size - i]).astype(np.float32)
+
+
+def heard_in_a_duet(bottles, notes, knocks=()):
+    audio = np.random.default_rng(3).normal(0, 0.001, SR * 2).astype(np.float32)
+    for midi, t in bottles:
+        struck(audio, midi, t)
+    for midi, t in notes:
+        piano(audio, midi, t)
+    for k, t in enumerate(knocks):
+        knock(audio, t, seed=k)
+    listener = MicListener(SR, robot=RIG)
+    listener.expect_robot([RobotSound(round(t * 1e6), m) for m, t in bottles])
+    return [n.pitch for n in listen(audio, listener)]
+
+
+def test_a_bottle_ringing_a_fifth_above_does_not_hide_the_note():
+    """D5 rings at 1.5 times G4's frequency, where the octave below G4 would sound."""
+    assert heard_in_a_duet(bottles=[(74, 0.3)], notes=[(67, 0.55)]) == [67]
+
+
+def test_a_bottle_struck_with_the_note_does_not_hide_it():
+    """C5's second partial is a semitone from E4's third overtone; the bottle is louder."""
+    assert heard_in_a_duet(bottles=[(72, 0.49)], notes=[(64, 0.5)]) == [64]
+
+
+def test_a_knock_just_before_a_bottle_is_not_the_bottles_note():
+    assert heard_in_a_duet(bottles=[(79, 0.5)], notes=[], knocks=[0.44]) == []

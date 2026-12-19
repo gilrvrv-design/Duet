@@ -18,11 +18,12 @@ from collections import deque
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 import numpy as np
 
 from duet.instruments.profile import RobotProfile
-from duet.listener.expected import ExpectedNotes
+from duet.listener.expected import ExpectedNotes, bottle_partials, ringing, struck_on
 from duet.listener.listening import KeyInput
 from duet.music.pitch import COMFORTABLE_RANGE, midi_to_hz
 from duet.record import PlayedNote
@@ -68,7 +69,7 @@ class MicListener:
     _judge: ExpectedNotes = field(init=False)  # whether a named note is a piano note
 
     def __post_init__(self) -> None:
-        self._judge = ExpectedNotes(self.sr)
+        self._judge = ExpectedNotes(self.sr, robot=self.robot)
 
     def expect_robot(self, sounds: list[RobotSound]) -> None:
         """Tell the listener when the robot will sound (from the conductor's plan)."""
@@ -171,7 +172,8 @@ class MicListener:
             note = self._name_note(start)
             if note is not None:
                 self._last_onset_us = note.t_us
-                self._note_flux.append(flux)
+                if not self._bottle_struck(note.t_us):  # the bottle's attack is no piano's
+                    self._note_flux.append(flux)
                 out.append(note)
         self._pending = keep
         return out
@@ -192,30 +194,43 @@ class MicListener:
         # Only what is new at this attack: notes that were already ringing are not it.
         spectrum = np.maximum(0.0, after - before)
         freqs = np.fft.rfftfreq(4 * FRAME, 1 / self.sr)
-        robot_struck = any(abs(s.t_us - t_us) <= ROBOT_WINDOW_US for s in self.robot_sounds)
-        if robot_struck:
+        if self._bottle_struck(t_us):
             # The new energy includes the bottle: mask its partials and see what is left.
+            # A piano note quieter than the bottle leaves little, but still holds.
             _, full = self._best_pitch(spectrum, freqs)
             pitch, residual = self._best_pitch(self._mask_ringing(spectrum, freqs, t_us), freqs)
-            if residual < self.residual_ratio * full:
+            if residual < self.residual_ratio * full and not self._holds(start, pitch):
                 return None  # the attack was only the bottle
         else:
             # Nothing was struck, so the new energy is all piano: bottles that were already
             # ringing are removed by the before/after difference, even on the same note.
             pitch, _ = self._best_pitch(spectrum, freqs)
-        if not robot_struck and not self._holds(start, pitch):
-            return None  # speech, a knock, a cough: not a piano note
+            if not self._holds(start, pitch):
+                return None  # speech, a knock, a cough: not a piano note
+        strikes = [(s.t_us, s.pitch) for s in self.robot_sounds]
+        heard_until = self._time_of(start + HOLD + self._judge.frame)
+        if struck_on(self.robot, strikes, pitch, t_us, heard_until, overtones=1):
+            return None  # a bottle struck meanwhile, on this very note, is what holds
         level = float(np.sqrt(np.mean(segment**2)))
         velocity = int(np.clip(30 + 97 * min(1.0, level / 0.3), 1, 127))
         return PlayedNote(t_us, pitch, velocity)
+
+    def _bottle_struck(self, t_us: int) -> bool:
+        """Whether a bottle was struck close enough to ``t_us`` to be heard as its attack."""
+        return any(abs(s.t_us - t_us) <= ROBOT_WINDOW_US for s in self.robot_sounds)
 
     def _holds(self, start: int, pitch: int) -> bool:
         """Whether the sound from the attack at ``start`` is ``pitch`` on a piano: the
         note and its overtones stand clear of everything else, at once and still a moment
         later. A string holds its pitch; a voice glides and a knock is gone."""
         frame = self._judge.frame
+        strikes = [(s.t_us, s.pitch) for s in self.robot_sounds]
         return all(
-            self._judge.is_note(self._audio(start + at, start + at + frame), pitch)
+            self._judge.is_note(
+                self._audio(start + at, start + at + frame),
+                pitch,
+                ringing(self.robot, strikes, self._time_of(start + at + frame)),
+            )
             for at in (0, HOLD)
         )
 
@@ -253,10 +268,7 @@ class MicListener:
         ring_us = self.robot.sound.decay_ms * 1000
         for s in self.robot_sounds:
             if s.t_us - ROBOT_WINDOW_US <= t_us <= s.t_us + ring_us:  # struck or ringing
-                bottle = self.robot.bottle_index(s.pitch)
-                hz = self.robot.notes[bottle].hz if bottle is not None else midi_to_hz(s.pitch)
-                for ratio in self.robot.sound.partials:
-                    centre = hz * ratio
+                for centre in bottle_partials(self.robot, s.pitch):
                     lo = centre * 2 ** (-MASK_SEMITONES / 12)
                     hi = centre * 2 ** (MASK_SEMITONES / 12)
                     spectrum[(freqs >= lo) & (freqs <= hi)] = 0.0
@@ -272,6 +284,7 @@ class MicKeys(KeyInput):
     it waits for and asks whether it was those (``expected``), which also hears chords.
     Both hear every sound, so the record has every note."""
 
+    hears_wrong_notes: ClassVar[bool] = False  # another sound, more likely than a wrong key
     listener: MicListener
     source: object
     timeout_s: float | None = None  # None: wait as long as it takes
