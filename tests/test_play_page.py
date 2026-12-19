@@ -248,16 +248,101 @@ def test_the_system_lights_each_part_as_a_note_goes_through_it(hub, browser, mon
     desk.close()
 
 
+def test_a_strike_the_rig_refused_is_never_paired_with_the_next(hub, browser, monkeypatch):
+    """A report of the rig's is of the command sent for that time: a strike refused (here,
+    the first, made to be) leaves the next strike on time, not late by the gap between
+    them; a move no command was logged for (here, the first) is drawn, and not judged."""
+    import httpx
+
+    from duet.conductor import live
+    from duet.protocol import Ack
+
+    told, reported = live.Practice.told, live.Practice.reported
+    dropped = []
+
+    def tell(practice, msg, hub_us):
+        if msg.type == "move_at" and "move" not in dropped:
+            dropped.append("move")
+        else:
+            told(practice, msg, hub_us)
+
+    def report(practice, line, to_hub):
+        if line.startswith("# strike") and "strike" not in dropped:
+            dropped.append("strike")
+            sent = [e["sent"]["message"] for e in practice.log if "sent" in e]
+            seq = next(m["seq"] for m in sent if m["type"] == "strike_at")
+            practice.answered(Ack(seq=seq, status="error: queue full"), practice.clock.now_us())
+        else:
+            reported(practice, line, to_hub)
+
+    monkeypatch.setattr(live.Practice, "told", tell)
+    monkeypatch.setattr(live.Practice, "reported", report)
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
+    desk = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors = []
+    desk.on("pageerror", lambda e: errors.append(str(e)))
+    desk.goto(hub)
+    box = lambda key: desk.locator(f'#way li[data-part="{key}"]')  # noqa: E731
+    desk.select_option("#song", song["id"])
+    desk.get_by_role("button", name="Listen", exact=True).click()
+    desk.get_by_role("button", name="Start").click()
+    expect(desk.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+    expect(box("conductor")).to_have_attribute("data-state", "failed")
+    expect(box("conductor")).to_contain_text("refused: error: queue full")
+    expect(box("solenoid")).to_have_attribute("data-state", "passed")
+    expect(box("solenoid")).to_contain_text("strikes D5")
+    expect(box("carriage")).to_have_attribute("data-state", "passed")
+    assert not errors
+    desk.close()
+
+
+def test_a_practice_started_again_shows_nothing_of_the_last(hub, browser):
+    """Started again just as the rig reports a strike (a moment before the stage shows it),
+    the system shows the new practice alone: nothing the last one left to show, and every
+    part of the new one on time."""
+    import httpx
+
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
+    desk = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors = []
+    desk.on("pageerror", lambda e: errors.append(str(e)))
+    desk.add_init_script(SEEN)
+    desk.goto(hub)
+    box = lambda key: desk.locator(f'#way li[data-part="{key}"]')  # noqa: E731
+    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    desk.select_option("#song", song["id"])
+    desk.get_by_role("button", name="Listen", exact=True).click()
+    desk.evaluate("""() => new MutationObserver((changes, watching) => {
+      if (!document.querySelector("#log .ln.in.k-strike")) return;
+      watching.disconnect();
+      document.getElementById("start").onclick();  // as Start does, while it is disabled
+      window.seen.clear();
+    }).observe(document.getElementById("log"), { childList: true })""")
+    desk.get_by_role("button", name="Start").click()
+    expect(desk.locator("#log .ln.in.k-strike")).to_have_count(0, timeout=60_000)  # again
+    desk.wait_for_timeout(1500)  # the new practice homes: no strike yet
+    shown = {s for s in desk.evaluate("[...window.seen]") if s.split("=")[0] in ("solenoid",
+             "bottle")}  # fmt: skip
+    assert shown <= {"solenoid=waiting", "bottle=waiting"}, shown
+    expect(desk.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+    for key in ("conductor", "carriage", "solenoid"):
+        expect(box(key)).to_have_attribute("data-state", "passed")
+    assert not errors
+    desk.close()
+
+
 def test_every_fault_the_rig_reports_is_about_a_part():
     """Each fault code the device protocol lists (docs/device-protocol.md) marks one of the
-    parts the Play page shows; those that skip a strike say so there."""
-    from duet.studio.architecture import FAULT_PART, NOTE_PARTS, SKIPS_STRIKE
+    parts the Play page shows."""
+    from duet.studio.architecture import FAULT_PART, NOTE_PARTS
 
-    rows = re.findall(r"^\| `([A-Z_]+)` \| [^|]+ \| ([^|]+) \|", (ROOT / "docs" /
-                      "device-protocol.md").read_text(), re.M)  # fmt: skip
-    assert {code for code, _ in rows} == set(FAULT_PART)
+    codes = re.findall(
+        r"^\| `([A-Z_]+)` \|", (ROOT / "docs" / "device-protocol.md").read_text(), re.M
+    )
+    assert set(codes) == set(FAULT_PART)
     assert set(FAULT_PART.values()) <= {p.key for p in NOTE_PARTS}
-    assert {code for code, action in rows if "skips the strike" in action} == set(SKIPS_STRIKE)
 
 
 def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):

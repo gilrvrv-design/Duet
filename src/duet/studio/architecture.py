@@ -94,7 +94,6 @@ FAULT_PART = {
     "PLAN_CORRUPT": "conductor",  # the rig's own player, in the Conductor's place
     "PLAY_FAILED": "conductor",
 }
-SKIPS_STRIKE = ("NOT_ARRIVED", "OFF_BOTTLE", "DUTY_CYCLE")  # the faults a strike is skipped for
 
 
 @dataclass(frozen=True)

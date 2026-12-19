@@ -954,7 +954,7 @@ const WAY = /*DUET_WAY*/;
 const LIT_MS = 200;  // a part that works for a moment is lit this long
 // each part's state: lit (how many of its works are lit now), held (what it does until
 // told otherwise), what it did last, its mark (late or failed), why it does nothing
-const way = { parts: {}, due: {}, mode: null };
+const way = { parts: {}, due: {}, mode: null, run: 0 };  // run: the practice shown, counted
 const part = (key) => (way.parts[key] ||= { lit: 0, held: "", did: "", mark: null, idle: WAY.parts.find((p) => p.key === key).what });
 function stateOf(p) {
   if (p.lit || p.held) return { state: "now", detail: p.held || p.did };
@@ -972,11 +972,20 @@ function works(key, did, ms = LIT_MS, late = false) {  // late: ``did`` says how
 }
 function holds(key, held) { part(key).held = held; showWay(); }
 function faulted(key, detail) { part(key).mark = { state: "failed", detail }; showWay(); }
-function clearWay(mode) {
+function clearWay(mode) {  // a new practice: what the last one left to do is not shown
   // the times each move and strike sent was due, in order, until the rig does it
-  Object.assign(way, { parts: {}, due: { move_at: [], strike_at: [] }, mode });
+  Object.assign(way, { parts: {}, due: { move_at: [], strike_at: [] }, mode, run: way.run + 1 });
   if (mode === "play") part("piano").idle = "Listen: nobody is listened to";
   showWay();
+}
+function later(run, ms, then) { setTimeout(() => run === way.run && then(), ms); }  // if still shown
+// The command a report of the rig's is of: the last of its kind sent, due by when it was
+// done (the rig does a command at its time, or at once if it came after it). Those due
+// before it were never done: refused, or skipped (a fault, or a strike with no pulse).
+// None: the rig did it of its own accord.
+function commandOf(kind, done_ms) {
+  const sent = way.due[kind], i = sent.findLastIndex((d) => d.due <= done_ms + WAY.late_ms);
+  return i < 0 ? null : sent.splice(0, i + 1).at(-1);
 }
 const inMs = (t) => `${Math.round(t)} ms`;
 function wentThrough(data) {  // one entry of the practice's stream, when the stage shows it
@@ -992,14 +1001,12 @@ function wentThrough(data) {  // one entry of the practice's stream, when the st
     // late if it does one later than it was due, or than it was sent.
     const due = at_ms + (m.t_us - hub_us) / 1000, after = at_ms - due, judged = m.type in way.due;
     const late = judged && way.mode !== "wait" && after > WAY.late_ms;
-    if (judged) way.due[m.type].push({ due: Math.max(due, at_ms), to: m.target_steps });
+    if (judged) way.due[m.type].push({ due: Math.max(due, at_ms) });
     works("conductor", late ? `sent ${m.type} ${inMs(after)} after its time` : `sends ${m.type}, due in ${((due - at_ms) / 1000).toFixed(2)} s`, LIT_MS, late);
   } else if (data.reply) {
     const m = data.reply.message;
-    if (m.type === "fault") {
-      faulted(WAY.faults[m.code], `${m.code}: ${m.detail}`);
-      if (WAY.skips_strike.includes(m.code)) way.due.strike_at.shift();  // never struck
-    } else if (m.type === "ack" && m.status !== "ok") faulted("conductor", `refused: ${m.status}`);
+    if (m.type === "fault") faulted(WAY.faults[m.code], `${m.code}: ${m.detail}`);
+    else if (m.type === "ack" && m.status !== "ok") faulted("conductor", `refused: ${m.status}`);
   } else if (data.rig) wentOnTheRig(data.rig);
 }
 function waitsForThePianist(waits) {  // as the score says
@@ -1011,16 +1018,15 @@ function wentOnTheRig(r) {  // what the rig's hardware did, against when it was 
   if (r.kind === "move" && r.to < 0) holds("carriage", "homes: toward the sensor");  // the motor end
   else if (r.kind === "position") { holds("carriage", ""); works("carriage", "homed"); }
   else if (r.kind === "move") {
-    const skipped = way.due.move_at.findIndex((d) => d.to === r.to);  // a refused move is not done
-    const { due } = way.due.move_at.splice(0, skipped + 1).at(-1), off = r.done_ms - due, late = off > WAY.late_ms;
+    const sent = commandOf("move_at", r.done_ms), off = sent && r.done_ms - sent.due, late = off > WAY.late_ms;
     const where = r.to === 0 ? "home" : nameOf(bottleAt(r.to).midi);
     works("carriage", late ? `left for ${where} ${inMs(off)} late` : `to ${where}`, travel(r).total * 1000, late);
   } else if (r.kind === "strike") {
-    const { due } = way.due.strike_at.shift(), off = r.done_ms - due, late = off > WAY.late_ms;
+    const sent = commandOf("strike_at", r.done_ms), off = sent && r.done_ms - sent.due, late = off > WAY.late_ms;
     const name = nameOf(bottleAt(r.position).midi);
     works("solenoid", late ? `struck ${name} ${inMs(off)} late` : `strikes ${name}`, LIT_MS, late);
-    setTimeout(() => works("bottle", late ? `${name} sounded ${inMs(off)} late` : `${name} rings`, stage.rig.decay_us / 1000, late),
-      stage.rig.latency_us / 1000);
+    later(way.run, stage.rig.latency_us / 1000,
+      () => works("bottle", late ? `${name} sounded ${inMs(off)} late` : `${name} rings`, stage.rig.decay_us / 1000, late));
   }
 }
 clearWay(null);
@@ -1039,6 +1045,7 @@ $("start").onclick = async () => {
   clearWire();
   clearScore();
   clearWay(mode);
+  const run = way.run;
   score.playout = mode === "wait" ? 0 : PLAYOUT_MS;
   for (const release of botDown.values()) release();  // notes left sounding by the last practice
   botDown.clear();
@@ -1059,7 +1066,7 @@ $("start").onclick = async () => {
     const data = JSON.parse(msg.data);
     heardScore(data);
     const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;
-    if (at !== undefined) setTimeout(() => wentThrough(data), score.zero + at - performance.now());
+    if (at !== undefined) later(run, score.zero + at - performance.now(), () => wentThrough(data));
     if (data.rig) setTimeout(() => heard(data.rig), score.zero + data.rig.at_ms - performance.now());
     if (data.sent || data.reply || data.rig) logWire(data);
     if (data.practice) showPractice(data.practice);

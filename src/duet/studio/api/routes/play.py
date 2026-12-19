@@ -13,16 +13,15 @@ from fastapi.responses import HTMLResponse, Response
 from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import page
-from duet.studio.architecture import FAULT_PART, LATE_US, NOTE_PARTS, SKIPS_STRIKE
+from duet.studio.architecture import FAULT_PART, LATE_US, NOTE_PARTS
 
 router = APIRouter()
 WAY_PLACEHOLDER = "/*DUET_WAY*/"
-# The parts a note goes through, which part each of the rig's faults is about (and which
-# skip a strike), and how late a part may be.
+# The parts a note goes through, which part each of the rig's faults is about, and how
+# late a part may be.
 WAY = {
     "parts": [{"key": p.key, "name": p.name, "what": p.what} for p in NOTE_PARTS],
     "faults": FAULT_PART,
-    "skips_strike": SKIPS_STRIKE,
     "late_ms": LATE_US / 1000,
 }
 

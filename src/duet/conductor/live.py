@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import contextlib
 import threading
-import time
 import uuid
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, ExitStack
@@ -204,6 +203,8 @@ class Practice:
 
     def __post_init__(self) -> None:
         self._started_us = self.clock.now_us()
+        self._overhearing: threading.Thread | None = None  # while the pianist is listened to
+        self._all_heard = threading.Event()
 
     def _since_start_ms(self, hub_us: int) -> int:
         return (hub_us - self._started_us) // 1000
@@ -222,17 +223,29 @@ class Practice:
             self.log.append({"rig": {**report, "at_ms": at_ms, "done_ms": done_ms}})
 
     def overhear(self, keys: KeyInput) -> None:
-        """Log each key ``keys`` hears, every OVERHEAR_S, until the practice is over."""
+        """Log each key ``keys`` hears, every OVERHEAR_S, until ``overheard``."""
+        self._overhearing = threading.Thread(
+            target=self._overhear, args=(keys,), name=f"keys-{self.id}", daemon=True
+        )
+        self._overhearing.start()
+
+    def _overhear(self, keys: KeyInput) -> None:
         heard = 0
         while True:
-            over = self.over  # read first: every key heard before the end is logged
+            done = self._all_heard.wait(OVERHEAR_S)  # read first: then one last look
             for note in keys.played[heard:]:
                 at_ms = self._since_start_ms(note.t_us)
                 self.log.append({"heard": {"pitch": note.pitch, "at_ms": at_ms}})
                 heard += 1
-            if over:
+            if done:
                 return
-            time.sleep(OVERHEAR_S)
+
+    def overheard(self) -> None:
+        """Stop overhearing the pianist, once every key heard so far is logged: before the
+        practice ends, so that a page following it hears of every key."""
+        if self._overhearing is not None:  # the pianist was listened to
+            self._all_heard.set()
+            self._overhearing.join()
 
     def told(self, msg: Message, hub_us: int) -> None:
         entry = {"message": msg.to_dict(), "hub_us": hub_us, "at_ms": self._since_start_ms(hub_us)}
@@ -392,9 +405,7 @@ class Practices:
                     practice.state = "failed"
                     practice.detail = f"could not open {input_name}: {exc}"
                     return
-                threading.Thread(
-                    target=practice.overhear, args=(keys,), name=f"keys-{practice.id}", daemon=True
-                ).start()
+                practice.overhear(keys)
             self._perform(practice, score, robot, instruments, keys)
 
     def _perform(self, practice, score, robot, instruments, keys) -> None:
@@ -414,16 +425,19 @@ class Practices:
                 on_planned=lambda perf: practice.planned(perf, score), on_timing=practice.timed,
             )  # fmt: skip
         except (Stopped, Interrupted):
-            practice.state, practice.detail = "stopped", "stopped before the end"
+            ending = "stopped", "stopped before the end"
         except (OSError, ConnectionError, TimeoutError, DeviceFault, DeviceMismatch) as exc:
             # The rig is the outside world: it may be off, busy with another Hub, or say no.
-            practice.state, practice.detail = "failed", f"the rig at {practice.link}: {exc}"
+            ending = "failed", f"the rig at {practice.link}: {exc}"
         except BaseException as exc:  # a bug: say so, and still free the server for the next
+            practice.overheard()
             practice.state, practice.detail = "failed", f"internal error: {exc!r}"
             raise
         else:
             practice.record = perf.record(practice.title, practice.mode)
-            practice.state = "done"
+            ending = "done", ""
+        practice.overheard()  # every key in the log before it ends
+        practice.state, practice.detail = ending
 
     def get(self, practice_id: str) -> Practice:
         return self._all[practice_id]
