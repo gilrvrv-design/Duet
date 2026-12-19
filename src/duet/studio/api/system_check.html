@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duet System Check</title>
 <!--DUET_LAB_STYLE-->
+<!--DUET_WORKING_DIAGRAM-->
 <style>
   /* what runs here: label over value, as many to a row as fit */
   .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); font-size: 14px; }
@@ -26,10 +27,6 @@
     .system .boxes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .system .boxes > li:last-child:nth-child(odd) { grid-column: auto; }
   }
-  .legend .passed { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 25%, var(--panel)); }
-  .legend .now { border-color: var(--now); background: color-mix(in srgb, var(--now) 25%, var(--panel)); }
-  .legend .failed { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 25%, var(--panel)); }
-  .legend .waiting { border-style: dashed; }
   table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
   th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
   th, td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
@@ -59,7 +56,7 @@
     <section class="system" aria-labelledby="map-caption">
       <h3 id="map-caption">The system, as a scenario goes through it</h3>
       <ul class="boxes" id="map"></ul>
-      <p class="legend"><span><i class="passed"></i>passed</span><span><i class="now"></i>now</span><span><i class="failed"></i>failed</span><span><i class="waiting"></i>not yet</span><a href="/v1/architecture#system">System diagram →</a></p>
+      <p class="map-legend"><span><i class="passed"></i>passed</span><span><i class="now"></i>now</span><span><i class="failed"></i>failed</span><span><i class="waiting"></i>not yet</span><a href="/v1/architecture#system">System diagram →</a></p>
     </section>
     <div class="live" id="live" hidden>
       <iframe id="stage" title="The rig, as it plays the scenario"></iframe>
@@ -76,7 +73,6 @@
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
-const STATE_NAMES = { waiting: "not yet", now: "now", passed: "passed", failed: "failed" };
 // some of the scenarios, by name (?scenarios=listen,stop); all of them without it
 const ASKED = new URLSearchParams(location.search).get("scenarios")?.split(",").filter(Boolean);
 let deployed = null, states = {}, results = {};
@@ -85,15 +81,7 @@ let components = {};  // the map's state: component key -> {state, detail}
 // The system's components (deployed.components, the architecture's), each in its state
 function showMap(caption) {
   if (caption) $("map-caption").textContent = caption;
-  $("map").replaceChildren(...deployed.components.map((c) => {
-    const { state, detail } = components[c.key] || { state: "waiting", detail: c.what };
-    const box = el("li", state);
-    box.dataset.component = c.key; box.dataset.state = state;
-    box.setAttribute("aria-label", `${c.name}: ${STATE_NAMES[state]}, ${detail}`);
-    box.title = detail;
-    box.append(el("b", "", c.name), el("span", "", detail));
-    return box;
-  }));
+  drawBoxes($("map"), deployed.components, components);
 }
 
 // A whole run on the map: one scenario as it went; several together, a component failed

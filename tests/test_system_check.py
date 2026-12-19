@@ -121,7 +121,7 @@ def test_the_page_draws_the_system_as_a_scenario_goes(hub, browser, monkeypatch)
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
         page.goto(f"{hub}/v1/system-check?scenarios=listen")
-        box = lambda key: page.locator(f'#map li[data-component="{key}"]')  # noqa: E731
+        box = lambda key: page.locator(f'#map li[data-part="{key}"]')  # noqa: E731
         expect(box("teacher")).to_have_attribute("data-state", "waiting")
         expect(box("teacher")).to_contain_text("grades at the end")
         page.get_by_role("button", name="Run the check").click()

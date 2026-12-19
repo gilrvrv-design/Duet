@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<!--DUET_WORKING_DIAGRAM-->
 <style>
 /* VOICE everyday: a duet with a robot, tried out from a phone
    IDEA a small lit stage: the bottle xylophone above, the piano and its light strip below
@@ -18,7 +19,8 @@
      JetBrains Mono for the messages on the wire
    LAYOUT phone: the bottles, the score, the piano, then the controls under the thumb;
      laptop: the same, left, controls right;
-     under the controls, the Hub's messages to the rig as they go (a terminal) */
+     under the controls, the system as a note goes through it, each part lit as it works,
+     then the Hub's messages to the rig as they go (a terminal) */
 :root{color-scheme:light dark;
   --bg:light-dark(#f4efe6,#0f0e0d);--panel:light-dark(#fffdf9,#1a1816);--fg:light-dark(#1c1916,#efe9df);
   --muted:light-dark(#6b645a,#a39b8f);--line:light-dark(#e2d9ca,#2c2925);--soft:light-dark(#f1eadf,#23201d);
@@ -33,7 +35,9 @@
   --key:#f4eee3;--key-edge:#c9bfae;--key-black:#121110;--led-off:#3a342e;--strip:#0b0a09;
   /* the score: each of the pianist's notes in the teacher's grade */
   --hit:light-dark(#2e8b57,#5ccf8f);--near:light-dark(#c98f00,#f2c14e);--miss:var(--fault);
-  --come:light-dark(#e9c48a,#6e5634)}
+  --come:light-dark(#e9c48a,#6e5634);
+  /* the system's parts: working in the rig's colour, late as a note is, a fault red */
+  --now:var(--bot);--ok:var(--hit);--late:var(--near);--bad:var(--fault)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -131,6 +135,14 @@ aside{display:flex;flex-direction:column;gap:14px}
 .k-fault,.k-fault .ty{color:var(--fault);opacity:1}
 .sw{display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-.12em;margin-right:.6ch;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 20%,transparent)}
 .log-more{position:absolute;right:14px;bottom:10px;min-height:28px;padding:0 12px;font:500 12px/1 Inter,sans-serif;border-radius:999px;background:var(--panel);box-shadow:0 4px 14px -6px rgba(0,0,0,.35)}
+
+/* the system as a note goes through it: its parts top to bottom, each in a line */
+.way .boxes{grid-template-columns:minmax(0,1fr);gap:14px;margin-top:4px}
+.way .boxes>li{position:relative;display:flex;align-items:baseline;gap:10px;padding-block:6px}
+.way .boxes>li.now{padding-block:5.5px}
+.way .boxes>li:not(:last-child)::after{content:"↓";position:absolute;left:24px;bottom:-15px;font-size:11px;line-height:1;color:var(--muted)}
+.way .boxes b{flex:none;width:74px;font-size:13.5px}
+.way .boxes span{-webkit-line-clamp:1;font-size:12.5px}
 
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
 label,.label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
@@ -236,6 +248,11 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <div id="result"></div>
         </div>
       </section>
+      <section class="card way" aria-labelledby="way-caption">
+        <span class="label" id="way-caption">The system, as a note goes through it</span>
+        <ol class="boxes" id="way"></ol>
+        <p class="map-legend"><span><i class="now"></i>working</span><span><i class="passed"></i>on time</span><span><i class="late"></i>late</span><span><i class="failed"></i>fault</span><span><i class="waiting"></i>not yet</span><a href="/v1/architecture#system">System diagram →</a></p>
+      </section>
       <section class="card log" id="log-card" aria-label="The messages between the Hub and the rig">
         <div class="log-head">
           <span class="log-title">Hub ⇄ rig</span>
@@ -327,19 +344,26 @@ let lo = 60, hi = 84, octave = 60;  // the piano keys shown; where the computer 
 let leds = [], youDown = new Map(), botDown = new Map(), rings = [];  // pitch -> its release
 let carriage = { at: 0, move: null };  // move: {from, to, speed, accel, t0}
 
-// the carriage, moving as the rig said (a trapezoid, as its stepper driver moves it)
+// a move of the carriage (from, to, speed, accel: in steps), a trapezoid as its stepper
+// driver moves it: its distance, direction, top speed, the time to reach it, and in all (s)
+function travel(m) {
+  const d = Math.abs(m.to - m.from), dir = Math.sign(m.to - m.from);
+  if (d === 0 || !(m.accel > 0) || !(m.speed > 0)) return { d, dir, peak: 0, ramp: 0, total: 0 };
+  const peak = Math.min(m.speed, Math.sqrt(d * m.accel)), ramp = peak / m.accel;
+  return { d, dir, peak, ramp, total: 2 * ramp + Math.max(0, d - peak * ramp) / peak };
+}
+// the carriage, moving as the rig said
 function carriageNow(now) {
   const m = carriage.move;
   if (!m) return carriage.at;
-  const d = Math.abs(m.to - m.from), dir = Math.sign(m.to - m.from);
-  if (d === 0 || !(m.accel > 0) || !(m.speed > 0)) return m.to;
-  const peak = Math.min(m.speed, Math.sqrt(d * m.accel)), ramp = peak / m.accel;
-  const total = 2 * ramp + Math.max(0, d - peak * ramp) / peak;
+  const { d, dir, peak, ramp, total } = travel(m);
+  if (!total) return m.to;
   const t = Math.min((now - m.t0) / 1000, total);
   const up = Math.min(t, ramp), down = Math.max(0, t - (total - ramp));
   const gone = 0.5 * m.accel * up * up + peak * Math.max(0, t - ramp - down) + peak * down - 0.5 * m.accel * down * down;
   return m.from + dir * Math.min(d, gone);
 }
+const bottleAt = (steps) => stage.rig.bottles.reduce((a, b) => Math.abs(b.steps - steps) < Math.abs(a.steps - steps) ? b : a);
 
 function heard(event) {  // one thing the rig's hardware did
   const now = performance.now();
@@ -347,7 +371,7 @@ function heard(event) {  // one thing the rig's hardware did
   else if (event.kind === "stop") carriage = { at: event.position, move: null };
   else if (event.kind === "position") carriage = { at: event.steps, move: null };  // homed
   else if (event.kind === "strike") {
-    const bottle = stage.rig.bottles.reduce((a, b) => Math.abs(b.steps - event.position) < Math.abs(a.steps - event.position) ? b : a);
+    const bottle = bottleAt(event.position);
     rings.push({ midi: bottle.midi, t0: now + stage.rig.latency_us / 1000 });
     setTimeout(() => sound.note(bottle.midi, "bottle", stage.rig.decay_us / 1e6), stage.rig.latency_us / 1000);
   } else if (event.kind === "led") {
@@ -592,6 +616,7 @@ function showBar(at) {  // "bar N of M", and the score described for a screen re
   const where = !P ? "" : at === null ? `${P.bars} bars` : at < 0 ? "count-in" : `bar <b>${Math.min(P.bars, Math.floor(at / P.bar_ms) + 1)}</b> of ${P.bars}`;
   const shown = (waits ? "waits for the pianist · " : "") + where;
   if (shown === score.shown) return;
+  waitsForThePianist(waits);
   score.shown = shown;
   $("score-bar").innerHTML = shown;
   $("score-bar").classList.toggle("waits", waits);
@@ -919,6 +944,87 @@ try { wireShown = localStorage.getItem(SHOW_WIRE); } catch {}
 showWire(wireShown ? wireShown === "true" : matchMedia("(min-width: 900px)").matches);
 showWireCount();
 
+// the system as a note goes through it ----------------------------------------------------
+// Each part lights as it works, when the stage shows it: the piano when the Hub hears a
+// key, the conductor as it sends the rig a command and while it waits for the pianist, the
+// carriage while it moves, the solenoid as it strikes, the bottle as it rings. A part that
+// did its work more than WAY.late_ms after its time stays marked late; one the rig reports
+// a fault about (WAY.faults), failed. Each says what it did last, or what went wrong.
+const WAY = /*DUET_WAY*/;
+const LIT_MS = 200;  // a part that works for a moment is lit this long
+// each part's state: lit (how many of its works are lit now), held (what it does until
+// told otherwise), what it did last, its mark (late or failed), why it does nothing
+const way = { parts: {}, due: {}, mode: null };
+const part = (key) => (way.parts[key] ||= { lit: 0, held: "", did: "", mark: null, idle: WAY.parts.find((p) => p.key === key).what });
+function stateOf(p) {
+  if (p.lit || p.held) return { state: "now", detail: p.held || p.did };
+  return p.mark ?? (p.did ? { state: "passed", detail: p.did } : { state: "waiting", detail: p.idle });
+}
+function showWay() {
+  drawBoxes($("way"), WAY.parts, Object.fromEntries(Object.entries(way.parts).map(([key, p]) => [key, stateOf(p)])));
+}
+function works(key, did, ms = LIT_MS, late = false) {  // late: ``did`` says how late
+  const p = part(key);
+  p.did = did; p.lit++;
+  if (late && p.mark?.state !== "failed") p.mark = { state: "late", detail: did };
+  setTimeout(() => { p.lit--; showWay(); }, Math.max(ms, LIT_MS));
+  showWay();
+}
+function holds(key, held) { part(key).held = held; showWay(); }
+function faulted(key, detail) { part(key).mark = { state: "failed", detail }; showWay(); }
+function clearWay(mode) {
+  // the times each move and strike sent was due, in order, until the rig does it
+  Object.assign(way, { parts: {}, due: { move_at: [], strike_at: [] }, mode });
+  if (mode === "play") part("piano").idle = "Listen: nobody is listened to";
+  showWay();
+}
+const inMs = (t) => `${Math.round(t)} ms`;
+function wentThrough(data) {  // one entry of the practice's stream, when the stage shows it
+  if (data.heard) works("piano", `${nameOf(data.heard.pitch)} heard`);
+  else if (data.timing) {
+    if (way.mode === "follow") works("conductor", `follows the pianist: tempo ${Math.round(100 * data.timing.rate)}%`);
+  } else if (data.sent) {
+    const { message: m, hub_us, at_ms } = data.sent;
+    if (m.type === "heartbeat" || m.type === "time_ping") return;
+    if (!("t_us" in m)) return works("conductor", `sends ${m.type}`);
+    // A move or a strike sent after its time is the conductor's lateness, but in wait mode,
+    // where what answers the pianist's key is timed at the key: a moment ago. The rig is
+    // late if it does one later than it was due, or than it was sent.
+    const due = at_ms + (m.t_us - hub_us) / 1000, after = at_ms - due, judged = m.type in way.due;
+    const late = judged && way.mode !== "wait" && after > WAY.late_ms;
+    if (judged) way.due[m.type].push({ due: Math.max(due, at_ms), to: m.target_steps });
+    works("conductor", late ? `sent ${m.type} ${inMs(after)} after its time` : `sends ${m.type}, due in ${((due - at_ms) / 1000).toFixed(2)} s`, LIT_MS, late);
+  } else if (data.reply) {
+    const m = data.reply.message;
+    if (m.type === "fault") {
+      faulted(WAY.faults[m.code], `${m.code}: ${m.detail}`);
+      if (WAY.skips_strike.includes(m.code)) way.due.strike_at.shift();  // never struck
+    } else if (m.type === "ack" && m.status !== "ok") faulted("conductor", `refused: ${m.status}`);
+  } else if (data.rig) wentOnTheRig(data.rig);
+}
+function waitsForThePianist(waits) {  // as the score says
+  if (waits === !!part("conductor").held) return;
+  holds("conductor", waits ? "waits for the pianist" : "");
+  if (!waits) works("conductor", "heard the pianist: plays on");
+}
+function wentOnTheRig(r) {  // what the rig's hardware did, against when it was due
+  if (r.kind === "move" && r.to < 0) holds("carriage", "homes: toward the sensor");  // the motor end
+  else if (r.kind === "position") { holds("carriage", ""); works("carriage", "homed"); }
+  else if (r.kind === "move") {
+    const skipped = way.due.move_at.findIndex((d) => d.to === r.to);  // a refused move is not done
+    const { due } = way.due.move_at.splice(0, skipped + 1).at(-1), off = r.done_ms - due, late = off > WAY.late_ms;
+    const where = r.to === 0 ? "home" : nameOf(bottleAt(r.to).midi);
+    works("carriage", late ? `left for ${where} ${inMs(off)} late` : `to ${where}`, travel(r).total * 1000, late);
+  } else if (r.kind === "strike") {
+    const { due } = way.due.strike_at.shift(), off = r.done_ms - due, late = off > WAY.late_ms;
+    const name = nameOf(bottleAt(r.position).midi);
+    works("solenoid", late ? `struck ${name} ${inMs(off)} late` : `strikes ${name}`, LIT_MS, late);
+    setTimeout(() => works("bottle", late ? `${name} sounded ${inMs(off)} late` : `${name} rings`, stage.rig.decay_us / 1000, late),
+      stage.rig.latency_us / 1000);
+  }
+}
+clearWay(null);
+
 // a practice ---------------------------------------------------------------------------
 for (const b of document.querySelectorAll("[data-mode]"))
   b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll("[data-mode]")) o.setAttribute("aria-pressed", o === b); $("mode-note").textContent = MODES[mode]; };
@@ -932,6 +1038,7 @@ $("start").onclick = async () => {
   leds = [];
   clearWire();
   clearScore();
+  clearWay(mode);
   score.playout = mode === "wait" ? 0 : PLAYOUT_MS;
   for (const release of botDown.values()) release();  // notes left sounding by the last practice
   botDown.clear();
@@ -951,6 +1058,8 @@ $("start").onclick = async () => {
   socket.onmessage = (msg) => {
     const data = JSON.parse(msg.data);
     heardScore(data);
+    const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;
+    if (at !== undefined) setTimeout(() => wentThrough(data), score.zero + at - performance.now());
     if (data.rig) setTimeout(() => heard(data.rig), score.zero + data.rig.at_ms - performance.now());
     if (data.sent || data.reply || data.rig) logWire(data);
     if (data.practice) showPractice(data.practice);

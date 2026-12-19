@@ -187,7 +187,9 @@ one container (`tools/serve_with_rig.py`, the `Dockerfile`, `.devcontainer`): th
 the firmware's own core built as a PC program, on simulated hardware, linked to the Hub
 over TCP as a serial rig is. The Hub's play page (`GET /`) lets a person play the piano
 part in the browser: its keys reach the Listener, and the rig's hardware reports reach
-the page live (`/v1/live/{id}/stream`).
+the page live (`/v1/live/{id}/stream`). The page lights each part a note goes through as
+it works (the piano heard, the Conductor, the carriage, the solenoid, the bottle) and
+marks one that is late or that the rig reports a fault about.
 
 **One person at a time (a design decision).** A rig takes one Hub at a time, a Hub drives
 one rig per performance, and the server runs one practice at a time (another is refused

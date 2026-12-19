@@ -37,10 +37,9 @@ from duet.protocol import TIMED, Home, LedFrameAt, Message, MoveAt, NoteAt, Stop
 from duet.record import Mode
 from duet.rig_sim.firmware import check
 from duet.studio.api.rig import for_the_rig
-from duet.studio.architecture import COMPONENTS
+from duet.studio.architecture import COMPONENTS, LATE_US
 from duet.teacher.grading import grade, summary
 
-TOLERANCE_US = 5_000  # the core, run in real time, does a command this close to its time
 WRONG_FIX_MS = 300  # after a wrong key, the right one this much later
 PRESS_SLACK_US = 50_000  # per note: a key pressed on time still costs the rig this wait
 SCENARIO_LIMIT_S = 120  # no scenario takes longer: the song is a few bars
@@ -148,7 +147,7 @@ def waited(per_note_ms: int, notes: int | None = None) -> Outcome:
         onsets = len(_onsets(run.plan))
         want = (onsets if notes is None else notes) * per_note_ms * 1000
         took = run.practice.record.waited_us
-        before = [-a for a in _with_the_keys(run) if a is not None and a < -TOLERANCE_US]
+        before = [-a for a in _with_the_keys(run) if a is not None and a < -LATE_US]
         return [
             check(
                 "waited",
@@ -202,9 +201,9 @@ def refused_second(run: Run) -> list[dict]:
 def went_quiet(run: Run) -> list[dict]:
     """Stopped mid-song, the rig did nothing more and put its lights out."""
     stop = run.stopped_at
-    after = [r for r in run.reports("strike", "move", "led") if r["t_us"] > stop + TOLERANCE_US]
+    after = [r for r in run.reports("strike", "move", "led") if r["t_us"] > stop + LATE_US]
     after = [r for r in after if r["kind"] != "led" or any(r["rgb"])]
-    cleared = any(r["t_us"] >= stop - TOLERANCE_US for r in run.reports("clear"))
+    cleared = any(r["t_us"] >= stop - LATE_US for r in run.reports("clear"))
     struck = len(run.reports("strike"))
     bots = sum(n.performer == "bot" for n in run.plan.planned)
     return [
@@ -673,12 +672,12 @@ def hardware_checks(run: Run) -> list[dict]:
 
 def _same(what, sent, kind, reports, key_sent, key_report) -> dict:
     """The rig did the commands of ``kind`` it was sent (``key_*``: what must agree), each
-    within TOLERANCE_US of when it was due."""
+    within LATE_US of when it was due."""
     due = [(t, key_sent(m)) for t, m in sent if isinstance(m, kind)]
     done = [(r["t_us"], key_report(r)) for r in reports]
     if [k for _, k in due] != [k for _, k in done]:
         return check(what, False, f"{len(done)} done; sent {len(due)}")
     worst = max((abs(a - b) for (a, _), (b, _) in zip(due, done, strict=True)), default=0)
     return check(
-        what, worst <= TOLERANCE_US, f"{len(done)} of {len(due)}, at most {worst / 1000:.1f} ms off"
+        what, worst <= LATE_US, f"{len(done)} of {len(due)}, at most {worst / 1000:.1f} ms off"
     )

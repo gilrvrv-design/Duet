@@ -12,6 +12,7 @@ from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
+from duet.studio.architecture import LATE_US
 from helpers import ROOT, SIMULATED_PIANIST, eventually
 
 
@@ -340,6 +341,27 @@ def test_in_wait_mode_the_stream_says_when_the_rig_waits_and_grades_each_note(cl
     view = messages[-1]["practice"]
     assert view["grading"] == {"hit_ms": 100, "window_ms": 300}
     assert [(g["pitch"], g["bar"], g["result"]) for g in view["grades"]] == [(60, 1, "hit")]
+    # the pianist's key, as the Hub heard it, when it was played (the record's time: from
+    # bar 1)
+    (heard,) = [m["heard"] for m in messages if "heard" in m]
+    (key,) = client.app.state.ctx.live.get(started["id"]).record.played
+    assert heard["pitch"] == key.pitch == 60
+    assert heard["at_ms"] == pytest.approx(planned["start_ms"] + key.t_us / 1000, abs=1)
+
+
+def test_the_stream_says_when_the_rig_did_each_thing(client, device):
+    """Each hardware report, ``done_ms`` when the rig did it (its clock read on the Hub's):
+    each strike when the Hub sent it to be done, and reported a moment later."""
+    messages = follow(client, practise(client, device, mode="play"))
+    rig = [m["rig"] for m in messages if "rig" in m]
+    assert all(-1 < r["at_ms"] - r["done_ms"] < 50 for r in rig)  # at_ms: whole ms
+    due = [
+        s["at_ms"] + (s["message"]["t_us"] - s["hub_us"]) / 1000
+        for s in (m["sent"] for m in messages if "sent" in m)
+        if s["message"]["type"] == "strike_at"
+    ]
+    done = [r["done_ms"] for r in rig if r["kind"] == "strike"]
+    assert done == pytest.approx(due, abs=LATE_US / 1000)
 
 
 def test_after_a_practice_the_carriage_is_parked_at_home(client, device):

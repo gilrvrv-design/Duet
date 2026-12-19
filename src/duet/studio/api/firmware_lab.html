@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duet Firmware Lab</title>
 <!--DUET_LAB_STYLE-->
+<!--DUET_WORKING_DIAGRAM-->
 <style>
   .notice { border-color: var(--bad); }
   .notice code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
@@ -65,8 +66,8 @@
   .objects .boxes > li.changed { border: 2px solid var(--accent); padding: 3px 8px; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
   .objects .boxes > li.changed span { display: block; color: color-mix(in srgb, var(--accent) 75%, var(--fg)); }
   .objects .boxes > li.same { opacity: .42; }
-  .legend .changed { border: 2px solid var(--accent); }
-  .legend .same { opacity: .5; border: 1px solid var(--muted); }
+  .map-legend .changed { border: 2px solid var(--accent); }
+  .map-legend .same { opacity: .5; border: 1px solid var(--muted); }
   a.view { display: inline-block; margin-top: 16px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; border-radius: 10px; padding: 11px 18px; }
 </style>
 </head>
@@ -101,7 +102,7 @@
       <section class="objects" aria-labelledby="objects-note">
         <h3 id="objects-note">The core's objects</h3>
         <div id="objects"></div>
-        <p class="legend"><span><i class="changed"></i>in a changed file</span><span><i class="same"></i>unchanged</span><a href="/v1/architecture#firmware">Firmware diagram →</a></p>
+        <p class="map-legend"><span><i class="changed"></i>in a changed file</span><span><i class="same"></i>unchanged</span><a href="/v1/architecture#firmware">Firmware diagram →</a></p>
       </section>
     </section>
 

@@ -579,7 +579,9 @@ Not built yet:
   order, from its start (to a page that comes late too): each message the Hub writes to
   the rig (`{"sent": {message, hub_us, at_ms}}`, heartbeats and clock pings included),
   each the rig answers (`{"reply": {message, at_ms}}`) and what its hardware does
-  (`{"rig": ...}`, as a simulated rig reports it); once, before the count-in, the song as
+  (`{"rig": {kind, ..., at_ms, done_ms}}`, as a simulated rig reports it; `done_ms`: when
+  it did it, the rig's clock read on the Hub's); each key the pianist plays, as the Hub
+  hears it (`{"heard": {pitch, at_ms}}`); once, before the count-in, the song as
   the rig plays it (`{"planned": {start_ms, bar_ms, bars, beats_per_bar, parts, sections,
   notes}}`: repaired for the rig, each planned note `at_ms` from bar 1 beat 1), then where
   the practice is in it (`{"timing": {at_ms, score_ms, rate}}`: from `at_ms` on the
@@ -590,7 +592,8 @@ Not built yet:
   presses (`{"press": pitch, "at_ms": when}`: `at_ms` is when it was pressed, in the log's time from the practice's start, as the page maps its own clock onto it; heard no later than it arrives and no more than 1 s before), heard when the practice's input is `Browser`; with
   `?watch=true` it only watches (no key is heard, and leaving stops nothing: the system
   check's page). *Built;* the Hub's play page uses it (its score: the song, a playhead
-  and each note's grade), while the rig's page polls `GET /v1/live/{practice_id}`.
+  and each note's grade; the system as a note goes through it, each part lit as it works
+  and marked when late or faulted), while the rig's page polls `GET /v1/live/{practice_id}`.
 
 ### 6.3 Errors
 

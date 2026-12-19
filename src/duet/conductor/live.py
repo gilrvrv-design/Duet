@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import threading
+import time
 import uuid
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, ExitStack
@@ -42,6 +43,7 @@ from duet.record import Mode, Record
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
 GREET_TIMEOUT_S = 2.0  # a rig asked who it is answers within this
 TAKE_OVER_S = 10.0  # a stopped practice ends within this; if not, the next is refused
+OVERHEAR_S = 0.01  # how often the keys an input heard are looked at, while a practice plays
 
 
 class Stopped(Exception):
@@ -191,10 +193,12 @@ class Practice:
     # when, from the practice's start. ``{"sent": ...}``: a message the Hub wrote to the
     # rig (``message``, its fields; ``hub_us``: when, on the Hub's clock, as its ``t_us``);
     # ``{"reply": ...}``: one the rig wrote back; ``{"rig": ...}``: what its hardware did,
-    # as a simulated rig reports it (rig_report; a real rig reports none). Once, before
-    # the count-in, ``{"planned": ...}``: the song as it is played (``Practice.planned``);
-    # then ``{"timing": ...}`` at each change of where the practice is in it, the first at
-    # the start (``Practice.timed``).
+    # as a simulated rig reports it (rig_report; a real rig reports none), with
+    # ``done_ms``: when it did it, its own clock read on the Hub's; ``{"heard": ...}``: a
+    # key the pianist played, as the Hub heard it (``pitch``; ``at_ms``: when it was
+    # played). Once, before the count-in, ``{"planned": ...}``: the song as it is played
+    # (``Practice.planned``); then ``{"timing": ...}`` at each change of where the
+    # practice is in it, the first at the start (``Practice.timed``).
     log: list[dict] = field(default_factory=list, repr=False)
     gateways: list[DeviceGateway] = field(default_factory=list, repr=False)  # once connected
 
@@ -208,10 +212,27 @@ class Practice:
         """The Hub's clock at ``at_ms`` from the practice's start (as its log counts)."""
         return self._started_us + round(at_ms * 1000)
 
-    def heard(self, line: str) -> None:
+    def reported(self, line: str, to_hub: Callable[[int], int]) -> None:
+        """A line the rig wrote: a hardware report is logged; ``to_hub`` reads the rig's
+        clock on the Hub's."""
         report = rig_report(line)
         if report is not None:
-            self.log.append({"rig": {**report, "at_ms": self._since_start_ms(self.clock.now_us())}})
+            done_ms = (to_hub(report["t_us"]) - self._started_us) / 1000
+            at_ms = self._since_start_ms(self.clock.now_us())
+            self.log.append({"rig": {**report, "at_ms": at_ms, "done_ms": done_ms}})
+
+    def overhear(self, keys: KeyInput) -> None:
+        """Log each key ``keys`` hears, every OVERHEAR_S, until the practice is over."""
+        heard = 0
+        while True:
+            over = self.over  # read first: every key heard before the end is logged
+            for note in keys.played[heard:]:
+                at_ms = self._since_start_ms(note.t_us)
+                self.log.append({"heard": {"pitch": note.pitch, "at_ms": at_ms}})
+                heard += 1
+            if over:
+                return
+            time.sleep(OVERHEAR_S)
 
     def told(self, msg: Message, hub_us: int) -> None:
         entry = {"message": msg.to_dict(), "hub_us": hub_us, "at_ms": self._since_start_ms(hub_us)}
@@ -353,7 +374,8 @@ class Practices:
                     self._greeted.notify_all()
 
     def _run(self, practice, score, robot, instruments, input_name) -> None:
-        """Open the input (if the mode listens), play, and close the input again."""
+        """Open the input (if the mode listens) and overhear it, play, and close the input
+        again."""
         with self._lock:
             self._greeted.wait_for(lambda: not self._greeting)
         with ExitStack() as stack:
@@ -370,11 +392,14 @@ class Practices:
                     practice.state = "failed"
                     practice.detail = f"could not open {input_name}: {exc}"
                     return
+                threading.Thread(
+                    target=practice.overhear, args=(keys,), name=f"keys-{practice.id}", daemon=True
+                ).start()
             self._perform(practice, score, robot, instruments, keys)
 
     def _perform(self, practice, score, robot, instruments, keys) -> None:
         def connected(gateway) -> None:
-            gateway.on_console(practice.heard)
+            gateway.on_console(lambda line: practice.reported(line, gateway.sync.to_hub))
             gateway.on_sent(practice.told)
             gateway.on_received(practice.answered)
             practice.gateways.append(gateway)
