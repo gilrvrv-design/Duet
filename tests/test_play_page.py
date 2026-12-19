@@ -431,6 +431,72 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     expect(phone.locator("#song option", has_text="this session")).to_have_count(0)
 
 
+def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
+    """A recording loaded on the page, once its rights are confirmed, is transcribed by
+    the server's transcription service (here with a fake SheetSage2 that waits to be
+    let go), arranged and tried for the rig, saying how far it has got; kept by the page
+    alone, as a MIDI file is."""
+    import threading
+
+    import httpx
+
+    from duet.songwriter.audio.sheetsage import SheetSage2
+    from duet.studio.api.transcriber import RemoteTranscriber, create_service
+    from helpers import FakeSheetSage2, Served, wav
+
+    go_on = threading.Event()
+
+    class Held(FakeSheetSage2):
+        def transcribe(self, audio, sampling_rate, progress):
+            progress({"stage": "encoding", "window": 1, "windows": 1})
+            go_on.wait(30)
+            return super().transcribe(audio, sampling_rate, progress)
+
+    tune = [(p, 0.5 + i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67, 64, 60])]
+    transcriber = Served(create_service(SheetSage2(loader=lambda: Held(tune, key="C:major"))))
+    hub = LibraryServer(
+        rig=ServerRig(device.serial_url, "bottles-v1"),
+        read_only=True,
+        transcriber=RemoteTranscriber(transcriber.url),
+    )
+    try:
+        stored = httpx.get(f"{hub.url}/v1/songs?limit=100").json()
+        phone.goto(hub.url)
+        expect(phone.locator("#status")).to_contain_text("bottles-v1")
+        expect(phone.locator("#audio")).to_be_disabled()  # until the rights are confirmed
+        expect(phone.get_by_role("link", name="SheetSage2")).to_have_attribute(
+            "href", "https://huggingface.co/m-a-p/SheetSage2"
+        )
+        expect(phone.locator(".try small").last).to_contain_text("CC BY-NC 4.0")
+        phone.get_by_label("I have the right to use it").check()
+        recording = wav(tune, "Morning song.wav")["file"]
+        upload = {"name": recording[0], "mimeType": recording[2], "buffer": recording[1]}
+        phone.set_input_files("#audio", files=[upload])
+        expect(phone.locator("#try-note")).to_contain_text("“Morning song.wav”: Listening…")
+        expect(phone.locator("#try-note")).to_contain_text("about a minute")
+        expect(phone.locator("#audio")).to_be_disabled()
+        go_on.set()
+        expect(phone.locator("#song option:checked")).to_have_text("Morning song · this session")
+        expect(phone.locator("#try-note")).to_have_text(
+            "Plays on the rig as written. SheetSage2 heard 7 notes in C major, 120 bpm."
+        )
+        expect(phone.locator("#song-note")).to_contain_text("120 bpm")
+        expect(phone.locator("#audio")).to_be_enabled()
+
+        junk = {"name": "noise.mp3", "mimeType": "audio/mpeg", "buffer": b"not audio"}
+        phone.set_input_files("#audio", files=[junk])
+        expect(phone.locator("#try-note")).to_contain_text("“noise.mp3”: cannot decode")
+        expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
+        assert httpx.get(f"{hub.url}/v1/songs?limit=100").json() == stored
+        phone.reload()  # kept by the page alone
+        expect(phone.locator("#status")).to_contain_text("bottles-v1")
+        expect(phone.locator("#song option", has_text="this session")).to_have_count(0)
+    finally:
+        go_on.set()
+        hub.stop()
+        transcriber.stop()
+
+
 def test_without_a_rig_the_page_says_so(browser):
     server = LibraryServer()
     try:

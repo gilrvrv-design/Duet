@@ -161,14 +161,18 @@ button.go{background:var(--you);border-color:var(--you);color:var(--you-ink);box
 .note:empty{display:none}
 .note.bad{color:var(--fault)}
 #song-note{font-variant-numeric:tabular-nums}
-/* a MIDI file tried for the rig (POST /v1/songs/try): kept by this page only */
+/* a MIDI file or a recording tried for the rig (POST /v1/songs/try, POST
+   /v1/transcriptions/try): kept by this page only */
 .try{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:10px}
-.try input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0}
-.try label{display:inline-flex;align-items:center;margin:0;min-height:34px;padding:0 12px;border:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);border-radius:10px;font:600 13px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--fg);cursor:pointer;transition:background .15s}
-.try label:hover{background:var(--soft)}
-.try:has(input:focus-visible) label{outline:2px solid var(--you);outline-offset:2px}
-.try:has(input:disabled) label{opacity:.4;cursor:default}
+.try input[type=file]{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0}
+.try .pick{display:inline-flex;align-items:center;margin:0;min-height:34px;padding:0 12px;border:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);border-radius:10px;font:600 13px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--fg);cursor:pointer;transition:background .15s}
+.try .pick:hover{background:var(--soft)}
+.try .pick:has(+ input:focus-visible){outline:2px solid var(--you);outline-offset:2px}
+.try .pick:has(+ input:disabled){opacity:.4;cursor:default}
+.try .rights{display:inline-flex;align-items:center;gap:6px;margin:0;font:500 13px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--fg);cursor:pointer}
+.try .rights input{width:16px;height:16px;margin:0;accent-color:var(--you)}
 .try small{font-size:12px;color:var(--muted)}
+.try small a{color:inherit}
 .try select{font-size:14px;padding:8px 38px 8px 10px;border-radius:10px}
 #result{font-size:15px;white-space:pre-wrap}
 #result-card{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -230,9 +234,15 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
             <option value="line">Melody to the bottles, new easy piano part</option>
             <option value="top">As written: top notes to the bottles, the rest to the piano</option>
           </select>
-          <label for="midi">Load a MIDI file</label>
+          <label class="pick" for="midi">Load a MIDI file</label>
           <input id="midi" type="file" accept=".mid,.midi,audio/midi">
           <small>Checked for the rig; kept on this page until reload</small>
+        </div>
+        <div class="try" title="Transcribed to MIDI, arranged and checked for the rig, and kept on this page only: the server keeps neither the recording nor the song">
+          <label class="pick" for="audio">Load a recording</label>
+          <input id="audio" type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a" disabled>
+          <label class="rights"><input id="rights" type="checkbox">I have the right to use it</label>
+          <small>MP3, WAV or M4A, its melody to the bottles: about a minute, more when the transcriber has to start. Transcribed by <a href="https://huggingface.co/m-a-p/SheetSage2" target="_blank" rel="noopener">SheetSage2</a> (m-a-p), CC BY-NC 4.0: non-commercial use only</small>
         </div>
         <p class="note" id="try-note" role="status"></p>
         <div class="modes" role="group" aria-label="Mode">
@@ -266,7 +276,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       </section>
     </aside>
   </div>
-  <footer>Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0).</footer>
+  <footer>Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0). Recordings to MIDI: SheetSage2 by Junyan Jiang, Ruibin Yuan et al. (m-a-p), on MERT-v2-FullSong (both CC BY-NC 4.0, non-commercial).</footer>
 </div>
 <script>
 /*DUET_SOUND*/
@@ -287,8 +297,8 @@ function midiOf(name) {  // "C4", "F#3", "Bb2"
   const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]];
   return 12 * (+m[3] + 1) + base + ({ "#": 1, "♯": 1, b: -1, "♭": -1 }[m[2]] || 0);
 }
-async function api(path, options = {}) {
-  const reply = await fetch(path, options);
+async function api(path, options = {}) { return answered(await fetch(path, options)); }
+async function answered(reply) {  // a reply's JSON body, or its problem thrown
   const body = reply.status === 204 ? null : await reply.json();
   if (!reply.ok) {
     const detail = Array.isArray(body?.detail) ? body.detail.map((d) => d.msg).join("; ") : body?.detail;
@@ -796,6 +806,15 @@ function adjusted(report) {  // what repair changed for the rig, in one line
   ].filter(Boolean);
   return changes.length ? `Adjusted for the rig: ${changes.join(", ")}.` : "Plays on the rig as written.";
 }
+function addTried(view, note) {  // a song tried for the rig, kept by this page
+  const id = `tried-${tried.size + 1}`;
+  tried.set(id, { ...view, adjusted: note });
+  $("song").insertAdjacentHTML("beforeend", `<option value="${id}">${esc(view.title)} · this session</option>`);
+  $("song").value = id;
+  tryNote("note", note);
+  $("try-note").title = view.report.warnings.join("\n");
+  return showSong();
+}
 $("midi").onchange = async () => {
   const file = $("midi").files[0];
   if (!file) return;
@@ -804,16 +823,59 @@ $("midi").onchange = async () => {
   tryNote("note", `Checking “${file.name}” for the rig…`);
   try {
     const view = await api("/v1/songs/try", { method: "POST", body: form });
-    const id = `tried-${tried.size + 1}`;
-    tried.set(id, { ...view, adjusted: adjusted(view.report) });
-    $("song").insertAdjacentHTML("beforeend", `<option value="${id}">${esc(view.title)} · this session</option>`);
-    $("song").value = id;
-    tryNote("note", tried.get(id).adjusted);
-    $("try-note").title = view.report.warnings.join("\n");
-    await showSong();
+    await addTried(view, adjusted(view.report));
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
   $("midi").disabled = false;
   $("midi").value = "";  // the same file may be chosen again
+};
+
+// A recording, transcribed by SheetSage2 on the server's transcriber, arranged and tried
+// (POST /v1/transcriptions/try): answered as it goes, a JSON line a stage
+// (duet.studio.api.streams), the last its result or what stopped it.
+async function streamed(path, body, stage) {
+  const reply = await fetch(path, { method: "POST", body });
+  if (!reply.ok) return answered(reply);  // refused before it began
+  const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader();
+  let text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) throw new Error("the server stopped before it answered");
+    text += value;
+    const lines = text.split("\n");
+    text = lines.pop();
+    for (const line of lines.map((l) => JSON.parse(l))) {
+      if (line.result) return line.result;
+      if (line.problem) throw Object.assign(new Error(line.problem.detail), { code: line.problem.code });
+      stage(line.stage);
+    }
+  }
+}
+const HEARING = {
+  started: "Sending it", connecting: "Starting the transcriber", decoding: "Reading it",
+  waiting: "Waiting for the recording before it", loading: "Loading SheetSage2",
+  listening: "Listening", transcribing: "Writing down its melody", ready: "Transcribed",
+  arranging: "Arranging the duet",
+};
+$("rights").onchange = () => { $("audio").disabled = !$("rights").checked; };
+$("audio").onchange = async () => {
+  const file = $("audio").files[0];
+  if (!file) return;
+  const form = new FormData(); form.append("file", file); form.append("rights_confirmed", "true");
+  $("audio").disabled = $("rights").disabled = true;
+  const since = Date.now();
+  let stage = "started";
+  const say = () => tryNote("note", `“${file.name}”: ${HEARING[stage] || stage}… ${Math.round((Date.now() - since) / 1000)} s. A song takes about a minute, more when the transcriber has to start.`);
+  say();
+  const ticking = setInterval(say, 1000);
+  try {
+    const view = await streamed("/v1/transcriptions/try", form, (s) => { stage = s; say(); });
+    const heard = view.heard;
+    await addTried(view, `${adjusted(view.report)} SheetSage2 heard ${count(heard.notes, "note")} in ${heard.key}, ${Math.round(heard.tempo_bpm)} bpm.`);
+  } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
+  clearInterval(ticking);
+  $("rights").disabled = false;
+  $("audio").disabled = !$("rights").checked;
+  $("audio").value = "";
 };
 
 // the wire ----------------------------------------------------------------------------
@@ -1036,7 +1098,7 @@ for (const b of document.querySelectorAll("[data-mode]"))
   b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll("[data-mode]")) o.setAttribute("aria-pressed", o === b); $("mode-note").textContent = MODES[mode]; };
 $("mode-note").textContent = MODES[mode];
 
-function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("midi").disabled = on; $("split").disabled = on; }
+function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("midi").disabled = on; $("split").disabled = on; $("rights").disabled = on; $("audio").disabled = on || !$("rights").checked; }
 $("start").onclick = async () => {
   sound.start();
   piano.load();
