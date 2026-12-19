@@ -1,0 +1,156 @@
+"""Notes made into a duet (duet.songwriter.arrange_midi, through midi_io.arrange_midi_file):
+the one way a duet is arranged, from a MIDI file or from a recording's transcription."""
+
+import mido
+import pytest
+
+from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.music.pitch import best_transpose, coverage
+from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
+from duet.orchestrator.feasibility import check_robot
+from duet.songwriter.arrange_midi import suggest_retuning
+from duet.songwriter.audio.notes import NoteEvent
+from duet.songwriter.audio.pipeline import Transcription, transcription_to_midi
+from duet.songwriter.midi_io import arrange_midi_file
+from helpers import timed_midi
+
+BOTTLES = robot_profile()
+PIANO = keyboard_profile()
+
+# "Twinkle" in G major, an octave below the bottles.
+TWINKLE_G = [55, 55, 62, 62, 64, 64, 62, 60, 60, 59, 59, 57, 57, 55]
+
+
+def tune(pitches):
+    """One track, a note a beat."""
+    return timed_midi(*((i, 0.9, p) for i, p in enumerate(pitches)))
+
+
+def tracks(bpm, **named):
+    """A Type 1 file with a track of (start beat, beats, pitch) notes per name."""
+    midi = mido.MidiFile(type=1, ticks_per_beat=480)
+    midi.tracks.append(mido.MidiTrack([mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(bpm))]))
+    for channel, (name, notes) in enumerate(named.items()):
+        messages = []
+        for start, dur, pitch in notes:
+            messages += [(round(start * 480), 1, pitch), (round((start + dur) * 480), 0, pitch)]
+        track, now = mido.MidiTrack([mido.MetaMessage("track_name", name=name)]), 0
+        for at, on, pitch in sorted(messages):
+            kind = "note_on" if on else "note_off"
+            velocity = 80 if on else 0
+            track.append(mido.Message(kind, channel=channel, note=pitch, velocity=velocity,
+                                      time=at - now))  # fmt: skip
+            now = at
+        midi.tracks.append(track)
+    return midi
+
+
+def test_transpose_finds_the_bottle_key():
+    assert best_transpose([60, 64, 67], BOTTLES.pitches) == 12
+    assert best_transpose([72, 76, 79], BOTTLES.pitches) == 0
+    assert coverage([], BOTTLES.pitches) == 1.0
+
+
+def test_arrangement_is_playable_and_easy():
+    result = arrange_midi_file(tune(TWINKLE_G))[0]
+    assert result.coverage_before < 0.5
+    assert result.coverage_after == 1.0
+    assert result.transpose == 17  # G major down here becomes C major on the bottles
+    assert check_robot(result.song, BOTTLES, part="robot").ok
+    assert check_pianist(result.song, PIANO, part="pianist") == []
+    assert pianist_difficulty(result.song, part="pianist") == 1
+    assert len(result.chords) == result.song.bar_count
+
+
+@pytest.mark.parametrize("level", [1, 2, 4])
+def test_pianist_part_follows_level(level):
+    result = arrange_midi_file(tune(TWINKLE_G), level=level)[0]
+    assert result.song.meta.difficulty_target == level
+    assert pianist_difficulty(result.song, part="pianist") <= max(level, 2)
+    pianist = result.song.part_events("pianist")
+    if level >= 4:
+        assert any(
+            sum(1 for o in pianist if (o.bar, o.beat) == (e.bar, e.beat)) == 3 for e in pianist
+        )
+
+
+def test_chords_follow_the_melody():
+    # Bar 1 outlines C major, bar 2 outlines G major (in the bottles' octave).
+    result = arrange_midi_file(tune([72, 76, 79, 76, 79, 83, 74, 79]))[0]
+    assert result.chords[:2] == ["C", "G"]
+
+
+def test_retuning_suggestion():
+    # A melody that keeps using F#5, which the bottles do not have.
+    pitches = [72, 74, 76, 78, 79, 78, 76, 74, 72, 78]
+    (tip,) = suggest_retuning(pitches, BOTTLES)[:1]
+    assert (tip.bottle, tip.to) == ("F5", "F#5")
+    assert tip.cents == 100 and tip.coverage_after == 1.0
+    assert "pour water out of" in tip.advice()
+
+    # The C major scale up an octave with F#5 too: no key puts it all on the bottles.
+    result = arrange_midi_file(tune([72, 74, 76, 77, 78, 79, 81, 83, 84, 78]))[0]
+    assert (result.transpose, result.coverage_after) == (0, 0.8)
+    assert result.record()["retuning"] == [
+        "retune bottle F5 to F#5 (+100 cents: pour water out of it); melody coverage becomes 90%"
+    ]
+
+
+def test_what_the_bottles_cannot_play_is_repaired_and_said():
+    """A run faster than the carriage: repair changes the arranged song, and says how."""
+    run = [72, 84, 72, 84, 72, 84, 72, 84]
+    fast = timed_midi(*((i / 4, 0.25, p) for i, p in enumerate(run)))
+    result = arrange_midi_file(fast)[0]
+    assert not check_robot(result.written, BOTTLES, part="robot").ok
+    assert check_robot(result.song, BOTTLES, part="robot").ok
+    assert result.repairs and result.record()["repairs"] == [str(c) for c in result.repairs]
+
+
+def test_the_tune_is_the_bot_s_track_and_the_others_are_harmony():
+    """Of several tracks, the one named after the bot's part, else the highest, is the
+    tune; the others only shape the chords."""
+    sung = [(i, 0.9, p) for i, p in enumerate([72, 76, 79, 76, 79, 83, 86, 83])]
+    bass = [(0, 3.9, 48), (4, 3.9, 43)]
+    result = arrange_midi_file(tracks(120, vocals=sung, bass=bass))[0]
+    assert [e.pitch for e in result.written.part_events("robot")] == [p for _, _, p in sung]
+    assert result.chords[:2] == ["C", "G"]
+    named = arrange_midi_file(tracks(120, high=[(0, 1, 84)], robot=[(0, 1, 72)]))[0]
+    assert [e.pitch for e in named.song.part_events("robot")] == [72]
+
+
+def test_a_transcription_makes_the_duet_its_notes_make_as_a_midi_file():
+    """Audio to MIDI, then MIDI to a duet: a recording's stems arrange as a MIDI file with
+    the same notes in the same tracks does."""
+    beat_s = 0.5  # 120 bpm
+    sung = [(i, 0.75, p) for i, p in enumerate([67, 71, 74, 71, 74, 78, 81, 78])]
+    bass = [(0, 3.75, 43), (4, 3.75, 38)]
+    heard = Transcription(
+        notes=sorted(
+            (
+                NoteEvent(s * beat_s, (s + d) * beat_s, p, 80, 0.9, stem)
+                for stem, notes in (("vocals", sung), ("bass", bass))
+                for s, d, p in notes
+            ),
+            key=lambda n: (n.start_s, n.pitch),
+        ),  # fmt: skip
+        tempo_bpm=120,
+        key="G major",
+        duration_s=4.0,
+        model="test",
+        route="full",
+    )
+    from_audio = arrange_midi_file(transcription_to_midi(heard), "Song", level=2)
+    from_file = arrange_midi_file(tracks(120, vocals=sung, bass=bass), "Song", level=2)
+    assert from_audio[0].song == from_file[0].song
+    assert from_audio[0].record() == from_file[0].record()
+    assert from_audio[1] == from_file[1] == ["moved +3 semitones to fit the bottles"]
+
+
+def test_end_to_end_from_audio():
+    from duet.songwriter.audio.pipeline import transcribe
+    from helpers import synth
+
+    audio = synth([(p, i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67, 64, 60])])
+    result = arrange_midi_file(transcription_to_midi(transcribe(audio, 22050)))[0]
+    assert result.coverage_after == 1.0
+    assert check_robot(result.song, BOTTLES, part="robot").ok

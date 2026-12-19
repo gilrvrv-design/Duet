@@ -12,10 +12,11 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel, Field
 
-from duet.instruments.profile import KeyboardProfile, RobotProfile
+from duet.instruments.profile import RobotProfile
 from duet.music.pitch import is_black_key
-from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
+from duet.music.song import DUO, MAX_LEVEL, MIN_LEVEL, Duo, Song
 from duet.music.timing import EPSILON, onset_groups, timed_events
+from duet.songwriter.midi_io import Source, arrange_midi_file
 from duet.teacher.grading import Report
 
 MASTERED = 0.8
@@ -167,21 +168,19 @@ class LessonPath:
 
 
 def teach_song(
-    transcription,
+    midi: Source,
     target_level: int = 3,
     title: str = "Your song",
+    duo: Duo = DUO,
     robot: RobotProfile | None = None,
-    keyboard: KeyboardProfile | None = None,
 ) -> LessonPath:
-    """ "Teach me this song" (FR-A26): from the easiest part slowly to the target level at
-    full speed. Each level is first played at 70% tempo, then at full tempo."""
-    from duet.songwriter.audio.arranger import arrange
-
+    """ "Teach me this song" (FR-A26): the duets MIDI import arranges from ``midi`` (a
+    recording's transcription, or any MIDI file), from the easiest part slowly to the
+    target level at full speed. Each level is first played at 70% tempo, then at full
+    tempo."""
     path = LessonPath(title)
     for level in range(1, target_level + 1):
-        score = arrange(
-            transcription, difficulty=level, robot=robot, keyboard=keyboard, title=title
-        ).song
+        score = arrange_midi_file(midi, title, duo, robot, level)[0].song
         for factor in (0.7, 1.0):
             tempo = round(score.meta.tempo_bpm * factor, 1)
             label = "slowly" if factor < 1 else "at full speed"

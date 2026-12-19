@@ -12,7 +12,8 @@ them. For the wire format between the Hub and the rig, see the
 
 The **Hub** (a laptop or a Raspberry Pi) writes, keeps, plans and conducts songs and
 teaches the pianist. The songwriter takes a song from three sources: it composes one from
-a request (with Claude), transcribes a recording, or imports a MIDI file or song JSON. The
+a request (with Claude), imports a MIDI file or song JSON, or transcribes a recording to
+MIDI and imports that, so a recording becomes a duet exactly as a MIDI file does. The
 **rig** (an ESP32) plays two instruments. The bot plays the **bottle xylophone**
 (`bottles-v1`): a stepper and belt move the carriage, a solenoid strikes the tuned glass
 bottles, a home sensor finds position 0, and on the bench a distance sensor checks there is a
@@ -64,7 +65,7 @@ flowchart LR
     end
 
     prompt --> songwriter
-    audio --> songwriter
+    audio -->|"transcribed to MIDI"| midi
     midi --> songwriter
     json --> songwriter
     phrase --> songwriter

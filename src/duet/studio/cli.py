@@ -48,7 +48,7 @@ from duet.songwriter.audio.fullmix import RouteUnavailable, SeparationFailed
 from duet.songwriter.audio.io import AudioError
 from duet.songwriter.compose.service import ComposerError, CompositionError
 from duet.songwriter.copyright import CopyrightGuard
-from duet.songwriter.midi_io import read_midi, save_midi
+from duet.songwriter.midi_io import arrange_midi_file, read_midi, save_midi
 from duet.songwriter.variations import VariationError
 from duet.teacher.grading import summary
 
@@ -81,6 +81,11 @@ def write_song(score: Song, path: str) -> None:
 
 def _keyboard(args) -> KeyboardProfile:
     return keyboard_profile(args.piano)
+
+
+def _duo(args, robot: RobotProfile) -> Duo:
+    """The duet's line-up: ``robot`` (from ``--robot``) and the ``--piano``."""
+    return Duo(bot_instrument=robot.id, human_instrument=_keyboard(args).id)
 
 
 def _in_use(args) -> dict[str, Instrument]:
@@ -338,13 +343,12 @@ def _play_ensemble(score: Song, members, instruments) -> int:
 
 def cmd_teach(args) -> int:
     """ "Teach me this song": a lesson path of duets from an audio recording."""
-    from duet.songwriter.audio.pipeline import transcribe_file
+    from duet.songwriter.audio.pipeline import transcribe_file, transcription_to_midi
     from duet.teacher.pedagogy import teach_song
 
-    title = Path(args.audio).stem
-    path = teach_song(
-        transcribe_file(args.audio), args.target, title, _robot(args), _keyboard(args)
-    )
+    robot = _robot(args)
+    midi = transcription_to_midi(transcribe_file(args.audio))
+    path = teach_song(midi, args.target, Path(args.audio).stem, _duo(args, robot), robot)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     for i, step in enumerate(path.steps, start=1):
@@ -669,10 +673,13 @@ def cmd_compose(args) -> int:
 
 
 def cmd_transcribe(args) -> int:
+    """A recording to MIDI, as heard; with --duet, that MIDI arranged as MIDI import
+    arranges a file (duet.songwriter.midi_io)."""
     from duet.songwriter.audio.pipeline import transcribe_file, transcription_to_midi
 
     result = transcribe_file(args.audio, route=args.route)
-    transcription_to_midi(result, strength=args.quantize).save(args.out)
+    midi = transcription_to_midi(result, strength=args.quantize)
+    midi.save(args.out)
     print(
         f"{len(result.notes)} notes, {result.tempo_bpm:g} bpm, {result.key}, "
         f"{result.duration_s:g} s ({result.model})"
@@ -680,15 +687,10 @@ def cmd_transcribe(args) -> int:
     for warning in result.warnings:
         print("warning: " + warning)
     if args.duet:
-        from duet.songwriter.audio.arranger import arrange
-
-        arrangement = arrange(
-            result,
-            difficulty=args.difficulty,
-            robot=_robot(args),
-            keyboard=_keyboard(args),
-            title=Path(args.audio).stem,
-        )
+        robot = _robot(args)
+        arrangement = arrange_midi_file(
+            midi, Path(args.audio).stem, _duo(args, robot), robot, args.difficulty
+        )[0]
         write_song(arrangement.song, args.duet)
         print(
             f"duet: transposed {arrangement.transpose:+d}, melody on bottles "

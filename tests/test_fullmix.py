@@ -6,10 +6,10 @@ import soundfile
 
 from duet.instruments.profile import robot_profile
 from duet.orchestrator.feasibility import check_robot
-from duet.songwriter.audio.arranger import arrange, melody_track
 from duet.songwriter.audio.fullmix import FullMixTranscriber, looks_polyphonic
 from duet.songwriter.audio.melody import PyinTranscriber
-from duet.songwriter.audio.pipeline import transcribe_file
+from duet.songwriter.audio.pipeline import transcribe_file, transcription_to_midi
+from duet.songwriter.midi_io import arrange_midi_file
 from helpers import synth
 
 SR = 22050
@@ -71,11 +71,17 @@ def test_auto_route_warns_without_full_mix(tmp_path, monkeypatch):
         transcribe_file(mix_file(tmp_path), route="full")
 
 
-def test_arranger_uses_vocals_and_backing_for_chords(tmp_path):
+def test_stems_are_midi_tracks_the_midi_import_arranges(tmp_path):
+    """A full mix's MIDI has a track per stem; MIDI import's
+    arrangement takes the tune from the highest (the vocals) and the chords from all."""
     engine = FullMixTranscriber(FakeSeparator(), polyphonic=PyinTranscriber())
     result = transcribe_file(mix_file(tmp_path), route="full", full_mix=engine)
-    assert {n.track for n in melody_track(result)} == {"vocals"}
-    arrangement = arrange(result)
+    midi = transcription_to_midi(result)
+    assert [t.name for t in midi.tracks[1:]] == ["bass", "vocals"]
+    arrangement = arrange_midi_file(midi)[0]
+    sung = [n.pitch for n in result.notes if n.track == "vocals"]
+    shifted = [e.pitch - arrangement.transpose for e in arrangement.written.part_events("robot")]
+    assert shifted == sung
     assert arrangement.chords[:2] == ["C", "G"]
     assert check_robot(arrangement.song, robot_profile(), part="robot").ok
 

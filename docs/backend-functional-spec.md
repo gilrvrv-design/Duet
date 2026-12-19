@@ -154,7 +154,9 @@ Rules:
 - Pitches are resolved against the instrument.
 - `turns` makes call-and-response explicit.
 - Optional pedagogy fields (`finger`, `hint`) support beginner guidance; `confidence`
-  (0–1) carries a transcription's confidence per note.
+  (0–1) can carry how sure a note is. Nothing fills it yet: a transcription's notes have
+  a confidence, but a duet is arranged from the transcription's MIDI, which has no
+  place for it (FR-A7).
 - The Orchestrator adds the derived data: absolute times, carriage positions, LED indices
   and the protocol commands of the plan. Feasibility is reported as a list of problems,
   not as scores per event.
@@ -218,7 +220,7 @@ play: a bot's rule comes from its mechanism, a human's from the difficulty level
 | FR-S4 Deterministic repair | In order: (1) octave-fold an unplayable pitch onto a bottle (or the nearest bottle); (2) keep only the highest of notes that start together; (3) push a note that is slightly too fast (at most half a beat) later to the next grid point, otherwise drop it; (4) drop notes that break the solenoid duty limit; (5) if more than 20% of the notes were dropped, lower the tempo globally (never below 40 bpm) and start again. Every change is logged and can be shown to the user. | all (`duet.orchestrator.repair`; `duet repair`, `POST /v1/songs/{song_id}/repair`) | — |
 | FR-S5 Pedagogical feasibility (pianist) | Range limits, maximum interval jump, maximum notes per second, polyphony, and rhythm vocabulary allowed at this difficulty (for example, no offbeats at level 1). Score difficulty 1–5 transparently. | `duet.orchestrator.difficulty`: each level has plain rules (notes per second, largest jump, notes at once, offbeats, black keys). A part's difficulty is the lowest level whose rules it meets, so the score is easy to explain ("level 3 because it has a 6-note jump") | polyphony per hand and hand independence |
 | FR-S6 Compile to | **MIDI Type 1**: track 0 holds tempo, time signature and markers for sections and turns; then one track per part, named after it, on its own channel, with its instrument's General MIDI program. **Plan**: every part's timed protocol commands, count-in included. **Plan file**: the plan saved for the rig's Setlist. **Simulation bundle**: for a web simulation, with audio samples and the plan. | MIDI Type 1; the plan (`build_plan`, `Plan` in `duet.orchestrator.plan`): a bot on the carriage gets `move_at` and `strike_at`, a MIDI bot `note_at`, a human part `led_frame_at` light cues; the plan file, JSON Lines: a title line, then one timed command per line, times from the plan's start (`plan_file`, `PlanFile` in `duet.orchestrator.planfile`; `duet plan`, `POST /v1/songs/{song_id}/plan`; `duet upload` stores one in a rig's Setlist) | the simulation bundle |
-| FR-S7 MIDI import | Accept user MIDI files. Classify tracks automatically (melody vs. accompaniment), suggest the split between robot and piano, then run the same checks and repair. | all (`read_midi`; `duet repair`, `duet convert`, `POST /v1/songs/import`): tracks named after the parts are used as they are; otherwise the track with the highest average pitch goes to the bot, and a single track is split by its top notes (split `top`). Split `line` arranges instead (`songwriter/arrange_midi.py`): the melody line to the bot, the song moved to the bot's key, and a new level-1 piano part from the chords. A multi-track file can also be cast to an ensemble (`duet ensemble`) | — |
+| FR-S7 MIDI import | Accept user MIDI files. Classify tracks automatically (melody vs. accompaniment), suggest the split between robot and piano, then run the same checks and repair. | all (`read_midi`; `duet repair`, `duet convert`, `POST /v1/songs/import`): tracks named after the parts are used as they are; otherwise the track with the highest average pitch goes to the bot, and a single track is split by its top notes (split `top`). Split `line` arranges instead (§5.14.3, `arrange_midi_file`): the melody line of the bot's track (or of the single track) to the bot, the song moved to the bot's key, a new piano part from the chords at the chosen `difficulty` (default 1), and repair. A multi-track file can also be cast to an ensemble (`duet ensemble`) | — |
 
 ### 5.3 Robot timing (Orchestrator, Conductor, Player)
 
@@ -394,12 +396,14 @@ Code: `duet.instruments.calibration`. CLI: `duet sweep`, `duet calibrate`,
 ### 5.14 Songwriter: audio to MIDI
 
 This part of the Songwriter takes **any audio file** and turns it into MIDI: one track
-per instrument, with tempo and key. It can go one step further and arrange a duet for the
-rig. It is a first-class way to create songs, next to text requests.
+per instrument, with tempo and key. It is a first-class way to create songs, next to
+text requests. It writes down what was played or sung and nothing more: it knows
+nothing of the bottles, the robot or the pianist. A duet is made from its MIDI in a
+second step, the one that makes a duet of an imported MIDI file (§5.14.3, FR-S7), so a
+recording and a MIDI file with the same notes make the same duet.
 
 Code: `duet.songwriter.audio` (`io`, `analysis`, `melody`, `fullmix`, `notes`,
-`pipeline`, `arranger`). CLI: `duet transcribe`, `duet teach`. API:
-`/v1/transcriptions`.
+`pipeline`). CLI: `duet transcribe`, `duet teach`. API: `/v1/transcriptions`.
 
 #### 5.14.1 Pipeline
 
@@ -415,10 +419,10 @@ Code: `duet.songwriter.audio` (`io`, `analysis`, `melody`, `fullmix`, `notes`,
 | 3 Separate | Split a full mix into stems: vocals, drums, bass, piano, guitar, other | **Demucs** (`htdemucs_6s`) | Built (optional extra) |
 | 4 Transcribe | Turn each stem into notes: pitch, onset, offset, velocity, confidence | `librosa.pyin` for one voice and for the vocal and bass stems; **Basic Pitch** for the other stems | Built. Not built yet: a piano transcription model, MT3, drums |
 | 5 Rhythm | Tempo | `librosa` beat tracker, or the most common gap between onsets | Partly built. Not built yet: downbeats, time signature, a tempo curve |
-| 6 Key & chords | Global key; a chord per bar for the arrangement | Krumhansl–Schmuckler key profiles (in-house); chords in the arranger | Partly built. Not built yet: key changes, a chord recognition model |
+| 6 Key & chords | Global key; a chord per bar for the arrangement | Krumhansl–Schmuckler key profiles (in-house); the chords are found when the MIDI is arranged (§5.14.3) | Partly built. Not built yet: key changes, a chord recognition model |
 | 7 Clean | Merge flickering notes, drop very short ones, flag low-confidence notes, quantise to the beat grid at a chosen strength (0–1) | in-house, `numpy` | Built |
-| 8 Export | Type 1 MIDI with one track per instrument, tempo, and the key as a marker | `mido` | Built. Not built yet: General MIDI programs per stem, MusicXML, stem audio files |
-| 9 Arrange | Reduce the transcription to a robot part and a pianist part (§5.14.3) | Arranger + Orchestrator | Built |
+| 8 Export | Type 1 MIDI with one track per instrument, named after it (`melody` on the melody route, the stem on the full-mix route), on one beat grid that starts at the first note heard; tempo, and the key as a marker | `mido` | Built. Not built yet: General MIDI programs per stem, MusicXML, stem audio files |
+| 9 Arrange | Reduce the MIDI to a robot part and a pianist part, as an imported MIDI file is (§5.14.3) | MIDI import's arrangement + Orchestrator | Built |
 
 #### 5.14.2 Functional requirements
 
@@ -430,13 +434,13 @@ Code: `duet.songwriter.audio` (`io`, `analysis`, `melody`, `fullmix`, `notes`,
 | FR-A4 Outputs | For every job: a MIDI file with all transcribed instruments, one track each; a report with tempo, key, duration, route, model, note count and warnings (including low-confidence notes); a separate melody-only MIDI file; a chord MIDI file and chord list with timings; a MusicXML lead sheet; stems as audio files; per-track confidence and a list of uncertain passages. | the MIDI file (`GET /v1/transcriptions/{tid}/midi?quantize=`) and the report (`GET /v1/transcriptions/{tid}`) | the melody-only and chord MIDI files, the chord list, the MusicXML lead sheet, stems as audio, per-track confidence, uncertain passages |
 | FR-A5 Progress and preview | Stream stage progress over the job stream (§6.2): `decoding`, `analysing`, `transcribing:melody`, `separating`, `rhythm`, `ready`. Return a first rough preview within 10 seconds so the user hears something before the full job ends. | the progress stream | the preview |
 | FR-A6 Editing | The user can fix the result before arranging: change tempo or downbeat, transpose, delete or move notes, choose which stem is "the melody", and change quantise strength. Each edit makes a new version, kept so a model upgrade can re-run the job and keep the user's corrections. | quantise strength, when the MIDI is fetched or written (`?quantize=`, `duet transcribe --quantize`) | the other edits; versions of a transcription |
-| FR-A7 Confidence everywhere | Every note has a confidence value. Low-confidence notes show up faded in the editor and are the first to go when the arranger needs to simplify. | every note has a confidence; it is carried into the arranged song, and low-confidence notes are reported | the editor; the arranger dropping low-confidence notes first |
+| FR-A7 Confidence everywhere | Every note has a confidence value. Low-confidence notes show up faded in the editor and are the first to go when the arranger needs to simplify. | every note of a transcription has a confidence, and low-confidence notes are reported | the editor; carrying confidence through the MIDI into the arranged song (MIDI has no place for it); the arrangement dropping low-confidence notes first |
 | FR-A8 Re-runnable | Jobs record the model versions used. When a better model ships, the user can re-run an old job with one click. | each transcription records the models used | re-running |
 | FR-A9 Caching and de-duplication | Cache by file hash and options. The same file uploaded twice returns the stored result immediately. | — | all |
 | FR-A10 Privacy and retention | Original audio is deleted when the job ends unless the user keeps it. Stems follow the same rule. Recordings of children follow the stricter minor settings (§5.12). | the server deletes the upload as soon as the job ends, and keeps no stems | keeping audio on request; minor settings |
 | FR-A11 Rights confirmation | Before upload, the user confirms they have the right to use the audio. Public sharing of an arrangement made from a recording is blocked unless the user marks it as their own work or it is a public-domain piece, and the copyright guard (FR-C5) checks melody similarity. | all (`rights_confirmed` on `POST /v1/transcriptions`; `own_work` on `POST /v1/songs/{song_id}/publish`; codes `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`) | — |
 | FR-A12 No ripping | The service does not download from streaming platforms (YouTube, Spotify and similar). Only files and storage links the user owns. | all (it takes uploaded files only) | — |
-| FR-A13 MIDI also in, not only out | The same editor and arranger accept MIDI imports (FR-S7). Audio and MIDI inputs share one path after stage 7. | — (MIDI imports go through the Orchestrator's checks and repair, FR-S7, not through the arranger) | all |
+| FR-A13 MIDI also in, not only out | The same editor and arranger accept MIDI imports (FR-S7). Audio and MIDI inputs share one path after stage 7. | the arrangement: a transcription's MIDI is arranged as an imported MIDI file is with split `line` (§5.14.3) | the editor |
 
 | Route (FR-A3) | Used for | Stages | Status |
 |---|---|---|---|
@@ -445,10 +449,22 @@ Code: `duet.songwriter.audio` (`io`, `analysis`, `melody`, `fullmix`, `notes`,
 | **Full mix** | songs and bands | all stages, including separation | Built (optional extras: `uv pip install demucs basic-pitch`, and FFmpeg) |
 | **Full mix, high quality** | when the user asks for best quality | full mix with MT3 and a longer model ensemble | Not built yet |
 
-#### 5.14.3 From transcription to duet (the Arranger)
+#### 5.14.3 From MIDI to duet (the arrangement)
 
-Code: `arrange` in `duet.songwriter.audio.arranger`. CLI: `duet transcribe --duet`. API:
-`POST /v1/transcriptions/{tid}/arrangements`.
+One step makes a duet of notes, whatever brought them: an imported MIDI file (FR-S7,
+split `line`) or a transcription's MIDI (stage 8). Of several tracks, the tune is the
+track named after the robot's part, else the one with the highest average pitch (on a
+full mix, usually the vocals); a single track is all tune. The other tracks shape the
+chords. The robot takes the tune's melody line, the whole song moves to the bottles' key,
+the pianist gets a new part from the chords at the chosen level, repair makes the
+robot's part playable, and a bottle retuning is suggested where it helps. The stored
+duet records the transposition, the melody's share on the bottles before and after, the
+chord of each bar, the repairs and the retuning advice.
+
+Code: `arrange_midi_file` in `duet.songwriter.midi_io`, the rules in
+`duet.songwriter.arrange_midi`. CLI: `duet transcribe --duet`. API:
+`POST /v1/transcriptions/{tid}/arrangements`, and `POST /v1/songs/import` and
+`POST /v1/songs/try` with `split=line`.
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|
@@ -509,8 +525,8 @@ Built:
 | `POST /v1/compositions` | Compose a song from a request (`CompositionRequest`); `?background=true` returns a job |
 | `GET /v1/songs?q=&difficulty=&max_bars=&featured=&public=&limit=` | Search the Repertoire |
 | `POST /v1/songs` | Add a song (song JSON) |
-| `POST /v1/songs/import` | Upload MIDI (multipart `file`, and `split`: `top`, the default, or `line`, as FR-S7) |
-| `POST /v1/songs/try` | Try a MIDI file (multipart `file` and `split`, as `POST /v1/songs/import`) without storing it: the duet it makes, checked, repaired and planned for the server's rig as a practice would be, with `{song, title, bars, tempo_bpm, pianist_range, difficulty, report}` (the report: notes shifted, dropped and folded, a tempo change, each change, the reader's warnings); what would stop a practice is a problem (`MIDI_INVALID`, `SONG_UNPLAYABLE`, `SONG_TOO_LONG`, `COPYRIGHT_MATCH`) saying what and how much. Open with `DUET_READ_ONLY=1` |
+| `POST /v1/songs/import` | Upload MIDI (multipart `file`, `split`: `top`, the default, or `line`, as FR-S7, and with `line` the pianist's `difficulty`, default 1). With `line` the stored duet is repaired and records what arranging found, as an arrangement of a transcription does (§5.14.3) |
+| `POST /v1/songs/try` | Try a MIDI file (multipart `file`, `split` and `difficulty`, as `POST /v1/songs/import`) without storing it: the duet it makes, checked, repaired and planned for the server's rig as a practice would be, with `{song, title, bars, tempo_bpm, pianist_range, difficulty, report}` (the report: notes shifted, dropped and folded, a tempo change, each change, the reader's warnings); what would stop a practice is a problem (`MIDI_INVALID`, `SONG_UNPLAYABLE`, `SONG_TOO_LONG`, `COPYRIGHT_MATCH`) saying what and how much. Open with `DUET_READ_ONLY=1` |
 | `GET /v1/songs/{song_id}` · `DELETE` | A song, with each part's problems, its difficulty and copyright status |
 | `GET /v1/songs/{song_id}/midi` | MIDI download |
 | `POST /v1/songs/{song_id}/plan` | The song as a plan file for a rig: `{profile, channels}`, as the rig's `/api/info` says |
@@ -522,7 +538,7 @@ Built:
 | `POST /v1/transcriptions` | Transcribe an upload: multipart `file`, `rights_confirmed`, `route` (`auto`, `melody`, `full`); `?background=true` |
 | `GET /v1/transcriptions/{tid}` | The transcription report |
 | `GET /v1/transcriptions/{tid}/midi?quantize=` | MIDI download, quantised at a strength 0–1 |
-| `POST /v1/transcriptions/{tid}/arrangements` | Arrange a duet: `{difficulty, title}` |
+| `POST /v1/transcriptions/{tid}/arrangements` | Arrange a duet from the transcription's MIDI, as `POST /v1/songs/import` with `split=line` would: `{difficulty, title}`. A transcription with no notes is `SONG_UNPLAYABLE` |
 | `POST /v1/transcriptions/{tid}/lessons` | "Teach me this song": `{target_level, user}` |
 | `GET /v1/lessons/{lesson_id}` | A lesson path |
 | `POST /v1/lessons/{lesson_id}/steps/{n}/attempts` | Grade a try at a step: `{played, user}` |
@@ -607,7 +623,7 @@ Errors use RFC 9457 problem details (`application/problem+json`), with stable co
 | 409 | `PRACTICE_BUSY` |
 | 429 | `FIRMWARE_LAB_BUSY` (the lab is building another upload: one at a time), `JOBS_BUSY` (8 background jobs are queued or running) |
 | 413 | `FILE_TOO_LARGE` (a MIDI file over 2 MB, audio over 64 MB, or any request over 65 MB, refused before it is read) |
-| 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `ROUTE_UNAVAILABLE`, `VARIATION_INVALID`, `PLAN_INVALID`, `SONG_UNPLAYABLE` (the rig or the pianist could not play the song: a part with no notes, too many notes dropped to fit the rig, notes outside the lit keys, no plan), `SONG_TOO_LONG` (more notes, or longer, than a practice plays: 20,000 notes, 15 minutes), `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
+| 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `ROUTE_UNAVAILABLE`, `VARIATION_INVALID`, `PLAN_INVALID`, `SONG_UNPLAYABLE` (the rig or the pianist could not play the song: a part with no notes, a transcription with no notes to arrange, too many notes dropped to fit the rig, notes outside the lit keys, no plan), `SONG_TOO_LONG` (more notes, or longer, than a practice plays: 20,000 notes, 15 minutes), `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
 | 500 | `SEPARATION_FAILED`, `INTERNAL` |
 | 502 | `COMPOSITION_FAILED`, `LLM_ERROR` |
 | 503 | `JOB_INTERRUPTED` (the server stopped while a background job ran: failed when it starts again) |

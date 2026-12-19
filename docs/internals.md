@@ -49,9 +49,17 @@ classDiagram
   `duetscore/2` files load as `duet-song/3` (the same shape); version-1 files (exactly
   "robot" and "pianist", with `instrument_profile`) are migrated too.
 - Code never asks for "the robot part". Things that make a duet (the composer, MIDI
-  import, the arranger, call and response) make it for a `Duo` (part names and
+  import and its arrangement, call and response) make it for a `Duo` (part names and
   instruments as data); features made for duets (swap, teaching a part) ask for
   `song.part_played_by("bot")`, which says clearly when a song is not a duet.
+- A recording becomes a duet in two steps. `songwriter/audio` writes down what was
+  played or sung as MIDI, a track per instrument (`transcription_to_midi`), and knows
+  nothing of the rig. MIDI import's arrangement (`midi_io.arrange_midi_file`, the rules
+  in `songwriter/arrange_midi.py`) is the only code that makes a duet of notes: it takes
+  the tune from the bot's track (named after its part, else the highest; a single track
+  is all tune), moves the song to the bottles, writes the piano part at a level, repairs
+  the bot's part and suggests a bottle retuning. A recording and a MIDI file with the
+  same notes make the same duet.
 - Pitches are stored as MIDI numbers and written as names (`"E5"`), so JSON stays readable.
 - `duet.music.timing` is the only module that turns bars and beats into seconds.
 - Claude never writes a song directly. It writes a smaller, strict **draft** JSON

@@ -3,15 +3,16 @@
 Status: step 1 built in part (2026-12-03), as a choice on MIDI import (`split=line`,
 `songwriter/arrange_midi.py`): the melody line (a skyline that hides notes under a held
 one and notes an octave below its register, where the tune rests), one transposition for
-the song, and a new level-1 piano part from the chords. Measured against the melody
-track of POP909 songs 1-30 (used to choose the rules) and 31-60 (to check them), after
-repair, with today's split in brackets: 88% and 95% of the melody notes found (97%,
-99%); 55% and 61% of the bottles' notes are melody (37%, 38%); 4% and 3% dropped (13%,
-8%); no song slowed (3 of 30 in each). Closest-pitch, and leaving out softer notes, did
-worse. Octave per phrase, simplifying, handing phrases over and step 2 are not built. A
-model that finds the melody (MidiBERT) was the third option: its released weights are
-no longer online, and no other was found with weights (ByteDance's ISMIR 2022 model
-publishes code only).
+the song, and a new piano part from the chords (level 1 unless another is asked for),
+then repair. It is also how a recording becomes a duet: its transcription is MIDI, and
+that MIDI is arranged the same way. Measured against the melody track of POP909 songs
+1-30 (used to choose the rules) and 31-60 (to check them), after repair, with today's
+split in brackets: 88% and 95% of the melody notes found (97%, 99%); 55% and 61% of the
+bottles' notes are melody (37%, 38%); 4% and 3% dropped (13%, 8%); no song slowed (3 of
+30 in each). Closest-pitch, and leaving out softer notes, did worse. Octave per phrase,
+simplifying, handing phrases over and step 2 are not built. A model that finds the
+melody (MidiBERT) was the third option: its released weights are no longer online, and
+no other was found with weights (ByteDance's ISMIR 2022 model publishes code only).
 
 ## The problem
 
@@ -57,10 +58,10 @@ where judgment is needed. In both, the code keeps the last word on what the rig 
 A new `songwriter/arrange_midi.py`, run by MIDI import before repair:
 
 - **Analysis**: per bar, the melody (the existing track choice or skyline), the bass,
-  the chord (`songwriter/audio/arranger._bar_chords`, reused), and phrase boundaries
+  the chord (`songwriter/accompaniment.bar_chords`, reused), and phrase boundaries
   (rests, long notes, repeated bars; a `Section` where the file marks one).
 - **Key**: transpose the whole song to the key that puts most melody notes on the bottles
-  (`music.pitch.best_transpose`, as audio import already does).
+  (`music.pitch.best_transpose`).
 - **Octave per phrase**: one fold for the whole phrase, the one that leaves the fewest
   notes off the bottles.
 - **Simplify**: within a phrase, drop the notes the carriage cannot reach in time
@@ -69,7 +70,7 @@ A new `songwriter/arrange_midi.py`, run by MIDI import before repair:
 - **Hand over**: a phrase that keeps under a set share of its notes (say 70%) goes to the
   piano whole; the bottles rest or take its long notes.
 - **Piano by level**: the piano part is rebuilt from the chords at the song's difficulty
-  (`arranger._pianist_part`, reused), plus the melody phrases handed over, kept an
+  (`accompaniment.pianist_part`, reused), plus the melody phrases handed over, kept an
   octave or more below the bottles while they play.
 - Repair then runs as now; it should find little left to fix. Its changes are reported
   as today.

@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field
 from duet.music.song import Level
 from duet.progress import Progress
 from duet.repertoire.songs import add_song
+from duet.repertoire.storage import Entry
+from duet.songwriter.midi_io import arrange_midi_file
 from duet.studio.api.context import WRITES, AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.limits import AUDIO_BYTES, read_upload
@@ -90,23 +92,32 @@ def transcription_midi(ctx: Ctx, tid: str, quantize: Annotated[float, Query(ge=0
     return Response(buffer.getvalue(), media_type="audio/midi")
 
 
+def heard(ctx: AppContext, tid: str) -> Entry:
+    """The transcription ``tid``, to make duets of: one with no notes is SONG_UNPLAYABLE."""
+    record = ctx.store.get("transcription", tid)
+    if not record.data.notes:
+        raise Problem("SONG_UNPLAYABLE", "the transcription has no notes to arrange")
+    return record
+
+
 @router.post("/v1/transcriptions/{tid}/arrangements", status_code=201, dependencies=WRITES)
 def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = None):
-    from duet.songwriter.audio.arranger import arrange
+    """The transcription's MIDI (as GET .../midi sends it) arranged as MIDI import arranges
+    a file with split=line (duet.songwriter.midi_io)."""
+    from duet.songwriter.audio.pipeline import transcription_to_midi
 
     options = options or ArrangementOptions()
-    record = ctx.store.get("transcription", tid)
+    record = heard(ctx, tid)
     title = options.title or Path(record.meta.get("filename") or "Transcribed duet").stem
-    arrangement = arrange(record.data, difficulty=options.difficulty, title=title)
+    arrangement, warnings = arrange_midi_file(
+        transcription_to_midi(record.data), title=title, level=options.difficulty
+    )
     duet = add_song(
         ctx.store,
         arrangement.song,
         source="transcription",
         transcription=tid,
-        transpose=arrangement.transpose,
-        coverage_before=arrangement.coverage_before,
-        coverage_after=arrangement.coverage_after,
-        chords=arrangement.chords,
-        retuning=[r.advice() for r in arrangement.retuning],
+        warnings=warnings,
+        **arrangement.record(),
     )
     return song_view(duet, ctx.guard)
