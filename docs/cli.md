@@ -121,7 +121,11 @@ duet repair song.mid song-fixed.json
 duet convert examples/rain-on-the-bottles.json rain.mid
 ```
 
-Turn a recording (humming, a single instrument, or a song) into MIDI and a playable duet:
+Turn a recording (humming, a single instrument, or a song) into MIDI and a playable duet.
+The MIDI is what was heard, a track per instrument; `--duet` arranges that MIDI as MIDI
+import does with `split=line` (the tune to the bottles, moved to their key, a new piano
+part at `--difficulty`, repaired), and prints the transposition, the melody's share on
+the bottles, the chords, the repairs and any retuning tip:
 
 ```bash
 duet transcribe hum.m4a hum.mid --duet hum-duet.json --difficulty 1
