@@ -1,0 +1,30 @@
+# The transcription service (Dockerfile.transcriber): SheetSage2 on a machine of its own,
+# which only the Hub reaches (fly.toml's DUET_TRANSCRIBER_URL), over Fly's private
+# network: its one address is a private Flycast one, none is public. Fly starts the
+# machine when the Hub sends a recording and stops it once nothing has come for a few
+# minutes; it is billed only while it runs (about $0.004 a song), and for its stopped
+# disk. One-time setup: docs/cli.md#the-transcription-service-on-fly.
+# Deployed by Fly on each push to main (this app's GitHub connection, with this file).
+app = "duet-p8mykg-transcriber"
+primary_region = "iad"  # beside the Hub
+
+[build]
+  dockerfile = "Dockerfile.transcriber"
+
+[http_service]
+  internal_port = 8080
+  force_https = false  # Flycast is plain HTTP, inside the private network
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 1  # one recording at a time; the next waits for it on the machine
+    hard_limit = 8
+
+# A transcription holds 3.7 GB at its peak (the weights, MERT's features of the whole
+# song, and the decoder) and takes about a minute on 4 cores: 8 GB leaves room for
+# longer songs, and is the least memory a performance-4x machine has.
+[[vm]]
+  size = "performance-4x"
+  memory = "8gb"

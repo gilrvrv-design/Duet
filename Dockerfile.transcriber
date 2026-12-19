@@ -1,0 +1,50 @@
+# The transcription service (duet.studio.api.transcriber): SheetSage2 turns a recording
+# into its melody, key and beats, on the CPU, for the Hub (DUET_TRANSCRIBER_URL). Its own
+# machine on Fly (fly.transcriber.toml), started when the Hub sends a recording and
+# stopped when idle.
+#
+#   docker build -f Dockerfile.transcriber -t duet-transcriber .
+#   docker run -p 8080:8080 duet-transcriber
+#
+# SheetSage2 (Junyan Jiang, Ruibin Yuan et al., m-a-p: https://huggingface.co/m-a-p/SheetSage2,
+# arXiv:2610.05336) and the model it is built on, MERT-v2-FullSong
+# (https://huggingface.co/m-a-p/MERT-v2-FullSong), are licensed CC BY-NC 4.0: this image
+# holds their weights, and may be used for non-commercial purposes only.
+#
+# The weights (2.6 GB) are in the image, not fetched when the service starts: a stopped
+# Fly machine keeps its image, so a start reads them from its own disk at once, with no
+# download and nothing to keep in sync. They are fetched in their own layer, before the
+# code is copied, so a change to the code does not fetch them again.
+FROM python:3.13-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/* \
+ && pip install --no-cache-dir uv==0.11.32 \
+ && useradd --uid 10001 --create-home --shell /usr/sbin/nologin duet
+
+WORKDIR /app
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev --no-install-project --extra sheetsage
+
+# The revisions duet.songwriter.audio.sheetsage loads: SheetSage2's REVISION (as
+# tests/test_transcriber.py checks), and the MERT-v2-FullSong one its configuration names.
+ARG SHEETSAGE2_REVISION=fc5537d158e6045d5f45b3410c831fce638ca4c1
+ARG MERT_REVISION=ef3b0e441d17b9f6ecd3b031d8d6d2d8f25fc683
+ENV HF_HOME=/models
+# (Importing transformers once, online, marks the cache as its own: offline, it warns.)
+RUN .venv/bin/python -c "from huggingface_hub import snapshot_download as get; \
+get('m-a-p/SheetSage2', revision='$SHEETSAGE2_REVISION'); \
+get('m-a-p/MERT-v2-FullSong', revision='$MERT_REVISION'); import transformers" \
+ && chown -R duet:duet /models
+
+COPY src src
+RUN uv sync --frozen --no-dev --extra sheetsage
+
+# Nothing is fetched at run time; the model's code is copied from the weights on its first
+# load, into HF_HOME.
+ENV HF_HUB_OFFLINE=1
+USER duet
+EXPOSE 8080
+CMD [".venv/bin/uvicorn", "--factory", "duet.studio.api.transcriber:create_service", \
+     "--host", "0.0.0.0", "--port", "8080"]

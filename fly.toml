@@ -23,6 +23,9 @@ primary_region = "iad"  # where the machine and its volume are
   # machine up to 30 minutes (one at a time): up to 768 MB for the compiler, 384 MB for a
   # program, on this 1 GB machine.
   DUET_FIRMWARE_LAB = "1"
+  # Recordings to MIDI: the transcription service, the app fly.transcriber.toml deploys,
+  # over Fly's private network (Flycast); it starts on the first recording.
+  DUET_TRANSCRIBER_URL = "http://duet-p8mykg-transcriber.flycast"
 
 [[mounts]]
   source = "duet_data"
