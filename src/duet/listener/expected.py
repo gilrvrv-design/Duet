@@ -74,7 +74,7 @@ class ExpectedNotes:
     _learning: tuple[int, int] | None = None  # (pitch, frames left)
 
     def __post_init__(self) -> None:
-        self._n = round(FRAME_S * self.sr)
+        self._n = self.frame = round(FRAME_S * self.sr)  # samples in one look
         self._hop = round(HOP_S * self.sr)
         self._window = np.hanning(self._n)
         self._index = np.arange(self._n)
@@ -170,13 +170,7 @@ class ExpectedNotes:
         whether it hides in a lower expected note's overtones."""
         others = [t for t in self._targets if t != pitch]
         if not others:
-            on, side, low, odd, even = self._features(frame, pitch)
-            ok = (
-                on > MIN_SHARE * energy
-                and on > MATCH_RATIO * side
-                and odd >= ODD_RATIO * even
-                and on >= OCTAVE_RATIO * low
-            )
+            on, ok = self._alone(frame, pitch, energy)
             return on, ok, False
         for lower in others:
             m = {12: 2, 19: 3, 24: 4}.get(pitch - lower)
@@ -202,6 +196,24 @@ class ExpectedNotes:
         odd_ok = not any_odd or odd > ODD_RATIO * even
         ok = used > 0 and on > CHORD_SHARE * energy and on > MATCH_RATIO * side and odd_ok
         return on, ok, False
+
+    def _alone(self, frame, pitch: int, energy: float) -> tuple[float, bool]:
+        """How strongly ``pitch`` is in the frame, and whether it counts as that one note
+        played there (rules 1 and 2 above, and a fair share of all the sound)."""
+        on, side, low, odd, even = self._features(frame, pitch)
+        ok = (
+            on > MIN_SHARE * energy
+            and on > MATCH_RATIO * side
+            and odd >= ODD_RATIO * even
+            and on >= OCTAVE_RATIO * low
+        )
+        return on, ok
+
+    def is_note(self, raw: np.ndarray, pitch: int) -> bool:
+        """Whether one look of sound (``FRAME_S`` long) is ``pitch`` played on a piano,
+        and not speech, a knock or another note: for a listener that named the note."""
+        centred = raw - raw.mean()
+        return self._alone(centred * self._window, pitch, float(np.mean(centred**2)))[1]
 
     def _features(self, frame, pitch: int):
         f = midi_to_hz(pitch)

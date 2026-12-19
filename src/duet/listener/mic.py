@@ -1,7 +1,9 @@
 """Microphone input (spec §5.6 FR-H1, FR-H2): hear an acoustic piano while the bottles ring.
 
 ``MicListener`` takes audio in blocks, finds note attacks (spectral flux) and names the
-note at each attack (harmonic sum over the piano range). Bottles are filtered out using
+note at each attack (harmonic sum over the piano range). A named note counts only if it
+then passes wait mode's test for that note, twice (``_holds``): speech, knocks and coughs
+do not, and they do not raise the bar for the next attack. Bottles are filtered out using
 what the conductor already knows: when each one was struck (onset attribution) and what
 it sounds like (spectral masking of its partials while it rings).
 
@@ -12,6 +14,7 @@ chords.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -31,6 +34,7 @@ ROBOT_WINDOW_US = 50_000  # an attack this close to a strike may be the bottle
 MIN_GAP_US = 80_000  # two attacks closer than this are one note
 MASK_SEMITONES = 0.6
 SETTLE_S = 0.04  # a note is named this long after its attack, once the hammer noise fades
+HOLD = 1024  # samples after an attack at which the note must still be that note
 KEEP_S = 1.0  # audio kept behind the analysis point; older audio is dropped
 REANCHOR_US = 20_000  # a block this far from where it should start means audio was lost
 POLL_US = 10_000
@@ -49,7 +53,7 @@ class MicListener:
     sr: int
     robot: RobotProfile | None = None
     piano_range: tuple[int, int] = COMFORTABLE_RANGE  # what the pianist plays
-    flux_threshold: float = 0.5  # relative to the loudest attack heard so far
+    flux_threshold: float = 0.5  # relative to the attacks of the last notes heard
     residual_ratio: float = 0.35  # what must remain after masking to count as piano
     robot_sounds: list[RobotSound] = field(default_factory=list)
     _buffer: np.ndarray = field(default_factory=lambda: np.zeros(0, np.float32))
@@ -57,10 +61,14 @@ class MicListener:
     _dropped: int = 0  # samples trimmed from the front; all positions are absolute
     _prev_mag: np.ndarray | None = None
     _frame_index: int = 0
-    _flux_peak: float = 1e-9
+    _note_flux: deque = field(default_factory=lambda: deque(maxlen=5))  # of the last notes
     _floor: float | None = None
     _last_onset_us: int = -(10**12)
-    _pending: list[int] = field(default_factory=list)  # onsets waiting for enough audio
+    _pending: list[tuple[int, float]] = field(default_factory=list)  # (attack, its flux)
+    _judge: ExpectedNotes = field(init=False)  # whether a named note is a piano note
+
+    def __post_init__(self) -> None:
+        self._judge = ExpectedNotes(self.sr)
 
     def expect_robot(self, sounds: list[RobotSound]) -> None:
         """Tell the listener when the robot will sound (from the conductor's plan)."""
@@ -78,20 +86,20 @@ class MicListener:
             start = self._frame_index * HOP
             mag = np.abs(np.fft.rfft(self._audio(start, start + ONSET_FRAME) * window))
             if self._prev_mag is not None:
-                t_us = self._time_of(start + ONSET_FRAME)
-                if self._is_attack(mag, self._prev_mag, t_us):
-                    self._last_onset_us = t_us
-                    self._pending.append(self._attack_sample(start))
+                flux = self._attack_flux(mag, self._prev_mag)
+                if flux:
+                    self._pending.append((self._attack_sample(start), flux))
             self._prev_mag = mag
             self._frame_index += 1
             notes += self._resolve_pending()
         self._trim()
         return notes
 
-    def _is_attack(self, mag: np.ndarray, prev_mag: np.ndarray, t_us: int) -> bool:
-        """Whether a frame (its spectrum ``mag``, after ``prev_mag``) is a key being struck;
-        it also updates the room's level and the loudest attack heard, which the next
-        frames are judged against."""
+    def _attack_flux(self, mag: np.ndarray, prev_mag: np.ndarray) -> float:
+        """How sharply a frame (its spectrum ``mag``, after ``prev_mag``) got louder, if
+        that may be a key being struck, else 0. It also updates the room's level. The bar
+        is set by the notes heard so far (``_name_note``), so a knock or a shout, however
+        loud, does not make the listener deaf to the piano."""
         flux = float(np.sum(np.maximum(0, np.log1p(mag) - np.log1p(prev_mag))))
         energy = float(np.sum(mag**2))
         louder = energy > 1.1 * float(np.sum(prev_mag**2))
@@ -100,14 +108,13 @@ class MicListener:
         above_room = self._floor is None or energy > 10 * self._floor  # +10 dB
         quiet = max(energy, 1e-10)  # digital silence must not pin the floor at 0
         self._floor = quiet if self._floor is None else min(self._floor * 1.002, quiet)
-        self._flux_peak = max(self._flux_peak * 0.9995, flux)
-        return (
+        attack = (
             louder  # an attack gets louder; a cut-off or a fade does not
             and above_room
-            and flux > self.flux_threshold * self._flux_peak
+            and flux > self.flux_threshold * float(np.median(self._note_flux or [0.0]))
             and flux > 5.0
-            and t_us - self._last_onset_us > MIN_GAP_US
         )
+        return flux if attack else 0.0
 
     # buffer --------------------------------------------------------------------
     @property
@@ -132,7 +139,7 @@ class MicListener:
 
     def _trim(self) -> None:
         """Drop audio nothing will read again, so a long session uses constant memory."""
-        keep = [self._frame_index * HOP - HOP] + [p - FRAME for p in self._pending]
+        keep = [self._frame_index * HOP - HOP] + [p - FRAME for p, _ in self._pending]
         cut = min(keep) - round(KEEP_S * self.sr)
         if cut - self._dropped > 0:
             self._buffer = self._buffer[cut - self._dropped :].copy()
@@ -157,12 +164,14 @@ class MicListener:
         """Name each attack once 40 ms of audio after it has arrived."""
         out, keep = [], []
         settle = int(SETTLE_S * self.sr)
-        for start in self._pending:
-            if start + settle + FRAME > self._end:
-                keep.append(start)
+        for start, flux in self._pending:
+            if start + max(settle + FRAME, HOLD + self._judge.frame) > self._end:
+                keep.append((start, flux))
                 continue
             note = self._name_note(start)
             if note is not None:
+                self._last_onset_us = note.t_us
+                self._note_flux.append(flux)
                 out.append(note)
         self._pending = keep
         return out
@@ -170,6 +179,8 @@ class MicListener:
     # pitch --------------------------------------------------------------------
     def _name_note(self, start: int) -> PlayedNote | None:
         t_us = self._time_of(start)  # ``start`` is the attack sample
+        if t_us - self._last_onset_us <= MIN_GAP_US:
+            return None  # the note just heard, still rising
         settle = int(SETTLE_S * self.sr)
         segment = self._audio(start + settle, start + settle + FRAME)
         window = np.hanning(FRAME)
@@ -192,9 +203,21 @@ class MicListener:
             # Nothing was struck, so the new energy is all piano: bottles that were already
             # ringing are removed by the before/after difference, even on the same note.
             pitch, _ = self._best_pitch(spectrum, freqs)
+        if not robot_struck and not self._holds(start, pitch):
+            return None  # speech, a knock, a cough: not a piano note
         level = float(np.sqrt(np.mean(segment**2)))
         velocity = int(np.clip(30 + 97 * min(1.0, level / 0.3), 1, 127))
         return PlayedNote(t_us, pitch, velocity)
+
+    def _holds(self, start: int, pitch: int) -> bool:
+        """Whether the sound from the attack at ``start`` is ``pitch`` on a piano: the
+        note and its overtones stand clear of everything else, at once and still a moment
+        later. A string holds its pitch; a voice glides and a knock is gone."""
+        frame = self._judge.frame
+        return all(
+            self._judge.is_note(self._audio(start + at, start + at + frame), pitch)
+            for at in (0, HOLD)
+        )
 
     def _best_pitch(self, spectrum, freqs) -> tuple[int, float]:
         def peak(hz: float) -> float:

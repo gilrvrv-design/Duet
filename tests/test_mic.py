@@ -178,3 +178,41 @@ def test_mic_keys_give_up_on_a_note_after_the_timeout():
     clock = VirtualClock(0)
     keys = MicKeys(MicListener(SR), Silent(), timeout_s=0.5)
     assert keys.wait_for(frozenset({60}), 0, clock) == 500_000  # no real waiting
+
+
+def knock(out, t, level=1.0, seed=0):
+    """A knock on the piano's lid, a clap: a short burst of noise, far louder than a note."""
+    n = int(SR * 0.08)
+    burst = np.random.default_rng(seed).standard_normal(n) * np.exp(-np.arange(n) / (SR * 0.012))
+    i = int(SR * t)
+    out[i : i + n] += (level * burst).astype(np.float32)
+
+
+def voice(out, t, hz_from, hz_to, dur=0.3):
+    """A spoken vowel: overtones like a note's, on a pitch that glides."""
+    n = np.arange(int(SR * dur)) / SR
+    phase = 2 * np.pi * np.cumsum(np.linspace(hz_from, hz_to, n.size)) / SR
+    tone = sum(np.sin(k * phase) / k for k in range(1, 7))
+    i = int(SR * t)
+    out[i : i + n.size] += 0.25 * tone * np.minimum(1, n / 0.01) * np.minimum(1, (dur - n) / 0.02)
+
+
+MELODY = [(60, 0.5), (64, 1.0), (67, 1.5), (65, 2.0), (62, 2.5), (72, 3.0)]
+
+
+def test_knocks_and_talking_are_not_notes():
+    audio = np.random.default_rng(2).normal(0, 0.001, SR * 4).astype(np.float32)
+    for k, t in enumerate((0.5, 1.2, 1.9, 2.6)):
+        knock(audio, t, seed=k)
+    for t, lo, hi in ((0.8, 190, 260), (1.5, 240, 180), (2.2, 210, 300), (3.0, 330, 250)):
+        voice(audio, t, lo, hi)
+    assert listen(audio, MicListener(SR)) == []
+
+
+def test_a_loud_knock_does_not_make_it_deaf_to_the_piano():
+    audio = np.zeros(SR * 4, np.float32)
+    for midi, t in MELODY:
+        piano(audio, midi, t)
+    for k, t in enumerate((0.75, 1.75, 2.25)):  # between the notes, ten times as loud
+        knock(audio, t, level=2.5, seed=k)
+    assert [n.pitch for n in listen(audio, MicListener(SR))] == [m for m, _ in MELODY]
