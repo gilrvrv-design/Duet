@@ -131,3 +131,14 @@ def test_cli_transcribe(tmp_path, capsys):
     assert main(["transcribe", str(wav), str(out), "--duet", str(duet)]) == 0
     assert "melody on bottles 100% -> 100%" in capsys.readouterr().out
     assert main(["play", str(duet), "--sim"]) == 0
+
+
+def test_cli_transcribe_of_silence_writes_the_midi_and_no_duet(tmp_path):
+    from duet.studio.cli import main
+
+    wav = tmp_path / "silence.wav"
+    soundfile.write(wav, np.zeros(SR, np.float32), SR)
+    out, duet = tmp_path / "silence.mid", tmp_path / "silence.json"
+    with pytest.raises(SystemExit, match="no notes to arrange"):
+        main(["transcribe", str(wav), str(out), "--duet", str(duet)])
+    assert out.exists() and not duet.exists()

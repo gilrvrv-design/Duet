@@ -687,6 +687,8 @@ def cmd_transcribe(args) -> int:
     for warning in result.warnings:
         print("warning: " + warning)
     if args.duet:
+        if not result.notes:
+            raise SystemExit("no duet: the recording has no notes to arrange")
         robot = _robot(args)
         arrangement = arrange_midi_file(
             midi, Path(args.audio).stem, _duo(args, robot), robot, args.difficulty
