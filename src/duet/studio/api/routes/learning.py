@@ -15,6 +15,7 @@ from duet.songwriter.compose import CompositionRequest
 from duet.studio.api.context import WRITES, Ctx, UserId
 from duet.studio.api.errors import Problem
 from duet.studio.api.routes.compositions import run_composition
+from duet.studio.api.routes.transcriptions import heard
 from duet.studio.api.views import lesson_view, skills_view
 from duet.teacher import learning
 from duet.teacher.grading import Report, grade, grade_take, summary
@@ -111,6 +112,7 @@ def compose_next(ctx: Ctx, user: UserId, body: NextRequest, background: bool = F
 @router.post("/v1/transcriptions/{tid}/lessons", status_code=201, dependencies=WRITES)
 def create_lesson(ctx: Ctx, tid: str, options: LessonOptions | None = None):
     options = options or LessonOptions()
+    heard(ctx, tid)  # a lesson needs notes to arrange
     return lesson_view(learning.create_lesson(ctx.store, tid, options.target_level, options.user))
 
 

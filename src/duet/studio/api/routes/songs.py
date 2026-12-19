@@ -12,11 +12,12 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
 from duet.instruments.profile import keyboard_profile
-from duet.music.song import DUO, MAX_LEVEL, MIN_LEVEL, Song
+from duet.music.song import DUO, MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.performers import performers, repair_bots
 from duet.orchestrator.planfile import PlanError, plan_file
 from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
+from duet.songwriter.arrange_midi import PIANIST_LEVEL
 from duet.songwriter.compose.service import revise
 from duet.songwriter.midi_io import Split, song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
@@ -78,13 +79,20 @@ def _title(file: UploadFile) -> str:
 
 @router.post("/v1/songs/import", status_code=201, dependencies=WRITES)
 async def import_midi(
-    ctx: Ctx, file: Annotated[UploadFile, File()], split: Annotated[Split, Form()] = "top"
+    ctx: Ctx,
+    file: Annotated[UploadFile, File()],
+    split: Annotated[Split, Form()] = "top",
+    difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
 ):
+    """A MIDI file as a stored duet: as written, or arranged (then repaired, with what
+    arranging it found)."""
     data = await read_upload(file, MIDI_BYTES)
 
     def work():
-        score, warnings = duet_from_midi(data, _title(file), split)
-        record = repertoire.add_song(ctx.store, score, source="midi", warnings=warnings)
+        score, arrangement, warnings = duet_from_midi(data, _title(file), split, difficulty)
+        arranged = arrangement.record() if arrangement else {}
+        song = arrangement.song if arrangement else score
+        record = repertoire.add_song(ctx.store, song, source="midi", warnings=warnings, **arranged)
         return song_view(record, ctx.guard)
 
     return await run_in_threadpool(work)  # parsing must not block other requests
@@ -92,7 +100,10 @@ async def import_midi(
 
 @router.post("/v1/songs/try")
 async def try_midi(
-    ctx: Ctx, file: Annotated[UploadFile, File()], split: Annotated[Split, Form()] = "top"
+    ctx: Ctx,
+    file: Annotated[UploadFile, File()],
+    split: Annotated[Split, Form()] = "top",
+    difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
 ):
     """The duet a MIDI file makes, tried as a practice on the server's rig would play it
     (duet.studio.api.trial), and not stored: a page plays it by sending it with the
@@ -103,7 +114,7 @@ async def try_midi(
     )
 
     def work():
-        score, warnings = duet_from_midi(data, _title(file), split)
+        score, _, warnings = duet_from_midi(data, _title(file), split, difficulty)
         return trial_view(try_on_the_rig(score, robot, ctx.guard), warnings)
 
     return await run_in_threadpool(work)

@@ -5,11 +5,12 @@ track per part, named after it, on its own channel, with its instrument's Genera
 program.
 
 Import makes a duet for a ``Duo`` (by default the rig's: a bot on the bottles, a human
-at the piano). Tracks named after the duo's parts are used as is. Otherwise the track
-with the highest average pitch becomes the bot's melody and the rest goes to the human;
-a single track is split by taking the top note of each onset for the bot (a "skyline"
-split). That is the "top" split; the "line" split arranges the notes by rules instead
-(duet.songwriter.arrange_midi).
+at the piano), in one of two ways (``Split``). The bot's track is the one named after
+its part; else, of several tracks, the one with the highest average pitch; a single
+track is all of it. "top", as written (``read_midi``): the bot's track goes to the bot
+and the rest to the human; a single track is split by taking the top note of each onset
+for the bot (a "skyline" split). "line", arranged (``arrange_midi_file``): the bot's
+track is the tune, and duet.songwriter.arrange_midi makes the duet from it and the rest.
 """
 
 from __future__ import annotations
@@ -23,14 +24,14 @@ from typing import Literal
 import mido
 
 from duet.instruments.instrument import instrument
+from duet.instruments.profile import RobotProfile, robot_profile
 from duet.music.song import COMMON_TIME, DUO, Duo, PartName, Song, clamp_tempo
 from duet.music.timing import beat_index, position
 from duet.music.track import TrackNote, skyline
 from duet.songwriter import arrange_midi
-from duet.songwriter.accompaniment import PIANIST_RANGE
 
 TICKS_PER_QUARTER = 480
-Split = Literal["top", "line"]  # as written, or arranged by rules (arrange_midi)
+Split = Literal["top", "line"]  # as written (read_midi), or arranged (arrange_midi_file)
 DRUMS = 9  # General MIDI's percussion channel: never a part's
 
 
@@ -198,14 +199,18 @@ def _skyline(notes: list[_Note], duo: Duo) -> list[PartName]:
     return parts
 
 
-def read_midi(
-    source: Source,
-    title: str | None = None,
-    quantize_beats: float | None = None,
-    duo: Duo = DUO,
-    split: Split = "top",
-) -> tuple[Song, list[str]]:
-    """The score, and what the import had to ignore or change to make it."""
+@dataclass(frozen=True)
+class _Read:
+    """A MIDI file's notes, in beats, sorted by start then pitch, and its song meta."""
+
+    notes: list[_Note]
+    placed: list[arrange_midi.Placed]  # each of ``notes`` in beats
+    names: dict[int, str]
+    meta: dict
+    warnings: list[str]  # what a Song cannot hold, ignored or changed
+
+
+def _read(source: Source, title: str | None, quantize_beats: float | None = None) -> _Read:
     warnings: list[str] = []
     midi = _open(source)
     notes, names, tempo_us, (beats, unit) = _read_notes(midi, warnings)
@@ -225,40 +230,60 @@ def read_midi(
             value = round(value / quantize_beats) * quantize_beats
         return round(value, 6)
 
-    order = sorted(range(len(notes)), key=lambda i: (notes[i].start, notes[i].pitch))
+    notes.sort(key=lambda n: (n.start, n.pitch))
     placed = []
-    for i in order:
-        n = notes[i]
+    for n in notes:
         start = to_beats(n.start)
         dur = max(to_beats(n.end) - start, quantize_beats or 1 / 64)
         placed.append(arrange_midi.Placed(start, round(dur, 6), n.pitch, n.vel))
-
     meta: dict = {"tempo_bpm": tempo_bpm, "time_signature": (beats, unit)}
     if title:
         meta["title"] = title
-    if split == "line":
-        arranged = arrange_midi.arrange(placed, beats, duo)
-        events = arranged.events
-        meta |= {"key": arranged.key, "difficulty_target": arrange_midi.PIANIST_LEVEL}
-        parts = duo.parts(human_range=PIANIST_RANGE, hand="left")
-        if arranged.transpose:
-            warnings.append(f"moved {arranged.transpose:+d} semitones to fit the bottles")
-    else:
-        by_track = _assign_parts(notes, names, duo)
-        part_of = [by_track[n.track] for n in notes] if by_track else _skyline(notes, duo)
-        events = [
-            {
-                "part": part_of[i],
-                **position(p.start, beats),
-                "dur": p.dur,
-                "pitch": p.pitch,
-                "vel": p.vel,
-            }
-            for i, p in zip(order, placed, strict=True)
-        ]
-        parts = duo.parts()
-    score = Song.model_validate({"meta": meta, "parts": parts, "events": events})
-    return score, warnings
+    return _Read(notes, placed, names, meta, warnings)
+
+
+def read_midi(
+    source: Source,
+    title: str | None = None,
+    quantize_beats: float | None = None,
+    duo: Duo = DUO,
+) -> tuple[Song, list[str]]:
+    """The duet as written: each note to the part its track (or, in a single track, its
+    place in the chord) gives it; and what the import had to ignore or change."""
+    read = _read(source, title, quantize_beats)
+    by_track = _assign_parts(read.notes, read.names, duo)
+    part_of = [by_track[n.track] for n in read.notes] if by_track else _skyline(read.notes, duo)
+    beats = read.meta["time_signature"][0]
+    events = [
+        {"part": part, **position(p.start, beats), "dur": p.dur, "pitch": p.pitch, "vel": p.vel}
+        for part, p in zip(part_of, read.placed, strict=True)
+    ]
+    score = Song.model_validate({"meta": read.meta, "parts": duo.parts(), "events": events})
+    return score, read.warnings
+
+
+def arrange_midi_file(
+    source: Source,
+    title: str | None = None,
+    duo: Duo = DUO,
+    robot: RobotProfile | None = None,
+    level: int = arrange_midi.PIANIST_LEVEL,
+) -> tuple[arrange_midi.Arrangement, list[str]]:
+    """The duet arranged by rules (duet.songwriter.arrange_midi) for ``duo``, whose bot is
+    ``robot`` (by default its built-in profile), with the person's part at ``level``; and
+    what the import had to ignore or change. The tune is the track the bot would get as
+    written (named after the bot's part, else the highest), or every note of a single
+    track; the other tracks are harmony."""
+    read = _read(source, title)
+    by_track = _assign_parts(read.notes, read.names, duo)
+    in_tune = [not by_track or by_track[n.track] == duo.bot for n in read.notes]
+    tune = [p for p, t in zip(read.placed, in_tune, strict=True) if t]
+    rest = [p for p, t in zip(read.placed, in_tune, strict=True) if not t]
+    arrangement = arrange_midi.arrange(
+        tune, rest, read.meta, duo, robot or robot_profile(duo.bot_instrument), level
+    )
+    moved = [f"moved {arrangement.transpose:+d} semitones to fit the bottles"]
+    return arrangement, read.warnings + (moved if arrangement.transpose else [])
 
 
 def midi_tracks(source: Source):

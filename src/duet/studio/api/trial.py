@@ -9,13 +9,14 @@ from dataclasses import dataclass
 
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
-from duet.music.song import Song
+from duet.music.song import Level, Song
 from duet.music.timing import timed_events
 from duet.orchestrator.performers import Human, Instruments, human_difficulty, performers
 from duet.orchestrator.plan import build_plan
 from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
+from duet.songwriter.arrange_midi import Arrangement
 from duet.songwriter.copyright import MATCH, CopyrightGuard
-from duet.songwriter.midi_io import Split, read_midi
+from duet.songwriter.midi_io import Split, arrange_midi_file, read_midi
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import repaired_for_the_rig
 
@@ -23,12 +24,19 @@ MAX_NOTES = 20_000  # a song sent with a practice is no bigger
 MAX_PLAYING_S = 15 * 60
 
 
-def duet_from_midi(data: bytes, title: str, split: Split) -> tuple[Song, list[str]]:
-    """The duet a MIDI file makes (duet.songwriter.midi_io), split as ``split`` says, and
-    what reading it had to ignore or change; a file that cannot be read is a MIDI_INVALID
-    problem."""
+def duet_from_midi(
+    data: bytes, title: str, split: Split, difficulty: Level
+) -> tuple[Song, Arrangement | None, list[str]]:
+    """The duet a MIDI file makes (duet.songwriter.midi_io): as written (split "top"), or
+    arranged with the pianist's part at ``difficulty`` (split "line"), then the song is
+    as arranged, before repair, and the arrangement is given too; and what reading it
+    had to ignore or change. A file that cannot be read is a MIDI_INVALID problem."""
     try:
-        return read_midi(data, title=title, split=split)
+        if split == "top":
+            score, warnings = read_midi(data, title=title)
+            return score, None, warnings
+        arrangement, warnings = arrange_midi_file(data, title=title, level=difficulty)
+        return arrangement.written, arrangement, warnings
     except EOFError as exc:  # mido says nothing more
         raise Problem(
             "MIDI_INVALID", "cannot read the MIDI file: it ends early (cut short, or not MIDI)"

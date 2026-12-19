@@ -1,4 +1,5 @@
-"""Audio file -> Transcription -> MIDI (spec §5.14.1)."""
+"""Audio file -> Transcription -> MIDI (spec §5.14.1): what was played or sung, as it
+was heard. Making a duet of it is the MIDI import's work (duet.songwriter.midi_io)."""
 
 from __future__ import annotations
 
@@ -113,8 +114,11 @@ def _route(route: str, audio, sr: int, full_available: bool) -> tuple[str, str |
 def transcription_to_midi(
     t: Transcription, grid_beats: float = 0.25, strength: float = 1.0
 ) -> mido.MidiFile:
-    """Type 1 MIDI, one track per transcribed instrument, on the estimated beat grid."""
+    """Type 1 MIDI, one track per transcribed instrument (named after it: "melody" for
+    the melody route, the stem for the full-mix route), on the estimated beat grid. Beat
+    0 is the first note heard, in any track, so the tracks stay together."""
     midi = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_QUARTER)
+    origin = min((n.start_s for n in t.notes), default=0.0)
     tempo = us_per_quarter(t.tempo_bpm, 4)
     midi.tracks.append(
         track_from_ticks(
@@ -128,7 +132,7 @@ def transcription_to_midi(
     )
     for channel, name in enumerate(t.tracks()):
         placed = quantize(
-            [n for n in t.notes if n.track == name], t.tempo_bpm, grid_beats, strength
+            [n for n in t.notes if n.track == name], t.tempo_bpm, grid_beats, strength, origin
         )
         events: list = [(0, 0, mido.MetaMessage("track_name", name=name))]
         for start, dur, n in placed:

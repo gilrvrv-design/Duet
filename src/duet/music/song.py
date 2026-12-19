@@ -111,8 +111,8 @@ class PartInfo(_Model):
 @dataclass(frozen=True)
 class Duo:
     """A two-part line-up: one part for a bot, one for a human. Whatever makes a duet
-    (the composer, MIDI import, the arranger, call and response) makes it for a Duo, so
-    the parts' names and instruments are data, not code. ``DUO`` is the rig's own."""
+    (the composer, MIDI import, call and response) makes it for a Duo, so the parts'
+    names and instruments are data, not code. ``DUO`` is the rig's own."""
 
     bot: str = "robot"
     bot_instrument: str = "bottles-v1"

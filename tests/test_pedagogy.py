@@ -94,7 +94,7 @@ def test_composition_request_carries_the_focus():
 
 def test_teach_me_this_song():
     from duet.songwriter.audio.notes import NoteEvent
-    from duet.songwriter.audio.pipeline import Transcription
+    from duet.songwriter.audio.pipeline import Transcription, transcription_to_midi
 
     tune = [55, 55, 62, 62, 64, 64, 62, 60, 60, 59, 59, 57, 57, 55]
     t = Transcription(
@@ -104,7 +104,7 @@ def test_teach_me_this_song():
         9,
         "test",
     )
-    path = teach_song(t, target_level=2, title="Twinkle")
+    path = teach_song(transcription_to_midi(t), target_level=2, title="Twinkle")
     assert [(s.difficulty, s.tempo_factor) for s in path.steps] == [
         (1, 0.7),
         (1, 1.0),

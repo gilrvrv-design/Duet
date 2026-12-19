@@ -79,11 +79,16 @@ def test_composition(client):
     assert client.post("/v1/compositions", json={"prompt": ""}).status_code == 422
 
 
-def test_transcription_and_arrangement(client):
+def hum(pitches) -> dict:
+    """An upload of a hummed tune, a note each half second."""
     buffer = io.BytesIO()
-    tune = [(p, i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67, 64, 60])]
-    soundfile.write(buffer, synth(tune), 22050, format="WAV")
-    files = {"file": ("hum.wav", buffer.getvalue(), "audio/wav")}
+    soundfile.write(buffer, synth([(p, i * 0.5, 0.45) for i, p in enumerate(pitches)]), 22050,
+                    format="WAV")  # fmt: skip
+    return {"file": ("hum.wav", buffer.getvalue(), "audio/wav")}
+
+
+def test_transcription_and_arrangement(client):
+    files = hum([60, 64, 67, 72, 67, 64, 60])
 
     refused = client.post("/v1/transcriptions", files=files, data={"rights_confirmed": "false"})
     assert refused.json()["code"] == "RIGHTS_NOT_CONFIRMED"
@@ -106,6 +111,35 @@ def test_transcription_and_arrangement(client):
     junk = {"file": ("junk.mp3", b"not audio", "audio/mpeg")}
     bad = client.post("/v1/transcriptions", files=junk, data={"rights_confirmed": "true"})
     assert bad.status_code == 422 and bad.json()["code"] == "AUDIO_INVALID"
+
+
+def test_a_recording_arranges_as_its_midi_file_does(client):
+    """Audio to MIDI, then MIDI to a duet: a transcription's arrangement is the duet its
+    MIDI file makes when it is imported with split=line, and says the same about it."""
+    data = {"rights_confirmed": "true"}
+    t = client.post("/v1/transcriptions", files=hum([55, 59, 62, 66, 62, 59, 55]), data=data)
+    tid = t.json()["id"]
+    heard = client.post(f"/v1/transcriptions/{tid}/arrangements", json={"difficulty": 3}).json()
+    midi = {"file": ("hum.mid", client.get(f"/v1/transcriptions/{tid}/midi").content)}
+    imported = client.post(
+        "/v1/songs/import", files=midi, data={"split": "line", "difficulty": "3"}
+    ).json()
+    assert imported["song"] == heard["song"] and heard["song"]["meta"]["difficulty_target"] == 3
+    said = ("transpose", "coverage_before", "coverage_after", "chords", "repairs", "retuning",
+            "warnings", "playable")  # fmt: skip
+    assert {k: imported[k] for k in said} == {k: heard[k] for k in said}
+    assert heard["warnings"] == ["moved +17 semitones to fit the bottles"]  # G3 to C5
+
+
+def test_a_silent_recording_has_nothing_to_arrange(client):
+    silence = io.BytesIO()
+    soundfile.write(silence, synth([(60, 0, 0.01)]) * 0, 22050, format="WAV")
+    files = {"file": ("quiet.wav", silence.getvalue(), "audio/wav")}
+    t = client.post("/v1/transcriptions", files=files, data={"rights_confirmed": "true"}).json()
+    assert t["notes"] == 0
+    for made in ("arrangements", "lessons"):
+        refused = client.post(f"/v1/transcriptions/{t['id']}/{made}")
+        assert refused.status_code == 422 and refused.json()["code"] == "SONG_UNPLAYABLE"
 
 
 def wait_for(client, job_id, timeout=30):

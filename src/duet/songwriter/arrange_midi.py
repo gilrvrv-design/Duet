@@ -1,15 +1,21 @@
-"""A MIDI file arranged for the duet by rules (docs/design/arranging.md, step 1), rather
-than split as written:
+"""Notes arranged for the duet by rules (docs/design/arranging.md, step 1): the one place
+where notes become a duet, whether they come from a MIDI file or from a recording (which
+is first transcribed to MIDI, duet.songwriter.audio). The notes come as the tune, from
+which the bottles' line is taken, and the rest (duet.songwriter.midi_io chooses them):
 
-1. The bottles take the melody line: the top note of each onset, but not one that starts
-   under a higher note of the line still sounding (the classic "skyline": what starts
-   under a held melody note is accompaniment), nor one more than an octave below the
-   line's recent notes (where the tune rests, the accompaniment under it is the top),
-   unless the line has been silent two bars (the tune itself moved down).
-2. The whole song moves to the key that puts the most of that line on the bottles; repair
-   folds and drops what is still off them, as for any song.
+1. The bottles take the melody line of the tune (FR-A20): the top note of each onset,
+   but not one that starts under a higher note of the line still sounding (the classic
+   "skyline": what starts under a held melody note is accompaniment), nor one more than
+   an octave below the line's recent notes (where the tune rests, the accompaniment
+   under it is the top), unless the line has been silent two bars (the tune itself
+   moved down).
+2. The whole song moves to the key that puts the most of that line on the bottles
+   (FR-A21).
 3. The pianist's part is written anew from the chords of every note, at a level, below
-   the bottles (duet.songwriter.accompaniment).
+   the bottles (FR-A22, duet.songwriter.accompaniment).
+4. Repair folds, shifts and drops what the bottles still cannot play, as for any song.
+5. Retuning a bottle is suggested when it would put more of the line on the bottles
+   (FR-A24).
 
 Measured on POP909 songs merged into one track (their MELODY track as the answer), songs
 1-30 to choose the rules and 31-60 to check them: the line finds 86% and 93% of the
@@ -26,10 +32,18 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from duet.instruments.profile import robot_profile
-from duet.music.pitch import best_transpose, name_to_midi
-from duet.music.song import Duo
+from duet.instruments.profile import RobotProfile
+from duet.music.pitch import (
+    best_transpose,
+    cents_between,
+    coverage,
+    midi_to_hz,
+    midi_to_name,
+    name_to_midi,
+)
+from duet.music.song import Duo, Song
 from duet.music.timing import position
+from duet.orchestrator.repair import Change, RepairResult, repair_robot
 from duet.songwriter.accompaniment import PIANIST_RANGE, bar_chords, key_of, pianist_part
 
 PIANIST_LEVEL = 1  # the part a beginner starts with
@@ -37,6 +51,8 @@ LEGATO_BEATS = 1 / 8  # a line note this close to its end has ended (players ove
 RECENT_NOTES = 8  # the line's register: the median of this many of its latest notes
 BELOW_SEMITONES = 12  # a note further below it is accompaniment
 SILENT_BEATS = 8  # after this long without a note, the line takes any register
+RETUNE_CENTS = 200  # a bottle is retuned by at most this much
+RETUNINGS = 2  # suggested at most
 
 
 @dataclass(frozen=True)
@@ -48,35 +64,103 @@ class Placed:
 
 
 @dataclass(frozen=True)
-class Arranged:
-    events: list[dict]
-    key: str
+class Retuning:
+    bottle: str
+    to: str
+    cents: float
+    coverage_after: float
+
+    def advice(self) -> str:
+        direction = "add water to" if self.cents < 0 else "pour water out of"
+        return (
+            f"retune bottle {self.bottle} to {self.to} ({self.cents:+.0f} cents: {direction} it); "
+            f"melody coverage becomes {self.coverage_after:.0%}"
+        )
+
+
+@dataclass(frozen=True)
+class Arrangement:
+    written: Song  # as arranged, before repair
+    repaired: RepairResult  # ``written`` made playable by the bot
     transpose: int  # semitones the whole song moved
+    coverage_before: float  # share of the line's notes on the bottles, before moving
+    coverage_after: float  # and after
+    chords: list[str]  # one per bar ("rest" for a bar without notes)
+    retuning: list[Retuning]
+
+    @property
+    def song(self) -> Song:
+        return self.repaired.song
+
+    @property
+    def repairs(self) -> list[Change]:
+        return self.repaired.changes
+
+    def record(self) -> dict:
+        """What a stored duet says about how it was arranged."""
+        return {
+            "transpose": self.transpose,
+            "coverage_before": self.coverage_before,
+            "coverage_after": self.coverage_after,
+            "chords": self.chords,
+            "repairs": [str(c) for c in self.repairs],
+            "retuning": [r.advice() for r in self.retuning],
+        }
 
 
-def arrange(notes: Sequence[Placed], beats_per_bar: int, duo: Duo) -> Arranged:
-    line = melody_line(notes)
-    shift = best_transpose(
-        [notes[i].pitch for i in line], robot_profile(duo.bot_instrument).pitches
-    )
-    moved = [Placed(n.start, n.dur, n.pitch + shift, n.vel) for n in notes]
+def arrange(
+    tune: Sequence[Placed],
+    rest: Sequence[Placed],
+    meta: dict,
+    duo: Duo,
+    robot: RobotProfile,
+    level: int = PIANIST_LEVEL,
+) -> Arrangement:
+    """The duet for ``duo`` whose bot is ``robot``: the melody line of ``tune`` for the bot,
+    a part at ``level`` for the person from the chords of every note. ``meta`` is the
+    song's (its time signature and tempo, and its title if it has one)."""
+    beats_per_bar = meta["time_signature"][0]
+    line = [tune[i] for i in melody_line(tune)]
+    shift = best_transpose([n.pitch for n in line], robot.pitches)
+    moved_line = _shifted(line, shift)
+    moved = _shifted([*tune, *rest], shift)
     events = [
         {
             "part": duo.bot,
-            **position(moved[i].start, beats_per_bar),
-            "dur": moved[i].dur,
-            "pitch": moved[i].pitch,
-            "vel": moved[i].vel,
+            **position(n.start, beats_per_bar),
+            "dur": n.dur,
+            "pitch": n.pitch,
+            "vel": n.vel,
         }
-        for i in line
+        for n in moved_line
     ]
     key, tonic, mode = key_of([(n.pitch, n.dur) for n in moved])
     bars = int(max(n.start for n in moved) // beats_per_bar) + 1
     sounding = [(n.start, n.dur, n.pitch) for n in moved]
     chords = bar_chords(sounding, tonic, mode, bars, beats_per_bar)
     low, high = (name_to_midi(p) for p in PIANIST_RANGE)
-    events += pianist_part(duo.human, chords, PIANIST_LEVEL, low, high, beats_per_bar)
-    return Arranged(events, key, shift)
+    events += pianist_part(duo.human, chords, level, low, high, beats_per_bar)
+    written = Song.model_validate(
+        {
+            "meta": {**meta, "key": key, "difficulty_target": level},
+            "parts": duo.parts(human_range=PIANIST_RANGE, hand="left"),
+            "events": events,
+        }
+    )
+    on_bottles = [n.pitch for n in moved_line]
+    return Arrangement(
+        written=written,
+        repaired=repair_robot(written, robot, part=duo.bot),
+        transpose=shift,
+        coverage_before=round(coverage([n.pitch for n in line], robot.pitches), 3),
+        coverage_after=round(coverage(on_bottles, robot.pitches), 3),
+        chords=[chord[0] if chord else "rest" for chord in chords],
+        retuning=suggest_retuning(on_bottles, robot),
+    )
+
+
+def _shifted(notes: Sequence[Placed], semitones: int) -> list[Placed]:
+    return [Placed(n.start, n.dur, n.pitch + semitones, n.vel) for n in notes]
 
 
 def melody_line(notes: Sequence[Placed]) -> list[int]:
@@ -112,3 +196,36 @@ def _below_the_line(notes: Sequence[Placed], line: list[int], note: Placed) -> b
             return note.pitch < statistics.median(recent) - BELOW_SEMITONES
         after = notes[i]
     return False
+
+
+def suggest_retuning(pitches: list[int], robot: RobotProfile) -> list[Retuning]:
+    """Retune the least-used bottle to the most-missed pitch, when that bottle is within
+    RETUNE_CENTS of it: the RETUNINGS that put the most of ``pitches`` on the bottles."""
+    available = robot.pitches
+    missing: dict[int, int] = {}
+    for p in pitches:
+        if p not in available:
+            missing[p] = missing.get(p, 0) + 1
+    base = coverage(pitches, available)
+    use = {b: pitches.count(b) for b in available}
+    suggestions = []
+    for target, _ in sorted(missing.items(), key=lambda kv: -kv[1]):
+        candidates = [
+            b
+            for b in available
+            if abs(cents_between(midi_to_hz(b), midi_to_hz(target))) <= RETUNE_CENTS
+        ]
+        if not candidates:
+            continue
+        bottle = min(candidates, key=lambda b: (use[b], abs(b - target)))
+        after = coverage(pitches, [target if b == bottle else b for b in available])
+        if after > base:
+            suggestions.append(
+                Retuning(
+                    midi_to_name(bottle),
+                    midi_to_name(target),
+                    round(cents_between(midi_to_hz(bottle), midi_to_hz(target))),
+                    round(after, 3),
+                )
+            )
+    return sorted(suggestions, key=lambda r: -r.coverage_after)[:RETUNINGS]

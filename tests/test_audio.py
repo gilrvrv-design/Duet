@@ -8,7 +8,12 @@ from duet.songwriter.audio.analysis import estimate_key, estimate_tempo, quantiz
 from duet.songwriter.audio.io import AudioError, load_audio
 from duet.songwriter.audio.melody import PyinTranscriber
 from duet.songwriter.audio.notes import NoteEvent
-from duet.songwriter.audio.pipeline import transcribe, transcribe_file, transcription_to_midi
+from duet.songwriter.audio.pipeline import (
+    Transcription,
+    transcribe,
+    transcribe_file,
+    transcription_to_midi,
+)
 from helpers import synth
 
 SR = 22050
@@ -78,6 +83,15 @@ def test_file_formats_and_midi(tmp_path):
     mp3 = tmp_path / "tune.mp3"
     subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav), str(mp3)], check=True)
     assert [n.pitch for n in transcribe_file(mp3).notes] == [72, 76, 79, 84]
+
+
+def test_midi_tracks_keep_their_places_in_time():
+    """Beat 0 is the first note heard in any track: a stem that comes in later does so in
+    the MIDI too."""
+    heard = [NoteEvent(1.0, 1.5, 48, track="bass"), NoteEvent(2.0, 2.5, 72, track="vocals")]
+    midi = transcription_to_midi(Transcription(heard, 120, "C major", 3, "test", "full"))
+    first = {t.name: next(m.time for m in t if m.type == "note_on") for t in midi.tracks[1:]}
+    assert first == {"bass": 0, "vocals": 960}  # two beats at 120 bpm
 
 
 def test_bad_files(tmp_path):
