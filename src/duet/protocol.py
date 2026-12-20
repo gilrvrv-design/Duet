@@ -189,13 +189,15 @@ class Stop(Message):
 
 @dataclass(frozen=True)
 class Listen(Message):
-    """Start (``on``) or stop sending the Hub what the microphone on channel ``ch`` hears.
+    """Start (``on``) or stop sending the Hub what the microphone on channel ``ch`` hears:
+    the notes, which the rig's ears name, or (``sound``) the sound itself.
     Refused by a rig with no microphone wired; it stops by itself when the Hub falls silent
     or another Hub connects."""
 
     type: ClassVar[str] = "listen"
     ch: int = 0
     on: bool = False
+    sound: bool = False  # the Hub hears the pianist itself: the rig sends it Sound, not Heard
 
 
 @dataclass(frozen=True)
@@ -233,6 +235,18 @@ class Heard(Message):
     pitch: int = 0
     vel: int = 0
     expected: bool = False
+
+
+@dataclass(frozen=True)
+class Sound(Message):
+    """What the microphone on channel ``ch`` heard from ``t_us`` on, without a break, when
+    the Hub hears the pianist itself: ``pcm``, base64 of 16-bit little-endian samples at
+    the channel's samples a second."""
+
+    type: ClassVar[str] = "sound"
+    ch: int = 0
+    t_us: int = 0
+    pcm: str = ""
 
 
 @dataclass(frozen=True)

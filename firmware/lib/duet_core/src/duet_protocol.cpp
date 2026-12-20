@@ -97,7 +97,11 @@ bool play(const char* j, Command& c) { return get_i32(j, "slot", c.slot); }
 
 bool time_ping(const char* j, Command& c) { return get_int(j, "t1", c.t1); }
 
-bool listen(const char* j, Command& c) { return get_i32(j, "ch", c.ch) && get_bool(j, "on", c.on); }
+bool listen(const char* j, Command& c) {
+  bool sound_given = find_key(j, "sound") != nullptr;  // optional: the notes, by default
+  return get_i32(j, "ch", c.ch) && get_bool(j, "on", c.on) &&
+         (!sound_given || get_bool(j, "sound", c.sound));
+}
 
 // 1 to kMaxPitches notes, each 0-127: [60,64,67]
 bool pitches(const char* json, Command& c) {
@@ -234,6 +238,29 @@ int write_heard(char* buf, size_t n, int ch, int64_t t_us, int pitch, int vel, b
                        "{\"type\":\"heard\",\"seq\":0,\"ch\":%d,\"t_us\":%" PRId64
                        ",\"pitch\":%d,\"vel\":%d,\"expected\":%s}",
                        ch, t_us, pitch, vel, expected ? "true" : "false");
+}
+
+int write_sound(char* buf, size_t n, int ch, int64_t t_us, const int16_t* samples, size_t count) {
+  static constexpr char kDigits[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  int at = std::snprintf(buf, n, "{\"type\":\"sound\",\"seq\":0,\"ch\":%d,\"t_us\":%" PRId64 ",\"pcm\":\"", ch, t_us);
+  char* out = buf + at;
+  size_t bytes = 2 * count;
+  auto byte = [&](size_t i) -> uint32_t {  // little-endian
+    auto v = static_cast<uint16_t>(samples[i / 2]);
+    return i % 2 ? v >> 8 : v & 0xff;
+  };
+  for (size_t i = 0; i < bytes; i += 3) {
+    uint32_t v = byte(i) << 16 | (i + 1 < bytes ? byte(i + 1) << 8 : 0) | (i + 2 < bytes ? byte(i + 2) : 0);
+    *out++ = kDigits[v >> 18 & 63];
+    *out++ = kDigits[v >> 12 & 63];
+    *out++ = i + 1 < bytes ? kDigits[v >> 6 & 63] : '=';
+    *out++ = i + 2 < bytes ? kDigits[v & 63] : '=';
+  }
+  *out++ = '"';
+  *out++ = '}';
+  *out = '\0';
+  return static_cast<int>(out - buf);
 }
 
 int write_telemetry(char* buf, size_t n, bool homed, int32_t position, size_t queued) {

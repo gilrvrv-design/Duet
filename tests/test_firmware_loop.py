@@ -30,7 +30,7 @@ from duet.clock import hub_now_us
 from duet.conductor.link.gateway import GREET_RETRY_S, DeviceFault, DeviceGateway
 from duet.conductor.perform import RealClock, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.listener.rig_ears import RigEars
+from duet.listener.rig_ears import HEARING, rig_keys
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.planfile import PlanFile, plan_file
@@ -418,25 +418,25 @@ def test_the_rig_waits_for_the_pianist(device_url):
     assert summary(perf.record("rain", "wait")).startswith("waited ")
 
 
-def test_the_rig_hears_the_pianist(device_url):
-    """The firmware's own ears (duet_hearing) on its simulated microphone, which hears a
-    pianist play C4, E4 and G4, 0.6 s apart, from when it starts listening
-    (duet_report_hal.hpp), as key input (RigEars): wait mode waits for the E, and every
-    note is named at its attack."""
+@pytest.mark.parametrize("hearing", HEARING)
+def test_the_rig_s_microphone_hears_the_pianist(device_url, hearing):
+    """The pianist, heard through the rig's simulated microphone, which hears them play
+    C4, E4 and G4, 0.6 s apart, from when it starts listening (duet_report_hal.hpp):
+    by the firmware's own ears, or (``hearing`` "hub") by the Hub's in the sound the rig
+    sends. Wait mode waits for the E, and every note is named at its attack."""
     gateway = connect(device_url)
     try:
-        ears = RigEars(gateway, strikes_itself=True)
-        clock = RealClock()
-        waited = ears.wait_for(frozenset({64}), clock.now_us(), clock)
+        with rig_keys(gateway, robot_profile(), hearing, strikes_itself=True) as ears:
+            clock = RealClock()
+            waited = ears.wait_for(frozenset({64}), clock.now_us(), clock)
 
-        def heard_three() -> bool:
+            def heard_three() -> bool:
+                ears.poll(clock)
+                return len(ears.played) >= 3
+
+            eventually(heard_three, 20)
+            time.sleep(1)  # nothing more is heard
             ears.poll(clock)
-            return len(ears.played) >= 3
-
-        eventually(heard_three, 20)
-        time.sleep(1)  # nothing more is heard
-        ears.poll(clock)
-        ears.close()
         gateway.wait_acked()
         assert gateway.errors == [] and gateway.faults == []
     finally:

@@ -32,11 +32,12 @@ from duet.errors import Problem
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import BrowserKeyboard, KeyInput, midi_keys
+from duet.listener.rig_ears import Hearing, hearing_setting, rig_keys
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.performers import Instruments
 from duet.orchestrator.timelines import HOME_STEPS
-from duet.protocol import Hello, Message, MoveAt
+from duet.protocol import Hello, Message, MoveAt, Sound
 from duet.record import Mode, Record
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
@@ -87,18 +88,25 @@ def play_live(
     mode: Mode,
     keys: KeyInput | None,
     clock: StoppableClock,
+    hearing: Hearing | None = None,
     on_connect=lambda gateway: None,
+    on_listening=lambda keys: None,
     on_planned=lambda perf: None,
     on_timing=lambda timing: None,
     lights_url: str | None = None,
 ) -> Performance:
     """Play ``score`` on the rig at ``url`` in ``mode``, hearing the pianist through ``keys``
-    (wait and follow modes need them); with ``lights_url``, the pianist's lights on that
-    board instead (a piano with its own LED strip). Stopped through ``clock``, or by
+    or, with ``hearing``, through the microphone on the piano's board, heard where it
+    says (duet.listener.rig_ears; wait and follow modes need one or the other, and
+    ``on_listening`` is told of the microphone's keys once open); with ``lights_url``,
+    the pianist's lights on that board instead (a piano with its own LED strip), which
+    then has the microphone too. Stopped through ``clock``, or by
     Ctrl-C, it stops every device too and raises. ``on_planned``, ``on_timing``: as
     ``perform`` calls them."""
-    if mode != "play" and keys is None:
-        raise ValueError(f"{mode} mode listens to the pianist: give a key input")
+    if mode != "play" and (keys is None) == (hearing is None):
+        raise ValueError(
+            f"{mode} mode listens to the pianist: a key input, or the rig's microphone"
+        )
     with ExitStack() as devices:
         rig = devices.enter_context(DeviceGateway(url, profile=robot))
         on_connect(rig)
@@ -109,6 +117,11 @@ def play_live(
             on_connect(lights)
             gateways.append(lights)
             routes = lights_apart(score, rig, lights, instruments)
+        if hearing is not None and mode != "play":  # the microphone by the piano, on its board
+            keys = devices.enter_context(
+                rig_keys(gateways[-1], robot, hearing, strikes_itself=lights_url is None)
+            )
+            on_listening(keys)
         try:
             perf = perform(
                 score,
@@ -141,15 +154,15 @@ def play_live(
 # machine, a MIDI keyboard or a microphone, or through the keys of a web page.
 
 BROWSER = "Browser"  # a web page's keys (Practices.browser): asked for by the page that has them
+RIG_MIC = "Rig microphone"  # the microphone on the rig, heard where DUET_HEARING says
 
 # name -> opens it; it closes when the practice ends
 KeyInputs = Mapping[str, Callable[[RobotProfile], AbstractContextManager[KeyInput]]]
 
 
 def machine_inputs() -> KeyInputs:
-    """What this machine can hear the pianist with: each MIDI input port, and the
-    microphone where sounddevice and its PortAudio library are installed. Neither may be
-    there; then there is none."""
+    """What this machine can hear the pianist with: each MIDI input port. There may be
+    none. (The microphone is on the rig: RIG_MIC.)"""
     inputs: dict[str, Callable[[RobotProfile], AbstractContextManager[KeyInput]]] = {}
     try:
         import mido
@@ -159,19 +172,7 @@ def machine_inputs() -> KeyInputs:
         names = []
     for name in names:
         inputs[f"MIDI: {name}"] = lambda _robot, name=name: midi_keys(name)
-    try:
-        import sounddevice  # noqa: F401
-    except (ImportError, OSError):  # not installed, or installed without PortAudio
-        pass
-    else:
-        inputs["Microphone"] = _mic_keys
     return inputs
-
-
-def _mic_keys(robot: RobotProfile) -> AbstractContextManager[KeyInput]:
-    from duet.listener.mic import microphone_keys  # sounddevice: only where it is installed
-
-    return microphone_keys(robot)
 
 
 @dataclass
@@ -252,6 +253,8 @@ class Practice:
         self.log.append({"sent": entry})
 
     def answered(self, msg: Message, hub_us: int) -> None:
+        if isinstance(msg, Sound):  # the microphone's sound, many a second: the Hub hears it
+            return
         self.log.append(
             {"reply": {"message": msg.to_dict(), "at_ms": self._since_start_ms(hub_us)}}
         )
@@ -304,8 +307,9 @@ class Practice:
 class Practices:
     """The server's practices: one at a time, as a rig takes one Hub at a time."""
 
-    def __init__(self, inputs: KeyInputs) -> None:
-        self.inputs = inputs  # this machine's: offered to every page
+    def __init__(self, inputs: KeyInputs, hearing: Hearing | None = None) -> None:
+        self.inputs = inputs  # this machine's: offered to every page, with RIG_MIC
+        self.hearing = hearing_setting() if hearing is None else hearing  # where RIG_MIC is heard
         self.browser = BrowserKeyboard(RealClock())  # one, as there is one practice at a time
         self._lock = threading.Lock()  # held only briefly: never while the rig is asked
         self._all: dict[str, Practice] = {}
@@ -315,6 +319,12 @@ class Practices:
         self._greeting = False
         self._greeted = threading.Condition(self._lock)
         self._threads: dict[str, threading.Thread] = {}  # by practice id
+
+    @property
+    def offered(self) -> list[str]:
+        """Every input a practice can hear the pianist with: this machine's, the rig's
+        microphone (refused by a rig with none wired) and a page's keys."""
+        return [*self.inputs, RIG_MIC, BROWSER]
 
     @property
     def busy(self) -> bool:
@@ -337,8 +347,8 @@ class Practices:
     ) -> Practice:
         """Start a practice; refused while another plays, unless ``take_over``: then that
         one is stopped first, and this one starts once it has ended."""
-        if mode != "play" and input_name not in self.inputs and input_name != BROWSER:
-            offered = ", ".join(self.inputs) or "none on this server"
+        if mode != "play" and input_name not in self.offered:
+            offered = ", ".join(self.offered)
             raise Problem("LIVE_INVALID", f"{mode} mode needs an input (offered: {offered})")
         if take_over:
             self._stop_playing()
@@ -393,7 +403,7 @@ class Practices:
             self._greeted.wait_for(lambda: not self._greeting)
         with ExitStack() as stack:
             keys = None
-            if practice.mode != "play":
+            if practice.mode != "play" and input_name != RIG_MIC:  # that one opens on the rig
                 try:
                     opened = (
                         self.browser.keys()
@@ -406,9 +416,10 @@ class Practices:
                     practice.detail = f"could not open {input_name}: {exc}"
                     return
                 practice.overhear(keys)
-            self._perform(practice, score, robot, instruments, keys)
+            hearing = self.hearing if input_name == RIG_MIC else None
+            self._perform(practice, score, robot, instruments, keys, hearing)
 
-    def _perform(self, practice, score, robot, instruments, keys) -> None:
+    def _perform(self, practice, score, robot, instruments, keys, hearing) -> None:
         def connected(gateway) -> None:
             gateway.on_console(lambda line: practice.reported(line, gateway.sync.to_hub))
             gateway.on_sent(practice.told)
@@ -421,7 +432,8 @@ class Practices:
         try:
             perf = play_live(
                 score, practice.link, robot, instruments,
-                mode=practice.mode, keys=keys, clock=practice.clock, on_connect=connected,
+                mode=practice.mode, keys=keys, clock=practice.clock, hearing=hearing,
+                on_connect=connected, on_listening=practice.overhear,
                 on_planned=lambda perf: practice.planned(perf, score), on_timing=practice.timed,
             )  # fmt: skip
         except (Stopped, Interrupted):

@@ -75,7 +75,7 @@ def server_rig(ctx: Ctx):
 
 @router.get("/v1/live/inputs")
 def live_inputs(ctx: Ctx):
-    return {"inputs": list(ctx.live.inputs)}
+    return {"inputs": ctx.live.offered}
 
 
 @router.post("/v1/live", status_code=201)

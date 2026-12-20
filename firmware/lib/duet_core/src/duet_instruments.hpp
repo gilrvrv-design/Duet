@@ -29,6 +29,9 @@ class Sink {
  public:
   virtual ~Sink() = default;
   virtual void send(const char* json) = 0;
+  // The microphone's sound, when the Hub hears it itself: many messages a second, for
+  // a link fast enough (a WebSocket; not a serial mirror of it).
+  virtual void send_sound(const char* json) { send(json); }
 };
 
 struct Stats {  // for the conformance CLI (tests/conformance/test_firmware.py)
@@ -37,7 +40,7 @@ struct Stats {  // for the conformance CLI (tests/conformance/test_firmware.py)
   uint32_t faults = 0;
 };
 
-class Instruments : private Reporter, private HeardSink {
+class Instruments : private Reporter, private HeardSink, private SoundSink {
  public:
   // ``channels``: what the board drives (board.h); timed commands must name one of them,
   // and each of its instruments is driven through ``hal``.
@@ -91,6 +94,7 @@ class Instruments : private Reporter, private HeardSink {
   void quiet();  // nothing more queued; each instrument quiet
   void listen(const Command& c);
   void heard(const Heard& note) override;  // to the Hub
+  void sound(const int16_t* samples, size_t n, int64_t first_us) override;  // to the Hub
   Instrument& for_kind(ChannelKind kind) const { return *by_kind_[static_cast<size_t>(kind)]; }
 
   Sink& sink_;

@@ -302,6 +302,10 @@ class DeviceGateway:
         return list(self._ws.console) if isinstance(self._ws, LineLink) else []
 
     # clock sync --------------------------------------------------------------
+    def to_hub(self, device_us: int) -> int:
+        """A time on the device's clock, on the Hub's."""
+        return self.sync.to_hub(device_us)
+
     def resync(self) -> ClockSync:
         self.sync = self._call(self._sync())
         return self.sync

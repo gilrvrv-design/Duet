@@ -64,6 +64,7 @@ struct Command {
   int32_t slot = 0;   // plan, play
   int32_t lines = 0;  // plan
   bool on = false;    // listen
+  bool sound = false; // listen: send the Hub the sound, not the notes
   uint8_t pitches[kMaxPitches] = {};  // expect
   uint8_t pitch_count = 0;
 
@@ -105,5 +106,9 @@ int write_pong(char* buf, size_t n, int64_t seq, int64_t t1, int64_t t2, int64_t
 int write_fault(char* buf, size_t n, const char* code, const char* detail);
 int write_telemetry(char* buf, size_t n, bool homed, int32_t position, size_t queued);
 int write_heard(char* buf, size_t n, int ch, int64_t t_us, int pitch, int vel, bool expected);
+constexpr size_t kSoundSamples = 256;  // in a sound message: 11.6 ms at 22 050 a second
+// Up to kSoundSamples samples, base64: `buf` holds at least kSoundMessage + 1 bytes.
+constexpr size_t kSoundMessage = 96 + (2 * kSoundSamples + 2) / 3 * 4;
+int write_sound(char* buf, size_t n, int ch, int64_t t_us, const int16_t* samples, size_t count);
 
 }  // namespace duet

@@ -22,6 +22,7 @@ import argparse
 from html import escape
 from pathlib import Path
 
+from duet.protocol import PROTOCOL
 from duet.studio.architecture import COMPONENT, CORE_DIR, FIRMWARE_FILES
 
 IMAGES = Path(__file__).resolve().parents[1] / "docs" / "images"
@@ -250,7 +251,7 @@ def system_architecture() -> str:
     arrow([(545, 685), (405, 685), (405, 852)], ["timed", "commands"], (415, 760), anchor="start")
     arrow([(405, 834), (757, 834), (757, 852)])
     group(310, 854, 190, 170, "Piano", "instrument piano-88", RIG, "played by the pianist")
-    box(322, 900, 166, 52, "Microphone", "hears the piano", HW)
+    box(322, 900, 166, 52, "Microphone", "its notes heard on the rig", HW)
     box(322, 960, 166, 52, "LED strip", "lights the next keys", HW)
     group(545, 854, 425, 170, "Xylophone", "instrument bottles-v1", RIG, "played by the bot")
     for (x, y), (t, s) in zip(
@@ -271,7 +272,8 @@ def system_architecture() -> str:
     box(40, 958, 200, 56, "Pianist", ("plays the piano", "following the lights"), EXT)
     arrow([(322, 986), (242, 986)], "light guide", (276, 978))
     arrow([(140, 958), (140, 425), (308, 425)], "MIDI keys", (150, 650), anchor="start")
-    arrow([(322, 926), (262, 926), (262, 440), (308, 440)], "sound", (270, 586), anchor="start")
+    arrow([(322, 926), (262, 926), (262, 440), (308, 440)], ["notes heard", "(or the sound)"],
+          (270, 586), anchor="start")  # fmt: skip
 
     # Legend
     y = 1072
@@ -347,7 +349,7 @@ def test_setup() -> str:
     text(
         640,
         410,
-        "Instead of the rig: protocol 6, so the Hub cannot tell them apart",
+        f"Instead of the rig: protocol {PROTOCOL}, so the Hub cannot tell them apart",
         14,
         "bold",
         "#14532d",

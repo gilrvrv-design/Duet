@@ -1767,6 +1767,60 @@ static void test_a_bottle_is_ignored_while_not_listening() {
   CHECK(rig.out.has(R"("seq":2,"status":"error: no such channel")"));
 }
 
+// The samples in a sound message's "pcm": base64 of 16-bit little-endian.
+static std::vector<int16_t> pcm(const std::string& msg) {
+  static const std::string digits =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  size_t from = msg.find(R"("pcm":")") + 7;
+  std::string text = msg.substr(from, msg.find('"', from) - from);
+  std::vector<uint8_t> bytes;
+  for (size_t i = 0; i + 3 < text.size(); i += 4) {
+    uint32_t v = 0;
+    for (size_t k = 0; k < 4; ++k)
+      v = v << 6 | (text[i + k] == '=' ? 0 : static_cast<uint32_t>(digits.find(text[i + k])));
+    bytes.push_back(static_cast<uint8_t>(v >> 16));
+    if (text[i + 2] != '=') bytes.push_back(static_cast<uint8_t>(v >> 8));
+    if (text[i + 3] != '=') bytes.push_back(static_cast<uint8_t>(v));
+  }
+  std::vector<int16_t> samples;
+  for (size_t i = 0; i + 1 < bytes.size(); i += 2)
+    samples.push_back(static_cast<int16_t>(bytes[i] | bytes[i + 1] << 8));
+  return samples;
+}
+
+static void test_the_hub_can_hear_the_sound_itself() {
+  HearingRig rig(0.1);
+  for (size_t i = 0; i < rig.hal.heard.size(); ++i)
+    rig.hal.heard[i] = static_cast<int16_t>(i * 37 - 30000);  // every byte value, both signs
+  rig.instruments.on_message(R"({"type":"listen","seq":1,"ch":1,"on":true,"sound":true})", 0);
+  CHECK(rig.out.has(R"("seq":1,"status":"ok")") && rig.hal.mic_on);
+  rig.instruments.on_message(R"({"type":"expect","seq":2,"ch":1,"t_us":0,"pitches":[60]})", 0);
+  CHECK(rig.out.has(R"("seq":2,"status":"error: not listening")"));  // the ears do not listen
+  rig.run_until(100000);
+  std::vector<int16_t> sent;
+  size_t frames = 0;
+  for (const auto& m : rig.out.sent) {
+    if (m.find(R"("type":"sound")") == std::string::npos) continue;
+    char at[48];
+    std::snprintf(at, sizeof at, R"("ch":1,"t_us":%lld,)",
+                  static_cast<long long>(sent.size() * 1000000 / kHearingRate));
+    CHECK(m.find(at) != std::string::npos);  // each frame says when its first sample was heard
+    std::vector<int16_t> samples = pcm(m);
+    CHECK(!samples.empty() && samples.size() <= kSoundSamples);
+    sent.insert(sent.end(), samples.begin(), samples.end());
+    ++frames;
+  }
+  CHECK(frames > 1 && sent.size() == rig.hal.heard.size());
+  CHECK(std::equal(sent.begin(), sent.end(), rig.hal.heard.begin()));
+  CHECK(heard(rig.out).empty());
+  rig.instruments.on_message(R"({"type":"listen","seq":3,"ch":1,"on":true})", 100000);
+  rig.instruments.on_message(R"({"type":"expect","seq":4,"ch":1,"t_us":0,"pitches":[60]})", 100000);
+  CHECK(rig.out.has(R"("seq":4,"status":"ok")"));  // the ears again
+  Command c;
+  CHECK(parse(R"({"type":"listen","seq":5,"ch":1,"on":true})", c) && !c.sound);
+  CHECK(!parse(R"({"type":"listen","seq":5,"ch":1,"on":true,"sound":1})", c));
+}
+
 static void test_listening_is_refused_without_a_microphone() {
   SimHal hal;
   Capture out;
@@ -1862,6 +1916,7 @@ int main() {
   test_the_rig_stops_listening_when_asked_or_the_hub_is_gone();
   test_a_bottle_the_hub_tells_of_is_not_the_pianist();
   test_a_bottle_is_ignored_while_not_listening();
+  test_the_hub_can_hear_the_sound_itself();
   test_listening_is_refused_without_a_microphone();
   test_a_timed_command_for_the_microphone_channel_is_refused();
   if (failures) {

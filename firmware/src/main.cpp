@@ -94,6 +94,11 @@ class Link : public duet::Sink {
     if (client >= 0) server.sendTXT(static_cast<uint8_t>(client), json);
     Serial.println(json);  // serial mirror for bench work and as a fallback link
   }
+  // The microphone's sound, when the Hub hears it itself: about 60 KB a second, which
+  // the serial port cannot carry, so on the WebSocket alone.
+  void send_sound(const char* json) override {
+    if (client >= 0) server.sendTXT(static_cast<uint8_t>(client), json);
+  }
 };
 
 

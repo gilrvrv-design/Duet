@@ -52,6 +52,34 @@ class KeyInput(Protocol):
         """A bot will sound ``pitch`` at ``t_us``."""
 
 
+# A note waited for is heard before it is named (naming takes the sound after its
+# attack): the name, when it comes this near, is the same press.
+SAME_PRESS_US = 100_000
+
+
+class UnnamedPresses:
+    """A microphone's wait mode hears the notes it waits for before it names them: each
+    goes into ``played`` when heard, and takes its name (and velocity) when that comes,
+    so that a press is played once."""
+
+    def __init__(self) -> None:
+        self._at: dict[int, int] = {}  # pitch -> its place in played
+
+    def waited(self, played: list[PlayedNote], pitch: int, t_us: int, since_us: int) -> None:
+        """``pitch``, waited for since ``since_us``, was heard pressed at ``t_us``."""
+        if not any(n.pitch == pitch and n.t_us >= since_us for n in played):
+            self._at[pitch] = len(played)
+            played.append(PlayedNote(t_us, pitch))
+
+    def named(self, played: list[PlayedNote], note: PlayedNote) -> None:
+        """A note named at its attack."""
+        at = self._at.pop(note.pitch, None)
+        if at is not None and abs(played[at].t_us - note.t_us) < SAME_PRESS_US:
+            played[at] = note
+        else:
+            played.append(note)
+
+
 @dataclass
 class SimulatedPianist(KeyInput):
     """Presses the right keys ``reaction_s`` after each cue. ``wrong_first`` makes it hit a

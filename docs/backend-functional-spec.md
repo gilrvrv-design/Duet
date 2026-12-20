@@ -68,7 +68,7 @@ configuration.
 | A1 | The bottles form one diatonic octave (C5 to C6, 8 notes) by default. The real pitch of each bottle is measured during calibration and stored in the instrument file (§7.2). |
 | A2 | The robot is monophonic: one striker, so one note at a time. |
 | A3 | A **Duet Hub** runs the back end: a laptop or a Raspberry Pi 5 class machine on the same LAN as the ESP32. It runs the Studio (CLI and REST API), the Repertoire, the Songwriter, Orchestrator Full, the Conductor, the Listener and the Teacher. The only cloud service used today is the Claude API, for composition. Real-time timing never depends on the internet. The rig also works with no Hub: it plays the plans in its Setlist. |
-| A4 | ESP32 ↔ Hub uses WebSocket over Wi-Fi as the primary link, with USB serial as a fallback and for bench work (protocol 6). The ESP32 is a timed executor, not a decision maker. |
+| A4 | ESP32 ↔ Hub uses WebSocket over Wi-Fi as the primary link, with USB serial as a fallback and for bench work (protocol 7). The ESP32 is a timed executor, not a decision maker. |
 | A5 | The piano is any acoustic or digital piano. Digital pianos give MIDI over USB (BLE not built yet). Acoustic pianos are heard through a microphone with pitch detection. A digital piano can also be played by a bot, over the rig's MIDI out. |
 | A6 | The LLM is a hosted frontier model (the Claude family), set by `DUET_MODEL`. Not built yet: a fast model for interactive composition and a stronger one for hard or long pieces. |
 | A7 | Target users are beginners, families, classrooms, makers and live audiences (exhibitions and demos). |
@@ -350,7 +350,7 @@ Code: `duet.repertoire` (`storage`, `songs`). API: `/v1/songs`.
 
 Code: `duet.protocol` (the messages), `duet.conductor.link` (gateway, lines, clock,
 limits, features), `firmware/lib/duet_core/` (`Player`, `Instruments`). The details are
-the [device protocol](device-protocol.md), **protocol 6**.
+the [device protocol](device-protocol.md), **protocol 7**.
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|

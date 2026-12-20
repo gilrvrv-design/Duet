@@ -25,6 +25,7 @@ from duet.instruments.profile import (
     save_profile_file,
 )
 from duet.listener.listening import SimulatedPianist, TempoPianist, midi_keys
+from duet.listener.rig_ears import HEARING, hearing_setting
 from duet.music.pitch import COMFORTABLE_RANGE, PitchError, midi_to_name
 from duet.music.song import COMMON_TIME, DUO, REFERENCE_SONG, Duo, LineUpError, Song, load_song
 from duet.music.timing import position
@@ -150,9 +151,16 @@ def cmd_play(args) -> int:
     if not args.device and not args.sim:
         print("choose --sim or --device ws://host:port", file=sys.stderr)
         return 2
+    if args.mic and not args.device:
+        print("--mic is the rig's microphone: add --device", file=sys.stderr)
+        return 2
+    if args.mic and args.midi_in:
+        print("--mic or --midi-in: one way to hear the pianist", file=sys.stderr)
+        return 2
     with _live_keys(args) as live:
-        keys = live if live is not None else _simulated_pianist(args)
-        mode = "follow" if args.follow else "wait" if keys is not None else "play"
+        keys = None if args.mic else live if live is not None else _simulated_pianist(args)
+        listens = keys is not None or args.mic
+        mode = "follow" if args.follow else "wait" if listens else "play"
         if args.device:
             return _play_on_device(score, robot, instruments, args, mode, keys)
         if args.source != "hub" and keys is not None:
@@ -244,12 +252,8 @@ def _heard(rig: SimulatedRig, bot: Bot) -> list[int]:
 
 
 def _live_keys(args) -> contextlib.AbstractContextManager:
-    """A real pianist, where one was asked for (--mic or --midi-in), else None; the
-    keyboard or microphone closes when done with."""
-    if args.mic is not None:
-        from duet.listener.mic import microphone_keys  # sounddevice: only where it is installed
-
-        return microphone_keys(_robot(args), None if args.mic == "default" else args.mic)
+    """A real pianist on a MIDI keyboard, where one was asked for (--midi-in), else None;
+    the keyboard closes when done with. (--mic opens on the rig, once connected.)"""
     if args.midi_in:
         return midi_keys(args.midi_in)
     return contextlib.nullcontext()
@@ -364,6 +368,10 @@ def cmd_jam(args) -> int:
     from duet.conductor.session import call_and_response
     from duet.listener.listening import PhrasePianist
 
+    if args.mic:
+        print("jam plays on the simulated rig, which has no microphone: use --midi-in",
+              file=sys.stderr)  # fmt: skip
+        return 2
     robot = _robot(args)
     with _live_keys(args) as live:
         keys = live if live is not None else PhrasePianist(DEMO_PHRASES, args.tempo)
@@ -503,6 +511,7 @@ def _play_on_device(score, robot, instruments, args, mode: str, keys) -> int:
     try:
         perf = play_live(
             score, args.device, robot, instruments, mode=mode, keys=keys, clock=StoppableClock(),
+            hearing=(args.hearing or hearing_setting()) if args.mic else None,
             on_connect=connected, lights_url=args.lights,
         )  # fmt: skip
     except (Stopped, KeyboardInterrupt):
@@ -730,8 +739,14 @@ def _options() -> dict[str, argparse.ArgumentParser]:
     pianist = group()  # how a real pianist is heard; without either, none or a simulated one
     pianist.add_argument("--midi-in", help="MIDI keyboard port (default: a simulated pianist)")
     pianist.add_argument(
-        "--mic", nargs="?", const="default", help="listen to an acoustic piano (input device)"
-    )
+        "--mic", action="store_true",
+        help="listen to an acoustic piano through the rig's microphone (with --device)",
+    )  # fmt: skip
+    pianist.add_argument(
+        "--hearing", choices=HEARING, default=None,
+        help="where the pianist is heard in the microphone's sound: on the rig, or on the "
+        "Hub when the rig is too slow (default: DUET_HEARING, else rig)",
+    )  # fmt: skip
     model = group()
     model.add_argument("--model", default=None, help="Claude model id (default: DUET_MODEL)")
     return {"source": source, "pianist": pianist, "model": model}

@@ -154,22 +154,9 @@ def test_an_input_that_cannot_be_opened_fails_only_that_practice(device):
         assert until_over(client, again["id"])["state"] in ("stopped", "done")
 
 
-def test_a_microphone_library_without_portaudio_is_no_microphone(monkeypatch):
-    """sounddevice raises OSError, not ImportError, when PortAudio is missing: the server
-    still starts, without a microphone."""
-    import builtins
-
-    from duet.conductor.live import machine_inputs
-
-    real_import = builtins.__import__
-
-    def no_portaudio(name, *args, **kwargs):
-        if name == "sounddevice":
-            raise OSError("PortAudio library not found")
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", no_portaudio)
-    assert "Microphone" not in machine_inputs()
+def test_the_rig_s_microphone_and_a_page_s_keys_are_always_offered(client):
+    inputs = client.get("/v1/live/inputs").json()["inputs"]
+    assert inputs[-2:] == ["Rig microphone", "Browser"]
 
 
 def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):

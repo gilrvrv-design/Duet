@@ -6,7 +6,7 @@ namespace duet {
 
 Instruments::Instruments(Hal& hal, Sink& sink, Channels channels, Config config)
     : sink_(sink), channels_(channels), cfg_(config), carriage_(hal, *this, cfg_), strip_(hal),
-      midi_(hal), mic_(hal, *this), mic_channel_(channels.first(ChannelKind::Microphone)),
+      midi_(hal), mic_(hal, *this, *this), mic_channel_(channels.first(ChannelKind::Microphone)),
       by_kind_{&carriage_, &strip_, &midi_} {
   // Stopped in this order: the carriage and striker first, then the piano's notes, then
   // the lights. An instrument the board lacks is never driven.
@@ -113,7 +113,7 @@ void Instruments::listen(const Command& c) {
     return;
   }
   const char* why = nullptr;
-  if (c.type == Type::Listen) why = mic_.listen(c.on, channels_.items[c.ch]);
+  if (c.type == Type::Listen) why = mic_.listen(c.on, c.sound, channels_.items[c.ch]);
   else if (c.type == Type::Expect) why = mic_.expect(c.pitches, c.pitch_count, c.t_us);
   else mic_.bottle_sounds(c.t_us, c.pitch);
   if (why) {
@@ -129,6 +129,12 @@ void Instruments::heard(const Heard& note) {
   char buf[kMaxMessage + 1];
   write_heard(buf, sizeof buf, mic_channel_, note.t_us, note.pitch, note.vel, note.expected);
   sink_.send(buf);
+}
+
+void Instruments::sound(const int16_t* samples, size_t n, int64_t first_us) {
+  char buf[kSoundMessage + 1];
+  write_sound(buf, sizeof buf, mic_channel_, first_us, samples, n);
+  sink_.send_sound(buf);
 }
 
 void Instruments::start_homing(int64_t now_us) {

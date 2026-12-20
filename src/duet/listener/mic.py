@@ -15,8 +15,6 @@ chords.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -24,7 +22,7 @@ import numpy as np
 
 from duet.instruments.profile import RobotProfile
 from duet.listener.expected import ExpectedNotes, bottle_partials, ringing, struck_on
-from duet.listener.listening import KeyInput
+from duet.listener.listening import KeyInput, UnnamedPresses
 from duet.music.pitch import COMFORTABLE_RANGE, midi_to_hz
 from duet.record import PlayedNote
 
@@ -278,7 +276,8 @@ class MicListener:
 @dataclass
 class MicKeys(KeyInput):
     """A microphone as key input for wait and follow modes. ``source.read()`` returns
-    (samples, t0_us) for audio that arrived since the last call (e.g. from sounddevice).
+    (samples, t0_us) for audio that arrived since the last call (the rig's microphone:
+    duet.listener.rig_ears.RigSound).
 
     Follow mode names whatever the pianist plays (``listener``); wait mode knows the notes
     it waits for and asks whether it was those (``expected``), which also hears chords.
@@ -290,6 +289,7 @@ class MicKeys(KeyInput):
     timeout_s: float | None = None  # None: wait as long as it takes
     played: list[PlayedNote] = field(default_factory=list)
     expected: ExpectedNotes | None = None
+    _unnamed: UnnamedPresses = field(default_factory=UnnamedPresses)
 
     def __post_init__(self) -> None:
         if self.expected is None:
@@ -301,7 +301,8 @@ class MicKeys(KeyInput):
             return []
         new = self.listener.feed(samples, t0)
         self.expected.feed(samples, t0)
-        self.played += new
+        for note in new:
+            self._unnamed.named(self.played, note)
         return new
 
     def robot_strike(self, t_us: int, pitch: int) -> None:
@@ -320,67 +321,9 @@ class MicKeys(KeyInput):
             self.poll(clock)
             if self.expected.all_heard:
                 for pitch, t_us in self.expected.heard.items():
-                    if not any(n.pitch == pitch and n.t_us >= since_us for n in self.played):
-                        self.played.append(PlayedNote(t_us, pitch))  # what follow mode missed
+                    self._unnamed.waited(self.played, pitch, t_us, since_us)
                 return max(self.expected.heard.values())
             now = clock.now_us()
             if deadline is not None and now >= deadline:
                 return now
             clock.sleep_until(now + POLL_US if deadline is None else min(now + POLL_US, deadline))
-
-
-class SoundDeviceSource:
-    """Live microphone through sounddevice and its PortAudio library (``make install``
-    installs sounddevice; Linux also needs ``apt install libportaudio2``).
-
-    Blocks are stamped with the Hub clock when they arrive, minus their length, which
-    is accurate to the audio driver's latency (a few ms; calibrate it like the strikes).
-    Every read gives the first block's time, so the listener re-anchors after the driver
-    drops audio.
-    """
-
-    def __init__(self, sr: int = MIC_SR, device=None, block: int = 512) -> None:
-        import queue
-
-        import sounddevice
-
-        from duet.clock import hub_now_us
-
-        self._queue: queue.Queue = queue.Queue()
-        self._now = hub_now_us
-
-        def callback(indata, frames, _time, _status):
-            self._queue.put((indata[:, 0].copy(), self._now() - round(frames / sr * 1e6)))
-
-        self._stream = sounddevice.InputStream(
-            samplerate=sr,
-            channels=1,
-            dtype="float32",
-            blocksize=block,
-            device=device,
-            callback=callback,
-        )
-        self._stream.start()
-
-    def read(self):
-        blocks = []
-        while not self._queue.empty():
-            blocks.append(self._queue.get_nowait())
-        if not blocks:
-            return np.zeros(0, np.float32), None
-        return np.concatenate([b for b, _ in blocks]), blocks[0][1]
-
-    def close(self) -> None:
-        self._stream.stop()
-        self._stream.close()
-
-
-@contextmanager
-def microphone_keys(robot: RobotProfile, device=None) -> Iterator[MicKeys]:
-    """The pianist heard through a microphone (sounddevice's ``device``, or the default
-    input): the listener and the audio at one sample rate. The stream closes when done."""
-    source = SoundDeviceSource(MIC_SR, device)
-    try:
-        yield MicKeys(MicListener(MIC_SR, robot=robot), source)
-    finally:
-        source.close()

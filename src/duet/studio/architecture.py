@@ -40,7 +40,7 @@ COMPONENTS: tuple[Component, ...] = (
         drawn="Orchestrator Full",
     ),
     Component("conductor", "Conductor", ("play · wait · follow", "link: gateway, clock sync")),
-    Component("listener", "Listener", ("hears the pianist", "MIDI · microphone · page keys")),
+    Component("listener", "Listener", ("hears the pianist", "MIDI · rig microphone · page keys")),
     Component(
         "link",
         "Conductor link",
