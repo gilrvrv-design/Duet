@@ -9,7 +9,7 @@ import asyncio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from duet.conductor.live import BROWSER
+from duet.conductor.live import BROWSER, RIG_MIC
 from duet.instruments.profile import keyboard_profile
 from duet.music.song import Song
 from duet.orchestrator.performers import played_by_bots
@@ -75,7 +75,9 @@ def server_rig(ctx: Ctx):
 
 @router.get("/v1/live/inputs")
 def live_inputs(ctx: Ctx):
-    return {"inputs": ctx.live.offered}
+    """What a rig's own page may practise with; ``rig_microphone`` names the rig's
+    microphone among them, which a page of a rig without one leaves out."""
+    return {"inputs": ctx.live.for_rigs, "rig_microphone": RIG_MIC}
 
 
 @router.post("/v1/live", status_code=201)

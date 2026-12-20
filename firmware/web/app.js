@@ -24,7 +24,11 @@ const CHANNELS = {
   carriage_striker: () => "A bot plays the bottles (carriage and striker)",
   led_strip: (c) => `Lights show the pianist's keys (${c.count} LEDs)`,
   midi_out: () => "A bot plays a digital piano over MIDI",
+  microphone: () => "A microphone hears the pianist",
 };
+const NO_MICROPHONE = "No microphone to hear the pianist";
+// A channel is there; a microphone with no samples a second is not wired.
+const wired = (c) => c.kind !== "microphone" || c.count > 0;
 const STATES = { idle: "Ready", homing: "Getting ready…", playing: "Playing" };
 const PRACTICE_STATES = {
   connecting: "Connecting to the rig…",
@@ -207,7 +211,7 @@ function showBoard(info) {
   offerMidi(hello.features.includes("orchestrator-lite"));
   $("device").textContent = `${hello.device_id} · ${hello.board}`;
   const items = [
-    ...channels.map((c) => [true, CHANNELS[c.kind](c)]),
+    ...channels.map((c) => (wired(c) ? [true, CHANNELS[c.kind](c)] : [false, NO_MICROPHONE])),
     ...Object.entries(FEATURES).map(([name, [has, lacks]]) => {
       const present = hello.features.includes(name);
       return [present, present ? has : lacks];
@@ -513,7 +517,9 @@ async function choosePractice(url, duet) {
   }
   let inputs;
   try {
-    ({ inputs } = await server(url, "/v1/live/inputs"));
+    const offered = await server(url, "/v1/live/inputs");
+    const heard = state.info.channels.some((c) => c.kind === "microphone" && wired(c));
+    inputs = offered.inputs.filter((name) => heard || name !== offered.rig_microphone);
   } catch (failure) {
     say(`The server cannot practise now: ${failure.message}.`);
     return;

@@ -321,10 +321,16 @@ class Practices:
         self._threads: dict[str, threading.Thread] = {}  # by practice id
 
     @property
+    def for_rigs(self) -> list[str]:
+        """The inputs a rig's own page may ask for: this machine's and the rig's
+        microphone (refused by a rig with none wired)."""
+        return [*self.inputs, RIG_MIC]
+
+    @property
     def offered(self) -> list[str]:
-        """Every input a practice can hear the pianist with: this machine's, the rig's
-        microphone (refused by a rig with none wired) and a page's keys."""
-        return [*self.inputs, RIG_MIC, BROWSER]
+        """Every input a practice can hear the pianist with: those, and a page's keys
+        (asked for by the Hub's page that has them)."""
+        return [*self.for_rigs, BROWSER]
 
     @property
     def busy(self) -> bool:

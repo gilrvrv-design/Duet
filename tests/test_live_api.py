@@ -8,6 +8,7 @@ from contextlib import contextmanager
 import pytest
 from fastapi.testclient import TestClient
 
+from duet.conductor.live import RIG_MIC
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.studio.api.app import create_app
@@ -72,7 +73,7 @@ def until_over(client, practice_id: str, timeout_s: float = 30) -> dict:
 
 
 def test_the_server_offers_its_inputs(client):
-    assert client.get("/v1/live/inputs").json() == {"inputs": [SIMULATED_PIANIST]}
+    assert client.get("/v1/live/inputs").json()["inputs"] == [SIMULATED_PIANIST, RIG_MIC]
 
 
 def test_a_practice_waits_for_the_pianist_and_grades_them(client, device, pianist):
@@ -154,9 +155,10 @@ def test_an_input_that_cannot_be_opened_fails_only_that_practice(device):
         assert until_over(client, again["id"])["state"] in ("stopped", "done")
 
 
-def test_the_rig_s_microphone_and_a_page_s_keys_are_always_offered(client):
-    inputs = client.get("/v1/live/inputs").json()["inputs"]
-    assert inputs[-2:] == ["Rig microphone", "Browser"]
+def test_a_rig_s_page_is_offered_its_microphone_but_not_a_page_s_keys(client):
+    offered = client.get("/v1/live/inputs").json()
+    assert offered["inputs"][-1] == offered["rig_microphone"] == RIG_MIC
+    assert "Browser" not in offered["inputs"]
 
 
 def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):

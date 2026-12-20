@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from playwright.sync_api import expect
 
+from duet.conductor.live import RIG_MIC
 from duet.listener.listening import SimulatedPianist
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
@@ -184,10 +185,11 @@ def test_stop_a_practice(page, device, listening):
     poll_until(page, page.locator("#practice-status"), "Stopped")
 
 
-def test_a_server_that_cannot_listen_only_plays_together(page, device, repertoire):
+def test_a_server_with_no_inputs_hears_through_the_rig_s_microphone(page, device, repertoire):
     use_servers(device, repertoire)
     page.goto(device.http_url)
+    expect(page.locator("#abilities")).to_contain_text("A microphone hears the pianist")
     page.get_by_role("button", name="Practise Rain on the Bottles").click()
-    expect(page.locator("#practice-note")).to_contain_text("can only play together")
-    expect(page.locator("#practice-mode option[value=wait]")).to_be_disabled()
-    expect(page.locator("#practice-mode")).to_have_value("play")
+    expect(page.locator("#practice-input option")).to_have_text([RIG_MIC])
+    expect(page.locator("#practice-mode option[value=wait]")).to_be_enabled()
+    expect(page.locator("#practice-note")).to_be_hidden()
