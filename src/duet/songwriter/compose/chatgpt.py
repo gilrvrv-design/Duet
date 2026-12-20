@@ -7,7 +7,7 @@ draft. Its key is the secret ``CHATGPT_Midi_Converter``; its model ``DUET_CHATGP
 from __future__ import annotations
 
 import os
-from typing import Any
+from typing import Any, Literal
 
 from duet.songwriter.compose.draft import DRAFT_SCHEMA
 from duet.songwriter.compose.service import ComposerError, ComposerRefused, ComposerUnavailable
@@ -15,12 +15,15 @@ from duet.songwriter.compose.service import ComposerError, ComposerRefused, Comp
 KEY = "CHATGPT_Midi_Converter"
 DEFAULT_MODEL = "gpt-5.5"
 MAX_TOKENS = 32_000  # as the Claude composer's: a duet's JSON fits easily
+Effort = Literal["low", "medium", "high"]  # how hard it thinks before it answers
 
 
 class ChatGPTComposer:
     """Implements the ``Composer`` protocol with the OpenAI SDK."""
 
-    def __init__(self, client: Any | None = None, model: str | None = None):
+    def __init__(
+        self, client: Any | None = None, model: str | None = None, effort: Effort | None = None
+    ):
         if client is None:
             import openai  # optional dependency: pip install "duet[llm]"
 
@@ -29,6 +32,7 @@ class ChatGPTComposer:
             client = openai.OpenAI(api_key=os.environ[KEY])
         self.client = client
         self.model = model or os.environ.get("DUET_CHATGPT_MODEL", DEFAULT_MODEL)
+        self.effort = effort  # None: the model's own
 
     def write(self, system: str, messages: list[dict]) -> str:
         import openai
@@ -39,6 +43,7 @@ class ChatGPTComposer:
                 instructions=system,
                 input=messages,
                 max_output_tokens=MAX_TOKENS,
+                **({"reasoning": {"effort": self.effort}} if self.effort else {}),
                 text={
                     "format": {
                         "type": "json_schema",

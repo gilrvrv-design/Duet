@@ -15,6 +15,7 @@ from pathlib import Path
 
 from duet.music.song import Level, Song, load_song
 from duet.progress import Progress, no_progress
+from duet.songwriter.compose.chatgpt import ChatGPTComposer, Effort
 from duet.songwriter.compose.service import (
     AS_WRITTEN_HERE,
     ArrangingPrompts,
@@ -33,7 +34,9 @@ GUIDES = ("sunrise", "rain", "night-walk", "rain-on-the-bottles")
 
 @dataclass
 class Arranger:
-    composer: Callable[[], Composer]  # a new one for each arrangement
+    composer: Callable[
+        [Effort | None], Composer
+    ]  # a new one for each arrangement, thinking as hard as asked
     per_hour: int = PER_HOUR
     now_s: Callable[[], float] = time.monotonic
     guides: tuple[Song, ...] = ()  # finished duets, the result wanted
@@ -46,13 +49,14 @@ class Arranger:
         difficulty: Level,
         prompts: ArrangingPrompts = AS_WRITTEN_HERE,
         progress: Progress = no_progress,
+        effort: Effort | None = None,
     ) -> CompositionResult:
         """``written`` arranged as the duet, the person's part at ``difficulty``, asked
-        for in ``prompts``."""
+        for in ``prompts``, ChatGPT thinking with ``effort`` (its own, by default)."""
         self._spend()
         return arrange(
             written,
-            self.composer(),
+            self.composer(effort),
             difficulty=difficulty,
             progress=progress,
             max_rounds=ROUNDS,
@@ -75,10 +79,8 @@ class Arranger:
 def chatgpt_arranger(examples_dir: Path | None) -> Arranger:
     """ChatGPT (duet.songwriter.compose.chatgpt), within ``DUET_CHATGPT_PER_HOUR``, shown
     the GUIDES among the example duets in ``examples_dir``."""
-    from duet.songwriter.compose.chatgpt import ChatGPTComposer
-
     return Arranger(
-        ChatGPTComposer,
+        lambda effort: ChatGPTComposer(effort=effort),
         int(os.environ.get("DUET_CHATGPT_PER_HOUR", PER_HOUR)),
         guides=guides(examples_dir),
     )

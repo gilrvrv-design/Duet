@@ -71,7 +71,7 @@ def request_message(
     *,
     difficulty: int,
     bars: int,
-    lead: str,
+    lead: str | None,
     pianist_range: tuple[str, str],
     tempo_bpm: float | None,
     time_signature: tuple[int, int] | None,
@@ -80,7 +80,7 @@ def request_message(
     lines = [
         f"Request: {prompt}",
         f"Length: {bars} bars.",
-        f"Who leads with the melody: {LEAD_WORDS[lead]}.",
+        *([f"Who leads with the melody: {LEAD_WORDS[lead]}."] if lead else []),
         f"Pianist range: {pianist_range[0]} to {pianist_range[1]}.",
         difficulty_rules(difficulty),
     ]

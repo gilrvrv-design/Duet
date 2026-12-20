@@ -47,7 +47,7 @@ class CompositionRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=2000)
     difficulty: Level = 2
     bars: int = Field(8, ge=1, le=MAX_BARS)
-    lead: PerformerKind = "bot"  # who has the melody
+    lead: PerformerKind | None = "bot"  # who has the melody; None: the words say
     pianist_range: tuple[str, str] = ("C4", "C5")
     tempo_bpm: Tempo | None = None
     time_signature: tuple[int, int] | None = None
@@ -205,7 +205,7 @@ def arrange(
         prompt=f"an arrangement of {source.meta.title}",
         difficulty=difficulty,
         bars=max(1, source.bar_count),
-        lead="human",
+        lead=None,  # the instructions say who has the tune
         pianist_range=ARRANGED_RANGE,
         tempo_bpm=source.meta.tempo_bpm,
         time_signature=source.meta.time_signature,

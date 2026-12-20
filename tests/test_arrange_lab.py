@@ -43,8 +43,8 @@ def test_an_arrangement_is_scored():
 
 
 def test_a_piece_is_read_as_written_and_tried_in_the_words_sent():
-    composer = ScriptedComposer(GOOD)
-    client = lab(lambda: composer)
+    composer, efforts = ScriptedComposer(GOOD), []
+    client = lab(lambda effort: efforts.append(effort) or composer)
     read = client.post("/v1/arrange-lab/pieces/midi", files=midi_file(WRITTEN, "Test.mid"))
     assert read.status_code == 200, read.text
     piece = read.json()["piece"]
@@ -52,11 +52,13 @@ def test_a_piece_is_read_as_written_and_tried_in_the_words_sent():
     attempt = {
         "piece": piece,
         "difficulty": 1,
+        "effort": "high",
         "style": STYLE_TRIED,
         "instructions": ARRANGING_TRIED,
     }
     result = last_line(client.post("/v1/arrange-lab/tries", json=attempt))["result"]
     assert result["rounds"] == 1 and result["scores"]["tune_kept"] == 1.0
+    assert efforts == ["high"]
     assert result["song"]["parts"]["robot"]["instrument"] == "bottles-v1"
     system, messages = composer.calls[0]
     assert STYLE_TRIED in system and STYLE not in system
@@ -65,7 +67,7 @@ def test_a_piece_is_read_as_written_and_tried_in_the_words_sent():
 
 def test_a_try_chatgpt_cannot_make_says_why():
     result = last_line(
-        lab(lambda: ScriptedComposer(*["not a draft"] * (ROUNDS + 1))).post(
+        lab(lambda _: ScriptedComposer(*["not a draft"] * (ROUNDS + 1))).post(
             "/v1/arrange-lab/tries", json={"piece": WRITTEN.to_dict()}
         )
     )
@@ -73,7 +75,7 @@ def test_a_try_chatgpt_cannot_make_says_why():
 
 
 def test_a_file_that_is_not_midi_is_refused():
-    read = lab(ScriptedComposer).post(
+    read = lab(lambda _: ScriptedComposer()).post(
         "/v1/arrange-lab/pieces/midi", files={"file": ("x.mid", b"not midi", "audio/midi")}
     )
     assert read.status_code == 422 and read.json()["code"] == "MIDI_INVALID"
@@ -81,7 +83,7 @@ def test_a_file_that_is_not_midi_is_refused():
 
 @pytest.fixture
 def hub():
-    server = LibraryServer(arranger=Arranger(lambda: ScriptedComposer(GOOD)))
+    server = LibraryServer(arranger=Arranger(lambda _: ScriptedComposer(GOOD)))
     yield server.url
     server.stop()
 

@@ -63,6 +63,13 @@
       <option value="4" selected>4: chords, as Play starts</option>
       <option value="5">5: anything</option>
     </select>
+    <label class="field" for="effort">ChatGPT's thinking <small>(longer thinking takes minutes)</small></label>
+    <select id="effort">
+      <option value="">As on Play (the model's own)</option>
+      <option value="low">Low</option>
+      <option value="medium">Medium</option>
+      <option value="high">High</option>
+    </select>
     <label class="field" for="style">How the parts should sound <small>(the system prompt, after the robot's notes and timings)</small></label>
     <textarea id="style" spellcheck="false"></textarea>
     <label class="field" for="instructions">How to arrange <small>(after the length, tempo, level and the four example duets; before the piece)</small></label>
@@ -146,25 +153,25 @@ $("audio").onchange = async () => {
 // the words -------------------------------------------------------------------------
 const asSite = () => $("style").value === SITE.style && $("instructions").value === SITE.instructions;
 function wordsChanged() {
-  Object.assign(words, { style: $("style").value, instructions: $("instructions").value, level: +$("level").value });
+  Object.assign(words, { style: $("style").value, instructions: $("instructions").value, level: +$("level").value, effort: $("effort").value });
   kept.set("lab.words", words);
   $("edited").textContent = asSite() ? "" : "edited";
 }
-function showWords({ style, instructions, level }) {
-  $("style").value = style; $("instructions").value = instructions; $("level").value = level;
+function showWords({ style, instructions, level, effort = "" }) {
+  $("style").value = style; $("instructions").value = instructions; $("level").value = level; $("effort").value = effort;
   wordsChanged();
 }
-for (const id of ["style", "instructions", "level"]) $(id).addEventListener("input", wordsChanged);
-$("reset").onclick = () => showWords({ ...SITE, level: +$("level").value });
+for (const id of ["style", "instructions", "level", "effort"]) $(id).addEventListener("input", wordsChanged);
+$("reset").onclick = () => showWords({ ...SITE, level: +$("level").value, effort: $("effort").value });
 
 // a try -----------------------------------------------------------------------------
 $("go").onclick = async () => {
   const title = $("piece").value, number = (tries[0]?.number || 0) + 1;
-  const attempt = { number, title, at: new Date().toISOString(), level: words.level, style: words.style, instructions: words.instructions, site: asSite() };
+  const attempt = { number, title, at: new Date().toISOString(), level: words.level, effort: words.effort, style: words.style, instructions: words.instructions, site: asSite() };
   const row = tryRow(attempt);
   $("tries").prepend(row);
   $("no-tries").hidden = true;
-  const body = JSON.stringify({ piece: pieces[title].piece, difficulty: attempt.level, style: attempt.style, instructions: attempt.instructions });
+  const body = JSON.stringify({ piece: pieces[title].piece, difficulty: attempt.level, effort: attempt.effort || null, style: attempt.style, instructions: attempt.instructions });
   try {
     attempt.result = await streamed("/v1/arrange-lab/tries", { method: "POST", headers: { "Content-Type": "application/json" }, body },
       (stage) => { row.querySelector(".verdict").textContent = `${stage}…`; });
@@ -190,7 +197,7 @@ function checks(s, level) {  // a try's scores, each with whether it is good
 function tryRow(t) {
   const li = el("li", "try"), r = t.result;
   const head = el("div", "try-head");
-  head.append(el("b", "", `Try ${t.number} · ${t.title} · level ${t.level}${t.site ? "" : " · edited words"}`),
+  head.append(el("b", "", `Try ${t.number} · ${t.title} · level ${t.level}${t.effort ? ` · thinking ${t.effort}` : ""}${t.site ? "" : " · edited words"}`),
     el("small", "", new Date(t.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
   li.append(head);
   if (!r && !t.problem) { li.append(el("p", "verdict working", "Sending it…")); return li; }

@@ -58,6 +58,13 @@ def test_chatgpt_answers_with_the_draft_in_its_schema():
     assert (sent["model"], sent["instructions"], sent["input"]) == ("m", "be a composer", messages)
     assert sent["text"]["format"]["schema"] is DRAFT_SCHEMA
     assert sent["text"]["format"]["strict"] is True
+    assert "reasoning" not in sent  # the model's own effort, unless asked
+
+
+def test_chatgpt_thinks_as_hard_as_asked():
+    client = FakeOpenAI(response(text("{}")))
+    ChatGPTComposer(client, model="m", effort="high").write("s", [])
+    assert client.kwargs["reasoning"] == {"effort": "high"}
 
 
 @pytest.mark.parametrize(
@@ -145,6 +152,7 @@ def test_an_arrangement_is_asked_for_both_hands_and_shown_the_guides():
     arrange(WRITTEN, composer, difficulty=1, guides=shown)
     asked = composer.calls[0][1][0]["content"]
     assert "Pianist range: C2 to C7." in asked and "both hands" in asked
+    assert "Who leads with the melody" not in asked  # the instructions say who has the tune
     assert all(g.meta.title in asked for g in shown) and len(shown) == len(GUIDES)
 
 
@@ -159,7 +167,7 @@ def test_a_piece_too_long_to_arrange_is_refused():
 
 def test_chatgpt_arranges_at_most_its_budget_an_hour():
     now = [0.0]
-    arranger = Arranger(lambda: ScriptedComposer(GOOD), per_hour=1, now_s=lambda: now[0])
+    arranger = Arranger(lambda _: ScriptedComposer(GOOD), per_hour=1, now_s=lambda: now[0])
     arranger.arrange(WRITTEN, 1)
     with pytest.raises(ComposerUnavailable, match="1 files in the last hour"):
         arranger.arrange(WRITTEN, 1)
@@ -180,12 +188,12 @@ def tried_by(composer):
 
 
 def test_a_midi_file_can_be_arranged_by_chatgpt():
-    view = tried_by(lambda: ScriptedComposer(GOOD))
+    view = tried_by(lambda _: ScriptedComposer(GOOD))
     assert "arranged by ChatGPT (1 round)" in view["report"]["warnings"]
 
 
 def test_without_chatgpt_a_midi_file_is_arranged_by_the_rules():
-    def unavailable():
+    def unavailable(_effort):
         raise ComposerUnavailable("ChatGPT is not set up here")
 
     view = tried_by(unavailable)

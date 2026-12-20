@@ -19,6 +19,7 @@ from duet.progress import Progress
 from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.songwriter.arrange_midi import PIANIST_LEVEL
 from duet.songwriter.audio.pipeline import transcription_to_midi
+from duet.songwriter.compose.chatgpt import Effort
 from duet.songwriter.compose.prompts import STYLE
 from duet.songwriter.compose.service import ARRANGING, ArrangingPrompts, arrangement_scores
 from duet.songwriter.midi_io import Source, read_midi
@@ -48,6 +49,7 @@ class Try(BaseModel):
     difficulty: Level = PIANIST_LEVEL
     style: str = Field(STYLE, min_length=1, max_length=WORDS)
     instructions: str = Field(ARRANGING, min_length=1, max_length=WORDS)
+    effort: Effort | None = None  # how hard ChatGPT thinks; None: as on Play
 
 
 @router.get(PATH, response_class=HTMLResponse)
@@ -97,7 +99,9 @@ async def try_words(ctx: Ctx, attempt: Try):
 
     def work(progress: Progress) -> dict:
         with composer_problems():
-            result = ctx.arranger.arrange(attempt.piece, attempt.difficulty, prompts, progress)
+            result = ctx.arranger.arrange(
+                attempt.piece, attempt.difficulty, prompts, progress, attempt.effort
+            )
         repaired, _ = repaired_for_the_rig(result.song, robot)
         return {
             "song": repaired.song.to_dict(),
