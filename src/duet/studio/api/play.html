@@ -239,7 +239,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           </select>
         </div>
         <div class="try" title="Checked for the rig and kept on this page only: not added to the server's songs, gone on reload">
-          <select id="split" aria-label="How a MIDI file is split between the bottles and the piano">
+          <select id="split" aria-label="How a loaded song is split between the bottles and the piano">
             <option value="line">Melody to the bottles, a new piano part</option>
             <option value="chatgpt">Arranged by ChatGPT (takes a minute)</option>
             <option value="top">As written: top notes to the bottles, the rest to the piano</option>
@@ -252,7 +252,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <label class="pick" for="audio">Load a recording</label>
           <input id="audio" type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a" disabled>
           <label class="rights"><input id="rights" type="checkbox">I have the right to use it</label>
-          <small>MP3, WAV or M4A, its melody to the bottles: about a minute, more when the transcriber has to start. Transcribed by <a href="https://huggingface.co/m-a-p/SheetSage2" target="_blank" rel="noopener">SheetSage2</a> (m-a-p), CC BY-NC 4.0: non-commercial use only</small>
+          <small>MP3, WAV or M4A, split as chosen above: about a minute, more when the transcriber has to start. Transcribed by <a href="https://huggingface.co/m-a-p/SheetSage2" target="_blank" rel="noopener">SheetSage2</a> (m-a-p), CC BY-NC 4.0: non-commercial use only</small>
         </div>
         <p class="note" id="try-note" role="status"></p>
         <div class="modes" role="group" aria-label="Mode">
@@ -874,7 +874,7 @@ $("audio").onchange = async () => {
   const file = $("audio").files[0];
   if (!file) return;
   const form = new FormData(); form.append("file", file); form.append("rights_confirmed", "true");
-  form.append("difficulty", $("level").value);
+  form.append("split", $("split").value); form.append("difficulty", $("level").value);
   $("audio").disabled = $("rights").disabled = true;
   const since = Date.now();
   let stage = "started";

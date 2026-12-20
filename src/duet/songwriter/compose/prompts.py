@@ -26,7 +26,13 @@ The robot plays one part on {instrument}, {len(robot.notes)} notes: {pitches}.
 
 The pianist is usually a beginner who follows lights above the keys and does not read music.
 - Write the pianist part in the range you are given, for one hand unless told otherwise.
-- Keep it at or below the requested difficulty level.
+- Keep it at or below the requested difficulty level, but use what the level allows: a
+  part far simpler than its level is boring to play.
+- The pianist plays music, not filler. Give the part a pattern that suits the style and
+  moves the song along (a bass note then the chord, broken chords, a walking line, a
+  rhythm that pushes), change it between sections, and answer the robot: where the robot
+  holds a note or rests, the pianist moves, with a fill or a short phrase of its own.
+- A held note or chord a bar, bar after bar, is not a part. Neither is one key repeated.
 
 Write music that sounds good: a clear melody, a sensible harmony between the two parts, a
 shape with a beginning and an ending, and phrases that answer each other.

@@ -226,19 +226,24 @@ def test_a_read_only_hub_tries_a_recording_as_a_duet_and_keeps_nothing(transcrip
     assert store.list("transcription") == [] and store.list("job") == []
 
 
-def test_a_recording_is_tried_as_its_midi_file_is(tmp_path):
-    """The duet is the one ``POST /v1/songs/try`` makes of the recording's MIDI."""
+@pytest.mark.parametrize("split", ["line", "top"])
+def test_a_recording_is_tried_as_its_midi_file_is(tmp_path, split):
+    """The duet is the one ``POST /v1/songs/try`` makes of the recording's MIDI, split
+    the same way, or the same problem (as written, a tune alone leaves the piano none)."""
     client, _ = read_only_hub(hearing(TUNE))
-    data = {"rights_confirmed": "true"}
+    data = {"rights_confirmed": "true", "split": split}
     tried = lines(client.post("/v1/transcriptions/try", files=wav(TUNE), data=data))[-1]
     path = tmp_path / "hum.wav"
     path.write_bytes(wav(TUNE)["file"][1])
     buffer = io.BytesIO()
     transcription_to_midi(hearing(TUNE).transcribe(path, lambda *_: None)).save(file=buffer)
     midi = {"file": ("hum.mid", buffer.getvalue(), "audio/midi")}
-    as_midi = client.post("/v1/songs/try", files=midi, data={"split": "line"}).json()
+    as_midi = client.post("/v1/songs/try", files=midi, data={"split": split})
+    if as_midi.status_code != 200:
+        assert tried["problem"] == as_midi.json()
+        return
     assert tried["result"].pop("heard")["notes"] == 7
-    assert tried["result"] == as_midi
+    assert tried["result"] == as_midi.json()
 
 
 def test_what_stops_a_recording_from_becoming_a_duet_is_said():

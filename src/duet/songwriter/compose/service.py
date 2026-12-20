@@ -167,7 +167,9 @@ def arrange(
     text = (
         f"{_request_text(request)}\n\nArrange this piece, written for other players, as "
         "the duet. Keep its tune and its harmony: give the robot the tune where its notes "
-        "and speed allow, and the pianist the rest at their level. Here it is as written, "
+        "and speed allow. Give the pianist the piece's accompaniment at their level: its "
+        "bass, its chords and its rhythm, and the tune where the robot cannot play it, so "
+        "that the two parts together sound like the piece. Here it is as written, "
         f"its top line as the robot's:\n{song_to_draft(source)}\n\n"
         "Answer with the full JSON object."
     )

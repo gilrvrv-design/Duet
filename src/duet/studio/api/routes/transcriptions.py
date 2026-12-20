@@ -23,7 +23,7 @@ from duet.studio.api.errors import Problem
 from duet.studio.api.limits import AUDIO_BYTES, read_upload
 from duet.studio.api.streams import progress_stream
 from duet.studio.api.transcriber import transcribed
-from duet.studio.api.trial import tried
+from duet.studio.api.trial import Making, tried
 from duet.studio.api.views import heard_view, song_view, transcription_view
 
 router = APIRouter()
@@ -66,19 +66,20 @@ async def try_recording(
     ctx: Ctx,
     file: Annotated[UploadFile, File()],
     rights_confirmed: Annotated[bool, Form()],
+    split: Annotated[Making, Form()] = "line",
     difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
 ):
-    """A recording transcribed, its MIDI arranged as MIDI import arranges a file with
-    split=line, and the duet tried on the server's rig as ``POST /v1/songs/try`` tries
-    one; answered as it goes (duet.studio.api.streams), and nothing stored: a page plays
-    it by sending it with the practice."""
+    """A recording transcribed, its MIDI made into the duet as ``POST /v1/songs/try``
+    makes a file's (``split``: by the rules, by ChatGPT, or as written), and tried on the
+    server's rig; answered as it goes (duet.studio.api.streams), and nothing stored: a
+    page plays it by sending it with the practice."""
     data = await recording(file, rights_confirmed)
     title = Path(file.filename or "recording").stem
 
     def work(progress: Progress) -> dict:
         transcription = arrangeable(transcribed(ctx.transcriber, data, file.filename, progress))
         progress("arranging", 0.95)
-        trial = tried(ctx, transcription_to_midi(transcription), title, "line", difficulty)
+        trial = tried(ctx, transcription_to_midi(transcription), title, split, difficulty)
         return {**trial, "heard": heard_view(transcription)}
 
     return progress_stream(work)
