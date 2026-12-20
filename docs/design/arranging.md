@@ -114,7 +114,7 @@ problems back and repairs at the end):
    level rules, as for any composition. With no API key, or when Claude fails, step 1's
    arrangement is used, and the result says which arranger made it.
 4. **Where it runs**:
-   - on the command line, a new `duet arrange <midi> <out>` with `--arranger rules|claude`
+   - on the command line, a new command, `arrange <midi> <out>` (planned, not built), with `--arranger rules|claude`
      and `--difficulty`, and the same option on `duet transcribe --duet`;
    - an `arranger` choice (`rules` or `claude`) on MIDI import, on the session-only
      "Load MIDI", and on the MIDI a recording is transcribed to.
