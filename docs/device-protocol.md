@@ -7,13 +7,13 @@ The contract between the **conductor** on the Hub (Python, `src/duet/protocol.py
 (`tests/conformance/test_firmware.py`) runs the Hub's real command stream through the C++
 core and checks that it agrees with the Python simulator.
 
-**Protocol version: 6** (sent by the device in `hello`).
+**Protocol version: 7** (sent by the device in `hello`).
 
 ## Channels
 
 A board drives a few things, one **channel** each: today a carriage with its striker
-(`carriage_striker`), the LED strip over the keys (`led_strip`) and a MIDI out port
-(`midi_out`). The board lists them
+(`carriage_striker`), the LED strip over the keys (`led_strip`), a MIDI out port
+(`midi_out`) and the microphone by the piano (`microphone`). The board lists them
 (`firmware/boards/<board>/board.h`); the device describes them on connect; every timed
 command carries `ch`, and the device refuses a command for a channel it does not have,
 or of the wrong kind (`error: no such channel`).
@@ -23,10 +23,11 @@ or of the wrong kind (`error: no such channel`).
 | `carriage_striker` | `move_at`, `strike_at` | the safety limits it enforces |
 | `led_strip` | `led_frame_at` | `count`: its number of LEDs |
 | `midi_out` | `note_at` | — (a MIDI out port, 31250 baud) |
+| `microphone` | `listen`, `expect`, `bottle` | `count`: its samples a second (0: none is wired) |
 
 The Hub never assumes channel numbers: the conductor sends each message on the target
 device's channel of that message's kind. Today's boards have the carriage on 0, the
-strip on 1 and MIDI out on 2.
+strip on 1, MIDI out on 2 and the microphone on 3.
 
 ## At a glance
 
@@ -120,6 +121,9 @@ reported with the plan's number.
 | `play` | `slot` | no | `ack` | Homes, then plays the stored plan on its own (below) |
 | `stop` | — | no | `ack` | Stops playing: a stored plan, or the Hub's queued commands (a live performance stopped from the page). Clears the queue, stops the carriage, LEDs and MIDI notes off |
 | `greet` | — | no | `hello`, then the `channel`s | The Hub's first message on a serial link (below) |
+| `listen` | `ch`, `on`, `sound` (optional) | no | `ack`; `error` with no microphone wired | Starts (or stops) sending what the microphone hears: the notes, or with `sound` the sound itself (below) |
+| `expect` | `ch`, `t_us`, `pitches` (1–10) | yes | `ack`; `error: not listening` unless listening for notes | Wait mode: listens for these notes, pressed at `t_us` or later |
+| `bottle` | `ch`, `t_us`, `pitch` | yes | `ack` | A bottle another board strikes sounds `pitch` at `t_us`: not the pianist. Ignored unless listening for notes |
 
 ### Device → Hub
 
@@ -131,6 +135,8 @@ reported with the plan's number.
 | `time_pong` | `t1`, `t2` (arrived), `t3` (left), device clock | Answer to `time_ping` |
 | `telemetry` | `homed`, `position` (steps), `queued` | When homing ends; when position stops being trusted |
 | `fault` | `code`, `detail` | When a safety rule refuses or stops something (below) |
+| `heard` | `seq` 0, `ch`, `t_us` (pressed), `pitch`, `vel`, `expected` | While listening for notes: a note the pianist played, named at its attack, or one waited for (`expected`, `vel` 0) |
+| `sound` | `seq` 0, `ch`, `t_us`, `pcm` | While listening with `sound`: up to 256 samples heard from `t_us` on, base64 of 16-bit little-endian, at the channel's `count` a second. Over Wi-Fi only |
 
 ### Examples
 
@@ -171,7 +177,7 @@ sequenceDiagram
     participant D as Device
 
     H->>D: open WebSocket (on a serial link: send greet)
-    D-->>H: hello {protocol 6, device_id, board, profile, features, channels 3}
+    D-->>H: hello {protocol 7, device_id, board, profile, features, channels 4}
     D-->>H: channel {ch 0, carriage_striker, limits}
     D-->>H: channel {ch 1, led_strip, count 176}
     D-->>H: channel {ch 2, midi_out}
@@ -403,6 +409,21 @@ These hold whatever the Hub sends; the faults they raise are in the
 - **MIDI out never hangs a note.** Stopping a plan, an emergency stop and the watchdog
   send All Notes Off (controller 123) on all 16 MIDI channels.
 - A plan from the setlist plays through the same queue and rules, from home.
+
+## Listening to the pianist
+
+The microphone is on the rig, by the piano. Where the pianist's notes are named in its
+sound is a setting on the Hub (`DUET_HEARING`, [configuration](configuration.md)):
+
+- **On the rig** (`listen {on: true}`): the rig's ears (`duet_hearing`, the same method
+  as the Hub's `MicListener`) name each note and send `heard`. In wait mode the Hub sends
+  `expect` for the notes it waits for. When another board strikes the bottles, the Hub
+  sends `bottle` for each, so their sound is not taken for the pianist.
+- **On the Hub** (`listen {on: true, sound: true}`): the rig sends its sound, and the Hub
+  hears it. `expect` is refused and `bottle` ignored, since the Hub knows both itself.
+
+Listening stops when the Hub falls silent or another Hub connects. `t_us` in all these
+messages is device time; the gateway converts it both ways.
 
 ## Changing the protocol
 

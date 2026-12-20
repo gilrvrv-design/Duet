@@ -264,6 +264,34 @@ sketch, both in the diagram: feed the strip's 5 V from the supply, not through t
 ([parts](#parts)), with the ESP32 on USB alone; and put the 74AHCT125 level shifter on
 the data line.
 
+### The piano's controller: an SP805E
+
+The piano's board can instead be a BTF-LIGHTING SP805E, an ESP32 controller with the LED
+strip and a microphone built in, which hears the pianist. It has no carriage: the
+xylophone keeps its own board. Its pins, as printed on the board:
+
+| Pin | Use |
+|---|---|
+| IO16 (DATA1) | the LED strip over the keys |
+| IO36 (MIC) | the microphone (analog, 22050 samples a second) |
+| IO0 (KEY) | the play button; held at power-on, it starts the download mode instead |
+| IO2 (DATA2) | MIDI out |
+
+```bash
+pio run -d firmware -e piano-sp805e -t upload
+```
+
+It joins the network as `duet-piano-1`. The Hub lights the keys and listens through it,
+and tells it when each bottle sounds, so the bottles are not taken for the pianist:
+
+```bash
+duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 --lights ws://duet-piano-1.local:8765 --wait --mic
+```
+
+Where the notes are named in its sound, on the board or on the Hub, is the `DUET_HEARING`
+setting ([configuration](configuration.md)). Not yet run on the board itself: it is
+tested in QEMU and on the native build.
+
 ### Why each connection is the way it is
 
 These come from the datasheets and Adafruit's guides (see

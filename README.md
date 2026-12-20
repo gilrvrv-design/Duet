@@ -13,6 +13,7 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 | [Modules](docs/modules.md) | find which package or file does what, and the extension points |
 | [Command line](docs/cli.md) | run the `duet` commands and the server's API |
 | [Components](docs/design/components.md) | see the components (songwriter, orchestrator, conductor, player...) and their contracts |
+| [Configuration](docs/configuration.md) | see every setting, with its default: the Hub's, the tests' and the firmware's boards and build flags |
 | [Device protocol](docs/device-protocol.md) | know exactly what the Hub and the rig say to each other |
 | [Device API](docs/device-api.md) | use the rig's own page and HTTP API |
 | [Rig guide](docs/rig-guide.md) | wire, flash, test, calibrate and troubleshoot the rig |
@@ -54,7 +55,7 @@ rig as it reports what its hardware does, and the Teacher says how it went.
 
 One person plays at a time, by design: a second is told the rig is busy until the first
 practice ends ([why](docs/architecture.md#where-it-runs)).
-Microphone input (playing a real piano near the phone) is planned, not built yet.
+An acoustic piano is heard through the rig's microphone (`duet play --mic`).
 The page's piano sound is the Salamander Grand Piano by Alexander Holm
 ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), as trimmed for
 [KeyGlow](https://github.com/gilrvrv-design/KeyGlow).

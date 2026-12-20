@@ -28,10 +28,17 @@ Or in follow mode, where the robot keeps your tempo (here a simulated pianist pl
 duet play examples/rain-on-the-bottles.json --sim --follow --stretch 1.1
 ```
 
-With an acoustic piano, add `--mic` (`make install` installs it; on Linux it also needs PortAudio, `apt install libportaudio2`); the listener ignores the bottles:
+With an acoustic piano, add `--mic`: the rig's own microphone hears the pianist (it
+needs `--device`, below). With the piano's own board (`--lights`, the SP805E), that
+board's microphone listens, and the Hub tells it when each bottle sounds so the bottles
+are not taken for the pianist.
+Where the listening runs is a setting: `--hearing rig` (the default) hears the notes on the
+rig's board; `--hearing hub` has the rig send the sound and the Hub hear it, for when the
+board is too busy. `DUET_HEARING` sets the default ([configuration](configuration.md)).
 
 ```bash
-duet play examples/rain-on-the-bottles.json --sim --wait --mic
+duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 \
+  --lights ws://duet-piano-1.local:8765 --wait --mic
 ```
 
 On the rig, the same modes work with `--device` in place of `--sim` (Ctrl-C stops it, and
@@ -92,7 +99,7 @@ duet teach my-song.m4a --target 3 --out lesson
 ```
 
 Jam in call and response: you play a two-bar phrase, the robot answers with a variation of it
-(`--midi-in` or `--mic` for a real piano; without them a simulated pianist plays):
+(`--midi-in` for a real piano; without it a simulated pianist plays):
 
 ```bash
 duet jam --turns 4 --tempo 90
