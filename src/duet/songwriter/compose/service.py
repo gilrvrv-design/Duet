@@ -150,8 +150,8 @@ def arrange(
 ) -> CompositionResult:
     """A piece written for other players (``source``, as written: its top line the bot's,
     the rest the person's) arranged as the duet by the composer (docs/design/arranging.md,
-    step 2), with the person's part at ``difficulty``. Checked as a composition is, and
-    for how much of the piece's tune it keeps."""
+    step 2), the person leading with its tune, their part at ``difficulty``. Checked as a
+    composition is, and for how much of the piece's tune it keeps."""
     if source.bar_count > MAX_BARS:
         raise CompositionError(
             f"{source.bar_count} bars is too long to arrange (at most {MAX_BARS})"
@@ -161,16 +161,19 @@ def arrange(
         prompt=f"an arrangement of {source.meta.title}",
         difficulty=difficulty,
         bars=max(1, source.bar_count),
+        lead="human",
         tempo_bpm=source.meta.tempo_bpm,
         time_signature=source.meta.time_signature,
     )
     text = (
         f"{_request_text(request)}\n\nArrange this piece, written for other players, as "
-        "the duet. Keep its tune and its harmony: give the robot the tune where its notes "
-        "and speed allow. Give the pianist the piece's accompaniment at their level: its "
-        "bass, its chords and its rhythm, and the tune where the robot cannot play it, so "
-        "that the two parts together sound like the piece. Here it is as written, "
-        f"its top line as the robot's:\n{song_to_draft(source)}\n\n"
+        "the duet, with the pianist as the lead. Keep its tune and its harmony. Give the "
+        "pianist the tune, simplified to their level where it must be, with enough of the "
+        "bass and the chords under it that the piano alone sounds like the piece. Give the "
+        "robot a part that accompanies the tune and never doubles it: chord tones on the "
+        "strong beats, a countermelody above it, and short answers where the tune rests. "
+        "Here it is as written, its top line (the tune) labelled as the robot's only "
+        f"because it was read that way:\n{song_to_draft(source)}\n\n"
         "Answer with the full JSON object."
     )
     talk = _Conversation(request, composer, robot, keyboard, None, progress, max_rounds, source)

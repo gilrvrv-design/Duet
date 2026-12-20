@@ -1,6 +1,6 @@
 # Arranging a MIDI file for the duet
 
-Status: step 1 built in part (2026-12-03); step 2 built for MIDI import with ChatGPT (2026-12-20, `split=chatgpt`, `compose.service.arrange`); its command and the recording's arranger are not built. Step 1 is offered as a choice on MIDI import (`split=line`,
+Status: step 1 built in part (2026-12-03); step 2 built for MIDI import with ChatGPT (2026-12-20, `split=chatgpt`, `compose.service.arrange`); its command is not built; recordings are arranged the same way (2026-12-20). Step 1 is offered as a choice on MIDI import (`split=line`,
 `songwriter/arrange_midi.py`): the melody line (a skyline that hides notes under a held
 one and notes an octave below its register, where the tune rests), one transposition for
 the song, and a new piano part from the chords (level 1 unless another is asked for),
@@ -123,7 +123,9 @@ problems back and repairs at the end):
    Built (2026-12-20): `split=chatgpt` on `POST /v1/songs/try`, `/v1/songs/import` and
    `/v1/transcriptions/try`. The Play page offers no choice: every MIDI file and recording
    loaded there is arranged by ChatGPT, the rules only its fallback, and the page says
-   which arranged it and why. ChatGPT (the OpenAI Responses API with the
+   which arranged it and why. ChatGPT gives the pianist the lead (the tune, at their
+   level, over enough bass and chords to stand alone) and the bottles a part that
+   accompanies it without doubling it. The rules still give the bottles the tune. ChatGPT (the OpenAI Responses API with the
    draft's JSON schema, `compose/chatgpt.py`) is the composer, with the key
    `CHATGPT_Midi_Converter`; at most `DUET_CHATGPT_PER_HOUR` arrangements an hour
    (`studio/api/arranger.py`). Past that, without the key, or when no playable duet comes
