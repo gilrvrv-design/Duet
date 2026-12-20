@@ -165,9 +165,12 @@ the pianist:
 - **Wait:** the bot waits for each of the pianist's notes.
 - **Follow:** the bot keeps the pianist's tempo.
 
-The listening needs a MIDI keyboard or a microphone on the **server's** machine. A page
-served over plain `http://` cannot use the browser's own microphone or MIDI. The server
-lists what it has (`GET /v1/live/inputs`); a server with neither can only play together.
+The listening needs the rig's own microphone (a board with one wired, such as the
+SP805E) or a MIDI keyboard on the **server's** machine. A page served over plain
+`http://` cannot use the browser's own microphone or MIDI. The server lists what it can
+hear with (`GET /v1/live/inputs`: its MIDI inputs and the rig's microphone, named in
+`rig_microphone`); the page leaves the microphone out on a rig without one. With
+neither, the practice can only play together.
 
 On "Practise" the page asks the server to start (`POST /v1/live`). It sends the song
 (`song_id`), the rig's carriage instrument (`profile`), the `mode`, the `input`, and how

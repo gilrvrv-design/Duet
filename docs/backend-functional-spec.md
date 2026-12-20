@@ -545,7 +545,7 @@ Built:
 | `GET /v1/users/{user}/skills` | A user's skill model |
 | `POST /v1/users/{user}/compositions` | Compose the next song at the user's level: `{prompt, bars}` |
 | `GET /v1/jobs/{job_id}` | A background job's state and result |
-| `GET /v1/live/inputs` | How this server can hear the pianist (MIDI inputs, microphone) |
+| `GET /v1/live/inputs` | How a rig's page can have this server hear the pianist (MIDI inputs, the rig's microphone) |
 | `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, input, take_over}`; `link` is `ws://`, `tcp://` or `serial://`; with `DUET_READ_ONLY=1`, only the server's own rig's (else `READ_ONLY`). Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
 | `GET /v1/live/{practice_id}` | The practice's state; once done, its grade |
 | `POST /v1/live/{practice_id}/stop` | Stop the practice; the rig goes quiet |
