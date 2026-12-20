@@ -211,6 +211,17 @@ class Expect(Message):
 
 
 @dataclass(frozen=True)
+class Bottle(Message):
+    """A bottle another board strikes sounds ``pitch`` at ``t_us``: so the microphone on
+    channel ``ch`` does not take it for the pianist. Ignored while it is not listening."""
+
+    type: ClassVar[str] = "bottle"
+    ch: int = 0
+    t_us: int = 0
+    pitch: int = 0
+
+
+@dataclass(frozen=True)
 class Heard(Message):
     """A note the pianist played, as the rig's microphone heard it: named at its attack,
     or one of the notes waited for (``expected``, with ``vel`` 0). ``t_us``: when it was

@@ -170,6 +170,7 @@ const char* const kMessages[] = {
     R"({"type":"estop","seq":0})",
     R"({"type":"listen","seq":10,"ch":3,"on":true})",
     R"({"type":"expect","seq":11,"ch":3,"t_us":5000,"pitches":[60,64,67]})",
+    R"({"type":"bottle","seq":12,"ch":3,"t_us":6000,"pitch":72})",
 };
 constexpr size_t kMessageCount = sizeof kMessages / sizeof *kMessages;
 

@@ -534,14 +534,19 @@ float Hearing::learned_ratio(uint8_t pitch, int m) const {
 // The bottles -------------------------------------------------------------------------
 
 void Hearing::bottle_struck(int64_t t_us, int32_t steps) {
-  for (size_t i = 0; i < bot_.note_count; ++i) {
-    if (bot_.notes[i].steps != steps) continue;
-    strikes_[strike_next_] = {t_us + static_cast<int64_t>(bot_.latency_ms * 1000),
-                              static_cast<float>(bot_.notes[i].hz)};
-    strike_next_ = (strike_next_ + 1) % kStrikes;
-    strike_count_ = std::min(strike_count_ + 1, kStrikes);
-    return;
-  }
+  for (size_t i = 0; i < bot_.note_count; ++i)
+    if (bot_.notes[i].steps == steps) return sounds(t_us + static_cast<int64_t>(bot_.latency_ms * 1000), bot_.notes[i]);
+}
+
+void Hearing::bottle_sounds(int64_t t_us, uint8_t pitch) {
+  for (size_t i = 0; i < bot_.note_count; ++i)
+    if (bot_.notes[i].midi == pitch) return sounds(t_us, bot_.notes[i]);
+}
+
+void Hearing::sounds(int64_t t_us, const CarriageNote& note) {
+  strikes_[strike_next_] = {t_us, static_cast<float>(note.hz)};
+  strike_next_ = (strike_next_ + 1) % kStrikes;
+  strike_count_ = std::min(strike_count_ + 1, kStrikes);
 }
 
 bool Hearing::counts(const Strike& s, bool waiting) const {

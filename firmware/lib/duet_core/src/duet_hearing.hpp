@@ -52,6 +52,8 @@ class Hearing {
   // The bot struck the note its carriage is at (`steps`), if it is at one, at `t_us`;
   // it sounds the striker's latency later.
   void bottle_struck(int64_t t_us, int32_t steps);
+  // A bottle another board strikes, as the Hub tells: it sounds `pitch` at `t_us`.
+  void bottle_sounds(int64_t t_us, uint8_t pitch);
   // Wait mode: listen for these notes, pressed at `since_us` or later. What was heard in
   // the last moments is judged again, so a press just before the wait began counts.
   void expect(const uint8_t* pitches, size_t n, int64_t since_us, HeardSink& out);
@@ -77,7 +79,8 @@ class Hearing {
     uint8_t pitch;
     float salience;
   };
-  static constexpr size_t kStrikes = 32;   // the last ones struck: more than ring at once
+  // The last ones struck: more than ring at once, and those the Hub tells of ahead of time.
+  static constexpr size_t kStrikes = 64;
   static constexpr size_t kPending = 16;   // attacks waiting to be named
   static constexpr size_t kHistory = 12;   // looks kept: half a second, and the next
   static constexpr size_t kSpectrum = kMaxFft / 2 + 1;
@@ -98,6 +101,7 @@ class Hearing {
   void mask_ringing(int64_t t_us);
   bool holds(int64_t start, uint8_t pitch);
   bool bottle_struck_near(int64_t t_us) const;
+  void sounds(int64_t t_us, const CarriageNote& note);  // a bottle, at `t_us`
 
   // the notes waited for
   void look_ahead();

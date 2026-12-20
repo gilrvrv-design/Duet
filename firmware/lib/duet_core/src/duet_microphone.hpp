@@ -4,6 +4,9 @@
 //   {"type":"listen","seq":S,"ch":3,"on":true}    start listening (false: stop)
 //   {"type":"expect","seq":S,"ch":3,"t_us":T,"pitches":[60,64]}
 //       wait mode: listen for these notes, pressed at device time T or later
+//   {"type":"bottle","seq":S,"ch":3,"t_us":T,"pitch":72}
+//       a bottle another board strikes sounds this note at device time T: the ears must
+//       not take it for the pianist (ignored while not listening)
 //   {"type":"heard","seq":0,"ch":3,"t_us":..,"pitch":..,"vel":..,"expected":..}
 //       a note the pianist played (vel 0 for an expected one)
 //
@@ -51,6 +54,10 @@ class Microphone {
   // A strike, at the carriage's position: the ears must not take the bottle for the pianist.
   void bottle_struck(int64_t t_us, int32_t steps) {
     if (listening_) ears_->bottle_struck(t_us, steps);
+  }
+  // A bottle another board strikes, as the Hub tells: it sounds `pitch` at `t_us`.
+  void bottle_sounds(int64_t t_us, uint8_t pitch) {
+    if (listening_) ears_->bottle_sounds(t_us, pitch);
   }
 
   void poll() {

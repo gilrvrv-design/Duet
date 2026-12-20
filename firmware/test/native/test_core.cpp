@@ -1663,6 +1663,16 @@ struct HearingRig {
       hal.heard[start + i] = static_cast<int16_t>(
           hal.heard[start + i] + piano_note(midi, static_cast<float>(i) / kHearingRate) * 32767);
   }
+  // A bottle: its partials (bottles-v1: 1, 2, 3), struck and ringing out.
+  void bottle(double hz, double at_s) {
+    size_t start = static_cast<size_t>(at_s * kHearingRate);
+    for (size_t i = 0; start + i < hal.heard.size(); ++i) {
+      double t = static_cast<double>(i) / kHearingRate, v = 0;
+      for (int k = 1; k <= 3; ++k) v += std::sin(2 * M_PI * hz * k * t) / k;
+      v *= 0.25 * std::exp(-t / 0.5) * std::min(1.0, t / 0.001);
+      hal.heard[start + i] = static_cast<int16_t>(hal.heard[start + i] + v * 32767);
+    }
+  }
   void run_until(int64_t end_us) {  // the Hub's heartbeats keep it listening
     for (int64_t t = hal.now_us; t <= end_us; t += 10000) {
       hal.now_us = t;
@@ -1727,6 +1737,34 @@ static void test_the_rig_stops_listening_when_asked_or_the_hub_is_gone() {
   rig.instruments.on_message(R"({"type":"listen","seq":5,"ch":1,"on":true})", 2000000);
   rig.instruments.forget_answers();  // another Hub connects: it has not asked
   CHECK(!rig.instruments.listening());
+}
+
+static void test_a_bottle_the_hub_tells_of_is_not_the_pianist() {
+  // The piano's own board, apart from the xylophone's: it hears the bottles but does not
+  // strike them, so the Hub tells it when each sounds.
+  for (bool told : {false, true}) {
+    HearingRig rig(2.0);
+    rig.bottle(523.25, 0.5);  // C5, the first bottle
+    rig.instruments.on_message(R"({"type":"listen","seq":1,"ch":1,"on":true})", 0);
+    if (told) {
+      rig.instruments.on_message(R"({"type":"bottle","seq":2,"ch":1,"t_us":500000,"pitch":72})", 0);
+      CHECK(rig.out.has(R"("seq":2,"status":"ok")"));
+    }
+    rig.run_until(2000000);
+    CHECK(heard(rig.out).size() == (told ? 0u : 1u));
+  }
+}
+
+static void test_a_bottle_is_ignored_while_not_listening() {
+  HearingRig rig(0.1);
+  Command c;
+  CHECK(parse(R"({"type":"bottle","seq":1,"ch":1,"t_us":5,"pitch":72})", c));
+  CHECK(c.type == Type::Bottle && c.t_us == 5 && c.pitch == 72);
+  CHECK(!parse(R"({"type":"bottle","seq":1,"ch":1,"t_us":5,"pitch":128})", c));
+  rig.instruments.on_message(R"({"type":"bottle","seq":1,"ch":1,"t_us":5,"pitch":72})", 0);
+  CHECK(rig.out.has(R"("seq":1,"status":"ok")"));
+  rig.instruments.on_message(R"({"type":"bottle","seq":2,"ch":0,"t_us":5,"pitch":72})", 0);
+  CHECK(rig.out.has(R"("seq":2,"status":"error: no such channel")"));
 }
 
 static void test_listening_is_refused_without_a_microphone() {
@@ -1822,6 +1860,8 @@ int main() {
   test_listen_and_expect_parse();
   test_the_rig_tells_the_hub_the_notes_it_hears();
   test_the_rig_stops_listening_when_asked_or_the_hub_is_gone();
+  test_a_bottle_the_hub_tells_of_is_not_the_pianist();
+  test_a_bottle_is_ignored_while_not_listening();
   test_listening_is_refused_without_a_microphone();
   test_a_timed_command_for_the_microphone_channel_is_refused();
   if (failures) {

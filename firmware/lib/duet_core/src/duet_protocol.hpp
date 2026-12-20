@@ -40,6 +40,7 @@ enum class Type : uint8_t {
   Greet,      // say hello again: how a Hub starts a conversation on a serial link
   Listen,     // tell the Hub the notes the microphone on channel `ch` hears (`on`), or stop
   Expect,     // wait mode: listen for `pitches`, pressed at `t_us` or later
+  Bottle,     // a bottle another board strikes sounds `pitch` at `t_us`: not the pianist
 };
 
 constexpr size_t kMaxPitches = 10;  // in an expect message: one note for each finger
@@ -58,7 +59,7 @@ struct Command {
   uint8_t rgb[3] = {0, 0, 0};
   int64_t t1 = 0;
   uint8_t midi = 0;   // note_at: MIDI channel 0-15
-  uint8_t pitch = 0;  // note_at: 0-127
+  uint8_t pitch = 0;  // note_at, bottle: 0-127
   uint8_t vel = 0;    // note_at: 0-127; 0 is note off
   int32_t slot = 0;   // plan, play
   int32_t lines = 0;  // plan

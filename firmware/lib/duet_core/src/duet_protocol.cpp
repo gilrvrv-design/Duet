@@ -121,6 +121,8 @@ bool pitches(const char* json, Command& c) {
 
 bool expect(const char* j, Command& c) { return timed(j, c) && pitches(j, c); }
 
+bool bottle(const char* j, Command& c) { return timed(j, c) && get_u8(j, "pitch", 127, c.pitch); }
+
 bool move_at(const char* j, Command& c) {
   return timed(j, c) && get_i32(j, "target_steps", c.target_steps) &&
          get_float(j, "v_max_mm_s", c.v_max_mm_s) && get_float(j, "a_max_mm_s2", c.a_max_mm_s2);
@@ -157,6 +159,7 @@ constexpr Kind KINDS[] = {
     {"time_ping", Type::TimePing, time_ping},
     {"listen", Type::Listen, listen},
     {"expect", Type::Expect, expect},
+    {"bottle", Type::Bottle, bottle},
     {"move_at", Type::MoveAt, move_at},
     {"strike_at", Type::StrikeAt, strike_at},
     {"note_at", Type::NoteAt, note_at},

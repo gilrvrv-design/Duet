@@ -66,6 +66,7 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
       return;
     case Type::Listen:  // hearing is safe, even after an emergency stop
     case Type::Expect:
+    case Type::Bottle:
       listen(c);
       return;
     default:
@@ -111,9 +112,10 @@ void Instruments::listen(const Command& c) {
     ack(c.seq, "error: no such channel");
     return;
   }
-  const char* why = c.type == Type::Listen
-                        ? mic_.listen(c.on, channels_.items[c.ch])
-                        : mic_.expect(c.pitches, c.pitch_count, c.t_us);
+  const char* why = nullptr;
+  if (c.type == Type::Listen) why = mic_.listen(c.on, channels_.items[c.ch]);
+  else if (c.type == Type::Expect) why = mic_.expect(c.pitches, c.pitch_count, c.t_us);
+  else mic_.bottle_sounds(c.t_us, c.pitch);
   if (why) {
     char status[64];
     std::snprintf(status, sizeof status, "error: %s", why);

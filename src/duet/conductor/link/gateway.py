@@ -36,6 +36,7 @@ from duet.protocol import (
     PROTOCOL,
     TIMED,
     Ack,
+    Bottle,
     Channel,
     Expect,
     Fault,
@@ -346,7 +347,7 @@ class DeviceGateway:
         if self.sync is None:
             raise RuntimeError("connect() before sending")
         told = dataclasses.replace(msg, seq=self._next_wire_seq())
-        if isinstance(msg, (*TIMED, Expect)):
+        if isinstance(msg, (*TIMED, Expect, Bottle)):
             msg = dataclasses.replace(msg, t_us=self.sync.to_device(msg.t_us))
         with self._state:
             self._check()

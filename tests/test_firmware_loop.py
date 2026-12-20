@@ -28,21 +28,19 @@ import pytest
 import native_device
 from duet.clock import hub_now_us
 from duet.conductor.link.gateway import GREET_RETRY_S, DeviceFault, DeviceGateway
-from duet.conductor.perform import VirtualClock, one_rig, perform
+from duet.conductor.perform import RealClock, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.listener.rig_ears import RigEars
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.planfile import PlanFile, plan_file
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
-    MICROPHONE,
     RIG_CHANNELS,
     Estop,
-    Expect,
     Greet,
     Heartbeat,
     Home,
-    Listen,
     MoveAt,
     StrikeAt,
     parse_message,
@@ -423,29 +421,34 @@ def test_the_rig_waits_for_the_pianist(device_url):
 def test_the_rig_hears_the_pianist(device_url):
     """The firmware's own ears (duet_hearing) on its simulated microphone, which hears a
     pianist play C4, E4 and G4, 0.6 s apart, from when it starts listening
-    (duet_report_hal.hpp). Each note is named at its attack, and the one waited for is
-    heard as such."""
+    (duet_report_hal.hpp), as key input (RigEars): wait mode waits for the E, and every
+    note is named at its attack."""
     gateway = connect(device_url)
     try:
-        mic = gateway.channels[MICROPHONE]
-        gateway.send(Listen(ch=mic, on=True))
-        gateway.send(Expect(ch=mic, t_us=hub_now_us(), pitches=(64,)))
-        gateway.wait_acked()
-        eventually(lambda: len(gateway.heard) >= 4, 20)
+        ears = RigEars(gateway, strikes_itself=True)
+        clock = RealClock()
+        waited = ears.wait_for(frozenset({64}), clock.now_us(), clock)
+
+        def heard_three() -> bool:
+            ears.poll(clock)
+            return len(ears.played) >= 3
+
+        eventually(heard_three, 20)
         time.sleep(1)  # nothing more is heard
+        ears.poll(clock)
+        ears.close()
+        gateway.wait_acked()
         assert gateway.errors == [] and gateway.faults == []
     finally:
         gateway.close()
 
-    named = [h for h in gateway.heard if not h.expected]
-    expected = [h for h in gateway.heard if h.expected]
-    assert [h.pitch for h in named] == [60, 64, 67]
-    assert all(h.vel > 0 and h.ch == mic for h in named)
-    assert [(h.pitch, h.vel) for h in expected] == [(64, 0)]
+    named = ears.played
+    assert [n.pitch for n in named] == [60, 64, 67]
+    assert all(n.velocity > 0 for n in named)
     if steady_clock(gateway):
         apart = [b.t_us - a.t_us for a, b in itertools.pairwise(named)]
         assert all(abs(gap - 600_000) < 10_000 for gap in apart), apart
-        assert abs(expected[0].t_us - named[1].t_us) < 70_000  # a look is 64 ms
+        assert abs(waited - named[1].t_us) < 70_000  # a look is 64 ms
 
 
 def test_a_live_performance_stops_and_the_rig_goes_quiet():
