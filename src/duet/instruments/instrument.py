@@ -9,6 +9,7 @@ instrument is a new file, and a new way of playing is a new mechanism or guide h
 
 from __future__ import annotations
 
+import os
 from functools import cache
 from importlib import resources
 from pathlib import Path
@@ -61,6 +62,8 @@ class Kinematics(FrozenModel):
     a_max_mm_s2: float = Field(gt=0)
     settle_ms: float = Field(0, ge=0)
     travel_steps: int = Field(gt=0)
+    # A setting, not a fact (DUET_CARRIAGE_SPEED): False, moves take no time. Never saved.
+    limited: bool = Field(True, exclude=True)
 
 
 class Striker(FrozenModel):
@@ -189,8 +192,24 @@ class Instrument(FrozenModel):
         return tuple(p for p in ("bot", "human") if getattr(self, p) is not None)
 
 
+CARRIAGE_SPEED = "DUET_CARRIAGE_SPEED"  # "limited" (the default) or "unlimited"
+
+
 def parse_instrument(data: dict) -> Instrument:
-    return Instrument.model_validate(data)
+    return as_set(Instrument.model_validate(data))
+
+
+def as_set(inst: Instrument) -> Instrument:
+    """``inst`` as this machine is set to plan for it: with ``DUET_CARRIAGE_SPEED=unlimited``,
+    its carriage moves in no time, so neither the planner, the repair nor the composer is
+    held back by the motor (the real rig then arrives late on fast leaps)."""
+    speed = os.environ.get(CARRIAGE_SPEED, "limited")
+    if speed not in ("limited", "unlimited"):
+        raise ValueError(f"{CARRIAGE_SPEED} is {speed!r}: give limited or unlimited")
+    if speed == "limited" or not isinstance(inst.bot, CarriageStriker):
+        return inst
+    kinematics = inst.bot.kinematics.revised({"limited": False})
+    return inst.revised({"bot": inst.bot.revised({"kinematics": kinematics})})
 
 
 def load_instrument_file(path: str | Path) -> Instrument:

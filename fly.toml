@@ -26,6 +26,9 @@ primary_region = "iad"  # where the machine and its volume are
   # Recordings to MIDI: the transcription service, the app fly.transcriber.toml deploys,
   # over Fly's private network (Flycast); it starts on the first recording.
   DUET_TRANSCRIBER_URL = "http://duet-p8mykg-transcriber.flycast"
+  # For now the songs are planned as if the carriage moved in no time, so none is slowed
+  # for the motor (docs/configuration.md); the bench rig then arrives late on fast leaps.
+  DUET_CARRIAGE_SPEED = "unlimited"
 
 [[mounts]]
   source = "duet_data"

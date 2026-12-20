@@ -1,3 +1,5 @@
+import pytest
+
 from duet.orchestrator.feasibility import check_robot
 from duet.orchestrator.repair import repair_robot
 from helpers import SLOW_BOTTLES as BOTTLES
@@ -65,3 +67,19 @@ def test_tempo_lowered_when_too_much_would_be_dropped():
     assert result.song.meta.tempo_bpm < 120
     assert result.count("drop") < 4
     assert check_robot(result.song, BOTTLES, part="robot").ok
+
+
+def test_an_unlimited_carriage_keeps_the_tempo(monkeypatch):
+    """DUET_CARRIAGE_SPEED=unlimited: the arpeggio that is slowed above plays as written."""
+    from duet.instruments.instrument import CARRIAGE_SPEED, as_set
+
+    pitches = ["C5", "C6"] * 4
+    score = make_song(robot=[(1, 1 + i * 0.5, 0.5, p) for i, p in enumerate(pitches)])
+    monkeypatch.setenv(CARRIAGE_SPEED, "unlimited")
+    free = type(BOTTLES)(as_set(BOTTLES.instrument))
+    result = repair_robot(score, free, part="robot")
+    assert result.changes == []
+    assert result.song.meta.tempo_bpm == 120
+    monkeypatch.setenv(CARRIAGE_SPEED, "fast")
+    with pytest.raises(ValueError, match="limited or unlimited"):
+        as_set(BOTTLES.instrument)

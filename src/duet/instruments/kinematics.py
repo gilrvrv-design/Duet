@@ -24,8 +24,9 @@ def travel_time_s(distance_mm: float, v_max: float, a_max: float) -> float:
 
 
 def move_time_s(from_steps: int, to_steps: int, kin: Kinematics) -> float:
-    """Travel plus settle time between two carriage positions (0 if they are the same)."""
-    if from_steps == to_steps:
+    """Travel plus settle time between two carriage positions (0 if they are the same, or
+    the carriage's speed is set unlimited)."""
+    if from_steps == to_steps or not kin.limited:
         return 0.0
     distance = (to_steps - from_steps) / kin.steps_per_mm
     return travel_time_s(distance, kin.v_max_mm_s, kin.a_max_mm_s2) + kin.settle_ms / 1000
