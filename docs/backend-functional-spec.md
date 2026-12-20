@@ -563,6 +563,10 @@ Built:
 | `GET /v1/system-checks/{check_id}` | One run: each scenario's checks |
 | `GET /v1/architecture` · `/{name}.svg` | The architecture page, and its diagrams (`system-architecture`, `firmware-objects`, from `docs/images`) |
 | `GET /v1/how` · `/wiring/{name}.html` | How it works: a practice step by step, a lab run, a system check scenario, and how fast the carriage moves (the reachability of the server's rig's profile); every number read from the code and the profile. Its last section frames the bench's wiring page (`bench-wiring`, from `docs/`) |
+| `GET /v1/arrange-lab` | The arranging lab: ChatGPT arranges a piece in words edited on the page (the system prompt's style, `prompts.STYLE`, and the arranging instructions, `service.ARRANGING`), and each try is scored and can be heard; the page keeps the pieces, words and tries, the server nothing |
+| `POST /v1/arrange-lab/pieces/midi` | A piece as written, for the lab, from a MIDI file (multipart `file`; `MIDI_INVALID`): `{piece, warnings}` |
+| `POST /v1/arrange-lab/pieces/recording` | A piece as written, for the lab, from a recording (multipart `file`, `rights_confirmed`), transcribed to its tune as `POST /v1/transcriptions/try` does, and answered as a stream of JSON lines like it, then `{piece, warnings}` |
+| `POST /v1/arrange-lab/tries` | One try (`{piece, difficulty, style, instructions}`): the piece arranged by ChatGPT in those words, within its budget an hour, repaired for the rig. A stream of JSON lines, then `{"result"}`: `{song, scores, rounds, feedback, repairs, explanation, warnings}`, `scores` as `service.arrangement_scores` gives them, or `{"problem"}` (`COMPOSITION_FAILED`, `LLM_ERROR`). Open with `DUET_READ_ONLY=1` |
 | `GET /` | The page for playing a duet with the server's rig |
 | `GET /piano/{name}.mp3` | One of that page's piano recordings |
 

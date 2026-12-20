@@ -17,6 +17,8 @@ from duet.studio.architecture import FAULT_PART, LATE_US, NOTE_PARTS
 
 router = APIRouter()
 WAY_PLACEHOLDER = "/*DUET_WAY*/"
+PIANO_PLACEHOLDER = "/*DUET_PIANO*/"
+CALLS_PLACEHOLDER = "/*DUET_CALLS*/"
 # The parts a note goes through, which part each of the rig's faults is about, and how
 # late a part may be.
 WAY = {
@@ -28,10 +30,30 @@ WAY = {
 
 @router.get("/", response_class=HTMLResponse)
 def play_page():
-    return page("play.html", "/", {SOUND_PLACEHOLDER: sound_js(), WAY_PLACEHOLDER: json.dumps(WAY)})
+    return page(
+        "play.html",
+        "/",
+        {
+            SOUND_PLACEHOLDER: sound_js(),
+            PIANO_PLACEHOLDER: piano_js(),
+            CALLS_PLACEHOLDER: calls_js(),
+            WAY_PLACEHOLDER: json.dumps(WAY),
+        },
+    )
 
 
 PIANO = resources.files("duet.studio.api") / "piano"  # Salamander Grand: see its README
+
+
+def calls_js() -> str:
+    """The pages' calls to the Hub: ``api``, ``answered`` and ``streamed``."""
+    return (resources.files("duet.studio.api") / "calls.js").read_text(encoding="utf-8")
+
+
+def piano_js() -> str:
+    """The pages' piano, ``piano.load()`` and ``piano.press(pitch, vel)``: the recordings
+    below, played through the rig's sound (``sound_js``)."""
+    return (resources.files("duet.studio.api") / "piano.js").read_text(encoding="utf-8")
 
 
 @router.get("/piano/{name}.mp3")

@@ -19,6 +19,7 @@ PAGES = (  # (path, name): the nav bar, in order
     ("/v1/firmware-lab", "Firmware lab"),
     ("/v1/system-check", "System check"),
     ("/v1/how", "How it works"),
+    ("/v1/arrange-lab", "Arrange lab"),
 )
 NAV_PLACEHOLDER = "<!--DUET_NAV-->"
 LAB_STYLE_PLACEHOLDER = "<!--DUET_LAB_STYLE-->"

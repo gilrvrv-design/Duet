@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrange Lab</title>
+<!--DUET_LAB_STYLE-->
+<style>
+  label.field { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 4px; }
+  label.field small { font-weight: 400; color: var(--muted); }
+  select, input[type=file] { font: 400 14px "IBM Plex Sans", sans-serif; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; max-width: 100%; }
+  textarea { display: block; width: 100%; min-height: 180px; resize: vertical; font: 400 12.5px/1.5 "IBM Plex Mono", monospace; color: var(--fg); background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+  .note { font-size: 14px; margin: 10px 0 0; }
+  .note.bad { color: var(--bad); }
+  .edited { font: 500 12px "IBM Plex Mono", monospace; color: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 16px; }
+  ol.tries { list-style: none; padding: 0; margin: 4px 0 0; }
+  ol.tries > li { border-top: 1px solid var(--line); padding: 14px 0 6px; }
+  .try-head { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: baseline; }
+  .try-head b { font: 700 15px Archivo, sans-serif; }
+  .try-head small { font: 400 12px "IBM Plex Mono", monospace; color: var(--muted); }
+  .try .verdict { font-size: 16px; margin-top: 6px; }
+  .try .verdict.working { color: var(--now); }
+  ul.checks li.info b::before { content: "· "; color: var(--muted); }
+  .try details { margin-top: 8px; font-size: 13px; }
+  .try summary { cursor: pointer; color: var(--muted); }
+  .try pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: auto; white-space: pre-wrap; font: 400 12px/1.5 "IBM Plex Mono", monospace; max-height: 320px; margin: 6px 0 0; }
+  .chips button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<!--DUET_NAV-->
+  <h1>Arrange lab</h1>
+  <p class="lede">ChatGPT arranges a piece in the words below, as the Play page asks it to. Each try is scored and can be heard: the piano, the bottles, or both. The server keeps nothing: the pieces, the words and the tries stay in this browser. Each try is one of ChatGPT's arrangements this hour.</p>
+
+  <section class="card" aria-labelledby="piece-h">
+    <h2 id="piece-h">The piece</h2>
+    <p class="muted">Read once, then kept here. A recording becomes its tune alone, as the Play page gives it to ChatGPT; a MIDI file keeps every part.</p>
+    <label class="field" for="piece">Piece</label>
+    <div class="row">
+      <select id="piece" aria-label="The piece to arrange"></select>
+      <div class="chips" style="margin:0"><button type="button" id="forget">Forget it</button></div>
+    </div>
+    <label class="field" for="midi">Add a MIDI file</label>
+    <input type="file" id="midi" accept=".mid,.midi,audio/midi">
+    <label class="field" for="audio">Add a recording <small>(transcribed, about a minute)</small></label>
+    <div class="row">
+      <label><input type="checkbox" id="rights"> I may use this recording</label>
+      <input type="file" id="audio" accept="audio/*" disabled>
+    </div>
+    <p class="note" id="piece-note" role="status"></p>
+  </section>
+
+  <section class="card" aria-labelledby="words-h">
+    <div class="card-head"><h2 id="words-h">The words</h2><span class="edited" id="edited"></span></div>
+    <label class="field" for="level">Piano level</label>
+    <select id="level">
+      <option value="1">1: one note at a time, slow</option>
+      <option value="2">2</option>
+      <option value="3">3</option>
+      <option value="4" selected>4: chords, as Play starts</option>
+      <option value="5">5: anything</option>
+    </select>
+    <label class="field" for="style">How the parts should sound <small>(the system prompt, after the robot's notes and timings)</small></label>
+    <textarea id="style" spellcheck="false"></textarea>
+    <label class="field" for="instructions">How to arrange <small>(after the length, tempo, level and the four example duets; before the piece)</small></label>
+    <textarea id="instructions" spellcheck="false"></textarea>
+    <div class="actions">
+      <button class="run" id="go">Try these words</button>
+      <div class="chips" style="margin:0"><button type="button" id="reset">Back to the site's words</button></div>
+    </div>
+    <p class="note" id="go-note" role="status"></p>
+  </section>
+
+  <section class="card" aria-labelledby="tries-h">
+    <div class="card-head"><h2 id="tries-h">Tries</h2><div class="chips" style="margin:0"><button type="button" id="stop">Stop the sound</button></div></div>
+    <p class="muted" id="no-tries">No tries yet.</p>
+    <ol class="tries" id="tries"></ol>
+  </section>
+</div>
+
+<script>
+/*DUET_SOUND*/
+/*DUET_PIANO*/
+/*DUET_CALLS*/
+
+{
+const SITE = /*DUET_LAB_PROMPTS*/;  // the site's own words
+const MAX_TRIES = 20;  // kept in this browser, newest first
+const TUNE_KEPT = 0.8, CLASHES_ALLOWED = 0.05, LEFT_HAND = 0.75;  // what a good try reaches
+const $ = (id) => document.getElementById(id);
+
+// what this browser keeps: it may keep nothing (a private window), and the page still works
+const kept = {
+  get(key, otherwise) { try { return JSON.parse(localStorage.getItem(key)) ?? otherwise; } catch { return otherwise; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* kept for this visit only */ } },
+};
+let pieces = kept.get("lab.pieces", {});  // title -> {piece, from, warnings}
+let tries = kept.get("lab.tries", []);
+const words = kept.get("lab.words", { ...SITE, level: +$("level").value });
+
+// the piece -------------------------------------------------------------------------
+function showPieces(chosen) {
+  const titles = Object.keys(pieces);
+  $("piece").replaceChildren(...(titles.length ? titles : [""]).map((t) => {
+    const o = el("option", "", t ? `${t} (${pieces[t].from})` : "Add a piece first"); o.value = t; return o;
+  }));
+  if (chosen) $("piece").value = chosen;
+  $("forget").disabled = !titles.length;
+  $("go").disabled = !titles.length;
+}
+function keep(answer, from) {
+  const title = answer.piece.meta.title;
+  pieces[title] = { piece: answer.piece, from, warnings: answer.warnings };
+  kept.set("lab.pieces", pieces);
+  showPieces(title);
+  const bars = Math.max(...answer.piece.events.map((e) => e.bar));
+  pieceNote("note", `“${title}”: ${answer.piece.events.length} notes in ${bars} bars.${answer.warnings.length ? " " + answer.warnings.join(" ") : ""}`);
+}
+const pieceNote = (cls, text) => { $("piece-note").className = cls; $("piece-note").textContent = text; };
+$("forget").onclick = () => { delete pieces[$("piece").value]; kept.set("lab.pieces", pieces); showPieces(); };
+$("midi").onchange = async () => {
+  const file = $("midi").files[0];
+  if (!file) return;
+  const form = new FormData(); form.append("file", file);
+  try { keep(await api("/v1/arrange-lab/pieces/midi", { method: "POST", body: form }), "MIDI"); }
+  catch (err) { pieceNote("note bad", `“${file.name}”: ${err.message}`); }
+  $("midi").value = "";
+};
+$("rights").onchange = () => { $("audio").disabled = !$("rights").checked; };
+$("audio").onchange = async () => {
+  const file = $("audio").files[0];
+  if (!file) return;
+  const form = new FormData(); form.append("file", file); form.append("rights_confirmed", "true");
+  $("audio").disabled = true;
+  try {
+    keep(await streamed("/v1/arrange-lab/pieces/recording", { method: "POST", body: form },
+      (stage) => pieceNote("note", `“${file.name}”: ${stage}…`)), "recording");
+  } catch (err) { pieceNote("note bad", `“${file.name}”: ${err.message}`); }
+  $("audio").disabled = !$("rights").checked;
+  $("audio").value = "";
+};
+
+// the words -------------------------------------------------------------------------
+const asSite = () => $("style").value === SITE.style && $("instructions").value === SITE.instructions;
+function wordsChanged() {
+  Object.assign(words, { style: $("style").value, instructions: $("instructions").value, level: +$("level").value });
+  kept.set("lab.words", words);
+  $("edited").textContent = asSite() ? "" : "edited";
+}
+function showWords({ style, instructions, level }) {
+  $("style").value = style; $("instructions").value = instructions; $("level").value = level;
+  wordsChanged();
+}
+for (const id of ["style", "instructions", "level"]) $(id).addEventListener("input", wordsChanged);
+$("reset").onclick = () => showWords({ ...SITE, level: +$("level").value });
+
+// a try -----------------------------------------------------------------------------
+$("go").onclick = async () => {
+  const title = $("piece").value, number = (tries[0]?.number || 0) + 1;
+  const attempt = { number, title, at: new Date().toISOString(), level: words.level, style: words.style, instructions: words.instructions, site: asSite() };
+  const row = tryRow(attempt);
+  $("tries").prepend(row);
+  $("no-tries").hidden = true;
+  const body = JSON.stringify({ piece: pieces[title].piece, difficulty: attempt.level, style: attempt.style, instructions: attempt.instructions });
+  try {
+    attempt.result = await streamed("/v1/arrange-lab/tries", { method: "POST", headers: { "Content-Type": "application/json" }, body },
+      (stage) => { row.querySelector(".verdict").textContent = `${stage}…`; });
+  } catch (err) { attempt.problem = err.message; }
+  tries = [attempt, ...tries].slice(0, MAX_TRIES);
+  kept.set("lab.tries", tries);
+  row.replaceWith(tryRow(attempt));
+};
+
+const plural = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
+const percent = (x) => `${Math.round(100 * x)}%`;
+function checks(s, level) {  // a try's scores, each with whether it is good
+  const clashesOk = s.clashes <= CLASHES_ALLOWED * s.robot_notes;
+  return [
+    { ok: s.tune_kept >= TUNE_KEPT, what: "Tune kept", detail: `${percent(s.tune_kept)} (at least ${percent(TUNE_KEPT)})` },
+    { ok: clashesOk, what: "Clashes", detail: `${s.clashes} of ${plural(s.robot_notes, "bottle note")} (at most ${percent(CLASHES_ALLOWED)})` },
+    { ok: s.robot_silent_bars === 0, what: "Bottles in every bar", detail: `${plural(s.robot_silent_bars, "bar")} without them; ${s.robot_notes_per_bar} notes a bar` },
+    { ok: s.left_hand_bars >= LEFT_HAND * s.bars, what: "Left hand", detail: `in ${s.left_hand_bars} of ${s.bars} bars (below C4)` },
+    { ok: s.piano_level === level, what: "Piano level", detail: `${s.piano_level} (asked ${level})` },
+    { info: true, what: "Piano notes", detail: `${s.piano_notes}, ${s.piano_notes_per_s} a second` },
+  ];
+}
+function tryRow(t) {
+  const li = el("li", "try"), r = t.result;
+  const head = el("div", "try-head");
+  head.append(el("b", "", `Try ${t.number} · ${t.title} · level ${t.level}${t.site ? "" : " · edited words"}`),
+    el("small", "", new Date(t.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
+  li.append(head);
+  if (!r && !t.problem) { li.append(el("p", "verdict working", "Sending it…")); return li; }
+  if (t.problem) { li.append(el("p", "verdict failed", t.problem)); return li; }
+  const all = checks(r.scores, t.level), good = all.filter((c) => !c.info && c.ok).length, of = all.filter((c) => !c.info).length;
+  li.append(el("p", `verdict ${good === of ? "ok" : "failed"}`, `${good} of ${of} good · ${plural(r.rounds, "round")} · ${plural(r.repairs, "repair")} for the rig`));
+  const list = el("ul", "checks");
+  for (const c of all) { const item = el("li", c.info ? "info" : c.ok ? "" : "bad"); item.append(el("b", "", c.what), el("span", "", c.detail)); list.append(item); }
+  li.append(list);
+  const chips = el("div", "chips");
+  for (const [label, parts] of [["Both", "both"], ["Piano", "piano"], ["Bottles", "bottles"]]) {
+    const b = el("button", "", `▶ ${label}`); b.type = "button"; b.onclick = () => play(r.song, parts, b); chips.append(b);
+  }
+  const use = el("button", "", "Use these words"); use.type = "button";
+  use.onclick = () => { showWords(t); $("words-h").scrollIntoView({ behavior: "smooth" }); };
+  const copy = el("button", "", "Copy the words"); copy.type = "button";
+  copy.onclick = () => copied(copy, `${t.style}\n\n---\n\n${t.instructions}`);
+  chips.append(use, copy);
+  li.append(chips);
+  const told = el("details");
+  const feedback = r.feedback.map((round, i) => `Round ${i + 1} sent back:\n${round.map((p) => `- ${p}`).join("\n")}`).join("\n\n");
+  told.append(el("summary", "", "What ChatGPT said, and what it was sent back"),
+    el("pre", "", [r.explanation, feedback, r.warnings.join("\n")].filter(Boolean).join("\n\n")));
+  const shown = el("details");
+  shown.append(el("summary", "", "The words"), el("pre", "", `${t.style}\n\n---\n\n${t.instructions}`));
+  li.append(told, shown);
+  return li;
+}
+async function copied(button, text) {
+  try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; }
+  catch { button.textContent = "Open “The words” to copy them"; }
+}
+
+// hearing a try: its notes in time, the piano's recordings and the bottles' synthesized glass
+let sounding = { timers: [], releases: [], button: null };
+function stop() {
+  sounding.timers.forEach(clearTimeout);
+  sounding.releases.forEach((release) => release());
+  sounding.button?.setAttribute("aria-pressed", "false");
+  sounding = { timers: [], releases: [], button: null };
+}
+function play(song, which, button) {
+  stop();
+  sound.start(); piano.load();
+  sounding.button = button; button.setAttribute("aria-pressed", "true");
+  const beat_s = 60 / song.meta.tempo_bpm, perBar = song.meta.time_signature[0];
+  const isPiano = (part) => song.parts[part].instrument.startsWith("piano");
+  const LEAD_MS = 300;  // the first recordings load meanwhile
+  let end = 0;
+  for (const e of song.events) {
+    const onPiano = isPiano(e.part);
+    if (which !== "both" && onPiano !== (which === "piano")) continue;
+    const at = ((e.bar - 1) * perBar + (e.beat - 1)) * beat_s * 1000 + LEAD_MS, dur = e.dur * beat_s * 1000;
+    const pitch = midiOf(e.pitch);
+    end = Math.max(end, at + dur);
+    sounding.timers.push(setTimeout(() => {
+      if (!onPiano) { sound.note(pitch, "bottle", 1.6); return; }
+      const release = piano.press(pitch, e.velocity || 80);
+      sounding.releases.push(release);
+      sounding.timers.push(setTimeout(release, dur));
+    }, at));
+  }
+  sounding.timers.push(setTimeout(stop, end + 1500));
+}
+$("stop").onclick = stop;
+
+showPieces();
+showWords(words);
+$("no-tries").hidden = tries.length > 0;
+$("tries").replaceChildren(...tries.map(tryRow));
+}
+</script>
+</body>
+</html>

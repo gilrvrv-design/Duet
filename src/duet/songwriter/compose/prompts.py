@@ -8,8 +8,26 @@ from duet.music.pitch import midi_to_name
 from duet.music.song import MAX_LEVEL
 from duet.orchestrator.difficulty import rules_for
 
+# How the parts should sound: the part of the system prompt that is about music, not the
+# rig, and the part the arranging lab edits (duet.studio.api.routes.lab).
+STYLE = """The pianist is usually a beginner who follows lights above the keys and does not read
+music.
+- Write the pianist part in the range you are given, for one hand unless told otherwise.
+- Keep it at or below the requested difficulty level, but use what the level allows: a
+  part far simpler than its level is boring to play.
+- The pianist plays music, not filler. Give the part a pattern that suits the style and
+  moves the song along (a bass note then the chord, broken chords, a walking line, a
+  rhythm that pushes), change it between sections, and answer the robot: where the robot
+  holds a note or rests, the pianist moves, with a fill or a short phrase of its own.
+- A held note or chord a bar, bar after bar, is not a part. Neither is one key repeated.
 
-def system_prompt(robot: RobotProfile) -> str:
+Write music that sounds good: a clear melody, a sensible harmony between the two parts, a
+shape with a beginning and an ending, and phrases that answer each other."""
+
+
+def system_prompt(robot: RobotProfile, style: str = STYLE) -> str:
+    """What the composer is told first: the robot's notes and how fast it moves between
+    them (from its profile), then ``style``."""
     pitches = ", ".join(midi_to_name(p) for p in robot.pitches)
     instrument = robot.instrument.name.lower()
     return f"""You compose short duets for a robot and a human pianist who perform together live.
@@ -24,18 +42,7 @@ The robot plays one part on {instrument}, {len(robot.notes)} notes: {pitches}.
 - Use only those pitches for the robot. A note rings for about
   {robot.sound.decay_ms / 1000:g} s, so long robot notes are fine.
 
-The pianist is usually a beginner who follows lights above the keys and does not read music.
-- Write the pianist part in the range you are given, for one hand unless told otherwise.
-- Keep it at or below the requested difficulty level, but use what the level allows: a
-  part far simpler than its level is boring to play.
-- The pianist plays music, not filler. Give the part a pattern that suits the style and
-  moves the song along (a bass note then the chord, broken chords, a walking line, a
-  rhythm that pushes), change it between sections, and answer the robot: where the robot
-  holds a note or rests, the pianist moves, with a fill or a short phrase of its own.
-- A held note or chord a bar, bar after bar, is not a part. Neither is one key repeated.
-
-Write music that sounds good: a clear melody, a sensible harmony between the two parts, a
-shape with a beginning and an ending, and phrases that answer each other.
+{style}
 
 Positions: bars and beats are 1-based (bar 1 beat 1 is the first beat). "dur" is in beats.
 Tempo counts beats of the time signature. Pitches use scientific notation (C4 is middle C).

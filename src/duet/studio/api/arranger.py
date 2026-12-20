@@ -14,7 +14,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from duet.music.song import Level, Song, load_song
+from duet.progress import Progress, no_progress
 from duet.songwriter.compose.service import (
+    AS_WRITTEN_HERE,
+    ArrangingPrompts,
     Composer,
     ComposerUnavailable,
     CompositionResult,
@@ -37,11 +40,24 @@ class Arranger:
     _started: deque[float] = field(default_factory=deque)  # this hour's arrangements
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def arrange(self, written: Song, difficulty: Level) -> CompositionResult:
-        """``written`` arranged as the duet, the person's part at ``difficulty``."""
+    def arrange(
+        self,
+        written: Song,
+        difficulty: Level,
+        prompts: ArrangingPrompts = AS_WRITTEN_HERE,
+        progress: Progress = no_progress,
+    ) -> CompositionResult:
+        """``written`` arranged as the duet, the person's part at ``difficulty``, asked
+        for in ``prompts``."""
         self._spend()
         return arrange(
-            written, self.composer(), difficulty=difficulty, max_rounds=ROUNDS, guides=self.guides
+            written,
+            self.composer(),
+            difficulty=difficulty,
+            progress=progress,
+            max_rounds=ROUNDS,
+            guides=self.guides,
+            prompts=prompts,
         )
 
     def _spend(self) -> None:

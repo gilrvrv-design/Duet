@@ -5,6 +5,8 @@ stops it, with its numbers."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal
 
@@ -38,8 +40,8 @@ def duet_from_midi(
     arranged by the rules with the pianist's part at ``difficulty`` ("line"; the song is
     as arranged, before repair, and the arrangement is given too), or by ChatGPT
     (``arranged_by_chatgpt``); and what reading it had to ignore or change. A file that
-    cannot be read is a MIDI_INVALID problem."""
-    try:
+    cannot be read is a MIDI_INVALID problem (``midi_problems``)."""
+    with midi_problems():
         if making == "top":
             score, warnings = read_midi(data, title=title)
             return score, None, warnings
@@ -47,6 +49,13 @@ def duet_from_midi(
             return arranged_by_chatgpt(data, title, difficulty, arranger)
         arrangement, warnings = arrange_midi_file(data, title=title, level=difficulty)
         return arrangement.written, arrangement, warnings
+
+
+@contextmanager
+def midi_problems() -> Iterator[None]:
+    """A MIDI file that cannot be read, as the problem MIDI_INVALID."""
+    try:
+        yield
     except EOFError as exc:  # mido says nothing more
         raise Problem(
             "MIDI_INVALID", "cannot read the MIDI file: it ends early (cut short, or not MIDI)"
@@ -73,11 +82,15 @@ def arranged_by_chatgpt(
 def tried(ctx: AppContext, midi: Source, title: str, making: Making, difficulty: Level) -> dict:
     """The duet ``midi`` makes (``duet_from_midi``), tried on the server's rig (its own,
     or one whose carriage plays the duo's bot's instrument), as ``trial_view`` says it."""
-    robot = carriage_instrument(
+    score, _, warnings = duet_from_midi(midi, title, making, difficulty, ctx.arranger)
+    return trial_view(try_on_the_rig(score, rig_robot(ctx), ctx.guard), warnings)
+
+
+def rig_robot(ctx: AppContext) -> RobotProfile:
+    """The carriage instrument of the server's rig, or the duo's bot's without one."""
+    return carriage_instrument(
         ctx.rig.profile if ctx.rig else DUO.bot_instrument, "SONG_UNPLAYABLE"
     )
-    score, _, warnings = duet_from_midi(midi, title, making, difficulty, ctx.arranger)
-    return trial_view(try_on_the_rig(score, robot, ctx.guard), warnings)
 
 
 @dataclass(frozen=True)

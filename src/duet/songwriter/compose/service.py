@@ -23,7 +23,12 @@ from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, 
 from duet.orchestrator.repair import Change
 from duet.progress import Progress, no_progress
 from duet.songwriter.compose.draft import DraftError, draft_to_song, song_to_draft
-from duet.songwriter.compose.prompts import feedback_message, request_message, system_prompt
+from duet.songwriter.compose.prompts import (
+    STYLE,
+    feedback_message,
+    request_message,
+    system_prompt,
+)
 from duet.songwriter.copyright import CopyrightGuard
 
 MAX_FEEDBACK_ROUNDS = 3
@@ -143,6 +148,34 @@ ARRANGED_RANGE = ("C2", "C7")  # the pianist's, both hands, in an arrangement
 CLASHING = {1, 6, 11}  # semitones (in any octave): a semitone, a tritone, a major seventh
 CLASHES_ALLOWED = 0.05  # the share of the robot's notes that may clash with the piano
 CLASHES_SHOWN = 5
+# How an arrangement is asked for, after the request's numbers and the guides: the part
+# the arranging lab edits (duet.studio.api.routes.lab).
+ARRANGING = """Arrange this piece, written for other players, as the duet, like the
+finished duets. The pianist leads and the robot follows them. Keep the piece
+recognisable: its tune must be heard in full, and its harmony kept. You may simplify,
+move notes to another octave, or transpose the whole piece to fit the robot; say so in
+the explanation.
+- The pianist plays with both hands: the tune, simplified to their level where it must
+  be, over the bass and the chords, so that the piano alone sounds like the piece. At
+  most 3 notes at a time in the right hand and 2 in the left, with no big jumps at
+  speed, and within the level's limits.
+- The robot accompanies the tune and never doubles it: chord tones on the strong beats,
+  a countermelody above it, and short answers where the tune rests. At least one robot
+  note in every bar.
+- No robot note may clash with a piano note sounding at the same moment: a semitone, a
+  tritone or a major seventh apart, in any octave."""
+
+
+@dataclass(frozen=True)
+class ArrangingPrompts:
+    """The words an arrangement is asked for in: how the parts should sound (the system
+    prompt's ``style``), and how to arrange (``instructions``)."""
+
+    style: str = STYLE
+    instructions: str = ARRANGING
+
+
+AS_WRITTEN_HERE = ArrangingPrompts()  # the words above
 
 
 def arrange(
@@ -154,11 +187,13 @@ def arrange(
     progress: Progress = no_progress,
     max_rounds: int = MAX_FEEDBACK_ROUNDS,
     guides: Sequence[Song] = (),
+    prompts: ArrangingPrompts = AS_WRITTEN_HERE,
 ) -> CompositionResult:
     """A piece written for other players (``source``, as written: its top line the bot's,
     the rest the person's) arranged as the duet by the composer (docs/design/arranging.md,
     step 2), the person leading with its tune, with both hands, their part at
-    ``difficulty``; ``guides``, finished duets, show the composer the result wanted.
+    ``difficulty``; ``guides``, finished duets, show the composer the result wanted, and
+    ``prompts`` are the words it is asked in.
     Checked as a composition is, for how much of the piece's tune it keeps, and for the
     robot's notes that clash with the piano."""
     if source.bar_count > MAX_BARS:
@@ -177,25 +212,14 @@ def arrange(
     )
     text = (
         f"{_request_text(request)}\n\n{_guides_text(guides)}"
-        "Arrange this piece, written for other players, as the duet, like the finished "
-        "duets. The pianist leads and the robot follows them. Keep the piece recognisable: "
-        "its tune must be heard in full, and its harmony kept. You may simplify, move notes "
-        "to another octave, or transpose the whole piece to fit the robot; say so in the "
-        "explanation.\n"
-        "- The pianist plays with both hands: the tune, simplified to their level where it "
-        "must be, over the bass and the chords, so that the piano alone sounds like the "
-        "piece. At most 3 notes at a time in the right hand and 2 in the left, with no big "
-        "jumps at speed, and within the level's limits.\n"
-        "- The robot accompanies the tune and never doubles it: chord tones on the strong "
-        "beats, a countermelody above it, and short answers where the tune rests. At least "
-        "one robot note in every bar.\n"
-        "- No robot note may clash with a piano note sounding at the same moment: a "
-        "semitone, a tritone or a major seventh apart, in any octave.\n"
+        f"{prompts.instructions}\n"
         "Here it is as written, its top line (the tune) labelled as the robot's only "
         f"because it was read that way:\n{song_to_draft(source)}\n\n"
         "Answer with the full JSON object."
     )
-    talk = _Conversation(request, composer, robot, keyboard, None, progress, max_rounds, source)
+    talk = _Conversation(
+        request, composer, robot, keyboard, None, progress, max_rounds, source, prompts.style
+    )
     return talk.run(text)
 
 
@@ -240,6 +264,31 @@ def tune_kept(source: Song, duet: Song) -> float:
     return kept / len(tune) if tune else 1.0
 
 
+LEFT_HAND_BELOW = 60  # C4: a piano note under it is the left hand's
+
+
+def arrangement_scores(source: Song, duet: Song) -> dict:
+    """How an arrangement of ``source`` came out, in numbers: the tune it keeps, the
+    robot's clashes with the piano and how busy each part is, how often the left hand
+    plays, and how hard the piano part is."""
+    bot, human = duet.part_played_by("bot"), duet.part_played_by("human")
+    robot, piano = duet.part_events(bot), duet.part_events(human)
+    bars = max(1, duet.bar_count)
+    playing_s = max((t.end_s for t in timed_events(duet)), default=0.0) or 1.0
+    return {
+        "tune_kept": round(tune_kept(source, duet), 3),
+        "clashes": len(clashes(duet)),
+        "robot_notes": len(robot),
+        "robot_notes_per_bar": round(len(robot) / bars, 2),
+        "robot_silent_bars": bars - len({e.bar for e in robot}),
+        "piano_notes": len(piano),
+        "piano_notes_per_s": round(len(piano) / playing_s, 2),
+        "left_hand_bars": len({e.bar for e in piano if e.pitch < LEFT_HAND_BELOW}),
+        "bars": bars,
+        "piano_level": human_difficulty(duet),
+    }
+
+
 def _onset(event) -> tuple[int, float]:
     return event.bar, round(event.beat, 3)
 
@@ -257,6 +306,7 @@ class _Conversation:
     progress: Progress
     max_rounds: int
     source: Song | None = None  # the piece arranged, whose tune must be kept
+    style: str = STYLE  # how the parts should sound (prompts.system_prompt)
 
     def run(self, first_message: str) -> CompositionResult:
         messages: list[dict] = [{"role": "user", "content": first_message}]
@@ -266,7 +316,7 @@ class _Conversation:
         for round_no in range(1, total + 1):
             stage = "drafting" if round_no == 1 else f"revising:{round_no}"
             self.progress(stage, (round_no - 1) / total)
-            text = self.composer.write(system_prompt(self.robot), messages)
+            text = self.composer.write(system_prompt(self.robot, self.style), messages)
             self.progress("checking", (round_no - 0.5) / total)
             messages.append({"role": "assistant", "content": text})
             draft, problems = self._check(text)

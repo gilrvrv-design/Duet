@@ -137,6 +137,13 @@ problems back and repairs at the end):
    back, the rules arrange and the warnings say why.
 5. **Tests**: recorded Claude replies, so no test calls the API. The benchmark runs by
    hand (`make arrange-benchmark`), because each run costs API calls.
+6. **Finding the words**: the arranging lab (`/v1/arrange-lab`) tries other words on the
+   live site, with its key and in a minute, without a deploy for each: the style
+   (`prompts.STYLE`) and the instructions (`service.ARRANGING`) are edited on the page,
+   a piece is read once (a MIDI file, or a recording's tune as Play gives it), and each
+   try is scored (`service.arrangement_scores`: the tune kept, the clashes, the bottles in
+   every bar, the left hand, the piano's level) and heard, piano, bottles or both. Words
+   that do better go into the code, and so to Play, with the next deploy.
 
 ## How it is tested
 
