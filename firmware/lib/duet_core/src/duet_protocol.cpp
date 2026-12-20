@@ -240,13 +240,12 @@ int write_heard(char* buf, size_t n, int ch, int64_t t_us, int pitch, int vel, b
                        ch, t_us, pitch, vel, expected ? "true" : "false");
 }
 
-int write_sound(char* buf, size_t n, int ch, int64_t t_us, const int16_t* samples, size_t count) {
+// The samples, 16-bit little-endian, as base64 from `out` on: past its end.
+static char* base64_encode(const int16_t* samples, size_t count, char* out) {
   static constexpr char kDigits[] =
       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  int at = std::snprintf(buf, n, "{\"type\":\"sound\",\"seq\":0,\"ch\":%d,\"t_us\":%" PRId64 ",\"pcm\":\"", ch, t_us);
-  char* out = buf + at;
   size_t bytes = 2 * count;
-  auto byte = [&](size_t i) -> uint32_t {  // little-endian
+  auto byte = [&](size_t i) -> uint32_t {
     auto v = static_cast<uint16_t>(samples[i / 2]);
     return i % 2 ? v >> 8 : v & 0xff;
   };
@@ -257,6 +256,13 @@ int write_sound(char* buf, size_t n, int ch, int64_t t_us, const int16_t* sample
     *out++ = i + 1 < bytes ? kDigits[v >> 6 & 63] : '=';
     *out++ = i + 2 < bytes ? kDigits[v & 63] : '=';
   }
+  return out;
+}
+
+int write_sound(char* buf, size_t n, int ch, int64_t t_us, const int16_t* samples, size_t count) {
+  int at = std::snprintf(buf, n, "{\"type\":\"sound\",\"seq\":0,\"ch\":%d,\"t_us\":%" PRId64 ",\"pcm\":\"", ch, t_us);
+  if (at < 0 || static_cast<size_t>(at) + base64_size(2 * count) + 3 > n) return -1;  // "}\0
+  char* out = base64_encode(samples, count, buf + at);
   *out++ = '"';
   *out++ = '}';
   *out = '\0';

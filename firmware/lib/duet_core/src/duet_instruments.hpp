@@ -94,7 +94,9 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   void report() override;  // telemetry: homed, position, queue depth
   void halt(const char* code, const char* detail) override;  // also the watchdog's
   void quiet();  // nothing more queued; each instrument quiet
-  void listen(const Command& c);
+  void hear(const Command& c);  // listen, expect, bottle: for the microphone
+  const char* listen(const Command& c);  // why it cannot, or nullptr
+  void refuse(int64_t seq, const char* why);  // an error acknowledgement, saying why
   void play(int64_t now_us);  // the instruments, and the commands that are due
   void heard(const Heard& note) override;  // to the Hub
   void sound(const int16_t* samples, size_t n, int64_t first_us) override;  // to the Hub

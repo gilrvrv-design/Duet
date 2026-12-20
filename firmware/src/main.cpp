@@ -366,10 +366,7 @@ void setup() {
   // The ears (about 100 KB) are too big for static RAM beside the rest, and need one of
   // the largest blocks of the heap: so they come first, before the drivers, Wi-Fi and the
   // servers take theirs.
-  Serial.printf("duet: %u bytes free, %u in one block, for the ears\n", ESP.getFreeHeap(),
-                ESP.getMaxAllocHeap());
   instruments.install_ears(*new duet::Hearing(RIG_INSTRUMENT));
-  Serial.printf("duet: %u bytes free after\n", ESP.getFreeHeap());
 #endif
   hal.begin();
   if (FEATURES & duet::kEstopButton) pinMode(PIN_ESTOP, INPUT_PULLUP);

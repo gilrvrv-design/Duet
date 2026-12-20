@@ -215,7 +215,8 @@ class Expect(Message):
 @dataclass(frozen=True)
 class Bottle(Message):
     """A bottle another board strikes sounds ``pitch`` at ``t_us``: so the microphone on
-    channel ``ch`` does not take it for the pianist. Ignored while it is not listening."""
+    channel ``ch`` does not take it for the pianist. Ignored while it is not listening;
+    refused, while it is, for a note no bottle sounds."""
 
     type: ClassVar[str] = "bottle"
     ch: int = 0

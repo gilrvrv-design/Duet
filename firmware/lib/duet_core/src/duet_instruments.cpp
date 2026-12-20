@@ -67,7 +67,7 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
     case Type::Listen:  // hearing is safe, even after an emergency stop
     case Type::Expect:
     case Type::Bottle:
-      listen(c);
+      hear(c);
       return;
     default:
       break;
@@ -95,9 +95,7 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
   }
   // A plan made for another strip would light the wrong keys.
   if (const char* why = for_kind(c.channel_kind()).refuses(c, channels_.items[c.ch])) {
-    char status[64];
-    std::snprintf(status, sizeof status, "error: %s", why);
-    ack(c.seq, status);
+    refuse(c.seq, why);
     return;
   }
   if (!queue_.push(c)) {
@@ -107,24 +105,27 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
   ack(c.seq, "ok");
 }
 
-void Instruments::listen(const Command& c) {
+void Instruments::hear(const Command& c) {
   if (!channels_.has(c.ch, ChannelKind::Microphone)) {
     ack(c.seq, "error: no such channel");
     return;
   }
-  const char* why = nullptr;
-  if (c.type == Type::Listen && c.on && c.sound && !sink_.carries_sound())
-    why = "the sound needs a WebSocket";
-  else if (c.type == Type::Listen) why = mic_.listen(c.on, c.sound, channels_.items[c.ch]);
-  else if (c.type == Type::Expect) why = mic_.expect(c.pitches, c.pitch_count, c.t_us);
-  else mic_.bottle_sounds(c.t_us, c.pitch);
-  if (why) {
-    char status[64];
-    std::snprintf(status, sizeof status, "error: %s", why);
-    ack(c.seq, status);
-    return;
-  }
-  ack(c.seq, "ok");
+  const char* why = c.type == Type::Listen   ? listen(c)
+                    : c.type == Type::Expect ? mic_.expect(c.pitches, c.pitch_count, c.t_us)
+                                             : mic_.bottle_sounds(c.t_us, c.pitch);
+  if (why) refuse(c.seq, why);
+  else ack(c.seq, "ok");
+}
+
+const char* Instruments::listen(const Command& c) {
+  if (c.on && c.sound && !sink_.carries_sound()) return "the sound needs a WebSocket";
+  return mic_.listen(c.on, c.sound, channels_.items[c.ch]);
+}
+
+void Instruments::refuse(int64_t seq, const char* why) {
+  char status[64];
+  std::snprintf(status, sizeof status, "error: %s", why);
+  ack(seq, status);
 }
 
 void Instruments::heard(const Heard& note) {

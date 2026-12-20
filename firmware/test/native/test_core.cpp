@@ -1805,6 +1805,13 @@ static void test_a_bottle_the_hub_tells_of_is_not_the_pianist() {
   }
 }
 
+static void test_a_note_no_bottle_sounds_is_refused() {
+  HearingRig rig(0.1);
+  rig.instruments.on_message(R"({"type":"listen","seq":1,"ch":1,"on":true})", 0);
+  rig.instruments.on_message(R"({"type":"bottle","seq":2,"ch":1,"t_us":5,"pitch":20})", 0);
+  CHECK(rig.out.has(R"("seq":2,"status":"error: no bottle sounds that note")"));
+}
+
 static void test_a_bottle_is_ignored_while_not_listening() {
   HearingRig rig(0.1);
   Command c;
@@ -1975,6 +1982,7 @@ int main() {
   test_the_rig_stops_listening_when_asked_or_the_hub_is_gone();
   test_a_bottle_the_hub_tells_of_is_not_the_pianist();
   test_a_bottle_is_ignored_while_not_listening();
+  test_a_note_no_bottle_sounds_is_refused();
   test_the_hub_can_hear_the_sound_itself();
   test_the_sound_is_refused_on_a_slow_link();
   test_listening_is_refused_without_a_microphone();

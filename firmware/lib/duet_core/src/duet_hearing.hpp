@@ -52,8 +52,9 @@ class Hearing {
   // The bot struck the note its carriage is at (`steps`), if it is at one, at `t_us`;
   // it sounds the striker's latency later.
   void bottle_struck(int64_t t_us, int32_t steps);
-  // A bottle another board strikes, as the Hub tells: it sounds `pitch` at `t_us`.
-  void bottle_sounds(int64_t t_us, uint8_t pitch);
+  // A bottle another board strikes, as the Hub tells: it sounds `pitch` at `t_us`. False
+  // if no bottle sounds that note.
+  bool bottle_sounds(int64_t t_us, uint8_t pitch);
   // Wait mode: listen for these notes, pressed at `since_us` or later. What was heard in
   // the last moments is judged again, so a press just before the wait began counts.
   void expect(const uint8_t* pitches, size_t n, int64_t since_us, HeardSink& out);
@@ -135,47 +136,53 @@ class Hearing {
   HeardSink* out_ = nullptr;  // where the notes heard now go
 
   int16_t ring_[kRing] = {};
-  int64_t end_ = 0;  // absolute position after the last sample
-
-  // named notes (MicListener)
-  int64_t buffer_t0_ = 0;
-  int64_t frame_index_ = 0;
-  bool have_prev_ = false;
-  bool have_floor_ = false;
-  float floor_ = 0;
-  float note_flux_[5] = {};
-  size_t note_flux_count_ = 0, note_flux_next_ = 0;
-  int64_t last_onset_us_ = INT64_MIN / 2;
   struct Attack {
     int64_t start;
     float flux;
   };
-  Attack pending_[kPending] = {};
-  size_t pending_count_ = 0;
+  // What one listening has heard: start() begins it again.
+  struct State {
+    int64_t end_ = 0;  // absolute position after the last sample
 
-  // expected notes (ExpectedNotes)
-  bool look_audio_ = false;  // audio since the last anchor
-  int64_t look_start_ = 0;   // the next look's first sample
-  int64_t look_t0_ = 0;      // its time
-  float look_floor_ = 0;
-  Look history_[kHistory] = {};
-  size_t history_count_ = 0;
-  int64_t strikes_after_us_ = INT64_MIN / 2;  // wait mode forgets strikes before this
-  uint8_t targets_[kMaxExpected] = {};
-  size_t target_count_ = 0;
-  int64_t since_us_ = 0;
-  bool heard_[kMaxExpected] = {};
-  int attack_[kMaxExpected] = {};  // looks since its press; -1: none
-  float learned_[128][3] = {};     // by pitch and m - 2: a note's overtone balance, alone
-  int learning_pitch_ = -1;
-  int learning_left_ = 0;
+    // named notes (MicListener)
+    int64_t buffer_t0_ = 0;
+    int64_t frame_index_ = 0;
+    bool have_prev_ = false;
+    bool have_floor_ = false;
+    float floor_ = 0;
+    float note_flux_[5] = {};
+    size_t note_flux_count_ = 0, note_flux_next_ = 0;
+    int64_t last_onset_us_ = INT64_MIN / 2;
+    Attack pending_[kPending] = {};
+    size_t pending_count_ = 0;
 
-  Strike strikes_[kStrikes] = {};
-  size_t strike_count_ = 0, strike_next_ = 0;
+    // expected notes (ExpectedNotes)
+    bool look_audio_ = false;  // audio since the last anchor
+    int64_t look_start_ = 0;   // the next look's first sample
+    int64_t look_t0_ = 0;      // its time
+    float look_floor_ = 0;
+    Look history_[kHistory] = {};
+    size_t history_count_ = 0;
+    int64_t strikes_after_us_ = INT64_MIN / 2;  // wait mode forgets strikes before this
+    uint8_t targets_[kMaxExpected] = {};
+    size_t target_count_ = 0;
+    int64_t since_us_ = 0;
+    bool heard_[kMaxExpected] = {};
+    int attack_[kMaxExpected] = {};  // looks since its press; -1: none
+    float learned_[128][3] = {};     // by pitch and m - 2: a note's overtone balance, alone
+    int learning_pitch_ = -1;
+    int learning_left_ = 0;
 
-  // work space
+    Strike strikes_[kStrikes] = {};
+    size_t strike_count_ = 0, strike_next_ = 0;
+  };
+  State s_;
+
+  // work space. work_ is shared, one use at a time: the FFT's scratch, a look's frame
+  // before (wait mode), and the spectrum a note is named from, which the FFT computes in
+  // place (spectrum_). A buffer each would cost another 32 KB.
   float work_[kMaxFft];
-  float* const spectrum_ = work_;  // the spectrum a note is named from, computed in place
+  float* const spectrum_ = work_;
   float before_[kSpectrum];        // the sound before its attack
   float onset_[kOnsetFrame / 2 + 1];
   float prev_onset_[kOnsetFrame / 2 + 1];

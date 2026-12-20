@@ -47,56 +47,60 @@ class Microphone {
   // Start or stop listening on channel `mic`: the ears name the notes, or (`sound`) the
   // Hub is sent the sound to hear them itself. Why it cannot, or nullptr.
   const char* listen(bool on, bool sound, const Channel& mic) {
-    if (mic.count <= 0 || ears_ == nullptr) return "no microphone wired";
+    if (mic.count <= 0) return "no microphone wired";
     if (!on) {
       stop();
       return nullptr;
     }
-    if (listening_ && sound == sending_) return nullptr;
-    if (!sound) ears_->start();
-    if (!listening_) hal_.mic_start();
-    listening_ = true;
-    sending_ = sound;
+    Mode mode = sound ? Mode::Sound : Mode::Notes;
+    if (mode == Mode::Notes && ears_ == nullptr) return "no ears to name the notes";
+    if (mode == mode_) return nullptr;
+    if (mode == Mode::Notes) ears_->start();
+    if (mode_ == Mode::Off) hal_.mic_start();
+    mode_ = mode;
     return nullptr;
   }
   const char* expect(const uint8_t* pitches, size_t n, int64_t since_us) {
-    if (!listening_ || sending_) return "not listening";
+    if (mode_ != Mode::Notes) return "not listening";
     ears_->expect(pitches, n, since_us, hub_);
     return nullptr;
   }
   void stop() {
-    if (!listening_) return;
-    listening_ = false;
+    if (mode_ == Mode::Off) return;
+    mode_ = Mode::Off;
     hal_.mic_stop();
   }
-  bool listening() const { return listening_; }
+  bool listening() const { return mode_ != Mode::Off; }
 
   // A strike, at the carriage's position: the ears must not take the bottle for the pianist.
   void bottle_struck(int64_t t_us, int32_t steps) {
-    if (listening_ && !sending_) ears_->bottle_struck(t_us, steps);
+    if (mode_ == Mode::Notes) ears_->bottle_struck(t_us, steps);
   }
   // A bottle another board strikes, as the Hub tells: it sounds `pitch` at `t_us`.
-  void bottle_sounds(int64_t t_us, uint8_t pitch) {
-    if (listening_ && !sending_) ears_->bottle_sounds(t_us, pitch);
+  // Ignored while the ears do not listen. Why it cannot, or nullptr.
+  const char* bottle_sounds(int64_t t_us, uint8_t pitch) {
+    if (mode_ != Mode::Notes || ears_->bottle_sounds(t_us, pitch)) return nullptr;
+    return "no bottle sounds that note";
   }
 
   void poll() {
-    if (!listening_) return;
+    if (mode_ == Mode::Off) return;
     int16_t samples[kSoundSamples];
     int64_t first_us = 0;
     while (size_t n = hal_.mic_read(samples, kSoundSamples, first_us)) {
-      if (sending_) sound_.sound(samples, n, first_us);
+      if (mode_ == Mode::Sound) sound_.sound(samples, n, first_us);
       else ears_->feed(samples, n, first_us, hub_);
     }
   }
 
  private:
+  enum class Mode { Off, Notes, Sound };  // Notes: the ears name them; Sound: the Hub does
+
   MicrophoneHal& hal_;
   HeardSink& hub_;     // where the notes heard go
   SoundSink& sound_;  // where the sound goes, when the Hub hears it itself
   Hearing* ears_ = nullptr;
-  bool listening_ = false;
-  bool sending_ = false;  // the sound, not the notes
+  Mode mode_ = Mode::Off;
 };
 
 }  // namespace duet

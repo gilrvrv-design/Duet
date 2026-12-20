@@ -51,49 +51,30 @@ int64_t us_of(double samples) { return std::llround(samples / kRate * 1e6); }
 
 // The audio ---------------------------------------------------------------------------
 
-void Hearing::start() {
-  end_ = 0;
-  buffer_t0_ = 0;
-  frame_index_ = 0;
-  have_prev_ = have_floor_ = false;
-  floor_ = 0;
-  note_flux_count_ = note_flux_next_ = 0;
-  last_onset_us_ = INT64_MIN / 2;
-  pending_count_ = 0;
-  look_audio_ = false;
-  look_start_ = look_t0_ = 0;
-  look_floor_ = 0;
-  history_count_ = 0;
-  strikes_after_us_ = INT64_MIN / 2;
-  target_count_ = 0;
-  learning_pitch_ = -1;
-  strike_count_ = strike_next_ = 0;
-  for (auto& row : learned_)
-    for (float& v : row) v = 0;
-}
+void Hearing::start() { s_ = State{}; }
 
 void Hearing::read(int64_t from, size_t n, float* out) const {
   for (size_t i = 0; i < n; ++i) out[i] = sample(from + static_cast<int64_t>(i));
 }
 
 int64_t Hearing::time_of(int64_t sample) const {
-  return buffer_t0_ + us_of(static_cast<double>(sample));
+  return s_.buffer_t0_ + us_of(static_cast<double>(sample));
 }
 
 void Hearing::feed(const int16_t* samples, size_t n, int64_t first_us, HeardSink& out) {
   out_ = &out;
   // MicListener._anchor: pin the clock to the first block, and again after lost audio
-  if (end_ == 0) buffer_t0_ = first_us;
-  else if (std::llabs(first_us - time_of(end_)) > kReanchorUs) buffer_t0_ += first_us - time_of(end_);
+  if (s_.end_ == 0) s_.buffer_t0_ = first_us;
+  else if (std::llabs(first_us - time_of(s_.end_)) > kReanchorUs) s_.buffer_t0_ += first_us - time_of(s_.end_);
   // ExpectedNotes.feed: after lost audio, what it kept is dropped, so its times stay right
-  int64_t expected_us = look_t0_ + us_of(static_cast<double>(end_ - look_start_));
-  if (!look_audio_ || std::llabs(first_us - expected_us) > kReanchorUs) {
-    look_audio_ = true;
-    look_start_ = end_;
-    look_t0_ = first_us;
+  int64_t expected_us = s_.look_t0_ + us_of(static_cast<double>(s_.end_ - s_.look_start_));
+  if (!s_.look_audio_ || std::llabs(first_us - expected_us) > kReanchorUs) {
+    s_.look_audio_ = true;
+    s_.look_start_ = s_.end_;
+    s_.look_t0_ = first_us;
   }
-  for (size_t i = 0; i < n; ++i) ring_[static_cast<size_t>(end_ + static_cast<int64_t>(i)) % kRing] = samples[i];
-  end_ += static_cast<int64_t>(n);
+  for (size_t i = 0; i < n; ++i) ring_[static_cast<size_t>(s_.end_ + static_cast<int64_t>(i)) % kRing] = samples[i];
+  s_.end_ += static_cast<int64_t>(n);
   listen_onsets();
   look_ahead();
 }
@@ -101,17 +82,17 @@ void Hearing::feed(const int16_t* samples, size_t n, int64_t first_us, HeardSink
 // Every note, named at its attack (MicListener) ----------------------------------------
 
 void Hearing::listen_onsets() {
-  while ((frame_index_ + 1) * static_cast<int64_t>(kHop) + static_cast<int64_t>(kOnsetFrame) <= end_) {
-    int64_t start = frame_index_ * static_cast<int64_t>(kHop);
+  while ((s_.frame_index_ + 1) * static_cast<int64_t>(kHop) + static_cast<int64_t>(kOnsetFrame) <= s_.end_) {
+    int64_t start = s_.frame_index_ * static_cast<int64_t>(kHop);
     read(start, kOnsetFrame, frame_);
     hann_magnitudes(frame_, kOnsetFrame, kOnsetFrame, work_, onset_);
-    if (have_prev_) {
+    if (s_.have_prev_) {
       float flux = attack_flux();
-      if (flux > 0 && pending_count_ < kPending) pending_[pending_count_++] = {attack_sample(start), flux};
+      if (flux > 0 && s_.pending_count_ < kPending) s_.pending_[s_.pending_count_++] = {attack_sample(start), flux};
     }
     std::copy(onset_, onset_ + kOnsetFrame / 2 + 1, prev_onset_);
-    have_prev_ = true;
-    ++frame_index_;
+    s_.have_prev_ = true;
+    ++s_.frame_index_;
     resolve_pending();
   }
 }
@@ -125,19 +106,19 @@ float Hearing::attack_flux() {
   }
   bool louder = energy > 1.1f * prev_energy;
   // the quietest level heard, rising slowly: compared first, so an attack cannot raise its bar
-  bool above_room = !have_floor_ || energy > 10 * floor_;
+  bool above_room = !s_.have_floor_ || energy > 10 * s_.floor_;
   float quiet = std::max(energy, 1e-10f);
-  floor_ = have_floor_ ? std::min(floor_ * 1.002f, quiet) : quiet;
-  have_floor_ = true;
+  s_.floor_ = s_.have_floor_ ? std::min(s_.floor_ * 1.002f, quiet) : quiet;
+  s_.have_floor_ = true;
   float sorted[5];
-  for (size_t i = 0; i < note_flux_count_; ++i) {  // insertion sort: five at most
+  for (size_t i = 0; i < s_.note_flux_count_; ++i) {  // insertion sort: five at most
     size_t j = i;
-    for (; j > 0 && sorted[j - 1] > note_flux_[i]; --j) sorted[j] = sorted[j - 1];
-    sorted[j] = note_flux_[i];
+    for (; j > 0 && sorted[j - 1] > s_.note_flux_[i]; --j) sorted[j] = sorted[j - 1];
+    sorted[j] = s_.note_flux_[i];
   }
-  float median = note_flux_count_ == 0 ? 0.0f
-                 : note_flux_count_ % 2 ? sorted[note_flux_count_ / 2]
-                                        : 0.5f * (sorted[note_flux_count_ / 2 - 1] + sorted[note_flux_count_ / 2]);
+  float median = s_.note_flux_count_ == 0 ? 0.0f
+                 : s_.note_flux_count_ % 2 ? sorted[s_.note_flux_count_ / 2]
+                                        : 0.5f * (sorted[s_.note_flux_count_ / 2 - 1] + sorted[s_.note_flux_count_ / 2]);
   bool attack = louder && above_room && flux > kFluxThreshold * median && flux > 5.0f;
   return attack ? flux : 0.0f;
 }
@@ -166,28 +147,28 @@ int64_t Hearing::attack_sample(int64_t frame_start) {
 
 void Hearing::resolve_pending() {
   size_t kept = 0;
-  for (size_t p = 0; p < pending_count_; ++p) {
-    Attack a = pending_[p];
-    if (a.start + static_cast<int64_t>(std::max(kSettle + kFrame, kHold + kLook)) > end_) {
-      pending_[kept++] = a;
+  for (size_t p = 0; p < s_.pending_count_; ++p) {
+    Attack a = s_.pending_[p];
+    if (a.start + static_cast<int64_t>(std::max(kSettle + kFrame, kHold + kLook)) > s_.end_) {
+      s_.pending_[kept++] = a;
       continue;
     }
     Heard note;
     if (!name_note(a.start, note)) continue;
-    last_onset_us_ = note.t_us;
+    s_.last_onset_us_ = note.t_us;
     if (!bottle_struck_near(note.t_us)) {  // the bottle's attack is no piano's
-      note_flux_[note_flux_next_] = a.flux;
-      note_flux_next_ = (note_flux_next_ + 1) % 5;
-      note_flux_count_ = std::min<size_t>(note_flux_count_ + 1, 5);
+      s_.note_flux_[s_.note_flux_next_] = a.flux;
+      s_.note_flux_next_ = (s_.note_flux_next_ + 1) % 5;
+      s_.note_flux_count_ = std::min<size_t>(s_.note_flux_count_ + 1, 5);
     }
     out_->heard(note);
   }
-  pending_count_ = kept;
+  s_.pending_count_ = kept;
 }
 
 bool Hearing::name_note(int64_t start, Heard& note) {
   int64_t t_us = time_of(start);
-  if (t_us - last_onset_us_ <= kMinGapUs) return false;  // the note just heard, still rising
+  if (t_us - s_.last_onset_us_ <= kMinGapUs) return false;  // the note just heard, still rising
   bool after_sound = start >= static_cast<int64_t>(kFrame);  // only what is new at this attack
   if (after_sound) {  // first: the spectrum below is computed in work_ itself
     read(start - static_cast<int64_t>(kFrame), kFrame, frame_);
@@ -256,8 +237,8 @@ Hearing::Pitch Hearing::best_pitch() const {
 void Hearing::mask_ringing(int64_t t_us) {
   int64_t ring_us = static_cast<int64_t>(bot_.decay_ms * 1000);
   double lo = std::pow(2.0, -kMaskSemitones / 12), hi = std::pow(2.0, kMaskSemitones / 12);
-  for (size_t i = 0; i < strike_count_; ++i) {
-    const Strike& s = strikes_[i];
+  for (size_t i = 0; i < s_.strike_count_; ++i) {
+    const Strike& s = s_.strikes_[i];
     if (!(s.t_us - kRobotWindowUs <= t_us && t_us <= s.t_us + ring_us)) continue;  // struck or ringing
     for (size_t p = 0; p < bot_.partial_count; ++p) {
       double centre = s.hz * bot_.partials[p];
@@ -279,8 +260,8 @@ bool Hearing::holds(int64_t start, uint8_t pitch) {
 }
 
 bool Hearing::bottle_struck_near(int64_t t_us) const {
-  for (size_t i = 0; i < strike_count_; ++i)
-    if (std::llabs(strikes_[i].t_us - t_us) <= kRobotWindowUs) return true;
+  for (size_t i = 0; i < s_.strike_count_; ++i)
+    if (std::llabs(s_.strikes_[i].t_us - t_us) <= kRobotWindowUs) return true;
   return false;
 }
 
@@ -305,20 +286,20 @@ float Hearing::centre_and_window(float* frame) const {
 }
 
 void Hearing::look_ahead() {
-  while (end_ - look_start_ >= static_cast<int64_t>(kLook)) {
-    look(look_start_, look_t0_ + us_of(kLook));
-    look_start_ += kLookHop;
-    look_t0_ += us_of(kLookHop);
+  while (s_.end_ - s_.look_start_ >= static_cast<int64_t>(kLook)) {
+    look(s_.look_start_, s_.look_t0_ + us_of(kLook));
+    s_.look_start_ += kLookHop;
+    s_.look_t0_ += us_of(kLookHop);
   }
 }
 
 void Hearing::look(int64_t pos, int64_t end_us) {
   read(pos, kLook, frame_);
   float energy = centre_and_window(frame_);
-  look_floor_ = look_floor_ <= 0 ? energy : std::min(energy, look_floor_);
-  if (energy > look_floor_) look_floor_ += (energy - look_floor_) * 0.002f;  // down fast, up slowly
-  bool loud = energy > kSensitivity * std::max(look_floor_, 1e-9f);
-  const Look* prev = history_count_ ? &history_[history_count_ - 1] : nullptr;
+  s_.look_floor_ = s_.look_floor_ <= 0 ? energy : std::min(energy, s_.look_floor_);
+  if (energy > s_.look_floor_) s_.look_floor_ += (energy - s_.look_floor_) * 0.002f;  // down fast, up slowly
+  bool loud = energy > kSensitivity * std::max(s_.look_floor_, 1e-9f);
+  const Look* prev = s_.history_count_ ? &s_.history_[s_.history_count_ - 1] : nullptr;
   learn(frame_, energy, prev);
   if (prev) {
     read(prev->pos, kLook, work_);
@@ -326,30 +307,30 @@ void Hearing::look(int64_t pos, int64_t end_us) {
     judge_all(frame_, energy, loud, end_us, work_, prev->energy);
   }
   // At most nine looks end within half a second; this one makes ten (kHistory: 12).
-  history_[history_count_++] = {pos, energy, loud, end_us};
+  s_.history_[s_.history_count_++] = {pos, energy, loud, end_us};
   size_t old = 0;
-  while (old < history_count_ && history_[old].end_us < end_us - kHistoryUs) ++old;
-  std::copy(history_ + old, history_ + history_count_, history_);
-  history_count_ -= old;
-  strikes_after_us_ = end_us - 1000000;
+  while (old < s_.history_count_ && s_.history_[old].end_us < end_us - kHistoryUs) ++old;
+  std::copy(s_.history_ + old, s_.history_ + s_.history_count_, s_.history_);
+  s_.history_count_ -= old;
+  s_.strikes_after_us_ = end_us - 1000000;
 }
 
 void Hearing::expect(const uint8_t* pitches, size_t n, int64_t since_us, HeardSink& out) {
   out_ = &out;
-  target_count_ = 0;
+  s_.target_count_ = 0;
   for (size_t i = 0; i < n; ++i) {
-    if (std::find(targets_, targets_ + target_count_, pitches[i]) == targets_ + target_count_)
-      targets_[target_count_++] = pitches[i];
+    if (std::find(s_.targets_, s_.targets_ + s_.target_count_, pitches[i]) == s_.targets_ + s_.target_count_)
+      s_.targets_[s_.target_count_++] = pitches[i];
   }
-  std::sort(targets_, targets_ + target_count_);
-  since_us_ = since_us;
-  for (size_t t = 0; t < target_count_; ++t) {
-    heard_[t] = false;
-    attack_[t] = -1;
+  std::sort(s_.targets_, s_.targets_ + s_.target_count_);
+  s_.since_us_ = since_us;
+  for (size_t t = 0; t < s_.target_count_; ++t) {
+    s_.heard_[t] = false;
+    s_.attack_[t] = -1;
   }
-  for (size_t i = 1; i < history_count_; ++i) {
-    const Look& prev = history_[i - 1];
-    const Look& look = history_[i];
+  for (size_t i = 1; i < s_.history_count_; ++i) {
+    const Look& prev = s_.history_[i - 1];
+    const Look& look = s_.history_[i];
     read(look.pos, kLook, frame_);
     centre_and_window(frame_);
     read(prev.pos, kLook, work_);
@@ -362,29 +343,29 @@ void Hearing::judge_all(const float* frame, float energy, bool loud, int64_t end
                         const float* prev, float prev_energy) {
   Rings rings;
   ringing(end_us, true, rings);
-  for (size_t t = 0; t < target_count_; ++t)
-    if (!heard_[t]) judge(t, frame, energy, loud, end_us, prev, prev_energy, rings);
+  for (size_t t = 0; t < s_.target_count_; ++t)
+    if (!s_.heard_[t]) judge(t, frame, energy, loud, end_us, prev, prev_energy, rings);
 }
 
 void Hearing::judge(size_t target, const float* frame, float energy, bool loud, int64_t end_us,
                     const float* prev, float prev_energy, const Rings& rings) {
-  uint8_t pitch = targets_[target];
+  uint8_t pitch = s_.targets_[target];
   bool ok = false, hidden = false, prev_ok = false, prev_hidden = false;
   float strength = evidence(frame, pitch, energy, rings, ok, hidden);
   float before = evidence(prev, pitch, prev_energy, rings, prev_ok, prev_hidden);
   int64_t pressed_us = end_us - kLookHopUs;  // the press came within the newest hop
-  if (pressed_us < since_us_) return;  // before the wait: the note before, still sounding
-  if (loud && strength > kAttackRatio * before) attack_[target] = 0;  // a fresh press
-  else if (attack_[target] >= 0) ++attack_[target];
-  int since = attack_[target];
+  if (pressed_us < s_.since_us_) return;  // before the wait: the note before, still sounding
+  if (loud && strength > kAttackRatio * before) s_.attack_[target] = 0;  // a fresh press
+  else if (s_.attack_[target] >= 0) ++s_.attack_[target];
+  int since = s_.attack_[target];
   if (since < 0 || since > (hidden ? kHiddenFrames : kPlayedFrames)) return;  // none, or long ago
   int64_t when = pressed_us - since * kLookHopUs;
   if (loud && ok && !struck_on(pitch, when, pressed_us, 3, true)) {
-    heard_[target] = true;
+    s_.heard_[target] = true;
     out_->heard({when, pitch, 0, true});
-    if (target_count_ == 1) {  // heard alone: learn how this piano sounds it
-      learning_pitch_ = pitch;
-      learning_left_ = 5;
+    if (s_.target_count_ == 1) {  // heard alone: learn how this piano sounds it
+      s_.learning_pitch_ = pitch;
+      s_.learning_left_ = 5;
     }
   }
 }
@@ -414,13 +395,13 @@ float Hearing::power(const float* frame, float hz) const {
 float Hearing::evidence(const float* frame, uint8_t pitch, float energy, const Rings& rings,
                         bool& ok, bool& hidden) const {
   hidden = false;
-  if (target_count_ <= 1) {
+  if (s_.target_count_ <= 1) {
     float on;
     ok = alone(frame, pitch, energy, rings, on);
     return on;
   }
-  for (size_t t = 0; t < target_count_; ++t) {  // a note hidden in a lower one's overtones
-    uint8_t lower = targets_[t];
+  for (size_t t = 0; t < s_.target_count_; ++t) {  // a note hidden in a lower one's overtones
+    uint8_t lower = s_.targets_[t];
     int d = pitch - lower;
     int m = d == 12 ? 2 : d == 19 ? 3 : d == 24 ? 4 : 0;
     if (!m) continue;
@@ -490,10 +471,10 @@ bool Hearing::is_note(float* raw, uint8_t pitch, int64_t ringing_at) {
 
 bool Hearing::shared_overtone(uint8_t pitch, int h, uint8_t except) const {
   double fh = midi_hz(pitch) * h;
-  for (size_t t = 0; t < target_count_; ++t) {
-    if (targets_[t] == except) continue;
+  for (size_t t = 0; t < s_.target_count_; ++t) {
+    if (s_.targets_[t] == except) continue;
     for (int k = 1; k <= 10; ++k)
-      if (std::fabs(midi_hz(targets_[t]) * k - fh) < kSharedCents * fh) return true;
+      if (std::fabs(midi_hz(s_.targets_[t]) * k - fh) < kSharedCents * fh) return true;
   }
   return false;
 }
@@ -510,24 +491,24 @@ float Hearing::hidden_ratio(const float* frame, uint8_t lower, int m, float& sha
 }
 
 void Hearing::learn(const float* frame, float energy, const Look* prev) {
-  if (learning_pitch_ < 0) return;
+  if (s_.learning_pitch_ < 0) return;
   if (prev && energy > kAttackRatio * prev->energy) {  // a new key: stop learning
-    learning_pitch_ = -1;
+    s_.learning_pitch_ = -1;
     return;
   }
   for (int m = 2; m <= 4; ++m) {
     float shared;
-    float ratio = hidden_ratio(frame, static_cast<uint8_t>(learning_pitch_), m, shared);
-    float& kept = learned_[learning_pitch_][m - 2];
+    float ratio = hidden_ratio(frame, static_cast<uint8_t>(s_.learning_pitch_), m, shared);
+    float& kept = s_.learned_[s_.learning_pitch_][m - 2];
     kept = std::max(kept, ratio);
   }
-  if (--learning_left_ == 0) learning_pitch_ = -1;
+  if (--s_.learning_left_ == 0) s_.learning_pitch_ = -1;
 }
 
 float Hearing::learned_ratio(uint8_t pitch, int m) const {
   for (int d = 0; d < 4; ++d)
     for (int q : {pitch - d, pitch + d})
-      if (q >= 0 && q < 128 && learned_[q][m - 2]) return learned_[q][m - 2];
+      if (q >= 0 && q < 128 && s_.learned_[q][m - 2]) return s_.learned_[q][m - 2];
   return 0.0f;
 }
 
@@ -538,26 +519,30 @@ void Hearing::bottle_struck(int64_t t_us, int32_t steps) {
     if (bot_.notes[i].steps == steps) return sounds(t_us + static_cast<int64_t>(bot_.latency_ms * 1000), bot_.notes[i]);
 }
 
-void Hearing::bottle_sounds(int64_t t_us, uint8_t pitch) {
-  for (size_t i = 0; i < bot_.note_count; ++i)
-    if (bot_.notes[i].midi == pitch) return sounds(t_us, bot_.notes[i]);
+bool Hearing::bottle_sounds(int64_t t_us, uint8_t pitch) {
+  for (size_t i = 0; i < bot_.note_count; ++i) {
+    if (bot_.notes[i].midi != pitch) continue;
+    sounds(t_us, bot_.notes[i]);
+    return true;
+  }
+  return false;
 }
 
 void Hearing::sounds(int64_t t_us, const CarriageNote& note) {
-  strikes_[strike_next_] = {t_us, static_cast<float>(note.hz)};
-  strike_next_ = (strike_next_ + 1) % kStrikes;
-  strike_count_ = std::min(strike_count_ + 1, kStrikes);
+  s_.strikes_[s_.strike_next_] = {t_us, static_cast<float>(note.hz)};
+  s_.strike_next_ = (s_.strike_next_ + 1) % kStrikes;
+  s_.strike_count_ = std::min(s_.strike_count_ + 1, kStrikes);
 }
 
 bool Hearing::counts(const Strike& s, bool waiting) const {
-  return !waiting || s.t_us > strikes_after_us_;
+  return !waiting || s.t_us > s_.strikes_after_us_;
 }
 
 void Hearing::ringing(int64_t t_us, bool waiting, Rings& out) const {
   int64_t ring_us = static_cast<int64_t>(bot_.decay_ms * 1000);
   out.count = 0;
-  for (size_t i = 0; i < strike_count_; ++i) {
-    const Strike& s = strikes_[i];
+  for (size_t i = 0; i < s_.strike_count_; ++i) {
+    const Strike& s = s_.strikes_[i];
     if (!counts(s, waiting) || t_us < s.t_us || t_us > s.t_us + ring_us) continue;
     for (size_t p = 0; p < bot_.partial_count; ++p)
       out.hz[out.count++] = static_cast<float>(s.hz * bot_.partials[p]);
@@ -566,8 +551,8 @@ void Hearing::ringing(int64_t t_us, bool waiting, Rings& out) const {
 
 bool Hearing::struck_on(uint8_t pitch, int64_t from_us, int64_t to_us, int overtones, bool waiting) const {
   double f = midi_hz(pitch);
-  for (size_t i = 0; i < strike_count_; ++i) {
-    const Strike& s = strikes_[i];
+  for (size_t i = 0; i < s_.strike_count_; ++i) {
+    const Strike& s = s_.strikes_[i];
     if (!counts(s, waiting) || s.t_us < from_us - kBottleWindowUs || s.t_us > to_us + kBottleWindowUs)
       continue;
     for (size_t p = 0; p < bot_.partial_count; ++p)
