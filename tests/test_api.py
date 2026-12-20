@@ -5,6 +5,7 @@ import pytest
 import soundfile
 from fastapi.testclient import TestClient
 
+from duet.music.song import examples
 from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 from duet.studio.api import create_app
 from duet.studio.api.codecs import new_store
@@ -258,7 +259,7 @@ def test_lessons_from_a_transcription(client):
 def test_repertoire_featured_search_versions_and_forks(client):
     featured = client.get("/v1/songs?featured=true").json()
     titles = {d["title"] for d in featured}
-    assert titles == {"Rain on the Bottles", "Night walk", "Sunrise", "Rain"}
+    assert titles == {score.meta.title for score in examples(ROOT / "examples")}
     original = next(d for d in featured if d["title"] == "Rain on the Bottles")
     assert original["version"] == 1 and original["root"] == original["id"]
 
