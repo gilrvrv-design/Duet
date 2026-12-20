@@ -52,6 +52,9 @@ from duet.rig_sim.rig import SimulatedRig
 log = logging.getLogger(__name__)
 
 
+Link = ServerConnection | ClientConnection | LineLink  # every way a Hub reaches it
+
+
 @dataclass
 class SimulatedDevice:
     profile: RobotProfile = field(default_factory=robot_profile)
@@ -182,7 +185,7 @@ class SimulatedDevice:
                 ready(server.sockets[0].getsockname()[1])
             await asyncio.Future()
 
-    async def _session(self, ws: ServerConnection | ClientConnection | LineLink) -> None:
+    async def _session(self, ws: Link) -> None:
         self.answered.clear()  # a new connection numbers from 1 again
         for msg in self.greeting():
             await ws.send(msg.to_json())
@@ -197,7 +200,7 @@ class SimulatedDevice:
                 else:
                     await ws.send(reply.to_json())
 
-    def _send_later(self, ws: ServerConnection | ClientConnection | LineLink, reply: Message) -> None:
+    def _send_later(self, ws: Link, reply: Message) -> None:
         task = asyncio.ensure_future(ws.send(reply.to_json()))
         task.add_done_callback(_log_failure)
 
