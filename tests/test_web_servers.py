@@ -238,5 +238,6 @@ def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(p
     assert asked.value.post_data_json["rig_key"] == KEY
     poll_until(page, page.locator("#practice-status"), "Done", timeout_s=60)
     assert rig.device.commands > 0  # the dialed rig played it
+    page.unroute_all(behavior="wait")  # the page asks again as it closes: answer it first
     rig.hang_up()
     server.stop()
