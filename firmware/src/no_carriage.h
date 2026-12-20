@@ -1,7 +1,6 @@
-// A board without a carriage (DUET_NO_CARRIAGE), behind duet::CarriageHal: the piano's
-// controller (boards/sp805e). The motor never moves and the home sensor never trips, as
-// on a board whose carriage is not wired, so homing it ends in a fault; the Hub never
-// homes it. Base is the rest of the board's HAL.
+// The carriage's part of the HAL on a board without one (DUET_NO_CARRIAGE): the piano's
+// controller (boards/sp805e). The board announces no carriage channel, so the core never
+// moves, homes or strikes it; this only fills the HAL in. Base is the rest of the HAL.
 #pragma once
 #include <cstdint>
 

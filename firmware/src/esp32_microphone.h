@@ -54,7 +54,11 @@ class Esp32Microphone : public Base {
     uint8_t raw[kFrameBytes];
     uint32_t bytes = 0;
     uint32_t want = std::min<uint32_t>(sizeof raw, max * SOC_ADC_DIGI_RESULT_BYTES);
-    if (adc_continuous_read(adc_, raw, want, &bytes, 0) != ESP_OK) return 0;
+    // ESP-IDF answers a timeout only when it has nothing (a part of `want` is ESP_OK);
+    // anything else is a misuse of the driver.
+    esp_err_t read = adc_continuous_read(adc_, raw, want, &bytes, 0);
+    if (read == ESP_ERR_TIMEOUT) return 0;
+    ESP_ERROR_CHECK(read);
     if (lost_) {
       lost_ = false;
       restart_count(esp_timer_get_time() - static_cast<int64_t>(bytes / SOC_ADC_DIGI_RESULT_BYTES) * 1000000 / MIC_RATE);

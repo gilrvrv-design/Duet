@@ -30,10 +30,12 @@ constexpr int32_t MIC_RATE = 0;
 #endif
 
 // What the rig drives and hears, one channel each, whatever board drives it
-// (docs/device-protocol.md): 0 the carriage and its striker, 1 the LED strip over the
-// keys, 2 MIDI out, 3 the microphone by the piano.
+// (docs/device-protocol.md): the carriage and its striker, unless the board has none
+// (DUET_NO_CARRIAGE), the LED strip over the keys, MIDI out, the microphone by the piano.
 constexpr duet::Channel RIG_CHANNELS[] = {
+#ifndef DUET_NO_CARRIAGE
     {duet::ChannelKind::CarriageStriker, 0},
+#endif
     {duet::ChannelKind::LedStrip, LED_COUNT},
     {duet::ChannelKind::MidiOut, 0},
     {duet::ChannelKind::Microphone, MIC_RATE},
