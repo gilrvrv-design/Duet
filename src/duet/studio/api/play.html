@@ -239,20 +239,15 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           </select>
         </div>
         <div class="try" title="Checked for the rig and kept on this page only: not added to the server's songs, gone on reload">
-          <select id="split" aria-label="How a loaded song is split between the bottles and the piano">
-            <option value="line">Melody to the bottles, a new piano part</option>
-            <option value="chatgpt">Arranged by ChatGPT (takes a minute)</option>
-            <option value="top">As written: top notes to the bottles, the rest to the piano</option>
-          </select>
           <label class="pick" for="midi">Load a MIDI file</label>
           <input id="midi" type="file" accept=".mid,.midi,audio/midi">
-          <small>Checked for the rig; kept on this page until reload</small>
+          <small>Arranged by ChatGPT (about a minute) and checked for the rig; kept on this page until reload</small>
         </div>
         <div class="try" title="Transcribed to MIDI, arranged and checked for the rig, and kept on this page only: the server keeps neither the recording nor the song">
           <label class="pick" for="audio">Load a recording</label>
           <input id="audio" type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a" disabled>
           <label class="rights"><input id="rights" type="checkbox">I have the right to use it</label>
-          <small>MP3, WAV or M4A, split as chosen above: about a minute, more when the transcriber has to start. Transcribed by <a href="https://huggingface.co/m-a-p/SheetSage2" target="_blank" rel="noopener">SheetSage2</a> (m-a-p), CC BY-NC 4.0: non-commercial use only</small>
+          <small>MP3, WAV or M4A, arranged by ChatGPT: a minute or two, more when the transcriber has to start. Transcribed by <a href="https://huggingface.co/m-a-p/SheetSage2" target="_blank" rel="noopener">SheetSage2</a> (m-a-p), CC BY-NC 4.0: non-commercial use only</small>
         </div>
         <p class="note" id="try-note" role="status"></p>
         <div class="modes" role="group" aria-label="Mode">
@@ -809,6 +804,13 @@ async function showSong(id = $("song").value) {
 $("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); clearScore(); showSong(); };
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
 const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+// Every song loaded is arranged by ChatGPT; the server falls back to its rules when
+// ChatGPT cannot (not set up, past its budget, or no playable duet), and says so.
+const ARRANGER = "chatgpt";
+function arrangedBy(report) {  // "Arranged by ChatGPT (1 round)." or "Arranged by the rules: why."
+  const said = report.warnings.find((w) => w.startsWith("arranged by"));
+  return said ? `${said[0].toUpperCase()}${said.slice(1)}.` : "";
+}
 function adjusted(report) {  // what repair changed for the rig, in one line
   const changes = [
     report.shifted && count(report.shifted, "note moved", "notes moved"),
@@ -830,13 +832,13 @@ function addTried(view, note) {  // a song tried for the rig, kept by this page
 $("midi").onchange = async () => {
   const file = $("midi").files[0];
   if (!file) return;
-  const form = new FormData(); form.append("file", file); form.append("split", $("split").value);
+  const form = new FormData(); form.append("file", file); form.append("split", ARRANGER);
   form.append("difficulty", $("level").value);
   $("midi").disabled = true;
-  tryNote("note", `Checking “${file.name}” for the rig…`);
+  tryNote("note", `Arranging “${file.name}” with ChatGPT and checking it for the rig…`);
   try {
     const view = await api("/v1/songs/try", { method: "POST", body: form });
-    await addTried(view, adjusted(view.report));
+    await addTried(view, `${arrangedBy(view.report)} ${adjusted(view.report)}`);
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
   $("midi").disabled = false;
   $("midi").value = "";  // the same file may be chosen again
@@ -874,7 +876,7 @@ $("audio").onchange = async () => {
   const file = $("audio").files[0];
   if (!file) return;
   const form = new FormData(); form.append("file", file); form.append("rights_confirmed", "true");
-  form.append("split", $("split").value); form.append("difficulty", $("level").value);
+  form.append("split", ARRANGER); form.append("difficulty", $("level").value);
   $("audio").disabled = $("rights").disabled = true;
   const since = Date.now();
   let stage = "started";
@@ -884,7 +886,7 @@ $("audio").onchange = async () => {
   try {
     const view = await streamed("/v1/transcriptions/try", form, (s) => { stage = s; say(); });
     const heard = view.heard;
-    await addTried(view, `${adjusted(view.report)} SheetSage2 heard ${count(heard.notes, "note")} in ${heard.key}, ${Math.round(heard.tempo_bpm)} bpm.`);
+    await addTried(view, `${arrangedBy(view.report)} ${adjusted(view.report)} SheetSage2 heard ${count(heard.notes, "note")} in ${heard.key}, ${Math.round(heard.tempo_bpm)} bpm.`);
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
   clearInterval(ticking);
   $("rights").disabled = false;
@@ -1112,7 +1114,7 @@ for (const b of document.querySelectorAll("[data-mode]"))
   b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll("[data-mode]")) o.setAttribute("aria-pressed", o === b); $("mode-note").textContent = MODES[mode]; };
 $("mode-note").textContent = MODES[mode];
 
-function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("midi").disabled = on; $("split").disabled = on; $("level").disabled = on; $("rights").disabled = on; $("audio").disabled = on || !$("rights").checked; }
+function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("midi").disabled = on; $("level").disabled = on; $("rights").disabled = on; $("audio").disabled = on || !$("rights").checked; }
 $("start").onclick = async () => {
   sound.start();
   piano.load();

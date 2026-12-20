@@ -415,25 +415,23 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     midi = lambda name, data: {"name": name, "mimeType": "audio/midi", "buffer": data}  # noqa: E731
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
-    expect(phone.locator("#split")).to_have_value("line")  # arranged, unless chosen
+    expect(phone.locator("#split")).to_have_count(0)  # ChatGPT arranges every song
     expect(phone.locator("#level")).to_have_value("4")  # chords, unless chosen
-    # Arranged, the bottles take the tune, moved up, over chords, or at level 1 a held
-    # piano note a bar; as written, they take the chord under it too, folded up to them.
+    # Without ChatGPT (not set up here), the rules arrange it, and the page says so: the
+    # bottles take the tune, moved up, over chords, or at level 1 a held note a bar.
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
     phone.set_input_files("#midi", files=[midi("Held.mid", held.getvalue())])
+    expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
     expect(phone.locator("#song-note")).to_contain_text("piano level 4")
     expect(phone.locator("#song-note")).not_to_contain_text("pianist's notes C4–C4")
     phone.select_option("#level", "1")
     phone.set_input_files("#midi", files=[midi("Held.mid", held.getvalue())])
-    expect(phone.locator("#try-note")).to_have_text("Plays on the rig as written.")
+    expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
-    phone.select_option("#split", "top")
-    phone.set_input_files("#midi", files=[midi("Held.mid", held.getvalue())])
-    expect(phone.locator("#try-note")).to_contain_text("folded into the bottles' octave")
     phone.set_input_files("#midi", files=[midi("Two notes.mid", two_notes)])
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
-    expect(phone.locator("#try-note")).to_have_text("Plays on the rig as written.")
+    expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
     phone.get_by_role("button", name="Listen", exact=True).click()
     phone.get_by_role("button", name="Start").click()
@@ -500,7 +498,10 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
             re.compile(r"^Morning song · piano level \d · this session$")
         )
         expect(phone.locator("#try-note")).to_have_text(
-            "Plays on the rig as written. SheetSage2 heard 7 notes in C major, 120 bpm."
+            re.compile(
+                r"^Arranged by the rules: ChatGPT is not set up here.*\. Plays on the rig as "
+                r"written\. SheetSage2 heard 7 notes in C major, 120 bpm\.$"
+            )
         )
         expect(phone.locator("#song-note")).to_contain_text("120 bpm")
         expect(phone.locator("#audio")).to_be_enabled()

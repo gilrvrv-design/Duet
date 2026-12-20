@@ -120,8 +120,10 @@ problems back and repairs at the end):
      "Load MIDI", and on the MIDI a recording is transcribed to.
    On the public site it needs the Anthropic API key on the Fly app, and a rate limit
    and spend cap first.
-   Built (2026-12-20): `split=chatgpt` on `POST /v1/songs/try` and `/v1/songs/import`, and
-   "Arranged by ChatGPT" on the Play page. ChatGPT (the OpenAI Responses API with the
+   Built (2026-12-20): `split=chatgpt` on `POST /v1/songs/try`, `/v1/songs/import` and
+   `/v1/transcriptions/try`. The Play page offers no choice: every MIDI file and recording
+   loaded there is arranged by ChatGPT, the rules only its fallback, and the page says
+   which arranged it and why. ChatGPT (the OpenAI Responses API with the
    draft's JSON schema, `compose/chatgpt.py`) is the composer, with the key
    `CHATGPT_Midi_Converter`; at most `DUET_CHATGPT_PER_HOUR` arrangements an hour
    (`studio/api/arranger.py`). Past that, without the key, or when no playable duet comes
