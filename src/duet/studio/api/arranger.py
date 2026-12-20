@@ -34,9 +34,8 @@ GUIDES = ("sunrise", "rain", "night-walk", "rain-on-the-bottles")
 
 @dataclass
 class Arranger:
-    composer: Callable[
-        [Effort | None], Composer
-    ]  # a new one for each arrangement, thinking as hard as asked
+    # A new one for each arrangement, thinking as hard as asked (None: its own way):
+    composer: Callable[[Effort | None], Composer]
     per_hour: int = PER_HOUR
     now_s: Callable[[], float] = time.monotonic
     guides: tuple[Song, ...] = ()  # finished duets, the result wanted
