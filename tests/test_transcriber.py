@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from fastapi.testclient import TestClient
 
+from duet.errors import Problem
 from duet.songwriter.audio.io import AudioError
 from duet.songwriter.audio.pipeline import (
     TranscriberUnavailable,
@@ -44,6 +45,33 @@ def transcription_service():
     served = Served(service.create_service(hearing(TUNE)))
     yield served.url
     served.stop()
+
+
+def test_more_than_max_streams_at_once_are_refused_and_the_work_still_ends(monkeypatch):
+    """Each stream holds a server thread, and runs on when its asker leaves: so only
+    MAX_STREAMS at once, whether their askers are still there or not."""
+    monkeypatch.setattr(streams, "MAX_STREAMS", 1)
+    release = threading.Event()
+    app = FastAPI()
+
+    @app.post("/work")
+    async def work():
+        return streams.progress_stream(lambda progress: release.wait(10) and "done")
+
+    @app.exception_handler(Problem)
+    async def refused(_, exc):
+        return PlainTextResponse(exc.code, status_code=429)
+
+    with TestClient(app) as client:
+        first = threading.Thread(target=client.post, args=("/work",))
+        first.start()
+        while not streams._running:
+            threading.Event().wait(0.01)
+        busy = client.post("/work")
+        assert busy.status_code == 429 and busy.text == "JOBS_BUSY"
+        release.set()
+        first.join(10)
+        assert lines(client.post("/work"))[-1] == {"result": "done"}
 
 
 # The service ------------------------------------------------------------------------
