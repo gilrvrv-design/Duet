@@ -23,9 +23,9 @@ namespace duet {
 
 constexpr size_t kQueueSize = 512;  // more than 2 s of a dense piece
 
-// Where replies (acks, pongs, faults) and the microphone's sound go: a WebSocket, a
-// serial port or a test buffer.
-class Sink : public AudioSink {
+// Where replies (acks, pongs, faults, notes heard) go: a WebSocket, a serial port or a
+// test buffer.
+class Sink {
  public:
   virtual ~Sink() = default;
   virtual void send(const char* json) = 0;
@@ -37,7 +37,7 @@ struct Stats {  // for the conformance CLI (tests/conformance/test_firmware.py)
   uint32_t faults = 0;
 };
 
-class Instruments : private Reporter {
+class Instruments : private Reporter, private HeardSink {
  public:
   // ``channels``: what the board drives (board.h); timed commands must name one of them,
   // and each of its instruments is driven through ``hal``.
@@ -81,6 +81,8 @@ class Instruments : private Reporter {
     mic_.stop();
   }
   bool listening() const { return mic_.listening(); }
+  // A board with a microphone wired gives the rig its ears (duet_hearing).
+  void install_ears(Hearing& ears) { mic_.install_ears(ears); }
 
  private:
   void fault(const char* code, const char* detail) override;
@@ -88,6 +90,7 @@ class Instruments : private Reporter {
   void halt(const char* code, const char* detail) override;  // also the watchdog's
   void quiet();  // nothing more queued; each instrument quiet
   void listen(const Command& c);
+  void heard(const Heard& note) override;  // to the Hub
   Instrument& for_kind(ChannelKind kind) const { return *by_kind_[static_cast<size_t>(kind)]; }
 
   Sink& sink_;
@@ -97,6 +100,7 @@ class Instruments : private Reporter {
   LedStrip strip_;
   MidiOut midi_;
   Microphone mic_;  // not an instrument: it plays nothing, it hears
+  int mic_channel_ = -1;
   Instrument* by_kind_[kPlayedKinds];  // by ChannelKind: who plays a command for that kind
   Instrument* present_[kPlayedKinds] = {};  // the board's instruments, in the order they stop
   size_t present_count_ = 0;

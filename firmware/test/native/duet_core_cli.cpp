@@ -18,6 +18,13 @@
 // the carriage every 10 ms, each move, strike and release, LED frame, MIDI message,
 // fault, refusal and homing, for the Hub's animated view (duet.rig_sim.firmware).
 //
+// --hear <file>: what the rig's ears hear in a recording (16-bit samples at kHearingRate,
+// little-endian), fed in blocks of 512 as the microphone reads them, from time 0. stdin:
+// what the rig does meanwhile, one JSON line each, in time order: {"at_us":..,
+// "strike_steps":..} (a strike at the carriage's position) or {"at_us":..,"expect":[..],
+// "since_us":..}, each before the first block from its time on. stdout: each note heard,
+// {"t_us":..,"pitch":..,"vel":..,"expected":..}, for tests/conformance/test_hearing.py.
+//
 // --plan <file> [instrument]: the plan Orchestrator Lite makes of a MIDI file for the rig (its
 // carriage instrument, rig.h's PROFILE_ID unless named, and its KEYBOARD_ID), one command per
 // line (or {"error": reason}, exit status 1), for tests/conformance/test_orchestrator_lite.py.
@@ -34,6 +41,7 @@
 #include "duet_instruments.hpp"
 #include "duet_setlist.hpp"
 #include "duet_features.hpp"
+#include "duet_hearing.hpp"
 #include "duet_json.hpp"
 #include "duet_midi.hpp"
 #include "duet_plan.hpp"
@@ -54,7 +62,6 @@ struct Print : Sink {
         std::string(json).find("\"status\":\"error") != std::string::npos)
       std::printf("{\"event\":\"fault\",\"message\":%s}\n", json);
   }
-  void send_audio(const uint8_t*, size_t) override {}  // rig.h: MIC_RATE 0, nothing heard
 };
 
 static constexpr int kRigInstrument = instrument_index(kCarriageInstruments, PROFILE_ID);
@@ -122,7 +129,6 @@ struct PrintTimed : Sink {
     else if (text.find("\"status\":\"error") != std::string::npos)
       std::printf("{\"event\":\"refused\",\"t_us\":%" PRId64 ",\"message\":%s}\n", now_us, json);
   }
-  void send_audio(const uint8_t*, size_t) override {}  // rig.h: MIC_RATE 0, nothing heard
 };
 
 // A performance replayed on the core, through the player as on the device: messages
@@ -209,7 +215,55 @@ static int replay(int32_t start_steps, const char* midi_path) {
   return 0;
 }
 
+struct PrintHeard : HeardSink {
+  void heard(const Heard& n) override {
+    std::printf("{\"t_us\":%" PRId64 ",\"pitch\":%d,\"vel\":%d,\"expected\":%s}\n", n.t_us,
+                n.pitch, n.vel, n.expected ? "true" : "false");
+  }
+};
+
+static int64_t number_at(const std::string& line, const char* key) {
+  const char* p = find_key(line.c_str(), key);
+  return p ? std::strtoll(p, nullptr, 10) : -1;
+}
+
+static int hear(const char* path) {
+  std::ifstream in(path, std::ios::binary);
+  std::vector<char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  std::vector<int16_t> audio(bytes.size() / 2);
+  for (size_t i = 0; i < audio.size(); ++i)
+    audio[i] = static_cast<int16_t>(static_cast<uint8_t>(bytes[2 * i]) | static_cast<uint8_t>(bytes[2 * i + 1]) << 8);
+  std::vector<std::string> events;
+  for (std::string line; std::getline(std::cin, line);) events.push_back(line);
+  static PrintHeard out;
+  static Hearing ears(kCarriageInstruments[kRigInstrument]);  // large: not on the stack
+  ears.start();
+  size_t next = 0;
+  constexpr size_t kBlock = 512;
+  for (size_t start = 0; start < audio.size(); start += kBlock) {
+    int64_t t0 = std::llround(static_cast<double>(start) / kHearingRate * 1e6);
+    for (; next < events.size() && number_at(events[next], "at_us") <= t0; ++next) {
+      const std::string& e = events[next];
+      if (find_key(e.c_str(), "strike_steps")) {
+        ears.bottle_struck(number_at(e, "at_us"), static_cast<int32_t>(number_at(e, "strike_steps")));
+        continue;
+      }
+      uint8_t pitches[kMaxExpected];
+      size_t n = 0;
+      for (const char* p = find_key(e.c_str(), "expect") + 1; *p != ']'; ++n) {
+        char* end = nullptr;
+        pitches[n] = static_cast<uint8_t>(std::strtol(p, &end, 10));
+        p = *end == ',' ? end + 1 : end;
+      }
+      ears.expect(pitches, n, number_at(e, "since_us"), out);
+    }
+    ears.feed(audio.data() + start, std::min(kBlock, audio.size() - start), t0, out);
+  }
+  return 0;
+}
+
 int main(int argc, char** argv) {
+  if (argc > 2 && std::string(argv[1]) == "--hear") return hear(argv[2]);
   if (argc > 2 && std::string(argv[1]) == "--replay")
     return replay(std::atoi(argv[2]), argc > 3 ? argv[3] : nullptr);
   if (argc > 2 && std::string(argv[1]) == "--midi") return print_midi(argv[2]);

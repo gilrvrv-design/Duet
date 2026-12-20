@@ -38,8 +38,11 @@ enum class Type : uint8_t {
   Play,       // play the plan stored in `slot` from memory
   Stop,       // stop playing from memory
   Greet,      // say hello again: how a Hub starts a conversation on a serial link
-  Listen,     // send the Hub what the microphone on channel `ch` hears (`on`), or stop
+  Listen,     // tell the Hub the notes the microphone on channel `ch` hears (`on`), or stop
+  Expect,     // wait mode: listen for `pitches`, pressed at `t_us` or later
 };
+
+constexpr size_t kMaxPitches = 10;  // in an expect message: one note for each finger
 
 struct Command {
   Type type = Type::Invalid;
@@ -60,6 +63,8 @@ struct Command {
   int32_t slot = 0;   // plan, play
   int32_t lines = 0;  // plan
   bool on = false;    // listen
+  uint8_t pitches[kMaxPitches] = {};  // expect
+  uint8_t pitch_count = 0;
 
   bool timed() const {
     return type == Type::MoveAt || type == Type::StrikeAt || type == Type::LedFrameAt ||
@@ -98,5 +103,6 @@ int write_ack(char* buf, size_t n, int64_t seq, const char* status);
 int write_pong(char* buf, size_t n, int64_t seq, int64_t t1, int64_t t2, int64_t t3);
 int write_fault(char* buf, size_t n, const char* code, const char* detail);
 int write_telemetry(char* buf, size_t n, bool homed, int32_t position, size_t queued);
+int write_heard(char* buf, size_t n, int ch, int64_t t_us, int pitch, int vel, bool expected);
 
 }  // namespace duet

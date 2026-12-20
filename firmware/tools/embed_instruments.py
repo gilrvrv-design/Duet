@@ -44,7 +44,9 @@ def carriage(inst: Instrument, notes: str) -> list[str]:
         f'     "{number(kin.v_max_mm_s)}", "{number(kin.a_max_mm_s2)}",',
         f"     {striker.pulse_us[0]}, {striker.pulse_us[1]}, {number(striker.recovery_ms)}, "
         f"{number(striker.latency_ms)}, {number(striker.duty_limit)}, "
-        f"{number(striker.duty_window_s)}}},",
+        f"{number(striker.duty_window_s)},",
+        f"     {number(inst.sound.decay_ms)}, {{{', '.join(map(number, inst.sound.partials))}}}, "
+        f"{len(inst.sound.partials)}}},",
     ]
 
 

@@ -38,11 +38,13 @@ inline constexpr CarriageInstrument kCarriageInstruments[] = {
     {"bottles-v1", kCarriageNotes0, 8, 50.0,
      80.0, 2000.0, 40000.0, 15.0,
      "2000.0", "40000.0",
-     15000, 30000, 60.0, 12.0, 0.2, 10.0},
+     15000, 30000, 60.0, 12.0, 0.2, 10.0,
+     1800.0, {1.0, 2.0, 3.0}, 3},
     {"glock-v1", kCarriageNotes1, 15, 50.0,
      80.0, 800.0, 8000.0, 10.0,
      "800.0", "8000.0",
-     8000, 15000, 40.0, 8.0, 0.25, 10.0},
+     8000, 15000, 40.0, 8.0, 0.25, 10.0,
+     2500.0, {1.0, 2.76, 5.4}, 3},
 };
 
 inline constexpr KeyboardInstrument kKeyboardInstruments[] = {

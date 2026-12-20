@@ -1,5 +1,6 @@
 // Native unit tests for the firmware core. Build and run: make -C firmware test
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -40,8 +41,6 @@ static int failures = 0;
 struct Capture : Sink {
   std::vector<std::string> sent;
   void send(const char* json) override { sent.emplace_back(json); }
-  void send_audio(const uint8_t* frame, size_t n) override { frames.emplace_back(frame, frame + n); }
-  std::vector<std::vector<uint8_t>> frames;  // the microphone's, as sent
   bool has(const char* text) const {
     for (auto& s : sent)
       if (s.find(text) != std::string::npos) return true;
@@ -1423,7 +1422,6 @@ static void test_a_fault_stops_the_hardware_before_it_is_sent() {
     void send(const char* json) override {
       if (std::strstr(json, "WATCHDOG")) moving_when_told = hal->is_moving();
     }
-    void send_audio(const uint8_t*, size_t) override {}
   };
   SimHal hal;
   Watching out;
@@ -1646,77 +1644,92 @@ static void test_the_demo_plays_again_after_the_carriage_slipped() {
 
 // The microphone ------------------------------------------------------------------
 
-// A rig with a microphone at 8000 samples a second on channel 1, hearing 0, 1, 2, ...
+// A rig with a microphone on channel 1, and its ears.
 struct HearingRig {
-  static constexpr Channel kChannels[] = {{ChannelKind::LedStrip, 10}, {ChannelKind::Microphone, 8000}};
+  static constexpr Channel kChannels[] = {{ChannelKind::CarriageStriker, 0},
+                                          {ChannelKind::Microphone, kHearingRate}};
   SimHal hal;
   Capture out;
   Instruments instruments{hal, out, Channels{kChannels, 2}};
-  HearingRig() {
-    hal.mic_rate = 8000;
-    for (int i = 0; i < 2000; ++i) hal.heard.push_back(static_cast<int16_t>(i - 1000));
+  Hearing ears{kCarriageInstruments[0]};
+  explicit HearingRig(double seconds) {
+    hal.mic_rate = kHearingRate;
+    hal.heard.assign(static_cast<size_t>(seconds * kHearingRate), 0);
+    instruments.install_ears(ears);
   }
-  void at(int64_t t_us) {
-    hal.now_us = t_us;
-    instruments.keepalive(t_us);
-    instruments.poll(t_us);
+  // A piano-like note: harmonics falling as 1/k, a fast attack and a decay.
+  void piano(int midi, double at_s) {
+    double hz = 440.0 * std::pow(2.0, (midi - 69) / 12.0);
+    size_t start = static_cast<size_t>(at_s * kHearingRate);
+    for (size_t i = 0; i < static_cast<size_t>(0.6 * kHearingRate) && start + i < hal.heard.size(); ++i) {
+      double t = static_cast<double>(i) / kHearingRate, v = 0;
+      for (int k = 1; k <= 6; ++k) v += std::sin(2 * M_PI * hz * k * t) / k;
+      v *= 0.25 * std::exp(-t / 0.4) * std::min(1.0, t / 0.003) * std::min(1.0, (0.6 - t) / 0.02);
+      hal.heard[start + i] = static_cast<int16_t>(hal.heard[start + i] + v * 32767);
+    }
+  }
+  void run_until(int64_t end_us) {  // the Hub's heartbeats keep it listening
+    for (int64_t t = hal.now_us; t <= end_us; t += 10000) {
+      hal.now_us = t;
+      instruments.keepalive(t);
+      instruments.poll(t);
+    }
   }
 };
 
-static int64_t frame_time(const std::vector<uint8_t>& f) {
-  uint64_t t = 0;
-  for (int i = 7; i >= 0; --i) t = t << 8 | f[i];
-  return static_cast<int64_t>(t);
+static std::vector<std::string> heard(const Capture& out) {
+  std::vector<std::string> notes;
+  for (const auto& s : out.sent)
+    if (s.find(R"("type":"heard")") != std::string::npos) notes.push_back(s);
+  return notes;
 }
 
-static int16_t frame_sample(const std::vector<uint8_t>& f, size_t i) {
-  return static_cast<int16_t>(f[8 + 2 * i] | f[9 + 2 * i] << 8);
-}
-
-static void test_listen_parses() {
+static void test_listen_and_expect_parse() {
   Command c;
   CHECK(parse(R"({"type":"listen","seq":4,"ch":3,"on":true})", c));
   CHECK(c.type == Type::Listen && c.ch == 3 && c.on);
   CHECK(parse(R"({"type":"listen","seq":5,"ch":3,"on":false})", c) && !c.on);
   CHECK(!parse(R"({"type":"listen","seq":6,"ch":3,"on":1})", c));
   CHECK(!parse(R"({"type":"listen","seq":7,"on":true})", c));
+  CHECK(parse(R"({"type":"expect","seq":8,"ch":3,"t_us":5,"pitches":[60, 64,67]})", c));
+  CHECK(c.type == Type::Expect && c.t_us == 5 && c.pitch_count == 3 && c.pitches[1] == 64);
+  CHECK(!parse(R"({"type":"expect","seq":9,"ch":3,"t_us":5,"pitches":[]})", c));
+  CHECK(!parse(R"({"type":"expect","seq":9,"ch":3,"t_us":5,"pitches":[128]})", c));
+  CHECK(!parse(R"({"type":"expect","seq":9,"ch":3,"t_us":5,"pitches":[1,2,3,4,5,6,7,8,9,10,11]})", c));
 }
 
-static void test_the_rig_sends_what_it_hears_in_frames_on_its_own_clock() {
-  HearingRig rig;
-  rig.at(1000000);
-  rig.instruments.on_message(R"({"type":"listen","seq":1,"ch":1,"on":true})", 1000000);
-  CHECK(rig.out.has(R"("seq":1,"status":"ok")") && rig.hal.mic_on);
-  rig.at(1000000 + 64000);  // 512 samples: two whole frames
-  CHECK(rig.out.frames.size() == 2);
-  CHECK(rig.out.frames[0].size() == kAudioFrameBytes);
-  CHECK(frame_time(rig.out.frames[0]) == 1000000);
-  CHECK(frame_time(rig.out.frames[1]) == 1000000 + 256 * 125);  // 125 µs a sample
-  CHECK(frame_sample(rig.out.frames[0], 0) == -1000 && frame_sample(rig.out.frames[1], 3) == -1000 + 259);
-}
-
-static void test_after_lost_sound_the_next_frame_starts_with_its_own_time() {
-  HearingRig rig;
-  rig.at(0);
+static void test_the_rig_tells_the_hub_the_notes_it_hears() {
+  HearingRig rig(2.0);
+  rig.piano(60, 0.5);
   rig.instruments.on_message(R"({"type":"listen","seq":1,"ch":1,"on":true})", 0);
-  rig.at(12500);  // 100 samples held
-  rig.hal.mic_lose(50);
-  rig.at(12500 + 50 * 125 + 32000);  // the rest of 256 after the gap
-  CHECK(rig.out.frames.size() == 2);
-  CHECK(rig.out.frames[0].size() == 8 + 2 * 100 && frame_time(rig.out.frames[0]) == 0);
-  CHECK(frame_time(rig.out.frames[1]) == 150 * 125 && frame_sample(rig.out.frames[1], 0) == -1000 + 150);
+  CHECK(rig.out.has(R"("seq":1,"status":"ok")") && rig.hal.mic_on);
+  rig.instruments.on_message(R"({"type":"expect","seq":2,"ch":1,"t_us":0,"pitches":[60]})", 0);
+  CHECK(rig.out.has(R"("seq":2,"status":"ok")"));
+  rig.run_until(2000000);
+  std::vector<std::string> notes = heard(rig.out);
+  CHECK(notes.size() == 2);  // named at its attack, and the note waited for
+  bool named = false, expected = false;
+  for (const auto& n : notes) {
+    named = named || (n.find(R"("ch":1,"t_us":50)") != std::string::npos &&
+                      n.find(R"("pitch":60)") != std::string::npos &&
+                      n.find(R"("expected":false)") != std::string::npos);
+    expected = expected || (n.find(R"("pitch":60,"vel":0,"expected":true)") != std::string::npos);
+  }
+  CHECK(named && expected);
 }
 
 static void test_the_rig_stops_listening_when_asked_or_the_hub_is_gone() {
-  HearingRig rig;
+  HearingRig rig(0.1);
   rig.instruments.on_message(R"({"type":"listen","seq":1,"ch":1,"on":true})", 0);
   rig.instruments.on_message(R"({"type":"listen","seq":2,"ch":1,"on":false})", 0);
   CHECK(!rig.instruments.listening() && !rig.hal.mic_on);
-  rig.instruments.on_message(R"({"type":"listen","seq":3,"ch":1,"on":true})", 0);
+  rig.instruments.on_message(R"({"type":"expect","seq":3,"ch":1,"t_us":0,"pitches":[60]})", 0);
+  CHECK(rig.out.has(R"("seq":3,"status":"error: not listening")"));
+  rig.instruments.on_message(R"({"type":"listen","seq":4,"ch":1,"on":true})", 0);
   rig.hal.now_us = 2000000;
   rig.instruments.poll(2000000);  // nothing from the Hub for longer than the watchdog
-  CHECK(!rig.instruments.listening() && rig.out.frames.empty());
-  rig.instruments.on_message(R"({"type":"listen","seq":4,"ch":1,"on":true})", 2000000);
+  CHECK(!rig.instruments.listening());
+  rig.instruments.on_message(R"({"type":"listen","seq":5,"ch":1,"on":true})", 2000000);
   rig.instruments.forget_answers();  // another Hub connects: it has not asked
   CHECK(!rig.instruments.listening());
 }
@@ -1732,9 +1745,9 @@ static void test_listening_is_refused_without_a_microphone() {
   CHECK(!rig.listening());
 }
 
-static void test_a_command_for_the_microphone_channel_is_refused() {
-  HearingRig rig;
-  rig.instruments.on_message(R"({"type":"led_frame_at","seq":1,"ch":1,"t_us":9,"first":0,"count":1,"rgb":[1,2,3]})", 0);
+static void test_a_timed_command_for_the_microphone_channel_is_refused() {
+  HearingRig rig(0.1);
+  rig.instruments.on_message(R"({"type":"strike_at","seq":1,"ch":1,"t_us":9,"pulse_us":20000})", 0);
   CHECK(rig.out.has(R"("seq":1,"status":"error: no such channel")"));
 }
 
@@ -1811,12 +1824,11 @@ int main() {
   test_the_demo_gives_up_when_homing_finds_no_sensor();
   test_the_demo_never_homes_with_the_hammer_out();
   test_the_demo_plays_again_after_the_carriage_slipped();
-  test_listen_parses();
-  test_the_rig_sends_what_it_hears_in_frames_on_its_own_clock();
-  test_after_lost_sound_the_next_frame_starts_with_its_own_time();
+  test_listen_and_expect_parse();
+  test_the_rig_tells_the_hub_the_notes_it_hears();
   test_the_rig_stops_listening_when_asked_or_the_hub_is_gone();
   test_listening_is_refused_without_a_microphone();
-  test_a_command_for_the_microphone_channel_is_refused();
+  test_a_timed_command_for_the_microphone_channel_is_refused();
   if (failures) {
     std::printf("%d check(s) failed\n", failures);
     return 1;

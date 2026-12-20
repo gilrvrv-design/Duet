@@ -99,6 +99,28 @@ bool time_ping(const char* j, Command& c) { return get_int(j, "t1", c.t1); }
 
 bool listen(const char* j, Command& c) { return get_i32(j, "ch", c.ch) && get_bool(j, "on", c.on); }
 
+// 1 to kMaxPitches notes, each 0-127: [60,64,67]
+bool pitches(const char* json, Command& c) {
+  const char* p = find_key(json, "pitches");
+  if (!p || *p != '[') return false;
+  ++p;
+  while (*p == ' ') ++p;
+  while (*p != ']') {
+    char* end = nullptr;
+    long v = std::strtol(p, &end, 10);
+    if (end == p || v < 0 || v > 127 || c.pitch_count == kMaxPitches) return false;
+    c.pitches[c.pitch_count++] = static_cast<uint8_t>(v);
+    p = end;
+    while (*p == ' ') ++p;
+    if (*p == ',') ++p;
+    else if (*p != ']') return false;
+    while (*p == ' ') ++p;
+  }
+  return c.pitch_count > 0;
+}
+
+bool expect(const char* j, Command& c) { return timed(j, c) && pitches(j, c); }
+
 bool move_at(const char* j, Command& c) {
   return timed(j, c) && get_i32(j, "target_steps", c.target_steps) &&
          get_float(j, "v_max_mm_s", c.v_max_mm_s) && get_float(j, "a_max_mm_s2", c.a_max_mm_s2);
@@ -134,6 +156,7 @@ constexpr Kind KINDS[] = {
     {"play", Type::Play, play},
     {"time_ping", Type::TimePing, time_ping},
     {"listen", Type::Listen, listen},
+    {"expect", Type::Expect, expect},
     {"move_at", Type::MoveAt, move_at},
     {"strike_at", Type::StrikeAt, strike_at},
     {"note_at", Type::NoteAt, note_at},
@@ -201,6 +224,13 @@ int write_fault(char* buf, size_t n, const char* code, const char* detail) {
   return std::snprintf(buf, n,
                        "{\"type\":\"fault\",\"seq\":0,\"code\":\"%s\",\"detail\":\"%s\"}", code,
                        detail);
+}
+
+int write_heard(char* buf, size_t n, int ch, int64_t t_us, int pitch, int vel, bool expected) {
+  return std::snprintf(buf, n,
+                       "{\"type\":\"heard\",\"seq\":0,\"ch\":%d,\"t_us\":%" PRId64
+                       ",\"pitch\":%d,\"vel\":%d,\"expected\":%s}",
+                       ch, t_us, pitch, vel, expected ? "true" : "false");
 }
 
 int write_telemetry(char* buf, size_t n, bool homed, int32_t position, size_t queued) {

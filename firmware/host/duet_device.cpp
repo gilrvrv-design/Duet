@@ -72,8 +72,6 @@ void report(const char* line) {
 
 struct SocketSink : duet::Sink {
   void send(const char* json) override { send_line(json); }
-  // A serial link carries no sound, and this board has no microphone (rig.h: MIC_RATE 0).
-  void send_audio(const uint8_t*, size_t) override {}
 };
 
 struct Options {

@@ -23,8 +23,6 @@ int64_t now_us() { return esp_timer_get_time(); }
 class SerialSink : public duet::Sink {
  public:
   void send(const char* json) override { Serial.println(json); }
-  // A serial link carries no sound, and this board has no microphone (rig.h: MIC_RATE 0).
-  void send_audio(const uint8_t*, size_t) override {}
 };
 
 duet::ReportingHal hal([](const char* line) { Serial.println(line); });

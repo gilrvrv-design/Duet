@@ -44,7 +44,6 @@ using Bytes = std::vector<uint8_t>;
 
 struct Quiet : Sink {
   void send(const char*) override {}
-  void send_audio(const uint8_t*, size_t) override {}
 };
 
 // One rig, as a board builds it, with Orchestrator Lite installed.
@@ -170,6 +169,7 @@ const char* const kMessages[] = {
     R"({"type":"greet","seq":0})",
     R"({"type":"estop","seq":0})",
     R"({"type":"listen","seq":10,"ch":3,"on":true})",
+    R"({"type":"expect","seq":11,"ch":3,"t_us":5000,"pitches":[60,64,67]})",
 };
 constexpr size_t kMessageCount = sizeof kMessages / sizeof *kMessages;
 

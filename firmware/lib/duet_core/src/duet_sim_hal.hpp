@@ -116,7 +116,6 @@ class SimHal : public Hal {
     mic_pos_ += n;
     return n;
   }
-  void mic_lose(size_t samples) { mic_pos_ += samples; }  // sound the board never read
 
  private:
   int64_t mic_start_us_ = 0;

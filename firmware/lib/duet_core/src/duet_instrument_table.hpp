@@ -7,6 +7,8 @@
 
 namespace duet {
 
+constexpr size_t kMaxPartials = 6;
+
 // One note of a carriage-striker bot: what it sounds, and where the carriage stops.
 struct CarriageNote {
   uint8_t midi;   // its name
@@ -28,6 +30,10 @@ struct CarriageInstrument {
   // Striker.
   int32_t pulse_min_us, pulse_max_us;
   double recovery_ms, latency_ms, duty_limit, duty_window_s;
+  // Its sound, which the rig's ears must not take for the pianist (duet_hearing).
+  double decay_ms;
+  double partials[kMaxPartials];  // overtones, as multiples of each note's frequency
+  size_t partial_count;
 };
 
 // A keyboard played by a person who follows an LED strip

@@ -6,7 +6,8 @@ namespace duet {
 
 Instruments::Instruments(Hal& hal, Sink& sink, Channels channels, Config config)
     : sink_(sink), channels_(channels), cfg_(config), carriage_(hal, *this, cfg_), strip_(hal),
-      midi_(hal), mic_(hal, sink), by_kind_{&carriage_, &strip_, &midi_} {
+      midi_(hal), mic_(hal, *this), mic_channel_(channels.first(ChannelKind::Microphone)),
+      by_kind_{&carriage_, &strip_, &midi_} {
   // Stopped in this order: the carriage and striker first, then the piano's notes, then
   // the lights. An instrument the board lacks is never driven.
   for (ChannelKind kind : {ChannelKind::CarriageStriker, ChannelKind::MidiOut, ChannelKind::LedStrip})
@@ -64,6 +65,7 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
       ack(c.seq, "ok");
       return;
     case Type::Listen:  // hearing is safe, even after an emergency stop
+    case Type::Expect:
       listen(c);
       return;
     default:
@@ -109,13 +111,22 @@ void Instruments::listen(const Command& c) {
     ack(c.seq, "error: no such channel");
     return;
   }
-  if (const char* why = mic_.listen(c.on, channels_.items[c.ch])) {
+  const char* why = c.type == Type::Listen
+                        ? mic_.listen(c.on, channels_.items[c.ch])
+                        : mic_.expect(c.pitches, c.pitch_count, c.t_us);
+  if (why) {
     char status[64];
     std::snprintf(status, sizeof status, "error: %s", why);
     ack(c.seq, status);
     return;
   }
   ack(c.seq, "ok");
+}
+
+void Instruments::heard(const Heard& note) {
+  char buf[kMaxMessage + 1];
+  write_heard(buf, sizeof buf, mic_channel_, note.t_us, note.pitch, note.vel, note.expected);
+  sink_.send(buf);
 }
 
 void Instruments::start_homing(int64_t now_us) {
@@ -185,6 +196,7 @@ void Instruments::poll(int64_t now_us) {
     Command c = queue_.pop();
     if (c.t_us < now_us - cfg_.late_tolerance_us) ++stats_.late;  // any t_us: no overflow
     ++stats_.executed;
+    if (c.type == Type::StrikeAt) mic_.bottle_struck(c.t_us, carriage_.position());
     for_kind(c.channel_kind()).run(c, now_us);
   }
 }
