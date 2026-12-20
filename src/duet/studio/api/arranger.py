@@ -20,7 +20,7 @@ from duet.songwriter.compose.service import (
     arrange,
 )
 
-PER_HOUR = 20  # DUET_CHATGPT_PER_HOUR: arrangements an hour, at most
+PER_HOUR = 100  # DUET_CHATGPT_PER_HOUR: arrangements an hour, at most
 HOUR_S = 3600
 ROUNDS = 2  # of feedback, then repair: each round is another paid call
 
