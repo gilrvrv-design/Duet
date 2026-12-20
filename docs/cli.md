@@ -224,36 +224,39 @@ weights, so a start downloads nothing.
 It is billed only while it runs: about $0.004 a song (a minute of the machine), plus
 about $1–1.5 a month for its stopped machine's disk.
 
-One-time setup, with `flyctl` signed in to the organisation that runs `duet-p8mykg`:
+One-time setup, all in the browser:
 
-1. Create the app, with a private Flycast address and no public one:
+1. In the Fly dashboard, open the organisation that runs `duet-p8mykg`, then **Tokens**,
+   and create an organisation token (name it, for example, `github-transcriber`). Copy
+   it: it is shown once.
+2. On GitHub, in the repository's **Settings → Secrets and variables → Actions**, add a
+   repository secret named `FLY_API_TOKEN` with that token.
+3. In the repository's **Actions** tab, open **Transcription service** and choose **Run
+   workflow** on `main`. It creates the app `duet-p8mykg-transcriber` in the Hub's
+   organisation, gives it a private Flycast address (and releases any public one), and
+   deploys it as one machine. The first build takes a while: the image holds the
+   weights, 2.6 GB.
 
-   ```bash
-   fly apps create duet-p8mykg-transcriber
-   fly ips allocate-v6 --private -a duet-p8mykg-transcriber
-   ```
+From then on the workflow deploys it on each push to main that changes what its image
+holds (`.github/workflows/transcriber.yml`).
 
-2. Deploy it once, as one machine, with no public address:
+The Hub's `DUET_TRANSCRIBER_URL` is in `fly.toml` (`http://duet-p8mykg-transcriber.flycast`).
+To check that it works, load a short recording on the live site's Play page ("Load a
+recording"): the first one waits a few seconds for the machine to start.
 
-   ```bash
-   fly deploy -c fly.transcriber.toml --no-public-ips --ha=false
-   ```
+The same from a terminal, with `flyctl` signed in to that organisation:
 
-   `fly ips list -a duet-p8mykg-transcriber` then lists only the private address; any
-   public one goes with `fly ips release <address> -a duet-p8mykg-transcriber`.
+```bash
+fly apps create duet-p8mykg-transcriber
+fly ips allocate-v6 --private -a duet-p8mykg-transcriber
+fly deploy -c fly.transcriber.toml --no-public-ips --ha=false
+```
 
-3. Deploy it on each push to main, as the Hub is: in the Fly dashboard, open the app
-   `duet-p8mykg-transcriber`, connect it to the GitHub repository (branch `main`) and
-   give it the configuration file `fly.transcriber.toml`. Where the dashboard takes no
-   configuration file, step 2's `fly deploy` deploys it after a change to the service.
+and a check that the Hub reaches the service (it starts it):
 
-4. The Hub's `DUET_TRANSCRIBER_URL` is in `fly.toml` (`http://duet-p8mykg-transcriber.flycast`)
-   and takes effect with its next deploy; an app named otherwise needs it changed there.
-   To check that the Hub reaches the service (it starts it):
-
-   ```bash
-   fly ssh console -a duet-p8mykg -C "/app/.venv/bin/python -c \"import httpx; print(httpx.get('http://duet-p8mykg-transcriber.flycast/v1/health', timeout=60).text)\""
-   ```
+```bash
+fly ssh console -a duet-p8mykg -C "/app/.venv/bin/python -c \"import httpx; print(httpx.get('http://duet-p8mykg-transcriber.flycast/v1/health', timeout=60).text)\""
+```
 
 Until the service is set up, the Play page's "Load a recording" says that the
 transcription service cannot be reached.

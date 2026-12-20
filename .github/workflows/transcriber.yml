@@ -1,0 +1,43 @@
+name: Transcription service
+# The transcription service on Fly (fly.transcriber.toml, docs/cli.md#the-transcription-service-on-fly):
+# set up once and deployed by hand ("Run workflow" on this workflow's page), then on each
+# push to main that changes what its image holds. Needs the repository secret
+# FLY_API_TOKEN: a token for the Fly organisation that runs the Hub.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile.transcriber
+      - fly.transcriber.toml
+      - pyproject.toml
+      - uv.lock
+      - src/**
+permissions:
+  contents: read
+concurrency: transcriber  # one deploy at a time
+env:
+  FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+  HUB: duet-p8mykg
+  APP: duet-p8mykg-transcriber
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1  # 1.6
+      # The app, in the Hub's organisation, the first time.
+      - run: |
+          if ! flyctl status -a "$APP" > /dev/null 2>&1; then
+            org=$(flyctl status -a "$HUB" --json | jq -r .Organization.Slug)
+            flyctl apps create "$APP" --org "$org"
+          fi
+      # Its one address: a private Flycast one, which only the Hub reaches. None public.
+      - run: |
+          ips=$(flyctl ips list -a "$APP" --json)
+          echo "$ips" | jq -e 'any(.[]; .Type == "private_v6")' > /dev/null \
+            || flyctl ips allocate-v6 --private -a "$APP"
+          for public in $(echo "$ips" | jq -r '.[] | select(.Type != "private_v6") | .Address'); do
+            flyctl ips release "$public" -a "$APP"
+          done
+      - run: flyctl deploy -c fly.transcriber.toml --remote-only --no-public-ips --ha=false
