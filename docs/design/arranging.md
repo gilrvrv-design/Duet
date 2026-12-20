@@ -1,6 +1,6 @@
 # Arranging a MIDI file for the duet
 
-Status: step 1 built in part (2026-12-03), as a choice on MIDI import (`split=line`,
+Status: step 1 built in part (2026-12-03); step 2 measured and planned (2026-12-20). Step 1 is offered as a choice on MIDI import (`split=line`,
 `songwriter/arrange_midi.py`): the melody line (a skyline that hides notes under a held
 one and notes an octave below its register, where the tune rests), one transposition for
 the song, and a new piano part from the chords (level 1 unless another is asked for),
@@ -75,33 +75,71 @@ A new `songwriter/arrange_midi.py`, run by MIDI import before repair:
 - Repair then runs as now; it should find little left to fix. Its changes are reported
   as today.
 
-### Step 2: Claude decides, the code checks
+### Step 2: Claude writes the duet, the code checks it
 
-Reusing the composer's Claude client and prompts (`songwriter/compose/claude.py`,
-`prompts.py`, built from the instrument profiles):
+Measured first (2026-12-20). The five pieces of the benchmark below were arranged by a
+general chat model from a prompt with the bottles' limits and the four example duets
+(Sunrise, Rain, Night walk, Rain on the Bottles) as the model to follow. With the
+carriage's speed left out of the prompt:
 
-1. The code sends a summary per bar (melody, chord, bass, phrase, section) and the rig's
-   limits (the bottles, the travel times, the pianist's level).
-2. Claude returns a plan per phrase, as structured output: who has the melody, the
-   octave, what to simplify, the piano's pattern, where the handoffs are.
-3. The code renders the plan with step 1's functions, checks it (feasibility, repair)
-   and scores it: melody notes kept, notes dropped, difficulty against the target.
-4. The problems go back to Claude for up to two more rounds; the best-scoring version is
-   kept. Without an API key, or if Claude fails, step 1's arrangement is used.
+| Piece | Tune kept, rules (level 5) | Tune kept, model | Clashes, rules | Clashes, model |
+|---|---|---|---|---|
+| Bach chorale BWV 66.6 | 69% | 82% | 3/36 | 0/42 |
+| Greensleeves | 88% | 75% | 14/72 | 0/84 |
+| Für Elise, bars 1-24 | 64% | 95% | 14/98 | 0/69 |
+| The Entertainer, bars 1-20 | 71% | 92% | 6/80 | 0/76 |
+| Mozart K. 458, bars 1-24 | 33% | 98% | 11/54 | 0/97 |
+
+Every bottle note was on a bottle, never two at once, and the planner found nothing
+the bot cannot play. The model's piano parts were all level 5 where intermediate was
+asked. So the model writes the notes, rather than a plan per phrase for the rules to
+render: its notes beat the rules, and the level is the code's to enforce.
+
+How, reusing the composer (`songwriter/compose`: the Claude client, the prompts built
+from the instrument profiles, and `_Conversation`, which checks a draft, feeds the
+problems back and repairs at the end):
+
+1. **One more entry point**, `compose.arrange(source, level, composer)`, beside
+   `compose` and `revise`. Its message holds:
+   - the source's notes, track by track (`midi_io.midi_tracks`);
+   - the example duets in the draft format (`song_to_draft`);
+   - the usual request: level, pianist range, tempo, time signature.
+   The answer is a draft, as for a composition.
+2. **One more check** in the loop: how much of the source's tune the duet keeps (the
+   top note of each onset, heard at its time in either part, any octave, under one
+   transposition). Under a set share (80% to start), it goes back as a problem, like the
+   copyright guard's. The other checks are the existing ones: the bot's part (the
+   bottles, one at a time, the travel times, the duty limit) and the person's level.
+3. **Last word with the code**: after up to two rounds of feedback, `repair_bots` and the
+   level rules, as for any composition. With no API key, or when Claude fails, step 1's
+   arrangement is used, and the result says which arranger made it.
+4. **Where it runs**:
+   - on the command line, a new `duet arrange <midi> <out>` with `--arranger rules|claude`
+     and `--difficulty`, and the same option on `duet transcribe --duet`;
+   - an `arranger` choice (`rules` or `claude`) on MIDI import, on the session-only
+     "Load MIDI", and on the MIDI a recording is transcribed to.
+   On the public site it needs the Anthropic API key on the Fly app, and a rate limit
+   and spend cap first.
+5. **Tests**: recorded Claude replies, so no test calls the API. The benchmark runs by
+   hand (`make arrange-benchmark`), because each run costs API calls.
 
 ## How it is tested
 
 - Each rule has a unit test on a small made-up song (a phrase that needs one octave, a
   run too fast for the carriage, a phrase handed over whole).
-- A set of reference MIDI files (the xylophonebot songs and a few public-domain pieces)
-  with numbers that must not get worse: share of melody notes the bottles play, notes
-  dropped, octave changes inside a phrase, piano notes in the bottles' register.
+- The benchmark: five pieces written for other instruments (the table above), each
+  scored on tune kept, clashes with the piano, bars the bottles play in, the piano's
+  level, and the bot's problems. The four example duets are the bar to reach: they keep
+  no clashes in Sunrise and Rain. Numbers must not get worse from one version to the
+  next.
 - Step 2 is tested with a recorded Claude reply, so the tests make no API call.
 
 ## Open decisions
 
 - Step 2 needs an Anthropic API key on the server, and costs one to three calls per
-  file. On the public site, with read-only songs, it would run on "Load MIDI" (the
-  session-only try): a rate limit and a spend cap come first (security item #65).
-- Whether the bottles may also take a counter-line or ostinato when the melody does not
-  fit, rather than resting.
+  file. Its cost per file is measured on the benchmark before it goes live, against the
+  spec's target. On the public site, with read-only songs, it would run on "Load MIDI"
+  (the session-only try): a rate limit and a spend cap come first (security item #65).
+- The benchmark's files and their licences: Bach and Mozart from the music21 corpus; Greensleeves,
+  Für Elise and The Entertainer from the Mutopia Project, whose files are public domain
+  or CC BY-SA, checked one by one before any goes in the repository.
