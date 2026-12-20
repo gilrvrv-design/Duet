@@ -229,9 +229,18 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <label for="song">Song</label>
         <select id="song"></select>
         <p class="note" id="song-note"></p>
+        <div class="try" title="The pianist's part a loaded song gets, when it is arranged (not as written)">
+          <select id="level" aria-label="The piano part of a loaded song">
+            <option value="1">Piano level 1: one note a bar</option>
+            <option value="2">Piano level 2: two notes a bar</option>
+            <option value="3">Piano level 3: two notes a bar</option>
+            <option value="4" selected>Piano level 4: chords</option>
+            <option value="5">Piano level 5: chords</option>
+          </select>
+        </div>
         <div class="try" title="Checked for the rig and kept on this page only: not added to the server's songs, gone on reload">
           <select id="split" aria-label="How a MIDI file is split between the bottles and the piano">
-            <option value="line">Melody to the bottles, new easy piano part</option>
+            <option value="line">Melody to the bottles, a new piano part</option>
             <option value="chatgpt">Arranged by ChatGPT (takes a minute)</option>
             <option value="top">As written: top notes to the bottles, the rest to the piano</option>
           </select>
@@ -822,6 +831,7 @@ $("midi").onchange = async () => {
   const file = $("midi").files[0];
   if (!file) return;
   const form = new FormData(); form.append("file", file); form.append("split", $("split").value);
+  form.append("difficulty", $("level").value);
   $("midi").disabled = true;
   tryNote("note", `Checking “${file.name}” for the rig…`);
   try {
@@ -864,6 +874,7 @@ $("audio").onchange = async () => {
   const file = $("audio").files[0];
   if (!file) return;
   const form = new FormData(); form.append("file", file); form.append("rights_confirmed", "true");
+  form.append("difficulty", $("level").value);
   $("audio").disabled = $("rights").disabled = true;
   const since = Date.now();
   let stage = "started";
@@ -1101,7 +1112,7 @@ for (const b of document.querySelectorAll("[data-mode]"))
   b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll("[data-mode]")) o.setAttribute("aria-pressed", o === b); $("mode-note").textContent = MODES[mode]; };
 $("mode-note").textContent = MODES[mode];
 
-function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("midi").disabled = on; $("split").disabled = on; $("rights").disabled = on; $("audio").disabled = on || !$("rights").checked; }
+function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("midi").disabled = on; $("split").disabled = on; $("level").disabled = on; $("rights").disabled = on; $("audio").disabled = on || !$("rights").checked; }
 $("start").onclick = async () => {
   sound.start();
   piano.load();

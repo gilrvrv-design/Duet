@@ -416,10 +416,15 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#split")).to_have_value("line")  # arranged, unless chosen
-    # Arranged, the bottles take the tune, moved up, over a held piano note a bar; as
-    # written, they take the chord under it too, folded up to them.
+    expect(phone.locator("#level")).to_have_value("4")  # chords, unless chosen
+    # Arranged, the bottles take the tune, moved up, over chords, or at level 1 a held
+    # piano note a bar; as written, they take the chord under it too, folded up to them.
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
+    phone.set_input_files("#midi", files=[midi("Held.mid", held.getvalue())])
+    expect(phone.locator("#song-note")).to_contain_text("piano level 4")
+    expect(phone.locator("#song-note")).not_to_contain_text("pianist's notes C4–C4")
+    phone.select_option("#level", "1")
     phone.set_input_files("#midi", files=[midi("Held.mid", held.getvalue())])
     expect(phone.locator("#try-note")).to_have_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
