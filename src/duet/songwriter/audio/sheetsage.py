@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import threading
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -99,12 +100,14 @@ def transcription(result: dict, duration_s: float, model: str) -> Transcription:
         for name, text in result["labs"].items()
     }
     notes = [NoteEvent(float(a), float(b), int(p)) for a, b, p, _ in labs["melody_full"]]
-    keys = sorted(labs["key"], key=lambda row: float(row[1]) - float(row[0]))
+    heard_for: Counter[str] = Counter()  # seconds in each key, over all its stretches
+    for start, end, label in labs["key"]:
+        heard_for[label] += float(end) - float(start)
     heard = [(n.pitch, n.end_s - n.start_s) for n in notes]
     return Transcription(
         notes=notes,
         tempo_bpm=_tempo([float(row[0]) for row in labs["beat"]]),
-        key=keys[-1][2].replace(":", " ") if keys else key_of(heard)[0],
+        key=heard_for.most_common(1)[0][0].replace(":", " ") if heard_for else key_of(heard)[0],
         duration_s=round(duration_s, 3),
         model=model,
         warnings=([] if notes else [SILENT]) + result["warnings"],

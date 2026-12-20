@@ -4,7 +4,7 @@ was heard. Making a duet of it is the MIDI import's work (duet.songwriter.midi_i
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Protocol
 
@@ -46,7 +46,16 @@ class Transcription:
 
     @classmethod
     def from_dict(cls, data: dict) -> Transcription:
-        return cls(**{**data, "notes": [NoteEvent(**n) for n in data["notes"]]})
+        """A saved transcription, also one saved before SheetSage2: its route, and its
+        notes' velocity, confidence and track, are no longer kept."""
+        notes = [NoteEvent(**_known(NoteEvent, n)) for n in data["notes"]]
+        return cls(**{**_known(cls, data), "notes": notes})
+
+
+def _known(kind: type, data: dict) -> dict:
+    """The fields of ``data`` that the dataclass ``kind`` has."""
+    names = {f.name for f in fields(kind)}
+    return {k: v for k, v in data.items() if k in names}
 
 
 class Transcriber(Protocol):

@@ -64,6 +64,39 @@ def test_the_longest_key_and_the_models_warnings():
     assert heard.tempo_bpm == sheetsage.NO_BEATS_BPM  # one beat is no tempo
 
 
+def test_the_key_heard_longest_adds_up_all_its_stretches():
+    labs = {
+        "melody_full": "0.5\t1.0\t62\t0\n",
+        "key": "0\t20\tG:major\n20\t50\tD:major\n50\t75\tG:major\n",
+        "beat": "",
+    }
+    assert sheetsage.transcription({"labs": labs, "warnings": []}, 75.0, "x").key == "G major"
+
+
+def test_a_transcription_saved_before_sheetsage2_still_loads():
+    saved = {
+        "notes": [
+            {
+                "start_s": 0.0,
+                "end_s": 0.5,
+                "pitch": 60,
+                "velocity": 80,
+                "confidence": 0.9,
+                "track": "melody",
+            }
+        ],
+        "tempo_bpm": 100.0,
+        "key": "C major",
+        "duration_s": 1.0,
+        "model": "pyin",
+        "route": "melody",
+        "warnings": [],
+    }
+    old = Transcription.from_dict(saved)
+    assert old.notes == [NoteEvent(0.0, 0.5, 60)] and old.model == "pyin"
+    assert Transcription.from_dict(old.to_dict()) == old
+
+
 def test_silence_has_no_notes_and_says_so(tmp_path):
     silence = tmp_path / "silence.wav"
     soundfile.write(silence, np.zeros(SR, np.float32), SR)
