@@ -164,8 +164,9 @@ def test_the_how_page_s_numbers_are_the_code_s():
 
 
 def test_every_piano_sample_the_pages_ask_for_is_served():
-    """The pages' piano (piano.js) names each recording by a formula (every 3 semitones, C, D♯, F♯ or A and
-    the octave); each name it makes is a file in piano/, and each file is one it asks for."""
+    """The pages' piano (piano.js) names each recording by a formula (every 3 semitones,
+    C, D♯, F♯ or A and the octave); each name it makes is a file in piano/, and each file
+    is one it asks for."""
     html = (ROOT / "src" / "duet" / "studio" / "api" / "piano.js").read_text()
     loop = re.search(r"for \(let p = (\d+); p <= (\d+); p \+= (\d+)\)", html)
     low, high, step = map(int, loop.groups())
