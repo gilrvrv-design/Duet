@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <vector>
 
 #include "duet_hal.hpp"
@@ -37,6 +38,26 @@ inline float piano_note(int midi, float t_s) {
   return v * 0.25f * std::exp(-t_s / 0.4f) * std::min(1.0f, t_s / 0.003f) *
          std::min(1.0f, (kPianoNoteS - t_s) / 0.02f);
 }
+
+// A pianist who plays C4, E4 and G4 from when the microphone starts, then nothing: the
+// sound computed sample by sample, at `rate` samples a second, for a build with too little
+// memory to hold it.
+struct ScriptedPianist {
+  struct Key {
+    uint8_t pitch;
+    float at_s;  // after the microphone starts
+  };
+  static constexpr Key kKeys[] = {{60, 0.5f}, {64, 1.1f}, {67, 1.7f}};
+
+  static size_t length(int32_t rate) {
+    return static_cast<size_t>((kKeys[std::size(kKeys) - 1].at_s + kPianoNoteS) * rate);
+  }
+  static int16_t sample(size_t i, int32_t rate) {
+    float t = static_cast<float>(i) / rate, v = 0;
+    for (const Key& k : kKeys) v += piano_note(k.pitch, t - k.at_s);
+    return static_cast<int16_t>(v * 32767);
+  }
+};
 
 class SimHal : public Hal {
  public:

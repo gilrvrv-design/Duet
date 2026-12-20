@@ -107,6 +107,8 @@ def play_live(
         raise ValueError(
             f"{mode} mode listens to the pianist: a key input, or the rig's microphone"
         )
+    if mode == "play" and hearing is not None:
+        raise ValueError("play mode does not listen to the pianist: no microphone")
     with ExitStack() as devices:
         rig = devices.enter_context(DeviceGateway(url, profile=robot))
         on_connect(rig)
@@ -117,7 +119,7 @@ def play_live(
             on_connect(lights)
             gateways.append(lights)
             routes = lights_apart(score, rig, lights, instruments)
-        if hearing is not None and mode != "play":
+        if hearing is not None:
             board = listening_board(gateways)
             keys = devices.enter_context(
                 rig_keys(board, robot, hearing, strikes_itself=board is rig)
@@ -432,7 +434,8 @@ class Practices:
                     practice.detail = f"could not open {input_name}: {exc}"
                     return
                 practice.overhear(keys)
-            hearing = self.hearing if input_name == RIG_MIC else None
+            listens = practice.mode != "play" and input_name == RIG_MIC
+            hearing = self.hearing if listens else None
             self._perform(practice, score, robot, instruments, keys, hearing)
 
     def _perform(self, practice, score, robot, instruments, keys, hearing) -> None:

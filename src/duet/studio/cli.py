@@ -154,6 +154,9 @@ def cmd_play(args) -> int:
     if args.mic and not args.device:
         print("--mic is the rig's microphone: add --device", file=sys.stderr)
         return 2
+    if args.hearing and not args.mic:
+        print("--hearing is where the microphone is heard: add --mic", file=sys.stderr)
+        return 2
     if args.mic and args.midi_in:
         print("--mic or --midi-in: one way to hear the pianist", file=sys.stderr)
         return 2
@@ -368,7 +371,7 @@ def cmd_jam(args) -> int:
     from duet.conductor.session import call_and_response
     from duet.listener.listening import PhrasePianist
 
-    if args.mic:
+    if args.mic or args.hearing:
         print("jam plays on the simulated rig, which has no microphone: use --midi-in",
               file=sys.stderr)  # fmt: skip
         return 2

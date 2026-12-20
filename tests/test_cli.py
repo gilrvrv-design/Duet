@@ -79,3 +79,10 @@ def test_the_simulated_rig_is_heard(tmp_path):
     assert main(["play", example, "--sim", "--audio", str(wav)]) == 0
     assert wav.stat().st_size > 44_100  # more than half a second of 16-bit samples
     assert main(["play", example, "--audio", str(wav)]) == 2  # only the simulated rig
+
+
+def test_where_the_microphone_is_heard_needs_the_microphone(capsys):
+    device = ["--device", "ws://127.0.0.1:1"]
+    assert main(["play", str(EXAMPLE), *device, "--hearing", "hub"]) == 2
+    assert "add --mic" in capsys.readouterr().err
+    assert main(["jam", "--hearing", "hub"]) == 2  # the simulated rig has no microphone

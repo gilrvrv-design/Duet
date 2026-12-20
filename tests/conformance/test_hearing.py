@@ -5,6 +5,7 @@ mode waits for. Both get the same 16-bit sound, in the same blocks, and each str
 the rig makes it."""
 
 import json
+import re
 import subprocess
 
 import numpy as np
@@ -13,13 +14,25 @@ import pytest
 from duet.instruments.profile import robot_profile
 from duet.listener.expected import ExpectedNotes
 from duet.listener.mic import MicListener, RobotSound
+from duet.music.pitch import COMFORTABLE_RANGE
+from helpers import ROOT
 from test_expected_notes import scene
-from test_mic import MELODY, knock, piano, struck, voice
+from test_mic import MELODY, SR, knock, piano, struck, voice
 
-SR = 22050
+HEARING = ROOT / "firmware" / "lib" / "duet_core" / "src" / "duet_hearing.hpp"
 RIG = robot_profile()
 BLOCK = 512  # as the CLI feeds it
 LATENCY_US = round(RIG.instrument.bot.striker.latency_ms * 1000)
+
+
+def firmware_constant(name: str) -> int:
+    """A constant of the rig's ears, as duet_hearing.hpp sets it."""
+    return int(re.search(rf"\b{name} = (\d+)", HEARING.read_text()).group(1))
+
+
+def test_the_rig_hears_at_the_rate_and_in_the_range_the_hub_does():
+    assert firmware_constant("kHearingRate") == SR  # the recordings below are made at SR
+    assert (firmware_constant("kPianoLow"), firmware_constant("kPianoHigh")) == COMFORTABLE_RANGE
 
 
 def sixteen_bit(audio: np.ndarray) -> np.ndarray:

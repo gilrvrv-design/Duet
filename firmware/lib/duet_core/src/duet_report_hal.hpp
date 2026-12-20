@@ -8,10 +8,9 @@
 //   # position t_us=<device us> steps=<steps>    (its count set: homing found home)
 // The carriage always arrives and the home sensor trips at the motor end: stubs that
 // assume the hardware works, so the loop tests the logic, not the parts. The microphone
-// hears a pianist play kPianist from when it starts listening, then silence.
+// hears the ScriptedPianist.
 #pragma once
 #include <cstdio>
-#include <iterator>
 
 #include "duet_hearing.hpp"
 #include "duet_sim_hal.hpp"
@@ -22,12 +21,6 @@ class ReportingHal : public SimHal {
  public:
   using Out = void (*)(const char* line);
   explicit ReportingHal(Out out) : out_(out) { mic_rate = kHearingRate; }
-
-  struct Key {
-    uint8_t pitch;
-    float at_s;  // after the microphone starts
-  };
-  static constexpr Key kPianist[] = {{60, 0.5f}, {64, 1.1f}, {67, 1.7f}};  // C4 E4 G4
 
   void move_to(int32_t steps, float speed, float accel) override {
     int32_t from = position();
@@ -79,14 +72,8 @@ class ReportingHal : public SimHal {
   }
 
  protected:
-  size_t sound_length() const override {
-    return static_cast<size_t>((kPianist[std::size(kPianist) - 1].at_s + kPianoNoteS) * kHearingRate);
-  }
-  int16_t sound(size_t i) const override {
-    float t = static_cast<float>(i) / kHearingRate, v = 0;
-    for (const Key& k : kPianist) v += piano_note(k.pitch, t - k.at_s);
-    return static_cast<int16_t>(v * 32767);
-  }
+  size_t sound_length() const override { return ScriptedPianist::length(mic_rate); }
+  int16_t sound(size_t i) const override { return ScriptedPianist::sample(i, mic_rate); }
 
  private:
   Out out_;
