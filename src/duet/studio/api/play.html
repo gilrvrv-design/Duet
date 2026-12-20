@@ -763,9 +763,10 @@ showKeymap(remembered ? remembered === "true" : matchMedia("(hover: hover) and (
 nameKeys();
 
 // songs --------------------------------------------------------------------------------
+const level = (n) => `piano level ${n}`;  // the pianist's part: 1 easiest, 5 hardest
 async function loadSongs() {
   const songs = await api("/v1/songs?limit=100");
-  $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join("");
+  $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)} · ${level(s.difficulty)}</option>`).join("");
   await showSong();
 }
 // MIDI files tried for the rig on this page (POST /v1/songs/try), by their option's value:
@@ -782,7 +783,7 @@ async function showSong(id = $("song").value) {
   if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : 60) / 12);
   nameKeys();
-  $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
+  $("song-note").textContent = `${level(view.difficulty)} · ${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
 $("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); clearScore(); showSong(); };
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
@@ -806,7 +807,7 @@ $("midi").onchange = async () => {
     const view = await api("/v1/songs/try", { method: "POST", body: form });
     const id = `tried-${tried.size + 1}`;
     tried.set(id, { ...view, adjusted: adjusted(view.report) });
-    $("song").insertAdjacentHTML("beforeend", `<option value="${id}">${esc(view.title)} · this session</option>`);
+    $("song").insertAdjacentHTML("beforeend", `<option value="${id}">${esc(view.title)} · ${level(view.difficulty)} · this session</option>`);
     $("song").value = id;
     tryNote("note", tried.get(id).adjusted);
     $("try-note").title = view.report.warnings.join("\n");
