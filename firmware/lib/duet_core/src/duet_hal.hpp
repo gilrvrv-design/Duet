@@ -1,7 +1,8 @@
 // What each instrument needs from the hardware, one interface per instrument, so each
-// sees only its own. A board implements all three in one class (Hal); the ESP32 build
+// sees only its own. A board implements them all in one class (Hal); the ESP32 build
 // with real drivers, the native builds with a simulator.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 
 namespace duet {
@@ -41,7 +42,18 @@ class MidiOutHal {
   virtual void midi(uint8_t status, uint8_t data1, uint8_t data2) = 0;  // one MIDI message
 };
 
+// The microphone by the piano. A board without one wired never has a sample.
+class MicrophoneHal {
+ public:
+  virtual ~MicrophoneHal() = default;
+  virtual void mic_start() {}  // at the rate its channel gives (board.h)
+  virtual void mic_stop() {}
+  // Up to `max` samples heard since the last call, and in `first_us` the device time the
+  // first of them was heard: 0 when none have come.
+  virtual size_t mic_read(int16_t* /*out*/, size_t /*max*/, int64_t& /*first_us*/) { return 0; }
+};
+
 // A board's hardware: all of it, as one object.
-class Hal : public CarriageHal, public LedStripHal, public MidiOutHal {};
+class Hal : public CarriageHal, public LedStripHal, public MidiOutHal, public MicrophoneHal {};
 
 }  // namespace duet

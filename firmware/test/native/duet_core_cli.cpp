@@ -54,6 +54,7 @@ struct Print : Sink {
         std::string(json).find("\"status\":\"error") != std::string::npos)
       std::printf("{\"event\":\"fault\",\"message\":%s}\n", json);
   }
+  void send_audio(const uint8_t*, size_t) override {}  // rig.h: MIC_RATE 0, nothing heard
 };
 
 static constexpr int kRigInstrument = instrument_index(kCarriageInstruments, PROFILE_ID);
@@ -121,6 +122,7 @@ struct PrintTimed : Sink {
     else if (text.find("\"status\":\"error") != std::string::npos)
       std::printf("{\"event\":\"refused\",\"t_us\":%" PRId64 ",\"message\":%s}\n", now_us, json);
   }
+  void send_audio(const uint8_t*, size_t) override {}  // rig.h: MIC_RATE 0, nothing heard
 };
 
 // A performance replayed on the core, through the player as on the device: messages

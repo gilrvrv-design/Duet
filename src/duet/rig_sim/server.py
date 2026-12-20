@@ -21,6 +21,7 @@ from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
     CARRIAGE_STRIKER,
     LED_STRIP,
+    MICROPHONE,
     MIDI_OUT,
     PROTOCOL,
     RIG_CHANNELS,
@@ -140,7 +141,8 @@ class SimulatedDevice:
 
     def greeting(self) -> list[Message]:
         """What the firmware sends on connect (Player::greet): hello, then its channels,
-        the rig's: the carriage, the LED strip, MIDI out."""
+        the rig's: the carriage, the LED strip, MIDI out, and the microphone, with none
+        wired (as the bench rig)."""
         hello = Hello(
             protocol=self.protocol,
             device_id=self.device_id,
@@ -153,7 +155,8 @@ class SimulatedDevice:
         )
         strip = Channel(ch=RIG_CHANNELS[LED_STRIP], kind=LED_STRIP, count=self.rig.leds)
         midi = Channel(ch=RIG_CHANNELS[MIDI_OUT], kind=MIDI_OUT)
-        return [hello, carriage, strip, midi]
+        mic = Channel(ch=RIG_CHANNELS[MICROPHONE], kind=MICROPHONE)
+        return [hello, carriage, strip, midi, mic]
 
     async def serve_lines(self, host: str = "127.0.0.1", port: int = 5555, ready=None) -> None:
         """The same device on a serial-style line link (``tcp://``), like the QEMU build.

@@ -20,13 +20,22 @@ constexpr const char* SETUP_SSID = "Duet-setup";  // open; up only while no Wi-F
 constexpr uint32_t JOIN_TIMEOUT_MS = 20000;       // then the setup network opens too
 constexpr int LED_COUNT = 176;          // 1.22 m of 144 LED/m strip over 88 keys
 constexpr uint8_t LED_BRIGHTNESS = 80;  // keeps the 5 V supply within budget (FR-L5)
+// The microphone by the piano: its samples a second, on a board built with one wired
+// (DUET_MICROPHONE, its pins in board.h); 0 on one without.
+#ifdef DUET_MICROPHONE
+constexpr int32_t MIC_RATE = 22050;
+#else
+constexpr int32_t MIC_RATE = 0;
+#endif
 
-// What the rig drives, one channel each, whatever board drives it (docs/device-protocol.md):
-// 0 the carriage and its striker, 1 the LED strip over the keys, 2 MIDI out.
+// What the rig drives and hears, one channel each, whatever board drives it
+// (docs/device-protocol.md): 0 the carriage and its striker, 1 the LED strip over the
+// keys, 2 MIDI out, 3 the microphone by the piano.
 constexpr duet::Channel RIG_CHANNELS[] = {
     {duet::ChannelKind::CarriageStriker, 0},
     {duet::ChannelKind::LedStrip, LED_COUNT},
     {duet::ChannelKind::MidiOut, 0},
+    {duet::ChannelKind::Microphone, MIC_RATE},
 };
 static_assert(duet::at_most_one_carriage(RIG_CHANNELS), "one carriage per rig");
 constexpr duet::Channels BOARD_CHANNELS{RIG_CHANNELS, sizeof RIG_CHANNELS / sizeof RIG_CHANNELS[0]};

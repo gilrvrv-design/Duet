@@ -13,11 +13,12 @@ from typing import ClassVar
 
 MAX_MESSAGE_BYTES = 255  # same as kMaxMessage in firmware/lib/duet_core/src/duet_protocol.hpp
 TITLE_BYTES = 64  # a stored plan's title; same as kMaxTitle in duet_setlist.hpp
-PROTOCOL = 6  # same as kProtocol; 6: the upload message is plan (was song)
+PROTOCOL = 7  # same as kProtocol; 7: the microphone and listen; 6: the upload message is plan
 CARRIAGE_STRIKER, LED_STRIP, MIDI_OUT = "carriage_striker", "led_strip", "midi_out"
+MICROPHONE = "microphone"  # the rig's ears by the piano: count is its samples a second, 0 for none
 # Every rig's channels and LED strip, as RIG_CHANNELS and LED_COUNT in firmware/src/rig.h
 # (the conformance suite keeps them the same).
-RIG_CHANNELS = {CARRIAGE_STRIKER: 0, LED_STRIP: 1, MIDI_OUT: 2}
+RIG_CHANNELS = {CARRIAGE_STRIKER: 0, LED_STRIP: 1, MIDI_OUT: 2, MICROPHONE: 3}
 RIG_LEDS = 176
 
 # A timed command's channel is the device's business: the conductor fills it in for each
@@ -121,7 +122,7 @@ class Channel(Message):
 
     type: ClassVar[str] = "channel"
     ch: int = 0
-    kind: str = ""  # CARRIAGE_STRIKER, LED_STRIP or MIDI_OUT
+    kind: str = ""  # CARRIAGE_STRIKER, LED_STRIP, MIDI_OUT or MICROPHONE
     count: int = 0
     steps_per_mm: float = 0.0
     travel_steps: int = 0
@@ -184,6 +185,17 @@ class Stop(Message):
     """Stop playing: a stored plan, or the commands the Hub has queued (protocol 5)."""
 
     type: ClassVar[str] = "stop"
+
+
+@dataclass(frozen=True)
+class Listen(Message):
+    """Start (``on``) or stop sending the Hub what the microphone on channel ``ch`` hears.
+    Refused by a rig with no microphone wired; it stops by itself when the Hub falls silent
+    or another Hub connects."""
+
+    type: ClassVar[str] = "listen"
+    ch: int = 0
+    on: bool = False
 
 
 @dataclass(frozen=True)

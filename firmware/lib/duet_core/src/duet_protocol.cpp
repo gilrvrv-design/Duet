@@ -59,6 +59,14 @@ bool get_u8(const char* json, const char* key, int64_t hi, uint8_t& out) {
   return true;
 }
 
+bool get_bool(const char* json, const char* key, bool& out) {
+  const char* p = find_key(json, key);
+  if (!p) return false;
+  if (std::strncmp(p, "true", 4) == 0) return out = true;
+  out = false;
+  return std::strncmp(p, "false", 5) == 0;
+}
+
 // A timed command: its channel and its time.
 bool timed(const char* json, Command& c) {
   return get_i32(json, "ch", c.ch) && get_int(json, "t_us", c.t_us);
@@ -88,6 +96,8 @@ bool plan(const char* j, Command& c) {
 bool play(const char* j, Command& c) { return get_i32(j, "slot", c.slot); }
 
 bool time_ping(const char* j, Command& c) { return get_int(j, "t1", c.t1); }
+
+bool listen(const char* j, Command& c) { return get_i32(j, "ch", c.ch) && get_bool(j, "on", c.on); }
 
 bool move_at(const char* j, Command& c) {
   return timed(j, c) && get_i32(j, "target_steps", c.target_steps) &&
@@ -123,6 +133,7 @@ constexpr Kind KINDS[] = {
     {"plan", Type::Plan, plan},
     {"play", Type::Play, play},
     {"time_ping", Type::TimePing, time_ping},
+    {"listen", Type::Listen, listen},
     {"move_at", Type::MoveAt, move_at},
     {"strike_at", Type::StrikeAt, strike_at},
     {"note_at", Type::NoteAt, note_at},

@@ -1,4 +1,4 @@
-// A simulated carriage, solenoid, distance sensor, LED strip and MIDI out: for the native tests, and as the hardware
+// A simulated carriage, solenoid, distance sensor, LED strip, MIDI out and microphone: for the native tests, and as the hardware
 // of the QEMU build (src/main_qemu.cpp). The carriage moves as the ESP32's stepper driver
 // (FastAccelStepper) moves it: up to speed at the acceleration asked, along, and down
 // again; the Hub times moves with the same model (duet.instruments.kinematics).
@@ -40,6 +40,10 @@ class SimHal : public Hal {
   static constexpr int64_t kReadingUs = 20000;
   static constexpr int32_t kBottleHalfSteps = 1200;  // 15 mm
   static constexpr int32_t kBottleMm = 120;          // how far above the carriage a bottle is
+  // The microphone: it hears `heard`, at `mic_rate` a second from when it starts.
+  int32_t mic_rate = 0;
+  std::vector<int16_t> heard;
+  bool mic_on = false;
 
   void move_to(int32_t steps, float v, float a) override {
     from_ = position();
@@ -97,7 +101,26 @@ class SimHal : public Hal {
     events.push_back({"midi", now_us, status << 8 | data1, data2});
   }
 
+  void mic_start() override {
+    mic_on = true;
+    mic_start_us_ = now_us;
+    mic_pos_ = 0;
+  }
+  void mic_stop() override { mic_on = false; }
+  size_t mic_read(int16_t* out, size_t max, int64_t& first_us) override {
+    size_t due = std::min(heard.size(), static_cast<size_t>((now_us - mic_start_us_) * mic_rate / 1000000));
+    size_t n = std::min(max, due > mic_pos_ ? due - mic_pos_ : 0);
+    if (n == 0) return 0;
+    first_us = mic_start_us_ + static_cast<int64_t>(mic_pos_) * 1000000 / mic_rate;
+    std::copy(heard.begin() + mic_pos_, heard.begin() + mic_pos_ + n, out);
+    mic_pos_ += n;
+    return n;
+  }
+  void mic_lose(size_t samples) { mic_pos_ += samples; }  // sound the board never read
+
  private:
+  int64_t mic_start_us_ = 0;
+  size_t mic_pos_ = 0;
   int32_t from_ = 0, to_ = 0;
   int64_t depart_ = 0, arrive_ = 0;
   double peak_ = 0, accel_ = 1, ramp_ = 0;  // the move's top speed, acceleration, ramp time

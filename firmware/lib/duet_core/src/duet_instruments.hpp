@@ -14,6 +14,7 @@
 #include "duet_hal.hpp"
 #include "duet_instrument.hpp"
 #include "duet_led_strip.hpp"
+#include "duet_microphone.hpp"
 #include "duet_midi_out.hpp"
 #include "duet_protocol.hpp"
 #include "duet_queue.hpp"
@@ -22,8 +23,9 @@ namespace duet {
 
 constexpr size_t kQueueSize = 512;  // more than 2 s of a dense piece
 
-// Where replies (acks, pongs, faults) go: a WebSocket, a serial port or a test buffer.
-class Sink {
+// Where replies (acks, pongs, faults) and the microphone's sound go: a WebSocket, a
+// serial port or a test buffer.
+class Sink : public AudioSink {
  public:
   virtual ~Sink() = default;
   virtual void send(const char* json) = 0;
@@ -73,13 +75,19 @@ class Instruments : private Reporter {
   // the first time (AckLog).
   void ack(int64_t seq, const char* status);
   const char* answered(int64_t seq) const { return acks_.find(seq); }
-  void forget_answers() { acks_.forget(); }  // a Hub has connected: its seqs start again
+  // A Hub has connected: its seqs start again, and it has not asked to listen.
+  void forget_answers() {
+    acks_.forget();
+    mic_.stop();
+  }
+  bool listening() const { return mic_.listening(); }
 
  private:
   void fault(const char* code, const char* detail) override;
   void report() override;  // telemetry: homed, position, queue depth
   void halt(const char* code, const char* detail) override;  // also the watchdog's
   void quiet();  // nothing more queued; each instrument quiet
+  void listen(const Command& c);
   Instrument& for_kind(ChannelKind kind) const { return *by_kind_[static_cast<size_t>(kind)]; }
 
   Sink& sink_;
@@ -88,8 +96,9 @@ class Instruments : private Reporter {
   CarriageStriker carriage_;
   LedStrip strip_;
   MidiOut midi_;
-  Instrument* by_kind_[3];  // by ChannelKind: who plays a command for a channel of that kind
-  Instrument* present_[3] = {};  // the board's instruments, in the order they are stopped
+  Microphone mic_;  // not an instrument: it plays nothing, it hears
+  Instrument* by_kind_[kPlayedKinds];  // by ChannelKind: who plays a command for that kind
+  Instrument* present_[kPlayedKinds] = {};  // the board's instruments, in the order they stop
   size_t present_count_ = 0;
   CommandQueue<kQueueSize> queue_;
   bool estopped_ = false;

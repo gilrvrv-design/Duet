@@ -1,4 +1,5 @@
-// What a board can drive, one channel each: a carriage with a striker, an LED strip, ...
+// What a board can drive or hear, one channel each: a carriage with a striker, an LED
+// strip, MIDI out, a microphone.
 // The board lists its channels (board.h); the device describes them on connect; every
 // timed command names its channel, and a command for a channel that does not exist or
 // is of the wrong kind is refused.
@@ -12,11 +13,14 @@ enum class ChannelKind : uint8_t {
   CarriageStriker,  // move_at, strike_at
   LedStrip,         // led_frame_at
   MidiOut,          // note_at: a MIDI out port (31250 baud), e.g. to a digital piano
+  Microphone,       // listen: the rig's ears by the piano; sound to the Hub (duet_microphone)
 };
+constexpr size_t kPlayedKinds = 3;  // the kinds a timed command plays on: all but the microphone
 
 struct Channel {
   ChannelKind kind;
-  int32_t count;  // LED strip: number of LEDs; otherwise 0
+  int32_t count;  // LED strip: number of LEDs; microphone: samples per second, 0 for none
+                  // wired; otherwise 0
 };
 
 struct Channels {
@@ -37,7 +41,8 @@ struct Channels {
 constexpr const char* kind_name(ChannelKind kind) {
   return kind == ChannelKind::CarriageStriker ? "carriage_striker"
          : kind == ChannelKind::LedStrip      ? "led_strip"
-                                              : "midi_out";
+         : kind == ChannelKind::MidiOut       ? "midi_out"
+                                              : "microphone";
 }
 
 // The instruments drive one carriage: a board may have at most one carriage channel.

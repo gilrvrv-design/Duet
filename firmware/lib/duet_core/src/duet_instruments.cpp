@@ -6,7 +6,7 @@ namespace duet {
 
 Instruments::Instruments(Hal& hal, Sink& sink, Channels channels, Config config)
     : sink_(sink), channels_(channels), cfg_(config), carriage_(hal, *this, cfg_), strip_(hal),
-      midi_(hal), by_kind_{&carriage_, &strip_, &midi_} {
+      midi_(hal), mic_(hal, sink), by_kind_{&carriage_, &strip_, &midi_} {
   // Stopped in this order: the carriage and striker first, then the piano's notes, then
   // the lights. An instrument the board lacks is never driven.
   for (ChannelKind kind : {ChannelKind::CarriageStriker, ChannelKind::MidiOut, ChannelKind::LedStrip})
@@ -63,6 +63,9 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
       estop();
       ack(c.seq, "ok");
       return;
+    case Type::Listen:  // hearing is safe, even after an emergency stop
+      listen(c);
+      return;
     default:
       break;
   }
@@ -96,6 +99,20 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
   }
   if (!queue_.push(c)) {
     ack(c.seq, "error: queue full");
+    return;
+  }
+  ack(c.seq, "ok");
+}
+
+void Instruments::listen(const Command& c) {
+  if (!channels_.has(c.ch, ChannelKind::Microphone)) {
+    ack(c.seq, "error: no such channel");
+    return;
+  }
+  if (const char* why = mic_.listen(c.on, channels_.items[c.ch])) {
+    char status[64];
+    std::snprintf(status, sizeof status, "error: %s", why);
+    ack(c.seq, status);
     return;
   }
   ack(c.seq, "ok");
@@ -150,6 +167,9 @@ void Instruments::keepalive(int64_t now_us) { last_message_us_ = now_us; }
 
 void Instruments::poll(int64_t now_us) {
   for (size_t i = 0; i < present_count_; ++i) present_[i]->poll(now_us);
+  // Sound goes only to a Hub that is there: one silent past the watchdog hears no more.
+  if (now_us - last_message_us_ > cfg_.watchdog_us) mic_.stop();
+  mic_.poll();
   if (estopped_) return;
   // While an instrument gets ready (the carriage homing, bounded by its own timeout, with
   // the Hub quietly waiting for it), nothing runs: homing silenced every note first.
