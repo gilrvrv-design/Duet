@@ -11,6 +11,7 @@ import asyncio
 import logging
 from dataclasses import dataclass, field
 
+from websockets.asyncio.client import ClientConnection, connect
 from websockets.asyncio.server import ServerConnection, serve
 
 from duet.clock import hub_now_us
@@ -181,7 +182,7 @@ class SimulatedDevice:
                 ready(server.sockets[0].getsockname()[1])
             await asyncio.Future()
 
-    async def _session(self, ws: ServerConnection | LineLink) -> None:
+    async def _session(self, ws: ServerConnection | ClientConnection | LineLink) -> None:
         self.answered.clear()  # a new connection numbers from 1 again
         for msg in self.greeting():
             await ws.send(msg.to_json())
@@ -196,9 +197,16 @@ class SimulatedDevice:
                 else:
                     await ws.send(reply.to_json())
 
-    def _send_later(self, ws: ServerConnection | LineLink, reply: Message) -> None:
+    def _send_later(self, ws: ServerConnection | ClientConnection | LineLink, reply: Message) -> None:
         task = asyncio.ensure_future(ws.send(reply.to_json()))
         task.add_done_callback(_log_failure)
+
+    async def dial(self, url: str, key: str) -> None:
+        """The same device dialing a server, as a rig behind a home router does
+        (``ws://<server>/v1/rigs/link``, duet.conductor.link.dialed), until it hangs up."""
+        headers = {"X-Duet-Rig": self.device_id, "Authorization": f"Bearer {key}"}
+        async with connect(url, additional_headers=headers) as ws:
+            await self._session(ws)
 
     async def serve(self, host: str = "127.0.0.1", port: int = 8765, ready=None) -> None:
         async with serve(self._session, host, port) as server:

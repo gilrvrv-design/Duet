@@ -16,6 +16,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from duet import __version__
+from duet.conductor.link.dialed import RigKeys, parse_keys
 from duet.conductor.live import KeyInputs, Practices, machine_inputs
 from duet.music.song import DUO, LineUpError
 from duet.repertoire.songs import seed_featured
@@ -39,6 +40,7 @@ from duet.studio.api.routes import (
     learning,
     live,
     play,
+    rigs,
     songs,
     system,
     system_check,
@@ -82,6 +84,7 @@ def create_app(
     idle_stop: Callable[[], None] | None = None,
     transcriber: Transcriber | None = None,
     arranger: Arranger | None = None,
+    rig_keys: RigKeys | None = None,
 ) -> FastAPI:
     """Build the app. Everything it depends on can be passed in; the defaults read
     ``DUET_DB``, ``DUET_EXAMPLES``, ``DUET_PROTECTED_MELODIES`` and
@@ -99,7 +102,9 @@ def create_app(
     transcription service at ``DUET_TRANSCRIBER_URL``, else SheetSage2 on this machine;
     duet.studio.api.transcriber). ``arranger``: arranges MIDI files when asked (default:
     ChatGPT, with the key in ``CHATGPT_Midi_Converter``, at most ``DUET_CHATGPT_PER_HOUR``
-    an hour; duet.studio.api.arranger)."""
+    an hour; duet.studio.api.arranger). ``rig_keys``: the rigs that may dial this server
+    and be played as ``rig://<device id>`` (default: ``DUET_RIG_KEYS``,
+    duet.conductor.link.dialed)."""
     store = store or store_from_env(os.environ.get("DUET_DB"))
     if examples_dir is None and os.environ.get("DUET_EXAMPLES"):
         examples_dir = os.environ["DUET_EXAMPLES"]
@@ -117,6 +122,7 @@ def create_app(
         else firmware_lab,
         read_only=os.environ.get("DUET_READ_ONLY") == "1" if read_only is None else read_only,
         rig=rig or _rig_from_env(),
+        rig_keys=rig_keys or RigKeys(parse_keys(os.environ.get("DUET_RIG_KEYS", ""))),
     )
 
     activity = Activity()
@@ -176,6 +182,7 @@ def create_app(
         learning,
         jobs,
         live,
+        rigs,
         firmware,
         firmware_objects,
         system_check,

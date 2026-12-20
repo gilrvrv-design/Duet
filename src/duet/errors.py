@@ -22,6 +22,7 @@ STATUS = {
     "RECORD_INVALID": 422,  # not a performance record
     "LIVE_INVALID": 422,  # a practice asked for a mode or input this server cannot give
     "PRACTICE_BUSY": 409,  # a practice is already playing
+    "RIG_KEY_INVALID": 403,  # a rig that dialed in is played only with its key
     "FIRMWARE_LAB_OFF": 403,  # this server does not build and run uploaded firmware code
     "FIRMWARE_LAB_BUSY": 429,  # the lab is building and running another upload
     "JOB_TIMEOUT": 504,  # a background job ran out of time, and was stopped

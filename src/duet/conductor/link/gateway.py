@@ -3,7 +3,8 @@
 ``DeviceGateway`` is a blocking ``send(msg)`` device for the conductor. A background
 thread runs the link: a WebSocket (``ws://``, the rig over Wi-Fi), a USB serial port
 (``serial:///dev/ttyUSB0``, a board plugged into this computer) or a serial port reached
-over TCP (``tcp://``, e.g. the firmware in QEMU; see ``duet.conductor.link.lines``).
+over TCP (``tcp://``, e.g. the firmware in QEMU; see ``duet.conductor.link.lines``), or
+a rig that dialed this server (``rig://<device id>``, ``duet.conductor.link.dialed``).
 Timed commands are converted from Hub time to device time using the measured clock
 offset.
 
@@ -26,6 +27,8 @@ from websockets.asyncio.client import ClientConnection, connect
 
 from duet.clock import hub_now_us
 from duet.conductor.link.clock import ClockSync, SyncSample, best_sync
+from duet.conductor.link.dialed import DIALED, DialedLink, DialedRigs
+from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
 from duet.conductor.link.limits import DeviceLimits, mismatches
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile
@@ -85,8 +88,10 @@ class DeviceGateway:
         timeout_s: float = 5.0,
         resync_every_s: float | None = RESYNC_EVERY_S,
         profile: RobotProfile | None = None,
+        dialed: DialedRigs = DIALED,
     ) -> None:
         self.url = url
+        self.dialed = dialed  # where a rig://<device id> link is found
         self.resync_every_s = resync_every_s
         self.timeout_s = timeout_s
         self.profile = profile
@@ -114,7 +119,7 @@ class DeviceGateway:
         self._wire_seq = 0
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
-        self._ws: ClientConnection | LineLink | None = None
+        self._ws: ClientConnection | LineLink | DialedLink | None = None
         self._tasks: list[asyncio.Task] = []
         self._sync_lock: asyncio.Lock | None = None
         self._pongs: asyncio.Queue[tuple[TimePong, int]] | None = None
@@ -187,6 +192,9 @@ class DeviceGateway:
     async def _connect(self) -> None:
         if self.url.startswith(("tcp://", "serial://")):
             self._ws = await LineLink.open(self.url)  # a serial port: USB, or over TCP (QEMU)
+            first = await self._ask_for_greeting()
+        elif self.url.startswith(f"{DIALED_SCHEME}://"):
+            self._ws = self.dialed.open(self.url)  # a rig that dialed this server
             first = await self._ask_for_greeting()
         else:
             self._ws = await connect(self.url)

@@ -175,11 +175,35 @@ neither, the practice can only play together.
 On "Practise" the page asks the server to start (`POST /v1/live`). It sends the song
 (`song_id`), the rig's carriage instrument (`profile`), the `mode`, the `input`, and how
 to reach this rig in the `link` field: the `link` from `/api/info` (`ws://…` or
-`tcp://…`), or a serial port (`serial://…`). The server connects to the rig over that link and plays (`duet.conductor.live`). The page follows it
+`tcp://…`), a serial port (`serial://…`), or `rig://<device id>` for a rig that dialed the
+server ("Dialing a server" below). The server connects to the rig over that link and plays (`duet.conductor.live`). The page follows it
 (`GET /v1/live/{practice_id}`), and at the end shows how long the bot waited, or how it
 followed, and the grade of what was heard. Stop (`POST /v1/live/{practice_id}/stop`) ends it and the rig
 goes quiet: the protocol's `stop` clears what the Hub has queued. A server runs one
 practice at a time, as a rig takes one Hub at a time.
+
+## Dialing a server
+
+A server on the internet cannot reach a rig behind a home router: the router drops a
+connection that starts outside. So the rig dials the server instead and keeps the
+connection open, and the server plays it over that connection.
+
+- The rig opens the WebSocket `wss://<server>/v1/rigs/link` with its device id in
+  `X-Duet-Rig` and its key in `Authorization: Bearer <key>`. The server keeps the rigs it
+  knows in `DUET_RIG_KEYS` (`<device id>=<key>`, comma-separated) and refuses any other
+  before the socket opens (403).
+- While it is connected, the server knows it as `rig://<device id>`. A practice names that
+  link, and the rig's key in `rig_key`; without the key it is refused (`RIG_KEY_INVALID`,
+  403). A read-only server plays such a rig too: it is not dialed by the server.
+- Over the connection the protocol is the same as over a serial port: the Hub greets
+  first (`greet`), and the rig answers with its greeting. The rig takes one Hub at a time,
+  and stays connected between practices. A rig that dials again replaces its old
+  connection.
+
+The internet adds its delay (about 50-150 ms) between the Hub and the rig. The rig plays
+its timed commands at their times, so the bottles keep the beat, but they answer the
+pianist later than on the home network. An open connection also keeps the server
+awake.
 
 ## The native device
 

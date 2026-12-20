@@ -9,6 +9,8 @@ import asyncio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
+from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
+from duet.conductor.link.dialed import rig_id
 from duet.conductor.live import BROWSER, RIG_MIC
 from duet.instruments.profile import keyboard_profile
 from duet.music.song import Song
@@ -32,8 +34,12 @@ class PracticeIn(BaseModel):
     song_id: str | None = None
     song: Song | None = None
     # the rig's link, as its page says, or a serial port; none: the server's own rig,
-    # as it is now (its port changes each time the server starts it)
-    link: str | None = Field(default=None, pattern=r"^((ws|tcp)://[^\s/]+:\d+|serial://\S+)$")
+    # as it is now (its port changes each time the server starts it); rig://<device id>:
+    # a rig that dialed this server (the WebSocket /v1/rigs/link), played only with its key
+    link: str | None = Field(
+        default=None, pattern=r"^((ws|tcp)://[^\s/]+:\d+|serial://\S+|rig://[A-Za-z0-9-]+)$"
+    )
+    rig_key: str | None = Field(default=None, max_length=128)  # a rig:// link's key
     profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
     mode: Mode
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
@@ -86,6 +92,9 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
     if link is None:
         rig = _own_rig(ctx)
         link, profile = rig.link, rig.profile
+    elif link.startswith(f"{DIALED_SCHEME}://"):  # it dialed in: it is played with its key
+        if not ctx.rig_keys.admits(rig_id(link), practice.rig_key):
+            raise Problem("RIG_KEY_INVALID", f"{link} is played only with its key")
     elif ctx.read_only and (ctx.rig is None or link != ctx.rig.link):
         # a public server: it does not connect wherever a visitor says
         raise Problem("READ_ONLY", "this server plays only on its own rig")

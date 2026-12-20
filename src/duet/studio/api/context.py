@@ -4,13 +4,14 @@ the transcriber, and the shared ways of running work and reading uploads."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated
 
 from fastapi import Depends, Request
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
+from duet.conductor.link.dialed import RigKeys
 from duet.conductor.live import Practices
 from duet.progress import no_progress
 from duet.repertoire.storage import Store
@@ -42,6 +43,7 @@ class AppContext:
     arranger: Arranger  # MIDI files to duets by ChatGPT, within a budget
     firmware_lab: bool = False  # firmware code may be uploaded, built and run here
     rig: ServerRig | None = None  # a rig this server plays on, offered to its pages
+    rig_keys: RigKeys = field(default_factory=RigKeys)  # the rigs that may dial in (rig://)
     read_only: bool = False  # no route stores what it is sent
 
     def run_or_submit(self, kind: str, work: Work, background: bool, **submit):

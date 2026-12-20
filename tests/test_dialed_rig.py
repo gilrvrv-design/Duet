@@ -1,0 +1,123 @@
+"""A rig that dials the server (duet.conductor.link.dialed, the WebSocket /v1/rigs/link):
+the simulated rig dials in, as the ESP32 does from behind a home router, and the Hub
+talks to it as ``rig://<device id>``."""
+
+import asyncio
+import threading
+
+import httpx
+import pytest
+from websockets.exceptions import InvalidStatus
+
+from duet.conductor.link.dialed import DIALED, RigKeys, parse_keys, rig_id
+from duet.conductor.link.gateway import DeviceGateway
+from duet.rig_sim.server import SimulatedDevice
+from duet.studio.api.app import create_app
+from duet.studio.api.codecs import new_store
+from helpers import ROOT, Served, eventually
+
+KEY = "a-long-secret"
+
+
+class Dialing:
+    """A simulated rig dialing ``server`` from a thread of its own, until ``hang_up``."""
+
+    def __init__(self, server: Served, device_id: str, key: str = KEY) -> None:
+        self.device = SimulatedDevice(device_id=device_id)
+        self._loop = asyncio.new_event_loop()
+        threading.Thread(target=self._loop.run_forever, daemon=True).start()
+        url = server.url.replace("http://", "ws://") + "/v1/rigs/link"
+        self.call = asyncio.run_coroutine_threadsafe(self.device.dial(url, key), self._loop)
+
+    def hang_up(self) -> None:
+        self.call.cancel()
+        asyncio.run_coroutine_threadsafe(_ended(), self._loop).result(5)
+        self._loop.call_soon_threadsafe(self._loop.stop)
+
+
+async def _ended() -> None:
+    """Once every other task on this loop has ended: the rig's socket is closed."""
+    others = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+    await asyncio.gather(*others, return_exceptions=True)
+
+
+@pytest.fixture
+def server():
+    served = Served(
+        create_app(
+            store=new_store(),
+            examples_dir=ROOT / "examples",
+            live_inputs={},
+            rig_keys=RigKeys({"rig-a": KEY, "rig-b": KEY}),
+        )
+    )
+    yield served
+    served.stop()
+
+
+def dialed(server, device_id) -> Dialing:
+    rig = Dialing(server, device_id)
+    assert eventually(lambda: device_id in DIALED.connected(), 5), "never connected"
+    return rig
+
+
+def test_a_rig_that_dials_in_is_played_as_rig_id_again_and_again(server):
+    rig = dialed(server, "rig-a")
+    for _ in range(2):  # the rig stays connected between practices
+        with DeviceGateway("rig://rig-a") as gateway:
+            assert gateway.hello.device_id == "rig-a"
+            assert gateway.sync is not None  # its clock, measured over the dialed link
+    rig.hang_up()
+    assert eventually(lambda: "rig-a" not in DIALED.connected(), 5)
+    with pytest.raises(ConnectionError, match="not connected"):
+        DeviceGateway("rig://rig-a").connect()
+
+
+def test_a_dialed_rig_takes_one_hub_at_a_time(server):
+    rig = dialed(server, "rig-b")
+    with (
+        DeviceGateway("rig://rig-b"),
+        pytest.raises(ConnectionError, match="busy with another Hub"),
+    ):
+        DeviceGateway("rig://rig-b").connect()
+    rig.hang_up()
+
+
+@pytest.mark.parametrize("device_id, key", [("rig-a", "wrong"), ("rig-c", KEY)])
+def test_a_rig_without_its_key_cannot_dial_in(server, device_id, key):
+    rig = Dialing(server, device_id, key)
+    assert eventually(rig.call.done, 5)
+    with pytest.raises(InvalidStatus, match="403"):
+        rig.call.result()
+    assert device_id not in DIALED.connected()
+
+
+def test_a_dialed_rig_is_practised_on_only_with_its_key(server):
+    rig = dialed(server, "rig-a")
+    with httpx.Client(base_url=server.url, timeout=10) as client:
+        song = client.get("/v1/songs", params={"q": "Rain on the Bottles"}).json()[0]["id"]
+        body = {"song_id": song, "link": "rig://rig-a", "profile": "bottles-v1", "mode": "play"}
+        refused = client.post("/v1/live", json=body | {"rig_key": "wrong"})
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["code"] == "RIG_KEY_INVALID"
+        started = client.post("/v1/live", json=body | {"rig_key": KEY})
+        assert started.status_code == 201, started.text
+        pid = started.json()["id"]
+        state = lambda: client.get(f"/v1/live/{pid}").json()  # noqa: E731
+        assert eventually(lambda: state()["state"] in ("done", "failed"), 60, every_s=0.2)
+        assert state()["state"] == "done", state()["detail"]
+    assert rig.device.commands > 0  # the rig played it
+    rig.hang_up()
+
+
+def test_the_rig_keys_setting():
+    assert parse_keys(" rig-a=k1, rig-b = k2 ,") == {"rig-a": "k1", "rig-b": "k2"}
+    with pytest.raises(ValueError, match="<device id>=<key>"):
+        parse_keys("rig-a")
+    keys = RigKeys({"rig-a": "k1"})
+    assert keys.admits("rig-a", "k1")
+    assert not keys.admits("rig-a", None)
+    assert not keys.admits("rig-b", "k1")
+    assert rig_id("rig://rig-a") == "rig-a"
+    with pytest.raises(ValueError):
+        rig_id("ws://rig-a:81")
