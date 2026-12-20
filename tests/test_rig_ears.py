@@ -10,17 +10,46 @@ from duet.record import PlayedNote
 
 @dataclass
 class Board:
-    """A board with a microphone on channel 3; what it hears is put in ``heard``."""
+    """A board with a microphone on channel 3, through its gateway: ``hear`` sends what it
+    heard to the listeners; ``when_waited``, what it hears once it acked an expect."""
 
     channels: dict = field(default_factory=lambda: {MICROPHONE: 3})
-    heard: list[Heard] = field(default_factory=list)
+    mic_rate: int = 22050
     sent: list[Message] = field(default_factory=list)
-    when_waited: list[Heard] = field(default_factory=list)  # heard once an expect is sent
+    when_waited: list[Heard] = field(default_factory=list)
+    _listeners: list = field(default_factory=list)
+    _coming: list[Heard] = field(default_factory=list)  # heard after its ack, not yet sent
 
     def send(self, msg: Message) -> None:
         self.sent.append(msg)
-        if isinstance(msg, Expect):
-            self.heard += self.when_waited
+
+    def wait_acked(self) -> None:
+        if isinstance(self.sent[-1], Expect):
+            self._coming = list(self.when_waited)
+
+    def arrive(self) -> None:
+        """What it heard since its ack reaches the Hub."""
+        self.hear(*self._coming)
+        self._coming = []
+
+    def on_received(self, listener) -> None:
+        self._listeners.append(listener)
+
+    def hear(self, *heard: Heard) -> None:
+        for h in heard:
+            for listener in self._listeners:
+                listener(h, h.t_us)
+
+
+@dataclass
+class Waiting(VirtualClock):
+    """A virtual clock: while the Hub sleeps, the board's messages arrive."""
+
+    board: Board = field(default_factory=Board)
+
+    def sleep_until(self, t_us: int) -> None:
+        self.board.arrive()
+        super().sleep_until(t_us)
 
 
 def test_it_listens_from_the_start_until_closed():
@@ -47,11 +76,11 @@ def test_wait_mode_waits_for_every_note_and_names_it_when_the_name_comes():
         ]
     )
     ears = RigEars(board)
-    assert ears.wait_for(frozenset({60, 64}), 1_000, VirtualClock()) == 2_100
+    assert ears.wait_for(frozenset({60, 64}), 1_000, Waiting(board=board)) == 2_100
     assert board.sent[1] == Expect(ch=3, t_us=1_000, pitches=(60, 64))
     assert ears.played == [PlayedNote(2_000, 60), PlayedNote(2_100, 64)]
-    board.heard.append(Heard(ch=3, t_us=2_030, pitch=60, vel=90))  # named, after
-    board.heard.append(Heard(ch=3, t_us=5_000_000, pitch=67, vel=70))
+    board.hear(Heard(ch=3, t_us=2_030, pitch=60, vel=90))  # named, after
+    board.hear(Heard(ch=3, t_us=5_000_000, pitch=67, vel=70))
     assert [n.pitch for n in ears.poll(VirtualClock())] == [60, 67]
     assert ears.played == [
         PlayedNote(2_030, 60, 90),
@@ -65,3 +94,10 @@ def test_wait_mode_gives_up_after_its_timeout():
     ears = RigEars(Board(), timeout_s=0.5)
     assert ears.wait_for(frozenset({60}), 0, clock) == 510_000
     assert ears.played == []
+
+
+def test_a_note_the_last_wait_heard_late_does_not_answer_the_next():
+    board = Board(when_waited=[Heard(ch=3, t_us=3_000, pitch=60, vel=0, expected=True)])
+    ears = RigEars(board)
+    board.hear(Heard(ch=3, t_us=2_000, pitch=60, vel=0, expected=True))  # the last wait's
+    assert ears.wait_for(frozenset({60}), 1_000, Waiting(board=board)) == 3_000

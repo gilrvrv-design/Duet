@@ -27,13 +27,16 @@ from duet.protocol import (
     RIG_CHANNELS,
     TIMED,
     Ack,
+    Bottle,
     Channel,
     Estop,
+    Expect,
     Fault,
     Greet,
     Heartbeat,
     Hello,
     Home,
+    Listen,
     Message,
     PlanUpload,
     Play,
@@ -119,6 +122,8 @@ class SimulatedDevice:
             return [] if msg.lines else [(0.0, Ack(seq=msg.seq, status=unsupported))]
         if isinstance(msg, Play):
             return [(0.0, Ack(seq=msg.seq, status=unsupported))]
+        if isinstance(msg, (Listen, Expect, Bottle)):  # as the firmware, even after an estop
+            return [(0.0, Ack(seq=msg.seq, status="error: no microphone wired"))]
         if isinstance(msg, Estop):
             self.estopped = True
         elif self.estopped:

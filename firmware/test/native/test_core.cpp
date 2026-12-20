@@ -40,7 +40,9 @@ static int failures = 0;
 
 struct Capture : Sink {
   std::vector<std::string> sent;
+  bool fast = true;  // a link that carries the sound
   void send(const char* json) override { sent.emplace_back(json); }
+  bool carries_sound() const override { return fast; }
   bool has(const char* text) const {
     for (auto& s : sent)
       if (s.find(text) != std::string::npos) return true;
@@ -1821,6 +1823,15 @@ static void test_the_hub_can_hear_the_sound_itself() {
   CHECK(!parse(R"({"type":"listen","seq":5,"ch":1,"on":true,"sound":1})", c));
 }
 
+static void test_the_sound_is_refused_on_a_slow_link() {
+  HearingRig rig(0.1);
+  rig.out.fast = false;  // a serial port: too slow for the sound
+  rig.instruments.on_message(R"({"type":"listen","seq":1,"ch":1,"on":true,"sound":true})", 0);
+  CHECK(rig.out.has(R"("seq":1,"status":"error: the sound needs a WebSocket")") && !rig.hal.mic_on);
+  rig.instruments.on_message(R"({"type":"listen","seq":2,"ch":1,"on":true})", 0);
+  CHECK(rig.out.has(R"("seq":2,"status":"ok")") && rig.hal.mic_on);  // the notes need little
+}
+
 static void test_listening_is_refused_without_a_microphone() {
   SimHal hal;
   Capture out;
@@ -1917,6 +1928,7 @@ int main() {
   test_a_bottle_the_hub_tells_of_is_not_the_pianist();
   test_a_bottle_is_ignored_while_not_listening();
   test_the_hub_can_hear_the_sound_itself();
+  test_the_sound_is_refused_on_a_slow_link();
   test_listening_is_refused_without_a_microphone();
   test_a_timed_command_for_the_microphone_channel_is_refused();
   if (failures) {

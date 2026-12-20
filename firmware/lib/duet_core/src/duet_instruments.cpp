@@ -113,7 +113,9 @@ void Instruments::listen(const Command& c) {
     return;
   }
   const char* why = nullptr;
-  if (c.type == Type::Listen) why = mic_.listen(c.on, c.sound, channels_.items[c.ch]);
+  if (c.type == Type::Listen && c.on && c.sound && !sink_.carries_sound())
+    why = "the sound needs a WebSocket";
+  else if (c.type == Type::Listen) why = mic_.listen(c.on, c.sound, channels_.items[c.ch]);
   else if (c.type == Type::Expect) why = mic_.expect(c.pitches, c.pitch_count, c.t_us);
   else mic_.bottle_sounds(c.t_us, c.pitch);
   if (why) {
@@ -185,10 +187,14 @@ void Instruments::estop() {
 void Instruments::keepalive(int64_t now_us) { last_message_us_ = now_us; }
 
 void Instruments::poll(int64_t now_us) {
-  for (size_t i = 0; i < present_count_; ++i) present_[i]->poll(now_us);
+  play(now_us);
   // Sound goes only to a Hub that is there: one silent past the watchdog hears no more.
   if (now_us - last_message_us_ > cfg_.watchdog_us) mic_.stop();
-  mic_.poll();
+  mic_.poll();  // after what is due, which must not wait behind the ears' work
+}
+
+void Instruments::play(int64_t now_us) {
+  for (size_t i = 0; i < present_count_; ++i) present_[i]->poll(now_us);
   if (estopped_) return;
   // While an instrument gets ready (the carriage homing, bounded by its own timeout, with
   // the Hub quietly waiting for it), nothing runs: homing silenced every note first.

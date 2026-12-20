@@ -33,15 +33,14 @@ from duet.orchestrator.planfile import PlanFile
 from duet.protocol import (
     CARRIAGE_STRIKER,
     LED_STRIP,
+    MICROPHONE,
     PROTOCOL,
-    TIMED,
+    TIMED_FROM_DEVICE,
+    TIMED_TO_DEVICE,
     Ack,
-    Bottle,
     Channel,
-    Expect,
     Fault,
     Greet,
-    Heard,
     Heartbeat,
     Hello,
     Home,
@@ -75,7 +74,8 @@ class Interrupted(Exception):
 
 
 class DeviceMismatch(ConnectionError):
-    """The device enforces different limits than the profile the Hub plans with."""
+    """The device is not what the Hub plans with: it enforces other limits than the
+    profile's, or has no microphone wired to hear the pianist."""
 
 
 class DeviceGateway:
@@ -93,11 +93,11 @@ class DeviceGateway:
         self.hello: Hello | None = None
         self.channels: dict[str, int] = {}  # kind -> channel number, from the greeting
         self.leds = 0  # on its LED strip, from the greeting
+        self.mic_rate = 0  # its microphone's samples a second, from the greeting; 0: none
         self.limits: DeviceLimits | None = None  # its carriage's, if it has one
         self.sync: ClockSync | None = None
         self.errors: list[str] = []
         self.faults: list[Fault] = []
-        self.heard: list[Heard] = []  # what the rig's microphone heard, on the Hub's clock
         self.telemetry: Telemetry | None = None
         # Each message sent, as sent (a timed one in device time), and when, on the device's
         # clock: what the rig was told, to compare with what its hardware did.
@@ -202,6 +202,7 @@ class DeviceGateway:
         described = [await self._expect(Channel) for _ in range(self.hello.channels)]
         self.channels = {c.kind: c.ch for c in described}  # kind -> channel number
         self.leds = sum(c.count for c in described if c.kind == LED_STRIP)
+        self.mic_rate = sum(c.count for c in described if c.kind == MICROPHONE)
         carriages = [c for c in described if c.kind == CARRIAGE_STRIKER]
         self.limits = DeviceLimits.from_channel(carriages[0]) if carriages else None
         self._check_profile()
@@ -249,6 +250,8 @@ class DeviceGateway:
         async for text in self._ws:
             received = hub_now_us()
             msg = parse_message(text)
+            if isinstance(msg, TIMED_FROM_DEVICE):
+                msg = dataclasses.replace(msg, t_us=self.sync.to_hub(msg.t_us))
             for listener in self._on_received:
                 listener(msg, received)
             if isinstance(msg, TimePong):
@@ -261,8 +264,6 @@ class DeviceGateway:
             if isinstance(msg, Telemetry):
                 self.telemetry = msg
                 self._homed = msg.homed
-            elif isinstance(msg, Heard):
-                self.heard.append(dataclasses.replace(msg, t_us=self.sync.to_hub(msg.t_us)))
             elif isinstance(msg, Fault):
                 self.faults.append(msg)
                 if msg.code in FATAL_FAULTS:
@@ -293,7 +294,8 @@ class DeviceGateway:
 
     def on_received(self, listener: Callable[[Message, int], None]) -> None:
         """Tell ``listener`` each message from the device from now on (acks, faults,
-        telemetry, pongs), and the Hub time it arrived."""
+        telemetry, pongs, what the microphone heard), and the Hub time it arrived: a
+        timed one's ``t_us`` in Hub time."""
         self._on_received.append(listener)
 
     @property
@@ -302,10 +304,6 @@ class DeviceGateway:
         return list(self._ws.console) if isinstance(self._ws, LineLink) else []
 
     # clock sync --------------------------------------------------------------
-    def to_hub(self, device_us: int) -> int:
-        """A time on the device's clock, on the Hub's."""
-        return self.sync.to_hub(device_us)
-
     def resync(self) -> ClockSync:
         self.sync = self._call(self._sync())
         return self.sync
@@ -351,7 +349,7 @@ class DeviceGateway:
         if self.sync is None:
             raise RuntimeError("connect() before sending")
         told = dataclasses.replace(msg, seq=self._next_wire_seq())
-        if isinstance(msg, (*TIMED, Expect, Bottle)):
+        if isinstance(msg, TIMED_TO_DEVICE):
             msg = dataclasses.replace(msg, t_us=self.sync.to_device(msg.t_us))
         with self._state:
             self._check()

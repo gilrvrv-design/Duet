@@ -14,14 +14,17 @@ from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.protocol import (
     Ack,
+    Bottle,
     Channel,
     Estop,
+    Expect,
     Fault,
     Greet,
     Heartbeat,
     Hello,
     Home,
     LedFrameAt,
+    Listen,
     MoveAt,
     PlanUpload,
     Play,
@@ -357,3 +360,11 @@ def test_the_simulator_refuses_an_upload_whole_as_the_firmware_does():
     (reply,) = sim.handle(StrikeAt(2_000, 20_000, ch=0))
     assert reply[1] == Ack(seq=3, status="error: not supported by the simulator")
     assert sim.rig.received == []
+
+
+def test_the_simulator_has_no_microphone_wired_as_the_bench_rig():
+    sim = SimulatedDevice()
+    sim.handle(Estop(seq=1))  # hearing is refused for the microphone, not the stop
+    for msg in [Listen(on=True, seq=2), Expect(t_us=0, pitches=(60,), seq=3), Bottle(seq=4)]:
+        ((_, reply),) = sim.handle(msg)
+        assert reply == Ack(seq=msg.seq, status="error: no microphone wired")

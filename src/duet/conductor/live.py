@@ -117,9 +117,10 @@ def play_live(
             on_connect(lights)
             gateways.append(lights)
             routes = lights_apart(score, rig, lights, instruments)
-        if hearing is not None and mode != "play":  # the microphone by the piano, on its board
+        if hearing is not None and mode != "play":
+            board = listening_board(gateways)
             keys = devices.enter_context(
-                rig_keys(gateways[-1], robot, hearing, strikes_itself=lights_url is None)
+                rig_keys(board, robot, hearing, strikes_itself=board is rig)
             )
             on_listening(keys)
         try:
@@ -148,10 +149,19 @@ def play_live(
     return perf
 
 
+def listening_board(gateways: list[DeviceGateway]) -> DeviceGateway:
+    """The board whose microphone hears the pianist: the piano's, else the rig's."""
+    for gateway in reversed(gateways):
+        if gateway.mic_rate:
+            return gateway
+    names = ", ".join(g.hello.device_id for g in gateways)
+    raise DeviceMismatch(f"no microphone wired to hear the pianist on {names}")
+
+
 # Live sessions on a server ---------------------------------------------------------
 # A page asks a server to run a practice (docs/device-api.md, "Practice"): the server
 # drives the rig over its link and listens to the pianist through an input on its own
-# machine, a MIDI keyboard or a microphone, or through the keys of a web page.
+# machine (a MIDI keyboard), the rig's microphone, or the keys of a web page.
 
 BROWSER = "Browser"  # a web page's keys (Practices.browser): asked for by the page that has them
 RIG_MIC = "Rig microphone"  # the microphone on the rig, heard where DUET_HEARING says

@@ -99,6 +99,7 @@ class Link : public duet::Sink {
   void send_sound(const char* json) override {
     if (client >= 0) server.sendTXT(static_cast<uint8_t>(client), json);
   }
+  bool carries_sound() const override { return client >= 0; }
 };
 
 

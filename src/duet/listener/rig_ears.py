@@ -17,7 +17,7 @@ import base64
 import os
 import queue
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import ClassVar, Literal, Protocol, get_args
 
@@ -25,8 +25,8 @@ import numpy as np
 
 from duet.clock import Clock
 from duet.instruments.profile import RobotProfile
-from duet.listener.listening import KeyInput, UnnamedPresses
-from duet.listener.mic import MIC_SR, MicKeys, MicListener
+from duet.listener.listening import KeyInput, Presses, wait_until
+from duet.listener.mic import POLL_US, REANCHOR_US, MicKeys, MicListener
 from duet.protocol import MICROPHONE, Bottle, Expect, Heard, Listen, Message, Sound
 from duet.record import PlayedNote
 
@@ -42,21 +42,19 @@ def hearing_setting() -> Hearing:
     return where
 
 
-POLL_US = 10_000
-
-
 class Ears(Protocol):
-    """The board with the microphone, through its gateway: what it drives, by kind, and
-    what it heard so far, on the Hub's clock."""
+    """The board with the microphone, through its gateway: what it drives, by kind, how
+    many samples a second its microphone gives, and the messages it sends, on the Hub's
+    clock."""
 
     channels: Mapping[str, int]
-    heard: list[Heard]
+    mic_rate: int
 
     def send(self, msg: Message) -> None: ...
 
-    def on_received(self, listener: Callable[[Message, int], None]) -> None: ...
+    def wait_acked(self) -> None: ...
 
-    def to_hub(self, device_us: int) -> int: ...
+    def on_received(self, listener: Callable[[Message, int], None]) -> None: ...
 
 
 @dataclass
@@ -69,13 +67,21 @@ class RigEars(KeyInput):
     ears: Ears
     strikes_itself: bool = False
     timeout_s: float | None = None
-    played: list[PlayedNote] = field(default_factory=list)
-    _read: int = 0  # how many of ears.heard were taken
-    _unnamed: UnnamedPresses = field(default_factory=UnnamedPresses)
+    presses: Presses = field(default_factory=Presses)
+    _heard: queue.SimpleQueue[Heard] = field(default_factory=queue.SimpleQueue)
 
     def __post_init__(self) -> None:
         self._mic = self.ears.channels[MICROPHONE]
+        self.ears.on_received(self._received)
         self.ears.send(Listen(ch=self._mic, on=True))
+
+    @property
+    def played(self) -> list[PlayedNote]:
+        return self.presses.played
+
+    def _received(self, msg: Message, _: int) -> None:
+        if isinstance(msg, Heard):
+            self._heard.put(msg)
 
     def close(self) -> None:
         self.ears.send(Listen(ch=self._mic, on=False))
@@ -86,50 +92,52 @@ class RigEars(KeyInput):
 
     def poll(self, clock: Clock) -> list[PlayedNote]:
         """The notes named at their attack since the last poll."""
-        new = self._take()
-        return [PlayedNote(h.t_us, h.pitch, h.vel) for h in new if not h.expected]
+        return [PlayedNote(h.t_us, h.pitch, h.vel) for h in self._take() if not h.expected]
 
     def next_event_us(self, clock: Clock) -> int:
         return clock.now_us() + POLL_US
 
     def wait_for(self, pitches, since_us, clock) -> int:
         """Wait mode: until the board heard every one of ``pitches`` pressed at or after
-        ``since_us``; when the last one was. After ``timeout_s``, the time now, so the
-        music plays on. A note the board waited for but has not named is played too, and
-        takes its name when it comes."""
+        ``since_us``; when the last one was (as listening.wait_until). A note the board
+        waited for but has not named is played too, and takes its name when it comes."""
         self.ears.send(Expect(ch=self._mic, t_us=since_us, pitches=tuple(sorted(pitches))))
-        deadline = None if self.timeout_s is None else clock.now_us() + round(self.timeout_s * 1e6)
+        # The board answers in order: what it heard before its ack answered the last wait.
+        self.ears.wait_acked()
+        self._take()
         times: dict[int, int] = {}
-        while True:
+
+        def pressed() -> int | None:
             for h in self._take():
                 if h.expected and h.pitch in pitches and h.t_us >= since_us:
                     times.setdefault(h.pitch, h.t_us)
-            if len(times) == len(pitches):
-                for pitch, t_us in times.items():
-                    self._unnamed.waited(self.played, pitch, t_us, since_us)
-                return max(times.values())
-            now = clock.now_us()
-            if deadline is not None and now >= deadline:
-                return now
-            clock.sleep_until(now + POLL_US if deadline is None else min(now + POLL_US, deadline))
+            if len(times) < len(pitches):
+                return None
+            for pitch, t_us in times.items():
+                self.presses.waited(pitch, t_us, since_us)
+            return max(times.values())
+
+        return wait_until(pressed, clock, self.timeout_s, POLL_US)
 
     def _take(self) -> list[Heard]:
-        """What the board heard since the last look; its named notes go to ``played``."""
-        new = self.ears.heard[self._read :]
-        self._read += len(new)
+        """What the board heard since the last look; its named notes are played."""
+        new = []
+        while not self._heard.empty():
+            new.append(self._heard.get())
         for h in new:
             if not h.expected:
-                self._unnamed.named(self.played, PlayedNote(h.t_us, h.pitch, h.vel))
+                self.presses.named(PlayedNote(h.t_us, h.pitch, h.vel))
         return new
 
 
 class RigSound:
     """The sound the board with the microphone sends (``Sound``), as a source for the
     Hub's listeners (``MicKeys``): ``read()`` gives the samples heard without a break
-    since the last read, and when the first was heard, on the Hub's clock. After a break,
-    the next read starts at it, so the listeners take up the new times."""
+    since the last read, and when the first was heard. After a break, the next read
+    starts at it, so the listeners take up the new times."""
 
     def __init__(self, board: Ears) -> None:
+        self.rate = board.mic_rate
         self._mic = board.channels[MICROPHONE]
         self._board = board
         self._frames: queue.SimpleQueue[tuple[np.ndarray, int]] = queue.SimpleQueue()
@@ -141,14 +149,14 @@ class RigSound:
     def _received(self, msg: Message, _: int) -> None:
         if self._open and isinstance(msg, Sound):
             pcm = np.frombuffer(base64.b64decode(msg.pcm), "<i2").astype(np.float32) / 32768
-            self._frames.put((pcm, self._board.to_hub(msg.t_us)))
+            self._frames.put((pcm, msg.t_us))
 
     def read(self) -> tuple[np.ndarray, int | None]:
         blocks = [self._next] if self._next is not None else []
         self._next = None
         while not self._frames.empty():
             frame = self._frames.get()
-            if blocks and abs(frame[1] - _end_us(blocks[-1])) > BREAK_US:
+            if blocks and abs(frame[1] - self._end_us(blocks[-1])) > REANCHOR_US:
                 self._next = frame
                 break
             blocks.append(frame)
@@ -156,17 +164,13 @@ class RigSound:
             return np.zeros(0, np.float32), None
         return np.concatenate([b for b, _ in blocks]), blocks[0][1]
 
+    def _end_us(self, block: tuple[np.ndarray, int]) -> int:
+        samples, t0 = block
+        return t0 + round(len(samples) * 1_000_000 / self.rate)
+
     def close(self) -> None:
         self._open = False
         self._board.send(Listen(ch=self._mic, on=False))
-
-
-BREAK_US = 2_000  # the sound's next frame this far from where the last ended: a break
-
-
-def _end_us(block: tuple[np.ndarray, int]) -> int:
-    samples, t0 = block
-    return t0 + round(len(samples) * 1_000_000 / MIC_SR)
 
 
 @contextmanager
@@ -177,13 +181,16 @@ def rig_keys(
     says. ``strikes_itself``: that board also strikes the bottles (``robot``'s)."""
     if hearing == "rig":
         ears = RigEars(board, strikes_itself=strikes_itself)
-        try:
-            yield ears
-        finally:
-            ears.close()
+        keys, listening = ears, ears
     else:
-        source = RigSound(board)
-        try:
-            yield MicKeys(MicListener(MIC_SR, robot=robot), source)
-        finally:
-            source.close()
+        listening = RigSound(board)
+        keys = MicKeys(MicListener(listening.rate, robot=robot), listening)
+    try:
+        yield keys
+    except BaseException:
+        # What ended the performance is the error to tell, not a refused or lost
+        # stop: a board stops listening by itself once the Hub falls silent.
+        with suppress(Exception):
+            listening.close()
+        raise
+    listening.close()

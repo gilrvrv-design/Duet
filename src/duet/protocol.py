@@ -271,6 +271,10 @@ CHANNEL_KIND = {  # every timed message, and the kind of channel it plays on
     NoteAt: MIDI_OUT,
 }
 TIMED = tuple(CHANNEL_KIND)
+# Every message whose t_us is on the device's clock: the gateway converts it to and from
+# the Hub's, so the Hub's side only ever sees its own clock.
+TIMED_TO_DEVICE = (*TIMED, Expect, Bottle)
+TIMED_FROM_DEVICE = (Heard, Sound)
 MESSAGE_TYPES = {cls.type: cls for cls in Message.__subclasses__()}  # every message, by name
 
 

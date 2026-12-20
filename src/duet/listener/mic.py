@@ -22,7 +22,7 @@ import numpy as np
 
 from duet.instruments.profile import RobotProfile
 from duet.listener.expected import ExpectedNotes, bottle_partials, ringing, struck_on
-from duet.listener.listening import KeyInput, UnnamedPresses
+from duet.listener.listening import KeyInput, Presses, wait_until
 from duet.music.pitch import COMFORTABLE_RANGE, midi_to_hz
 from duet.record import PlayedNote
 
@@ -37,8 +37,6 @@ HOLD = 1024  # samples after an attack at which the note must still be that note
 KEEP_S = 1.0  # audio kept behind the analysis point; older audio is dropped
 REANCHOR_US = 20_000  # a block this far from where it should start means audio was lost
 POLL_US = 10_000
-
-MIC_SR = 22050  # what the microphone is read at; enough for piano and bottle pitches
 
 
 @dataclass(frozen=True)
@@ -287,13 +285,16 @@ class MicKeys(KeyInput):
     listener: MicListener
     source: object
     timeout_s: float | None = None  # None: wait as long as it takes
-    played: list[PlayedNote] = field(default_factory=list)
     expected: ExpectedNotes | None = None
-    _unnamed: UnnamedPresses = field(default_factory=UnnamedPresses)
+    presses: Presses = field(default_factory=Presses)
 
     def __post_init__(self) -> None:
         if self.expected is None:
             self.expected = ExpectedNotes(self.listener.sr, robot=self.listener.robot)
+
+    @property
+    def played(self) -> list[PlayedNote]:
+        return self.presses.played
 
     def poll(self, clock) -> list[PlayedNote]:
         samples, t0 = self.source.read()
@@ -302,7 +303,7 @@ class MicKeys(KeyInput):
         new = self.listener.feed(samples, t0)
         self.expected.feed(samples, t0)
         for note in new:
-            self._unnamed.named(self.played, note)
+            self.presses.named(note)
         return new
 
     def robot_strike(self, t_us: int, pitch: int) -> None:
@@ -314,16 +315,15 @@ class MicKeys(KeyInput):
 
     def wait_for(self, pitches, since_us, clock) -> int:
         """Wait mode: until every one of ``pitches`` was pressed at or after ``since_us``;
-        when the last one was. After ``timeout_s``, the time now, so the music plays on."""
+        when the last one was (as listening.wait_until)."""
         self.expected.expect(pitches, since_us)
-        deadline = None if self.timeout_s is None else clock.now_us() + round(self.timeout_s * 1e6)
-        while True:
+
+        def pressed() -> int | None:
             self.poll(clock)
-            if self.expected.all_heard:
-                for pitch, t_us in self.expected.heard.items():
-                    self._unnamed.waited(self.played, pitch, t_us, since_us)
-                return max(self.expected.heard.values())
-            now = clock.now_us()
-            if deadline is not None and now >= deadline:
-                return now
-            clock.sleep_until(now + POLL_US if deadline is None else min(now + POLL_US, deadline))
+            if not self.expected.all_heard:
+                return None
+            for pitch, t_us in self.expected.heard.items():
+                self.presses.waited(pitch, t_us, since_us)
+            return max(self.expected.heard.values())
+
+        return wait_until(pressed, clock, self.timeout_s, POLL_US)

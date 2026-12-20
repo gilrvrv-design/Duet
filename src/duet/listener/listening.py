@@ -9,7 +9,7 @@ performance can be graded afterwards (FR-H4, FR-E4) by the teacher (duet.teacher
 from __future__ import annotations
 
 import queue
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import ClassVar, Protocol
@@ -57,27 +57,28 @@ class KeyInput(Protocol):
 SAME_PRESS_US = 100_000
 
 
-class UnnamedPresses:
-    """A microphone's wait mode hears the notes it waits for before it names them: each
-    goes into ``played`` when heard, and takes its name (and velocity) when that comes,
-    so that a press is played once."""
+class Presses:
+    """What a microphone heard played, in ``played``. Its wait mode hears the notes it
+    waits for before it names them: each is played when heard, and takes its name (and
+    velocity) when that comes, so that a press is played once."""
 
     def __init__(self) -> None:
-        self._at: dict[int, int] = {}  # pitch -> its place in played
+        self.played: list[PlayedNote] = []
+        self._unnamed: dict[int, int] = {}  # pitch -> its place in played
 
-    def waited(self, played: list[PlayedNote], pitch: int, t_us: int, since_us: int) -> None:
+    def waited(self, pitch: int, t_us: int, since_us: int) -> None:
         """``pitch``, waited for since ``since_us``, was heard pressed at ``t_us``."""
-        if not any(n.pitch == pitch and n.t_us >= since_us for n in played):
-            self._at[pitch] = len(played)
-            played.append(PlayedNote(t_us, pitch))
+        if not any(n.pitch == pitch and n.t_us >= since_us for n in self.played):
+            self._unnamed[pitch] = len(self.played)
+            self.played.append(PlayedNote(t_us, pitch))
 
-    def named(self, played: list[PlayedNote], note: PlayedNote) -> None:
+    def named(self, note: PlayedNote) -> None:
         """A note named at its attack."""
-        at = self._at.pop(note.pitch, None)
-        if at is not None and abs(played[at].t_us - note.t_us) < SAME_PRESS_US:
-            played[at] = note
+        at = self._unnamed.pop(note.pitch, None)
+        if at is not None and abs(self.played[at].t_us - note.t_us) < SAME_PRESS_US:
+            self.played[at] = note
         else:
-            played.append(note)
+            self.played.append(note)
 
 
 @dataclass
@@ -208,23 +209,32 @@ def listen_until(keys, clock, deadline_us: int) -> list[PlayedNote]:
 
 def wait_for_pitches(keys, pitches, since_us: int, clock, timeout_s: float | None, poll_us: int):
     """Poll ``keys`` until every pitch was played since ``since_us``; return when the last
-    of them was. After ``timeout_s`` give up on the note and return the time now, so the
-    music plays on. Waits on ``clock``, so a virtual clock never really sleeps."""
-    deadline = None if timeout_s is None else clock.now_us() + round(timeout_s * 1_000_000)
+    of them was (as ``wait_until``)."""
     wanted = set(pitches)
-    while True:
+
+    def pressed() -> int | None:
         keys.poll(clock)
         times: dict[int, int] = {}
         for note in keys.played:
             if note.t_us >= since_us and note.pitch in wanted:
                 times.setdefault(note.pitch, note.t_us)
-        if len(times) == len(wanted):
-            return max(times.values())
+        return max(times.values()) if len(times) == len(wanted) else None
+
+    return wait_until(pressed, clock, timeout_s, poll_us)
+
+
+def wait_until(pressed: Callable[[], int | None], clock, timeout_s: float | None, poll_us: int):
+    """Wait mode: ask ``pressed`` every ``poll_us`` when the notes waited for were all
+    pressed, until it knows. After ``timeout_s`` give up on them and return the time now,
+    so the music plays on. Waits on ``clock``, so a virtual clock never really sleeps."""
+    deadline = None if timeout_s is None else clock.now_us() + round(timeout_s * 1_000_000)
+    while (when := pressed()) is None:
         now = clock.now_us()
         if deadline is not None and now >= deadline:
             return now
         wake = now + poll_us
         clock.sleep_until(wake if deadline is None else min(wake, deadline))
+    return when
 
 
 @dataclass
