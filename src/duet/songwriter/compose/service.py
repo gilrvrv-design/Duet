@@ -1,7 +1,8 @@
 """Compose a duet: ask the composer, check, give feedback, repeat, then repair (spec FR-C4).
 
 The composer is anything with a ``write(system, messages) -> str`` method, so tests use
-a scripted fake and production uses Claude (see :mod:`duet.songwriter.compose.claude`).
+a scripted fake and production uses Claude (:mod:`duet.songwriter.compose.claude`) to
+write songs and ChatGPT (:mod:`duet.songwriter.compose.chatgpt`) to arrange MIDI files.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Duo, Level, PerformerKind, Song, Tempo
+from duet.music.track import skyline
 from duet.orchestrator.difficulty import level_problems
 from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, song_problems
 from duet.orchestrator.repair import Change
@@ -23,6 +25,7 @@ from duet.songwriter.compose.prompts import feedback_message, request_message, s
 from duet.songwriter.copyright import CopyrightGuard
 
 MAX_FEEDBACK_ROUNDS = 3
+MAX_BARS = 64  # the longest duet asked of the composer, written or arranged
 
 
 class Composer(Protocol):
@@ -36,7 +39,7 @@ class CompositionRequest(BaseModel):
 
     prompt: str = Field(min_length=1, max_length=2000)
     difficulty: Level = 2
-    bars: int = Field(8, ge=1, le=64)
+    bars: int = Field(8, ge=1, le=MAX_BARS)
     lead: PerformerKind = "bot"  # who has the melody
     pianist_range: tuple[str, str] = ("C4", "C5")
     tempo_bpm: Tempo | None = None
@@ -60,6 +63,14 @@ class CompositionError(Exception):
 
 class ComposerError(Exception):
     """The composer itself failed: unreachable, refused, or answered badly."""
+
+
+class ComposerRefused(ComposerError):
+    """The composer declined the request."""
+
+
+class ComposerUnavailable(ComposerError):
+    """The composer's API could not be reached or returned an error."""
 
 
 def compose(
@@ -125,6 +136,63 @@ def revise(
     return talk.run(text)
 
 
+TUNE_KEPT = 0.8  # the share of a piece's tune an arrangement must keep
+
+
+def arrange(
+    source: Song,
+    composer: Composer,
+    robot: RobotProfile | None = None,
+    keyboard: KeyboardProfile | None = None,
+    difficulty: Level = 2,
+    progress: Progress = no_progress,
+    max_rounds: int = MAX_FEEDBACK_ROUNDS,
+) -> CompositionResult:
+    """A piece written for other players (``source``, as written: its top line the bot's,
+    the rest the person's) arranged as the duet by the composer (docs/design/arranging.md,
+    step 2), with the person's part at ``difficulty``. Checked as a composition is, and
+    for how much of the piece's tune it keeps."""
+    if source.bar_count > MAX_BARS:
+        raise CompositionError(
+            f"{source.bar_count} bars is too long to arrange (at most {MAX_BARS})"
+        )
+    robot, keyboard = robot or robot_profile(), keyboard or keyboard_profile()
+    request = CompositionRequest(
+        prompt=f"an arrangement of {source.meta.title}",
+        difficulty=difficulty,
+        bars=max(1, source.bar_count),
+        tempo_bpm=source.meta.tempo_bpm,
+        time_signature=source.meta.time_signature,
+    )
+    text = (
+        f"{_request_text(request)}\n\nArrange this piece, written for other players, as "
+        "the duet. Keep its tune and its harmony: give the robot the tune where its notes "
+        "and speed allow, and the pianist the rest at their level. Here it is as written, "
+        f"its top line as the robot's:\n{song_to_draft(source)}\n\n"
+        "Answer with the full JSON object."
+    )
+    talk = _Conversation(request, composer, robot, keyboard, None, progress, max_rounds, source)
+    return talk.run(text)
+
+
+def tune_kept(source: Song, duet: Song) -> float:
+    """The share of ``source``'s tune (the top note of each onset) that ``duet`` sounds
+    at its time, in either part, in any octave, under the one transposition that keeps
+    the most."""
+    tune = [source.events[i] for i in skyline(source.events, _onset, lambda e: e.pitch)]
+    heard: dict[tuple[int, float], set[int]] = {}
+    for e in duet.events:
+        heard.setdefault(_onset(e), set()).add(e.pitch % 12)
+    kept = max(
+        sum((e.pitch + shift) % 12 in heard.get(_onset(e), ()) for e in tune) for shift in range(12)
+    )
+    return kept / len(tune) if tune else 1.0
+
+
+def _onset(event) -> tuple[int, float]:
+    return event.bar, round(event.beat, 3)
+
+
 @dataclass
 class _Conversation:
     """Ask the composer, check its draft, feed the problems back, repeat; then, if it
@@ -137,6 +205,7 @@ class _Conversation:
     guard: CopyrightGuard | None
     progress: Progress
     max_rounds: int
+    source: Song | None = None  # the piece arranged, whose tune must be kept
 
     def run(self, first_message: str) -> CompositionResult:
         messages: list[dict] = [{"role": "user", "content": first_message}]
@@ -178,6 +247,11 @@ class _Conversation:
         problems = [p for part_problems in found for p in part_problems]
         if self.guard is not None:
             problems += self.guard.check(score).problems()
+        if self.source is not None and (kept := tune_kept(self.source, score)) < TUNE_KEPT:
+            problems.append(
+                f"the duet keeps {kept:.0%} of the piece's tune; keep at least {TUNE_KEPT:.0%} "
+                "(its top line, at its times, in either part, in any octave)"
+            )
         return (score, explanation), problems
 
     def _last_resort(self, best, history: list[list[str]]) -> CompositionResult:

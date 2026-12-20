@@ -21,6 +21,9 @@ Environment variables. Unset means the default.
 | `DUET_RIG_LINK` | none | A rig this server plays on, which its pages offer: `tcp://host:port` or `ws://host:port`. |
 | `DUET_RIG_PROFILE` | the duo's bot | That rig's carriage instrument. |
 | `DUET_HEARING` | `rig` | Where the pianist is heard in the rig's microphone sound: `rig` (on the board) or `hub` (the rig sends the sound and the Hub hears it). `duet play --hearing` overrides it. |
+| `CHATGPT_Midi_Converter` | none | The OpenAI API key with which ChatGPT arranges MIDI files (`split=chatgpt`). Without it, those files are arranged by the rules, and the import says so. |
+| `DUET_CHATGPT_MODEL` | `gpt-5.5` | The OpenAI model that arranges. |
+| `DUET_CHATGPT_PER_HOUR` | `20` | Arrangements by ChatGPT an hour, at most; past it, the rules arrange. Each one costs up to three API calls. |
 | `DUET_TRANSCRIBER_URL` | SheetSage2 on this machine | A transcription service that turns recordings into MIDI, e.g. `http://127.0.0.1:8080`. |
 | `DUET_FIRMWARE_LAB` | off | `1`: firmware code may be uploaded, built and run here, in its sandbox. |
 | `DUET_FIRMWARE` | this checkout's `firmware/` | The firmware sources the lab builds. |

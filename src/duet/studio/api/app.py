@@ -23,6 +23,7 @@ from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.audio.pipeline import Transcriber
 from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
+from duet.studio.api.arranger import Arranger, chatgpt_arranger
 from duet.studio.api.codecs import store_from_env
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem, problem_response
@@ -80,6 +81,7 @@ def create_app(
     rig: ServerRig | None = None,
     idle_stop: Callable[[], None] | None = None,
     transcriber: Transcriber | None = None,
+    arranger: Arranger | None = None,
 ) -> FastAPI:
     """Build the app. Everything it depends on can be passed in; the defaults read
     ``DUET_DB``, ``DUET_EXAMPLES``, ``DUET_PROTECTED_MELODIES`` and
@@ -95,7 +97,9 @@ def create_app(
     WebSocket open, no job, no practice), ``idle_stop`` is called (default: the server
     stops, as if asked to). ``transcriber``: turns recordings into MIDI (default: the
     transcription service at ``DUET_TRANSCRIBER_URL``, else SheetSage2 on this machine;
-    duet.studio.api.transcriber)."""
+    duet.studio.api.transcriber). ``arranger``: arranges MIDI files when asked (default:
+    ChatGPT, with the key in ``CHATGPT_Midi_Converter``, at most ``DUET_CHATGPT_PER_HOUR``
+    an hour; duet.studio.api.arranger)."""
     store = store or store_from_env(os.environ.get("DUET_DB"))
     if examples_dir is None and os.environ.get("DUET_EXAMPLES"):
         examples_dir = os.environ["DUET_EXAMPLES"]
@@ -107,6 +111,7 @@ def create_app(
         composer_factory=composer_factory or _claude,
         live=Practices(machine_inputs() if live_inputs is None else live_inputs),
         transcriber=transcriber or transcriber_from_env(),
+        arranger=arranger or chatgpt_arranger(),
         firmware_lab=os.environ.get("DUET_FIRMWARE_LAB") == "1"
         if firmware_lab is None
         else firmware_lab,

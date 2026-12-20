@@ -1,6 +1,6 @@
 # Arranging a MIDI file for the duet
 
-Status: step 1 built in part (2026-12-03); step 2 measured and planned (2026-12-20). Step 1 is offered as a choice on MIDI import (`split=line`,
+Status: step 1 built in part (2026-12-03); step 2 built for MIDI import with ChatGPT (2026-12-20, `split=chatgpt`, `compose.service.arrange`); its command and the recording's arranger are not built. Step 1 is offered as a choice on MIDI import (`split=line`,
 `songwriter/arrange_midi.py`): the melody line (a skyline that hides notes under a held
 one and notes an octave below its register, where the tune rests), one transposition for
 the song, and a new piano part from the chords (level 1 unless another is asked for),
@@ -120,6 +120,12 @@ problems back and repairs at the end):
      "Load MIDI", and on the MIDI a recording is transcribed to.
    On the public site it needs the Anthropic API key on the Fly app, and a rate limit
    and spend cap first.
+   Built (2026-12-20): `split=chatgpt` on `POST /v1/songs/try` and `/v1/songs/import`, and
+   "Arranged by ChatGPT" on the Play page. ChatGPT (the OpenAI Responses API with the
+   draft's JSON schema, `compose/chatgpt.py`) is the composer, with the key
+   `CHATGPT_Midi_Converter`; at most `DUET_CHATGPT_PER_HOUR` arrangements an hour
+   (`studio/api/arranger.py`). Past that, without the key, or when no playable duet comes
+   back, the rules arrange and the warnings say why.
 5. **Tests**: recorded Claude replies, so no test calls the API. The benchmark runs by
    hand (`make arrange-benchmark`), because each run costs API calls.
 

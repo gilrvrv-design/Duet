@@ -1,0 +1,159 @@
+"""ChatGPT arranging MIDI files: the composer (duet.songwriter.compose.chatgpt), the
+conversation that keeps the piece's tune (service.arrange), the hourly budget
+(duet.studio.api.arranger) and MIDI import choosing it (POST /v1/songs/try)."""
+
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from duet.songwriter.compose.chatgpt import KEY, ChatGPTComposer
+from duet.songwriter.compose.draft import DRAFT_SCHEMA
+from duet.songwriter.compose.service import (
+    ComposerError,
+    ComposerRefused,
+    ComposerUnavailable,
+    CompositionError,
+    arrange,
+    tune_kept,
+)
+from duet.studio.api.app import create_app
+from duet.studio.api.arranger import HOUR_S, Arranger
+from duet.studio.api.codecs import new_store
+from helpers import GOOD, ScriptedComposer, draft, make_song
+from test_api import midi_file
+
+# The OpenAI Responses API as ChatGPTComposer uses it ------------------------------------
+
+
+def response(*parts, status="completed", reason=None):
+    return SimpleNamespace(
+        status=status,
+        incomplete_details=SimpleNamespace(reason=reason),
+        output=[SimpleNamespace(type="reasoning"), SimpleNamespace(type="message", content=parts)],
+    )
+
+
+def text(t):
+    return SimpleNamespace(type="output_text", text=t)
+
+
+class FakeOpenAI:
+    def __init__(self, answer):
+        self.answer, self.kwargs = answer, None
+        self.responses = SimpleNamespace(create=self._create)
+
+    def _create(self, **kwargs):
+        self.kwargs = kwargs
+        return self.answer
+
+
+def test_chatgpt_answers_with_the_draft_in_its_schema():
+    client = FakeOpenAI(response(text('{"title": '), text('"x"}')))
+    composer = ChatGPTComposer(client, model="m")
+    messages = [{"role": "user", "content": "arrange"}]
+    assert composer.write("be a composer", messages) == '{"title": "x"}'
+    sent = client.kwargs
+    assert (sent["model"], sent["instructions"], sent["input"]) == ("m", "be a composer", messages)
+    assert sent["text"]["format"]["schema"] is DRAFT_SCHEMA
+    assert sent["text"]["format"]["strict"] is True
+
+
+@pytest.mark.parametrize(
+    "answer, error",
+    [
+        (response(SimpleNamespace(type="refusal", refusal="no")), ComposerRefused),
+        (response(text("{"), status="incomplete", reason="max_output_tokens"), ComposerError),
+        (response(), ComposerError),
+    ],
+)
+def test_chatgpt_without_a_whole_answer_says_why(answer, error):
+    with pytest.raises(error):
+        ChatGPTComposer(FakeOpenAI(answer)).write("s", [])
+
+
+def test_chatgpt_without_its_secret_is_unavailable(monkeypatch):
+    monkeypatch.delenv(KEY, raising=False)
+    with pytest.raises(ComposerUnavailable, match=KEY):
+        ChatGPTComposer()
+
+
+# Arranging keeps the piece's tune ---------------------------------------------------------
+
+ROBOT = [(1, 1, 2, "E5"), (1, 3, 2, "G5"), (2, 1, 4, "C6")]
+PIANIST = [(1, 1, 4, "C4"), (2, 1, 4, "E4")]
+WRITTEN = make_song(robot=ROBOT, pianist=PIANIST, tempo=100.0, title="Test")  # GOOD, as written
+OFF_THE_TUNE = draft([(1, 2, 2, "E5"), (2, 2, 2, "G5")], PIANIST)  # late, and no C6
+
+
+def test_the_tune_is_kept_in_any_part_octave_or_key():
+    assert tune_kept(WRITTEN, WRITTEN) == 1.0
+    up_a_tone = make_song(
+        pianist=[
+            (b, bt, d, p.replace("E", "F#").replace("C", "D").replace("G", "A"))
+            for b, bt, d, p in ROBOT
+        ]
+    )
+    assert tune_kept(WRITTEN, up_a_tone) == 1.0
+    assert tune_kept(
+        WRITTEN, make_song(robot=[(1, 2, 2, "E5"), (2, 2, 2, "G5")], pianist=PIANIST)
+    ) == pytest.approx(1 / 3)
+
+
+def test_an_arrangement_that_keeps_the_tune_is_taken_at_once():
+    composer = ScriptedComposer(GOOD)
+    result = arrange(WRITTEN, composer, difficulty=1)
+    assert result.rounds == 1
+    assert "Test" in composer.calls[0][1][0]["content"]  # the piece, as written
+
+
+def test_an_arrangement_that_drops_the_tune_is_sent_back():
+    composer = ScriptedComposer(OFF_THE_TUNE, GOOD)
+    result = arrange(WRITTEN, composer, difficulty=1)
+    assert result.rounds == 2
+    assert any("keeps 33% of the piece's tune" in problem for problem in result.feedback[0])
+
+
+def test_a_piece_too_long_to_arrange_is_refused():
+    long = make_song(robot=[(bar, 1, 4, "C5") for bar in range(1, 66)])
+    with pytest.raises(CompositionError, match="65 bars"):
+        arrange(long, ScriptedComposer())
+
+
+# Its budget an hour ------------------------------------------------------------------------
+
+
+def test_chatgpt_arranges_at_most_its_budget_an_hour():
+    now = [0.0]
+    arranger = Arranger(lambda: ScriptedComposer(GOOD), per_hour=1, now_s=lambda: now[0])
+    arranger.arrange(WRITTEN, 1)
+    with pytest.raises(ComposerUnavailable, match="1 files in the last hour"):
+        arranger.arrange(WRITTEN, 1)
+    now[0] = HOUR_S
+    assert arranger.arrange(WRITTEN, 1).rounds == 1
+
+
+# MIDI import choosing ChatGPT --------------------------------------------------------------
+
+
+def tried_by(composer):
+    client = TestClient(create_app(store=new_store(), arranger=Arranger(composer)))
+    tried = client.post(
+        "/v1/songs/try", files=midi_file(WRITTEN, "Test.mid"), data={"split": "chatgpt"}
+    )
+    assert tried.status_code == 200, tried.text
+    return tried.json()
+
+
+def test_a_midi_file_can_be_arranged_by_chatgpt():
+    view = tried_by(lambda: ScriptedComposer(GOOD))
+    assert "arranged by ChatGPT (1 round)" in view["report"]["warnings"]
+
+
+def test_without_chatgpt_a_midi_file_is_arranged_by_the_rules():
+    def unavailable():
+        raise ComposerUnavailable("ChatGPT is not set up here")
+
+    view = tried_by(unavailable)
+    assert "arranged by the rules: ChatGPT is not set up here" in view["report"]["warnings"]
+    assert view["difficulty"] == 1  # the rules' beginner's part

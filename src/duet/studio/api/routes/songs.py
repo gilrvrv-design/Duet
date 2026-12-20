@@ -19,13 +19,13 @@ from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.arrange_midi import PIANIST_LEVEL
 from duet.songwriter.compose.service import revise
-from duet.songwriter.midi_io import Split, song_to_midi_bytes
+from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import WRITES, Ctx
 from duet.studio.api.errors import Problem, composer_problems
 from duet.studio.api.limits import MIDI_BYTES, read_upload
 from duet.studio.api.rig import carriage_instrument, for_the_rig
-from duet.studio.api.trial import duet_from_midi, tried
+from duet.studio.api.trial import Making, duet_from_midi, tried
 from duet.studio.api.views import song_view, summary_view
 
 router = APIRouter()
@@ -81,7 +81,7 @@ def _title(file: UploadFile) -> str:
 async def import_midi(
     ctx: Ctx,
     file: Annotated[UploadFile, File()],
-    split: Annotated[Split, Form()] = "top",
+    split: Annotated[Making, Form()] = "top",
     difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
 ):
     """A MIDI file as a stored duet: as written, or arranged (then repaired, with what
@@ -89,7 +89,9 @@ async def import_midi(
     data = await read_upload(file, MIDI_BYTES)
 
     def work():
-        score, arrangement, warnings = duet_from_midi(data, _title(file), split, difficulty)
+        score, arrangement, warnings = duet_from_midi(
+            data, _title(file), split, difficulty, ctx.arranger
+        )
         arranged = arrangement.record() if arrangement else {}
         song = arrangement.song if arrangement else score
         record = repertoire.add_song(ctx.store, song, source="midi", warnings=warnings, **arranged)
@@ -102,7 +104,7 @@ async def import_midi(
 async def try_midi(
     ctx: Ctx,
     file: Annotated[UploadFile, File()],
-    split: Annotated[Split, Form()] = "top",
+    split: Annotated[Making, Form()] = "top",
     difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
 ):
     """The duet a MIDI file makes, tried as a practice on the server's rig would play it

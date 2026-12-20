@@ -6,6 +6,7 @@ stops it, with its numbers."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
@@ -15,8 +16,10 @@ from duet.orchestrator.performers import Human, Instruments, human_difficulty, p
 from duet.orchestrator.plan import build_plan
 from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
 from duet.songwriter.arrange_midi import Arrangement
+from duet.songwriter.compose.service import ComposerError, CompositionError
 from duet.songwriter.copyright import MATCH, CopyrightGuard
 from duet.songwriter.midi_io import Source, Split, arrange_midi_file, read_midi
+from duet.studio.api.arranger import Arranger
 from duet.studio.api.context import AppContext
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import carriage_instrument, repaired_for_the_rig
@@ -25,17 +28,23 @@ MAX_NOTES = 20_000  # a song sent with a practice is no bigger
 MAX_PLAYING_S = 15 * 60
 
 
+Making = Split | Literal["chatgpt"]  # how a MIDI file becomes the duet
+
+
 def duet_from_midi(
-    data: Source, title: str, split: Split, difficulty: Level
+    data: Source, title: str, making: Making, difficulty: Level, arranger: Arranger
 ) -> tuple[Song, Arrangement | None, list[str]]:
-    """The duet a MIDI file makes (duet.songwriter.midi_io): as written (split "top"), or
-    arranged with the pianist's part at ``difficulty`` (split "line"), then the song is
-    as arranged, before repair, and the arrangement is given too; and what reading it
-    had to ignore or change. A file that cannot be read is a MIDI_INVALID problem."""
+    """The duet a MIDI file makes (duet.songwriter.midi_io): as written ("top"),
+    arranged by the rules with the pianist's part at ``difficulty`` ("line"; the song is
+    as arranged, before repair, and the arrangement is given too), or by ChatGPT
+    (``arranged_by_chatgpt``); and what reading it had to ignore or change. A file that
+    cannot be read is a MIDI_INVALID problem."""
     try:
-        if split == "top":
+        if making == "top":
             score, warnings = read_midi(data, title=title)
             return score, None, warnings
+        if making == "chatgpt":
+            return arranged_by_chatgpt(data, title, difficulty, arranger)
         arrangement, warnings = arrange_midi_file(data, title=title, level=difficulty)
         return arrangement.written, arrangement, warnings
     except EOFError as exc:  # mido says nothing more
@@ -46,13 +55,28 @@ def duet_from_midi(
         raise Problem("MIDI_INVALID", f"cannot read the MIDI file: {exc}") from exc
 
 
-def tried(ctx: AppContext, midi: Source, title: str, split: Split, difficulty: Level) -> dict:
+def arranged_by_chatgpt(
+    data: Source, title: str, difficulty: Level, arranger: Arranger
+) -> tuple[Song, Arrangement | None, list[str]]:
+    """The duet ChatGPT arranges from the file as written; when it cannot (unavailable,
+    past this server's budget, or no playable duet), the rules' ("line"), saying why."""
+    written, warnings = read_midi(data, title=title)
+    try:
+        result = arranger.arrange(written, difficulty)
+    except (ComposerError, CompositionError) as exc:
+        arrangement, read = arrange_midi_file(data, title=title, level=difficulty)
+        return arrangement.written, arrangement, [*read, f"arranged by the rules: {exc}"]
+    by = f"arranged by ChatGPT ({result.rounds} round{'s' if result.rounds > 1 else ''})"
+    return result.song, None, [*warnings, *result.warnings, by]
+
+
+def tried(ctx: AppContext, midi: Source, title: str, making: Making, difficulty: Level) -> dict:
     """The duet ``midi`` makes (``duet_from_midi``), tried on the server's rig (its own,
     or one whose carriage plays the duo's bot's instrument), as ``trial_view`` says it."""
     robot = carriage_instrument(
         ctx.rig.profile if ctx.rig else DUO.bot_instrument, "SONG_UNPLAYABLE"
     )
-    score, _, warnings = duet_from_midi(midi, title, split, difficulty)
+    score, _, warnings = duet_from_midi(midi, title, making, difficulty, ctx.arranger)
     return trial_view(try_on_the_rig(score, robot, ctx.guard), warnings)
 
 

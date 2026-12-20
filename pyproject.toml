@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-llm = ["anthropic>=2.14"]
+llm = ["anthropic>=2.14", "openai>=2"]
 audio = ["librosa>=0.10", "soundfile>=0.12"]
 # SheetSage2, audio to MIDI (duet.songwriter.audio.sheetsage), on the CPU: the versions it
 # was measured with. Its weights (CC BY-NC 4.0) download on first use.

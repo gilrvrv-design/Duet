@@ -11,20 +11,12 @@ import os
 from typing import Any
 
 from duet.songwriter.compose.draft import DRAFT_SCHEMA
-from duet.songwriter.compose.service import ComposerError
+from duet.songwriter.compose.service import ComposerError, ComposerRefused, ComposerUnavailable
 
 DEFAULT_MODEL = "claude-opus-5-5"
 EFFORT = "medium"
 MAX_TOKENS = 32_000  # a duet's JSON fits easily; more means the composer rambled
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-
-
-class ComposerRefused(ComposerError):
-    """Claude declined the request."""
-
-
-class ComposerUnavailable(ComposerError):
-    """The Claude API could not be reached or returned an error."""
 
 
 def _sdk_errors() -> tuple[tuple, tuple]:
