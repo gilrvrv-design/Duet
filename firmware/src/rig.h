@@ -4,6 +4,7 @@
 
 #include "duet_channels.hpp"
 #include "duet_config.hpp"
+#include "duet_hearing.hpp"
 #include "xylophone_rig.h"
 
 // Its name on the network (<id>.local) and to the Hub; a second board, such as the piano's
@@ -23,7 +24,7 @@ constexpr uint8_t LED_BRIGHTNESS = 80;  // keeps the 5 V supply within budget (F
 // The microphone by the piano: its samples a second, on a board built with one wired
 // (DUET_MICROPHONE, its pins in board.h); 0 on one without.
 #ifdef DUET_MICROPHONE
-constexpr int32_t MIC_RATE = 22050;
+constexpr int32_t MIC_RATE = duet::kHearingRate;
 #else
 constexpr int32_t MIC_RATE = 0;
 #endif

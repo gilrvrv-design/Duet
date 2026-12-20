@@ -10,6 +10,7 @@
 #include "board.h"  // boards/qemu
 #include "identity.h"
 #include "rig.h"
+#include "rig_instrument.h"
 #include "duet_player.hpp"
 #include "duet_instruments.hpp"
 #include "duet_report_hal.hpp"
@@ -36,6 +37,9 @@ duet::Player player(instruments, setlist, link, IDENTITY);
 void setup() {
   Serial.begin(115200);
   hal.now_us = now_us();
+  // What the simulated microphone hears: on the heap, as on the piano's controller
+  // (main.cpp), as the ears do not fit in static RAM beside the rest.
+  instruments.install_ears(*new duet::Hearing(RIG_INSTRUMENT));
   hal.set_position(SIM_START_STEPS);  // the Hub asks for the greeting when it connects (greet)
   // In QEMU, a byte that arrives while the chip is still booting crashes the emulated
   // chip (a real one ignores it), so the test harness waits for this line first.

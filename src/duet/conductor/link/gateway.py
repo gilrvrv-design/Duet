@@ -37,8 +37,10 @@ from duet.protocol import (
     TIMED,
     Ack,
     Channel,
+    Expect,
     Fault,
     Greet,
+    Heard,
     Heartbeat,
     Hello,
     Home,
@@ -94,6 +96,7 @@ class DeviceGateway:
         self.sync: ClockSync | None = None
         self.errors: list[str] = []
         self.faults: list[Fault] = []
+        self.heard: list[Heard] = []  # what the rig's microphone heard, on the Hub's clock
         self.telemetry: Telemetry | None = None
         # Each message sent, as sent (a timed one in device time), and when, on the device's
         # clock: what the rig was told, to compare with what its hardware did.
@@ -257,6 +260,8 @@ class DeviceGateway:
             if isinstance(msg, Telemetry):
                 self.telemetry = msg
                 self._homed = msg.homed
+            elif isinstance(msg, Heard):
+                self.heard.append(dataclasses.replace(msg, t_us=self.sync.to_hub(msg.t_us)))
             elif isinstance(msg, Fault):
                 self.faults.append(msg)
                 if msg.code in FATAL_FAULTS:
@@ -341,7 +346,7 @@ class DeviceGateway:
         if self.sync is None:
             raise RuntimeError("connect() before sending")
         told = dataclasses.replace(msg, seq=self._next_wire_seq())
-        if isinstance(msg, TIMED):
+        if isinstance(msg, (*TIMED, Expect)):
             msg = dataclasses.replace(msg, t_us=self.sync.to_device(msg.t_us))
         with self._state:
             self._check()

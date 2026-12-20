@@ -4,14 +4,12 @@
 #pragma once
 #include "duet_instrument_data.hpp"
 #include "duet_orchestrator_lite.hpp"
-#include "rig.h"
+#include "rig_instrument.h"
 
-constexpr int kRigRobot = duet::instrument_index(duet::kCarriageInstruments, PROFILE_ID);
 constexpr int kRigKeyboard = duet::instrument_index(duet::kKeyboardInstruments, KEYBOARD_ID);
-static_assert(kRigRobot >= 0, "the rig's carriage instrument is not compiled in");
 static_assert(kRigKeyboard >= 0, "the rig's keyboard is not compiled in");
 
 inline duet::OrchestratorLite rig_orchestrator(duet::Player& player) {
-  return duet::OrchestratorLite(player, duet::kCarriageInstruments[kRigRobot],
+  return duet::OrchestratorLite(player, RIG_INSTRUMENT,
                            duet::kKeyboardInstruments[kRigKeyboard]);
 }

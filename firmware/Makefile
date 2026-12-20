@@ -71,14 +71,14 @@ qemu-image:
 device: build/duet_device build/duet_device_basic
 
 # Two builds, as a board can be built with or without the optional Orchestrator Lite.
-DEVICE_DEPS := Makefile host/duet_device.cpp host/http_server.hpp build/gen/web_assets.h boards/native/board.h src/rig.h src/identity.h src/rig_orchestrator.h $(SRCS) $(wildcard $(CORE)/*.hpp)
+DEVICE_DEPS := Makefile host/duet_device.cpp host/http_server.hpp build/gen/web_assets.h boards/native/board.h src/rig.h src/identity.h src/rig_instrument.h src/rig_orchestrator.h $(SRCS) $(wildcard $(CORE)/*.hpp)
 build/duet_device: $(DEVICE_DEPS)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -DDUET_ORCHESTRATOR_LITE -o $@ host/duet_device.cpp $(SRCS)
+	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -DDUET_MICROPHONE -DDUET_ORCHESTRATOR_LITE -o $@ host/duet_device.cpp $(SRCS)
 
 build/duet_device_basic: $(DEVICE_DEPS)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -o $@ host/duet_device.cpp $(SRCS)
+	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -DDUET_MICROPHONE -o $@ host/duet_device.cpp $(SRCS)
 
 # The web app, compiled into the firmware (tools/embed_web.py).
 build/gen/web_assets.h: tools/embed_web.py $(wildcard web/*)

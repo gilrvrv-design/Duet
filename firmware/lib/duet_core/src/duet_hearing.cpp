@@ -188,16 +188,18 @@ void Hearing::resolve_pending() {
 bool Hearing::name_note(int64_t start, Heard& note) {
   int64_t t_us = time_of(start);
   if (t_us - last_onset_us_ <= kMinGapUs) return false;  // the note just heard, still rising
+  bool after_sound = start >= static_cast<int64_t>(kFrame);  // only what is new at this attack
+  if (after_sound) {  // first: the spectrum below is computed in work_ itself
+    read(start - static_cast<int64_t>(kFrame), kFrame, frame_);
+    hann_magnitudes(frame_, kFrame, kMaxFft, work_, before_);
+  }
   read(start + static_cast<int64_t>(kSettle), kFrame, frame_);
   double square = 0;
   for (size_t i = 0; i < kFrame; ++i) square += frame_[i] * frame_[i];
   float level = static_cast<float>(std::sqrt(square / kFrame));
   hann_magnitudes(frame_, kFrame, kMaxFft, work_, spectrum_);
-  if (start >= static_cast<int64_t>(kFrame)) {  // only what is new at this attack
-    read(start - static_cast<int64_t>(kFrame), kFrame, frame_);
-    hann_magnitudes(frame_, kFrame, kMaxFft, work_, before_);
+  if (after_sound)
     for (size_t k = 0; k < kSpectrum; ++k) spectrum_[k] = std::max(0.0f, spectrum_[k] - before_[k]);
-  }
   uint8_t pitch;
   if (bottle_struck_near(t_us)) {
     // the new energy includes the bottle: mask its partials and see what is left

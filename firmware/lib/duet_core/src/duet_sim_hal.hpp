@@ -27,6 +27,17 @@ struct SimMove {  // the motor told to go somewhere (a move, or homing)
   float speed, accel;  // steps/s, steps/s^2
 };
 
+// A piano-like note `t_s` seconds after its key went down, as a fraction of full scale:
+// harmonics falling as 1/k, a fast attack and a decay; kPianoNoteS long.
+constexpr float kPianoNoteS = 0.6f;
+inline float piano_note(int midi, float t_s) {
+  if (t_s < 0 || t_s >= kPianoNoteS) return 0;
+  float hz = 440.0f * std::pow(2.0f, (midi - 69) / 12.0f), v = 0;
+  for (int k = 1; k <= 6; ++k) v += std::sin(2 * static_cast<float>(M_PI) * hz * k * t_s) / k;
+  return v * 0.25f * std::exp(-t_s / 0.4f) * std::min(1.0f, t_s / 0.003f) *
+         std::min(1.0f, (kPianoNoteS - t_s) / 0.02f);
+}
+
 class SimHal : public Hal {
  public:
   int64_t now_us = 0;
@@ -108,14 +119,19 @@ class SimHal : public Hal {
   }
   void mic_stop() override { mic_on = false; }
   size_t mic_read(int16_t* out, size_t max, int64_t& first_us) override {
-    size_t due = std::min(heard.size(), static_cast<size_t>((now_us - mic_start_us_) * mic_rate / 1000000));
+    size_t due = std::min(sound_length(), static_cast<size_t>((now_us - mic_start_us_) * mic_rate / 1000000));
     size_t n = std::min(max, due > mic_pos_ ? due - mic_pos_ : 0);
     if (n == 0) return 0;
     first_us = mic_start_us_ + static_cast<int64_t>(mic_pos_) * 1000000 / mic_rate;
-    std::copy(heard.begin() + mic_pos_, heard.begin() + mic_pos_ + n, out);
+    for (size_t i = 0; i < n; ++i) out[i] = sound(mic_pos_ + i);
     mic_pos_ += n;
     return n;
   }
+
+ protected:
+  // What the microphone hears, sample by sample from when it starts: `heard`.
+  virtual size_t sound_length() const { return heard.size(); }
+  virtual int16_t sound(size_t i) const { return heard[i]; }
 
  private:
   int64_t mic_start_us_ = 0;

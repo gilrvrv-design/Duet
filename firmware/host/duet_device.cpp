@@ -31,6 +31,7 @@
 #include "board.h"  // boards/native
 #include "identity.h"
 #include "rig.h"
+#include "rig_instrument.h"
 #include "duet_panel.hpp"
 #include "duet_player.hpp"
 #include "duet_instruments.hpp"
@@ -169,6 +170,8 @@ int main(int argc, char** argv) {
   duet::ReportingHal hal(report);
   SocketSink sink;
   duet::Instruments instruments(hal, sink, BOARD_CHANNELS);
+  static duet::Hearing ears(RIG_INSTRUMENT);  // what the simulated microphone hears
+  instruments.install_ears(ears);
   duet::MemorySetlist setlist;
   duet::Player player(instruments, setlist, sink, IDENTITY);
   duet::MemorySettingsStore settings;

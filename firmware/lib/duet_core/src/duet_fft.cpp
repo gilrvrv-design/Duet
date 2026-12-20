@@ -67,9 +67,12 @@ void hann_magnitudes(const float* x, size_t len, size_t n, float* work, float* m
     else re[i / 2] = v;
   }
   fft(re, im, m);
-  // X[k] = (Z[k] + conj(Z[m-k])) / 2 - i e^{-2 pi i k / n} (Z[k] - conj(Z[m-k])) / 2
-  mag[0] = std::fabs(re[0] + im[0]);
-  mag[m] = std::fabs(re[0] - im[0]);
+  // X[k] = (Z[k] + conj(Z[m-k])) / 2 - i e^{-2 pi i k / n} (Z[k] - conj(Z[m-k])) / 2.
+  // Bins k and m - k come from Z[k] and Z[m-k] alone, which are read before either is
+  // written: so `mag` may be `work`.
+  float dc = std::fabs(re[0] + im[0]), nyquist = std::fabs(re[0] - im[0]);
+  mag[0] = dc;
+  mag[m] = nyquist;
   double w_c = 1.0, w_s = 0.0;  // e^{-2 pi i k / n} = w_c - i w_s
   double step_wc = std::cos(kTwoPi / static_cast<double>(n));
   double step_ws = std::sin(kTwoPi / static_cast<double>(n));
@@ -77,18 +80,22 @@ void hann_magnitudes(const float* x, size_t len, size_t n, float* work, float* m
     double next = w_c * step_wc - w_s * step_ws;
     w_s = w_c * step_ws + w_s * step_wc;
     w_c = next;
-    for (size_t kk : {k, m - k}) {  // each pair gives both of its bins
-      size_t j = m - kk;
-      float er = 0.5f * (re[kk] + re[j]), ei = 0.5f * (im[kk] - im[j]);  // even part
-      float orr = 0.5f * (im[kk] + im[j]), oi = -0.5f * (re[kk] - re[j]);  // odd part
+    const float z[2][2] = {{re[k], im[k]}, {re[m - k], im[m - k]}};  // Z[k], Z[m-k]
+    float bins[2];
+    for (size_t side : {0, 1}) {  // each pair gives both of its bins: k, then m - k
+      const float* a = z[side];       // Z[kk]
+      const float* b = z[1 - side];   // Z[m-kk]
+      float er = 0.5f * (a[0] + b[0]), ei = 0.5f * (a[1] - b[1]);   // even part
+      float orr = 0.5f * (a[1] + b[1]), oi = -0.5f * (a[0] - b[0]);  // odd part
       // the twiddle for bin kk: k itself, or m - k (cos -> -cos)
-      float tc = static_cast<float>(kk == k ? w_c : -w_c);
+      float tc = static_cast<float>(side == 0 ? w_c : -w_c);
       float ts = static_cast<float>(w_s);
       float xr = er + orr * tc + oi * ts;
       float xi = ei + oi * tc - orr * ts;
-      mag[kk] = std::sqrt(xr * xr + xi * xi);
-      if (kk == m - kk) break;  // the middle bin: once
+      bins[side] = std::sqrt(xr * xr + xi * xi);
     }
+    mag[k] = bins[0];
+    mag[m - k] = bins[1];  // the middle bin, k == m - k: the same value twice
   }
 }
 

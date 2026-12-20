@@ -1657,16 +1657,11 @@ struct HearingRig {
     hal.heard.assign(static_cast<size_t>(seconds * kHearingRate), 0);
     instruments.install_ears(ears);
   }
-  // A piano-like note: harmonics falling as 1/k, a fast attack and a decay.
   void piano(int midi, double at_s) {
-    double hz = 440.0 * std::pow(2.0, (midi - 69) / 12.0);
     size_t start = static_cast<size_t>(at_s * kHearingRate);
-    for (size_t i = 0; i < static_cast<size_t>(0.6 * kHearingRate) && start + i < hal.heard.size(); ++i) {
-      double t = static_cast<double>(i) / kHearingRate, v = 0;
-      for (int k = 1; k <= 6; ++k) v += std::sin(2 * M_PI * hz * k * t) / k;
-      v *= 0.25 * std::exp(-t / 0.4) * std::min(1.0, t / 0.003) * std::min(1.0, (0.6 - t) / 0.02);
-      hal.heard[start + i] = static_cast<int16_t>(hal.heard[start + i] + v * 32767);
-    }
+    for (size_t i = 0; i < static_cast<size_t>(kPianoNoteS * kHearingRate) && start + i < hal.heard.size(); ++i)
+      hal.heard[start + i] = static_cast<int16_t>(
+          hal.heard[start + i] + piano_note(midi, static_cast<float>(i) / kHearingRate) * 32767);
   }
   void run_until(int64_t end_us) {  // the Hub's heartbeats keep it listening
     for (int64_t t = hal.now_us; t <= end_us; t += 10000) {

@@ -199,6 +199,32 @@ class Listen(Message):
 
 
 @dataclass(frozen=True)
+class Expect(Message):
+    """Wait mode: listen on the microphone channel ``ch`` for ``pitches`` (one to ten),
+    pressed at ``t_us`` or later. Each one heard comes back as a ``Heard`` with
+    ``expected``. Refused unless the rig is listening."""
+
+    type: ClassVar[str] = "expect"
+    ch: int = 0
+    t_us: int = 0
+    pitches: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class Heard(Message):
+    """A note the pianist played, as the rig's microphone heard it: named at its attack,
+    or one of the notes waited for (``expected``, with ``vel`` 0). ``t_us``: when it was
+    pressed."""
+
+    type: ClassVar[str] = "heard"
+    ch: int = 0
+    t_us: int = 0
+    pitch: int = 0
+    vel: int = 0
+    expected: bool = False
+
+
+@dataclass(frozen=True)
 class Greet(Message):
     """Ask the device for its greeting (hello, then its channels). A WebSocket device
     greets when the Hub connects; on a serial link, which has no connect, the Hub asks."""
@@ -231,7 +257,7 @@ def parse_message(data: dict | str) -> Message:
     cls = MESSAGE_TYPES.get(fields.pop("type", None))
     if cls is None:
         raise ValueError(f"unknown message type: {data.get('type')!r}")
-    for name in ("rgb", "features"):  # JSON arrays are tuples in frozen messages
+    for name in ("rgb", "features", "pitches"):  # JSON arrays are tuples in frozen messages
         if name in fields:
             fields[name] = tuple(fields[name])
     return cls(**fields)

@@ -12,7 +12,15 @@
 #include <esp_timer.h>
 
 #include "board.h"  // from boards/<name>/, chosen by the PlatformIO environment
+#ifdef DUET_NO_CARRIAGE
+#include "no_carriage.h"  // the piano's controller: the LED strip and the microphone
+#else
 #include "esp32_carriage.h"
+#endif
+#ifdef DUET_MICROPHONE
+#include "esp32_microphone.h"
+#include "rig_instrument.h"
+#endif
 #include "identity.h"
 #include "rig.h"
 #include "duet_panel.hpp"
@@ -35,10 +43,24 @@ namespace {
 
 int64_t now_us() { return esp_timer_get_time(); }  // 64-bit microseconds since boot
 
-class Esp32Hal : public Esp32Carriage<duet::Hal> {
+#ifdef DUET_NO_CARRIAGE
+using CarriagePart = NoCarriage<duet::Hal>;
+#else
+using CarriagePart = Esp32Carriage<duet::Hal>;
+#endif
+#ifdef DUET_MICROPHONE
+using HearingPart = Esp32Microphone<CarriagePart>;
+#else
+using HearingPart = CarriagePart;
+#endif
+
+class Esp32Hal : public HearingPart {
  public:
   void begin() {
     begin_carriage();
+#ifdef DUET_MICROPHONE
+    begin_microphone();
+#endif
     Serial2.begin(31250, SERIAL_8N1, -1, PIN_MIDI_TX);  // MIDI out: transmit only
     strip_.begin();
     strip_.setBrightness(LED_BRIGHTNESS);
@@ -277,6 +299,15 @@ void forget_pin_if_play_is_held() {
 
 void setup() {
   Serial.begin(115200);
+#ifdef DUET_MICROPHONE
+  // The ears (about 100 KB) are too big for static RAM beside the rest, and need one of
+  // the largest blocks of the heap: so they come first, before the drivers, Wi-Fi and the
+  // servers take theirs.
+  Serial.printf("duet: %u bytes free, %u in one block, for the ears\n", ESP.getFreeHeap(),
+                ESP.getMaxAllocHeap());
+  instruments.install_ears(*new duet::Hearing(RIG_INSTRUMENT));
+  Serial.printf("duet: %u bytes free after\n", ESP.getFreeHeap());
+#endif
   hal.begin();
   if (FEATURES & duet::kEstopButton) pinMode(PIN_ESTOP, INPUT_PULLUP);
   play_button.begin();

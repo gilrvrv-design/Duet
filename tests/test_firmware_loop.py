@@ -14,6 +14,7 @@ DeviceGateway and conductor, so this checks what unit tests on either side canno
 that both agree, in real time, about clocks, messages, acknowledgements and faults.
 """
 
+import itertools
 import os
 import re
 import select
@@ -34,11 +35,14 @@ from duet.orchestrator.performers import in_use
 from duet.orchestrator.planfile import PlanFile, plan_file
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
+    MICROPHONE,
     RIG_CHANNELS,
     Estop,
+    Expect,
     Greet,
     Heartbeat,
     Home,
+    Listen,
     MoveAt,
     StrikeAt,
     parse_message,
@@ -414,6 +418,34 @@ def test_the_rig_waits_for_the_pianist(device_url):
     assert perf.waited_us > 0  # it waited for each of the pianist's two notes
     assert [n.pitch for n in keys.played] == [60, 60]
     assert summary(perf.record("rain", "wait")).startswith("waited ")
+
+
+def test_the_rig_hears_the_pianist(device_url):
+    """The firmware's own ears (duet_hearing) on its simulated microphone, which hears a
+    pianist play C4, E4 and G4, 0.6 s apart, from when it starts listening
+    (duet_report_hal.hpp). Each note is named at its attack, and the one waited for is
+    heard as such."""
+    gateway = connect(device_url)
+    try:
+        mic = gateway.channels[MICROPHONE]
+        gateway.send(Listen(ch=mic, on=True))
+        gateway.send(Expect(ch=mic, t_us=hub_now_us(), pitches=(64,)))
+        gateway.wait_acked()
+        eventually(lambda: len(gateway.heard) >= 4, 20)
+        time.sleep(1)  # nothing more is heard
+        assert gateway.errors == [] and gateway.faults == []
+    finally:
+        gateway.close()
+
+    named = [h for h in gateway.heard if not h.expected]
+    expected = [h for h in gateway.heard if h.expected]
+    assert [h.pitch for h in named] == [60, 64, 67]
+    assert all(h.vel > 0 and h.ch == mic for h in named)
+    assert [(h.pitch, h.vel) for h in expected] == [(64, 0)]
+    if steady_clock(gateway):
+        apart = [b.t_us - a.t_us for a, b in itertools.pairwise(named)]
+        assert all(abs(gap - 600_000) < 10_000 for gap in apart), apart
+        assert abs(expected[0].t_us - named[1].t_us) < 70_000  # a look is 64 ms
 
 
 def test_a_live_performance_stops_and_the_rig_goes_quiet():

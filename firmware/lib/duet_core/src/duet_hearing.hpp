@@ -10,7 +10,7 @@
 // The bottles ring in the piano's range. The rig knows when it struck each one and how
 // it sounds, so a bottle is not taken for the pianist.
 //
-// Its buffers are static (about 110 KB), so a board has one only where a microphone is
+// Its buffers are its own (about 100 KB), so a board has one only where a microphone is
 // wired (DUET_MICROPHONE).
 #pragma once
 #include <cstddef>
@@ -171,8 +171,8 @@ class Hearing {
 
   // work space
   float work_[kMaxFft];
-  float spectrum_[kSpectrum];  // the spectrum a note is named from
-  float before_[kSpectrum];    // the sound before its attack
+  float* const spectrum_ = work_;  // the spectrum a note is named from, computed in place
+  float before_[kSpectrum];        // the sound before its attack
   float onset_[kOnsetFrame / 2 + 1];
   float prev_onset_[kOnsetFrame / 2 + 1];
   float frame_[kLook];
