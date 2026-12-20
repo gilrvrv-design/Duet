@@ -32,6 +32,17 @@ def phone(browser):
     assert not errors
 
 
+def test_the_songs_are_listed_easiest_first(hub, phone):
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#song option").first).to_contain_text("piano level")
+    levels = [
+        int(re.search(r"piano level (\d)", text)[1])
+        for text in phone.locator("#song option").all_text_contents()
+    ]
+    assert len(levels) > 1 and levels == sorted(levels)
+
+
 def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     import httpx
 
