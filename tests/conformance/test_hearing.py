@@ -57,8 +57,9 @@ def firmware(cli, tmp_path, audio: np.ndarray, strikes=(), expects=()):
     """The rig's ears on the same sound and events, through the firmware CLI."""
     raw = tmp_path / "heard.raw"
     raw.write_bytes(audio.tobytes())
+    steps = RIG.instrument.bot.positions
     lines = [
-        (round(t * 1e6) - LATENCY_US, {"strike_steps": RIG.instrument.bot.positions[RIG.bottle_index(p)]})
+        (round(t * 1e6) - LATENCY_US, {"strike_steps": steps[RIG.bottle_index(p)]})
         for t, p in strikes
     ] + [
         (round(at * 1e6), {"expect": sorted(ps), "since_us": round(since * 1e6)})
