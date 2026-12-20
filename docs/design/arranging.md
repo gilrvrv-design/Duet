@@ -125,7 +125,12 @@ problems back and repairs at the end):
    loaded there is arranged by ChatGPT, the rules only its fallback, and the page says
    which arranged it and why. ChatGPT gives the pianist the lead (the tune, at their
    level, over enough bass and chords to stand alone) and the bottles a part that
-   accompanies it without doubling it. The rules still give the bottles the tune. ChatGPT (the OpenAI Responses API with the
+   accompanies it without doubling it, as the chat test that ChatGPT passed asked (its
+   prompt is the model): the pianist plays with both hands from C2 to C7, ChatGPT is
+   shown four example duets (Sunrise, Rain, Night walk, Rain on the Bottles) as the
+   result wanted, the bottles play in every bar, and a bottle note a semitone, a tritone
+   or a major seventh from the piano notes sounding with it is a clash: more than 5% of
+   them sends the draft back. The rules still give the bottles the tune. ChatGPT (the OpenAI Responses API with the
    draft's JSON schema, `compose/chatgpt.py`) is the composer, with the key
    `CHATGPT_Midi_Converter`; at most `DUET_CHATGPT_PER_HOUR` arrangements an hour
    (`studio/api/arranger.py`). Past that, without the key, or when no playable duet comes

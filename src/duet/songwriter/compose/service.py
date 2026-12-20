@@ -7,6 +7,7 @@ write songs and ChatGPT (:mod:`duet.songwriter.compose.chatgpt`) to arrange MIDI
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -14,7 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import midi_to_name
-from duet.music.song import Duo, Level, PerformerKind, Song, Tempo
+from duet.music.song import Duo, Event, Level, PerformerKind, Song, Tempo
+from duet.music.timing import timed_events
 from duet.music.track import skyline
 from duet.orchestrator.difficulty import level_problems
 from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, song_problems
@@ -137,6 +139,10 @@ def revise(
 
 
 TUNE_KEPT = 0.8  # the share of a piece's tune an arrangement must keep
+ARRANGED_RANGE = ("C2", "C7")  # the pianist's, both hands, in an arrangement
+CLASHING = {1, 6, 11}  # semitones (in any octave): a semitone, a tritone, a major seventh
+CLASHES_ALLOWED = 0.05  # the share of the robot's notes that may clash with the piano
+CLASHES_SHOWN = 5
 
 
 def arrange(
@@ -147,11 +153,14 @@ def arrange(
     difficulty: Level = 2,
     progress: Progress = no_progress,
     max_rounds: int = MAX_FEEDBACK_ROUNDS,
+    guides: Sequence[Song] = (),
 ) -> CompositionResult:
     """A piece written for other players (``source``, as written: its top line the bot's,
     the rest the person's) arranged as the duet by the composer (docs/design/arranging.md,
-    step 2), the person leading with its tune, their part at ``difficulty``. Checked as a
-    composition is, and for how much of the piece's tune it keeps."""
+    step 2), the person leading with its tune, with both hands, their part at
+    ``difficulty``; ``guides``, finished duets, show the composer the result wanted.
+    Checked as a composition is, for how much of the piece's tune it keeps, and for the
+    robot's notes that clash with the piano."""
     if source.bar_count > MAX_BARS:
         raise CompositionError(
             f"{source.bar_count} bars is too long to arrange (at most {MAX_BARS})"
@@ -162,22 +171,59 @@ def arrange(
         difficulty=difficulty,
         bars=max(1, source.bar_count),
         lead="human",
+        pianist_range=ARRANGED_RANGE,
         tempo_bpm=source.meta.tempo_bpm,
         time_signature=source.meta.time_signature,
     )
     text = (
-        f"{_request_text(request)}\n\nArrange this piece, written for other players, as "
-        "the duet, with the pianist as the lead. Keep its tune and its harmony. Give the "
-        "pianist the tune, simplified to their level where it must be, with enough of the "
-        "bass and the chords under it that the piano alone sounds like the piece. Give the "
-        "robot a part that accompanies the tune and never doubles it: chord tones on the "
-        "strong beats, a countermelody above it, and short answers where the tune rests. "
+        f"{_request_text(request)}\n\n{_guides_text(guides)}"
+        "Arrange this piece, written for other players, as the duet, like the finished "
+        "duets. The pianist leads and the robot follows them. Keep the piece recognisable: "
+        "its tune must be heard in full, and its harmony kept. You may simplify, move notes "
+        "to another octave, or transpose the whole piece to fit the robot; say so in the "
+        "explanation.\n"
+        "- The pianist plays with both hands: the tune, simplified to their level where it "
+        "must be, over the bass and the chords, so that the piano alone sounds like the "
+        "piece. At most 3 notes at a time in the right hand and 2 in the left, with no big "
+        "jumps at speed, and within the level's limits.\n"
+        "- The robot accompanies the tune and never doubles it: chord tones on the strong "
+        "beats, a countermelody above it, and short answers where the tune rests. At least "
+        "one robot note in every bar.\n"
+        "- No robot note may clash with a piano note sounding at the same moment: a "
+        "semitone, a tritone or a major seventh apart, in any octave.\n"
         "Here it is as written, its top line (the tune) labelled as the robot's only "
         f"because it was read that way:\n{song_to_draft(source)}\n\n"
         "Answer with the full JSON object."
     )
     talk = _Conversation(request, composer, robot, keyboard, None, progress, max_rounds, source)
     return talk.run(text)
+
+
+def _guides_text(guides: Sequence[Song]) -> str:
+    """The finished duets that show the composer the result wanted, to study first."""
+    if not guides:
+        return ""
+    duets = "\n".join(song_to_draft(g) for g in guides)
+    return (
+        "These finished duets sound right on the rig. They show the result wanted: study "
+        "them first, who carries the tune, how busy each part is, the registers, and how "
+        f"the parts answer each other.\n{duets}\n\n"
+    )
+
+
+def clashes(score: Song) -> list[Event]:
+    """The robot's notes a semitone, a tritone or a major seventh (in any octave) from a
+    piano note sounding as they start."""
+    bot, human = score.part_played_by("bot"), score.part_played_by("human")
+    piano = timed_events(score, human)
+    return [
+        t.event
+        for t in timed_events(score, bot)
+        if any(
+            p.start_s <= t.start_s < p.end_s and abs(p.event.pitch - t.event.pitch) % 12 in CLASHING
+            for p in piano
+        )
+    ]
 
 
 def tune_kept(source: Song, duet: Song) -> float:
@@ -252,11 +298,8 @@ class _Conversation:
         problems = [p for part_problems in found for p in part_problems]
         if self.guard is not None:
             problems += self.guard.check(score).problems()
-        if self.source is not None and (kept := tune_kept(self.source, score)) < TUNE_KEPT:
-            problems.append(
-                f"the duet keeps {kept:.0%} of the piece's tune; keep at least {TUNE_KEPT:.0%} "
-                "(its top line, at its times, in either part, in any octave)"
-            )
+        if self.source is not None:
+            problems += _arrangement_problems(self.source, score)
         return (score, explanation), problems
 
     def _last_resort(self, best, history: list[list[str]]) -> CompositionResult:
@@ -271,6 +314,26 @@ class _Conversation:
             raise CompositionError("the composer kept copying a protected melody")
         self.progress("ready", 1.0)
         return result
+
+
+def _arrangement_problems(source: Song, duet: Song) -> list[str]:
+    """What an arrangement of ``source`` must still fix: the tune it drops, and the robot's
+    notes that clash with the piano."""
+    problems = []
+    if (kept := tune_kept(source, duet)) < TUNE_KEPT:
+        problems.append(
+            f"the duet keeps {kept:.0%} of the piece's tune; keep at least {TUNE_KEPT:.0%} "
+            "(its top line, at its times, in either part, in any octave)"
+        )
+    bot_notes = len(duet.part_events(duet.part_played_by("bot")))
+    if (clashing := clashes(duet)) and len(clashing) > CLASHES_ALLOWED * bot_notes:
+        shown = ", ".join(f"bar {e.bar} beat {e.beat:g}" for e in clashing[:CLASHES_SHOWN])
+        problems.append(
+            f"{len(clashing)} robot notes clash with the piano notes sounding with them "
+            f"(a semitone, a tritone or a major seventh apart): {shown}"
+            f"{', ...' if len(clashing) > CLASHES_SHOWN else ''}; change them"
+        )
+    return problems
 
 
 def _duo(robot: RobotProfile, keyboard: KeyboardProfile) -> Duo:

@@ -108,7 +108,8 @@ def create_app(
     store = store or store_from_env(os.environ.get("DUET_DB"))
     if examples_dir is None and os.environ.get("DUET_EXAMPLES"):
         examples_dir = os.environ["DUET_EXAMPLES"]
-    seed_featured(store, Path(examples_dir) if examples_dir else None)
+    examples = Path(examples_dir) if examples_dir else None
+    seed_featured(store, examples)
     ctx = AppContext(
         store=store,
         jobs=JobRunner(store),
@@ -116,7 +117,7 @@ def create_app(
         composer_factory=composer_factory or _claude,
         live=Practices(machine_inputs() if live_inputs is None else live_inputs),
         transcriber=transcriber or transcriber_from_env(),
-        arranger=arranger or chatgpt_arranger(),
+        arranger=arranger or chatgpt_arranger(examples),
         firmware_lab=os.environ.get("DUET_FIRMWARE_LAB") == "1"
         if firmware_lab is None
         else firmware_lab,

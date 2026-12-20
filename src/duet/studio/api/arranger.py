@@ -11,8 +11,9 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
-from duet.music.song import Level, Song
+from duet.music.song import Level, Song, load_song
 from duet.songwriter.compose.service import (
     Composer,
     ComposerUnavailable,
@@ -23,6 +24,8 @@ from duet.songwriter.compose.service import (
 PER_HOUR = 100  # DUET_CHATGPT_PER_HOUR: arrangements an hour, at most
 HOUR_S = 3600
 ROUNDS = 2  # of feedback, then repair: each round is another paid call
+# The example duets shown to ChatGPT as the result wanted (as in the test it passed):
+GUIDES = ("sunrise", "rain", "night-walk", "rain-on-the-bottles")
 
 
 @dataclass
@@ -30,13 +33,16 @@ class Arranger:
     composer: Callable[[], Composer]  # a new one for each arrangement
     per_hour: int = PER_HOUR
     now_s: Callable[[], float] = time.monotonic
+    guides: tuple[Song, ...] = ()  # finished duets, the result wanted
     _started: deque[float] = field(default_factory=deque)  # this hour's arrangements
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def arrange(self, written: Song, difficulty: Level) -> CompositionResult:
         """``written`` arranged as the duet, the person's part at ``difficulty``."""
         self._spend()
-        return arrange(written, self.composer(), difficulty=difficulty, max_rounds=ROUNDS)
+        return arrange(
+            written, self.composer(), difficulty=difficulty, max_rounds=ROUNDS, guides=self.guides
+        )
 
     def _spend(self) -> None:
         with self._lock:
@@ -50,8 +56,20 @@ class Arranger:
             self._started.append(now)
 
 
-def chatgpt_arranger() -> Arranger:
-    """ChatGPT (duet.songwriter.compose.chatgpt), within ``DUET_CHATGPT_PER_HOUR``."""
+def chatgpt_arranger(examples_dir: Path | None) -> Arranger:
+    """ChatGPT (duet.songwriter.compose.chatgpt), within ``DUET_CHATGPT_PER_HOUR``, shown
+    the GUIDES among the example duets in ``examples_dir``."""
     from duet.songwriter.compose.chatgpt import ChatGPTComposer
 
-    return Arranger(ChatGPTComposer, int(os.environ.get("DUET_CHATGPT_PER_HOUR", PER_HOUR)))
+    return Arranger(
+        ChatGPTComposer,
+        int(os.environ.get("DUET_CHATGPT_PER_HOUR", PER_HOUR)),
+        guides=guides(examples_dir),
+    )
+
+
+def guides(examples_dir: Path | None) -> tuple[Song, ...]:
+    """The GUIDES in ``examples_dir`` (none without it)."""
+    if examples_dir is None:
+        return ()
+    return tuple(load_song(Path(examples_dir) / f"{name}.json") for name in GUIDES)

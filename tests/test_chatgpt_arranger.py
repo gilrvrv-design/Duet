@@ -15,12 +15,13 @@ from duet.songwriter.compose.service import (
     ComposerUnavailable,
     CompositionError,
     arrange,
+    clashes,
     tune_kept,
 )
 from duet.studio.api.app import create_app
-from duet.studio.api.arranger import HOUR_S, Arranger
+from duet.studio.api.arranger import GUIDES, HOUR_S, Arranger, guides
 from duet.studio.api.codecs import new_store
-from helpers import GOOD, ScriptedComposer, draft, make_song
+from helpers import GOOD, ROOT, ScriptedComposer, draft, make_song
 from test_api import midi_file
 
 # The OpenAI Responses API as ChatGPTComposer uses it ------------------------------------
@@ -112,6 +113,39 @@ def test_an_arrangement_that_drops_the_tune_is_sent_back():
     result = arrange(WRITTEN, composer, difficulty=1)
     assert result.rounds == 2
     assert any("keeps 33% of the piece's tune" in problem for problem in result.feedback[0])
+
+
+# Over a held C4 and E4, F5 is a semitone from E4 and B5 a major seventh from C4.
+CLASHING = draft([(1, 1, 2, "B5"), (1, 3, 2, "G5"), (2, 1, 2, "F5"), (2, 3, 2, "C6")], PIANIST)
+
+
+def test_a_robot_note_that_clashes_with_the_piano_is_found():
+    song = make_song(
+        robot=[(1, 1, 2, "B5"), (1, 3, 2, "G5"), (2, 1, 2, "F5"), (2, 3, 2, "C6")],
+        pianist=PIANIST,
+    )
+    assert [(e.bar, e.beat) for e in clashes(song)] == [(1, 1), (2, 1)]
+    assert clashes(WRITTEN) == []
+
+
+def test_an_arrangement_whose_robot_clashes_with_the_piano_is_sent_back():
+    composer = ScriptedComposer(CLASHING, GOOD)
+    result = arrange(WRITTEN, composer, difficulty=1)
+    assert result.rounds == 2
+    assert any(
+        "2 robot notes clash with the piano notes sounding with them" in problem
+        and "bar 1 beat 1, bar 2 beat 1" in problem
+        for problem in result.feedback[0]
+    )
+
+
+def test_an_arrangement_is_asked_for_both_hands_and_shown_the_guides():
+    composer = ScriptedComposer(GOOD)
+    shown = guides(ROOT / "examples")
+    arrange(WRITTEN, composer, difficulty=1, guides=shown)
+    asked = composer.calls[0][1][0]["content"]
+    assert "Pianist range: C2 to C7." in asked and "both hands" in asked
+    assert all(g.meta.title in asked for g in shown) and len(shown) == len(GUIDES)
 
 
 def test_a_piece_too_long_to_arrange_is_refused():
