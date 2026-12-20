@@ -9,11 +9,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from playwright.sync_api import expect
 
+from duet.conductor.link.dialed import DIALED, RigKeys
 from duet.conductor.live import RIG_MIC
 from duet.listener.listening import SimulatedPianist
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
-from helpers import ROOT, SIMULATED_PIANIST, Served, free_port
+from helpers import KEY, ROOT, SIMULATED_PIANIST, Dialing, Served, eventually, free_port
 
 
 class LibraryServer(Served):
@@ -193,3 +194,49 @@ def test_a_server_with_no_inputs_hears_through_the_rig_s_microphone(page, device
     expect(page.locator("#practice-input option")).to_have_text([RIG_MIC])
     expect(page.locator("#practice-mode option[value=wait]")).to_be_enabled()
     expect(page.locator("#practice-note")).to_be_hidden()
+
+
+# A rig that dialed the server: practice through the server, from anywhere ------------
+
+
+def test_the_rig_s_link_to_a_server_is_set_with_its_key(page, device, repertoire):
+    use_servers(device, repertoire)
+    page.goto(device.http_url)
+    page.locator("#wifi-password").fill("correct horse")
+    page.locator("#dial").fill(repertoire + "/")
+    page.locator("#dial-key").fill(KEY)
+    page.get_by_role("button", name="Save").click()
+    expect(page.locator("#message")).to_contain_text("Saved")
+    settings = device.api("GET", "/api/settings")[1]
+    assert (settings["dial"], settings["dial_key_set"]) == (repertoire, True)
+    assert KEY not in str(settings)
+
+
+def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(page, device):
+    """The rig's page, told by the rig that it is linked to the server (as the ESP32 says
+    once it has dialed; here a simulated rig dials in its place), asks that server to play
+    on rig://<device id> with the rig's key: the server plays it over the dialed link."""
+    server = LibraryServer(rig_keys=RigKeys({"sim-1": KEY}))
+    rig = Dialing(server, "sim-1")
+    assert eventually(lambda: "sim-1" in DIALED.connected(), 5)
+    use_servers(device, server.url)
+    dial = {"state": "connected", "server": server.url, "link": "rig://sim-1", "key": KEY}
+
+    def linked(route):
+        info = route.fetch().json()
+        route.fulfill(json=info | {"dial": dial})
+
+    page.route("**/api/info", linked)
+    page.goto(device.http_url)
+    expect(page.locator("#dial-note")).to_have_text(
+        f"Linked to {server.url}: it reaches the rig from anywhere."
+    )
+    page.get_by_role("button", name="Practise Rain on the Bottles").click()
+    with page.expect_request("**/v1/live") as asked:
+        page.get_by_role("button", name="Start").click()  # play together
+    assert asked.value.post_data_json["link"] == "rig://sim-1"
+    assert asked.value.post_data_json["rig_key"] == KEY
+    poll_until(page, page.locator("#practice-status"), "Done", timeout_s=60)
+    assert rig.device.commands > 0  # the dialed rig played it
+    rig.hang_up()
+    server.stop()

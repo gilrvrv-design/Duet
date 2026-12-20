@@ -280,8 +280,9 @@ void fuzz_json(const uint8_t* data, size_t size) {
   JsonObject o;
   if (read_object(s.c_str(), o)) {
     Settings next{o.strings["wifi_ssid"], o.strings["wifi_password"], o.lists["servers"],
-                  o.strings["pin"]};
+                  o.strings["pin"], o.strings["dial"], o.strings["dial_key"]};
     settings_problem(next);
+    if (!settings_problem(next) && !next.dial.empty()) dial_target(next.dial);
   }
   Command c;
   parse(s.c_str(), c);

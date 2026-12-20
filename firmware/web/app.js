@@ -247,6 +247,25 @@ async function refresh() {
   if (state.info?.network !== info.network) placeSettings(info.network === "setup");
   state.info = info;
   showState(info);
+  showDial(info.dial);
+}
+
+// The server the rig dials (docs/device-api.md, "Dialing a server").
+function showDial(dial) {
+  $("dial-note").hidden = dial.state === "off";
+  $("dial-note").textContent =
+    dial.state === "connected"
+      ? `Linked to ${dial.server}: it reaches the rig from anywhere.`
+      : `Dialing ${dial.server}…`;
+}
+
+// How the server at ``url`` reaches the rig for a practice: over the link the rig dialed to
+// it, if it is that server and the page may see the rig's key (no PIN, or it was given),
+// else at the rig's address on this network.
+function practiceLink(url) {
+  const { dial, link } = state.info;
+  const through = dial.state === "connected" && dial.server === url && dial.key !== undefined;
+  return through ? { link: dial.link, rig_key: dial.key } : { link };
 }
 
 // Songs: the slot to put one in, and loading one -----------------------------------
@@ -339,6 +358,11 @@ async function loadSettings() {
   $("wifi-ssid").value = state.settings.wifi_ssid;
   $("wifi-password").value = "";
   $("servers").value = state.settings.servers.join("\n");
+  $("dial").value = state.settings.dial;
+  $("dial-key").value = "";
+  $("dial-key-hint").textContent = state.settings.dial_key_set
+    ? "Leave empty to keep the saved key."
+    : "As the server knows this rig (its DUET_RIG_KEYS): 8-64 characters.";
   $("new-pin").value = "";
   $("no-pin").checked = false;
   $("no-pin-label").hidden = !state.settings.pin_set;
@@ -375,6 +399,8 @@ async function saveSettings(event) {
   };
   const keeps = password === "" && state.settings.wifi_password_set && ssid === state.settings.wifi_ssid;
   if (!keeps) wanted.wifi_password = password;
+  wanted.dial = $("dial").value.trim().replace(/\/+$/, "");
+  if ($("dial-key").value) wanted.dial_key = $("dial-key").value;
   if ($("new-pin").value) wanted.pin = $("new-pin").value;
   else if ($("no-pin").checked) wanted.pin = "";
   let answer;
@@ -385,11 +411,14 @@ async function saveSettings(event) {
     return;
   }
   if (wanted.pin !== undefined) rememberPin(wanted.pin);  // this page may go on changing
+  const rejoins = ssid !== state.settings.wifi_ssid || wanted.wifi_password !== undefined;
   say(
-    answer.restart
-      ? `Saved. The rig is restarting to join “${ssid}”. Connect this device to “${ssid}” ` +
+    !answer.restart
+      ? "Saved."
+      : rejoins
+        ? `Saved. The rig is restarting to join “${ssid}”. Connect this device to “${ssid}” ` +
           `too, then open http://${state.info.hello.device_id}.local`
-      : "Saved.",
+        : "Saved. The rig is restarting to link to the server.",
     "ok",
   );
   try {
@@ -555,7 +584,7 @@ async function startPractice() {
   const mode = $("practice-mode").value;
   const wanted = {
     song_id: duet.id,
-    link: state.info.link,
+    ...practiceLink(url),
     profile: state.info.hello.profile,
     mode,
     input: mode === "play" ? null : $("practice-input").value,

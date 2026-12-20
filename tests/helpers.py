@@ -1,5 +1,7 @@
+import asyncio
 import json
 import socket
+import threading
 import time
 from pathlib import Path
 
@@ -155,8 +157,6 @@ class Served:
     """An ASGI app served by uvicorn on a free port, in a thread, until ``stop``."""
 
     def __init__(self, app) -> None:
-        import threading
-
         import uvicorn
 
         self.url = f"http://127.0.0.1:{free_port()}"
@@ -232,3 +232,32 @@ def timed_midi(*notes, ticks=480):
 # A tune held a bar over a broken chord below it, then a step up, an octave below the
 # bottles: the bottles' notes are E and F, moved up to them.
 HELD_TUNE = ((0, 4, 64), (0, 1, 48), (1, 1, 55), (2, 1, 52), (3, 1, 55), (4, 4, 65), (4, 4, 53))
+
+
+# A rig that dials the server (duet.conductor.link.dialed) -------------------------------
+
+KEY = "a-long-secret"  # a dialing rig's key, as the server's DUET_RIG_KEYS has it
+
+
+class Dialing:
+    """A simulated rig dialing ``server`` from a thread of its own, until ``hang_up``."""
+
+    def __init__(self, server: Served, device_id: str, key: str = KEY) -> None:
+        from duet.rig_sim.server import SimulatedDevice
+
+        self.device = SimulatedDevice(device_id=device_id)
+        self._loop = asyncio.new_event_loop()
+        threading.Thread(target=self._loop.run_forever, daemon=True).start()
+        url = server.url.replace("http://", "ws://") + "/v1/rigs/link"
+        self.call = asyncio.run_coroutine_threadsafe(self.device.dial(url, key), self._loop)
+
+    def hang_up(self) -> None:
+        self.call.cancel()
+        asyncio.run_coroutine_threadsafe(_ended(), self._loop).result(5)
+        self._loop.call_soon_threadsafe(self._loop.stop)
+
+
+async def _ended() -> None:
+    """Once every other task on this loop has ended: the rig's socket is closed."""
+    others = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+    await asyncio.gather(*others, return_exceptions=True)

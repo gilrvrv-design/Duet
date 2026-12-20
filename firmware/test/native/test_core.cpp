@@ -691,7 +691,8 @@ static void test_the_api_reports_the_device_and_plays_its_setlist() {
   CHECK(info.body.find(R"({"hello":{"type":"hello")") == 0);  // as the Hub hears it
   CHECK(info.body.find(R"("features":["play_button"])") != std::string::npos);
   CHECK(info.body.find(R"("kind":"midi_out")") != std::string::npos);
-  CHECK(info.body.find(R"("state":"idle","slot":-1,"estopped":false,"network":"station","link":""})") != std::string::npos);
+  CHECK(info.body.find(R"("state":"idle","slot":-1,"estopped":false,"network":"station","link":"",)"
+                       R"("dial":{"state":"off","server":"","link":"rig://duet-rig-1"}})") != std::string::npos);
 
   CHECK(panel.handle("GET", "/api/setlist", "", Caller{}, 0).body == R"({"slots":8,"plans":[]})");
   upload(r, 2);
@@ -830,7 +831,7 @@ static void test_settings_are_saved_and_the_password_never_leaves() {
   CHECK(panel.handle("GET", "/api/info", "", Caller{}, 0).body.find(R"("network":"setup")") !=
         std::string::npos);
   CHECK(panel.handle("GET", "/api/settings", "", Caller{}, 0).body ==
-        R"({"wifi_ssid":"","wifi_password_set":false,"pin_set":false,"servers":[]})");
+        R"({"wifi_ssid":"","wifi_password_set":false,"pin_set":false,"dial":"","dial_key_set":false,"servers":[]})");
 
   Response joined = panel.handle(
       "POST", "/api/settings",
@@ -839,7 +840,7 @@ static void test_settings_are_saved_and_the_password_never_leaves() {
   CHECK(joined.status == 200 && joined.restart);  // a new network: restart to join it
   CHECK(store.load().wifi_password == "correct horse");
   CHECK(panel.handle("GET", "/api/settings", "", Caller{}, 0).body ==
-        R"({"wifi_ssid":"Home \"5\"","wifi_password_set":true,"pin_set":false,"servers":["https://duet.example"]})");
+        R"({"wifi_ssid":"Home \"5\"","wifi_password_set":true,"pin_set":false,"dial":"","dial_key_set":false,"servers":["https://duet.example"]})");
 
   // Only the servers change: the password is kept, and there is no restart.
   Response servers = panel.handle(
@@ -847,6 +848,53 @@ static void test_settings_are_saved_and_the_password_never_leaves() {
   CHECK(servers.status == 200 && !servers.restart);
   CHECK(store.load().wifi_password == "correct horse");
   CHECK(store.load().servers == std::vector<std::string>{"http://10.0.0.2:8000"});
+}
+
+// The server the rig dials (docs/device-api.md, "Dialing a server"): set with its key, which
+// never comes back in the settings; the rig restarts to dial it; its page sees the rig's
+// link and key in /api/info, unless a PIN is set and the caller does not give it.
+static void test_the_rig_dials_a_server_with_its_key() {
+  Rig r;
+  MemorySettingsStore store;
+  Panel panel(r.player, store);
+  const char* no_key = R"({"wifi_ssid":"home","servers":[],"dial":"https://duet.example"})";
+  CHECK(panel.handle("POST", "/api/settings", no_key, Caller{}, 0).body ==
+        R"({"error":"dialing a server needs its key: 8-64 characters, no spaces"})");
+  const char* bad_key = R"({"wifi_ssid":"home","servers":[],"dial":"https://duet.example","dial_key":"a b\r\nX: y"})";
+  CHECK(panel.handle("POST", "/api/settings", bad_key, Caller{}, 0).status == 400);
+  const char* dial = R"({"wifi_ssid":"home","servers":[],"dial":"https://duet.example","dial_key":"a-long-secret"})";
+  Response set = panel.handle("POST", "/api/settings", dial, Caller{}, 0);
+  CHECK(set.status == 200 && set.restart);  // a new server to dial: restart to dial it
+  std::string settings = panel.handle("GET", "/api/settings", "", Caller{}, 0).body;
+  CHECK(settings.find(R"("dial":"https://duet.example","dial_key_set":true)") != std::string::npos);
+  CHECK(settings.find("a-long-secret") == std::string::npos);
+
+  panel.set_dial(Dial::Connected);
+  CHECK(panel.handle("GET", "/api/info", "", Caller{}, 0).body.find(
+            R"("dial":{"state":"connected","server":"https://duet.example","link":"rig://duet-rig-1","key":"a-long-secret"})") !=
+        std::string::npos);
+  // Only the servers change: the server to dial and its key are kept, with no restart.
+  Response servers = panel.handle("POST", "/api/settings", R"({"wifi_ssid":"home","servers":["http://a"]})",
+                                  Caller{}, 0);
+  CHECK(servers.status == 200 && !servers.restart && store.load().dial_key == "a-long-secret");
+
+  CHECK(panel.handle("POST", "/api/settings", R"({"wifi_ssid":"home","servers":[],"pin":"2468"})",
+                     Caller{}, 0).status == 200);
+  CHECK(panel.handle("GET", "/api/info", "", Caller{}, 0).body.find("a-long-secret") == std::string::npos);
+  CHECK(panel.handle("GET", "/api/info", "", Caller{"2468", "", ""}, 0).body.find("a-long-secret") !=
+        std::string::npos);
+
+  Response off = panel.handle("POST", "/api/settings", R"({"wifi_ssid":"home","servers":[],"dial":""})",
+                              Caller{"2468", "", ""}, 0);
+  CHECK(off.status == 200 && off.restart && store.load().dial.empty());
+}
+
+// Where the rig dials a server: its WebSocket /v1/rigs/link, over TLS for https://.
+static void test_where_the_rig_dials() {
+  DialTarget fly = dial_target("https://duet-p8mykg.fly.dev/");
+  CHECK(fly.tls && fly.host == "duet-p8mykg.fly.dev" && fly.port == 443 && fly.path == "/v1/rigs/link");
+  DialTarget home = dial_target("http://192.168.1.20:8000/duet");
+  CHECK(!home.tls && home.host == "192.168.1.20" && home.port == 8000 && home.path == "/duet/v1/rigs/link");
 }
 
 // A PIN guards changes (settings, storing and deleting plans), never play, stop or the
@@ -1931,6 +1979,8 @@ int main() {
   test_the_sound_is_refused_on_a_slow_link();
   test_listening_is_refused_without_a_microphone();
   test_a_timed_command_for_the_microphone_channel_is_refused();
+  test_the_rig_dials_a_server_with_its_key();
+  test_where_the_rig_dials();
   if (failures) {
     std::printf("%d check(s) failed\n", failures);
     return 1;

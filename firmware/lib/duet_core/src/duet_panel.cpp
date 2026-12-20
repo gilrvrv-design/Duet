@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #include "duet_json.hpp"
 #include "duet_midi.hpp"  // kMaxMidiBytes only: Orchestrator Lite is linked only if installed
@@ -67,7 +68,8 @@ Response Panel::handle(const char* method, const char* path, const char* body,
   const std::string& pin = caller.pin;
   bool get = std::strcmp(method, "GET") == 0;
   bool post = std::strcmp(method, "POST") == 0;
-  if (std::strcmp(path, "/api/info") == 0) return get ? info() : refused(405, "use GET");
+  if (std::strcmp(path, "/api/info") == 0)
+    return get ? info(caller, now_us) : refused(405, "use GET");
   if (std::strcmp(path, "/api/setlist") == 0) return get ? setlist() : refused(405, "use GET");
   if (std::strcmp(path, "/api/settings") == 0) {
     if (get) return settings();
@@ -200,7 +202,23 @@ void Panel::abort_upload() {
   upload_slot_ = -1;
 }
 
-Response Panel::info() const {
+// The server the rig dials, as the page shows it, and how to practise on the rig through
+// it: its rig:// link, and its key, which only a caller who could change the settings
+// sees (no PIN set, or the right one).
+std::string Panel::dial_view(const Caller& caller, int64_t now_us) {
+  Settings s = settings_.load();
+  const char* state = dial_ == Dial::Connected ? "connected"
+                      : dial_ == Dial::Dialing ? "dialing"
+                                               : "off";
+  std::string view = std::string(",\"dial\":{\"state\":\"") + state +
+                     "\",\"server\":" + json_string(s.dial) +
+                     ",\"link\":" + json_string(std::string("rig://") + player_.identity().device_id);
+  bool may_see = s.pin.empty() || (!caller.pin.empty() && !pin_refusal(caller.pin, now_us));
+  if (may_see && !s.dial.empty()) view += ",\"key\":" + json_string(s.dial_key);
+  return view + "}";
+}
+
+Response Panel::info(const Caller& caller, int64_t now_us) {
   std::string body;
   write_greeting(player_.identity(), player_.config(), [&body](const char* json, int ch) {
     if (ch < 0) body = std::string("{\"hello\":") + json + ",\"channels\":[";
@@ -211,7 +229,7 @@ Response Panel::info() const {
                 "],\"state\":\"%s\",\"slot\":%d,\"estopped\":%s,\"network\":\"%s\"",
                 player_.state_name(), player_.slot(), player_.estopped() ? "true" : "false",
                 network_ == Network::Setup ? "setup" : "station");
-  return {200, body + buf + ",\"link\":" + json_string(link_) + "}"};
+  return {200, body + buf + ",\"link\":" + json_string(link_) + dial_view(caller, now_us) + "}"};
 }
 
 std::optional<Response> Panel::pin_refusal(const std::string& pin, int64_t now_us) {
@@ -235,6 +253,8 @@ Response Panel::settings() const {
   std::string body = "{\"wifi_ssid\":" + json_string(s.wifi_ssid) +
                      ",\"wifi_password_set\":" + (s.wifi_password.empty() ? "false" : "true") +
                      ",\"pin_set\":" + (s.pin.empty() ? "false" : "true") +
+                     ",\"dial\":" + json_string(s.dial) +
+                     ",\"dial_key_set\":" + (s.dial_key.empty() ? "false" : "true") +
                      ",\"servers\":[";
   for (size_t i = 0; i < s.servers.size(); ++i) body += (i ? "," : "") + json_string(s.servers[i]);
   return {200, body + "]}"};
@@ -246,12 +266,19 @@ Response Panel::save_settings(const char* body) {
       !fields.lists.count("servers"))
     return refused(400, "send wifi_ssid, servers and (to change it) wifi_password");
   Settings old = settings_.load();
-  Settings next{fields.strings["wifi_ssid"], old.wifi_password, fields.lists["servers"], old.pin};
-  if (fields.strings.count("wifi_password")) next.wifi_password = fields.strings["wifi_password"];
-  if (fields.strings.count("pin")) next.pin = fields.strings["pin"];  // "" removes it
+  Settings next = old;
+  next.wifi_ssid = fields.strings["wifi_ssid"];
+  next.servers = fields.lists["servers"];
+  // Left out: the saved one is kept. "" removes a PIN, or the server to dial.
+  for (auto [name, field] : {std::pair{"wifi_password", &Settings::wifi_password},
+                             std::pair{"pin", &Settings::pin}, std::pair{"dial", &Settings::dial},
+                             std::pair{"dial_key", &Settings::dial_key}})
+    if (fields.strings.count(name)) next.*field = fields.strings[name];
   if (const char* problem = settings_problem(next)) return refused(400, problem);
   if (!settings_.save(next)) return refused(500, "the settings could not be stored");
-  bool rejoin = next.wifi_ssid != old.wifi_ssid || next.wifi_password != old.wifi_password;
+  // A new network, or a new server to dial: the board restarts to join or dial it.
+  bool rejoin = next.wifi_ssid != old.wifi_ssid || next.wifi_password != old.wifi_password ||
+                next.dial != old.dial || next.dial_key != old.dial_key;
   if (!rejoin) return kOk;
   return {200, "{\"ok\":true,\"restart\":true}", true};
 }

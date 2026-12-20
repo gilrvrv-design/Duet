@@ -7,6 +7,7 @@
 #include <ESPmDNS.h>
 #include <WebServer.h>
 #include <uri/UriBraces.h>
+#include <WebSocketsClient.h>
 #include <WebSocketsServer.h>
 #include <WiFi.h>
 #include <esp_timer.h>
@@ -21,6 +22,7 @@
 #include "esp32_microphone.h"
 #include "rig_instrument.h"
 #endif
+#include "dial_roots.h"
 #include "identity.h"
 #include "rig.h"
 #include "duet_panel.hpp"
@@ -86,20 +88,31 @@ class Esp32Hal : public HearingPart {
 };
 
 WebSocketsServer server(WS_PORT);
-int8_t client = -1;  // one Hub at a time
+int8_t client = -1;  // a Hub on the home network, which has the rig while it is connected
+// The server this rig dials (Settings::dial), the Hub while no Hub on the network is.
+WebSocketsClient dialer;
+bool dialed = false;  // its link is open
+constexpr unsigned long REDIAL_MS = 5000;
+// A link that goes quiet (a router dropped it) is closed after two pings unanswered.
+constexpr uint32_t DIAL_PING_MS = 15000, DIAL_PONG_MS = 5000;
+
+// One Hub at a time: the one on the home network, else the server the rig dialed.
+bool send_to_hub(const char* json) {
+  if (client >= 0) return server.sendTXT(static_cast<uint8_t>(client), json);
+  if (dialed) return dialer.sendTXT(json);
+  return false;
+}
 
 class Link : public duet::Sink {
  public:
   void send(const char* json) override {
-    if (client >= 0) server.sendTXT(static_cast<uint8_t>(client), json);
+    send_to_hub(json);
     Serial.println(json);  // serial mirror for bench work and as a fallback link
   }
   // The microphone's sound, when the Hub hears it itself: about 60 KB a second, which
-  // the serial port cannot carry, so on the WebSocket alone.
-  void send_sound(const char* json) override {
-    if (client >= 0) server.sendTXT(static_cast<uint8_t>(client), json);
-  }
-  bool carries_sound() const override { return client >= 0; }
+  // the serial port cannot carry, so on a WebSocket alone.
+  void send_sound(const char* json) override { send_to_hub(json); }
+  bool carries_sound() const override { return client >= 0 || dialed; }
 };
 
 
@@ -185,30 +198,74 @@ void plan_received() {
   web.send(r.status, "application/json", r.body.c_str());
 }
 
+// A message from the Hub, as it came over a WebSocket.
+void received(const uint8_t* payload, size_t length) {
+  if (length > duet::kMaxMessage) {  // never act on a cut-off message
+    player.on_oversize(now_us());
+    return;
+  }
+  char buf[duet::kMaxMessage + 1];
+  memcpy(buf, payload, length);
+  buf[length] = '\0';
+  player.on_message(buf, now_us());
+}
+
 void on_ws_event(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   switch (type) {
-    case WStype_CONNECTED: {
+    case WStype_CONNECTED:
       client = static_cast<int8_t>(num);
       player.greet();
       break;
-    }
     case WStype_DISCONNECTED:
       if (client == static_cast<int8_t>(num)) client = -1;
       break;
-    case WStype_TEXT: {
-      if (length > duet::kMaxMessage) {  // never act on a cut-off message
-        player.on_oversize(now_us());
-        break;
-      }
-      char buf[duet::kMaxMessage + 1];
-      memcpy(buf, payload, length);
-      buf[length] = '\0';
-      player.on_message(buf, now_us());
+    case WStype_TEXT:
+      received(payload, length);
       break;
-    }
     default:
       break;
   }
+}
+
+// The link to the server the rig dialed. The server greets first, as over a serial port;
+// while a Hub on the home network has the rig, what the server says is not heard.
+void on_dial_event(WStype_t type, uint8_t* payload, size_t length) {
+  switch (type) {
+    case WStype_CONNECTED:
+      dialed = true;
+      panel.set_dial(duet::Dial::Connected);
+      Serial.println("duet: linked to the server it dialed");
+      break;
+    case WStype_DISCONNECTED:
+      if (dialed) Serial.println("duet: the server it dialed hung up; dialing again");
+      dialed = false;
+      panel.set_dial(duet::Dial::Dialing);
+      break;
+    case WStype_TEXT:
+      if (client < 0) received(payload, length);
+      break;
+    default:
+      break;
+  }
+}
+
+// Dial the saved server (Settings::dial), if one is set; the library dials again every
+// REDIAL_MS until it answers, and whenever the link drops.
+void start_dialing(const duet::Settings& saved) {
+  if (saved.dial.empty()) return;
+  duet::DialTarget target = duet::dial_target(saved.dial);
+  std::string headers =
+      std::string("X-Duet-Rig: ") + DEVICE_ID + "\r\nAuthorization: Bearer " + saved.dial_key;
+  if (target.tls)
+    dialer.beginSslWithCA(target.host.c_str(), target.port, target.path.c_str(), kDialRoots);
+  else
+    dialer.begin(target.host.c_str(), target.port, target.path.c_str());
+  dialer.setExtraHeaders(headers.c_str());
+  dialer.onEvent(on_dial_event);
+  dialer.setReconnectInterval(REDIAL_MS);
+  dialer.enableHeartbeat(DIAL_PING_MS, DIAL_PONG_MS, 2);
+  panel.set_dial(duet::Dial::Dialing);
+  Serial.printf("duet: dialing %s\n", saved.dial.c_str());
 }
 
 void open_setup_network();
@@ -321,6 +378,7 @@ void setup() {
   if (!setlist.begin_fs()) Serial.println("duet: flash storage failed; plans cannot be stored");
   start_network();
   announce_link();
+  start_dialing(settings.load());
   MDNS.begin(DEVICE_ID);
   MDNS.addService("duet", "tcp", WS_PORT);  // the Hub finds the rig as _duet._tcp
   MDNS.addService("http", "tcp", HTTP_PORT);
@@ -347,6 +405,7 @@ void setup() {
 void loop() {
   if (restart_at_ms && static_cast<int32_t>(millis() - restart_at_ms) >= 0) ESP.restart();
   server.loop();
+  dialer.loop();
   web.handleClient();
   if (setup_network) dns.processNextRequest();
   leave_setup_network_once_joined();

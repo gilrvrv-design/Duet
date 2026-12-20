@@ -2,43 +2,15 @@
 the simulated rig dials in, as the ESP32 does from behind a home router, and the Hub
 talks to it as ``rig://<device id>``."""
 
-import asyncio
-import threading
-
 import httpx
 import pytest
 from websockets.exceptions import InvalidStatus
 
 from duet.conductor.link.dialed import DIALED, RigKeys, parse_keys, rig_id
 from duet.conductor.link.gateway import DeviceGateway
-from duet.rig_sim.server import SimulatedDevice
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
-from helpers import ROOT, Served, eventually
-
-KEY = "a-long-secret"
-
-
-class Dialing:
-    """A simulated rig dialing ``server`` from a thread of its own, until ``hang_up``."""
-
-    def __init__(self, server: Served, device_id: str, key: str = KEY) -> None:
-        self.device = SimulatedDevice(device_id=device_id)
-        self._loop = asyncio.new_event_loop()
-        threading.Thread(target=self._loop.run_forever, daemon=True).start()
-        url = server.url.replace("http://", "ws://") + "/v1/rigs/link"
-        self.call = asyncio.run_coroutine_threadsafe(self.device.dial(url, key), self._loop)
-
-    def hang_up(self) -> None:
-        self.call.cancel()
-        asyncio.run_coroutine_threadsafe(_ended(), self._loop).result(5)
-        self._loop.call_soon_threadsafe(self._loop.stop)
-
-
-async def _ended() -> None:
-    """Once every other task on this loop has ended: the rig's socket is closed."""
-    others = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
-    await asyncio.gather(*others, return_exceptions=True)
+from helpers import KEY, ROOT, Dialing, Served, eventually
 
 
 @pytest.fixture

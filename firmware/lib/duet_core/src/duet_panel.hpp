@@ -76,6 +76,9 @@ class Orchestrator {
 // its own setup network for a phone to connect to ("setup").
 enum class Network { Station, Setup };
 
+// The link to the server the rig dials (Settings::dial): none set, dialing, or open.
+enum class Dial { Off, Dialing, Connected };
+
 // Who asks: the request's X-Duet-PIN, Origin and Host headers (each empty without one).
 struct Caller {
   std::string pin;
@@ -89,6 +92,7 @@ class Panel {
 
   void set_network(Network network) { network_ = network; }
   void set_link(const std::string& link) { link_ = link; }  // as the board serves it
+  void set_dial(Dial dial) { dial_ = dial; }
   void install_orchestrator(Orchestrator& orchestrator) { orchestrator_ = &orchestrator; }
   // Changing the settings, storing or deleting a plan needs the caller's PIN once one is
   // set; play, stop and e-stop never do.
@@ -109,7 +113,8 @@ class Panel {
  private:
   void upload_line();
   void upload_failed(int status, const char* why);
-  Response info() const;
+  Response info(const Caller& caller, int64_t now_us);
+  std::string dial_view(const Caller& caller, int64_t now_us);
   Response setlist() const;
   Response settings() const;
   Response save_settings(const char* body);
@@ -121,6 +126,7 @@ class Panel {
   SettingsStore& settings_;
   Network network_ = Network::Station;
   std::string link_;
+  Dial dial_ = Dial::Off;
   Orchestrator* orchestrator_ = nullptr;  // none installed
   int wrong_pins_ = 0;           // in a row
   int64_t pins_locked_until_us_ = 0;

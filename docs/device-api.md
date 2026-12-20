@@ -52,7 +52,7 @@ for people: it shows what the device is, and it plays the plans stored on it.
 
 | Request | Answer |
 |---|---|
-| `GET /api/info` | `{"hello":{..},"channels":[..],"state":"idle"\|"homing"\|"playing","slot":k,"estopped":bool,"network":"station"\|"setup","link":".."}`. `hello` and `channels` are the messages the Hub hears on connecting. `slot` is the plan playing or last played (-1 before any). `network` is `setup` while the board serves its setup network. `link` is how a Hub reaches the rig: `ws://<its address>:8765` on the ESP32, the serial link's `tcp://` address on the native device. |
+| `GET /api/info` | `{"hello":{..},"channels":[..],"state":"idle"\|"homing"\|"playing","slot":k,"estopped":bool,"network":"station"\|"setup","link":"..","dial":{..}}`. `hello` and `channels` are the messages the Hub hears on connecting. `slot` is the plan playing or last played (-1 before any). `network` is `setup` while the board serves its setup network. `link` is how a Hub reaches the rig: `ws://<its address>:8765` on the ESP32, the serial link's `tcp://` address on the native device. `dial` is the link to the server the rig dials ("Dialing a server"): `{"state":"off"\|"dialing"\|"connected","server":..,"link":"rig://<device id>","key":..}`, with `key` only for a caller who could change the settings (no PIN set, or the right one in `X-Duet-PIN`). |
 | `GET /api/setlist` | `{"slots":8,"plans":[{"slot":k,"title":".."},..]}`: the slots that hold a plan, and its title |
 | `PUT /api/setlist/<k>` | Store a plan in slot *k*. The body is a plan file (below). A bad line refuses the whole plan, `400 {"error":"bad plan line 12"}`, and the old plan stays. |
 | `PUT /api/setlist/<k>/midi?title=..` | On a board with Orchestrator Lite: plan a MIDI file (the body) into slot *k*, as the Hub would (above). Answers `{"ok":true,"warnings":[..]}` (what the import ignored), or why not (below). |
@@ -60,8 +60,8 @@ for people: it shows what the device is, and it plays the plans stored on it.
 | `POST /api/setlist/<k>/play` | Home, then play stored plan *k* |
 | `POST /api/stop` | Stop playing |
 | `POST /api/estop` | Emergency stop, latched as with the hardware button |
-| `GET /api/settings` | `{"wifi_ssid":..,"wifi_password_set":bool,"pin_set":bool,"servers":[..]}`. The password and the PIN are never sent back. |
-| `POST /api/settings` | Body `{"wifi_ssid":..,"wifi_password":..,"servers":[..],"pin":".."}`; `wifi_ssid` and `servers` are required. Leave out `wifi_password` or `pin` to keep the saved one; `"pin":""` removes the PIN. A new network answers `{"ok":true,"restart":true}`, and the board restarts to join it. |
+| `GET /api/settings` | `{"wifi_ssid":..,"wifi_password_set":bool,"pin_set":bool,"dial":..,"dial_key_set":bool,"servers":[..]}`. The password, the PIN and the dial key are never sent back. |
+| `POST /api/settings` | Body `{"wifi_ssid":..,"wifi_password":..,"servers":[..],"pin":".."}`; `wifi_ssid` and `servers` are required. Leave out `wifi_password`, `pin`, `dial` or `dial_key` to keep the saved one; `"pin":""` removes the PIN, `"dial":""` the server to dial. `dial` is a server's `http://` or `https://` address, which needs `dial_key`, the rig's key there (8-64 characters, no spaces). A new network, or a new server to dial, answers `{"ok":true,"restart":true}`, and the board restarts to join or dial it. |
 
 ### The PIN
 
@@ -188,6 +188,11 @@ A server on the internet cannot reach a rig behind a home router: the router dro
 connection that starts outside. So the rig dials the server instead and keeps the
 connection open, and the server plays it over that connection.
 
+- On the rig's page, Settings: "Server to stay linked to" (`dial`, e.g.
+  `https://duet-p8mykg.fly.dev`) and "The rig's key on that server" (`dial_key`). The
+  rig restarts and dials it, and dials again every 5 s while it does not answer or after
+  the link drops. Over `https://` it checks the server's certificate against Let's
+  Encrypt's roots (`firmware/src/dial_roots.h`).
 - The rig opens the WebSocket `wss://<server>/v1/rigs/link` with its device id in
   `X-Duet-Rig` and its key in `Authorization: Bearer <key>`. The server keeps the rigs it
   knows in `DUET_RIG_KEYS` (`<device id>=<key>`, comma-separated) and refuses any other
@@ -195,6 +200,11 @@ connection open, and the server plays it over that connection.
 - While it is connected, the server knows it as `rig://<device id>`. A practice names that
   link, and the rig's key in `rig_key`; without the key it is refused (`RIG_KEY_INVALID`,
   403). A read-only server plays such a rig too: it is not dialed by the server.
+- The page shows the link under the repertoire. On "Practise" through that server, the
+  page sends `rig://<device id>` and the key, from `/api/info`; a rig with a PIN shows its
+  key only once the PIN is given.
+- While a Hub on the home network is connected (`ws://…:8765`), it has the rig: what the
+  dialed server sends meanwhile is not heard.
 - Over the connection the protocol is the same as over a serial port: the Hub greets
   first (`greet`), and the rig answers with its greeting. The rig takes one Hub at a time,
   and stays connected between practices. A rig that dials again replaces its old

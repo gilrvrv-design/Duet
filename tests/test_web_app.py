@@ -84,6 +84,8 @@ def test_a_new_board_asks_for_wifi_first(page, device):
         "wifi_ssid": "Home",
         "wifi_password_set": True,
         "pin_set": False,
+        "dial": "",
+        "dial_key_set": False,
         "servers": ["https://duet.example", "http://10.0.0.2:8000"],
     }
     poll(page)  # the board has joined: the form moves to the end

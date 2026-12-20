@@ -49,6 +49,7 @@
     <section>
       <h2>Repertoire</h2>
       <ul id="server-list" class="servers"></ul>
+      <p id="dial-note" class="muted" hidden></p>
       <p id="repertoire-note" class="muted"></p>
       <ul id="duets" class="songs"></ul>
     </section>
@@ -101,6 +102,20 @@
                     placeholder="https://duet.example.com" aria-describedby="servers-hint"></textarea>
           <span id="servers-hint" class="hint">One address per line, up to 4. They add the
             repertoire and practice when they can be reached.</span>
+        </div>
+        <div class="field">
+          <label for="dial">Server to stay linked to</label>
+          <input id="dial" name="dial" type="url" maxlength="128" spellcheck="false"
+                 placeholder="https://duet.example.com" aria-describedby="dial-hint">
+          <span id="dial-hint" class="hint">For practice through a server on the internet: the
+            rig dials it and stays linked, so the server reaches it from anywhere. Leave empty
+            for none.</span>
+        </div>
+        <div class="field">
+          <label for="dial-key">The rig's key on that server</label>
+          <input id="dial-key" name="dial_key" type="password" maxlength="64" autocomplete="off"
+                 aria-describedby="dial-key-hint">
+          <span id="dial-key-hint" class="hint"></span>
         </div>
         <div class="field">
           <label for="new-pin">PIN for changes</label>

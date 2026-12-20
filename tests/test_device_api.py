@@ -61,6 +61,8 @@ def test_wifi_setup(device):
         "wifi_ssid": "",
         "wifi_password_set": False,
         "pin_set": False,
+        "dial": "",
+        "dial_key_set": False,
         "servers": [],
     }
     home = {"wifi_ssid": "Home", "wifi_password": "correct horse", "servers": []}
@@ -72,6 +74,8 @@ def test_wifi_setup(device):
         "wifi_ssid": "Home",
         "wifi_password_set": True,  # kept, and never sent back
         "pin_set": False,
+        "dial": "",
+        "dial_key_set": False,
         "servers": ["https://duet.example"],
     }
     short = {"wifi_ssid": "Home", "wifi_password": "short", "servers": []}
