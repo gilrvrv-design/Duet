@@ -1,0 +1,51 @@
+name: Deploy
+# Each push to main goes to the staging server, duet-p8mykg-staging, at once; then to the
+# live site, duet-p8mykg, only once someone approves it on this run's page (the
+# environment production requires a reviewer: docs/cli.md#staging-and-production). Both
+# are the app in fly.toml, each with its own machine and volume; they share the
+# transcription service. Needs the repository secret FLY_API_TOKEN (as the transcription
+# service's workflow does) and, for ChatGPT, each app's secret CHATGPT_Midi_Converter.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:  # one deploy at a time; a newer push waits for the one before it
+  group: deploy
+env:
+  FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://duet-p8mykg-staging.fly.dev
+    env:
+      APP: duet-p8mykg-staging
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1  # 1.6
+      # The app, in the live site's organisation, the first time; its volume comes with
+      # its first deploy (fly.toml's mounts).
+      - run: |
+          if ! flyctl status -a "$APP" > /dev/null 2>&1; then
+            org=$(flyctl status -a duet-p8mykg --json | jq -r .Organization.Slug)
+            flyctl apps create "$APP" --org "$org"
+          fi
+      - run: >
+          flyctl deploy -c fly.toml -a "$APP" --remote-only --ha=false
+          --build-arg DUET_COMMIT=${{ github.sha }}
+
+  production:
+    needs: staging
+    runs-on: ubuntu-latest
+    environment:  # waits here for a reviewer's approval
+      name: production
+      url: https://duet-p8mykg.fly.dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1  # 1.6
+      - run: >
+          flyctl deploy -c fly.toml --remote-only --ha=false
+          --build-arg DUET_COMMIT=${{ github.sha }}

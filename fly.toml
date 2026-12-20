@@ -3,9 +3,9 @@
 # firmware build, no practice), and Fly starts it on the next visit, in a few seconds.
 # Fly's own auto-stop is off: it sees only connections, and stopped firmware builds.
 # One machine, one rig: one person plays at a time (docs/design/components.md).
-# Deployed by Fly on each push to main (the app's GitHub connection on fly.io); the same
-# app runs as duet-p8mykg-staging on each push to the branch staging
-# (.github/workflows/staging.yml, docs/cli.md#staging).
+# Deployed by .github/workflows/deploy.yml on each push to main: first as the staging
+# server, duet-p8mykg-staging, then, once approved, as the live site
+# (docs/cli.md#staging-and-production).
 app = "duet-p8mykg"
 primary_region = "iad"  # where the machine and its volume are
 
