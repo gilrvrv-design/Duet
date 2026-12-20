@@ -1,0 +1,39 @@
+name: Staging
+# The staging server: the live site's app (fly.toml) as a second Fly app, duet-p8mykg-staging,
+# deployed on each push to the branch staging, so a change is seen live before it goes to
+# main, which deploys the live site (docs/cli.md#staging-and-production). Its own machine and volume; it
+# shares the transcription service. Needs the repository secret FLY_API_TOKEN (as the
+# transcription service's workflow does) and, for ChatGPT, the app's own secret
+# CHATGPT_Midi_Converter, set once in the Fly dashboard.
+on:
+  workflow_dispatch:
+  push:
+    branches: [staging]
+permissions:
+  contents: read
+concurrency:  # the latest push wins
+  group: staging
+  cancel-in-progress: true
+env:
+  FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+  LIVE: duet-p8mykg
+  APP: duet-p8mykg-staging
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://duet-p8mykg-staging.fly.dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1  # 1.6
+      # The app, in the live site's organisation, the first time; its volume comes with
+      # its first deploy (fly.toml's mounts).
+      - run: |
+          if ! flyctl status -a "$APP" > /dev/null 2>&1; then
+            org=$(flyctl status -a "$LIVE" --json | jq -r .Organization.Slug)
+            flyctl apps create "$APP" --org "$org"
+          fi
+      - run: >
+          flyctl deploy -c fly.toml -a "$APP" --remote-only --ha=false
+          --build-arg DUET_COMMIT=${{ github.sha }}

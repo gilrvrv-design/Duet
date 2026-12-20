@@ -213,28 +213,26 @@ non-commercial use only, with credit.
 
 ## Staging and production
 
-Every change is seen on the staging server before the live site. Each push to `main`
-deploys the app in `fly.toml` twice (`.github/workflows/deploy.yml`):
+Every change is seen on the staging server before the live site:
 
-1. **Staging**, at once: `duet-p8mykg-staging`, https://duet-p8mykg-staging.fly.dev, with
-   its own machine and volume, about five minutes.
-2. **Production**, once approved: `duet-p8mykg`, https://duet-p8mykg.fly.dev. The run
-   waits on its page in the **Actions** tab (**Review deployments**, then **Approve and
-   deploy**) until a reviewer of the environment `production` approves it. A newer push
-   waits for the one before it.
+1. **Staging**: each push to the branch `staging` deploys the app in `fly.toml` as
+   `duet-p8mykg-staging`, https://duet-p8mykg-staging.fly.dev, with its own machine and
+   volume (`.github/workflows/staging.yml`, about five minutes). A change goes there
+   once lint and its own tests pass.
+2. **Production**: once the change is approved on staging and `make check` passes, the
+   same commit is pushed to `main`, which Fly deploys as the live site, `duet-p8mykg`,
+   https://duet-p8mykg.fly.dev (the app's GitHub connection on fly.io).
 
 Both use the same transcription service. Each page's status bar shows the commit its
-server runs (`GET /v1/deployed`). `main` takes a change once `make check` passes.
+server runs (`GET /v1/deployed`), so the live site can be checked to run what staging
+did.
 
 One-time setup, in the browser:
 
 1. The repository secret `FLY_API_TOKEN` is the one the transcription service uses
-   ([below](#the-transcription-service-on-fly)).
-2. In the Fly dashboard, open `duet-p8mykg`, then **Settings**, and disconnect its
-   GitHub deploys: the workflow deploys it now, after approval.
-3. On GitHub, **Settings → Environments → production → Required reviewers**: add who
-   approves a deploy to the live site.
-4. For ChatGPT on staging: in the Fly dashboard, open `duet-p8mykg-staging`, then
+   ([below](#the-transcription-service-on-fly)). The first push to `staging` creates the
+   app in the live site's organisation.
+2. For ChatGPT on staging: in the Fly dashboard, open `duet-p8mykg-staging`, then
    **Secrets**, and add `CHATGPT_Midi_Converter` with the live site's OpenAI key.
    Without it, staging arranges by the rules and says so.
 
