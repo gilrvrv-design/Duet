@@ -129,7 +129,8 @@ def test_the_score_shows_both_parts_and_its_playhead_follows_the_practice(hub, p
     bottles = sum(e["part"] == "robot" for e in song["events"])
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
-    phone.select_option("#song", label=song["meta"]["title"])
+    option = phone.locator("#song option", has_text=song["meta"]["title"])  # title · its level
+    phone.select_option("#song", option.get_attribute("value"))
     top = lambda selector: phone.locator(selector).bounding_box()["y"]  # noqa: E731
     assert top("#rig") < top("#score-card") < top("#piano")  # the score, between the two
     phone.get_by_role("button", name="Listen", exact=True).click()
@@ -387,6 +388,9 @@ def test_start_takes_the_rig_over_from_a_practice_left_playing(hub, phone):
         httpx.post(f"{hub}/v1/live/{playing['id']}/stop")
 
 
+TWO_NOTES_TRIED = re.compile(r"^Two notes · piano level \d · this session$")
+
+
 def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     """A MIDI file loaded on the page is checked for the rig (POST /v1/songs/try), kept by
     the page alone and sent with the practice; one that cannot be played says why."""
@@ -412,7 +416,7 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     phone.set_input_files("#midi", files=[midi("Held.mid", held.getvalue())])
     expect(phone.locator("#try-note")).to_contain_text("folded into the bottles' octave")
     phone.set_input_files("#midi", files=[midi("Two notes.mid", two_notes)])
-    expect(phone.locator("#song option:checked")).to_have_text("Two notes · this session")
+    expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
     expect(phone.locator("#try-note")).to_have_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
     phone.get_by_role("button", name="Listen", exact=True).click()
@@ -424,7 +428,7 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
         "“notes.mid”: cannot read the MIDI file: MThd not found. Probably not a MIDI file"
     )
     expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
-    expect(phone.locator("#song option:checked")).to_have_text("Two notes · this session")
+    expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
     assert httpx.get(f"{hub}/v1/songs?limit=100").json() == stored
     phone.reload()  # kept by the page alone
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
@@ -476,7 +480,9 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         expect(phone.locator("#try-note")).to_contain_text("about a minute")
         expect(phone.locator("#audio")).to_be_disabled()
         go_on.set()
-        expect(phone.locator("#song option:checked")).to_have_text("Morning song · this session")
+        expect(phone.locator("#song option:checked")).to_have_text(
+            re.compile(r"^Morning song · piano level \d · this session$")
+        )
         expect(phone.locator("#try-note")).to_have_text(
             "Plays on the rig as written. SheetSage2 heard 7 notes in C major, 120 bpm."
         )
