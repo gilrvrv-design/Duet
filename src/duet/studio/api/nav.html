@@ -13,3 +13,11 @@
   @media (max-width: 380px) { .site-nav { gap: 0 12px; font-size: 13px; } }
 </style>
 <nav class="site-nav" aria-label="Duet's pages"><!--DUET_NAV_LINKS--></nav>
+<script>
+  // From a page that took a board from the address, the other such pages keep it.
+  document.querySelectorAll(".site-nav a[data-board]").forEach((a) => {
+    a.onclick = () => {
+      if (document.querySelector(".site-nav a[aria-current][data-board]")) a.hash = location.hash;
+    };
+  });
+</script>

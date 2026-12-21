@@ -16,10 +16,14 @@ import duet
 
 PAGES = (  # (path, name): the nav bar, in order
     ("/", "Play"),
+    ("/v1/mic", "Microphone"),
     ("/v1/firmware-lab", "Firmware lab"),
     ("/v1/system-check", "System check"),
     ("/v1/how", "How it works"),
 )
+# The pages that take a board from the address (calls.js boardGiven): between them, the
+# nav keeps it, so the board a page was opened from stays chosen.
+BOARD_PAGES = {"/", "/v1/mic"}
 NAV_PLACEHOLDER = "<!--DUET_NAV-->"
 LAB_STYLE_PLACEHOLDER = "<!--DUET_LAB_STYLE-->"
 DIAGRAM_PLACEHOLDER = "<!--DUET_WORKING_DIAGRAM-->"
@@ -35,7 +39,8 @@ def _text(name: str) -> str:
 def nav(current: str) -> str:
     """The nav bar, with the page at ``current`` marked."""
     links = "".join(
-        f'<a href="{path}"{' aria-current="page"' if path == current else ""}>{escape(name)}</a>'
+        f'<a href="{path}"{" data-board" if path in BOARD_PAGES else ""}'
+        f"{' aria-current="page"' if path == current else ''}>{escape(name)}</a>"
         for path, name in PAGES
     )
     return _text("nav.html").replace("<!--DUET_NAV_LINKS-->", links)

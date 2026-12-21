@@ -60,3 +60,15 @@ def test_the_play_page_links_to_it_with_its_board(hub, phone):
     expect(test).to_have_attribute("href", f"/v1/mic{board}")
     phone.goto(hub)
     expect(phone.get_by_role("link", name="Test the microphone")).to_be_hidden()
+
+
+def test_the_nav_keeps_the_board_between_play_and_the_microphone(hub, phone):
+    board = "#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k&mic=1"
+    phone.goto(f"{hub}/{board}")
+    nav = phone.get_by_role("navigation", name="Duet's pages")
+    nav.get_by_role("link", name="Microphone").click()
+    expect(phone).to_have_url(f"{hub}/v1/mic{board}")
+    nav.get_by_role("link", name="Play").click()
+    expect(phone).to_have_url(f"{hub}/{board}")
+    nav.get_by_role("link", name="How it works").click()
+    expect(phone).to_have_url(f"{hub}/v1/how")
