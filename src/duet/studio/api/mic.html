@@ -26,7 +26,7 @@
 <div class="wrap">
 <!--DUET_NAV-->
   <h1>Microphone test</h1>
-  <p class="lede">The board's microphone listens as it does in a practice, and each note it hears lights on the piano.</p>
+  <p class="lede">The rig's microphone listens as it does in a practice, and each note it hears lights on the piano.</p>
 
   <section class="card" aria-labelledby="board-h">
     <h2 id="board-h">Listening</h2>
@@ -84,7 +84,7 @@ function heard(pitch) {
 }
 
 function showListening(l) {
-  const where = l.heard_on === "hub" ? "named on the website" : "named on the board";
+  const where = l.heard_on === "hub" ? "named on the website" : "named on the rig";
   $("board").textContent = `Listening: ${l.board} ${l.device_id} at ${l.link} (${where}).`;
 }
 
@@ -122,16 +122,16 @@ $("stop").onclick = () => listening && api(`/v1/live/${listening.id}/stop`, { me
 // the board in the address, as the Play page has it: the one whose microphone listens
 async function showBoard() {
   const ask = boardAsk(board, board.lights !== undefined ? "lights" : "link");
-  $("board").textContent = `Board: ${ask.link}`;
+  $("board").textContent = `Rig: ${ask.link}`;
   try {
     const answer = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ask) });
-    $("board").textContent = `Board: ${ask.link} (${answer.detail}).`;
+    $("board").textContent = `Rig: ${ask.link} (${answer.detail}).`;
   } catch (err) {
-    $("board").textContent = `Board: ${ask.link} (${err.message}).`;
+    $("board").textContent = `Rig: ${ask.link} (${err.message}).`;
   }
 }
 
-if (!mic) $("board").textContent = "No board with a microphone is connected.";
+if (!mic) $("board").textContent = "No rig with a microphone is connected.";
 else {
   $("test").hidden = false;
   drawPiano();

@@ -31,7 +31,7 @@ def phone(browser):
 def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
     link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
     phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
-    expect(phone.locator("#board")).to_contain_text(f"Board: {device.serial_url} (")
+    expect(phone.locator("#board")).to_contain_text(f"Rig: {device.serial_url} (")
     assert phone.locator("#piano .key").count() == 88
     expect(phone.locator("#range")).to_contain_text("Heard from C3 to C6")
     assert phone.locator("#piano .key:not(.unheard)").count() == HEARD_RANGE[1] - HEARD_RANGE[0] + 1
@@ -40,7 +40,7 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
         phone.wait_for_selector(f'#piano [data-pitch="{pitch}"].lit')
     expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])  # the latest first
     expect(phone.locator("#board")).to_contain_text("Listening: ")
-    expect(phone.locator("#board")).to_contain_text(f"at {device.serial_url} (named on the board)")
+    expect(phone.locator("#board")).to_contain_text(f"at {device.serial_url} (named on the rig)")
     phone.get_by_role("button", name="Stop").click()
     expect(phone.locator("#state")).to_have_text("Stopped.")
     expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
@@ -48,7 +48,7 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
 
 def test_without_a_board_with_a_microphone_it_says_so_and_nothing_else(hub, phone):
     phone.goto(f"{hub}/v1/mic")
-    expect(phone.locator("#board")).to_have_text("No board with a microphone is connected.")
+    expect(phone.locator("#board")).to_have_text("No rig with a microphone is connected.")
     expect(phone.get_by_role("button", name="Start listening")).to_be_hidden()
     expect(phone.locator("#piano")).to_be_hidden()
 
