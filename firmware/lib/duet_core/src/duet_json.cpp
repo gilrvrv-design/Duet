@@ -95,6 +95,32 @@ struct Reader {
     while (*p && *p != ',' && *p != '}' && *p != ']') ++p;
     return p != start;
   }
+  bool number(double& out) {
+    space();
+    if (*p != '-' && (*p < '0' || *p > '9')) return false;  // strtod would take inf, 0x..
+    char* end = nullptr;
+    out = std::strtod(p, &end);
+    p = end;
+    return true;
+  }
+  bool word(const char* w) {
+    size_t n = std::strlen(w);
+    if (std::strncmp(p, w, n) != 0) return false;
+    p += n;
+    return true;
+  }
+  // One value, into the map of its kind.
+  bool value(const std::string& key, JsonObject& out) {
+    space();
+    if (*p == '[') return list(out.lists[key]);
+    if (*p == '"') return string(out.strings[key]);
+    for (bool flag : {true, false})
+      if (word(flag ? "true" : "false")) {
+        out.flags[key] = flag;
+        return true;
+      }
+    return number(out.numbers[key]);
+  }
   bool list(std::vector<std::string>& out) {
     if (!take('[')) return false;
     out.clear();
@@ -117,9 +143,7 @@ bool read_object(const char* json, JsonObject& out) {
     do {
       std::string key;
       if (!r.string(key) || !r.take(':')) return false;
-      r.space();
-      bool ok = *r.p == '[' ? r.list(out.lists[key]) : r.string(out.strings[key]);
-      if (!ok) return false;
+      if (!r.value(key, out)) return false;
     } while (r.take(','));
     if (!r.take('}')) return false;
   }

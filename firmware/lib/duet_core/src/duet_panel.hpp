@@ -23,6 +23,14 @@
 //                                 out wifi_password to keep the saved one. A new network
 //                                 answers {"ok":true,"restart":true}: the board restarts
 //                                 to join it.
+//   GET  /api/piano               {"low":21,"high":108,"strip_key":36,"nudge_mm":0,"leds":60,
+//                                 "leds_per_m":60,"reversed":false,"brightness":50}: the
+//                                 piano's keys and the LED strip over them (PianoSetup)
+//   POST /api/piano               the same fields (any left out keep their saved value):
+//                                 saved, {"ok":true,"restart":true}, the board restarts
+//   POST /api/piano/calibrate     light each C the strip reaches, middle C white: the saved
+//                                 setup, or with the body's fields tried over it, unsaved
+//   POST /api/piano/lights-off    the calibration lights off
 //
 // A request from a web page other than the rig's own (its Origin header is not
 // http://<its Host>) is refused, 403: another site's page in a browser on the rig's
@@ -118,6 +126,11 @@ class Panel {
   Response setlist() const;
   Response settings() const;
   Response save_settings(const char* body);
+  Response piano_route(bool get, bool post, const char* path, const char* body,
+                       const std::string& pin, int64_t now_us);
+  Response piano() const;
+  Response save_piano(const char* body);
+  Response calibrate(const char* body);
   // Why a request may not change the rig (no PIN, a wrong one, too many wrong ones),
   // or nothing if it may.
   std::optional<Response> pin_refusal(const std::string& pin, int64_t now_us);

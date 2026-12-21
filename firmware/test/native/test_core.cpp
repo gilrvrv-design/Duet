@@ -812,7 +812,9 @@ static void test_json_objects_of_strings_and_lists() {
   CHECK(o.strings["a"] == "x\"y\\z\xc3\xa9\n");
   CHECK((o.lists["list"] == std::vector<std::string>{"1", "2"}) && o.lists["empty"].empty());
   CHECK(read_object("{}", o) && o.strings.empty());
-  CHECK(!read_object(R"({"a":1})", o));            // numbers are not settings
+  CHECK(read_object(R"({"n":-1.5e1, "k":60, "on":true, "off":false})", o) &&
+        o.numbers["n"] == -15 && o.numbers["k"] == 60 && o.flags["on"] && !o.flags["off"]);
+  CHECK(!read_object(R"({"a":inf})", o) && !read_object(R"({"a":nul})", o));
   CHECK(!read_object(R"({"a":"x"} trailing)", o));  // exactly one object
   CHECK(!read_object(R"({"a":"x)", o));
   CHECK(!read_object(R"({"a":"\ud83c"})", o));     // surrogate pairs: refused, not mangled
@@ -822,6 +824,39 @@ static void test_json_objects_of_strings_and_lists() {
   CHECK(!read_object("{\"a\":\"\\u12", o));
   CHECK(!read_object("", o));
   CHECK(json_string("say \"hi\"\\\n") == R"("say \"hi\"\\\u000a")");
+}
+
+// The piano's setup on the board's page: read, tried (calibration lights, unsaved), saved
+// with the PIN, and refused when it cannot be.
+static void test_the_piano_is_set_up_and_calibrated_through_the_api() {
+  Rig r;
+  MemorySettingsStore settings;
+  Settings pinned;
+  pinned.pin = "1234";
+  settings.save(pinned);
+  Panel panel(r.player, settings);
+  CHECK(panel.handle("GET", "/api/piano", "", Caller{}, 0).body ==
+        R"({"low":21,"high":108,"strip_key":21,"nudge_mm":0,"leds":176,"leds_per_m":144,)"
+        R"("reversed":false,"brightness":80})");
+  const char* bench = R"({"strip_key":36,"leds":60,"leds_per_m":60,"brightness":50})";
+  CHECK(panel.handle("POST", "/api/piano/calibrate", bench, Caller{}, 0).status == 200);
+  int lit = 0;
+  for (auto& e : r.hal.events) lit += std::string(e.kind) == "led";
+  CHECK(lit == 7);  // C2 .. C8, tried without saving
+  CHECK(settings.load().piano.leds == 176);
+  CHECK(panel.handle("POST", "/api/piano/lights-off", "", Caller{}, 0).status == 200);
+  CHECK(std::string(r.hal.events.back().kind) == "clear");
+  CHECK(panel.handle("POST", "/api/piano", bench, Caller{}, 0).status == 403);  // its PIN
+  Response saved = panel.handle("POST", "/api/piano", bench, Caller{"1234", "", ""}, 0);
+  CHECK(saved.status == 200 && saved.restart);
+  CHECK(settings.load().piano.strip_key == 36 && settings.load().piano.brightness == 50);
+  CHECK(settings.load().pin == "1234");  // the rest kept
+  for (const char* bad : {R"({"leds":0})", R"({"low":300})", R"({"low":22})", R"({"nudge_mm":500})",
+                          R"({"leds_per_m":"60"})", "[1]"})
+    CHECK(panel.handle("POST", "/api/piano", bad, Caller{"1234", "", ""}, 0).status == 400);
+  CHECK(settings.load().piano.leds == 60);
+  CHECK(panel.handle("PUT", "/api/piano", "", Caller{}, 0).status == 405);
+  CHECK(panel.handle("GET", "/api/piano/tune", "", Caller{}, 0).status == 404);
 }
 
 static void test_settings_are_saved_and_the_password_never_leaves() {
@@ -2007,6 +2042,7 @@ int main() {
   test_the_api_refuses_a_bad_plan_file_whole();
   test_the_api_plans_a_midi_file_with_orchestrator_lite_installed();
   test_json_objects_of_strings_and_lists();
+  test_the_piano_is_set_up_and_calibrated_through_the_api();
   test_settings_are_saved_and_the_password_never_leaves();
   test_a_pin_guards_changes();
   test_only_the_rigs_own_page_uses_the_api();

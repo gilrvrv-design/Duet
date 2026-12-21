@@ -111,6 +111,12 @@ const char* refusal_text(Refusal why) {
   return "refused";  // unreachable: every kind is above (-Wswitch checks it)
 }
 
+Refusal Player::calibrate_lights(const PianoSetup& piano) {
+  if (!at_rest()) return Refusal::AlreadyPlaying;
+  instruments_.calibrate_lights(piano);
+  return Refusal::None;
+}
+
 Refusal Player::begin_plan(int slot, const std::string& title) {
   if (writing_) return Refusal::Busy;
   if (playing()) return Refusal::PlayingFromMemory;

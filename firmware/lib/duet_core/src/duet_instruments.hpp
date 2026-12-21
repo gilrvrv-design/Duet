@@ -58,6 +58,7 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   // Call instead of on_message when a frame or line was longer than kMaxMessage.
   void on_oversize(int64_t now_us);
   const Config& config() const { return cfg_; }
+  bool has(ChannelKind kind) const { return channels_.any(kind); }
   void set_piano(const PianoSetup& piano) { cfg_.piano = piano; }  // at power-on, saved
   // The calibration lights over `piano`'s keys (the saved setup, or one being tried),
   // and lights off again: only while nothing plays.

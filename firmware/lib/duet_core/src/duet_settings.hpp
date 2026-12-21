@@ -1,11 +1,13 @@
 // What a person sets on the device from its setup page: the Wi-Fi network to join, the
-// servers the web app uses when they can be reached, a PIN that guards changes, and a
-// server the rig dials itself (docs/device-api.md).
+// servers the web app uses when they can be reached, a PIN that guards changes, a
+// server the rig dials itself, and the piano under its LED strip (docs/device-api.md).
 // Kept by the board: in NVS on the ESP32, in RAM on the native device.
 #pragma once
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include "duet_piano.hpp"
 
 namespace duet {
 
@@ -21,6 +23,7 @@ struct Settings {
   // its http:// or https:// base URL, empty for none, and the key it knows the rig by.
   std::string dial;
   std::string dial_key;
+  PianoSetup piano;  // checked by piano_problem, saved apart from the rest (/api/piano)
 
   bool has_wifi() const { return !wifi_ssid.empty(); }
 };

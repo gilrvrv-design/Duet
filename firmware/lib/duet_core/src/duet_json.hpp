@@ -1,5 +1,6 @@
 // A small JSON reader and writer for the device API's request and answer bodies: an
-// object whose values are strings or arrays of strings (the settings). The real-time
+// object whose values are strings, arrays of strings, numbers or true/false (the
+// settings, the piano's setup). The real-time
 // protocol has its own, flatter parser (duet_protocol.cpp).
 #pragma once
 #include <map>
@@ -11,6 +12,8 @@ namespace duet {
 struct JsonObject {
   std::map<std::string, std::string> strings;
   std::map<std::string, std::vector<std::string>> lists;
+  std::map<std::string, double> numbers;
+  std::map<std::string, bool> flags;  // true or false
 };
 
 // False unless `json` is exactly one such object (whitespace aside).

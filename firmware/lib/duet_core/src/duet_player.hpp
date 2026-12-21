@@ -66,6 +66,10 @@ class Player {
   void stop();  // stop playing: a stored plan, or the Hub's queued commands
   void estop(int64_t now_us);  // the emergency stop button, or the page's: latched
   Refusal delete_plan(int slot);
+  bool has_lights() const { return instruments_.has(ChannelKind::LedStrip); }
+  // The calibration lights over `piano`'s keys, only while nothing plays; lights off.
+  Refusal calibrate_lights(const PianoSetup& piano);
+  void lights_off() { instruments_.lights_off(); }
 
   // Storing a plan, from the Hub (the plan message) or the device API (a plan file), one
   // at a time: begin_plan, plan_line for each command, then end_plan or abort_plan. A

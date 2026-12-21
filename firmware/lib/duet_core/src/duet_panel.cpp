@@ -1,9 +1,13 @@
 #include "duet_panel.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <set>
+#include <tuple>
 #include <utility>
 
 #include "duet_json.hpp"
@@ -49,6 +53,39 @@ int setlist_slot(const char* path, const char* rest) {
   return static_cast<int>(slot);
 }
 
+// The body's piano fields over `p`: why they cannot be used, or nullptr. An empty body
+// changes nothing.
+const char* read_piano(const char* body, PianoSetup& p) {
+  if (*body == '\0') return nullptr;
+  JsonObject f;
+  if (!read_object(body, f)) return "send the piano's fields as one JSON object";
+  static const std::set<std::string> kNumbers{"low", "high", "strip_key", "nudge_mm",
+                                              "leds", "leds_per_m", "brightness"};
+  bool unknown = !f.strings.empty() || !f.lists.empty() ||
+                 std::any_of(f.numbers.begin(), f.numbers.end(),
+                             [](auto& kv) { return !kNumbers.count(kv.first); }) ||
+                 f.flags.size() > f.flags.count("reversed");
+  if (unknown) return "the piano's fields are numbers, and reversed true or false";
+  // Whole numbers in their field's range, so none wraps round when stored.
+  for (auto [name, field, top] :
+       {std::tuple{"low", &p.low, 255}, std::tuple{"high", &p.high, 255},
+        std::tuple{"strip_key", &p.strip_key, 255}, std::tuple{"brightness", &p.brightness, 255}}) {
+    if (!f.numbers.count(name)) continue;
+    double v = f.numbers[name];
+    if (v != std::floor(v) || v < 0 || v > top) return "keys and brightness are whole numbers, 0-255";
+    *field = static_cast<uint8_t>(v);
+  }
+  if (f.numbers.count("leds")) {
+    double v = f.numbers["leds"];
+    if (v != std::floor(v) || v < 1 || v > kMaxLeds) return "a strip has 1-600 LEDs";
+    p.leds = static_cast<int32_t>(v);
+  }
+  if (f.numbers.count("leds_per_m")) p.leds_per_m = static_cast<float>(f.numbers["leds_per_m"]);
+  if (f.numbers.count("nudge_mm")) p.nudge_mm = static_cast<float>(f.numbers["nudge_mm"]);
+  if (f.flags.count("reversed")) p.reversed = f.flags["reversed"];
+  return piano_problem(p);
+}
+
 // Whether a web page other than the rig's own sent the request.
 bool another_page(const Caller& caller) {
   return !caller.origin.empty() && caller.origin != "http://" + caller.host;
@@ -77,6 +114,8 @@ Response Panel::handle(const char* method, const char* path, const char* body,
     if (auto no = pin_refusal(pin, now_us)) return *no;
     return save_settings(body);
   }
+  if (std::strncmp(path, "/api/piano", 10) == 0)
+    return piano_route(get, post, path, body, pin, now_us);
   if (std::strcmp(path, "/api/stop") == 0) {
     if (!post) return refused(405, "use POST");
     player_.stop();
@@ -281,6 +320,49 @@ Response Panel::save_settings(const char* body) {
                 next.dial != old.dial || next.dial_key != old.dial_key;
   if (!rejoin) return kOk;
   return {200, "{\"ok\":true,\"restart\":true}", true};
+}
+
+Response Panel::piano_route(bool get, bool post, const char* path, const char* body,
+                            const std::string& pin, int64_t now_us) {
+  bool setup = std::strcmp(path, "/api/piano") == 0;
+  bool calibration = std::strcmp(path, "/api/piano/calibrate") == 0;
+  if (!setup && !calibration && std::strcmp(path, "/api/piano/lights-off") != 0)
+    return refused(404, "no such path");
+  if (!player_.has_lights()) return refused(404, "this board has no LED strip");
+  if (setup && get) return piano();
+  if (!post) return refused(405, setup ? "use GET or POST" : "use POST");
+  if (calibration) return calibrate(body);
+  if (!setup) {
+    player_.lights_off();
+    return kOk;
+  }
+  if (auto no = pin_refusal(pin, now_us)) return *no;
+  return save_piano(body);
+}
+
+Response Panel::piano() const {
+  const PianoSetup p = settings_.load().piano;
+  char buf[200];
+  std::snprintf(buf, sizeof buf,
+                "{\"low\":%d,\"high\":%d,\"strip_key\":%d,\"nudge_mm\":%g,\"leds\":%d,"
+                "\"leds_per_m\":%g,\"reversed\":%s,\"brightness\":%d}",
+                p.low, p.high, p.strip_key, p.nudge_mm, static_cast<int>(p.leds), p.leds_per_m,
+                p.reversed ? "true" : "false", p.brightness);
+  return {200, buf};
+}
+
+Response Panel::save_piano(const char* body) {
+  Settings s = settings_.load();
+  if (const char* problem = read_piano(body, s.piano)) return refused(400, problem);
+  if (!settings_.save(s)) return refused(500, "the piano's setup could not be stored");
+  return {200, "{\"ok\":true,\"restart\":true}", true};  // the strip starts again at its length
+}
+
+Response Panel::calibrate(const char* body) {
+  PianoSetup p = settings_.load().piano;
+  if (const char* problem = read_piano(body, p)) return refused(400, problem);
+  Refusal why = player_.calibrate_lights(p);
+  return why == Refusal::None ? kOk : refused(why);
 }
 
 Response Panel::setlist() const {
