@@ -53,19 +53,18 @@ const LIT_MS = 600, LAST = 12;  // how long a heard key stays lit; how many note
 const { board, mic } = boardGiven();
 let listening = null;
 
-// the piano, its keys outside what a microphone hears shaded
+// the piano, laid out as the Play page lays it out, its keys outside what a microphone
+// hears shaded
 function drawPiano() {
-  const whites = [];
-  for (let m = KEYS.low; m <= KEYS.high; m++) if (!black(m)) whites.push(m);
-  const width = 100 / whites.length;
-  for (let m = KEYS.low; m <= KEYS.high; m++) {
+  const P = KEYS.piano, across = new Map(keysAcross(P, P.low, P.high, 100).keys.map((k) => [k.m, k]));
+  for (let m = P.low; m <= P.high; m++) {
     const key = document.createElement("div");
     key.className = `key${black(m) ? " black" : ""}${m < KEYS.heard[0] || m > KEYS.heard[1] ? " unheard" : ""}`;
     key.dataset.pitch = m;
     key.title = nameOf(m);
-    if (black(m)) {
-      key.style.width = `${width * 0.6}%`;
-      key.style.left = `${width * (whites.filter((w) => w < m).length - 0.3)}%`;
+    if (black(m)) {  // over the white keys, as a percentage of the piano's width
+      key.style.width = `${across.get(m).w}%`;
+      key.style.left = `${across.get(m).x}%`;
     }
     $("piano").append(key);
   }

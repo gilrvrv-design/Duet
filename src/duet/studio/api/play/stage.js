@@ -186,18 +186,13 @@ function laidOut(W, H) {
   return layout;
 }
 function layOut(W, H) {
-  const P = stage.piano, whites = [];
-  for (let m = lo; m <= hi; m++) if (!black(m)) whites.push(m);
-  const pad = 12, kw = (W - pad * 2) / whites.length, keyY = 32, keyH = H - keyY - 12;
-  const whitesFromLow = (m) => { let n = 0; for (let k = P.low; k < m; k++) if (!black(k)) n++; return n; };
-  const mm0 = whitesFromLow(lo) * P.white_key_mm, scale = kw / P.white_key_mm, X = (mm) => pad + (mm - mm0) * scale;
-  const keys = whites.map((m, i) => ({ m, x: pad + i * kw + 1, y: keyY, w: kw - 2, h: keyH, black: false }));
-  for (let m = lo; m <= hi; m++) {
-    if (!black(m)) continue;
-    const [a, b] = P.keys[m - P.low].mm, x = X((a + b) / 2), w = P.black_key_mm * scale;  // where it sits
-    keys.unshift({ m, x: x - w / 2, y: keyY, w, h: keyH * 0.6, black: true });
-  }
-  return { pad, scale, X, keyY, keys };
+  const pad = 12, keyY = 32, keyH = H - keyY - 12;
+  const { scale, X, keys } = keysAcross(stage.piano, lo, hi, W - pad * 2);
+  return {
+    pad, scale, keyY, X: (mm) => pad + X(mm),
+    keys: keys.map((k) => (k.black ? { ...k, x: pad + k.x, y: keyY, h: keyH * 0.6 }
+      : { ...k, x: pad + k.x + 1, y: keyY, w: k.w - 2, h: keyH })),
+  };
 }
 function drawPiano() {
   const [ctx, W, H] = fit($("piano"));

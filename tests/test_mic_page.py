@@ -6,7 +6,10 @@ the Hub and the firmware as a PC program, whose simulated microphone hears C4, E
 import pytest
 from playwright.sync_api import expect
 
+from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.mic import HEARD_RANGE
+from duet.music.pitch import is_black_key
+from duet.rig_sim.view import stage
 from duet.studio.api.context import ServerRig
 from test_web_servers import LibraryServer
 
@@ -33,6 +36,7 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
     phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
     expect(phone.locator("#board")).to_contain_text(f"Rig: {device.serial_url} (")
     assert phone.locator("#piano .key").count() == 88
+    assert_black_keys_sit_where_the_site_has_them(phone)
     expect(phone.locator("#range")).to_contain_text("Heard from C3 to C6")
     assert phone.locator("#piano .key:not(.unheard)").count() == HEARD_RANGE[1] - HEARD_RANGE[0] + 1
     phone.get_by_role("button", name="Start listening").click()
@@ -44,6 +48,22 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
     phone.get_by_role("button", name="Stop").click()
     expect(phone.locator("#state")).to_have_text("Stopped.")
     expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
+
+
+def assert_black_keys_sit_where_the_site_has_them(phone):
+    """Each black key's middle where the site's key geometry puts it, as the Play page
+    draws it: across the white keys, in mm from the lowest key's left edge."""
+    piano = stage(robot_profile(), keyboard_profile())["piano"]
+    whole = phone.locator("#piano").bounding_box()
+    mm_wide = (
+        sum(not is_black_key(m) for m in range(piano["low"], piano["high"] + 1))
+        * piano["white_key_mm"]
+    )
+    for pitch in (22, 66, 106):  # A♯0, F♯4, A♯7: each off the gap between its whites
+        a, b = piano["keys"][pitch - piano["low"]]["mm"]
+        key = phone.locator(f'#piano [data-pitch="{pitch}"]').bounding_box()
+        middle = (key["x"] - whole["x"] + key["width"] / 2) / whole["width"]
+        assert abs(middle - (a + b) / 2 / mm_wide) * whole["width"] < 0.25
 
 
 def test_without_a_board_with_a_microphone_it_says_so_and_nothing_else(hub, phone):
