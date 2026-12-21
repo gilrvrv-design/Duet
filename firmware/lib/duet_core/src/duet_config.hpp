@@ -4,6 +4,8 @@
 #pragma once
 #include <cstdint>
 
+#include "duet_piano.hpp"
+
 namespace duet {
 
 struct Config {
@@ -33,6 +35,7 @@ struct Config {
   float max_speed_mm_s = 2000.0f;
   float max_accel_mm_s2 = 100000.0f;
   int64_t late_tolerance_us = 5000;   // later than this counts as late (Stats::late)
+  PianoSetup piano;  // the piano and the LED strip over it, as the board's page sets them
 };
 
 }  // namespace duet

@@ -1,22 +1,41 @@
 // The LED strip over the piano's keys (spec §5.4): lights the keys the pianist plays
 // next. A frame must fall on the strip: a plan made for another strip would light the
-// wrong keys, so it is refused when it arrives.
+// wrong keys, so it is refused when it arrives. The strip is as long, and runs the way,
+// the piano setup says; the Hub counts its LEDs from the left.
 #pragma once
 #include "duet_hal.hpp"
 #include "duet_instrument.hpp"
+#include "duet_keys.hpp"
+#include "duet_piano.hpp"
 
 namespace duet {
 
+constexpr int kMiddleC = 60;
+
 class LedStrip : public Instrument {
  public:
-  explicit LedStrip(LedStripHal& hal) : hal_(hal) {}
+  LedStrip(LedStripHal& hal, const PianoSetup& piano) : hal_(hal), piano_(piano) {}
 
-  const char* refuses(const Command& c, const Channel& strip) const override {
-    bool on = c.first >= 0 && c.count >= 1 && c.first <= strip.count - c.count;
+  const char* refuses(const Command& c, const Channel&) const override {
+    bool on = c.first >= 0 && c.count >= 1 && c.first <= piano_.leds - c.count;
     return on ? nullptr : "LEDs outside the strip";
   }
   void run(const Command& c, int64_t) override {  // led_frame_at
-    hal_.led_fill(c.first, c.count, c.rgb[0], c.rgb[1], c.rgb[2]);
+    hal_.led_fill(strip_index(piano_, c.first, c.count), c.count, c.rgb[0], c.rgb[1], c.rgb[2]);
+    hal_.led_show();
+  }
+  // Every C red and middle C white over the keys of `p` (the saved setup, or one being
+  // tried), to line the strip up with the keys, as the Hub's calibration_frames.
+  void calibrate(const PianoSetup& p) {
+    const KeyboardInstrument keyboard = piano_keyboard(p);  // Keys keeps a reference
+    Keys keys(keyboard);
+    hal_.led_clear();
+    for (int midi = p.low; midi <= p.high; ++midi) {
+      if (midi % 12 != 0 || !keys.lit(midi)) continue;
+      Span span = keys.span(midi);
+      uint8_t gb = midi == kMiddleC ? 255 : 0;
+      hal_.led_fill(strip_index(p, span.first, span.count), span.count, 255, gb, gb);
+    }
     hal_.led_show();
   }
   void poll(int64_t) override {}
@@ -29,6 +48,7 @@ class LedStrip : public Instrument {
 
  private:
   LedStripHal& hal_;
+  const PianoSetup& piano_;
 };
 
 }  // namespace duet

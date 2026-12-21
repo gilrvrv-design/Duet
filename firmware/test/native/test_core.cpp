@@ -1422,15 +1422,17 @@ static void test_the_led_strip_alone() {
     void led_show() override { calls.push_back("show"); }
     void led_clear() override { calls.push_back("clear"); }
   } hal;
-  LedStrip strip(hal);
-  Channel ten{ChannelKind::LedStrip, 10};
+  PianoSetup piano;
+  piano.leds = 10;
+  LedStrip strip(hal, piano);
+  Channel channel{ChannelKind::LedStrip, 0};
   Command frame = timed(Type::LedFrameAt);
   frame.first = 7;
   frame.count = 3;
   frame.rgb[0] = 9;
-  CHECK(!strip.refuses(frame, ten));  // ends on the last LED
+  CHECK(!strip.refuses(frame, channel));  // ends on the last LED
   frame.count = 4;
-  CHECK(std::string(strip.refuses(frame, ten)) == "LEDs outside the strip");  // one past it
+  CHECK(std::string(strip.refuses(frame, channel)) == "LEDs outside the strip");  // one past it
   frame.count = 3;
   strip.run(frame, 0);
   CHECK((hal.calls == std::vector<std::string>{"fill 7+3 r9", "show"}));
@@ -1438,6 +1440,35 @@ static void test_the_led_strip_alone() {
   CHECK(hal.calls.size() == 2 && !strip.busy());
   strip.cancel();  // a stopped song does not
   CHECK(hal.calls.back() == "clear");
+  piano.reversed = true;  // its first LED at the right: the Hub's LEDs 7-9 are its 0-2
+  strip.run(frame, 0);
+  CHECK(hal.calls[hal.calls.size() - 2] == "fill 0+3 r9");
+}
+
+// KeyGlow's bench strip: 60 LEDs at 60/m, its first over C2's left edge. Calibration
+// lights each C the strip reaches, middle C white, as the Hub's calibration_frames.
+static void test_the_calibration_lights_each_c_the_strip_reaches() {
+  struct Strip : LedStripHal {
+    std::vector<std::string> calls;
+    void led_fill(int first, int count, uint8_t, uint8_t g, uint8_t) override {
+      calls.push_back(std::to_string(first) + "+" + std::to_string(count) + (g ? " white" : " red"));
+    }
+    void led_show() override { calls.push_back("show"); }
+    void led_clear() override { calls.push_back("clear"); }
+  } hal;
+  PianoSetup bench;
+  bench.strip_key = 36;
+  bench.leds = 60;
+  bench.leds_per_m = 60;
+  CHECK(piano_problem(bench) == nullptr);
+  CHECK(piano_keyboard(bench).first_led_mm == 9 * 23.5);  // A0 to B1: nine white keys
+  LedStrip strip(hal, bench);
+  strip.calibrate(bench);
+  CHECK((hal.calls == std::vector<std::string>{"clear", "0+1 red", "10+1 red", "20+1 white",
+                                               "30+1 red", "39+1 red", "49+1 red", "59+1 red",
+                                               "show"}));  // C2 .. C8, as calibration_frames
+  bench.strip_key = 37;
+  CHECK(std::string(piano_problem(bench)) == "the strip starts at a white key of the piano");
 }
 
 static void test_midi_out_alone() {
@@ -1931,6 +1962,7 @@ int main() {
   test_parse();
   test_a_coarser_driver_keeps_the_protocols_count();
   test_the_led_strip_alone();
+  test_the_calibration_lights_each_c_the_strip_reaches();
   test_midi_out_alone();
   test_the_carriage_and_striker_alone();
   test_a_fault_stops_the_hardware_before_it_is_sent();

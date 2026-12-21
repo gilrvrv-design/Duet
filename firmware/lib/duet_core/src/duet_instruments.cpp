@@ -5,7 +5,7 @@
 namespace duet {
 
 Instruments::Instruments(Hal& hal, Sink& sink, Channels channels, Config config)
-    : sink_(sink), channels_(channels), cfg_(config), carriage_(hal, *this, cfg_), strip_(hal),
+    : sink_(sink), channels_(channels), cfg_(config), carriage_(hal, *this, cfg_), strip_(hal, cfg_.piano),
       midi_(hal), mic_(hal, *this, *this), mic_channel_(channels.first(ChannelKind::Microphone)),
       by_kind_{&carriage_, &strip_, &midi_} {
   // Stopped in this order: the carriage and striker first, then the piano's notes, then
