@@ -297,7 +297,7 @@ def system_architecture() -> str:
     box(40, 958, 200, 56, "Pianist", ("plays the piano", "following the lights"), EXT)
     arrow([(322, 986), (242, 986)], "light guide", (276, 978))
     arrow([(140, 958), (140, 425), (308, 425)], "MIDI keys", (150, 650), anchor="start")
-    arrow([(322, 926), (262, 926), (262, 440), (308, 440)], ["notes heard", "(or the sound)"],
+    arrow([(322, 926), (262, 926), (262, 440), (308, 440)], ["notes heard", "on the rig"],
           (270, 586), anchor="start")  # fmt: skip
 
     # Legend

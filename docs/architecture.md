@@ -55,7 +55,7 @@ flowchart LR
     end
 
     conductor["Conductor<br/>play · wait · follow"]
-    listener["Listener<br/>MIDI keys · microphone"]
+    listener["Listener<br/>MIDI keys · page keys · notes the rig heard"]
     teacher["Teacher<br/>grade · skills · lessons"]
 
     subgraph rig["Rig"]
@@ -143,7 +143,7 @@ flowchart TB
         sw["Songwriter"]
         orchfull["Orchestrator Full"]
         cond["Conductor<br/>link: gateway · clock sync"]
-        listen["Listener<br/>MIDI keyboard · microphone · page keys"]
+        listen["Listener<br/>MIDI keyboard · page keys · notes the rig heard"]
         teach["Teacher"]
     end
 
