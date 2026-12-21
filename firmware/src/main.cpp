@@ -445,16 +445,13 @@ void report_memory() {
                 ESP.getFreeHeap() / 1024, lowest / 1024, ESP.getMaxAllocHeap() / 1024);
 }
 
-void setup() {
-  Serial.begin(115200);
-#ifdef DEBUG_ESP_PORT
-  Serial.setDebugOutput(true);  // the dial-debug build: the libraries' [E] lines too
-#endif
+// The board's own hardware, set up for `piano`: the ears, the carriage and the strip, the
+// buttons, and the setlist in flash.
+void start_hardware(const duet::PianoSetup& piano) {
 #ifdef DUET_MICROPHONE
   // The ears take their work space only while the board listens (duet::Hearing::start).
   instruments.install_ears(*new duet::Hearing(RIG_INSTRUMENT));
 #endif
-  const duet::PianoSetup piano = settings.load().piano;  // as the board's page set it up
   instruments.set_piano(piano);
 #ifdef DUET_ORCHESTRATOR_LITE
   piano_keys = duet::piano_keyboard(piano);
@@ -464,6 +461,11 @@ void setup() {
   play_button.begin();
   forget_pin_if_play_is_held();
   if (!setlist.begin_fs()) Serial.println("duet: flash storage failed; plans cannot be stored");
+}
+
+// How a Hub reaches the rig: the network, the server it dials, its name on the network
+// and the WebSocket server.
+void start_hub_link() {
   start_network();
   announce_link();
   start_dialing(settings.load());
@@ -476,6 +478,10 @@ void setup() {
       [](String name, String) { return !name.equalsIgnoreCase("Origin"); }, nullptr, 0);
   server.begin();
   server.onEvent(on_ws_event);
+}
+
+// The rig's page and its device API.
+void start_web() {
   web.on(PlanUploads(), HTTP_PUT, plan_received, receive_plan);
 #ifdef DUET_ORCHESTRATOR_LITE
   panel.install_orchestrator(orchestrator);
@@ -487,6 +493,16 @@ void setup() {
   if (!setup_network)
     Serial.printf("duet: %s on ws://%s:%u, the app on http://%s.local\n", DEVICE_ID,
                   WiFi.localIP().toString().c_str(), WS_PORT, DEVICE_ID);
+}
+
+void setup() {
+  Serial.begin(115200);
+#ifdef DEBUG_ESP_PORT
+  Serial.setDebugOutput(true);  // the dial-debug build: the libraries' [E] lines too
+#endif
+  start_hardware(settings.load().piano);  // the piano as the board's page set it up
+  start_hub_link();
+  start_web();
   report_memory();
 }
 
