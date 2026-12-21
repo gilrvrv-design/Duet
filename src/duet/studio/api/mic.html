@@ -84,7 +84,7 @@ function heard(pitch) {
 }
 
 function showListening(l) {
-  const where = l.heard_on === "hub" ? "named on the Hub" : "named on the board";
+  const where = l.heard_on === "hub" ? "named on the website" : "named on the board";
   $("board").textContent = `Listening: ${l.board} ${l.device_id} at ${l.link} (${where}).`;
 }
 
