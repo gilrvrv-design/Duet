@@ -24,8 +24,14 @@ from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import WRITES, Ctx
 from duet.studio.api.errors import Problem, composer_problems
 from duet.studio.api.limits import MIDI_BYTES, read_upload
-from duet.studio.api.rig import DescribedBoard, carriage_instrument, described_board, for_the_rig
-from duet.studio.api.trial import Making, duet_from_midi, not_too_long, rig_robot, tried
+from duet.studio.api.rig import (
+    DescribedBoard,
+    carriage_instrument,
+    described_board,
+    for_the_rig,
+    own_carriage,
+)
+from duet.studio.api.trial import Making, duet_from_midi, not_too_long, tried
 from duet.studio.api.views import song_view, summary_view
 
 router = APIRouter()
@@ -129,7 +135,7 @@ def plan_sent(ctx: Ctx, body: PlanIn):
     board the page names, and stored nowhere."""
     not_too_long(body.song)
     if body.profile is None:
-        robot = rig_robot(ctx)
+        robot = own_carriage(ctx)
     else:
         robot = carriage_instrument(body.profile, "PLAN_INVALID")
     board = BOARDS[body.board] if isinstance(body.board, str) else described_board(body.board)

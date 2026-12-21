@@ -25,13 +25,12 @@ from duet.conductor.perform import (
 from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
-from duet.music.song import DUO
 from duet.orchestrator.timelines import COUNT_IN_BARS
 from duet.rig_sim.view import lab_about
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import page
-from duet.studio.api.rig import carriage_instrument
+from duet.studio.api.rig import own_carriage
 from duet.studio.architecture import COMPONENTS
 from duet.studio.system_check import IN_A_SCENARIO, SCENARIOS
 from duet.teacher.grading import HIT_MS, WINDOW_MS
@@ -47,7 +46,7 @@ HEAT_MAX = 45  # % of the accent in the slowest cell: its digits stay readable o
 
 @router.get(PATH, response_class=HTMLResponse)
 def how_page(ctx: Ctx):
-    robot = carriage_instrument(ctx.rig.profile if ctx.rig else DUO.bot_instrument, "NOT_FOUND")
+    robot = own_carriage(ctx)
     parts = {**_numbers(robot), **_carriage(robot)}
     parts["lab_about"] = f'<div id="lab-run">{lab_about(unfolded=True)}</div>'
     parts["scenario_count"] = str(len(SCENARIOS))

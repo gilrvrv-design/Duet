@@ -31,7 +31,7 @@ from duet.studio.api.context import Ctx
 from duet.studio.api.errors import composer_problems
 from duet.studio.api.limits import MIDI_BYTES, read_upload
 from duet.studio.api.pages import page
-from duet.studio.api.rig import repaired_for_the_rig
+from duet.studio.api.rig import own_carriage, repaired_for_the_rig
 from duet.studio.api.routes.play import (
     CALLS_PLACEHOLDER,
     KEPT_PLACEHOLDER,
@@ -43,7 +43,7 @@ from duet.studio.api.routes.play import (
 from duet.studio.api.routes.transcriptions import arrangeable, recording
 from duet.studio.api.streams import progress_stream
 from duet.studio.api.transcriber import transcribed
-from duet.studio.api.trial import midi_problems, not_too_long, rig_robot
+from duet.studio.api.trial import midi_problems, not_too_long
 
 router = APIRouter()
 PATH = "/v1/arrange-lab"
@@ -107,7 +107,7 @@ async def try_words(ctx: Ctx, attempt: Try):
     would, with its scores (``arrangement_scores``), the rounds it took and what each
     round sent back. Answered as it goes."""
     not_too_long(attempt.piece)  # each note is paid for, in every round sent to ChatGPT
-    robot = rig_robot(ctx)
+    robot = own_carriage(ctx)
     prompts = ArrangingPrompts(attempt.style, attempt.instructions)
 
     def work(progress: Progress) -> dict:

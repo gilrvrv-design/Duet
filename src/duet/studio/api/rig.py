@@ -11,11 +11,12 @@ from duet.conductor.link.gateway import DeviceFault, DeviceMismatch
 from duet.conductor.link.limits import strip_problem
 from duet.conductor.live import Practices
 from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
-from duet.music.song import Song
+from duet.music.song import DUO, Song
 from duet.orchestrator.performers import Instruments, in_use, repair_bots
 from duet.orchestrator.planfile import Board
 from duet.orchestrator.repair import RepairResult
 from duet.protocol import LED_STRIP, Channel
+from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem
 
 
@@ -25,6 +26,19 @@ def carriage_instrument(profile_id: str, code: str) -> RobotProfile:
         return robot_profile(profile_id)
     except (KeyError, TypeError) as exc:  # unknown id, or not a carriage instrument
         raise Problem(code, f"no carriage instrument {profile_id!r}") from exc
+
+
+def own_rig(ctx: AppContext) -> ServerRig:
+    """The site's own rig (DUET_RIG_LINK); NOT_FOUND without one."""
+    if ctx.rig is None:
+        raise Problem("NOT_FOUND", "the site has no rig of its own (DUET_RIG_LINK)")
+    return ctx.rig
+
+
+def own_carriage(ctx: AppContext) -> RobotProfile:
+    """The carriage instrument the site plans for: its own rig's (DUET_RIG_PROFILE), else
+    the duo's bot's; NOT_FOUND if it is no carriage instrument."""
+    return carriage_instrument(ctx.rig.profile if ctx.rig else DUO.bot_instrument, "NOT_FOUND")
 
 
 def repaired_for_the_rig(score: Song, robot: RobotProfile) -> tuple[RepairResult, Instruments]:

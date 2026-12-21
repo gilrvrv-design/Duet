@@ -8,7 +8,7 @@ from duet import __version__
 from duet.instruments.kinematics import reachability
 from duet.protocol import PROTOCOL
 from duet.studio.api.context import Ctx
-from duet.studio.api.rig import carriage_instrument, greeting
+from duet.studio.api.rig import carriage_instrument, greeting, own_carriage
 from duet.studio.release import built_at, commit
 
 router = APIRouter()
@@ -29,8 +29,7 @@ def deployed(ctx: Ctx):
     system check."""
     rig = None
     if ctx.rig is not None:
-        robot = carriage_instrument(ctx.rig.profile, "LIVE_INVALID")
-        answers = greeting(ctx.live, ctx.rig.link, robot)
+        answers = greeting(ctx.live, ctx.rig.link, own_carriage(ctx))
         rig = {"link": ctx.rig.link, "profile": ctx.rig.profile, **answers}
     return {
         "version": __version__,

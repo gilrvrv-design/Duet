@@ -17,7 +17,7 @@ from duet.repertoire.storage import Entry
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import page
-from duet.studio.api.rig import carriage_instrument
+from duet.studio.api.rig import own_carriage, own_rig
 from duet.studio.api.routes.play import CALLS_PLACEHOLDER, calls_js
 from duet.studio.architecture import COMPONENTS
 from duet.studio.jobs import TERMINAL
@@ -67,10 +67,9 @@ def start_check(ctx: Ctx, asked: CheckIn | None = None):
     """Run the scenarios (``scenarios``: some of them, by name) on the server's rig: a job,
     whose result is the run. Refused while someone plays (``PRACTICE_BUSY``), or while
     another check runs."""
-    if ctx.rig is None:
-        raise Problem("NOT_FOUND", "this server has no rig of its own (DUET_RIG_LINK)")
+    link = own_rig(ctx).link
     scenarios = scenarios_named(asked.scenarios if asked else None)
-    robot = carriage_instrument(ctx.rig.profile, "LIVE_INVALID")
+    robot = own_carriage(ctx)
     song = _song(ctx)
     if song is None:
         raise Problem("NOT_FOUND", f"no song {REFERENCE_SONG!r} stored here (DUET_EXAMPLES)")
@@ -83,7 +82,6 @@ def start_check(ctx: Ctx, asked: CheckIn | None = None):
     ]
     if running:
         raise Problem("PRACTICE_BUSY", f"a system check is running (job {running[0]})")
-    link = ctx.rig.link
 
     def work(progress) -> dict:
         started = datetime.now(UTC).isoformat(timespec="seconds")

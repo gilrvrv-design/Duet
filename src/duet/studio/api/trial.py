@@ -12,7 +12,7 @@ from typing import Literal
 
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
-from duet.music.song import DUO, Level, Song
+from duet.music.song import Level, Song
 from duet.music.timing import timed_events
 from duet.orchestrator.performers import Instruments, human_difficulty, off_the_keyboard
 from duet.orchestrator.plan import build_plan
@@ -30,7 +30,7 @@ from duet.songwriter.midi_io import (
 from duet.studio.api.arranger import Arranger
 from duet.studio.api.context import AppContext
 from duet.studio.api.errors import Problem
-from duet.studio.api.rig import carriage_instrument, repaired_for_the_rig
+from duet.studio.api.rig import own_carriage, repaired_for_the_rig
 
 MAX_NOTES = 20_000  # a song sent with a practice is no bigger
 MAX_PLAYING_S = 15 * 60
@@ -93,17 +93,10 @@ def arranged_by_chatgpt(
 
 
 def tried(ctx: AppContext, midi: Source, title: str, making: Making, difficulty: Level) -> dict:
-    """The duet ``midi`` makes (``duet_from_midi``), tried on the server's rig (its own,
+    """The duet ``midi`` makes (``duet_from_midi``), tried on the site's rig (its own,
     or one whose carriage plays the duo's bot's instrument), as ``trial_view`` says it."""
     score, _, warnings, by = duet_from_midi(midi, title, making, difficulty, ctx.arranger)
-    return trial_view(try_on_the_rig(score, rig_robot(ctx), ctx.guard), warnings, by)
-
-
-def rig_robot(ctx: AppContext) -> RobotProfile:
-    """The carriage instrument of the server's rig, or the duo's bot's without one."""
-    return carriage_instrument(
-        ctx.rig.profile if ctx.rig else DUO.bot_instrument, "SONG_UNPLAYABLE"
-    )
+    return trial_view(try_on_the_rig(score, own_carriage(ctx), ctx.guard), warnings, by)
 
 
 @dataclass(frozen=True)

@@ -18,9 +18,9 @@ from duet.orchestrator.performers import played_by_bots
 from duet.record import Mode
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim.view import stage
-from duet.studio.api.context import AppContext, Ctx, ServerRig
+from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
-from duet.studio.api.rig import carriage_instrument, for_the_rig, greeting
+from duet.studio.api.rig import carriage_instrument, for_the_rig, greeting, own_carriage, own_rig
 from duet.studio.api.trial import try_on_the_rig
 from duet.teacher.grading import graded_record, summary
 
@@ -85,21 +85,15 @@ class KeyIn(BaseModel):
 STREAM_EVERY_S = 0.02
 
 
-def _own_rig(ctx: Ctx) -> ServerRig:
-    if ctx.rig is None:
-        raise Problem("NOT_FOUND", "this server has no rig of its own (DUET_RIG_LINK)")
-    return ctx.rig
-
-
 @router.get("/v1/live/rig")
 def server_rig(ctx: Ctx, profile: str | None = None):
     """The rig a page draws: the one this server plays on, or a board's own whose carriage
     instrument is ``profile`` (a board that opened the page to practise with it)."""
-    link = None
     if profile is None:
-        rig = _own_rig(ctx)
-        link, profile = rig.link, rig.profile
-    robot = carriage_instrument(profile, "LIVE_INVALID")
+        rig = own_rig(ctx)
+        link, profile, robot = rig.link, rig.profile, own_carriage(ctx)
+    else:
+        link, robot = None, carriage_instrument(profile, "LIVE_INVALID")
     return {"link": link, "profile": profile, **stage(robot, keyboard_profile())}
 
 
@@ -151,19 +145,17 @@ def start_listening(ctx: Ctx, boards: BoardsIn):
 
 
 def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[str, RobotProfile]:
-    """The rig's link and carriage instrument: the boards', or this server's own rig;
-    refused for a board this server may not play."""
-    link, profile = boards.link, boards.profile
-    if link is None:
-        rig = _own_rig(ctx)
-        link, profile = rig.link, rig.profile
-    else:
-        _may_play(ctx, link, boards.rig_key)
+    """The rig's link and carriage instrument: the boards', or the site's own rig;
+    refused for a board the site may not play."""
+    if boards.link is not None:
+        _may_play(ctx, boards.link, boards.rig_key)
     if boards.lights is not None:
         _may_play(ctx, boards.lights, boards.lights_key)
-    if profile is None:
+    if boards.link is None:
+        return own_rig(ctx).link, own_carriage(ctx)
+    if boards.profile is None:
         raise Problem("LIVE_INVALID", "a rig's link needs its carriage instrument (profile)")
-    return link, carriage_instrument(profile, "LIVE_INVALID")
+    return boards.link, carriage_instrument(boards.profile, "LIVE_INVALID")
 
 
 @router.post("/v1/live/board")
