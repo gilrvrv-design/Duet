@@ -411,8 +411,8 @@ EXAMPLES: dict[str, Example] = {
         "an off-by-one: a frame that ends on the strip's last LED is refused",
         "a unit test, and the comparison: the count-in's frames are refused",
         "duet_led_strip.hpp",
-        "c.first <= strip.count - c.count",
-        "c.first < strip.count - c.count",
+        "c.first <= piano_.leds - c.count",
+        "c.first < piano_.leds - c.count",
     ),
 }
 

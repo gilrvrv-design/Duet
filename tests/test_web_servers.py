@@ -210,7 +210,7 @@ def test_the_rig_s_link_to_a_server_is_set_with_its_key(page, device, repertoire
     page.locator("#wifi-password").fill("correct horse")
     page.locator("#dial").fill(repertoire + "/")
     page.locator("#dial-key").fill(KEY)
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator("#message")).to_contain_text("Saved")
     settings = device.api("GET", "/api/settings")[1]
     assert (settings["dial"], settings["dial_key_set"]) == (repertoire, True)
