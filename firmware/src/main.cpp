@@ -90,6 +90,7 @@ int8_t client = -1;  // a Hub on the home network, which has the rig while it is
 // The server this rig dials (Settings::dial), the Hub while no Hub on the network is.
 WebSocketsClient dialer;
 bool dialed = false;  // its link is open
+bool dial_failed = false;  // a try failed, and none has linked since
 constexpr unsigned long REDIAL_MS = 5000;
 // A link that goes quiet (a router dropped it) is closed after two pings unanswered.
 constexpr uint32_t DIAL_PING_MS = 15000, DIAL_PONG_MS = 5000;
@@ -232,11 +233,17 @@ void on_dial_event(WStype_t type, uint8_t* payload, size_t length) {
   switch (type) {
     case WStype_CONNECTED:
       dialed = true;
+      dial_failed = false;
       panel.set_dial(duet::Dial::Connected);
       Serial.println("duet: linked to the server it dialed");
       break;
     case WStype_DISCONNECTED:
       if (dialed) Serial.println("duet: the server it dialed hung up; dialing again");
+      // Said once until a link is made: the library tries again every REDIAL_MS.
+      else if (!dial_failed)
+        Serial.printf("duet: the server did not take the link; trying again every %u s "
+                      "(check its address, and the key in both places)\n", REDIAL_MS / 1000);
+      dial_failed = !dialed;
       dialed = false;
       panel.set_dial(duet::Dial::Dialing);
       break;
