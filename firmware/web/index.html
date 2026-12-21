@@ -31,29 +31,29 @@
     </form>
     <p id="unlock-message" class="msg" hidden></p>
 
-    <!-- The board's two ways of working. With a server: practice on its Play page, ready
-         while one answers -->
+    <!-- The board's two ways of working. Online: practice on a Duet website's Play page,
+         ready while one answers (a "server" in the code) -->
     <section id="practise" class="hero">
       <div class="head">
-        <h2>With a server</h2>
-        <span id="practise-ready" class="ready" hidden>Server ready</span>
+        <h2>Online</h2>
+        <span id="practise-ready" class="ready" hidden>Connected</span>
       </div>
       <p class="muted">Practice with a score, the next key and grading.</p>
-      <a id="practise-link" class="go" target="_blank" rel="noopener" hidden><span
-        id="practise-label"></span> <span aria-hidden="true">→</span></a>
-      <p id="practise-note" class="note">No server answers, so the board works on its own:
-        play from the setlist below, or add a server in Settings.</p>
+      <a id="practise-link" class="go" target="_blank" rel="noopener" hidden>Open the Play page
+        <span aria-hidden="true">→</span></a>
+      <p id="practise-note" class="note">Not online, so the board plays on its own: from the
+        setlist below. A Duet website is added in Settings.</p>
       <ul id="server-list" class="servers"></ul>
       <p id="dial-note" class="note" hidden></p>
     </section>
 
-    <!-- On its own: the songs stored on the board, no server needed -->
+    <!-- On its own: the songs stored on the board, offline -->
     <section id="setlist">
       <div class="head">
         <h2>On its own</h2>
         <span id="setlist-count" class="count"></span>
       </div>
-      <p class="muted">Plays the setlist stored on it. No server needed.</p>
+      <p class="muted">Plays the setlist stored on it, offline.</p>
       <ul id="songs" class="songs"></ul>
       <p id="no-songs" class="muted" hidden>The setlist is empty.</p>
       <p id="setlist-message" class="msg" hidden></p>
@@ -146,7 +146,7 @@
       <details id="settings" class="fold">
         <summary><span class="ic" aria-hidden="true">⚙</span><span class="tx">
           <span class="t" id="settings-title" role="heading" aria-level="2">Settings</span>
-          <span class="s">Wi-Fi, servers, PIN</span></span></summary>
+          <span class="s">Wi-Fi, Duet websites, PIN</span></span></summary>
         <div class="inside">
           <p id="setup-intro" class="muted" hidden>
             The rig is not on a Wi-Fi network yet. Choose the network it should join.
@@ -162,22 +162,22 @@
               <span id="password-hint" class="hint">Leave empty for an open network.</span>
             </div>
             <div class="field">
-              <label for="servers">Servers</label>
+              <label for="servers">Duet websites</label>
               <textarea id="servers" name="servers" rows="2" spellcheck="false"
                         placeholder="https://duet.example.com" aria-describedby="servers-hint"></textarea>
               <span id="servers-hint" class="hint">One address per line, up to 4. They add the
                 repertoire and practice when they can be reached.</span>
             </div>
             <div class="field">
-              <label for="dial">Server to stay linked to</label>
+              <label for="dial">Duet website to stay linked to</label>
               <input id="dial" name="dial" type="url" maxlength="128" spellcheck="false"
                      placeholder="https://duet.example.com" aria-describedby="dial-hint">
-              <span id="dial-hint" class="hint">For practice through a server on the internet: the
-                rig dials it and stays linked, so the server reaches it from anywhere. Leave empty
-                for none.</span>
+              <span id="dial-hint" class="hint">For practice through a Duet website on the
+                internet: the rig dials it and stays linked, so the website reaches it from
+                anywhere. Leave empty for none.</span>
             </div>
             <div class="field">
-              <label for="dial-key">The rig's key on that server</label>
+              <label for="dial-key">The rig's key on that website</label>
               <input id="dial-key" name="dial_key" type="password" maxlength="64" autocomplete="off"
                      aria-describedby="dial-key-hint">
               <span id="dial-key-hint" class="hint"></span>

@@ -73,8 +73,8 @@ def use_servers(device, *urls) -> None:
 
 
 ON_ITS_OWN = (
-    "No server answers, so the board works on its own: play from the setlist below, "
-    "or add a server in Settings."
+    "Not online, so the board plays on its own: from the setlist below. A Duet website is "
+    "added in Settings."
 )
 
 
@@ -125,15 +125,14 @@ def test_a_server_that_goes_away(page, device):
 
 
 def test_a_server_that_answers_makes_the_section_ready(page, device, repertoire):
-    """Ready: a badge, the section outlined, and one wide button naming the server's host
-    that opens its Play page with this board, just under the board's state."""
+    """Ready: a badge, the section outlined, and one wide button that opens the server's
+    Play page with this board, just under the board's state."""
     use_servers(device, repertoire)
     page.goto(device.http_url)
     practise = page.locator("#practise")
     expect(practise).to_have_attribute("data-ready", "")
-    expect(practise.get_by_text("Server ready")).to_be_visible()
-    host = repertoire.removeprefix("http://")
-    link = page.get_by_role("link", name=f"Open the Play page on {host}")
+    expect(practise.get_by_text("Connected")).to_be_visible()
+    link = page.get_by_role("link", name="Open the Play page")
     expect(link).to_be_visible()
     expect(link).to_have_attribute("href", re.compile(rf"^{re.escape(repertoire)}/#.*link="))
     expect(page.locator("#practise-note")).to_be_hidden()
@@ -152,7 +151,7 @@ def test_with_no_server_answering_the_section_stays_calm(page, device, down):
     expect(page.locator("#practise-note")).to_have_text(ON_ITS_OWN)
     practise = page.locator("#practise")
     expect(practise).not_to_have_attribute("data-ready", "")
-    expect(practise.get_by_text("Server ready")).to_be_hidden()
+    expect(practise.get_by_text("Connected")).to_be_hidden()
     expect(practise.get_by_role("link")).to_have_count(0)
 
 
@@ -161,7 +160,7 @@ def test_with_no_server_answering_the_section_stays_calm(page, device, down):
 
 def test_the_two_ways_are_named(page, device):
     page.goto(device.http_url)
-    expect(page.locator("#practise h2")).to_have_text("With a server")
+    expect(page.locator("#practise h2")).to_have_text("Online")
     expect(page.locator("#setlist h2")).to_have_text("On its own")
 
 
@@ -170,9 +169,9 @@ def test_with_no_server_the_board_works_on_its_own(page, device):
     expect(page.locator("#practise-note")).to_have_text(ON_ITS_OWN)
     expect(page.locator("#practise-note")).to_be_visible()
     expect(page.get_by_role("link", name="Open the Play page")).to_have_count(0)
-    expect(page.get_by_text("Server ready")).to_be_hidden()
+    expect(page.get_by_text("Connected")).to_be_hidden()
     assert visible_text(page, "practise") == [
-        "With a server",
+        "Online",
         "Practice with a score, the next key and grading.",
         ON_ITS_OWN,
     ]
@@ -191,11 +190,10 @@ def test_the_practise_section_says_no_more_than_it_needs(page, device, repertoir
     use_servers(device, repertoire)
     page.goto(device.http_url)
     expect(page.locator("#practise-link")).to_be_visible()
-    host = repertoire.removeprefix("http://")
     assert visible_text(page, "practise") == [
-        "With a server Server ready",
+        "Online Connected",
         "Practice with a score, the next key and grading.",
-        f"Open the Play page on {host} →",
+        "Open the Play page →",
     ]
 
 

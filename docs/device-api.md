@@ -11,7 +11,7 @@ JavaScript, with no build step). `firmware/tools/embed_web.py` compiles it into 
 firmware gzipped, so a board serves it from program flash. It shows what the board
 can do and what it cannot, and plays and stops the plans in its setlist. Top to bottom:
 the board's state (with Stop while it plays), its two ways of working, each named with
-one short line ("With a server": practice on a server's Play page; "On its own": the
+one short line ("Online": practice on a Duet website's Play page, a server's; "On its own": the
 setlist, no server needed), and the rest folded under "More" (the piano and its lights on a board with an LED strip, adding a song, what the
 board has, the settings). A board with something that moves keeps its emergency stop at
 the bottom of the screen. Each message shows under the control that caused it.
@@ -37,13 +37,12 @@ without, takes plan files made by the Hub (`duet plan`).
 
 The servers saved in the settings add what the rig cannot do alone. The page checks each
 one's `/v1/health` when it opens, every 30 seconds, and after the settings change. It
-shows each server as up, not reachable, or failing ("With a server"). While one is up,
-the section is ready ("Server ready", outlined in the accent) and its one pink button,
-full width, opens that server's Play page and names it ("Open the Play page on
-duet.example.com"), where the songs, the score, the tempo and the next key are ("Practice"
+shows each server as up, not reachable, or failing ("Online"). While one is up,
+the section is ready ("Connected", outlined in the accent) and its one pink button,
+full width, opens that server's Play page ("Open the Play page"), where the songs, the score, the tempo and the next key are ("Practice"
 below). With no server up, the section stays plain with no button and says in one line
-that the board works on its own, from the setlist, and that a server is added in
-Settings.
+that the board works on its own, from the setlist, and that a Duet website (a server) is
+added in Settings. The page says "Duet website" for a server throughout.
 
 The browser talks to the servers itself; the rig never waits on one. A server lets
 pages served from `.local` names and local-network addresses call it (CORS);
@@ -223,8 +222,8 @@ A server on the internet cannot reach a rig behind a home router: the router dro
 connection that starts outside. So the rig dials the server instead and keeps the
 connection open, and the server plays it over that connection.
 
-- On the rig's page, Settings: "Server to stay linked to" (`dial`, e.g.
-  `https://duet-p8mykg.fly.dev`) and "The rig's key on that server" (`dial_key`). The
+- On the rig's page, Settings: "Duet website to stay linked to" (`dial`, e.g.
+  `https://duet-p8mykg.fly.dev`) and "The rig's key on that website" (`dial_key`). The
   rig restarts and dials it, and dials again every 5 s while it does not answer or after
   the link drops. Over `https://` it checks the server's certificate against Let's
   Encrypt's roots (`firmware/src/dial_roots.h`).
@@ -235,7 +234,7 @@ connection open, and the server plays it over that connection.
 - While it is connected, the server knows it as `rig://<device id>`. A practice names that
   link, and the rig's key in `rig_key`; without the key it is refused (`RIG_KEY_INVALID`,
   403). A read-only server plays such a rig too: it is not dialed by the server.
-- The page shows the link under "With a server". Its link to that server's Play
+- The page shows the link under "Online". Its link to that server's Play
   page carries `rig://<device id>` and the key, from `/api/info`; a rig with a PIN shows
   its key only once the PIN is given.
 - A board without a carriage (a piano's own, with its LED strip: the SP805E) is sent as the

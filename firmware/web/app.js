@@ -15,8 +15,8 @@ const FEATURES = {
   play_button: ["A play button on the rig", "No play button: play from this page"],
   estop_button: ["A hardware emergency stop", "No hardware emergency stop: use the button on this page"],
   "orchestrator-lite": [
-    "MIDI files are planned on the rig, with no server",
-    "No MIDI planning on this board: load plan files from the Hub, or use a server",
+    "MIDI files are planned on the rig, offline",
+    "No MIDI planning on this board: load plan files from the Hub, or practise online",
   ],
 };
 const CHANNELS = {
@@ -381,7 +381,7 @@ async function loadSettings() {
   $("dial-key").value = "";
   $("dial-key-hint").textContent = state.settings.dial_key_set
     ? "Leave empty to keep the saved key."
-    : "As the server knows this rig (its DUET_RIG_KEYS): 8-64 characters.";
+    : "As the website knows this rig (its DUET_RIG_KEYS): 8-64 characters.";
   $("new-pin").value = "";
   $("no-pin").checked = false;
   $("no-pin-label").hidden = !state.settings.pin_set;
@@ -505,7 +505,6 @@ function showPractise() {
   $("practise-link").hidden = !ready;
   $("practise-note").hidden = up !== undefined;
   if (ready) {
-    $("practise-label").textContent = `Open the Play page on ${new URL(up.url).host}`;
     $("practise-link").href = `${up.url}/#${new URLSearchParams(practiceLink(up.url))}`;
   }
 }

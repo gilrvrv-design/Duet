@@ -77,7 +77,7 @@ def test_a_new_board_asks_for_wifi_first(page, device):
     expect(page.get_by_role("heading", name="Connect to Wi-Fi")).to_be_visible()
     page.get_by_label("Wi-Fi network").fill("Home")
     page.get_by_label("Wi-Fi password").fill("correct horse")
-    page.get_by_label("Servers").fill("https://duet.example\n\n http://10.0.0.2:8000 ")
+    page.get_by_label("Duet websites").fill("https://duet.example\n\n http://10.0.0.2:8000 ")
     page.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator("#settings-message")).to_contain_text("restarting to join “Home”")
     assert device.api("GET", "/api/settings")[1] == {
@@ -99,7 +99,7 @@ def test_changing_servers_keeps_the_password(page, device):
     page.goto(device.http_url)
     expect(page.get_by_label("Wi-Fi network")).to_have_value("Home")
     unfold(page, "Settings")
-    page.get_by_label("Servers").fill("https://duet.example")
+    page.get_by_label("Duet websites").fill("https://duet.example")
     page.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator("#settings-message")).to_have_text("Saved.")
     status, settings = device.api("GET", "/api/settings")
