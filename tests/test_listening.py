@@ -88,10 +88,15 @@ SCORE = make_song(
 
 
 def run(keys):
+    return run_in("wait", keys)
+
+
+def run_in(mode, keys):
     rig = SimulatedRig(ROBOT)
     perf = perform(
-        SCORE, one_rig(SCORE, [rig]), VirtualClock(), instruments=in_use(ROBOT, PIANO), keys=keys
-    )
+        SCORE, one_rig(SCORE, [rig]), VirtualClock(), instruments=in_use(ROBOT, PIANO),
+        keys=keys, mode=mode,
+    )  # fmt: skip
     rig.run()
     return perf, rig
 
@@ -105,8 +110,8 @@ def test_wait_mode_shifts_everything_after_each_pianist_note():
     shift = [w.t_us - f.t_us for w, f in zip(rig.sounds, fixed_rig.sounds, strict=True)]
     # Robot note before the first cue is unchanged; after cue 1 +0.4 s; after cue 2 +0.8 s.
     assert shift == [0, 400_000, 400_000]
-    report = grade(waited.expected_pianist(), waited.played)
-    assert [g.result for g in report.grades] == ["hit", "hit"]
+    report = grade(waited.expected_pianist(), waited.played, strictness("wait", waited.beat_us))
+    assert [g.result for g in report.grades] == ["hit", "hit"]  # 0.4 s: within a beat
 
 
 def test_wait_mode_holds_the_bot_s_note_due_with_the_pianist_s_until_the_key():
@@ -131,12 +136,24 @@ def test_wait_mode_holds_the_bot_s_note_due_with_the_pianist_s_until_the_key():
     assert rig.sounds[1].t_us - key == round(ROBOT.striker.latency_ms * 1000)
 
 
+def test_each_mode_grades_the_pianist_at_the_time_each_note_was_due():
+    """Play mode: as planned. Wait mode: when the bottles began to wait for it, so a long
+    hesitation is late. Nobody heard: nothing is due, nothing graded."""
+    played_along, _ = run_in("play", SimulatedPianist(reaction_s=0.0))
+    assert sorted(played_along.due_us.values()) == [p.t_us for _, p in played_along.pianist()]
+    slow, _ = run_in("wait", SimulatedPianist(reaction_s=1.5))  # a beat is 1 s here
+    report = grade(slow.expected_pianist(), slow.played, strictness("wait", slow.beat_us))
+    assert [g.result for g in report.grades] == ["late", "late"]
+    unheard, _ = run_in("play", None)
+    assert unheard.due_us == {} and unheard.expected_pianist() == []
+
+
 def test_wait_mode_keeps_waiting_through_a_wrong_key():
     perf, rig = run(SimulatedPianist(reaction_s=0.4, wrong_first={0}))
     assert rig.faults == []
-    report = grade(perf.expected_pianist(), perf.played)
-    assert [g.result for g in report.grades] == ["hit", "hit"]
-    assert [p.pitch for p in report.extras] == [61]  # the wrong key, then the right one
+    report = grade(perf.expected_pianist(), perf.played, strictness("wait", perf.beat_us))
+    assert [g.result for g in report.grades] == ["wrong", "hit"]  # a wrong key, then the right
+    assert report.extras == []
 
 
 def test_wait_mode_needs_every_key_of_a_chord():

@@ -65,7 +65,7 @@ def test_an_expected_failure_is_one_line_not_a_traceback(tmp_path, capsys):
 def test_a_performance_is_recorded_and_graded_later(tmp_path, capsys):
     example, record = str(EXAMPLE), tmp_path / "take.json"
     assert main(["play", example, "--sim", "--wait", "--record", str(record)]) == 0
-    assert json.loads(record.read_text())["schema"] == "duet-record/1"
+    assert json.loads(record.read_text())["schema"] == "duet-record/2"
     capsys.readouterr()
     assert main(["grade", str(record)]) == 0
     assert capsys.readouterr().out.strip()  # the teacher's feedback

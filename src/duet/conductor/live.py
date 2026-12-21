@@ -40,11 +40,12 @@ from duet.music.timing import seconds_per_beat
 from duet.orchestrator.performers import Human, Instruments, performers
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import Channel, Hello, Message, MoveAt, Sound
-from duet.record import Mode, Record
+from duet.record import Mode, PlayedNote, Record
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
 GREET_TIMEOUT_S = 2.0  # a rig asked who it is answers within this
 TAKE_OVER_S = 10.0  # a stopped practice ends within this; if not, the next is refused
+GRADE_ALL = 2**62  # a time after every note: the end of a practice, when all are graded
 OVERHEAR_S = 0.01  # how often the keys an input heard are looked at, while a practice plays
 
 
@@ -109,8 +110,6 @@ def play_live(
         raise ValueError(
             f"{mode} mode listens to the pianist: a key input, or the rig's microphone"
         )
-    if mode == "play" and hearing is not None:
-        raise ValueError("play mode does not listen to the pianist: no microphone")
     with ExitStack() as devices:
         rig = devices.enter_context(DeviceGateway(url, profile=robot))
         on_connect(rig)
@@ -134,7 +133,7 @@ def play_live(
                 routes,
                 clock,
                 instruments=instruments,
-                keys=None if mode == "play" else keys,
+                keys=keys,
                 mode=mode,
                 on_planned=on_planned,
                 on_timing=on_timing,
@@ -195,6 +194,12 @@ def listening_board(gateways: list[DeviceGateway]) -> DeviceGateway:
 BROWSER = "Browser"  # a web page's keys (Practices.browser): asked for by the page that has them
 RIG_MIC = "Rig microphone"  # the microphone on the rig, heard where DUET_HEARING says
 
+# Grades the pianist as they play: the performance (its due times), what was heard, the
+# mode, and the time now -> each note whose grade can no longer change (its index in
+# ``Performance.planned`` -> hit, early, late, wrong or missed). The teacher's, given by
+# the studio: the conductor does not grade.
+Grader = Callable[[Performance, list[PlayedNote], Mode, int], dict[int, str]]
+
 # name -> opens it; it closes when the practice ends
 KeyInputs = Mapping[str, Callable[[RobotProfile], AbstractContextManager[KeyInput]]]
 
@@ -239,13 +244,18 @@ class Practice:
     # played). Once, before the count-in, ``{"planned": ...}``: the song as it is played
     # (``Practice.planned``); then ``{"timing": ...}`` at each change of where the
     # practice is in it, the first at the start (``Practice.timed``).
+    # ``{"graded": {"note", "result"}}``: one of the pianist's notes (its index in the
+    # planned notes) graded for good, as they play and at the end (``grader``).
     log: list[dict] = field(default_factory=list, repr=False)
     gateways: list[DeviceGateway] = field(default_factory=list, repr=False)  # once connected
+    grader: Grader | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         self._started_us = self.clock.now_us()
         self._overhearing: threading.Thread | None = None  # while the pianist is listened to
         self._all_heard = threading.Event()
+        self._perf: Performance | None = None  # once planned
+        self._graded: set[int] = set()
 
     def _since_start_ms(self, hub_us: int) -> int:
         return (hub_us - self._started_us) // 1000
@@ -274,12 +284,23 @@ class Practice:
         heard = 0
         while True:
             done = self._all_heard.wait(OVERHEAR_S)  # read first: then one last look
-            for note in keys.played[heard:]:
+            played = list(keys.played)
+            for note in played[heard:]:
                 at_ms = self._since_start_ms(note.t_us)
                 self.log.append({"heard": {"pitch": note.pitch, "at_ms": at_ms}})
-                heard += 1
+            heard = len(played)
+            self._grade(played, now_us=GRADE_ALL if done else self.clock.now_us())
             if done:
                 return
+
+    def _grade(self, played: list[PlayedNote], now_us: int) -> None:
+        """Log each of the pianist's notes graded for good by ``now_us``, once."""
+        if self.grader is None or self._perf is None:  # nobody grades; not yet planned
+            return
+        for note, result in sorted(self.grader(self._perf, played, self.mode, now_us).items()):
+            if note not in self._graded:
+                self._graded.add(note)
+                self.log.append({"graded": {"note": note, "result": result}})
 
     def overheard(self) -> None:
         """Stop overhearing the pianist, once every key heard so far is logged: before the
@@ -300,6 +321,10 @@ class Practice:
         )
 
     def planned(self, perf: Performance, score: Song) -> None:
+        self._perf = perf
+        self._log_planned(perf, score)
+
+    def _log_planned(self, perf: Performance, score: Song) -> None:
         """The song as the rig plays it (repaired for it, and in listen mode with the piano
         part on MIDI out): its parts, bars and sections, and every note the performance
         planned, ``at_ms`` from bar 1 beat 1 at the song's tempo. ``start_ms``: when bar 1
@@ -347,8 +372,11 @@ class Practice:
 class Practices:
     """The server's practices: one at a time, as a rig takes one Hub at a time."""
 
-    def __init__(self, inputs: KeyInputs, hearing: Hearing | None = None) -> None:
+    def __init__(
+        self, inputs: KeyInputs, hearing: Hearing | None = None, grader: Grader | None = None
+    ) -> None:
         self.inputs = inputs  # this machine's: offered to every page, with RIG_MIC
+        self.grader = grader  # grades the pianist as they play (None: not graded live)
         self.hearing = hearing_setting() if hearing is None else hearing  # where RIG_MIC is heard
         self.browser = BrowserKeyboard(RealClock())  # one, as there is one practice at a time
         self._lock = threading.Lock()  # held only briefly: never while the rig is asked
@@ -394,7 +422,7 @@ class Practices:
     ) -> Practice:
         """Start a practice; refused while another plays, unless ``take_over``: then that
         one is stopped first, and this one starts once it has ended."""
-        if mode != "play" and input_name not in self.offered:
+        if (mode != "play" or input_name is not None) and input_name not in self.offered:
             offered = ", ".join(self.offered)
             raise Problem("LIVE_INVALID", f"{mode} mode needs an input (offered: {offered})")
         if take_over:
@@ -402,8 +430,9 @@ class Practices:
         with self._lock:
             self._refuse_while_playing()
             practice = Practice(
-                uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name, lights
-            )
+                uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name, lights,
+                grader=self.grader,
+            )  # fmt: skip
             self._all[practice.id] = practice
         thread = threading.Thread(
             target=self._run,
@@ -447,13 +476,13 @@ class Practices:
                     self._greeted.notify_all()
 
     def _run(self, practice, score, robot, instruments, input_name) -> None:
-        """Open the input (if the mode listens) and overhear it, play, and close the input
-        again."""
+        """Open the input (if the pianist is heard) and overhear it, play, and close the
+        input again."""
         with self._lock:
             self._greeted.wait_for(lambda: not self._greeting)
         with ExitStack() as stack:
             keys = None
-            if practice.mode != "play" and input_name != RIG_MIC:  # that one opens on the rig
+            if input_name not in (None, RIG_MIC):  # the microphone opens on the rig
                 try:
                     opened = (
                         self.browser.keys()
@@ -466,8 +495,7 @@ class Practices:
                     practice.detail = f"could not open {input_name}: {exc}"
                     return
                 practice.overhear(keys)
-            listens = practice.mode != "play" and input_name == RIG_MIC
-            hearing = self.hearing if listens else None
+            hearing = self.hearing if input_name == RIG_MIC else None
             self._perform(practice, score, robot, instruments, keys, hearing)
 
     def _perform(self, practice, score, robot, instruments, keys, hearing) -> None:

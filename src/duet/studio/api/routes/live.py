@@ -22,7 +22,7 @@ from duet.studio.api.context import Ctx, ServerRig
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import carriage_instrument, for_the_rig, greeting
 from duet.studio.api.trial import try_on_the_rig
-from duet.teacher.grading import HIT_MS, WINDOW_MS, grade, summary
+from duet.teacher.grading import HIT_MS, WINDOW_MS, graded_record, summary
 
 router = APIRouter()
 
@@ -189,7 +189,7 @@ def _view(practice) -> dict:
         view["grades"] = [
             {"pitch": g.expected.pitch, "bar": g.expected.bar, "result": g.result,
              "offset_ms": g.offset_ms}
-            for g in grade(practice.record.expected, practice.record.played).grades
+            for g in graded_record(practice.record).grades
         ]  # fmt: skip
     return view
 
@@ -199,7 +199,8 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
     """Follow a practice: the server sends its conversation with the rig as it happens
     (``Practice.log``: each message the Hub sent, ``{"sent": ...}``, each the rig answered,
     ``{"reply": ...}``, and what its hardware did, ``{"rig": ...}``; each key the
-    pianist played, as the Hub heard it, ``{"heard": ...}``; the song as it is
+    pianist played, as the Hub heard it, ``{"heard": ...}``, and each of their notes once
+    graded for good, ``{"graded": ...}``; the song as it is
     played, ``{"planned": ...}``, and where the practice is in it, ``{"timing": ...}``),
     from its start, its state as it changes (``{"practice": ...}``, with the teacher's
     summary at the end), and hears each key the pianist presses on the page (``{"press":

@@ -18,7 +18,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from duet import __version__
 from duet.conductor.link.dialed import RigKeys, parse_keys
 from duet.conductor.live import KeyInputs, Practices, machine_inputs
+from duet.conductor.perform import Performance
 from duet.music.song import DUO, LineUpError
+from duet.record import Mode, PlayedNote
 from duet.repertoire.songs import seed_featured
 from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.audio.pipeline import Transcriber
@@ -49,6 +51,7 @@ from duet.studio.api.routes import (
 )
 from duet.studio.api.transcriber import transcriber_from_env
 from duet.studio.jobs import JobRunner
+from duet.teacher.grading import graded_for_good
 
 
 def _claude() -> Composer:
@@ -66,6 +69,11 @@ DEVICE_ORIGINS = (
     r"|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}"
     r")(:\d{1,5})?"
 )
+
+
+def _graded_live(perf: Performance, played: list[PlayedNote], mode: Mode, now_us: int):
+    """The teacher grades a practice's pianist as they play (Practices' grader)."""
+    return graded_for_good(perf.expected_notes(), played, mode, perf.beat_us, now_us)
 
 
 def _rig_from_env() -> ServerRig | None:
@@ -118,7 +126,9 @@ def create_app(
         jobs=JobRunner(store),
         guard=guard or CopyrightGuard.load(),
         composer_factory=composer_factory or _claude,
-        live=Practices(machine_inputs() if live_inputs is None else live_inputs),
+        live=Practices(
+            machine_inputs() if live_inputs is None else live_inputs, grader=_graded_live
+        ),
         transcriber=transcriber or transcriber_from_env(),
         arranger=arranger,
         lab_arranger=lab_arranger(arranger),

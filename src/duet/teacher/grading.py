@@ -164,14 +164,29 @@ def grade_take(score, played: list[PlayedNote], part: str) -> Report:
     return replace(grade(expected, played), part=part)
 
 
+def graded_for_good(
+    notes: dict[Expected, int], played: list[PlayedNote], mode: str, beat_us: int, now_us: int
+) -> dict[int, str]:
+    """As the pianist plays: each of ``notes`` (-> its key) whose grade can no longer
+    change by ``now_us``, graded as the end of the performance grades it."""
+    strict = strictness(mode, beat_us)
+    report = grade(list(notes), played, strict)
+    return {notes[g.expected]: g.result for g in report.grades if final(g, now_us, strict)}
+
+
 def summary(record: Record) -> str:
     """How it went, for the pianist: how long the bot waited or how it followed, and the
     grade of what was heard."""
-    if record.mode == "play":
-        return f"played {record.sent} commands"
-    pace = (
-        f"waited {record.waited_us / 1e6:.1f} s for the pianist"
-        if record.mode == "wait"
-        else f"followed the pianist: tempo now {100 / record.final_rate:.0f}% of written"
-    )
-    return f"{pace}\n{grade(record.expected, record.played).feedback()}"
+    pace = {
+        "play": f"played {record.sent} commands",
+        "wait": f"waited {record.waited_us / 1e6:.1f} s for the pianist",
+        "follow": f"followed the pianist: tempo now {100 / record.final_rate:.0f}% of written",
+    }[record.mode]
+    if not record.expected:  # nobody was heard
+        return pace
+    return f"{pace}\n{graded_record(record).feedback()}"
+
+
+def graded_record(record: Record) -> Report:
+    """``record``'s notes graded as its mode times them."""
+    return grade(record.expected, record.played, strictness(record.mode, record.beat_us))

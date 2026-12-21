@@ -38,7 +38,7 @@ from duet.record import Mode
 from duet.rig_sim.firmware import check
 from duet.studio.api.rig import for_the_rig
 from duet.studio.architecture import COMPONENTS, LATE_US
-from duet.teacher.grading import grade, summary
+from duet.teacher.grading import graded_record, summary
 
 WRONG_FIX_MS = 300  # after a wrong key, the right one this much later
 PRESS_SLACK_US = 50_000  # per note: a key pressed on time still costs the rig this wait
@@ -118,24 +118,28 @@ def nobody_listened(run: Run) -> list[dict]:
     ]
 
 
-def graded(result: str, extras: int = 0) -> Outcome:
-    """The teacher grades every note ``result`` (hit, early, ...), with ``extras`` extra
-    notes besides."""
+def graded(result: str, extras: int = 0, wrong_at: int | None = None) -> Outcome:
+    """The teacher grades every note ``result`` (hit, early, ...) but the one at
+    ``wrong_at`` (a wrong key first: wrong), with ``extras`` extra notes besides."""
 
     def outcome(run: Run) -> list[dict]:
         record = run.practice.record
-        report = grade(record.expected, record.played)
+        report = graded_record(record)
         got = [g.result for g in report.grades]
         return [
             check(
                 "teacher",
-                got == [result] * len(got) and len(report.extras) == extras,
+                got == _results(result, len(got), wrong_at) and len(report.extras) == extras,
                 f"{', '.join(got)}; {len(report.extras)} extra; mean "
                 f"{report.mean_offset_ms:+.0f} ms",
             )
         ]
 
     return outcome
+
+
+def _results(result: str, count: int, wrong_at: int | None) -> list[str]:
+    return ["wrong" if i == wrong_at else result for i in range(count)]
 
 
 def waited(per_note_ms: int, notes: int | None = None) -> Outcome:
@@ -265,9 +269,10 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
         "wait-wrong-note",
         "Wait: a wrong note",
-        "A wrong key at the second note, then the right one: the rig waits for the right one.",
+        "A wrong key at the second note, then the right one: the rig waits for the right one;"
+        " the note is graded wrong.",
         "wait",
-        both(graded("hit", extras=1), waited(WRONG_FIX_MS, notes=1)),
+        both(graded("hit", wrong_at=1), waited(WRONG_FIX_MS, notes=1)),
         Pianist(wrong_at=1),
     ),
     Scenario(

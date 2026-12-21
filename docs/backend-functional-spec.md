@@ -176,7 +176,7 @@ an entry is identified by its kind and its id):
 | Job (`job`) | id, type, state, progress events, result or error | Built |
 | Instrument | id, notes (name, measured Hz), sound, bot section (mechanism, positions, kinematics, striker), human section (guide), calibration (version, date, source) | Built, as YAML files (§7.2), not in the store |
 | Firmware test (`firmware_test`) | id, the firmware lab's report, its animated view (HTML) | Built |
-| Performance record | `duet-record/1` JSON: title, mode, expected pianist notes, played notes, commands sent, time waited, final tempo rate | Built, as a file or a request body; not kept in the store |
+| Performance record | `duet-record/2` JSON: title, mode, the pianist's notes when each was due (by mode), played notes, the beat, commands sent, time waited, final tempo rate | Built, as a file or a request body; not kept in the store |
 
 Not built yet: `User` (display name, role, locale, consent flags for minors), `Rig`
 (owner, devices, instruments, calibration version, status), `Device` (firmware version,
@@ -287,7 +287,7 @@ Code: `duet.conductor` (`perform`, `follow`, `session`, `live`). CLI: `duet play
 | FR-P1 State machine | `IDLE → PREPARING (home, sync, plan) → COUNT_IN → PLAYING ⇄ WAITING → ENDING → REVIEW`. | these states. A device fault (a homing timeout, the watchdog, an error ack, a lost link) raises `DeviceFault` from the link and ends the performance; there is no `FAULT` state | `PAUSED` |
 | FR-P2 Playback modes | The modes below. Play, wait and follow can be started from the command line (`duet play --wait`, `--follow`) or from the rig's page through the server (`POST /v1/live`). | the modes marked built below | the practice loop and jam |
 | FR-P3 Transport control | Play, pause, resume, stop, seek to a bar, change tempo (±50%), loop A–B, and mute either part (robot-only demo, piano-only practice). | play, stop (Ctrl-C, `POST /v1/live/{practice_id}/stop`, the rig's `POST /api/stop`), and one part alone (`duet play --only robot` or `--only pianist`); the tempo can be changed before playing (`duet vary ... slower` or `faster`) | pause, resume, seek, a tempo change while playing, loop A–B |
-| FR-P4 Event log | Record every planned event alongside its actual outcome (sent, acknowledged, sounded, pianist hit time and pitch) for review and analytics. | the performance record (`duet-record/1`, `duet.record`) keeps the pianist's planned and played notes, the commands sent, the time waited and the final tempo rate (`duet play --record FILE`); the simulated rig checks every strike | a log of every command with its acknowledgement and when it sounded |
+| FR-P4 Event log | Record every planned event alongside its actual outcome (sent, acknowledged, sounded, pianist hit time and pitch) for review and analytics. | the performance record (`duet-record/2`, `duet.record`) keeps the pianist's planned and played notes, the commands sent, the time waited and the final tempo rate (`duet play --record FILE`); the simulated rig checks every strike | a log of every command with its acknowledgement and when it sounded |
 | FR-P5 Degraded operation | If the LED device fails, continue with robot-only plus on-screen keys. If the robot faults, the Hub plays its part as audio through a speaker so the session continues ("the show goes on"). | — | all |
 
 | Mode (FR-P2) | Behavior | Phase | Status |
@@ -540,7 +540,7 @@ Built:
 | `POST /v1/transcriptions/{tid}/lessons` | "Teach me this song": `{target_level, user}` |
 | `GET /v1/lessons/{lesson_id}` | A lesson path |
 | `POST /v1/lessons/{lesson_id}/steps/{n}/attempts` | Grade a try at a step: `{played, user}` |
-| `POST /v1/performances` | Grade a performance record (`duet-record/1`) |
+| `POST /v1/performances` | Grade a performance record (`duet-record/2`) |
 | `POST /v1/users/{user}/performances` | Grade what a user played of a song (`{song_id, played}`) and update their skill model |
 | `GET /v1/users/{user}/skills` | A user's skill model |
 | `POST /v1/users/{user}/compositions` | Compose the next song at the user's level: `{prompt, bars}` |
@@ -600,7 +600,10 @@ Not built yet:
   each the rig answers (`{"reply": {message, at_ms}}`) and what its hardware does
   (`{"rig": {kind, ..., at_ms, done_ms}}`, as a simulated rig reports it; `done_ms`: when
   it did it, the rig's clock read on the Hub's); each key the pianist plays, as the Hub
-  hears it (`{"heard": {pitch, at_ms}}`); once, before the count-in, the song as
+  hears it (`{"heard": {pitch, at_ms}}`), and each of the pianist's notes graded as soon as
+  its grade can no longer change (`{"graded": {note, result}}`: `note` its index in the
+  planned notes; on the beat in play along and follow, within a beat of its cue in wait);
+  once, before the count-in, the song as
   the rig plays it (`{"planned": {start_ms, bar_ms, bars, beats_per_bar, parts, sections,
   notes}}`: repaired for the rig, each planned note `at_ms` from bar 1 beat 1), then where
   the practice is in it (`{"timing": {at_ms, score_ms, rate}}`: from `at_ms` on the

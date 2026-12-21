@@ -2,7 +2,7 @@
 teacher. It holds the notes the pianist was expected to play and the notes they played,
 with how the performance went, so it can be graded anywhere, now or later.
 
-As a file it is JSON with the schema ``duet-record/1``; times are microseconds from the
+As a file it is JSON with the schema ``duet-record/2``; times are microseconds from the
 start of the performance."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal, get_args
 
-SCHEMA_ID = "duet-record/1"
+SCHEMA_ID = "duet-record/2"
 Mode = Literal["play", "wait", "follow"]  # fixed tempo; wait for each note; follow the tempo
 MODES: tuple[str, ...] = get_args(Mode)
 
@@ -39,11 +39,12 @@ class RecordError(ValueError):
 class Record:
     title: str
     mode: str  # play, wait or follow
-    expected: list[Expected] = field(default_factory=list)  # the pianist's notes, planned
+    expected: list[Expected] = field(default_factory=list)  # the pianist's notes, when due
     played: list[PlayedNote] = field(default_factory=list)  # what was heard
     sent: int = 0  # commands sent to the players
     waited_us: int = 0  # wait mode: how long the bots waited for the pianist
     final_rate: float = 1.0  # follow mode: clock time per score time at the end
+    beat_us: int = 500_000  # one beat at the tempo played: how long wait mode allows
 
     def to_dict(self) -> dict:
         return {"schema": SCHEMA_ID, **asdict(self)}
@@ -63,6 +64,7 @@ class Record:
                 sent=int(data["sent"]),
                 waited_us=int(data["waited_us"]),
                 final_rate=float(data["final_rate"]),
+                beat_us=int(data["beat_us"]),
             )
         except (KeyError, TypeError) as exc:
             raise RecordError(f"a performance record needs {exc}") from exc

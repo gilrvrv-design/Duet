@@ -341,6 +341,9 @@ def test_in_wait_mode_the_stream_says_when_the_rig_waits_and_grades_each_note(cl
     view = messages[-1]["practice"]
     assert view["grading"] == {"hit_ms": 100, "window_ms": 300}
     assert [(g["pitch"], g["bar"], g["result"]) for g in view["grades"]] == [(60, 1, "hit")]
+    # each grade streams once, as soon as it is final: here, as the key is heard
+    streamed = [m["graded"]["result"] for m in messages if "graded" in m]
+    assert streamed == [g["result"] for g in view["grades"]]
     # the pianist's key, as the Hub heard it, when it was played (the record's time: from
     # bar 1)
     (heard,) = [m["heard"] for m in messages if "heard" in m]

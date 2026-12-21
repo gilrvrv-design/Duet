@@ -30,6 +30,9 @@ class Follower:
     position: int = 0  # index of the next expected note
     matches: list[tuple[int, int]] = field(default_factory=list)  # (score us, clock us)
     wrong_notes: bool = True  # whether a wrong key is the pianist's (KeyInput.hears_wrong_notes)
+    # When each note was due, by the map as it stood until the note was heard or passed
+    # (its index in ``expected`` -> clock time): the pianist's own beat, for the teacher.
+    due_at: dict[int, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.expected = sorted(self.expected, key=lambda e: (e.t_us, e.pitch))
@@ -91,6 +94,10 @@ class Follower:
 
     def _match(self, k: int, clock_us: int) -> None:
         score_us = self.expected[k].t_us
+        if not self.matches:  # the pianist starts when they start: the first note sets the beat
+            self.due_at.setdefault(k, clock_us)
+        for j in range(self.position, k + 1):  # those passed, and this one, by the old map
+            self.due_at.setdefault(j, self.to_clock(self.expected[j].t_us))
         self.matches.append((score_us, clock_us))
         fitted = _slope(self.matches[-FIT_NOTES:])
         if fitted is not None:
@@ -99,6 +106,7 @@ class Follower:
         # Skip notes of the same chord and anything we jumped past.
         self.position = k + 1
         while self.position < len(self.expected) and self.expected[self.position].t_us == score_us:
+            self.due_at.setdefault(self.position, self.due_at[k])  # its chord, due with it
             self.position += 1
 
 

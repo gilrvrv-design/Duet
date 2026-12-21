@@ -117,9 +117,29 @@ class Performance:
     played: list = field(default_factory=list)  # what the pianist played, if heard
     final_rate: float = 1.0  # follow mode: clock time per score time at the end
     end_steps: dict[str, int] = field(default_factory=dict)  # bot part -> carriage at the end
+    beat_us: int = 0  # one beat at the song's tempo
+    # When each of the pianist's notes was due (its index in ``planned`` -> clock time),
+    # once known: as planned in play mode, when the bots began to wait for it in wait
+    # mode, by the pianist's own tempo in follow mode. Only for a pianist who is heard.
+    due_us: dict[int, int] = field(default_factory=dict)
 
-    def expected_pianist(self):
-        return [Expected(p.t_us, p.pitch, p.bar) for p in self.planned if p.performer == "human"]
+    def pianist(self) -> list[tuple[int, PlannedNote]]:
+        """The pianist's notes, each with its index in ``planned``."""
+        return [(i, p) for i, p in enumerate(self.planned) if p.performer == "human"]
+
+    def as_written(self) -> list[Expected]:
+        """The pianist's notes at their planned times (score time, for the follower)."""
+        return [Expected(p.t_us, p.pitch, p.bar) for _, p in self.pianist()]
+
+    def expected_notes(self) -> dict[Expected, int]:
+        """The pianist's notes whose due times are known, at those times (for the teacher),
+        each with its index in ``planned``."""
+        due = dict(self.due_us)  # a copy: the performance may add to it meanwhile
+        notes = ((i, self.planned[i]) for i in sorted(due))
+        return {Expected(due[i], p.pitch, p.bar): i for i, p in notes}
+
+    def expected_pianist(self) -> list[Expected]:
+        return list(self.expected_notes())
 
     def record(self, title: str, mode: str) -> Record:
         """The performance record for the teacher, with times from the start."""
@@ -131,6 +151,7 @@ class Performance:
             self.sent,
             self.waited_us,
             self.final_rate,
+            self.beat_us,
         )
 
 
@@ -256,6 +277,9 @@ def perform(
     if home:
         _home_carriages(score, routes, instruments, HOMING_TIMEOUT_S)
     plan = _schedule(plan, score, perf, clock, start_steps, count_in, buffer_s, start_at_us)
+    perf.beat_us = round(seconds_per_beat(score.meta.tempo_bpm) * 1_000_000)
+    if keys is not None and mode == "play":  # due as planned, never waited for
+        perf.due_us = {i: p.t_us for i, p in perf.pianist()}
     on_planned(perf)
     on_timing(Timing(perf.start_us, 0, 1.0))
     _enter(perf, State.COUNT_IN)
@@ -272,6 +296,8 @@ def perform(
         if clock.now_us() >= perf.start_us - LOOKAHEAD_US:
             _enter(perf, State.PLAYING)
         sender.send(msg)
+        if keys is not None and gates is None:  # play mode: heard as it goes
+            keys.poll(clock)
 
     stream(
         gates.in_order(plan.messages) if gates else plan.messages,
@@ -282,9 +308,11 @@ def perform(
         time_of=gates.time_of if gates else message_time_us,
     )
     _enter(perf, State.PLAYING)
+    if keys is not None:
+        keys.poll(clock)
+        perf.played = list(keys.played)
     if gates is not None:
         perf.waited_us = gates.delay
-        perf.played = list(keys.played)
         perf.planned = [_shifted(p, gates.shifts) for p in perf.planned]
     perf.states += [State.ENDING, State.REVIEW]
     return perf
@@ -341,6 +369,9 @@ class _WaitGates:
         self.lit_since = plan.lit_since  # a "play now" light's off -> its note's start
         self.played_at: dict[int, int] = {}  # gate time -> when it was played, lit or later
         self.pending = _gates(perf.planned)  # (time, pitches) of each human onset
+        self.at_gate: dict[int, list[int]] = {}  # gate time -> its notes' indices
+        for i, p in perf.pianist():
+            self.at_gate.setdefault(p.t_us, []).append(i)
         self.delay = 0  # how long the pianist has been waited for so far
         self.shifts: list[tuple[int, int]] = []  # (original gate time, delay from then on)
         self.sounds = _strike_sounds(plan)
@@ -369,6 +400,7 @@ class _WaitGates:
             cue = gate_t + self.delay
             score_us = gate_t - self.perf.start_us
             self.on_timing(Timing(cue, score_us, 0.0))  # the score holds at the note
+            self.perf.due_us |= dict.fromkeys(self.at_gate[gate_t], cue)  # due as it waits
             self.clock.sleep_until(cue)
             _enter(self.perf, State.WAITING)
             pressed = self.keys.wait_for(pitches, cue - EARLY_PRESS_US, self.clock)
@@ -463,6 +495,7 @@ def _follow(perf, plan, score, instruments, sender, clock, keys, on_timing) -> P
         while (target := timing.when(msg) - FOLLOW_LOOKAHEAD_US) > clock.now_us():
             for note in listen_until(keys, clock, target):
                 if follower.hear(note):
+                    _follow_due(perf, follower, follower.position)
                     on_timing(
                         Timing(
                             follower.anchor_clock_us,
@@ -473,18 +506,26 @@ def _follow(perf, plan, score, instruments, sender, clock, keys, on_timing) -> P
         sender.send(timing.sent(msg, max(clock.now_us(), timing.when(msg))))
     perf.played = list(keys.played)
     perf.final_rate = follower.rate
+    _follow_due(perf, follower, len(follower.expected))
     perf.states += [State.ENDING, State.REVIEW]
     return perf
+
+
+def _follow_due(perf: Performance, follower: Follower, upto: int) -> None:
+    """The pianist's notes before ``upto`` (the follower's order) are due by the tempo it
+    followed: each when it was heard, or passed."""
+    order = sorted(perf.pianist(), key=lambda ip: (ip[1].t_us, ip[1].pitch))
+    for k in range(upto):
+        passed = follower.to_clock(follower.expected[k].t_us)  # never heard: by the map now
+        perf.due_us.setdefault(order[k][0], follower.due_at.get(k, passed))
 
 
 def _follower(perf: Performance, score, instruments, keys) -> Follower:
     """A follower of the human parts, never faster than the slowest bot can go."""
     bots = [p for p in performers(score, instruments) if isinstance(p, Bot) and p.moves]
     fastest = min((max_speed_up(score, b.profile, part=b.part) for b in bots), default=1.0)
-    follower = Follower(
-        perf.expected_pianist(), min_rate=1 / fastest, wrong_notes=keys.hears_wrong_notes
-    )
-    keys.begin(perf.expected_pianist())  # a simulated pianist needs to know when to play
+    follower = Follower(perf.as_written(), min_rate=1 / fastest, wrong_notes=keys.hears_wrong_notes)
+    keys.begin(perf.as_written())  # a simulated pianist needs to know when to play
     follower.anchor_score_us = follower.anchor_clock_us = perf.start_us
     return follower
 

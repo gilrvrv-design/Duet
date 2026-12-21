@@ -451,8 +451,8 @@ def test_an_unexpected_error_is_still_a_problem(monkeypatch):
 
 def test_a_performance_record_is_graded(client):
     record = {
-        "schema": "duet-record/1", "title": "Rain", "mode": "wait", "sent": 9,
-        "waited_us": 2_000_000, "final_rate": 1.0,
+        "schema": "duet-record/2", "title": "Rain", "mode": "wait", "sent": 9,
+        "waited_us": 2_000_000, "final_rate": 1.0, "beat_us": 500_000,
         "expected": [{"t_us": 0, "pitch": 60, "bar": 1}, {"t_us": 500_000, "pitch": 62, "bar": 1}],
         "played": [{"t_us": 5_000, "pitch": 60, "velocity": 80}],
     }  # fmt: skip

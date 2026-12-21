@@ -108,7 +108,7 @@ flowchart LR
 | Orchestrator → Setlist, Conductor | plan | protocol commands; a plan file is JSON Lines: a title line, then one command per line |
 | Conductor ↔ Player | commands, state | [protocol 8](device-protocol.md) over a WebSocket or a serial link, with clock sync |
 | Listener → Conductor | played notes | time in µs on the Hub clock, pitch |
-| Conductor → Teacher | performance record | `duet-record/1` JSON (`duet.record`): the planned notes, the played notes, the mode, the waits |
+| Conductor → Teacher | performance record | `duet-record/2` JSON (`duet.record`): the planned notes, the played notes, the mode, the waits |
 | Teacher → Songwriter, Orchestrator | next lesson | CompositionRequest JSON, or a tempo factor |
 
 ### Orchestrator Full and Lite

@@ -403,11 +403,11 @@ def cmd_jam(args) -> int:
 def cmd_grade(args) -> int:
     """Grade a performance: a record (duet play --record), or a score and a MIDI file of
     what the pianist played."""
-    from duet.teacher.grading import grade, grade_take
+    from duet.teacher.grading import grade_take, graded_record
 
     if args.played is None:
         record = Record.load(args.source)
-        report = grade(record.expected, record.played)
+        report = graded_record(record)
     else:
         report = grade_take(*_score_and_played(args.source, args.played))
     for g in report.grades:

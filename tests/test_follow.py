@@ -126,7 +126,7 @@ def test_without_follow_the_robot_drifts_away():
     )
     rig.run()
     pianist = TempoPianist(stretch=1.15)
-    pianist.begin(perf.expected_pianist())
+    pianist.begin(perf.as_written())
     drift = abs(rig.sounds[-1].t_us - pianist.schedule[-1].t_us)
     assert drift > 2_000_000  # over 2 s apart by the end of 8 bars
 

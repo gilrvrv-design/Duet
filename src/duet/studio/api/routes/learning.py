@@ -18,7 +18,7 @@ from duet.studio.api.routes.compositions import run_composition
 from duet.studio.api.routes.transcriptions import heard
 from duet.studio.api.views import lesson_view, skills_view
 from duet.teacher import learning
-from duet.teacher.grading import Report, grade, grade_take, summary
+from duet.teacher.grading import Report, grade_take, graded_record, summary
 from duet.teacher.learning import USER_PATTERN
 
 router = APIRouter()
@@ -71,14 +71,14 @@ def report_view(report: Report) -> dict:
 
 @router.post("/v1/performances")
 def grade_record(record: Annotated[dict, Body()]):
-    """Grade a performance record (duet-record/1), made wherever it was played."""
+    """Grade a performance record (duet-record/2), made wherever it was played."""
     try:
         parsed = Record.from_dict(record)
     except RecordError as exc:
         raise Problem("RECORD_INVALID", str(exc)) from exc
     if max(len(parsed.expected), len(parsed.played)) > MAX_TAKE_NOTES:
         raise Problem("RECORD_INVALID", f"more than {MAX_TAKE_NOTES} notes")
-    return {**report_view(grade(parsed.expected, parsed.played)), "summary": summary(parsed)}
+    return {**report_view(graded_record(parsed)), "summary": summary(parsed)}
 
 
 def learned(store: Store, user: str | None, score: Song, report: Report) -> dict:

@@ -19,7 +19,7 @@ def test_a_record_survives_a_file(tmp_path):
     path = tmp_path / "take.json"
     RECORD.save(path)
     assert Record.load(path) == RECORD
-    assert RECORD.to_dict()["schema"] == "duet-record/1"
+    assert RECORD.to_dict()["schema"] == "duet-record/2"
 
 
 @pytest.mark.parametrize(
@@ -39,6 +39,7 @@ def test_the_conductor_records_times_from_the_start():
     perf = Performance(start_us=1_000_000, waited_us=200, sent=3)
     perf.planned.append(PlannedNote("pianist", "human", 1_500_000, 500_000, 60, 1))
     perf.planned.append(PlannedNote("robot", "bot", 1_400_000, 500_000, 72, 1))
+    perf.due_us[0] = 1_500_000  # the pianist's note is due as planned
     perf.played.append(PlayedNote(1_510_000, 60))
     record = perf.record("Rain", "wait")
     assert record.expected == [Expected(500_000, 60, 1)]  # the pianist's notes only
