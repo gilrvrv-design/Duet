@@ -554,7 +554,7 @@ def test_a_read_only_server_refuses_every_write_and_still_plays_its_songs(monkey
         answer = client.request(method, path.format(id=song_id), **body)
         assert answer.status_code == 403, path
         assert answer.json()["code"] == "READ_ONLY", path
-        assert answer.json()["detail"] == "this server is read-only: it keeps nothing sent to it"
+        assert answer.json()["detail"] == "this site is read-only: it keeps nothing sent to it"
     assert client.get("/v1/songs").json() == songs  # nothing was added, changed or deleted
     assert client.get(f"/v1/songs/{song_id}").status_code == 200
     assert client.get(f"/v1/songs/{song_id}/versions").status_code == 200

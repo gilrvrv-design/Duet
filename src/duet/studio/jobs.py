@@ -57,7 +57,7 @@ class JobRunner:
         for job in store.list("job"):
             if job.meta["state"] not in TERMINAL:
                 self._open[job.id] = job.meta["type"]
-                self._fail(job.id, "JOB_INTERRUPTED", "the server stopped before it ended")
+                self._fail(job.id, "JOB_INTERRUPTED", "the site stopped before it ended")
 
     def submit(
         self, job_type: str, work: Work, *, limit_s: float = LIMIT_S, alone: bool = False

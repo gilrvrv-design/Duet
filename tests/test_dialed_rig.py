@@ -72,7 +72,7 @@ def test_the_server_says_whether_a_dialed_board_answers_and_what_firmware_it_run
         found = ask({"link": "rig://rig-b", "key": KEY}).json()
         assert found["answers"] is True and found["detail"].endswith(f"rig-b, protocol {PROTOCOL}")
         missing = ask({"link": "rig://rig-a", "key": KEY}).json()
-        assert missing == {"answers": False, "detail": "rig rig-a is not connected to this server"}
+        assert missing == {"answers": False, "detail": "rig rig-a is not connected to this site"}
         assert ask({"link": "rig://rig-b", "key": "wrong"}).json()["code"] == "RIG_KEY_INVALID"
     piano.hang_up()
 

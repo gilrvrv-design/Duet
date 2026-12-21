@@ -183,7 +183,7 @@ class DialedRigs:
         with self._lock:
             rig = self._rigs.get(device_id)
         if rig is None:
-            raise ConnectionError(f"rig {device_id} is not connected to this server")
+            raise ConnectionError(f"rig {device_id} is not connected to this site")
         return rig.attach()
 
 

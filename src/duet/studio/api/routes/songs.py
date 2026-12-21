@@ -220,8 +220,8 @@ def publish_song(ctx: Ctx, song_id: str, body: PublishIn | None = None):
     if from_recording and status != "public_domain" and not body.own_work:
         raise Problem(
             "RIGHTS_NOT_CONFIRMED",
-            "arrangements of recordings can be shared only as your own work or a "
-            "public-domain tune",
+            "an arrangement of a recording is shared only as the uploader's own work "
+            "or of a public-domain tune",
         )
     record = ctx.store.update_meta(SONG, song_id, visibility="public", own_work=body.own_work)
     return song_view(record, ctx.guard)

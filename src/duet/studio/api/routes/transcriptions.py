@@ -37,7 +37,7 @@ class ArrangementOptions(BaseModel):
 async def recording(file: UploadFile, rights_confirmed: bool) -> bytes:
     """An uploaded recording, once its sender says they may use it (spec FR-A11)."""
     if not rights_confirmed:
-        raise Problem("RIGHTS_NOT_CONFIRMED", "confirm you have the right to use this audio")
+        raise Problem("RIGHTS_NOT_CONFIRMED", "the right to use this audio is not confirmed (rights_confirmed)")
     return await read_upload(file, AUDIO_BYTES)
 
 

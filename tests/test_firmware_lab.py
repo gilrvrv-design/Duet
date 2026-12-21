@@ -237,7 +237,7 @@ def test_with_the_lab_off_the_code_is_read_only_and_run_is_off(browser):
         page.goto(f"{server.url}/v1/firmware-lab")
         expect(page.locator("#off-reason")).to_contain_text("DUET_FIRMWARE_LAB=1")
         expect(page.locator("#run")).to_be_disabled()
-        expect(page.locator(".ce-note")).to_contain_text("Read-only: the server runs without")
+        expect(page.locator(".ce-note")).to_contain_text("Read-only: the site runs without")
         expect(page.locator(".ce-text")).to_have_attribute("readonly", "")
         # an example still loads into the editor, to be read
         page.locator("#example").select_option("strikes-held-longer")

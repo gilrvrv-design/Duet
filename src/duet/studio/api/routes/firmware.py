@@ -128,7 +128,7 @@ async def create_firmware_test(
     why = _why_off(ctx)
     if why:
         raise Problem(
-            "FIRMWARE_LAB_OFF", f"this server does not build uploaded firmware code: {why}"
+            "FIRMWARE_LAB_OFF", f"this site does not build uploaded firmware code: {why}"
         )
     files = [f for f in files or [] if f.filename]  # a form with no file chosen sends one
     if files and example:
@@ -175,7 +175,7 @@ async def create_firmware_test(
 def _why_off(ctx: AppContext) -> str | None:
     """Why this server's lab is off, or None."""
     if not ctx.firmware_lab:
-        return "the server runs without DUET_FIRMWARE_LAB=1"
+        return "the site runs without DUET_FIRMWARE_LAB=1"
     why = sandbox.unavailable()
     return f"it cannot sandbox the code it would build and run ({why})" if why else None
 

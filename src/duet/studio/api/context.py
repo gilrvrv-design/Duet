@@ -69,7 +69,7 @@ Ctx = Annotated[AppContext, Depends(get_context)]
 
 def _writable(ctx: Ctx) -> None:
     if ctx.read_only:
-        raise Problem("READ_ONLY", "this server is read-only: it keeps nothing sent to it")
+        raise Problem("READ_ONLY", "this site is read-only: it keeps nothing sent to it")
 
 
 # A route that stores what it is sent (songs, transcriptions, lessons, what a user played):

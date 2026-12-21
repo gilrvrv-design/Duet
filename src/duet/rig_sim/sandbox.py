@@ -177,10 +177,10 @@ def describe() -> str:
     """Who sandboxed code runs as, in words."""
     mode, uid = _user()
     if mode == "root":
-        return f"bubblewrap, as uid {uid} (the server runs as root)"
+        return f"bubblewrap, as uid {uid} (the site runs as root)"
     if mode == "subuid":
-        return f"bubblewrap, as uid {uid} (a subordinate uid of the server's {os.getuid()})"
-    return f"bubblewrap, as the server's own uid {uid} (no subordinate uid in /etc/subuid)"
+        return f"bubblewrap, as uid {uid} (a subordinate uid of the site's {os.getuid()})"
+    return f"bubblewrap, as the site's own uid {uid} (no subordinate uid in /etc/subuid)"
 
 
 def _user() -> tuple[str, int]:
