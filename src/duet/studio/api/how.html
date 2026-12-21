@@ -63,14 +63,15 @@
 
   <section class="card" id="simulated">
     <h2>What is simulated</h2>
-    <p>On the deployed site there is no hardware: the rig is the real firmware, built as a Linux program and connected to the Hub over TCP instead of a serial cable. <code class="src">firmware/host/duet_device.cpp</code></p>
+    <p>The site's own rig is the real firmware, built as a Linux program and connected to the Hub over TCP instead of a serial cable. <code class="src">firmware/host/duet_device.cpp</code></p>
+    <p>A real board can link to the site: it dials the site over a WebSocket, and a practice plays on it with its key. That board is real hardware. <code class="src">duet/conductor/link/dialed.py</code></p>
     <p>The firmware drives the hardware only through one interface, the HAL (hardware abstraction layer): the ESP32 implements it with real drivers, the simulation with stubs. Everything above it is the same code in both. <code class="src">firmware/lib/duet_core/src/duet_hal.hpp</code></p>
     <ul>
       <li><b>Motor, solenoid, home sensor, LED strip, MIDI output:</b> stubs that report each action. The Play page draws them.</li>
       <li><b>Sound:</b> made in the browser. The bottles are synthesised; the piano plays recorded samples.</li>
-      <li><b>Pianist:</b> the on-screen piano or the computer keyboard, in place of a MIDI keyboard.</li>
-      <li><b>Microphone:</b> not used on the deployed site. The code that hears the expected notes exists, and a server with a microphone offers it as an input.</li>
-      <li><b>One rig:</b> the server runs one rig, as a real setup has one, so one practice plays at a time. Start on the Play page stops the one that plays, so the rig is never left busy. The firmware lab also runs one build at a time.</li>
+      <li><b>Pianist:</b> the on-screen piano or the computer keyboard, in place of a MIDI keyboard; the virtual pianist, the part as written, played by the Hub; or a real piano, heard by a linked board's microphone.</li>
+      <li><b>Microphone:</b> the site's own rig hears a scripted pianist. A linked board with a microphone (the piano's SP805E) sends its sound, and the site names the notes in it. The <a href="/v1/mic">Microphone</a> page tests it.</li>
+      <li><b>One practice:</b> the site plays one practice at a time, on its own rig or a linked board, as a rig takes one Hub at a time; the Microphone page's listening counts as one. Start on the Play page stops the one that plays, so the rig is never left busy. The firmware lab also runs one build at a time.</li>
     </ul>
     <p>Everything else is the production code.</p>
     <div class="chips"><a href="/v1/architecture#system">System diagram →</a><a href="/v1/architecture#firmware">Firmware diagram →</a></div>
@@ -80,12 +81,13 @@
     <h2>A practice, step by step</h2>
     <ol class="steps">
       <li><span><b>Plan.</b> The planner turns the song into timed messages: for the carriage, a move to each bottle, leaving as late as it can, then a strike; for the pianist, the lights over the keys. <code class="src">duet/orchestrator/plan.py</code></span></li>
-      <li><span><b>Home.</b> The rig homes: the carriage creeps toward its sensor until it trips. The conductor waits up to <!--HOW homing_timeout--> for it. <code class="src">duet/conductor/perform.py</code></span></li>
+      <li><span><b>Home.</b> The rig homes: the carriage creeps toward its sensor until it trips. The conductor waits up to <!--HOW homing_timeout--> for it. A song for the piano only has no bottles: nothing homes, and nothing is parked at the end. <code class="src">duet/conductor/perform.py</code></span></li>
       <li><span><b>Count in.</b> The whole LED strip flashes on each beat of <!--HOW count_in-->, while the carriage drives to its first bottle; when that takes longer, the count-in starts later. <code class="src">duet/orchestrator/timelines.py</code></span></li>
       <li><span><b>Send ahead.</b> The conductor sends each message <!--HOW lookahead--> before its time; the rig acts on it at that time, on the clock it shares with the Hub. Following the pianist's tempo, <!--HOW follow_lookahead--> before, so a change of tempo reaches the rig sooner. Waiting for the pianist, nothing at or after the next note is sent until it is played; a key up to <!--HOW early_press--> early counts. <code class="src">duet/conductor/perform.py</code></span></li>
       <li><span><b>Strike.</b> The solenoid fires <!--HOW latency--> before the beat, the striker's latency in the profile, so the bottle sounds on the beat. <code class="src">duet/orchestrator/timelines.py</code></span></li>
-      <li><span><b>Grade.</b> The teacher grades the pianist's part: the right key within <!--HOW hit--> of its time is a hit, within <!--HOW window--> early or late; another key within <!--HOW hit--> is a wrong note; nothing, a miss. <code class="src">duet/teacher/grading.py</code></span></li>
-      <li><span><b>Park.</b> After the last notes ring out (<!--HOW ring_out-->), the carriage is driven home at full speed, <!--HOW v_max-->, so the next practice's homing starts beside the sensor. <code class="src">duet/conductor/live.py</code></span></li>
+      <li><span><b>Hear.</b> The pianist is heard by the input chosen: the page's keys, the virtual pianist, or a board's microphone. From the microphone, play and follow mode name any note heard; wait mode asks only whether the notes it waits for were played, which also hears chords. <code class="src">duet/listener/mic.py · duet/listener/expected.py</code></span></li>
+      <li><span><b>Grade.</b> The teacher grades the pianist's part: the right key within <!--HOW hit--> of its time is a hit, within <!--HOW window--> early or late; another key within <!--HOW hit--> is a wrong note; nothing, a miss. Waiting for the pianist, the right key counts however late: within a beat a hit, after it late. <code class="src">duet/teacher/grading.py</code></span></li>
+      <li><span><b>Park.</b> After the last notes ring out (<!--HOW ring_out-->), a carriage that moved is driven home at full speed, <!--HOW v_max-->, so the next practice's homing starts beside the sensor. <code class="src">duet/conductor/live.py</code></span></li>
     </ol>
   </section>
 
@@ -93,7 +95,7 @@
 
   <section class="card" id="scenario">
     <h2>What a system check scenario goes through</h2>
-    <p class="muted">The system check plays its <!--HOW scenario_count--> scenarios (<!--HOW scenario_titles-->) one at a time on the server's own rig. Each goes through, in order:</p>
+    <p class="muted">The system check plays its <!--HOW scenario_count--> scenarios (<!--HOW scenario_titles-->) one at a time on the site's own rig. Each goes through, in order:</p>
     <ol class="chain">
 <!--HOW chain-->
     </ol>

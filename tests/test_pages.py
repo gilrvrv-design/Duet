@@ -125,6 +125,20 @@ def test_the_how_page_has_each_section_and_jumps_to_it():
     assert "<!--HOW" not in html  # every number filled in
 
 
+def test_each_file_the_how_page_names_is_in_the_repository():
+    """A file renamed or moved is not left named on the page: each path it cites, from
+    the repository's root or, for the Python packages, from src/."""
+    html = TestClient(create_app(store=new_store(), live_inputs={})).get("/v1/how").text
+    cited = [
+        path
+        for code in re.findall(r'<code class="src">([^<]+)</code>', html)
+        for path in code.split(" · ")
+    ]
+    assert "duet/listener/expected.py" in cited
+    for path in cited:
+        assert (ROOT / path).is_file() or (ROOT / "src" / path).is_file(), path
+
+
 def test_the_how_page_shows_the_lab_s_own_text_and_the_scenarios_way():
     """One source each: the lab's text, unfolded; the scenarios' chain, which the system
     check links to instead of carrying."""
