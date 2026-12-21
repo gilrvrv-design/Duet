@@ -28,16 +28,16 @@ from duet.orchestrator.performers import (
 from duet.orchestrator.plan import build_plan
 from duet.orchestrator.timelines import PlanError
 from duet.protocol import (
-    CARRIAGE_STRIKER,
     CHANNEL_KIND,
-    LED_STRIP,
-    MIDI_OUT,
     PIANO_CHANNELS,
     PIANO_STRIP,
     RIG_CHANNELS,
     TITLE_BYTES,
     Channel,
+    LedFrameAt,
     Message,
+    NoteAt,
+    StrikeAt,
     message_time_us,
 )
 
@@ -143,10 +143,10 @@ def _from_zero(messages: list[Message], channels: Mapping[str, int]) -> list[Mes
 
 
 def channel_kind(p: Performer) -> str:
-    """The kind of channel a performer's commands play on (``CHANNEL_KIND``)."""
-    if isinstance(p, Human):
-        return LED_STRIP  # its light cues
-    return CARRIAGE_STRIKER if p.moves else MIDI_OUT
+    """The kind of channel a performer's commands play on: that of what it is sent
+    (``CHANNEL_KIND``), a person's light cues, a carriage's strikes, or notes."""
+    sent = LedFrameAt if isinstance(p, Human) else StrikeAt if p.moves else NoteAt
+    return CHANNEL_KIND[sent]
 
 
 def on_the_board(score: Song, playing: Instruments, channels: Mapping[str, int]) -> Song:
