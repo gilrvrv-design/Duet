@@ -23,6 +23,9 @@ class PitchError(ValueError):
 
 
 COMFORTABLE_RANGE = (48, 84)  # C3..C6: where a pianist plays without stretching
+# The keys a microphone names (duet.listener.mic, and on the board duet_hearing's
+# kPianoLow and kPianoHigh, checked against it).
+HEARD_RANGE = COMFORTABLE_RANGE
 
 
 def name_to_midi(name: str) -> int:

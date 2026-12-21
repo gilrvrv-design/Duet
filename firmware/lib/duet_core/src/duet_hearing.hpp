@@ -24,7 +24,7 @@
 namespace duet {
 
 constexpr int32_t kHearingRate = 22050;  // samples a second: enough for piano and bottles
-constexpr uint8_t kPianoLow = 48, kPianoHigh = 84;  // duet.music.pitch.COMFORTABLE_RANGE (checked)
+constexpr uint8_t kPianoLow = 48, kPianoHigh = 84;  // duet.music.pitch.HEARD_RANGE (checked)
 constexpr size_t kMaxExpected = 10;  // notes waited for at once: one for each finger
 
 // A note heard: named at its attack, or one of the notes waited for (`expected`, with

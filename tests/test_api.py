@@ -626,6 +626,7 @@ def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
     """split=piano (songwriter.arrange_midi.arrange_for_piano): one part, the person's, the
     tune over a left hand at the level; nothing for the bottles to repair, and a plan file
     of light cues for either board."""
+    from duet.music.pitch import HEARD_RANGE, midi_to_name
     from duet.music.song import load_song
 
     client = TestClient(create_app(store=new_store()))
@@ -634,7 +635,7 @@ def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
     assert tried.status_code == 200, tried.text
     view = tried.json()
     assert list(view["song"]["parts"]) == ["pianist"]
-    assert view["pianist_range"] == ["G2", "C6"]
+    assert view["pianist_range"] == [midi_to_name(p) for p in HEARD_RANGE]  # all heard
     report = view["report"]
     assert (report["shifted"], report["dropped"], report["folded"], report["tempo"]) == (
         0, 0, 0, None)  # fmt: skip

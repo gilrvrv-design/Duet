@@ -5,7 +5,7 @@ import mido
 import pytest
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.pitch import best_transpose, coverage, name_to_midi
+from duet.music.pitch import HEARD_RANGE, best_transpose, coverage
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.songwriter.arrange_midi import LEFT_HAND, TUNE_RANGE, best_octave, into, suggest_retuning
@@ -119,12 +119,15 @@ def test_the_tune_is_the_bot_s_track_and_the_others_are_harmony():
 
 # The piano alone (split=piano): the tune and its chords, both the person's ---------------
 
-RIGHT = range(name_to_midi(TUNE_RANGE[0]), name_to_midi(TUNE_RANGE[1]) + 1)
-LEFT = range(name_to_midi(LEFT_HAND[0]), name_to_midi(LEFT_HAND[1]) + 1)
+RIGHT = range(TUNE_RANGE[0], TUNE_RANGE[1] + 1)
+LEFT = range(LEFT_HAND[0], LEFT_HAND[1] + 1)
+HEARD = range(HEARD_RANGE[0], HEARD_RANGE[1] + 1)
 
 
 @pytest.mark.parametrize("level", [1, 2, 4])
 def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
+    """Both hands within the keys a microphone hears (every note is graded), the left
+    under the right."""
     song, warnings = piano_midi_file(tune(TWINKLE_G), title="Twinkle", level=level)
     assert warnings == []
     (name,) = song.parts
@@ -138,6 +141,8 @@ def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
     right = [e for e in song.part_events(name) if e.pitch in RIGHT]
     left = [e for e in song.part_events(name) if e.pitch in LEFT]
     assert len(right) + len(left) == len(song.events)  # the hands apart
+    assert max(e.pitch for e in left) < min(e.pitch for e in right)
+    assert all(e.pitch in HEARD for e in song.events)
     assert [e.pitch for e in right] == [p + 12 for p in TWINKLE_G]  # whole, an octave up
     assert song.meta.key == "G major" and song.meta.difficulty_target is None
     at_once = max(sum((o.bar, o.beat) == (e.bar, e.beat) for o in left) for e in left)

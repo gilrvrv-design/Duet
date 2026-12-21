@@ -23,7 +23,7 @@ import numpy as np
 from duet.instruments.profile import RobotProfile
 from duet.listener.expected import ExpectedNotes, bottle_partials, ringing, struck_on
 from duet.listener.listening import KeyInput, Presses, wait_until
-from duet.music.pitch import COMFORTABLE_RANGE, midi_to_hz
+from duet.music.pitch import HEARD_RANGE, midi_to_hz
 from duet.record import PlayedNote
 
 FRAME = 2048  # pitch analysis window
@@ -37,9 +37,6 @@ HOLD = 1024  # samples after an attack at which the note must still be that note
 KEEP_S = 1.0  # audio kept behind the analysis point; older audio is dropped
 REANCHOR_US = 20_000  # a block this far from where it should start means audio was lost
 POLL_US = 10_000
-# The keys a microphone names: here, and on the board (duet_hearing's kPianoLow and
-# kPianoHigh, checked against it), where a pianist plays without stretching.
-HEARD_RANGE = COMFORTABLE_RANGE
 
 
 @dataclass(frozen=True)

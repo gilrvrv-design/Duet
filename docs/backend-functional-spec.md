@@ -464,7 +464,9 @@ Code: `arrange_midi_file` in `duet.songwriter.midi_io`, the rules in
 For the piano alone (`split=piano`, `piano_midi_file`, `arrange_for_piano`) the same tune
 and chords make one part, the pianist's: the melody line in the right hand, moved by
 octaves into `TUNE_RANGE`, over a left hand at the chosen level in `LEFT_HAND` (both in
-`duet.songwriter.arrange_midi`). Nothing is transposed or repaired: no bottles play.
+`duet.songwriter.arrange_midi`): the left hand in the lowest octave of `HEARD_RANGE`
+(`duet.music.pitch`, the keys a microphone names), the tune above it to its top, so
+every note is heard and graded. Nothing is transposed or repaired: no bottles play.
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|

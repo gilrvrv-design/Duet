@@ -38,6 +38,7 @@ from dataclasses import dataclass
 
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import (
+    HEARD_RANGE,
     best_transpose,
     cents_between,
     coverage,
@@ -63,10 +64,11 @@ BELOW_SEMITONES = 12  # a note further below it is accompaniment
 SILENT_BEATS = 8  # after this long without a note, the line takes any register
 RETUNE_CENTS = 200  # a bottle is retuned by at most this much
 RETUNINGS = 2  # suggested at most
-TUNE_RANGE = ("C4", "C6")  # the piano alone: the right hand's tune
-# and the left hand's chords, a full octave so every chord tone is in it, low enough that
-# a level-4 voicing (up to a third above it) stays under the tune
-LEFT_HAND = ("G2", "F#3")
+# The piano alone, as MIDI pitches, all within what a microphone hears: the left hand's
+# chords in its lowest octave, so every chord tone is in it and a level-4 triad (up to a
+# fifth above its root) stays in it, and the right hand's tune over them.
+LEFT_HAND = (HEARD_RANGE[0], HEARD_RANGE[0] + 11)
+TUNE_RANGE = (LEFT_HAND[1] + 1, HEARD_RANGE[1])
 
 
 @dataclass(frozen=True)
@@ -182,7 +184,7 @@ def arrange_for_piano(
     left hand at ``level`` from the chords of every note (in LEFT_HAND). The level is the
     left hand's: the tune is whole."""
     beats_per_bar = meta["time_signature"][0]
-    low, high = (name_to_midi(p) for p in TUNE_RANGE)
+    low, high = TUNE_RANGE
     line = [tune[i] for i in melody_line(tune)]
     shift = best_octave([n.pitch for n in line], low, high)
     events = [
@@ -196,13 +198,12 @@ def arrange_for_piano(
         for n in line
     ]
     key, chords = harmony([*tune, *rest], beats_per_bar)
-    left_low, left_high = (name_to_midi(p) for p in LEFT_HAND)
-    events += pianist_part(duo.human, chords, level, left_low, left_high, beats_per_bar)
+    events += pianist_part(duo.human, chords, level, *LEFT_HAND, beats_per_bar)
     part = PartInfo(
         instrument=duo.human_instrument,
         performer="human",
         hand="both",
-        range=(LEFT_HAND[0], TUNE_RANGE[1]),
+        range=(midi_to_name(LEFT_HAND[0]), midi_to_name(TUNE_RANGE[1])),
     )
     return Song.model_validate(
         {"meta": {**meta, "key": key}, "parts": {duo.human: part}, "events": events}
