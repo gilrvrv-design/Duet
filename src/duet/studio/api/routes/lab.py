@@ -20,8 +20,12 @@ from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.songwriter.arrange_midi import PIANIST_LEVEL
 from duet.songwriter.audio.pipeline import transcription_to_midi
 from duet.songwriter.compose.chatgpt import Effort
-from duet.songwriter.compose.prompts import STYLE
-from duet.songwriter.compose.service import ARRANGING, ArrangingPrompts, arrangement_scores
+from duet.songwriter.compose.service import (
+    ARRANGING,
+    ARRANGING_STYLE,
+    ArrangingPrompts,
+    arrangement_scores,
+)
 from duet.songwriter.midi_io import Source, read_midi
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import composer_problems
@@ -47,14 +51,14 @@ class Try(BaseModel):
 
     piece: Song
     difficulty: Level = PIANIST_LEVEL
-    style: str = Field(STYLE, min_length=1, max_length=WORDS)
+    style: str = Field(ARRANGING_STYLE, min_length=1, max_length=WORDS)
     instructions: str = Field(ARRANGING, min_length=1, max_length=WORDS)
     effort: Effort | None = None  # how hard ChatGPT thinks; None: as on Play
 
 
 @router.get(PATH, response_class=HTMLResponse)
 def lab_page():
-    words = {"style": STYLE, "instructions": ARRANGING}
+    words = {"style": ARRANGING_STYLE, "instructions": ARRANGING}
     return page(
         "arrange_lab.html",
         PATH,

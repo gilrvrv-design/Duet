@@ -8,8 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from playwright.sync_api import expect
 
-from duet.songwriter.compose.prompts import STYLE
-from duet.songwriter.compose.service import ARRANGING, arrangement_scores
+from duet.songwriter.compose.service import ARRANGING, ARRANGING_STYLE, arrangement_scores
 from duet.studio.api.app import create_app
 from duet.studio.api.arranger import ROUNDS, Arranger
 from duet.studio.api.codecs import new_store
@@ -61,7 +60,7 @@ def test_a_piece_is_read_as_written_and_tried_in_the_words_sent():
     assert efforts == ["high"]
     assert result["song"]["parts"]["robot"]["instrument"] == "bottles-v1"
     system, messages = composer.calls[0]
-    assert STYLE_TRIED in system and STYLE not in system
+    assert STYLE_TRIED in system and ARRANGING_STYLE not in system
     assert ARRANGING_TRIED in messages[0]["content"] and ARRANGING not in messages[0]["content"]
 
 
@@ -93,7 +92,7 @@ def test_the_lab_tries_words_scores_them_and_keeps_them_in_the_page(hub, browser
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"{hub}/v1/arrange-lab")
-    expect(page.locator("#style")).to_have_value(STYLE)
+    expect(page.locator("#style")).to_have_value(ARRANGING_STYLE)
     expect(page.locator("#go")).to_be_disabled()  # no piece yet
     name, data, kind = midi_file(WRITTEN, "Test.mid")["file"]
     page.set_input_files("#midi", files=[{"name": name, "mimeType": kind, "buffer": data}])

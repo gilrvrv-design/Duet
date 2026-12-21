@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 from duet.songwriter.compose.chatgpt import KEY, ChatGPTComposer
 from duet.songwriter.compose.draft import DRAFT_SCHEMA
 from duet.songwriter.compose.service import (
+    ARRANGING,
+    ARRANGING_STYLE,
     ComposerError,
     ComposerRefused,
     ComposerUnavailable,
@@ -151,8 +153,9 @@ def test_an_arrangement_is_asked_for_both_hands_and_shown_the_guides():
     shown = guides(ROOT / "examples")
     arrange(WRITTEN, composer, difficulty=1, guides=shown)
     asked = composer.calls[0][1][0]["content"]
-    assert "Pianist range: C2 to C7." in asked and "both hands" in asked
+    assert "Pianist range: C2 to C7." in asked and "The left hand plays" in asked
     assert "Who leads with the melody" not in asked  # the instructions say who has the tune
+    assert ARRANGING in asked and ARRANGING_STYLE in composer.calls[0][0]
     assert all(g.meta.title in asked for g in shown) and len(shown) == len(GUIDES)
 
 

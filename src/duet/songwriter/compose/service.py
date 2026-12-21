@@ -150,20 +150,35 @@ CLASHES_ALLOWED = 0.05  # the share of the robot's notes that may clash with the
 CLASHES_SHOWN = 5
 # How an arrangement is asked for, after the request's numbers and the guides: the part
 # the arranging lab edits (duet.studio.api.routes.lab).
-ARRANGING = """Arrange this piece, written for other players, as the duet, like the
-finished duets. The pianist leads and the robot follows them. Keep the piece
-recognisable: its tune must be heard in full, and its harmony kept. You may simplify,
-move notes to another octave, or transpose the whole piece to fit the robot; say so in
-the explanation.
-- The pianist plays with both hands: the tune, simplified to their level where it must
-  be, over the bass and the chords, so that the piano alone sounds like the piece. At
-  most 3 notes at a time in the right hand and 2 in the left, with no big jumps at
-  speed, and within the level's limits.
-- The robot accompanies the tune and never doubles it: chord tones on the strong beats,
-  a countermelody above it, and short answers where the tune rests. At least one robot
-  note in every bar.
+# How an arrangement's parts should sound (its system prompt's style; what the robot can
+# play, the prompt says from its profile). Words found in the arrange lab.
+ARRANGING_STYLE = """The person at the piano leads, and the robot follows them. The duet must
+sound like music: a clear tune, a sensible harmony between the two parts, and phrases
+that answer each other.
+
+The piano (a person): at most 3 notes at a time in the right hand and 2 in the left,
+with no big jumps at speed.
+
+The robot: avoid clashes with the piano notes sounding at the same moment, and play at
+least one note in every bar."""
+
+ARRANGING = """Write a duet like the finished duets above: study them first, who carries
+the tune, how busy each part is, the registers, and how the parts answer each other.
+- The listener must recognise the song from the first bar. The tune is always the
+  highest, clearest line: keep its notes and rhythm exactly as written, and play it
+  louder than everything around it.
+- The piano carries the tune most of the time, in the right hand on top, an octave up if
+  that lifts it clear of the chords. The left hand plays a bass note and a light chord in
+  every bar, below the tune; the piano alone should sound like the song.
+- Hand a phrase of the tune to the robot now and then (call and response), and take it
+  back. When the robot has the tune, the piano only accompanies, below it.
+- While the piano has the tune, the robot never plays above it or against its notes: it
+  answers in the tune's long notes and rests, echoes its last few notes, or rings a
+  chord tone on a strong beat. Fewer, well-placed robot notes are better than many.
 - No robot note may clash with a piano note sounding at the same moment: a semitone, a
-  tritone or a major seventh apart, in any octave."""
+  tritone or a major seventh apart, in any octave.
+- You may move the whole piece to another key or octave to fit the robot. Say when you
+  do, and say who carries the tune and where it moves."""
 
 
 @dataclass(frozen=True)
@@ -171,7 +186,7 @@ class ArrangingPrompts:
     """The words an arrangement is asked for in: how the parts should sound (the system
     prompt's ``style``), and how to arrange (``instructions``)."""
 
-    style: str = STYLE
+    style: str = ARRANGING_STYLE
     instructions: str = ARRANGING
 
 
