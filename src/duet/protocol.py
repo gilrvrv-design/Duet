@@ -20,6 +20,11 @@ MICROPHONE = "microphone"  # the rig's ears by the piano: count is its samples a
 # (the conformance suite keeps them the same).
 RIG_CHANNELS = {CARRIAGE_STRIKER: 0, LED_STRIP: 1, MIDI_OUT: 2, MICROPHONE: 3}
 RIG_LEDS = 176
+# A board away from its saved Wi-Fi opens its own open network after JOIN_TIMEOUT_MS, as
+# SETUP_SSID and JOIN_TIMEOUT_MS in firmware/src/rig.h (the conformance suite keeps them the
+# same).
+SETUP_SSID = "Duet-setup"
+JOIN_TIMEOUT_MS = 20_000
 
 # A timed command's channel is the device's business: the conductor fills it in for each
 # device it sends to (its channel of the right kind). Until then it is None, which a

@@ -4,6 +4,7 @@ share. Builds the native firmware CLI, feeds it the Hub's real command stream, a
 compares its strikes with the simulator's."""
 
 import json
+import re
 import subprocess
 
 import pytest
@@ -13,10 +14,10 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.repair import repair_robot
-from duet.protocol import RIG_CHANNELS, RIG_LEDS, Home, MoveAt, StrikeAt
+from duet.protocol import JOIN_TIMEOUT_MS, RIG_CHANNELS, RIG_LEDS, SETUP_SSID, Home, MoveAt, StrikeAt
 from duet.rig_sim.rig import SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
-from helpers import EXAMPLE, bottles_on_a_carriage, make_song
+from helpers import EXAMPLE, ROOT, bottles_on_a_carriage, make_song
 
 BOTTLES = robot_profile()
 
@@ -232,3 +233,11 @@ def test_firmware_and_simulator_refuse_the_same_things(messages, firmware_cli):
     firmware = fault_codes(run_firmware(firmware_cli, messages))
     hub = [c for c in rig.fault_codes if c != "OFF_BOTTLE"]  # this firmware has no distance sensor
     assert firmware == hub and firmware  # each stream breaks a rule
+
+
+def test_the_setup_network_is_the_one_the_firmware_opens():
+    """The pages' Wi-Fi help names the network a board opens, and when (SETUP_SSID and
+    JOIN_TIMEOUT_MS in firmware/src/rig.h)."""
+    rig = (ROOT / "firmware" / "src" / "rig.h").read_text()
+    assert re.search(r'\bSETUP_SSID = "([^"]*)"', rig).group(1) == SETUP_SSID
+    assert int(re.search(r"\bJOIN_TIMEOUT_MS = (\d+)", rig).group(1)) == JOIN_TIMEOUT_MS
