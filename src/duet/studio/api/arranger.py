@@ -26,6 +26,9 @@ from duet.songwriter.compose.service import (
 )
 
 PER_HOUR = 100  # DUET_CHATGPT_PER_HOUR: arrangements an hour, at most
+# DUET_LAB_PER_HOUR: the arrange lab's tries an hour, a budget of their own, so tries
+# (anyone's words, on the public site) never use up what MIDI import arranges with
+LAB_PER_HOUR = 20
 HOUR_S = 3600
 ROUNDS = 2  # of feedback, then repair: each round is another paid call
 # The example duets shown to ChatGPT as the result wanted (as in the test it passed):
@@ -63,6 +66,10 @@ class Arranger:
             prompts=prompts,
         )
 
+    def with_budget(self, per_hour: int) -> Arranger:
+        """The same arranger, with a budget of its own of ``per_hour`` an hour."""
+        return Arranger(self.composer, per_hour, self.now_s, self.guides)
+
     def _spend(self) -> None:
         with self._lock:
             now = self.now_s()
@@ -83,6 +90,11 @@ def chatgpt_arranger(examples_dir: Path | None) -> Arranger:
         int(os.environ.get("DUET_CHATGPT_PER_HOUR", PER_HOUR)),
         guides=guides(examples_dir),
     )
+
+
+def lab_arranger(arranger: Arranger) -> Arranger:
+    """``arranger`` for the arrange lab: within ``DUET_LAB_PER_HOUR`` tries an hour."""
+    return arranger.with_budget(int(os.environ.get("DUET_LAB_PER_HOUR", LAB_PER_HOUR)))
 
 
 def guides(examples_dir: Path | None) -> tuple[Song, ...]:

@@ -26,6 +26,7 @@ Environment variables. Unset means the default.
 | `CHATGPT_Midi_Converter` | none | The OpenAI API key with which ChatGPT arranges MIDI files (`split=chatgpt`). Without it, those files are arranged by the rules, and the import says so. |
 | `DUET_CHATGPT_MODEL` | `gpt-5.5` | The OpenAI model that arranges. |
 | `DUET_CHATGPT_PER_HOUR` | `100` | Arrangements by ChatGPT an hour, at most; past it, the rules arrange. Each one costs up to three API calls. |
+| `DUET_LAB_PER_HOUR` | `20` | The arrange lab's tries by ChatGPT an hour, at most: a budget of their own, so tries never use up MIDI import's. |
 | `DUET_TRANSCRIBER_URL` | SheetSage2 on this machine | A transcription service that turns recordings into MIDI, e.g. `http://127.0.0.1:8080`. |
 | `DUET_FIRMWARE_LAB` | off | `1`: firmware code may be uploaded, built and run here, in its sandbox. |
 | `DUET_FIRMWARE` | this checkout's `firmware/` | The firmware sources the lab builds. |

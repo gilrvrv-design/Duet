@@ -81,6 +81,19 @@ def test_a_piece_too_long_is_refused_before_chatgpt_is_asked(monkeypatch):
     assert composer.calls == []
 
 
+def test_the_lab_spends_a_budget_of_its_own(monkeypatch):
+    """Past the lab's tries an hour, tries are refused; MIDI import keeps its own."""
+    monkeypatch.setenv("DUET_LAB_PER_HOUR", "1")
+    importing = Arranger(lambda _: ScriptedComposer(GOOD), per_hour=1)
+    client = TestClient(create_app(store=new_store(), arranger=importing))
+    attempt = {"piece": WRITTEN.to_dict()}
+    assert "result" in last_line(client.post("/v1/arrange-lab/tries", json=attempt))
+    refused = last_line(client.post("/v1/arrange-lab/tries", json=attempt))
+    assert refused["problem"]["code"] == "LLM_ERROR"
+    assert "1 files in the last hour" in refused["problem"]["detail"]
+    assert importing.arrange(WRITTEN, 1).song  # MIDI import's one an hour, still unspent
+
+
 def test_a_file_that_is_not_midi_is_refused():
     read = lab(lambda _: ScriptedComposer()).post(
         "/v1/arrange-lab/pieces/midi", files={"file": ("x.mid", b"not midi", "audio/midi")}

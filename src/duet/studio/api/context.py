@@ -41,6 +41,7 @@ class AppContext:
     live: Practices
     transcriber: Transcriber  # recordings to MIDI: SheetSage2, here or as a service
     arranger: Arranger  # MIDI files to duets by ChatGPT, within a budget
+    lab_arranger: Arranger  # the arrange lab's tries, within a budget of their own
     firmware_lab: bool = False  # firmware code may be uploaded, built and run here
     rig: ServerRig | None = None  # a rig this server plays on, offered to its pages
     rig_keys: RigKeys = field(default_factory=RigKeys)  # the rigs that may dial in (rig://)

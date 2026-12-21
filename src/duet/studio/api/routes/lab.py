@@ -1,8 +1,8 @@
 """The arranging lab (``/v1/arrange-lab``): ChatGPT arranging a piece in words edited on
 the page, each try scored and heard at once, so the words that make good duets are found
 without a deploy for each (docs/design/arranging.md). A piece is read once, from a MIDI
-file or a recording, and kept by the page; the server keeps nothing. Each try is one of
-ChatGPT's arrangements an hour (duet.studio.api.arranger)."""
+file or a recording, and kept by the page; the server keeps nothing. Tries have their own
+budget an hour, apart from MIDI import's (duet.studio.api.arranger)."""
 
 from __future__ import annotations
 
@@ -104,7 +104,7 @@ async def try_words(ctx: Ctx, attempt: Try):
 
     def work(progress: Progress) -> dict:
         with composer_problems():
-            result = ctx.arranger.arrange(
+            result = ctx.lab_arranger.arrange(
                 attempt.piece, attempt.difficulty, prompts, progress, attempt.effort
             )
         repaired, _ = repaired_for_the_rig(result.song, robot)

@@ -24,7 +24,7 @@ from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.audio.pipeline import Transcriber
 from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
-from duet.studio.api.arranger import Arranger, chatgpt_arranger
+from duet.studio.api.arranger import Arranger, chatgpt_arranger, lab_arranger
 from duet.studio.api.codecs import store_from_env
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem, problem_response
@@ -103,7 +103,8 @@ def create_app(
     transcription service at ``DUET_TRANSCRIBER_URL``, else SheetSage2 on this machine;
     duet.studio.api.transcriber). ``arranger``: arranges MIDI files when asked (default:
     ChatGPT, with the key in ``CHATGPT_Midi_Converter``, at most ``DUET_CHATGPT_PER_HOUR``
-    an hour; duet.studio.api.arranger). ``rig_keys``: the rigs that may dial this server
+    an hour, and the arrange lab at most ``DUET_LAB_PER_HOUR``, a budget of its own;
+    duet.studio.api.arranger). ``rig_keys``: the rigs that may dial this server
     and be played as ``rig://<device id>`` (default: ``DUET_RIG_KEYS``,
     duet.conductor.link.dialed)."""
     store = store or store_from_env(os.environ.get("DUET_DB"))
@@ -111,6 +112,7 @@ def create_app(
         examples_dir = os.environ["DUET_EXAMPLES"]
     examples = Path(examples_dir) if examples_dir else None
     seed_featured(store, examples)
+    arranger = arranger or chatgpt_arranger(examples)
     ctx = AppContext(
         store=store,
         jobs=JobRunner(store),
@@ -118,7 +120,8 @@ def create_app(
         composer_factory=composer_factory or _claude,
         live=Practices(machine_inputs() if live_inputs is None else live_inputs),
         transcriber=transcriber or transcriber_from_env(),
-        arranger=arranger or chatgpt_arranger(examples),
+        arranger=arranger,
+        lab_arranger=lab_arranger(arranger),
         firmware_lab=os.environ.get("DUET_FIRMWARE_LAB") == "1"
         if firmware_lab is None
         else firmware_lab,
