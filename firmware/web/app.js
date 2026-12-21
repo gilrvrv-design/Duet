@@ -200,12 +200,13 @@ function showSongs(songs) {
 
 function showBoard(info) {
   const { hello, channels } = info;
+  $("estop").hidden = !moves(channels);  // only a board with a moving part has one to stop
   offerMidi(hello.features.includes("orchestrator-lite"));
   offerPiano(channels);
   $("device").textContent = `${hello.device_id} · ${hello.board}`;
   const items = [
     ...channels.map((c) => (wired(c) ? [true, CHANNELS[c.kind](c)] : [false, NO_MICROPHONE])),
-    ...Object.entries(FEATURES).map(([name, [has, lacks]]) => {
+    ...Object.entries(FEATURES).filter(([name]) => name !== "estop_button" || moves(channels)).map(([name, [has, lacks]]) => {
       const present = hello.features.includes(name);
       return [present, present ? has : lacks];
     }),
@@ -269,8 +270,10 @@ function practiceLink(url) {
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
 }
 
+const moves = (channels) => channels.some((c) => c.kind === "carriage_striker");  // a carriage to stop
+
 function hasCarriage() {
-  return state.info.channels.some((c) => c.kind === "carriage_striker");
+  return moves(state.info.channels);
 }
 
 // Songs: the slot to put one in, and loading one -----------------------------------

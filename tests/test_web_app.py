@@ -251,3 +251,18 @@ def test_the_piano_is_set_up_as_keyglow_and_calibrated_from_the_page(page, devic
     saved = device.api("GET", "/api/piano")[1]
     assert (saved["strip_key"], saved["leds"], saved["leds_per_m"]) == (36, 60, 60)
     assert saved["nudge_mm"] == 16.7
+
+
+def test_a_board_with_nothing_that_moves_has_no_emergency_stop(page, device):
+    """A light strip only (the piano's board): nothing to stop, so no button and no line."""
+
+    def lights_only(route):
+        info = route.fetch().json()
+        info["channels"] = [c for c in info["channels"] if c["kind"] != "carriage_striker"]
+        route.fulfill(json=info)
+
+    page.route("**/api/info", lights_only)
+    page.goto(device.http_url)
+    expect(page.locator("#device")).not_to_have_text("Connecting…")
+    expect(page.get_by_role("button", name="Emergency stop")).to_be_hidden()
+    expect(page.locator("#abilities")).not_to_contain_text("emergency stop")
