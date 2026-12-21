@@ -102,18 +102,22 @@ HttpReply serve(duet::Panel& panel, int64_t now, const std::string& method, cons
     return given == headers.end() ? std::string() : given->second;
   };
   const duet::Caller caller{header("x-duet-pin"), header("origin"), header("host")};
-  if (method == "PUT" && path.rfind("/api/setlist/", 0) == 0) {  // as the ESP32 streams it
-    duet::Response r = panel.begin_upload(path.c_str(), query_param(query, "title"), caller, now);
-    if (r.status == 200) {
-      panel.upload_data(body.data(), body.size());
-      r = panel.end_upload();
+  switch (duet::route(method.c_str(), path.c_str())) {
+    case duet::Route::Upload: {  // whole here; the ESP32 streams it
+      duet::Response r = panel.begin_upload(path.c_str(), query_param(query, "title"), caller, now);
+      if (r.status == 200) {
+        panel.upload_data(body.data(), body.size());
+        r = panel.end_upload();
+      }
+      return HttpReply{r.status, "application/json", r.body};
     }
-    return HttpReply{r.status, "application/json", r.body};
-  }
-  if (path.rfind("/api/", 0) == 0) {
-    duet::Response r = panel.handle(method.c_str(), path.c_str(), body.c_str(), caller, now);
-    if (r.restart) panel.set_network(duet::Network::Station);  // "restarted and joined"
-    return HttpReply{r.status, "application/json", r.body};
+    case duet::Route::Api: {
+      duet::Response r = panel.handle(method.c_str(), path.c_str(), body.c_str(), caller, now);
+      if (r.restart) panel.set_network(duet::Network::Station);  // "restarted and joined"
+      return HttpReply{r.status, "application/json", r.body};
+    }
+    case duet::Route::WebApp:
+      break;
   }
   const duet::WebAsset* asset = duet::find_asset(duet::kWebAssets, path.c_str());
   if (asset == nullptr) return HttpReply{404, "text/plain", "not found"};

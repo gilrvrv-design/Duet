@@ -727,6 +727,17 @@ static void test_the_api_reports_the_device_and_plays_its_setlist() {
         R"({"error":"emergency stop"})");
 }
 
+// Every transport sends a request where the core says: a PUT under /api/setlist/ streams.
+static void test_requests_are_routed_alike_on_every_transport() {
+  CHECK(route("GET", "/api/info") == Route::Api);
+  CHECK(route("DELETE", "/api/setlist/3") == Route::Api);
+  CHECK(route("PUT", "/api/settings") == Route::Api);
+  CHECK(route("PUT", "/api/setlist/3") == Route::Upload);
+  CHECK(route("PUT", "/api/setlist/3/midi") == Route::Upload);
+  CHECK(route("PUT", "/api/setlist/x") == Route::Upload);  // refused by begin_upload: 404
+  CHECK(route("GET", "/") == Route::WebApp && route("PUT", "/app.js") == Route::WebApp);
+}
+
 static void test_the_api_refuses_unknown_paths_and_wrong_methods() {
   Rig r;
   MemorySettingsStore settings;
@@ -2106,6 +2117,7 @@ int main() {
   test_no_watchdog_stop_while_playing_from_memory();
   test_playing_from_memory_keeps_the_rig_safe();
   test_the_api_reports_the_device_and_plays_its_setlist();
+  test_requests_are_routed_alike_on_every_transport();
   test_the_api_refuses_unknown_paths_and_wrong_methods();
   test_the_api_stores_a_plan_file();
   test_a_plan_for_another_board_is_refused_saying_why();

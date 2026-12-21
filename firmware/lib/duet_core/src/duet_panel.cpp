@@ -100,6 +100,12 @@ Response refused(int status, const std::string& why) {
 
 Response refused(Refusal why) { return refused(http_status(why), refusal_text(why)); }
 
+Route route(const char* method, const char* path) {
+  if (std::strncmp(path, "/api/", 5) != 0) return Route::WebApp;
+  bool put = std::strcmp(method, "PUT") == 0;
+  return put && std::strncmp(path, "/api/setlist/", 13) == 0 ? Route::Upload : Route::Api;
+}
+
 Response Panel::handle(const char* method, const char* path, const char* body,
                        const Caller& caller, int64_t now_us) {
   if (another_page(caller)) return kAnotherPage;

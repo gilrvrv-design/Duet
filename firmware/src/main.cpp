@@ -6,7 +6,7 @@
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
-#include <uri/UriBraces.h>
+#include <Uri.h>
 #include <WebSocketsClient.h>
 #include <WebSocketsServer.h>
 #include <WiFi.h>
@@ -146,15 +146,21 @@ duet::Caller caller() {
           web.hostHeader().c_str()};
 }
 
-// Every request: the device API under /api/, else a file of the web app. Requests are
-// small and quick (the page asks once a second), so the main loop is not held up.
+const char* method_name(HTTPMethod method) {
+  return method == HTTP_GET      ? "GET"
+         : method == HTTP_POST   ? "POST"
+         : method == HTTP_PUT    ? "PUT"
+         : method == HTTP_DELETE ? "DELETE"
+                                 : "";
+}
+
+// Every request but a plan upload (PlanUploads): the device API, else a file of the web
+// app, as the core routes them. Requests are small and quick (the page asks once a
+// second), so the main loop is not held up.
 void serve_web() {
   const String& path = web.uri();
-  if (path.startsWith("/api/")) {
-    const char* method = web.method() == HTTP_GET      ? "GET"
-                         : web.method() == HTTP_POST   ? "POST"
-                         : web.method() == HTTP_DELETE ? "DELETE"
-                                                       : "";
+  const char* method = method_name(web.method());
+  if (duet::route(method, path.c_str()) == duet::Route::Api) {
     duet::Response r =
         panel.handle(method, path.c_str(), web.arg("plain").c_str(), caller(), now_us());
     web.sendHeader("Cache-Control", "no-store");
@@ -182,6 +188,16 @@ void serve_web() {
 // PUT /api/setlist/<k> (and /api/setlist/<k>/midi, with Orchestrator Lite): the song file streams
 // into flash as it arrives, a piece at a time, so a long song never has to fit in RAM.
 duet::Response upload_answer{0, ""};
+
+// The paths whose PUT streams (duet::Route::Upload), for the web server.
+class PlanUploads : public Uri {
+ public:
+  PlanUploads() : Uri("/api/setlist/") {}
+  Uri* clone() const override { return new PlanUploads(); }
+  bool canHandle(const String& uri, std::vector<String>&) override {
+    return duet::route("PUT", uri.c_str()) == duet::Route::Upload;
+  }
+};
 
 void receive_plan() {
   HTTPRaw& raw = web.raw();
@@ -458,8 +474,7 @@ void setup() {
       [](String name, String) { return !name.equalsIgnoreCase("Origin"); }, nullptr, 0);
   server.begin();
   server.onEvent(on_ws_event);
-  web.on(UriBraces("/api/setlist/{}"), HTTP_PUT, plan_received, receive_plan);
-  web.on(UriBraces("/api/setlist/{}/midi"), HTTP_PUT, plan_received, receive_plan);
+  web.on(PlanUploads(), HTTP_PUT, plan_received, receive_plan);
 #ifdef DUET_ORCHESTRATOR_LITE
   panel.install_orchestrator(orchestrator);
 #endif

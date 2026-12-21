@@ -97,6 +97,13 @@ struct Caller {
   std::string host;
 };
 
+// Where a request to the rig's web server goes, decided here so that every transport
+// routes alike: the device API (Panel::handle), a plan file streamed into a slot (PUT
+// /api/setlist/..: Panel::begin_upload, upload_data, end_upload), or a file of the web
+// app (404 if there is none).
+enum class Route { Api, Upload, WebApp };
+Route route(const char* method, const char* path);
+
 class Panel {
  public:
   Panel(Player& player, SettingsStore& settings) : player_(player), settings_(settings) {}
