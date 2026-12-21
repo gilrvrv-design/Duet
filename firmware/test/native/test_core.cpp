@@ -1547,9 +1547,11 @@ static void test_the_led_strip_alone() {
   frame.first = 7;
   frame.count = 3;
   frame.rgb[0] = 9;
-  CHECK(!strip.refuses(frame, channel));  // ends on the last LED
+  // Ends on the last LED.
+  CHECK(!strip.refuses(frame, channel) && strip.refusal(frame, channel).empty());
   frame.count = 4;
   CHECK(std::string(strip.refuses(frame, channel)) == "LEDs outside the strip");  // one past it
+  CHECK(strip.refusal(frame, channel) == "LEDs 7-10, this strip has 10");  // for the plan's maker
   frame.count = 3;
   strip.run(frame, 0);
   CHECK((hal.calls == std::vector<std::string>{"fill 7+3 r9", "show"}));

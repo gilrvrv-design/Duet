@@ -23,8 +23,9 @@ class LedStrip : public Instrument {
     bool on = c.first >= 0 && c.count >= 1 && c.first <= piano_.leds - c.count;
     return on ? nullptr : "LEDs outside the strip";
   }
-  // A refused frame's LEDs and the strip's, for the person who made the plan.
-  std::string outside(const Command& c) const {
+  // A refused frame's LEDs and the strip's.
+  std::string refusal(const Command& c, const Channel& channel) const override {
+    if (refuses(c, channel) == nullptr) return {};
     int64_t last = int64_t{c.first} + c.count - 1;
     return "LEDs " + std::to_string(c.first) + "-" + std::to_string(last) + ", this strip has " +
            std::to_string(piano_.leds);

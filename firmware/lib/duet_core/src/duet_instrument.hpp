@@ -4,6 +4,7 @@
 // their time comes; the instrument runs them and keeps its own hardware safe.
 #pragma once
 #include <cstdint>
+#include <string>
 
 #include "duet_channels.hpp"
 #include "duet_protocol.hpp"
@@ -35,6 +36,12 @@ class Instrument {
   // move at no sensible speed), or nullptr: a command it cannot play is refused when it
   // arrives, not when it is due.
   virtual const char* refuses(const Command& c, const Channel& channel) const = 0;
+  // The same, for the person who made the plan, or empty: an instrument may say more
+  // there than in the ack ("LEDs 0-175, this strip has 60").
+  virtual std::string refusal(const Command& c, const Channel& channel) const {
+    const char* why = refuses(c, channel);
+    return why == nullptr ? std::string() : why;
+  }
   virtual void run(const Command& c, int64_t now_us) = 0;  // a command whose time has come
 
   virtual void poll(int64_t now_us) = 0;  // every loop, even after an e-stop

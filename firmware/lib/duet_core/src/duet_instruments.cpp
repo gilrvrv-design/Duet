@@ -156,9 +156,7 @@ std::string Instruments::refusal(const Command& c) const {
   ChannelKind kind = c.channel_kind();
   if (!channels_.has(c.ch, kind))
     return std::string("no ") + kind_words(kind) + " on channel " + std::to_string(c.ch);
-  const char* why = for_kind(kind).refuses(c, channels_.items[c.ch]);
-  if (why == nullptr) return {};
-  return kind == ChannelKind::LedStrip ? strip_.outside(c) : why;
+  return for_kind(kind).refusal(c, channels_.items[c.ch]);
 }
 
 bool Instruments::submit(const Command& c) {
