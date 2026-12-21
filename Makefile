@@ -1,4 +1,4 @@
-.PHONY: install install-sheetsage check test lint format serve firmware qemu-test coverage
+.PHONY: install install-sheetsage check quick test lint format serve firmware qemu-test coverage
 
 EXTRAS = --extra dev --extra llm --extra audio --extra api
 
@@ -16,9 +16,15 @@ format:
 	ruff check --fix src tests tools firmware/tools
 	ruff format src tests tools firmware/tools
 
+# The tests run on every core (pytest-xdist): each has its own rig, server and ports.
 test:
-	pytest
+	pytest -n auto
 
+# Before staging: everything but the C++ builds (the firmware lab and its sandbox).
+quick: lint
+	pytest -n auto -m "not builds"
+
+# Before main: everything.
 check: lint test firmware
 
 firmware:
@@ -38,5 +44,5 @@ qemu-test:
 # Summaries here; the details in build/coverage/python/index.html and
 # firmware/build/coverage/index.html.
 coverage:
-	pytest -q --cov=duet --cov-report=term:skip-covered --cov-report=html:build/coverage/python
+	pytest -q -n auto --cov=duet --cov-report=term:skip-covered --cov-report=html:build/coverage/python
 	$(MAKE) -s -C firmware coverage

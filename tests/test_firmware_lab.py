@@ -21,6 +21,8 @@ from duet.studio.api.codecs import new_store
 from duet.studio.cli import main
 from helpers import ROOT, eventually
 
+pytestmark = pytest.mark.builds  # compiles C++: run by make check, not make quick
+
 CORE = ROOT / "firmware/lib/duet_core/src"
 
 # A test that builds the firmware (with the sanitizers), runs its tests and fuzzer and

@@ -23,6 +23,8 @@ from duet.studio.jobs import JobRunner, job_view
 from helpers import ROOT, eventually
 from test_firmware_lab import BUILDS_FIRMWARE, NEEDS_SANDBOX
 
+pytestmark = pytest.mark.builds  # compiles C++: run by make check, not make quick
+
 CORE = ROOT / "firmware/lib/duet_core/src"
 SECRET = "duet-secret-7c1e5a"  # in the server's environment and its files, never a report
 

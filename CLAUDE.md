@@ -6,12 +6,12 @@ docs/); this file says how to work on it.
 ## Shipping a change
 
 1. Commit after each step, on the session's working branch.
-2. **Staging first**: once lint (`make lint`) and the change's own tests pass, push the
-   commit to the branch `staging`. It deploys https://duet-p8mykg-staging.fly.dev in about
+2. **Staging first**: once `make quick` passes (lint and every test but the C++ builds,
+   on every core: about 4 minutes), push the commit to the branch `staging`. It deploys https://duet-p8mykg-staging.fly.dev in about
    five minutes (`.github/workflows/staging.yml`).
 3. **Production only when approved**: push to `main` (which Fly deploys as the live site,
    https://duet-p8mykg.fly.dev) only after the user has approved the change on staging
-   **and** a full `make check` has passed (about 14 minutes; run it in the background,
+   **and** a full `make check` has passed (about 8 minutes; run it in the background,
    and do not edit files while it runs). Push `main` only with a command that checks the
    result first, so a failed check never ships:
    `[ "$(tail -1 check.log)" = "exit=0" ] && [ -z "$(git status --short | grep -v '^??')" ] && git push origin HEAD:main`

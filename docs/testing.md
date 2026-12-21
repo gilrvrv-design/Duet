@@ -22,7 +22,10 @@ flowchart TB
 ```
 
 `make check` runs lint, every Python test (including the web app's browser tests against
-the native device) and the native firmware tests. CI runs the same.
+the native device) and the native firmware tests. `make quick`, before staging, runs lint
+and every test but those that compile C++ (the firmware lab and its sandbox, marked
+`builds`). Both run the tests on every core (pytest-xdist): each test has its own rig,
+server and ports, so none waits for another.
 
 ### What stands in for what
 
@@ -88,5 +91,5 @@ lights over the keys, the carriage, MIDI out, faults, refusals) and checks the g
 the wait it should give. The scenarios are defined once (`duet.studio.system_check`);
 `tests/test_system_check.py` runs its quick ones (`QUICK`) against a local Hub and rig.
 
-CI (`.github/workflows/ci.yml`) runs `make check` and compiles the firmware for every
-board.
+CI (`.github/workflows/ci.yml`) runs `make check`, with the tests run once, with
+coverage, and compiles the firmware for every board.
