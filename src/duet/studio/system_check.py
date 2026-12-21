@@ -482,21 +482,36 @@ def run_scenario(
     result = {"name": scenario.name, "title": scenario.title, "expect": scenario.expect}
     components.tell("conductor", NOW, "starting the practice")
     components.tell("link", NOW, f"connecting · {link.split(':', 1)[0].upper()}")
+
+    def started() -> Practice:
+        return live.start(playable, link, robot, instruments, scenario.mode, heard)
+
     try:
-        practice = live.start(playable, link, robot, instruments, scenario.mode, heard)
+        practice = started()
     except Problem as exc:
         if exc.code != "PRACTICE_BUSY":
             raise
         return {**result, "verdict": "busy", "ok": False, "detail": exc.detail, "checks": []}
     progress(f"{scenario.name} · practice {practice.id}")
     run = Run(scenario, practice, plan, robot, keyboard_profile())
+    _drive(run, live, components, started)
+    return {**result, **_verdict(run, components), "seconds": round(time.monotonic() - start, 1)}
+
+
+def _drive(
+    run: Run, live: Practices, components: Components, start_again: Callable[[], Practice]
+) -> None:
+    """Play the scenario's part in the practice until it is over, while its components
+    are watched: refused a second start (``start_again``, fault "busy"), the scripted
+    pianist, a stop mid-song (fault "stop"); stopped if it outlasts SCENARIO_LIMIT_S."""
+    scenario, practice = run.scenario, run.practice
     stop = threading.Event()
     watcher = threading.Thread(target=_watch, args=(run, components, stop), daemon=True)
     watcher.start()
     try:
         if scenario.fault == "busy":
             try:
-                live.start(playable, link, robot, instruments, scenario.mode, heard)
+                start_again()
             except Problem as exc:
                 run.refused = exc
         if scenario.pianist:
@@ -511,6 +526,11 @@ def run_scenario(
     finally:
         stop.set()
         watcher.join()
+
+
+def _verdict(run: Run, components: Components) -> dict:
+    """How the scenario's practice went: passed or failed, and every check."""
+    scenario, practice = run.scenario, run.practice
     ended = practice.state == scenario.ends
     if ended and practice.record:  # a practice played to its end is graded
         components.tell("teacher", NOW, "grading")
@@ -521,14 +541,12 @@ def run_scenario(
     ]
     ok = all(c["ok"] for c in checks)
     return {
-        **result,
         "verdict": "passed" if ok else "failed",
         "ok": ok,
         "practice": practice.id,
         "detail": summary(practice.record) if practice.record else practice.detail,
         "checks": checks,
         "components": components.settle(checks),
-        "seconds": round(time.monotonic() - start, 1),
     }
 
 
