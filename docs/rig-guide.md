@@ -469,6 +469,13 @@ classic board, so the divider, the 74AHCT125 and the MOSFET Driver are unchanged
 
 ## Flashing the firmware
 
+On a Mac, `tools/mac_setup.sh` does all of it: it installs the developer tools,
+Homebrew and PlatformIO, gets the code, builds the firmware and, with `upload`, burns it:
+
+```bash
+bash tools/mac_setup.sh esp32-bench upload
+```
+
 ```mermaid
 flowchart TD
     t["make -C firmware test<br/>(native core tests, no board)"] --> p["Install PlatformIO"]
