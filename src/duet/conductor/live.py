@@ -29,15 +29,17 @@ from duet.conductor.perform import (
     send_to,
 )
 from duet.errors import Problem
+from duet.instruments.instrument import Instrument
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import BrowserKeyboard, KeyInput, midi_keys
 from duet.listener.rig_ears import Hearing, hearing_setting, rig_keys
+from duet.music.pitch import is_black_key
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
-from duet.orchestrator.performers import Instruments
+from duet.orchestrator.performers import Human, Instruments, performers
 from duet.orchestrator.timelines import HOME_STEPS
-from duet.protocol import Hello, Message, MoveAt, Sound
+from duet.protocol import Channel, Hello, Message, MoveAt, Sound
 from duet.record import Mode, Record
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
@@ -119,6 +121,7 @@ def play_live(
             on_connect(lights)
             gateways.append(lights)
             routes = lights_apart(score, rig, lights, instruments)
+        instruments = keyboards_set_up(score, instruments, gateways[-1].strip)
         if hearing is not None:
             board = listening_board(gateways)
             keys = devices.enter_context(
@@ -149,6 +152,30 @@ def play_live(
                     gateway.stop()
             raise
     return perf
+
+
+def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | None) -> Instruments:
+    """``instruments`` with each person's keyboard under the strip of the board that lights
+    it, as that board is set up; unchanged for a board that does not say (the simulated
+    rig: its strip is the keyboard's own)."""
+    if strip is None or not strip.leds_per_m:
+        return instruments
+    humans = [p.instrument for p in performers(score, instruments) if isinstance(p, Human)]
+    return {**instruments, **{k.id: strip_over(k, strip) for k in humans}}
+
+
+def strip_over(keyboard: Instrument, strip: Channel) -> Instrument:
+    """``keyboard`` with ``strip`` over it: its first LED ``nudge_mm`` past the left edge
+    of ``strip_key``, so ``first_led_mm`` past the keyboard's lowest key (as the board's
+    piano_keyboard has it)."""
+    guide = keyboard.human.guide
+    whites = sum(not is_black_key(m) for m in range(keyboard.range[0], strip.strip_key))
+    led = {
+        "leds_per_m": strip.leds_per_m,
+        "first_led_mm": whites * guide.white_key_mm + strip.nudge_mm,
+        "leds": strip.count,
+    }
+    return keyboard.revised({"human": {"guide": guide.revised(led)}})
 
 
 def listening_board(gateways: list[DeviceGateway]) -> DeviceGateway:

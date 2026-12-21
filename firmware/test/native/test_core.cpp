@@ -327,12 +327,12 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     player.greet();
     CHECK(out.sent.size() == 5);  // hello, then one message per channel
     CHECK(out.sent[0] ==
-          R"({"type":"hello","seq":0,"protocol":7,"device_id":"duet-rig-1","board":"esp32-classic",)"
+          R"({"type":"hello","seq":0,"protocol":8,"device_id":"duet-rig-1","board":"esp32-classic",)"
           R"("profile":"bottles-v1","features":["wifi","play_button"],"channels":4})");
     CHECK(out.sent[1].find(R"({"type":"channel","seq":0,"ch":0,"kind":"carriage_striker")") == 0);
     CHECK(out.sent[1].find(R"("travel_steps":18288)") != std::string::npos);
     CHECK(out.sent[1].find(R"("duty_limit":0.200)") != std::string::npos);
-    CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176})");
+    CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144})");
     CHECK(out.sent[3] == R"({"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0})");
     // Built without a microphone wired: its channel says so, with no samples a second.
     CHECK(out.sent[4] == R"({"type":"channel","seq":0,"ch":3,"kind":"microphone","count":0})");

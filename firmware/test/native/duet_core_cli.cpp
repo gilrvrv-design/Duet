@@ -164,7 +164,7 @@ static int replay(int32_t start_steps, const char* midi_path) {
   if (midi_path) {
     std::ifstream file(midi_path, std::ios::binary);
     std::vector<uint8_t> midi((std::istreambuf_iterator<char>(file)), {});
-    Response r = rig_orchestrator(player).plan_midi(midi, "", 0);
+    Response r = rig_orchestrator(player, kKeyboardInstruments[kPiano]).plan_midi(midi, "", 0);
     std::printf("{\"event\":\"planned\",\"status\":%d,\"answer\":%s}\n", r.status, r.body.c_str());
   }
   bool live = std::any_of(inbox.begin(), inbox.end(), [](auto& m) { return m.second != "press"; });

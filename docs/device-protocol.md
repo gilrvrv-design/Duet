@@ -21,7 +21,7 @@ or of the wrong kind (`error: no such channel`).
 | Kind | Commands | Described with |
 |---|---|---|
 | `carriage_striker` | `move_at`, `strike_at` | the safety limits it enforces |
-| `led_strip` | `led_frame_at` | `count`: its number of LEDs |
+| `led_strip` | `led_frame_at` | `count`: its number of LEDs; `strip_key`: the white key (MIDI) whose left edge its first LED starts at, `nudge_mm` further right; `leds_per_m` (as the board's page sets them up, `/api/piano`) |
 | `midi_out` | `note_at` | — (a MIDI out port, 31250 baud) |
 | `microphone` | `listen`, `expect`, `bottle` | `count`: its samples a second (0: none is wired) |
 
@@ -143,7 +143,7 @@ reported with the plan's number.
 ```json
 {"type":"hello","seq":0,"protocol":6,"device_id":"duet-rig-1","board":"esp32-classic","profile":"bottles-v1","features":["wifi","flash","play_button","estop_button","web"],"channels":3}
 {"type":"channel","seq":0,"ch":0,"kind":"carriage_striker","steps_per_mm":80.000,"travel_steps":18288,"duty_limit":0.200,"duty_window_us":10000000,"max_pulse_us":50000}
-{"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176}
+{"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144}
 {"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0}
 {"type":"home","seq":0}
 {"type":"ack","seq":0,"status":"ok"}
@@ -177,7 +177,7 @@ sequenceDiagram
     participant D as Device
 
     H->>D: open WebSocket (on a serial link: send greet)
-    D-->>H: hello {protocol 7, device_id, board, profile, features, channels 4}
+    D-->>H: hello {protocol 8, device_id, board, profile, features, channels 4}
     D-->>H: channel {ch 0, carriage_striker, limits}
     D-->>H: channel {ch 1, led_strip, count 176}
     D-->>H: channel {ch 2, midi_out}

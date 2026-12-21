@@ -13,7 +13,7 @@ from typing import ClassVar
 
 MAX_MESSAGE_BYTES = 255  # same as kMaxMessage in firmware/lib/duet_core/src/duet_protocol.hpp
 TITLE_BYTES = 64  # a stored plan's title; same as kMaxTitle in duet_setlist.hpp
-PROTOCOL = 7  # same as kProtocol; 7: the microphone and listen; 6: the upload message is plan
+PROTOCOL = 8  # same as kProtocol; 8: the LED strip's setup; 7: the microphone and listen
 CARRIAGE_STRIKER, LED_STRIP, MIDI_OUT = "carriage_striker", "led_strip", "midi_out"
 MICROPHONE = "microphone"  # the rig's ears by the piano: count is its samples a second, 0 for none
 # Every rig's channels and LED strip, as RIG_CHANNELS and LED_COUNT in firmware/src/rig.h
@@ -118,7 +118,9 @@ class Hello(Message):
 @dataclass(frozen=True)
 class Channel(Message):
     """One thing the device drives. A carriage-striker channel carries the safety limits
-    the firmware enforces; an LED strip its number of LEDs."""
+    the firmware enforces; an LED strip its number of LEDs and where it lies over the
+    keys, as the board is set up: the white key its first LED starts at, nudged so many
+    mm right, and its LEDs a metre."""
 
     type: ClassVar[str] = "channel"
     ch: int = 0
@@ -129,6 +131,9 @@ class Channel(Message):
     duty_limit: float = 0.0
     duty_window_us: int = 0
     max_pulse_us: int = 0
+    strip_key: int = 0
+    nudge_mm: float = 0.0
+    leds_per_m: float = 0.0
 
 
 @dataclass(frozen=True)

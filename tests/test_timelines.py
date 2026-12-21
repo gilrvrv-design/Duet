@@ -1,14 +1,17 @@
 import pytest
 
+from duet.conductor.live import keyboards_set_up, strip_over
 from duet.instruments.profile import KeyboardProfile, keyboard_profile, robot_profile
 from duet.orchestrator.timelines import (
     InfeasibleSongError,
+    calibration_frames,
     carriage_timeline,
     key_span_mm,
     led_count,
     led_plan,
     led_span,
 )
+from duet.protocol import LED_STRIP, Channel
 from helpers import make_song
 
 BOTTLES = robot_profile()
@@ -127,3 +130,16 @@ def test_a_short_strip_lights_only_the_keys_it_reaches():
     song = make_song(pianist=[(1, 1, 1, "B1"), (1, 2, 1, "C2"), (1, 3, 1, "C8")])
     cues = [c for c in led_plan(song, shorter, count_in_bars=0, part="pianist") if c.kind == "now"]
     assert [(c.first_led, c.count) for c in cues] == [(0, 1)]  # C2 only
+
+
+def test_a_board_set_up_as_keyglow_lights_the_keys_as_the_board_does():
+    """The piano board's greeting says where its strip lies (KeyGlow's bench: 60 LEDs at
+    60/m from C2); the Hub then lights the keys as the board's calibration does."""
+    strip = Channel(kind=LED_STRIP, count=60, strip_key=36, nudge_mm=0, leds_per_m=60)
+    bench = KeyboardProfile(strip_over(PIANO.instrument, strip))
+    assert led_count(bench) == 60 and bench.led.first_led_mm == 9 * 23.5
+    assert [f[0] for f in calibration_frames(bench)] == [0, 10, 20, 30, 39, 49, 59]
+    score = make_song(pianist=[(1, 1, 1, "C2")])
+    assert keyboards_set_up(score, {}, Channel(kind=LED_STRIP, count=176)) == {}  # the sim
+    (keyboard,) = keyboards_set_up(score, {}, strip).values()
+    assert keyboard == bench.instrument

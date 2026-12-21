@@ -169,16 +169,19 @@ int main(int argc, char** argv) {
 
   duet::ReportingHal hal(report);
   SocketSink sink;
-  duet::Instruments instruments(hal, sink, BOARD_CHANNELS);
+  duet::MemorySettingsStore settings{PIANO};  // nothing saved yet
+  duet::Config config;
+  config.piano = settings.load().piano;
+  duet::Instruments instruments(hal, sink, BOARD_CHANNELS, config);
   static duet::Hearing ears(RIG_INSTRUMENT);  // what the simulated microphone hears
   instruments.install_ears(ears);
   duet::MemorySetlist setlist;
   duet::Player player(instruments, setlist, sink, IDENTITY);
-  duet::MemorySettingsStore settings;
   duet::Panel panel(player, settings);
   panel.set_network(duet::Network::Setup);  // nothing saved yet
 #ifdef DUET_ORCHESTRATOR_LITE
-  duet::OrchestratorLite orchestrator = rig_orchestrator(player);
+  const duet::KeyboardInstrument piano_keys = duet::piano_keyboard(config.piano);
+  duet::OrchestratorLite orchestrator = rig_orchestrator(player, piano_keys);
   panel.install_orchestrator(orchestrator);
 #endif
   HttpServer http([&](const std::string& method, const std::string& path,

@@ -52,6 +52,7 @@ class SettingsStore {
 
 class MemorySettingsStore : public SettingsStore {
  public:
+  explicit MemorySettingsStore(const PianoSetup& piano = {}) { saved_.piano = piano; }
   Settings load() const override { return saved_; }
   bool save(const Settings& s) override {
     saved_ = s;

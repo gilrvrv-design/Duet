@@ -60,11 +60,12 @@ using HearingPart = CarriagePart;
 
 class Esp32Hal : public HearingPart {
  public:
-  void begin() {
+  void begin(const duet::PianoSetup& piano) {
     begin_carriage();
     Serial2.begin(31250, SERIAL_8N1, -1, PIN_MIDI_TX);  // MIDI out: transmit only
+    strip_.updateLength(piano.leds);
     strip_.begin();
-    strip_.setBrightness(LED_BRIGHTNESS);
+    strip_.setBrightness(piano.brightness);
     strip_.clear();
     strip_.show();
   }
@@ -83,7 +84,7 @@ class Esp32Hal : public HearingPart {
   }
 
  private:
-  Adafruit_NeoPixel strip_{LED_COUNT, PIN_LEDS, NEO_GRB + NEO_KHZ800};
+  Adafruit_NeoPixel strip_{static_cast<uint16_t>(PIANO.leds), PIN_LEDS, NEO_GRB + NEO_KHZ800};
 };
 
 WebSocketsServer server(WS_PORT);
@@ -122,11 +123,12 @@ Link link;
 duet::Instruments instruments(hal, link, BOARD_CHANNELS, rig_config());
 FlashSetlist setlist;
 duet::Player player(instruments, setlist, link, IDENTITY);  // plans in flash, played alone
-NvsSettingsStore settings;
+NvsSettingsStore settings{PIANO};
 PlayButton play_button;
 duet::Panel panel(player, settings);
 #ifdef DUET_ORCHESTRATOR_LITE
-duet::OrchestratorLite orchestrator = rig_orchestrator(player);
+duet::KeyboardInstrument piano_keys = duet::piano_keyboard(PIANO);  // as saved: setup()
+duet::OrchestratorLite orchestrator = rig_orchestrator(player, piano_keys);
 #endif
 WebServer web(HTTP_PORT);
 DNSServer dns;  // on the setup network, every name leads to the setup page
@@ -434,7 +436,12 @@ void setup() {
   // The ears take their work space only while the board listens (duet::Hearing::start).
   instruments.install_ears(*new duet::Hearing(RIG_INSTRUMENT));
 #endif
-  hal.begin();
+  const duet::PianoSetup piano = settings.load().piano;  // as the board's page set it up
+  instruments.set_piano(piano);
+#ifdef DUET_ORCHESTRATOR_LITE
+  piano_keys = duet::piano_keyboard(piano);
+#endif
+  hal.begin(piano);
   if (FEATURES & duet::kEstopButton) pinMode(PIN_ESTOP, INPUT_PULLUP);
   play_button.begin();
   forget_pin_if_play_is_held();

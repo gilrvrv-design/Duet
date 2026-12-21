@@ -11,7 +11,7 @@ namespace duet {
 // Longest message either side may send, in bytes (the Hub checks this too:
 // duet.protocol.MAX_MESSAGE_BYTES).
 constexpr size_t kMaxMessage = 255;
-constexpr int kProtocol = 7;  // 7: the microphone and listen; 6: the upload message is plan
+constexpr int kProtocol = 8;  // 8: the LED strip's setup; 7: the microphone and listen; 6: the upload message is plan
 
 // Who the device is, for hello. `features` is a set of duet::Feature bits.
 struct Identity {

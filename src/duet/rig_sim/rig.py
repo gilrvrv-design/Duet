@@ -186,7 +186,7 @@ class SimulatedRig:
     limits: DeviceLimits | None = None  # default: what the profile says
     clock: Clock = field(default_factory=VirtualClock)
     home_sensor: bool = True  # False: it never triggers
-    leds: int = RIG_LEDS  # on its strip, as rig.h's LED_COUNT
+    leds: int = RIG_LEDS  # on its strip, as the native board's piano setup (rig.h's PIANO)
     homing_timeout_us: int = HOMING_TIMEOUT_US  # the firmware's Config, settable as there
     sounds: list[Sound] = field(default_factory=list)
     moves: list[Move] = field(default_factory=list)

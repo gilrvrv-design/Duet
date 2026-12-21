@@ -19,7 +19,7 @@ MIDI and imports that, so a recording becomes a duet exactly as a MIDI file does
 bottles, a home sensor finds position 0, and on the bench a distance sensor checks there is a
 bottle to strike. The pianist plays the **piano** (`piano-88`),
 guided by the LED strip over its keys. The Hub and the rig talk
-[protocol 7](device-protocol.md) on the local network or over USB. The
+[protocol 8](device-protocol.md) on the local network or over USB. The
 rig also works alone: its own page, served to any browser on the network, plays the plans
 in its setlist, and on the lite builds plans a MIDI file itself. The diagram is drawn by
 `tools/make_architecture_diagram.py`; a test fails if it is out of date.
@@ -77,7 +77,7 @@ flowchart LR
     plans -->|"plan"| conductor
     plans -->|"plan file"| setlist
     listener -->|"played notes"| conductor
-    conductor -->|"protocol 7"| player
+    conductor -->|"protocol 8"| player
     setlist --> player
     player --> instruments
     conductor -->|"performance record"| teacher
@@ -106,7 +106,7 @@ flowchart LR
 | Songwriter → Repertoire → Orchestrator | song | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
 | instruments' descriptions | profile | YAML (`duet-instrument/1`, in `src/duet/instruments/profiles/`) |
 | Orchestrator → Setlist, Conductor | plan | protocol commands; a plan file is JSON Lines: a title line, then one command per line |
-| Conductor ↔ Player | commands, state | [protocol 7](device-protocol.md) over a WebSocket or a serial link, with clock sync |
+| Conductor ↔ Player | commands, state | [protocol 8](device-protocol.md) over a WebSocket or a serial link, with clock sync |
 | Listener → Conductor | played notes | time in µs on the Hub clock, pitch |
 | Conductor → Teacher | performance record | `duet-record/1` JSON (`duet.record`): the planned notes, the played notes, the mode, the waits |
 | Teacher → Songwriter, Orchestrator | next lesson | CompositionRequest JSON, or a tempo factor |

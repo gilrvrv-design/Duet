@@ -9,6 +9,10 @@
 
 #include "duet_channels.hpp"
 #include "duet_features.hpp"
+
+// The bench piano's strip, as KeyGlow has it: 60 LEDs at 60 a metre, the first at C2's
+// left edge, brightness 50. A person changes it on the board's page.
+#define DUET_PIANO {21, 108, 36, 0, 60, 60, false, 50}
 #include "rig.h"
 
 constexpr const char* BOARD = "sp805e";

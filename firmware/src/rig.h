@@ -19,8 +19,12 @@ constexpr uint16_t WS_PORT = 8765;   // the Hub's link
 constexpr uint16_t HTTP_PORT = 80;  // the web app and device API
 constexpr const char* SETUP_SSID = "Duet-setup";  // open; up only while no Wi-Fi is joined
 constexpr uint32_t JOIN_TIMEOUT_MS = 20000;       // then the setup network opens too
-constexpr int LED_COUNT = 176;          // 1.22 m of 144 LED/m strip over 88 keys
-constexpr uint8_t LED_BRIGHTNESS = 80;  // keeps the 5 V supply within budget (FR-L5)
+// The piano under the LED strip until a person sets it up on the board's page: the
+// board's own (DUET_PIANO in board.h), else 88 keys under 1.22 m of 144 LED/m strip.
+#ifndef DUET_PIANO
+#define DUET_PIANO {}
+#endif
+constexpr duet::PianoSetup PIANO DUET_PIANO;
 // The microphone by the piano: its samples a second, on a board built with one wired
 // (DUET_MICROPHONE, its pins in board.h); 0 on one without.
 #ifdef DUET_MICROPHONE
@@ -36,7 +40,7 @@ constexpr duet::Channel RIG_CHANNELS[] = {
 #ifndef DUET_NO_CARRIAGE
     {duet::ChannelKind::CarriageStriker, 0},
 #endif
-    {duet::ChannelKind::LedStrip, LED_COUNT},
+    {duet::ChannelKind::LedStrip, 0},  // its LEDs: the piano setup's (Config::piano)
     {duet::ChannelKind::MidiOut, 0},
     {duet::ChannelKind::Microphone, MIC_RATE},
 };
@@ -47,6 +51,7 @@ constexpr duet::Channels BOARD_CHANNELS{RIG_CHANNELS, sizeof RIG_CHANNELS / size
 inline duet::Config rig_config() {
   duet::Config config;
   config.bottle_near_mm = BOTTLE_NEAR_MM;
+  config.piano = PIANO;
   return config;
 }
 

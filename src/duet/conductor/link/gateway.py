@@ -98,6 +98,7 @@ class DeviceGateway:
         self.hello: Hello | None = None
         self.channels: dict[str, int] = {}  # kind -> channel number, from the greeting
         self.leds = 0  # on its LED strip, from the greeting
+        self.strip: Channel | None = None  # its LED strip, as the board is set up; or none
         self.mic_rate = 0  # its microphone's samples a second, from the greeting; 0: none
         self.limits: DeviceLimits | None = None  # its carriage's, if it has one
         self.sync: ClockSync | None = None
@@ -210,6 +211,7 @@ class DeviceGateway:
         described = [await self._expect(Channel) for _ in range(self.hello.channels)]
         self.channels = {c.kind: c.ch for c in described}  # kind -> channel number
         self.leds = sum(c.count for c in described if c.kind == LED_STRIP)
+        self.strip = next((c for c in described if c.kind == LED_STRIP), None)
         self.mic_rate = sum(c.count for c in described if c.kind == MICROPHONE)
         carriages = [c for c in described if c.kind == CARRIAGE_STRIKER]
         self.limits = DeviceLimits.from_channel(carriages[0]) if carriages else None

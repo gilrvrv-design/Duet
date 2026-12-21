@@ -6,10 +6,9 @@
 #include "duet_orchestrator_lite.hpp"
 #include "rig_instrument.h"
 
-constexpr int kRigKeyboard = duet::instrument_index(duet::kKeyboardInstruments, KEYBOARD_ID);
-static_assert(kRigKeyboard >= 0, "the rig's keyboard is not compiled in");
-
-inline duet::OrchestratorLite rig_orchestrator(duet::Player& player) {
-  return duet::OrchestratorLite(player, RIG_INSTRUMENT,
-                           duet::kKeyboardInstruments[kRigKeyboard]);
+// `keyboard`: the piano as set up on the board (duet::piano_keyboard), kept as long as
+// the Orchestrator Lite.
+inline duet::OrchestratorLite rig_orchestrator(duet::Player& player,
+                                               const duet::KeyboardInstrument& keyboard) {
+  return duet::OrchestratorLite(player, RIG_INSTRUMENT, keyboard);
 }

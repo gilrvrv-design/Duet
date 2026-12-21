@@ -13,6 +13,7 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.protocol import (
+    PROTOCOL,
     Ack,
     Bottle,
     Channel,
@@ -308,7 +309,7 @@ def test_line_links_need_a_host_and_port():
 @pytest.mark.parametrize("sim_device", [{"protocol": 2}], indirect=True)
 def test_a_device_on_another_protocol_is_refused_at_connect(sim_device):
     _, url = sim_device
-    with pytest.raises(ConnectionError, match="protocol 2; this Hub speaks 7"):
+    with pytest.raises(ConnectionError, match=f"protocol 2; this Hub speaks {PROTOCOL}"):
         DeviceGateway(url).connect()
 
 

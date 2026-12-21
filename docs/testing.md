@@ -36,7 +36,7 @@ In every test the Hub runs its real code; only what is around it is replaced. Th
 Everything can be run and tested without the rig. The
 [test setup](images/test-setup.svg) shows what stands in for what.
 
-**A rig without hardware.** Each speaks protocol 7, so the Hub drives it like a real rig.
+**A rig without hardware.** Each speaks protocol 8, so the Hub drives it like a real rig.
 
 | Tool | What it is | Run it |
 |---|---|---|
