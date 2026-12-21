@@ -153,6 +153,8 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .note{font-size:14px;color:var(--muted);margin:8px 0 0}
 .note:empty{display:none}
 .note.bad{color:var(--fault)}
+.note.good{color:var(--you)}
+.boards button{font-size:12px;min-height:28px;padding:0 10px;margin-left:6px}
 #song-note{font-variant-numeric:tabular-nums}
 /* a MIDI file or a recording tried for the rig (POST /v1/songs/try, POST
    /v1/transcriptions/try): kept by this page only */
@@ -168,10 +170,10 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .try small a{color:inherit}
 .try select{font-size:14px;padding:8px 38px 8px 10px;border-radius:10px}
 /* how fast the practice plays, as KeyGlow has it: 30-200% of the song's tempo */
-.emulate{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
-.emulate .label{font-size:12px;color:var(--muted);margin-right:4px}
-.emulate button{font-size:13px;min-height:32px;padding:0 12px;border-radius:999px}
-.emulate button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.emulate{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 12px;margin-top:12px}
+.emulate .label{font-size:13px;color:var(--muted)}
+.emulate .modes{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.modes button:disabled{opacity:.35;cursor:not-allowed}
 .tempo{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;margin-top:12px}
 .tempo label{margin:0}
 .tempo input{width:100%;accent-color:var(--accent)}
@@ -270,7 +272,14 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <div class="row"><button class="go" id="start">Start</button><button id="stop" disabled>Stop</button></div>
         </div>
         <p class="note" id="mode-note"></p>
-        <div class="emulate" role="group" aria-label="Emulate"><span class="label">Emulate</span><button id="emulate-piano" aria-pressed="false" title="A virtual pianist plays the piano part (Listen)">Piano</button><button id="emulate-xylophone" aria-pressed="true" disabled title="This server's rig plays the bottles, not the xylophone's board">Xylophone</button></div>
+        <div class="emulate">
+          <span class="label" id="piano-is">Piano</span>
+          <div class="modes" role="group" aria-labelledby="piano-is"><button data-piano="real">Real</button><button data-piano="emulated">Emulated</button></div>
+          <span class="label" id="xylophone-is">Xylophone</span>
+          <div class="modes" role="group" aria-labelledby="xylophone-is"><button data-bottles="real">Real</button><button data-bottles="emulated">Emulated</button></div>
+        </div>
+        <p class="note" id="emulate-note"></p>
+        <div class="boards" id="boards" hidden></div>
         <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo">100%</output></div>
         <p class="note" id="play-note"></p>
         <div id="result-card" hidden>
@@ -1099,23 +1108,59 @@ function practisedWith() {  // the boards a practice plays on, besides the serve
   const keys = mode !== "play" && board.lights ? { lights: board.lights, lights_key: board.lights_key } : {};
   return { ...bottles, ...keys };
 }
-function showEmulated() {
-  $("emulate-piano").setAttribute("aria-pressed", mode === "play");
-  $("emulate-xylophone").setAttribute("aria-pressed", !realBottles);
+// Whether each board the address names answers, and what firmware it runs: asked of the
+// server (POST /v1/live/board), which plays on it.
+const BOARDS = [
+  { name: "The xylophone’s board", ask: () => ({ link: board.link, key: board.rig_key, profile: board.profile }), used: () => realBottles },
+  { name: "The piano’s board", ask: () => ({ link: board.lights, key: board.lights_key }), used: () => board.lights !== undefined },
+];
+async function checkBoards() {
+  const shown = BOARDS.filter((b) => b.ask().link !== undefined && b.used());
+  $("boards").hidden = shown.length === 0;
+  $("boards").replaceChildren(...shown.map((b) => { const p = document.createElement("p"); p.className = "note"; p.textContent = `${b.name}: checking…`; return p; }));
+  await Promise.all(shown.map(async (b, i) => {
+    const line = $("boards").children[i];
+    try {
+      const { answers, detail } = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b.ask()) });
+      line.className = `note ${answers ? "good" : answers === false ? "bad" : ""}`;
+      line.textContent = `${b.name}: ${answers ? "found" : answers === false ? "not found" : "not asked"} (${detail}).`;
+    } catch (err) { line.className = "note bad"; line.textContent = `${b.name}: ${err.message}`; }
+    const again = document.createElement("button"); again.textContent = "Check again"; again.onclick = checkBoards;
+    line.append(again);
+  }));
 }
-$("emulate-piano").onclick = () => chooseMode(mode === "play" ? "wait" : "play");
-$("emulate-xylophone").onclick = async () => {
-  realBottles = !realBottles;
-  try { showRig(await api(rigPath())); } catch (err) {
-    realBottles = !realBottles;
+const pianoChoices = () => document.querySelectorAll("[data-piano]");
+const bottleChoices = () => document.querySelectorAll("[data-bottles]");
+function showEmulated() {
+  for (const b of pianoChoices()) b.setAttribute("aria-pressed", (b.dataset.piano === "emulated") === (mode === "play"));
+  for (const b of bottleChoices()) b.setAttribute("aria-pressed", (b.dataset.bottles === "real") === realBottles);
+  const piano = mode === "play"
+    ? "Piano: emulated, a virtual pianist plays it."
+    : `Piano: a person plays it${board.lights ? ", by the piano’s board’s lights" : ""}.`;
+  const bottles = realBottles
+    ? "Xylophone: the xylophone’s board strikes the bottles."
+    : `Xylophone: emulated, this server’s rig plays the bottles${board.link ? "" : " (no xylophone’s board opened this page, so it cannot be real)"}.`;
+  $("emulate-note").textContent = `${piano} ${bottles}`;
+}
+for (const b of pianoChoices())
+  b.onclick = () => { if ((b.dataset.piano === "emulated") !== (mode === "play")) chooseMode(mode === "play" ? "wait" : "play"); };
+for (const b of bottleChoices()) b.onclick = () => chooseBottles(b.dataset.bottles === "real");
+async function chooseBottles(real) {
+  if (real === realBottles) return;
+  realBottles = real;
+  try { showRig(await api(rigPath())); checkBoards(); } catch (err) {
+    realBottles = !real;
     $("play-note").className = "note bad"; $("play-note").textContent = err.message;
   }
   showEmulated();
-};
+}
+function bottlesChoosable(on) {  // a real xylophone only with its board in the address
+  for (const b of bottleChoices()) b.disabled = !on || (b.dataset.bottles === "real" && !board.link);
+}
 chooseMode(mode);
 
 $("tempo").oninput = () => { $("tempo-out").textContent = `${$("tempo").value}%`; };
-function playing(on) { $("emulate-xylophone").disabled = on || !board.link; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("level").disabled = on; adding(on); }
+function playing(on) { bottlesChoosable(!on); $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("level").disabled = on; adding(on); }
 $("start").onclick = async () => {
   sound.start();
   piano.load();
@@ -1186,7 +1231,8 @@ function showRig(rig) {
   const with_ = board.lights ?? (realBottles ? board.link : undefined);  // the boards that play
   if (with_) $("status").innerHTML += ` · with <b>${esc(with_)}</b>`;
 }
-$("emulate-xylophone").disabled = !board.link;
+bottlesChoosable(true);
+checkBoards();
 api(rigPath()).then(async (rig) => {
   showRig(rig);
   if (boardMic) rigMicrophone = (await api("/v1/live/inputs")).rig_microphone;

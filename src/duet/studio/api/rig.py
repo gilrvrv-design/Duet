@@ -3,6 +3,8 @@ so the rig can play it."""
 
 from __future__ import annotations
 
+from duet.conductor.link.gateway import DeviceFault, DeviceMismatch
+from duet.conductor.live import Practices
 from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments, in_use, repair_bots
@@ -29,3 +31,19 @@ def for_the_rig(score: Song, robot: RobotProfile) -> tuple[Song, Instruments]:
     """The song with its bots' parts repaired for the rig, and what plays each part."""
     repaired, playing = repaired_for_the_rig(score, robot)
     return repaired.song, playing
+
+
+def greeting(live: Practices, link: str, robot: RobotProfile | None) -> dict:
+    """Whether the board at ``link`` answers, and who it says it is: its firmware's board,
+    device id and protocol. While a practice plays, it is not asked: a board takes one Hub
+    at a time (``answers`` None: busy)."""
+    try:
+        hello = live.greet(link, robot)
+    except Problem as exc:  # PRACTICE_BUSY
+        return {"answers": None, "detail": f"busy: {exc.detail}"}
+    except (OSError, ConnectionError, TimeoutError, DeviceFault, DeviceMismatch) as exc:
+        return {"answers": False, "detail": str(exc) or type(exc).__name__}
+    return {
+        "answers": True,
+        "detail": f"{hello.board} {hello.device_id}, protocol {hello.protocol}",
+    }

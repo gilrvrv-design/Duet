@@ -428,8 +428,9 @@ class Practices:
         if busy is not None:
             raise Problem("PRACTICE_BUSY", f"practice {busy.title!r} is running on {busy.link}")
 
-    def greet(self, link: str, robot: RobotProfile) -> Hello:
-        """Who the rig at ``link`` says it is, asked only while no practice plays. A
+    def greet(self, link: str, robot: RobotProfile | None) -> Hello:
+        """Who the rig at ``link`` says it is (``robot``: its carriage; None for a board
+        without one), asked only while no practice plays. A
         practice started meanwhile starts at once, and connects once the rig has answered."""
         with self._one_greeting:
             with self._lock:

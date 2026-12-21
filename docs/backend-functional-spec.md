@@ -549,6 +549,7 @@ Built:
 | `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, tempo, input, take_over}`; `tempo` is a share of the song's tempo, 0.3-2 (default 1); `link` is `ws://`, `tcp://` or `serial://`; with `DUET_READ_ONLY=1`, only the server's own rig's (else `READ_ONLY`). Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
 | `GET /v1/live/{practice_id}` | The practice's state; once done, its grade |
 | `POST /v1/live/{practice_id}/stop` | Stop the practice; the rig goes quiet |
+| `POST /v1/live/board` | Whether a board answers this server, before a practice plays on it: `{link, key, profile}` (as `POST /v1/live` takes them) → `{answers, detail}`, its firmware's board, device id and protocol; `answers` null while a practice plays (it is not asked). Refused as `POST /v1/live` refuses the board (`RIG_KEY_INVALID`, `READ_ONLY`) |
 | `GET /v1/live/rig` | The rig this server plays on (`DUET_RIG_LINK`, `DUET_RIG_PROFILE`), with what a page needs to draw it; with `?profile=`, a board's own rig with that carriage instrument (`link` null) |
 | `GET /v1/firmware-lab` | The firmware lab's page ([firmware README](../firmware/README.md#firmware-lab-try-your-own-firmware-code)) |
 | `GET /v1/firmware-lab/files` | Whether this server runs the lab, the core's files that can be replaced, the ready-made examples and the limits |

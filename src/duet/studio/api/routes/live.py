@@ -20,7 +20,7 @@ from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim.view import stage
 from duet.studio.api.context import Ctx, ServerRig
 from duet.studio.api.errors import Problem
-from duet.studio.api.rig import carriage_instrument, for_the_rig
+from duet.studio.api.rig import carriage_instrument, for_the_rig, greeting
 from duet.studio.api.trial import try_on_the_rig
 from duet.teacher.grading import HIT_MS, WINDOW_MS, grade, summary
 
@@ -57,6 +57,14 @@ class PracticeIn(BaseModel):
         if (self.song_id is None) == (self.song is None):
             raise ValueError("a practice plays one song: give song_id or song")
         return self
+
+
+class BoardIn(BaseModel):
+    """A board a page would practise with, as its link's fragment gives it."""
+
+    link: str = Field(pattern=rf"^({BOARD_LINK})$")
+    key: str | None = Field(default=None, max_length=128)  # a rig:// link's key
+    profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
 
 
 class KeyIn(BaseModel):
@@ -130,6 +138,15 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         lights=practice.lights,
     )
     return _view(started)
+
+
+@router.post("/v1/live/board")
+def board_answers(ctx: Ctx, board: BoardIn):
+    """Whether a board answers this server and who its firmware says it is, before a
+    practice plays on it."""
+    _may_play(ctx, board.link, board.key)
+    robot = None if board.profile is None else carriage_instrument(board.profile, "LIVE_INVALID")
+    return greeting(ctx.live, board.link, robot)
 
 
 def _may_play(ctx: Ctx, link: str, key: str | None) -> None:

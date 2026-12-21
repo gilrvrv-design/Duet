@@ -33,7 +33,7 @@
 <div class="wrap">
 <!--DUET_NAV-->
   <h1>Arrange lab</h1>
-  <p class="lede">ChatGPT arranges a piece in the words below, as the Play page asks it to. Each try is scored and can be heard: the piano, the bottles, or both. The server keeps nothing: the pieces, the words and the tries stay in this browser. Each try is one of ChatGPT's arrangements this hour.</p>
+  <p class="lede">ChatGPT arranges a piece with the prompt below, as the Play page asks it to. Each try is scored and can be heard: the piano, the bottles, or both. The server keeps nothing: the pieces, the prompt and the tries stay in this browser. Each try is one of ChatGPT's arrangements this hour.</p>
 
   <section class="card" aria-labelledby="piece-h">
     <h2 id="piece-h">The piece</h2>
@@ -54,7 +54,7 @@
   </section>
 
   <section class="card" aria-labelledby="words-h">
-    <div class="card-head"><h2 id="words-h">The words</h2><span class="edited" id="edited"></span></div>
+    <div class="card-head"><h2 id="words-h">The prompt</h2><span class="edited" id="edited"></span></div>
     <label class="field" for="level">Piano level</label>
     <select id="level">
       <option value="1">1: one note at a time, slow</option>
@@ -75,8 +75,8 @@
     <label class="field" for="instructions">How to arrange <small>(after the length, tempo, level and the four example duets; before the piece)</small></label>
     <textarea id="instructions" spellcheck="false"></textarea>
     <div class="actions">
-      <button class="run" id="go">Try these words</button>
-      <div class="chips" style="margin:0"><button type="button" id="reset">Back to the site's words</button></div>
+      <button class="run" id="go">Try this prompt</button>
+      <div class="chips" style="margin:0"><button type="button" id="reset">Back to the site's prompt</button></div>
     </div>
     <p class="note" id="go-note" role="status"></p>
   </section>
@@ -197,7 +197,7 @@ function checks(s, level) {  // a try's scores, each with whether it is good
 function tryRow(t) {
   const li = el("li", "try"), r = t.result;
   const head = el("div", "try-head");
-  head.append(el("b", "", `Try ${t.number} · ${t.title} · level ${t.level}${t.effort ? ` · thinking ${t.effort}` : ""}${t.site ? "" : " · edited words"}`),
+  head.append(el("b", "", `Try ${t.number} · ${t.title} · level ${t.level}${t.effort ? ` · thinking ${t.effort}` : ""}${t.site ? "" : " · edited prompt"}`),
     el("small", "", new Date(t.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
   li.append(head);
   if (!r && !t.problem) { li.append(el("p", "verdict working", "Sending it…")); return li; }
@@ -211,9 +211,9 @@ function tryRow(t) {
   for (const [label, parts] of [["Both", "both"], ["Piano", "piano"], ["Bottles", "bottles"]]) {
     const b = el("button", "", `▶ ${label}`); b.type = "button"; b.onclick = () => play(r.song, parts, b); chips.append(b);
   }
-  const use = el("button", "", "Use these words"); use.type = "button";
+  const use = el("button", "", "Use this prompt"); use.type = "button";
   use.onclick = () => { showWords(t); $("words-h").scrollIntoView({ behavior: "smooth" }); };
-  const copy = el("button", "", "Copy the words"); copy.type = "button";
+  const copy = el("button", "", "Copy the prompt"); copy.type = "button";
   copy.onclick = () => copied(copy, `${t.style}\n\n---\n\n${t.instructions}`);
   chips.append(use, copy);
   li.append(chips);
@@ -222,13 +222,13 @@ function tryRow(t) {
   told.append(el("summary", "", "What ChatGPT said, and what it was sent back"),
     el("pre", "", [r.explanation, feedback, r.warnings.join("\n")].filter(Boolean).join("\n\n")));
   const shown = el("details");
-  shown.append(el("summary", "", "The words"), el("pre", "", `${t.style}\n\n---\n\n${t.instructions}`));
+  shown.append(el("summary", "", "The prompt"), el("pre", "", `${t.style}\n\n---\n\n${t.instructions}`));
   li.append(told, shown);
   return li;
 }
 async function copied(button, text) {
   try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; }
-  catch { button.textContent = "Open “The words” to copy them"; }
+  catch { button.textContent = "Open “The prompt” to copy it"; }
 }
 
 // hearing a try: its notes in time, the piano's recordings and the bottles' synthesized glass

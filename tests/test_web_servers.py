@@ -146,6 +146,8 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     play.goto(board_link(page, device, repertoire))
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
     assert play.url.startswith(f"{repertoire}/#")  # the address says it practises with the board
+    boards = play.locator("#boards")
+    expect(boards).to_contain_text("The xylophone’s board: found (")
     play.reload()
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
     with play.expect_request("**/v1/live") as asked:
@@ -168,10 +170,10 @@ def test_a_server_without_a_rig_of_its_own_cannot_emulate_the_xylophone(
     expect_info = device.api("GET", "/api/info")[1]
     play = browser.new_page(viewport={"width": 390, "height": 800})
     play.goto(board_link(page, device, repertoire))
-    xylophone = play.get_by_role("button", name="Xylophone", exact=True)
-    xylophone.click()
+    xylophone = play.get_by_role("group", name="Xylophone")
+    xylophone.get_by_role("button", name="Emulated").click()
     expect(play.locator("#play-note")).to_contain_text("no rig of its own")
-    expect(xylophone).to_have_attribute("aria-pressed", "false")
+    expect(xylophone.get_by_role("button", name="Real")).to_have_attribute("aria-pressed", "true")
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
     play.close()
 

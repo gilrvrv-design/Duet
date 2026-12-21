@@ -120,20 +120,20 @@ def test_the_lab_tries_words_scores_them_and_keeps_them_in_the_page(hub, browser
     expect(page.locator("#piece-note")).to_contain_text("“Test”: 5 notes in 2 bars.")
     page.fill("#instructions", ARRANGING_TRIED)
     expect(page.locator("#edited")).to_have_text("edited")
-    page.get_by_role("button", name="Try these words").click()
+    page.get_by_role("button", name="Try this prompt").click()
     tried = page.locator("#tries > li").first
-    expect(tried).to_contain_text("Try 1 · Test · level 4 · edited words")
+    expect(tried).to_contain_text("Try 1 · Test · level 4 · edited prompt")
     expect(tried.locator(".verdict")).to_contain_text("1 round · 0 repairs for the rig")
     expect(tried.locator("ul.checks li")).to_have_count(6)
     tried.get_by_role("button", name="▶ Both").click()
     expect(tried.get_by_role("button", name="▶ Both")).to_have_attribute("aria-pressed", "true")
-    page.get_by_role("button", name="Back to the site's words").click()
+    page.get_by_role("button", name="Back to the site's prompt").click()
     expect(page.locator("#edited")).to_have_text("")
 
     page.reload()  # the piece and the try are kept by the page
     expect(page.locator("#piece option:checked")).to_have_text("Test (MIDI)")
     tried = page.locator("#tries > li").first
     expect(tried).to_contain_text("Try 1")
-    tried.get_by_role("button", name="Use these words").click()
+    tried.get_by_role("button", name="Use this prompt").click()
     expect(page.locator("#instructions")).to_have_value(ARRANGING_TRIED)
     assert not errors

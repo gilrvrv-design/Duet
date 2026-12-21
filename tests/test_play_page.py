@@ -724,19 +724,25 @@ def asked_to_practise(page, start) -> dict:
     return asked.value.post_data_json
 
 
+def choice(page, instrument: str, which: str):
+    """The Real or Emulated button of the piano or the xylophone."""
+    return page.get_by_role("group", name=instrument).get_by_role("button", name=which)
+
+
 def test_without_a_board_the_xylophone_is_emulated_and_the_piano_may_be(hub, phone):
     """Emulating the piano is listening: a virtual pianist plays the piano part."""
     phone.goto(hub)
-    xylophone = phone.get_by_role("button", name="Xylophone", exact=True)
-    piano = phone.get_by_role("button", name="Piano", exact=True)
-    expect(xylophone).to_have_attribute("aria-pressed", "true")
-    expect(xylophone).to_be_disabled()
-    expect(piano).to_have_attribute("aria-pressed", "false")
-    piano.click()
+    expect(choice(phone, "Xylophone", "Emulated")).to_have_attribute("aria-pressed", "true")
+    expect(choice(phone, "Xylophone", "Real")).to_be_disabled()
+    expect(phone.locator("#emulate-note")).to_contain_text("so it cannot be real")
+    expect(choice(phone, "Piano", "Real")).to_have_attribute("aria-pressed", "true")
+    choice(phone, "Piano", "Emulated").click()
+    expect(choice(phone, "Piano", "Emulated")).to_have_attribute("aria-pressed", "true")
+    expect(choice(phone, "Piano", "Real")).to_have_attribute("aria-pressed", "false")
     listen = phone.get_by_role("button", name="Listen", exact=True)
     expect(listen).to_have_attribute("aria-pressed", "true")
     phone.get_by_role("button", name="Follow", exact=True).click()
-    expect(piano).to_have_attribute("aria-pressed", "false")
+    expect(choice(phone, "Piano", "Real")).to_have_attribute("aria-pressed", "true")
 
 
 def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone):
@@ -746,7 +752,7 @@ def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone)
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
     sent = asked_to_practise(phone, start)
     assert (sent["mode"], sent["lights"], sent["lights_key"]) == ("wait", "tcp://127.0.0.1:9", "k")
-    phone.get_by_role("button", name="Piano", exact=True).click()  # a virtual pianist plays
+    choice(phone, "Piano", "Emulated").click()  # a virtual pianist plays
     sent = asked_to_practise(phone, start)
     assert sent["mode"] == "play" and "lights" not in sent
 
@@ -754,12 +760,11 @@ def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone)
 def test_the_xylophone_s_board_may_be_emulated_by_the_server_s_rig(hub, phone):
     phone.goto(f"{hub}/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1")
     expect(phone.locator("#status")).to_contain_text("with tcp://127.0.0.1:9")
-    xylophone = phone.get_by_role("button", name="Xylophone", exact=True)
-    expect(xylophone).to_have_attribute("aria-pressed", "false")
+    expect(choice(phone, "Xylophone", "Real")).to_have_attribute("aria-pressed", "true")
     start = phone.get_by_role("button", name="Start").click
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
     assert asked_to_practise(phone, start)["link"] == "tcp://127.0.0.1:9"
-    xylophone.click()
-    expect(xylophone).to_have_attribute("aria-pressed", "true")
+    choice(phone, "Xylophone", "Emulated").click()
+    expect(choice(phone, "Xylophone", "Emulated")).to_have_attribute("aria-pressed", "true")
     expect(phone.locator("#status")).not_to_contain_text("with")
     assert "link" not in asked_to_practise(phone, start)

@@ -8,6 +8,7 @@ from websockets.exceptions import InvalidStatus
 
 from duet.conductor.link.dialed import DIALED, RigKeys, parse_keys, rig_id
 from duet.conductor.link.gateway import DeviceGateway
+from duet.protocol import PROTOCOL
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from helpers import KEY, ROOT, Dialing, Served, eventually
@@ -62,6 +63,18 @@ def test_a_rig_without_its_key_cannot_dial_in(server, device_id, key):
     with pytest.raises(InvalidStatus, match="403"):
         rig.call.result()
     assert device_id not in DIALED.connected()
+
+
+def test_the_server_says_whether_a_dialed_board_answers_and_what_firmware_it_runs(server):
+    piano = dialed(server, "rig-b")
+    with httpx.Client(base_url=server.url, timeout=10) as client:
+        ask = lambda board: client.post("/v1/live/board", json=board)  # noqa: E731
+        found = ask({"link": "rig://rig-b", "key": KEY}).json()
+        assert found["answers"] is True and found["detail"].endswith(f"rig-b, protocol {PROTOCOL}")
+        missing = ask({"link": "rig://rig-a", "key": KEY}).json()
+        assert missing == {"answers": False, "detail": "rig rig-a is not connected to this server"}
+        assert ask({"link": "rig://rig-b", "key": "wrong"}).json()["code"] == "RIG_KEY_INVALID"
+    piano.hang_up()
 
 
 def test_a_dialed_rig_is_practised_on_only_with_its_key(server):
