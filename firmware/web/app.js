@@ -583,6 +583,10 @@ function showPractice(view) {
     view.state === "playing" ? `${PRACTICE_STATES.playing}: ${mode}` : PRACTICE_STATES[view.state];
   $("practice-result").textContent = view.detail;
   $("practice-result").hidden = !view.detail;
+  // The server's Play page draws a practice it did not start, given its id (?watch=).
+  const { url, duet } = state.practice;
+  $("practice-watch").href = `${url}/?watch=${view.id}&song=${duet.id}`;
+  $("practice-watch").hidden = over(view);
   $("practice-start").hidden = !over(view);
   $("practice-stop").hidden = over(view);
 }

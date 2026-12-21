@@ -1,6 +1,7 @@
 """The web app with servers up, down and failing (docs/design/esp-first.md, "Architecture"): it
 uses a server's repertoire when one answers, and falls back to the setlist on the rig."""
 
+import re
 import threading
 import time
 from contextlib import nullcontext
@@ -182,8 +183,11 @@ def test_stop_a_practice(page, device, listening):
     page.get_by_role("button", name="Practise Rain on the Bottles").click()
     page.get_by_role("button", name="Start").click()  # play together
     poll_until(page, page.locator("#practice-status"), "Playing: Play together")
+    watch = page.get_by_role("link", name="Watch it on the server")  # its Play page draws it
+    expect(watch).to_have_attribute("href", re.compile(rf"^{re.escape(listening)}/\?watch=\w+&song="))
     page.get_by_role("button", name="Stop practice").click()
     poll_until(page, page.locator("#practice-status"), "Stopped")
+    expect(watch).to_be_hidden()
 
 
 def test_a_server_with_no_inputs_hears_through_the_rig_s_microphone(page, device, repertoire):
