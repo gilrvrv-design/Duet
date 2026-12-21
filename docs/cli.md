@@ -227,8 +227,9 @@ Every change is seen on the staging server before the live site:
    volume (`.github/workflows/staging.yml`, about five minutes). A change goes there
    once `make quick` passes: lint and every test but those that compile C++ (marked
    `builds`), on every core, in about four minutes.
-2. **Production**: once the change is approved on staging and `make check` passes, the
-   same commit is pushed to `main`, which Fly deploys as the live site, `duet-p8mykg`,
+2. **Production**: once the change is approved on staging, a code review of everything
+   since `main` has its findings fixed, and `make check` passes, the same commit is
+   pushed to `main`, which Fly deploys as the live site, `duet-p8mykg`,
    https://duet-p8mykg.fly.dev (the app's GitHub connection on fly.io).
 
 Both use the same transcription service. Each page's status bar shows the commit its
