@@ -489,6 +489,7 @@ def test_a_key_heard_at_the_very_end_is_in_the_log_before_the_practice_ends():
     assert [e["heard"]["pitch"] for e in practice.log] == [60]
 
 
+@pytest.mark.timing
 def test_the_stream_says_when_the_rig_did_each_thing(client, device):
     """Each hardware report, ``done_ms`` when the rig did it (its clock read on the Hub's):
     each strike when the Hub sent it to be done, and reported a moment later."""

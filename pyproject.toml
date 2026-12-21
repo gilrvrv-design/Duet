@@ -54,6 +54,7 @@ addopts = "-q --timeout=60"
 pythonpath = ["tests"]
 markers = [
   "builds: compiles C++ (the firmware lab and its sandbox): minutes, so left out of make quick",
+  "timing: judges the rig's timing in real time, so run after the parallel tests, alone",
 ]
 
 [tool.ruff]

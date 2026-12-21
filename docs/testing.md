@@ -25,7 +25,9 @@ flowchart TB
 the native device) and the native firmware tests. `make quick`, before staging, runs lint
 and every test but those that compile C++ (the firmware lab and its sandbox, marked
 `builds`). Both run the tests on every core (pytest-xdist): each test has its own rig,
-server and ports, so none waits for another.
+server and ports, so none waits for another. The few that judge the rig's timing in real
+time (marked `timing`) run afterwards, alone: beside the others, a busy processor made
+the simulated rig strike a few milliseconds late.
 
 ### What stands in for what
 

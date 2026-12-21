@@ -434,6 +434,7 @@ def test_a_strike_the_rig_refused_is_never_paired_with_the_next(hub, browser, mo
     desk.close()
 
 
+@pytest.mark.timing
 def test_a_practice_started_again_shows_nothing_of_the_last(hub, browser):
     """Started again just as the rig reports a strike (a moment before the stage shows it),
     the system shows the new practice alone: nothing the last one left to show, and every

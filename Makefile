@@ -16,13 +16,17 @@ format:
 	ruff check --fix src tests tools firmware/tools
 	ruff format src tests tools firmware/tools
 
-# The tests run on every core (pytest-xdist): each has its own rig, server and ports.
+# The tests run on every core (pytest-xdist): each has its own rig, server and ports. The
+# ones that judge the rig's timing run afterwards on their own, where no other test takes
+# the processor from the simulated rig.
 test:
-	pytest -n auto
+	pytest -n auto -m "not timing"
+	pytest -m timing
 
 # Before staging: everything but the C++ builds (the firmware lab and its sandbox).
 quick: lint
-	pytest -n auto -m "not builds"
+	pytest -n auto -m "not builds and not timing"
+	pytest -m "timing and not builds"
 
 # Before main: everything.
 check: lint test firmware

@@ -72,6 +72,7 @@ def test_every_check_tests_a_component():
 
 
 @pytest.mark.timeout(150)
+@pytest.mark.timing
 @pytest.mark.parametrize("name", QUICK)
 def test_each_scenario_passes_on_the_rig(hub, name):
     checked, told = run(hub, name)
