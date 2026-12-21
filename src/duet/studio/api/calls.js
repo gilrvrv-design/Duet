@@ -18,7 +18,7 @@ async function streamed(path, options, stage) {  // the result; stage(name, frac
   let text = "";
   for (;;) {
     const { value, done } = await reader.read();
-    if (done) throw new Error("the server stopped before it answered");
+    if (done) throw new Error("the site stopped before it answered");
     text += value;
     const lines = text.split("\n");
     text = lines.pop();

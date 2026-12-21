@@ -115,7 +115,7 @@ def test_the_bar_shows_the_rig_answering_and_turns_amber_when_nothing_answers(hu
     page.unroute("**/v1/deployed")
     page.route("**/v1/deployed", lambda route: route.abort())
     asked_again()
-    expect(bar.locator(".ds-rig")).to_have_text("server not answering")
+    expect(bar.locator(".ds-rig")).to_have_text("site not answering")
     expect(bar).to_have_attribute("data-state", "warn")
     expect(commit).to_have_text(sha[:7])  # what it last knew stays
     expect(bar).to_have_css("background-color", "rgb(92, 60, 0)")  # amber

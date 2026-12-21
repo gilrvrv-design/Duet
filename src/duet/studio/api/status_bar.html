@@ -60,8 +60,8 @@
   }
   function show(serverAnswers) {
     const rig = facts?.rig;
-    const [state, text, detail] = !serverAnswers ? ["warn", "server not answering", "GET /v1/deployed failed"]
-      : !rig ? ["none", "no rig here", "this server has no rig of its own"]
+    const [state, text, detail] = !serverAnswers ? ["warn", "site not answering", "GET /v1/deployed failed"]
+      : !rig ? ["none", "no rig here", "the site has no rig of its own"]
       : rig.answers === true ? ["ok", "rig answers", rig.detail]
       : rig.answers === null ? ["ok", "rig playing", rig.detail]
       : ["warn", "rig not answering", rig.detail];
@@ -81,7 +81,7 @@
     labelled("protocol", "protocol", String(facts.protocol));
     const [verb, when] = facts.built ? ["deployed", facts.built] : ["started", facts.started];
     part("when").textContent = `${verb} ${ago(when)}`;
-    part("when").title = `${facts.built ? "image built" : "server started"} ${new Date(when).toLocaleString()}`;
+    part("when").title = `${facts.built ? "image built" : "site started"} ${new Date(when).toLocaleString()}`;
   }
   async function refresh() {
     clearTimeout(timer);

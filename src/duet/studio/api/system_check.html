@@ -41,7 +41,7 @@
 <div class="wrap">
 <!--DUET_NAV-->
   <h1>System check</h1>
-  <p class="lede">The deployed system, end to end, on the server's own rig.</p>
+  <p class="lede">The deployed system, end to end, on the site's own rig.</p>
 
   <section class="card">
     <div class="card-head">
@@ -224,7 +224,7 @@ async function load() {
   showScenarios();
   showMap();
   $("run").disabled = !deployed.rig;
-  if (!deployed.rig) $("run-note").textContent = "No rig on this server (DUET_RIG_LINK unset): nothing to check.";
+  if (!deployed.rig) $("run-note").textContent = "No rig on the site (DUET_RIG_LINK unset): nothing to check.";
   await showHistory();
 }
 load().catch((err) => { $("verdict").className = "verdict failed"; $("verdict").textContent = err.message; });

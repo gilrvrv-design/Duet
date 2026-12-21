@@ -263,7 +263,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         </div>
         <details class="add" id="add">
           <summary>+ Add a song (MIDI or MP3)</summary>
-          <div class="try" title="Checked for the rig and kept on this page only: not added to the server's songs, gone on reload">
+          <div class="try" title="Checked for the rig and kept on this page only: not added to the site's songs, gone on reload">
             <label class="pick" for="song-file">Choose a file</label>
             <input id="song-file" type="file" accept=".mid,.midi,audio/midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
           </div>
@@ -357,7 +357,7 @@ let carriage = { at: 0, move: null };  // move: {from, to, speed, accel, t0}
 // driver moves it: its distance, direction, top speed, the time to reach it, and in all (s)
 function travel(m) {
   const d = Math.abs(m.to - m.from), dir = Math.sign(m.to - m.from);
-  if (d === 0 || !(m.accel > 0) || !(m.speed > 0)) return { d, dir, peak: 0, ramp: 0, total: 0 };
+  if (d === 0) return { d, dir, peak: 0, ramp: 0, total: 0 };
   const peak = Math.min(m.speed, Math.sqrt(d * m.accel)), ramp = peak / m.accel;
   return { d, dir, peak, ramp, total: 2 * ramp + Math.max(0, d - peak * ramp) / peak };
 }
@@ -403,8 +403,8 @@ function sounded(pitch) {  // a key the virtual pianist played, held for a beat
 const css = {};
 const TOKENS = ["bot", "you", "next", "lacquer", "stage-ink", "stage-muted", "rail", "motor", "brass", "felt", "wood",
   "glass", "glass-edge", "water", "glint", "key", "key-edge", "key-black", "led-off", "strip",
-  "panel", "ink", "muted", "line", "soft", "w-led", "hit", "near", "miss", "come", "played"];
-function tokens() {  // each colour as the theme resolves it: a canvas cannot read light-dark()
+  "panel", "fg", "muted", "line", "soft", "w-led", "hit", "near", "miss", "come", "played"];
+function tokens() {  // each colour token, resolved: a canvas cannot read a CSS variable
   const probe = document.createElement("span");
   document.body.append(probe);
   for (const k of TOKENS) {
@@ -665,7 +665,7 @@ function drawScore(now) {
     const x0 = X((s.bars[0] - 1) * P.bar_ms) + 1, x1 = X(s.bars[1] * P.bar_ms) - 1;
     ctx.fillStyle = [css.line, css.bot, css.line, css.you][i % 4]; ctx.globalAlpha = i % 2 ? 0.2 : 0.7;
     ctx.beginPath(); ctx.roundRect(x0, 4, x1 - x0, 16, 4); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.fillStyle = css.ink; ctx.font = "500 10.5px system-ui, sans-serif";
+    ctx.fillStyle = css.fg; ctx.font = "500 10.5px system-ui, sans-serif";
     ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0 - 4, band); ctx.clip(); ctx.fillText(s.name, x0 + 6, 15.5); ctx.restore();
   });
   for (let b = 0; b <= P.bars; b++) {
@@ -701,9 +701,9 @@ function drawScore(now) {
     ctx.fillStyle = colour; ctx.fillText(name, 12, y + 11.5);
   }
   if (at === null) return;
-  // the playhead: amber while the rig waits for the pianist
+  // the playhead: the pianist's green while the rig waits for them
   const x = Math.round(X(at)), waits = score.shown.startsWith("waits");
-  ctx.fillStyle = waits ? css.you : css.ink;
+  ctx.fillStyle = waits ? css.you : css.fg;
   ctx.fillRect(x - 1, band - 2, 2, bottom - band + 2);
   ctx.beginPath(); ctx.moveTo(x - 5, band - 6); ctx.lineTo(x + 5, band - 6); ctx.lineTo(x, band); ctx.fill();
 }
@@ -803,7 +803,7 @@ async function loadSongs() {
 // stored nowhere, so a practice is sent the song itself; gone on reload
 const tried = new Map();
 async function showSong(id = $("song").value) {
-  if (!id) { $("song-note").textContent = "No songs on this server yet."; return; }
+  if (!id) { $("song-note").textContent = "No songs on the site yet."; return; }
   const view = tried.get(id) || await api(`/v1/songs/${id}`), song = view.song;
   shown = song;
   $("save-plan").hidden = false;
@@ -1339,7 +1339,6 @@ let rigMicrophone = null;  // how the server names a board's microphone (GET /v1
 const watching = new URLSearchParams(location.search);
 if (watching.has("watch")) document.documentElement.classList.add("watching");
 tokens();
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", tokens);
 // the rig the bottles are played on: the xylophone's board's, or this server's own
 const rigPath = () => `/v1/live/rig${realBottles && board.profile ? `?profile=${encodeURIComponent(board.profile)}` : ""}`;
 function showRig(rig) {
