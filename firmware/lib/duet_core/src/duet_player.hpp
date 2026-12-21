@@ -104,7 +104,6 @@ class Player {
   void start_plan(int64_t now_us);
   void feed(int64_t now_us);
   void ack(int64_t seq, Refusal why);  // "ok", or "error: <why>"
-  void fault(const char* code, const char* detail);
 
   Instruments& instruments_;
   Setlist& store_;

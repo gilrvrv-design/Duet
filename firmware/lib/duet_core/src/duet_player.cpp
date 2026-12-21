@@ -252,7 +252,7 @@ void Player::feed(int64_t now_us) {
       if (!store_.next(line, sizeof line)) return;  // the whole song is queued
       if (!parse(line, next_) || !next_.timed()) {
         stop();
-        fault("PLAN_CORRUPT", "a stored plan line cannot be read");
+        instruments_.fault("PLAN_CORRUPT", "a stored plan line cannot be read");
         return;
       }
       next_.t_us += base_us_;
@@ -261,7 +261,7 @@ void Player::feed(int64_t now_us) {
     if (next_.t_us > now_us + kPlayLookaheadUs) return;
     if (!instruments_.submit(next_)) {
       stop();
-      fault("PLAY_FAILED", "a stored command was refused");
+      instruments_.fault("PLAY_FAILED", "a stored command was refused");
       return;
     }
     have_next_ = false;
@@ -315,12 +315,6 @@ void Player::ack(int64_t seq, Refusal why) {
   std::snprintf(status, sizeof status, why == Refusal::None ? "%s" : "error: %s",
                 refusal_text(why));
   instruments_.ack(seq, status);
-}
-
-void Player::fault(const char* code, const char* detail) {
-  char buf[kMaxMessage + 1];
-  write_fault(buf, sizeof buf, code, detail);
-  sink_.send(buf);
 }
 
 }  // namespace duet

@@ -101,9 +101,10 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   bool listening() const { return mic_.listening(); }
   // A board with a microphone wired gives the rig its ears (duet_hearing).
   void install_ears(Hearing& ears) { mic_.install_ears(ears); }
+  // Tells the Hub what went wrong, and counts it (Stats::faults): every fault goes here.
+  void fault(const char* code, const char* detail) override;
 
  private:
-  void fault(const char* code, const char* detail) override;
   void report() override;  // telemetry: homed, position, queue depth
   void halt(const char* code, const char* detail) override;  // also the watchdog's
   void quiet();  // nothing more queued; each instrument quiet

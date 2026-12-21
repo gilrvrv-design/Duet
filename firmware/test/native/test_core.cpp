@@ -417,6 +417,17 @@ static void test_a_repeated_command_runs_once() {
   CHECK(r.strikes() == 2);
 }
 
+// A stored plan that cannot be played is a fault like any other: sent, and counted.
+static void test_a_stored_plan_that_fails_is_a_counted_fault() {
+  Rig r;
+  r.store.begin(0, "");
+  r.store.append("not a command");  // written behind the player's back: never checked
+  r.store.finish();
+  r.msg(R"({"type":"play","seq":1,"slot":0})");
+  r.run_until(1000000);
+  CHECK(r.out.has("PLAN_CORRUPT") && r.instruments.stats().faults == 1 && !r.player.playing());
+}
+
 // Lost steps: homing finds them and recounts (LOST_STEPS); the sensor seeing the
 // carriage where the count says it is far away stops everything (STALL).
 static void test_lost_steps_are_found() {
@@ -2069,6 +2080,7 @@ int main() {
   test_homing_finds_the_sensor_when_a_stepper_would();
   test_leds_outside_the_strip_are_refused();
   test_a_repeated_command_runs_once();
+  test_a_stored_plan_that_fails_is_a_counted_fault();
   test_lost_steps_are_found();
   test_strike_before_arrival_is_refused();
   test_the_distance_sensor_refuses_a_strike_off_a_bottle();
