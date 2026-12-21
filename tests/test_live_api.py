@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from duet.conductor.link.gateway import DeviceGateway
-from duet.conductor.live import RIG_MIC, VIRTUAL, heard_where
+from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, heard_where
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.listener.rig_ears import HEARING
@@ -183,6 +183,12 @@ def test_a_rig_s_page_is_offered_its_microphone_but_not_a_page_s_keys(client):
     offered = client.get("/v1/live/inputs").json()
     assert offered["inputs"][-1] == offered["rig_microphone"] == RIG_MIC
     assert "Browser" not in offered["inputs"]
+
+
+def test_the_inputs_name_a_page_s_keys_and_the_virtual_pianist(client):
+    """The Play page asks for these by the names the site gives them."""
+    offered = client.get("/v1/live/inputs").json()
+    assert (offered["browser"], offered["virtual"]) == (BROWSER, VIRTUAL)
 
 
 def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):

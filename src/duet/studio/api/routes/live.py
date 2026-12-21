@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
 from duet.conductor.link.dialed import rig_id
-from duet.conductor.live import BROWSER, RIG_MIC
+from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.performers import played_by_bots
@@ -157,8 +157,15 @@ def server_rig(ctx: Ctx, profile: str | None = None):
 @router.get("/v1/live/inputs")
 def live_inputs(ctx: Ctx):
     """What a rig's own page may practise with; ``rig_microphone`` names the rig's
-    microphone among them, which a page of a rig without one leaves out."""
-    return {"inputs": ctx.live.for_rigs, "rig_microphone": RIG_MIC}
+    microphone among them, which a page of a rig without one leaves out. ``browser`` and
+    ``virtual`` name the two inputs only the site's pages ask for: a page's keys, and the
+    virtual pianist."""
+    return {
+        "inputs": ctx.live.for_rigs,
+        "rig_microphone": RIG_MIC,
+        "browser": BROWSER,
+        "virtual": VIRTUAL,
+    }
 
 
 @router.post("/v1/live", status_code=201)

@@ -41,24 +41,25 @@ Making = Split | Literal["chatgpt"]  # how a MIDI file becomes the duet
 
 def duet_from_midi(
     data: Source, title: str, making: Making, difficulty: Level, arranger: Arranger
-) -> tuple[Song, Arrangement | None, list[str]]:
+) -> tuple[Song, Arrangement | None, list[str], str | None]:
     """The duet a MIDI file makes (duet.songwriter.midi_io): as written ("top"),
     arranged by the rules with the pianist's part at ``difficulty`` ("line"; the song is
     as arranged, before repair, and the arrangement is given too), or by ChatGPT
-    (``arranged_by_chatgpt``); or, for the piano alone ("piano"), the tune and a left hand
-    at ``difficulty``; and what reading it had to ignore or change. A file that cannot be
-    read is a MIDI_INVALID problem (``midi_problems``)."""
+    (``arranged_by_chatgpt``, which also says who arranged it); or, for the piano alone
+    ("piano"), the tune and a left hand at ``difficulty``; and what reading it had to
+    ignore or change. A file that cannot be read is a MIDI_INVALID problem
+    (``midi_problems``)."""
     with midi_problems():
         if making == "top":
             score, warnings = read_midi(data, title=title)
-            return score, None, warnings
+            return score, None, warnings, None
         if making == "piano":
             score, warnings = piano_midi_file(data, title=title, level=difficulty)
-            return score, None, warnings
+            return score, None, warnings, None
         if making == "chatgpt":
             return arranged_by_chatgpt(data, title, difficulty, arranger)
         arrangement, warnings = arrange_midi_file(data, title=title, level=difficulty)
-        return arrangement.written, arrangement, warnings
+        return arrangement.written, arrangement, warnings, None
 
 
 @contextmanager
@@ -76,24 +77,26 @@ def midi_problems() -> Iterator[None]:
 
 def arranged_by_chatgpt(
     data: Source, title: str, difficulty: Level, arranger: Arranger
-) -> tuple[Song, Arrangement | None, list[str]]:
+) -> tuple[Song, Arrangement | None, list[str], str]:
     """The duet ChatGPT arranges from the file as written; when it cannot (unavailable,
-    past this server's budget, or no playable duet), the rules' ("line"), saying why."""
+    past this server's budget, or no playable duet), the rules' ("line"), saying why;
+    and who arranged it ("ChatGPT (1 round)", "the rules: why"), a warning too."""
     written, warnings = read_midi(data, title=title)
     try:
         result = arranger.arrange(written, difficulty)
     except (ComposerError, CompositionError) as exc:
         arrangement, read = arrange_midi_file(data, title=title, level=difficulty)
-        return arrangement.written, arrangement, [*read, f"arranged by the rules: {exc}"]
-    by = f"arranged by ChatGPT ({result.rounds} round{'s' if result.rounds > 1 else ''})"
-    return result.song, None, [*warnings, *result.warnings, by]
+        by = f"the rules: {exc}"
+        return arrangement.written, arrangement, [*read, f"arranged by {by}"], by
+    by = f"ChatGPT ({result.rounds} round{'s' if result.rounds > 1 else ''})"
+    return result.song, None, [*warnings, *result.warnings, f"arranged by {by}"], by
 
 
 def tried(ctx: AppContext, midi: Source, title: str, making: Making, difficulty: Level) -> dict:
     """The duet ``midi`` makes (``duet_from_midi``), tried on the server's rig (its own,
     or one whose carriage plays the duo's bot's instrument), as ``trial_view`` says it."""
-    score, _, warnings = duet_from_midi(midi, title, making, difficulty, ctx.arranger)
-    return trial_view(try_on_the_rig(score, rig_robot(ctx), ctx.guard), warnings)
+    score, _, warnings, by = duet_from_midi(midi, title, making, difficulty, ctx.arranger)
+    return trial_view(try_on_the_rig(score, rig_robot(ctx), ctx.guard), warnings, by)
 
 
 def rig_robot(ctx: AppContext) -> RobotProfile:
@@ -207,9 +210,10 @@ def _on_the_lit_keys(score: Song, playing: Instruments) -> None:
             )
 
 
-def trial_view(trial: Trial, warnings: list[str]) -> dict:
-    """The song as tried: as a stored one is sent, with what repair changed for the rig
-    and what reading it had to ignore (``warnings``)."""
+def trial_view(trial: Trial, warnings: list[str], arranger: str | None = None) -> dict:
+    """The song as tried: as a stored one is sent, with what repair changed for the rig,
+    what reading it had to ignore (``warnings``) and who arranged it when ChatGPT was
+    asked to (``arranger``: "ChatGPT (1 round)", "the rules: why"; else None)."""
     score, repaired = trial.score, trial.repaired
     people = [e.pitch for e in score.events if score.parts[e.part].performer == "human"]
     tempo = repaired.song.meta.tempo_bpm
@@ -229,5 +233,6 @@ def trial_view(trial: Trial, warnings: list[str]) -> dict:
             else None,
             "changes": repaired.summary().splitlines(),
             "warnings": warnings,
+            "arranger": arranger,
         },
     }

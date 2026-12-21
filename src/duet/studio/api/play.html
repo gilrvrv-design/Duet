@@ -851,8 +851,7 @@ function made(view) {  // how it was made, and what repair changed for the rig
   return bottles ? `${arrangedBy(view.report)} ${adjusted(view.report)}` : PIANO_ONLY;
 }
 function arrangedBy(report) {  // "Arranged by ChatGPT (1 round)." or "Arranged by the rules: why."
-  const said = report.warnings.find((w) => w.startsWith("arranged by"));
-  return said ? `${said[0].toUpperCase()}${said.slice(1)}.` : "";
+  return report.arranger ? `Arranged by ${report.arranger}.` : "";
 }
 function adjusted(report) {  // what repair changed for the rig, in one line
   const changes = [
@@ -1163,10 +1162,10 @@ function practisedWith() {  // the boards a practice plays on, besides the serve
   const keys = pianist === "real" ? { lights: board.lights, lights_key: board.lights_key } : {};
   return { ...bottles, ...keys };
 }
-function heardBy() {  // the input the server hears the pianist with (null: unheard)
-  if (pianist === "virtual") return "Virtual pianist";
-  if (pianist === "screen") return "Browser";
-  return listened() ? rigMicrophone : null;
+function heardBy() {  // the input the site hears the pianist with (null: unheard)
+  if (pianist === "virtual") return inputs.virtual;
+  if (pianist === "screen") return inputs.browser;
+  return listened() ? inputs.rig_microphone : null;
 }
 
 function chooseMode(m) { mode = m; showChoices(); }
@@ -1333,7 +1332,7 @@ function watch(id, song) {
   $("hear").onclick = () => { sound.start(); $("hear").hidden = true; };
 }
 
-let rigMicrophone = null;  // how the server names a board's microphone (GET /v1/live/inputs)
+let inputs = null;  // how the site names what hears the pianist (GET /v1/live/inputs)
 
 // start ------------------------------------------------------------------------------
 const watching = new URLSearchParams(location.search);
@@ -1351,7 +1350,7 @@ function showRig(rig) {
 checkBoards();
 api(rigPath()).then(async (rig) => {
   showRig(rig);
-  if (boardMic) rigMicrophone = (await api("/v1/live/inputs")).rig_microphone;
+  inputs = await api("/v1/live/inputs");
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
   else await loadSongs();
 }).catch((err) => { $("status").className = "status off"; $("status").textContent = `No rig: ${err.message}`; $("start").disabled = true; });

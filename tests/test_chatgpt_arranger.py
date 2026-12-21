@@ -193,6 +193,7 @@ def tried_by(composer):
 def test_a_midi_file_can_be_arranged_by_chatgpt():
     view = tried_by(lambda _: ScriptedComposer(GOOD))
     assert "arranged by ChatGPT (1 round)" in view["report"]["warnings"]
+    assert view["report"]["arranger"] == "ChatGPT (1 round)"
 
 
 def test_without_chatgpt_a_midi_file_is_arranged_by_the_rules():
@@ -201,4 +202,5 @@ def test_without_chatgpt_a_midi_file_is_arranged_by_the_rules():
 
     view = tried_by(unavailable)
     assert "arranged by the rules: ChatGPT is not set up here" in view["report"]["warnings"]
+    assert view["report"]["arranger"] == "the rules: ChatGPT is not set up here"
     assert view["difficulty"] == 1  # the rules' beginner's part

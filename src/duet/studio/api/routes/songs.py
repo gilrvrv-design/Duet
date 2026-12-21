@@ -98,7 +98,7 @@ async def import_midi(
     data = await read_upload(file, MIDI_BYTES)
 
     def work():
-        score, arrangement, warnings = duet_from_midi(
+        score, arrangement, warnings, _ = duet_from_midi(
             data, _title(file), split, difficulty, ctx.arranger
         )
         arranged = arrangement.record() if arrangement else {}
