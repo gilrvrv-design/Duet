@@ -101,9 +101,10 @@ def create_app(
     """Build the app. Everything it depends on can be passed in; the defaults read
     ``DUET_DB``, ``DUET_EXAMPLES``, ``DUET_PROTECTED_MELODIES`` and
     ``DUET_DEVICE_ORIGINS`` (a regular expression for the origins of rigs' pages).
-    ``live_inputs``: how practices hear the pianist (default: this machine's MIDI inputs;
-    the rig's microphone is offered besides, ``RIG_MIC``). ``firmware_lab``: firmware code may be uploaded, built and run here
-    (default: ``DUET_FIRMWARE_LAB=1``), in its sandbox (``duet.rig_sim.sandbox``).
+    ``live_inputs``: how practices hear the pianist (default: this machine's MIDI
+    inputs; the rig's microphone is offered besides, ``RIG_MIC``). ``firmware_lab``:
+    firmware code may be uploaded, built and run here (default: ``DUET_FIRMWARE_LAB=1``),
+    in its sandbox (``duet.rig_sim.sandbox``).
     ``read_only``: no route stores what it is sent (default: ``DUET_READ_ONLY=1``); songs
     are still read and practised.
     ``rig``: a rig this server plays on, which its pages offer (default: ``DUET_RIG_LINK``,

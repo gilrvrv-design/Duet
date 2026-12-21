@@ -127,9 +127,7 @@ async def create_firmware_test(
     ``mode`` the Hub's."""
     why = _why_off(ctx)
     if why:
-        raise Problem(
-            "FIRMWARE_LAB_OFF", f"this site does not build uploaded firmware code: {why}"
-        )
+        raise Problem("FIRMWARE_LAB_OFF", f"this site does not build uploaded firmware code: {why}")
     files = [f for f in files or [] if f.filename]  # a form with no file chosen sends one
     if files and example:
         raise Problem("FIRMWARE_FILES_INVALID", "give uploaded files or an example, not both")
