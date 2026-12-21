@@ -94,7 +94,7 @@ def play_live(
     clock: StoppableClock,
     hearing: Hearing | None = None,
     on_connect=lambda gateway: None,
-    on_listening=lambda keys: None,
+    on_listening=lambda keys, listening: None,
     on_planned=lambda perf: None,
     on_timing=lambda timing: None,
     lights_url: str | None = None,
@@ -102,10 +102,10 @@ def play_live(
     """Play ``score`` on the rig at ``url`` in ``mode``, hearing the pianist through ``keys``
     or, with ``hearing``, through the microphone on the piano's board, heard where it
     says (duet.listener.rig_ears; wait and follow modes need one or the other, and
-    ``on_listening`` is told of the microphone's keys once open); with ``lights_url``,
-    the pianist's lights on that board instead (a piano with its own LED strip), which
-    then has the microphone too. Stopped through ``clock``, or by
-    Ctrl-C, it stops every device too and raises. ``on_planned``, ``on_timing``: as
+    ``on_listening`` is told of the microphone's keys, and which it is, once open); with
+    ``lights_url``, the pianist's lights on that board instead (a piano with its own LED
+    strip), which then has the microphone too. Stopped through ``clock``, or by Ctrl-C,
+    it stops every device too and raises. ``on_planned``, ``on_timing``: as
     ``perform`` calls them."""
     if mode != "play" and (keys is None) == (hearing is None):
         raise ValueError(
@@ -121,8 +121,7 @@ def play_live(
         )
         instruments = keyboards_set_up(score, instruments, gateways[-1].strip)
         if hearing is not None:
-            keys = devices.enter_context(microphone_keys(gateways, robot, hearing))
-            on_listening(keys)
+            keys = microphone_keys(devices, gateways, robot, hearing, on_listening)
         try:
             perf = perform(
                 score,
@@ -157,7 +156,7 @@ def listen_live(
     clock: StoppableClock,
     hearing: Hearing,
     on_connect=lambda gateway: None,
-    on_listening=lambda keys: None,
+    on_listening=lambda keys, listening: None,
     lights_url: str | None = None,
 ) -> NoReturn:
     """Hear the pianist through the microphone a practice on the same boards hears them
@@ -166,8 +165,7 @@ def listen_live(
     through ``clock``, which raises. Nothing is played."""
     with ExitStack() as devices:
         gateways = boards(devices, url, robot, lights_url, on_connect)
-        keys = devices.enter_context(microphone_keys(gateways, robot, hearing))
-        on_listening(keys)
+        keys = microphone_keys(devices, gateways, robot, hearing, on_listening)
         while True:
             keys.poll(clock)
             clock.sleep_until(keys.next_event_us(clock))
@@ -191,14 +189,32 @@ def boards(
     return [rig, lights]
 
 
+@dataclass(frozen=True)
+class Listening:
+    """The microphone that hears the pianist: the board it is on, and where its sound is
+    heard ("rig" or "hub", ``heard_where``)."""
+
+    board: DeviceGateway
+    heard_on: Hearing
+
+
 def microphone_keys(
-    gateways: list[DeviceGateway], robot: RobotProfile, hearing: Hearing
-) -> AbstractContextManager[KeyInput]:
+    devices: ExitStack,
+    gateways: list[DeviceGateway],
+    robot: RobotProfile,
+    hearing: Hearing,
+    on_listening: Callable[[KeyInput, Listening], None],
+) -> KeyInput:
     """The pianist, as the microphone on these boards (``boards``: the rig first) hears
-    them, where ``heard_where`` says, to open."""
+    them, where ``heard_where`` says, open until ``devices`` closes; ``on_listening`` is
+    told of the keys, and which microphone it is, once open."""
     board = listening_board(gateways)
-    where = heard_where(board, hearing)
-    return rig_keys(board, robot, where, strikes_itself=board is gateways[0])
+    mic = Listening(board, heard_where(board, hearing))
+    keys = devices.enter_context(
+        rig_keys(board, robot, mic.heard_on, strikes_itself=board is gateways[0])
+    )
+    on_listening(keys, mic)
+    return keys
 
 
 def listening_board(gateways: list[DeviceGateway]) -> DeviceGateway:
@@ -338,16 +354,16 @@ class Practice:
                 self._graded.add(note)
                 self.log.append({"graded": {"note": note, "result": result}})
 
-    def listening(self, gateways: list[DeviceGateway], hearing: Hearing) -> None:
-        """Log which of ``gateways`` (as ``boards`` gives them) hears the pianist, and
-        where its sound is heard."""
-        board = listening_board(gateways)
+    def listened(self, keys: KeyInput, mic: Listening) -> None:
+        """The microphone ``mic`` hears the pianist through ``keys``: log which it is,
+        then each key it hears."""
         self.log.append({"listening": {
-            "board": board.hello.board,
-            "device_id": board.hello.device_id,
-            "link": board.url,
-            "heard_on": heard_where(board, hearing),
+            "board": mic.board.hello.board,
+            "device_id": mic.board.hello.device_id,
+            "link": mic.board.url,
+            "heard_on": mic.heard_on,
         }})  # fmt: skip
+        self.overhear(keys)
 
     def overheard(self) -> None:
         """Stop overhearing the pianist, once every key heard so far is logged: before the
@@ -574,7 +590,7 @@ class Practices:
                 score, practice.link, robot, instruments,
                 mode=practice.mode, keys=keys, clock=practice.clock, hearing=hearing,
                 lights_url=practice.lights,
-                on_connect=connected, on_listening=practice.overhear,
+                on_connect=connected, on_listening=practice.listened,
                 on_planned=lambda perf: practice.planned(perf, score), on_timing=practice.timed,
             )  # fmt: skip
             practice.record = perf.record(practice.title, practice.mode)
@@ -582,14 +598,11 @@ class Practices:
         self._on_the_boards(practice, play)
 
     def _listen(self, practice: Practice, robot: RobotProfile) -> None:
-        def heard(keys: KeyInput) -> None:
-            practice.listening(practice.gateways, self.hearing)
-            practice.overhear(keys)
-
         def listen(connected) -> None:
             listen_live(
                 practice.link, robot, clock=practice.clock, hearing=self.hearing,
-                lights_url=practice.lights, on_connect=connected, on_listening=heard,
+                lights_url=practice.lights,
+                on_connect=connected, on_listening=practice.listened,
             )  # fmt: skip
 
         self._after_greeting()

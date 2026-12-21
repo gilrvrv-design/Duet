@@ -650,6 +650,19 @@ def test_the_microphone_test_hears_the_pianist_as_a_practice_would(device, monke
         assert until_over(client, again["id"])["state"] == "stopped"
 
 
+def test_a_practice_heard_through_the_rig_s_microphone_says_which_board_hears(client, device):
+    """A practice played to the rig's microphone logs, as the microphone test does, which
+    board's microphone hears the pianist and where its sound is heard."""
+    started = practise(client, device, mode="play", input=RIG_MIC)
+    log = client.app.state.ctx.live.get(started["id"]).log
+    assert eventually(lambda: any("listening" in entry for entry in log), 10, every_s=0.05)
+    client.post(f"/v1/live/{started['id']}/stop")
+    until_over(client, started["id"])
+    (listening,) = [entry["listening"] for entry in log if "listening" in entry]
+    assert listening["link"] == device.serial_url and listening["device_id"]
+    assert listening["heard_on"] == client.app.state.ctx.live.hearing
+
+
 def piano_only(tune=HELD_TUNE) -> dict:
     """A song for the piano alone, as POST /v1/songs/try gives it with split=piano."""
     song, _ = piano_midi_file(timed_midi(*tune), title="Piano alone")
