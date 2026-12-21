@@ -23,14 +23,14 @@ void Instruments::ack(int64_t seq, const char* status) {
 }
 
 void Instruments::fault(const char* code, const char* detail) {
-  char buf[192];
+  char buf[kMaxMessage + 1];
   write_fault(buf, sizeof buf, code, detail);
   sink_.send(buf);
   ++stats_.faults;
 }
 
 void Instruments::report() {
-  char buf[128];
+  char buf[kMaxMessage + 1];
   write_telemetry(buf, sizeof buf, carriage_.homed(), carriage_.position(), queue_.size());
   sink_.send(buf);
 }
@@ -56,7 +56,7 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
     case Type::Heartbeat:
       return;  // last_message_us_ is already updated
     case Type::TimePing: {
-      char buf[128];
+      char buf[kMaxMessage + 1];
       write_pong(buf, sizeof buf, c.seq, c.t1, now_us, now_us);
       sink_.send(buf);
       return;
@@ -124,7 +124,7 @@ const char* Instruments::listen(const Command& c) {
 }
 
 void Instruments::refuse(int64_t seq, const char* why) {
-  char status[64];
+  char status[kMaxAckStatus];
   std::snprintf(status, sizeof status, "error: %s", why);
   ack(seq, status);
 }

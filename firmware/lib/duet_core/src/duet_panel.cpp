@@ -20,6 +20,9 @@ namespace {
 
 constexpr int kPinTries = 5;                  // wrong PINs in a row before a lockout
 constexpr int64_t kPinLockoutUs = 30000000;  // whole seconds: the refusal says how many
+// GET /api/piano's answer: about 130 bytes with every field at its longest (piano_problem
+// bounds them all).
+constexpr size_t kPianoJson = 200;
 
 int http_status(Refusal why) {
   switch (why) {
@@ -353,7 +356,7 @@ Response Panel::piano_route(bool get, bool post, const char* path, const char* b
 
 Response Panel::piano() const {
   const PianoSetup p = settings_.load().piano;
-  char buf[200];
+  char buf[kPianoJson];
   std::snprintf(buf, sizeof buf,
                 "{\"low\":%d,\"high\":%d,\"strip_key\":%d,\"nudge_mm\":%g,\"leds\":%d,"
                 "\"leds_per_m\":%g,\"reversed\":%s,\"brightness\":%d}",

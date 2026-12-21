@@ -32,7 +32,7 @@ void CarriageStriker::finish_homing() {
   target_steps_ = 0;
   reporter_.report();
   if (was_homed_ && std::abs(off) > cfg_.lost_steps_tolerance) {
-    char detail[80];
+    char detail[kMaxMessage + 1];  // within a fault message
     std::snprintf(detail, sizeof detail, "the carriage was %ld steps from its count; recounted",
                   static_cast<long>(off));
     reporter_.fault("LOST_STEPS", detail);
