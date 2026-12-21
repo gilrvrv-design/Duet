@@ -58,8 +58,9 @@ def piano_js() -> str:
 
 @router.get("/v1/emulator", response_class=HTMLResponse)
 def emulator_page():
-    """The whole duet with nothing plugged in: the Hub plays both parts on its own rig, a
-    virtual pianist on the piano, and the watch page draws them."""
+    """A whole duet with what is not plugged in emulated: the Hub's own rig for the
+    bottles, a virtual pianist for the piano, and the watch page drawing them; a board in
+    the address's fragment plays its own part instead."""
     return page("emulator.html", "/v1/emulator", {CALLS_PLACEHOLDER: calls_js()})
 
 

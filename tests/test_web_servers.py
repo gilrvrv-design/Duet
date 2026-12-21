@@ -162,6 +162,29 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     play.close()
 
 
+def test_the_board_s_play_page_opens_the_emulator_with_it(page, browser, device, repertoire):
+    """A board with a carriage: the emulator emulates the piano while the board strikes
+    the bottles, and the watch page draws the board's rig."""
+    expect_info = device.api("GET", "/api/info")[1]
+    play = browser.new_page(viewport={"width": 390, "height": 800})
+    play.goto(board_link(page, device, repertoire))
+    play.get_by_role("link", name="Emulate with it").click()
+    expect(play.locator("#boards")).to_have_text(f"The xylophone’s board: {expect_info['link']}.")
+    expect(play.get_by_role("radio", name=re.compile("^The xylophone"))).to_be_disabled()
+    play.get_by_role("radio", name=re.compile("^The piano")).check()
+    with play.expect_request("**/v1/live") as asked:
+        play.get_by_role("button", name="Start").click()
+    sent = asked.value.post_data_json
+    asked_for = (sent["mode"], sent["link"], sent["profile"])
+    assert asked_for == ("play", expect_info["link"], "bottles-v1")
+    expect(play.locator("#note")).to_contain_text("Playing", timeout=15_000)
+    watch = play.get_by_role("link", name="Open the watch page")
+    expect(watch).to_have_attribute("href", re.compile(r"#profile=bottles-v1$"))
+    play.get_by_role("button", name="Stop").click()
+    expect(play.locator("#note")).to_have_text("Stopped", timeout=10_000)
+    play.close()
+
+
 # A rig that dialed the server: practice through the server, from anywhere ------------
 
 

@@ -29,3 +29,13 @@ async function streamed(path, options, stage) {  // the result; stage(name, frac
     }
   }
 }
+
+// The board that opened a page (its own page's "Open the piano on the server"), as the
+// address's fragment says: how the server reaches it (link, rig_key and profile for a rig
+// with a carriage; lights and lights_key for a piano's own board), and mic when its
+// microphone hears the pianist. An address without a fragment gives no board.
+function boardGiven() {
+  const given = new URLSearchParams(location.hash.slice(1));
+  const fields = ["link", "rig_key", "profile", "lights", "lights_key"].filter((k) => given.has(k));
+  return { board: Object.fromEntries(fields.map((k) => [k, given.get(k)])), mic: given.has("mic") };
+}

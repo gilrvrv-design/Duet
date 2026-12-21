@@ -727,3 +727,25 @@ def test_the_emulator_plays_both_parts_and_shows_them_on_the_watch_page(hub, pho
     phone.get_by_role("button", name="Stop").click()
     expect(phone.locator("#note")).to_have_text("Stopped", timeout=10_000)
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
+
+
+def test_without_a_board_the_emulator_emulates_both_parts(hub, phone):
+    phone.goto(f"{hub}/v1/emulator")
+    expect(phone.get_by_role("radio", name="Both")).to_be_checked()
+    expect(phone.get_by_role("radio", name=re.compile("^The piano"))).to_be_disabled()
+    expect(phone.get_by_role("radio", name=re.compile("^The xylophone"))).to_be_disabled()
+    expect(phone.locator("#boards")).to_contain_text("No board opened this page")
+
+
+def test_with_the_piano_s_board_the_emulator_emulates_the_xylophone(hub, phone):
+    """The piano's board in the address: the server's rig plays the bottles and the board
+    lights the keys."""
+    phone.goto(f"{hub}/v1/emulator#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k")
+    expect(phone.locator("#boards")).to_have_text("The piano’s board: tcp://127.0.0.1:9.")
+    expect(phone.get_by_role("radio", name=re.compile("^The piano"))).to_be_disabled()
+    phone.get_by_role("radio", name=re.compile("^The xylophone")).check()
+    with phone.expect_request("**/v1/live") as asked:
+        phone.get_by_role("button", name="Start").click()
+    sent = asked.value.post_data_json
+    assert (sent["mode"], sent["lights"], sent["lights_key"]) == ("play", "tcp://127.0.0.1:9", "k")
+    assert "link" not in sent

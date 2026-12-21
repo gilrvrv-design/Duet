@@ -1132,15 +1132,10 @@ function watch(id, song) {
   $("hear").onclick = () => { sound.start(); $("hear").hidden = true; };
 }
 
-// a board that opened this page to practise with it (its page's "Open the piano on the
-// server"), as its link's fragment says: how the server reaches it (link, rig_key and
-// profile for a rig with a carriage; lights and lights_key for a piano's own board) and
-// whether its microphone hears the pianist (mic). The address says it: with the fragment
-// the page practises with the board, reload or not; without it, it is the plain Play page.
-const BOARD = ["link", "rig_key", "profile", "lights", "lights_key"];
-const given = new URLSearchParams(location.hash.slice(1));
-const board = Object.fromEntries(BOARD.filter((k) => given.has(k)).map((k) => [k, given.get(k)]));
-const boardMic = given.has("mic");
+// a board that opened this page to practise with it. The address says it: with the
+// fragment the page practises with the board, reload or not; without it, it is the plain
+// Play page.
+const { board, mic: boardMic } = boardGiven();
 let rigMicrophone = null;  // how the server names a board's microphone (GET /v1/live/inputs)
 const heardBy = () => (boardMic ? rigMicrophone : "Browser");
 
@@ -1154,7 +1149,7 @@ api(`/v1/live/rig${board.profile ? `?profile=${encodeURIComponent(board.profile)
   $("status").className = "status on";
   $("status").innerHTML = `Rig <b>${rig.profile}</b> · ${rig.rig.bottles.length} bottles`;
   const with_ = board.lights ?? board.link;
-  if (with_) $("status").innerHTML += ` · with <b>${esc(with_)}</b>`;
+  if (with_) $("status").innerHTML += ` · with <b>${esc(with_)}</b> · <a id="emulate-with" href="/v1/emulator${esc(location.hash)}">Emulate with it</a>`;
   if (boardMic) rigMicrophone = (await api("/v1/live/inputs")).rig_microphone;
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
   else await loadSongs();
