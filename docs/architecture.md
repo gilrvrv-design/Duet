@@ -96,7 +96,7 @@ flowchart LR
 | **Conductor** | Run a plan in real time: prepare, count in, send ahead, wait for or follow the pianist, coordinate several rigs | `duet.conductor` (the link to the rigs: `duet.conductor.link`) |
 | **Player** | Play a plan on the rig's clock, streamed or from the setlist | `duet_player` |
 | **Instruments** | Make the sound and show the guide, within the hardware's limits | `duet_instruments` (the scheduler) and one class per instrument (`duet_carriage_striker`, `duet_led_strip.hpp`, `duet_midi_out.hpp`) on the rig; their descriptions in `duet.instruments` |
-| **Listener** | Hear the pianist | `duet.listener` |
+| **Listener** | Hear the pianist: MIDI keys, the page's keys, or the board's microphone (one, on the piano's board), named on the board or on the Hub ([where](configuration.md#where-the-pianist-is-heard)) | `duet.listener`; on the board `duet_hearing` and `firmware/src/esp32_microphone.h` |
 | **Teacher** | Grade a performance, keep the skill model, choose the next lesson | `duet.teacher` |
 | **Rig panel** | The rig's page and device API | `duet_panel`, `firmware/web/` |
 | **Studio API** | The REST API and the command line | `duet.studio` |
@@ -157,6 +157,8 @@ flowchart TB
         sol["Solenoid striker"]
         sensor["Home sensor"]
         leds["LED strip<br/>over the piano"]
+        mic["Microphone<br/>(piano board)"]
+        ears["Ears<br/>hearing on the board"]
     end
 
     app["Phone / web app<br/>or the Hub's play page"] -->|"HTTPS"| studio
@@ -168,7 +170,7 @@ flowchart TB
     studio --> teach
     sw -->|"HTTPS"| claude
     listen --> cond
-    cond <-->|"WebSocket on the LAN<br/>or USB serial"| play
+    cond <-->|"WebSocket on the LAN, USB serial,<br/>or the rig dials the site (rig://)"| play
     panel --> lite
     lite --> setl
     panel --> play
@@ -178,6 +180,9 @@ flowchart TB
     inst --> sol
     sensor --> inst
     inst --> leds
+    mic --> ears
+    ears -->|"heard notes"| listen
+    mic -->|"sound, when heard on the Hub<br/>(always for a dialed board)"| listen
 ```
 
 Real-time timing never depends on the internet: the Hub and the rig talk on the local
