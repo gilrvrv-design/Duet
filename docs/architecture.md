@@ -45,7 +45,7 @@ flowchart LR
         phrase["Pianist's phrase<br/>(call and response)"]
     end
 
-    songwriter["Songwriter"]
+    songwriter["Songwriter<br/>compose (Claude) · import<br/>arrange both parts (ChatGPT)"]
     repertoire[("Repertoire")]
 
     subgraph orch["Orchestrator"]
@@ -65,7 +65,7 @@ flowchart LR
     end
 
     prompt --> songwriter
-    audio -->|"transcribed to MIDI"| midi
+    audio -->|"transcribed to MIDI:<br/>tune, metre, bar lines"| midi
     midi --> songwriter
     json --> songwriter
     phrase --> songwriter
