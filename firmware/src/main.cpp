@@ -61,9 +61,6 @@ class Esp32Hal : public HearingPart {
  public:
   void begin() {
     begin_carriage();
-#ifdef DUET_MICROPHONE
-    begin_microphone();
-#endif
     Serial2.begin(31250, SERIAL_8N1, -1, PIN_MIDI_TX);  // MIDI out: transmit only
     strip_.begin();
     strip_.setBrightness(LED_BRIGHTNESS);

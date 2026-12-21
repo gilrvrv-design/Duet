@@ -4,6 +4,11 @@
 // arrived since. Base is the rest of the board's HAL. The file that includes this brings
 // the board's pins first.
 //
+// The ADC is set up only while the board listens (mic_start to mic_stop), which gives the
+// driver's pool back between listenings. Set up at power-on instead, the board's web
+// server sent a 7.5 KB page's headers but never its body (the bench build, without it,
+// sent the page at once).
+//
 // A sample's time comes from its count since the start, at MIC_RATE. When the loop falls
 // so far behind that the driver drops samples, the count starts again from the time of
 // the read; the ears then take up the new times (duet_hearing: lost audio).
@@ -18,7 +23,7 @@
 template <class Base>
 class Esp32Microphone : public Base {
  public:
-  void begin_microphone() {
+  void mic_start() override {
     adc_continuous_handle_cfg_t handle_config = {};
     handle_config.max_store_buf_size = kPoolBytes;
     handle_config.conv_frame_size = kFrameBytes;
@@ -42,13 +47,14 @@ class Esp32Microphone : public Base {
     adc_continuous_evt_cbs_t callbacks = {};
     callbacks.on_pool_ovf = on_lost;
     ESP_ERROR_CHECK(adc_continuous_register_event_callbacks(adc_, &callbacks, this));
-  }
-
-  void mic_start() override {
     ESP_ERROR_CHECK(adc_continuous_start(adc_));
     restart_count(esp_timer_get_time());
   }
-  void mic_stop() override { ESP_ERROR_CHECK(adc_continuous_stop(adc_)); }
+  void mic_stop() override {
+    ESP_ERROR_CHECK(adc_continuous_stop(adc_));
+    ESP_ERROR_CHECK(adc_continuous_deinit(adc_));
+    adc_ = nullptr;
+  }
 
   size_t mic_read(int16_t* out, size_t max, int64_t& first_us) override {
     uint8_t raw[kFrameBytes];
