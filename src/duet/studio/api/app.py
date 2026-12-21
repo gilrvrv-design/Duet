@@ -98,25 +98,72 @@ def create_app(
     rig_keys: RigKeys | None = None,
     carriage_speed: str | None = None,
 ) -> FastAPI:
-    """Build the app. Everything it depends on can be passed in; the defaults read
-    ``DUET_DB``, ``DUET_EXAMPLES``, ``DUET_PROTECTED_MELODIES`` and
-    ``DUET_DEVICE_ORIGINS`` (a regular expression for the origins of rigs' pages).
+    """The app, on the context ``context_from_env`` makes of the arguments (all but
+    ``idle_stop``), answering pages' origins from ``DUET_DEVICE_ORIGINS`` (a regular
+    expression for the origins of rigs' pages). ``DUET_IDLE_STOP_S``: once nothing has
+    happened for this long (no request or WebSocket open, no job, no practice),
+    ``idle_stop`` is called (default: the site stops, as if asked to)."""
+    ctx = context_from_env(
+        composer_factory=composer_factory,
+        store=store,
+        guard=guard,
+        examples_dir=examples_dir,
+        live_inputs=live_inputs,
+        firmware_lab=firmware_lab,
+        read_only=read_only,
+        rig=rig,
+        transcriber=transcriber,
+        arranger=arranger,
+        rig_keys=rig_keys,
+        carriage_speed=carriage_speed,
+    )
+    activity = Activity()
+    app = FastAPI(title="Duet", version=__version__, lifespan=_lifespan(ctx, activity, idle_stop))
+    origins = os.environ.get("DUET_DEVICE_ORIGINS") or DEVICE_ORIGINS
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
+    app.add_middleware(TrackActivity, activity=activity, unwatched=frozenset({system.DEPLOYED}))
+    app.add_middleware(LimitBody)
+    app.state.ctx = ctx
+    _answer_problems(app)
+    _include_routes(app)
+    return app
+
+
+def context_from_env(
+    composer_factory: Callable[[], Composer] | None = None,
+    store: Store | None = None,
+    guard: CopyrightGuard | None = None,
+    examples_dir: Path | str | None = None,
+    live_inputs: KeyInputs | None = None,
+    firmware_lab: bool | None = None,
+    read_only: bool | None = None,
+    rig: ServerRig | None = None,
+    transcriber: Transcriber | None = None,
+    arranger: Arranger | None = None,
+    rig_keys: RigKeys | None = None,
+    carriage_speed: str | None = None,
+) -> AppContext:
+    """What every route needs. Everything can be passed in; the defaults read
+    ``DUET_DB``, ``DUET_EXAMPLES`` and ``DUET_PROTECTED_MELODIES``.
     ``live_inputs``: how practices hear the pianist (default: this machine's MIDI
     inputs; the rig's microphone is offered besides, ``RIG_MIC``). ``firmware_lab``:
     firmware code may be uploaded, built and run here (default: ``DUET_FIRMWARE_LAB=1``),
     in its sandbox (``duet.rig_sim.sandbox``).
     ``read_only``: no route stores what it is sent (default: ``DUET_READ_ONLY=1``); songs
     are still read and practised.
-    ``rig``: a rig this server plays on, which its pages offer (default: ``DUET_RIG_LINK``,
+    ``rig``: a rig the site plays on, which its pages offer (default: ``DUET_RIG_LINK``,
     with its carriage instrument in ``DUET_RIG_PROFILE``, the duo's bot's if unset).
-    ``DUET_IDLE_STOP_S``: once nothing has happened for this long (no request or
-    WebSocket open, no job, no practice), ``idle_stop`` is called (default: the server
-    stops, as if asked to). ``transcriber``: turns recordings into MIDI (default: the
+    ``transcriber``: turns recordings into MIDI (default: the
     transcription service at ``DUET_TRANSCRIBER_URL``, else SheetSage2 on this machine;
     duet.studio.api.transcriber). ``arranger``: arranges MIDI files when asked (default:
     ChatGPT, with the key in ``CHATGPT_Midi_Converter``, at most ``DUET_CHATGPT_PER_HOUR``
     an hour, and the arrange lab at most ``DUET_LAB_PER_HOUR``, a budget of its own;
-    duet.studio.api.arranger). ``rig_keys``: the rigs that may dial this server
+    duet.studio.api.arranger). ``rig_keys``: the rigs that may dial the site
     and be played as ``rig://<device id>`` (default: ``DUET_RIG_KEYS``,
     duet.conductor.link.dialed). ``carriage_speed``: how carriages are planned for
     (``plan_carriages``; default: ``DUET_CARRIAGE_SPEED``, else limited)."""
@@ -127,7 +174,7 @@ def create_app(
     examples = Path(examples_dir) if examples_dir else None
     seed_featured(store, examples)
     arranger = arranger or chatgpt_arranger(examples)
-    ctx = AppContext(
+    return AppContext(
         store=store,
         jobs=JobRunner(store),
         guard=guard or CopyrightGuard.load(),
@@ -146,7 +193,10 @@ def create_app(
         rig_keys=rig_keys or RigKeys(parse_keys(os.environ.get("DUET_RIG_KEYS", ""))),
     )
 
-    activity = Activity()
+
+def _lifespan(ctx: AppContext, activity: Activity, idle_stop: Callable[[], None] | None):
+    """The app's lifespan: watching for idleness (``DUET_IDLE_STOP_S``) while it runs,
+    and its jobs and practices shut down at the end."""
     idle_after_s = os.environ.get("DUET_IDLE_STOP_S")
 
     @asynccontextmanager
@@ -166,17 +216,11 @@ def create_app(
         ctx.jobs.shutdown()
         ctx.live.shutdown()
 
-    app = FastAPI(title="Duet", version=__version__, lifespan=lifespan)
-    origins = os.environ.get("DUET_DEVICE_ORIGINS") or DEVICE_ORIGINS
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origin_regex=origins,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
-    )
-    app.add_middleware(TrackActivity, activity=activity, unwatched=frozenset({system.DEPLOYED}))
-    app.add_middleware(LimitBody)
-    app.state.ctx = ctx
+    return lifespan
+
+
+def _answer_problems(app: FastAPI) -> None:
+    """Every error a route raises answered as a problem (RFC 9457)."""
 
     @app.exception_handler(Problem)
     async def _problem(_: Request, exc: Problem):
@@ -195,6 +239,9 @@ def create_app(
     async def _not_found(_: Request, exc: NotFound):
         return problem_response(Problem("NOT_FOUND", str(exc.args[0])))
 
+
+def _include_routes(app: FastAPI) -> None:
+    """Every area's routes (``duet.studio.api.routes``)."""
     for module in (
         system,
         songs,
@@ -214,4 +261,3 @@ def create_app(
         play,
     ):
         app.include_router(module.router)
-    return app
