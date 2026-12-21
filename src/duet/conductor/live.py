@@ -112,16 +112,16 @@ def play_live(
             f"{mode} mode listens to the pianist: a key input, or the rig's microphone"
         )
     with ExitStack() as devices:
-        gateways = boards(devices, url, robot, lights_url, on_connect)
-        rig = gateways[0]
+        played = boards(devices, url, robot, lights_url, on_connect)
+        rig = played.rig
         routes = (
-            lights_apart(score, rig, gateways[1], instruments)
-            if lights_url
-            else one_rig(score, gateways)
+            one_rig(score, played.all)
+            if played.lights is None
+            else lights_apart(score, rig, played.lights, instruments)
         )
-        instruments = keyboards_set_up(score, instruments, gateways[-1].strip)
+        instruments = keyboards_set_up(score, instruments, played.lighting.strip)
         if hearing is not None:
-            keys = microphone_keys(devices, gateways, robot, hearing, on_listening)
+            keys = microphone_keys(devices, played, robot, hearing, on_listening)
         try:
             perf = perform(
                 score,
@@ -133,7 +133,7 @@ def play_live(
                 on_planned=on_planned,
                 on_timing=on_timing,
             )
-            for gateway in gateways:
+            for gateway in played.all:
                 gateway.wait_acked()
             clock.sleep_until(clock.now_us() + RING_OUT_US)
             # the rig's one carriage, unless the song is the piano's alone (not homed)
@@ -141,7 +141,7 @@ def play_live(
                 park(rig, robot, clock, at_steps)
                 perf.sent += 1  # the park: one more command the rig was sent
         except (Stopped, Interrupted, KeyboardInterrupt):
-            for gateway in gateways:  # each clears what it has queued and goes quiet; one
+            for gateway in played.all:  # each clears what it has queued and goes quiet; one
                 # that has failed already must not keep the others playing
                 with contextlib.suppress(DeviceFault, TimeoutError, ConnectionError):
                     gateway.stop()
@@ -170,11 +170,30 @@ def listen_live(
     expected: only wait mode tells the microphone what to wait for), until stopped
     through ``clock``, which raises. Nothing is played."""
     with ExitStack() as devices:
-        gateways = boards(devices, url, robot, lights_url, on_connect)
-        keys = microphone_keys(devices, gateways, robot, hearing, on_listening)
+        played = boards(devices, url, robot, lights_url, on_connect)
+        keys = microphone_keys(devices, played, robot, hearing, on_listening)
         while True:
             keys.poll(clock)
             clock.sleep_until(keys.next_event_us(clock))
+
+
+@dataclass(frozen=True)
+class Boards:
+    """The boards a practice plays on: the rig, and the piano's own board that lights the
+    keys (None: the rig lights them)."""
+
+    rig: DeviceGateway
+    lights: DeviceGateway | None = None
+
+    @property
+    def all(self) -> list[DeviceGateway]:
+        """Every board, the rig first."""
+        return [self.rig] if self.lights is None else [self.rig, self.lights]
+
+    @property
+    def lighting(self) -> DeviceGateway:
+        """The board whose strip lights the keys."""
+        return self.rig if self.lights is None else self.lights
 
 
 def boards(
@@ -183,16 +202,16 @@ def boards(
     robot: RobotProfile,
     lights_url: str | None,
     on_connect: Callable[[DeviceGateway], None],
-) -> list[DeviceGateway]:
+) -> Boards:
     """The rig at ``url`` and, with ``lights_url``, the piano's own board, connected until
     ``devices`` closes; ``on_connect`` is told of each as it connects."""
     rig = devices.enter_context(DeviceGateway(url, profile=robot))
     on_connect(rig)
     if not lights_url:
-        return [rig]
+        return Boards(rig)
     lights = devices.enter_context(DeviceGateway(lights_url))  # its carriage unused
     on_connect(lights)
-    return [rig, lights]
+    return Boards(rig, lights)
 
 
 @dataclass(frozen=True)
@@ -206,29 +225,29 @@ class Listening:
 
 def microphone_keys(
     devices: ExitStack,
-    gateways: list[DeviceGateway],
+    played: Boards,
     robot: RobotProfile,
     hearing: Hearing,
     on_listening: Callable[[KeyInput, Listening], None],
 ) -> KeyInput:
-    """The pianist, as the microphone on these boards (``boards``: the rig first) hears
-    them, where ``heard_where`` says, open until ``devices`` closes; ``on_listening`` is
-    told of the keys, and which microphone it is, once open."""
-    board = listening_board(gateways)
+    """The pianist, as the microphone on these boards hears them, where ``heard_where``
+    says, open until ``devices`` closes; ``on_listening`` is told of the keys, and which
+    microphone it is, once open."""
+    board = listening_board(played)
     mic = Listening(board, heard_where(board, hearing))
     keys = devices.enter_context(
-        rig_keys(board, robot, mic.heard_on, strikes_itself=board is gateways[0])
+        rig_keys(board, robot, mic.heard_on, strikes_itself=board is played.rig)
     )
     on_listening(keys, mic)
     return keys
 
 
-def listening_board(gateways: list[DeviceGateway]) -> DeviceGateway:
+def listening_board(played: Boards) -> DeviceGateway:
     """The board whose microphone hears the pianist: the piano's, else the rig's."""
-    for gateway in reversed(gateways):
+    for gateway in reversed(played.all):
         if gateway.mic_rate:
             return gateway
-    names = ", ".join(g.hello.device_id for g in gateways)
+    names = ", ".join(g.hello.device_id for g in played.all)
     raise DeviceMismatch(f"no microphone wired to hear the pianist on {names}")
 
 
