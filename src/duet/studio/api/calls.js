@@ -1,7 +1,8 @@
 // The Hub's API from its pages: an answer's JSON, or its problem thrown as an Error with
 // the problem's code; long work answered as it goes (duet.studio.api.streams), a JSON
-// line a stage, the last its result or what stopped it; and a practice's or a job's
-// stream. Shared by the pages that call it (duet.studio.api.routes.play.calls_js).
+// line a stage, the last its result or what stopped it; a practice's or a job's stream;
+// and a count, a problem and a practice's state in words. Shared by the pages that call
+// it (duet.studio.api.routes.play.calls_js).
 async function api(path, options = {}) { return answered(await fetch(path, options)); }
 async function answered(reply) {  // a reply's JSON body, or its problem thrown
   const body = reply.status === 204 ? null : await reply.json();
@@ -32,6 +33,7 @@ async function streamed(path, options, stage) {  // the result; stage(name, frac
 function stream(path) {  // the site's WebSocket at ``path``: a practice's or a job's stream
   return new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`);
 }
+const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;  // "1 note", "3 notes"
 function problemText(err) {  // a problem in words: the rig busy is one person at a time, by design
   return err.code === "PRACTICE_BUSY" ? `Rig busy: ${err.message}` : err.message;
 }

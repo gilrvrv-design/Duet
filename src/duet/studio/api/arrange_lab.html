@@ -177,14 +177,13 @@ $("go").onclick = async () => {
   row.replaceWith(tryRow(attempt));
 };
 
-const plural = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
 const percent = (x) => `${Math.round(100 * x)}%`;
 function checks(s, level) {  // a try's scores, each with whether it is good
   const clashesOk = s.clashes <= CLASHES_ALLOWED * s.robot_notes;
   return [
     { ok: s.tune_kept >= TUNE_KEPT, what: "Tune kept", detail: `${percent(s.tune_kept)} (at least ${percent(TUNE_KEPT)})` },
-    { ok: clashesOk, what: "Clashes", detail: `${s.clashes} of ${plural(s.robot_notes, "bottle note")} (at most ${percent(CLASHES_ALLOWED)})` },
-    { ok: s.robot_silent_bars === 0, what: "Bottles in every bar", detail: `${plural(s.robot_silent_bars, "bar")} without them; ${s.robot_notes_per_bar} notes a bar` },
+    { ok: clashesOk, what: "Clashes", detail: `${s.clashes} of ${count(s.robot_notes, "bottle note")} (at most ${percent(CLASHES_ALLOWED)})` },
+    { ok: s.robot_silent_bars === 0, what: "Bottles in every bar", detail: `${count(s.robot_silent_bars, "bar")} without them; ${s.robot_notes_per_bar} notes a bar` },
     { ok: s.left_hand_bars >= LEFT_HAND * s.bars, what: "Left hand", detail: `in ${s.left_hand_bars} of ${s.bars} bars (below C4)` },
     { ok: s.piano_level === level, what: "Piano level", detail: `${s.piano_level} (asked ${level})` },
     { info: true, what: "Piano notes", detail: `${s.piano_notes}, ${s.piano_notes_per_s} a second` },
@@ -199,7 +198,7 @@ function tryRow(t) {
   if (!r && !t.problem) { li.append(el("p", "verdict working", "Sending it…")); return li; }
   if (t.problem) { li.append(el("p", "verdict failed", t.problem)); return li; }
   const all = checks(r.scores, t.level), good = all.filter((c) => !c.info && c.ok).length, of = all.filter((c) => !c.info).length;
-  li.append(el("p", `verdict ${good === of ? "ok" : "failed"}`, `${good} of ${of} good · ${plural(r.rounds, "round")} · ${plural(r.repairs, "repair")} for the rig`));
+  li.append(el("p", `verdict ${good === of ? "ok" : "failed"}`, `${good} of ${of} good · ${count(r.rounds, "round")} · ${count(r.repairs, "repair")} for the rig`));
   const list = el("ul", "checks");
   for (const c of all) { const item = el("li", c.info ? "info" : c.ok ? "" : "bad"); item.append(el("b", "", c.what), el("span", "", c.detail)); list.append(item); }
   li.append(list);

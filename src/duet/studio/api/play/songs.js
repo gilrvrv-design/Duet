@@ -42,7 +42,6 @@ $("save-plan-file").onclick = async () => {
 };
 $("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); clearScore(); showSong(); };
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
-const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 // Every duet loaded is arranged by ChatGPT; the server falls back to its rules when
 // ChatGPT cannot (not set up, past its budget, or no playable duet), and says so. "Piano
 // only": the tune and its chords on the piano, by the rules, and no bottles; the level
