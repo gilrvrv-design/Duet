@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "duet_hal.hpp"
+#include "duet_pymath.hpp"
 
 namespace duet {
 
@@ -33,8 +34,8 @@ struct SimMove {  // the motor told to go somewhere (a move, or homing)
 constexpr float kPianoNoteS = 0.6f;
 inline float piano_note(int midi, float t_s) {
   if (t_s < 0 || t_s >= kPianoNoteS) return 0;
-  float hz = 440.0f * std::pow(2.0f, (midi - 69) / 12.0f), v = 0;
-  for (int k = 1; k <= 6; ++k) v += std::sin(2 * static_cast<float>(M_PI) * hz * k * t_s) / k;
+  float hz = static_cast<float>(midi_to_hz(midi)), v = 0;
+  for (int k = 1; k <= 6; ++k) v += std::sin(static_cast<float>(kTwoPi) * hz * k * t_s) / k;
   return v * 0.25f * std::exp(-t_s / 0.4f) * std::min(1.0f, t_s / 0.003f) *
          std::min(1.0f, (kPianoNoteS - t_s) / 0.02f);
 }

@@ -1,6 +1,6 @@
-// Python's float arithmetic where it differs from C's, and the Hub's score timing built
-// on it, for code that must give the Hub's results to the last bit (the MIDI reader,
-// Orchestrator Lite's planning). Internal to the core.
+// Python's float arithmetic where it differs from C's, the Hub's score timing built on
+// it, and its pitches' frequencies, for code that must give the Hub's results to the last
+// bit (the MIDI reader, Orchestrator Lite's planning, the rig's ears). Internal to the core.
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -34,6 +34,10 @@ inline double py_floor_div(double x, double w) {
 }
 
 constexpr double kEpsilon = 1e-9;  // duet.music.timing.EPSILON
+constexpr double kTwoPi = 6.283185307179586;  // math.tau
+
+// duet.music.pitch.midi_to_hz: a MIDI note's frequency, A4 (69) at 440 Hz.
+inline double midi_to_hz(int midi) { return 440.0 * std::pow(2.0, (midi - 69) / 12.0); }
 
 struct BarBeat {
   int32_t bar;  // 1-based

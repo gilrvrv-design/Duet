@@ -51,8 +51,6 @@ struct Meter {
 // round(seconds * 1_000_000), as build_plan times its messages.
 int64_t us(double seconds) { return py_round(seconds * 1000000.0); }
 
-double midi_to_hz(int midi) { return 440.0 * std::pow(2.0, (midi - 69) / 12.0); }
-
 double cents_between(double hz_a, double hz_b) { return 1200.0 * std::log2(hz_b / hz_a); }
 
 // The carriage-striker bot (duet.instruments.profile.RobotProfile,

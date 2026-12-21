@@ -7,8 +7,6 @@
 namespace duet {
 namespace {
 
-constexpr double kTwoPi = 6.283185307179586;
-
 // In-place radix-2 FFT of m complex values (m a power of two). Each stage's twiddles
 // come from a recurrence in double precision: exact enough at 4096 points, without a
 // table in RAM.
@@ -51,18 +49,9 @@ void hann_magnitudes(const float* x, size_t len, size_t n, float* work, float* m
   size_t m = n / 2;
   float* re = work;
   float* im = work + m;
-  // hanning(len)[i] = 0.5 - 0.5 cos(2 pi i / (len - 1)), its cosine by recurrence
-  double c = 1.0, s = 0.0;
-  double step_c = std::cos(kTwoPi / static_cast<double>(len - 1));
-  double step_s = std::sin(kTwoPi / static_cast<double>(len - 1));
+  Hann hann(len);
   for (size_t i = 0; i < n; ++i) {
-    float v = 0.0f;
-    if (i < len) {
-      v = x[i] * static_cast<float>(0.5 - 0.5 * c);
-      double next = c * step_c - s * step_s;
-      s = c * step_s + s * step_c;
-      c = next;
-    }
+    float v = i < len ? x[i] * hann.next() : 0.0f;
     if (i % 2) im[i / 2] = v;
     else re[i / 2] = v;
   }

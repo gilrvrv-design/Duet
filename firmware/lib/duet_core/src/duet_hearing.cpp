@@ -8,7 +8,6 @@ namespace duet {
 namespace {
 
 constexpr double kRate = kHearingRate;
-constexpr double kTwoPi = 6.283185307179586;
 
 // MicListener (duet/listener/mic.py)
 constexpr int64_t kRobotWindowUs = 50000;  // an attack this close to a strike may be the bottle
@@ -42,8 +41,6 @@ constexpr double kSameHz = 0.03;
 // more and a hop, and what came since (a read of the microphone at most).
 static_assert(Hearing::kRing >= 11025 + Hearing::kLook + Hearing::kLookHop + 1024,
               "the ring must hold the looks wait mode judges again");
-
-double midi_hz(int midi) { return 440.0 * std::pow(2.0, (midi - 69) / 12.0); }
 
 int64_t us_of(double samples) { return std::llround(samples / kRate * 1e6); }
 
@@ -227,7 +224,7 @@ Hearing::Pitch Hearing::best_pitch() const {
   float loudest = *std::max_element(spectrum(), spectrum() + kSpectrum);
   Pitch best{kPianoLow, 0.0f};
   for (int midi = kPianoLow; midi <= kPianoHigh; ++midi) {
-    float f0 = static_cast<float>(midi_hz(midi));
+    float f0 = static_cast<float>(midi_to_hz(midi));
     float fundamental = peak(f0);
     // a harmonic sum; a candidate with almost nothing at its own fundamental is discounted,
     // which stops a note from being heard an octave too low
@@ -240,8 +237,8 @@ Hearing::Pitch Hearing::best_pitch() const {
   // octave down has its 3rd harmonic, which the higher note cannot make, it is the one
   int lower = best.pitch - 12;
   if (lower >= kPianoLow) {
-    float f_low = static_cast<float>(midi_hz(lower));
-    if (peak(3 * f_low) >= 0.3f * peak(static_cast<float>(midi_hz(best.pitch))) && peak(5 * f_low) > 0)
+    float f_low = static_cast<float>(midi_to_hz(lower));
+    if (peak(3 * f_low) >= 0.3f * peak(static_cast<float>(midi_to_hz(best.pitch))) && peak(5 * f_low) > 0)
       return {static_cast<uint8_t>(lower), best.salience};
   }
   return best;
@@ -285,15 +282,11 @@ float Hearing::centre_and_window(float* frame) const {
   for (size_t i = 0; i < kLook; ++i) sum += frame[i];
   float mean = static_cast<float>(sum / kLook);
   double square = 0;
-  double c = 1.0, s = 0.0;  // hanning(kLook) by recurrence
-  double step_c = std::cos(kTwoPi / (kLook - 1)), step_s = std::sin(kTwoPi / (kLook - 1));
+  Hann hann(kLook);
   for (size_t i = 0; i < kLook; ++i) {
     float centred = frame[i] - mean;
     square += centred * centred;
-    frame[i] = centred * static_cast<float>(0.5 - 0.5 * c);
-    double next = c * step_c - s * step_s;
-    s = c * step_s + s * step_c;
-    c = next;
+    frame[i] = centred * hann.next();
   }
   return static_cast<float>(square / kLook);
 }
@@ -429,7 +422,7 @@ float Hearing::evidence(const float* frame, uint8_t pitch, float energy, const R
   float on = 0, side = 0, odd = 0, even = 0;
   int used = 0;
   bool any_odd = false;
-  double f = midi_hz(pitch);
+  double f = midi_to_hz(pitch);
   for (int h = 1; h <= 5; ++h) {
     if (f * h > 0.45 * kRate || shared_overtone(pitch, h, pitch)) continue;
     float p = power(frame, static_cast<float>(f * h));
@@ -458,7 +451,7 @@ bool Hearing::alone(const float* frame, uint8_t pitch, float energy, const Rings
       if (std::fabs(rings.hz[i] - hz) < kSameHz * hz) return 0.0f;
     return power(frame, static_cast<float>(hz));
   };
-  double f = midi_hz(pitch);
+  double f = midi_to_hz(pitch);
   float p[6] = {};
   for (int h = 1; h <= 5; ++h) p[h] = power(frame, static_cast<float>(f * h));
   float side = 0;
@@ -483,17 +476,17 @@ bool Hearing::is_note(float* raw, uint8_t pitch, int64_t ringing_at) {
 }
 
 bool Hearing::shared_overtone(uint8_t pitch, int h, uint8_t except) const {
-  double fh = midi_hz(pitch) * h;
+  double fh = midi_to_hz(pitch) * h;
   for (size_t t = 0; t < s_.target_count_; ++t) {
     if (s_.targets_[t] == except) continue;
     for (int k = 1; k <= 10; ++k)
-      if (std::fabs(midi_hz(s_.targets_[t]) * k - fh) < kSharedCents * fh) return true;
+      if (std::fabs(midi_to_hz(s_.targets_[t]) * k - fh) < kSharedCents * fh) return true;
   }
   return false;
 }
 
 float Hearing::hidden_ratio(const float* frame, uint8_t lower, int m, float& shared) const {
-  double f = midi_hz(lower);
+  double f = midi_to_hz(lower);
   float own = 0;
   shared = 0;
   for (int k = 1; k <= 8; ++k) {
@@ -563,7 +556,7 @@ void Hearing::ringing(int64_t t_us, bool waiting, Rings& out) const {
 }
 
 bool Hearing::struck_on(uint8_t pitch, int64_t from_us, int64_t to_us, int overtones, bool waiting) const {
-  double f = midi_hz(pitch);
+  double f = midi_to_hz(pitch);
   for (size_t i = 0; i < s_.strike_count_; ++i) {
     const Strike& s = s_.strikes_[i];
     if (!counts(s, waiting) || s.t_us < from_us - kBottleWindowUs || s.t_us > to_us + kBottleWindowUs)
