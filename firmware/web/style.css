@@ -115,7 +115,7 @@ select, input, textarea {
 }
 input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* Practise on the piano: the page's primary action. Calm with no server; ready, it glows
+/* With a server: the page's primary action. Calm with no server; ready, it glows
    and its button, full width, names the server */
 .hero[data-ready] {
   border: 2px solid var(--accent);

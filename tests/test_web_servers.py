@@ -72,16 +72,16 @@ def use_servers(device, *urls) -> None:
     assert device.api("POST", "/api/settings", settings)[0] == 200
 
 
-NO_SERVER = (
-    "Add a server in Settings to practise. Without one, the rig plays the plans in its setlist."
+ON_ITS_OWN = (
+    "No server answers, so the board works on its own: play from the setlist below, "
+    "or add a server in Settings."
 )
-NONE_UP = "No server can be reached. The rig still plays the plans in its setlist."
 
 
 def test_without_servers_the_rig_plays_what_it_has(page, device):
     device.store_example(2)
     page.goto(device.http_url)
-    expect(page.locator("#practise-note")).to_have_text(NO_SERVER)
+    expect(page.locator("#practise-note")).to_have_text(ON_ITS_OWN)
     expect(page.locator("#practise-link")).to_be_hidden()
     page.get_by_role("button", name="Play Rain on the Bottles").click()
     expect(page.locator("#state")).not_to_have_text("Ready")
@@ -106,7 +106,7 @@ def test_when_no_server_answers_the_rig_still_plays(page, device, down, failing)
     use_servers(device, down, failing)
     device.store_example(5)
     page.goto(device.http_url)
-    expect(page.locator("#practise-note")).to_have_text(NONE_UP)
+    expect(page.locator("#practise-note")).to_have_text(ON_ITS_OWN)
     expect(page.locator("#practise-link")).to_be_hidden()
     page.get_by_role("button", name="Play Rain on the Bottles").click()
     expect(page.locator("#state")).not_to_have_text("Ready")
@@ -120,7 +120,7 @@ def test_a_server_that_goes_away(page, device):
     server.stop()
     page.clock.run_for(30_000)  # the servers are checked again
     expect(page.locator("#server-list li")).to_have_attribute("data-state", "down")
-    expect(page.locator("#practise-note")).to_have_text(NONE_UP)
+    expect(page.locator("#practise-note")).to_have_text(ON_ITS_OWN)
     expect(page.locator("#practise-link")).to_be_hidden()
 
 
@@ -149,11 +149,54 @@ def test_a_server_that_answers_makes_the_section_ready(page, device, repertoire)
 def test_with_no_server_answering_the_section_stays_calm(page, device, down):
     use_servers(device, down)
     page.goto(device.http_url)
-    expect(page.locator("#practise-note")).to_have_text(NONE_UP)
+    expect(page.locator("#practise-note")).to_have_text(ON_ITS_OWN)
     practise = page.locator("#practise")
     expect(practise).not_to_have_attribute("data-ready", "")
     expect(practise.get_by_text("Server ready")).to_be_hidden()
     expect(practise.get_by_role("link")).to_have_count(0)
+
+
+# The board's two ways of working, named on the page, each with no more than it needs ---
+
+
+def test_the_two_ways_are_named(page, device):
+    page.goto(device.http_url)
+    expect(page.locator("#practise h2")).to_have_text("With a server")
+    expect(page.locator("#setlist h2")).to_have_text("On its own")
+
+
+def test_with_no_server_the_board_works_on_its_own(page, device):
+    page.goto(device.http_url)
+    expect(page.locator("#practise-note")).to_have_text(ON_ITS_OWN)
+    expect(page.locator("#practise-note")).to_be_visible()
+    expect(page.get_by_role("link", name="Open the Play page")).to_have_count(0)
+    expect(page.get_by_text("Server ready")).to_be_hidden()
+    assert visible_text(page, "practise") == [
+        "With a server",
+        "Practice with a score, the next key and grading.",
+        ON_ITS_OWN,
+    ]
+
+
+def visible_text(page, part: str) -> list[str]:
+    """The lines of text a part shows, its server list left out."""
+    return page.evaluate(
+        """(part) => [...document.querySelectorAll(`#${part} > :not(ul)`)]
+             .filter((e) => e.offsetParent).map((e) => e.innerText.replace(/\\s+/g, " ").trim())""",
+        part,
+    )
+
+
+def test_the_practise_section_says_no_more_than_it_needs(page, device, repertoire):
+    use_servers(device, repertoire)
+    page.goto(device.http_url)
+    expect(page.locator("#practise-link")).to_be_visible()
+    host = repertoire.removeprefix("http://")
+    assert visible_text(page, "practise") == [
+        "With a server Server ready",
+        "Practice with a score, the next key and grading.",
+        f"Open the Play page on {host} →",
+    ]
 
 
 # Practice: the board's page opens the server's Play page, which practises with it -----

@@ -31,28 +31,29 @@
     </form>
     <p id="unlock-message" class="msg" hidden></p>
 
-    <!-- Job 1: practice through a server, on its Play page; ready while one answers -->
+    <!-- The board's two ways of working. With a server: practice on its Play page, ready
+         while one answers -->
     <section id="practise" class="hero">
       <div class="head">
-        <h2>Practise on the piano</h2>
+        <h2>With a server</h2>
         <span id="practise-ready" class="ready" hidden>Server ready</span>
       </div>
-      <p class="muted">A server plays the duet with this board: the songs, the score, the
-        tempo and the next key are on its Play page.</p>
+      <p class="muted">Practice with a score, the next key and grading.</p>
       <a id="practise-link" class="go" target="_blank" rel="noopener" hidden><span
         id="practise-label"></span> <span aria-hidden="true">→</span></a>
-      <p id="practise-note" class="note"></p>
+      <p id="practise-note" class="note">No server answers, so the board works on its own:
+        play from the setlist below, or add a server in Settings.</p>
       <ul id="server-list" class="servers"></ul>
       <p id="dial-note" class="note" hidden></p>
     </section>
 
-    <!-- Job 2: the songs stored on the board -->
+    <!-- On its own: the songs stored on the board, no server needed -->
     <section id="setlist">
       <div class="head">
-        <h2>Setlist</h2>
+        <h2>On its own</h2>
         <span id="setlist-count" class="count"></span>
       </div>
-      <p class="muted">Stored on the board; plays with no server.</p>
+      <p class="muted">Plays the setlist stored on it. No server needed.</p>
       <ul id="songs" class="songs"></ul>
       <p id="no-songs" class="muted" hidden>The setlist is empty.</p>
       <p id="setlist-message" class="msg" hidden></p>

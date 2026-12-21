@@ -493,9 +493,10 @@ async function checkServers() {
   showPractise();
 }
 
-// The server to practise on: the first that answers. While there is one the section is
-// ready, its button naming the server; its Play page is given this board in the link's
-// fragment, which the browser never sends to a server.
+// The board works with a server or on its own. With a server, the first that answers: the
+// section is ready, its button naming the server; its Play page is given this board in
+// the link's fragment, which the browser never sends to a server. With none, the note says
+// the board works on its own.
 function showPractise() {
   const up = state.serverChecks.find((s) => s.state === "up");
   const ready = up !== undefined && state.info !== null;
@@ -503,9 +504,6 @@ function showPractise() {
   $("practise-ready").hidden = !ready;
   $("practise-link").hidden = !ready;
   $("practise-note").hidden = up !== undefined;
-  $("practise-note").textContent = state.settings?.servers.length
-    ? "No server can be reached. The rig still plays the plans in its setlist."
-    : "Add a server in Settings to practise. Without one, the rig plays the plans in its setlist.";
   if (ready) {
     $("practise-label").textContent = `Open the Play page on ${new URL(up.url).host}`;
     $("practise-link").href = `${up.url}/#${new URLSearchParams(practiceLink(up.url))}`;
