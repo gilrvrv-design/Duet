@@ -17,7 +17,7 @@ import duet
 PAGES = (  # (path, name): the nav bar, in order
     ("/", "Play"),
     ("/v1/mic", "Microphone"),
-    ("/v1/connect", "Connect"),
+    ("/v1/setup", "Setup"),
     ("/v1/firmware-lab", "Firmware lab"),
     ("/v1/system-check", "System check"),
     ("/v1/how", "How it works"),

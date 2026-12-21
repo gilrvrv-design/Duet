@@ -1,4 +1,4 @@
-"""The connect page (``/v1/connect``): how to connect a rig, one section each. Its first puts
+"""The setup page (``/v1/setup``): how to set up the system, one section each. Its first puts
 a rig on a new Wi-Fi, with a QR code that joins the rig's own setup network, drawn
 here as inline SVG."""
 
@@ -14,7 +14,7 @@ from duet.protocol import JOIN_TIMEOUT_MS, SETUP_SSID
 from duet.studio.api.pages import page
 
 router = APIRouter()
-PATH = "/v1/connect"
+PATH = "/v1/setup"
 # The Wi-Fi join of an open network, as phones' cameras read it.
 JOIN_SETUP = f"WIFI:T:nopass;S:{SETUP_SSID};;"
 

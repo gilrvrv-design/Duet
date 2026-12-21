@@ -1,4 +1,4 @@
-"""The connect page (GET /v1/connect): how to connect a rig, its first section putting a rig
+"""The setup page (GET /v1/setup): how to set up the system, its first section putting a rig
 on a new Wi-Fi with a QR code that joins the rig's own setup network."""
 
 import re
@@ -20,7 +20,7 @@ def test_the_code_joins_the_open_setup_network():
 
 
 def test_the_page_s_code_is_the_qr_code_of_the_join_with_its_quiet_zone():
-    html = TestClient(create_app(store=new_store(), live_inputs={})).get("/v1/connect").text
+    html = TestClient(create_app(store=new_store(), live_inputs={})).get("/v1/setup").text
     (code,) = re.findall(r"<svg.*?</svg>", html, re.S)
     assert code == qr_svg(JOIN_SETUP, f"Join {SETUP_SSID}")
     made = segno.make(JOIN_SETUP, micro=False)
@@ -43,8 +43,8 @@ def test_the_page_shows_the_steps_and_the_code(hub, browser):
     phone = browser.new_page(viewport={"width": 390, "height": 800})
     errors = []
     phone.on("pageerror", lambda e: errors.append(str(e)))
-    phone.goto(f"{hub}/v1/connect")
-    expect(phone.locator(".site-nav [aria-current=page]")).to_have_text("Connect")
+    phone.goto(f"{hub}/v1/setup")
+    expect(phone.locator(".site-nav [aria-current=page]")).to_have_text("Setup")
     section = phone.get_by_role("region", name="Connect a rig to Wi-Fi")
     steps = section.locator("ol.steps > li")
     expect(steps).to_have_count(4)
