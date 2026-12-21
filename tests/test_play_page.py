@@ -653,3 +653,18 @@ def test_a_watcher_taps_once_to_hear_the_rig(hub, phone):
     assert phone.evaluate("sound.ctx !== null")
     phone.goto(hub)
     expect(phone.get_by_role("button", name="Tap to hear")).to_be_hidden()
+
+
+def test_the_emulator_plays_both_parts_and_shows_them_on_the_watch_page(hub, phone):
+    """Nothing plugged in: a virtual pianist plays the piano part and the rig the bottles,
+    and the Play page, watching, draws the keys going down and the carriage striking."""
+    phone.goto(f"{hub}/v1/emulator")
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#note")).to_contain_text("Playing", timeout=15_000)
+    watch = phone.get_by_role("link", name="Open the watch page")
+    expect(watch).to_have_attribute("href", re.compile(r"^/\?watch=\w+&song=\w+$"))
+    stage = phone.frame_locator("#stage")
+    expect(stage.get_by_role("button", name="Tap to hear")).to_be_visible()
+    phone.get_by_role("button", name="Stop").click()
+    expect(phone.locator("#note")).to_have_text("Stopped", timeout=10_000)
+    expect(phone.get_by_role("button", name="Start")).to_be_enabled()

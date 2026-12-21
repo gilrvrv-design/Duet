@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duet Emulator</title>
+<!--DUET_LAB_STYLE-->
+<style>
+  .pick { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 12px; }
+  .pick > div { flex: 1 1 220px; min-width: 0; }
+  .pick label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .pick select { width: 100%; }
+  #note { margin: 10px 0 0; font-size: 14px; }
+  .live { margin-top: 14px; }
+  .live iframe { display: block; width: 100%; height: 480px; border: 0; border-radius: 12px; background: #171412; }
+  .chips { margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<!--DUET_NAV-->
+  <h1>Emulator</h1>
+  <p class="lede">The whole duet on this server, nothing plugged in: a virtual pianist plays the piano part and the simulated rig plays the bottles, as the watch page shows them.</p>
+
+  <section class="card">
+    <div class="pick">
+      <div><label for="song">Song</label><select id="song" disabled></select></div>
+      <button class="run" id="start" type="button" disabled>Start</button>
+      <button class="run" id="stop" type="button" disabled>Stop</button>
+    </div>
+    <p class="muted" id="note" role="status"></p>
+    <div class="live" id="live" hidden>
+      <iframe id="stage" title="The watch page: the emulated piano and the virtual xylophone"></iframe>
+      <p class="chips"><a id="open" target="_blank" rel="noopener">Open the watch page →</a></p>
+    </div>
+  </section>
+</div>
+<script>
+/*DUET_CALLS*/
+const $ = (id) => document.getElementById(id);
+let practice = null, polling = null;
+
+function show(p) {  // the practice's state, in words
+  const words = { connecting: "Connecting to the rig…", playing: `Playing: ${p.title}`, done: "Done", stopped: "Stopped", failed: `Could not play: ${p.detail}` };
+  $("note").textContent = words[p.state];
+  const over = ["done", "stopped", "failed"].includes(p.state);
+  $("start").disabled = !over; $("stop").disabled = over; $("song").disabled = !over;
+  if (over) clearInterval(polling);
+}
+
+$("start").onclick = async () => {
+  $("start").disabled = true;
+  $("note").textContent = "Starting…";
+  try {
+    practice = await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ song_id: $("song").value, mode: "play" }) });
+  } catch (err) {
+    $("start").disabled = false;
+    $("note").textContent = err.code === "PRACTICE_BUSY" ? `The rig is busy: ${err.message}` : err.message;
+    return;
+  }
+  $("stage").src = $("open").href = `/?watch=${practice.id}&song=${$("song").value}`;
+  $("live").hidden = false;
+  show(practice);
+  polling = setInterval(async () => show(await api(`/v1/live/${practice.id}`)), 1000);
+};
+$("stage").addEventListener("load", () => {  // as tall as the page it shows
+  const fit = () => { const doc = $("stage").contentDocument; if (doc) $("stage").style.height = doc.querySelector(".main").getBoundingClientRect().height + "px"; };
+  setTimeout(fit, 300);
+});
+$("stop").onclick = () => api(`/v1/live/${practice.id}/stop`, { method: "POST" });
+
+async function load() {
+  const [rig, songs] = await Promise.all([api("/v1/live/rig"), api("/v1/songs")]);
+  $("song").replaceChildren(...songs.map((s) => new Option(s.title, s.id)));
+  $("song").disabled = false; $("start").disabled = !rig;
+}
+load().catch((err) => { $("note").textContent = `No rig: ${err.message}`; });
+</script>
+</body>
+</html>
