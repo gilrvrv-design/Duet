@@ -201,7 +201,7 @@ void fuzz_link(const uint8_t* data, size_t size) {
 const char* const kPaths[] = {
     "/api/info", "/api/setlist", "/api/settings", "/api/stop", "/api/estop",
     "/api/setlist/1/play", "/api/setlist/1", "/api/setlist/9", "/api/nowhere", "/api/setlist/-1",
-    "/api/piano", "/api/piano/calibrate", "/api/piano/lights-off",
+    "/api/piano", "/api/piano/calibrate", "/api/piano/lights-off", "/api/piano/keys",
 };
 const char* const kMethods[] = {"GET", "POST", "PUT", "DELETE", ""};
 
