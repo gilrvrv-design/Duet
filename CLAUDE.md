@@ -5,10 +5,15 @@ docs/); this file says how to work on it.
 
 ## Shipping a change
 
-1. Commit after each step, on the session's working branch.
-2. **Staging first**: once `make quick` passes (lint and every test but the C++ builds,
-   on every core: about 4 minutes), push the commit to the branch `staging`. It deploys https://duet-p8mykg-staging.fly.dev in about
-   five minutes (`.github/workflows/staging.yml`).
+1. Commit after each step, on the session's working branch. While working, run
+   `make changed`: lint and only the tests the change can affect (`tools/changed_tests.py`),
+   usually a minute or two. Keep one heavy job (a full suite, firmware builds) at a time
+   on this machine: it has 4 cores, and the timing tests fail when it is busy.
+2. **Staging first**: once `make changed` passes, push the commit to the branch `staging`.
+   GitHub runs `make quick` there (lint and every test but the C++ builds) and deploys
+   https://duet-p8mykg-staging.fly.dev only if it passes, in about ten minutes in all
+   (`.github/workflows/staging.yml`). Check the run's result (its check runs on the
+   commit) before telling the user it is on staging.
 3. **Production only when approved**: push to `main` (which Fly deploys as the live site,
    https://duet-p8mykg.fly.dev) only after the user has approved the change on staging,
    `/code-review` has reviewed everything since `main` (`origin/main...HEAD`) and its

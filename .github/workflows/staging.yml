@@ -1,7 +1,7 @@
 name: Staging
 # The staging server: the live site's app (fly.toml) as a second Fly app, duet-p8mykg-staging,
-# deployed on each push to the branch staging, so a change is seen live before it goes to
-# main, which deploys the live site (docs/cli.md#staging-and-production). Its own machine and volume; it
+# deployed on each push to the branch staging once make quick passes here, so a change is
+# seen live before it goes to main, which deploys the live site (docs/cli.md#staging-and-production). Its own machine and volume; it
 # shares the transcription service. Needs the repository secret FLY_API_TOKEN (as the
 # transcription service's workflow does) and, for ChatGPT, the app's own secret
 # CHATGPT_Midi_Converter, set once in the Fly dashboard.
@@ -19,7 +19,17 @@ env:
   LIVE: duet-p8mykg
   APP: duet-p8mykg-staging
 jobs:
+  # The staging gate (CLAUDE.md, "Shipping a change"): lint and every test but the C++
+  # builds, on GitHub's runner, so a push is checked here and not waited on where it was made.
+  quick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: ./.github/actions/hub
+      - run: . .venv/bin/activate && make quick
+
   deploy:
+    needs: quick
     runs-on: ubuntu-latest
     environment:
       name: staging

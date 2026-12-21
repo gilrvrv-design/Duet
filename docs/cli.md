@@ -224,9 +224,10 @@ Every change is seen on the staging server before the live site:
 
 1. **Staging**: each push to the branch `staging` deploys the app in `fly.toml` as
    `duet-p8mykg-staging`, https://duet-p8mykg-staging.fly.dev, with its own machine and
-   volume (`.github/workflows/staging.yml`, about five minutes). A change goes there
-   once `make quick` passes: lint and every test but those that compile C++ (marked
-   `builds`), on every core, in about four minutes.
+   volume (`.github/workflows/staging.yml`). The workflow first runs `make quick` on
+   GitHub's runner (lint and every test but those that compile C++, marked `builds`) and
+   deploys only if it passes. Before pushing, `make changed` runs lint and the tests the
+   change can affect (`tools/changed_tests.py`).
 2. **Production**: once the change is approved on staging, a code review of everything
    since `main` has its findings fixed, and `make check` passes, the same commit is
    pushed to `main`, which Fly deploys as the live site, `duet-p8mykg`,

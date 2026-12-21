@@ -1,0 +1,16 @@
+name: The Hub, installed
+description: Python, the Hub's locked dependencies and Chromium for the browser tests, as CI and staging run them.
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap uidmap
+    - shell: bash
+      run: make install
+    # The browser tests (the Hub's pages and the rig's web app).
+    - shell: bash
+      run: .venv/bin/playwright install --with-deps chromium

@@ -1,0 +1,129 @@
+"""The tests a change can affect: the quick local check while working (``make changed``);
+the full suite runs on GitHub before staging deploys.
+
+A change is the files that differ from ``base`` (committed or not). A test is affected
+when it changed, or imports a Hub module that changed or that imports one that did (the
+import graph, transitively). A page file (HTML, JS) counts as a change to the modules that
+read it, a firmware file as a change to the tests that drive the firmware, and a doc to
+the tests that read the docs. A change to the build itself (Makefile, pyproject.toml, the
+test helpers) affects everything.
+
+    python tools/changed_tests.py [base]     # prints test files, one a line; "tests" for all
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+import subprocess
+import sys
+from collections.abc import Iterable
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "src"
+TESTS = ROOT / "tests"
+EVERYTHING = {"Makefile", "pyproject.toml", "uv.lock", "tests/conftest.py", "tests/helpers.py"}
+# What a change outside the Hub's Python touches, by where it is.
+FIRMWARE_TESTS = ("firmware", "duet_core_cli", "duet_device", "qemu")
+# The app wires every route in, so reaching it would select every test that starts a Hub.
+# A change stops there; the tests of a route are those that ask for its paths or are named
+# after it.
+APP = "duet.studio.api.app"
+DOC_TESTS = ("docs/", "README.md")
+
+
+def changed_files(base: str) -> set[str]:
+    """The files that differ from ``base``: committed since, staged or not, and new."""
+    git = lambda *args: subprocess.run(  # noqa: E731
+        ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.split()
+    return (
+        set(git("diff", "--name-only", f"{base}...HEAD"))
+        | set(git("diff", "--name-only", "HEAD"))
+        | set(git("ls-files", "--others", "--exclude-standard"))
+    )
+
+
+def module_of(path: Path) -> str:
+    """``src/duet/a/b.py`` → ``duet.a.b``; a package's ``__init__.py`` is the package."""
+    parts = path.relative_to(SRC).with_suffix("").parts
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def imports(path: Path) -> set[str]:
+    """The duet modules a file imports, and the packages above them."""
+    found = set()
+    for node in ast.walk(ast.parse(path.read_text(), str(path))):
+        names = []
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+        for name in names:
+            if name.startswith("duet"):
+                parts = name.split(".")
+                found |= {".".join(parts[:i]) for i in range(1, len(parts) + 1)}
+    return found
+
+
+def affected_modules(changed: set[str], graph: dict[str, set[str]]) -> set[str]:
+    """The changed modules and every module that imports one of them, transitively."""
+    affected, todo = set(changed), list(changed)
+    while todo:
+        module = todo.pop()
+        for importer, imported in graph.items():
+            if module in imported and importer not in affected and importer != APP:
+                affected.add(importer)
+                todo.append(importer)
+    return affected
+
+
+def route_tests(modules: set[str], sources: dict[str, Path], tests: list[Path]) -> set[Path]:
+    """The tests of the routes among ``modules``: those that ask for one of a route's paths,
+    or are named after its module."""
+    routes = [m for m in modules if ".routes." in m]
+    paths = {p for m in routes for p in re.findall(r'"(/v1/[^"{]+)', sources[m].read_text())}
+    names = {m.rsplit(".", 1)[1] for m in routes}
+    return mentioning(tests, paths) | {t for t in tests if any(n in t.stem for n in names)}
+
+
+def mentioning(files: Iterable[Path], words: Iterable[str]) -> set[Path]:
+    """The files whose text names any of ``words``."""
+    words = list(words)
+    return {f for f in files if any(w in f.read_text() for w in words)}
+
+
+def tests_for(changed: set[str]) -> list[str]:
+    """The test files ``changed`` can affect, or ["tests"] for all of them."""
+    if changed & EVERYTHING:
+        return ["tests"]
+    sources = {module_of(p): p for p in SRC.rglob("*.py")}
+    graph = {m: imports(p) for m, p in sources.items()}
+    tests = list(TESTS.rglob("test_*.py"))
+    touched = {module_of(ROOT / f) for f in changed if f.startswith("src/") and f.endswith(".py")}
+    # a page file: the modules that read it, by its name, or a script in a folder of its
+    # own (play/*.js) by the path that reads it (/ "play" /)
+    pages = {
+        w
+        for f in changed
+        if f.startswith("src/") and not f.endswith(".py")
+        for w in (Path(f).name, f'"{Path(f).parent.name}" /')
+    }
+    touched |= {m for m, p in sources.items() if any(w in p.read_text() for w in pages)}
+    modules = affected_modules(touched, graph)
+    chosen = {t for t in tests if imports(t) & modules} | route_tests(modules, sources, tests)
+    chosen |= {
+        ROOT / f for f in changed if f.startswith("tests/") and Path(f).name.startswith("test_")
+    }
+    if any(f.startswith("firmware/") for f in changed):
+        chosen |= mentioning(tests, FIRMWARE_TESTS)
+    if any(f.startswith(DOC_TESTS) for f in changed):
+        chosen |= mentioning(tests, DOC_TESTS)
+    return sorted(str(t.relative_to(ROOT)) for t in chosen if t.exists())
+
+
+if __name__ == "__main__":
+    print(
+        "\n".join(tests_for(changed_files(sys.argv[1] if len(sys.argv) > 1 else "origin/staging")))
+    )

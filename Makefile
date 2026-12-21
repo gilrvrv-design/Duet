@@ -1,4 +1,4 @@
-.PHONY: install install-sheetsage check quick test lint format serve firmware qemu-test coverage
+.PHONY: install install-sheetsage check quick changed test lint format serve firmware qemu-test coverage
 
 EXTRAS = --extra dev --extra llm --extra audio --extra api
 
@@ -27,6 +27,15 @@ test:
 quick: lint
 	pytest -n auto -m "not builds and not timing"
 	pytest -m "timing and not builds"
+
+# While working: lint and the tests the change can affect (tools/changed_tests.py), against
+# BASE (what staging runs). Exit 5 is pytest's "no test selected", not a failure.
+BASE ?= origin/staging
+changed: lint
+	@T="$$(python tools/changed_tests.py $(BASE))"; echo "$$T" | tr '\n' ' '; echo; \
+	if [ -z "$$T" ]; then echo "no test affected"; exit 0; fi; \
+	pytest -n auto -m "not timing" $$T || [ $$? = 5 ] || exit 1; \
+	pytest -m timing $$T || [ $$? = 5 ]
 
 # Before main: everything.
 check: lint test firmware

@@ -29,6 +29,14 @@ server and ports, so none waits for another. The few that judge the rig's timing
 time (marked `timing`) run afterwards, alone: beside the others, a busy processor made
 the simulated rig strike a few milliseconds late.
 
+`make changed` runs lint and only the tests a change can affect, against `BASE` (by
+default `origin/staging`), for a quick check while working. `tools/changed_tests.py`
+picks them: a changed test, the tests that import a changed module or one that imports it
+(the app, which wires every route in, stops that), the tests of a changed route (they ask
+for its paths), the tests that drive the firmware for a firmware change, and those that
+read the docs for a doc change. A change to the build or the test helpers runs everything.
+The full suite still runs on GitHub before staging deploys.
+
 ### What stands in for what
 
 ![Testing without the hardware](images/test-setup.svg)
