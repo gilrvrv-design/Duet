@@ -45,7 +45,7 @@ flowchart LR
         phrase["Pianist's phrase<br/>(call and response)"]
     end
 
-    songwriter["Songwriter<br/>compose (Claude) · import<br/>arrange both parts (ChatGPT)"]
+    songwriter["Songwriter<br/>transcribe → import → arrange (ChatGPT)<br/>or compose (Claude)"]
     repertoire[("Repertoire")]
 
     subgraph orch["Orchestrator"]

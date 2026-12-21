@@ -160,11 +160,15 @@ def system_architecture() -> str:
         "Studio API",
         "REST API /v1 · the play page · duet command line · jobs: it calls the components below",
     )
-    group(780, 172, 190, 186, "Songwriter", "", HUB)
-    box(792, 200, 166, 36, "Compose", "a request, with Claude")
-    box(792, 240, 166, 36, "Transcribe", "a recording → tune + bars")
-    box(792, 280, 166, 36, "Import", "a MIDI file or song JSON")
-    box(792, 320, 166, 36, "Arrange", "both parts, with ChatGPT")
+    # In the order a song goes through: a recording is transcribed, every file imported,
+    # then arranged for both players; a request is composed from nothing.
+    group(780, 172, 190, 204, "Songwriter", "", HUB)
+    box(792, 196, 166, 34, "Transcribe", "a recording → MIDI")
+    box(792, 244, 166, 34, "Import", "MIDI · transcriptions · JSON")
+    box(792, 292, 166, 34, "Arrange", "both parts: ChatGPT, or rules")
+    box(792, 336, 166, 34, "Compose", "a new song, with Claude")
+    arrow([(875, 231), (875, 243)])
+    arrow([(875, 279), (875, 291)])
     component(545, 229, "repertoire", cyl=True)
     component(310, 229, "orchestrator")
     component(310, 392, "listener")
@@ -183,7 +187,7 @@ def system_architecture() -> str:
     arrow([(405, 295), (405, 340), (640, 340), (640, 390)], "plan", (520, 335))
     arrow([(500, 425), (543, 425)], "notes", (521, 417))
     arrow([(735, 425), (778, 425)], "record", (757, 417))
-    arrow([(875, 392), (875, 360)], "next lesson", (884, 380), anchor="start")
+    arrow([(875, 392), (875, 378)], "next lesson", (884, 390), anchor="start")
 
     # Around the Hub
     box(40, 94, 180, 60, "Phone or browser", ("an app, or", "the Hub's play page"), EXT)
@@ -191,28 +195,28 @@ def system_architecture() -> str:
     arrow([(308, 138), (222, 138)], ["live:", "the rig"], (250, 158))
     arrow([(180, 148), (180, 410), (308, 410)], ["keys pressed", "on the page"], (188, 290),
           anchor="start")  # fmt: skip
-    box(1040, 186, 200, 50, "Claude API", ("composition", "(cloud, optional)"), CLOUD)
-    arrow([(958, 218), (1038, 218)], "HTTPS", (1004, 210))
     box(
         1040,
-        244,
+        180,
         200,
         50,
         "Transcription service",
         ("SheetSage2: tune, metre, beats", "(Fly, private network)"),
         CLOUD,
     )
-    arrow([(958, 258), (1038, 258)], "recording", (1000, 250))
+    arrow([(958, 213), (1038, 213)], "recording", (1019, 205))
     box(
         1040,
-        312,
+        284,
         200,
         50,
         "ChatGPT (OpenAI API)",
         ("arranging, words from", "the arrange lab (cloud)"),
         CLOUD,
     )
-    arrow([(958, 338), (1038, 338)], "HTTPS", (1004, 330))
+    arrow([(958, 309), (1038, 309)], "HTTPS", (1019, 301))
+    box(1040, 340, 200, 50, "Claude API", ("composition", "(cloud, optional)"), CLOUD)
+    arrow([(958, 353), (1038, 353)], "HTTPS", (1019, 345))
 
     # The rig
     add(
