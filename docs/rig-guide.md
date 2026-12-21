@@ -277,6 +277,9 @@ xylophone keeps its own board. Its pins, as printed on the board:
 | IO0 (KEY) | the play button; held at power-on, it starts the download mode instead |
 | IO2 (DATA2) | MIDI out |
 
+The strip takes its 5 V from the board's power input, not from the USB port: on USB
+alone the board runs and answers, but the strip stays dark (seen on the bench).
+
 ```bash
 pio run -d firmware -e piano-sp805e -t upload
 ```
