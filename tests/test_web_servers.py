@@ -246,7 +246,9 @@ def test_a_server_without_a_rig_of_its_own_has_no_virtual_xylophone(
     xylophone = play.get_by_role("group", name="Xylophone")
     xylophone.get_by_role("button", name="Virtual").click()
     expect(play.locator("#play-note")).to_contain_text("no rig of its own")
-    expect(xylophone.get_by_role("button", name="Bottle rig")).to_have_attribute("aria-pressed", "true")
+    expect(xylophone.get_by_role("button", name="Bottle rig")).to_have_attribute(
+        "aria-pressed", "true"
+    )
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
     play.close()
 
