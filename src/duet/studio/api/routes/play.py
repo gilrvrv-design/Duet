@@ -5,6 +5,7 @@ see the parts of the system a note goes through work (``WAY``)."""
 from __future__ import annotations
 
 import json
+from functools import cache
 from importlib import resources
 
 from fastapi import APIRouter
@@ -34,6 +35,12 @@ WAY = {
 
 @router.get("/", response_class=HTMLResponse)
 def play_page():
+    return play_html()
+
+
+@cache
+def play_html() -> str:
+    """The Play page, put together once: none of its parts changes while the server runs."""
     return page(
         "play.html",
         "/",

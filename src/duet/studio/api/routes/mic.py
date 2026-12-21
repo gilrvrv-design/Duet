@@ -6,6 +6,7 @@ when a board with a microphone opened it."""
 from __future__ import annotations
 
 import json
+from functools import cache
 
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
@@ -33,6 +34,13 @@ def keys() -> dict:
 
 @router.get(PATH, response_class=HTMLResponse)
 def mic_page():
+    return mic_html()
+
+
+@cache
+def mic_html() -> str:
+    """The microphone test's page, put together once: none of its parts changes while the
+    server runs."""
     parts = {
         # its keys' names; nothing is played: the microphone would hear it
         PIANO_PLACEHOLDER: piano_js(),

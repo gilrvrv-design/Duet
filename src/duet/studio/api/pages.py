@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from functools import cache
 from html import escape
 from importlib import resources
 
@@ -33,7 +34,10 @@ DIAGRAM_PLACEHOLDER = "<!--DUET_WORKING_DIAGRAM-->"
 STATUS_BAR_AT = re.compile(r'<body[^>]*>|(?=<div class="wrap">)')
 
 
+@cache
 def _text(name: str) -> str:
+    """The file ``name`` in this package, read once: it does not change while the server
+    runs."""
     return (resources.files("duet.studio.api") / name).read_text(encoding="utf-8")
 
 
