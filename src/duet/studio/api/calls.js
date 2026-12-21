@@ -1,7 +1,7 @@
 // The Hub's API from its pages: an answer's JSON, or its problem thrown as an Error with
-// the problem's code; and long work answered as it goes (duet.studio.api.streams), a JSON
-// line a stage, the last its result or what stopped it. Shared by the pages that call it
-// (duet.studio.api.routes.play.calls_js).
+// the problem's code; long work answered as it goes (duet.studio.api.streams), a JSON
+// line a stage, the last its result or what stopped it; and a practice's or a job's
+// stream. Shared by the pages that call it (duet.studio.api.routes.play.calls_js).
 async function api(path, options = {}) { return answered(await fetch(path, options)); }
 async function answered(reply) {  // a reply's JSON body, or its problem thrown
   const body = reply.status === 204 ? null : await reply.json();
@@ -29,6 +29,17 @@ async function streamed(path, options, stage) {  // the result; stage(name, frac
     }
   }
 }
+function stream(path) {  // the site's WebSocket at ``path``: a practice's or a job's stream
+  return new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`);
+}
+function problemText(err) {  // a problem in words: the rig busy is one person at a time, by design
+  return err.code === "PRACTICE_BUSY" ? `Rig busy: ${err.message}` : err.message;
+}
+// a practice's state in words (GET /v1/live/{id}); one that failed says why
+const PRACTICE_WORDS = { connecting: "Connecting to the rig…", playing: "Playing…", done: "Done.", stopped: "Stopped.", failed: "It could not play." };
+function practiceText(practice, words = PRACTICE_WORDS) {
+  return words[practice.state] + (practice.state === "failed" ? ` ${practice.detail}` : "");
+}
 
 // The board that opened a page (its own page's "Open the piano on the server"), as the
 // address's fragment says: how the server reaches it (link, rig_key and profile for a rig
@@ -38,4 +49,10 @@ function boardGiven() {
   const given = new URLSearchParams(location.hash.slice(1));
   const fields = ["link", "rig_key", "profile", "lights", "lights_key"].filter((k) => given.has(k));
   return { board: Object.fromEntries(fields.map((k) => [k, given.get(k)])), mic: given.has("mic") };
+}
+// What POST /v1/live/board asks about the board ``which`` of those given: the piano's own
+// board ("lights") or the rig's ("link").
+function boardAsk(board, which) {
+  return which === "lights" ? { link: board.lights, key: board.lights_key }
+    : { link: board.link, key: board.rig_key, profile: board.profile };
 }

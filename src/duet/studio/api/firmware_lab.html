@@ -135,6 +135,7 @@
 </div>
 <!--DUET_CODE_EDITOR-->
 <script>
+/*DUET_CALLS*/
 const $ = (id) => document.getElementById(id);
 const STAGES = ["build", "unit tests", "fuzzer", "performance"];
 let lab = null;  // GET /v1/firmware-lab/files: whether the lab is on, the files, the examples
@@ -175,15 +176,8 @@ function showChanged(changes) {
     : ["Nothing changed: the core as it is."]));
 }
 
-async function json(url, options) {
-  const r = await fetch(url, options);
-  const body = await r.json();
-  if (!r.ok) throw new Error(body.detail || r.statusText);
-  return body;
-}
-
 async function load() {
-  [lab, objects] = await Promise.all([json("/v1/firmware-lab/files"), json("/v1/firmware-lab/objects")]);
+  [lab, objects] = await Promise.all([api("/v1/firmware-lab/files"), api("/v1/firmware-lab/objects")]);
   $("off").hidden = lab.enabled;
   $("off-reason").textContent = lab.reason ? upper(lab.reason) + "." : "";
   $("run").disabled = !lab.enabled;
@@ -205,7 +199,7 @@ async function load() {
   $("source").value = lab.defaults.source;
   $("mode").value = lab.defaults.mode;
   $("carriage").value = lab.defaults.carriage;
-  const songs = await json("/v1/songs?limit=100");
+  const songs = await api("/v1/songs?limit=100");
   $("song").replaceChildren(new Option(`${lab.defaults.song} (the default)`, ""),
     ...songs.map((s) => new Option(s.title, s.id)));
 }
@@ -220,7 +214,7 @@ $("example").addEventListener("change", async () => {  // its files, into the ed
   if (editor.changes().length && !examplesText() && !confirm("Replace the edits in the editor with this example?")) {
     $("example").value = ""; return;
   }
-  const { files } = await json(`/v1/firmware-lab/examples/${name}`);
+  const { files } = await api(`/v1/firmware-lab/examples/${name}`);
   loadedExample = null;
   editor.revertAll();
   for (const [file, text] of Object.entries(files)) await editor.setText(file, text);
@@ -315,10 +309,10 @@ $("form").addEventListener("submit", async (e) => {
     form.set("carriage", $("carriage").value);
     if ($("song").value) form.set("song_id", $("song").value);
     if (compare) form.set("compare", "true");
-    let job = await json("/v1/firmware-tests", { method: "POST", body: form });
+    let job = await api("/v1/firmware-tests", { method: "POST", body: form });
     while (job.state !== "succeeded" && job.state !== "failed") {
       await new Promise((r) => setTimeout(r, 700));
-      job = await json(`/v1/jobs/${job.id}`);
+      job = await api(`/v1/jobs/${job.id}`);
       if (STAGES.includes(job.stage)) { showStages(job.stage); $("verdict").textContent = `${upper(job.stage)}…`; }
     }
     if (job.state === "failed") throw new Error(job.error.detail);

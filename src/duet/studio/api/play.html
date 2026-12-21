@@ -334,6 +334,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
 /*DUET_SOUND*/
 /*DUET_PIANO*/
 /*DUET_CALLS*/
+/*DUET_KEPT*/
 
 {
 const $ = (id) => document.getElementById(id);
@@ -773,7 +774,7 @@ function showKeymap(on) {
 }
 $("keys-toggle").onclick = () => {
   showKeymap(!keysWanted);
-  try { localStorage.setItem(SHOW_KEYS, keysWanted); } catch {}
+  kept.set(SHOW_KEYS, keysWanted);
 };
 const SHOW_NEXT = "duet.play.next-key";
 function showNextKey(on) {
@@ -783,12 +784,10 @@ function showNextKey(on) {
 }
 $("next-toggle").onclick = () => {
   showNextKey(!showNext);
-  try { localStorage.setItem(SHOW_NEXT, showNext); } catch {}
+  kept.set(SHOW_NEXT, showNext);
 };
-try { showNextKey(localStorage.getItem(SHOW_NEXT) === "true"); } catch {}
-let remembered = null;
-try { remembered = localStorage.getItem(SHOW_KEYS); } catch {}
-showKeymap(remembered ? remembered === "true" : matchMedia("(hover: hover) and (pointer: fine)").matches);
+showNextKey(kept.get(SHOW_NEXT, false));
+showKeymap(kept.get(SHOW_KEYS, matchMedia("(hover: hover) and (pointer: fine)").matches));
 nameKeys();
 
 // songs --------------------------------------------------------------------------------
@@ -1038,11 +1037,9 @@ function showWire(on) {
 }
 $("log-toggle").onclick = () => {
   showWire($("log-body").hidden);
-  try { localStorage.setItem(SHOW_WIRE, !$("log-body").hidden); } catch {}
+  kept.set(SHOW_WIRE, !$("log-body").hidden);
 };
-let wireShown = null;
-try { wireShown = localStorage.getItem(SHOW_WIRE); } catch {}
-showWire(wireShown ? wireShown === "true" : matchMedia("(min-width: 900px)").matches);
+showWire(kept.get(SHOW_WIRE, matchMedia("(min-width: 900px)").matches));
 showWireCount();
 
 // the system as a note goes through it ----------------------------------------------------
@@ -1222,8 +1219,7 @@ function showStatus() {
   else statusLine("xylophone-status", ROBOT ? "The bottles play on screen." : "No robot: the bottles play on screen.");
 }
 async function checkBoards() {
-  const ask = { lights: BOARD_PIANO && { link: board.lights, key: board.lights_key },
-    link: ROBOT && { link: board.link, key: board.rig_key, profile: board.profile } };
+  const ask = { lights: BOARD_PIANO && boardAsk(board, "lights"), link: ROBOT && boardAsk(board, "link") };
   await Promise.all(Object.entries(ask).filter(([, a]) => a).map(async ([which, a]) => {
     found[which] = null; showStatus();
     try {
@@ -1268,9 +1264,7 @@ $("start").onclick = async () => {
         ...practisedWith(), mode, tempo: $("tempo").value / 100, input: heardBy(), take_over: true }) });  // Start always plays: one rig, so it stops what plays
   } catch (err) {
     $("play-note").className = "note bad";
-    $("play-note").textContent = err.code === "PRACTICE_BUSY"  // one person at a time, by design
-      ? `Rig busy: ${err.message}`
-      : err.message;
+    $("play-note").textContent = problemText(err);
     return;
   }
   playing(true);
@@ -1281,22 +1275,22 @@ $("start").onclick = async () => {
 // what it heard already and plays on. A site that restarted no longer has the practice.
 // Once another practice starts, what this one's stream still says is not shown.
 const FOLLOW_AGAIN_MS = 1000;
-function follow(stream) {
-  const run = stream.run, ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${practice.id}/stream`);
+function follow(followed) {
+  const run = followed.run, ws = stream(`/v1/live/${practice.id}/stream`);
   let seen = 0;  // the log's entries in this stream
   socket = ws;
   ws.onmessage = (msg) => {
     if (run !== way.run) return;
     const data = JSON.parse(msg.data);
     if (data.error) {
-      stream.over = true;
+      followed.over = true;
       $("play-note").className = "note bad";
       $("play-note").textContent = "This practice was lost: the site restarted. Press Start to play again.";
       return;
     }
-    if (data.practice) stream.over = ["done", "stopped", "failed"].includes(data.practice.state);
-    else if (++seen <= stream.heard) return;  // heard before the stream dropped
-    else stream.heard = seen;
+    if (data.practice) followed.over = ["done", "stopped", "failed"].includes(data.practice.state);
+    else if (++seen <= followed.heard) return;  // heard before the stream dropped
+    else followed.heard = seen;
     heardScore(data);
     const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;
     if (at !== undefined) later(run, score.zero + at - performance.now(), () => wentThrough(data));
@@ -1307,9 +1301,9 @@ function follow(stream) {
   };
   ws.onclose = () => {
     if (run !== way.run) return;
-    if (!stream.over) {
+    if (!followed.over) {
       $("play-note").textContent = "Reconnecting…";
-      later(run, FOLLOW_AGAIN_MS, () => follow(stream));
+      later(run, FOLLOW_AGAIN_MS, () => follow(followed));
       return;
     }
     socket = null; playing(false); $("log-card").classList.remove("live"); score.until = performance.now();
@@ -1318,16 +1312,15 @@ function follow(stream) {
 $("stop").onclick = () => practice && api(`/v1/live/${practice.id}/stop`, { method: "POST" });
 function showPractice(p) {
   $("log-card").classList.toggle("live", p.state === "playing");
-  const words = { connecting: "Connecting to the rig…", playing: "Playing…", done: "Done.", stopped: "Stopped.", failed: "It could not play." };
   $("play-note").className = p.state === "failed" ? "note bad" : "note";
-  $("play-note").textContent = words[p.state] + (p.state === "failed" ? " " + p.detail : "");
+  $("play-note").textContent = practiceText(p);
   if (p.state === "done" && p.detail) { $("result").textContent = p.detail; $("result-card").hidden = false; }
 }
 
 // watching a practice another page runs: its rig, drawn as it plays; no keys heard
 function watch(id, song) {
   showSong(song);
-  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${id}/stream?watch=true`);
+  socket = stream(`/v1/live/${id}/stream?watch=true`);
   socket.onmessage = (msg) => { const data = JSON.parse(msg.data); if (data.rig) heard(data.rig); };
   $("hear").onclick = () => { sound.start(); $("hear").hidden = true; };
 }

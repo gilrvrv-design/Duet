@@ -32,7 +32,14 @@ from duet.studio.api.errors import composer_problems
 from duet.studio.api.limits import MIDI_BYTES, read_upload
 from duet.studio.api.pages import page
 from duet.studio.api.rig import repaired_for_the_rig
-from duet.studio.api.routes.play import CALLS_PLACEHOLDER, PIANO_PLACEHOLDER, calls_js, piano_js
+from duet.studio.api.routes.play import (
+    CALLS_PLACEHOLDER,
+    KEPT_PLACEHOLDER,
+    PIANO_PLACEHOLDER,
+    calls_js,
+    kept_js,
+    piano_js,
+)
 from duet.studio.api.routes.transcriptions import arrangeable, recording
 from duet.studio.api.streams import progress_stream
 from duet.studio.api.transcriber import transcribed
@@ -66,6 +73,7 @@ def lab_page():
             SOUND_PLACEHOLDER: sound_js(),
             PIANO_PLACEHOLDER: piano_js(),
             CALLS_PLACEHOLDER: calls_js(),
+            KEPT_PLACEHOLDER: kept_js(),
             PROMPTS_PLACEHOLDER: json.dumps(words).replace("</", "<\\/"),
         },
     )

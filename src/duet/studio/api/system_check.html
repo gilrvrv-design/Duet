@@ -73,6 +73,7 @@
   </section>
 </div>
 <script>
+/*DUET_CALLS*/
 const $ = (id) => document.getElementById(id);
 // some of the scenarios, by name (?scenarios=listen,stop); all of them without it
 const ASKED = new URLSearchParams(location.search).get("scenarios")?.split(",").filter(Boolean);
@@ -100,13 +101,6 @@ function runOnMap(run) {
     return [c.key, passed ? { state: "passed", detail: `in ${passed} of ${settled.length} scenarios` } : { state: "waiting", detail: c.what }];
   }));
   showMap(settled.length ? `The system, over the ${settled.length} scenarios` : "The system, as a scenario goes through it");
-}
-
-async function json(url, options) {
-  const r = await fetch(url, options);
-  const body = await r.json();
-  if (!r.ok) throw Object.assign(new Error(body.detail || r.statusText), { code: body.code });
-  return body;
 }
 
 function showDeployed(d) {
@@ -147,7 +141,7 @@ function showRun(run) {
 }
 
 async function showHistory() {
-  const runs = await json("/v1/system-checks");
+  const runs = await api("/v1/system-checks");
   $("history").hidden = !runs.length; $("no-history").hidden = !!runs.length;
   $("history").tBodies[0].replaceChildren(...runs.map((r) => {
     const tr = el("tr"); tr.dataset.id = r.id;
@@ -157,7 +151,7 @@ async function showHistory() {
     const cells = [el("td", "", when), el("td"), el("td", r.failed || r.busy ? "bad-text" : "ok-text", result)];
     cells[1].append(code);
     tr.append(...cells);
-    tr.onclick = async () => { showRun(await json(`/v1/system-checks/${r.id}`)); $("verdict").scrollIntoView({ block: "center", behavior: "smooth" }); };
+    tr.onclick = async () => { showRun(await api(`/v1/system-checks/${r.id}`)); $("verdict").scrollIntoView({ block: "center", behavior: "smooth" }); };
     return tr;
   }));
 }
@@ -174,7 +168,7 @@ $("stage").addEventListener("load", () => {  // as tall as the stage it shows
 let shown = null;  // the scenario the map shows
 function follow(job) {
   shown = null;
-  const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/jobs/${job}/stream`);
+  const socket = stream(`/v1/jobs/${job}/stream`);
   socket.onmessage = async (msg) => {
     const data = JSON.parse(msg.data);
     const told = /^(\S+) · (\w+)=(waiting|now|passed|failed) · (.*)$/s.exec(data.event?.stage || "");
@@ -208,17 +202,17 @@ $("run").onclick = async () => {
   $("verdict").className = "verdict"; $("verdict").textContent = "Starting…";
   try {
     const body = JSON.stringify(ASKED ? { scenarios: ASKED } : {});
-    const job = await json("/v1/system-checks", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    const job = await api("/v1/system-checks", { method: "POST", headers: { "Content-Type": "application/json" }, body });
     follow(job.id);
   } catch (err) {
     $("run").disabled = false;
     $("verdict").className = "verdict failed";
-    $("verdict").textContent = err.code === "PRACTICE_BUSY" ? `Rig busy: ${err.message}` : err.message;
+    $("verdict").textContent = problemText(err);
   }
 };
 
 async function load() {
-  const [here, plan] = await Promise.all([json("/v1/deployed"), json("/v1/system-check/scenarios")]);
+  const [here, plan] = await Promise.all([api("/v1/deployed"), api("/v1/system-check/scenarios")]);
   deployed = { ...here, ...plan };
   showDeployed(deployed);
   showScenarios();

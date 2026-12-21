@@ -92,6 +92,7 @@
 /*DUET_SOUND*/
 /*DUET_PIANO*/
 /*DUET_CALLS*/
+/*DUET_KEPT*/
 
 {
 const SITE = /*DUET_LAB_PROMPTS*/;  // the site's own words
@@ -99,11 +100,6 @@ const MAX_TRIES = 20;  // kept in this browser, newest first
 const TUNE_KEPT = 0.8, CLASHES_ALLOWED = 0.05, LEFT_HAND = 0.75;  // what a good try reaches
 const $ = (id) => document.getElementById(id);
 
-// what this browser keeps: it may keep nothing (a private window), and the page still works
-const kept = {
-  get(key, otherwise) { try { return JSON.parse(localStorage.getItem(key)) ?? otherwise; } catch { return otherwise; } },
-  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* kept for this visit only */ } },
-};
 let pieces = kept.get("lab.pieces", {});  // title -> {piece, from, warnings}
 let tries = kept.get("lab.tries", []);
 const words = kept.get("lab.words", { ...SITE, level: +$("level").value });

@@ -19,6 +19,7 @@ router = APIRouter()
 WAY_PLACEHOLDER = "/*DUET_WAY*/"
 PIANO_PLACEHOLDER = "/*DUET_PIANO*/"
 CALLS_PLACEHOLDER = "/*DUET_CALLS*/"
+KEPT_PLACEHOLDER = "/*DUET_KEPT*/"
 # The parts a note goes through, which part each of the rig's faults is about, and how
 # late a part may be.
 WAY = {
@@ -37,6 +38,7 @@ def play_page():
             SOUND_PLACEHOLDER: sound_js(),
             PIANO_PLACEHOLDER: piano_js(),
             CALLS_PLACEHOLDER: calls_js(),
+            KEPT_PLACEHOLDER: kept_js(),
             WAY_PLACEHOLDER: json.dumps(WAY),
         },
     )
@@ -46,8 +48,14 @@ PIANO = resources.files("duet.studio.api") / "piano"  # Salamander Grand: see it
 
 
 def calls_js() -> str:
-    """The pages' calls to the Hub: ``api``, ``answered`` and ``streamed``."""
+    """The pages' calls to the Hub: ``api``, ``answered``, ``streamed`` and ``stream``, a
+    problem and a practice's state in words, and the board a page was given."""
     return (resources.files("duet.studio.api") / "calls.js").read_text(encoding="utf-8")
+
+
+def kept_js() -> str:
+    """What the pages keep in the browser between visits: ``kept.get`` and ``kept.set``."""
+    return (resources.files("duet.studio.api") / "kept.js").read_text(encoding="utf-8")
 
 
 def piano_js() -> str:

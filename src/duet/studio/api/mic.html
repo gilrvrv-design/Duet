@@ -88,10 +88,11 @@ function showListening(l) {
   $("board").textContent = `Listening: ${l.board} ${l.device_id} at ${l.link} (${where}).`;
 }
 
+// a practice that only listens, in words
+const LISTENING_WORDS = { connecting: "Connecting…", playing: "Listening…", stopped: "Stopped.", done: "Stopped.", failed: "It could not listen." };
 function showState(p) {
-  const words = { connecting: "Connecting…", playing: "Listening…", stopped: "Stopped.", done: "Stopped.", failed: "It could not listen." };
   $("state").className = p.state === "failed" ? "note bad" : "note";
-  $("state").textContent = words[p.state] + (p.state === "failed" ? ` ${p.detail}` : "");
+  $("state").textContent = practiceText(p, LISTENING_WORDS);
 }
 
 function running(on) { $("start").disabled = on; $("stop").disabled = !on; }
@@ -102,11 +103,11 @@ $("start").onclick = async () => {
     listening = await api("/v1/live/listen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(board) });
   } catch (err) {
     $("state").className = "note bad";
-    $("state").textContent = err.code === "PRACTICE_BUSY" ? `Rig busy: ${err.message}` : err.message;
+    $("state").textContent = problemText(err);
     return;
   }
   running(true);
-  const ws = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${listening.id}/stream`);
+  const ws = socket = stream(`/v1/live/${listening.id}/stream`);
   socket.onmessage = (msg) => {
     if (ws !== socket) return;
     const data = JSON.parse(msg.data);
@@ -120,9 +121,7 @@ $("stop").onclick = () => listening && api(`/v1/live/${listening.id}/stop`, { me
 
 // the board in the address, as the Play page has it: the one whose microphone listens
 async function showBoard() {
-  const ask = board.lights !== undefined
-    ? { link: board.lights, key: board.lights_key }
-    : { link: board.link, key: board.rig_key, profile: board.profile };
+  const ask = boardAsk(board, board.lights !== undefined ? "lights" : "link");
   $("board").textContent = `Board: ${ask.link}`;
   try {
     const answer = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ask) });
