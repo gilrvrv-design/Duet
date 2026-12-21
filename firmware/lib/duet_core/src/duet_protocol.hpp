@@ -46,23 +46,24 @@ enum class Type : uint8_t {
 constexpr size_t kMaxPitches = 10;  // in an expect message: one note for each finger
 
 struct Command {
-  Type type = Type::Invalid;
+  // Widest fields first, so no padding: the rig's queue holds hundreds of these.
   int64_t seq = 0;
-  int32_t ch = 0;  // timed commands: the channel that plays it
   int64_t t_us = 0;
+  int64_t t1 = 0;
+  int32_t ch = 0;  // timed commands: the channel that plays it
   int32_t target_steps = 0;
   float v_max_mm_s = 0;
   float a_max_mm_s2 = 0;
   int32_t pulse_us = 0;
   int32_t first = 0;
   int32_t count = 0;
+  int32_t slot = 0;   // plan, play
+  int32_t lines = 0;  // plan
+  Type type = Type::Invalid;
   uint8_t rgb[3] = {0, 0, 0};
-  int64_t t1 = 0;
   uint8_t midi = 0;   // note_at: MIDI channel 0-15
   uint8_t pitch = 0;  // note_at, bottle: 0-127
   uint8_t vel = 0;    // note_at: 0-127; 0 is note off
-  int32_t slot = 0;   // plan, play
-  int32_t lines = 0;  // plan
   bool on = false;    // listen
   bool sound = false; // listen: send the Hub the sound, not the notes
   uint8_t pitches[kMaxPitches] = {};  // expect

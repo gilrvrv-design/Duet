@@ -378,6 +378,17 @@ void forget_pin_if_play_is_held() {
                                   : "duet: the PIN could not be removed");
 }
 
+// Free memory, said at startup and whenever its lowest falls by another 4 KB: a board
+// short of memory stops answering on the network without a word.
+void report_memory() {
+  static uint32_t reported = UINT32_MAX;
+  uint32_t lowest = ESP.getMinFreeHeap();
+  if (reported != UINT32_MAX && lowest + 4096 > reported) return;
+  reported = lowest;
+  Serial.printf("duet: free memory %u KB (lowest %u KB, largest block %u KB)\n",
+                ESP.getFreeHeap() / 1024, lowest / 1024, ESP.getMaxAllocHeap() / 1024);
+}
+
 void setup() {
   Serial.begin(115200);
 #ifdef DUET_MICROPHONE
@@ -415,9 +426,11 @@ void setup() {
   if (!setup_network)
     Serial.printf("duet: %s on ws://%s:%u, the app on http://%s.local\n", DEVICE_ID,
                   WiFi.localIP().toString().c_str(), WS_PORT, DEVICE_ID);
+  report_memory();
 }
 
 void loop() {
+  report_memory();
   if (restart_at_ms && static_cast<int32_t>(millis() - restart_at_ms) >= 0) ESP.restart();
   server.loop();
   dialer.loop();
