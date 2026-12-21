@@ -515,7 +515,7 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
 
 
 def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
-    """A recording loaded on the page, once its rights are confirmed, is transcribed by
+    """A recording loaded on the page is transcribed by
     the server's transcription service (here with a fake SheetSage2 that waits to be
     let go), arranged and tried for the rig, saying how far it has got; kept by the page
     alone, as a MIDI file is."""
@@ -551,12 +551,9 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         expect(phone.get_by_role("link", name="SheetSage2")).to_have_attribute(
             "href", "https://huggingface.co/m-a-p/SheetSage2"
         )
-        expect(phone.locator(".add small")).to_contain_text("CC BY-NC 4.0")
+        expect(phone.locator("footer")).to_contain_text("CC BY-NC 4.0")
         recording = wav(tune, "Morning song.wav")["file"]
         upload = {"name": recording[0], "mimeType": recording[2], "buffer": recording[1]}
-        phone.set_input_files("#song-file", files=[upload])  # its rights not yet confirmed
-        expect(phone.locator("#try-note")).to_contain_text("“I have the right to use it” is ticked")
-        phone.get_by_label("I have the right to use it").check()
         phone.set_input_files("#song-file", files=[upload])
         expect(phone.locator("#try-note")).to_contain_text("“Morning song.wav”: Listening…")
         expect(phone.locator("#try-note")).to_contain_text("about a minute")
@@ -744,16 +741,16 @@ def test_without_a_board_a_person_plays_on_screen_with_the_virtual_xylophone(hub
     expect(choice(phone, "Xylophone", "Virtual")).to_have_attribute("aria-pressed", "true")
     expect(choice(phone, "Xylophone", "Robot")).to_be_disabled()
     xylophone = phone.locator("#xylophone-status")
-    expect(xylophone).to_have_text("No robot connected: the bottles play on screen.")
+    expect(xylophone).to_have_text("No robot: the bottles play on screen.")
     expect(choice(phone, "Piano", "Real")).to_be_disabled()
     expect(choice(phone, "Piano", "On screen")).to_have_attribute("aria-pressed", "true")
-    expect(phone.locator("#heard-by")).to_contain_text("the keys on screen")
+    expect(phone.locator("#piano-status")).to_have_text("Tap the keys or use the keyboard.")
     summary = phone.locator("#summary")
     expect(summary).to_contain_text("pianist on screen · virtual xylophone · wait · 100%")
     choice(phone, "Piano", "Virtual").click()
     expect(choice(phone, "Piano", "On screen")).to_have_attribute("aria-pressed", "false")
     expect(phone.get_by_role("group", name="Mode")).to_be_visible()
-    expect(phone.locator("#piano-status")).to_have_text("The piano part plays itself.")
+    expect(phone.locator("#piano-status")).to_have_text("")
     expect(summary).to_contain_text("virtual pianist · virtual xylophone · wait")
     start = phone.get_by_role("button", name="Start").click
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()

@@ -207,7 +207,7 @@ def test_a_read_only_hub_tries_a_recording_as_a_duet_and_keeps_nothing(transcrip
     answer = client.post(
         "/v1/transcriptions/try",
         files=wav(TUNE, "Morning song.mp3"),
-        data={"rights_confirmed": "true", "difficulty": "2"},
+        data={"difficulty": "2"},
     )
     said = lines(answer)
     assert stages_of(said) == ["started", "connecting", *STAGES[1:], "arranging"]
@@ -231,7 +231,7 @@ def test_a_recording_is_tried_as_its_midi_file_is(tmp_path, split):
     """The duet is the one ``POST /v1/songs/try`` makes of the recording's MIDI, split
     the same way, or the same problem (as written, a tune alone leaves the piano none)."""
     client, _ = read_only_hub(hearing(TUNE))
-    data = {"rights_confirmed": "true", "split": split}
+    data = {"split": split}
     tried = lines(client.post("/v1/transcriptions/try", files=wav(TUNE), data=data))[-1]
     path = tmp_path / "hum.wav"
     path.write_bytes(wav(TUNE)["file"][1])
@@ -248,13 +248,7 @@ def test_a_recording_is_tried_as_its_midi_file_is(tmp_path, split):
 
 def test_what_stops_a_recording_from_becoming_a_duet_is_said():
     client, _ = read_only_hub(hearing([]))
-    refused = client.post("/v1/transcriptions/try", files=wav(TUNE), data={})
-    assert refused.status_code == 422  # rights_confirmed is required
-    refused = client.post(
-        "/v1/transcriptions/try", files=wav(TUNE), data={"rights_confirmed": "false"}
-    )
-    assert refused.json()["code"] == "RIGHTS_NOT_CONFIRMED"
-    data = {"rights_confirmed": "true"}
+    data = {}  # nothing kept: no rights confirmation asked for
     silent = lines(client.post("/v1/transcriptions/try", files=wav(TUNE), data=data))[-1]
     assert silent["problem"]["code"] == "SONG_UNPLAYABLE"
     assert silent["problem"]["detail"] == "the recording has no notes to arrange"

@@ -65,15 +65,15 @@ async def create_transcription(
 async def try_recording(
     ctx: Ctx,
     file: Annotated[UploadFile, File()],
-    rights_confirmed: Annotated[bool, Form()],
     split: Annotated[Making, Form()] = "line",
     difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
 ):
     """A recording transcribed, its MIDI made into the duet as ``POST /v1/songs/try``
     makes a file's (``split``: by the rules, by ChatGPT, or as written), and tried on the
     server's rig; answered as it goes (duet.studio.api.streams), and nothing stored: a
-    page plays it by sending it with the practice."""
-    data = await recording(file, rights_confirmed)
+    page plays it by sending it with the practice. As nothing is kept, no rights
+    confirmation is asked for (FR-A11 is about recordings kept)."""
+    data = await read_upload(file, AUDIO_BYTES)
     title = Path(file.filename or "recording").stem
 
     def work(progress: Progress) -> dict:
