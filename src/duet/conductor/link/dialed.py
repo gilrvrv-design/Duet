@@ -32,6 +32,11 @@ class TextSocket(Protocol):
     async def close(self, code: int = 1000) -> None: ...
 
 
+def is_dialed(url: str) -> bool:
+    """Whether ``url`` names a rig that dials this server (``rig://<device id>``)."""
+    return url.startswith(f"{SCHEME}://")
+
+
 def rig_id(url: str) -> str:
     """The device id in ``rig://<device id>``."""
     parts = urlparse(url)

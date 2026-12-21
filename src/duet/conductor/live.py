@@ -17,7 +17,7 @@ from contextlib import AbstractContextManager, ExitStack, nullcontext
 from dataclasses import dataclass, field
 from typing import NoReturn
 
-from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
+from duet.conductor.link.dialed import is_dialed
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch, Interrupted
 from duet.conductor.link.reports import rig_report
 from duet.conductor.perform import (
@@ -237,7 +237,7 @@ def heard_where(board: DeviceGateway, hearing: Hearing) -> Hearing:
     a board that dialed in, else where ``hearing`` says. A board dials a server over
     TLS, whose memory leaves its ears none (firmware duet_hearing: "not enough memory to
     listen"); its dialed WebSocket carries the sound instead."""
-    return "hub" if board.url.startswith(f"{DIALED_SCHEME}://") else hearing
+    return "hub" if is_dialed(board.url) else hearing
 
 
 # Live sessions on a server ---------------------------------------------------------

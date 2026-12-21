@@ -9,8 +9,7 @@ import asyncio
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
-from duet.conductor.link.dialed import rig_id
+from duet.conductor.link.dialed import is_dialed, rig_id
 from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import Song, clamp_tempo
@@ -170,7 +169,7 @@ def board_answers(ctx: Ctx, board: BoardIn):
 def _may_play(ctx: Ctx, link: str, key: str | None) -> None:
     """Refuses a board this server may not play: one that dialed in, without its key; on a
     public server, any but its own rig and the boards that dialed in."""
-    if link.startswith(f"{DIALED_SCHEME}://"):
+    if is_dialed(link):
         if not ctx.rig_keys.admits(rig_id(link), key):
             raise Problem("RIG_KEY_INVALID", f"{link} is played only with its key")
     elif ctx.read_only and (ctx.rig is None or link != ctx.rig.link):

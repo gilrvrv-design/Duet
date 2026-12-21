@@ -27,8 +27,7 @@ from websockets.asyncio.client import ClientConnection, connect
 
 from duet.clock import hub_now_us
 from duet.conductor.link.clock import ClockSync, SyncSample, best_sync
-from duet.conductor.link.dialed import DIALED, DialedLink, DialedRigs
-from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
+from duet.conductor.link.dialed import DIALED, DialedLink, DialedRigs, is_dialed
 from duet.conductor.link.limits import DeviceLimits, mismatches, strip_problem
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile
@@ -200,7 +199,7 @@ class DeviceGateway:
         if self.url.startswith(("tcp://", "serial://")):
             self._ws = await LineLink.open(self.url)  # a serial port: USB, or over TCP (QEMU)
             first = await self._ask_for_greeting()
-        elif self.url.startswith(f"{DIALED_SCHEME}://"):
+        elif is_dialed(self.url):
             self._ws = self.dialed.open(self.url)  # a rig that dialed this server
             first = await self._ask_once_for_greeting()
         else:
