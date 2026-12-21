@@ -13,7 +13,7 @@ from duet.conductor.link.dialed import DIALED, RigKeys
 from duet.conductor.live import RIG_MIC
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
-from helpers import KEY, ROOT, Dialing, Served, eventually, free_port
+from helpers import KEY, ROOT, Dialing, Served, eventually, free_port, unfold
 
 
 class LibraryServer(Served):
@@ -98,7 +98,7 @@ def test_servers_up_down_and_failing(page, device, repertoire, down, failing):
     expect(servers.nth(1)).to_contain_text("error 503")
     expect(servers.nth(2)).to_have_attribute("data-state", "up")
     # the one that works:
-    link = page.get_by_role("link", name="Open the piano on the server")
+    link = page.get_by_role("link", name="Open the Play page")
     expect(link).to_have_attribute("href", re.compile(rf"^{re.escape(repertoire)}/#"))
 
 
@@ -132,7 +132,7 @@ def board_link(page, device, server: str) -> str:
     board in the link's fragment."""
     use_servers(device, server)
     page.goto(device.http_url)
-    link = page.get_by_role("link", name="Open the piano on the server")
+    link = page.get_by_role("link", name="Open the Play page")
     expect(link).to_have_attribute("href", re.compile(rf"^{re.escape(server)}/#"))
     return link.get_attribute("href")
 
@@ -184,11 +184,12 @@ def test_a_server_without_a_rig_of_its_own_has_no_virtual_xylophone(
 def test_the_rig_s_link_to_a_server_is_set_with_its_key(page, device, repertoire):
     use_servers(device, repertoire)
     page.goto(device.http_url)
+    unfold(page, "Settings")
     page.locator("#wifi-password").fill("correct horse")
     page.locator("#dial").fill(repertoire + "/")
     page.locator("#dial-key").fill(KEY)
     page.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator("#message")).to_contain_text("Saved")
+    expect(page.locator("#settings-message")).to_contain_text("Saved")
     settings = device.api("GET", "/api/settings")[1]
     assert (settings["dial"], settings["dial_key_set"]) == (repertoire, True)
     assert KEY not in str(settings)

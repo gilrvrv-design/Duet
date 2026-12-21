@@ -10,7 +10,11 @@ Every path outside `/api/` is the web app (`firmware/web/`: plain HTML, CSS and
 JavaScript, with no build step). `firmware/tools/embed_web.py` compiles it into the
 firmware gzipped, so a board serves it from program flash. It shows what the board
 can do and what it cannot, and plays and stops the plans in its setlist (the page's
-"Setlist" section).
+"Setlist" section). Top to bottom: the board's state (with Stop while it plays), its two
+jobs (practice on a server's Play page, then the setlist), and the rest folded under
+"More" (the piano and its lights on a board with an LED strip, adding a song, what the
+board has, the settings). A board with something that moves keeps its emergency stop at
+the bottom of the screen. Each message shows under the control that caused it.
 `tests/test_web_app.py` drives it in Chromium against the native device.
 
 ## Orchestrator Lite
@@ -34,7 +38,7 @@ without, takes plan files made by the Hub (`duet plan`).
 The servers saved in the settings add what the rig cannot do alone. The page checks each
 one's `/v1/health` when it opens, every 30 seconds, and after the settings change. It
 shows each server as up, not reachable, or failing ("Practise on the piano"). While one is
-up, the page links to its Play page ("Open the piano on the server"), where the songs,
+up, the page links to its Play page ("Open the Play page"), where the songs,
 the score, the tempo and the next key are ("Practice" below). With no server up, the page
 says so, and the plans on the rig still play.
 

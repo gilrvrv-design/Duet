@@ -261,3 +261,8 @@ async def _ended() -> None:
     """Once every other task on this loop has ended: the rig's socket is closed."""
     others = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
     await asyncio.gather(*others, return_exceptions=True)
+
+
+def unfold(page, part: str) -> None:
+    """Opens a folded part of the board's page ("More": "Settings", "Add a song", ..)."""
+    page.locator("details > summary", has_text=part).click()

@@ -108,7 +108,7 @@ function unlock(event) {
   rememberPin($("pin").value);
   $("pin").value = "";
   $("unlock").hidden = true;
-  say("Unlocked for this visit. Try again.", "ok");
+  say("unlock-message", "Unlocked for this visit. Try again.", "ok");
 }
 
 function server(url, path, options = {}) {
@@ -130,8 +130,8 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function button(text, label, onClick) {
-  const b = el("button", { type: "button", className: "secondary", textContent: text });
+function button(text, label, onClick, className = "") {
+  const b = el("button", { type: "button", className, textContent: text });
   b.setAttribute("aria-label", label);
   b.addEventListener("click", onClick);
   return b;
@@ -141,8 +141,9 @@ function options(select, items) {  // items: [value, text]
   select.replaceChildren(...items.map(([value, text]) => el("option", { value, textContent: text })));
 }
 
-function say(text, kind = "error") {
-  const message = $("message");
+// A message under the control that caused it: ``where`` is its element's id.
+function say(where, text, kind = "error") {
+  const message = $(where);
   message.textContent = text;
   message.dataset.kind = kind;
   message.setAttribute("role", kind === "error" ? "alert" : "status");
@@ -155,22 +156,22 @@ function songLabel(slot) {
 
 // The rig --------------------------------------------------------------------------
 
-// A command from a button; says why if the rig refuses it.
-async function command(path) {
+// A command from a button; says why if the rig refuses it, at ``where``.
+async function command(path, where) {
   try {
     await device("POST", path);
-    say("");
+    say(where, "");
   } catch (failure) {
-    say(`The rig refused: ${failure.message}.`);
+    say(where, `The rig refused: ${failure.message}.`);
   }
   await refresh();
 }
 
 function showState(info) {
-  const pill = $("state");
   const busy = info.state !== "idle";
-  pill.dataset.state = info.estopped ? "estop" : info.state;
-  pill.textContent = info.estopped
+  $("status").dataset.state = info.estopped ? "estop" : info.state;
+  $("estop").classList.toggle("live", busy);  // the carriage may move: the stop stands out
+  $("state").textContent = info.estopped
     ? "Emergency stop"
     : info.state === "playing"
       ? `Playing ${songLabel(info.slot)}`
@@ -187,20 +188,30 @@ function showSongs(songs) {
   showSlots();
   $("songs").replaceChildren(
     ...songs.map(({ slot }) => {
-      const play = button("Play", `Play ${songLabel(slot)}`, () =>
-        command(`/api/setlist/${slot}/play`),
+      const play = button(
+        "Play",
+        `Play ${songLabel(slot)}`,
+        () => command(`/api/setlist/${slot}/play`, "setlist-message"),
+        "play",
       );
-      const li = el("li", {}, el("span", { className: "name", textContent: songLabel(slot) }), play);
+      const li = el(
+        "li",
+        {},
+        el("span", { className: "slot", textContent: slot }),
+        el("span", { className: "name", textContent: songLabel(slot) }),
+        play,
+      );
       li.dataset.slot = slot;
       return li;
     }),
   );
   $("no-songs").hidden = songs.length > 0;
+  $("setlist-count").textContent = `${songs.length} of ${state.slots} slots`;
 }
 
 function showBoard(info) {
   const { hello, channels } = info;
-  $("estop").hidden = !moves(channels);  // only a board with a moving part has one to stop
+  $("dock").hidden = !moves(channels);  // only a board with a moving part has one to stop
   offerMidi(hello.features.includes("orchestrator-lite"));
   offerPiano(channels);
   $("device").textContent = `${hello.device_id} · ${hello.board}`;
@@ -227,7 +238,7 @@ async function refresh() {
   try {
     [info, setlist] = await Promise.all([device("GET", "/api/info"), device("GET", "/api/setlist")]);
   } catch {
-    $("state").dataset.state = "offline";
+    $("status").dataset.state = "offline";
     $("state").textContent = "Not answering";
     return;
   }
@@ -312,9 +323,9 @@ async function storeSong(file, title) {
       type: "text/plain",
       timeoutMs: UPLOAD_TIMEOUT_MS,
     });
-    say(`“${title}” is on the rig, in slot ${slot}.`, "ok");
+    say("song-message", `“${title}” is on the rig, in slot ${slot}.`, "ok");
   } catch (failure) {
-    say(`The rig refused “${title}”: ${failure.message}.`);
+    say("song-message", `The rig refused “${title}”: ${failure.message}.`);
   }
   await afterStore();
 }
@@ -337,9 +348,9 @@ async function loadMidiFile(file) {
       { body: file, type: "audio/midi", timeoutMs: UPLOAD_TIMEOUT_MS },
     );
     const notes = warnings.length ? ` (${warnings.join("; ")})` : "";
-    say(`“${title}” is on the rig, in slot ${slot}${notes}.`, "ok");
+    say("song-message", `“${title}” is on the rig, in slot ${slot}${notes}.`, "ok");
   } catch (failure) {
-    say(`The rig could not plan “${title}”: ${failure.message}.`);
+    say("song-message", `The rig could not plan “${title}”: ${failure.message}.`);
   }
   await afterStore();
 }
@@ -389,12 +400,15 @@ function showPasswordHint() {
       : "Leave empty for an open network.";
 }
 
-// On the setup network the form comes first; once on Wi-Fi it is at the end.
+// On the setup network the form comes first, open; once on Wi-Fi it is at the end of
+// "More", left open or folded as it was.
 function placeSettings(setup) {
   $("settings-title").textContent = setup ? "Connect to Wi-Fi" : "Settings";
   $("setup-intro").hidden = !setup;
-  if (setup) $("estop").after($("settings"));
-  else document.querySelector("main").append($("settings"));
+  if (setup) {
+    $("practise").before($("settings"));
+    $("settings").open = true;
+  } else $("more").append($("settings"));
 }
 
 async function saveSettings(event) {
@@ -415,12 +429,13 @@ async function saveSettings(event) {
   try {
     answer = await device("POST", "/api/settings", asJson(wanted));
   } catch (failure) {
-    say(`Not saved: ${failure.message}.`);
+    say("settings-message", `Not saved: ${failure.message}.`);
     return;
   }
   if (wanted.pin !== undefined) rememberPin(wanted.pin);  // this page may go on changing
   const rejoins = ssid !== state.settings.wifi_ssid || wanted.wifi_password !== undefined;
   say(
+    "settings-message",
     !answer.restart
       ? "Saved."
       : rejoins
@@ -435,7 +450,8 @@ async function saveSettings(event) {
   } catch (failure) {
     // Restarting to join a network, the rig may not answer for a while; refresh shows
     // "Not answering" until it does. Any other failure is the person's to see.
-    if (!answer.restart) say(`Saved, but the rig did not answer after: ${failure.message}.`);
+    if (!answer.restart)
+      say("settings-message", `Saved, but the rig did not answer after: ${failure.message}.`);
   }
 }
 
@@ -483,7 +499,7 @@ function showPractise() {
   const up = state.serverChecks.find((s) => s.state === "up");
   $("practise-link").hidden = !up || state.info === null;
   $("practise-note").textContent = up
-    ? ""
+    ? `On ${up.url}, with this board.`
     : state.settings?.servers.length
       ? "No server can be reached. The rig still plays the plans in its setlist."
       : "Add a server in Settings to practise. Without one, the rig plays the plans in its setlist.";
@@ -638,11 +654,11 @@ async function calibrate() {
     await device("POST", "/api/piano/calibrate", asJson(pianoFields()));
   } catch (failure) {
     state.calibrating = false;
-    say(`Not lit: ${failure.message}.`);
+    say("piano-message", `Not lit: ${failure.message}.`);
     return;
   }
   state.calibrating = true;
-  say("");
+  say("piano-message", "");
 }
 
 // After a pause in the changes, the keys drawn again and, while calibrating, lit again.
@@ -658,7 +674,7 @@ function pianoChanged() {
 async function lightsOff() {
   state.calibrating = false;
   clearTimeout(state.preview);
-  await command("/api/piano/lights-off");
+  await command("/api/piano/lights-off", "piano-message");
 }
 
 async function savePiano(event) {
@@ -666,11 +682,11 @@ async function savePiano(event) {
   try {
     await device("POST", "/api/piano", asJson(pianoFields()));
   } catch (failure) {
-    say(`Not saved: ${failure.message}.`);
+    say("piano-message", `Not saved: ${failure.message}.`);
     return;
   }
   state.calibrating = false;
-  say("Saved. The board is restarting with the new strip.", "ok");
+  say("piano-message", "Saved. The board is restarting with the new strip.", "ok");
 }
 
 // The page ------------------------------------------------------------------------
@@ -681,8 +697,8 @@ async function every(ms, task) {
   setTimeout(() => every(ms, task), ms);
 }
 
-$("estop").addEventListener("click", () => command("/api/estop"));
-$("stop").addEventListener("click", () => command("/api/stop"));
+$("estop").addEventListener("click", () => command("/api/estop", "estop-message"));
+$("stop").addEventListener("click", () => command("/api/stop", "status-message"));
 $("settings-form").addEventListener("submit", saveSettings);
 $("unlock").addEventListener("submit", unlock);
 $("song-file").addEventListener("change", (event) => loadFile(event.target));

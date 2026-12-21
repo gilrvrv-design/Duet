@@ -1,5 +1,6 @@
 /* KeyGlow's look (the piano's own LED board, which Duet's piano board follows): dark,
-   with a pink accent and KeyGlow's key colours. */
+   with a pink accent and KeyGlow's key colours. Pink fills one control only, the page's
+   primary action (Open the Play page). */
 :root {
   color-scheme: dark;
   --bg: #0d0d10;
@@ -23,7 +24,7 @@
 /* hidden means hidden, whatever display a rule gives the element */
 [hidden] { display: none !important; }
 
-/* The page */
+/* The page: one column, as wide as a phone allows */
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -31,111 +32,152 @@ body {
   color: var(--text);
   font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-header, main { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+header, main { max-width: 640px; margin: 0 auto; padding: 0 16px; }
 header {
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  padding-top: 18px; padding-bottom: 6px;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding-top: 18px; padding-bottom: 10px;
 }
-main { padding-bottom: 40px; }
 h1 { margin: 0; font-size: 24px; letter-spacing: 0.3px; }
 h1 span { color: var(--accent); }
-h2 { margin: 0; font-size: 16px; }
-section {
-  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-  padding: 16px; margin: 14px 0;
+h2 { margin: 0; font-size: 17px; }
+.who {
+  margin: 0; min-width: 0; color: var(--muted); font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.section-head { display: flex; align-items: center; justify-content: space-between; }
-.muted { color: var(--muted); margin: 0.15rem 0 0; }
+section {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 16px; margin: 12px 0 0;
+}
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.count { color: var(--muted); font-size: 13px; }
+.muted { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
+.note { color: var(--muted); margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .hint { font-weight: 400; font-size: 13px; color: var(--muted); }
 code {
   display: block; margin-top: 0.5rem; padding: 0.5rem 0.6rem; border-radius: 8px;
   background: var(--bg); overflow-wrap: anywhere; font-size: 13px;
 }
-ul { list-style: none; margin: 0.75rem 0 0; padding: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
 a { color: var(--accent); }
 
-/* The rig's state */
-.pill {
-  flex: none; padding: 4px 10px; border-radius: 99px; font-size: 12px;
-  background: var(--raised); color: var(--muted);
+/* The board's state: a full-width band, with Stop in it while the board plays */
+.status {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px;
+  border-radius: 14px; background: var(--raised); border: 1px solid var(--line);
 }
-.pill[data-state="idle"], .pill[data-state="playing"], .pill[data-state="homing"] {
-  background: var(--now-soft); color: var(--now);
+.status .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--off); }
+.status strong {
+  flex: 1; min-width: 0; font-size: 17px; line-height: 1.25; color: var(--muted);
+  overflow-wrap: anywhere;
 }
-.pill[data-state="estop"], .pill[data-state="offline"] {
-  background: var(--bad-soft); color: var(--bad);
+.status[data-state="idle"], .status[data-state="playing"], .status[data-state="homing"] {
+  background: var(--now-soft); border-color: #1d5a37;
 }
-.message { margin: 0.75rem 0 0; font-size: 14px; color: var(--bad); }
-.message[data-kind="ok"] { color: var(--now); }
+.status[data-state="idle"] .dot, .status[data-state="playing"] .dot,
+.status[data-state="homing"] .dot { background: var(--now); box-shadow: 0 0 0 4px rgba(34, 224, 122, 0.15); }
+.status[data-state="idle"] strong { color: var(--now); }
+.status[data-state="playing"] strong, .status[data-state="homing"] strong { color: var(--text); }
+.status[data-state="estop"], .status[data-state="offline"] {
+  background: var(--bad-soft); border-color: var(--bad);
+}
+.status[data-state="estop"] .dot, .status[data-state="offline"] .dot { background: var(--bad); }
+.status[data-state="estop"] strong, .status[data-state="offline"] strong { color: var(--bad); }
+button.stop { flex: none; background: var(--text); border-color: var(--text); color: #111; font-weight: 700; }
+
+/* A message, shown under the control that caused it */
+.msg { margin: 10px 0 0; font-size: 14px; padding: 8px 10px; border-radius: 10px; overflow-wrap: anywhere;
+  color: var(--bad); background: var(--bad-soft); }
+.msg[data-kind="ok"] { color: var(--now); background: var(--now-soft); }
+
 form.unlock {
-  display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem;
+  display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; margin-top: 12px;
   padding: 12px; border: 1px solid var(--accent); border-radius: 14px;
   background: var(--accent-soft);
 }
-form.unlock label { display: grid; gap: 0.3rem; flex: 1 1 14rem; }
+form.unlock label { display: grid; gap: 0.3rem; flex: 1 1 12rem; min-width: 0; }
 
-/* Buttons and controls */
+/* Buttons: plain by default; Save a little stronger; the one pink one is the link below */
 button {
-  font: inherit; cursor: pointer; border-radius: 10px; padding: 10px 14px; min-height: 44px;
-  border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 650;
+  font: inherit; cursor: pointer; border-radius: 12px; padding: 0 16px; min-height: 44px;
+  background: var(--raised); border: 1px solid #383843; color: var(--text); font-weight: 600;
 }
-button:disabled { opacity: 0.45; cursor: default; }
-button.secondary {
-  background: var(--raised); border-color: var(--line); color: var(--text); font-weight: 400;
+button:hover:not(:disabled) { border-color: #4a4a55; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.save { background: var(--accent-soft); border-color: var(--accent); color: #ffd1e9; }
+button.play { flex: none; min-width: 76px; }
+button.play::before { content: "▶"; font-size: 11px; margin-right: 6px; color: var(--accent); }
+button.play:disabled::before { color: var(--muted); }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+select, input, textarea {
+  font: inherit; font-weight: 400; color: var(--text); background: var(--raised);
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; min-height: 44px;
+  width: 100%; min-width: 0;
 }
-button.secondary:hover:not(:disabled) { border-color: #4a4a55; }
-.estop {
-  width: 100%; padding: 0.9rem; font-size: 1.1rem; margin-top: 8px;
-  background: var(--bad); border-color: var(--bad); color: #1a0606;
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Practise on the piano: the page's primary action */
+.hero { border-color: #4a1d3d; background: linear-gradient(180deg, #1e1420 0%, var(--card) 70%); }
+a.go {
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px;
+  min-height: 54px; border-radius: 14px; background: var(--accent); color: #fff;
+  font-weight: 700; font-size: 17px; text-decoration: none;
 }
-.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 0.75rem; }
-select {
-  font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line);
-  border-radius: 10px; padding: 9px 10px; min-height: 44px;
+a.go[hidden] + .note { margin-top: 10px; }
+.servers { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.servers:empty { display: none; }
+.servers li { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; }
+.servers .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--off); }
+.servers li[data-state="up"] .dot { background: var(--now); }
+.servers li[data-state="failing"] .dot { background: var(--bad); }
+.servers .url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.servers .detail { flex: none; max-width: 45%; color: var(--muted); font-size: 12px; text-align: right; }
+
+/* The setlist */
+.songs { margin-top: 10px; }
+.songs li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.songs li:first-child { border-top: none; }
+.songs .slot {
+  flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--raised); color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums;
 }
-label.inline {
-  display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; max-width: 100%;
-  white-space: nowrap; color: var(--muted); font-weight: 400;
+.songs .name { flex: 1; min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
+.songs li[data-playing] .slot { background: var(--accent-soft); color: var(--accent); }
+.songs li[data-playing] .name { color: var(--accent); }
+
+/* More: each part folded */
+.more-label {
+  margin: 22px 2px 6px; font-size: 12px; font-weight: 400; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted);
 }
-label.inline select { flex: 1 1 auto; min-width: 0; }
-label.inline input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+details.fold { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin: 8px 0 0; }
+details.fold summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; min-height: 56px;
+}
+details.fold summary::-webkit-details-marker { display: none; }
+summary .tx { flex: 1; min-width: 0; }
+summary .t { display: block; font-weight: 600; }
+summary .s { display: block; font-size: 13px; color: var(--muted); }
+summary .ic {
+  flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--raised);
+  display: grid; place-items: center; color: var(--muted); font-size: 15px;
+}
+summary::after { content: "›"; flex: none; color: var(--muted); font-size: 22px; line-height: 1; transition: transform 0.15s; }
+details[open] summary::after { transform: rotate(90deg); }
+details[open] summary { border-bottom: 1px solid var(--line); }
+.inside { padding: 14px; }
+.inside > .muted:first-child { margin-top: 0; }
+
+/* Add a song */
+label.inline { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-weight: 400; }
+label.inline select { flex: 1 1 auto; }
 label.file {
-  font-weight: 400; cursor: pointer; border-radius: 12px; padding: 14px 18px;
-  border: 1.5px dashed #444450; color: var(--muted); text-align: center;
+  display: block; margin-top: 10px; font-weight: 400; cursor: pointer; border-radius: 12px;
+  padding: 14px 18px; border: 1.5px dashed #444450; color: var(--muted); text-align: center;
 }
 label.file:hover { border-color: var(--accent); color: var(--text); }
 label.file input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 label.file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-/* The setlist and the servers */
-.songs li {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 0.55rem 0; border-top: 1px solid var(--line);
-}
-.songs li:first-child { border-top: none; }
-.songs li[data-playing] .name { font-weight: 650; color: var(--accent); }
-.songs .meta { display: block; color: var(--muted); font-size: 13px; }
-.songs .buttons { margin-top: 0; flex-wrap: nowrap; }
-.songs .buttons button { white-space: nowrap; }
-.load {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 0.75rem; margin-top: 0.75rem;
-}
-.load label.inline { margin-top: 0; }
-.servers li { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.2rem 0; }
-.servers .url { overflow-wrap: anywhere; }
-.servers .dot {
-  flex: none; width: 0.6rem; height: 0.6rem; border-radius: 3px; background: var(--off);
-}
-.servers li[data-state="up"] .dot { background: var(--now); }
-.servers li[data-state="failing"] .dot { background: var(--bad); }
-.servers .detail { color: var(--muted); font-size: 13px; margin-left: auto; flex: none; }
-
-/* Practise on the piano: the link to a server's Play page */
-a.go {
-  display: inline-block; margin-top: 4px; padding: 10px 14px; border-radius: 10px;
-  background: var(--accent); color: #fff; font-weight: 650; text-decoration: none;
-}
 
 /* This board */
 .abilities li { display: flex; gap: 0.6rem; padding: 0.35rem 0; }
@@ -144,8 +186,8 @@ a.go {
 .abilities li[data-missing] .mark { color: var(--off); }
 
 /* The piano under the strip: the keys it lights, pink, and its LEDs over them */
-.keyboard { margin-top: 12px; overflow-x: auto; }
-.keyboard svg { display: block; width: 100%; min-width: 320px; height: auto; }
+.keyboard { margin-top: 12px; border-radius: 6px; overflow: hidden; }
+.keyboard svg { display: block; width: 100%; height: auto; }
 .keyboard .w { fill: var(--white-key); stroke: #1b1b20; stroke-width: 0.5; }
 .keyboard .b { fill: var(--black-key); stroke: #000; stroke-width: 0.5; }
 .keyboard .lit.w { fill: #ffc2e2; }
@@ -154,21 +196,34 @@ a.go {
 .keyboard .strip { fill: var(--raised); }
 .keyboard .led { fill: var(--accent); }
 .keyboard text { font-size: 7px; fill: #7b7b88; text-anchor: middle; }
-.coverage { margin: 8px 0 0; }
+.coverage { margin: 8px 0 0; font-size: 14px; }
 .warning { margin: 6px 0 0; color: var(--warn); font-size: 14px; }
 
-/* Settings */
-form { display: grid; gap: 0.9rem; margin-top: 0.75rem; }
-form > label, .field { display: grid; gap: 0.3rem; font-weight: 500; }
-input, textarea {
-  font: inherit; font-weight: 400; color: var(--text); background: var(--raised);
-  border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; width: 100%;
-  min-height: 44px;
+/* Forms: every row fits a phone's width */
+form { display: grid; gap: 14px; margin-top: 14px; }
+form > label, .field, .pair label { display: grid; gap: 5px; font-weight: 500; font-size: 14px; min-width: 0; }
+form > button { justify-self: start; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.nudge { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; }
+.nudge button { padding: 0; }
+.nudge input { text-align: center; }
+label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 14px; }
+label.check input { width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+input[type="range"] { padding: 0; min-height: 28px; accent-color: var(--accent); background: none; border: 0; }
+
+/* The emergency stop: at the bottom of the screen, on a board with something that moves;
+   solid while it may move */
+.dock {
+  position: sticky; bottom: 0; padding: 14px 0 18px; margin-top: 16px;
+  background: linear-gradient(180deg, rgba(13, 13, 16, 0) 0%, var(--bg) 30%);
 }
-input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-form button { justify-self: start; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-.pair label { display: grid; gap: 0.3rem; font-weight: 500; min-width: 0; }
-.nudge { display: flex; gap: 0.5rem; }
-.nudge input { flex: 1 1 auto; min-width: 0; text-align: center; }
-input[type="range"] { padding: 0; min-height: 0; accent-color: var(--accent); }
+.dock .msg { margin: 0 0 8px; }
+.estop {
+  width: 100%; border-radius: 14px; font-weight: 800; letter-spacing: 0.02em; min-height: 48px;
+  background: var(--bg); border: 1.5px solid var(--bad); color: var(--bad);
+}
+.estop.live {
+  min-height: 64px; font-size: 19px; background: var(--bad); color: #1a0606;
+  box-shadow: 0 6px 24px rgba(255, 93, 93, 0.35);
+}
+main { padding-bottom: 24px; }

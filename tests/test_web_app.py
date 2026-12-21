@@ -6,7 +6,7 @@ from playwright.sync_api import Page, expect
 from duet.music.song import load_song
 from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.studio.cli import main
-from helpers import EXAMPLE
+from helpers import EXAMPLE, unfold
 
 
 def poll(page: Page) -> None:
@@ -52,7 +52,7 @@ def test_emergency_stop_and_a_refusal(page, device):
     expect(page.get_by_role("button", name="Play Rain on the Bottles")).to_be_enabled()
     device.api("POST", "/api/estop")  # someone else stops the rig; the page has not polled
     page.get_by_role("button", name="Play Rain on the Bottles").click()
-    expect(page.locator("#message")).to_have_text("The rig refused: emergency stop.")
+    expect(page.locator("#setlist-message")).to_have_text("The rig refused: emergency stop.")
     expect(page.locator("#state")).to_have_text("Emergency stop")
     expect(page.get_by_role("button", name="Play Rain on the Bottles")).to_be_disabled()
 
@@ -79,7 +79,7 @@ def test_a_new_board_asks_for_wifi_first(page, device):
     page.get_by_label("Wi-Fi password").fill("correct horse")
     page.get_by_label("Servers").fill("https://duet.example\n\n http://10.0.0.2:8000 ")
     page.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator("#message")).to_contain_text("restarting to join “Home”")
+    expect(page.locator("#settings-message")).to_contain_text("restarting to join “Home”")
     assert device.api("GET", "/api/settings")[1] == {
         "wifi_ssid": "Home",
         "wifi_password_set": True,
@@ -98,9 +98,10 @@ def test_changing_servers_keeps_the_password(page, device):
     device.api("POST", "/api/settings", home)
     page.goto(device.http_url)
     expect(page.get_by_label("Wi-Fi network")).to_have_value("Home")
+    unfold(page, "Settings")
     page.get_by_label("Servers").fill("https://duet.example")
     page.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator("#message")).to_have_text("Saved.")
+    expect(page.locator("#settings-message")).to_have_text("Saved.")
     status, settings = device.api("GET", "/api/settings")
     assert settings["wifi_password_set"] and settings["servers"] == ["https://duet.example"]
 
@@ -110,7 +111,7 @@ def test_a_refused_setting_says_why(page, device):
     page.get_by_label("Wi-Fi network").fill("Home")
     page.get_by_label("Wi-Fi password").fill("short")
     page.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator("#message")).to_contain_text("Not saved: a Wi-Fi password is 8-63")
+    expect(page.locator("#settings-message")).to_contain_text("Not saved: a Wi-Fi password is 8-63")
     assert device.api("GET", "/api/settings")[1]["wifi_ssid"] == ""
 
 
@@ -121,7 +122,9 @@ def test_a_plan_file_from_the_hub_goes_onto_the_rig(page, device, tmp_path):
     page.goto(device.http_url)
     expect(page.locator("#slot")).to_have_value("0")
     page.locator("#song-file").set_input_files(song)
-    expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 0.")
+    expect(page.locator("#song-message")).to_have_text(
+        "“Rain on the Bottles” is on the rig, in slot 0."
+    )
     assert device.api("GET", "/api/setlist")[1]["plans"] == [
         {"slot": 0, "title": "Rain on the Bottles"}
     ]
@@ -137,12 +140,14 @@ def test_a_rig_with_a_pin_asks_for_it_before_a_change(page, device, tmp_path):
     page.goto(device.http_url)
     expect(page.locator("#unlock")).to_be_visible()  # it says so before anything is tried
     page.locator("#song-file").set_input_files(song)
-    expect(page.locator("#message")).to_contain_text("this rig has a PIN")
+    expect(page.locator("#song-message")).to_contain_text("this rig has a PIN")
     page.locator("#pin").fill("2468")
     page.get_by_role("button", name="Unlock").click()
     expect(page.locator("#unlock")).to_be_hidden()
     page.locator("#song-file").set_input_files(song)
-    expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 0.")
+    expect(page.locator("#song-message")).to_have_text(
+        "“Rain on the Bottles” is on the rig, in slot 0."
+    )
 
 
 def test_a_pin_is_set_from_the_settings(page, device):
@@ -150,7 +155,7 @@ def test_a_pin_is_set_from_the_settings(page, device):
     page.get_by_label("Wi-Fi network").fill("Home")
     page.get_by_label("PIN for changes").fill("1357")
     page.get_by_role("button", name="Save", exact=True).click()
-    expect(page.locator("#message")).to_contain_text("restarting to join “Home”")
+    expect(page.locator("#settings-message")).to_contain_text("restarting to join “Home”")
     assert device.api("GET", "/api/settings")[1]["pin_set"]
     assert device.api("DELETE", "/api/setlist/0")[0] == 403  # without the PIN
     assert device.api("DELETE", "/api/setlist/0", pin="1357")[0] == 404  # with it: no plan there
@@ -161,12 +166,13 @@ def test_a_broken_plan_file_is_refused(page, device, tmp_path):
     broken.write_text('{"title":"Broken"}\n{"type":"strike_at","seq":0,"ch":0,"t_us":-1}\n')
     page.goto(device.http_url)
     page.locator("#song-file").set_input_files(broken)
-    expect(page.locator("#message")).to_have_text("The rig refused “Broken”: bad plan line 2.")
+    expect(page.locator("#song-message")).to_have_text("The rig refused “Broken”: bad plan line 2.")
     assert device.api("GET", "/api/setlist")[1]["plans"] == []
 
 
 def test_without_orchestrator_lite_the_page_takes_plan_files_only(page, basic_device):
     page.goto(basic_device.http_url)
+    unfold(page, "Add a song")
     missing = page.locator("#abilities li[data-missing]")
     expect(missing.filter(has_text="No MIDI planning on this board")).to_have_count(1)
     expect(page.locator("#song-file")).to_have_attribute("accept", ".plan,.txt")
@@ -179,7 +185,7 @@ def test_a_midi_file_is_planned_on_the_rig(page, device, tmp_path):
     rain.write_bytes(song_to_midi_bytes(load_song(EXAMPLE)))
     page.goto(device.http_url)
     page.get_by_label("Load a plan or MIDI file").set_input_files(rain)
-    expect(page.locator("#message")).to_have_text("“Rain” is on the rig, in slot 0.")
+    expect(page.locator("#song-message")).to_have_text("“Rain” is on the rig, in slot 0.")
     assert device.api("GET", "/api/setlist")[1]["plans"] == [{"slot": 0, "title": "Rain"}]
     page.get_by_role("button", name="Play Rain").click()
     expect(page.locator("#state")).not_to_have_text("Ready")
@@ -190,7 +196,7 @@ def test_a_broken_midi_file_says_why(page, device, tmp_path):
     broken.write_bytes(b"MThd\x00\x00\x00\x06\x00\x01")
     page.goto(device.http_url)
     page.get_by_label("Load a plan or MIDI file").set_input_files(broken)
-    expect(page.locator("#message")).to_have_text(
+    expect(page.locator("#song-message")).to_have_text(
         "The rig could not plan “broken”: the MIDI header is cut short."
     )
 
@@ -203,12 +209,17 @@ def test_storing_the_same_song_again_never_falls_back_to_slot_0(page, device, tm
     device.store_example(0)
     device.store_example(3)
     page.goto(device.http_url)
+    unfold(page, "Add a song")
     page.locator("#slot").select_option("3")
     page.locator("#song-file").set_input_files(song)  # the same title into slot 3
-    expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 3.")
+    expect(page.locator("#song-message")).to_have_text(
+        "“Rain on the Bottles” is on the rig, in slot 3."
+    )
     expect(page.locator("#slot")).to_have_value("1")  # the first free slot
     page.locator("#song-file").set_input_files(song)
-    expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 1.")
+    expect(page.locator("#song-message")).to_have_text(
+        "“Rain on the Bottles” is on the rig, in slot 1."
+    )
     assert [s["slot"] for s in device.api("GET", "/api/setlist")[1]["plans"]] == [0, 1, 3]
 
 
@@ -226,7 +237,7 @@ def test_the_piano_is_set_up_as_keyglow_and_calibrated_from_the_page(page, devic
     """The bench strip (60 LEDs at 60/m from C2): calibrated before saving, nudged one LED
     while lit, then saved."""
     page.goto(device.http_url)
-    expect(page.get_by_role("heading", name="Piano and lights")).to_be_visible()
+    unfold(page, "Piano and lights")
     expect(page.get_by_label("LEDs on the strip")).to_have_value("176")
     lit_leds(device)  # whatever the page's loading lit
     page.get_by_label("Strip starts at").select_option(label="C2")
@@ -245,7 +256,7 @@ def test_the_piano_is_set_up_as_keyglow_and_calibrated_from_the_page(page, devic
     assert lit_leds(device)[0] == "9+1"  # lit again: the strip starts a LED on, past C2
     assert device.api("GET", "/api/piano")[1]["leds"] == 176  # tried, not saved
     page.get_by_role("button", name="Save the piano").click()
-    expect(page.locator("#message")).to_have_text(
+    expect(page.locator("#piano-message")).to_have_text(
         "Saved. The board is restarting with the new strip."
     )
     saved = device.api("GET", "/api/piano")[1]
@@ -266,3 +277,80 @@ def test_a_board_with_nothing_that_moves_has_no_emergency_stop(page, device):
     expect(page.locator("#device")).not_to_have_text("Connecting…")
     expect(page.get_by_role("button", name="Emergency stop")).to_be_hidden()
     expect(page.locator("#abilities")).not_to_contain_text("emergency stop")
+
+
+# The page's order: the state, then its two jobs (practice on a server, the setlist), then
+# the rest folded under "More", the emergency stop at the bottom --------------------------
+
+ON_WIFI = {"wifi_ssid": "Home", "wifi_password": "correct horse", "servers": []}
+
+
+def shown_parts(page) -> list[str]:
+    """The ids of the page's parts as shown, top to bottom."""
+    return page.evaluate(
+        """[...document.querySelectorAll("main > [id], #more > details")]
+             .filter((e) => !e.hidden).map((e) => e.id)"""
+    )
+
+
+def test_the_parts_come_in_order_the_more_folded(page, device):
+    device.api("POST", "/api/settings", ON_WIFI)
+    page.goto(device.http_url)
+    expect(page.locator("#settings-title")).to_have_text("Settings")
+    expect(page.locator("#piano")).to_be_attached()
+    expect(page.get_by_role("button", name="Emergency stop")).to_be_visible()
+    assert shown_parts(page) == [
+        "status",
+        "practise",
+        "setlist",
+        "more",
+        "piano",  # a board with a light strip: the piano first
+        "add-song",
+        "this-board",
+        "settings",
+        "dock",
+    ]
+    for part in page.locator("#more > details").all():
+        expect(part).not_to_have_attribute("open", "")
+    expect(page.locator("#abilities")).to_be_hidden()
+
+
+def test_a_phone_never_scrolls_sideways_with_every_part_open(page, device):
+    page.goto(device.http_url)  # the page is 390 px wide, a phone's
+    expect(page.locator("#coverage")).not_to_be_empty()
+    for name in ["Piano and lights", "Add a song", "This board"]:
+        unfold(page, name)
+    expect(page.locator("#settings")).to_have_attribute("open", "")  # on the setup network
+    assert page.evaluate("document.documentElement.scrollWidth") == 390
+    inner = page.evaluate(
+        """[...document.querySelectorAll("main *")].filter((e) => e.offsetParent)
+             .filter((e) => e.getBoundingClientRect().right > 390).map((e) => e.id || e.tagName)"""
+    )
+    assert inner == []
+
+
+def test_one_control_is_pink_the_play_page(page, device):
+    page.goto(device.http_url)
+    expect(page.locator("#device")).not_to_have_text("Connecting…")
+    pink = page.evaluate(
+        """(() => {
+             const accent = getComputedStyle(document.body).getPropertyValue("--accent");
+             const probe = document.createElement("i");
+             probe.style.color = accent;
+             document.body.append(probe);
+             const rgb = getComputedStyle(probe).color;
+             probe.remove();
+             return [...document.querySelectorAll("button, a")]
+               .filter((e) => getComputedStyle(e).backgroundColor === rgb).map((e) => e.id);
+           })()"""
+    )
+    assert pink == ["practise-link"]
+
+
+def test_a_message_shows_by_the_button_that_caused_it(page, device):
+    device.store_example(1)
+    page.goto(device.http_url)
+    device.api("POST", "/api/estop")
+    page.get_by_role("button", name="Play Rain on the Bottles").click()
+    setlist = page.locator("#setlist")
+    expect(setlist.get_by_role("alert")).to_have_text("The rig refused: emergency stop.")
