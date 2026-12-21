@@ -49,6 +49,13 @@ const char* refusal_text(Refusal why);
 bool read_title(const char* json, std::string& title);
 bool valid_title(const std::string& title);  // at most kMaxTitle bytes, one line
 
+// A plan's first bad line, for its maker: its number among the plan's commands (from 1;
+// 0: no bad line) and why it was refused ("time before the start").
+struct BadLine {
+  int32_t line = 0;
+  std::string why;
+};
+
 class Player {
  public:
   Player(Instruments& instruments, Setlist& store, Sink& sink, const Identity& id)
@@ -75,10 +82,9 @@ class Player {
   // at a time: begin_plan, plan_line for each command, then end_plan or abort_plan. A
   // bad line spoils the whole plan: end_plan refuses it and the old plan stays.
   Refusal begin_plan(int slot, const std::string& title);
-  bool plan_line(const char* json);  // false: a bad line
+  void plan_line(const char* json);
   void plan_line_lost();             // one was too long to read
-  // Why the plan's first bad line was refused ("time before the start"), for its maker.
-  const std::string& bad_line_why() const { return bad_line_why_; }
+  const BadLine& first_bad_line() const { return first_bad_line_; }
   Refusal end_plan();                // None: stored
   void abort_plan();
   bool writing_plan() const { return writing_; }
@@ -117,8 +123,7 @@ class Player {
 
   bool writing_ = false;  // a plan is being stored
   int32_t plan_lines_ = 0;
-  bool plan_bad_ = false;
-  std::string bad_line_why_;
+  BadLine first_bad_line_;
 
   bool receiving_ = false;  // ... from the Hub, in plan messages
   int64_t upload_seq_ = 0;

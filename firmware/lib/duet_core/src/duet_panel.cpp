@@ -172,7 +172,6 @@ Response Panel::begin_upload(const char* path, const std::string& title,
   midi_title_ = title;
   midi_.clear();
   upload_lines_ = 0;
-  first_bad_line_ = 0;
   failed_status_ = 0;
   line_.clear();
   line_too_long_ = false;
@@ -215,8 +214,8 @@ void Panel::upload_line() {
       upload_failed(http_status(why), refusal_text(why));
     return;
   }
-  bool ok = too_long ? (player_.plan_line_lost(), false) : player_.plan_line(line.c_str());
-  if (!ok && first_bad_line_ == 0) first_bad_line_ = upload_lines_;
+  if (too_long) player_.plan_line_lost();
+  else player_.plan_line(line.c_str());
 }
 
 void Panel::upload_failed(int status, const char* why) {
@@ -239,9 +238,11 @@ Response Panel::end_upload() {
   if (upload_lines_ == 0) return refused(400, "the plan file is empty");
   Refusal why = player_.end_plan();
   if (why == Refusal::None) return kOk;
-  if (why == Refusal::BadLine)  // which line, for the person who made the file
-    return refused(400, "bad plan line " + std::to_string(first_bad_line_) + ": " +
-                            player_.bad_line_why());
+  if (why == Refusal::BadLine) {  // which line, for the person who made the file
+    const BadLine& bad = player_.first_bad_line();
+    // The file's line: the title is its first, and blank lines are not counted.
+    return refused(400, "bad plan line " + std::to_string(bad.line + 1) + ": " + bad.why);
+  }
   return refused(why);
 }
 

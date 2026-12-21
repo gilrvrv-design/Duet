@@ -123,17 +123,15 @@ Refusal Player::begin_plan(int slot, const std::string& title) {
   if (!store_.begin(slot, title)) return Refusal::BadSlot;
   writing_ = true;
   plan_lines_ = 0;
-  plan_bad_ = false;
-  bad_line_why_.clear();
+  first_bad_line_ = BadLine{};
   return Refusal::None;
 }
 
-bool Player::plan_line(const char* json) {
+void Player::plan_line(const char* json) {
   ++plan_lines_;
   std::string why = line_refusal(json);
   if (why.empty() && !store_.append(json)) why = "storage full";
   if (!why.empty()) bad_line(why);
-  return why.empty();
 }
 
 std::string Player::line_refusal(const char* json) const {
@@ -151,16 +149,15 @@ void Player::plan_line_lost() {
 }
 
 void Player::bad_line(const std::string& why) {
-  if (!plan_bad_) bad_line_why_ = why;  // the first one's: its line is the one named
-  plan_bad_ = true;
+  if (first_bad_line_.line == 0) first_bad_line_ = BadLine{plan_lines_, why};
 }
 
 Refusal Player::end_plan() {
   writing_ = false;
-  Refusal why = plan_bad_         ? Refusal::BadLine
-                : plan_lines_ == 0 ? Refusal::BadLength
-                : !store_.finish() ? Refusal::StorageFull
-                                   : Refusal::None;
+  Refusal why = first_bad_line_.line > 0 ? Refusal::BadLine
+                : plan_lines_ == 0         ? Refusal::BadLength
+                : !store_.finish()         ? Refusal::StorageFull
+                                           : Refusal::None;
   if (why != Refusal::None) store_.abort();
   return why;
 }

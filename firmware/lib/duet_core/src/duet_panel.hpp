@@ -161,7 +161,6 @@ class Panel {
   std::vector<uint8_t> midi_;  // the MIDI file, as it arrives
   std::string midi_title_;
   int upload_lines_ = 0;  // lines read, the title line included
-  int first_bad_line_ = 0;
   int failed_status_ = 0;  // the upload was refused before its end ...
   std::string failed_why_;  // ... and why
   std::string line_;

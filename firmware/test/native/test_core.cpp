@@ -830,6 +830,9 @@ static void test_the_api_refuses_a_bad_plan_file_whole() {
   Response refused = put(panel, "/api/setlist/1", bad_line);
   CHECK(refused.status == 400 &&
         refused.body == R"({"error":"bad plan line 5: time before the start"})");
+  // The player numbers the plan's commands; the file's title is its line 1.
+  CHECK(r.player.first_bad_line().line == 4 &&
+        r.player.first_bad_line().why == "time before the start");
   CHECK(r.store.title(1) == "Old");  // the stored plan stays
 
   std::string no_title = std::string(kPlan[0]) + "\n";
