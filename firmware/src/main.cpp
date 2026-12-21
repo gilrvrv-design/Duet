@@ -49,6 +49,8 @@ int64_t now_us() { return esp_timer_get_time(); }  // 64-bit microseconds since 
 
 #ifdef DUET_NO_CARRIAGE
 using CarriagePart = NoCarriage<duet::Hal>;
+#elif defined(DUET_WOKWI)
+using CarriagePart = WokwiCarriage<duet::Hal>;
 #else
 using CarriagePart = Esp32Carriage<duet::Hal>;
 #endif

@@ -33,12 +33,12 @@ flowchart LR
 | Wi-Fi network | `Wokwi-GUEST` | Open network on channel 6 |
 
 **The home sensor.** Nothing in the simulator moves past the sensor. So the `wokwi`
-build (`-DDUET_WOKWI`) tracks the carriage's true distance from the home end. At
+build (`-DDUET_WOKWI`) drives the carriage through `WokwiCarriage` (`src/wokwi.h`), which tracks its true distance from the home end. At
 power-on the carriage is `SIM_START_STEPS` (4000, in `src/rig.h`) steps from home, and the sensor
 trips when the carriage reaches the end. The yellow button (key **H**) is wired like the
 real sensor and also works.
 
-The `#ifdef DUET_WOKWI` blocks in `main.cpp` and `boards/esp32-classic/board.h`, and the settings in `src/wokwi.h`,
+The `#ifdef DUET_WOKWI` blocks in `main.cpp` and `boards/esp32-classic/board.h`, and the settings and the carriage in `src/wokwi.h`,
 are the only differences from the rig build. Every decision is made by the same
 `duet_core` that `make test` checks.
 

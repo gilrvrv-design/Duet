@@ -41,23 +41,10 @@ class Esp32Carriage : public Base {
   void stop() override { stepper_->forceStop(); }
   bool is_moving() const override { return stepper_->isRunning(); }
   int32_t position() const override { return driver_.count(stepper_->getCurrentPosition()); }
-  void set_position(int32_t steps) override {
-    int32_t step = driver_.aim(steps);
-#ifdef DUET_WOKWI
-    home_offset_ += stepper_->getCurrentPosition() - step;  // the carriage does not move
-#endif
-    stepper_->setCurrentPosition(step);
-  }
+  void set_position(int32_t steps) override { stepper_->setCurrentPosition(driver_.aim(steps)); }
   bool home_sensor() const override {
     bool level = digitalRead(PIN_HOME) == HIGH;
-    bool sensed = HOME_ACTIVE_LOW ? !level : level;
-#ifdef DUET_WOKWI
-    // Nothing in the simulator trips the sensor, so the carriage's true distance from
-    // the home end is tracked here, in driver steps. The home button in the diagram still
-    // works too.
-    sensed = sensed || stepper_->getCurrentPosition() + home_offset_ <= 0;
-#endif
-    return sensed;
+    return HOME_ACTIVE_LOW ? !level : level;
   }
   void solenoid(bool on) override { digitalWrite(PIN_SOLENOID, on ? HIGH : LOW); }
 
@@ -82,6 +69,10 @@ class Esp32Carriage : public Base {
     return false;
   }
 #endif
+
+ protected:
+  // Where the stepper driver has the carriage, in its own steps.
+  int32_t driver_position() const { return stepper_->getCurrentPosition(); }
 
  private:
 #ifdef DUET_BOTTLE_SENSOR
@@ -121,8 +112,4 @@ class Esp32Carriage : public Base {
   FastAccelStepperEngine engine_;
   FastAccelStepper* stepper_ = nullptr;
   duet::DriverSteps driver_{DRIVER_MICROSTEPS};  // the count, in the driver's own steps
-#ifdef DUET_WOKWI
-  // Power-on: the carriage is this far from home.
-  int32_t home_offset_ = duet::DriverSteps(DRIVER_MICROSTEPS).aim(SIM_START_STEPS);
-#endif
 };
