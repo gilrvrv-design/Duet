@@ -81,6 +81,10 @@ class Stopped(Exception):
     which); every process it started was killed."""
 
 
+NO_VIEW = View()  # nothing of the checkout shown
+DEFAULT_LIMITS = Limits()
+
+
 class Unavailable(Exception):
     """This machine cannot sandbox: the message says why."""
 
@@ -129,8 +133,8 @@ OWNER: contextvars.ContextVar[Processes | None] = contextvars.ContextVar(
 
 def run_sandboxed(
     command: Sequence[str],
-    view: View = View(),
-    limits: Limits = Limits(),
+    view: View = NO_VIEW,
+    limits: Limits = DEFAULT_LIMITS,
     *,
     cwd: str = "/tmp",
     stdin: bytes = b"",
@@ -144,7 +148,7 @@ def run_sandboxed(
 
 
 def run_trusted(
-    command: Sequence[str], limits: Limits = Limits(), *, cwd: Path | None = None, stdin=b""
+    command: Sequence[str], limits: Limits = DEFAULT_LIMITS, *, cwd: Path | None = None, stdin=b""
 ) -> Result:
     """The checkout's own code, unsandboxed: the same bounds on time and output, a minimal
     environment."""
