@@ -11,7 +11,7 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.listener.mic import HEARD_RANGE
+from duet.music.pitch import HEARD_RANGE
 from duet.rig_sim.view import stage
 from duet.studio.api.pages import page
 from duet.studio.api.routes.play import CALLS_PLACEHOLDER, PIANO_PLACEHOLDER, calls_js, piano_js

@@ -13,7 +13,8 @@ import pytest
 
 from duet.instruments.profile import robot_profile
 from duet.listener.expected import ExpectedNotes
-from duet.listener.mic import HEARD_RANGE, MicListener, RobotSound
+from duet.listener.mic import MicListener, RobotSound
+from duet.music.pitch import HEARD_RANGE
 from helpers import ROOT
 from test_expected_notes import scene
 from test_mic import MELODY, SR, knock, piano, struck, voice

@@ -7,8 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.listener.mic import HEARD_RANGE
-from duet.music.pitch import is_black_key
+from duet.music.pitch import HEARD_RANGE, is_black_key
 from duet.rig_sim.view import stage
 from duet.studio.api.context import ServerRig
 from test_web_servers import LibraryServer
