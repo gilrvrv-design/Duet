@@ -9,6 +9,7 @@ conformance test checks the firmware's defaults against ``bottles-v1``.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from duet.instruments.profile import RobotProfile
@@ -23,6 +24,10 @@ STRIKE_HISTORY = 256  # firmware kDutySlots: strikes remembered for the duty lim
 HOMING_SPEED_STEPS_S = 4000
 HOMING_ACCEL_STEPS_S2 = 16_000
 HOMING_TIMEOUT_US = 20_000_000
+# The piano setups the firmware accepts (piano_problem in duet_piano.cpp, kMaxLeds).
+MAX_LEDS = 600
+LEDS_PER_M = (10, 400)
+MAX_NUDGE_MM = 100
 
 
 @dataclass(frozen=True)
@@ -74,3 +79,24 @@ def mismatches(device: DeviceLimits, profile: RobotProfile) -> list[str]:
         if abs(got - want) > 1e-6 * max(1.0, abs(want)):
             problems.append(f"{name}: device {got:g}, profile {profile.id} {want:g}")
     return problems
+
+
+def strip_problem(strip: Channel) -> str | None:
+    """Why an LED strip's channel cannot be lit by, or None. ``leds_per_m`` 0: the board
+    gives no setup of its own (the profile's strip is used). A board's message is read
+    as JSON, so its fields may be anything: each is checked for its kind first."""
+    wholes, reals = (strip.count, strip.strip_key), (strip.leds_per_m, strip.nudge_mm)
+    if not all(type(n) is int for n in wholes) or not all(
+        type(n) in (int, float) and math.isfinite(n) for n in reals
+    ):
+        return "its strip's setup is not in numbers"
+    if not 0 <= strip.count <= MAX_LEDS:
+        return f"its strip has {strip.count} LEDs, not 0-{MAX_LEDS}"
+    if strip.leds_per_m == 0:
+        return None
+    lo, hi = LEDS_PER_M
+    if not lo <= strip.leds_per_m <= hi or abs(strip.nudge_mm) > MAX_NUDGE_MM:
+        return f"its strip has {lo}-{hi} LEDs a metre, nudged at most {MAX_NUDGE_MM} mm"
+    if not 0 <= strip.strip_key <= 127:
+        return "its strip starts at no key"
+    return None

@@ -1,4 +1,5 @@
 import asyncio
+import dataclasses
 import threading
 import time
 
@@ -378,3 +379,23 @@ def test_the_simulator_has_no_microphone_wired_as_the_bench_rig():
     for msg in [Listen(on=True, seq=2), Expect(t_us=0, pitches=(60,), seq=3), Bottle(seq=4)]:
         ((_, reply),) = sim.handle(msg)
         assert reply == Ack(seq=msg.seq, status="error: no microphone wired")
+
+
+@pytest.mark.parametrize(
+    "strip",
+    [
+        {"strip_key": 10**18},  # would count white keys for ever
+        {"nudge_mm": float("nan")},
+        {"leds_per_m": float("inf")},
+        {"strip_key": "C2"},
+        {"count": 10**9},
+        {"leds_per_m": 1000},
+    ],
+)
+def test_a_strip_set_up_beyond_what_a_board_accepts_is_refused(strip):
+    from duet.conductor.link.limits import strip_problem
+
+    bench = Channel(ch=1, kind="led_strip", count=60, strip_key=36, leds_per_m=60)
+    assert strip_problem(bench) is None
+    assert strip_problem(Channel(ch=1, kind="led_strip", count=176)) is None  # no setup
+    assert strip_problem(dataclasses.replace(bench, **strip)) is not None

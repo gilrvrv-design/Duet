@@ -29,7 +29,7 @@ from duet.clock import hub_now_us
 from duet.conductor.link.clock import ClockSync, SyncSample, best_sync
 from duet.conductor.link.dialed import DIALED, DialedLink, DialedRigs
 from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
-from duet.conductor.link.limits import DeviceLimits, mismatches
+from duet.conductor.link.limits import DeviceLimits, mismatches, strip_problem
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile
 from duet.orchestrator.planfile import PlanFile
@@ -78,7 +78,8 @@ class Interrupted(Exception):
 
 class DeviceMismatch(ConnectionError):
     """The device is not what the Hub plans with: it enforces other limits than the
-    profile's, or has no microphone wired to hear the pianist."""
+    profile's, has no microphone wired to hear the pianist, or an LED strip set up beyond
+    what a board accepts."""
 
 
 class DeviceGateway:
@@ -212,6 +213,8 @@ class DeviceGateway:
         self.channels = {c.kind: c.ch for c in described}  # kind -> channel number
         self.leds = sum(c.count for c in described if c.kind == LED_STRIP)
         self.strip = next((c for c in described if c.kind == LED_STRIP), None)
+        if self.strip is not None and (problem := strip_problem(self.strip)):
+            raise DeviceMismatch(f"device {self.hello.device_id}: {problem}")
         self.mic_rate = sum(c.count for c in described if c.kind == MICROPHONE)
         carriages = [c for c in described if c.kind == CARRIAGE_STRIKER]
         self.limits = DeviceLimits.from_channel(carriages[0]) if carriages else None

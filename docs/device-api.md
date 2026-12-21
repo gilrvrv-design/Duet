@@ -73,7 +73,8 @@ Anyone on the rig's network can use its page. A PIN (4-8 digits, set in the sett
 keeps changes to whoever knows it: once one is set, `POST /api/settings`,
 `POST /api/piano`, `PUT /api/setlist/<k>` (and `/midi`) and `DELETE /api/setlist/<k>` need it in an
 `X-Duet-PIN` header, and answer `403` without it or with a wrong one. Playing, stopping
-and the emergency stop never need it. After five wrong PINs in a row, changes are refused
+and the emergency stop never need it, nor lighting the calibration (`/api/piano/calibrate`)
+and turning it off: they save nothing, and a playing rig refuses the calibration. After five wrong PINs in a row, changes are refused
 for 30 seconds (`429`), so a PIN cannot be found by trying them all. The page asks for the
 PIN when the rig has one and keeps it for the tab.
 
