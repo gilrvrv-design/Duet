@@ -1211,6 +1211,7 @@ $("start").onclick = async () => {
   piano.load();
   $("result-card").hidden = true; $("play-note").className = "note"; $("play-note").textContent = "Starting…";
   leds = [];
+  socket = null;  // the last practice's stream, still ending, is no longer heard
   clearWire();
   clearScore();
   clearWay(mode);
@@ -1230,8 +1231,9 @@ $("start").onclick = async () => {
     return;
   }
   playing(true);
-  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${practice.id}/stream`);
+  const ws = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${practice.id}/stream`);
   socket.onmessage = (msg) => {
+    if (ws !== socket) return;  // a practice started over
     const data = JSON.parse(msg.data);
     heardScore(data);
     const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;
@@ -1241,7 +1243,9 @@ $("start").onclick = async () => {
     if (data.sent || data.reply || data.rig) logWire(data);
     if (data.practice) showPractice(data.practice);
   };
-  socket.onclose = () => { socket = null; playing(false); $("log-card").classList.remove("live"); score.until = performance.now(); };
+  socket.onclose = () => {
+    if (ws !== socket) return;
+    socket = null; playing(false); $("log-card").classList.remove("live"); score.until = performance.now(); };
 };
 $("stop").onclick = () => practice && api(`/v1/live/${practice.id}/stop`, { method: "POST" });
 function showPractice(p) {
