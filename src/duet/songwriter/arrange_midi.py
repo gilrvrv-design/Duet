@@ -135,31 +135,11 @@ def arrange(
     """The duet for ``duo`` whose bot is ``robot``: the melody line of ``tune`` for the bot,
     a part at ``level`` for the person from the chords of every note. ``meta`` is the
     song's (its time signature and tempo, and its title if it has one)."""
-    beats_per_bar = meta["time_signature"][0]
     line = [tune[i] for i in melody_line(tune)]
     shift = best_transpose([n.pitch for n in line], robot.pitches)
     moved_line = _shifted(line, shift)
-    moved = _shifted([*tune, *rest], shift)
-    events = [
-        {
-            "part": duo.bot,
-            **position(n.start, beats_per_bar),
-            "dur": n.dur,
-            "pitch": n.pitch,
-            "vel": n.vel,
-        }
-        for n in moved_line
-    ]
-    key, chords = harmony(moved, beats_per_bar)
-    low, high = (name_to_midi(p) for p in PIANIST_RANGE)
-    events += pianist_part(duo.human, chords, level, low, high, beats_per_bar)
-    written = Song.model_validate(
-        {
-            "meta": {**meta, "key": key, "difficulty_target": level},
-            "parts": duo.parts(human_range=PIANIST_RANGE, hand="left"),
-            "events": events,
-        }
-    )
+    key, chords = harmony(_shifted([*tune, *rest], shift), meta["time_signature"][0])
+    written = _written(moved_line, key, chords, meta, duo, level)
     on_bottles = [n.pitch for n in moved_line]
     return Arrangement(
         written=written,
@@ -169,6 +149,29 @@ def arrange(
         coverage_after=round(coverage(on_bottles, robot.pitches), 3),
         chords=[chord[0] if chord else "rest" for chord in chords],
         retuning=suggest_retuning(on_bottles, robot),
+    )
+
+
+def _written(
+    line: Sequence[Placed],
+    key: str,
+    chords: list[Chord | None],
+    meta: dict,
+    duo: Duo,
+    level: int,
+) -> Song:
+    """The duet as arranged, before repair: ``line`` on the bot, and the person's part at
+    ``level`` from ``chords``, in ``key``."""
+    beats_per_bar = meta["time_signature"][0]
+    low, high = (name_to_midi(p) for p in PIANIST_RANGE)
+    events = _events(duo.bot, line, beats_per_bar)
+    events += pianist_part(duo.human, chords, level, low, high, beats_per_bar)
+    return Song.model_validate(
+        {
+            "meta": {**meta, "key": key, "difficulty_target": level},
+            "parts": duo.parts(human_range=PIANIST_RANGE, hand="left"),
+            "events": events,
+        }
     )
 
 
@@ -187,16 +190,8 @@ def arrange_for_piano(
     low, high = TUNE_RANGE
     line = [tune[i] for i in melody_line(tune)]
     shift = best_octave([n.pitch for n in line], low, high)
-    events = [
-        {
-            "part": duo.human,
-            **position(n.start, beats_per_bar),
-            "dur": n.dur,
-            "pitch": into(n.pitch + shift, low, high),
-            "vel": n.vel,
-        }
-        for n in line
-    ]
+    right_hand = [Placed(n.start, n.dur, into(n.pitch + shift, low, high), n.vel) for n in line]
+    events = _events(duo.human, right_hand, beats_per_bar)
     key, chords = harmony([*tune, *rest], beats_per_bar)
     events += pianist_part(duo.human, chords, level, *LEFT_HAND, beats_per_bar)
     part = PartInfo(
@@ -234,6 +229,15 @@ def into(pitch: int, low: int, high: int) -> int:
     while pitch > high:
         pitch -= 12
     return pitch
+
+
+def _events(part: str, notes: Sequence[Placed], beats_per_bar: int) -> list[dict]:
+    """``notes`` as the song's events of ``part``."""
+    return [
+        {"part": part, **position(n.start, beats_per_bar), "dur": n.dur, "pitch": n.pitch,
+         "vel": n.vel}
+        for n in notes
+    ]  # fmt: skip
 
 
 def _shifted(notes: Sequence[Placed], semitones: int) -> list[Placed]:
