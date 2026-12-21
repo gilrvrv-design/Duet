@@ -55,6 +55,22 @@ def test_the_rig_its_inputs_and_the_songs_are_asked_for_together(hub, phone):
     expect(phone.locator("#song option").first).to_contain_text("piano level")
 
 
+def test_a_page_with_nothing_moving_draws_nothing(hub, phone):
+    """The stage is drawn when something on it changes, and frame after frame only while
+    something moves: not while the page waits for a person to press Start."""
+    phone.add_init_script("""
+      window.frames = 0;
+      const ask = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (then) => { window.frames++; return ask(then); };
+    """)
+    phone.goto(hub)
+    expect(phone.locator("#song option").first).to_contain_text("piano level")
+    phone.wait_for_timeout(500)
+    before = phone.evaluate("window.frames")
+    phone.wait_for_timeout(1000)
+    assert phone.evaluate("window.frames") - before < 5  # drawn each frame: about 60
+
+
 def test_on_a_phone_the_stage_fits_above_the_controls(hub, phone):
     """The bottles, the score and the piano in one screen, with no scrolling, the
     practice's controls pinned under them (as KeyGlow's page has its own)."""

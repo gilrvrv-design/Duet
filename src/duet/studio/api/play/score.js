@@ -11,6 +11,7 @@ const score = {
   notes: [], piano: [],  // every note; the pianist's, in the order the teacher grades them
   low: 0, high: 0, keysLow: 0, keysHigh: 0,  // each lane's pitches
   heldUntil: 0, shown: "",
+  track: 0, left: 0,  // the score's width and how far along it is scrolled (px)
 };
 // a grade's colour token (and its count in the legend): the single place grades are coloured
 const GRADE = { come: "come", hit: "hit", early: "near", late: "near", missed: "miss", wrong: "miss" };
@@ -29,14 +30,17 @@ function planScore(planned) {
   [score.keysLow, score.keysHigh] = span("piano", []);
   const listened = score.piano.length > 0;
   for (const el of $("score-legend").querySelectorAll("[data-grade]")) el.hidden = (el.dataset.grade === "rig") === listened;
-  $("score-track").style.width = `${Math.ceil(pxOf(planned.bars * planned.bar_ms)) + 24}px`;
-  $("score-scroll").scrollLeft = 0;
+  score.track = Math.ceil(pxOf(planned.bars * planned.bar_ms)) + 24;
+  $("score-track").style.width = `${score.track}px`;
+  $("score-scroll").scrollLeft = score.left = 0;
   countGrades();
+  wake();
 }
 function clearScore() {
-  Object.assign(score, { planned: null, notes: [], piano: [] });
+  Object.assign(score, { planned: null, notes: [], piano: [], left: 0 });
   $("score-track").style.width = "";
   countGrades();
+  wake();
 }
 function heardScore(data) {
   if (data.planned) planScore(data.planned);
@@ -89,8 +93,11 @@ function drawScore(now) {
     ctx.fillText("The score shows here once a practice starts.", W / 2, H / 2, W - 24);
     return;
   }
-  if (at !== null && now > score.heldUntil) $("score-scroll").scrollLeft = pxOf(at) - W * 0.3;  // the playhead in view
-  const left = $("score-scroll").scrollLeft, band = P.sections.length ? 34 : 18, bottom = H - 10;
+  if (at !== null && now > score.heldUntil) {  // the playhead in view; as far as it scrolls, not read back
+    score.left = Math.round(Math.max(0, Math.min(score.track - W, pxOf(at) - W * 0.3)));
+    $("score-scroll").scrollLeft = score.left;
+  }
+  const left = score.left, band = P.sections.length ? 34 : 18, bottom = H - 10;
   const view = { ctx, W, X: (ms) => pxOf(ms) - left, band, bottom, split: band + (bottom - band) * 0.42 };
   drawSections(view, P);
   drawBars(view, P);
@@ -155,3 +162,4 @@ function drawPlayhead({ ctx, X, band, bottom }, at) {  // the pianist's green wh
 }
 for (const type of ["wheel", "pointerdown", "touchstart"])  // read by hand: it stops following the playhead a while
   $("score-scroll").addEventListener(type, () => { score.heldUntil = performance.now() + 4000; }, { passive: true });
+$("score-scroll").addEventListener("scroll", () => { score.left = $("score-scroll").scrollLeft; wake(); }, { passive: true });

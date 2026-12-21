@@ -6,6 +6,11 @@ const SHOWN_KEYS = [60, 84];  // the piano keys shown for a song with no piano p
 let [lo, hi] = SHOWN_KEYS;  // the piano keys shown
 let leds = [], youDown = new Map(), botDown = new Map(), rings = [];  // pitch -> its release
 let carriage = { at: 0, move: null };  // move: {from, to, speed, accel, t0}
+let shelf = [];  // the rig's bottles along its rail (shelved)
+// The stage is drawn when something on it may have changed (wake), then each frame while
+// it moves (play.html's frame and busy).
+let drawing = 0;  // the frame asked for, if any
+function wake() { drawing ||= requestAnimationFrame(frame); }
 
 // a move of the carriage (from, to, speed, accel: in steps), a trapezoid as its stepper
 // driver moves it: its distance, direction, top speed, the time to reach it, and in all (s)
@@ -25,6 +30,14 @@ function carriageNow(now) {
   const up = Math.min(t, ramp), down = Math.max(0, t - (total - ramp));
   const gone = 0.5 * m.accel * up * up + peak * Math.max(0, t - ramp - down) + peak * down - 0.5 * m.accel * down * down;
   return m.from + dir * Math.min(d, gone);
+}
+const moving = (now) => carriage.move !== null && now < carriage.move.t0 + travel(carriage.move).total * 1000;
+const ringing = (now) => rings.some((r) => now < r.t0 + stage.rig.decay_us / 1000);
+// the bottles along the rail, by their steps, each with how full it is: the higher, the less water
+function shelved(R) {
+  const byPitch = [...R.bottles].sort((a, b) => a.midi - b.midi);
+  return [...R.bottles].sort((a, b) => a.steps - b.steps)
+    .map((b) => ({ ...b, fill: 0.82 - 0.55 * byPitch.indexOf(b) / Math.max(1, R.bottles.length - 1) }));
 }
 const bottleAt = (steps) => stage.rig.bottles.reduce((a, b) => Math.abs(b.steps - steps) < Math.abs(a.steps - steps) ? b : a);
 
@@ -47,6 +60,7 @@ function heard(event) {  // one thing the rig's hardware did
     else if (kind === 0x80 || kind === 0x90) { botDown.get(pitch)?.(); botDown.delete(pitch); }
     else if (kind === 0xb0) { for (const release of botDown.values()) release(); botDown.clear(); }
   }
+  wake();
 }
 
 function sounded(pitch) {  // a key the virtual pianist played, held for a beat
@@ -57,6 +71,7 @@ function resetStage() {  // a new practice: no lights, and no notes left soundin
   leds = [];
   for (const release of botDown.values()) release();
   botDown.clear();
+  wake();
 }
 
 // drawing ----------------------------------------------------------------------------
@@ -73,8 +88,15 @@ function tokens() {  // each colour token, resolved: a canvas cannot read a CSS 
   }
   probe.remove();
 }
+// each canvas's size on the page: measured once, then kept by an observer, not read each frame
+const sizes = new Map();
+const resized = new ResizeObserver((seen) => {
+  for (const e of seen) sizes.set(e.target, { width: e.borderBoxSize[0].inlineSize, height: e.borderBoxSize[0].blockSize });
+  wake();
+});
 function fit(canvas) {
-  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!sizes.has(canvas)) { sizes.set(canvas, canvas.getBoundingClientRect()); resized.observe(canvas); }
+  const r = sizes.get(canvas), dpr = window.devicePixelRatio || 1;
   if (canvas.width !== Math.round(r.width * dpr)) { canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); }
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -86,17 +108,13 @@ function drawRig(now) {
   const [ctx, W, H] = fit($("rig"));
   ctx.clearRect(0, 0, W, H);
   if (!stage) return;
-  const R = stage.rig, bottles = [...R.bottles].sort((a, b) => a.steps - b.steps);
+  const R = stage.rig, bottles = shelf;
   const x0 = 70, x1 = W - 22, xOf = (s) => x0 + (x1 - x0) * Math.max(0, s) / R.travel_steps;
   const railY = 30, shelfY = H - 30;
   drawRail(ctx, x0, x1, railY, shelfY);
   const spacing = (xOf(bottles.at(-1).steps) - xOf(bottles[0].steps)) / Math.max(1, bottles.length - 1);
   const bw = Math.min(Math.max(16, spacing * 0.58), 48), bh = Math.min(shelfY - railY - 56, bw * 3.6);
-  const byPitch = [...bottles].sort((a, b) => a.midi - b.midi);
-  for (const b of bottles) {  // the higher, the less water
-    const fill = 0.82 - 0.55 * byPitch.indexOf(b) / Math.max(1, bottles.length - 1);
-    drawBottle(ctx, b, { x: xOf(b.steps), bw, bh, shelfY, fill, loud: loudness(b.midi, now) });
-  }
+  for (const b of bottles) drawBottle(ctx, b, { x: xOf(b.steps), bw, bh, shelfY, fill: b.fill, loud: loudness(b.midi, now) });
   const rest = railY + 26, reach = struck(now) ? Math.max(0, shelfY - bh - rest - 6) : 0;
   drawCarriage(ctx, xOf(carriageNow(now)), railY, rest + reach);
 }
@@ -168,6 +186,7 @@ function showNextKey(on) {
   showNext = on;
   $("next-toggle").setAttribute("aria-pressed", on);
   $("next-legend").hidden = !on;
+  wake();
 }
 $("next-toggle").onclick = () => {
   showNextKey(!showNext);
@@ -200,7 +219,8 @@ function drawPiano() {
   if (!stage) return;
   const { pad, keyY, keys } = laidOut(W, H), next = nextKeys();
   drawStrip(ctx, W);
-  $("piano").dataset.next = [...next].join(" ");  // the next keys, as drawn: MIDI pitches
+  const nextShown = [...next].join(" ");  // the next keys, as drawn: MIDI pitches
+  if ($("piano").dataset.next !== nextShown) $("piano").dataset.next = nextShown;
   for (const k of keys.filter((k) => !k.black)) fillKey(ctx, k, next);
   for (const k of keys.filter((k) => k.black)) fillKey(ctx, k, next);
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(pad, keyY, W - 2 * pad, 3);  // the fallboard's shadow
@@ -240,8 +260,9 @@ function press(m) {
   youDown.get(m)?.();
   youDown.set(m, piano.press(m));
   practice?.press(m);
+  wake();
 }
-function release(m) { youDown.get(m)?.(); youDown.delete(m); }
+function release(m) { youDown.get(m)?.(); youDown.delete(m); wake(); }
 const keyAt = (e) => { const r = $("piano").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return layout.keys.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); };
 const touching = new Map();
 $("piano").addEventListener("pointerdown", (e) => { const k = keyAt(e); if (k) { touching.set(e.pointerId, k.m); press(k.m); } });

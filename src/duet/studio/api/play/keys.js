@@ -29,6 +29,7 @@ $("kb").innerHTML = ROWS.map((row, r) => `<div class="kb-row">${[...row].map((k)
 function nameKeys() {  // each note key's note in the current octave
   for (const el of $("kb").querySelectorAll(".pitch")) el.lastChild.textContent = nameOf(octave + KEYS.indexOf(el.dataset.key));
   $("kb-range").innerHTML = `keys <b>${nameOf(octave)}–${nameOf(octave + 12)}</b>`;
+  wake();
 }
 const tapping = new Map();  // pointer -> the computer key it holds down on the map
 $("kb").addEventListener("pointerdown", (e) => {
@@ -45,6 +46,7 @@ function showKeymap(on) {
   keysWanted = on;
   $("keymap").hidden = !on || $("keys-toggle").hidden;
   $("keys-toggle").setAttribute("aria-pressed", on);
+  wake();
 }
 $("keys-toggle").onclick = () => {
   showKeymap(!keysWanted);
@@ -64,10 +66,12 @@ function drawKeymap() {
     const k = m < octave ? "z" : m > octave + 12 ? "x" : KEYS[m - octave];
     if (!light.has(k) || Math.max(...c) > Math.max(...light.get(k))) light.set(k, c);
   }
-  for (const el of $("kb").querySelectorAll(".kk")) {
-    const k = el.dataset.key, c = light.get(k);
-    el.classList.toggle("lit", !!c);
-    el.style.setProperty("--lit", c ? strength(c) : 0);
-    el.classList.toggle("down", held.has(k));
+  for (const el of $("kb").querySelectorAll(".kk")) {  // written only where it changed
+    const c = light.get(el.dataset.key), lit = c ? strength(c) : 0, down = held.has(el.dataset.key);
+    if (el.lit === lit && el.down === down) continue;
+    Object.assign(el, { lit, down });
+    el.classList.toggle("lit", lit > 0);
+    el.style.setProperty("--lit", lit);
+    el.classList.toggle("down", down);
   }
 }

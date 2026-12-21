@@ -184,12 +184,14 @@ class Practice {
         return;
       }
       this.until = performance.now();
+      wake();
       playing(false);
       $("log-card").classList.remove("live");
     };
   }
 }
 function told(p, data) {  // one entry of a practice's stream, to each view, at its time on the stage
+  wake();
   p.timed(data);
   heardScore(data);
   const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;

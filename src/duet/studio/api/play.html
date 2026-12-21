@@ -351,7 +351,14 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 /*DUET_PLAY_SONGS*/
 /*DUET_PLAY_PRACTICE*/
 
-function frame(now) { drawRig(now); drawPiano(); drawKeymap(); drawScore(now); requestAnimationFrame(frame); }
+// The stage drawn (asked for by wake), and again next frame while it may change: a practice
+// playing (its playhead), a bottle ringing, the carriage moving, or keys held.
+function frame(now) {
+  drawing = 0;
+  drawRig(now); drawPiano(); drawKeymap(); drawScore(now);
+  if (busy(now)) wake();
+}
+const busy = (now) => (practice?.socket && practice.until === Infinity) || ringing(now) || moving(now) || youDown.size > 0 || botDown.size > 0;
 
 // start ------------------------------------------------------------------------------
 const watching = new URLSearchParams(location.search);
@@ -361,6 +368,8 @@ tokens();
 const rigPath = () => `/v1/live/rig${realBottles && board.profile ? `?profile=${encodeURIComponent(board.profile)}` : ""}`;
 function showRig(rig) {
   stage = rig;
+  shelf = shelved(rig.rig);
+  wake();
   $("status").className = "status on";
   $("status").innerHTML = `Rig <b>${rig.profile}</b> · ${rig.rig.bottles.length} bottles`;
   const with_ = board.lights ?? (realBottles ? board.link : undefined);  // the boards that play
@@ -375,7 +384,7 @@ Promise.all([api(rigPath()), api("/v1/live/inputs"), songs]).then(async ([rig, n
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
   else await listSongs(listed);
 }).catch((err) => { $("status").className = "status off"; $("status").textContent = `No rig: ${err.message}`; $("start").disabled = true; });
-requestAnimationFrame(frame);
+wake();
 }
 </script>
 </body>

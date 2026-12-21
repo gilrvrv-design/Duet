@@ -19,6 +19,7 @@ async function showSong(id = $("song").value) {
   [lo, hi] = pitches.length ? [Math.min(...pitches) - 2, Math.max(...pitches) + 2] : SHOWN_KEYS;
   while (hi - lo < 19) { lo -= 1; hi += 1; }
   if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
+  wake();  // the keys shown
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
   nameKeys();
   showSummary();
