@@ -38,6 +38,9 @@ const piano = {
     };
   },
 };
+const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const black = (m) => [1, 3, 6, 8, 10].includes(m % 12);  // a black key's MIDI pitch
+const nameOf = (m) => NAMES[m % 12] + (Math.floor(m / 12) - 1);  // a MIDI pitch's name: "C♯4"
 function midiOf(name) {  // a pitch's name as a MIDI number: "C4", "F#3", "Bb2"
   const m = /^([A-G])([#b♯♭]?)(-?\d)$/.exec(name);
   const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]];

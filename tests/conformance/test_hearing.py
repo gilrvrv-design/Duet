@@ -13,8 +13,7 @@ import pytest
 
 from duet.instruments.profile import robot_profile
 from duet.listener.expected import ExpectedNotes
-from duet.listener.mic import MicListener, RobotSound
-from duet.music.pitch import COMFORTABLE_RANGE
+from duet.listener.mic import HEARD_RANGE, MicListener, RobotSound
 from helpers import ROOT
 from test_expected_notes import scene
 from test_mic import MELODY, SR, knock, piano, struck, voice
@@ -32,7 +31,7 @@ def firmware_constant(name: str) -> int:
 
 def test_the_rig_hears_at_the_rate_and_in_the_range_the_hub_does():
     assert firmware_constant("kHearingRate") == SR  # the recordings below are made at SR
-    assert (firmware_constant("kPianoLow"), firmware_constant("kPianoHigh")) == COMFORTABLE_RANGE
+    assert (firmware_constant("kPianoLow"), firmware_constant("kPianoHigh")) == HEARD_RANGE
 
 
 def sixteen_bit(audio: np.ndarray) -> np.ndarray:

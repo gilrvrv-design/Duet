@@ -42,6 +42,7 @@ from duet.studio.api.routes import (
     lab,
     learning,
     live,
+    mic,
     play,
     rigs,
     songs,
@@ -204,6 +205,7 @@ def create_app(
         architecture,
         how,
         lab,
+        mic,
         play,
     ):
         app.include_router(module.router)

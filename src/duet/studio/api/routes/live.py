@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
 from duet.conductor.link.dialed import rig_id
 from duet.conductor.live import BROWSER, RIG_MIC
-from duet.instruments.profile import keyboard_profile
+from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.performers import played_by_bots
 from duet.record import Mode
@@ -30,12 +30,9 @@ router = APIRouter()
 BOARD_LINK = r"(ws|tcp)://[^\s/]+:\d+|rig://[A-Za-z0-9-]+"  # a board on a network, or dialed in
 
 
-class PracticeIn(BaseModel):
-    """A practice of a stored song (``song_id``) or of one sent with it (``song``, as
-    POST /v1/songs/try gives it), which is tried as that route tries it and not stored."""
+class BoardsIn(BaseModel):
+    """The boards a practice plays on, as the Play page's fragment gives them."""
 
-    song_id: str | None = None
-    song: Song | None = None
     # the rig's link, as its page says, or a serial port; none: the server's own rig,
     # as it is now (its port changes each time the server starts it); rig://<device id>:
     # a rig that dialed this server (the WebSocket /v1/rigs/link), played only with its key
@@ -46,6 +43,14 @@ class PracticeIn(BaseModel):
     lights: str | None = Field(default=None, pattern=rf"^({BOARD_LINK})$")
     lights_key: str | None = Field(default=None, max_length=128)
     profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
+
+
+class PracticeIn(BoardsIn):
+    """A practice of a stored song (``song_id``) or of one sent with it (``song``, as
+    POST /v1/songs/try gives it), which is tried as that route tries it and not stored."""
+
+    song_id: str | None = None
+    song: Song | None = None
     mode: Mode
     # how fast, as a share of the song's tempo (KeyGlow's 30-200%): slower to learn it
     tempo: float = Field(default=1.0, ge=0.3, le=2.0)
@@ -107,17 +112,7 @@ def live_inputs(ctx: Ctx):
 
 @router.post("/v1/live", status_code=201)
 def start_practice(ctx: Ctx, practice: PracticeIn):
-    link, profile = practice.link, practice.profile
-    if link is None:
-        rig = _own_rig(ctx)
-        link, profile = rig.link, rig.profile
-    else:
-        _may_play(ctx, link, practice.rig_key)
-    if practice.lights is not None:
-        _may_play(ctx, practice.lights, practice.lights_key)
-    if profile is None:
-        raise Problem("LIVE_INVALID", "a rig's link needs its carriage instrument (profile)")
-    robot = carriage_instrument(profile, "LIVE_INVALID")
+    link, robot = _rig(ctx, practice)
     if practice.song is None:
         score = ctx.store.get(SONG, practice.song_id).data
     else:
@@ -138,6 +133,30 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         lights=practice.lights,
     )
     return _view(started)
+
+
+@router.post("/v1/live/listen", status_code=201)
+def start_listening(ctx: Ctx, boards: BoardsIn):
+    """Hear the pianist through the microphone a practice on these boards would hear them
+    with, until stopped; followed and stopped as a practice is."""
+    link, robot = _rig(ctx, boards)
+    return _view(ctx.live.listen(link, robot, boards.lights))
+
+
+def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[str, RobotProfile]:
+    """The rig's link and carriage instrument: the boards', or this server's own rig;
+    refused for a board this server may not play."""
+    link, profile = boards.link, boards.profile
+    if link is None:
+        rig = _own_rig(ctx)
+        link, profile = rig.link, rig.profile
+    else:
+        _may_play(ctx, link, boards.rig_key)
+    if boards.lights is not None:
+        _may_play(ctx, boards.lights, boards.lights_key)
+    if profile is None:
+        raise Problem("LIVE_INVALID", "a rig's link needs its carriage instrument (profile)")
+    return link, carriage_instrument(profile, "LIVE_INVALID")
 
 
 @router.post("/v1/live/board")
@@ -198,7 +217,8 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
     """Follow a practice: the server sends its conversation with the rig as it happens
     (``Practice.log``: each message the Hub sent, ``{"sent": ...}``, each the rig answered,
     ``{"reply": ...}``, and what its hardware did, ``{"rig": ...}``; each key the
-    pianist played, as the Hub heard it, ``{"heard": ...}``, and each of their notes once
+    pianist played, as the Hub heard it, ``{"heard": ...}`` (and once, which board's
+    microphone hears them, ``{"listening": ...}``), and each of their notes once
     graded for good, ``{"graded": ...}``; the song as it is
     played, ``{"planned": ...}``, and where the practice is in it, ``{"timing": ...}``),
     from its start, its state as it changes (``{"practice": ...}``, with the teacher's
@@ -214,8 +234,9 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
         await websocket.close()
         return
 
-    def gone() -> None:  # the page went away: if it played the piano part, nobody will
-        if practice.input == BROWSER and not practice.over and not watch:
+    def gone() -> None:  # the page went away: if it played the piano part, nobody will;
+        # if it only listened, nobody hears
+        if (practice.input == BROWSER or practice.mode is None) and not practice.over and not watch:
             ctx.live.stop(practice_id)
 
     browser = None if watch else ctx.live.browser

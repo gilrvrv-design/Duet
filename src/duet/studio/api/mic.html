@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duet Microphone Test</title>
+<!--DUET_LAB_STYLE-->
+<style>
+  .note { font-size: 14px; margin: 10px 0 0; }
+  .note.bad { color: var(--bad); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 14px; }
+  /* the piano: its white keys side by side, each black key over the gap after its white */
+  .piano { position: relative; display: flex; height: 120px; margin-top: 16px; }
+  .piano .key { flex: 1; min-width: 0; background: #fbf8f1; border: 1px solid #b9b2a3; border-radius: 0 0 3px 3px; transition: background .25s; }
+  .piano .key.black { position: absolute; top: 0; height: 62%; background: #24211d; border-color: #24211d; z-index: 1; }
+  .piano .key.unheard { background: #e4ded1; }
+  .piano .key.black.unheard { background: #4a453e; }
+  .piano .key.lit { background: var(--accent); transition: none; }
+  .range { font-size: 14px; margin: 8px 0 0; }
+  ol.heard { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+  ol.heard li { font: 500 14px "IBM Plex Mono", monospace; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+  ol.heard li:first-child { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<!--DUET_NAV-->
+  <h1>Microphone test</h1>
+  <p class="lede">The board's microphone listens as it does in a practice, and each note it hears lights on the piano.</p>
+
+  <section class="card" aria-labelledby="board-h">
+    <h2 id="board-h">Listening</h2>
+    <p class="note" id="board" role="status"></p>
+    <div id="test" hidden>
+      <div class="actions">
+        <button type="button" class="run" id="start">Start listening</button>
+        <div class="chips" style="margin:0"><button type="button" id="stop" disabled>Stop</button></div>
+      </div>
+      <p class="note" id="state" role="status"></p>
+      <div class="piano" id="piano" aria-label="The piano: each note heard lights its key"></div>
+      <p class="range muted" id="range"></p>
+      <ol class="heard" id="heard" aria-label="The last notes heard, the latest first" aria-live="polite"></ol>
+    </div>
+  </section>
+</div>
+<script>
+/*DUET_PIANO*/
+/*DUET_CALLS*/
+{
+const $ = (id) => document.getElementById(id);
+const KEYS = /*DUET_MIC_KEYS*/;
+const LIT_MS = 600, LAST = 12;  // how long a heard key stays lit; how many notes are listed
+const { board, mic } = boardGiven();
+let listening = null, socket = null;
+
+// the piano, its keys outside what a microphone hears shaded
+function drawPiano() {
+  const whites = [];
+  for (let m = KEYS.low; m <= KEYS.high; m++) if (!black(m)) whites.push(m);
+  const width = 100 / whites.length;
+  for (let m = KEYS.low; m <= KEYS.high; m++) {
+    const key = document.createElement("div");
+    key.className = `key${black(m) ? " black" : ""}${m < KEYS.heard[0] || m > KEYS.heard[1] ? " unheard" : ""}`;
+    key.dataset.pitch = m;
+    key.title = nameOf(m);
+    if (black(m)) {
+      key.style.width = `${width * 0.6}%`;
+      key.style.left = `${width * (whites.filter((w) => w < m).length - 0.3)}%`;
+    }
+    $("piano").append(key);
+  }
+  $("range").textContent = `Heard from ${nameOf(KEYS.heard[0])} to ${nameOf(KEYS.heard[1])}, as in a practice; the shaded keys are not heard.`;
+}
+
+function heard(pitch) {
+  const key = $("piano").querySelector(`[data-pitch="${pitch}"]`);
+  key.classList.add("lit");
+  clearTimeout(key.dim);
+  key.dim = setTimeout(() => key.classList.remove("lit"), LIT_MS);
+  const item = document.createElement("li");
+  item.textContent = nameOf(pitch);
+  $("heard").prepend(item);
+  while ($("heard").children.length > LAST) $("heard").lastChild.remove();
+}
+
+function showListening(l) {
+  const where = l.heard_on === "hub" ? "named on the Hub" : "named on the board";
+  $("board").textContent = `Listening: ${l.board} ${l.device_id} at ${l.link} (${where}).`;
+}
+
+function showState(p) {
+  const words = { connecting: "Connecting…", playing: "Listening…", stopped: "Stopped.", done: "Stopped.", failed: "It could not listen." };
+  $("state").className = p.state === "failed" ? "note bad" : "note";
+  $("state").textContent = words[p.state] + (p.state === "failed" ? ` ${p.detail}` : "");
+}
+
+function running(on) { $("start").disabled = on; $("stop").disabled = !on; }
+
+$("start").onclick = async () => {
+  $("state").className = "note"; $("state").textContent = "Starting…";
+  try {
+    listening = await api("/v1/live/listen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(board) });
+  } catch (err) {
+    $("state").className = "note bad";
+    $("state").textContent = err.code === "PRACTICE_BUSY" ? `Rig busy: ${err.message}` : err.message;
+    return;
+  }
+  running(true);
+  const ws = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${listening.id}/stream`);
+  socket.onmessage = (msg) => {
+    if (ws !== socket) return;
+    const data = JSON.parse(msg.data);
+    if (data.listening) showListening(data.listening);
+    if (data.heard) heard(data.heard.pitch);
+    if (data.practice) showState(data.practice);
+  };
+  socket.onclose = () => { if (ws === socket) { socket = null; running(false); } };
+};
+$("stop").onclick = () => listening && api(`/v1/live/${listening.id}/stop`, { method: "POST" });
+
+// the board in the address, as the Play page has it: the one whose microphone listens
+async function showBoard() {
+  const ask = board.lights !== undefined
+    ? { link: board.lights, key: board.lights_key }
+    : { link: board.link, key: board.rig_key, profile: board.profile };
+  $("board").textContent = `Board: ${ask.link}`;
+  try {
+    const answer = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ask) });
+    $("board").textContent = `Board: ${ask.link} (${answer.detail}).`;
+  } catch (err) {
+    $("board").textContent = `Board: ${ask.link} (${err.message}).`;
+  }
+}
+
+if (!mic) $("board").textContent = "No board with a microphone is connected.";
+else {
+  $("test").hidden = false;
+  drawPiano();
+  showBoard();
+}
+}
+</script>
+</body>
+</html>

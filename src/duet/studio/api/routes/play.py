@@ -52,7 +52,8 @@ def calls_js() -> str:
 
 def piano_js() -> str:
     """The pages' piano, ``piano.load()`` and ``piano.press(pitch, vel)``: the recordings
-    below, played through the rig's sound (``sound_js``)."""
+    below, played through the rig's sound (``sound_js``); and its keys' names
+    (``nameOf``, ``midiOf``, ``black``)."""
     return (resources.files("duet.studio.api") / "piano.js").read_text(encoding="utf-8")
 
 

@@ -12,6 +12,7 @@ from duet.conductor.link.gateway import DeviceGateway
 from duet.conductor.live import RIG_MIC, VIRTUAL, heard_where
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
+from duet.listener.rig_ears import HEARING
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from duet.studio.architecture import LATE_US
@@ -541,3 +542,34 @@ def test_a_read_only_server_plays_only_on_its_own_rig(device):
     assert own.status_code == 201, own.text
     client.post(f"/v1/live/{own.json()['id']}/stop")
     assert until_over(client, own.json()["id"])["state"] == "stopped"
+
+
+@pytest.mark.parametrize("hearing", HEARING)
+def test_the_microphone_test_hears_the_pianist_as_a_practice_would(device, monkeypatch, hearing):
+    """POST /v1/live/listen: the microphone a practice would hear the pianist with
+    listens; the rig's simulated one hears C4, E4 and G4 from when it starts
+    (duet_sim_hal.hpp's ScriptedPianist), named on the board, or on the Hub
+    (``hearing`` "hub": its MicListener names the tones in the sound the board sends). Each
+    streams as a practice's keys do. While it listens no practice starts, and a page that
+    leaves stops it."""
+    monkeypatch.setenv("DUET_HEARING", hearing)
+    board = {"link": device.serial_url, "profile": "bottles-v1"}
+    with TestClient(app_with({})) as client:
+        reply = client.post("/v1/live/listen", json=board)
+        assert reply.status_code == 201, reply.text
+        started = reply.json()
+        assert (started["mode"], started["link"]) == (None, device.serial_url)
+        busy = client.post("/v1/live", json=board | {"song_id": rain(client), "mode": "play"})
+        assert busy.status_code == 409 and busy.json()["code"] == "PRACTICE_BUSY"
+        with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
+            messages = [page.receive_json()]
+            while len([m for m in messages if "heard" in m]) < 3:
+                messages.append(page.receive_json())
+        assert [m["heard"]["pitch"] for m in messages if "heard" in m] == [60, 64, 67]
+        (listening,) = [m["listening"] for m in messages if "listening" in m]
+        assert listening["link"] == device.serial_url and listening["heard_on"] == hearing
+        assert listening["device_id"]
+        assert until_over(client, started["id"])["state"] == "stopped"  # the page left
+        again = client.post("/v1/live/listen", json=board).json()  # free again
+        assert client.post(f"/v1/live/{again['id']}/stop").json()["id"] == again["id"]
+        assert until_over(client, again["id"])["state"] == "stopped"

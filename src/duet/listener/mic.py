@@ -37,6 +37,9 @@ HOLD = 1024  # samples after an attack at which the note must still be that note
 KEEP_S = 1.0  # audio kept behind the analysis point; older audio is dropped
 REANCHOR_US = 20_000  # a block this far from where it should start means audio was lost
 POLL_US = 10_000
+# The keys a microphone names: here, and on the board (duet_hearing's kPianoLow and
+# kPianoHigh, checked against it), where a pianist plays without stretching.
+HEARD_RANGE = COMFORTABLE_RANGE
 
 
 @dataclass(frozen=True)
@@ -49,7 +52,7 @@ class RobotSound:
 class MicListener:
     sr: int
     robot: RobotProfile | None = None
-    piano_range: tuple[int, int] = COMFORTABLE_RANGE  # what the pianist plays
+    piano_range: tuple[int, int] = HEARD_RANGE  # what the pianist plays
     flux_threshold: float = 0.5  # relative to the attacks of the last notes heard
     residual_ratio: float = 0.35  # what must remain after masking to count as piano
     robot_sounds: list[RobotSound] = field(default_factory=list)

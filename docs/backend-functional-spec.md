@@ -550,6 +550,7 @@ Built:
 | `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, tempo, input, take_over}`; `tempo` is a share of the song's tempo, 0.3-2 (default 1); `link` is `ws://`, `tcp://` or `serial://`; with `DUET_READ_ONLY=1`, only the server's own rig's (else `READ_ONLY`). `input` is what hears the pianist, in every mode: one of `GET /v1/live/inputs`, `Browser` (the page's keys) or `Virtual pianist` (the server plays the part, heard and graded as a person's keys); with none, nobody is heard and the rig plays the piano part too (play mode only). Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
 | `GET /v1/live/{practice_id}` | The practice's state; once done, its grade |
 | `POST /v1/live/{practice_id}/stop` | Stop the practice; the rig goes quiet |
+| `POST /v1/live/listen` | Hear the pianist through the microphone a practice on these boards would hear them with (`{link, rig_key, profile, lights, lights_key}`, as `POST /v1/live` takes them), naming each note as play and follow modes do, until stopped: a practice that plays nothing (`mode` null, `input` the rig's microphone), followed, stopped and refused (`PRACTICE_BUSY`) as one is. The microphone test's page uses it |
 | `POST /v1/live/board` | Whether a board answers this server, before a practice plays on it: `{link, key, profile}` (as `POST /v1/live` takes them) → `{answers, detail}`, its firmware's board, device id and protocol; `answers` null while a practice plays (it is not asked). Refused as `POST /v1/live` refuses the board (`RIG_KEY_INVALID`, `READ_ONLY`) |
 | `GET /v1/live/rig` | The rig this server plays on (`DUET_RIG_LINK`, `DUET_RIG_PROFILE`), with what a page needs to draw it; with `?profile=`, a board's own rig with that carriage instrument (`link` null) |
 | `GET /v1/firmware-lab` | The firmware lab's page ([firmware README](../firmware/README.md#firmware-lab-try-your-own-firmware-code)) |
@@ -570,6 +571,7 @@ Built:
 | `POST /v1/arrange-lab/pieces/recording` | A piece as written, for the lab, from a recording (multipart `file`, `rights_confirmed`), transcribed to its tune as `POST /v1/transcriptions/try` does, and answered as a stream of JSON lines like it, then `{piece, warnings}` |
 | `POST /v1/arrange-lab/tries` | One try (`{piece, difficulty, style, instructions, effort}`, `effort` how hard ChatGPT thinks: `low`, `medium`, `high`, or its own): the piece arranged by ChatGPT in those words, within its budget an hour, repaired for the rig. A stream of JSON lines, then `{"result"}`: `{song, scores, rounds, feedback, repairs, explanation, warnings}`, `scores` as `service.arrangement_scores` gives them, or `{"problem"}` (`COMPOSITION_FAILED`, `LLM_ERROR`). Open with `DUET_READ_ONLY=1` |
 | `GET /` | The page for playing a duet with the server's rig |
+| `GET /v1/mic` | The microphone test: with a board with a microphone in the address's fragment (as the Play page has it), it listens (`POST /v1/live/listen`) and each note heard lights on an 88-key piano; out of the nav bar, linked from the Play page |
 | `GET /piano/{name}.mp3` | One of that page's piano recordings |
 
 The rig's own HTTP API (`/api/info`, `/api/setlist`, `/api/stop`, `/api/estop`,
@@ -601,7 +603,9 @@ Not built yet:
   each the rig answers (`{"reply": {message, at_ms}}`) and what its hardware does
   (`{"rig": {kind, ..., at_ms, done_ms}}`, as a simulated rig reports it; `done_ms`: when
   it did it, the rig's clock read on the Hub's); each key the pianist plays, as the Hub
-  hears it (`{"heard": {pitch, at_ms}}`), and each of the pianist's notes graded as soon as
+  hears it (`{"heard": {pitch, at_ms}}`; once, before the first, which board's microphone
+  hears them, `{"listening": {board, device_id, link, heard_on}}`, `heard_on` "rig" or
+  "hub"), and each of the pianist's notes graded as soon as
   its grade can no longer change (`{"graded": {note, result}}`: `note` its index in the
   planned notes; on the beat in play along and follow, within a beat of its cue in wait);
   once, before the count-in, the song as
@@ -612,7 +616,8 @@ Not built yet:
   waits for the pianist, the follower's tempo in follow mode); the practice's state as it
   changes, and at the end the summary and the
   teacher's grade of each of the pianist's notes (`grades`); the page sends the keys it
-  presses (`{"press": pitch, "at_ms": when}`: `at_ms` is when it was pressed, in the log's time from the practice's start, as the page maps its own clock onto it; heard no later than it arrives and no more than 1 s before), heard when the practice's input is `Browser`; with
+  presses (`{"press": pitch, "at_ms": when}`: `at_ms` is when it was pressed, in the log's time from the practice's start, as the page maps its own clock onto it; heard no later than it arrives and no more than 1 s before), heard when the practice's input is `Browser`; a page
+  that leaves stops a practice it played the piano part of, or one that only listens; with
   `?watch=true` it only watches (no key is heard, and leaving stops nothing: the system
   check's page). *Built;* the Hub's play page uses it (its score: the song, a playhead
   and each note's grade; the system as a note goes through it, each part lit as it works

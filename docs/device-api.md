@@ -218,6 +218,13 @@ below), with its carriage instrument (`profile`); the Play page draws that rig
 ends it and the rig goes quiet: the protocol's `stop` clears what the Hub has queued. A
 server runs one practice at a time, as a rig takes one Hub at a time.
 
+With a board whose microphone is wired (`mic` in the fragment), the Play page links to
+the microphone test (`/v1/mic`, with the same fragment): the server listens through the
+microphone a practice would hear the pianist with, on the same path (`POST
+/v1/live/listen`: on the board, or on the Hub for a board that dialed in, as
+`DUET_HEARING` says), and each note heard lights on a piano on the page, with the range
+of keys a microphone names.
+
 ## Dialing a server
 
 A server on the internet cannot reach a rig behind a home router: the router drops a
