@@ -107,7 +107,7 @@ def play_live(
     strip), which then has the microphone too. Stopped through ``clock``, or by Ctrl-C,
     it stops every device too and raises. ``on_planned``, ``on_timing``: as
     ``perform`` calls them."""
-    if mode != "play" and (keys is None) == (hearing is None):
+    if needs_ears(mode) and (keys is None) == (hearing is None):
         raise ValueError(
             f"{mode} mode listens to the pianist: a key input, or the rig's microphone"
         )
@@ -147,6 +147,12 @@ def play_live(
                     gateway.stop()
             raise
     return perf
+
+
+def needs_ears(mode: Mode) -> bool:
+    """Whether a practice in ``mode`` listens to the pianist: wait and follow modes do;
+    play mode plays in time, whoever plays along."""
+    return mode != "play"
 
 
 def listen_live(
@@ -492,9 +498,14 @@ class Practices:
     ) -> Practice:
         """Start a practice; refused while another plays, unless ``take_over``: then that
         one is stopped first, and this one starts once it has ended."""
-        if (mode != "play" or input_name is not None) and input_name not in self.offered:
-            offered = ", ".join(self.offered)
-            raise Problem("LIVE_INVALID", f"{mode} mode needs an input (offered: {offered})")
+        offered = ", ".join(self.offered)
+        if input_name is not None and input_name not in self.offered:
+            raise Problem("LIVE_INVALID", f"no input {input_name!r} here (offered: {offered})")
+        if input_name is None and needs_ears(mode):
+            raise Problem(
+                "LIVE_INVALID",
+                f"{mode} mode listens to the pianist: it needs an input (offered: {offered})",
+            )
         practice = Practice(
             uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name, lights,
             grader=self.grader,

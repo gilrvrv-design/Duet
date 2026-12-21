@@ -9,10 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from duet.conductor.link.gateway import DeviceGateway
-from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, heard_where
+from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, heard_where, needs_ears
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.listener.rig_ears import HEARING
+from duet.record import MODES
 from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
@@ -128,6 +129,10 @@ def test_what_cannot_start_says_why(client, device):
     no_input = client.post("/v1/live", json=base | {"mode": "follow"})
     assert no_input.status_code == 422 and no_input.json()["code"] == "LIVE_INVALID"
     assert SIMULATED_PIANIST in no_input.json()["detail"]  # it says what it offers
+    assert no_input.json()["detail"].startswith("follow mode listens to the pianist")
+    unknown = client.post("/v1/live", json=base | {"mode": "play", "input": "MIDI: gone"})
+    assert unknown.status_code == 422 and unknown.json()["code"] == "LIVE_INVALID"
+    assert unknown.json()["detail"].startswith("no input 'MIDI: gone' here (offered: ")
     bad_rig = client.post("/v1/live", json=base | {"mode": "play", "link": "http://x/"})
     assert bad_rig.status_code == 422
     assert client.get("/v1/live/nothing").status_code == 404
@@ -156,6 +161,10 @@ def test_an_input_that_cannot_be_opened_fails_only_that_practice(device):
         again = practise(client, device, mode="play")  # the server is free for the next
         client.post(f"/v1/live/{again['id']}/stop")
         assert until_over(client, again["id"])["state"] in ("stopped", "done")
+
+
+def test_only_wait_and_follow_modes_need_ears():
+    assert [mode for mode in MODES if needs_ears(mode)] == ["wait", "follow"]
 
 
 def test_a_board_that_dialed_in_is_heard_on_the_hub():
