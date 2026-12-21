@@ -109,6 +109,8 @@ def play_live(
         raise ValueError(
             f"{mode} mode listens to the pianist: a key input, or the rig's microphone"
         )
+    if mode == "play" and hearing is not None:
+        raise ValueError("play mode does not listen to the pianist: no microphone")
     with ExitStack() as devices:
         rig = devices.enter_context(DeviceGateway(url, profile=robot))
         on_connect(rig)
@@ -132,7 +134,7 @@ def play_live(
                 routes,
                 clock,
                 instruments=instruments,
-                keys=keys,
+                keys=None if mode == "play" else keys,
                 mode=mode,
                 on_planned=on_planned,
                 on_timing=on_timing,
@@ -392,7 +394,7 @@ class Practices:
     ) -> Practice:
         """Start a practice; refused while another plays, unless ``take_over``: then that
         one is stopped first, and this one starts once it has ended."""
-        if (mode != "play" or input_name is not None) and input_name not in self.offered:
+        if mode != "play" and input_name not in self.offered:
             offered = ", ".join(self.offered)
             raise Problem("LIVE_INVALID", f"{mode} mode needs an input (offered: {offered})")
         if take_over:
@@ -445,13 +447,13 @@ class Practices:
                     self._greeted.notify_all()
 
     def _run(self, practice, score, robot, instruments, input_name) -> None:
-        """Open the input (if the pianist is heard) and overhear it, play, and close the
-        input again."""
+        """Open the input (if the mode listens) and overhear it, play, and close the input
+        again."""
         with self._lock:
             self._greeted.wait_for(lambda: not self._greeting)
         with ExitStack() as stack:
             keys = None
-            if input_name not in (None, RIG_MIC):  # the microphone opens on the rig
+            if practice.mode != "play" and input_name != RIG_MIC:  # that one opens on the rig
                 try:
                     opened = (
                         self.browser.keys()
@@ -464,7 +466,8 @@ class Practices:
                     practice.detail = f"could not open {input_name}: {exc}"
                     return
                 practice.overhear(keys)
-            hearing = self.hearing if input_name == RIG_MIC else None
+            listens = practice.mode != "play" and input_name == RIG_MIC
+            hearing = self.hearing if listens else None
             self._perform(practice, score, robot, instruments, keys, hearing)
 
     def _perform(self, practice, score, robot, instruments, keys, hearing) -> None:

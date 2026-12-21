@@ -237,10 +237,9 @@ def perform(
     start: in wait mode as it waits for the pianist and goes on, in follow mode as it
     follows them.
 
-    With ``keys``: in "play" mode the humans are only heard (for the teacher); in "wait"
-    mode the performance pauses at every note of the human parts until it is played, and
-    everything after shifts by the wait; in "follow" mode the bots follow the humans'
-    tempo.
+    With ``keys``: in "wait" mode the performance pauses at every note of the human
+    parts until it is played, and everything after shifts by the wait; in "follow" mode
+    the bots follow the humans' tempo.
 
     For back-to-back pieces (call and response), pass ``home=False``, ``count_in=False``,
     where each bot's carriage is (``start_steps``), and when to start.
@@ -273,8 +272,6 @@ def perform(
         if clock.now_us() >= perf.start_us - LOOKAHEAD_US:
             _enter(perf, State.PLAYING)
         sender.send(msg)
-        if keys is not None and gates is None:  # play mode: heard as it goes, never waited for
-            keys.poll(clock)
 
     stream(
         gates.in_order(plan.messages) if gates else plan.messages,
@@ -285,11 +282,9 @@ def perform(
         time_of=gates.time_of if gates else message_time_us,
     )
     _enter(perf, State.PLAYING)
-    if keys is not None:
-        keys.poll(clock)
-        perf.played = list(keys.played)
     if gates is not None:
         perf.waited_us = gates.delay
+        perf.played = list(keys.played)
         perf.planned = [_shifted(p, gates.shifts) for p in perf.planned]
     perf.states += [State.ENDING, State.REVIEW]
     return perf
