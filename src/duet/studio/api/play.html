@@ -367,11 +367,13 @@ function showRig(rig) {
   if (with_) $("status").innerHTML += ` · with <b>${esc(with_)}</b>`;
 }
 checkBoards();
-api(rigPath()).then(async (rig) => {
+// the rig, the inputs and the songs (a watcher lists none), asked together
+const songs = watching.has("watch") ? null : api("/v1/songs?limit=100");
+Promise.all([api(rigPath()), api("/v1/live/inputs"), songs]).then(async ([rig, named, listed]) => {
   showRig(rig);
-  inputs = await api("/v1/live/inputs");
+  inputs = named;
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
-  else await loadSongs();
+  else await listSongs(listed);
 }).catch((err) => { $("status").className = "status off"; $("status").textContent = `No rig: ${err.message}`; $("start").disabled = true; });
 requestAnimationFrame(frame);
 }

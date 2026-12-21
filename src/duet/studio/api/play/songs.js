@@ -1,8 +1,7 @@
 // songs --------------------------------------------------------------------------------
 const level = (n) => `piano level ${n}`;  // the pianist's part: 1 easiest, 5 hardest
-async function loadSongs() {
-  const songs = (await api("/v1/songs?limit=100"))
-    .sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));  // easiest first
+async function listSongs(songs) {  // the site's songs (GET /v1/songs), the first shown
+  songs.sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));  // easiest first
   $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)} · ${level(s.difficulty)}</option>`).join("");
   await showSong();
 }

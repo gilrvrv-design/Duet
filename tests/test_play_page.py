@@ -44,6 +44,17 @@ def test_the_songs_are_listed_easiest_first(hub, phone):
     assert len(levels) > 1 and levels == sorted(levels)
 
 
+def test_the_rig_its_inputs_and_the_songs_are_asked_for_together(hub, phone):
+    """The page does not wait for the rig before it asks for the songs."""
+    held = []  # the rig's answer, held back
+    phone.route("**/v1/live/rig", lambda route: held.append(route))
+    asked = lambda path: phone.expect_request(lambda r: r.url == hub + path)  # noqa: E731
+    with asked("/v1/live/inputs"), asked("/v1/songs?limit=100"):
+        phone.goto(hub)
+    held[0].continue_()
+    expect(phone.locator("#song option").first).to_contain_text("piano level")
+
+
 def test_on_a_phone_the_stage_fits_above_the_controls(hub, phone):
     """The bottles, the score and the piano in one screen, with no scrolling, the
     practice's controls pinned under them (as KeyGlow's page has its own)."""
