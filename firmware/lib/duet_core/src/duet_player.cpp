@@ -124,19 +124,34 @@ Refusal Player::begin_plan(int slot, const std::string& title) {
   writing_ = true;
   plan_lines_ = 0;
   plan_bad_ = false;
+  bad_line_why_.clear();
   return Refusal::None;
 }
 
 bool Player::plan_line(const char* json) {
+  ++plan_lines_;
+  std::string why = line_refusal(json);
+  if (why.empty() && !store_.append(json)) why = "storage full";
+  if (!why.empty()) bad_line(why);
+  return why.empty();
+}
+
+std::string Player::line_refusal(const char* json) const {
   Command c;
-  bool ok = ++plan_lines_ <= kMaxPlanLines && parse(json, c) && c.t_us >= 0 &&
-            c.t_us <= kMaxPlanUs && instruments_.accepts(c) && store_.append(json);
-  plan_bad_ = plan_bad_ || !ok;
-  return ok;
+  if (plan_lines_ > kMaxPlanLines) return "over " + std::to_string(kMaxPlanLines) + " lines";
+  if (!parse(json, c)) return "not a command";
+  if (c.t_us < 0) return "time before the start";
+  if (c.t_us > kMaxPlanUs) return "time past an hour";
+  return instruments_.refusal(c);
 }
 
 void Player::plan_line_lost() {
   ++plan_lines_;
+  bad_line("line too long");
+}
+
+void Player::bad_line(const std::string& why) {
+  if (!plan_bad_) bad_line_why_ = why;  // the first one's: its line is the one named
   plan_bad_ = true;
 }
 

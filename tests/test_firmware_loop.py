@@ -33,10 +33,9 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.rig_ears import HEARING, rig_keys
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
-from duet.orchestrator.planfile import PlanFile, plan_file
+from duet.orchestrator.planfile import RIG, PlanFile, plan_file
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
-    RIG_CHANNELS,
     Estop,
     Greet,
     Heartbeat,
@@ -293,7 +292,7 @@ SHORT = {
 
 
 def short_plan():
-    return plan_file(load_song(SHORT), robot_profile(), keyboard_profile(), RIG_CHANNELS)
+    return plan_file(load_song(SHORT), robot_profile(), keyboard_profile(), RIG)
 
 
 def planned_strikes(plan) -> int:

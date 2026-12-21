@@ -15,11 +15,13 @@ from types import MappingProxyType
 
 from duet.instruments.instrument import CarriageStriker, Instrument, MidiOut, instrument
 from duet.instruments.profile import KeyboardProfile, RobotProfile
+from duet.music.pitch import is_black_key
 from duet.music.song import MIN_LEVEL, LineUpError, Song
 from duet.orchestrator import midi_bot
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.orchestrator.repair import RepairResult, repair_robot
+from duet.protocol import Channel
 
 NO_OVERRIDES: Mapping[str, Instrument] = MappingProxyType({})
 
@@ -105,6 +107,30 @@ def performer(score: Song, part: str, instruments: Instruments = NO_OVERRIDES) -
 
 def performers(score: Song, instruments: Instruments = NO_OVERRIDES) -> list[Performer]:
     return [performer(score, name, instruments) for name in score.parts]
+
+
+def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | None) -> Instruments:
+    """``instruments`` with each person's keyboard under the strip of the board that lights
+    it, as that board is set up; unchanged for a board that does not say (the simulated
+    rig: its strip is the keyboard's own)."""
+    if strip is None or not strip.leds_per_m:
+        return instruments
+    humans = [p.instrument for p in performers(score, instruments) if isinstance(p, Human)]
+    return {**instruments, **{k.id: strip_over(k, strip) for k in humans}}
+
+
+def strip_over(keyboard: Instrument, strip: Channel) -> Instrument:
+    """``keyboard`` with ``strip`` over it: its first LED ``nudge_mm`` past the left edge
+    of ``strip_key``, so ``first_led_mm`` past the keyboard's lowest key (as the board's
+    piano_keyboard has it)."""
+    guide = keyboard.human.guide
+    whites = sum(not is_black_key(m) for m in range(keyboard.range[0], strip.strip_key))
+    led = {
+        "leds_per_m": strip.leds_per_m,
+        "first_led_mm": whites * guide.white_key_mm + strip.nudge_mm,
+        "leds": strip.count,
+    }
+    return keyboard.revised({"human": {"guide": guide.revised(led)}})
 
 
 def played_by_bots(score: Song) -> Song:

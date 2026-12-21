@@ -9,16 +9,17 @@ import threading
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
-from duet.orchestrator.planfile import PlanFile, plan_file
-from duet.protocol import RIG_CHANNELS
+from duet.orchestrator.planfile import RIG, PlanFile, plan_file
 from helpers import EXAMPLE, ROOT
 
 FIRMWARE = ROOT / "firmware"
 BINARY = FIRMWARE / "build" / "duet_device"  # built with the optional Orchestrator Lite
 BASIC = FIRMWARE / "build" / "duet_device_basic"  # built without it
+PIANO = FIRMWARE / "build" / "duet_device_piano"  # built as the piano's own board (the SP805E's)
 
 
 @dataclass
@@ -69,7 +70,7 @@ class NativeDevice:
     def store_example(self, slot: int) -> PlanFile:
         """Store examples/rain-on-the-bottles.json, compiled for the rig."""
         score = load_song(EXAMPLE)
-        song = plan_file(score, robot_profile(), keyboard_profile(), RIG_CHANNELS)
+        song = plan_file(score, robot_profile(), keyboard_profile(), RIG)
         self.store(slot, song)
         return song
 
@@ -93,13 +94,16 @@ def build() -> None:
     assert built.returncode == 0, built.stderr.decode()
 
 
-def start(lite: bool = True, start_steps: int | None = None) -> NativeDevice:
+def start(
+    lite: bool = True, start_steps: int | None = None, binary: Path | None = None
+) -> NativeDevice:
     """``start_steps``: where its carriage stands at power-on (the firmware's default:
-    homing takes about a second)."""
+    homing takes about a second); ``binary``: another build (``PIANO``)."""
     build()
     where = [] if start_steps is None else ["--start-steps", str(start_steps)]
+    binary = binary or (BINARY if lite else BASIC)
     process = subprocess.Popen(
-        [str(BINARY if lite else BASIC), "--port", "0", "--http-port", "0", *where],
+        [str(binary), "--port", "0", "--http-port", "0", *where],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,

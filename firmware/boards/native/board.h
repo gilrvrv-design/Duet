@@ -6,6 +6,9 @@
 
 #include "duet_channels.hpp"
 #include "duet_features.hpp"
+#ifdef DUET_NO_CARRIAGE  // built as the piano's own board (duet_device_piano): its strip
+#include "../sp805e/piano.h"
+#endif
 #include "rig.h"
 
 constexpr const char* BOARD = "native";

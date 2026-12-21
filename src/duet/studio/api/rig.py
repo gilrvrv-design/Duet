@@ -3,12 +3,19 @@ so the rig can play it."""
 
 from __future__ import annotations
 
+from typing import Annotated
+
+from pydantic import BaseModel, Field
+
 from duet.conductor.link.gateway import DeviceFault, DeviceMismatch
+from duet.conductor.link.limits import strip_problem
 from duet.conductor.live import Practices
 from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments, in_use, repair_bots
+from duet.orchestrator.planfile import Board
 from duet.orchestrator.repair import RepairResult
+from duet.protocol import LED_STRIP, Channel
 from duet.studio.api.errors import Problem
 
 
@@ -35,10 +42,10 @@ def for_the_rig(score: Song, robot: RobotProfile) -> tuple[Song, Instruments]:
 
 def greeting(live: Practices, link: str, robot: RobotProfile | None) -> dict:
     """Whether the board at ``link`` answers, and who it says it is: its firmware's board,
-    device id and protocol. While a practice plays, it is not asked: a board takes one Hub
-    at a time (``answers`` None: busy)."""
+    device id and protocol, and the board it describes (``board_view``). While a practice
+    plays, it is not asked: a board takes one Hub at a time (``answers`` None: busy)."""
     try:
-        hello = live.greet(link, robot)
+        hello, board = live.greet(link, robot)
     except Problem as exc:  # PRACTICE_BUSY
         return {"answers": None, "detail": f"busy: {exc.detail}"}
     except (OSError, ConnectionError, TimeoutError, DeviceFault, DeviceMismatch) as exc:
@@ -46,4 +53,41 @@ def greeting(live: Practices, link: str, robot: RobotProfile | None) -> dict:
     return {
         "answers": True,
         "detail": f"{hello.board} {hello.device_id}, protocol {hello.protocol}",
+        "board": board_view(board),
     }
+
+
+def board_view(board: Board) -> dict:
+    """A board as it describes itself, as a page sends it back for a plan file made for
+    it (POST /v1/songs/plan): its channel of each kind, and its LED strip's setup."""
+    setup = None
+    if board.strip is not None:
+        setup = {k: getattr(board.strip, k) for k in StripSetup.model_fields}
+    return {"channels": dict(board.channels), "strip": setup}
+
+
+class StripSetup(BaseModel):
+    """An LED strip as its board is set up: its LED strip channel's fields."""
+
+    count: int
+    strip_key: int
+    nudge_mm: float
+    leds_per_m: float
+
+
+class DescribedBoard(BaseModel):
+    """A board as its /api/info describes it: its channel of each kind, and its LED
+    strip's setup (none: the keyboard profile's strip)."""
+
+    channels: dict[str, Annotated[int, Field(ge=0, le=255)]]
+    strip: StripSetup | None = None
+
+
+def described_board(described: DescribedBoard) -> Board:
+    """The board as it describes itself; a strip it cannot have is PLAN_INVALID."""
+    if described.strip is None:
+        return Board(described.channels)
+    strip = Channel(kind=LED_STRIP, **described.strip.model_dump())
+    if problem := strip_problem(strip):
+        raise Problem("PLAN_INVALID", problem)
+    return Board(described.channels, strip)

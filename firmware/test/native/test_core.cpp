@@ -745,6 +745,33 @@ static Response put(Panel& panel, const char* path, const std::string& body,
   return panel.end_upload();
 }
 
+// A plan made for another board is refused saying why, on the line it names: the rig's
+// plan on the piano's own board (its strip on channel 0, of 60 LEDs; no carriage).
+static void test_a_plan_for_another_board_is_refused_saying_why() {
+  static constexpr Channel kPianoBoard[] = {{ChannelKind::LedStrip, 0}, {ChannelKind::MidiOut, 0}};
+  const Channels piano_board{kPianoBoard, 2};
+  SimHal hal;
+  Capture out;
+  Config config;
+  config.piano.leds = 60;
+  Instruments instruments(hal, out, piano_board, config);
+  MemorySetlist store;
+  Player player(instruments, store, out, Identity{"piano", "native", "", kPlayButton, piano_board});
+  MemorySettingsStore settings;
+  Panel panel(player, settings);
+  auto stored = [&](const char* line) {
+    return put(panel, "/api/setlist/0", std::string(R"({"title":"Lullaby"})") + "\n" + line + "\n");
+  };
+  CHECK(stored(R"({"type":"led_frame_at","seq":0,"ch":1,"t_us":0,"first":0,"count":176,"rgb":[0,0,255]})")
+            .body == R"({"error":"bad plan line 2: no LED strip on channel 1"})");
+  CHECK(stored(R"({"type":"led_frame_at","seq":0,"ch":0,"t_us":0,"first":0,"count":176,"rgb":[0,0,255]})")
+            .body == R"({"error":"bad plan line 2: LEDs 0-175, this strip has 60"})");
+  CHECK(stored(kPlan[0]).body == R"({"error":"bad plan line 2: no carriage on channel 0"})");
+  CHECK(stored(R"({"type":"led_frame_at","seq":0,"ch":0,"t_us":0,"first":0,"count":60,"rgb":[0,0,255]})")
+            .status == 200);
+  CHECK(store.title(0) == "Lullaby");
+}
+
 static void test_the_api_stores_a_plan_file() {
   Rig r;
   MemorySettingsStore settings;
@@ -779,7 +806,8 @@ static void test_the_api_refuses_a_bad_plan_file_whole() {
   std::string bad_line = plan_file("New") +
                          R"({"type":"strike_at","seq":1,"ch":0,"t_us":-5,"pulse_us":20000})";
   Response refused = put(panel, "/api/setlist/1", bad_line);
-  CHECK(refused.status == 400 && refused.body == R"({"error":"bad plan line 5"})");
+  CHECK(refused.status == 400 &&
+        refused.body == R"({"error":"bad plan line 5: time before the start"})");
   CHECK(r.store.title(1) == "Old");  // the stored plan stays
 
   std::string no_title = std::string(kPlan[0]) + "\n";
@@ -789,7 +817,7 @@ static void test_the_api_refuses_a_bad_plan_file_whole() {
   CHECK(put(panel, "/api/setlist/1", R"({"title":"only a title"})").status == 400);
   std::string too_long = plan_file("Long") + std::string(300, 'x') + "\n";
   CHECK(put(panel, "/api/setlist/1", too_long).body ==
-        R"({"error":"bad plan line 5"})");
+        R"({"error":"bad plan line 5: line too long"})");
   CHECK(put(panel, "/api/setlist/9", plan_file("x")).status == 404);
   CHECK(panel.handle("POST", "/api/setlist/1", "", Caller{}, 0).status == 405);
   CHECK(r.store.title(1) == "Old" && !r.player.writing_plan());
@@ -2068,6 +2096,7 @@ int main() {
   test_the_api_reports_the_device_and_plays_its_setlist();
   test_the_api_refuses_unknown_paths_and_wrong_methods();
   test_the_api_stores_a_plan_file();
+  test_a_plan_for_another_board_is_refused_saying_why();
   test_the_api_refuses_a_bad_plan_file_whole();
   test_the_api_plans_a_midi_file_with_orchestrator_lite_installed();
   test_json_objects_of_strings_and_lists();

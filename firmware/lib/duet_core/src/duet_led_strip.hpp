@@ -3,6 +3,9 @@
 // wrong keys, so it is refused when it arrives. The strip is as long, and runs the way,
 // the piano setup says; the Hub counts its LEDs from the left.
 #pragma once
+#include <cstdint>
+#include <string>
+
 #include "duet_hal.hpp"
 #include "duet_instrument.hpp"
 #include "duet_keys.hpp"
@@ -19,6 +22,12 @@ class LedStrip : public Instrument {
   const char* refuses(const Command& c, const Channel&) const override {
     bool on = c.first >= 0 && c.count >= 1 && c.first <= piano_.leds - c.count;
     return on ? nullptr : "LEDs outside the strip";
+  }
+  // A refused frame's LEDs and the strip's, for the person who made the plan.
+  std::string outside(const Command& c) const {
+    int64_t last = int64_t{c.first} + c.count - 1;
+    return "LEDs " + std::to_string(c.first) + "-" + std::to_string(last) + ", this strip has " +
+           std::to_string(piano_.leds);
   }
   void run(const Command& c, int64_t) override {  // led_frame_at
     hal_.led_fill(strip_index(piano_, c.first, c.count), c.count, c.rgb[0], c.rgb[1], c.rgb[2]);

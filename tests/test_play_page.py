@@ -596,6 +596,40 @@ def test_the_song_shown_is_saved_as_a_plan_file(hub, phone):
     assert text == httpx.post(f"{hub}/v1/songs/plan", json=sent).text
 
 
+def test_a_plan_file_is_for_the_board_chosen_or_the_one_that_opened_the_page(
+    hub, phone, piano_device
+):
+    """ "Save plan file" plans for one board: on the plain page, the one chosen (the bottle
+    rig or the piano board, as the firmware builds them); opened from the piano's board,
+    that board as it describes itself, with no choice. The board stores what it is given."""
+
+    def saved_plan() -> tuple[dict, str]:
+        asking = phone.expect_request(lambda r: r.url.endswith("/v1/songs/plan"))
+        with asking as asked, phone.expect_download() as saved:
+            phone.get_by_role("button", name="Save plan file").click()
+        return asked.value.post_data_json, saved.value.path().read_text(encoding="utf-8")
+
+    phone.goto(hub)
+    choose = phone.get_by_label("Plan file for")
+    expect(choose).to_have_value("rig")
+    choose.select_option("piano")
+    sent, plan = saved_plan()
+    assert sent["board"] == "piano"
+    assert piano_device.api("PUT", "/api/setlist/0", plan) == (200, {"ok": True})
+
+    phone.goto(f"{hub}/#lights={piano_device.serial_url}")
+    phone.reload()  # the address's fragment alone does not load the page again
+    expect(phone.locator("#piano-status")).to_contain_text("Light strip: found")
+    expect(phone.get_by_role("button", name="Save plan file")).to_be_visible()
+    expect(choose).to_be_hidden()
+    sent, plan = saved_plan()
+    assert sent["board"] == {
+        "channels": {"led_strip": 0, "midi_out": 1, "microphone": 2},
+        "strip": {"count": 60, "strip_key": 36, "nudge_mm": 0, "leds_per_m": 60},
+    }
+    assert piano_device.api("PUT", "/api/setlist/1", plan) == (200, {"ok": True})
+
+
 def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
     """A recording loaded on the page is transcribed by
     the server's transcription service (here with a fake SheetSage2 that waits to be

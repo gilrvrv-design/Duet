@@ -45,6 +45,14 @@ constexpr const char* kind_name(ChannelKind kind) {
                                               : "microphone";
 }
 
+// The kind in words, for a person: "no LED strip on channel 1".
+constexpr const char* kind_words(ChannelKind kind) {
+  return kind == ChannelKind::CarriageStriker ? "carriage"
+         : kind == ChannelKind::LedStrip      ? "LED strip"
+         : kind == ChannelKind::MidiOut       ? "MIDI out"
+                                              : "microphone";
+}
+
 // The instruments drive one carriage: a board may have at most one carriage channel.
 template <size_t N>
 constexpr bool at_most_one_carriage(const Channel (&channels)[N]) {

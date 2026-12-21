@@ -40,6 +40,17 @@ def basic_device():
         running.stop()
 
 
+@pytest.fixture
+def piano_device():
+    """The firmware as a Linux process, built as the piano's own board: the SP805E's
+    channels (no carriage) and its strip until a person sets it up."""
+    running = native_device.start(binary=native_device.PIANO)
+    try:
+        yield running
+    finally:
+        running.stop()
+
+
 @pytest.fixture(scope="module")
 def browser():
     """Chromium; DUET_CHROMIUM picks an installed one instead of Playwright's own. One per

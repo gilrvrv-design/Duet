@@ -1,7 +1,7 @@
 import pytest
 
-from duet.conductor.live import keyboards_set_up, strip_over
 from duet.instruments.profile import KeyboardProfile, keyboard_profile, robot_profile
+from duet.orchestrator.performers import keyboards_set_up, strip_over
 from duet.orchestrator.timelines import (
     InfeasibleSongError,
     calibration_frames,

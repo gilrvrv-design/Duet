@@ -12,9 +12,9 @@ from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.song import Duo, Song
 from duet.orchestrator.performers import in_use, repair_bots
 from duet.orchestrator.plan import build_plan
-from duet.orchestrator.planfile import PlanFile, plan_file
+from duet.orchestrator.planfile import RIG, PlanFile, plan_file
 from duet.orchestrator.timelines import HOME_STEPS, led_count
-from duet.protocol import RIG_CHANNELS, PlanUpload, message_time_us
+from duet.protocol import PlanUpload, message_time_us
 from duet.record import PlayedNote
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
@@ -110,7 +110,7 @@ def play(
     if mode != "play":
         raise ValueError(f"without the Hub nobody listens for the pianist: {mode} mode needs it")
     if source == "stored":
-        plan = plan_file(score, robot, keyboard, RIG_CHANNELS)
+        plan = plan_file(score, robot, keyboard, RIG)
         upload = PlanUpload(slot=0, lines=len(plan.commands), title=plan.title)
         inputs = [(UPLOADED_US, m.to_json()) for m in [upload, *plan.commands]]
         rig, perf = from_memory(score, plan, robot, keyboard, carriage)
@@ -118,7 +118,7 @@ def play(
     midi = song_to_midi_bytes(score)
     heard = read_midi(midi, title=score.meta.title, duo=Duo(bot_instrument=robot.id))[0]
     playable = repair_bots(heard, in_use(robot, keyboard)).song  # as the rig's planner does
-    plan = plan_file(playable, robot, keyboard, RIG_CHANNELS)
+    plan = plan_file(playable, robot, keyboard, RIG)
     rig, perf = from_memory(playable, plan, robot, keyboard, carriage)
     return Played(rig, perf, playable, [(PRESSED_US, "press")], midi)
 

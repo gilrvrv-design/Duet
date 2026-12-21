@@ -136,6 +136,13 @@ class Channel(Message):
     leds_per_m: float = 0.0
 
 
+# The piano's own board (the SP805E: firmware/src/rig.h built with DUET_NO_CARRIAGE): its
+# channels, and its LED strip until a person sets it up (boards/sp805e/piano.h), as its
+# /api/info gives them. tests/test_device_api.py keeps them the firmware's.
+PIANO_CHANNELS = {LED_STRIP: 0, MIDI_OUT: 1, MICROPHONE: 2}
+PIANO_STRIP = Channel(ch=0, kind=LED_STRIP, count=60, strip_key=36, leds_per_m=60)
+
+
 @dataclass(frozen=True)
 class TimePing(Message):
     type: ClassVar[str] = "time_ping"

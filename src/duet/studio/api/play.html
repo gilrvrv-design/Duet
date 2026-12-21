@@ -156,7 +156,10 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .note.bad{color:var(--fault)}
 .note.good{color:var(--you)}
 .note button{font-size:12px;min-height:28px;padding:0 10px;margin-left:6px}
-.save{font-size:12px;min-height:28px;padding:0 10px;margin-top:8px}
+.save{display:flex;gap:6px;align-items:center;margin-top:8px}
+.save button{font-size:12px;min-height:28px;padding:0 10px}
+.save select{width:auto;font-size:12px;padding:4px 30px 4px 8px;border-radius:8px}
+.save[hidden],.save select[hidden]{display:none}
 h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px}
 h2.step span{font-size:12px;color:var(--muted)}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -254,7 +257,10 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <label for="song">Song</label>
         <select id="song"></select>
         <p class="note" id="song-note"></p>
-        <button class="save" id="save-plan" hidden>Save plan file</button>
+        <div class="save" id="save-plan" hidden>
+          <button id="save-plan-file">Save plan file</button>
+          <select id="plan-for" aria-label="Plan file for"><option value="rig">for the bottle rig</option><option value="piano">for the piano board</option></select>
+        </div>
         <details class="add" id="add">
           <summary>+ Add a song (MIDI or MP3)</summary>
           <div class="try" title="Checked for the rig and kept on this page only: not added to the server's songs, gone on reload">
@@ -808,13 +814,13 @@ async function showSong(id = $("song").value) {
   showSummary();
   $("song-note").textContent = `${level(view.difficulty)} · ${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
-// The song shown, saved as a plan file for the rig the page draws, as `duet plan` writes
-// it (POST /v1/songs/plan): the rig's own page loads it and plays it with no Hub.
+// The song shown, saved as a plan file for a board (planFor), as `duet plan` writes it
+// (POST /v1/songs/plan): the board's own page loads it and plays it with no Hub.
 let shown = null;
-$("save-plan").onclick = async () => {
+$("save-plan-file").onclick = async () => {
   try {
     const plan = await fetch("/v1/songs/plan", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ song: shown, profile: stage.profile }) });
+      body: JSON.stringify({ song: shown, profile: stage.profile, board: planFor() }) });
     if (!plan.ok) await answered(plan);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(await plan.blob());
@@ -1132,6 +1138,12 @@ let pianist = REAL_PIANO ? "real" : "screen";
 let realBottles = ROBOT;
 const found = { lights: null, link: null };  // what each board said when asked (POST /v1/live/board)
 const listened = () => !(pianist === "real" && !boardMic);  // a real piano is heard only by its microphone
+// The board a plan file is for: the one in the address, else the one chosen (the bottle
+// rig or the piano's own board). Sent as it describes itself once it has answered, else
+// by name: as the firmware builds it.
+$("plan-for").value = BOARD_PIANO ? "piano" : "rig";
+$("plan-for").hidden = BOARD_PIANO !== ROBOT;  // the address names one board
+const planFor = () => found[$("plan-for").value === "piano" ? "lights" : "link"]?.board ?? $("plan-for").value;
 
 function practisedWith() {  // the boards a practice plays on, besides the server's own rig
   const bottles = realBottles ? { link: board.link, rig_key: board.rig_key, profile: board.profile } : {};

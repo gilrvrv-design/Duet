@@ -32,7 +32,7 @@ from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
 from duet.conductor.link.limits import DeviceLimits, mismatches, strip_problem
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile
-from duet.orchestrator.planfile import PlanFile
+from duet.orchestrator.planfile import Board, PlanFile
 from duet.protocol import (
     CARRIAGE_STRIKER,
     LED_STRIP,
@@ -315,6 +315,11 @@ class DeviceGateway:
         telemetry, pongs, what the microphone heard), and the Hub time it arrived: a
         timed one's ``t_us`` in Hub time."""
         self._on_received.append(listener)
+
+    @property
+    def board(self) -> Board:
+        """The board as its greeting describes it, for a plan file to be made for."""
+        return Board(self.channels, self.strip)
 
     @property
     def console(self) -> list[str]:

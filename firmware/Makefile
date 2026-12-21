@@ -13,7 +13,7 @@ SRCS := $(addprefix $(CORE)/,duet_protocol.cpp duet_instruments.cpp duet_carriag
 INC := -I$(CORE)
 
 .PHONY: test clean qemu-image device instruments fuzz coverage
-test: build/test_core build/duet_core_cli build/duet_device build/duet_device_basic build/fuzz_core
+test: build/test_core build/duet_core_cli build/duet_device build/duet_device_basic build/duet_device_piano build/fuzz_core
 	./build/test_core
 	./build/fuzz_core $(FUZZ_CASES)
 	./build/fuzz_core $(wildcard test/native/fuzz-regressions/*)
@@ -68,10 +68,11 @@ qemu-image:
 		0xe000 $(BOOT_APP0) 0x10000 $(QEMU_BUILD)/firmware.bin
 
 # The firmware as a Linux process, its serial link over TCP (host/duet_device.cpp).
-device: build/duet_device build/duet_device_basic
+device: build/duet_device build/duet_device_basic build/duet_device_piano
 
-# Two builds, as a board can be built with or without the optional Orchestrator Lite.
-DEVICE_DEPS := Makefile host/duet_device.cpp host/http_server.hpp build/gen/web_assets.h boards/native/board.h src/rig.h src/identity.h src/rig_instrument.h src/rig_orchestrator.h $(SRCS) $(wildcard $(CORE)/*.hpp)
+# Two builds, as a board can be built with or without the optional Orchestrator Lite, and
+# one as the piano's own board (the SP805E's channels and strip: no carriage).
+DEVICE_DEPS := Makefile host/duet_device.cpp host/http_server.hpp build/gen/web_assets.h boards/native/board.h boards/sp805e/piano.h src/rig.h src/identity.h src/rig_instrument.h src/rig_orchestrator.h $(SRCS) $(wildcard $(CORE)/*.hpp)
 build/duet_device: $(DEVICE_DEPS)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -DDUET_MICROPHONE -DDUET_ORCHESTRATOR_LITE -o $@ host/duet_device.cpp $(SRCS)
@@ -79,6 +80,10 @@ build/duet_device: $(DEVICE_DEPS)
 build/duet_device_basic: $(DEVICE_DEPS)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -DDUET_MICROPHONE -o $@ host/duet_device.cpp $(SRCS)
+
+build/duet_device_piano: $(DEVICE_DEPS)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -DDUET_NO_CARRIAGE -DDUET_MICROPHONE -o $@ host/duet_device.cpp $(SRCS)
 
 # The web app, compiled into the firmware (tools/embed_web.py).
 build/gen/web_assets.h: tools/embed_web.py $(wildcard web/*)

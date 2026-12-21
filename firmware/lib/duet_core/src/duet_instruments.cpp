@@ -1,6 +1,7 @@
 #include "duet_instruments.hpp"
 
 #include <cstdio>
+#include <string>
 
 namespace duet {
 
@@ -146,9 +147,14 @@ void Instruments::start_homing(int64_t now_us) {
   if (channels_.any(ChannelKind::CarriageStriker)) carriage_.start_homing(now_us);
 }
 
-bool Instruments::accepts(const Command& c) const {
-  return c.timed() && channels_.has(c.ch, c.channel_kind()) &&
-         !for_kind(c.channel_kind()).refuses(c, channels_.items[c.ch]);
+std::string Instruments::refusal(const Command& c) const {
+  if (!c.timed()) return "not a timed command";
+  ChannelKind kind = c.channel_kind();
+  if (!channels_.has(c.ch, kind))
+    return std::string("no ") + kind_words(kind) + " on channel " + std::to_string(c.ch);
+  const char* why = for_kind(kind).refuses(c, channels_.items[c.ch]);
+  if (why == nullptr) return {};
+  return kind == ChannelKind::LedStrip ? strip_.outside(c) : why;
 }
 
 bool Instruments::submit(const Command& c) {

@@ -7,6 +7,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 #include "duet_acks.hpp"
 #include "duet_carriage_striker.hpp"
@@ -70,7 +71,10 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   // the Hub. Every safety rule still applies once a command is queued.
   bool submit(const Command& c);   // queue a timed command; false if refused
   // a timed command for one of the board's channels that its instrument can play
-  bool accepts(const Command& c) const;
+  bool accepts(const Command& c) const { return refusal(c).empty(); }
+  // Why it is not, for the person who made the plan ("no LED strip on channel 1");
+  // empty when it is.
+  std::string refusal(const Command& c) const;
   void start_homing(int64_t now_us);
   void cancel();  // quiet, LEDs off, homing abandoned: a stopped song or performance
   void estop();   // quiet, and latched until power-off: nothing more plays

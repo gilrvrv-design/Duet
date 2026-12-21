@@ -37,9 +37,9 @@ from duet.orchestrator.performers import (
     repair_bots,
     song_problems,
 )
-from duet.orchestrator.planfile import SLOTS, PlanError, check_slot, plan_file
+from duet.orchestrator.planfile import RIG, SLOTS, PlanError, check_slot, plan_file
 from duet.orchestrator.timelines import HOME_STEPS, calibration_frames, led_count
-from duet.protocol import LED_STRIP, RIG_CHANNELS, LedFrameAt
+from duet.protocol import LED_STRIP, LedFrameAt
 from duet.record import PlayedNote, Record, RecordError
 from duet.rig_sim.firmware import FirmwareFailed
 from duet.rig_sim.firmware_lab import DEFAULT_CARRIAGE, EXAMPLES, LabError
@@ -440,7 +440,7 @@ def cmd_plan(args) -> int:
     """Write a plan file: the song made playable and planned for the rig, for its web
     page to load with no server (docs/device-api.md, "Plan files")."""
     robot = _robot(args)
-    plan = plan_file(_source(args, robot), robot, _keyboard(args), RIG_CHANNELS)
+    plan = plan_file(_source(args, robot), robot, _keyboard(args), RIG)
     Path(args.out).write_text(plan.text(), encoding="utf-8")
     print(
         f"wrote {plan.title!r} to {args.out}: {len(plan.commands)} commands, "
@@ -456,7 +456,7 @@ def cmd_upload(args) -> int:
     slot = check_slot(args.slot)
     with DeviceGateway(args.device, profile=robot) as gateway:
         print(f"connected to {describe(gateway.hello)}")
-        plan = plan_file(score, robot, _keyboard(args), gateway.channels)
+        plan = plan_file(score, robot, _keyboard(args), gateway.board)
         gateway.upload(slot, plan)
         print(
             f"stored {plan.title!r} in slot {slot}: {len(plan.commands)} commands, "

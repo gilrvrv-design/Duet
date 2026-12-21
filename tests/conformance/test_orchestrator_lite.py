@@ -19,8 +19,7 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import Duo
 from duet.orchestrator.feasibility import robot_strikes, strike_gaps
 from duet.orchestrator.performers import in_use, repair_bots
-from duet.orchestrator.planfile import MAX_LINES, PlanError, plan_file
-from duet.protocol import RIG_CHANNELS
+from duet.orchestrator.planfile import MAX_LINES, RIG, PlanError, plan_file
 from duet.songwriter.midi_io import read_midi
 from helpers import ROOT
 
@@ -53,7 +52,7 @@ def hub(data: bytes, instrument: str) -> list[dict] | dict:
     """What `duet plan` and the server make of the file for the rig."""
     try:
         result, robot, keyboard = repaired(data, instrument)
-        song = plan_file(result.song, robot, keyboard, RIG_CHANNELS)
+        song = plan_file(result.song, robot, keyboard, RIG)
     except AssertionError as exc:
         assert str(exc).startswith(REPAIR_FAILED)
         return {"error": REPAIR_FAILED}

@@ -437,6 +437,33 @@ def test_a_song_sent_becomes_the_plan_duet_plan_writes(tmp_path):
     assert client.get("/v1/songs").json() == stored  # stored nowhere
 
 
+def test_a_plan_for_the_piano_board_is_stored_by_it(piano_device):
+    """A plan file made for the piano's own board (by name, or as its /api/info describes
+    it) is the one it takes: its strip's channel, its LEDs. One made for the rig is
+    refused, saying why."""
+    client = TestClient(create_app(store=new_store(), read_only=True))
+    song = {"song": json.loads((ROOT / "examples" / "brahms-lullaby.json").read_text("utf-8"))}
+    info = piano_device.api("GET", "/api/info")[1]
+    strip = next(c for c in info["channels"] if c["kind"] == "led_strip")
+    described = {
+        "channels": {c["kind"]: c["ch"] for c in info["channels"]},
+        "strip": {k: strip[k] for k in ("count", "strip_key", "nudge_mm", "leds_per_m")},
+    }
+    for board in ("piano", described):
+        plan = client.post("/v1/songs/plan", json={**song, "board": board})
+        assert plan.status_code == 200, plan.text
+        frames = [json.loads(line) for line in plan.text.splitlines()[1:]]
+        assert {f["ch"] for f in frames} == {0}  # its strip's channel
+        assert max(f["first"] + f["count"] for f in frames) <= 60  # its 60 LEDs
+        assert piano_device.api("PUT", "/api/setlist/0", plan.text) == (200, {"ok": True})
+    for_the_rig = client.post("/v1/songs/plan", json=song).text
+    status, refused = piano_device.api("PUT", "/api/setlist/1", for_the_rig)
+    assert status == 400 and refused["error"].startswith("bad plan line 2: no ")
+    bad_strip = {**described, "strip": {**described["strip"], "leds_per_m": 0.5}}
+    problem = client.post("/v1/songs/plan", json={**song, "board": bad_strip})
+    assert problem.status_code == 422 and problem.json()["code"] == "PLAN_INVALID"
+
+
 def test_a_rigs_page_may_call_the_server_and_other_sites_may_not(client):
     for origin, allowed in [
         ("http://duet-rig-1.local", True),

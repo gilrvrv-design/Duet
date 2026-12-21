@@ -1,7 +1,14 @@
 """The device API over HTTP, on the native device: what the web app asks the rig."""
 
 from duet.music.song import load_song
-from duet.protocol import PROTOCOL, RIG_CHANNELS
+from duet.protocol import (
+    LED_STRIP,
+    PIANO_CHANNELS,
+    PIANO_STRIP,
+    PROTOCOL,
+    RIG_CHANNELS,
+    parse_message,
+)
 from duet.songwriter.midi_io import song_to_midi_bytes
 from helpers import EXAMPLE, eventually
 
@@ -24,6 +31,14 @@ def test_info_is_what_the_hub_hears(device):
     assert [c["kind"] for c in info["channels"]] == list(RIG_CHANNELS)
     assert info["channels"][0]["travel_steps"] == 18288
     assert (info["state"], info["slot"], info["estopped"]) == ("idle", -1, False)
+
+
+def test_the_piano_board_is_described_as_the_hub_has_it(piano_device):
+    """The piano's own board, built as the SP805E is: its channels and its strip as the
+    Hub plans for them (PIANO_CHANNELS, PIANO_STRIP)."""
+    channels = piano_device.api("GET", "/api/info")[1]["channels"]
+    assert {c["kind"]: c["ch"] for c in channels} == PIANO_CHANNELS
+    assert [parse_message(c) for c in channels if c["kind"] == LED_STRIP] == [PIANO_STRIP]
 
 
 def test_the_app_plays_a_stored_plan_and_stops_it(device):
@@ -106,7 +121,8 @@ def test_only_the_rigs_own_page_uses_the_api_over_http(device):
 def test_a_bad_plan_file_is_refused_whole_and_a_plan_can_be_deleted(device):
     song = device.store_example(7)
     broken = song.text().replace('"t_us":', '"t_us":-1', 1)  # line 2: before 0
-    assert device.api("PUT", "/api/setlist/7", broken) == (400, {"error": "bad plan line 2"})
+    refused = {"error": "bad plan line 2: time before the start"}
+    assert device.api("PUT", "/api/setlist/7", broken) == (400, refused)
     stored = [{"slot": 7, "title": "Rain on the Bottles"}]
     assert device.api("GET", "/api/setlist")[1]["plans"] == stored  # the old one stays
     assert device.api("DELETE", "/api/setlist/7") == (200, {"ok": True})

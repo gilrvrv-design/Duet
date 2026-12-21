@@ -58,7 +58,7 @@ for people: it shows what the device is, and it plays the plans stored on it.
 |---|---|
 | `GET /api/info` | `{"hello":{..},"channels":[..],"state":"idle"\|"homing"\|"playing","slot":k,"estopped":bool,"network":"station"\|"setup","link":"..","dial":{..}}`. `hello` and `channels` are the messages the Hub hears on connecting. `slot` is the plan playing or last played (-1 before any). `network` is `setup` while the board serves its setup network. `link` is how a Hub reaches the rig: `ws://<its address>:8765` on the ESP32, the serial link's `tcp://` address on the native device. `dial` is the link to the server the rig dials ("Dialing a server"): `{"state":"off"\|"dialing"\|"connected","server":..,"link":"rig://<device id>","key":..}`, with `key` only for a caller who could change the settings (no PIN set, or the right one in `X-Duet-PIN`). |
 | `GET /api/setlist` | `{"slots":8,"plans":[{"slot":k,"title":".."},..]}`: the slots that hold a plan, and its title |
-| `PUT /api/setlist/<k>` | Store a plan in slot *k*. The body is a plan file (below). A bad line refuses the whole plan, `400 {"error":"bad plan line 12"}`, and the old plan stays. |
+| `PUT /api/setlist/<k>` | Store a plan in slot *k*. The body is a plan file (below). A bad line refuses the whole plan, `400 {"error":"bad plan line 12: <why>"}` (the first bad line, and why: `no LED strip on channel 1`, `LEDs 0-175, this strip has 60`, `time before the start`, `line too long`), and the old plan stays. |
 | `PUT /api/setlist/<k>/midi?title=..` | On a board with Orchestrator Lite: plan a MIDI file (the body) into slot *k*, as the Hub would (above). Answers `{"ok":true,"warnings":[..]}` (what the import ignored), or why not (below). |
 | `DELETE /api/setlist/<k>` | Forget the plan in slot *k* |
 | `POST /api/setlist/<k>/play` | Home, then play stored plan *k* |
@@ -117,7 +117,7 @@ Success is `200 {"ok":true}`. Errors are `{"error":"..."}` with one of these sta
 - 400: a bad request body. Settings: no `wifi_ssid` or `servers`, or not a network name
   of 1-32 bytes, a password of 8-63 characters or none, at most 4 `http://` or
   `https://` servers of at most 128 characters each, a PIN of 4-8 digits or none. A plan
-  file: empty, no title line (or a bad title), a bad line (`bad plan line 12`), or no
+  file: empty, no title line (or a bad title), a bad line (`bad plan line 12: <why>`), or no
   timed command (`bad plan length`). A MIDI file: one the device cannot read, or a bad
   `title`;
 - 403: another site's page sent it, or the rig has a PIN and the request did not give it

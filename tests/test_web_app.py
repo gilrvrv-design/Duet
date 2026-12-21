@@ -163,10 +163,14 @@ def test_a_pin_is_set_from_the_settings(page, device):
 
 def test_a_broken_plan_file_is_refused(page, device, tmp_path):
     broken = tmp_path / "broken.plan"
-    broken.write_text('{"title":"Broken"}\n{"type":"strike_at","seq":0,"ch":0,"t_us":-1}\n')
+    broken.write_text(
+        '{"title":"Broken"}\n{"type":"strike_at","seq":0,"ch":0,"t_us":-1,"pulse_us":20000}\n'
+    )
     page.goto(device.http_url)
     page.locator("#song-file").set_input_files(broken)
-    expect(page.locator("#song-message")).to_have_text("The rig refused “Broken”: bad plan line 2.")
+    expect(page.locator("#song-message")).to_have_text(
+        "The rig refused “Broken”: bad plan line 2: time before the start."
+    )
     assert device.api("GET", "/api/setlist")[1]["plans"] == []
 
 

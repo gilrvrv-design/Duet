@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 from typing import Annotated
@@ -15,8 +14,7 @@ from pydantic import BaseModel, Field, ValidationError
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.performers import performers, repair_bots
-from duet.orchestrator.planfile import PlanError, plan_file
-from duet.protocol import RIG_CHANNELS
+from duet.orchestrator.planfile import BOARDS, Board, BoardName, PlanError, plan_file
 from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.arrange_midi import PIANIST_LEVEL
@@ -26,7 +24,7 @@ from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import WRITES, Ctx
 from duet.studio.api.errors import Problem, composer_problems
 from duet.studio.api.limits import MIDI_BYTES, read_upload
-from duet.studio.api.rig import carriage_instrument, for_the_rig
+from duet.studio.api.rig import DescribedBoard, carriage_instrument, described_board, for_the_rig
 from duet.studio.api.trial import Making, duet_from_midi, not_too_long, rig_robot, tried
 from duet.studio.api.views import song_view, summary_view
 
@@ -39,20 +37,21 @@ class VariationIn(BaseModel):
     instruction: str = Field(min_length=1, max_length=500)
 
 
-class RigIn(BaseModel):
-    """The rig a song is for, as its /api/info says: the instrument its carriage plays,
-    and its channel of each kind."""
+class RigIn(DescribedBoard):
+    """The rig a song is for, as its /api/info says, and the instrument its carriage
+    plays."""
 
     profile: str = Field(min_length=1, max_length=64)
-    channels: dict[str, Annotated[int, Field(ge=0, le=255)]]
 
 
 class PlanIn(BaseModel):
-    """A song sent to be planned (as POST /v1/songs/try gives it), and the carriage
-    instrument of the rig it is for: none, the server's rig's."""
+    """A song sent to be planned (as POST /v1/songs/try gives it), the carriage instrument
+    of the rig it is for (none: the server's rig's), and the board the plan is for: one
+    as the firmware builds it, by name (``BOARDS``), or as it describes itself."""
 
     song: Song
     profile: str | None = Field(default=None, min_length=1, max_length=64)
+    board: BoardName | DescribedBoard = "rig"
 
 
 class PublishIn(BaseModel):
@@ -126,14 +125,15 @@ async def try_midi(
 
 @router.post("/v1/songs/plan")
 def plan_sent(ctx: Ctx, body: PlanIn):
-    """A song that is not stored as a plan file, as ``duet plan`` writes it: for the
-    rig's channels (every rig has the same), and stored nowhere."""
+    """A song that is not stored as a plan file, as ``duet plan`` writes it, for the
+    board the page names, and stored nowhere."""
     not_too_long(body.song)
     if body.profile is None:
         robot = rig_robot(ctx)
     else:
         robot = carriage_instrument(body.profile, "PLAN_INVALID")
-    return _plan(body.song, robot, RIG_CHANNELS)
+    board = BOARDS[body.board] if isinstance(body.board, str) else described_board(body.board)
+    return _plan(body.song, robot, board)
 
 
 @router.get("/v1/songs/{song_id}")
@@ -158,15 +158,15 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
     play it, then compiled for the rig's channels. The rig's page stores it with
     PUT /api/setlist/<k> and plays it with no server."""
     score = ctx.store.get(SONG, song_id).data
-    return _plan(score, carriage_instrument(rig.profile, "PLAN_INVALID"), rig.channels)
+    return _plan(score, carriage_instrument(rig.profile, "PLAN_INVALID"), described_board(rig))
 
 
-def _plan(score: Song, robot: RobotProfile, channels: Mapping[str, int]) -> Response:
-    """The song repaired for the rig whose carriage is ``robot``, as a plan file on its
-    ``channels``; what stops it is the problem PLAN_INVALID."""
+def _plan(score: Song, robot: RobotProfile, board: Board) -> Response:
+    """The song repaired for the rig whose carriage is ``robot``, as a plan file for
+    ``board``; what stops it is the problem PLAN_INVALID."""
     try:
         playable, _ = for_the_rig(score, robot)
-        plan = plan_file(playable, robot, keyboard_profile(), channels)
+        plan = plan_file(playable, robot, keyboard_profile(), board)
     except PlanError as exc:
         raise Problem("PLAN_INVALID", str(exc)) from exc
     return Response(plan.text(), media_type=PLAN_FILE)

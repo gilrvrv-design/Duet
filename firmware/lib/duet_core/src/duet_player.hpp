@@ -77,6 +77,8 @@ class Player {
   Refusal begin_plan(int slot, const std::string& title);
   bool plan_line(const char* json);  // false: a bad line
   void plan_line_lost();             // one was too long to read
+  // Why the plan's first bad line was refused ("time before the start"), for its maker.
+  const std::string& bad_line_why() const { return bad_line_why_; }
   Refusal end_plan();                // None: stored
   void abort_plan();
   bool writing_plan() const { return writing_; }
@@ -96,6 +98,8 @@ class Player {
   void begin_upload(const Command& c, const char* json, int64_t now_us);
   void receive_line(const char* json, int64_t now_us);
   void end_upload(Refusal stalled);  // None: the last line came
+  std::string line_refusal(const char* json) const;  // why a plan line is bad, or empty
+  void bad_line(const std::string& why);
   void play(int slot, int64_t now_us);
   void start_plan(int64_t now_us);
   void feed(int64_t now_us);
@@ -110,6 +114,7 @@ class Player {
   bool writing_ = false;  // a plan is being stored
   int32_t plan_lines_ = 0;
   bool plan_bad_ = false;
+  std::string bad_line_why_;
 
   bool receiving_ = false;  // ... from the Hub, in plan messages
   int64_t upload_seq_ = 0;

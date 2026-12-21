@@ -76,7 +76,11 @@ duet plan examples/rain-on-the-bottles.json -o rain.plan
 ```
 
 The Play page's "Save plan file" writes the same file for the song it shows, planned for
-the rig the page draws (`POST /v1/songs/plan`).
+one board (`POST /v1/songs/plan`): the board that opened the page, as it describes itself,
+else the one chosen beside the button, the bottle rig or the piano's own board (the
+SP805E), as the firmware builds it. A file made for another board is refused by the board's
+page, saying why (`bad plan line 2: no LED strip on channel 1`). `duet upload` plans for
+the board it stores the plan on.
 
 Make a variation: `slower`, `faster`, `easier` and `swap` are instant; anything else ("in a minor key") asks Claude to edit the duet:
 

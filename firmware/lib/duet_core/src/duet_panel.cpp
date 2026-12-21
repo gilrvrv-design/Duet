@@ -231,7 +231,8 @@ Response Panel::end_upload() {
   Refusal why = player_.end_plan();
   if (why == Refusal::None) return kOk;
   if (why == Refusal::BadLine)  // which line, for the person who made the file
-    return refused(400, "bad plan line " + std::to_string(first_bad_line_));
+    return refused(400, "bad plan line " + std::to_string(first_bad_line_) + ": " +
+                            player_.bad_line_why());
   return refused(why);
 }
 

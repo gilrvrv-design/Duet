@@ -11,11 +11,20 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from typing import Literal
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.song import Song
 from duet.music.timing import timed_events
-from duet.orchestrator.performers import Bot, Human, Instruments, Performer, in_use, performers
+from duet.orchestrator.performers import (
+    Bot,
+    Human,
+    Instruments,
+    Performer,
+    in_use,
+    keyboards_set_up,
+    performers,
+)
 from duet.orchestrator.plan import build_plan
 from duet.orchestrator.timelines import PlanError
 from duet.protocol import (
@@ -23,7 +32,11 @@ from duet.protocol import (
     CHANNEL_KIND,
     LED_STRIP,
     MIDI_OUT,
+    PIANO_CHANNELS,
+    PIANO_STRIP,
+    RIG_CHANNELS,
     TITLE_BYTES,
+    Channel,
     Message,
     message_time_us,
 )
@@ -31,6 +44,22 @@ from duet.protocol import (
 SLOTS = 8  # firmware kSetlistSlots
 MAX_LINES = 4000  # firmware kMaxPlanLines
 MAX_PLAN_US = 3_600_000_000  # firmware kMaxPlanUs: nothing later than an hour
+
+
+@dataclass(frozen=True)
+class Board:
+    """A board a plan file is for, as it describes itself (its greeting's channels, as its
+    /api/info gives them): its channel of each kind, and its LED strip as it is set up
+    (None: the keyboard profile's strip)."""
+
+    channels: Mapping[str, int]
+    strip: Channel | None = None
+
+
+RIG = Board(RIG_CHANNELS)  # the bottle rig: its strip is the keyboard profile's
+PIANO_BOARD = Board(PIANO_CHANNELS, PIANO_STRIP)  # the piano's own board, as built
+BoardName = Literal["rig", "piano"]  # as a page names them
+BOARDS: dict[BoardName, Board] = {"rig": RIG, "piano": PIANO_BOARD}
 
 
 @dataclass(frozen=True)
@@ -63,14 +92,16 @@ def plan_file(
     score: Song,
     robot: RobotProfile,
     keyboard: KeyboardProfile,
-    channels: Mapping[str, int],
+    board: Board,
     count_in: bool = True,
 ) -> PlanFile:
     """The commands a live performance would send, from the home position, shifted so
-    the first one is at t_us 0, on the device's ``channels`` (kind -> number): of the
-    parts the device has a channel for (``on_the_board``). A song lives on one device,
-    which has one carriage: at most one bot part, and it must already be playable."""
-    playing = in_use(robot, keyboard)
+    the first one is at t_us 0, for ``board``: on its channels, of the parts it has a
+    channel for (``on_the_board``), its light cues on its strip as it is set up (as a
+    practice lights them). A song lives on one device, which has one carriage: at most
+    one bot part, and it must already be playable."""
+    channels = board.channels
+    playing = keyboards_set_up(score, in_use(robot, keyboard), board.strip)
     score = on_the_board(score, playing, channels)
     carriages = [p.part for p in performers(score, playing) if isinstance(p, Bot) and p.moves]
     if len(carriages) > 1:
