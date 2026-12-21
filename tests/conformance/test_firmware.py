@@ -14,7 +14,15 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.repair import repair_robot
-from duet.protocol import JOIN_TIMEOUT_MS, RIG_CHANNELS, RIG_LEDS, SETUP_SSID, Home, MoveAt, StrikeAt
+from duet.protocol import (
+    JOIN_TIMEOUT_MS,
+    RIG_CHANNELS,
+    RIG_LEDS,
+    SETUP_SSID,
+    Home,
+    MoveAt,
+    StrikeAt,
+)
 from duet.rig_sim.rig import SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
 from helpers import EXAMPLE, ROOT, bottles_on_a_carriage, make_song
