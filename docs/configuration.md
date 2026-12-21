@@ -45,6 +45,8 @@ one. `DUET_HEARING=rig` runs the pitch detection on that board, which sends only
 it hears. `DUET_HEARING=hub` moves it back to the Hub: the board sends its sound (about
 60 KB/s), and the Hub hears it with the same method. The second is for a board too busy to
 listen; it needs the Wi-Fi link, since a serial port is too slow for the sound.
+A board that dialed the server (`rig://`) is always heard on the Hub: its encrypted link
+leaves its ears too little memory (it refuses: "not enough memory to listen").
 
 ## Tests only
 

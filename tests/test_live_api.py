@@ -8,7 +8,8 @@ from contextlib import contextmanager
 import pytest
 from fastapi.testclient import TestClient
 
-from duet.conductor.live import RIG_MIC, VIRTUAL
+from duet.conductor.link.gateway import DeviceGateway
+from duet.conductor.live import RIG_MIC, VIRTUAL, heard_where
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.studio.api.app import create_app
@@ -153,6 +154,26 @@ def test_an_input_that_cannot_be_opened_fails_only_that_practice(device):
         again = practise(client, device, mode="play")  # the server is free for the next
         client.post(f"/v1/live/{again['id']}/stop")
         assert until_over(client, again["id"])["state"] in ("stopped", "done")
+
+
+def test_a_board_that_dialed_in_is_heard_on_the_hub():
+    """A board dials a server over TLS, which leaves its ears no memory: it sends its
+    sound, and the Hub hears the pianist in it."""
+    assert heard_where(DeviceGateway("rig://piano-1"), "rig") == "hub"
+    assert heard_where(DeviceGateway("ws://10.0.0.7:8765"), "rig") == "rig"
+    assert heard_where(DeviceGateway("ws://10.0.0.7:8765"), "hub") == "hub"
+
+
+def test_a_piano_board_that_says_no_is_named_not_the_rig(client, device, basic_device):
+    """The piano's own board shows the lights and hears the pianist; when it refuses,
+    the failure names it, not the rig that plays the bottles."""
+    piano = basic_device.serial_url
+    basic_device.api("POST", "/api/estop")  # it refuses its lights from now on
+    started = practise(client, device, mode="follow", input=RIG_MIC, lights=piano)
+    failed = until_over(client, started["id"])
+    assert failed["state"] == "failed"
+    assert failed["detail"].startswith(f"the piano's board at {piano}: device refused seq ")
+    assert failed["detail"].endswith("error: emergency stop")
 
 
 def test_a_rig_s_page_is_offered_its_microphone_but_not_a_page_s_keys(client):

@@ -421,6 +421,8 @@ sound is a setting on the Hub (`DUET_HEARING`, [configuration](configuration.md)
   sends `bottle` for each, so their sound is not taken for the pianist.
 - **On the Hub** (`listen {on: true, sound: true}`): the rig sends its sound, and the Hub
   hears it. `expect` is refused and `bottle` ignored, since the Hub knows both itself.
+  A board that dialed the server is always heard this way: its encrypted link leaves
+  its ears too little memory (`error: not enough memory to listen`).
 
 Listening stops when the Hub falls silent or another Hub connects. `t_us` in all these
 messages is device time; the gateway converts it both ways.

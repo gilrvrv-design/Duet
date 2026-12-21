@@ -16,6 +16,7 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, ExitStack, nullcontext
 from dataclasses import dataclass, field
 
+from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch, Interrupted
 from duet.conductor.link.reports import rig_report
 from duet.conductor.perform import (
@@ -124,7 +125,7 @@ def play_live(
         if hearing is not None:
             board = listening_board(gateways)
             keys = devices.enter_context(
-                rig_keys(board, robot, hearing, strikes_itself=board is rig)
+                rig_keys(board, robot, heard_where(board, hearing), strikes_itself=board is rig)
             )
             on_listening(keys)
         try:
@@ -184,6 +185,14 @@ def listening_board(gateways: list[DeviceGateway]) -> DeviceGateway:
             return gateway
     names = ", ".join(g.hello.device_id for g in gateways)
     raise DeviceMismatch(f"no microphone wired to hear the pianist on {names}")
+
+
+def heard_where(board: DeviceGateway, hearing: Hearing) -> Hearing:
+    """Where the pianist is heard in the sound of ``board``'s microphone: on the Hub for
+    a board that dialed in, else where ``hearing`` says. A board dials a server over
+    TLS, whose memory leaves its ears none (firmware duet_hearing: "not enough memory to
+    listen"); its dialed WebSocket carries the sound instead."""
+    return "hub" if board.url.startswith(f"{DIALED_SCHEME}://") else hearing
 
 
 # Live sessions on a server ---------------------------------------------------------
@@ -356,6 +365,13 @@ class Practice:
             "rate": timing.rate,
         }})  # fmt: skip
 
+    def board(self, link: str | None) -> str:
+        """The board at ``link``, as a failure names it: the rig, or the piano's own
+        (``lights``). None: the rig."""
+        if link is not None and link == self.lights:
+            return f"the piano's board at {link}"
+        return f"the rig at {self.link}"
+
     @property
     def rig(self) -> list[dict]:
         """What the rig's hardware did, in order."""
@@ -522,7 +538,9 @@ class Practices:
             )  # fmt: skip
         except (Stopped, Interrupted):
             ending = "stopped", "stopped before the end"
-        except (OSError, ConnectionError, TimeoutError, DeviceFault, DeviceMismatch) as exc:
+        except DeviceFault as exc:  # the rig, or the piano's board, said no
+            ending = "failed", f"{practice.board(exc.link)}: {exc}"
+        except (OSError, ConnectionError, TimeoutError, DeviceMismatch) as exc:
             # The rig is the outside world: it may be off, busy with another Hub, or say no.
             ending = "failed", f"the rig at {practice.link}: {exc}"
         except BaseException as exc:  # a bug: say so, and still free the server for the next

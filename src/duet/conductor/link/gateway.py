@@ -69,7 +69,12 @@ RESYNC_EVERY_S = 2.0
 
 
 class DeviceFault(RuntimeError):
-    """The device refused something, faulted, or the connection was lost."""
+    """The device refused something, faulted, or the connection was lost; ``link``: the
+    device's, when its gateway tells."""
+
+    def __init__(self, reason: str, link: str | None = None) -> None:
+        super().__init__(reason)
+        self.link = link
 
 
 class Interrupted(Exception):
@@ -292,7 +297,7 @@ class DeviceGateway:
     def _check(self) -> None:
         """Raise if the performance cannot go on. Call with ``_state`` held."""
         if self._failure is not None:
-            raise DeviceFault(self._failure)
+            raise DeviceFault(self._failure, self.url)
 
     def on_console(self, listener: Callable[[str], None]) -> None:
         """Tell ``listener`` each console line from now on (a serial link has them)."""
