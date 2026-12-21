@@ -5,8 +5,6 @@ page can follow a practice and play the piano part on it (``/v1/live/{id}/stream
 from __future__ import annotations
 
 import asyncio
-import threading
-from collections.abc import Callable
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
@@ -20,7 +18,7 @@ from duet.orchestrator.performers import played_by_bots
 from duet.record import Mode
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim.view import stage
-from duet.studio.api.context import Ctx, ServerRig
+from duet.studio.api.context import AppContext, Ctx, ServerRig
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import carriage_instrument, for_the_rig, greeting
 from duet.studio.api.trial import try_on_the_rig
@@ -85,55 +83,6 @@ class KeyIn(BaseModel):
 
 
 STREAM_EVERY_S = 0.02
-# How long a practice the page plays (or only listens with) waits for its stream to come
-# back once it drops (a phone's network): the page opens it again within a second or two.
-STREAM_GRACE_S = 5.0
-
-
-class Followers:
-    """The stream each practice the page plays is followed on: the latest to connect,
-    whose keys are heard. When it drops, the practice is stopped after STREAM_GRACE_S,
-    unless a new stream follows it first."""
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._latest: dict[str, object] = {}
-        self._stops: dict[str, threading.Timer] = {}
-
-    def follow(self, practice_id: str, stream: object) -> None:
-        """``stream`` now follows the practice: a stop waiting for its last one is called off."""
-        with self._lock:
-            self._latest[practice_id] = stream
-            stop = self._stops.pop(practice_id, None)
-        if stop is not None:
-            stop.cancel()
-
-    def heard(self, practice_id: str, stream: object) -> bool:
-        """Whether ``stream`` is the one the practice is followed on (its keys count)."""
-        with self._lock:
-            return self._latest.get(practice_id) is stream
-
-    def left(self, practice_id: str, stream: object, stop: Callable[[], None]) -> None:
-        """``stream`` went away: if the practice was followed on it, ``stop`` it after the
-        grace, unless a new stream follows it before."""
-        with self._lock:
-            if self._latest.get(practice_id) is not stream:
-                return  # an older stream, or one already gone
-            del self._latest[practice_id]
-            timer = threading.Timer(STREAM_GRACE_S, lambda: self._stop(practice_id, timer, stop))
-            self._stops[practice_id] = timer
-        timer.daemon = True
-        timer.start()
-
-    def _stop(self, practice_id: str, timer: threading.Timer, stop: Callable[[], None]) -> None:
-        with self._lock:
-            if self._stops.get(practice_id) is not timer:
-                return  # a new stream followed it
-            del self._stops[practice_id]
-        stop()
-
-
-followers = Followers()
 
 
 def _own_rig(ctx: Ctx) -> ServerRig:
@@ -283,7 +232,7 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
     summary at the end), and hears each key the pianist presses on the page (``{"press":
     pitch, "at_ms": when}``, KeyIn) while it is the latest stream to follow the practice.
     A page that played the piano part or only listened and leaves stops the practice,
-    unless a new stream follows it within STREAM_GRACE_S (Followers). ``watch``: only
+    unless a new stream follows it within its grace (Followers). ``watch``: only
     watch it (the system check's page): no key is heard, and leaving stops nothing."""
     ctx = websocket.app.state.ctx
     await websocket.accept()
@@ -300,11 +249,11 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
             ctx.live.stop(practice_id)
 
     def gone() -> None:
-        followers.left(practice_id, websocket, stop)
+        ctx.followers.left(practice_id, websocket, stop)
 
     if (practice.input == BROWSER or practice.mode is None) and not watch:
-        followers.follow(practice_id, websocket)  # its keys are heard; leaving stops it
-    keys = asyncio.create_task(_hear_keys(websocket, practice, ctx.live.browser, gone))
+        ctx.followers.follow(practice_id, websocket)  # its keys are heard; leaving stops it
+    keys = asyncio.create_task(_hear_keys(websocket, practice, ctx, gone))
     sent, state = 0, None
     try:
         while True:
@@ -326,9 +275,9 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
         gone()
 
 
-async def _hear_keys(websocket: WebSocket, practice, browser, gone) -> None:
-    """Hear the keys the page presses on the ``browser`` keyboard, while the practice is
-    followed on this stream, and notice when it goes away (``gone``)."""
+async def _hear_keys(websocket: WebSocket, practice, ctx: AppContext, gone) -> None:
+    """Hear the keys the page presses on the app's browser keyboard, while the practice
+    is followed on this stream, and notice when it goes away (``gone``)."""
     while True:
         try:
             key = KeyIn.model_validate_json(await websocket.receive_text())
@@ -337,6 +286,6 @@ async def _hear_keys(websocket: WebSocket, practice, browser, gone) -> None:
         except WebSocketDisconnect:
             gone()
             return
-        if followers.heard(practice.id, websocket):
+        if ctx.followers.heard(practice.id, websocket):
             at_us = None if key.at_ms is None else practice.hub_us(key.at_ms)
-            browser.press(key.press, key.velocity, at_us)
+            ctx.live.browser.press(key.press, key.velocity, at_us)

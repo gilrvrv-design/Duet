@@ -16,7 +16,6 @@ from duet.listener.rig_ears import HEARING
 from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
-from duet.studio.api.routes import live as live_routes
 from duet.studio.architecture import LATE_US
 from helpers import HELD_TUNE, ROOT, SIMULATED_PIANIST, eventually, timed_midi
 
@@ -285,10 +284,10 @@ def until_ended(page) -> dict:
             return view
 
 
-def test_a_page_that_goes_away_stops_its_practice(client, device, monkeypatch):
+def test_a_page_that_goes_away_stops_its_practice(client, device):
     """The page plays the piano part: closed, and not back within the grace, nobody will
     press the keys it waits for."""
-    monkeypatch.setattr(live_routes, "STREAM_GRACE_S", 1.0)
+    client.app.state.ctx.followers.grace_s = 1.0
     started = waiting_for_keys(client, device)
     with stream(client, started) as page:
         page.receive_json()  # it is following; then it closes
@@ -297,10 +296,10 @@ def test_a_page_that_goes_away_stops_its_practice(client, device, monkeypatch):
     assert until_over(client, started["id"])["state"] == "stopped"
 
 
-def test_a_page_whose_stream_drops_follows_again_and_plays_on(client, device, monkeypatch):
+def test_a_page_whose_stream_drops_follows_again_and_plays_on(client, device):
     """A phone's network drops the stream mid practice: the page opens it again within
     the grace, and its keys, now pressed over the new stream, finish the practice."""
-    monkeypatch.setattr(live_routes, "STREAM_GRACE_S", 2.0)
+    client.app.state.ctx.followers.grace_s = 2.0
     started = waiting_for_keys(client, device)
     with stream(client, started) as page:
         until_lit(page)  # it plays; then the stream drops
@@ -311,10 +310,19 @@ def test_a_page_whose_stream_drops_follows_again_and_plays_on(client, device, mo
     assert ended["state"] == "done", ended["detail"]
 
 
-def test_only_the_latest_stream_s_keys_are_heard(client, device, monkeypatch):
+def test_each_app_has_its_own_followers():
+    """Who follows a practice is the app's: a stream following one app's practice is
+    not heard by another's, though their practices share an id."""
+    one, other = app_with({}).state.ctx.followers, app_with({}).state.ctx.followers
+    stream = object()
+    one.follow("practice", stream)
+    assert one.heard("practice", stream) and not other.heard("practice", stream)
+
+
+def test_only_the_latest_stream_s_keys_are_heard(client, device):
     """A stream the page left for a new one (its drop not yet noticed): its keys are not
     heard, and its going away late stops nothing."""
-    monkeypatch.setattr(live_routes, "STREAM_GRACE_S", 0.2)
+    client.app.state.ctx.followers.grace_s = 0.2
     started = waiting_for_keys(client, device)
     practice = client.app.state.ctx.live.get(started["id"])
     with ExitStack() as old:
@@ -627,9 +635,9 @@ def test_the_microphone_test_hears_the_pianist_as_a_practice_would(device, monke
     streams as a practice's keys do. While it listens no practice starts, and a page that
     leaves stops it."""
     monkeypatch.setenv("DUET_HEARING", hearing)
-    monkeypatch.setattr(live_routes, "STREAM_GRACE_S", 0.2)
     board = {"link": device.serial_url, "profile": "bottles-v1"}
     with TestClient(app_with({})) as client:
+        client.app.state.ctx.followers.grace_s = 0.2
         reply = client.post("/v1/live/listen", json=board)
         assert reply.status_code == 201, reply.text
         started = reply.json()

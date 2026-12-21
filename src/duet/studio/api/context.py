@@ -20,6 +20,7 @@ from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.arranger import Arranger
 from duet.studio.api.errors import Problem
+from duet.studio.api.followers import Followers
 from duet.studio.jobs import JobRunner, Work, job_view
 from duet.teacher.learning import USER_PATTERN
 
@@ -46,6 +47,7 @@ class AppContext:
     rig: ServerRig | None = None  # a rig this server plays on, offered to its pages
     rig_keys: RigKeys = field(default_factory=RigKeys)  # the rigs that may dial in (rig://)
     read_only: bool = False  # no route stores what it is sent
+    followers: Followers = field(default_factory=Followers)  # the streams practices follow
 
     def run_or_submit(self, kind: str, work: Work, background: bool, **submit):
         """Run ``work`` now (a Problem it raises is the answer), or as a job

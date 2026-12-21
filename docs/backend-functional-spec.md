@@ -625,7 +625,7 @@ Not built yet:
   teacher's grade of each of the pianist's notes (`grades`); the page sends the keys it
   presses (`{"press": pitch, "at_ms": when}`: `at_ms` is when it was pressed, in the log's time from the practice's start, as the page maps its own clock onto it; heard no later than it arrives and no more than 1 s before), heard when the practice's input is `Browser`, and only from the latest stream to follow it; a page
   that leaves stops a practice it played the piano part of, or one that only listens,
-  once no new stream has followed it for `STREAM_GRACE_S` (`duet.studio.api.routes.live`); with
+  once no new stream has followed it for `STREAM_GRACE_S` (`duet.studio.api.followers`); with
   `?watch=true` it only watches (no key is heard, and leaving stops nothing: the system
   check's page). *Built;* the Hub's play page uses it (its score: the song, a playhead
   and each note's grade; the system as a note goes through it, each part lit as it works
