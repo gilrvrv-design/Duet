@@ -267,7 +267,8 @@ void start_dialing(const duet::Settings& saved) {
   dialer.setReconnectInterval(REDIAL_MS);
   dialer.enableHeartbeat(DIAL_PING_MS, DIAL_PONG_MS, 2);
   panel.set_dial(duet::Dial::Dialing);
-  Serial.printf("duet: dialing %s\n", saved.dial.c_str());
+  Serial.printf("duet: dialing %s (free memory %u KB, largest block %u KB)\n",
+                saved.dial.c_str(), ESP.getFreeHeap() / 1024, ESP.getMaxAllocHeap() / 1024);
 }
 
 void open_setup_network();

@@ -21,7 +21,10 @@
 
 namespace duet {
 
-constexpr size_t kQueueSize = 512;  // more than 2 s of a dense piece
+// About 1 s of a dense piece: the Hub and stored plans send half a second ahead
+// (LOOKAHEAD_US, kPlayLookaheadUs). Each slot is a Command, so a longer queue takes RAM
+// the piano board needs for its ears and an encrypted link.
+constexpr size_t kQueueSize = 256;
 
 // Where replies (acks, pongs, faults, notes heard) go: a WebSocket, a serial port or a
 // test buffer.

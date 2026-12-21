@@ -40,7 +40,7 @@ flowchart LR
     end
     subgraph dev["Device (ESP32)"]
         parse["Parser"]
-        q[("Command queue<br/>512 slots, time order")]
+        q[("Command queue<br/>256 slots, time order")]
         set[("Setlist")]
         ex["Instruments<br/>safety rules"]
         hw["Motor · solenoid · LEDs · MIDI out"]
@@ -229,7 +229,7 @@ sequenceDiagram
 | Clock sync at connect | 16 pings | `SYNC_SAMPLES` in `duet.conductor.link.gateway` |
 | Resync | every 2 s | `DeviceGateway(resync_every_s=2.0)` |
 | Target sync error | under 2 ms | tested on localhost and at 2000 ppm drift |
-| Device queue | 512 commands | `kQueueSize` |
+| Device queue | 256 commands | `kQueueSize` |
 | Counted as late | over 5 ms | `Config::late_tolerance_us` |
 | Homing timeout (device) | 20 s | `Config::homing_timeout_us` |
 | Homing wait (Hub) | 30 s | `duet.conductor.perform.HOMING_TIMEOUT_S` |
@@ -303,7 +303,7 @@ stateDiagram-v2
 | `error: no such channel` | A timed command for a channel the device does not have, or of the wrong kind; `home` on a device with no carriage | log it; it is a Hub bug |
 | `error: LEDs outside the strip` | An LED frame past the end of the device's strip | plan for the device's strip (its `channel` count); the Hub refuses before playing |
 | `error: speed out of range` | A `move_at` whose speed or acceleration is not above 0 and within the device's limits (2000 mm/s, 100000 mm/s²) | plan with the instrument profile's speeds, which are far below them |
-| `error: queue full` | 512 commands already waiting | send less far ahead |
+| `error: queue full` | 256 commands already waiting | send less far ahead |
 | `error: emergency stop` | The rig is latched in emergency stop | stop the performance; a person must power-cycle |
 | `error: playing from memory` | A live timed command or an upload while a stored plan plays | send `stop` first |
 | `error: already playing` | `play` while a stored plan plays | send `stop` first |
