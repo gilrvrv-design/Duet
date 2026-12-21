@@ -196,6 +196,7 @@ class Practice:
     mode: Mode
     link: str  # the rig's link, ws://... or tcp://...
     input: str | None = None  # how the pianist is heard (None: not listened to)
+    lights: str | None = None  # the piano's own board, which shows the pianist's lights
     state: str = "connecting"  # then "playing"; at the end "done", "stopped" or "failed"
     # Why it stopped or failed; once done, the studio fills it with the teacher's summary.
     detail: str = ""
@@ -312,7 +313,7 @@ class Practice:
         return self.state in ("done", "stopped", "failed")
 
     def view(self) -> dict:
-        keep = ("id", "title", "mode", "link", "state", "detail")
+        keep = ("id", "title", "mode", "link", "lights", "state", "detail")
         return {k: getattr(self, k) for k in keep}
 
 
@@ -362,6 +363,7 @@ class Practices:
         mode: Mode,
         input_name: str | None,
         take_over: bool = False,
+        lights: str | None = None,
     ) -> Practice:
         """Start a practice; refused while another plays, unless ``take_over``: then that
         one is stopped first, and this one starts once it has ended."""
@@ -372,7 +374,9 @@ class Practices:
             self._stop_playing()
         with self._lock:
             self._refuse_while_playing()
-            practice = Practice(uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name)
+            practice = Practice(
+                uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name, lights
+            )
             self._all[practice.id] = practice
         thread = threading.Thread(
             target=self._run,
@@ -452,6 +456,7 @@ class Practices:
             perf = play_live(
                 score, practice.link, robot, instruments,
                 mode=practice.mode, keys=keys, clock=practice.clock, hearing=hearing,
+                lights_url=practice.lights,
                 on_connect=connected, on_listening=practice.overhear,
                 on_planned=lambda perf: practice.planned(perf, score), on_timing=practice.timed,
             )  # fmt: skip

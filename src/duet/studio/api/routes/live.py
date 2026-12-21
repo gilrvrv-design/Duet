@@ -27,6 +27,9 @@ from duet.teacher.grading import HIT_MS, WINDOW_MS, grade, summary
 router = APIRouter()
 
 
+BOARD_LINK = r"(ws|tcp)://[^\s/]+:\d+|rig://[A-Za-z0-9-]+"  # a board on a network, or dialed in
+
+
 class PracticeIn(BaseModel):
     """A practice of a stored song (``song_id``) or of one sent with it (``song``, as
     POST /v1/songs/try gives it), which is tried as that route tries it and not stored."""
@@ -36,10 +39,12 @@ class PracticeIn(BaseModel):
     # the rig's link, as its page says, or a serial port; none: the server's own rig,
     # as it is now (its port changes each time the server starts it); rig://<device id>:
     # a rig that dialed this server (the WebSocket /v1/rigs/link), played only with its key
-    link: str | None = Field(
-        default=None, pattern=r"^((ws|tcp)://[^\s/]+:\d+|serial://\S+|rig://[A-Za-z0-9-]+)$"
-    )
+    link: str | None = Field(default=None, pattern=rf"^({BOARD_LINK}|serial://\S+)$")
     rig_key: str | None = Field(default=None, max_length=128)  # a rig:// link's key
+    # A piano's own board with an LED strip (the SP805E's), which shows the pianist's
+    # lights while the rig plays the bot parts; its link and, for rig://, its key.
+    lights: str | None = Field(default=None, pattern=rf"^({BOARD_LINK})$")
+    lights_key: str | None = Field(default=None, max_length=128)
     profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
     mode: Mode
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
@@ -92,12 +97,10 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
     if link is None:
         rig = _own_rig(ctx)
         link, profile = rig.link, rig.profile
-    elif link.startswith(f"{DIALED_SCHEME}://"):  # it dialed in: it is played with its key
-        if not ctx.rig_keys.admits(rig_id(link), practice.rig_key):
-            raise Problem("RIG_KEY_INVALID", f"{link} is played only with its key")
-    elif ctx.read_only and (ctx.rig is None or link != ctx.rig.link):
-        # a public server: it does not connect wherever a visitor says
-        raise Problem("READ_ONLY", "this server plays only on its own rig")
+    else:
+        _may_play(ctx, link, practice.rig_key)
+    if practice.lights is not None:
+        _may_play(ctx, practice.lights, practice.lights_key)
     if profile is None:
         raise Problem("LIVE_INVALID", "a rig's link needs its carriage instrument (profile)")
     robot = carriage_instrument(profile, "LIVE_INVALID")
@@ -105,8 +108,9 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         score = ctx.store.get(SONG, practice.song_id).data
     else:
         score = try_on_the_rig(practice.song, robot, ctx.guard).score
-    if practice.mode == "play":  # listen: the rig plays every part, the piano's too
-        score = played_by_bots(score)
+    if practice.mode == "play" and practice.lights is None:
+        score = played_by_bots(score)  # listen: the rig plays every part, the piano's too
+    # (with the piano's own board, the pianist plays along by its lights, unheard)
     playable, playing = for_the_rig(score, robot)
     started = ctx.live.start(
         playable,
@@ -116,8 +120,20 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         practice.mode,
         practice.input,
         practice.take_over,
+        lights=practice.lights,
     )
     return _view(started)
+
+
+def _may_play(ctx: Ctx, link: str, key: str | None) -> None:
+    """Refuses a board this server may not play: one that dialed in, without its key; on a
+    public server, any but its own rig and the boards that dialed in."""
+    if link.startswith(f"{DIALED_SCHEME}://"):
+        if not ctx.rig_keys.admits(rig_id(link), key):
+            raise Problem("RIG_KEY_INVALID", f"{link} is played only with its key")
+    elif ctx.read_only and (ctx.rig is None or link != ctx.rig.link):
+        # a public server: it does not connect wherever a visitor says
+        raise Problem("READ_ONLY", "this server plays only on its own rig")
 
 
 @router.get("/v1/live/{practice_id}")

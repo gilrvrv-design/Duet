@@ -82,6 +82,26 @@ def test_a_dialed_rig_is_practised_on_only_with_its_key(server):
     rig.hang_up()
 
 
+def test_a_piano_board_shows_the_lights_while_the_rig_plays(server):
+    rig, piano = dialed(server, "rig-a"), dialed(server, "rig-b")
+    with httpx.Client(base_url=server.url, timeout=10) as client:
+        song = client.get("/v1/songs", params={"q": "Rain on the Bottles"}).json()[0]["id"]
+        body = {"song_id": song, "link": "rig://rig-a", "rig_key": KEY, "profile": "bottles-v1",
+                "mode": "play", "lights": "rig://rig-b"}  # fmt: skip
+        refused = client.post("/v1/live", json=body)
+        assert refused.json()["code"] == "RIG_KEY_INVALID"  # the piano's board has its key too
+        started = client.post("/v1/live", json=body | {"lights_key": KEY})
+        assert started.status_code == 201, started.text
+        pid = started.json()["id"]
+        state = lambda: client.get(f"/v1/live/{pid}").json()  # noqa: E731
+        assert eventually(lambda: state()["state"] in ("done", "failed"), 60, every_s=0.2)
+        assert state()["state"] == "done", state()["detail"]
+        assert state()["lights"] == "rig://rig-b"
+    assert rig.device.commands > 0 and piano.device.commands > 0  # bottles; the lights
+    rig.hang_up()
+    piano.hang_up()
+
+
 def test_the_rig_keys_setting():
     assert parse_keys(" rig-a=k1, rig-b = k2 ,") == {"rig-a": "k1", "rig-b": "k2"}
     with pytest.raises(ValueError, match="<device id>=<key>"):

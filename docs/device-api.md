@@ -209,6 +209,10 @@ connection open, and the server plays it over that connection.
 - The page shows the link under the repertoire. On "Practise" through that server, the
   page sends `rig://<device id>` and the key, from `/api/info`; a rig with a PIN shows its
   key only once the PIN is given.
+- A board without a carriage (a piano's own, with its LED strip: the SP805E) is sent as the
+  practice's `lights` (and `lights_key`) instead: the server's own rig plays the bot parts
+  and the board lights the pianist's keys. In "play together" the pianist then plays along
+  by the lights, unheard.
 - While a Hub on the home network is connected (`ws://…:8765`), it has the rig: what the
   dialed server sends meanwhile is not heard.
 - Over the connection the protocol is the same as over a serial port: the Hub greets

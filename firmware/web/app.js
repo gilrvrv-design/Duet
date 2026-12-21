@@ -259,13 +259,21 @@ function showDial(dial) {
       : `Dialing ${dial.server}…`;
 }
 
-// How the server at ``url`` reaches the rig for a practice: over the link the rig dialed to
-// it, if it is that server and the page may see the rig's key (no PIN, or it was given),
-// else at the rig's address on this network.
+// How the server at ``url`` reaches this board for a practice: over the link the board
+// dialed to it, if it is that server and the page may see the board's key (no PIN, or it
+// was given), else at its address on this network. A board without a carriage (a piano's
+// own, with its LED strip) shows the pianist's lights while the server's own rig plays.
 function practiceLink(url) {
   const { dial, link } = state.info;
   const through = dial.state === "connected" && dial.server === url && dial.key !== undefined;
-  return through ? { link: dial.link, rig_key: dial.key } : { link };
+  const board = through ? { link: dial.link, key: dial.key } : { link };
+  return hasCarriage()
+    ? { link: board.link, rig_key: board.key }
+    : { lights: board.link, lights_key: board.key };
+}
+
+function hasCarriage() {
+  return state.info.channels.some((c) => c.kind === "carriage_striker");
 }
 
 // Songs: the slot to put one in, and loading one -----------------------------------
@@ -585,7 +593,7 @@ async function startPractice() {
   const wanted = {
     song_id: duet.id,
     ...practiceLink(url),
-    profile: state.info.hello.profile,
+    ...(hasCarriage() ? { profile: state.info.hello.profile } : {}),
     mode,
     input: mode === "play" ? null : $("practice-input").value,
   };
