@@ -15,14 +15,14 @@ from typing import Literal
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.song import Song
-from duet.music.timing import timed_events
 from duet.orchestrator.performers import (
-    Bot,
     Human,
     Instruments,
     Performer,
+    carriage_bots,
     in_use,
     keyboards_set_up,
+    off_the_keyboard,
     performers,
 )
 from duet.orchestrator.plan import build_plan
@@ -103,14 +103,11 @@ def plan_file(
     channels = board.channels
     playing = keyboards_set_up(score, in_use(robot, keyboard), board.strip)
     score = on_the_board(score, playing, channels)
-    carriages = [p.part for p in performers(score, playing) if isinstance(p, Bot) and p.moves]
+    carriages = [p.part for p in carriage_bots(score, playing)]
     if len(carriages) > 1:
         raise PlanError(f"a plan plays on one rig, which has one carriage: {carriages}")
-    for p in (p for p in performers(score, playing) if isinstance(p, Human)):
-        # The light guide shows only the keyboard's keys.
-        off = [t for t in timed_events(score, p.part) if not p.profile.contains(t.event.pitch)]
-        if off:
-            raise PlanError(f"key {off[0].event.pitch} is not on the keyboard")
+    if off := off_the_keyboard(score, playing):  # the light guide shows only its keys
+        raise PlanError(f"key {off.notes[0].pitch} is not on the keyboard")
     messages = build_plan(score, instruments=playing, count_in=count_in).messages
     if not messages:
         raise PlanError("the song has nothing to play")

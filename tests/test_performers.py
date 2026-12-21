@@ -5,9 +5,13 @@ from duet.music.song import LineUpError
 from duet.orchestrator.performers import (
     Bot,
     Human,
+    carriage_bots,
     human_difficulty,
+    off_the_keyboard,
+    people,
     performer,
     performers,
+    played_by_bots,
     repair_bots,
     song_problems,
 )
@@ -55,3 +59,19 @@ def test_a_performer_the_instrument_cannot_have_is_refused():
     data["parts"]["robot"]["performer"] = "human"  # nobody plays bottles by hand yet
     with pytest.raises(LineUpError, match="cannot be played by a human"):
         performers(PLAYABLE.revised({"parts": data["parts"]}))
+
+
+def test_people_and_carriage_bots_are_the_performers_of_each_kind():
+    assert [p.part for p in people(PLAYABLE)] == ["pianist"]
+    assert [b.part for b in carriage_bots(PLAYABLE)] == ["robot"]
+    everything_by_bots = played_by_bots(PLAYABLE)  # the piano through MIDI out: no carriage
+    assert people(everything_by_bots) == []
+    assert [b.part for b in carriage_bots(everything_by_bots)] == ["robot"]
+
+
+def test_off_the_keyboard_gives_a_person_s_notes_past_its_keys_in_time_order():
+    assert off_the_keyboard(PLAYABLE) is None
+    score = make_song(pianist=[(2, 1, 1, 10), (1, 1, 1, "C4"), (1, 3, 1, 12), (1, 3, 1, 11)])
+    off = off_the_keyboard(score)
+    assert off.part == "pianist" and off.keys.low == 21
+    assert [(n.bar, n.beat, n.pitch) for n in off.notes] == [(1, 3, 11), (1, 3, 12), (2, 1, 10)]

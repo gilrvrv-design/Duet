@@ -51,3 +51,15 @@ def test_a_plan_over_an_hour_is_refused_before_it_reaches_the_rig():
     song = make_song(robot=[(1, 1, 1, "C5"), (1801, 1, 1, "D5")], tempo=120.0)  # 7200 beats
     with pytest.raises(PlanError, match="over an hour"):
         plan_file(song, robot_profile(), keyboard_profile(), RIG)
+
+
+def test_the_people_s_onsets_are_their_keys_at_each_time_in_order():
+    from duet.orchestrator.plan import PlannedNote, human_onsets
+
+    planned = [
+        PlannedNote("pianist", "human", 500, 100, 64),
+        PlannedNote("robot", "bot", 0, 100, 72),
+        PlannedNote("pianist", "human", 0, 100, 60),
+        PlannedNote("pianist", "human", 500, 100, 67),
+    ]
+    assert human_onsets(planned) == [(0, [60]), (500, [64, 67])]

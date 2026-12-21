@@ -14,7 +14,7 @@ from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
 from duet.music.song import DUO, Level, Song
 from duet.music.timing import timed_events
-from duet.orchestrator.performers import Human, Instruments, human_difficulty, performers
+from duet.orchestrator.performers import Instruments, human_difficulty, off_the_keyboard
 from duet.orchestrator.plan import build_plan
 from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
 from duet.songwriter.arrange_midi import Arrangement
@@ -197,17 +197,15 @@ def _fits_the_time(score: Song) -> None:
 
 
 def _on_the_lit_keys(score: Song, playing: Instruments) -> None:
-    for person in (p for p in performers(score, playing) if isinstance(p, Human)):
-        keys = person.profile
-        off = [e for e in score.part_events(person.part) if not keys.contains(e.pitch)]
-        if off:
-            first, notes = off[0], "note" if len(off) == 1 else "notes"
-            raise Problem(
-                "SONG_UNPLAYABLE",
-                f"the {person.part} part has {len(off)} {notes} outside the lit keys "
-                f"({midi_to_name(keys.low)}–{midi_to_name(keys.high)}), the first "
-                f"{midi_to_name(first.pitch)} in bar {first.bar} beat {first.beat:g}",
-            )
+    if off := off_the_keyboard(score, playing):
+        keys, first = off.keys, off.notes[0]
+        notes = "note" if len(off.notes) == 1 else "notes"
+        raise Problem(
+            "SONG_UNPLAYABLE",
+            f"the {off.part} part has {len(off.notes)} {notes} outside the lit keys "
+            f"({midi_to_name(keys.low)}–{midi_to_name(keys.high)}), the first "
+            f"{midi_to_name(first.pitch)} in bar {first.bar} beat {first.beat:g}",
+        )
 
 
 def trial_view(trial: Trial, warnings: list[str], arranger: str | None = None) -> dict:

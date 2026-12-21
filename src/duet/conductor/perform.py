@@ -20,8 +20,8 @@ from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.feasibility import max_speed_up
-from duet.orchestrator.performers import NO_OVERRIDES, Bot, Human, Instruments, performers
-from duet.orchestrator.plan import Plan, PlannedNote, build_plan
+from duet.orchestrator.performers import NO_OVERRIDES, Instruments, carriage_bots, people
+from duet.orchestrator.plan import Plan, PlannedNote, build_plan, human_onsets
 from duet.orchestrator.timelines import COUNT_IN_BARS, HOME_STEPS
 from duet.protocol import (
     CHANNEL_KIND,
@@ -183,9 +183,8 @@ def lights_apart(
 ) -> dict[str, list[Player]]:
     """The bots on the rig and the people's lights on a board of their own: a piano with
     its own LED strip and board, apart from the xylophone's."""
-    return {
-        p.part: [lights] if isinstance(p, Human) else [rig] for p in performers(score, instruments)
-    }
+    by_people = {p.part for p in people(score, instruments)}
+    return {part: [lights] if part in by_people else [rig] for part in score.parts}
 
 
 def _check_routes(score: Song, routes: Routes, instruments: Instruments) -> None:
@@ -204,7 +203,7 @@ def _check_routes(score: Song, routes: Routes, instruments: Instruments) -> None
 
 def _moving_bots(score: Song, instruments: Instruments) -> list[str]:
     """The parts played by a bot with a carriage."""
-    return [p.part for p in performers(score, instruments) if isinstance(p, Bot) and p.moves]
+    return [p.part for p in carriage_bots(score, instruments)]
 
 
 def _check_channels(plan: Plan, routes: Routes) -> None:
@@ -370,7 +369,8 @@ class _WaitGates:
         self.perf, self.clock, self.keys, self.on_timing = perf, clock, keys, on_timing
         self.lit_since = plan.lit_since  # a "play now" light's off -> its note's start
         self.played_at: dict[int, int] = {}  # gate time -> when it was played, lit or later
-        self.pending = _gates(perf.planned)  # (time, pitches) of each human onset
+        # (time, pitches) of each human onset
+        self.pending = [(t, frozenset(keys)) for t, keys in human_onsets(perf.planned)]
         self.at_gate: dict[int, list[int]] = {}  # gate time -> its notes' indices
         for i, p in perf.pianist():
             self.at_gate.setdefault(p.t_us, []).append(i)
@@ -453,16 +453,15 @@ class _Sender:
         self.perf = perf
         self.keys = keys
         self.carriages: dict[str, _Carriage] = {}
-        for p in performers(score, instruments):
-            if isinstance(p, Bot) and p.moves:
-                robot = p.profile
-                self.carriages[p.part] = _Carriage(
-                    pitch_at={
-                        n.steps: pitch for pitch, n in zip(robot.pitches, robot.notes, strict=True)
-                    },
-                    position=start_steps.get(p.part, HOME_STEPS),
-                    latency_us=round(robot.striker.latency_ms * 1000),
-                )
+        for bot in carriage_bots(score, instruments):
+            robot = bot.profile
+            self.carriages[bot.part] = _Carriage(
+                pitch_at={
+                    n.steps: pitch for pitch, n in zip(robot.pitches, robot.notes, strict=True)
+                },
+                position=start_steps.get(bot.part, HOME_STEPS),
+                latency_us=round(robot.striker.latency_ms * 1000),
+            )
 
     def send(self, msg: Message) -> None:
         part = self.part_of[msg.seq]
@@ -524,7 +523,7 @@ def _follow_due(perf: Performance, follower: Follower, upto: int) -> None:
 
 def _follower(perf: Performance, score, instruments, keys) -> Follower:
     """A follower of the human parts, never faster than the slowest bot can go."""
-    bots = [p for p in performers(score, instruments) if isinstance(p, Bot) and p.moves]
+    bots = carriage_bots(score, instruments)
     fastest = min((max_speed_up(score, b.profile, part=b.part) for b in bots), default=1.0)
     follower = Follower(perf.as_written(), min_rate=1 / fastest, wrong_notes=keys.hears_wrong_notes)
     follower.anchor_score_us = follower.anchor_clock_us = perf.start_us
@@ -584,15 +583,6 @@ def _strike_sounds(plan: Plan) -> dict[int, int]:
     return {
         seq: t for part, seqs in strikes.items() for seq, t in zip(seqs, notes[part], strict=True)
     }
-
-
-def _gates(planned: list[PlannedNote]) -> list[tuple[int, frozenset[int]]]:
-    """The human's onsets (and the keys at each) in time order."""
-    by_time: dict[int, set[int]] = {}
-    for p in planned:
-        if p.performer == "human":
-            by_time.setdefault(p.t_us, set()).add(p.pitch)
-    return [(t, frozenset(keys)) for t, keys in sorted(by_time.items())]
 
 
 def _shifted(p: PlannedNote, shifts: list[tuple[int, int]]) -> PlannedNote:

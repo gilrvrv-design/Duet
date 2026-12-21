@@ -30,7 +30,7 @@ from duet.conductor.live import BROWSER, Practice, Practices, Stopped
 from duet.errors import Problem
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile
 from duet.music.song import Song
-from duet.orchestrator.plan import Plan, build_plan
+from duet.orchestrator.plan import Plan, build_plan, human_onsets
 from duet.orchestrator.timelines import COUNT_IN, PLAY_NOW, led_span
 from duet.progress import Progress
 from duet.protocol import TIMED, Home, LedFrameAt, Message, MoveAt, NoteAt, Stop, StrikeAt
@@ -148,7 +148,7 @@ def waited(per_note_ms: int, notes: int | None = None) -> Outcome:
     key only after the right key."""
 
     def outcome(run: Run) -> list[dict]:
-        onsets = len(_onsets(run.plan))
+        onsets = len(human_onsets(run.plan.planned))
         want = (onsets if notes is None else notes) * per_note_ms * 1000
         took = run.practice.record.waited_us
         before = [-a for a in _with_the_keys(run) if a is not None and a < -LATE_US]
@@ -230,7 +230,7 @@ def _with_the_keys(run: Run) -> list[int | None]:
     keys = [t for t, _, right in run.presses if right]
     return [
         sounds[bot.index(t)] - key if t in bot and bot.index(t) < len(sounds) else None
-        for (t, _), key in zip(_onsets(run.plan), keys, strict=False)
+        for (t, _), key in zip(human_onsets(run.plan.planned), keys, strict=False)
     ]
 
 
@@ -541,15 +541,6 @@ def _until(done: Callable[[], bool], practice: Practice) -> None:
 # The scripted pianist ------------------------------------------------------------------
 
 
-def _onsets(plan: Plan) -> list[tuple[int, list[int]]]:
-    """The pianist's notes in the plan: (µs from bar 1, the keys), in time order."""
-    keys: dict[int, list[int]] = {}
-    for n in plan.planned:
-        if n.performer == "human":
-            keys.setdefault(n.t_us, []).append(n.pitch)
-    return sorted(keys.items())
-
-
 def _play_piano(run: Run, live: Practices) -> None:
     """Count in from the rig's lights, then press each key at its time, as the page's
     WebSocket hands a person's keys to the conductor (``live.browser``)."""
@@ -567,7 +558,7 @@ def _play_piano(run: Run, live: Practices) -> None:
         return
     bar_one = run.to_hub(flash["t_us"]) - count_in
     delay, previous = 0, None
-    for i, (t, keys) in enumerate(_onsets(run.plan)):
+    for i, (t, keys) in enumerate(human_onsets(run.plan.planned)):
         if mode == "follow":
             when = (
                 bar_one + t

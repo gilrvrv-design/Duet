@@ -33,6 +33,16 @@ class PlannedNote:
     bar: int = 0
 
 
+def human_onsets(planned: list[PlannedNote]) -> list[tuple[int, list[int]]]:
+    """The people's onsets among ``planned``, in time order: (its t_us, the keys played
+    at it, as planned)."""
+    keys: dict[int, list[int]] = {}
+    for n in planned:
+        if n.performer == "human":
+            keys.setdefault(n.t_us, []).append(n.pitch)
+    return sorted(keys.items())
+
+
 @dataclass(frozen=True)
 class Plan:
     """Everything a performance sends, in time order, and which part each message is for."""

@@ -16,7 +16,8 @@ from types import MappingProxyType
 from duet.instruments.instrument import CarriageStriker, Instrument, MidiOut, instrument
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import is_black_key
-from duet.music.song import MIN_LEVEL, LineUpError, Song
+from duet.music.song import MIN_LEVEL, Event, LineUpError, Song
+from duet.music.timing import timed_events
 from duet.orchestrator import midi_bot
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
@@ -109,13 +110,45 @@ def performers(score: Song, instruments: Instruments = NO_OVERRIDES) -> list[Per
     return [performer(score, name, instruments) for name in score.parts]
 
 
+def people(score: Song, instruments: Instruments = NO_OVERRIDES) -> list[Human]:
+    """The performers of the parts a person plays."""
+    return [p for p in performers(score, instruments) if isinstance(p, Human)]
+
+
+def carriage_bots(score: Song, instruments: Instruments = NO_OVERRIDES) -> list[Bot]:
+    """The performers of the parts a bot with a carriage plays (one carriage per device,
+    homed before playing)."""
+    return [p for p in performers(score, instruments) if isinstance(p, Bot) and p.moves]
+
+
+@dataclass(frozen=True)
+class OffTheKeys:
+    """A person's notes that are not on their keyboard: their part, the keyboard, and
+    those notes, in time order."""
+
+    part: str
+    keys: KeyboardProfile
+    notes: list[Event]
+
+
+def off_the_keyboard(score: Song, instruments: Instruments = NO_OVERRIDES) -> OffTheKeys | None:
+    """The first person's part with notes off their keyboard (the keys the light guide
+    shows), or None when every person's note is on it."""
+    for person in people(score, instruments):
+        timed = timed_events(score, person.part)
+        off = [t.event for t in timed if not person.profile.contains(t.event.pitch)]
+        if off:
+            return OffTheKeys(person.part, person.profile, off)
+    return None
+
+
 def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | None) -> Instruments:
     """``instruments`` with each person's keyboard under the strip of the board that lights
     it, as that board is set up; unchanged for a board that does not say (the simulated
     rig: its strip is the keyboard's own)."""
     if strip is None or not strip.leds_per_m:
         return instruments
-    humans = [p.instrument for p in performers(score, instruments) if isinstance(p, Human)]
+    humans = [p.instrument for p in people(score, instruments)]
     return {**instruments, **{k.id: strip_over(k, strip) for k in humans}}
 
 
@@ -147,8 +180,7 @@ def song_problems(score: Song, instruments: Instruments = NO_OVERRIDES) -> dict[
 
 def human_difficulty(score: Song) -> int:
     """How hard the score is for the people playing it: its hardest human part."""
-    humans = [p for p in performers(score) if isinstance(p, Human)]
-    return max((h.difficulty(score) for h in humans), default=MIN_LEVEL)
+    return max((h.difficulty(score) for h in people(score)), default=MIN_LEVEL)
 
 
 def repair_bots(
