@@ -192,7 +192,7 @@ def test_a_piano_board_that_says_no_is_named_not_the_rig(client, device, basic_d
     started = practise(client, device, mode="follow", input=RIG_MIC, lights=piano)
     failed = until_over(client, started["id"])
     assert failed["state"] == "failed"
-    assert failed["detail"].startswith(f"the piano's board at {piano}: device refused seq ")
+    assert failed["detail"].startswith(f"the piano rig at {piano}: device refused seq ")
     assert failed["detail"].endswith("error: emergency stop")
 
 

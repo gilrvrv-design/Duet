@@ -458,11 +458,11 @@ class Practice:
         self.log.timing(timing)
 
     def board(self, link: str | None) -> str:
-        """The board at ``link``, as a failure names it: the rig, or the piano's own
-        (``lights``). None: the rig."""
+        """The board at ``link``, as a failure names it: the piano rig (``lights``), or
+        else the bottle rig. None: the bottle rig."""
         if link is not None and link == self.lights:
-            return f"the piano's board at {link}"
-        return f"the rig at {self.link}"
+            return f"the piano rig at {link}"
+        return f"the bottle rig at {self.link}"
 
     @property
     def rig(self) -> list[dict]:
