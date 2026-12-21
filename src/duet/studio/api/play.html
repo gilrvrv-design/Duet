@@ -90,7 +90,8 @@ h1 span{color:var(--accent)}
 .kk.down{background:var(--you);border-color:var(--you);color:var(--you-ink);box-shadow:none;transform:translateY(2px)}
 .kb-range{margin-left:auto;font:500 calc(var(--u)*.28)/1 system-ui,sans-serif;color:var(--stage-muted);white-space:nowrap}
 .kb-range b{color:var(--stage-ink);font-weight:600}
-.legend .kb-toggle{margin-left:auto;min-height:0;padding:2px 10px;font:500 12px/1.5 system-ui,sans-serif;color:var(--stage-muted);border:1px solid #3d3731;border-radius:999px}
+.legend .kb-toggle{min-height:0;padding:2px 10px;font:500 12px/1.5 system-ui,sans-serif;color:var(--stage-muted);border:1px solid #3d3731;border-radius:999px}
+#next-toggle{margin-left:auto}
 .legend .kb-toggle[aria-pressed=true]{color:var(--stage-ink);border-color:var(--stage-muted)}
 aside{display:flex;flex-direction:column;gap:14px}
 /* the wire: what the Hub writes to the rig (→) and what comes back (←), newest last */
@@ -229,6 +230,8 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <div class="legend">
           <span><i style="background:var(--water)"></i>Rig: bottles</span>
           <span><i style="background:var(--you);box-shadow:0 0 8px var(--you)"></i>Pianist: lit keys</span>
+          <span id="next-legend" hidden><i style="background:var(--next)"></i>next</span>
+          <button class="kb-toggle" id="next-toggle" aria-pressed="false">Next key</button>
           <button class="kb-toggle" id="keys-toggle" aria-pressed="false">Computer keys</button>
         </div>
       </div>
@@ -355,7 +358,7 @@ function heard(event) {  // one thing the rig's hardware did
 
 // drawing ----------------------------------------------------------------------------
 const css = {};
-const TOKENS = ["bot", "you", "lacquer", "stage-ink", "stage-muted", "rail", "motor", "brass", "felt", "wood",
+const TOKENS = ["bot", "you", "next", "lacquer", "stage-ink", "stage-muted", "rail", "motor", "brass", "felt", "wood",
   "glass", "glass-edge", "water", "glint", "key", "key-edge", "key-black", "led-off", "strip",
   "panel", "ink", "muted", "line", "soft", "w-led", "hit", "near", "miss", "come"];
 function tokens() {  // each colour as the theme resolves it: a canvas cannot read light-dark()
@@ -437,6 +440,14 @@ function litKey(m) {  // the colour of the first lit LED over piano key m, or nu
   for (let i = first; i < first + count; i++) if (leds[i]) return leds[i];
   return null;
 }
+// KeyGlow's "show next key": the pianist's notes after the ones to play now (the first
+// still to come), in blue, so the hand can get there
+let showNext = false;
+function nextKeys() {
+  const come = score.piano.filter((n) => n.grade === "come");
+  const later = come.find((n) => n.at_ms > come[0].at_ms);
+  return new Set(showNext && later ? come.filter((n) => n.at_ms === later.at_ms).map((n) => n.pitch) : []);
+}
 let keyRects = [];
 function drawPiano() {
   const [ctx, W, H] = fit($("piano"));
@@ -458,11 +469,14 @@ function drawPiano() {
     else { ctx.fillStyle = css["led-off"]; ctx.beginPath(); ctx.arc(x, stripY, dot, 0, 7); ctx.fill(); }
   }
   keyRects = [];
+  const next = nextKeys();
+  $("piano").dataset.next = [...next].join(" ");  // the next keys, as drawn: MIDI pitches
   whites.forEach((m, i) => {
     const x = pad + i * kw, down = youDown.has(m), bot = botDown.has(m), lit = litKey(m);
     ctx.fillStyle = down ? css.you : bot ? css.bot : css.key;
     ctx.beginPath(); ctx.roundRect(x + 1, keyY, kw - 2, keyH - (down ? 0 : 2), [0, 0, 5, 5]); ctx.fill();
     if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
+    else if (next.has(m) && !down) { ctx.fillStyle = css.next; ctx.globalAlpha = 0.6; ctx.fill(); ctx.globalAlpha = 1; }
     ctx.fillStyle = css["key-edge"]; ctx.globalAlpha = down ? 0 : 0.9;  // the key's front edge
     ctx.fillRect(x + 1, keyY + keyH - 4, kw - 2, 2); ctx.globalAlpha = 1;
     if (m % 12 === 0) { ctx.fillStyle = "rgba(60,50,40,.55)"; ctx.font = "500 10px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText(nameOf(m), x + kw / 2, keyY + keyH - 10); }
@@ -475,6 +489,7 @@ function drawPiano() {
     ctx.fillStyle = down ? css.you : bot ? css.bot : css["key-black"];
     ctx.beginPath(); ctx.roundRect(x - w / 2, keyY, w, h, [0, 0, 3, 3]); ctx.fill();
     if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
+    else if (next.has(m) && !down) { ctx.fillStyle = css.next; ctx.globalAlpha = 0.8; ctx.fill(); ctx.globalAlpha = 1; }
     if (!down && !bot) { ctx.fillStyle = "rgba(255,255,255,.10)"; ctx.fillRect(x - w / 2 + 2, keyY + h - 7, w - 4, 3); }  // ebony's sheen
     keyRects.unshift({ m, x: x - w / 2, y: keyY, w, h, black: true });
   }
@@ -725,6 +740,17 @@ $("keys-toggle").onclick = () => {
   showKeymap($("keymap").hidden);
   try { localStorage.setItem(SHOW_KEYS, !$("keymap").hidden); } catch {}
 };
+const SHOW_NEXT = "duet.play.next-key";
+function showNextKey(on) {
+  showNext = on;
+  $("next-toggle").setAttribute("aria-pressed", on);
+  $("next-legend").hidden = !on;
+}
+$("next-toggle").onclick = () => {
+  showNextKey(!showNext);
+  try { localStorage.setItem(SHOW_NEXT, showNext); } catch {}
+};
+try { showNextKey(localStorage.getItem(SHOW_NEXT) === "true"); } catch {}
 let remembered = null;
 try { remembered = localStorage.getItem(SHOW_KEYS); } catch {}
 showKeymap(remembered ? remembered === "true" : matchMedia("(hover: hover) and (pointer: fine)").matches);

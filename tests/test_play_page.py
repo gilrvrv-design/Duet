@@ -73,6 +73,34 @@ def test_a_practice_plays_at_the_tempo_chosen(hub, phone):
     expect(phone.get_by_label("Tempo")).to_be_enabled()
 
 
+def test_the_next_key_shows_in_blue_once_asked(hub, phone):
+    """KeyGlow's "show next key": waiting for the pianist's C4, the E4 after it is next;
+    off, none is shown, and the choice is remembered."""
+    import httpx
+
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    c4 = next(e for e in two_notes["events"] if e["part"] == "pianist")
+    c4["dur"] = 1.0
+    two_notes["events"].append(c4 | {"beat": 2.0, "pitch": "E4"})
+    two_notes["meta"]["title"] = "C then E"
+    song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.select_option("#song", song["id"])
+    toggle = phone.get_by_role("button", name="Next key")
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    toggle.click()
+    phone.get_by_role("button", name="Wait", exact=True).click()
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#piano")).to_have_attribute("data-next", "64", timeout=30_000)
+    toggle.click()
+    expect(phone.locator("#piano")).to_have_attribute("data-next", "")
+    phone.get_by_role("button", name="Stop").click()
+    toggle.click()
+    phone.reload()
+    expect(phone.get_by_role("button", name="Next key")).to_have_attribute("aria-pressed", "true")
+
+
 def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     import httpx
 
