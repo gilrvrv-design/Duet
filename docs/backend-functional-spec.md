@@ -628,11 +628,12 @@ Not built yet:
   that leaves stops a practice it played the piano part of, or one that only listens,
   once no new stream has followed it for `STREAM_GRACE_S` (`duet.studio.api.followers`); with
   `?watch=true` it only watches (no key is heard, and leaving stops nothing: the system
-  check's page). *Built;* the Hub's play page uses it (its score: the song, a playhead
+  check's page); with `?from=N` its log starts at entry N (its state is sent as ever).
+  *Built;* the Hub's play page uses it (its score: the song, a playhead
   and each note's grade; the system as a note goes through it, each part lit as it works
   and marked when late or faulted), while the rig's page polls `GET /v1/live/{practice_id}`.
   A practice plays on when its stream drops (a phone's network, a page put away a while):
-  the play page opens the stream again, passes over the entries it has heard and plays on
+  the play page opens the stream again from the entries it has not heard and plays on
   to the end, its on-screen keys then heard over the new stream (one the page plays waits
   `STREAM_GRACE_S` for it; an older stream going away later stops nothing); a practice the server no longer has (`{"error": {"code": "NOT_FOUND"}}`, a
   server that restarted) is said to be lost.

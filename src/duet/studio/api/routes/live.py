@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
@@ -212,7 +212,12 @@ def _view(practice) -> dict:
 
 
 @router.websocket("/v1/live/{practice_id}/stream")
-async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = False):
+async def stream_practice(
+    websocket: WebSocket,
+    practice_id: str,
+    watch: bool = False,
+    from_: int = Query(0, alias="from", ge=0),
+):
     """Follow a practice: the site sends its log as it grows (``PracticeLog``, whose
     methods give each kind of entry: what the Hub sent the rig and what it answered,
     what its hardware did, the keys heard and which microphone hears them, the song as
@@ -222,7 +227,8 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
     when}``, KeyIn) while it is the latest stream to follow the practice. A page that
     played the piano part or only listened and leaves stops the practice, unless a new
     stream follows it within its grace (Followers). ``watch``: only watch it (the
-    system check's page): no key is heard, and leaving stops nothing."""
+    system check's page): no key is heard, and leaving stops nothing. ``from``: its log
+    from that entry (a page that follows it again has heard the ones before)."""
     ctx = websocket.app.state.ctx
     await websocket.accept()
     try:
@@ -243,7 +249,7 @@ async def stream_practice(websocket: WebSocket, practice_id: str, watch: bool = 
     if (practice.input == BROWSER or practice.mode is None) and not watch:
         ctx.followers.follow(practice_id, websocket)  # its keys are heard; leaving stops it
     keys = asyncio.create_task(_hear_keys(websocket, practice, ctx, gone))
-    sent, state = 0, None
+    sent, state = from_, None
     try:
         while True:
             over = practice.over  # read first: every report before the end is sent below

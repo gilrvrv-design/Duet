@@ -236,7 +236,7 @@ class Streams:
 
     def __init__(self, page, forgotten: bool = False) -> None:
         self.open, self.dropped, self.forgotten = [], False, forgotten
-        page.route_web_socket(re.compile(r"/v1/live/\w+/stream$"), self._opened)
+        page.route_web_socket(re.compile(r"/v1/live/\w+/stream\?from=\d+$"), self._opened)
 
     def _opened(self, ws) -> None:
         if self.dropped and self.forgotten:

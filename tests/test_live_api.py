@@ -380,6 +380,19 @@ def test_a_page_that_comes_late_still_hears_everything(client, device):
     assert messages[-1]["practice"]["state"] == done["state"]
 
 
+def test_a_page_that_follows_again_hears_the_log_from_where_it_was(client, device):
+    """Opened ``?from=N`` (a page whose stream dropped, with N entries heard), the stream
+    sends the log from entry N, then the practice's state."""
+    started = practise(client, device, mode="play")
+    until_over(client, started["id"])
+    log = client.app.state.ctx.live.get(started["id"]).log
+    with client.websocket_connect(f"/v1/live/{started['id']}/stream?from=5") as page:
+        messages = []
+        while not messages or "practice" not in messages[-1]:
+            messages.append(page.receive_json())
+    assert len(log) > 5 and messages[:-1] == log[5:]
+
+
 def test_a_page_follows_every_message_the_hub_sends_the_rig(client, device):
     """As they are written: the homing first, the song's commands each due about half a
     second ahead, the park last; each acknowledged by the rig, and the heartbeats too."""

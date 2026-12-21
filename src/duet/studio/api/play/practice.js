@@ -163,19 +163,17 @@ class Practice {
     const at = this.now();
     this.socket.send(JSON.stringify(at >= 0 ? { press: m, at_ms: at } : { press: m }));
   }
-  // Its stream, from its start. The practice plays on when the stream drops (a phone's
-  // network, a page put away a while): the page opens it again, passes over what it heard
-  // already and plays on. A site that restarted no longer has the practice.
+  // Its stream, from the first entry not heard yet. The practice plays on when the stream
+  // drops (a phone's network, a page put away a while): the page opens it again from
+  // there and plays on. A site that restarted no longer has the practice.
   follow() {
-    const ws = this.socket = stream(`/v1/live/${this.id}/stream`);
-    let seen = 0;  // the entries in this stream
+    const ws = this.socket = stream(`/v1/live/${this.id}/stream?from=${this.heard}`);
     ws.onmessage = (msg) => {
       if (!this.shown) return;
       const data = JSON.parse(msg.data);
       if (data.error) { this.over = true; lost(); return; }
       if (data.practice) this.over = ["done", "stopped", "failed"].includes(data.practice.state);
-      else if (++seen <= this.heard) return;  // heard before the stream dropped
-      else this.heard = seen;
+      else this.heard++;
       told(this, data);
     };
     ws.onclose = () => {
