@@ -100,14 +100,19 @@ class Trial:
     playing: Instruments  # what plays each part
 
 
-def try_on_the_rig(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> Trial:
-    """Everything a practice of ``score`` on the rig whose carriage is ``robot`` needs,
-    done once; the first thing that would stop it is a problem (SONG_TOO_LONG,
-    COPYRIGHT_MATCH, SONG_UNPLAYABLE)."""
+def not_too_long(score: Song) -> None:
+    """Refuses (SONG_TOO_LONG) a song of more than MAX_NOTES notes."""
     if len(score.events) > MAX_NOTES:
         raise Problem(
             "SONG_TOO_LONG", f"the song has {len(score.events):,} notes; at most {MAX_NOTES:,}"
         )
+
+
+def try_on_the_rig(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> Trial:
+    """Everything a practice of ``score`` on the rig whose carriage is ``robot`` needs,
+    done once; the first thing that would stop it is a problem (SONG_TOO_LONG,
+    COPYRIGHT_MATCH, SONG_UNPLAYABLE)."""
+    not_too_long(score)
     _has_its_parts(score, robot)
     _not_protected(score, guard)
     repaired, playing = repaired_for_the_rig(score, robot)

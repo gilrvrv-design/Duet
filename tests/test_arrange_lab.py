@@ -73,6 +73,14 @@ def test_a_try_chatgpt_cannot_make_says_why():
     assert result["problem"]["code"] == "COMPOSITION_FAILED"
 
 
+def test_a_piece_too_long_is_refused_before_chatgpt_is_asked(monkeypatch):
+    monkeypatch.setattr("duet.studio.api.trial.MAX_NOTES", len(WRITTEN.events) - 1)
+    composer = ScriptedComposer(GOOD)
+    reply = lab(lambda _: composer).post("/v1/arrange-lab/tries", json={"piece": WRITTEN.to_dict()})
+    assert reply.status_code == 422 and reply.json()["code"] == "SONG_TOO_LONG"
+    assert composer.calls == []
+
+
 def test_a_file_that_is_not_midi_is_refused():
     read = lab(lambda _: ScriptedComposer()).post(
         "/v1/arrange-lab/pieces/midi", files={"file": ("x.mid", b"not midi", "audio/midi")}
