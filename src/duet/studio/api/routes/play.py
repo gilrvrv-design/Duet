@@ -20,6 +20,9 @@ WAY_PLACEHOLDER = "/*DUET_WAY*/"
 PIANO_PLACEHOLDER = "/*DUET_PIANO*/"
 CALLS_PLACEHOLDER = "/*DUET_CALLS*/"
 KEPT_PLACEHOLDER = "/*DUET_KEPT*/"
+# The page's own script, by concern, each a file in play/ put in at its placeholder
+# (/*DUET_PLAY_STAGE*/, ...), in this order: each uses what the ones before it declare.
+PLAY_SCRIPTS = ("stage", "score", "wire", "way", "keys", "songs", "practice")
 # The parts a note goes through, which part each of the rig's faults is about, and how
 # late a part may be.
 WAY = {
@@ -39,7 +42,8 @@ def play_page():
             PIANO_PLACEHOLDER: piano_js(),
             CALLS_PLACEHOLDER: calls_js(),
             KEPT_PLACEHOLDER: kept_js(),
-            WAY_PLACEHOLDER: json.dumps(WAY),
+            **{f"/*DUET_PLAY_{name.upper()}*/": play_js(name) for name in PLAY_SCRIPTS},
+            WAY_PLACEHOLDER: json.dumps(WAY),  # in way.js: put in after it
         },
     )
 
@@ -51,6 +55,11 @@ def calls_js() -> str:
     """The pages' calls to the Hub: ``api``, ``answered``, ``streamed`` and ``stream``, a
     problem and a practice's state in words, and the board a page was given."""
     return (resources.files("duet.studio.api") / "calls.js").read_text(encoding="utf-8")
+
+
+def play_js(name: str) -> str:
+    """One part of the Play page's script (``PLAY_SCRIPTS``)."""
+    return (resources.files("duet.studio.api") / "play" / f"{name}.js").read_text(encoding="utf-8")
 
 
 def kept_js() -> str:

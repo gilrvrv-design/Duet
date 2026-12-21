@@ -1,0 +1,157 @@
+// the score ----------------------------------------------------------------------------
+// The song as the rig plays it, as the practice planned it ({"planned"}: repaired for the
+// rig, its notes from bar 1 beat 1): the bottles' part(s) above, the piano's below, each
+// note a bar (x: time, y: pitch in its lane). The playhead is where the practice is in it,
+// on the practice's clock (Practice: its timings, from a moment on it a score time and a
+// rate, 0 while the rig waits for the pianist). The pianist's notes take their grade: from
+// the keys heard as they are played, then the teacher's at the end.
+const BEAT_PX = 30;  // the score's scale
+const score = {
+  planned: null,
+  notes: [], piano: [],  // every note; the pianist's, in the order the teacher grades them
+  low: 0, high: 0, keysLow: 0, keysHigh: 0,  // each lane's pitches
+  heldUntil: 0, shown: "",
+};
+// a grade's colour token (and its count in the legend): the single place grades are coloured
+const GRADE = { come: "come", hit: "hit", early: "near", late: "near", missed: "miss", wrong: "miss" };
+function planScore(planned) {
+  const lane = (part) => (planned.parts[part].instrument.startsWith("piano") ? "piano" : "bottles");
+  score.planned = planned;
+  score.notes = planned.notes.map((n) => ({ ...n, lane: lane(n.part), grade: planned.parts[n.part].performer === "human" ? "come" : null }));
+  score.piano = score.notes.filter((n) => n.grade).sort((a, b) => a.at_ms - b.at_ms || a.pitch - b.pitch);
+  const span = (lane, more) => {
+    const pitches = [...more, ...score.notes.filter((n) => n.lane === lane).map((n) => n.pitch)];
+    let low = Math.min(...pitches), high = Math.max(...pitches);
+    while (high - low < 7) { low -= 1; high += 1; }
+    return [low, high];
+  };
+  [score.low, score.high] = span("bottles", stage.rig.bottles.map((b) => b.midi));
+  [score.keysLow, score.keysHigh] = span("piano", []);
+  const listened = score.piano.length > 0;
+  for (const el of $("score-legend").querySelectorAll("[data-grade]")) el.hidden = (el.dataset.grade === "rig") === listened;
+  $("score-track").style.width = `${Math.ceil(pxOf(planned.bars * planned.bar_ms)) + 24}px`;
+  $("score-scroll").scrollLeft = 0;
+  countGrades();
+}
+function clearScore() {
+  Object.assign(score, { planned: null, notes: [], piano: [] });
+  $("score-track").style.width = "";
+  countGrades();
+}
+function heardScore(data) {
+  if (data.planned) planScore(data.planned);
+  if (data.graded) {  // the teacher's, as soon as it can no longer change
+    score.notes[data.graded.note].grade = data.graded.result;
+    countGrades();
+  }
+  if (data.practice?.grades) {  // the teacher's, at the end
+    data.practice.grades.forEach((g, i) => { score.piano[i].grade = g.result; });
+    countGrades();
+  }
+}
+// where the practice is in the song (ms from bar 1 beat 1), or null before it is known
+function scoreAt(now) {
+  const t = Math.min(now, practice.until) - practice.zero;
+  const from = practice.timings.findLast((s) => s.at_ms <= t) ?? practice.timings[0];
+  if (!from) return null;
+  const P = score.planned;
+  return Math.max(-P.bar_ms, Math.min(P.bars * P.bar_ms, from.score_ms + (t - from.at_ms) * from.rate));
+}
+const pxOf = (ms) => (ms + score.planned.bar_ms) * BEAT_PX * score.planned.beats_per_bar / score.planned.bar_ms;  // the count-in bar first
+function countGrades() {
+  const counts = { come: 0, hit: 0, near: 0, miss: 0 };
+  for (const n of score.piano) counts[GRADE[n.grade]]++;
+  for (const [grade, count] of Object.entries({ come: counts.come, hit: counts.hit, near: counts.near, missed: counts.miss }))
+    $("score-legend").querySelector(`[data-grade=${grade}] b`).textContent = count;
+}
+// whether the rig waits for the pianist at ``now``, as the practice's timings say
+const waitsAt = (now) => practice.timings.findLast((s) => s.at_ms <= now - practice.zero)?.rate === 0;
+function showBar(at) {  // "bar N of M", and the score described for a screen reader
+  const P = score.planned, waits = at !== null && waitsAt(performance.now());
+  const where = !P ? "" : at === null ? `${P.bars} bars` : at < 0 ? "count-in" : `bar <b>${Math.min(P.bars, Math.floor(at / P.bar_ms) + 1)}</b> of ${P.bars}`;
+  const shown = (waits ? "waits for the pianist · " : "") + where;
+  if (shown === score.shown) return;
+  score.shown = shown;
+  $("score-bar").innerHTML = shown;
+  $("score-bar").classList.toggle("waits", waits);
+  const bottles = score.notes.filter((n) => n.lane === "bottles").length;
+  $("score").setAttribute("aria-label", P
+    ? `The score: ${count(bottles, "bottle note")}, ${count(score.notes.length - bottles, "piano note")}; ${$("score-bar").textContent}`
+    : "The score: shown once a practice starts");
+}
+
+function drawScore(now) {
+  const [ctx, W, H] = fit($("score")), P = score.planned, at = P ? scoreAt(now) : null;
+  ctx.clearRect(0, 0, W, H);
+  showBar(at);
+  if (!P) {
+    ctx.fillStyle = css.muted; ctx.font = "13px system-ui, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("The score shows here once a practice starts.", W / 2, H / 2, W - 24);
+    return;
+  }
+  if (at !== null && now > score.heldUntil) $("score-scroll").scrollLeft = pxOf(at) - W * 0.3;  // the playhead in view
+  const left = $("score-scroll").scrollLeft, band = P.sections.length ? 34 : 18, bottom = H - 10;
+  const view = { ctx, W, X: (ms) => pxOf(ms) - left, band, bottom, split: band + (bottom - band) * 0.42 };
+  drawSections(view, P);
+  drawBars(view, P);
+  drawNotes(view, at);
+  drawLaneNames(view);
+  if (at !== null) drawPlayhead(view, at);
+}
+function drawSections({ ctx, X, band, bottom }, P) {  // the count-in bar, then each section named over its bars
+  ctx.fillStyle = css.line; ctx.globalAlpha = 0.45; ctx.fillRect(X(-P.bar_ms), band, X(0) - X(-P.bar_ms), bottom - band); ctx.globalAlpha = 1;
+  ctx.font = "500 10px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = css.muted;
+  ctx.fillText("count-in", X(0) - 5, band + 11);
+  ctx.textAlign = "left";
+  P.sections.forEach((s, i) => {
+    const x0 = X((s.bars[0] - 1) * P.bar_ms) + 1, x1 = X(s.bars[1] * P.bar_ms) - 1;
+    ctx.fillStyle = [css.line, css.bot, css.line, css.you][i % 4]; ctx.globalAlpha = i % 2 ? 0.2 : 0.7;
+    ctx.beginPath(); ctx.roundRect(x0, 4, x1 - x0, 16, 4); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = css.fg; ctx.font = "500 10.5px system-ui, sans-serif";
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0 - 4, band); ctx.clip(); ctx.fillText(s.name, x0 + 6, 15.5); ctx.restore();
+  });
+}
+function drawBars({ ctx, W, X, band, bottom, split }, P) {  // each bar's line and number, its beats faintly; the lanes' divide
+  for (let b = 0; b <= P.bars; b++) {
+    const x = Math.round(X(b * P.bar_ms)) + 0.5;
+    if (x < -40 || x > W + 40) continue;
+    ctx.fillStyle = css.line; ctx.fillRect(x - 0.5, band, 1, bottom - band);
+    for (let beat = 1; beat < P.beats_per_bar && b < P.bars; beat++) {
+      ctx.globalAlpha = 0.4; ctx.fillRect(Math.round(X((b + beat / P.beats_per_bar) * P.bar_ms)), band + 14, 1, bottom - band - 14); ctx.globalAlpha = 1;
+    }
+    if (b < P.bars) { ctx.fillStyle = css.muted; ctx.font = "500 10px system-ui, sans-serif"; ctx.fillText(b + 1, x + 4, band + 11); }
+  }
+  ctx.fillStyle = css.line; ctx.fillRect(0, Math.round(split), W, 1);
+}
+function drawNotes({ ctx, W, X, band, bottom, split }, at) {  // the bottles' sounding as they ring, the pianist's in their grades
+  const lanes = { bottles: [band + 16, split - 6, score.low, score.high], piano: [split + 8, bottom - 4, score.keysLow, score.keysHigh] };
+  for (const n of score.notes) {
+    const x = X(n.at_ms), w = Math.max(4, X(n.at_ms + n.dur_ms) - x - 2);
+    if (x + w < 0 || x > W) continue;
+    const [top, foot, low, high] = lanes[n.lane], h = Math.max(3, Math.min(7, (foot - top) / (high - low + 1)));
+    const y = top + (foot - top - h) * (high - n.pitch) / (high - low);
+    const ahead = at === null || n.at_ms > at, sounding = !ahead && at < n.at_ms + n.dur_ms;
+    ctx.fillStyle = n.grade ? css[GRADE[n.grade]] : n.lane === "bottles" ? css.bot : css.played;
+    ctx.globalAlpha = n.grade || !ahead ? 1 : 0.45;
+    if (sounding) { ctx.save(); ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8; }
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+    if (sounding) ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+}
+function drawLaneNames({ ctx, band, split }) {  // each lane's name, at its left, over the notes passing under it
+  for (const [name, y, colour] of [["Bottles", band + 4, css.bot], ["Piano", split + 4, css["w-led"]]]) {
+    ctx.font = "600 10.5px system-ui, sans-serif";
+    const w = ctx.measureText(name).width + 12;
+    ctx.fillStyle = css.panel; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.roundRect(6, y, w, 16, 8); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = colour; ctx.fillText(name, 12, y + 11.5);
+  }
+}
+function drawPlayhead({ ctx, X, band, bottom }, at) {  // the pianist's green while the rig waits for them
+  const x = Math.round(X(at));
+  ctx.fillStyle = score.shown.startsWith("waits") ? css.you : css.fg;
+  ctx.fillRect(x - 1, band - 2, 2, bottom - band + 2);
+  ctx.beginPath(); ctx.moveTo(x - 5, band - 6); ctx.lineTo(x + 5, band - 6); ctx.lineTo(x, band); ctx.fill();
+}
+for (const type of ["wheel", "pointerdown", "touchstart"])  // read by hand: it stops following the playhead a while
+  $("score-scroll").addEventListener(type, () => { score.heldUntil = performance.now() + 4000; }, { passive: true });

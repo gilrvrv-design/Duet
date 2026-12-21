@@ -1,0 +1,251 @@
+// the practice -------------------------------------------------------------------------
+// What is chosen (the song, who plays, the mode, the tempo), and the practice it starts.
+const MODES = {  // how to practise: each mode's button, and what it does
+  play: { label: "Play along", note: "The bottles keep the tempo." },
+  wait: { label: "Wait", note: "The bottles wait for each of the pianist's notes." },
+  follow: { label: "Follow", note: "The bottles follow the pianist's tempo." },
+};
+$("modes").innerHTML = Object.entries(MODES).map(([key, m]) => `<button data-mode="${key}">${m.label}</button>`).join("");
+let mode = "wait";  // as chosen
+// a board that opened this page to practise with it. The address says it: with the
+// fragment the page practises with the board, reload or not; without it, it is the plain
+// Play page.
+const { board, mic: boardMic } = boardGiven();
+$("mic-test").hidden = !boardMic;  // the microphone test, with this board
+$("mic-test-link").href = `/v1/mic${location.hash}`;
+// Who plays each instrument. The piano: a person at the real piano (its light strip, a
+// board in the address, lights the keys; a board's microphone hears them), a person on the
+// screen's keys, or the virtual pianist (the site plays the part as a person's keys).
+// Each is heard, and graded, in every mode; a real piano only by a microphone. The xylophone: the
+// robot in the address, or the virtual xylophone (the site's own rig).
+const BOARD_PIANO = board.lights !== undefined, ROBOT = board.link !== undefined;
+const REAL_PIANO = BOARD_PIANO || boardMic;  // a real piano is lit or heard by a board
+let pianist = REAL_PIANO ? "real" : "screen";
+let realBottles = ROBOT;
+const found = { lights: null, link: null };  // what each board said when asked (POST /v1/live/board)
+const listened = () => !(pianist === "real" && !boardMic);  // a real piano is heard only by its microphone
+// The board a plan file is for: the one in the address, else the one chosen (the bottle
+// rig or the piano's own board). Sent as it describes itself once it has answered, else
+// by name: as the firmware builds it.
+$("plan-for").value = BOARD_PIANO ? "piano" : "rig";
+$("plan-for").hidden = BOARD_PIANO !== ROBOT;  // the address names one board
+const planFor = () => found[$("plan-for").value === "piano" ? "lights" : "link"]?.board ?? $("plan-for").value;
+
+function practisedWith() {  // the boards a practice plays on, besides the site's own rig
+  const bottles = realBottles ? { link: board.link, rig_key: board.rig_key, profile: board.profile } : {};
+  const keys = pianist === "real" ? { lights: board.lights, lights_key: board.lights_key } : {};
+  return { ...bottles, ...keys };
+}
+function heardBy() {  // the input the site hears the pianist with (null: unheard)
+  if (pianist === "virtual") return inputs.virtual;
+  if (pianist === "screen") return inputs.browser;
+  return listened() ? inputs.rig_microphone : null;
+}
+
+function chooseMode(m) { mode = m; showChoices(); }
+function choosePianist(p) { pianist = p; if (!listened()) mode = "play"; showChoices(); }
+async function chooseBottles(real) {
+  if (real === realBottles) return;
+  realBottles = real;
+  try { showRig(await api(rigPath())); } catch (err) {
+    realBottles = !real;
+    $("play-note").className = "note bad"; $("play-note").textContent = err.message;
+  }
+  showChoices();
+}
+for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => chooseMode(b.dataset.mode);
+for (const b of document.querySelectorAll("[data-pianist]")) b.onclick = () => choosePianist(b.dataset.pianist);
+for (const b of document.querySelectorAll("[data-bottles]")) b.onclick = () => chooseBottles(b.dataset.bottles === "robot");
+
+function pressed(selector, on) { for (const b of document.querySelectorAll(selector)) b.setAttribute("aria-pressed", on(b)); }
+function showChoices() {
+  pressed("[data-pianist]", (b) => b.dataset.pianist === pianist);
+  pressed("[data-bottles]", (b) => (b.dataset.bottles === "robot") === realBottles);
+  pressed("[data-mode]", (b) => b.dataset.mode === mode);
+  $("keys-toggle").hidden = pianist !== "screen";  // the computer keys play for a pianist on screen only
+  showKeymap(keysWanted);
+  $("mode-note").textContent = MODES[mode].note;
+  $("heard-by").textContent = heardWords();
+  showStatus();
+  showSummary();
+}
+function choosable(on) {  // what may be chosen: a real instrument only with its board in the address
+  for (const b of document.querySelectorAll("[data-pianist]")) b.disabled = !on || (b.dataset.pianist === "real" && !REAL_PIANO);
+  for (const b of document.querySelectorAll("[data-bottles]")) b.disabled = !on || (b.dataset.bottles === "robot" && !ROBOT);
+  for (const b of document.querySelectorAll("[data-mode]")) b.disabled = !on || (b.dataset.mode !== "play" && !listened());
+}
+
+// one line under each instrument: what plays it, and whether its board answers
+function foundWords(name, answer) {
+  if (answer === null) return `${name}: checking…`;
+  if (answer.error) return `${name}: ${answer.error}`;
+  return `${name}: ${answer.answers ? "found" : answer.answers === false ? "not found" : "not asked"} (${answer.detail}).`;
+}
+function statusLine(id, text, answer) {
+  const line = $(id);
+  line.className = `note ${answer?.answers ? "good" : answer && answer.answers !== null ? "bad" : ""}`;
+  line.textContent = text;
+  if (answer) { const again = document.createElement("button"); again.textContent = "Check again"; again.onclick = checkBoards; line.append(again); }
+}
+function showStatus() {
+  if (pianist === "real" && !BOARD_PIANO) statusLine("piano-status", "No light strip connected.");
+  else if (pianist === "real") statusLine("piano-status", foundWords("Light strip", found.lights), found.lights ?? undefined);
+  else statusLine("piano-status", pianist === "virtual" ? "" : "Tap the keys or use the keyboard.");
+  if (realBottles) statusLine("xylophone-status", foundWords("Robot", found.link), found.link ?? undefined);
+  else statusLine("xylophone-status", ROBOT ? "The bottles play on screen." : "No robot: the bottles play on screen.");
+}
+async function checkBoards() {
+  const ask = { lights: BOARD_PIANO && boardAsk(board, "lights"), link: ROBOT && boardAsk(board, "link") };
+  await Promise.all(Object.entries(ask).filter(([, a]) => a).map(async ([which, a]) => {
+    found[which] = null; showStatus();
+    try {
+      found[which] = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(a) });
+    } catch (err) { found[which] = { error: err.message }; }
+    showStatus();
+  }));
+}
+
+function heardWords() {  // what hears a pianist at the real piano, in words
+  return pianist === "real" && listened() ? `Heard by the ${BOARD_PIANO ? "light strip" : "robot"}’s microphone.` : "";
+}
+const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
+function showSummary() {  // the choices in one line, over Start
+  const song = $("song").selectedOptions[0]?.text.split(" · ")[0];
+  $("summary").textContent = song
+    ? [song, PLAYS[pianist], realBottles ? "xylophone robot" : "virtual xylophone", MODES[mode].label.toLowerCase(), `${$("tempo").value}%`].join(" · ")
+    : "";
+}
+if (!listened()) mode = "play";
+choosable(true);
+showChoices();
+
+$("tempo").oninput = () => { $("tempo-out").textContent = `${$("tempo").value}%`; showSummary(); };
+function playing(on) { choosable(!on); $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("parts").disabled = on; $("level").disabled = on; adding(on); }
+
+// A practice this page runs (POST /v1/live), shown from when it is started until another
+// is: its id on the site, its stream, its mode and its clock. The clock: the practice's
+// time 0 on the page's (performance.now()), from the message that arrived soonest after it
+// was written, plus the playout; its timings, from the site; and when it ended. The rig's
+// hardware is heard on that clock, and each key is sent with its time on it: one map both
+// ways, so its error cancels, and the network's delay up to the playout is no one's. Wait
+// mode has none: there the rig answers a key, and sooner is better.
+const PLAYOUT_MS = 150;  // what the rig did is heard this much after it could first arrive
+const FOLLOW_AGAIN_MS = 1000;
+let practice = null;  // the practice shown
+class Practice {
+  constructor(mode) {
+    this.mode = mode;
+    this.id = null;
+    this.socket = null;
+    this.heard = 0;  // the entries of its stream heard, over every time it was opened
+    this.over = false;  // whether its stream said it ended
+    this.zero = Infinity;
+    this.playout = mode === "wait" ? 0 : PLAYOUT_MS;
+    this.timings = [];  // {at_ms, score_ms, rate}: from a moment on its clock, a score time and a rate
+    this.until = Infinity;
+  }
+  get shown() { return this === practice; }
+  async start(asked) {  // the site plays it, or a problem is thrown
+    const body = JSON.stringify({ ...asked, mode: this.mode });
+    this.id = (await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" }, body })).id;
+  }
+  stop() { return api(`/v1/live/${this.id}/stop`, { method: "POST" }); }
+  now() { return performance.now() - this.zero; }  // its clock
+  msTo(at_ms) { return this.zero + at_ms - performance.now(); }  // how long until a moment on it
+  later(ms, then) { setTimeout(() => this.shown && then(), ms); }  // if still shown
+  timed(data) {  // one entry of its stream, on its clock
+    const at = (data.sent || data.reply || data.rig)?.at_ms;  // written as it happened
+    if (at !== undefined) this.zero = Math.min(this.zero, performance.now() - at + this.playout);
+    if (data.timing) this.timings.push(data.timing);
+  }
+  press(m) {  // a key the pianist pressed, with when on its clock once that is known
+    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    const at = this.now();
+    this.socket.send(JSON.stringify(at >= 0 ? { press: m, at_ms: at } : { press: m }));
+  }
+  // Its stream, from its start. The practice plays on when the stream drops (a phone's
+  // network, a page put away a while): the page opens it again, passes over what it heard
+  // already and plays on. A site that restarted no longer has the practice.
+  follow() {
+    const ws = this.socket = stream(`/v1/live/${this.id}/stream`);
+    let seen = 0;  // the entries in this stream
+    ws.onmessage = (msg) => {
+      if (!this.shown) return;
+      const data = JSON.parse(msg.data);
+      if (data.error) { this.over = true; lost(); return; }
+      if (data.practice) this.over = ["done", "stopped", "failed"].includes(data.practice.state);
+      else if (++seen <= this.heard) return;  // heard before the stream dropped
+      else this.heard = seen;
+      told(this, data);
+    };
+    ws.onclose = () => {
+      if (!this.shown) return;
+      if (!this.over) {
+        $("play-note").textContent = "Reconnecting…";
+        this.later(FOLLOW_AGAIN_MS, () => this.follow());
+        return;
+      }
+      this.until = performance.now();
+      playing(false);
+      $("log-card").classList.remove("live");
+    };
+  }
+}
+function told(p, data) {  // one entry of a practice's stream, to each view, at its time on the stage
+  p.timed(data);
+  heardScore(data);
+  const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;
+  if (at !== undefined) p.later(p.msTo(at), () => wentThrough(data));
+  if (data.rig) setTimeout(() => heard(data.rig), p.msTo(data.rig.at_ms));
+  if (data.heard && pianist === "virtual") p.later(p.msTo(data.heard.at_ms), () => sounded(data.heard.pitch));
+  if (data.sent || data.reply || data.rig) logWire(data);
+  if (data.practice) showPractice(data.practice);
+}
+function lost() {
+  $("play-note").className = "note bad";
+  $("play-note").textContent = "This practice was lost: the site restarted. Press Start to play again.";
+}
+
+function reset() {  // a new practice, shown: each view shows nothing of the last
+  sound.start();
+  piano.load();
+  practice = new Practice(mode);
+  $("result-card").hidden = true; $("play-note").className = "note"; $("play-note").textContent = "Starting…";
+  resetStage();
+  clearWire();
+  clearScore();
+  clearWay(mode);
+  return practice;
+}
+async function request(p) {  // whether the site plays it, saying why not
+  const song = tried.has($("song").value) ? { song: tried.get($("song").value).song } : { song_id: $("song").value };
+  try {  // Start always plays: one rig, so it stops what plays
+    await p.start({ ...song, ...practisedWith(), tempo: $("tempo").value / 100, input: heardBy(), take_over: true });
+    return true;
+  } catch (err) {
+    $("play-note").className = "note bad";
+    $("play-note").textContent = problemText(err);
+    return false;
+  }
+}
+function begin(p) { playing(true); p.follow(); }
+$("start").onclick = async () => {
+  const p = reset();
+  if (await request(p)) begin(p);
+};
+$("stop").onclick = () => practice.stop();
+function showPractice(p) {
+  $("log-card").classList.toggle("live", p.state === "playing");
+  $("play-note").className = p.state === "failed" ? "note bad" : "note";
+  $("play-note").textContent = practiceText(p);
+  if (p.state === "done" && p.detail) { $("result").textContent = p.detail; $("result-card").hidden = false; }
+}
+
+// watching a practice another page runs: its rig, drawn as it plays; no keys heard
+function watch(id, song) {
+  showSong(song);
+  stream(`/v1/live/${id}/stream?watch=true`).onmessage = (msg) => { const data = JSON.parse(msg.data); if (data.rig) heard(data.rig); };
+  $("hear").onclick = () => { sound.start(); $("hear").hidden = true; };
+}
+
+let inputs = null;  // how the site names what hears the pianist (GET /v1/live/inputs)
