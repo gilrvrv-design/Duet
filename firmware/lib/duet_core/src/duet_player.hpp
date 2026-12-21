@@ -95,6 +95,11 @@ class Player {
  private:
   enum class State { Idle, Homing, Playing };
 
+  // A command sent twice, answered again as the first time: true if `c` was one.
+  bool answer_repeat(const Command& c, int64_t now_us);
+  // What the player does itself (greet; plan, play, stop; a timed command refused while
+  // playing from memory): true if it took `c`, false if the instruments take it.
+  bool player_command(const Command& c, const char* json, int64_t now_us);
   void begin_upload(const Command& c, const char* json, int64_t now_us);
   void receive_line(const char* json, int64_t now_us);
   void end_upload(Refusal stalled);  // None: the last line came

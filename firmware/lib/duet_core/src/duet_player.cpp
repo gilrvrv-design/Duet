@@ -10,51 +10,51 @@ namespace duet {
 
 void Player::on_message(const char* json, int64_t now_us) {
   Command c;
-  bool ok = parse(json, c);
-  if (receiving_ && ok && c.timed()) {  // heartbeats and pings still pass during uploads
+  if (!parse(json, c)) {
+    instruments_.on_message(json, now_us);  // the instruments say it cannot be parsed
+    return;
+  }
+  if (receiving_ && c.timed()) {  // heartbeats and pings still pass during uploads
     receive_line(json, now_us);
     return;
   }
-  if (ok && c.type != Type::TimePing) {  // a ping is answered with a pong, every time
-    if (const char* answer = instruments_.answered(c.seq)) {  // sent twice: answer again
-      instruments_.keepalive(now_us);
-      instruments_.ack(c.seq, answer);
-      return;
-    }
+  if (answer_repeat(c, now_us) || player_command(c, json, now_us)) return;
+  instruments_.on_command(c, now_us);  // parsed once
+}
+
+bool Player::answer_repeat(const Command& c, int64_t now_us) {
+  // A ping is answered with a pong, every time.
+  const char* answer = c.type == Type::TimePing ? nullptr : instruments_.answered(c.seq);
+  if (answer == nullptr) return false;
+  instruments_.keepalive(now_us);
+  instruments_.ack(c.seq, answer);
+  return true;
+}
+
+bool Player::player_command(const Command& c, const char* json, int64_t now_us) {
+  if (c.type == Type::Greet) {
+    greet();
+    return true;
   }
-  if (ok) {
-    switch (c.type) {
-      case Type::Plan:
-        instruments_.keepalive(now_us);
-        begin_upload(c, json, now_us);
-        return;
-      case Type::Play:
-        instruments_.keepalive(now_us);
-        ack(c.seq, request_play(c.slot, now_us));
-        return;
-      case Type::Stop:
-        instruments_.keepalive(now_us);
-        stop();
-        ack(c.seq, Refusal::None);
-        return;
-      case Type::Greet:
-        greet();
-        return;
-      case Type::Home:
-      case Type::Estop:
-        stop();  // the Hub takes over
-        break;
-      default:
-        if (c.timed() && playing()) {
-          instruments_.keepalive(now_us);
-          ack(c.seq, Refusal::PlayingFromMemory);
-          return;
-        }
-        break;
-    }
+  if (c.type == Type::Home || c.type == Type::Estop) {
+    stop();  // the Hub takes over: the instruments home or stop
+    return false;
   }
-  if (ok) instruments_.on_command(c, now_us);  // parsed once
-  else instruments_.on_message(json, now_us);  // the instruments say it cannot be parsed
+  bool refused_while_playing = c.timed() && playing();
+  if (c.type != Type::Plan && c.type != Type::Play && c.type != Type::Stop && !refused_while_playing)
+    return false;
+  instruments_.keepalive(now_us);
+  if (c.type == Type::Plan) {
+    begin_upload(c, json, now_us);
+  } else if (c.type == Type::Play) {
+    ack(c.seq, request_play(c.slot, now_us));
+  } else if (c.type == Type::Stop) {
+    stop();
+    ack(c.seq, Refusal::None);
+  } else {
+    ack(c.seq, Refusal::PlayingFromMemory);
+  }
+  return true;
 }
 
 void Player::estop(int64_t now_us) {
