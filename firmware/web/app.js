@@ -433,6 +433,17 @@ function placeSettings(setup) {
   } else $("more").append($("settings"));
 }
 
+// What saving the settings did, in words: saved, or saved and restarting (to join a new
+// network, to link to a Duet website, or linked to none).
+function savedWords(wanted, restarts) {
+  if (!restarts) return "Saved.";
+  if (wanted.wifi_ssid !== state.settings.wifi_ssid || wanted.wifi_password !== undefined)
+    return `Saved. The rig is restarting to join “${wanted.wifi_ssid}”. Connect this device to “${wanted.wifi_ssid}” ` +
+      `too, then open http://${state.info.hello.device_id}.local`;
+  if (wanted.dial) return "Saved. The rig is restarting to link to that Duet website.";
+  return "Saved. The rig is restarting, linked to no Duet website.";
+}
+
 async function saveSettings(event) {
   event.preventDefault();
   const ssid = $("wifi-ssid").value;
@@ -455,19 +466,7 @@ async function saveSettings(event) {
     return;
   }
   if (wanted.pin !== undefined) rememberPin(wanted.pin);  // this page may go on changing
-  const rejoins = ssid !== state.settings.wifi_ssid || wanted.wifi_password !== undefined;
-  say(
-    "settings-message",
-    !answer.restart
-      ? "Saved."
-      : rejoins
-        ? `Saved. The rig is restarting to join “${ssid}”. Connect this device to “${ssid}” ` +
-          `too, then open http://${state.info.hello.device_id}.local`
-        : wanted.dial
-          ? "Saved. The rig is restarting to link to that Duet website."
-          : "Saved. The rig is restarting, linked to no Duet website.",
-    "ok",
-  );
+  say("settings-message", savedWords(wanted, answer.restart), "ok");
   try {
     await loadSettings();
     await checkServers();
