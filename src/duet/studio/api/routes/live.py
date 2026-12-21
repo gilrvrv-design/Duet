@@ -123,9 +123,9 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
     else:
         score = try_on_the_rig(practice.song, robot, ctx.guard).score
     score = score.with_tempo(clamp_tempo(score.meta.tempo_bpm * practice.tempo))
-    if practice.mode == "play" and practice.lights is None:
-        score = played_by_bots(score)  # listen: the rig plays every part, the piano's too
-    # (with the piano's own board, the pianist plays along by its lights, unheard)
+    if practice.mode == "play" and practice.input is None and practice.lights is None:
+        score = played_by_bots(score)  # nobody plays along: the rig plays every part
+    # (with the piano's own board, the pianist plays along by its lights, maybe unheard)
     playable, playing = for_the_rig(score, robot)
     started = ctx.live.start(
         playable,

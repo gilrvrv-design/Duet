@@ -349,15 +349,6 @@ def test_a_practice_stops_on_the_simulator_too(sim_device):
         )  # fmt: skip
 
 
-def test_play_mode_does_not_listen_to_the_microphone():
-    rain = load_song(EXAMPLE)
-    with pytest.raises(ValueError, match="play mode does not listen"):
-        play_live(
-            rain, "ws://127.0.0.1:1", robot_profile(), in_use(robot_profile(), keyboard_profile()),
-            mode="play", keys=None, clock=StoppableClock(), hearing="rig",
-        )  # fmt: skip
-
-
 def test_titles_travel_as_utf8_as_the_firmware_reads_them():
     text = PlanUpload(slot=1, lines=2, title="Rain 🎵").to_json()
     assert "🎵" in text and "\\u" not in text
