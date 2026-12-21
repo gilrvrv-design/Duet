@@ -100,27 +100,46 @@ def plan_file(
     channel for (``on_the_board``), its light cues on its strip as it is set up (as a
     practice lights them). A song lives on one device, which has one carriage: at most
     one bot part, and it must already be playable."""
-    channels = board.channels
     playing = keyboards_set_up(score, in_use(robot, keyboard), board.strip)
-    score = on_the_board(score, playing, channels)
+    score = on_the_board(score, playing, board.channels)
+    _one_carriage(score, playing)
+    _on_the_keyboard(score, playing)
+    messages = build_plan(score, instruments=playing, count_in=count_in).messages
+    _fits_the_device(messages)
+    return PlanFile(plan_title(score.meta.title), _from_zero(messages, board.channels))
+
+
+def _one_carriage(score: Song, playing: Instruments) -> None:
+    """A song lives on one device, which has one carriage: at most one bot part with one."""
     carriages = [p.part for p in carriage_bots(score, playing)]
     if len(carriages) > 1:
         raise PlanError(f"a plan plays on one rig, which has one carriage: {carriages}")
-    if off := off_the_keyboard(score, playing):  # the light guide shows only its keys
+
+
+def _on_the_keyboard(score: Song, playing: Instruments) -> None:
+    """Every person's note is on their keyboard: the light guide shows only its keys."""
+    if off := off_the_keyboard(score, playing):
         raise PlanError(f"key {off.notes[0].pitch} is not on the keyboard")
-    messages = build_plan(score, instruments=playing, count_in=count_in).messages
+
+
+def _fits_the_device(messages: list[Message]) -> None:
+    """Something to play, within the lines and the time a stored plan holds."""
     if not messages:
         raise PlanError("the song has nothing to play")
     if len(messages) > MAX_LINES:
         raise PlanError(f"{len(messages)} commands; a stored plan holds at most {MAX_LINES}")
-    first = message_time_us(messages[0])
-    if message_time_us(messages[-1]) - first > MAX_PLAN_US:
+    if message_time_us(messages[-1]) - message_time_us(messages[0]) > MAX_PLAN_US:
         raise PlanError("the plan lasts over an hour: a stored plan holds at most one")
-    commands = [
+
+
+def _from_zero(messages: list[Message], channels: Mapping[str, int]) -> list[Message]:
+    """``messages`` shifted so the first is at t_us 0, numbered from 0, each on the
+    board's channel of its kind."""
+    first = message_time_us(messages[0])
+    return [
         replace(m, t_us=message_time_us(m) - first, seq=i, ch=channels[CHANNEL_KIND[type(m)]])
         for i, m in enumerate(messages)
     ]
-    return PlanFile(plan_title(score.meta.title), commands)
 
 
 def channel_kind(p: Performer) -> str:
