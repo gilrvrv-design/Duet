@@ -744,7 +744,7 @@ function keyUp(k) {
   held.delete(k);
 }
 document.addEventListener("keydown", (e) => {
-  if (!e.repeat && !e.target.matches("select, input")) keyDown(e.key.toLowerCase());
+  if (!e.repeat && !e.target.matches("select, input") && !$("keys-toggle").hidden) keyDown(e.key.toLowerCase());
 });
 document.addEventListener("keyup", (e) => keyUp(e.key.toLowerCase()));
 $("kb").innerHTML = ROWS.map((row, r) => `<div class="kb-row">${[...row].map((k) => {
@@ -762,15 +762,18 @@ $("kb").addEventListener("pointerdown", (e) => {
 });
 for (const type of ["pointerup", "pointercancel", "pointerleave"])
   $("kb").addEventListener(type, (e) => { if (tapping.has(e.pointerId)) { keyUp(tapping.get(e.pointerId)); tapping.delete(e.pointerId); } });
-// shown where a computer keyboard is likely, or as last chosen
+// wanted where a computer keyboard is likely, or as last chosen; there only for a pianist
+// on screen (showChoices)
 const SHOW_KEYS = "duet.play.computer-keys";
+let keysWanted = false;
 function showKeymap(on) {
-  $("keymap").hidden = !on;
+  keysWanted = on;
+  $("keymap").hidden = !on || $("keys-toggle").hidden;
   $("keys-toggle").setAttribute("aria-pressed", on);
 }
 $("keys-toggle").onclick = () => {
-  showKeymap($("keymap").hidden);
-  try { localStorage.setItem(SHOW_KEYS, !$("keymap").hidden); } catch {}
+  showKeymap(!keysWanted);
+  try { localStorage.setItem(SHOW_KEYS, keysWanted); } catch {}
 };
 const SHOW_NEXT = "duet.play.next-key";
 function showNextKey(on) {
@@ -1150,6 +1153,8 @@ function showChoices() {
   pressed("[data-bottles]", (b) => (b.dataset.bottles === "robot") === realBottles);
   pressed("[data-mode]", (b) => b.dataset.mode === mode);
   $("modes").hidden = pianist === "virtual";
+  $("keys-toggle").hidden = pianist !== "screen";  // the computer keys play for a pianist on screen only
+  showKeymap(keysWanted);
   $("mode-note").textContent = pianist === "virtual" ? "Listen: the virtual pianist plays the piano part." : MODES[mode];
   $("heard-by").textContent = played() === "play" ? "" : `Heard by: ${pianist === "real" ? `the ${BOARD_PIANO ? "light strip" : "robot"}’s microphone` : "the keys on screen or the computer keyboard"}.`;
   showStatus();

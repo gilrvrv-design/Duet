@@ -430,6 +430,9 @@ def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390
     phone.reload()  # as last chosen
     expect(phone.locator("#keymap")).to_be_visible()
+    phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
+    expect(phone.locator("#keymap")).to_be_hidden()  # for a pianist on screen only
+    expect(phone.get_by_role("button", name="Computer keys")).to_be_hidden()
     touch.close()
 
 
