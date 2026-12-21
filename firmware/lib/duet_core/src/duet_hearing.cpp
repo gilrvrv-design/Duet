@@ -38,8 +38,9 @@ constexpr double kSharedCents = 0.012;
 constexpr double kSameHz = 0.03;
 
 // The ring holds what the listeners read back: wait mode's half second of looks, one look
-// more and a hop, and what came since (a read of the microphone at most).
-static_assert(Hearing::kRing >= 11025 + Hearing::kLook + Hearing::kLookHop + 1024,
+// more and a hop, and what came since (one feed at most).
+static_assert(Hearing::kRing >= kHearingRate * kHistoryUs / 1000000 + Hearing::kLook +
+                                   Hearing::kLookHop + Hearing::kMaxFeed,
               "the ring must hold the looks wait mode judges again");
 
 int64_t us_of(double samples) { return std::llround(samples / kRate * 1e6); }
@@ -120,8 +121,8 @@ float Hearing::attack_flux() {
   float quiet = std::max(energy, 1e-10f);
   s_.floor_ = s_.have_floor_ ? std::min(s_.floor_ * 1.002f, quiet) : quiet;
   s_.have_floor_ = true;
-  float sorted[5];
-  for (size_t i = 0; i < s_.note_flux_count_; ++i) {  // insertion sort: five at most
+  float sorted[kNoteFluxKept];
+  for (size_t i = 0; i < s_.note_flux_count_; ++i) {  // insertion sort: a few at most
     size_t j = i;
     for (; j > 0 && sorted[j - 1] > s_.note_flux_[i]; --j) sorted[j] = sorted[j - 1];
     sorted[j] = s_.note_flux_[i];
@@ -168,8 +169,8 @@ void Hearing::resolve_pending() {
     s_.last_onset_us_ = note.t_us;
     if (!bottle_struck_near(note.t_us)) {  // the bottle's attack is no piano's
       s_.note_flux_[s_.note_flux_next_] = a.flux;
-      s_.note_flux_next_ = (s_.note_flux_next_ + 1) % 5;
-      s_.note_flux_count_ = std::min<size_t>(s_.note_flux_count_ + 1, 5);
+      s_.note_flux_next_ = (s_.note_flux_next_ + 1) % kNoteFluxKept;
+      s_.note_flux_count_ = std::min(s_.note_flux_count_ + 1, kNoteFluxKept);
     }
     out_->heard(note);
   }

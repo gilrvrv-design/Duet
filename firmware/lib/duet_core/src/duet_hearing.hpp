@@ -87,6 +87,9 @@ class Hearing {
   static constexpr size_t kLook = 2822;     // round(0.128 s * rate): one look, wait mode
   static constexpr size_t kLookHop = 1411;  // round(0.064 s * rate)
   static constexpr size_t kRing = 16384;    // audio kept: 0.74 s
+  // The most samples one feed() gives: the microphone reads kSoundSamples at a time, the
+  // conformance CLI 512.
+  static constexpr size_t kMaxFeed = 1024;
 
  private:
   struct Strike {
@@ -106,6 +109,7 @@ class Hearing {
   // The last ones struck: more than ring at once, and those the Hub tells of ahead of time.
   static constexpr size_t kStrikes = 64;
   static constexpr size_t kPending = 16;   // attacks waiting to be named
+  static constexpr size_t kNoteFluxKept = 5;  // the last notes' attacks: MicListener's
   static constexpr size_t kHistory = 12;   // looks kept: half a second, and the next
   static constexpr size_t kSpectrum = kMaxFft / 2 + 1;
 
@@ -173,7 +177,7 @@ class Hearing {
     bool have_prev_ = false;
     bool have_floor_ = false;
     float floor_ = 0;
-    float note_flux_[5] = {};
+    float note_flux_[kNoteFluxKept] = {};
     size_t note_flux_count_ = 0, note_flux_next_ = 0;
     int64_t last_onset_us_ = INT64_MIN / 2;
     Attack pending_[kPending] = {};

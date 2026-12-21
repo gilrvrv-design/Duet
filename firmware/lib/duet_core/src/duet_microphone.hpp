@@ -27,6 +27,8 @@
 
 namespace duet {
 
+static_assert(kSoundSamples <= Hearing::kMaxFeed, "the ears' ring holds one read");
+
 // Where the sound goes, when the Hub hears the pianist itself.
 class SoundSink {
  public:

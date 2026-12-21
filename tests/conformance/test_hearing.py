@@ -34,6 +34,11 @@ def test_the_rig_hears_at_the_rate_and_in_the_range_the_hub_does():
     assert (firmware_constant("kPianoLow"), firmware_constant("kPianoHigh")) == HEARD_RANGE
 
 
+def test_the_rig_keeps_as_many_attacks_as_the_hub_does():
+    kept = MicListener(SR, robot=RIG)._note_flux.maxlen  # the median an attack must beat
+    assert firmware_constant("kNoteFluxKept") == kept
+
+
 def sixteen_bit(audio: np.ndarray) -> np.ndarray:
     return np.round(np.clip(audio, -1, 32767 / 32768) * 32768).astype("<i2")
 

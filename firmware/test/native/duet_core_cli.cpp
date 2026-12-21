@@ -240,6 +240,7 @@ static int hear(const char* path) {
   ears.start();
   size_t next = 0;
   constexpr size_t kBlock = 512;
+  static_assert(kBlock <= Hearing::kMaxFeed, "the ears' ring holds one feed");
   for (size_t start = 0; start < audio.size(); start += kBlock) {
     int64_t t0 = std::llround(static_cast<double>(start) / kHearingRate * 1e6);
     for (; next < events.size() && number_at(events[next], "at_us") <= t0; ++next) {
