@@ -294,11 +294,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       </section>
       <section class="card" aria-labelledby="how-h">
         <h2 class="step" id="how-h"><span>3</span>How to practise</h2>
-        <div class="modes" role="group" aria-label="Mode" id="modes">
-          <button data-mode="play" aria-pressed="false">Play along</button>
-          <button data-mode="wait" aria-pressed="true">Wait</button>
-          <button data-mode="follow" aria-pressed="false">Follow</button>
-        </div>
+        <div class="modes" role="group" aria-label="Mode" id="modes"></div>
         <p class="note" id="mode-note"></p>
         <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo">100%</output></div>
         <p class="note" id="heard-by"></p>
@@ -341,15 +337,18 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
 
 {
 const $ = (id) => document.getElementById(id);
-const MODES = {
-  play: "The bottles keep the tempo.",
-  wait: "The bottles wait for each of the pianist's notes.",
-  follow: "The bottles follow the pianist's tempo.",
+const MODES = {  // how to practise: each mode's button, and what it does
+  play: { label: "Play along", note: "The bottles keep the tempo." },
+  wait: { label: "Wait", note: "The bottles wait for each of the pianist's notes." },
+  follow: { label: "Follow", note: "The bottles follow the pianist's tempo." },
 };
+$("modes").innerHTML = Object.entries(MODES).map(([key, m]) => `<button data-mode="${key}">${m.label}</button>`).join("");
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // what the page knows ---------------------------------------------------------------
 let stage = null, mode = "wait", practice = null, socket = null;
-let lo = 60, hi = 84, octave = 60;  // the piano keys shown; where the computer keys start
+const SHOWN_KEYS = [60, 84];  // the piano keys shown for a song with no piano part: C4 to C6
+const MIDDLE_C = 60;  // where the computer keys start for a song with no part for the pianist
+let [lo, hi] = SHOWN_KEYS, octave = MIDDLE_C;  // the piano keys shown; where the computer keys start
 let leds = [], youDown = new Map(), botDown = new Map(), rings = [];  // pitch -> its release
 let carriage = { at: 0, move: null };  // move: {from, to, speed, accel, t0}
 
@@ -381,6 +380,7 @@ function heard(event) {  // one thing the rig's hardware did
   else if (event.kind === "position") carriage = { at: event.steps, move: null };  // homed
   else if (event.kind === "strike") {
     const bottle = bottleAt(event.position);
+    rings = rings.filter((r) => now - r.t0 < stage.rig.decay_us / 1000);  // those still ringing
     rings.push({ midi: bottle.midi, t0: now + stage.rig.latency_us / 1000 });
     setTimeout(() => sound.note(bottle.midi, "bottle", stage.rig.decay_us / 1e6), stage.rig.latency_us / 1000);
   } else if (event.kind === "led") {
@@ -472,7 +472,6 @@ function drawRig(now) {
   ctx.strokeStyle = css.brass; ctx.lineWidth = 2.5; ctx.lineCap = "round";
   ctx.beginPath(); ctx.moveTo(cx, railY + 14); ctx.lineTo(cx, rest + reach); ctx.stroke();
   ctx.fillStyle = css.felt; ctx.beginPath(); ctx.roundRect(cx - 6, rest + reach - 2, 12, 10, 5); ctx.fill();
-  rings = rings.filter((r) => now - r.t0 < R.decay_us / 1000);
 }
 
 const glow = (c) => `rgb(${c.map((v) => Math.round(70 + 185 * v / 255)).join(",")})`;  // a dim LED still shows
@@ -630,12 +629,13 @@ function countGrades() {
   for (const [grade, count] of Object.entries({ come: counts.come, hit: counts.hit, near: counts.near, missed: counts.miss }))
     $("score-legend").querySelector(`[data-grade=${grade}] b`).textContent = count;
 }
+// whether the rig waits for the pianist at ``now``, as the practice's timings say
+const waitsAt = (now) => score.timings.findLast((s) => s.at_ms <= now - score.zero)?.rate === 0;
 function showBar(at) {  // "bar N of M", and the score described for a screen reader
-  const P = score.planned, waits = at !== null && score.timings.findLast((s) => s.at_ms <= performance.now() - score.zero)?.rate === 0;
+  const P = score.planned, waits = at !== null && waitsAt(performance.now());
   const where = !P ? "" : at === null ? `${P.bars} bars` : at < 0 ? "count-in" : `bar <b>${Math.min(P.bars, Math.floor(at / P.bar_ms) + 1)}</b> of ${P.bars}`;
   const shown = (waits ? "waits for the pianist · " : "") + where;
   if (shown === score.shown) return;
-  waitsForThePianist(waits);
   score.shown = shown;
   $("score-bar").innerHTML = shown;
   $("score-bar").classList.toggle("waits", waits);
@@ -735,7 +735,7 @@ const held = new Map();  // computer key -> the pitch it pressed (Z, X: none), w
 function keyDown(k) {
   if (k === "z" || k === "x") {
     held.set(k, null);
-    octave = k === "z" ? Math.max(stage?.piano.low ?? 21, octave - 12) : Math.min((stage?.piano.high ?? 108) - 12, octave + 12);
+    octave = k === "z" ? Math.max(stage.piano.low, octave - 12) : Math.min(stage.piano.high - 12, octave + 12);
     nameKeys();
   } else if (KEYS.includes(k)) { held.set(k, octave + KEYS.indexOf(k)); press(held.get(k)); }
 }
@@ -744,7 +744,7 @@ function keyUp(k) {
   held.delete(k);
 }
 document.addEventListener("keydown", (e) => {
-  if (!e.repeat && !e.target.matches("select, input") && !$("keys-toggle").hidden) keyDown(e.key.toLowerCase());
+  if (stage && !e.repeat && !e.target.matches("select, input") && !$("keys-toggle").hidden) keyDown(e.key.toLowerCase());
 });
 document.addEventListener("keyup", (e) => keyUp(e.key.toLowerCase()));
 $("kb").innerHTML = ROWS.map((row, r) => `<div class="kb-row">${[...row].map((k) => {
@@ -810,10 +810,10 @@ async function showSong(id = $("song").value) {
   const piano = Object.entries(song.parts).filter(([, p]) => p.instrument.startsWith("piano")).map(([name]) => name);
   const pitches = song.events.filter((e) => piano.includes(e.part)).flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
   const yours = song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
-  lo = pitches.length ? Math.min(...pitches) - 2 : 60; hi = pitches.length ? Math.max(...pitches) + 2 : 84;
+  [lo, hi] = pitches.length ? [Math.min(...pitches) - 2, Math.max(...pitches) + 2] : SHOWN_KEYS;
   while (hi - lo < 19) { lo -= 1; hi += 1; }
   if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
-  octave = 12 * Math.floor((yours.length ? Math.min(...yours) : 60) / 12);
+  octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
   nameKeys();
   showSummary();
   $("song-note").textContent = `${level(view.difficulty)} · ${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
@@ -1092,6 +1092,7 @@ const inMs = (t) => `${Math.round(t)} ms`;
 function wentThrough(data) {  // one entry of the practice's stream, when the stage shows it
   if (data.heard) works("piano", `${nameOf(data.heard.pitch)} heard`);
   else if (data.timing) {
+    waitsForThePianist(waitsAt(performance.now()));  // as of now: a timing may be heard late
     if (way.mode === "follow") works("conductor", `follows the pianist: tempo ${Math.round(100 * data.timing.rate)}%`);
   } else if (data.sent) {
     const { message: m, hub_us, at_ms } = data.sent;
@@ -1110,7 +1111,7 @@ function wentThrough(data) {  // one entry of the practice's stream, when the st
     else if (m.type === "ack" && m.status !== "ok") faulted("conductor", `refused: ${m.status}`);
   } else if (data.rig) wentOnTheRig(data.rig);
 }
-function waitsForThePianist(waits) {  // as the score says
+function waitsForThePianist(waits) {  // as the practice's timing says, when it says it
   if (waits === !!part("conductor").held) return;
   holds("conductor", waits ? "waits for the pianist" : "");
   if (!waits) works("conductor", "heard the pianist: plays on");
@@ -1190,8 +1191,8 @@ function showChoices() {
   pressed("[data-mode]", (b) => b.dataset.mode === mode);
   $("keys-toggle").hidden = pianist !== "screen";  // the computer keys play for a pianist on screen only
   showKeymap(keysWanted);
-  $("mode-note").textContent = MODES[mode];
-  $("heard-by").textContent = HEARD_BY[pianist]?.() ?? "";
+  $("mode-note").textContent = MODES[mode].note;
+  $("heard-by").textContent = heardWords();
   showStatus();
   showSummary();
 }
@@ -1232,15 +1233,14 @@ async function checkBoards() {
   }));
 }
 
-const HEARD_BY = {  // what hears the pianist, in words
-  real: () => listened() ? `Heard by the ${BOARD_PIANO ? "light strip" : "robot"}’s microphone.` : "",
-};
+function heardWords() {  // what hears a pianist at the real piano, in words
+  return pianist === "real" && listened() ? `Heard by the ${BOARD_PIANO ? "light strip" : "robot"}’s microphone.` : "";
+}
 const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
 function showSummary() {  // the choices in one line, over Start
   const song = $("song").selectedOptions[0]?.text.split(" · ")[0];
-  const how = { play: "play along", wait: "wait", follow: "follow" }[mode];
   $("summary").textContent = song
-    ? [song, PLAYS[pianist], realBottles ? "xylophone robot" : "virtual xylophone", how, `${$("tempo").value}%`].join(" · ")
+    ? [song, PLAYS[pianist], realBottles ? "xylophone robot" : "virtual xylophone", MODES[mode].label.toLowerCase(), `${$("tempo").value}%`].join(" · ")
     : "";
 }
 if (!listened()) mode = "play";
