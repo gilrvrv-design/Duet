@@ -9,8 +9,8 @@ import pytest
 from websockets.exceptions import InvalidStatus
 
 from duet.conductor.link.dialed import DIALED, RigKeys, parse_keys, rig_id
-from duet.conductor.link.gateway import DeviceGateway
-from duet.protocol import PROTOCOL, Channel, Hello
+from duet.conductor.link.gateway import GREET_RETRY_S, DeviceGateway
+from duet.protocol import PROTOCOL, Greet, Hello
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from helpers import KEY, ROOT, Dialing, Served, eventually
@@ -48,22 +48,27 @@ def test_a_rig_that_dials_in_is_played_as_rig_id_again_and_again(server):
         DeviceGateway("rig://rig-a").connect()
 
 
-class Carrying:
-    """A link still carrying the rest of an earlier greeting, then a new one."""
+class SlowToGreet:
+    """A dialed rig that answers its greeting later than a serial link is asked again."""
 
-    def __init__(self, *messages):
-        self._lines = [m.to_json() for m in messages]
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, text: str) -> None:
+        self.sent.append(text)
 
     async def recv(self) -> str:
-        return self._lines.pop(0)
+        await asyncio.sleep(3 * GREET_RETRY_S)
+        return Hello(device_id="rig-a").to_json()
 
 
-def test_a_greeting_starts_at_the_first_hello():
-    """A greeting asked twice is answered twice: the next practice on a dialed rig can
-    first hear the rest of the last one's, and skips it."""
+def test_a_dialed_rig_is_asked_for_its_greeting_once():
+    """Asked again, a slow rig would answer twice, and the second answer would reach the
+    next practice on it."""
     gateway = DeviceGateway("rig://rig-a")
-    gateway._ws = Carrying(Channel(ch=2, kind="midi_out"), Hello(device_id="rig-a"))
-    assert asyncio.run(gateway._hello_text()) == Hello(device_id="rig-a").to_json()
+    gateway._ws = rig = SlowToGreet()
+    assert asyncio.run(gateway._ask_once_for_greeting()) == Hello(device_id="rig-a").to_json()
+    assert rig.sent == [Greet().to_json()]
 
 
 def test_a_dialed_rig_takes_one_hub_at_a_time(server):

@@ -4,8 +4,6 @@ here as inline SVG."""
 
 from __future__ import annotations
 
-from html import escape
-
 import segno
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
@@ -19,21 +17,21 @@ PATH = "/v1/setup"
 JOIN_SETUP = f"WIFI:T:nopass;S:{SETUP_SSID};;"
 
 
-def qr_svg(content: str, title: str) -> str:
-    """A QR code of ``content`` as inline SVG: black on white, with its quiet zone, sized by
-    the page."""
-    code = segno.make(content, micro=False)
-    return code.svg_inline(dark="#000", light="#fff", omitsize=True, title=title)
+def join_qr() -> str:
+    """The QR code that joins the setup network, as inline SVG: black on white, with its
+    quiet zone, sized by the page."""
+    code = segno.make(JOIN_SETUP, micro=False)
+    return code.svg_inline(dark="#000", light="#fff", omitsize=True, title=f"Join {SETUP_SSID}")
+
+
+# The page's parts, the same for every request.
+PARTS = {
+    "<!--DUET_SETUP_SSID-->": SETUP_SSID,
+    "<!--DUET_JOIN_SECONDS-->": str(JOIN_TIMEOUT_MS // 1000),
+    "<!--DUET_JOIN_SETUP_QR-->": join_qr(),
+}
 
 
 @router.get(PATH, response_class=HTMLResponse)
 def setup_page():
-    return page(
-        "setup.html",
-        PATH,
-        {
-            "<!--DUET_SETUP_SSID-->": escape(SETUP_SSID),
-            "<!--DUET_JOIN_SECONDS-->": str(JOIN_TIMEOUT_MS // 1000),
-            "<!--DUET_JOIN_SETUP_QR-->": qr_svg(JOIN_SETUP, f"Join {SETUP_SSID}"),
-        },
-    )
+    return page("setup.html", PATH, PARTS)

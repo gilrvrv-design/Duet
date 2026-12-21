@@ -24,6 +24,10 @@ rig also works alone: its own page, served to any browser on the network, plays 
 in its setlist, and on the lite builds plans a MIDI file itself. The diagram is drawn by
 `tools/make_architecture_diagram.py`; a test fails if it is out of date.
 
+The site names each ESP32 for what it plays: the **bottle rig** (the carriage, the
+striker and the bottles) and the **piano rig** (the piano's own board, the SP805E: the LED
+strip over the keys and the microphone). Either one alone is "the rig".
+
 ## The big picture
 
 A **songwriter** writes a **song** (song JSON, `duet-song/3`). The **repertoire** keeps
@@ -157,7 +161,7 @@ flowchart TB
         sol["Solenoid striker"]
         sensor["Home sensor"]
         leds["LED strip<br/>over the piano"]
-        mic["Microphone<br/>(piano board)"]
+        mic["Microphone<br/>(piano rig)"]
         ears["Ears<br/>hearing on the board"]
     end
 

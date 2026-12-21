@@ -29,7 +29,7 @@ duet play examples/rain-on-the-bottles.json --sim --follow --stretch 1.1
 ```
 
 With an acoustic piano, add `--mic`: the rig's own microphone hears the pianist (it
-needs `--device`, below). With the piano's own board (`--lights`, the SP805E), that
+needs `--device`, below). With the piano rig (`--lights`, the SP805E), that
 board's microphone listens, and the Hub tells it when each bottle sounds so the bottles
 are not taken for the pianist.
 Where the listening runs is a setting: `--hearing rig` (the default) hears the notes on the
@@ -77,7 +77,7 @@ duet plan examples/rain-on-the-bottles.json -o rain.plan
 
 The Play page's "Save plan file" writes the same file for the song it shows, planned for
 one board (`POST /v1/songs/plan`): the board that opened the page, as it describes itself,
-else the one chosen beside the button, the bottle rig or the piano's own board (the
+else the one chosen beside the button, the bottle rig or the piano rig (the
 SP805E), as the firmware builds it. A file made for another board is refused by the board's
 page, saying why (`bad plan line 2: no LED strip on channel 1`). `duet upload` plans for
 the board it stores the plan on.
