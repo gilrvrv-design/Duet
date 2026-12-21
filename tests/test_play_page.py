@@ -7,6 +7,7 @@ import json
 import os
 import re
 
+import httpx
 import pytest
 from playwright.sync_api import expect
 
@@ -640,3 +641,15 @@ def test_the_piano_s_recordings_are_served_and_credited():
     assert client.get("/piano/B4.mp3").status_code == 404  # recorded every 3 semitones
     assert client.get("/piano/..%2Fplay.mp3").status_code == 404
     assert "Salamander Grand Piano by Alexander Holm (CC BY 3.0)" in client.get("/").text
+
+
+def test_a_watcher_taps_once_to_hear_the_rig(hub, phone):
+    """A browser plays nothing until a tap: watching a practice, the page offers one."""
+    song = httpx.get(f"{hub}/v1/songs").json()[0]["id"]
+    phone.goto(f"{hub}/?watch=nothing&song={song}")
+    hear = phone.get_by_role("button", name="Tap to hear")
+    hear.click()
+    expect(hear).to_be_hidden()
+    assert phone.evaluate("sound.ctx !== null")
+    phone.goto(hub)
+    expect(phone.get_by_role("button", name="Tap to hear")).to_be_hidden()

@@ -185,6 +185,9 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
 .watching .grid{grid-template-columns:minmax(0,1fr)}
 .watching .stage{border-radius:0;box-shadow:none}
 .watching .main{gap:0}
+/* the browser plays nothing until a tap: the watcher taps to hear the rig */
+.hear{display:none;position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:12px;min-height:40px;background:var(--panel);color:var(--ink)}
+.watching .hear:not([hidden]){display:block}
 </style>
 </head>
 <body>
@@ -197,7 +200,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
   <div class="grid">
     <div class="main">
       <div class="stage">
-        <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas></div>
+        <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas><button class="hear" id="hear">Tap to hear</button></div>
       </div>
       <section class="card score" id="score-card" aria-label="The score">
         <div class="score-head"><span class="label">Score</span><span id="score-bar"></span></div>
@@ -1092,6 +1095,7 @@ function watch(id, song) {
   showSong(song);
   socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${id}/stream?watch=true`);
   socket.onmessage = (msg) => { const data = JSON.parse(msg.data); if (data.rig) heard(data.rig); };
+  $("hear").onclick = () => { sound.start(); $("hear").hidden = true; };
 }
 
 // start ------------------------------------------------------------------------------
