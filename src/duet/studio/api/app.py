@@ -19,6 +19,7 @@ from duet import __version__
 from duet.conductor.link.dialed import RigKeys, parse_keys
 from duet.conductor.live import KeyInputs, Practices, machine_inputs
 from duet.conductor.perform import Performance
+from duet.instruments.instrument import CARRIAGE_SPEED, plan_carriages
 from duet.music.song import DUO, LineUpError
 from duet.record import Mode, PlayedNote
 from duet.repertoire.songs import seed_featured
@@ -95,6 +96,7 @@ def create_app(
     transcriber: Transcriber | None = None,
     arranger: Arranger | None = None,
     rig_keys: RigKeys | None = None,
+    carriage_speed: str | None = None,
 ) -> FastAPI:
     """Build the app. Everything it depends on can be passed in; the defaults read
     ``DUET_DB``, ``DUET_EXAMPLES``, ``DUET_PROTECTED_MELODIES`` and
@@ -115,7 +117,9 @@ def create_app(
     an hour, and the arrange lab at most ``DUET_LAB_PER_HOUR``, a budget of its own;
     duet.studio.api.arranger). ``rig_keys``: the rigs that may dial this server
     and be played as ``rig://<device id>`` (default: ``DUET_RIG_KEYS``,
-    duet.conductor.link.dialed)."""
+    duet.conductor.link.dialed). ``carriage_speed``: how carriages are planned for
+    (``plan_carriages``; default: ``DUET_CARRIAGE_SPEED``, else limited)."""
+    plan_carriages(carriage_speed or os.environ.get(CARRIAGE_SPEED, "limited"))
     store = store or store_from_env(os.environ.get("DUET_DB"))
     if examples_dir is None and os.environ.get("DUET_EXAMPLES"):
         examples_dir = os.environ["DUET_EXAMPLES"]

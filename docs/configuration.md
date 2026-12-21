@@ -21,7 +21,7 @@ Environment variables. Unset means the default.
 | `DUET_RIG_LINK` | none | A rig this server plays on, which its pages offer: `tcp://host:port` or `ws://host:port`. |
 | `DUET_RIG_PROFILE` | the duo's bot | That rig's carriage instrument. |
 | `DUET_RIG_KEYS` | none | The rigs that may dial this server, and their keys: `<device id>=<key>`, comma-separated (docs/device-api.md, "Dialing a server"). A rig that dialed in is played as `rig://<device id>`, with its key. |
-| `DUET_CARRIAGE_SPEED` | `limited` | `unlimited`: songs are planned as if the carriage moved between bottles in no time, so no song is slowed or thinned for the motor; the real carriage then arrives late on fast leaps. The striker's limits still hold. The live site sets it for now. |
+| `DUET_CARRIAGE_SPEED` | `limited` | `unlimited`: songs are planned as if the carriage moved between bottles in no time, so no song is slowed or thinned for the motor; the real carriage then arrives late on fast leaps. The striker's limits still hold. Read once, as the site or a `duet` command starts. The live site sets it for now. |
 | `DUET_HEARING` | `rig` | Where the pianist is heard in the rig's microphone sound: `rig` (on the board) or `hub` (the rig sends the sound and the Hub hears it). `duet play --hearing` overrides it. |
 | `CHATGPT_Midi_Converter` | none | The OpenAI API key with which ChatGPT arranges MIDI files (`split=chatgpt`). Without it, those files are arranged by the rules, and the import says so. |
 | `DUET_CHATGPT_MODEL` | `gpt-5.5` | The OpenAI model that arranges. |

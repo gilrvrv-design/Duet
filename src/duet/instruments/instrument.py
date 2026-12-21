@@ -9,11 +9,10 @@ instrument is a new file, and a new way of playing is a new mechanism or guide h
 
 from __future__ import annotations
 
-import os
 from functools import cache
 from importlib import resources
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 import yaml
 from pydantic import Field, model_validator
@@ -195,20 +194,30 @@ class Instrument(FrozenModel):
         return tuple(p for p in ("bot", "human") if getattr(self, p) is not None)
 
 
-CARRIAGE_SPEED = "DUET_CARRIAGE_SPEED"  # "limited" (the default) or "unlimited"
+CARRIAGE_SPEED = "DUET_CARRIAGE_SPEED"  # the setting the CLI and the app read as they start
+CarriageSpeed = Literal["limited", "unlimited"]
+_planned_speed: CarriageSpeed = "limited"  # as plan_carriages last set it
+
+
+def plan_carriages(speed: str) -> None:
+    """Plan every carriage instrument loaded from now on as ``speed`` says ("limited" or
+    "unlimited", ``as_set``): the CLI and the app set it from DUET_CARRIAGE_SPEED as they
+    start."""
+    global _planned_speed
+    if speed not in get_args(CarriageSpeed):
+        raise ValueError(f"{CARRIAGE_SPEED} is {speed!r}: give limited or unlimited")
+    _planned_speed = speed  # type: ignore[assignment]  # one of CarriageSpeed, checked above
+    instrument.cache_clear()  # the built-in ones, loaded as it was before
 
 
 def parse_instrument(data: dict) -> Instrument:
-    return as_set(Instrument.model_validate(data))
+    return as_set(Instrument.model_validate(data), _planned_speed)
 
 
-def as_set(inst: Instrument) -> Instrument:
-    """``inst`` as this machine is set to plan for it: with ``DUET_CARRIAGE_SPEED=unlimited``,
-    its carriage moves in no time, so neither the planner, the repair nor the composer is
-    held back by the motor (the real rig then arrives late on fast leaps)."""
-    speed = os.environ.get(CARRIAGE_SPEED, "limited")
-    if speed not in ("limited", "unlimited"):
-        raise ValueError(f"{CARRIAGE_SPEED} is {speed!r}: give limited or unlimited")
+def as_set(inst: Instrument, speed: CarriageSpeed) -> Instrument:
+    """``inst`` planned for at ``speed``: "unlimited", its carriage moves in no time, so
+    neither the planner, the repair nor the composer is held back by the motor (the real
+    rig then arrives late on fast leaps)."""
     if speed == "limited" or not isinstance(inst.bot, CarriageStriker):
         return inst
     kinematics = inst.bot.kinematics.revised({"limited": False})

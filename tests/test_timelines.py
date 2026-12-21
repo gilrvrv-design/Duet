@@ -31,13 +31,12 @@ def test_the_carriage_timeline_moves_just_in_time():
     assert third.move_s == 0
 
 
-def test_an_unlimited_carriage_still_travels_and_strikes_when_it_arrives(monkeypatch):
+def test_an_unlimited_carriage_still_travels_and_strikes_when_it_arrives():
     """DUET_CARRIAGE_SPEED=unlimited frees the plan, not the motor: the carriage still
     moves to each bottle, and a leap too fast for it is struck late, never skipped."""
-    from duet.instruments.instrument import CARRIAGE_SPEED, as_set
+    from duet.instruments.instrument import as_set
 
-    monkeypatch.setenv(CARRIAGE_SPEED, "unlimited")
-    free = type(BOTTLES)(as_set(BOTTLES.instrument))
+    free = type(BOTTLES)(as_set(BOTTLES.instrument, "unlimited"))
     leaps = make_song(robot=[(1, 1 + i * 0.25, 0.25, p) for i, p in enumerate(["C5", "C6"] * 3)])
     commands = carriage_timeline(leaps, free, part="robot").commands
     assert all(c.move_s > 0 for c in commands)  # every note is another bottle

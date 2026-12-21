@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import os
 import sys
 import time
 from pathlib import Path
@@ -15,7 +16,7 @@ from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismat
 from duet.conductor.live import StoppableClock, Stopped, play_live
 from duet.conductor.perform import RealClock, VirtualClock, perform
 from duet.instruments.calibration import SWEEP_INTERVAL_S
-from duet.instruments.instrument import Instrument
+from duet.instruments.instrument import CARRIAGE_SPEED, Instrument, plan_carriages
 from duet.instruments.profile import (
     KeyboardProfile,
     RobotProfile,
@@ -983,6 +984,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        plan_carriages(os.environ.get(CARRIAGE_SPEED, "limited"))
         return args.func(args)
     except tuple(kind for kind, _ in FAILURES) as exc:
         print(f"duet {args.command}: {exc}", file=sys.stderr)
