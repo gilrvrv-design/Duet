@@ -23,7 +23,7 @@ constexpr double kDutySlack = 1e-12;  // _check_duty
 constexpr double kGridBeats = 0.25;   // duet.orchestrator.repair
 constexpr double kMaxShiftBeats = 0.5;
 constexpr double kMaxDropRatio = 0.2;
-constexpr double kMinTempoBpm = 40.0;
+constexpr double kRepairMinTempoBpm = 40.0;  // REPAIR_MIN_TEMPO_BPM: never slowed below
 constexpr int32_t kHomeSteps = 0;   // duet.orchestrator.timelines.HOME_STEPS
 constexpr double kLeadBeats = 1.0;  // led_plan's defaults
 constexpr int kCountInBars = 1;
@@ -286,7 +286,7 @@ double slower_tempo(const MidiScore& score, const Robot& robot, double tempo_bpm
     factor = std::max(factor, needed / gap);
   }
   if (factor == 1.0) return 0;
-  return std::max(kMinTempoBpm, std::floor(tempo_bpm / factor));
+  return std::max(kRepairMinTempoBpm, std::floor(tempo_bpm / factor));
 }
 
 // check_robot: what the bot still cannot play, or nullptr.

@@ -10,8 +10,10 @@ namespace duet {
 namespace {
 
 constexpr uint32_t kDefaultTempoUs = 500000;  // MIDI's default: 120 bpm in quarter notes
-constexpr double kMinTempoBpm = 20.0;         // duet.music.song: exclusive
-constexpr double kMaxTempoBpm = 300.0;        // inclusive
+// duet.music.song: a score's tempo is above MIN_TEMPO_BPM, at most MAX_TEMPO_BPM.
+constexpr double kScoreMinTempoBpm = 20.0;      // exclusive
+constexpr double kScoreMaxTempoBpm = 300.0;     // inclusive
+constexpr double kSlowestTempoBpm = kScoreMinTempoBpm + 0.1;  // clamp_tempo's: just above
 constexpr double kMinDur = 1.0 / 64;          // in beats, for a note released at once
 // A released note takes at least six bytes: a delta and two data bytes to start it
 // (under running status), as many to release it.
@@ -340,6 +342,34 @@ std::vector<std::string> ignored(const Smf& smf) {
   return out;
 }
 
+// duet.music.song.clamp_tempo: the tempo nearest `tempo_bpm` a score allows.
+double clamp_tempo(double tempo_bpm) {
+  return std::min(kScoreMaxTempoBpm, std::max(kSlowestTempoBpm, tempo_bpm));
+}
+
+// The notes as a score's events, each in its part, by start then pitch: the same
+// operations, in the same order, as read_midi, so the doubles are the same.
+std::vector<ScoreEvent> score_events(Smf& smf) {
+  const double tpb = smf.ticks_per_quarter * 4.0 / (1 << smf.unit_exp);
+  auto to_beats = [&](uint32_t ticks) { return py_round(ticks / tpb, 6); };
+
+  bool by_track = assign_by_track(smf);
+  std::stable_sort(smf.notes.begin(), smf.notes.end(), [](const Note& a, const Note& b) {
+    return a.start != b.start ? a.start < b.start : a.pitch < b.pitch;
+  });
+  if (!by_track) skyline(smf.notes);
+
+  std::vector<ScoreEvent> events;
+  events.reserve(smf.notes.size());
+  for (const Note& n : smf.notes) {
+    double start = to_beats(n.start);
+    double dur = std::max(to_beats(n.end) - start, kMinDur);
+    BarBeat at = bar_and_beat(start, smf.beats);
+    events.push_back({at.beat, py_round(dur, 6), at.bar, n.pitch, n.vel, n.part});
+  }
+  return events;
+}
+
 }  // namespace
 
 const char* part_name(DuoPart part) { return part == DuoPart::Bot ? "robot" : "pianist"; }
@@ -358,29 +388,11 @@ bool read_midi(const uint8_t* data, size_t size, MidiScore& score, std::string& 
   score = MidiScore{};
   score.warnings = ignored(smf);
 
-  // The same operations, in the same order, as read_midi, so the doubles are the same.
-  const int beats = smf.beats, unit = 1 << smf.unit_exp;
-  const double tpb = smf.ticks_per_quarter * 4.0 / unit;
-  const double tempo = py_round(60000000.0 / smf.tempo_us * unit / 4, 3);
-  auto to_beats = [&](uint32_t ticks) { return py_round(ticks / tpb, 6); };
-
-  bool by_track = assign_by_track(smf);
-  std::stable_sort(smf.notes.begin(), smf.notes.end(), [](const Note& a, const Note& b) {
-    return a.start != b.start ? a.start < b.start : a.pitch < b.pitch;
-  });
-  if (!by_track) skyline(smf.notes);
-
-  score.events.reserve(smf.notes.size());
-  for (const Note& n : smf.notes) {
-    double start = to_beats(n.start);
-    double dur = std::max(to_beats(n.end) - start, kMinDur);
-    BarBeat at = bar_and_beat(start, beats);
-    score.events.push_back({at.beat, py_round(dur, 6), at.bar, n.pitch, n.vel, n.part});
-  }
-
-  score.beats_per_bar = beats;
-  score.beat_unit = unit;
-  score.tempo_bpm = std::min(kMaxTempoBpm, std::max(kMinTempoBpm + 0.1, tempo));  // clamp_tempo
+  score.events = score_events(smf);
+  score.beats_per_bar = smf.beats;
+  score.beat_unit = 1 << smf.unit_exp;
+  const double tempo = py_round(60000000.0 / smf.tempo_us * score.beat_unit / 4, 3);
+  score.tempo_bpm = clamp_tempo(tempo);
   if (score.tempo_bpm != tempo) {
     char text[96];
     std::snprintf(text, sizeof text, "tempo %g bpm is outside what a score allows; using %g",
