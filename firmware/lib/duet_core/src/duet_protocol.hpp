@@ -102,6 +102,14 @@ void write_greeting(const Identity& id, const Config& cfg, Emit emit) {
     emit(buf, static_cast<int>(ch));
   }
 }
+// The timed commands, as a plan's lines have them (Orchestrator Lite's plans; the Hub's
+// are duet.protocol's), with the keys in the Hub's order. The speeds are JSON numbers as
+// the Hub writes them ("250.0").
+int write_move_at(char* buf, size_t n, int64_t seq, int64_t t_us, int32_t target_steps,
+                  const char* v_max_mm_s, const char* a_max_mm_s2, int ch);
+int write_strike_at(char* buf, size_t n, int64_t seq, int64_t t_us, int32_t pulse_us, int ch);
+int write_led_frame_at(char* buf, size_t n, int64_t seq, int64_t t_us, int32_t first,
+                       int32_t count, const uint8_t (&rgb)[3], int ch);
 int write_ack(char* buf, size_t n, int64_t seq, const char* status);
 int write_pong(char* buf, size_t n, int64_t seq, int64_t t1, int64_t t2, int64_t t3);
 int write_fault(char* buf, size_t n, const char* code, const char* detail);

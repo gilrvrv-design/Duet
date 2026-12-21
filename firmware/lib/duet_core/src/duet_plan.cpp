@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cinttypes>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -446,27 +445,15 @@ class PlanBuilder {
     for (size_t seq = 0; seq < cmds_.size(); ++seq) {
       const Command& c = cmds_[seq];
       int64_t t = c.t_us - first;
+      const auto n = static_cast<int64_t>(seq);
       if (c.kind == Kind::Move) {
-        std::snprintf(line, sizeof line,
-                      "{\"type\":\"move_at\",\"seq\":%lu,\"t_us\":%" PRId64
-                      ",\"target_steps\":%" PRId32
-                      ",\"v_max_mm_s\":%s,\"a_max_mm_s2\":%s,"
-                      "\"ch\":%d}",
-                      static_cast<unsigned long>(seq), t, c.value, inst.v_max_json, inst.a_max_json,
+        write_move_at(line, sizeof line, n, t, c.value, inst.v_max_json, inst.a_max_json,
                       carriage_ch);
       } else if (c.kind == Kind::Strike) {
-        std::snprintf(line, sizeof line,
-                      "{\"type\":\"strike_at\",\"seq\":%lu,\"t_us\":%" PRId64
-                      ",\"pulse_us\":%" PRId32 ",\"ch\":%d}",
-                      static_cast<unsigned long>(seq), t, c.value, carriage_ch);
+        write_strike_at(line, sizeof line, n, t, c.value, carriage_ch);
       } else {
         Span span = cue_span(c);
-        const uint8_t* rgb = colour(c.kind);
-        std::snprintf(line, sizeof line,
-                      "{\"type\":\"led_frame_at\",\"seq\":%lu,\"t_us\":%" PRId64
-                      ",\"first\":%" PRId32 ",\"count\":%" PRId32 ",\"rgb\":[%d,%d,%d],\"ch\":%d}",
-                      static_cast<unsigned long>(seq), t, span.first, span.count, rgb[0], rgb[1],
-                      rgb[2], led_ch);
+        write_led_frame_at(line, sizeof line, n, t, span.first, span.count, colour(c.kind), led_ch);
       }
       sink.line(line);
     }
@@ -497,7 +484,7 @@ class PlanBuilder {
     return keys_.span(score_.events[c.value].pitch);
   }
 
-  static const uint8_t* colour(Kind kind) {
+  static const uint8_t (&colour(Kind kind))[3] {
     return kind == Kind::CountInOn ? kCountIn
            : kind == Kind::PreOn   ? kPreCue
            : kind == Kind::NowOn   ? kPlayNow

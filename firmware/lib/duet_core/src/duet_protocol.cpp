@@ -223,6 +223,31 @@ int write_channel(char* buf, size_t n, int ch, const Channel& channel, const Con
                        ch, kind_name(channel.kind), static_cast<int>(channel.count));
 }
 
+int write_move_at(char* buf, size_t n, int64_t seq, int64_t t_us, int32_t target_steps,
+                  const char* v_max_mm_s, const char* a_max_mm_s2, int ch) {
+  return std::snprintf(buf, n,
+                       "{\"type\":\"move_at\",\"seq\":%" PRId64 ",\"t_us\":%" PRId64
+                       ",\"target_steps\":%" PRId32 ",\"v_max_mm_s\":%s,\"a_max_mm_s2\":%s,"
+                       "\"ch\":%d}",
+                       seq, t_us, target_steps, v_max_mm_s, a_max_mm_s2, ch);
+}
+
+int write_strike_at(char* buf, size_t n, int64_t seq, int64_t t_us, int32_t pulse_us, int ch) {
+  return std::snprintf(buf, n,
+                       "{\"type\":\"strike_at\",\"seq\":%" PRId64 ",\"t_us\":%" PRId64
+                       ",\"pulse_us\":%" PRId32 ",\"ch\":%d}",
+                       seq, t_us, pulse_us, ch);
+}
+
+int write_led_frame_at(char* buf, size_t n, int64_t seq, int64_t t_us, int32_t first,
+                       int32_t count, const uint8_t (&rgb)[3], int ch) {
+  return std::snprintf(buf, n,
+                       "{\"type\":\"led_frame_at\",\"seq\":%" PRId64 ",\"t_us\":%" PRId64
+                       ",\"first\":%" PRId32 ",\"count\":%" PRId32
+                       ",\"rgb\":[%d,%d,%d],\"ch\":%d}",
+                       seq, t_us, first, count, rgb[0], rgb[1], rgb[2], ch);
+}
+
 int write_ack(char* buf, size_t n, int64_t seq, const char* status) {
   return std::snprintf(buf, n, "{\"type\":\"ack\",\"seq\":%" PRId64 ",\"status\":\"%s\"}", seq,
                        status);
