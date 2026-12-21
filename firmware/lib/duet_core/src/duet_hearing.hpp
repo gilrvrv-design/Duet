@@ -15,6 +15,8 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <new>
 
 #include "duet_fft.hpp"
 #include "duet_instrument_table.hpp"
@@ -42,11 +44,32 @@ class HeardSink {
   ~HeardSink() = default;
 };
 
+// An array on the heap, taken while it is needed and given back after: read and written
+// as the array it points to.
+template <class T>
+class Buffer {
+ public:
+  bool take(size_t n) {
+    p_.reset(new (std::nothrow) T[n]());
+    return p_ != nullptr;
+  }
+  void give_back() { p_.reset(); }
+  operator T*() const { return p_.get(); }
+
+ private:
+  std::unique_ptr<T[]> p_;
+};
+
 class Hearing {
  public:
   explicit Hearing(const CarriageInstrument& bot) : bot_(bot) {}
 
-  void start();  // a new listening: nothing heard before it counts
+  // A new listening: nothing heard before it counts. Its work space (about 100 KB) is
+  // taken now, in pieces of at most 32 KB, and given back by stop(), so a board keeps it
+  // only while it listens (an encrypted link needs some 40 KB meanwhile). False if the
+  // memory is not there.
+  bool start();
+  void stop();  // gives the work space back
   // Samples heard from `first_us` on, at kHearingRate a second; each note heard goes to `out`.
   void feed(const int16_t* samples, size_t n, int64_t first_us, HeardSink& out);
   // The bot struck the note its carriage is at (`steps`), if it is at one, at `t_us`;
@@ -135,7 +158,7 @@ class Hearing {
   const CarriageInstrument& bot_;
   HeardSink* out_ = nullptr;  // where the notes heard now go
 
-  int16_t ring_[kRing] = {};
+  Buffer<int16_t> ring_;  // kRing
   struct Attack {
     int64_t start;
     float flux;
@@ -181,12 +204,12 @@ class Hearing {
   // work space. work_ is shared, one use at a time: the FFT's scratch, a look's frame
   // before (wait mode), and the spectrum a note is named from, which the FFT computes in
   // place (spectrum_). A buffer each would cost another 32 KB.
-  float work_[kMaxFft];
-  float* const spectrum_ = work_;
-  float before_[kSpectrum];        // the sound before its attack
-  float onset_[kOnsetFrame / 2 + 1];
-  float prev_onset_[kOnsetFrame / 2 + 1];
-  float frame_[kLook];
+  Buffer<float> work_;  // kMaxFft
+  float* spectrum() const { return work_; }
+  Buffer<float> before_;      // kSpectrum: the sound before its attack
+  Buffer<float> onset_;       // kOnsetFrame / 2 + 1
+  Buffer<float> prev_onset_;  // kOnsetFrame / 2 + 1
+  Buffer<float> frame_;       // kLook
 };
 
 }  // namespace duet

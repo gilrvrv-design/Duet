@@ -51,7 +51,20 @@ int64_t us_of(double samples) { return std::llround(samples / kRate * 1e6); }
 
 // The audio ---------------------------------------------------------------------------
 
-void Hearing::start() { s_ = State{}; }
+bool Hearing::start() {
+  s_ = State{};
+  if (ring_.take(kRing) && work_.take(kMaxFft) && before_.take(kSpectrum) &&
+      onset_.take(kOnsetFrame / 2 + 1) && prev_onset_.take(kOnsetFrame / 2 + 1) &&
+      frame_.take(kLook))
+    return true;
+  stop();
+  return false;
+}
+
+void Hearing::stop() {
+  for (Buffer<float>* b : {&work_, &before_, &onset_, &prev_onset_, &frame_}) b->give_back();
+  ring_.give_back();
+}
 
 void Hearing::read(int64_t from, size_t n, float* out) const {
   for (size_t i = 0; i < n; ++i) out[i] = sample(from + static_cast<int64_t>(i));
@@ -90,7 +103,7 @@ void Hearing::listen_onsets() {
       float flux = attack_flux();
       if (flux > 0 && s_.pending_count_ < kPending) s_.pending_[s_.pending_count_++] = {attack_sample(start), flux};
     }
-    std::copy(onset_, onset_ + kOnsetFrame / 2 + 1, prev_onset_);
+    std::copy_n(static_cast<float*>(onset_), kOnsetFrame / 2 + 1, static_cast<float*>(prev_onset_));
     s_.have_prev_ = true;
     ++s_.frame_index_;
     resolve_pending();
@@ -178,9 +191,9 @@ bool Hearing::name_note(int64_t start, Heard& note) {
   double square = 0;
   for (size_t i = 0; i < kFrame; ++i) square += frame_[i] * frame_[i];
   float level = static_cast<float>(std::sqrt(square / kFrame));
-  hann_magnitudes(frame_, kFrame, kMaxFft, work_, spectrum_);
+  hann_magnitudes(frame_, kFrame, kMaxFft, work_, spectrum());
   if (after_sound)
-    for (size_t k = 0; k < kSpectrum; ++k) spectrum_[k] = std::max(0.0f, spectrum_[k] - before_[k]);
+    for (size_t k = 0; k < kSpectrum; ++k) spectrum()[k] = std::max(0.0f, spectrum()[k] - before_[k]);
   uint8_t pitch;
   if (bottle_struck_near(t_us)) {
     // the new energy includes the bottle: mask its partials and see what is left
@@ -206,12 +219,12 @@ float Hearing::peak(float hz) const {
   size_t k = static_cast<size_t>(std::ceil(lo));
   size_t last = std::min(static_cast<size_t>(std::floor(hi)), kSpectrum - 1);
   float best = 0;
-  for (; k <= last; ++k) best = std::max(best, spectrum_[k]);
+  for (; k <= last; ++k) best = std::max(best, spectrum()[k]);
   return best;
 }
 
 Hearing::Pitch Hearing::best_pitch() const {
-  float loudest = *std::max_element(spectrum_, spectrum_ + kSpectrum);
+  float loudest = *std::max_element(spectrum(), spectrum() + kSpectrum);
   Pitch best{kPianoLow, 0.0f};
   for (int midi = kPianoLow; midi <= kPianoHigh; ++midi) {
     float f0 = static_cast<float>(midi_hz(midi));
@@ -244,7 +257,7 @@ void Hearing::mask_ringing(int64_t t_us) {
       double centre = s.hz * bot_.partials[p];
       size_t k = static_cast<size_t>(std::ceil(centre * lo * kMaxFft / kRate));
       size_t last = std::min(static_cast<size_t>(std::floor(centre * hi * kMaxFft / kRate)), kSpectrum - 1);
-      for (; k <= last; ++k) spectrum_[k] = 0;
+      for (; k <= last; ++k) spectrum()[k] = 0;
     }
   }
 }

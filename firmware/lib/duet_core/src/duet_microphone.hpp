@@ -55,7 +55,8 @@ class Microphone {
     Mode mode = sound ? Mode::Sound : Mode::Notes;
     if (mode == Mode::Notes && ears_ == nullptr) return "no ears to name the notes";
     if (mode == mode_) return nullptr;
-    if (mode == Mode::Notes) ears_->start();
+    if (mode == Mode::Notes && !ears_->start()) return "not enough memory to listen";
+    if (mode_ == Mode::Notes) ears_->stop();  // the Hub hears the sound now
     if (mode_ == Mode::Off) hal_.mic_start();
     mode_ = mode;
     return nullptr;
@@ -67,6 +68,7 @@ class Microphone {
   }
   void stop() {
     if (mode_ == Mode::Off) return;
+    if (mode_ == Mode::Notes) ears_->stop();
     mode_ = Mode::Off;
     hal_.mic_stop();
   }

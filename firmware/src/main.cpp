@@ -431,9 +431,7 @@ void setup() {
   Serial.setDebugOutput(true);  // the dial-debug build: the libraries' [E] lines too
 #endif
 #ifdef DUET_MICROPHONE
-  // The ears (about 100 KB) are too big for static RAM beside the rest, and need one of
-  // the largest blocks of the heap: so they come first, before the drivers, Wi-Fi and the
-  // servers take theirs.
+  // The ears take their work space only while the board listens (duet::Hearing::start).
   instruments.install_ears(*new duet::Hearing(RIG_INSTRUMENT));
 #endif
   hal.begin();
