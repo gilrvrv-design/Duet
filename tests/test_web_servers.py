@@ -124,6 +124,38 @@ def test_a_server_that_goes_away(page, device):
     expect(page.locator("#practise-link")).to_be_hidden()
 
 
+def test_a_server_that_answers_makes_the_section_ready(page, device, repertoire):
+    """Ready: a badge, the section outlined, and one wide button naming the server's host
+    that opens its Play page with this board, just under the board's state."""
+    use_servers(device, repertoire)
+    page.goto(device.http_url)
+    practise = page.locator("#practise")
+    expect(practise).to_have_attribute("data-ready", "")
+    expect(practise.get_by_text("Server ready")).to_be_visible()
+    host = repertoire.removeprefix("http://")
+    link = page.get_by_role("link", name=f"Open the Play page on {host}")
+    expect(link).to_be_visible()
+    expect(link).to_have_attribute("href", re.compile(rf"^{re.escape(repertoire)}/#.*link="))
+    expect(page.locator("#practise-note")).to_be_hidden()
+    text = practise.locator(".muted").bounding_box()
+    assert link.bounding_box()["width"] == text["width"]  # as wide as the section's content
+    shown = page.evaluate(
+        """[...document.querySelectorAll("main > *")].filter((e) => e.offsetParent)
+             .map((e) => e.id)"""
+    )
+    assert shown[:2] == ["status", "practise"]
+
+
+def test_with_no_server_answering_the_section_stays_calm(page, device, down):
+    use_servers(device, down)
+    page.goto(device.http_url)
+    expect(page.locator("#practise-note")).to_have_text(NONE_UP)
+    practise = page.locator("#practise")
+    expect(practise).not_to_have_attribute("data-ready", "")
+    expect(practise.get_by_text("Server ready")).to_be_hidden()
+    expect(practise.get_by_role("link")).to_have_count(0)
+
+
 # Practice: the board's page opens the server's Play page, which practises with it -----
 
 

@@ -493,18 +493,23 @@ async function checkServers() {
   showPractise();
 }
 
-// The server to practise on: the first that answers. Its Play page is given this board
-// in the link's fragment, which the browser never sends to a server.
+// The server to practise on: the first that answers. While there is one the section is
+// ready, its button naming the server; its Play page is given this board in the link's
+// fragment, which the browser never sends to a server.
 function showPractise() {
   const up = state.serverChecks.find((s) => s.state === "up");
-  $("practise-link").hidden = !up || state.info === null;
-  $("practise-note").textContent = up
-    ? `On ${up.url}, with this board.`
-    : state.settings?.servers.length
-      ? "No server can be reached. The rig still plays the plans in its setlist."
-      : "Add a server in Settings to practise. Without one, the rig plays the plans in its setlist.";
-  if (!$("practise-link").hidden)
+  const ready = up !== undefined && state.info !== null;
+  $("practise").toggleAttribute("data-ready", ready);
+  $("practise-ready").hidden = !ready;
+  $("practise-link").hidden = !ready;
+  $("practise-note").hidden = up !== undefined;
+  $("practise-note").textContent = state.settings?.servers.length
+    ? "No server can be reached. The rig still plays the plans in its setlist."
+    : "Add a server in Settings to practise. Without one, the rig plays the plans in its setlist.";
+  if (ready) {
+    $("practise-label").textContent = `Open the Play page on ${new URL(up.url).host}`;
     $("practise-link").href = `${up.url}/#${new URLSearchParams(practiceLink(up.url))}`;
+  }
 }
 
 // The piano and its lights (docs/device-api.md, "The piano and its lights"): the keys

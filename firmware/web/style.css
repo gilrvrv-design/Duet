@@ -115,12 +115,29 @@ select, input, textarea {
 }
 input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* Practise on the piano: the page's primary action */
-.hero { border-color: #4a1d3d; background: linear-gradient(180deg, #1e1420 0%, var(--card) 70%); }
+/* Practise on the piano: the page's primary action. Calm with no server; ready, it glows
+   and its button, full width, names the server */
+.hero[data-ready] {
+  border: 2px solid var(--accent);
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--card) 80%);
+  box-shadow: 0 0 0 4px rgba(255, 62, 165, 0.15), 0 8px 28px rgba(255, 62, 165, 0.25);
+}
+.hero .head { flex-wrap: wrap; align-items: center; }
+.ready {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--now); background: var(--now-soft); color: var(--now);
+  font-size: 13px; font-weight: 700;
+}
+.ready::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--now);
+  box-shadow: 0 0 0 3px rgba(34, 224, 122, 0.2);
+}
 a.go {
-  display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px;
-  min-height: 54px; border-radius: 14px; background: var(--accent); color: #fff;
-  font-weight: 700; font-size: 17px; text-decoration: none;
+  display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px;
+  width: 100%; min-height: 64px; padding: 12px 18px; border-radius: 14px;
+  background: var(--accent); color: #fff; font-weight: 800; font-size: 19px; line-height: 1.25;
+  text-align: center; text-decoration: none; overflow-wrap: anywhere;
+  box-shadow: 0 6px 20px rgba(255, 62, 165, 0.35);
 }
 a.go[hidden] + .note { margin-top: 10px; }
 .servers { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }

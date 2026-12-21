@@ -31,13 +31,16 @@
     </form>
     <p id="unlock-message" class="msg" hidden></p>
 
-    <!-- Job 1: practice through a server, on its Play page -->
+    <!-- Job 1: practice through a server, on its Play page; ready while one answers -->
     <section id="practise" class="hero">
-      <h2>Practise on the piano</h2>
+      <div class="head">
+        <h2>Practise on the piano</h2>
+        <span id="practise-ready" class="ready" hidden>Server ready</span>
+      </div>
       <p class="muted">A server plays the duet with this board: the songs, the score, the
         tempo and the next key are on its Play page.</p>
-      <a id="practise-link" class="go" target="_blank" rel="noopener" hidden>Open the Play page
-        <span aria-hidden="true">→</span></a>
+      <a id="practise-link" class="go" target="_blank" rel="noopener" hidden><span
+        id="practise-label"></span> <span aria-hidden="true">→</span></a>
       <p id="practise-note" class="note"></p>
       <ul id="server-list" class="servers"></ul>
       <p id="dial-note" class="note" hidden></p>

@@ -38,9 +38,11 @@ without, takes plan files made by the Hub (`duet plan`).
 The servers saved in the settings add what the rig cannot do alone. The page checks each
 one's `/v1/health` when it opens, every 30 seconds, and after the settings change. It
 shows each server as up, not reachable, or failing ("Practise on the piano"). While one is
-up, the page links to its Play page ("Open the Play page"), where the songs,
-the score, the tempo and the next key are ("Practice" below). With no server up, the page
-says so, and the plans on the rig still play.
+up, the section is ready ("Server ready", outlined in the accent) and its one pink
+button, full width, opens that server's Play page and names it ("Open the Play page on
+duet.example.com"), where the songs, the score, the tempo and the next key are ("Practice"
+below). With no server up, the section stays plain with no button, says so, and the plans
+on the rig still play.
 
 The browser talks to the servers itself; the rig never waits on one. A server lets
 pages served from `.local` names and local-network addresses call it (CORS);
