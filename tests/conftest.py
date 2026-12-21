@@ -8,6 +8,17 @@ import native_device
 from helpers import ROOT
 
 
+def pytest_sessionstart(session):
+    """Build the firmware's Linux programs once, before any test worker starts: workers
+    that each find them out of date would build them at once, and one runs a file another
+    is still writing (PermissionError). Up to date, this is a quick no-op."""
+    if not hasattr(session.config, "workerinput"):  # the controller, or a run without workers
+        subprocess.run(
+            ["make", "-s", "-C", str(ROOT / "firmware"), "device", "build/duet_core_cli"],
+            check=True,
+        )
+
+
 @pytest.fixture
 def device():
     """The firmware as a Linux process: its serial link, device API and web app, built
