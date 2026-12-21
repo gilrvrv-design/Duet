@@ -20,6 +20,7 @@ struct PianoSetup {
 };
 
 constexpr int32_t kMaxLeds = 600;  // 1.8 KB of pixels: plenty for any piano
+const char* strip_length_rule();  // "a strip has 1-<kMaxLeds> LEDs"
 
 // Why `p` cannot be used, or nullptr if it can.
 const char* piano_problem(const PianoSetup& p);

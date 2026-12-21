@@ -19,7 +19,7 @@ namespace duet {
 namespace {
 
 constexpr int kPinTries = 5;                  // wrong PINs in a row before a lockout
-constexpr int64_t kPinLockoutUs = 30000000;  // 30 s
+constexpr int64_t kPinLockoutUs = 30000000;  // whole seconds: the refusal says how many
 
 int http_status(Refusal why) {
   switch (why) {
@@ -78,7 +78,7 @@ const char* read_piano(const char* body, PianoSetup& p) {
   }
   if (f.numbers.count("leds")) {
     double v = f.numbers["leds"];
-    if (v != std::floor(v) || v < 1 || v > kMaxLeds) return "a strip has 1-600 LEDs";
+    if (v != std::floor(v) || v < 1 || v > kMaxLeds) return strip_length_rule();
     p.leds = static_cast<int32_t>(v);
   }
   if (f.numbers.count("leds_per_m")) p.leds_per_m = static_cast<float>(f.numbers["leds_per_m"]);
@@ -155,8 +155,8 @@ Response Panel::begin_upload(const char* path, const std::string& title,
   if (auto no = pin_refusal(pin, now_us)) return *no;
   if (midi_slot >= 0 && !orchestrator_)
     return refused(404, "this board cannot plan MIDI files: it has no Orchestrator Lite");
-  if (midi_slot >= 0 && !valid_title(title)) return refused(400, "bad plan title");
-  if (player_.writing_plan()) return refused(409, "another plan is being stored");
+  if (midi_slot >= 0 && !valid_title(title)) return refused(Refusal::BadTitle);
+  if (player_.writing_plan()) return refused(Refusal::Busy);
   if (!player_.at_rest()) return refused(409, "the rig is busy playing");
   upload_slot_ = slot;
   upload_midi_ = midi_slot >= 0;
@@ -276,7 +276,8 @@ Response Panel::info(const Caller& caller, int64_t now_us) {
 std::optional<Response> Panel::pin_refusal(const std::string& pin, int64_t now_us) {
   const std::string saved = settings_.load().pin;
   if (saved.empty()) return std::nullopt;
-  if (now_us < pins_locked_until_us_) return refused(429, "too many wrong PINs: wait 30 s");
+  if (now_us < pins_locked_until_us_)
+    return refused(429, "too many wrong PINs: wait " + std::to_string(kPinLockoutUs / 1000000) + " s");
   if (pin == saved) {
     wrong_pins_ = 0;
     return std::nullopt;
