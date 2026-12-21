@@ -476,6 +476,13 @@ Homebrew and PlatformIO, gets the code, builds the firmware and, with `upload`, 
 bash tools/mac_setup.sh esp32-bench upload
 ```
 
+> **A board that ran other sketches first** (from the Arduino IDE) can keep their flash
+> storage, and the Duet firmware then restarts over and over (`assert failed:
+> lfs_fs_grow_` in the monitor). Burn it with `fresh` in place of `upload`, which erases
+> the board first. Erasing also clears what the board kept: its Wi-Fi, PIN, linked
+> server and stored songs. With PlatformIO alone: `pio run -e esp32-bench -t erase`, then
+> upload.
+
 ```mermaid
 flowchart TD
     t["make -C firmware test<br/>(native core tests, no board)"] --> p["Install PlatformIO"]

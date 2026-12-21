@@ -8,6 +8,7 @@
 
 #include "duet_driver_steps.hpp"
 #include "duet_network_watch.hpp"
+#include "duet_wifi_join.hpp"
 #include "duet_panel.hpp"
 #include "rig.h"
 #include "duet_json.hpp"
@@ -985,6 +986,28 @@ static void test_the_board_rejoins_its_wifi() {
   CHECK(w.poll(t0 + 131030, false) == A::Rejoin);
 }
 
+// A phone on the setup network holds the tries: the board's one radio would leave the
+// setup network's channel to look for the router. Once the phone leaves, they go on.
+static void test_the_board_does_not_try_while_a_phone_is_on_its_setup_network() {
+  using A = NetworkWatch::Action;
+  NetworkWatch w;
+  CHECK(w.poll(0, false) == A::None);  // just dropped: the first try in 1 s
+  for (uint32_t ms = 10; ms <= 60000; ms += 10) CHECK(w.poll(ms, false, true) != A::Rejoin);
+  CHECK(w.poll(60010, false) == A::None);  // the phone left: the wait starts again
+  bool tried = false;
+  for (uint32_t ms = 60020; ms <= 61010 && !tried; ms += 10) tried = w.poll(ms, false) == A::Rejoin;
+  CHECK(tried);
+}
+
+// Why the Wi-Fi could not be joined, in words; nothing when the board stopped trying.
+static void test_a_failed_join_says_why() {
+  CHECK(join_failure(kWifiReasonNoApFound).find("2.4 GHz") != std::string::npos);
+  CHECK(join_failure(kWifiReasonAuthFail).find("password") != std::string::npos);
+  CHECK(join_failure(kWifiReason4WayHandshakeTimeout).find("password") != std::string::npos);
+  CHECK(join_failure(kWifiReasonAssocLeave).empty());
+  CHECK(join_failure(1).find("reason 1") != std::string::npos);
+}
+
 static void test_bad_settings_are_refused_and_nothing_is_saved() {
   Rig r;
   MemorySettingsStore store;
@@ -1956,6 +1979,8 @@ int main() {
   test_a_pin_guards_changes();
   test_only_the_rigs_own_page_uses_the_api();
   test_the_board_rejoins_its_wifi();
+  test_the_board_does_not_try_while_a_phone_is_on_its_setup_network();
+  test_a_failed_join_says_why();
   test_bad_settings_are_refused_and_nothing_is_saved();
   test_midi_running_status_and_note_on_releases();
   test_midi_truncated_or_malformed_is_refused();

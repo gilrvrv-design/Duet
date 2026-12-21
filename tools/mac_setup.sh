@@ -5,6 +5,11 @@
 #   bash tools/mac_setup.sh                      # install, then build for the bench board
 #   bash tools/mac_setup.sh esp32-bench upload   # ... and burn it onto the board on USB
 #   bash tools/mac_setup.sh piano-sp805e upload  # the piano board
+#   bash tools/mac_setup.sh piano-sp805e fresh   # erase the board first, then burn
+#
+# "fresh" is for a board that ran other sketches before (the Arduino IDE's): their flash
+# storage can make the Duet firmware restart over and over. Erasing also clears what the
+# board kept: its Wi-Fi, PIN, linked server and stored songs.
 #
 # Boards: firmware/README.md#boards.
 set -euo pipefail
@@ -53,6 +58,11 @@ fi
 echo "$root"
 
 cd "$root/firmware"
+if [ "$ACTION" = "fresh" ]; then
+  step "Erasing the board (its Wi-Fi, PIN, linked server and stored songs too)"
+  pio run -e "$BOARD" -t erase
+  ACTION=upload
+fi
 if [ "$ACTION" = "upload" ]; then
   step "Burning $BOARD (the board must be on USB)"
   ls /dev/cu.* 2>/dev/null | grep -v -e Bluetooth -e debug-console \

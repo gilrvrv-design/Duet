@@ -30,6 +30,7 @@
 #include "duet_instruments.hpp"
 #include "flash_setlist.h"
 #include "duet_network_watch.hpp"
+#include "duet_wifi_join.hpp"
 #include "nvs_settings.h"
 #include "play_button.h"
 #include "serial_link.h"
@@ -132,6 +133,7 @@ DNSServer dns;  // on the setup network, every name leads to the setup page
 bool setup_network = false;
 bool has_saved_wifi = false;
 duet::NetworkWatch network_watch;
+int last_join_failure = 0;  // the reason last said (report_join_failure), 0 once joined
 uint32_t restart_at_ms = 0;  // 0: none due
 constexpr uint32_t RESTART_AFTER_MS = 500;
 const char* kPinHeader = "X-Duet-PIN";  // the rig's PIN, when one is set (docs/device-api.md)
@@ -270,6 +272,7 @@ void start_dialing(const duet::Settings& saved) {
 
 void open_setup_network();
 void announce_link();
+void report_join_failure(WiFiEvent_t, WiFiEventInfo_t info);
 
 // Join the saved network, or (none saved, or it cannot be joined) open the setup network
 // "Duet-setup" for a phone to connect to. With a saved network the board keeps trying it
@@ -283,6 +286,8 @@ void start_network() {
 #else
   duet::Settings saved = settings.load();
   has_saved_wifi = saved.has_wifi();
+  WiFi.setAutoReconnect(false);  // the network watch decides when to try again
+  WiFi.onEvent(report_join_failure, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   if (has_saved_wifi) {
     WiFi.mode(WIFI_STA);
     WiFi.begin(saved.wifi_ssid.c_str(), saved.wifi_password.c_str());
@@ -290,10 +295,19 @@ void start_network() {
       if (WiFi.status() == WL_CONNECTED) return;
       delay(100);
     }
+    WiFi.disconnect();  // stop trying, so the setup network keeps its channel
   }
-  open_setup_network();
-  if (has_saved_wifi) WiFi.begin(saved.wifi_ssid.c_str(), saved.wifi_password.c_str());
+  open_setup_network();  // the network watch tries the saved network again meanwhile
 #endif
+}
+
+// Say why the saved network could not be joined, once for each new reason.
+void report_join_failure(WiFiEvent_t, WiFiEventInfo_t info) {
+  int reason = info.wifi_sta_disconnected.reason;
+  std::string why = duet::join_failure(reason);
+  if (why.empty() || reason == last_join_failure) return;
+  last_join_failure = reason;
+  Serial.printf("duet: could not join the Wi-Fi: %s\n", why.c_str());
 }
 
 // The setup network "Duet-setup", beside the saved network if there is one (the board
@@ -313,7 +327,8 @@ void open_setup_network() {
 // the rig's (perhaps new) address (duet_network_watch.hpp).
 void watch_network() {
   if (!has_saved_wifi) return;  // nothing to rejoin: the setup network is all there is
-  switch (network_watch.poll(millis(), WiFi.status() == WL_CONNECTED)) {
+  bool phone_on_setup = setup_network && WiFi.softAPgetStationNum() > 0;
+  switch (network_watch.poll(millis(), WiFi.status() == WL_CONNECTED, phone_on_setup)) {
     case duet::NetworkWatch::Action::Rejoin:
       WiFi.reconnect();
       break;
@@ -322,6 +337,7 @@ void watch_network() {
       break;
     case duet::NetworkWatch::Action::Rejoined:
       announce_link();
+      last_join_failure = 0;
       Serial.println("duet: back on the Wi-Fi");
       break;
     case duet::NetworkWatch::Action::None:
@@ -341,6 +357,7 @@ void leave_setup_network_once_joined() {
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
   setup_network = false;
+  last_join_failure = 0;
   panel.set_network(duet::Network::Station);
   announce_link();
   Serial.printf("duet: joined; the app on http://%s.local\n", DEVICE_ID);

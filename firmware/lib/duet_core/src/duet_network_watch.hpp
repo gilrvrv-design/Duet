@@ -1,8 +1,10 @@
 // Keeping the board on its Wi-Fi. When the network drops, the board asks to rejoin at
 // growing intervals (1 s, 2 s, 4 s, ... at most 30 s apart); if the network has not come
 // back after 2 minutes, it also opens its setup network, so a person at the rig can see
-// what is wrong (a changed password, a router that moved). Only the decisions are here,
-// so the native tests can drive them; the board does the Wi-Fi.
+// what is wrong (a changed password, a router that moved). While a phone is on the setup
+// network the board does not try: its one radio would leave the setup network's channel
+// to look for the router, and the phone would lose the setup page. Only the decisions are
+// here, so the native tests can drive them; the board does the Wi-Fi.
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -17,8 +19,9 @@ class NetworkWatch {
  public:
   enum class Action { None, Rejoin, OpenSetup, Rejoined };
 
-  // Call every loop with the time (ms, wrapping) and whether the board is on its network.
-  Action poll(uint32_t now_ms, bool connected) {
+  // Call every loop with the time (ms, wrapping), whether the board is on its network, and
+  // whether a phone is on its setup network.
+  Action poll(uint32_t now_ms, bool connected, bool phone_on_setup = false) {
     if (connected) {
       bool back = lost_;
       lost_ = false;
@@ -35,6 +38,10 @@ class NetworkWatch {
     if (!setup_open_ && since(now_ms, lost_at_ms_) >= static_cast<int32_t>(kOpenSetupAfterMs)) {
       setup_open_ = true;
       return Action::OpenSetup;
+    }
+    if (phone_on_setup) {  // the next try waits until the phone has left
+      next_try_ms_ = now_ms + wait_ms_;
+      return Action::None;
     }
     if (since(now_ms, next_try_ms_) >= 0) {
       wait_ms_ = std::min(wait_ms_ * 2, kMaxRejoinMs);

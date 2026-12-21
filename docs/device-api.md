@@ -142,6 +142,12 @@ board (a captive portal), so a phone shows the setup page by itself. The page pu
 Wi-Fi form first while `network` is `setup`. The board keeps trying a saved network
 meanwhile, and closes `Duet-setup` once it has joined.
 
+While a phone is on `Duet-setup` the board does not try its saved network: its one
+radio would leave the setup network's channel to look for the router, and the phone
+would lose the page. The serial monitor says why a join failed: the network not found
+(its name, or a 5 GHz network), the password refused, or a security the board cannot
+join (`duet_wifi_join.hpp`).
+
 A board that loses its network later (a router restarting, a weak signal) asks to rejoin
 it at growing intervals: 1, 2, 4 ... at most 30 seconds apart. If it is not back after
 two minutes, the board also opens `Duet-setup`, so a person at the rig can see what is
