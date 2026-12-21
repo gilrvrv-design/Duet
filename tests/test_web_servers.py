@@ -146,8 +146,8 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     play.goto(board_link(page, device, repertoire))
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
     assert play.url.startswith(f"{repertoire}/#")  # the address says it practises with the board
-    boards = play.locator("#boards")
-    expect(boards).to_contain_text("The xylophone’s board: found (")
+    expect(play.locator("#xylophone-status")).to_contain_text("Robot: found (")
+    expect(play.locator("#heard-by")).to_have_text("Heard by: the robot’s microphone.")
     play.reload()
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
     with play.expect_request("**/v1/live") as asked:
@@ -158,22 +158,22 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     expect(play.locator("#play-note")).to_contain_text("Playing")
     play.get_by_role("button", name="Stop").click()
     expect(play.locator("#play-note")).to_have_text("Stopped.")
-    play.get_by_role("button", name="Listen", exact=True).click()
+    play.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
     play.get_by_role("button", name="Start").click()  # the rig plays every part
     expect(play.locator("#play-note")).to_have_text("Done.", timeout=60_000)
     play.close()
 
 
-def test_a_server_without_a_rig_of_its_own_cannot_emulate_the_xylophone(
+def test_a_server_without_a_rig_of_its_own_has_no_virtual_xylophone(
     page, browser, device, repertoire
 ):
     expect_info = device.api("GET", "/api/info")[1]
     play = browser.new_page(viewport={"width": 390, "height": 800})
     play.goto(board_link(page, device, repertoire))
     xylophone = play.get_by_role("group", name="Xylophone")
-    xylophone.get_by_role("button", name="Emulated").click()
+    xylophone.get_by_role("button", name="Virtual").click()
     expect(play.locator("#play-note")).to_contain_text("no rig of its own")
-    expect(xylophone.get_by_role("button", name="Real")).to_have_attribute("aria-pressed", "true")
+    expect(xylophone.get_by_role("button", name="Robot")).to_have_attribute("aria-pressed", "true")
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
     play.close()
 
@@ -215,7 +215,7 @@ def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(
     expect(page.locator("#dial-note")).to_have_text(
         f"Linked to {server.url}: it reaches the rig from anywhere."
     )
-    play.get_by_role("button", name="Listen", exact=True).click()
+    play.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
     with play.expect_request("**/v1/live") as asked:
         play.get_by_role("button", name="Start").click()
     assert asked.value.post_data_json["link"] == "rig://sim-1"
