@@ -56,14 +56,6 @@ def piano_js() -> str:
     return (resources.files("duet.studio.api") / "piano.js").read_text(encoding="utf-8")
 
 
-@router.get("/v1/emulator", response_class=HTMLResponse)
-def emulator_page():
-    """A whole duet with what is not plugged in emulated: the Hub's own rig for the
-    bottles, a virtual pianist for the piano, and the watch page drawing them; a board in
-    the address's fragment plays its own part instead."""
-    return page("emulator.html", "/v1/emulator", {CALLS_PLACEHOLDER: calls_js()})
-
-
 @router.get("/piano/{name}.mp3")
 def piano_sample(name: str):
     """One of the page's piano recordings (C4, Ds4, Fs4, A4, ...)."""

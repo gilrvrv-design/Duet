@@ -714,38 +714,52 @@ def test_a_watcher_taps_once_to_hear_the_rig(hub, phone):
     expect(phone.get_by_role("button", name="Tap to hear")).to_be_hidden()
 
 
-def test_the_emulator_plays_both_parts_and_shows_them_on_the_watch_page(hub, phone):
-    """Nothing plugged in: a virtual pianist plays the piano part and the rig the bottles,
-    and the Play page, watching, draws the keys going down and the carriage striking."""
-    phone.goto(f"{hub}/v1/emulator")
-    phone.get_by_role("button", name="Start").click()
-    expect(phone.locator("#note")).to_contain_text("Playing", timeout=15_000)
-    watch = phone.get_by_role("link", name="Open the watch page")
-    expect(watch).to_have_attribute("href", re.compile(r"^/\?watch=\w+&song=\w+$"))
-    stage = phone.frame_locator("#stage")
-    expect(stage.get_by_role("button", name="Tap to hear")).to_be_visible()
-    phone.get_by_role("button", name="Stop").click()
-    expect(phone.locator("#note")).to_have_text("Stopped", timeout=10_000)
+def asked_to_practise(page, start) -> dict:
+    """What the page asks the server to practise (POST /v1/live), answered as busy."""
+    page.route("**/v1/live", lambda r: r.fulfill(
+        status=409, json={"code": "PRACTICE_BUSY", "detail": "a test"}))  # fmt: skip
+    with page.expect_request("**/v1/live") as asked:
+        start()
+    page.unroute("**/v1/live")
+    return asked.value.post_data_json
+
+
+def test_without_a_board_the_xylophone_is_emulated_and_the_piano_may_be(hub, phone):
+    """Emulating the piano is listening: a virtual pianist plays the piano part."""
+    phone.goto(hub)
+    xylophone = phone.get_by_role("button", name="Xylophone", exact=True)
+    piano = phone.get_by_role("button", name="Piano", exact=True)
+    expect(xylophone).to_have_attribute("aria-pressed", "true")
+    expect(xylophone).to_be_disabled()
+    expect(piano).to_have_attribute("aria-pressed", "false")
+    piano.click()
+    listen = phone.get_by_role("button", name="Listen", exact=True)
+    expect(listen).to_have_attribute("aria-pressed", "true")
+    phone.get_by_role("button", name="Follow", exact=True).click()
+    expect(piano).to_have_attribute("aria-pressed", "false")
+
+
+def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone):
+    phone.goto(f"{hub}/#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k")
+    expect(phone.locator("#status")).to_contain_text("with tcp://127.0.0.1:9")
+    start = phone.get_by_role("button", name="Start").click
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
+    sent = asked_to_practise(phone, start)
+    assert (sent["mode"], sent["lights"], sent["lights_key"]) == ("wait", "tcp://127.0.0.1:9", "k")
+    phone.get_by_role("button", name="Piano", exact=True).click()  # a virtual pianist plays
+    sent = asked_to_practise(phone, start)
+    assert sent["mode"] == "play" and "lights" not in sent
 
 
-def test_without_a_board_the_emulator_emulates_both_parts(hub, phone):
-    phone.goto(f"{hub}/v1/emulator")
-    expect(phone.get_by_role("radio", name="Both")).to_be_checked()
-    expect(phone.get_by_role("radio", name=re.compile("^The piano"))).to_be_disabled()
-    expect(phone.get_by_role("radio", name=re.compile("^The xylophone"))).to_be_disabled()
-    expect(phone.locator("#boards")).to_contain_text("No board opened this page")
-
-
-def test_with_the_piano_s_board_the_emulator_emulates_the_xylophone(hub, phone):
-    """The piano's board in the address: the server's rig plays the bottles and the board
-    lights the keys."""
-    phone.goto(f"{hub}/v1/emulator#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k")
-    expect(phone.locator("#boards")).to_have_text("The piano’s board: tcp://127.0.0.1:9.")
-    expect(phone.get_by_role("radio", name=re.compile("^The piano"))).to_be_disabled()
-    phone.get_by_role("radio", name=re.compile("^The xylophone")).check()
-    with phone.expect_request("**/v1/live") as asked:
-        phone.get_by_role("button", name="Start").click()
-    sent = asked.value.post_data_json
-    assert (sent["mode"], sent["lights"], sent["lights_key"]) == ("play", "tcp://127.0.0.1:9", "k")
-    assert "link" not in sent
+def test_the_xylophone_s_board_may_be_emulated_by_the_server_s_rig(hub, phone):
+    phone.goto(f"{hub}/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("with tcp://127.0.0.1:9")
+    xylophone = phone.get_by_role("button", name="Xylophone", exact=True)
+    expect(xylophone).to_have_attribute("aria-pressed", "false")
+    start = phone.get_by_role("button", name="Start").click
+    expect(phone.get_by_role("button", name="Start")).to_be_enabled()
+    assert asked_to_practise(phone, start)["link"] == "tcp://127.0.0.1:9"
+    xylophone.click()
+    expect(xylophone).to_have_attribute("aria-pressed", "true")
+    expect(phone.locator("#status")).not_to_contain_text("with")
+    assert "link" not in asked_to_practise(phone, start)
