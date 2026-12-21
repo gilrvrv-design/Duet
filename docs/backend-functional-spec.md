@@ -617,6 +617,10 @@ Not built yet:
   check's page). *Built;* the Hub's play page uses it (its score: the song, a playhead
   and each note's grade; the system as a note goes through it, each part lit as it works
   and marked when late or faulted), while the rig's page polls `GET /v1/live/{practice_id}`.
+  A practice plays on when its stream drops (a phone's network, a page put away a while):
+  the play page opens the stream again, passes over the entries it has heard and plays on
+  to the end; a practice the server no longer has (`{"error": {"code": "NOT_FOUND"}}`, a
+  server that restarted) is said to be lost.
 
 ### 6.3 Errors
 

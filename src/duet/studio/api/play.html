@@ -1250,10 +1250,29 @@ $("start").onclick = async () => {
     return;
   }
   playing(true);
-  const ws = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${practice.id}/stream`);
-  socket.onmessage = (msg) => {
-    if (ws !== socket) return;  // a practice started over
+  follow({ run, heard: 0, over: false });
+};
+// A practice's stream, from its start. The practice plays on when the stream
+// drops (a phone's network, a page put away a while): the page opens it again, passes over
+// what it heard already and plays on. A site that restarted no longer has the practice.
+// Once another practice starts, what this one's stream still says is not shown.
+const FOLLOW_AGAIN_MS = 1000;
+function follow(stream) {
+  const run = stream.run, ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live/${practice.id}/stream`);
+  let seen = 0;  // the log's entries in this stream
+  socket = ws;
+  ws.onmessage = (msg) => {
+    if (run !== way.run) return;
     const data = JSON.parse(msg.data);
+    if (data.error) {
+      stream.over = true;
+      $("play-note").className = "note bad";
+      $("play-note").textContent = "This practice was lost: the site restarted. Press Start to play again.";
+      return;
+    }
+    if (data.practice) stream.over = ["done", "stopped", "failed"].includes(data.practice.state);
+    else if (++seen <= stream.heard) return;  // heard before the stream dropped
+    else stream.heard = seen;
     heardScore(data);
     const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;
     if (at !== undefined) later(run, score.zero + at - performance.now(), () => wentThrough(data));
@@ -1262,10 +1281,16 @@ $("start").onclick = async () => {
     if (data.sent || data.reply || data.rig) logWire(data);
     if (data.practice) showPractice(data.practice);
   };
-  socket.onclose = () => {
-    if (ws !== socket) return;
-    socket = null; playing(false); $("log-card").classList.remove("live"); score.until = performance.now(); };
-};
+  ws.onclose = () => {
+    if (run !== way.run) return;
+    if (!stream.over) {
+      $("play-note").textContent = "Reconnecting…";
+      later(run, FOLLOW_AGAIN_MS, () => follow(stream));
+      return;
+    }
+    socket = null; playing(false); $("log-card").classList.remove("live"); score.until = performance.now();
+  };
+}
 $("stop").onclick = () => practice && api(`/v1/live/${practice.id}/stop`, { method: "POST" });
 function showPractice(p) {
   $("log-card").classList.toggle("live", p.state === "playing");

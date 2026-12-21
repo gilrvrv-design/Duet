@@ -218,6 +218,65 @@ def test_the_score_shows_both_parts_and_its_playhead_follows_the_practice(hub, p
     expect(hits).to_have_text(str(len(song["events"]) - bottles), timeout=10_000)
 
 
+class Streams:
+    """A page's practice streams, through Playwright: each to the server, until ``drop``
+    ends the one open; after a drop, with ``forgotten``, the next is answered as a server
+    that restarted answers it (it no longer has the practice)."""
+
+    def __init__(self, page, forgotten: bool = False) -> None:
+        self.open, self.dropped, self.forgotten = [], False, forgotten
+        page.route_web_socket(re.compile(r"/v1/live/\w+/stream$"), self._opened)
+
+    def _opened(self, ws) -> None:
+        if self.dropped and self.forgotten:
+            ws.send(json.dumps({"error": {"code": "NOT_FOUND", "detail": "gone"}}))
+            ws.close()
+            return
+        self.open.append((ws, ws.connect_to_server()))
+
+    def drop(self) -> None:
+        page_side, server_side = self.open.pop()
+        self.dropped = True
+        server_side.close()
+        page_side.close()
+
+
+def test_a_stream_that_drops_is_followed_again_to_the_practice_s_end(hub, phone):
+    """The practice plays on on the server when the page's stream drops (a phone's network,
+    a page put away a while): the page opens it again and plays on, each note heard once,
+    rather than stopping where it dropped."""
+    song = json.loads((ROOT / "examples" / "rain-on-the-bottles.json").read_text())
+    piano_notes = sum(e["part"] == "pianist" for e in song["events"])
+    streams = Streams(phone)
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    option = phone.locator("#song option", has_text=song["meta"]["title"])
+    phone.select_option("#song", option.get_attribute("value"))
+    choice(phone, "Piano", "Virtual").click()
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#score-bar")).to_have_text("bar 2 of 4", timeout=60_000)
+    streams.drop()
+    expect(phone.locator("#score-bar")).to_have_text("bar 4 of 4", timeout=10_000)
+    expect(phone.locator("#play-note")).to_have_text("Done.", timeout=10_000)
+    hits = phone.locator("#score-legend [data-grade=hit] b")
+    expect(hits).to_have_text(str(piano_notes))
+
+
+def test_a_practice_the_server_no_longer_has_is_said_to_be_lost(hub, phone):
+    """A server that restarted (a deploy) has forgotten the practice: the page says so."""
+    streams = Streams(phone, forgotten=True)
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    choice(phone, "Piano", "Virtual").click()
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#play-note")).to_contain_text("Playing", timeout=60_000)
+    streams.drop()
+    expect(phone.locator("#play-note")).to_have_text(
+        "This practice was lost: the site restarted. Press Start to play again."
+    )
+    expect(phone.get_by_role("button", name="Start")).to_be_enabled()
+
+
 def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, browser):
     """The playhead stops while the rig waits for the pianist's note; the lit key, pressed
     over a beat after the rig began to wait, colours that note late, as the server grades
