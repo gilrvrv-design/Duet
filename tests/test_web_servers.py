@@ -73,7 +73,7 @@ def use_servers(device, *urls) -> None:
 
 
 ON_ITS_OWN = (
-    "Not online, so the board plays on its own: from the setlist below. A Duet website is "
+    "Not online, so the rig plays on its own: from the setlist below. A Duet website is "
     "added in Settings."
 )
 

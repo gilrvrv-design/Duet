@@ -235,7 +235,7 @@ def test_without_orchestrator_lite_the_page_takes_plan_files_only(page, basic_de
     page.goto(basic_device.http_url)
     unfold(page, "Add a song")
     missing = page.locator("#abilities li[data-missing]")
-    expect(missing.filter(has_text="No MIDI planning on this board")).to_have_count(1)
+    expect(missing.filter(has_text="No MIDI planning on this rig")).to_have_count(1)
     expect(page.locator("#song-file")).to_have_attribute("accept", ".plan,.txt")
     expect(page.get_by_text("Load a plan file", exact=True)).to_be_visible()
 
@@ -318,7 +318,7 @@ def test_the_piano_is_set_up_as_keyglow_and_calibrated_from_the_page(page, devic
     assert device.api("GET", "/api/piano")[1]["leds"] == 176  # tried, not saved
     page.get_by_role("button", name="Save the piano").click()
     expect(page.locator("#piano-message")).to_have_text(
-        "Saved. The board is restarting with the new strip."
+        "Saved. The rig is restarting with the new strip."
     )
     saved = device.api("GET", "/api/piano")[1]
     assert (saved["strip_key"], saved["leds"], saved["leds_per_m"]) == (36, 60, 60)
@@ -379,7 +379,7 @@ def test_the_parts_come_in_order_the_more_folded(page, device):
 def test_a_phone_never_scrolls_sideways_with_every_part_open(page, device):
     page.goto(device.http_url)  # the page is 390 px wide, a phone's
     expect(page.locator("#coverage")).not_to_be_empty()
-    for name in ["Piano and lights", "Add a song", "This board"]:
+    for name in ["Piano and lights", "Add a song", "This rig"]:
         unfold(page, name)
     expect(page.locator("#settings")).to_have_attribute("open", "")  # on the setup network
     assert page.evaluate("document.documentElement.scrollWidth") == 390

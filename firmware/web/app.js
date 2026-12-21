@@ -16,7 +16,7 @@ const FEATURES = {
   estop_button: ["A hardware emergency stop", "No hardware emergency stop: use the button on this page"],
   "orchestrator-lite": [
     "MIDI files are planned on the rig, offline",
-    "No MIDI planning on this board: load plan files from the Hub, or practise online",
+    "No MIDI planning on this rig: load plan files from the Hub, or practise online",
   ],
 };
 const CHANNELS = {
@@ -713,7 +713,7 @@ async function savePiano(event) {
     return;
   }
   state.calibrating = false;
-  say("piano-message", "Saved. The board is restarting with the new strip.", "ok");
+  say("piano-message", "Saved. The rig is restarting with the new strip.", "ok");
 }
 
 // The page ------------------------------------------------------------------------
