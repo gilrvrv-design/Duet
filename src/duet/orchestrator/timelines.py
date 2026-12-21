@@ -90,7 +90,17 @@ def carriage_timeline(
     return CarriageTimeline(tuple(commands), preroll)
 
 
-WHITES_BELOW_IN_OCTAVE = (0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6)  # by pitch class, from C
+WHITES_BELOW_IN_OCTAVE = (0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6)  # by pitch class, from C
+
+
+def white_keys(low: int, high: int) -> int:
+    """The white keys from ``low`` up to ``high`` (not included); none if ``high`` is not
+    above ``low``."""
+
+    def below(m: int) -> int:  # from MIDI 0
+        return m // 12 * 7 + WHITES_BELOW_IN_OCTAVE[m % 12]
+
+    return max(0, below(high) - below(low))
 
 
 def key_span_mm(midi: int, keyboard: KeyboardProfile) -> tuple[float, float]:
@@ -101,7 +111,7 @@ def key_span_mm(midi: int, keyboard: KeyboardProfile) -> tuple[float, float]:
     w, led = keyboard.led.white_key_mm, keyboard.led
 
     def white_left(m: int) -> float:  # from the left edge of MIDI 0's octave
-        return m // 12 * 7 * w + WHITES_BELOW_IN_OCTAVE[m % 12] * w
+        return white_keys(0, m) * w
 
     def black(m: int) -> tuple[float, float]:
         ce, fb = 3 * w / 5, 4 * w / 7
@@ -159,7 +169,7 @@ def led_count(keyboard: KeyboardProfile) -> int:
     """The LEDs on the strip: as many as it has, else as many as reach the highest key."""
     if keyboard.led.leds is not None:
         return keyboard.led.leds
-    whites = sum(1 for m in range(keyboard.low, keyboard.high + 1) if not is_black_key(m))
+    whites = white_keys(keyboard.low, keyboard.high + 1)
     length = whites * keyboard.led.white_key_mm - keyboard.led.first_led_mm
     return round(length * keyboard.led.leds_per_m / 1000)
 

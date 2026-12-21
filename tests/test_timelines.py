@@ -1,6 +1,7 @@
 import pytest
 
 from duet.instruments.profile import KeyboardProfile, keyboard_profile, robot_profile
+from duet.music.pitch import is_black_key
 from duet.orchestrator.performers import keyboards_set_up, strip_over
 from duet.orchestrator.timelines import (
     InfeasibleSongError,
@@ -10,6 +11,7 @@ from duet.orchestrator.timelines import (
     led_count,
     led_plan,
     led_span,
+    white_keys,
 )
 from duet.protocol import LED_STRIP, Channel
 from helpers import make_song
@@ -53,6 +55,15 @@ def test_the_carriage_timeline_refuses_infeasible_songs():
 
 def test_led_strip_covers_keyboard():
     assert led_count(PIANO) == 176  # 52 white keys * 23.5 mm at 144/m
+
+
+def test_white_keys_are_counted_from_any_key_to_any_key():
+    assert white_keys(21, 109) == 52  # A0..C8
+    assert white_keys(60, 48) == 0
+    for low in range(0, 24):
+        for high in range(0, 48):
+            expected = sum(not is_black_key(m) for m in range(low, high))
+            assert white_keys(low, high) == expected
 
 
 def test_each_key_lights_its_own_leds_over_where_it_is():

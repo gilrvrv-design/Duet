@@ -15,13 +15,13 @@ from types import MappingProxyType
 
 from duet.instruments.instrument import CarriageStriker, Instrument, MidiOut, instrument
 from duet.instruments.profile import KeyboardProfile, RobotProfile
-from duet.music.pitch import is_black_key
 from duet.music.song import MIN_LEVEL, Event, LineUpError, Song
 from duet.music.timing import timed_events
 from duet.orchestrator import midi_bot
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.orchestrator.repair import RepairResult, repair_robot
+from duet.orchestrator.timelines import white_keys
 from duet.protocol import Channel
 
 NO_OVERRIDES: Mapping[str, Instrument] = MappingProxyType({})
@@ -157,7 +157,7 @@ def strip_over(keyboard: Instrument, strip: Channel) -> Instrument:
     of ``strip_key``, so ``first_led_mm`` past the keyboard's lowest key (as the board's
     piano_keyboard has it)."""
     guide = keyboard.human.guide
-    whites = sum(not is_black_key(m) for m in range(keyboard.range[0], strip.strip_key))
+    whites = white_keys(keyboard.range[0], strip.strip_key)
     led = {
         "leds_per_m": strip.leds_per_m,
         "first_led_mm": whites * guide.white_key_mm + strip.nudge_mm,
