@@ -389,6 +389,11 @@ function heard(event) {  // one thing the rig's hardware did
   }
 }
 
+function sounded(pitch) {  // a key the virtual pianist played, held for a beat
+  const P = score.planned;
+  setTimeout(piano.press(pitch), P.bar_ms / P.beats_per_bar);
+}
+
 // drawing ----------------------------------------------------------------------------
 const css = {};
 const TOKENS = ["bot", "you", "next", "lacquer", "stage-ink", "stage-muted", "rail", "motor", "brass", "felt", "wood",
@@ -561,7 +566,7 @@ function drawKeymap() {
 const BEAT_PX = 30;  // the score's scale
 const PLAYOUT_MS = 150;  // what the rig did is heard this much after it could first arrive
 const score = {
-  planned: null, timings: [], zero: Infinity, playout: 0, grading: null, until: Infinity,
+  planned: null, timings: [], zero: Infinity, playout: 0, until: Infinity,
   notes: [], piano: [],  // every note; the pianist's, in the order the teacher grades them
   low: 0, high: 0, keysLow: 0, keysHigh: 0,  // each lane's pitches
   heldUntil: 0, shown: "",
@@ -596,7 +601,10 @@ function heardScore(data) {
   if (at !== undefined) score.zero = Math.min(score.zero, performance.now() - at + score.playout);
   if (data.planned) planScore(data.planned);
   if (data.timing) score.timings.push(data.timing);
-  if (data.practice) score.grading = data.practice.grading;
+  if (data.graded) {  // the teacher's, as soon as it can no longer change
+    score.notes[data.graded.note].grade = data.graded.result;
+    countGrades();
+  }
   if (data.practice?.grades) {  // the teacher's, at the end
     data.practice.grades.forEach((g, i) => { score.piano[i].grade = g.result; });
     countGrades();
@@ -611,16 +619,6 @@ function scoreAt(now) {
   return Math.max(-P.bar_ms, Math.min(P.bars * P.bar_ms, from.score_ms + (t - from.at_ms) * from.rate));
 }
 const pxOf = (ms) => (ms + score.planned.bar_ms) * BEAT_PX * score.planned.beats_per_bar / score.planned.bar_ms;  // the count-in bar first
-function gradeKey(m) {  // a key the pianist pressed: the nearest of their notes it plays, graded as the teacher does
-  const at = scoreAt(performance.now());
-  if (at === null) return;
-  const { hit_ms, window_ms } = score.grading;
-  const near = score.piano.filter((n) => n.grade === "come" && n.pitch === m && Math.abs(n.at_ms - at) <= window_ms);
-  if (!near.length) return;
-  const n = near.reduce((a, b) => (Math.abs(b.at_ms - at) < Math.abs(a.at_ms - at) ? b : a)), off = at - n.at_ms;
-  n.grade = Math.abs(off) <= hit_ms ? "hit" : off < 0 ? "early" : "late";
-  countGrades();
-}
 function countGrades() {
   const counts = { come: 0, hit: 0, near: 0, miss: 0 };
   for (const n of score.piano) counts[GRADE[n.grade]]++;
@@ -651,9 +649,6 @@ function drawScore(now) {
     return;
   }
   if (at !== null && now > score.heldUntil) $("score-scroll").scrollLeft = pxOf(at) - W * 0.3;  // the playhead in view
-  const passed = score.piano.filter((n) => n.grade === "come" && at - n.at_ms > score.grading.window_ms);
-  for (const n of passed) n.grade = "missed";  // the playhead left it unplayed
-  if (passed.length) countGrades();
   const left = $("score-scroll").scrollLeft, X = (ms) => pxOf(ms) - left;
   const band = P.sections.length ? 34 : 18, bottom = H - 10, split = band + (bottom - band) * 0.42;
   // the count-in bar, the sections and the bars
@@ -721,7 +716,6 @@ function press(m) {
   if (socket && socket.readyState === WebSocket.OPEN) {
     const at = performance.now() - score.zero;  // when, on the practice's clock
     socket.send(JSON.stringify(at >= 0 ? { press: m, at_ms: at } : { press: m }));
-    gradeKey(m);
   }
 }
 function release(m) { youDown.get(m)?.(); youDown.delete(m); }
@@ -1116,14 +1110,14 @@ clearWay(null);
 const { board, mic: boardMic } = boardGiven();
 // Who plays each instrument. The piano: a person at the real piano (its light strip, a
 // board in the address, lights the keys; a board's microphone hears them), a person on the
-// screen's keys, or the virtual pianist (the server plays the part). The xylophone: the
+// screen's keys, or the virtual pianist (the server plays the part as a person's keys).
+// Each is heard, and graded, in every mode; a real piano only by a microphone. The xylophone: the
 // robot in the address, or the virtual xylophone (this server's own rig).
 const BOARD_PIANO = board.lights !== undefined, ROBOT = board.link !== undefined;
 const REAL_PIANO = BOARD_PIANO || boardMic;  // a real piano is lit or heard by a board
 let pianist = REAL_PIANO ? "real" : "screen";
 let realBottles = ROBOT;
 const found = { lights: null, link: null };  // what each board said when asked (POST /v1/live/board)
-const played = () => (pianist === "virtual" ? "play" : mode);  // the mode the server is asked for
 const listened = () => !(pianist === "real" && !boardMic);  // a real piano is heard only by its microphone
 
 function practisedWith() {  // the boards a practice plays on, besides the server's own rig
@@ -1131,7 +1125,11 @@ function practisedWith() {  // the boards a practice plays on, besides the serve
   const keys = pianist === "real" ? { lights: board.lights, lights_key: board.lights_key } : {};
   return { ...bottles, ...keys };
 }
-function heardBy() { return pianist === "real" ? rigMicrophone : "Browser"; }
+function heardBy() {  // the input the server hears the pianist with (null: unheard)
+  if (pianist === "virtual") return "Virtual pianist";
+  if (pianist === "screen") return "Browser";
+  return listened() ? rigMicrophone : null;
+}
 
 function chooseMode(m) { mode = m; showChoices(); }
 function choosePianist(p) { pianist = p; if (!listened()) mode = "play"; showChoices(); }
@@ -1153,11 +1151,10 @@ function showChoices() {
   pressed("[data-pianist]", (b) => b.dataset.pianist === pianist);
   pressed("[data-bottles]", (b) => (b.dataset.bottles === "robot") === realBottles);
   pressed("[data-mode]", (b) => b.dataset.mode === mode);
-  $("modes").hidden = pianist === "virtual";
   $("keys-toggle").hidden = pianist !== "screen";  // the computer keys play for a pianist on screen only
   showKeymap(keysWanted);
-  $("mode-note").textContent = pianist === "virtual" ? "Listen: the virtual pianist plays the piano part." : MODES[mode];
-  $("heard-by").textContent = played() === "play" ? "" : `Heard by: ${pianist === "real" ? `the ${BOARD_PIANO ? "light strip" : "robot"}’s microphone` : "the keys on screen or the computer keyboard"}.`;
+  $("mode-note").textContent = MODES[mode];
+  $("heard-by").textContent = HEARD_BY[pianist]?.() ?? "";
   showStatus();
   showSummary();
 }
@@ -1199,10 +1196,15 @@ async function checkBoards() {
   }));
 }
 
+const HEARD_BY = {  // what hears the pianist, in words
+  real: () => listened() ? `Heard by: the ${BOARD_PIANO ? "light strip" : "robot"}’s microphone.` : "",
+  screen: () => "Heard by: the keys on screen or the computer keyboard.",
+  virtual: () => "Played by the server, which grades it as it would a person.",
+};
 const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
 function showSummary() {  // the choices in one line, over Start
   const song = $("song").selectedOptions[0]?.text.split(" · ")[0];
-  const how = pianist === "virtual" ? "listen" : { play: "play along", wait: "wait", follow: "follow" }[mode];
+  const how = { play: "play along", wait: "wait", follow: "follow" }[mode];
   $("summary").textContent = song
     ? [song, PLAYS[pianist], realBottles ? "xylophone robot" : "virtual xylophone", how, `${$("tempo").value}%`].join(" · ")
     : "";
@@ -1220,15 +1222,15 @@ $("start").onclick = async () => {
   leds = [];
   clearWire();
   clearScore();
-  clearWay(played());
+  clearWay(mode);
   const run = way.run;
-  score.playout = played() === "wait" ? 0 : PLAYOUT_MS;
+  score.playout = mode === "wait" ? 0 : PLAYOUT_MS;
   for (const release of botDown.values()) release();  // notes left sounding by the last practice
   botDown.clear();
   try {
     practice = await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...(tried.has($("song").value) ? { song: tried.get($("song").value).song } : { song_id: $("song").value }),
-        ...practisedWith(), mode: played(), tempo: $("tempo").value / 100, input: played() === "play" ? null : heardBy(), take_over: true }) });  // Start always plays: one rig, so it stops what plays
+        ...practisedWith(), mode, tempo: $("tempo").value / 100, input: heardBy(), take_over: true }) });  // Start always plays: one rig, so it stops what plays
   } catch (err) {
     $("play-note").className = "note bad";
     $("play-note").textContent = err.code === "PRACTICE_BUSY"  // one person at a time, by design
@@ -1244,6 +1246,7 @@ $("start").onclick = async () => {
     const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;
     if (at !== undefined) later(run, score.zero + at - performance.now(), () => wentThrough(data));
     if (data.rig) setTimeout(() => heard(data.rig), score.zero + data.rig.at_ms - performance.now());
+    if (data.heard && pianist === "virtual") setTimeout(() => sounded(data.heard.pitch), score.zero + data.heard.at_ms - performance.now());
     if (data.sent || data.reply || data.rig) logWire(data);
     if (data.practice) showPractice(data.practice);
   };

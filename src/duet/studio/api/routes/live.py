@@ -22,7 +22,7 @@ from duet.studio.api.context import Ctx, ServerRig
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import carriage_instrument, for_the_rig, greeting
 from duet.studio.api.trial import try_on_the_rig
-from duet.teacher.grading import HIT_MS, WINDOW_MS, graded_record, summary
+from duet.teacher.grading import graded_record, summary
 
 router = APIRouter()
 
@@ -123,8 +123,8 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
     else:
         score = try_on_the_rig(practice.song, robot, ctx.guard).score
     score = score.with_tempo(clamp_tempo(score.meta.tempo_bpm * practice.tempo))
-    if practice.mode == "play" and practice.lights is None:
-        score = played_by_bots(score)  # listen: the rig plays every part, the piano's too
+    if practice.input is None and practice.lights is None:
+        score = played_by_bots(score)  # nobody plays: the rig plays every part, the piano's too
     # (with the piano's own board, the pianist plays along by its lights, unheard)
     playable, playing = for_the_rig(score, robot)
     started = ctx.live.start(
@@ -179,11 +179,10 @@ def _practice(ctx: Ctx, practice_id: str):
 
 
 def _view(practice) -> dict:
-    """The practice as the page sees it, with how the teacher grades a note (``grading``:
-    a hit within ``hit_ms`` of its time, early or late within ``window_ms``). Once done,
-    the teacher says how it went, and grades each of the pianist's notes (``grades``: in
-    the order of their planned time, then pitch)."""
-    view = practice.view() | {"grading": {"hit_ms": HIT_MS, "window_ms": WINDOW_MS}}
+    """The practice as the page sees it. Once done, the teacher says how it went, and
+    grades each of the pianist's notes (``grades``: in the order of their planned time,
+    then pitch)."""
+    view = practice.view()
     if practice.record is not None:
         view["detail"] = summary(practice.record)
         view["grades"] = [

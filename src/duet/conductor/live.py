@@ -13,7 +13,7 @@ import contextlib
 import threading
 import uuid
 from collections.abc import Callable, Mapping
-from contextlib import AbstractContextManager, ExitStack
+from contextlib import AbstractContextManager, ExitStack, nullcontext
 from dataclasses import dataclass, field
 
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch, Interrupted
@@ -32,7 +32,7 @@ from duet.errors import Problem
 from duet.instruments.instrument import Instrument
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import RobotProfile
-from duet.listener.listening import BrowserKeyboard, KeyInput, midi_keys
+from duet.listener.listening import BrowserKeyboard, KeyInput, VirtualPianist, midi_keys
 from duet.listener.rig_ears import Hearing, hearing_setting, rig_keys
 from duet.music.pitch import is_black_key
 from duet.music.song import Song
@@ -193,6 +193,7 @@ def listening_board(gateways: list[DeviceGateway]) -> DeviceGateway:
 
 BROWSER = "Browser"  # a web page's keys (Practices.browser): asked for by the page that has them
 RIG_MIC = "Rig microphone"  # the microphone on the rig, heard where DUET_HEARING says
+VIRTUAL = "Virtual pianist"  # the Hub plays the pianist's part, heard like a person's keys
 
 # Grades the pianist as they play: the performance (its due times), what was heard, the
 # mode, and the time now -> each note whose grade can no longer change (its index in
@@ -396,9 +397,9 @@ class Practices:
 
     @property
     def offered(self) -> list[str]:
-        """Every input a practice can hear the pianist with: those, and a page's keys
-        (asked for by the Hub's page that has them)."""
-        return [*self.for_rigs, BROWSER]
+        """Every input a practice can hear the pianist with: those, a page's keys (asked
+        for by the Hub's page that has them), and the virtual pianist."""
+        return [*self.for_rigs, BROWSER, VIRTUAL]
 
     @property
     def busy(self) -> bool:
@@ -475,6 +476,14 @@ class Practices:
                     self._greeting = False
                     self._greeted.notify_all()
 
+    def _opened(self, input_name: str, robot: RobotProfile) -> AbstractContextManager[KeyInput]:
+        """The input ``input_name``, to open."""
+        if input_name == BROWSER:
+            return self.browser.keys()
+        if input_name == VIRTUAL:
+            return nullcontext(VirtualPianist())
+        return self.inputs[input_name](robot)
+
     def _run(self, practice, score, robot, instruments, input_name) -> None:
         """Open the input (if the pianist is heard) and overhear it, play, and close the
         input again."""
@@ -484,12 +493,7 @@ class Practices:
             keys = None
             if input_name not in (None, RIG_MIC):  # the microphone opens on the rig
                 try:
-                    opened = (
-                        self.browser.keys()
-                        if input_name == BROWSER
-                        else self.inputs[input_name](robot)
-                    )
-                    keys = stack.enter_context(opened)
+                    keys = stack.enter_context(self._opened(input_name, robot))
                 except Exception as exc:  # MIDI and audio backends raise their own kinds
                     practice.state = "failed"
                     practice.detail = f"could not open {input_name}: {exc}"

@@ -193,7 +193,8 @@ def test_the_page_shows_the_messages_the_hub_sends_the_rig_as_it_plays(hub, brow
 
 def test_the_score_shows_both_parts_and_its_playhead_follows_the_practice(hub, phone):
     """Listening: over the bottles, the song as the rig plays it, the bottles' part and the
-    piano's, its section, and a playhead that moves on through its bars."""
+    piano's, its section, and a playhead that moves on through its bars; the virtual
+    pianist plays the piano part on time."""
     song = json.loads((ROOT / "examples" / "rain-on-the-bottles.json").read_text())
     bottles = sum(e["part"] == "robot" for e in song["events"])
     phone.goto(hub)
@@ -210,15 +211,17 @@ def test_the_score_shows_both_parts_and_its_playhead_follows_the_practice(hub, p
     )
     expect(phone.locator("#score-bar")).to_have_text("bar 1 of 4", timeout=10_000)
     expect(phone.locator("#score-bar")).to_have_text("bar 2 of 4", timeout=5_000)  # 2.1 s a bar
-    expect(phone.locator("#score-legend")).to_contain_text("Piano · the rig plays it")
-    expect(phone.locator("[data-grade=hit]")).to_be_hidden()  # nobody to grade
+    expect(phone.locator("#score-legend [data-grade=rig]")).to_be_hidden()  # it is heard
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390
     expect(phone.locator("#score-bar")).to_have_text("bar 4 of 4", timeout=10_000)
+    hits = phone.locator("#score-legend [data-grade=hit] b")  # graded as a person would be
+    expect(hits).to_have_text(str(len(song["events"]) - bottles), timeout=10_000)
 
 
 def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, browser):
-    """The playhead stops while the rig waits for the pianist's note; the lit key, pressed,
-    colours that note a hit, at once and in the teacher's grade at the end."""
+    """The playhead stops while the rig waits for the pianist's note; the lit key, pressed
+    over a beat after the rig began to wait, colours that note late, as the server grades
+    it: at once, and the same at the end."""
     import httpx
 
     two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
@@ -237,13 +240,13 @@ def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, b
     expect(desk.locator("#kb [data-key=a]")).to_have_class(re.compile(r"\blit\b"))  # C4
     desk.wait_for_timeout(500)
     expect(desk.locator("#score-bar")).to_have_text("waits for the pianist · bar 1 of 1")  # held
-    desk.keyboard.press("a")
-    expect(grade("hit")).to_have_text("1")
+    desk.keyboard.press("a")  # over a beat (0.5 s) after the rig began to wait
+    expect(grade("near")).to_have_text("1")
     expect(grade("come")).to_have_text("0")
     expect(desk.locator("#score-bar")).not_to_contain_text("waits")  # on it goes
     expect(desk.locator("#result-card")).to_be_visible(timeout=30_000)
-    expect(grade("hit")).to_have_text("1")  # the teacher agrees
-    assert [grade(g).inner_text() for g in ("near", "missed")] == ["0", "0"]
+    expect(grade("near")).to_have_text("1")  # the same at the end
+    assert [grade(g).inner_text() for g in ("hit", "missed")] == ["0", "0"]
     desk.close()
 
 
@@ -735,7 +738,8 @@ def choice(page, instrument: str, which: str):
 
 
 def test_without_a_board_a_person_plays_on_screen_with_the_virtual_xylophone(hub, phone):
-    """The virtual pianist is listening: the piano part plays itself, no mode to choose."""
+    """The virtual pianist plays the piano part on the server, in the mode chosen, heard
+    and graded as a person would be."""
     phone.goto(hub)
     expect(choice(phone, "Xylophone", "Virtual")).to_have_attribute("aria-pressed", "true")
     expect(choice(phone, "Xylophone", "Robot")).to_be_disabled()
@@ -748,12 +752,13 @@ def test_without_a_board_a_person_plays_on_screen_with_the_virtual_xylophone(hub
     expect(summary).to_contain_text("pianist on screen · virtual xylophone · wait · 100%")
     choice(phone, "Piano", "Virtual").click()
     expect(choice(phone, "Piano", "On screen")).to_have_attribute("aria-pressed", "false")
-    expect(phone.get_by_role("group", name="Mode")).to_be_hidden()
+    expect(phone.get_by_role("group", name="Mode")).to_be_visible()
     expect(phone.locator("#piano-status")).to_have_text("The piano part plays itself.")
-    expect(summary).to_contain_text("virtual pianist · virtual xylophone · listen")
+    expect(summary).to_contain_text("virtual pianist · virtual xylophone · wait")
     start = phone.get_by_role("button", name="Start").click
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
-    assert asked_to_practise(phone, start)["mode"] == "play"
+    sent = asked_to_practise(phone, start)
+    assert (sent["mode"], sent["input"]) == ("wait", "Virtual pianist")
     colour = "(t) => getComputedStyle(document.documentElement).getPropertyValue(t)"
     assert phone.evaluate(f"({colour})('--played')") != phone.evaluate(f"({colour})('--hit')")
 
@@ -769,7 +774,7 @@ def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone)
     expect(phone.get_by_role("button", name="Wait", exact=True)).to_be_disabled()  # no microphone
     choice(phone, "Piano", "Virtual").click()  # the piano part plays itself
     sent = asked_to_practise(phone, start)
-    assert sent["mode"] == "play" and "lights" not in sent
+    assert (sent["mode"], sent["input"]) == ("play", "Virtual pianist") and "lights" not in sent
 
 
 def test_the_robot_may_give_way_to_the_virtual_xylophone(hub, phone):

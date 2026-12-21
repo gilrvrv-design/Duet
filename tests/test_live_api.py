@@ -8,7 +8,7 @@ from contextlib import contextmanager
 import pytest
 from fastapi.testclient import TestClient
 
-from duet.conductor.live import RIG_MIC
+from duet.conductor.live import RIG_MIC, VIRTUAL
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.studio.api.app import create_app
@@ -339,7 +339,6 @@ def test_in_wait_mode_the_stream_says_when_the_rig_waits_and_grades_each_note(cl
     assert timings[0]["at_ms"] == timings[1]["at_ms"] == planned["start_ms"]
     assert timings[2]["at_ms"] - planned["start_ms"] == pytest.approx(200, abs=60)
     view = messages[-1]["practice"]
-    assert view["grading"] == {"hit_ms": 100, "window_ms": 300}
     assert [(g["pitch"], g["bar"], g["result"]) for g in view["grades"]] == [(60, 1, "hit")]
     # each grade streams once, as soon as it is final: here, as the key is heard
     streamed = [m["graded"]["result"] for m in messages if "graded" in m]
@@ -398,7 +397,21 @@ def test_in_listen_mode_the_rig_plays_the_piano_part_too(client, device):
     started = practise(client, device, mode="play")
     assert until_over(client, started["id"])["state"] == "done"
     practice = client.app.state.ctx.live.get(started["id"])
-    assert [r for r in practice.rig if r["kind"] == "midi"]
+    assert [r for r in practice.rig if r["kind"] == "midi" and r["bytes"][0] & 0xF0 == 0x90]
+
+
+@pytest.mark.parametrize("mode", ["play", "wait"])
+def test_the_virtual_pianist_plays_the_piano_part_and_is_graded_like_a_person(client, device, mode):
+    """The Hub plays the pianist's part as their keys: the rig plays only its own part."""
+    started = practise(client, device, mode=mode, input=VIRTUAL)
+    messages = follow(client, started)
+    view = messages[-1]["practice"]
+    assert view["state"] == "done"
+    assert {g["result"] for g in view["grades"]} == {"hit"}
+    assert len([m for m in messages if "graded" in m]) == len(view["grades"])
+    practice = client.app.state.ctx.live.get(started["id"])
+    notes_on = [r for r in practice.rig if r["kind"] == "midi" and r["bytes"][0] & 0xF0 == 0x90]
+    assert notes_on == []  # the piano: not the rig's
 
 
 def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device):

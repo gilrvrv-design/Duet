@@ -546,7 +546,7 @@ Built:
 | `POST /v1/users/{user}/compositions` | Compose the next song at the user's level: `{prompt, bars}` |
 | `GET /v1/jobs/{job_id}` | A background job's state and result |
 | `GET /v1/live/inputs` | How a rig's page can have this server hear the pianist (MIDI inputs, the rig's microphone) |
-| `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, tempo, input, take_over}`; `tempo` is a share of the song's tempo, 0.3-2 (default 1); `link` is `ws://`, `tcp://` or `serial://`; with `DUET_READ_ONLY=1`, only the server's own rig's (else `READ_ONLY`). Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
+| `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, tempo, input, take_over}`; `tempo` is a share of the song's tempo, 0.3-2 (default 1); `link` is `ws://`, `tcp://` or `serial://`; with `DUET_READ_ONLY=1`, only the server's own rig's (else `READ_ONLY`). `input` is what hears the pianist, in every mode: one of `GET /v1/live/inputs`, `Browser` (the page's keys) or `Virtual pianist` (the server plays the part, heard and graded as a person's keys); with none, nobody is heard and the rig plays the piano part too (play mode only). Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
 | `GET /v1/live/{practice_id}` | The practice's state; once done, its grade |
 | `POST /v1/live/{practice_id}/stop` | Stop the practice; the rig goes quiet |
 | `POST /v1/live/board` | Whether a board answers this server, before a practice plays on it: `{link, key, profile}` (as `POST /v1/live` takes them) → `{answers, detail}`, its firmware's board, device id and protocol; `answers` null while a practice plays (it is not asked). Refused as `POST /v1/live` refuses the board (`RIG_KEY_INVALID`, `READ_ONLY`) |
@@ -609,7 +609,7 @@ Not built yet:
   the practice is in it (`{"timing": {at_ms, score_ms, rate}}`: from `at_ms` on the
   practice's clock, at `score_ms`, moving `rate` score time per clock time; 0 while the rig
   waits for the pianist, the follower's tempo in follow mode); the practice's state as it
-  changes, with how a note is graded (`grading`), and at the end the summary and the
+  changes, and at the end the summary and the
   teacher's grade of each of the pianist's notes (`grades`); the page sends the keys it
   presses (`{"press": pitch, "at_ms": when}`: `at_ms` is when it was pressed, in the log's time from the practice's start, as the page maps its own clock onto it; heard no later than it arrives and no more than 1 s before), heard when the practice's input is `Browser`; with
   `?watch=true` it only watches (no key is heard, and leaving stops nothing: the system

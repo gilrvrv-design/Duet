@@ -277,6 +277,19 @@ class TempoPianist(ScriptedPianist):
 
 
 @dataclass
+class VirtualPianist(TempoPianist):
+    """The pianist the Hub plays: the part as written, and the notes the bots wait for
+    as soon as they wait."""
+
+    def wait_for(self, pitches, since_us, clock) -> int:
+        now = clock.now_us()
+        for pitch in sorted(pitches):
+            self.schedule.remove(next(n for n in self.schedule if n.pitch == pitch))
+            self.played.append(PlayedNote(now, pitch))
+        return now
+
+
+@dataclass
 class PhrasePianist(ScriptedPianist):
     """A simulated pianist who plays a prepared phrase in each turn (beat, pitch)."""
 

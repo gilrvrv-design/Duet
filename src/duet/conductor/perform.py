@@ -280,6 +280,8 @@ def perform(
     perf.beat_us = round(seconds_per_beat(score.meta.tempo_bpm) * 1_000_000)
     if keys is not None and mode == "play":  # due as planned, never waited for
         perf.due_us = {i: p.t_us for i, p in perf.pianist()}
+    if keys is not None:
+        keys.begin(perf.as_written())  # a simulated pianist needs to know when to play
     on_planned(perf)
     on_timing(Timing(perf.start_us, 0, 1.0))
     _enter(perf, State.COUNT_IN)
@@ -525,7 +527,6 @@ def _follower(perf: Performance, score, instruments, keys) -> Follower:
     bots = [p for p in performers(score, instruments) if isinstance(p, Bot) and p.moves]
     fastest = min((max_speed_up(score, b.profile, part=b.part) for b in bots), default=1.0)
     follower = Follower(perf.as_written(), min_rate=1 / fastest, wrong_notes=keys.hears_wrong_notes)
-    keys.begin(perf.as_written())  # a simulated pianist needs to know when to play
     follower.anchor_score_us = follower.anchor_clock_us = perf.start_us
     return follower
 

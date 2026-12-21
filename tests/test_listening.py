@@ -4,7 +4,7 @@ import pytest
 
 from duet.conductor.perform import State, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.listener.listening import MidiKeys, SimulatedPianist
+from duet.listener.listening import MidiKeys, SimulatedPianist, VirtualPianist
 from duet.orchestrator.performers import in_use
 from duet.record import Expected, PlayedNote
 from duet.rig_sim.rig import SimulatedRig
@@ -146,6 +146,15 @@ def test_each_mode_grades_the_pianist_at_the_time_each_note_was_due():
     assert [g.result for g in report.grades] == ["late", "late"]
     unheard, _ = run_in("play", None)
     assert unheard.due_us == {} and unheard.expected_pianist() == []
+
+
+@pytest.mark.parametrize("mode", ["play", "wait", "follow"])
+def test_the_virtual_pianist_plays_its_part_on_time_in_every_mode(mode):
+    perf, rig = run_in(mode, VirtualPianist())
+    assert rig.faults == []
+    report = grade(perf.expected_pianist(), perf.played, strictness(mode, perf.beat_us))
+    assert [g.result for g in report.grades] == ["hit", "hit"]
+    assert report.extras == [] and perf.waited_us == 0
 
 
 def test_wait_mode_keeps_waiting_through_a_wrong_key():
