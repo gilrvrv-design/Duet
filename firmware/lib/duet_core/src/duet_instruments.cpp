@@ -90,6 +90,10 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
     ack(c.seq, "error: not supported");
     return;
   }
+  admit_timed(c);
+}
+
+void Instruments::admit_timed(const Command& c) {
   if (!channels_.has(c.ch, c.channel_kind())) {
     ack(c.seq, "error: no such channel");
     return;
