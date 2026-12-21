@@ -166,6 +166,11 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .try small{font-size:12px;color:var(--muted)}
 .try small a{color:inherit}
 .try select{font-size:14px;padding:8px 38px 8px 10px;border-radius:10px}
+/* how fast the practice plays, as KeyGlow has it: 30-200% of the song's tempo */
+.tempo{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;margin-top:12px}
+.tempo label{margin:0}
+.tempo input{width:100%;accent-color:var(--accent)}
+.tempo output{font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
 #result{font-size:15px;white-space:pre-wrap}
 #result-card{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 /* phone: the controls pinned under the thumb, so the stage above fills the screen */
@@ -258,6 +263,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <div class="row"><button class="go" id="start">Start</button><button id="stop" disabled>Stop</button></div>
         </div>
         <p class="note" id="mode-note"></p>
+        <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo">100%</output></div>
         <p class="note" id="play-note"></p>
         <div id="result-card" hidden>
           <span class="label">How it went</span>
@@ -1045,7 +1051,8 @@ for (const b of document.querySelectorAll("[data-mode]"))
   b.onclick = () => { mode = b.dataset.mode; for (const o of document.querySelectorAll("[data-mode]")) o.setAttribute("aria-pressed", o === b); $("mode-note").textContent = MODES[mode]; };
 $("mode-note").textContent = MODES[mode];
 
-function playing(on) { $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("level").disabled = on; adding(on); }
+$("tempo").oninput = () => { $("tempo-out").textContent = `${$("tempo").value}%`; };
+function playing(on) { $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("level").disabled = on; adding(on); }
 $("start").onclick = async () => {
   sound.start();
   piano.load();
@@ -1061,7 +1068,7 @@ $("start").onclick = async () => {
   try {
     practice = await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...(tried.has($("song").value) ? { song: tried.get($("song").value).song } : { song_id: $("song").value }),
-        mode, input: mode === "play" ? null : "Browser", take_over: true }) });  // Start always plays: one rig, so it stops what plays
+        mode, tempo: $("tempo").value / 100, input: mode === "play" ? null : "Browser", take_over: true }) });  // Start always plays: one rig, so it stops what plays
   } catch (err) {
     $("play-note").className = "note bad";
     $("play-note").textContent = err.code === "PRACTICE_BUSY"  // one person at a time, by design

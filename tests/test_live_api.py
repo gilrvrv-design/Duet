@@ -315,6 +315,17 @@ def test_the_stream_carries_the_song_as_played_and_when(client, device):
         assert at == pytest.approx(planned["start_ms"] + due, abs=80)
 
 
+def test_a_practice_plays_at_the_tempo_asked(client, device):
+    """Half the song's tempo (84 bpm, 3 beats a bar): each bar twice as long, and the
+    bottles' notes twice as far apart; past what the page offers, refused."""
+    messages = follow(client, practise(client, device, mode="play", tempo=0.5))
+    (planned,) = [m["planned"] for m in messages if "planned" in m]
+    assert planned["bar_ms"] == pytest.approx(2 * 3 * 60_000 / 84)
+    for tempo in (0.1, 3):
+        asked = {"song_id": rain(client), "mode": "play", "tempo": tempo}
+        assert client.post("/v1/live", json=asked).status_code == 422
+
+
 def test_in_wait_mode_the_stream_says_when_the_rig_waits_and_grades_each_note(client, device):
     two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
     song_id = client.post("/v1/songs", json=two_notes).json()["id"]

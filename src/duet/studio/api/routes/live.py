@@ -13,7 +13,7 @@ from duet.conductor.link.dialed import SCHEME as DIALED_SCHEME
 from duet.conductor.link.dialed import rig_id
 from duet.conductor.live import BROWSER, RIG_MIC
 from duet.instruments.profile import keyboard_profile
-from duet.music.song import Song
+from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.performers import played_by_bots
 from duet.record import Mode
 from duet.repertoire.songs import KIND as SONG
@@ -47,6 +47,8 @@ class PracticeIn(BaseModel):
     lights_key: str | None = Field(default=None, max_length=128)
     profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
     mode: Mode
+    # how fast, as a share of the song's tempo (KeyGlow's 30-200%): slower to learn it
+    tempo: float = Field(default=1.0, ge=0.3, le=2.0)
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
     take_over: bool = False  # stop the practice that plays, if one does, instead of refusing
 
@@ -108,6 +110,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         score = ctx.store.get(SONG, practice.song_id).data
     else:
         score = try_on_the_rig(practice.song, robot, ctx.guard).score
+    score = score.with_tempo(clamp_tempo(score.meta.tempo_bpm * practice.tempo))
     if practice.mode == "play" and practice.lights is None:
         score = played_by_bots(score)  # listen: the rig plays every part, the piano's too
     # (with the piano's own board, the pianist plays along by its lights, unheard)

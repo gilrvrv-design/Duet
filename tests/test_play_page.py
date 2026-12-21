@@ -55,6 +55,24 @@ def test_on_a_phone_the_stage_fits_above_the_controls(hub, phone):
     expect(phone.get_by_role("button", name="Start")).to_be_in_viewport()
 
 
+def test_a_practice_plays_at_the_tempo_chosen(hub, phone):
+    """The tempo slider, as KeyGlow's: the practice is asked for at that share of the
+    song's tempo, and the score drawn from the plan the server sends at it."""
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.get_by_label("Tempo").fill("50")
+    expect(phone.locator("#tempo-out")).to_have_text("50%")
+    phone.get_by_role("button", name="Listen", exact=True).click()
+    with phone.expect_request(lambda r: r.url.endswith("/v1/live") and r.method == "POST") as asked:
+        phone.get_by_role("button", name="Start").click()
+    assert asked.value.post_data_json["tempo"] == 0.5
+    expect(phone.locator("#play-note")).to_contain_text("Playing")
+    expect(phone.get_by_label("Tempo")).to_be_disabled()
+    phone.get_by_role("button", name="Stop").click()
+    expect(phone.locator("#play-note")).to_have_text("Stopped.")
+    expect(phone.get_by_label("Tempo")).to_be_enabled()
+
+
 def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     import httpx
 
