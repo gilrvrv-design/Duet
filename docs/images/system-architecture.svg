@@ -5,7 +5,7 @@
 <text x="640.0" y="32" text-anchor="middle" font-size="19" font-weight="bold" fill="#111">Duet system architecture</text>
 <rect x="280" y="56" width="720" height="496" rx="14" fill="#f8fafc" stroke="#1d4ed8" stroke-width="2"/>
 <text x="298" y="80" text-anchor="start" font-size="15" font-weight="bold" fill="#1e3a8a">Duet Hub</text>
-<text x="372" y="80" text-anchor="start" font-size="12" font-weight="normal" fill="#475569">laptop or Raspberry Pi · Python (src/duet)</text>
+<text x="372" y="80" text-anchor="start" font-size="12" font-weight="normal" fill="#475569">laptop, Raspberry Pi or the cloud (Fly) · Python (src/duet)</text>
 <rect x="310" y="96" width="660" height="54" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
 <text x="640.0" y="119.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Studio API</text>
 <text x="640.0" y="136.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">REST API /v1 · the play page · duet command line · jobs: it calls the components below</text>

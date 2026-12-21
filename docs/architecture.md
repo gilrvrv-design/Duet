@@ -137,7 +137,7 @@ flowchart TB
         claude["Claude API<br/>composition"]
     end
 
-    subgraph hub["Duet Hub: laptop or Raspberry Pi"]
+    subgraph hub["Duet Hub: laptop, Raspberry Pi or the cloud (Fly)"]
         studio["Studio<br/>duet CLI · REST API + jobs"]
         db[("Repertoire<br/>SQLite store")]
         sw["Songwriter"]

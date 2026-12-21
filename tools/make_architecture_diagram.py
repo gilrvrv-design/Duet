@@ -151,7 +151,7 @@ def system_architecture() -> str:
         'stroke-width="2"/>'
     )
     text(298, 80, "Duet Hub", 15, "bold", "#1e3a8a", "start")
-    text(372, 80, "laptop or Raspberry Pi · Python (src/duet)", 12, fill="#475569", anchor="start")
+    text(372, 80, "laptop, Raspberry Pi or the cloud (Fly) · Python (src/duet)", 12, fill="#475569", anchor="start")
     box(
         310,
         96,
