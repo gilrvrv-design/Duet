@@ -17,6 +17,10 @@ which the bottles' line is taken, and the rest (duet.songwriter.midi_io chooses 
 5. Retuning a bottle is suggested when it would put more of the line on the bottles
    (FR-A24).
 
+For the piano alone (``arrange_for_piano``) the same line is the right hand's, moved by
+octaves to TUNE_RANGE, over a left hand written from the same chords at the level, in
+LEFT_HAND: one part, no bottles, no repair.
+
 Measured on POP909 songs merged into one track (their MELODY track as the answer), songs
 1-30 to choose the rules and 31-60 to check them: the line finds 86% and 93% of the
 melody notes, and 55% and 61% of its notes are melody; the top note of every onset finds
@@ -41,10 +45,16 @@ from duet.music.pitch import (
     midi_to_name,
     name_to_midi,
 )
-from duet.music.song import Duo, Song
+from duet.music.song import Duo, PartInfo, Song
 from duet.music.timing import position
 from duet.orchestrator.repair import Change, RepairResult, repair_robot
-from duet.songwriter.accompaniment import PIANIST_RANGE, bar_chords, key_of, pianist_part
+from duet.songwriter.accompaniment import (
+    PIANIST_RANGE,
+    Chord,
+    bar_chords,
+    key_of,
+    pianist_part,
+)
 
 PIANIST_LEVEL = 1  # the part a beginner starts with
 LEGATO_BEATS = 1 / 8  # a line note this close to its end has ended (players overlap notes)
@@ -53,6 +63,10 @@ BELOW_SEMITONES = 12  # a note further below it is accompaniment
 SILENT_BEATS = 8  # after this long without a note, the line takes any register
 RETUNE_CENTS = 200  # a bottle is retuned by at most this much
 RETUNINGS = 2  # suggested at most
+TUNE_RANGE = ("C4", "C6")  # the piano alone: the right hand's tune
+# and the left hand's chords, a full octave so every chord tone is in it, low enough that
+# a level-4 voicing (up to a third above it) stays under the tune
+LEFT_HAND = ("G2", "F#3")
 
 
 @dataclass(frozen=True)
@@ -134,10 +148,7 @@ def arrange(
         }
         for n in moved_line
     ]
-    key, tonic, mode = key_of([(n.pitch, n.dur) for n in moved])
-    bars = int(max(n.start for n in moved) // beats_per_bar) + 1
-    sounding = [(n.start, n.dur, n.pitch) for n in moved]
-    chords = bar_chords(sounding, tonic, mode, bars, beats_per_bar)
+    key, chords = harmony(moved, beats_per_bar)
     low, high = (name_to_midi(p) for p in PIANIST_RANGE)
     events += pianist_part(duo.human, chords, level, low, high, beats_per_bar)
     written = Song.model_validate(
@@ -157,6 +168,71 @@ def arrange(
         chords=[chord[0] if chord else "rest" for chord in chords],
         retuning=suggest_retuning(on_bottles, robot),
     )
+
+
+def arrange_for_piano(
+    tune: Sequence[Placed],
+    rest: Sequence[Placed],
+    meta: dict,
+    duo: Duo,
+    level: int = PIANIST_LEVEL,
+) -> Song:
+    """The song for the piano alone, the person's part of ``duo`` and no other: the
+    melody line of ``tune`` in the right hand (moved by octaves to TUNE_RANGE), over a
+    left hand at ``level`` from the chords of every note (in LEFT_HAND). The level is the
+    left hand's: the tune is whole."""
+    beats_per_bar = meta["time_signature"][0]
+    low, high = (name_to_midi(p) for p in TUNE_RANGE)
+    line = [tune[i] for i in melody_line(tune)]
+    shift = best_octave([n.pitch for n in line], low, high)
+    events = [
+        {
+            "part": duo.human,
+            **position(n.start, beats_per_bar),
+            "dur": n.dur,
+            "pitch": into(n.pitch + shift, low, high),
+            "vel": n.vel,
+        }
+        for n in line
+    ]
+    key, chords = harmony([*tune, *rest], beats_per_bar)
+    left_low, left_high = (name_to_midi(p) for p in LEFT_HAND)
+    events += pianist_part(duo.human, chords, level, left_low, left_high, beats_per_bar)
+    part = PartInfo(
+        instrument=duo.human_instrument,
+        performer="human",
+        hand="both",
+        range=(LEFT_HAND[0], TUNE_RANGE[1]),
+    )
+    return Song.model_validate(
+        {"meta": {**meta, "key": key}, "parts": {duo.human: part}, "events": events}
+    )
+
+
+def harmony(notes: Sequence[Placed], beats_per_bar: int) -> tuple[str, list[Chord | None]]:
+    """The key of ``notes`` and the chord of each bar (None: a bar with no notes)."""
+    key, tonic, mode = key_of([(n.pitch, n.dur) for n in notes])
+    bars = int(max(n.start for n in notes) // beats_per_bar) + 1
+    sounding = [(n.start, n.dur, n.pitch) for n in notes]
+    return key, bar_chords(sounding, tonic, mode, bars, beats_per_bar)
+
+
+def best_octave(pitches: list[int], low: int, high: int) -> int:
+    """The shift by whole octaves (at most two) that puts the most of ``pitches`` in
+    [low, high]; smaller shifts win ties."""
+    return max(
+        range(-24, 25, 12),
+        key=lambda k: (sum(low <= p + k <= high for p in pitches), -abs(k)),
+    )
+
+
+def into(pitch: int, low: int, high: int) -> int:
+    """``pitch`` moved by octaves into [low, high] (a range of at least an octave)."""
+    while pitch < low:
+        pitch += 12
+    while pitch > high:
+        pitch -= 12
+    return pitch
 
 
 def _shifted(notes: Sequence[Placed], semitones: int) -> list[Placed]:

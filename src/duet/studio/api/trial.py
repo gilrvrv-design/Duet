@@ -20,7 +20,13 @@ from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
 from duet.songwriter.arrange_midi import Arrangement
 from duet.songwriter.compose.service import ComposerError, CompositionError
 from duet.songwriter.copyright import MATCH, CopyrightGuard
-from duet.songwriter.midi_io import Source, Split, arrange_midi_file, read_midi
+from duet.songwriter.midi_io import (
+    Source,
+    Split,
+    arrange_midi_file,
+    piano_midi_file,
+    read_midi,
+)
 from duet.studio.api.arranger import Arranger
 from duet.studio.api.context import AppContext
 from duet.studio.api.errors import Problem
@@ -39,11 +45,15 @@ def duet_from_midi(
     """The duet a MIDI file makes (duet.songwriter.midi_io): as written ("top"),
     arranged by the rules with the pianist's part at ``difficulty`` ("line"; the song is
     as arranged, before repair, and the arrangement is given too), or by ChatGPT
-    (``arranged_by_chatgpt``); and what reading it had to ignore or change. A file that
-    cannot be read is a MIDI_INVALID problem (``midi_problems``)."""
+    (``arranged_by_chatgpt``); or, for the piano alone ("piano"), the tune and a left hand
+    at ``difficulty``; and what reading it had to ignore or change. A file that cannot be
+    read is a MIDI_INVALID problem (``midi_problems``)."""
     with midi_problems():
         if making == "top":
             score, warnings = read_midi(data, title=title)
+            return score, None, warnings
+        if making == "piano":
+            score, warnings = piano_midi_file(data, title=title, level=difficulty)
             return score, None, warnings
         if making == "chatgpt":
             return arranged_by_chatgpt(data, title, difficulty, arranger)
@@ -127,7 +137,10 @@ def try_on_the_rig(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> T
 
 
 def _has_its_parts(score: Song, robot: RobotProfile) -> None:
-    if not any(info.instrument == robot.id for info in score.parts.values()):
+    """A part for the person, and, unless the song is for the piano alone, one for the
+    rig's carriage; notes in each."""
+    bots = score.parts_played_by("bot")
+    if bots and not any(score.parts[b].instrument == robot.id for b in bots):
         raise Problem(
             "SONG_UNPLAYABLE", f"no part is for the rig's {robot.instrument.name} ({robot.id})"
         )

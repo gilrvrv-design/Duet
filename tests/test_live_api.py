@@ -13,10 +13,11 @@ from duet.conductor.live import RIG_MIC, VIRTUAL, heard_where
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.listener.rig_ears import HEARING
+from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from duet.studio.architecture import LATE_US
-from helpers import ROOT, SIMULATED_PIANIST, eventually
+from helpers import HELD_TUNE, ROOT, SIMULATED_PIANIST, eventually, timed_midi
 
 
 class Pianist:
@@ -573,3 +574,40 @@ def test_the_microphone_test_hears_the_pianist_as_a_practice_would(device, monke
         again = client.post("/v1/live/listen", json=board).json()  # free again
         assert client.post(f"/v1/live/{again['id']}/stop").json()["id"] == again["id"]
         assert until_over(client, again["id"])["state"] == "stopped"
+
+
+def piano_only(tune=HELD_TUNE) -> dict:
+    """A song for the piano alone, as POST /v1/songs/try gives it with split=piano."""
+    song, _ = piano_midi_file(timed_midi(*tune), title="Piano alone")
+    return song.to_dict()
+
+
+@pytest.mark.parametrize(
+    ("mode", "heard"), [("play", None), ("play", VIRTUAL), ("wait", VIRTUAL), ("follow", VIRTUAL)]
+)
+@pytest.mark.parametrize("bottles", ["robot", "virtual"])
+def test_a_song_for_the_piano_alone_is_practised_with_no_bottles(device, mode, heard, bottles):
+    """No bot part: the rig homes and lights the keys (or, with nobody heard, plays them
+    through its MIDI out), and strikes nothing, on the xylophone's board as on the
+    server's own rig."""
+    from duet.studio.api.context import ServerRig
+
+    app = app_with({})
+    with TestClient(app) as client:
+        app.state.ctx.rig = ServerRig(device.serial_url, "bottles-v1")
+        body = {"song": piano_only(), "mode": mode, "input": heard}
+        if bottles == "robot":
+            body |= {"link": device.serial_url, "profile": "bottles-v1"}
+        reply = client.post("/v1/live", json=body)
+        assert reply.status_code == 201, reply.text
+        messages = follow(client, reply.json())
+        view = messages[-1]["practice"]
+        assert view["state"] == "done", view["detail"]
+        (planned,) = [m["planned"] for m in messages if "planned" in m]
+        assert list(planned["parts"]) == ["pianist"]
+        rig = client.app.state.ctx.live.get(reply.json()["id"]).rig
+        assert not [r for r in rig if r["kind"] == "strike"]
+        notes_on = [r for r in rig if r["kind"] == "midi" and r["bytes"][0] & 0xF0 == 0x90]
+        assert bool(notes_on) == (heard is None)  # the piano is the rig's only with nobody
+        if heard:
+            assert {g["result"] for g in view["grades"]} == {"hit"}

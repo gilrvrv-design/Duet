@@ -14,6 +14,12 @@ simplifying, handing phrases over and step 2 are not built. A model that finds t
 melody (MidiBERT) was the third option: its released weights are no longer online, and
 no other was found with weights (ByteDance's ISMIR 2022 model publishes code only).
 
+The choices on MIDI import and on a recording (`split`): `top` (as written), `line`
+(step 1, by the rules), `chatgpt` (step 2, falling back to `line`), and `piano` (built
+2026-12-21): no duet, the piano alone, the melody line of step 1 in the right hand over a
+left hand from the same chords at the level (`arrange_midi.arrange_for_piano`). The Play
+page offers "Duet with the bottles" (`chatgpt`) and "Piano only" (`piano`).
+
 ## The problem
 
 A MIDI file is written for other players. Today it is fitted to the duet note by note:

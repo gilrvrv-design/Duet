@@ -5,12 +5,12 @@ import mido
 import pytest
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.pitch import best_transpose, coverage
+from duet.music.pitch import best_transpose, coverage, name_to_midi
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
-from duet.songwriter.arrange_midi import suggest_retuning
+from duet.songwriter.arrange_midi import LEFT_HAND, TUNE_RANGE, best_octave, into, suggest_retuning
 from duet.songwriter.audio.pipeline import NoteEvent, Transcription, transcription_to_midi
-from duet.songwriter.midi_io import arrange_midi_file
+from duet.songwriter.midi_io import arrange_midi_file, piano_midi_file
 from helpers import timed_midi
 
 BOTTLES = robot_profile()
@@ -115,6 +115,48 @@ def test_the_tune_is_the_bot_s_track_and_the_others_are_harmony():
     assert result.chords[:2] == ["C", "G"]
     named = arrange_midi_file(tracks(120, high=[(0, 1, 84)], robot=[(0, 1, 72)]))[0]
     assert [e.pitch for e in named.song.part_events("robot")] == [72]
+
+
+# The piano alone (split=piano): the tune and its chords, both the person's ---------------
+
+RIGHT = range(name_to_midi(TUNE_RANGE[0]), name_to_midi(TUNE_RANGE[1]) + 1)
+LEFT = range(name_to_midi(LEFT_HAND[0]), name_to_midi(LEFT_HAND[1]) + 1)
+
+
+@pytest.mark.parametrize("level", [1, 2, 4])
+def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
+    song, warnings = piano_midi_file(tune(TWINKLE_G), title="Twinkle", level=level)
+    assert warnings == []
+    (name,) = song.parts
+    info = song.parts[name]
+    assert (name, info.instrument, info.performer, info.hand) == (
+        "pianist",
+        "piano-88",
+        "human",
+        "both",
+    )
+    right = [e for e in song.part_events(name) if e.pitch in RIGHT]
+    left = [e for e in song.part_events(name) if e.pitch in LEFT]
+    assert len(right) + len(left) == len(song.events)  # the hands apart
+    assert [e.pitch for e in right] == [p + 12 for p in TWINKLE_G]  # whole, an octave up
+    assert song.meta.key == "G major" and song.meta.difficulty_target is None
+    at_once = max(sum((o.bar, o.beat) == (e.bar, e.beat) for o in left) for e in left)
+    assert at_once == (3 if level >= 4 else 1)  # the level is the left hand's
+    assert check_pianist(song, PIANO, part=name) == []  # on the keys, in its range
+
+
+def test_for_the_piano_alone_the_tune_is_the_track_a_duet_s_bottles_take():
+    sung = [(i, 0.9, p) for i, p in enumerate([72, 76, 79, 76, 79, 83, 86, 83])]
+    bass = [(0, 3.9, 48), (4, 3.9, 43)]
+    song = piano_midi_file(tracks(120, vocals=sung, bass=bass))[0]
+    # an octave down, to keep its top D6 under C6
+    assert [e.pitch for e in song.events if e.pitch in RIGHT] == [p - 12 for _, _, p in sung]
+
+
+def test_a_line_moves_by_octaves_into_a_range():
+    assert best_octave([40, 45, 50], 60, 84) == 24
+    assert best_octave([60, 90], 60, 84) == 0  # ties: the smaller shift
+    assert [into(p, 60, 84) for p in (36, 60, 84, 97)] == [60, 60, 84, 73]
 
 
 def test_a_transcription_makes_the_duet_its_notes_make_as_a_midi_file():

@@ -69,10 +69,10 @@ async def try_recording(
     difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
 ):
     """A recording transcribed, its MIDI made into the duet as ``POST /v1/songs/try``
-    makes a file's (``split``: by the rules, by ChatGPT, or as written), and tried on the
-    server's rig; answered as it goes (duet.studio.api.streams), and nothing stored: a
-    page plays it by sending it with the practice. As nothing is kept, no rights
-    confirmation is asked for (FR-A11 is about recordings kept)."""
+    makes a file's (``split``: by the rules, by ChatGPT, as written, or for the piano
+    alone), and tried on the server's rig; answered as it goes (duet.studio.api.streams),
+    and nothing stored: a page plays it by sending it with the practice. As nothing is
+    kept, no rights confirmation is asked for (FR-A11 is about recordings kept)."""
     data = await read_upload(file, AUDIO_BYTES)
     title = Path(file.filename or "recording").stem
 

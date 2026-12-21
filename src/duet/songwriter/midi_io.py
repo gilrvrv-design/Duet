@@ -5,12 +5,14 @@ track per part, named after it, on its own channel, with its instrument's Genera
 program.
 
 Import makes a duet for a ``Duo`` (by default the rig's: a bot on the bottles, a human
-at the piano), in one of two ways (``Split``). The bot's track is the one named after
+at the piano), in one of three ways (``Split``). The bot's track is the one named after
 its part; else, of several tracks, the one with the highest average pitch; a single
 track is all of it. "top", as written (``read_midi``): the bot's track goes to the bot
 and the rest to the human; a single track is split by taking the top note of each onset
 for the bot (a "skyline" split). "line", arranged (``arrange_midi_file``): the bot's
 track is the tune, and duet.songwriter.arrange_midi makes the duet from it and the rest.
+"piano" (``piano_midi_file``): no duet, the person's part alone: the same tune in the
+right hand over a left hand from the chords (``arrange_midi.arrange_for_piano``).
 """
 
 from __future__ import annotations
@@ -31,7 +33,9 @@ from duet.music.track import TrackNote, skyline
 from duet.songwriter import arrange_midi
 
 TICKS_PER_QUARTER = 480
-Split = Literal["top", "line"]  # as written (read_midi), or arranged (arrange_midi_file)
+# as written (read_midi), arranged (arrange_midi_file), or for the piano alone
+# (piano_midi_file)
+Split = Literal["top", "line", "piano"]
 DRUMS = 9  # General MIDI's percussion channel: never a part's
 
 
@@ -275,15 +279,38 @@ def arrange_midi_file(
     written (named after the bot's part, else the highest), or every note of a single
     track; the other tracks are harmony."""
     read = _read(source, title)
-    by_track = _assign_parts(read.notes, read.names, duo)
-    in_tune = [not by_track or by_track[n.track] == duo.bot for n in read.notes]
-    tune = [p for p, t in zip(read.placed, in_tune, strict=True) if t]
-    rest = [p for p, t in zip(read.placed, in_tune, strict=True) if not t]
+    tune, rest = _tune_and_rest(read, duo)
     arrangement = arrange_midi.arrange(
         tune, rest, read.meta, duo, robot or robot_profile(duo.bot_instrument), level
     )
     moved = [f"moved {arrangement.transpose:+d} semitones to fit the bottles"]
     return arrangement, read.warnings + (moved if arrangement.transpose else [])
+
+
+def piano_midi_file(
+    source: Source,
+    title: str | None = None,
+    duo: Duo = DUO,
+    level: int = arrange_midi.PIANIST_LEVEL,
+) -> tuple[Song, list[str]]:
+    """The song for the piano alone (duet.songwriter.arrange_midi.arrange_for_piano): the
+    tune ``arrange_midi_file`` gives the bot in the person's right hand, a left hand at
+    ``level`` from the chords; and what the import had to ignore or change."""
+    read = _read(source, title)
+    tune, rest = _tune_and_rest(read, duo)
+    return arrange_midi.arrange_for_piano(tune, rest, read.meta, duo, level), read.warnings
+
+
+def _tune_and_rest(
+    read: _Read, duo: Duo
+) -> tuple[list[arrange_midi.Placed], list[arrange_midi.Placed]]:
+    """The notes of the tune (the track the bot would get as written, or every note of
+    a single track) and the others."""
+    by_track = _assign_parts(read.notes, read.names, duo)
+    in_tune = [not by_track or by_track[n.track] == duo.bot for n in read.notes]
+    tune = [p for p, t in zip(read.placed, in_tune, strict=True) if t]
+    rest = [p for p, t in zip(read.placed, in_tune, strict=True) if not t]
+    return tune, rest
 
 
 def midi_tracks(source: Source):

@@ -622,6 +622,33 @@ def test_a_midi_file_can_be_arranged_instead_of_split_as_written():
     assert client.post("/v1/songs/try", files=sunrise, data={"split": "x"}).status_code == 422
 
 
+def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
+    """split=piano (songwriter.arrange_midi.arrange_for_piano): one part, the person's, the
+    tune over a left hand at the level; nothing for the bottles to repair, and a plan file
+    of light cues for either board."""
+    from duet.music.song import load_song
+
+    client = TestClient(create_app(store=new_store()))
+    sunrise = midi_file(load_song(ROOT / "examples" / "sunrise.json"))
+    tried = client.post("/v1/songs/try", files=sunrise, data={"split": "piano", "difficulty": 2})
+    assert tried.status_code == 200, tried.text
+    view = tried.json()
+    assert list(view["song"]["parts"]) == ["pianist"]
+    assert view["pianist_range"] == ["G2", "C6"]
+    report = view["report"]
+    assert (report["shifted"], report["dropped"], report["folded"], report["tempo"]) == (
+        0, 0, 0, None)  # fmt: skip
+    assert report["changes"] == report["warnings"] == []
+    for board in ("rig", "piano"):
+        plan = client.post("/v1/songs/plan", json={"song": view["song"], "board": board})
+        assert plan.status_code == 200, plan.text
+        commands = [json.loads(line) for line in plan.text.splitlines()[1:]]
+        assert {c["type"] for c in commands} == {"led_frame_at"}  # light cues only
+    stored = client.post("/v1/songs/import", files=sunrise, data={"split": "piano"})
+    assert stored.status_code == 201, stored.text
+    assert list(stored.json()["song"]["parts"]) == ["pianist"]
+
+
 def test_a_slower_song_says_so():
     client = TestClient(create_app(store=new_store()))
     jumps = make_song(robot=[(1, 1 + i / 2, 0.5, "C5" if i % 2 else "C6") for i in range(8)],

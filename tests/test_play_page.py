@@ -573,6 +573,39 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     expect(phone.locator("#song option", has_text="this session")).to_have_count(0)
 
 
+def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
+    """ "Piano only": the tune and its chords both on the piano, no bottles (split=piano),
+    at the level chosen for the left hand; it plays with nothing struck, and its plan file
+    lights the keys on either board."""
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.get_by_text("+ Add a song (MIDI or MP3)").click()
+    parts = phone.get_by_label("Who plays a loaded song")
+    expect(parts).to_have_value("duet")
+    parts.select_option(label="Piano only")
+    phone.select_option("#level", "1")
+    phone.set_input_files("#song-file", files=[
+        {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}])  # fmt: skip
+    expect(phone.locator("#try-note")).to_have_text(
+        "Piano only: the tune in the right hand, its chords in the left."
+    )
+    expect(phone.locator("#song option:checked")).to_contain_text("Held · piano level")
+    for board in ("rig", "piano"):
+        phone.get_by_label("Plan file for").select_option(board)
+        with phone.expect_download() as saved:
+            phone.get_by_role("button", name="Save plan file").click()
+        lines = saved.value.path().read_text(encoding="utf-8").splitlines()[1:]
+        assert lines and {json.loads(line)["type"] for line in lines} == {"led_frame_at"}
+    choice(phone, "Piano", "Virtual").click()
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#score")).to_have_attribute(
+        "aria-label", re.compile(r"^The score: 0 bottle notes, \d+ piano notes"), timeout=60_000
+    )
+    expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+
+
 def test_the_song_shown_is_saved_as_a_plan_file(hub, phone):
     """The Play page's "Save plan file": the song shown, one tried too, as the plan file `duet
     plan` writes for the rig the page draws (POST /v1/songs/plan)."""

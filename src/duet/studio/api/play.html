@@ -268,6 +268,10 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
             <input id="song-file" type="file" accept=".mid,.midi,audio/midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
           </div>
           <div class="try">
+            <select id="parts" aria-label="Who plays a loaded song">
+              <option value="duet" selected>Duet with the bottles</option>
+              <option value="piano">Piano only</option>
+            </select>
             <select id="level" aria-label="The piano part of a loaded song">
               <option value="1">Piano: one note a bar</option>
               <option value="2">Piano: two notes a bar</option>
@@ -832,9 +836,20 @@ $("save-plan-file").onclick = async () => {
 $("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); clearScore(); showSong(); };
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
 const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-// Every song loaded is arranged by ChatGPT; the server falls back to its rules when
-// ChatGPT cannot (not set up, past its budget, or no playable duet), and says so.
+// Every duet loaded is arranged by ChatGPT; the server falls back to its rules when
+// ChatGPT cannot (not set up, past its budget, or no playable duet), and says so. "Piano
+// only": the tune and its chords on the piano, by the rules, and no bottles; the level
+// is the left hand's.
 const ARRANGER = "chatgpt";
+const PIANO_ONLY = "Piano only: the tune in the right hand, its chords in the left.";
+function making(form) {  // how the file becomes the song, as the page asks it
+  form.append("split", $("parts").value === "piano" ? "piano" : ARRANGER);
+  form.append("difficulty", $("level").value);
+}
+function made(view) {  // how it was made, and what repair changed for the rig
+  const bottles = Object.values(view.song.parts).some((p) => p.performer === "bot");
+  return bottles ? `${arrangedBy(view.report)} ${adjusted(view.report)}` : PIANO_ONLY;
+}
 function arrangedBy(report) {  // "Arranged by ChatGPT (1 round)." or "Arranged by the rules: why."
   const said = report.warnings.find((w) => w.startsWith("arranged by"));
   return said ? `${said[0].toUpperCase()}${said.slice(1)}.` : "";
@@ -868,13 +883,12 @@ $("song-file").onchange = async () => {
 };
 function adding(on) { $("song-file").disabled = on; }
 async function addMidi(file) {
-  const form = new FormData(); form.append("file", file); form.append("split", ARRANGER);
-  form.append("difficulty", $("level").value);
+  const form = new FormData(); form.append("file", file); making(form);
   adding(true);
   tryNote("note", `Arranging “${file.name}” and checking it for the rig…`);
   try {
     const view = await api("/v1/songs/try", { method: "POST", body: form });
-    await addTried(view, `${arrangedBy(view.report)} ${adjusted(view.report)}`);
+    await addTried(view, made(view));
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
   adding(false);
 }
@@ -888,8 +902,7 @@ const HEARING = {
   arranging: "Arranging the duet",
 };
 async function addRecording(file) {
-  const form = new FormData(); form.append("file", file);
-  form.append("split", ARRANGER); form.append("difficulty", $("level").value);
+  const form = new FormData(); form.append("file", file); making(form);
   adding(true);
   const since = Date.now();
   let stage = "started";
@@ -899,7 +912,7 @@ async function addRecording(file) {
   try {
     const view = await streamed("/v1/transcriptions/try", { method: "POST", body: form }, (s) => { stage = s; say(); });
     const heard = view.heard;
-    await addTried(view, `${arrangedBy(view.report)} ${adjusted(view.report)} SheetSage2 heard ${count(heard.notes, "note")} in ${heard.key}, ${Math.round(heard.tempo_bpm)} bpm.`);
+    await addTried(view, `${made(view)} SheetSage2 heard ${count(heard.notes, "note")} in ${heard.key}, ${Math.round(heard.tempo_bpm)} bpm.`);
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
   clearInterval(ticking);
   adding(false);
@@ -1236,7 +1249,7 @@ choosable(true);
 showChoices();
 
 $("tempo").oninput = () => { $("tempo-out").textContent = `${$("tempo").value}%`; showSummary(); };
-function playing(on) { choosable(!on); $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("level").disabled = on; adding(on); }
+function playing(on) { choosable(!on); $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("parts").disabled = on; $("level").disabled = on; adding(on); }
 $("start").onclick = async () => {
   sound.start();
   piano.load();

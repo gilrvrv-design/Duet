@@ -137,9 +137,10 @@ def play_live(
             for gateway in gateways:
                 gateway.wait_acked()
             clock.sleep_until(clock.now_us() + RING_OUT_US)
-            (at_steps,) = perf.end_steps.values()  # the rig's one carriage
-            park(rig, robot, clock, at_steps)
-            perf.sent += 1  # the park: one more command the rig was sent
+            # the rig's one carriage, unless the song is the piano's alone (not homed)
+            for at_steps in perf.end_steps.values():
+                park(rig, robot, clock, at_steps)
+                perf.sent += 1  # the park: one more command the rig was sent
         except (Stopped, Interrupted, KeyboardInterrupt):
             for gateway in gateways:  # each clears what it has queued and goes quiet; one
                 # that has failed already must not keep the others playing
