@@ -23,6 +23,7 @@ async function showSong(id = $("song").value) {
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
   nameKeys();
   showSummary();
+  $("start").disabled = false;  // a song to practise: until now, Start had none to send
   $("song-note").textContent = `${level(view.difficulty)} · ${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
 // The song shown, saved as a plan file for a board (planFor), as `duet plan` writes it

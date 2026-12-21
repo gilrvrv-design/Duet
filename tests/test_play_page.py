@@ -55,6 +55,17 @@ def test_the_rig_its_inputs_and_the_songs_are_asked_for_together(hub, phone):
     expect(phone.locator("#song option").first).to_contain_text("piano level")
 
 
+def test_start_waits_for_a_song_to_practise(hub, phone):
+    """Until the page has shown a song, Start has none to send: it is off."""
+    held = []  # the songs, held back
+    phone.route("**/v1/songs?limit=100", lambda route: held.append(route))
+    with phone.expect_request("**/v1/songs?limit=100"):
+        phone.goto(hub)
+    expect(phone.locator("#start")).to_be_disabled()
+    held[0].continue_()
+    expect(phone.locator("#start")).to_be_enabled()
+
+
 def test_a_page_with_nothing_moving_draws_nothing(hub, phone):
     """The stage is drawn when something on it changes, and frame after frame only while
     something moves: not while the page waits for a person to press Start."""
