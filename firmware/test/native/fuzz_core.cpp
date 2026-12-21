@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -200,6 +201,7 @@ void fuzz_link(const uint8_t* data, size_t size) {
 const char* const kPaths[] = {
     "/api/info", "/api/setlist", "/api/settings", "/api/stop", "/api/estop",
     "/api/setlist/1/play", "/api/setlist/1", "/api/setlist/9", "/api/nowhere", "/api/setlist/-1",
+    "/api/piano", "/api/piano/calibrate", "/api/piano/lights-off",
 };
 const char* const kMethods[] = {"GET", "POST", "PUT", "DELETE", ""};
 
@@ -258,7 +260,7 @@ void fuzz_panel(const uint8_t* data, size_t size) {
         break;
       default: {
         Bytes body = rnd.below(2) ? Bytes{} : mutate(bytes(settings), Bytes{}, rnd);
-        rig.panel.handle(kMethods[rnd.below(5)], kPaths[rnd.below(10)], text(body).c_str(),
+        rig.panel.handle(kMethods[rnd.below(5)], kPaths[rnd.below(std::size(kPaths))], text(body).c_str(),
                          Caller{rnd.below(4) ? pin : "0000", "", ""}, rig.hal.now_us);
       }
     }
@@ -280,7 +282,7 @@ void fuzz_json(const uint8_t* data, size_t size) {
   JsonObject o;
   if (read_object(s.c_str(), o)) {
     Settings next{o.strings["wifi_ssid"], o.strings["wifi_password"], o.lists["servers"],
-                  o.strings["pin"], o.strings["dial"], o.strings["dial_key"]};
+                  o.strings["pin"], o.strings["dial"], o.strings["dial_key"], {}};
     settings_problem(next);
     if (!settings_problem(next) && !next.dial.empty()) dial_target(next.dial);
   }
