@@ -2,13 +2,15 @@
 the simulated rig dials in, as the ESP32 does from behind a home router, and the Hub
 talks to it as ``rig://<device id>``."""
 
+import asyncio
+
 import httpx
 import pytest
 from websockets.exceptions import InvalidStatus
 
 from duet.conductor.link.dialed import DIALED, RigKeys, parse_keys, rig_id
 from duet.conductor.link.gateway import DeviceGateway
-from duet.protocol import PROTOCOL
+from duet.protocol import PROTOCOL, Channel, Hello
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from helpers import KEY, ROOT, Dialing, Served, eventually
@@ -44,6 +46,24 @@ def test_a_rig_that_dials_in_is_played_as_rig_id_again_and_again(server):
     assert eventually(lambda: "rig-a" not in DIALED.connected(), 5)
     with pytest.raises(ConnectionError, match="not connected"):
         DeviceGateway("rig://rig-a").connect()
+
+
+class Carrying:
+    """A link still carrying the rest of an earlier greeting, then a new one."""
+
+    def __init__(self, *messages):
+        self._lines = [m.to_json() for m in messages]
+
+    async def recv(self) -> str:
+        return self._lines.pop(0)
+
+
+def test_a_greeting_starts_at_the_first_hello():
+    """A greeting asked twice is answered twice: the next practice on a dialed rig can
+    first hear the rest of the last one's, and skips it."""
+    gateway = DeviceGateway("rig://rig-a")
+    gateway._ws = Carrying(Channel(ch=2, kind="midi_out"), Hello(device_id="rig-a"))
+    assert asyncio.run(gateway._hello_text()) == Hello(device_id="rig-a").to_json()
 
 
 def test_a_dialed_rig_takes_one_hub_at_a_time(server):

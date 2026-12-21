@@ -227,18 +227,26 @@ class DeviceGateway:
         self._spawn(self._reader(), "reader")
 
     async def _ask_for_greeting(self) -> str:
-        """A serial link has no connect: ask for the greeting, and ask again until it
-        comes. A board that is still booting (one that resets when its port opens, or
-        QEMU, which starts the chip when the Hub connects) misses what is sent too soon;
-        a greeting heard twice is harmless."""
+        """A serial or dialed link has no connect: ask for the greeting, and ask again
+        until it comes. A board that is still booting (one that resets when its port
+        opens, or QEMU, which starts the chip when the Hub connects) misses what is sent
+        too soon. A greeting asked twice is answered twice, so the link can still carry
+        the rest of an earlier answer (on a dialed rig, one asked for by the last
+        practice): the greeting starts at the first hello."""
         deadline = self._loop.time() + self.timeout_s
         while True:
             await self._write(Greet())
             try:
-                return await asyncio.wait_for(self._ws.recv(), GREET_RETRY_S)
+                return await asyncio.wait_for(self._hello_text(), GREET_RETRY_S)
             except TimeoutError:
                 if self._loop.time() > deadline:
                     raise ConnectionError(f"no greeting from {self.url}") from None
+
+    async def _hello_text(self) -> str:
+        """The next hello the link carries, past the rest of an earlier greeting."""
+        while not isinstance(parse_message(text := await self._ws.recv()), Hello):
+            pass
+        return text
 
     async def _expect(self, kind: type[Message]) -> Message:
         """The next message of the greeting, which must be ``kind``."""
