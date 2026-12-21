@@ -658,7 +658,7 @@ def test_a_plan_file_is_for_the_board_chosen_or_the_one_that_opened_the_page(
 
     phone.goto(f"{hub}/#lights={piano_device.serial_url}")
     phone.reload()  # the address's fragment alone does not load the page again
-    expect(phone.locator("#piano-status")).to_contain_text("Light strip: found")
+    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
     expect(phone.get_by_role("button", name="Save plan file")).to_be_visible()
     expect(choose).to_be_hidden()
     sent, plan = saved_plan()
@@ -894,9 +894,9 @@ def test_without_a_board_a_person_plays_on_screen_with_the_virtual_xylophone(hub
     and graded as a person would be."""
     phone.goto(hub)
     expect(choice(phone, "Xylophone", "Virtual")).to_have_attribute("aria-pressed", "true")
-    expect(choice(phone, "Xylophone", "Robot")).to_be_disabled()
+    expect(choice(phone, "Xylophone", "Bottle rig")).to_be_disabled()
     xylophone = phone.locator("#xylophone-status")
-    expect(xylophone).to_have_text("No robot: the bottles play on screen.")
+    expect(xylophone).to_have_text("No bottle rig: the bottles play on screen.")
     expect(choice(phone, "Piano", "Real")).to_be_disabled()
     expect(choice(phone, "Piano", "On screen")).to_have_attribute("aria-pressed", "true")
     expect(phone.locator("#piano-status")).to_have_text("Tap the keys or use the keyboard.")
@@ -922,7 +922,7 @@ def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone)
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
     sent = asked_to_practise(phone, start)
     assert (sent["mode"], sent["lights"], sent["lights_key"]) == ("play", "tcp://127.0.0.1:9", "k")
-    expect(phone.locator("#piano-status")).to_contain_text("Light strip: not found")
+    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: not found")
     expect(phone.get_by_role("button", name="Wait", exact=True)).to_be_disabled()  # no microphone
     choice(phone, "Piano", "Virtual").click()  # the piano part plays itself
     sent = asked_to_practise(phone, start)
@@ -932,7 +932,7 @@ def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone)
 def test_the_robot_may_give_way_to_the_virtual_xylophone(hub, phone):
     phone.goto(f"{hub}/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1")
     expect(phone.locator("#status")).to_contain_text("with tcp://127.0.0.1:9")
-    expect(choice(phone, "Xylophone", "Robot")).to_have_attribute("aria-pressed", "true")
+    expect(choice(phone, "Xylophone", "Bottle rig")).to_have_attribute("aria-pressed", "true")
     start = phone.get_by_role("button", name="Start").click
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
     assert asked_to_practise(phone, start)["link"] == "tcp://127.0.0.1:9"

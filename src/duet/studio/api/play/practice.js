@@ -88,11 +88,11 @@ function statusLine(id, text, answer) {
   if (answer) { const again = document.createElement("button"); again.textContent = "Check again"; again.onclick = checkBoards; line.append(again); }
 }
 function showStatus() {
-  if (pianist === "real" && !BOARD_PIANO) statusLine("piano-status", "No light strip connected.");
-  else if (pianist === "real") statusLine("piano-status", foundWords("Light strip", found.lights), found.lights ?? undefined);
+  if (pianist === "real" && !BOARD_PIANO) statusLine("piano-status", "No piano rig connected.");
+  else if (pianist === "real") statusLine("piano-status", foundWords("Piano rig", found.lights), found.lights ?? undefined);
   else statusLine("piano-status", pianist === "virtual" ? "" : "Tap the keys or use the keyboard.");
-  if (realBottles) statusLine("xylophone-status", foundWords("Robot", found.link), found.link ?? undefined);
-  else statusLine("xylophone-status", ROBOT ? "The bottles play on screen." : "No robot: the bottles play on screen.");
+  if (realBottles) statusLine("xylophone-status", foundWords("Bottle rig", found.link), found.link ?? undefined);
+  else statusLine("xylophone-status", ROBOT ? "The bottles play on screen." : "No bottle rig: the bottles play on screen.");
 }
 async function checkBoards() {
   const ask = { lights: BOARD_PIANO && boardAsk(board, "lights"), link: ROBOT && boardAsk(board, "link") };
@@ -106,13 +106,13 @@ async function checkBoards() {
 }
 
 function heardWords() {  // what hears a pianist at the real piano, in words
-  return pianist === "real" && listened() ? `Heard by the ${BOARD_PIANO ? "light strip" : "robot"}’s microphone.` : "";
+  return pianist === "real" && listened() ? `Heard by the ${BOARD_PIANO ? "piano rig" : "bottle rig"}’s microphone.` : "";
 }
 const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
 function showSummary() {  // the choices in one line, over Start
   const song = $("song").selectedOptions[0]?.text.split(" · ")[0];
   $("summary").textContent = song
-    ? [song, PLAYS[pianist], realBottles ? "xylophone robot" : "virtual xylophone", MODES[mode].label.toLowerCase(), `${$("tempo").value}%`].join(" · ")
+    ? [song, PLAYS[pianist], realBottles ? "bottle rig" : "virtual xylophone", MODES[mode].label.toLowerCase(), `${$("tempo").value}%`].join(" · ")
     : "";
 }
 if (!listened()) mode = "play";
