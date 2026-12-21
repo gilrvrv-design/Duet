@@ -24,12 +24,18 @@ def travel_time_s(distance_mm: float, v_max: float, a_max: float) -> float:
 
 
 def move_time_s(from_steps: int, to_steps: int, kin: Kinematics) -> float:
-    """Travel plus settle time between two carriage positions (0 if they are the same, or
-    the carriage's speed is set unlimited)."""
-    if from_steps == to_steps or not kin.limited:
+    """Travel plus settle time between two carriage positions (0 if they are the same): how
+    long the carriage really takes."""
+    if from_steps == to_steps:
         return 0.0
     distance = (to_steps - from_steps) / kin.steps_per_mm
     return travel_time_s(distance, kin.v_max_mm_s, kin.a_max_mm_s2) + kin.settle_ms / 1000
+
+
+def planned_move_s(from_steps: int, to_steps: int, kin: Kinematics) -> float:
+    """The time the planner allows for a move: the real one, or none when the carriage's
+    speed is set unlimited (the carriage still travels; it then strikes late)."""
+    return move_time_s(from_steps, to_steps, kin) if kin.limited else 0.0
 
 
 @dataclass(frozen=True)
@@ -57,12 +63,16 @@ def strike_interval_s(profile: RobotProfile, i: int, j: int) -> float:
     The striker must finish its pulse before the carriage moves; a repeat on the
     same bottle needs the solenoid recovery time.
     """
+    move = planned_move_s(profile.notes[i].steps, profile.notes[j].steps, profile.kinematics)
+    return strike_gap_s(profile, move)
+
+
+def strike_gap_s(profile: RobotProfile, move_s: float) -> float:
+    """Minimum time from one strike to the next when the carriage moves ``move_s`` between
+    them (0 on the same bottle): the longest pulse and the move, or the solenoid's
+    recovery, whichever is longer."""
     pulse = profile.striker.pulse_us[1] / 1_000_000
-    recovery = profile.striker.recovery_ms / 1000
-    if i == j:
-        return max(recovery, pulse)
-    move = move_time_s(profile.notes[i].steps, profile.notes[j].steps, profile.kinematics)
-    return max(recovery, pulse + move)
+    return max(profile.striker.recovery_ms / 1000, pulse + move_s)
 
 
 @lru_cache(maxsize=32)  # profiles are immutable; planning asks for the same one often

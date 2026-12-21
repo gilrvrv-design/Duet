@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from duet.instruments.kinematics import move_time_s
+from duet.instruments.kinematics import move_time_s, strike_gap_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import is_black_key
 from duet.music.song import Song
@@ -64,14 +64,17 @@ def carriage_timeline(
     latency = profile.striker.latency_ms / 1000
     spb = seconds_per_beat(score.meta.tempo_bpm)
     commands = []
-    position = start_steps
+    position, last_fire = start_steps, None
     for strike in strikes:
         target = profile.notes[strike.bottle].steps
         move = move_time_s(position, target, profile.kinematics)
         fire = strike.time_s - latency
+        if last_fire is not None:  # later only where the plan allowed the carriage less time
+            fire = max(fire, last_fire + strike_gap_s(profile, move))
+        last_fire = fire
         commands.append(
             RobotCommand(
-                sound_s=strike.time_s,
+                sound_s=fire + latency,
                 dur_s=score.events[strike.index].dur * spb,
                 bar=strike.bar,
                 fire_s=fire,

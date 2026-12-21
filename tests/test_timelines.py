@@ -28,6 +28,22 @@ def test_the_carriage_timeline_moves_just_in_time():
     assert third.move_s == 0
 
 
+def test_an_unlimited_carriage_still_travels_and_strikes_when_it_arrives(monkeypatch):
+    """DUET_CARRIAGE_SPEED=unlimited frees the plan, not the motor: the carriage still
+    moves to each bottle, and a leap too fast for it is struck late, never skipped."""
+    from duet.instruments.instrument import CARRIAGE_SPEED, as_set
+
+    monkeypatch.setenv(CARRIAGE_SPEED, "unlimited")
+    free = type(BOTTLES)(as_set(BOTTLES.instrument))
+    leaps = make_song(robot=[(1, 1 + i * 0.25, 0.25, p) for i, p in enumerate(["C5", "C6"] * 3)])
+    commands = carriage_timeline(leaps, free, part="robot").commands
+    assert all(c.move_s > 0 for c in commands)  # every note is another bottle
+    for before, c in zip(commands, commands[1:], strict=False):
+        assert c.move_start_s >= before.fire_s + before.pulse_us / 1e6  # struck, then leaves
+        assert c.move_start_s == pytest.approx(c.fire_s - c.move_s)  # there when it strikes
+    assert commands[-1].sound_s > 5 * 0.125  # 120 bpm: written at 0.625 s, heard later
+
+
 def test_the_carriage_timeline_refuses_infeasible_songs():
     with pytest.raises(InfeasibleSongError, match="no bottle"):
         carriage_timeline(make_song(robot=[(1, 1, 1, "C#5")]), BOTTLES, part="robot")
