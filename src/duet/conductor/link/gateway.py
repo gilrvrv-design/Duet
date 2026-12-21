@@ -21,7 +21,7 @@ import dataclasses
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 from websockets.asyncio.client import ClientConnection, connect
 
@@ -58,8 +58,6 @@ from duet.protocol import (
 
 log = logging.getLogger(__name__)
 
-GREET_RETRY_S = 1.0  # on a serial link, ask for the greeting again this often
-
 # Faults after which the rig cannot carry on without a person (docs/device-protocol.md).
 FATAL_FAULTS = frozenset({"WATCHDOG", "HOMING_TIMEOUT", "STALL"})
 SYNC_SAMPLES = 16
@@ -84,6 +82,14 @@ class DeviceMismatch(ConnectionError):
     """The device is not what the Hub plans with: it enforces other limits than the
     profile's, has no microphone wired to hear the pianist, or an LED strip set up beyond
     what a board accepts."""
+
+
+class WebSocketLink(ClientConnection):
+    """A rig over Wi-Fi (``ws://``): a WebSocket connection to it."""
+
+    async def greeting(self, ask: Callable[[], Awaitable[None]], timeout_s: float) -> str:
+        """The device's greeting: a WebSocket device greets when the Hub connects, unasked."""
+        return await self.recv()
 
 
 class DeviceGateway:
@@ -125,7 +131,7 @@ class DeviceGateway:
         self._wire_seq = 0
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
-        self._ws: ClientConnection | LineLink | DialedLink | None = None
+        self._ws: WebSocketLink | LineLink | DialedLink | None = None
         self._tasks: list[asyncio.Task] = []
         self._sync_lock: asyncio.Lock | None = None
         self._pongs: asyncio.Queue[tuple[TimePong, int]] | None = None
@@ -196,15 +202,11 @@ class DeviceGateway:
             self._state.notify_all()
 
     async def _connect(self) -> None:
-        if self.url.startswith(("tcp://", "serial://")):
-            self._ws = await LineLink.open(self.url)  # a serial port: USB, or over TCP (QEMU)
-            first = await self._ask_for_greeting()
-        elif is_dialed(self.url):
-            self._ws = self.dialed.open(self.url)  # a rig that dialed this server
-            first = await self._ask_once_for_greeting()
-        else:
-            self._ws = await connect(self.url)
-            first = await self._ws.recv()  # a WebSocket device greets when the Hub connects
+        self._ws = await self._open()
+        try:
+            first = await self._ws.greeting(self._greet, self.timeout_s)
+        except TimeoutError:
+            raise ConnectionError(f"no greeting from {self.url}") from None
         self._pongs = asyncio.Queue()
         self._sync_lock = asyncio.Lock()
         self.hello = self._greeting(first, Hello)
@@ -225,28 +227,17 @@ class DeviceGateway:
         self._check_profile()
         self._spawn(self._reader(), "reader")
 
-    async def _ask_for_greeting(self) -> str:
-        """A serial link has no connect: ask for the greeting, and ask again until it
-        comes. A board that is still booting (one that resets when its port opens, or
-        QEMU, which starts the chip when the Hub connects) misses what is sent too soon;
-        a greeting heard twice is harmless."""
-        deadline = self._loop.time() + self.timeout_s
-        while True:
-            await self._write(Greet())
-            try:
-                return await asyncio.wait_for(self._ws.recv(), GREET_RETRY_S)
-            except TimeoutError:
-                if self._loop.time() > deadline:
-                    raise ConnectionError(f"no greeting from {self.url}") from None
+    async def _open(self) -> WebSocketLink | LineLink | DialedLink:
+        """The link ``url`` names."""
+        if self.url.startswith(("tcp://", "serial://")):
+            return await LineLink.open(self.url)  # a serial port: USB, or over TCP (QEMU)
+        if is_dialed(self.url):
+            return self.dialed.open(self.url)  # a rig that dialed this server
+        return await connect(self.url, create_connection=WebSocketLink)
 
-    async def _ask_once_for_greeting(self) -> str:
-        """A dialed rig is running (it dialed in), so it is asked once: asked again, a
-        slow answer would come twice, and the second would reach the next practice."""
+    async def _greet(self) -> None:
+        """Ask the device for its greeting."""
         await self._write(Greet())
-        try:
-            return await asyncio.wait_for(self._ws.recv(), self.timeout_s)
-        except TimeoutError:
-            raise ConnectionError(f"no greeting from {self.url}") from None
 
     async def _expect(self, kind: type[Message]) -> Message:
         """The next message of the greeting, which must be ``kind``."""

@@ -27,7 +27,8 @@ import pytest
 
 import native_device
 from duet.clock import hub_now_us
-from duet.conductor.link.gateway import GREET_RETRY_S, DeviceFault, DeviceGateway
+from duet.conductor.link.gateway import DeviceFault, DeviceGateway
+from duet.conductor.link.lines import GREET_RETRY_S
 from duet.conductor.perform import RealClock, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.rig_ears import HEARING, rig_keys

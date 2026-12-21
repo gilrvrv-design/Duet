@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 from urllib.parse import urlparse
@@ -70,8 +70,8 @@ class RigKeys:
 
 
 class DialedLink:
-    """A gateway's side of a dialed rig: the few methods the gateway uses on a WebSocket
-    (send, recv, async for, close), on the gateway's loop."""
+    """A gateway's side of a dialed rig: the few methods the gateway uses on any link
+    (greeting, send, recv, async for, close), on the gateway's loop."""
 
     def __init__(self, rig: DialedRig) -> None:
         self._rig = rig
@@ -81,6 +81,13 @@ class DialedLink:
     def deliver(self, text: str | None) -> None:
         """From the server's loop: a message the rig wrote (``_CLOSED``: it hung up)."""
         self._loop.call_soon_threadsafe(self._inbox.put_nowait, text)
+
+    async def greeting(self, ask: Callable[[], Awaitable[None]], timeout_s: float) -> str:
+        """The rig's greeting, ``ask``ed for once (TimeoutError after ``timeout_s``): the
+        rig is running (it dialed in), and asked again, a slow answer would come twice,
+        and the second would reach the next practice."""
+        await ask()
+        return await asyncio.wait_for(self.recv(), timeout_s)
 
     async def send(self, text: str) -> None:
         await self._rig.send(text)

@@ -8,8 +8,9 @@ import httpx
 import pytest
 from websockets.exceptions import InvalidStatus
 
-from duet.conductor.link.dialed import DIALED, RigKeys, parse_keys, rig_id
-from duet.conductor.link.gateway import GREET_RETRY_S, DeviceGateway
+from duet.conductor.link.dialed import DIALED, DialedLink, RigKeys, parse_keys, rig_id
+from duet.conductor.link.gateway import DeviceGateway
+from duet.conductor.link.lines import GREET_RETRY_S
 from duet.protocol import PROTOCOL, Greet, Hello
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
@@ -48,8 +49,10 @@ def test_a_rig_that_dials_in_is_played_as_rig_id_again_and_again(server):
         DeviceGateway("rig://rig-a").connect()
 
 
-class SlowToGreet:
-    """A dialed rig that answers its greeting later than a serial link is asked again."""
+class Written:
+    """A dialed rig, as far as its link writes to it: what was written."""
+
+    device_id = "rig-a"
 
     def __init__(self):
         self.sent = []
@@ -57,17 +60,19 @@ class SlowToGreet:
     async def send(self, text: str) -> None:
         self.sent.append(text)
 
-    async def recv(self) -> str:
-        await asyncio.sleep(3 * GREET_RETRY_S)
-        return Hello(device_id="rig-a").to_json()
-
 
 def test_a_dialed_rig_is_asked_for_its_greeting_once():
-    """Asked again, a slow rig would answer twice, and the second answer would reach the
+    """A rig that answers later than a serial link is asked again is still asked once:
+    asked again, a slow rig would answer twice, and the second answer would reach the
     next practice on it."""
-    gateway = DeviceGateway("rig://rig-a")
-    gateway._ws = rig = SlowToGreet()
-    assert asyncio.run(gateway._ask_once_for_greeting()) == Hello(device_id="rig-a").to_json()
+    rig, hello = Written(), Hello(device_id="rig-a").to_json()
+
+    async def greeted() -> str:
+        link = DialedLink(rig)
+        asyncio.get_running_loop().call_later(3 * GREET_RETRY_S, link.deliver, hello)
+        return await link.greeting(lambda: link.send(Greet().to_json()), timeout_s=5)
+
+    assert asyncio.run(greeted()) == hello
     assert rig.sent == [Greet().to_json()]
 
 

@@ -15,15 +15,17 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from urllib.parse import parse_qs, urlparse
 
 CONSOLE_LINES = 2000  # console lines kept
 BAUD = 115200  # firmware/src/main.cpp: Serial.begin(115200)
+GREET_RETRY_S = 1.0  # ask for the greeting again this often
 
 
 class LineLink:
-    """The same few methods the gateway uses on a WebSocket: send, recv, async for, close."""
+    """The few methods the gateway uses on any link: greeting, send, recv, async for,
+    close."""
 
     def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self._reader = reader
@@ -47,6 +49,22 @@ class LineLink:
             raise ValueError(f"expected tcp://host:port or serial:///dev/<port>, got {url!r}")
         reader, writer = await asyncio.open_connection(parts.hostname, parts.port)
         return cls(reader, writer)
+
+    async def greeting(self, ask: Callable[[], Awaitable[None]], timeout_s: float) -> str:
+        """The device's greeting. A serial link has no connect: ``ask`` for the greeting,
+        and ask again until it comes (TimeoutError after ``timeout_s``). A board that is
+        still booting (one that resets when its port opens, or QEMU, which starts the chip
+        when the Hub connects) misses what is sent too soon; a greeting heard twice is
+        harmless."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout_s
+        while True:
+            await ask()
+            try:
+                return await asyncio.wait_for(self.recv(), GREET_RETRY_S)
+            except TimeoutError:
+                if loop.time() > deadline:
+                    raise
 
     async def send(self, text: str) -> None:
         self._writer.write(text.encode() + b"\n")
