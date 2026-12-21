@@ -210,6 +210,11 @@ def board_link(page, device, server: str) -> str:
     return link.get_attribute("href")
 
 
+def fastest(play) -> None:
+    """The Play page's tempo at its fastest: a test played to the end waits half as long."""
+    play.get_by_label("Tempo").fill("200")
+
+
 def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device, repertoire):
     """A board with a carriage: the Play page draws its rig, practises on it (its link and
     instrument), hears the pianist through its microphone in wait mode, and leaves the
@@ -232,6 +237,7 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     play.get_by_role("button", name="Stop").click()
     expect(play.locator("#play-note")).to_have_text("Stopped.")
     play.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
+    fastest(play)
     play.get_by_role("button", name="Start").click()  # the rig plays every part
     expect(play.locator("#play-note")).to_have_text("Done.", timeout=60_000)
     play.close()
@@ -312,6 +318,7 @@ def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(
         f"Linked to {server.url}: it reaches the rig from anywhere."
     )
     play.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
+    fastest(play)
     with play.expect_request("**/v1/live") as asked:
         play.get_by_role("button", name="Start").click()
     assert asked.value.post_data_json["link"] == "rig://sim-1"

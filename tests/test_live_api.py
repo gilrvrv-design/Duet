@@ -58,8 +58,14 @@ def rain(client) -> str:
     return client.get("/v1/songs", params={"q": "Rain on the Bottles"}).json()[0]["id"]
 
 
+# A practice here is played at the fastest tempo a practice may have (twice the song's),
+# so the suite waits half as long; a test that is about the tempo asks for its own.
+FASTEST = 2.0
+
+
 def practise(client, device, **request) -> dict:
-    body = {"song_id": rain(client), "link": device.serial_url, "profile": "bottles-v1"}
+    body = {"song_id": rain(client), "link": device.serial_url, "profile": "bottles-v1",
+            "tempo": FASTEST}  # fmt: skip
     reply = client.post("/v1/live", json=body | request)
     assert reply.status_code == 201, reply.text
     return reply.json()
@@ -429,7 +435,7 @@ def test_the_stream_carries_the_song_as_played_and_when(client, device):
     """For the page's score: once, before the count-in, the song as the rig plays it (its
     planned notes, from bar 1 beat 1), when bar 1 starts, then where the practice is in
     the song. The bottles sound when the plan said they would."""
-    started = practise(client, device, mode="play")
+    started = practise(client, device, mode="play", tempo=1.0)  # the song's own tempo
     messages = follow(client, started)
     (planned,) = [m["planned"] for m in messages if "planned" in m]
     song = json.loads((ROOT / "examples" / "rain-on-the-bottles.json").read_text())
@@ -451,11 +457,11 @@ def test_the_stream_carries_the_song_as_played_and_when(client, device):
 
 
 def test_a_practice_plays_at_the_tempo_asked(client, device):
-    """Half the song's tempo (84 bpm, 3 beats a bar): each bar twice as long, and the
-    bottles' notes twice as far apart; past what the page offers, refused."""
-    messages = follow(client, practise(client, device, mode="play", tempo=0.5))
+    """Twice the song's tempo (84 bpm, 3 beats a bar): each bar half as long; past what
+    the page offers, refused."""
+    messages = follow(client, practise(client, device, mode="play"))  # at FASTEST
     (planned,) = [m["planned"] for m in messages if "planned" in m]
-    assert planned["bar_ms"] == pytest.approx(2 * 3 * 60_000 / 84)
+    assert planned["bar_ms"] == pytest.approx(3 * 60_000 / 84 / FASTEST)
     for tempo in (0.1, 3):
         asked = {"song_id": rain(client), "mode": "play", "tempo": tempo}
         assert client.post("/v1/live", json=asked).status_code == 422
@@ -558,7 +564,8 @@ def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device
     app = app_with({})
     with TestClient(app) as client:
         app.state.ctx.rig = ServerRig(device.serial_url, "bottles-v1")  # after the page loaded
-        reply = client.post("/v1/live", json={"song_id": rain(client), "mode": "play"})
+        asked = {"song_id": rain(client), "mode": "play", "tempo": FASTEST}
+        reply = client.post("/v1/live", json=asked)
         assert reply.status_code == 201, reply.text
         assert until_over(client, reply.json()["id"])["state"] == "done"
     plain = TestClient(app_with({}))
