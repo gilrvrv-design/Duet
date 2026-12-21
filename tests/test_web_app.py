@@ -78,7 +78,7 @@ def test_a_new_board_asks_for_wifi_first(page, device):
     page.get_by_label("Wi-Fi network").fill("Home")
     page.get_by_label("Wi-Fi password").fill("correct horse")
     page.get_by_label("Servers").fill("https://duet.example\n\n http://10.0.0.2:8000 ")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator("#message")).to_contain_text("restarting to join “Home”")
     assert device.api("GET", "/api/settings")[1] == {
         "wifi_ssid": "Home",
@@ -99,7 +99,7 @@ def test_changing_servers_keeps_the_password(page, device):
     page.goto(device.http_url)
     expect(page.get_by_label("Wi-Fi network")).to_have_value("Home")
     page.get_by_label("Servers").fill("https://duet.example")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator("#message")).to_have_text("Saved.")
     status, settings = device.api("GET", "/api/settings")
     assert settings["wifi_password_set"] and settings["servers"] == ["https://duet.example"]
@@ -109,7 +109,7 @@ def test_a_refused_setting_says_why(page, device):
     page.goto(device.http_url)
     page.get_by_label("Wi-Fi network").fill("Home")
     page.get_by_label("Wi-Fi password").fill("short")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator("#message")).to_contain_text("Not saved: a Wi-Fi password is 8-63")
     assert device.api("GET", "/api/settings")[1]["wifi_ssid"] == ""
 
@@ -149,7 +149,7 @@ def test_a_pin_is_set_from_the_settings(page, device):
     page.goto(device.http_url)
     page.get_by_label("Wi-Fi network").fill("Home")
     page.get_by_label("PIN for changes").fill("1357")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator("#message")).to_contain_text("restarting to join “Home”")
     assert device.api("GET", "/api/settings")[1]["pin_set"]
     assert device.api("DELETE", "/api/setlist/0")[0] == 403  # without the PIN
@@ -210,3 +210,40 @@ def test_storing_the_same_song_again_never_falls_back_to_slot_0(page, device, tm
     page.locator("#song-file").set_input_files(song)
     expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 1.")
     assert [s["slot"] for s in device.api("GET", "/api/setlist")[1]["plans"]] == [0, 1, 3]
+
+
+def lit_leds(device) -> list[str]:
+    """The LEDs the device lit since last asked: each "first+count", in order."""
+    lit = []
+    while (line := device.next_line(0.5)) is not None:
+        if line.startswith("# led t_us"):
+            fields = dict(part.split("=") for part in line.split()[2:])
+            lit.append(f"{fields['first']}+{fields['count']}")
+    return lit
+
+
+def test_the_piano_is_set_up_as_keyglow_and_calibrated_from_the_page(page, device):
+    """The bench strip (60 LEDs at 60/m from C2): calibrated before saving, nudged one LED
+    while lit, then saved."""
+    page.goto(device.http_url)
+    expect(page.get_by_role("heading", name="Piano and lights")).to_be_visible()
+    expect(page.get_by_label("LEDs on the strip")).to_have_value("176")
+    lit_leds(device)  # whatever the page's loading lit
+    page.get_by_label("Strip starts at").select_option(label="C2")
+    page.get_by_label("LEDs on the strip").fill("60")
+    page.get_by_label("LEDs a metre").select_option("60")
+    expect(page.locator("#density-hint")).to_have_text("The LEDs are 16.7 mm apart.")
+    page.get_by_role("button", name="Calibrate").click()
+    assert lit_leds(device) == ["0+1", "10+1", "20+1", "30+1", "39+1", "49+1", "59+1"]
+    page.get_by_role("button", name="Nudge one LED right").click()
+    expect(page.get_by_label("Nudge right (mm)")).to_have_value("16.7")
+    expect(page.locator("#nudge-hint")).to_contain_text("1.0 LEDs")
+    assert lit_leds(device)[0] == "9+1"  # lit again: the strip starts a LED on, past C2
+    assert device.api("GET", "/api/piano")[1]["leds"] == 176  # tried, not saved
+    page.get_by_role("button", name="Save the piano").click()
+    expect(page.locator("#message")).to_have_text(
+        "Saved. The board is restarting with the new strip."
+    )
+    saved = device.api("GET", "/api/piano")[1]
+    assert (saved["strip_key"], saved["leds"], saved["leds_per_m"]) == (36, 60, 60)
+    assert saved["nudge_mm"] == 16.7

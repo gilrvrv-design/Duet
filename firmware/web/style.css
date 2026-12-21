@@ -154,3 +154,8 @@ input, textarea {
 }
 input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 form button { justify-self: start; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.pair label { display: grid; gap: 0.3rem; font-weight: 500; min-width: 0; }
+.nudge { display: flex; gap: 0.5rem; }
+.nudge input { flex: 1 1 auto; min-width: 0; text-align: center; }
+input[type="range"] { padding: 0; }

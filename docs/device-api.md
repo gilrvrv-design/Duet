@@ -62,12 +62,16 @@ for people: it shows what the device is, and it plays the plans stored on it.
 | `POST /api/estop` | Emergency stop, latched as with the hardware button |
 | `GET /api/settings` | `{"wifi_ssid":..,"wifi_password_set":bool,"pin_set":bool,"dial":..,"dial_key_set":bool,"servers":[..]}`. The password, the PIN and the dial key are never sent back. |
 | `POST /api/settings` | Body `{"wifi_ssid":..,"wifi_password":..,"servers":[..],"pin":".."}`; `wifi_ssid` and `servers` are required. Leave out `wifi_password`, `pin`, `dial` or `dial_key` to keep the saved one; `"pin":""` removes the PIN, `"dial":""` the server to dial. `dial` is a server's `http://` or `https://` address, which needs `dial_key`, the rig's key there (8-64 characters, no spaces). A new network, or a new server to dial, answers `{"ok":true,"restart":true}`, and the board restarts to join or dial it. |
+| `GET /api/piano` | `{"low":21,"high":108,"strip_key":36,"nudge_mm":0,"leds":60,"leds_per_m":60,"reversed":false,"brightness":50}`: the piano and its lights (below). On a board with no LED strip, `404`. |
+| `POST /api/piano` | The same fields; any left out keep their saved value. Saved, `{"ok":true,"restart":true}`, and the board restarts with the new strip. |
+| `POST /api/piano/calibrate` | Light every C the strip reaches, middle C white: the saved setup, or the body's fields tried over it without saving. `409` while playing. |
+| `POST /api/piano/lights-off` | The calibration lights off |
 
 ### The PIN
 
 Anyone on the rig's network can use its page. A PIN (4-8 digits, set in the settings)
 keeps changes to whoever knows it: once one is set, `POST /api/settings`,
-`PUT /api/setlist/<k>` (and `/midi`) and `DELETE /api/setlist/<k>` need it in an
+`POST /api/piano`, `PUT /api/setlist/<k>` (and `/midi`) and `DELETE /api/setlist/<k>` need it in an
 `X-Duet-PIN` header, and answer `403` without it or with a wrong one. Playing, stopping
 and the emergency stop never need it. After five wrong PINs in a row, changes are refused
 for 30 seconds (`429`), so a PIN cannot be found by trying them all. The page asks for the
@@ -75,6 +79,23 @@ PIN when the rig has one and keeps it for the tab.
 
 A forgotten PIN: hold the play button while the rig powers on. Only someone at the rig
 can, and the PIN is gone (the Wi-Fi settings and the setlist stay).
+
+### The piano and its lights
+
+The board's page sets up the piano under the LED strip, as KeyGlow does: its lowest and
+highest keys (`low`, `high`: white keys, A0-C8, an octave at least), the white key whose
+left edge the strip's first LED starts at (`strip_key`), the strip's LEDs (`leds`, 1-600)
+and LEDs a metre (`leds_per_m`, 10-400), which end its first LED is at (`reversed`: the
+right), how bright it shines (`brightness`, 1-255) and how far right of `strip_key` it
+really starts (`nudge_mm`, up to 100 either way). Each key lights the LEDs over it; a key
+the strip does not reach stays dark. The board tells the Hub where the strip lies in its
+LED strip's channel ([protocol](device-protocol.md)), so a practice lights the keys as
+the board's calibration does. Until a setup is saved, the board's own holds (the SP805E:
+60 LEDs at 60 a metre from C2, brightness 50; other boards 176 at 144 a metre from A0).
+
+To calibrate: Calibrate lights every C. The nudge buttons move the strip one LED either
+way, and while the lights are on each change lights the Cs again where they now fall.
+When each C sits over its key, save.
 
 ### Other sites' pages
 

@@ -48,6 +48,8 @@ const state = {
   serverChecks: [],  // [{url, state: "up" | "down" | "failing", detail}]
   repertoireUrl: null,  // the server whose repertoire is shown
   practice: null,  // {url, duet, view}: the practice chosen, as its server last said
+  calibrating: false,  // the calibration lights are on
+  preview: null,  // the timer that lights them again after a change
 };
 
 // Talking to the rig and to servers -------------------------------------------------
@@ -209,6 +211,7 @@ function showSongs(songs) {
 function showBoard(info) {
   const { hello, channels } = info;
   offerMidi(hello.features.includes("orchestrator-lite"));
+  offerPiano(channels);
   $("device").textContent = `${hello.device_id} · ${hello.board}`;
   const items = [
     ...channels.map((c) => (wired(c) ? [true, CHANNELS[c.kind](c)] : [false, NO_MICROPHONE])),
@@ -635,6 +638,106 @@ async function followPractice() {
   setTimeout(followPractice, POLL_MS);
 }
 
+// The piano and its lights (docs/device-api.md, "The piano and its lights"): the keys
+// under the LED strip and where it lies over them, set up as KeyGlow has it. Calibrate
+// lights every C; while it is lit, each change lights them again where they now fall.
+
+const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const keyName = (midi) => `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+const isWhite = (midi) => !NOTE_NAMES[midi % 12].includes("♯");
+const WHITE_KEYS = Array.from({ length: 88 }, (_, i) => 21 + i).filter(isWhite);  // A0-C8
+const DENSITIES = [30, 60, 96, 144, 332];  // LEDs a metre: the strips sold
+const PREVIEW_MS = 200;  // a change while calibrating lights the Cs again after this pause
+
+function offerPiano(channels) {
+  if (!channels.some((c) => c.kind === "led_strip")) return;
+  const keys = WHITE_KEYS.map((m) => [m, keyName(m)]);
+  for (const id of ["piano-low", "piano-high", "piano-strip-key"]) options($(id), keys);
+  $("piano").hidden = false;
+  loadPiano();
+}
+
+async function loadPiano() {
+  const piano = await device("GET", "/api/piano");
+  const densities = [...new Set([...DENSITIES, piano.leds_per_m])].sort((a, b) => a - b);
+  options($("piano-density"), densities.map((d) => [d, `${d}`]));
+  $("piano-low").value = piano.low;
+  $("piano-high").value = piano.high;
+  $("piano-strip-key").value = piano.strip_key;
+  $("piano-leds").value = piano.leds;
+  $("piano-density").value = piano.leds_per_m;
+  $("piano-nudge").value = piano.nudge_mm;
+  $("piano-reversed").checked = piano.reversed;
+  $("piano-brightness").value = piano.brightness;
+  showPianoHints();
+}
+
+function pianoFields() {
+  const number = (id) => Number($(id).value);
+  return {
+    low: number("piano-low"),
+    high: number("piano-high"),
+    strip_key: number("piano-strip-key"),
+    leds: number("piano-leds"),
+    leds_per_m: number("piano-density"),
+    nudge_mm: number("piano-nudge"),
+    reversed: $("piano-reversed").checked,
+    brightness: number("piano-brightness"),
+  };
+}
+
+const ledPitchMm = () => 1000 / Number($("piano-density").value);
+
+function showPianoHints() {
+  const pitch = ledPitchMm();
+  $("density-hint").textContent = `The LEDs are ${pitch.toFixed(1)} mm apart.`;
+  const leds = Number($("piano-nudge").value) / pitch;
+  $("nudge-hint").textContent = `${leds.toFixed(1)} LEDs. ◀ ▶ move the strip one LED.`;
+}
+
+function nudge(sign) {
+  const mm = Number($("piano-nudge").value) + sign * ledPitchMm();
+  $("piano-nudge").value = Math.round(mm * 10) / 10;
+  $("piano-form").dispatchEvent(new Event("input"));
+}
+
+async function calibrate() {
+  try {
+    await device("POST", "/api/piano/calibrate", asJson(pianoFields()));
+  } catch (failure) {
+    state.calibrating = false;
+    say(`Not lit: ${failure.message}.`);
+    return;
+  }
+  state.calibrating = true;
+  say("");
+}
+
+function pianoChanged() {
+  showPianoHints();
+  if (!state.calibrating) return;
+  clearTimeout(state.preview);
+  state.preview = setTimeout(calibrate, PREVIEW_MS);
+}
+
+async function lightsOff() {
+  state.calibrating = false;
+  clearTimeout(state.preview);
+  await command("/api/piano/lights-off");
+}
+
+async function savePiano(event) {
+  event.preventDefault();
+  try {
+    await device("POST", "/api/piano", asJson(pianoFields()));
+  } catch (failure) {
+    say(`Not saved: ${failure.message}.`);
+    return;
+  }
+  state.calibrating = false;
+  say("Saved. The board is restarting with the new strip.", "ok");
+}
+
 // The page ------------------------------------------------------------------------
 
 // Runs ``task`` now and again ``ms`` after each run ends, so runs never pile up.
@@ -651,5 +754,11 @@ $("practice-start").addEventListener("click", startPractice);
 $("practice-stop").addEventListener("click", stopPractice);
 $("song-file").addEventListener("change", (event) => loadFile(event.target));
 $("wifi-ssid").addEventListener("input", showPasswordHint);
+$("piano-form").addEventListener("input", pianoChanged);
+$("piano-form").addEventListener("submit", savePiano);
+$("calibrate").addEventListener("click", calibrate);
+$("lights-off").addEventListener("click", lightsOff);
+$("nudge-left").addEventListener("click", () => nudge(-1));
+$("nudge-right").addEventListener("click", () => nudge(1));
 every(POLL_MS, refresh);
 loadSettings().then(() => every(SERVER_CHECK_MS, checkServers));
