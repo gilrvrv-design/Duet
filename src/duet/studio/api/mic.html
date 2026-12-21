@@ -51,7 +51,7 @@ const $ = (id) => document.getElementById(id);
 const KEYS = /*DUET_MIC_KEYS*/;
 const LIT_MS = 600, LAST = 12;  // how long a heard key stays lit; how many notes are listed
 const { board, mic } = boardGiven();
-let listening = null, socket = null;
+let listening = null;
 
 // the piano, its keys outside what a microphone hears shaded
 function drawPiano() {
@@ -107,15 +107,14 @@ $("start").onclick = async () => {
     return;
   }
   running(true);
-  const ws = socket = stream(`/v1/live/${listening.id}/stream`);
-  socket.onmessage = (msg) => {
-    if (ws !== socket) return;
+  const ws = stream(`/v1/live/${listening.id}/stream`);  // Start stays off until it closes
+  ws.onmessage = (msg) => {
     const data = JSON.parse(msg.data);
     if (data.listening) showListening(data.listening);
     if (data.heard) heard(data.heard.pitch);
     if (data.practice) showState(data.practice);
   };
-  socket.onclose = () => { if (ws === socket) { socket = null; running(false); } };
+  ws.onclose = () => running(false);
 };
 $("stop").onclick = () => listening && api(`/v1/live/${listening.id}/stop`, { method: "POST" });
 
