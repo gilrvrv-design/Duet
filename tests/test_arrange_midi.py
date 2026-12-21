@@ -5,10 +5,10 @@ import mido
 import pytest
 
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.pitch import HEARD_RANGE, best_transpose, coverage
+from duet.music.pitch import HEARD_RANGE, best_transpose, coverage, fold_into
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
-from duet.songwriter.arrange_midi import LEFT_HAND, TUNE_RANGE, best_octave, into, suggest_retuning
+from duet.songwriter.arrange_midi import LEFT_HAND, TUNE_RANGE, suggest_retuning
 from duet.songwriter.audio.pipeline import NoteEvent, Transcription, transcription_to_midi
 from duet.songwriter.midi_io import arrange_midi_file, piano_midi_file
 from helpers import timed_midi
@@ -159,9 +159,10 @@ def test_for_the_piano_alone_the_tune_is_the_track_a_duet_s_bottles_take():
 
 
 def test_a_line_moves_by_octaves_into_a_range():
-    assert best_octave([40, 45, 50], 60, 84) == 24
-    assert best_octave([60, 90], 60, 84) == 0  # ties: the smaller shift
-    assert [into(p, 60, 84) for p in (36, 60, 84, 97)] == [60, 60, 84, 73]
+    c4_to_c6 = list(range(60, 85))
+    assert best_transpose([40, 45, 50], c4_to_c6, step=12) == 24
+    assert best_transpose([60, 90], c4_to_c6, step=12) == 0  # ties: the smaller shift
+    assert [fold_into(p, c4_to_c6) for p in (36, 60, 84, 97)] == [60, 60, 84, 73]
 
 
 def test_a_transcription_makes_the_duet_its_notes_make_as_a_midi_file():

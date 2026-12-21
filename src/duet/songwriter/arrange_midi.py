@@ -42,6 +42,7 @@ from duet.music.pitch import (
     best_transpose,
     cents_between,
     coverage,
+    fold_into,
     midi_to_hz,
     midi_to_name,
     name_to_midi,
@@ -187,10 +188,12 @@ def arrange_for_piano(
     left hand at ``level`` from the chords of every note (in LEFT_HAND). The level is the
     left hand's: the tune is whole."""
     beats_per_bar = meta["time_signature"][0]
-    low, high = TUNE_RANGE
+    tune_keys = list(range(TUNE_RANGE[0], TUNE_RANGE[1] + 1))  # over an octave: names kept
     line = [tune[i] for i in melody_line(tune)]
-    shift = best_octave([n.pitch for n in line], low, high)
-    right_hand = [Placed(n.start, n.dur, into(n.pitch + shift, low, high), n.vel) for n in line]
+    shift = best_transpose([n.pitch for n in line], tune_keys, step=12)
+    right_hand = [
+        Placed(n.start, n.dur, fold_into(n.pitch + shift, tune_keys), n.vel) for n in line
+    ]
     events = _events(duo.human, right_hand, beats_per_bar)
     key, chords = harmony([*tune, *rest], beats_per_bar)
     events += pianist_part(duo.human, chords, level, *LEFT_HAND, beats_per_bar)
@@ -211,24 +214,6 @@ def harmony(notes: Sequence[Placed], beats_per_bar: int) -> tuple[str, list[Chor
     bars = int(max(n.start for n in notes) // beats_per_bar) + 1
     sounding = [(n.start, n.dur, n.pitch) for n in notes]
     return key, bar_chords(sounding, tonic, mode, bars, beats_per_bar)
-
-
-def best_octave(pitches: list[int], low: int, high: int) -> int:
-    """The shift by whole octaves (at most two) that puts the most of ``pitches`` in
-    [low, high]; smaller shifts win ties."""
-    return max(
-        range(-24, 25, 12),
-        key=lambda k: (sum(low <= p + k <= high for p in pitches), -abs(k)),
-    )
-
-
-def into(pitch: int, low: int, high: int) -> int:
-    """``pitch`` moved by octaves into [low, high] (a range of at least an octave)."""
-    while pitch < low:
-        pitch += 12
-    while pitch > high:
-        pitch -= 12
-    return pitch
 
 
 def _events(part: str, notes: Sequence[Placed], beats_per_bar: int) -> list[dict]:

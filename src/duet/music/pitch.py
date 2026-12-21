@@ -87,11 +87,13 @@ def coverage(pitches: list[int], available: list[int]) -> float:
     return sum(p in available for p in pitches) / len(pitches)
 
 
-def best_transpose(pitches: list[int], available: list[int], max_shift: int = 24) -> int:
-    """Shift (semitones) that puts the most melody notes on the instrument; smaller shifts
-    win ties."""
+def best_transpose(
+    pitches: list[int], available: list[int], max_shift: int = 24, step: int = 1
+) -> int:
+    """Shift (semitones, a multiple of ``step``) that puts the most melody notes on the
+    instrument; smaller shifts win ties."""
     return max(
-        range(-max_shift, max_shift + 1),
+        range(-max_shift, max_shift + 1, step),
         key=lambda k: (coverage([p + k for p in pitches], available), -abs(k), k < 0),
     )
 
