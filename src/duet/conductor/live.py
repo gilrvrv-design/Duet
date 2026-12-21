@@ -275,9 +275,99 @@ def machine_inputs() -> KeyInputs:
     return inputs
 
 
+class PracticeLog(list[dict]):
+    """A practice's conversation with the rig, in order, as a page follows it (the
+    stream route sends each entry as it comes): one dict per entry, keyed by its kind,
+    each with ``at_ms``: when, from the practice's start. One method logs each kind."""
+
+    def __init__(self, started_us: int) -> None:
+        super().__init__()
+        self.started_us = started_us  # the practice's start, on the Hub's clock
+
+    def since_start_ms(self, hub_us: int) -> int:
+        """``hub_us`` on the Hub's clock, as ms from the practice's start."""
+        return (hub_us - self.started_us) // 1000
+
+    def hub_us(self, at_ms: float) -> int:
+        """The Hub's clock at ``at_ms`` from the practice's start (as the log counts)."""
+        return self.started_us + round(at_ms * 1000)
+
+    def sent(self, msg: Message, hub_us: int) -> None:
+        """``{"sent": {"message", "hub_us", "at_ms"}}``: a message the Hub wrote to the rig
+        (its fields; ``hub_us``: when, on the Hub's clock, as its ``t_us``)."""
+        entry = {"message": msg.to_dict(), "hub_us": hub_us, "at_ms": self.since_start_ms(hub_us)}
+        self.append({"sent": entry})
+
+    def reply(self, msg: Message, hub_us: int) -> None:
+        """``{"reply": {"message", "at_ms"}}``: a message the rig wrote back."""
+        self.append({"reply": {"message": msg.to_dict(), "at_ms": self.since_start_ms(hub_us)}})
+
+    def rig(self, report: dict, done_us: int, now_us: int) -> None:
+        """``{"rig": {...report, "at_ms", "done_ms"}}``: what the rig's hardware did, as a
+        simulated rig reports it (rig_report; a real rig reports none); ``done_ms``: when
+        it did it (``done_us``: its own clock read on the Hub's)."""
+        done_ms = (done_us - self.started_us) / 1000
+        self.append({"rig": {**report, "at_ms": self.since_start_ms(now_us), "done_ms": done_ms}})
+
+    def heard(self, note: PlayedNote) -> None:
+        """``{"heard": {"pitch", "at_ms"}}``: a key the pianist played, as the Hub heard it
+        (``at_ms``: when it was played)."""
+        self.append({"heard": {"pitch": note.pitch, "at_ms": self.since_start_ms(note.t_us)}})
+
+    def listening(self, mic: Listening) -> None:
+        """``{"listening": {"board", "device_id", "link", "heard_on"}}``, once the
+        microphone listens: the board whose microphone it is, and where its sound is
+        heard ("rig" or "hub")."""
+        self.append({"listening": {
+            "board": mic.board.hello.board,
+            "device_id": mic.board.hello.device_id,
+            "link": mic.board.url,
+            "heard_on": mic.heard_on,
+        }})  # fmt: skip
+
+    def planned(self, perf: Performance, score: Song) -> None:
+        """``{"planned": ...}``, once, before the count-in: the song as the rig plays it
+        (repaired for it, and in listen mode with the piano part on MIDI out): its parts,
+        bars and sections, and every note the performance planned, ``at_ms`` from bar 1
+        beat 1 at the song's tempo. ``start_ms``: when bar 1 beat 1 is due, from the
+        practice's start."""
+        bar_ms = score.meta.beats_per_bar * seconds_per_beat(score.meta.tempo_bpm) * 1000
+        self.append({"planned": {
+            "start_ms": self.since_start_ms(perf.start_us),
+            "bar_ms": bar_ms,
+            "bars": score.bar_count,
+            "beats_per_bar": score.meta.beats_per_bar,
+            "parts": {name: {"instrument": p.instrument, "performer": p.performer}
+                      for name, p in score.parts.items()},
+            "sections": [{"name": s.name, "bars": list(s.bars)} for s in score.sections],
+            "notes": [
+                {"part": n.part, "pitch": n.pitch, "bar": n.bar,
+                 "at_ms": (n.t_us - perf.start_us) / 1000, "dur_ms": n.dur_us / 1000}
+                for n in perf.planned
+            ],
+        }})  # fmt: skip
+
+    def timing(self, timing: Timing) -> None:
+        """``{"timing": {"at_ms", "score_ms", "rate"}}`` at each change of where the
+        practice is in the song, the first at the start: from ``at_ms`` (maybe still to
+        come), it is at ``score_ms`` (from bar 1 beat 1, at its tempo) and moves ``rate``
+        score time per clock time: 0 while the rig waits for the pianist."""
+        self.append({"timing": {
+            "at_ms": self.since_start_ms(timing.clock_us),
+            "score_ms": timing.score_us / 1000,
+            "rate": timing.rate,
+        }})  # fmt: skip
+
+    def graded(self, note: int, result: str) -> None:
+        """``{"graded": {"note", "result"}}``: one of the pianist's notes (its index in the
+        planned notes) graded for good: hit, early, late, wrong or missed."""
+        self.append({"graded": {"note": note, "result": result}})
+
+
 @dataclass
 class Practice:
-    """One practice on a rig, as the page sees it."""
+    """One practice on a rig, as the page sees it: its log (PracticeLog), the keys it
+    overhears, and its grades as the pianist plays."""
 
     id: str
     title: str
@@ -290,46 +380,26 @@ class Practice:
     detail: str = ""
     record: Record | None = None  # when done: the performance record, for the teacher
     clock: StoppableClock = field(default_factory=StoppableClock, repr=False)
-    # The conversation with the rig, in order, as the page follows it, each with ``at_ms``:
-    # when, from the practice's start. ``{"sent": ...}``: a message the Hub wrote to the
-    # rig (``message``, its fields; ``hub_us``: when, on the Hub's clock, as its ``t_us``);
-    # ``{"reply": ...}``: one the rig wrote back; ``{"rig": ...}``: what its hardware did,
-    # as a simulated rig reports it (rig_report; a real rig reports none), with
-    # ``done_ms``: when it did it, its own clock read on the Hub's; ``{"heard": ...}``: a
-    # key the pianist played, as the Hub heard it (``pitch``; ``at_ms``: when it was
-    # played). Once the microphone listens, ``{"listening": ...}``: the board whose
-    # microphone it is (``board``, ``device_id``, ``link``) and where its sound is heard
-    # (``heard_on``: "rig" or "hub"). Once, before the count-in, ``{"planned": ...}``:
-    # the song as it is played (``Practice.planned``); then ``{"timing": ...}`` at each
-    # change of where the practice is in it, the first at the start (``Practice.timed``).
-    # ``{"graded": {"note", "result"}}``: one of the pianist's notes (its index in the
-    # planned notes) graded for good, as they play and at the end (``grader``).
-    log: list[dict] = field(default_factory=list, repr=False)
     gateways: list[DeviceGateway] = field(default_factory=list, repr=False)  # once connected
     grader: Grader | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
-        self._started_us = self.clock.now_us()
+        self.log = PracticeLog(self.clock.now_us())
         self._overhearing: threading.Thread | None = None  # while the pianist is listened to
         self._all_heard = threading.Event()
         self._perf: Performance | None = None  # once planned
         self._graded: set[int] = set()
 
-    def _since_start_ms(self, hub_us: int) -> int:
-        return (hub_us - self._started_us) // 1000
-
     def hub_us(self, at_ms: float) -> int:
         """The Hub's clock at ``at_ms`` from the practice's start (as its log counts)."""
-        return self._started_us + round(at_ms * 1000)
+        return self.log.hub_us(at_ms)
 
     def reported(self, line: str, to_hub: Callable[[int], int]) -> None:
         """A line the rig wrote: a hardware report is logged; ``to_hub`` reads the rig's
         clock on the Hub's."""
         report = rig_report(line)
         if report is not None:
-            done_ms = (to_hub(report["t_us"]) - self._started_us) / 1000
-            at_ms = self._since_start_ms(self.clock.now_us())
-            self.log.append({"rig": {**report, "at_ms": at_ms, "done_ms": done_ms}})
+            self.log.rig(report, to_hub(report["t_us"]), self.clock.now_us())
 
     def overhear(self, keys: KeyInput) -> None:
         """Log each key ``keys`` hears, every OVERHEAR_S, until ``overheard``."""
@@ -344,8 +414,7 @@ class Practice:
             done = self._all_heard.wait(OVERHEAR_S)  # read first: then one last look
             played = list(keys.played)
             for note in played[heard:]:
-                at_ms = self._since_start_ms(note.t_us)
-                self.log.append({"heard": {"pitch": note.pitch, "at_ms": at_ms}})
+                self.log.heard(note)
             heard = len(played)
             self._grade(played, now_us=GRADE_ALL if done else self.clock.now_us())
             if done:
@@ -358,17 +427,12 @@ class Practice:
         for note, result in sorted(self.grader(self._perf, played, self.mode, now_us).items()):
             if note not in self._graded:
                 self._graded.add(note)
-                self.log.append({"graded": {"note": note, "result": result}})
+                self.log.graded(note, result)
 
     def listened(self, keys: KeyInput, mic: Listening) -> None:
         """The microphone ``mic`` hears the pianist through ``keys``: log which it is,
         then each key it hears."""
-        self.log.append({"listening": {
-            "board": mic.board.hello.board,
-            "device_id": mic.board.hello.device_id,
-            "link": mic.board.url,
-            "heard_on": mic.heard_on,
-        }})  # fmt: skip
+        self.log.listening(mic)
         self.overhear(keys)
 
     def overheard(self) -> None:
@@ -379,50 +443,19 @@ class Practice:
             self._overhearing.join()
 
     def told(self, msg: Message, hub_us: int) -> None:
-        entry = {"message": msg.to_dict(), "hub_us": hub_us, "at_ms": self._since_start_ms(hub_us)}
-        self.log.append({"sent": entry})
+        self.log.sent(msg, hub_us)
 
     def answered(self, msg: Message, hub_us: int) -> None:
         if isinstance(msg, Sound):  # the microphone's sound, many a second: the Hub hears it
             return
-        self.log.append(
-            {"reply": {"message": msg.to_dict(), "at_ms": self._since_start_ms(hub_us)}}
-        )
+        self.log.reply(msg, hub_us)
 
     def planned(self, perf: Performance, score: Song) -> None:
-        self._perf = perf
-        self._log_planned(perf, score)
-
-    def _log_planned(self, perf: Performance, score: Song) -> None:
-        """The song as the rig plays it (repaired for it, and in listen mode with the piano
-        part on MIDI out): its parts, bars and sections, and every note the performance
-        planned, ``at_ms`` from bar 1 beat 1 at the song's tempo. ``start_ms``: when bar 1
-        beat 1 is due, from the practice's start."""
-        bar_ms = score.meta.beats_per_bar * seconds_per_beat(score.meta.tempo_bpm) * 1000
-        self.log.append({"planned": {
-            "start_ms": self._since_start_ms(perf.start_us),
-            "bar_ms": bar_ms,
-            "bars": score.bar_count,
-            "beats_per_bar": score.meta.beats_per_bar,
-            "parts": {name: {"instrument": p.instrument, "performer": p.performer}
-                      for name, p in score.parts.items()},
-            "sections": [{"name": s.name, "bars": list(s.bars)} for s in score.sections],
-            "notes": [
-                {"part": n.part, "pitch": n.pitch, "bar": n.bar,
-                 "at_ms": (n.t_us - perf.start_us) / 1000, "dur_ms": n.dur_us / 1000}
-                for n in perf.planned
-            ],
-        }})  # fmt: skip
+        self._perf = perf  # graded from now on
+        self.log.planned(perf, score)
 
     def timed(self, timing: Timing) -> None:
-        """From ``at_ms`` (from the practice's start, maybe still to come), the practice is
-        at ``score_ms`` in the song (from bar 1 beat 1, at its tempo) and moves ``rate``
-        score time per clock time: 0 while the rig waits for the pianist."""
-        self.log.append({"timing": {
-            "at_ms": self._since_start_ms(timing.clock_us),
-            "score_ms": timing.score_us / 1000,
-            "rate": timing.rate,
-        }})  # fmt: skip
+        self.log.timing(timing)
 
     def board(self, link: str | None) -> str:
         """The board at ``link``, as a failure names it: the rig, or the piano's own

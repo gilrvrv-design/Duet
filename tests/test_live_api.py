@@ -9,11 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from duet.conductor.link.gateway import DeviceGateway
-from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, heard_where, needs_ears
+from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, PracticeLog, heard_where, needs_ears
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.listener.rig_ears import HEARING
-from duet.record import MODES
+from duet.record import MODES, PlayedNote
 from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
@@ -161,6 +161,15 @@ def test_an_input_that_cannot_be_opened_fails_only_that_practice(device):
         again = practise(client, device, mode="play")  # the server is free for the next
         client.post(f"/v1/live/{again['id']}/stop")
         assert until_over(client, again["id"])["state"] in ("stopped", "done")
+
+
+def test_a_practice_s_log_counts_from_its_start():
+    """Each entry's ``at_ms`` is from the practice's start; a page's time maps back."""
+    log = PracticeLog(started_us=5_000_000)
+    log.heard(PlayedNote(pitch=60, t_us=5_250_400, velocity=80))
+    log.graded(0, "hit")
+    assert log == [{"heard": {"pitch": 60, "at_ms": 250}}, {"graded": {"note": 0, "result": "hit"}}]
+    assert log.hub_us(250.4) == 5_250_400
 
 
 def test_only_wait_and_follow_modes_need_ears():
