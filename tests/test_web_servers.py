@@ -184,7 +184,8 @@ def test_stop_a_practice(page, device, listening):
     page.get_by_role("button", name="Start").click()  # play together
     poll_until(page, page.locator("#practice-status"), "Playing: Play together")
     watch = page.get_by_role("link", name="Watch it on the server")  # its Play page draws it
-    expect(watch).to_have_attribute("href", re.compile(rf"^{re.escape(listening)}/\?watch=\w+&song="))
+    href = re.compile(rf"^{re.escape(listening)}/\?watch=\w+&song=")
+    expect(watch).to_have_attribute("href", href)
     page.get_by_role("button", name="Stop practice").click()
     poll_until(page, page.locator("#practice-status"), "Stopped")
     expect(watch).to_be_hidden()
