@@ -170,13 +170,12 @@
             </div>
             <div class="field">
               <label for="dial">Duet website to stay linked to</label>
-              <input id="dial" name="dial" type="url" maxlength="128" spellcheck="false"
-                     placeholder="https://duet.example.com" aria-describedby="dial-hint">
+              <select id="dial" name="dial" aria-describedby="dial-hint"></select>
               <span id="dial-hint" class="hint">For practice through a Duet website on the
-                internet: the rig dials it and stays linked, so the website reaches it from
-                anywhere. Leave empty for none.</span>
+                internet: the rig dials one of the Duet websites above and stays linked, so
+                the website reaches it from anywhere.</span>
             </div>
-            <div class="field">
+            <div id="dial-key-field" class="field" hidden>
               <label for="dial-key">The rig's key on that website</label>
               <input id="dial-key" name="dial_key" type="password" maxlength="64" autocomplete="off"
                      aria-describedby="dial-key-hint">

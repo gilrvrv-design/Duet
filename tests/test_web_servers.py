@@ -259,13 +259,33 @@ def test_the_rig_s_link_to_a_server_is_set_with_its_key(page, device, repertoire
     page.goto(device.http_url)
     unfold(page, "Settings")
     page.locator("#wifi-password").fill("correct horse")
-    page.locator("#dial").fill(repertoire + "/")
+    page.get_by_label("Duet website to stay linked to").select_option(repertoire)
     page.locator("#dial-key").fill(KEY)
     page.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator("#settings-message")).to_contain_text("Saved")
     settings = device.api("GET", "/api/settings")[1]
     assert (settings["dial"], settings["dial_key_set"]) == (repertoire, True)
     assert KEY not in str(settings)
+
+
+def test_the_play_page_is_the_linked_website_s_when_it_is_up(page, device, repertoire):
+    """With two websites up, the button opens the one the rig is linked to, though it is
+    listed second: a website on the internet reaches the board only over its link."""
+    linked = LibraryServer()
+    use_servers(device, repertoire, linked.url)
+    dial = {"state": "connected", "server": linked.url, "link": "rig://sim-1", "key": KEY}
+
+    def linked_to_it(route):
+        route.fulfill(json=route.fetch().json() | {"dial": dial})
+
+    page.route("**/api/info", linked_to_it)
+    page.goto(device.http_url)
+    expect(page.locator("#server-list li[data-state=up]")).to_have_count(2)
+    link = page.get_by_role("link", name="Open the Play page")
+    through_link = rf"^{re.escape(linked.url)}/#.*rig%3A%2F%2Fsim-1"
+    expect(link).to_have_attribute("href", re.compile(through_link))
+    page.unroute_all(behavior="wait")
+    linked.stop()
 
 
 def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(

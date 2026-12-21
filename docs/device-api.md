@@ -39,7 +39,9 @@ The servers saved in the settings add what the rig cannot do alone. The page che
 one's `/v1/health` when it opens, every 30 seconds, and after the settings change. It
 shows each server as up, not reachable, or failing ("Online"). While one is up,
 the section is ready ("Connected", outlined in the accent) and its one pink button,
-full width, opens that server's Play page ("Open the Play page"), where the songs, the score, the tempo and the next key are ("Practice"
+full width, opens that server's Play page ("Open the Play page"): the server the rig is
+linked to ("Dialing a server") while it is up, since a server on the internet reaches the
+board only over that link, else the first that answers, where the songs, the score, the tempo and the next key are ("Practice"
 below). With no server up, the section stays plain with no button and says in one line
 that the board works on its own, from the setlist, and that a Duet website (a server) is
 added in Settings. The page says "Duet website" for a server throughout.
@@ -232,7 +234,9 @@ connection that starts outside. So the rig dials the server instead and keeps th
 connection open, and the server plays it over that connection.
 
 - On the rig's page, Settings: "Duet website to stay linked to" (`dial`, e.g.
-  `https://duet-p8mykg.fly.dev`) and "The rig's key on that website" (`dial_key`). The
+  `https://duet-p8mykg.fly.dev`), chosen from the "Duet websites" as typed in the form, or
+  "None" (`"dial":""`); a saved one no longer among them stays a choice until another is
+  saved. With a website chosen, "The rig's key on that website" (`dial_key`). The
   rig restarts and dials it, and dials again every 5 s while it does not answer or after
   the link drops. Over `https://` it checks the server's certificate against Let's
   Encrypt's roots (`firmware/src/dial_roots.h`).

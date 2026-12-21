@@ -377,7 +377,7 @@ async function loadSettings() {
   $("wifi-ssid").value = state.settings.wifi_ssid;
   $("wifi-password").value = "";
   $("servers").value = state.settings.servers.join("\n");
-  $("dial").value = state.settings.dial;
+  showDialChoices(state.settings.dial);
   $("dial-key").value = "";
   $("dial-key-hint").textContent = state.settings.dial_key_set
     ? "Leave empty to keep the saved key."
@@ -390,6 +390,28 @@ async function loadSettings() {
     : "4-8 digits, asked before songs or settings change. Leave empty for none.";
   if (state.settings.pin_set && !storedPin()) $("unlock").hidden = false;
   showPasswordHint();
+}
+
+const bare = (url) => url.replace(/\/+$/, "");  // an address as the rig saves the one it dials
+
+// The Duet websites as typed in the form.
+function typedServers() {
+  return $("servers").value.split("\n").map((s) => s.trim()).filter(Boolean);
+}
+
+// The websites the rig may stay linked to: those typed in the form, and the saved one
+// while it is not among them (so it is not lost), or none. ``chosen`` stays chosen while
+// it is one of them.
+function showDialChoices(chosen = $("dial").value) {
+  const urls = new Set([...typedServers().map(bare), state.settings.dial].filter(Boolean));
+  options($("dial"), [["", "None"], ...[...urls].map((url) => [url, url])]);
+  $("dial").value = urls.has(chosen) ? chosen : "";
+  showDialKey();
+}
+
+// The rig's key is asked for only with a website to link to.
+function showDialKey() {
+  $("dial-key-field").hidden = $("dial").value === "";
 }
 
 function showPasswordHint() {
@@ -417,11 +439,11 @@ async function saveSettings(event) {
   const password = $("wifi-password").value;
   const wanted = {
     wifi_ssid: ssid,
-    servers: $("servers").value.split("\n").map((s) => s.trim()).filter(Boolean),
+    servers: typedServers(),
   };
   const keeps = password === "" && state.settings.wifi_password_set && ssid === state.settings.wifi_ssid;
   if (!keeps) wanted.wifi_password = password;
-  wanted.dial = $("dial").value.trim().replace(/\/+$/, "");
+  wanted.dial = $("dial").value;
   if ($("dial-key").value) wanted.dial_key = $("dial-key").value;
   if ($("new-pin").value) wanted.pin = $("new-pin").value;
   else if ($("no-pin").checked) wanted.pin = "";
@@ -441,7 +463,9 @@ async function saveSettings(event) {
       : rejoins
         ? `Saved. The rig is restarting to join “${ssid}”. Connect this device to “${ssid}” ` +
           `too, then open http://${state.info.hello.device_id}.local`
-        : "Saved. The rig is restarting to link to the server.",
+        : wanted.dial
+          ? "Saved. The rig is restarting to link to that Duet website."
+          : "Saved. The rig is restarting, linked to no Duet website.",
     "ok",
   );
   try {
@@ -473,7 +497,7 @@ async function checkServer(url) {
 }
 
 async function checkServers() {
-  const urls = state.settings.servers.map((u) => u.replace(/\/+$/, ""));
+  const urls = state.settings.servers.map(bare);
   state.serverChecks = await Promise.all(urls.map(checkServer));
   $("server-list").replaceChildren(
     ...state.serverChecks.map(({ url, state: up, detail }) => {
@@ -493,12 +517,14 @@ async function checkServers() {
   showPractise();
 }
 
-// The board works with a server or on its own. With a server, the first that answers: the
-// section is ready, its button naming the server; its Play page is given this board in
-// the link's fragment, which the browser never sends to a server. With none, the note says
-// the board works on its own.
+// The board works with a server or on its own. With a server that answers (the one the
+// rig is linked to, else the first: a website on the internet reaches the board only over
+// its link), the section is ready, its button naming the server; its Play page is given
+// this board in the link's fragment, which the browser never sends to a server. With none,
+// the note says the board works on its own.
 function showPractise() {
-  const up = state.serverChecks.find((s) => s.state === "up");
+  const answering = state.serverChecks.filter((s) => s.state === "up");
+  const up = answering.find((s) => s.url === state.info?.dial.server) ?? answering[0];
   const ready = up !== undefined && state.info !== null;
   $("practise").toggleAttribute("data-ready", ready);
   $("practise-ready").hidden = !ready;
@@ -705,6 +731,8 @@ $("settings-form").addEventListener("submit", saveSettings);
 $("unlock").addEventListener("submit", unlock);
 $("song-file").addEventListener("change", (event) => loadFile(event.target));
 $("wifi-ssid").addEventListener("input", showPasswordHint);
+$("servers").addEventListener("input", () => showDialChoices());
+$("dial").addEventListener("change", showDialKey);
 $("piano-form").addEventListener("input", pianoChanged);
 $("piano-form").addEventListener("submit", savePiano);
 $("calibrate").addEventListener("click", calibrate);

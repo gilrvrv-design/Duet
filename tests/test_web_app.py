@@ -106,6 +106,63 @@ def test_changing_servers_keeps_the_password(page, device):
     assert settings["wifi_password_set"] and settings["servers"] == ["https://duet.example"]
 
 
+A, B = "https://a.duet.example", "https://b.duet.example"
+LINK_KEY = "a-key-for-the-rig"
+
+
+def dial_choices(page) -> list[str]:
+    return page.get_by_label("Duet website to stay linked to").locator("option").all_inner_texts()
+
+
+def test_the_website_to_stay_linked_to_is_one_of_the_duet_websites(page, device):
+    device.api("POST", "/api/settings", {"wifi_ssid": "Home", "servers": [A]})
+    page.goto(device.http_url)
+    unfold(page, "Settings")
+    assert dial_choices(page) == ["None", A]
+    expect(page.get_by_label("Duet website to stay linked to")).to_have_value("")
+    expect(page.get_by_label("The rig's key on that website")).to_be_hidden()
+    page.get_by_label("Duet websites").fill(f"{A}\n {B}/ ")  # the choices follow as it is typed
+    assert dial_choices(page) == ["None", A, B]
+    page.get_by_label("Duet website to stay linked to").select_option(B)
+    expect(page.get_by_label("The rig's key on that website")).to_be_visible()
+    page.get_by_label("Duet websites").fill(A)  # a choice taken away goes back to none
+    assert dial_choices(page) == ["None", A]
+    expect(page.get_by_label("Duet website to stay linked to")).to_have_value("")
+    expect(page.get_by_label("The rig's key on that website")).to_be_hidden()
+
+
+def test_a_website_to_stay_linked_to_is_saved_and_unlinked(page, device):
+    home = {"wifi_ssid": "Home", "wifi_password": "correct horse", "servers": [A, B]}
+    device.api("POST", "/api/settings", home)
+    page.goto(device.http_url)
+    unfold(page, "Settings")
+    page.get_by_label("Duet website to stay linked to").select_option(B)
+    page.get_by_label("The rig's key on that website").fill(LINK_KEY)
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.locator("#settings-message")).to_have_text(
+        "Saved. The rig is restarting to link to that Duet website."
+    )
+    settings = device.api("GET", "/api/settings")[1]
+    assert (settings["dial"], settings["dial_key_set"]) == (B, True)
+    expect(page.get_by_label("Duet website to stay linked to")).to_have_value(B)
+    page.get_by_label("Duet website to stay linked to").select_option(label="None")
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.locator("#settings-message")).to_have_text(
+        "Saved. The rig is restarting, linked to no Duet website."
+    )
+    assert device.api("GET", "/api/settings")[1]["dial"] == ""
+
+
+def test_a_saved_website_to_stay_linked_to_is_kept_when_not_listed(page, device):
+    saved = {"wifi_ssid": "Home", "servers": [A], "dial": B, "dial_key": LINK_KEY}
+    device.api("POST", "/api/settings", saved)
+    page.goto(device.http_url)
+    unfold(page, "Settings")
+    assert dial_choices(page) == ["None", A, B]
+    expect(page.get_by_label("Duet website to stay linked to")).to_have_value(B)
+    expect(page.get_by_label("The rig's key on that website")).to_be_visible()
+
+
 def test_a_refused_setting_says_why(page, device):
     page.goto(device.http_url)
     page.get_by_label("Wi-Fi network").fill("Home")
