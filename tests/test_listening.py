@@ -8,7 +8,7 @@ from duet.listener.listening import MidiKeys, SimulatedPianist
 from duet.orchestrator.performers import in_use
 from duet.record import Expected, PlayedNote
 from duet.rig_sim.rig import SimulatedRig
-from duet.teacher.grading import grade
+from duet.teacher.grading import ON_THE_BEAT, final, grade, strictness
 from helpers import make_song
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
@@ -34,6 +34,37 @@ def test_grading_categories():
     assert [p.pitch for p in report.extras] == [67, 72]  # 600 ms late is too late to count
     assert report.accuracy == pytest.approx(0.4)
     assert report.hardest_bars() == [2, 3]
+
+
+def test_a_wrong_key_while_a_note_is_due_makes_it_wrong_even_if_the_right_one_follows():
+    exp = expected((0, 60, 1), (500, 62, 1))
+    report = grade(exp, played((-50, 61), (40, 60), (500, 62), (520, 64)))
+    assert [g.result for g in report.grades] == ["wrong", "hit"]  # 64 came after 62: extra
+    assert [p.pitch for p in report.extras] == [64]
+
+
+def test_a_chord_s_keys_are_each_right_not_wrong_for_the_other():
+    report = grade(expected((0, 60, 1), (0, 64, 1)), played((10, 64), (20, 60)))
+    assert [g.result for g in report.grades] == ["hit", "hit"]
+
+
+def test_wait_mode_allows_a_beat_s_hesitation_and_never_misses():
+    """The bottles wait: a note is due when they start to wait (its cue). Within a beat
+    it is a hit, later it is late; a wrong key while waiting is wrong; not yet played, it
+    is not yet decided."""
+    wait = strictness("wait", beat_us=500_000)
+    exp = expected((0, 60, 1), (1000, 62, 1), (3000, 64, 2), (5000, 65, 2))
+    report = grade(exp, played((400, 60), (2700, 62), (3100, 66), (3300, 64)), wait)
+    assert [g.result for g in report.grades] == ["hit", "late", "wrong", "missed"]
+    decided = [final(g, now_us=9_000_000, strict=wait) for g in report.grades]
+    assert decided == [True, True, True, False]  # the last is still waited for
+
+
+def test_play_and_follow_grades_are_final_once_their_window_passes():
+    (g,) = grade(expected((0, 60, 1)), []).grades
+    assert g.result == "missed"
+    assert not final(g, now_us=200_000, strict=ON_THE_BEAT)
+    assert final(g, now_us=301_000, strict=strictness("play", beat_us=500_000))
 
 
 def test_feedback_words():

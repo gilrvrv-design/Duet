@@ -68,41 +68,85 @@ class Report:
         return " ".join(lines)
 
 
-def _closest(played, exp: Expected, limit_ms: float, same_pitch: bool) -> PlayedNote | None:
+@dataclass(frozen=True)
+class Strictness:
+    """How near its due time a note counts: within ``hit_ms`` a hit, within ``window_ms``
+    early or late, beyond it missed. With no window (wait mode: the music waits for the
+    note) a right key counts however late it comes, and is late past ``hit_ms``."""
+
+    hit_ms: float = HIT_MS
+    window_ms: float | None = WINDOW_MS
+
+
+ON_THE_BEAT = Strictness()
+
+
+def strictness(mode: str, beat_us: int) -> Strictness:
+    """How strictly ``mode`` times the pianist: play and follow mode on the note's due time
+    (the song's beat; in follow mode the pianist's own, as followed); wait mode allows a
+    beat's hesitation, then the bottles have waited too long."""
+    return Strictness(beat_us / 1000, None) if mode == "wait" else ON_THE_BEAT
+
+
+def _closest(played, exp: Expected, limit_ms: float | None) -> PlayedNote | None:
     pool = [
         p
         for p in played
-        if abs(p.t_us - exp.t_us) <= limit_ms * 1000 and (p.pitch == exp.pitch) == same_pitch
+        if p.pitch == exp.pitch and (limit_ms is None or abs(p.t_us - exp.t_us) <= limit_ms * 1000)
     ]
     return min(pool, key=lambda p: abs(p.t_us - exp.t_us)) if pool else None
 
 
 def grade(
-    expected: list[Expected], played: list[PlayedNote], hit_ms=HIT_MS, window_ms=WINDOW_MS
+    expected: list[Expected], played: list[PlayedNote], strict: Strictness = ON_THE_BEAT
 ) -> Report:
-    """Match each expected note with what was played (spec FR-H4).
+    """Grade each expected note, at its due time (spec FR-H4), in time order.
 
-    The right key within ``hit_ms`` is a hit, within ``window_ms`` early or late. If no
-    right key came but another key did within ``hit_ms``, it is a wrong note. Played notes
-    left over are extras.
-    """
+    Each note takes the nearest right key within the window, each key once. A wrong key
+    played while the note was due (from ``hit_ms`` before it until its right key, or
+    ``hit_ms`` after it with none) makes it wrong; else the right key makes it a hit, or
+    early or late; with neither it is missed. Keys left over are extras."""
+    notes = sorted(expected, key=lambda e: (e.t_us, e.pitch))
     unused = sorted(played, key=lambda p: p.t_us)
-    grades = []
-    for exp in sorted(expected, key=lambda e: (e.t_us, e.pitch)):
-        match = _closest(unused, exp, window_ms, same_pitch=True)
+    matched: dict[int, PlayedNote] = {}
+    for i, exp in enumerate(notes):
+        match = _closest(unused, exp, strict.window_ms)
         if match is not None:
-            offset = (match.t_us - exp.t_us) / 1000
-            result = "hit" if abs(offset) <= hit_ms else ("early" if offset < 0 else "late")
-            grades.append(Grade(exp, result, offset, match.pitch))
+            matched[i] = match
             unused.remove(match)
-            continue
-        wrong = _closest(unused, exp, hit_ms, same_pitch=False)
+    grades = []
+    for i, exp in enumerate(notes):
+        match = matched.get(i)
+        wrong = _wrong_key(unused, exp, match, strict)
         if wrong is not None:
-            grades.append(Grade(exp, "wrong", (wrong.t_us - exp.t_us) / 1000, wrong.pitch))
             unused.remove(wrong)
-        else:
-            grades.append(Grade(exp, "missed"))
+        grades.append(_graded(exp, match, wrong, strict))
     return Report(grades, unused)
+
+
+def _wrong_key(unused, exp: Expected, match, strict: Strictness) -> PlayedNote | None:
+    """The first wrong key played while ``exp`` was due, before its right key."""
+    hit_us = strict.hit_ms * 1000
+    until = exp.t_us + hit_us if match is None else match.t_us
+    return next((p for p in unused if exp.t_us - hit_us <= p.t_us <= until), None)
+
+
+def _graded(exp: Expected, match, wrong, strict: Strictness) -> Grade:
+    if wrong is not None:
+        return Grade(exp, "wrong", (wrong.t_us - exp.t_us) / 1000, wrong.pitch)
+    if match is None:
+        return Grade(exp, "missed")
+    offset = (match.t_us - exp.t_us) / 1000
+    result = "hit" if abs(offset) <= strict.hit_ms else ("early" if offset < 0 else "late")
+    return Grade(exp, result, offset, match.pitch)
+
+
+def final(g: Grade, now_us: int, strict: Strictness) -> bool:
+    """Whether ``g`` can no longer change by ``now_us``: its window has passed, or with no
+    window (wait mode) a key has decided it."""
+    if strict.window_ms is None:
+        return g.result != "missed"
+    return now_us > g.expected.t_us + strict.window_ms * 1000
 
 
 def grade_take(score, played: list[PlayedNote], part: str) -> Report:
