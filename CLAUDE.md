@@ -19,10 +19,59 @@ docs/); this file says how to work on it.
 
 Steps are in docs/cli.md#staging-and-production.
 
+## The system
+
+A person plays the piano part of a duet while a robot plays a bottle xylophone. The
+**Hub** (Python, `src/duet/`, FastAPI) turns songs (MIDI, recordings, ChatGPT
+arrangements) into duets, checks and repairs them for the rig, plans them and conducts a
+practice. The **rig** is an ESP32 (C++, `firmware/`) that moves a carriage and strikes
+bottles; the piano board lights the keys and listens. The live site runs the Hub with a
+simulated rig on Fly; recordings go to a transcription service (SheetSage2) on a second
+Fly app.
+
+Read before changing a part:
+
+| What | Where |
+|---|---|
+| The big picture, components and their contracts, where each runs | docs/architecture.md |
+| One package per component, and which may import which (enforced by tests/test_architecture.py) | docs/modules.md |
+| The song format, check → repair → plan, the conductor, jobs, time | docs/internals.md |
+| Every route, setting and requirement (the spec; tests/test_docs.py checks its route table against the server) | docs/backend-functional-spec.md |
+| Hub ↔ rig messages; the rig's own HTTP API | docs/device-protocol.md, docs/device-api.md |
+| Settings (environment variables) | docs/configuration.md |
+| How it is tested, and the stand-ins for hardware | docs/testing.md |
+| Arranging: rules and ChatGPT | docs/design/arranging.md |
+| The firmware, its boards, QEMU | firmware/README.md, firmware/QEMU.md |
+
+Packages in `src/duet/`: `music` and `instruments` (the shared vocabulary: pitches,
+songs, instrument profiles); `orchestrator` (feasibility, difficulty, repair, plans);
+`songwriter` (MIDI, recordings, ChatGPT/Claude composing and arranging); `conductor`
+(performing live); `listener` (hearing the pianist); `teacher` (grading, lessons);
+`repertoire` (storage); `rig_sim` (the simulated rig, the firmware lab); `studio` (the
+API, its pages, the CLI).
+
+## How the code is written
+
+The Pragmatic Programmer, applied:
+
+- **DRY: each piece of knowledge in one place.** Numbers come from the instrument
+  profiles and the code that uses them (the prompts, the How-it-works page and the docs
+  read them, never copy them). Shared page code is one file (`piano.js`, `calls.js`,
+  `sound.js`, `lab_style.html`) put in by placeholders.
+- **One function does one thing**, named for what it gives (`tune_kept`, `clashes`,
+  `rig_robot`). Long functions are split.
+- **Good abstractions over shortcuts**: a composer is anything with `write(system,
+  messages)`; transcribers, arrangers and links are swappable, so tests use fakes.
+- **No defensive programming**: no checks for what cannot happen; errors are raised
+  where they are known, as one error model per layer (API: `Problem` codes in
+  `duet/errors.py`, answered as RFC 9457).
+- **Docstrings say what a thing is or gives, in plain words**, and comments say why.
+- **Tests with every change**: unit and property tests, browser tests (Playwright) for
+  pages, conformance tests between the firmware and the Python simulator. No test calls
+  a paid API (recorded or scripted replies). A new route goes in the spec's route table.
+
 ## Rules
 
-- Pragmatic Programmer: DRY, one function does one thing, good abstractions, no
-  shortcuts, no defensive programming.
 - Never commit secrets. `secrets.h` stays gitignored. Never put the home Wi-Fi password
   in the repository: it keeps the placeholder.
 - No model identifiers in commits, code comments or PRs (the configurable default model
