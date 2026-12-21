@@ -1246,7 +1246,7 @@ $("start").onclick = async () => {
     const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;
     if (at !== undefined) later(run, score.zero + at - performance.now(), () => wentThrough(data));
     if (data.rig) setTimeout(() => heard(data.rig), score.zero + data.rig.at_ms - performance.now());
-    if (data.heard && pianist === "virtual") setTimeout(() => sounded(data.heard.pitch), score.zero + data.heard.at_ms - performance.now());
+    if (data.heard && pianist === "virtual") later(run, score.zero + data.heard.at_ms - performance.now(), () => sounded(data.heard.pitch));
     if (data.sent || data.reply || data.rig) logWire(data);
     if (data.practice) showPractice(data.practice);
   };
