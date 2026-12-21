@@ -8,6 +8,7 @@ numbers and written out as names, so JSON stays readable.
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal, Self
@@ -280,11 +281,22 @@ class Song(_Model):
         after the remaining notes do."""
         if part not in self.parts:
             raise LineUpError(f"no part named {part!r}; the score has {list(self.parts)}")
-        events = tuple(e for e in self.events if e.part == part)
-        solo = self.revised({"events": events, "turns": (), "sections": ()})
-        last = solo.bar_count
+        return self._notes_of({part})
+
+    def without(self, parts: Collection[PartName]) -> Song:
+        """The song with ``parts`` gone, their notes too: what a rig with nothing to play
+        them on plays. Turns and sections go as with :meth:`only`."""
+        kept = {name: info for name, info in self.parts.items() if name not in parts}
+        return self._notes_of(kept.keys()).revised({"parts": kept})
+
+    def _notes_of(self, parts: Collection[PartName]) -> Song:
+        """The song with only the notes of ``parts``, and none of its turns; its sections
+        while they end before the remaining notes do."""
+        events = tuple(e for e in self.events if e.part in parts)
+        kept = self.revised({"events": events, "turns": (), "sections": ()})
+        last = kept.bar_count
         sections = tuple(s for s in self.sections if last and s.bars[1] <= last)
-        return solo.revised({"sections": sections}) if sections else solo
+        return kept.revised({"sections": sections}) if sections else kept
 
     def with_tempo(self, tempo_bpm: float) -> Song:
         return self.revised({"meta": self.meta.revised({"tempo_bpm": tempo_bpm})})

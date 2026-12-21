@@ -146,7 +146,9 @@ its API takes one. The first line is the title, `{"title":"Rain on the Bottles"}
 ([device protocol](device-protocol.md#play-from-the-setlist), which has the rules a plan
 keeps), with `t_us` counted from the plan's start. The Hub writes one
 with `duet plan song.json -o song.plan`, or in code with `plan_file(...).text()`
-(`duet.orchestrator.planfile`).
+(`duet.orchestrator.planfile`). A plan holds the parts the board has a channel for: a
+piano's own board (a light strip, no carriage) gets the pianist's light cues and no
+bottles.
 
 ```text
 {"title":"Rain on the Bottles"}

@@ -417,6 +417,26 @@ def test_a_song_becomes_a_plan_for_the_rig(client):
         assert says in problem.json()["detail"]
 
 
+def test_a_song_sent_becomes_the_plan_duet_plan_writes(tmp_path):
+    """POST /v1/songs/plan (the Play page's "Save plan file"): a song not stored, planned
+    as the CLI plans it, even on a server that keeps nothing."""
+    from duet.studio.cli import main
+
+    client = TestClient(create_app(store=new_store(), read_only=True))
+    stored = client.get("/v1/songs").json()
+    song = ROOT / "examples" / "rain-on-the-bottles.json"
+    assert main(["plan", str(song), "-o", str(tmp_path / "rain.plan")]) == 0
+    written = (tmp_path / "rain.plan").read_text(encoding="utf-8")
+    body = {"song": json.loads(song.read_text(encoding="utf-8"))}
+    for sent in (body, {**body, "profile": "bottles-v1"}):
+        reply = client.post("/v1/songs/plan", json=sent)
+        assert reply.status_code == 200 and reply.headers["content-type"].startswith("text/plain")
+        assert reply.text == written
+    problem = client.post("/v1/songs/plan", json={**body, "profile": "kazoo"})
+    assert problem.status_code == 422 and problem.json()["code"] == "PLAN_INVALID"
+    assert client.get("/v1/songs").json() == stored  # stored nowhere
+
+
 def test_a_rigs_page_may_call_the_server_and_other_sites_may_not(client):
     for origin, allowed in [
         ("http://duet-rig-1.local", True),

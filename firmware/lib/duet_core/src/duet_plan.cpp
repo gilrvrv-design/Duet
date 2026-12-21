@@ -514,18 +514,6 @@ class PlanBuilder {
   std::vector<Command> cmds_;
 };
 
-// The channels the song needs and the rig lacks, by name and sorted, as plan_file
-// reports them: carriage_striker before led_strip.
-std::string missing_channels(size_t bot_commands, int carriage_ch, int led_ch) {
-  std::string missing;
-  if (bot_commands && carriage_ch < 0) missing = kind_name(ChannelKind::CarriageStriker);
-  if (led_ch < 0) {
-    if (!missing.empty()) missing += ", ";
-    missing += kind_name(ChannelKind::LedStrip);
-  }
-  return missing;
-}
-
 }  // namespace
 
 bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
@@ -541,28 +529,35 @@ bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
   const Meter m(tempo, score.beats_per_bar);
   const Keys keys(keyboard);
   PlanBuilder plan(score, robot, keys, m);
-  if (const ScoreEvent* off = plan.order_human()) {
+  // on_the_board: only the parts the board has a channel for, the bot's on the carriage
+  // and the person's light cues on the strip
+  const int carriage_ch = channels.first(ChannelKind::CarriageStriker);
+  const int led_ch = channels.first(ChannelKind::LedStrip);
+  const bool bottles = carriage_ch >= 0, lights = led_ch >= 0;
+  if (!bottles && !lights) {
+    why = std::string("the rig has no channel for any part: they need ") +
+          kind_name(ChannelKind::CarriageStriker) + ", " + kind_name(ChannelKind::LedStrip);
+    return false;
+  }
+  if (const ScoreEvent* off = lights ? plan.order_human() : nullptr) {
     why = "key " + std::to_string(off->pitch) + " is not on the keyboard";  // led_span
     return false;
   }
-  size_t bot_commands = plan.robot_commands(notes, true);
-  size_t total = bot_commands + plan.led_commands(true);
+  const size_t bot_commands = bottles ? plan.robot_commands(notes, true) : 0;
+  const size_t total = bot_commands + (lights ? plan.led_commands(true) : 0);
+  if (total == 0) {
+    why = "the song has nothing to play";
+    return false;
+  }
   if (total > static_cast<size_t>(kMaxPlanLines)) {
     why = std::to_string(total) + " commands; a stored plan holds at most " +
           std::to_string(kMaxPlanLines);
     return false;
   }
-  const int carriage_ch = channels.first(ChannelKind::CarriageStriker);
-  const int led_ch = channels.first(ChannelKind::LedStrip);
-  if (const std::string missing = missing_channels(bot_commands, carriage_ch, led_ch);
-      !missing.empty()) {
-    why = "the rig has no channel for: " + missing;
-    return false;
-  }
   plan.reserve(total);
-  plan.robot_commands(notes, false);
+  if (bottles) plan.robot_commands(notes, false);
   Notes().swap(notes);  // the bot's notes are planned: free them for the light cues
-  plan.led_commands(false);
+  if (lights) plan.led_commands(false);
   plan.sort(bot_commands);
   if (plan.length_us() > kMaxPlanUs) {  // the player refuses a line later than that
     why = "the plan lasts over an hour: a stored plan holds at most one";

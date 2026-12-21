@@ -3,7 +3,7 @@
 // for the default duo (tests/conformance/test_orchestrator_lite.py holds the two to it):
 //
 //   song = repair_bots(song, in_use(robot, keyboard)).score
-//   plan = plan_file(song, robot, keyboard, channels)
+//   plan = plan_file(song, robot, keyboard, channels)  # the parts it has channels for
 //
 // That is: the bot's part made playable (notes folded onto the instrument, too-fast notes
 // shifted to the next grid point or dropped, notes over the striker's duty limit dropped,
@@ -30,10 +30,12 @@ class PlanSink {
 
 // Plans `score`: its bot part on the carriage instrument `robot`, its human part on
 // `keyboard`, for a board with `channels`, and writes the song's commands to `sink` in
-// time order. False, with the reason in `why` and nothing written, where the Hub refuses
-// the score too: a song of more than kMaxPlanLines commands, a person's note outside the
-// keyboard, a channel the commands need that the board lacks, or a repair that leaves the
-// bot something it cannot play (a bug, on both sides: the Hub asserts it never happens).
+// time order: only the parts the board has a channel for (no carriage: no bottles; no
+// strip: no light cues). False, with the reason in `why` and nothing written, where the
+// Hub refuses the score too: a board with a channel for neither part, nothing to play, a
+// song of more than kMaxPlanLines commands, a person's note outside the keyboard (with a
+// strip), or a repair that leaves the bot something it cannot play (a bug, on both
+// sides: the Hub asserts it never happens).
 //
 // Memory, all of it freed on return: 24 bytes per bot note and 2 per note while
 // repairing (one repair at a time, even when it tries a slower tempo), then 16 bytes per

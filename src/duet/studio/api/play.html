@@ -156,6 +156,7 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .note.bad{color:var(--fault)}
 .note.good{color:var(--you)}
 .note button{font-size:12px;min-height:28px;padding:0 10px;margin-left:6px}
+.save{font-size:12px;min-height:28px;padding:0 10px;margin-top:8px}
 h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px}
 h2.step span{font-size:12px;color:var(--muted)}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -253,6 +254,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <label for="song">Song</label>
         <select id="song"></select>
         <p class="note" id="song-note"></p>
+        <button class="save" id="save-plan" hidden>Save plan file</button>
         <details class="add" id="add">
           <summary>+ Add a song (MIDI or MP3)</summary>
           <div class="try" title="Checked for the rig and kept on this page only: not added to the server's songs, gone on reload">
@@ -795,6 +797,8 @@ const tried = new Map();
 async function showSong(id = $("song").value) {
   if (!id) { $("song-note").textContent = "No songs on this server yet."; return; }
   const view = tried.get(id) || await api(`/v1/songs/${id}`), song = view.song;
+  shown = song;
+  $("save-plan").hidden = false;
   const piano = Object.entries(song.parts).filter(([, p]) => p.instrument.startsWith("piano")).map(([name]) => name);
   const pitches = song.events.filter((e) => piano.includes(e.part)).flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
   const yours = song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
@@ -806,6 +810,21 @@ async function showSong(id = $("song").value) {
   showSummary();
   $("song-note").textContent = `${level(view.difficulty)} · ${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
+// The song shown, saved as a plan file for the rig the page draws, as `duet plan` writes
+// it (POST /v1/songs/plan): the rig's own page loads it and plays it with no Hub.
+let shown = null;
+$("save-plan").onclick = async () => {
+  try {
+    const plan = await fetch("/v1/songs/plan", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ song: shown, profile: stage.profile }) });
+    if (!plan.ok) await answered(plan);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await plan.blob());
+    a.download = `${shown.meta.title}.plan`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } catch (err) { tryNote("note bad", err.message); }
+};
 $("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); clearScore(); showSong(); };
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
 const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;

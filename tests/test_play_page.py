@@ -514,6 +514,29 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     expect(phone.locator("#song option", has_text="this session")).to_have_count(0)
 
 
+def test_the_song_shown_is_saved_as_a_plan_file(hub, phone):
+    """The Play page's "Save plan file": the song shown, one tried too, as the plan file `duet
+    plan` writes for the rig the page draws (POST /v1/songs/plan)."""
+    from duet.music.song import load_song
+    from duet.songwriter.midi_io import song_to_midi_bytes
+
+    two_notes = song_to_midi_bytes(load_song(ROOT / "tests" / "data" / "two-notes.json"))
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    upload = {"name": "Two notes.mid", "mimeType": "audio/midi", "buffer": two_notes}
+    phone.set_input_files("#song-file", files=[upload])
+    expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
+    asking = phone.expect_request(lambda r: r.url.endswith("/v1/songs/plan"))
+    with asking as asked, phone.expect_download() as saved:
+        phone.get_by_role("button", name="Save plan file").click()
+    sent = asked.value.post_data_json
+    assert sent["profile"] == "bottles-v1" and sent["song"]["meta"]["title"] == "Two notes"
+    assert saved.value.suggested_filename == "Two notes.plan"
+    text = saved.value.path().read_text(encoding="utf-8")
+    assert json.loads(text.splitlines()[0]) == {"title": "Two notes"}
+    assert text == httpx.post(f"{hub}/v1/songs/plan", json=sent).text
+
+
 def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
     """A recording loaded on the page is transcribed by
     the server's transcription service (here with a fake SheetSage2 that waits to be

@@ -1378,14 +1378,35 @@ static void test_lite_lights_the_keys_at_both_ends_of_the_keyboard() {
         }()) == "key 20 is not on the keyboard");
 }
 
+// A board plays the parts it has a channel for: a piano's own board (a strip, no
+// carriage) only lights the keys; a carriage with no strip only plays the bottles.
+static void test_lite_plans_only_the_parts_the_board_plays() {
+  MidiScore s = duet_score(100);
+  bot(s, 1, 1.0, 72);
+  human(s, 1, 1.0, 109);  // off the keyboard: no matter with no strip to light it
+  static constexpr Channel kNoLeds[] = {{ChannelKind::CarriageStriker, 0}};
+  PlanLines bottles = plan(s, Channels{kNoLeds, 1});
+  CHECK(bottles.of(Type::LedFrameAt).empty() && !bottles.of(Type::StrikeAt).empty());
+  MidiScore t = duet_score(100);
+  bot(t, 1, 1.0, 72);
+  human(t, 1, 1.0, 60);
+  static constexpr Channel kPianoBoard[] = {{ChannelKind::LedStrip, 176}};  // channel 0
+  PlanLines lights = plan(t, Channels{kPianoBoard, 1});
+  CHECK(lights.of(Type::LedFrameAt).size() == lights.commands.size());
+  CHECK(lights.commands.front().t_us == 0 && lights.commands.front().ch == 0);
+}
+
 static void test_lite_refuses_what_the_rig_cannot_store_or_play() {
   MidiScore s = duet_score(200);
   for (int i = 0; i < 1001; ++i) human(s, 1 + i / 4, 1 + i % 4, 60);
   CHECK(plan_refusal(s) == "4012 commands; a stored plan holds at most 4000");
-  static constexpr Channel kNoLeds[] = {{ChannelKind::CarriageStriker, 0}};
+  static constexpr Channel kMidiOnly[] = {{ChannelKind::MidiOut, 0}};
   MidiScore one = duet_score(100);
   bot(one, 1, 1.0, 72);
-  CHECK(plan_refusal(one, Channels{kNoLeds, 1}) == "the rig has no channel for: led_strip");
+  CHECK(plan_refusal(one, Channels{kMidiOnly, 1}) ==
+        "the rig has no channel for any part: they need carriage_striker, led_strip");
+  static constexpr Channel kNoLeds[] = {{ChannelKind::CarriageStriker, 0}};
+  CHECK(plan_refusal(duet_score(100), Channels{kNoLeds, 1}) == "the song has nothing to play");
   MidiScore long_one = duet_score(100);  // 6000 beats is an hour at 100 bpm
   bot(long_one, 1, 1.0, 72);
   bot(long_one, 1600, 1.0, 74);
@@ -2071,6 +2092,7 @@ int main() {
   test_lite_drops_strikes_over_the_duty_limit();
   test_lite_slows_down_rather_than_drop_many_notes();
   test_lite_lights_the_keys_at_both_ends_of_the_keyboard();
+  test_lite_plans_only_the_parts_the_board_plays();
   test_lite_refuses_what_the_rig_cannot_store_or_play();
   test_the_demo_homes_then_plays_its_song_in_time();
   test_the_demo_stops_at_once_when_toggled_again();

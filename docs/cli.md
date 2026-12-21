@@ -75,6 +75,9 @@ a plan file"), with no Hub or server running:
 duet plan examples/rain-on-the-bottles.json -o rain.plan
 ```
 
+The Play page's "Save plan file" writes the same file for the song it shows, planned for
+the rig the page draws (`POST /v1/songs/plan`).
+
 Make a variation: `slower`, `faster`, `easier` and `swap` are instant; anything else ("in a minor key") asks Claude to edit the duet:
 
 ```bash

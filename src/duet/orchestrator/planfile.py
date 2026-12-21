@@ -15,10 +15,18 @@ from dataclasses import dataclass, replace
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.song import Song
 from duet.music.timing import timed_events
-from duet.orchestrator.performers import Bot, Human, in_use, performers
+from duet.orchestrator.performers import Bot, Human, Instruments, Performer, in_use, performers
 from duet.orchestrator.plan import build_plan
 from duet.orchestrator.timelines import PlanError
-from duet.protocol import CHANNEL_KIND, TITLE_BYTES, Message, message_time_us
+from duet.protocol import (
+    CARRIAGE_STRIKER,
+    CHANNEL_KIND,
+    LED_STRIP,
+    MIDI_OUT,
+    TITLE_BYTES,
+    Message,
+    message_time_us,
+)
 
 SLOTS = 8  # firmware kSetlistSlots
 MAX_LINES = 4000  # firmware kMaxPlanLines
@@ -59,10 +67,11 @@ def plan_file(
     count_in: bool = True,
 ) -> PlanFile:
     """The commands a live performance would send, from the home position, shifted so
-    the first one is at t_us 0, on the device's ``channels`` (kind -> number). A song
-    lives on one device, which has one carriage: at most one bot part, and it must
-    already be playable."""
+    the first one is at t_us 0, on the device's ``channels`` (kind -> number): of the
+    parts the device has a channel for (``on_the_board``). A song lives on one device,
+    which has one carriage: at most one bot part, and it must already be playable."""
     playing = in_use(robot, keyboard)
+    score = on_the_board(score, playing, channels)
     carriages = [p.part for p in performers(score, playing) if isinstance(p, Bot) and p.moves]
     if len(carriages) > 1:
         raise PlanError(f"a plan plays on one rig, which has one carriage: {carriages}")
@@ -76,9 +85,6 @@ def plan_file(
         raise PlanError("the song has nothing to play")
     if len(messages) > MAX_LINES:
         raise PlanError(f"{len(messages)} commands; a stored plan holds at most {MAX_LINES}")
-    missing = sorted({CHANNEL_KIND[type(m)] for m in messages} - set(channels))
-    if missing:
-        raise PlanError(f"the rig has no channel for: {', '.join(missing)}")
     first = message_time_us(messages[0])
     if message_time_us(messages[-1]) - first > MAX_PLAN_US:
         raise PlanError("the plan lasts over an hour: a stored plan holds at most one")
@@ -87,6 +93,25 @@ def plan_file(
         for i, m in enumerate(messages)
     ]
     return PlanFile(plan_title(score.meta.title), commands)
+
+
+def channel_kind(p: Performer) -> str:
+    """The kind of channel a performer's commands play on (``CHANNEL_KIND``)."""
+    if isinstance(p, Human):
+        return LED_STRIP  # its light cues
+    return CARRIAGE_STRIKER if p.moves else MIDI_OUT
+
+
+def on_the_board(score: Song, playing: Instruments, channels: Mapping[str, int]) -> Song:
+    """The song with only the parts the device has a channel for: a board with a light
+    strip and no carriage, say, lights the pianist's keys and plays no bottles. None at
+    all is a PlanError."""
+    kinds = {p.part: channel_kind(p) for p in performers(score, playing)}
+    gone = [part for part, kind in kinds.items() if kind not in channels]
+    if len(gone) == len(kinds):
+        needs = ", ".join(sorted(set(kinds.values())))
+        raise PlanError(f"the rig has no channel for any part: they need {needs}")
+    return score.without(gone)
 
 
 def check_slot(slot: int) -> int:

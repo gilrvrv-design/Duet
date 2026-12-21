@@ -25,9 +25,22 @@ def test_a_plan_file_is_its_title_then_its_commands():
     assert lines[1:] == [m.to_json() for m in song.commands]
 
 
-def test_a_rig_without_a_needed_channel_is_refused():
-    with pytest.raises(PlanError, match="the rig has no channel for: led_strip"):
-        plan_file(load_song(RAIN), robot_profile(), keyboard_profile(), {"carriage_striker": 0})
+def test_a_board_gets_only_the_parts_it_has_a_channel_for():
+    """A piano's own board (a light strip, no carriage) lights the pianist's keys and
+    plays no bottles; a carriage with no strip plays only the bottles."""
+    rain, robot, keyboard = load_song(RAIN), robot_profile(), keyboard_profile()
+    lights = plan_file(rain, robot, keyboard, {"led_strip": 4}).commands
+    assert lights and {(m.type, m.ch) for m in lights} == {("led_frame_at", 4)}
+    bottles = plan_file(rain, robot, keyboard, {"carriage_striker": 0}).commands
+    assert {m.type for m in bottles} == {"move_at", "strike_at"}
+    whole = plan_file(rain, robot, keyboard, RIG_CHANNELS).commands
+    assert len(lights) + len(bottles) == len(whole)
+
+
+def test_a_board_with_no_channel_for_any_part_is_refused():
+    needs = "no channel for any part: they need carriage_striker, led_strip"
+    with pytest.raises(PlanError, match=needs):
+        plan_file(load_song(RAIN), robot_profile(), keyboard_profile(), {"midi_out": 2})
 
 
 def test_a_title_keeps_any_letter_but_no_control_character():
