@@ -395,6 +395,9 @@ void report_memory() {
 
 void setup() {
   Serial.begin(115200);
+#ifdef DEBUG_ESP_PORT
+  Serial.setDebugOutput(true);  // the dial-debug build: the libraries' [E] lines too
+#endif
 #ifdef DUET_MICROPHONE
   // The ears (about 100 KB) are too big for static RAM beside the rest, and need one of
   // the largest blocks of the heap: so they come first, before the drivers, Wi-Fi and the
