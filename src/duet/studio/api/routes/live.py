@@ -79,11 +79,15 @@ def _own_rig(ctx: Ctx) -> ServerRig:
 
 
 @router.get("/v1/live/rig")
-def server_rig(ctx: Ctx):
-    """The rig this server plays on, as a page draws it."""
-    rig = _own_rig(ctx)
-    robot = carriage_instrument(rig.profile, "LIVE_INVALID")
-    return {"link": rig.link, "profile": rig.profile, **stage(robot, keyboard_profile())}
+def server_rig(ctx: Ctx, profile: str | None = None):
+    """The rig a page draws: the one this server plays on, or a board's own whose carriage
+    instrument is ``profile`` (a board that opened the page to practise with it)."""
+    link = None
+    if profile is None:
+        rig = _own_rig(ctx)
+        link, profile = rig.link, rig.profile
+    robot = carriage_instrument(profile, "LIVE_INVALID")
+    return {"link": link, "profile": profile, **stage(robot, keyboard_profile())}
 
 
 @router.get("/v1/live/inputs")

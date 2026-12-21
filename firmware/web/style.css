@@ -107,7 +107,7 @@ label.file:hover { border-color: var(--accent); color: var(--text); }
 label.file input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 label.file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* The setlist and the repertoire */
+/* The setlist and the servers */
 .songs li {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 0.55rem 0; border-top: 1px solid var(--line);
@@ -131,12 +131,10 @@ label.file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px;
 .servers li[data-state="failing"] .dot { background: var(--bad); }
 .servers .detail { color: var(--muted); font-size: 13px; margin-left: auto; flex: none; }
 
-/* Practice */
-.practice-title { margin: 0.5rem 0 0; font-weight: 650; }
-.practice-status { margin: 0.75rem 0 0; }
-.practice-result {
-  margin: 0.5rem 0 0; padding: 0.6rem; border-radius: 10px; background: var(--bg);
-  white-space: pre-wrap; font: inherit; font-size: 14px;
+/* Practise on the piano: the link to a server's Play page */
+a.go {
+  display: inline-block; margin-top: 4px; padding: 10px 14px; border-radius: 10px;
+  background: var(--accent); color: #fff; font-weight: 650; text-decoration: none;
 }
 
 /* This board */

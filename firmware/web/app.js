@@ -7,7 +7,6 @@ const SERVER_CHECK_MS = 30000;  // how often the servers are checked again
 const DEVICE_TIMEOUT_MS = 5000;  // the rig answers on its own network, quickly
 const UPLOAD_TIMEOUT_MS = 60000;  // a long song or MIDI file over slow Wi-Fi
 const SERVER_TIMEOUT_MS = 8000;  // a server that takes longer counts as not answering
-const REPERTOIRE_SIZE = 20;  // duets shown from a server's repertoire
 
 // What each feature and channel means to a person; a board reports which it has.
 const FEATURES = {
@@ -30,13 +29,6 @@ const NO_MICROPHONE = "No microphone to hear the pianist";
 // A channel is there; a microphone with no samples a second is not wired.
 const wired = (c) => c.kind !== "microphone" || c.count > 0;
 const STATES = { idle: "Ready", homing: "Getting ready…", playing: "Playing" };
-const PRACTICE_STATES = {
-  connecting: "Connecting to the rig…",
-  playing: "Playing",
-  done: "Done",
-  stopped: "Stopped",
-  failed: "Could not play",
-};
 
 // What the page knows, as last heard.
 const state = {
@@ -46,8 +38,6 @@ const state = {
   slots: 0,  // how many slots the rig has
   settings: null,  // the rig's settings
   serverChecks: [],  // [{url, state: "up" | "down" | "failing", detail}]
-  repertoireUrl: null,  // the server whose repertoire is shown
-  practice: null,  // {url, duet, view}: the practice chosen, as its server last said
   calibrating: false,  // the calibration lights are on
   preview: null,  // the timer that lights them again after a change
 };
@@ -251,6 +241,7 @@ async function refresh() {
   state.info = info;
   showState(info);
   showDial(info.dial);
+  showPractise();
 }
 
 // The server the rig dials (docs/device-api.md, "Dialing a server").
@@ -266,13 +257,16 @@ function showDial(dial) {
 // dialed to it, if it is that server and the page may see the board's key (no PIN, or it
 // was given), else at its address on this network. A board without a carriage (a piano's
 // own, with its LED strip) shows the pianist's lights while the server's own rig plays.
+// A board whose microphone is wired hears the pianist.
 function practiceLink(url) {
-  const { dial, link } = state.info;
+  const { dial, link, channels, hello } = state.info;
   const through = dial.state === "connected" && dial.server === url && dial.key !== undefined;
   const board = through ? { link: dial.link, key: dial.key } : { link };
-  return hasCarriage()
-    ? { link: board.link, rig_key: board.key }
+  const fields = hasCarriage()
+    ? { link: board.link, rig_key: board.key, profile: hello.profile }
     : { lights: board.link, lights_key: board.key };
+  if (channels.some((c) => c.kind === "microphone" && wired(c))) fields.mic = "1";
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
 }
 
 function hasCarriage() {
@@ -442,9 +436,9 @@ async function saveSettings(event) {
   }
 }
 
-// Servers and the repertoire---------------------------------------------------------
-// Servers add the repertoire and practice when they can be reached; without one the rig
-// still plays what is stored on it (docs/device-api.md).
+// Servers ---------------------------------------------------------------------------
+// A server adds practice when it can be reached; without one the rig still plays what is
+// stored on it (docs/device-api.md).
 
 async function checkServer(url) {
   try {
@@ -477,165 +471,21 @@ async function checkServers() {
       return li;
     }),
   );
+  showPractise();
+}
+
+// The server to practise on: the first that answers. Its Play page is given this board
+// in the link's fragment, which the browser never sends to a server.
+function showPractise() {
   const up = state.serverChecks.find((s) => s.state === "up");
-  if (up?.url !== state.repertoireUrl) await showRepertoire(up?.url ?? null);
-}
-
-async function showRepertoire(url) {
-  state.repertoireUrl = url;
-  $("duets").replaceChildren();
-  if (url === null) {
-    $("repertoire-note").textContent = state.settings.servers.length
+  $("practise-link").hidden = !up || state.info === null;
+  $("practise-note").textContent = up
+    ? ""
+    : state.settings?.servers.length
       ? "No server can be reached. The rig still plays the plans in its setlist."
-      : "Add a server in Settings for its repertoire. Without one, the rig plays the plans in its setlist.";
-    return;
-  }
-  let duets;
-  try {
-    duets = await server(url, `/v1/songs?limit=${REPERTOIRE_SIZE}`);
-  } catch (failure) {
-    $("repertoire-note").textContent = `The repertoire on ${url} did not answer (${failure.message}).`;
-    return;
-  }
-  $("repertoire-note").textContent = duets.length ? `From ${url}` : `The repertoire on ${url} is empty.`;
-  $("duets").replaceChildren(...duets.map((duet) => duetRow(url, duet)));
-}
-
-function duetRow(url, duet) {
-  const name = el(
-    "span",
-    { className: "name", textContent: duet.title },
-    el("span", { className: "meta", textContent: `${duet.bars} bars · level ${duet.difficulty}` }),
-  );
-  const buttons = el(
-    "div",
-    { className: "buttons" },
-    button("Practise", `Practise ${duet.title}`, () => choosePractice(url, duet)),
-    button("Put on the rig", `Put ${duet.title} on the rig`, () => putOnRig(url, duet)),
-  );
-  return el("li", {}, name, buttons);
-}
-
-// The server makes a plan file of the song for this rig; the rig stores it.
-async function putOnRig(url, duet) {
-  const { hello, channels } = state.info;
-  const rig = {
-    profile: hello.profile,
-    channels: Object.fromEntries(channels.map((c) => [c.kind, c.ch])),
-  };
-  let file;
-  try {
-    file = await server(url, `/v1/songs/${duet.id}/plan`, { method: "POST", ...asJson(rig) });
-  } catch (failure) {
-    if (!failure.answered) {
-      say(`${url} stopped answering.`);
-      await checkServers();
-    } else {
-      say(`The server could not make a plan of “${duet.title}”: ${failure.message}`);
-    }
-    return;
-  }
-  await storeSong(file, duet.title);
-}
-
-// Practice ------------------------------------------------------------------------
-// The server plays the duet on this rig, live, while it listens to the pianist through
-// an input on its own machine (docs/device-api.md, "Practice").
-
-function practising() {
-  return state.practice?.view && !over(state.practice.view);
-}
-
-function over(view) {
-  return ["done", "stopped", "failed"].includes(view.state);
-}
-
-async function choosePractice(url, duet) {
-  if (practising()) {
-    say("A practice is playing: stop it first.");
-    return;
-  }
-  let inputs;
-  try {
-    const offered = await server(url, "/v1/live/inputs");
-    const heard = state.info.channels.some((c) => c.kind === "microphone" && wired(c));
-    inputs = offered.inputs.filter((name) => heard || name !== offered.rig_microphone);
-  } catch (failure) {
-    say(`The server cannot practise now: ${failure.message}.`);
-    return;
-  }
-  state.practice = { url, duet, view: null };
-  $("practice").hidden = false;
-  $("practice-title").textContent = duet.title;
-  $("practice-status").textContent = "";
-  $("practice-result").hidden = true;
-  options($("practice-input"), inputs.map((name) => [name, name]));
-  const listens = inputs.length > 0;
-  $("practice-input").disabled = !listens;
-  for (const mode of ["wait", "follow"])
-    $("practice-mode").querySelector(`[value=${mode}]`).disabled = !listens;
-  if (!listens) $("practice-mode").value = "play";
-  $("practice-note").hidden = listens;
-  $("practice").scrollIntoView({ block: "nearest" });
-}
-
-function showPractice(view) {
-  state.practice.view = view;
-  const mode = $("practice-mode").querySelector(`[value=${view.mode}]`).textContent;
-  $("practice-status").textContent =
-    view.state === "playing" ? `${PRACTICE_STATES.playing}: ${mode}` : PRACTICE_STATES[view.state];
-  $("practice-result").textContent = view.detail;
-  $("practice-result").hidden = !view.detail;
-  // The server's Play page draws a practice it did not start, given its id (?watch=).
-  const { url, duet } = state.practice;
-  $("practice-watch").href = `${url}/?watch=${view.id}&song=${duet.id}`;
-  $("practice-watch").hidden = over(view);
-  $("practice-start").hidden = !over(view);
-  $("practice-stop").hidden = over(view);
-}
-
-async function startPractice() {
-  const { url, duet } = state.practice;
-  const mode = $("practice-mode").value;
-  const wanted = {
-    song_id: duet.id,
-    ...practiceLink(url),
-    ...(hasCarriage() ? { profile: state.info.hello.profile } : {}),
-    mode,
-    input: mode === "play" ? null : $("practice-input").value,
-  };
-  try {
-    showPractice(await server(url, "/v1/live", { method: "POST", ...asJson(wanted) }));
-  } catch (failure) {
-    say(`The server could not start it: ${failure.message}`);
-    return;
-  }
-  say("");
-  setTimeout(followPractice, POLL_MS);
-}
-
-async function stopPractice() {
-  const { url, view } = state.practice;
-  try {
-    showPractice(await server(url, `/v1/live/${view.id}/stop`, { method: "POST" }));
-  } catch (failure) {
-    say(`The server could not stop it: ${failure.message}.`);
-  }
-}
-
-// While a practice plays, the page follows it, on its own poll.
-async function followPractice() {
-  if (!practising()) return;
-  const { url, view } = state.practice;
-  try {
-    showPractice(await server(url, `/v1/live/${view.id}`));
-  } catch (failure) {
-    $("practice-status").textContent = failure.answered
-      ? `The practice is gone: ${failure.message}.`
-      : `${url} stopped answering.`;
-    if (failure.answered) return;  // nothing more to follow
-  }
-  setTimeout(followPractice, POLL_MS);
+      : "Add a server in Settings to practise. Without one, the rig plays the plans in its setlist.";
+  if (!$("practise-link").hidden)
+    $("practise-link").href = `${up.url}/#${new URLSearchParams(practiceLink(up.url))}`;
 }
 
 // The piano and its lights (docs/device-api.md, "The piano and its lights"): the keys
@@ -832,8 +682,6 @@ $("estop").addEventListener("click", () => command("/api/estop"));
 $("stop").addEventListener("click", () => command("/api/stop"));
 $("settings-form").addEventListener("submit", saveSettings);
 $("unlock").addEventListener("submit", unlock);
-$("practice-start").addEventListener("click", startPractice);
-$("practice-stop").addEventListener("click", stopPractice);
 $("song-file").addEventListener("change", (event) => loadFile(event.target));
 $("wifi-ssid").addEventListener("input", showPasswordHint);
 $("piano-form").addEventListener("input", pianoChanged);

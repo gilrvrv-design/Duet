@@ -33,12 +33,10 @@ without, takes plan files made by the Hub (`duet plan`).
 
 The servers saved in the settings add what the rig cannot do alone. The page checks each
 one's `/v1/health` when it opens, every 30 seconds, and after the settings change. It
-shows each server as up, not reachable, or failing. While one is up, the page shows the
-songs in its repertoire (the page's "Repertoire" section). "Put on the rig" asks that server
-for the song as a plan file for this rig (`POST /v1/songs/{song_id}/plan` with the rig's
-instrument and channels from `/api/info`), and stores it with `PUT /api/setlist/<k>`.
-From then on the plan plays with no server. With no server up, the page says so, and the
-plans on the rig still play.
+shows each server as up, not reachable, or failing ("Practise on the piano"). While one is
+up, the page links to its Play page ("Open the piano on the server"), where the songs,
+the score, the tempo and the next key are ("Practice" below). With no server up, the page
+says so, and the plans on the rig still play.
 
 The browser talks to the servers itself; the rig never waits on one. A server lets
 pages served from `.local` names and local-network addresses call it (CORS);
@@ -195,21 +193,22 @@ the pianist:
 - **Follow:** the bot keeps the pianist's tempo.
 
 The listening needs the rig's own microphone (a board with one wired, such as the
-SP805E) or a MIDI keyboard on the **server's** machine. A page served over plain
-`http://` cannot use the browser's own microphone or MIDI. The server lists what it can
-hear with (`GET /v1/live/inputs`: its MIDI inputs and the rig's microphone, named in
-`rig_microphone`); the page leaves the microphone out on a rig without one. With
-neither, the practice can only play together.
+SP805E), or the keys of the Play page (on screen or a computer keyboard). With neither,
+the practice can only play together.
 
-On "Practise" the page asks the server to start (`POST /v1/live`). It sends the song
-(`song_id`), the rig's carriage instrument (`profile`), the `mode`, the `input`, and how
-to reach this rig in the `link` field: the `link` from `/api/info` (`ws://…` or
-`tcp://…`), a serial port (`serial://…`), or `rig://<device id>` for a rig that dialed the
-server ("Dialing a server" below). The server connects to the rig over that link and plays (`duet.conductor.live`). The page follows it
-(`GET /v1/live/{practice_id}`), and at the end shows how long the bot waited, or how it
-followed, and the grade of what was heard. Stop (`POST /v1/live/{practice_id}/stop`) ends it and the rig
-goes quiet: the protocol's `stop` clears what the Hub has queued. A server runs one
-practice at a time, as a rig takes one Hub at a time.
+The rig's page links to the server's Play page with this board in the link's fragment
+(`#link=…&profile=…`, or `#lights=…` for a piano's own board; the browser never sends a
+fragment to a server). The Play page reads it once, takes it out of the address bar,
+and practises with it: on Start it asks the server (`POST /v1/live`) with the song, the
+`mode`, the `tempo`, how to reach the board, and as `input` the board's microphone
+(`rig_microphone` from `GET /v1/live/inputs`) when the fragment says it has one wired
+(`mic`). How to reach it is the `link` from `/api/info` (`ws://…` or `tcp://…`), or
+`rig://<device id>` and its key for a rig that dialed the server ("Dialing a server"
+below), with its carriage instrument (`profile`); the Play page draws that rig
+(`GET /v1/live/rig?profile=…`). The server connects to the board over that link and plays
+(`duet.conductor.live`); the Play page follows it and at the end shows how it went. Stop
+ends it and the rig goes quiet: the protocol's `stop` clears what the Hub has queued. A
+server runs one practice at a time, as a rig takes one Hub at a time.
 
 ## Dialing a server
 
@@ -229,9 +228,9 @@ connection open, and the server plays it over that connection.
 - While it is connected, the server knows it as `rig://<device id>`. A practice names that
   link, and the rig's key in `rig_key`; without the key it is refused (`RIG_KEY_INVALID`,
   403). A read-only server plays such a rig too: it is not dialed by the server.
-- The page shows the link under the repertoire. On "Practise" through that server, the
-  page sends `rig://<device id>` and the key, from `/api/info`; a rig with a PIN shows its
-  key only once the PIN is given.
+- The page shows the link under "Practise on the piano". Its link to that server's Play
+  page carries `rig://<device id>` and the key, from `/api/info`; a rig with a PIN shows
+  its key only once the PIN is given.
 - A board without a carriage (a piano's own, with its LED strip: the SP805E) is sent as the
   practice's `lights` (and `lights_key`) instead: the server's own rig plays the bot parts
   and the board lights the pianist's keys. In "play together" the pianist then plays along

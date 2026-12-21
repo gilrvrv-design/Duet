@@ -1,10 +1,9 @@
-"""The web app with servers up, down and failing (docs/design/esp-first.md, "Architecture"): it
-uses a server's repertoire when one answers, and falls back to the setlist on the rig."""
+"""The web app with servers up, down and failing (docs/device-api.md, "Servers"): it links
+to the Play page of a server that answers, to practise with the board there, and falls
+back to the setlist on the rig."""
 
 import re
 import threading
-import time
-from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -12,10 +11,9 @@ from playwright.sync_api import expect
 
 from duet.conductor.link.dialed import DIALED, RigKeys
 from duet.conductor.live import RIG_MIC
-from duet.listener.listening import SimulatedPianist
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
-from helpers import KEY, ROOT, SIMULATED_PIANIST, Dialing, Served, eventually, free_port
+from helpers import KEY, ROOT, Dialing, Served, eventually, free_port
 
 
 class LibraryServer(Served):
@@ -74,30 +72,18 @@ def use_servers(device, *urls) -> None:
     assert device.api("POST", "/api/settings", settings)[0] == 200
 
 
+NO_SERVER = (
+    "Add a server in Settings to practise. Without one, the rig plays the plans in its setlist."
+)
+NONE_UP = "No server can be reached. The rig still plays the plans in its setlist."
+
+
 def test_without_servers_the_rig_plays_what_it_has(page, device):
     device.store_example(2)
     page.goto(device.http_url)
-    expect(page.locator("#repertoire-note")).to_have_text(
-        "Add a server in Settings for its repertoire. Without one, the rig plays the plans "
-        "in its setlist."
-    )
+    expect(page.locator("#practise-note")).to_have_text(NO_SERVER)
+    expect(page.locator("#practise-link")).to_be_hidden()
     page.get_by_role("button", name="Play Rain on the Bottles").click()
-    expect(page.locator("#state")).not_to_have_text("Ready")
-
-
-def test_a_library_song_goes_onto_the_rig(page, device, repertoire):
-    use_servers(device, repertoire)
-    page.goto(device.http_url)
-    expect(page.locator("#server-list li[data-state=up]")).to_contain_text(repertoire)
-    expect(page.locator("#repertoire-note")).to_have_text(f"From {repertoire}")
-    expect(page.locator("#slot")).to_have_value("0")  # the first free slot
-    page.get_by_role("button", name="Put Rain on the Bottles on the rig").click()
-    expect(page.locator("#message")).to_have_text("“Rain on the Bottles” is on the rig, in slot 0.")
-    assert device.api("GET", "/api/setlist")[1]["plans"] == [
-        {"slot": 0, "title": "Rain on the Bottles"}
-    ]
-    expect(page.locator("#slot")).to_have_value("1")  # the next one goes into the next slot
-    page.get_by_role("button", name="Play Rain on the Bottles").click()  # no server needed
     expect(page.locator("#state")).not_to_have_text("Ready")
 
 
@@ -112,17 +98,16 @@ def test_servers_up_down_and_failing(page, device, repertoire, down, failing):
     expect(servers.nth(1)).to_contain_text("error 503")
     expect(servers.nth(2)).to_have_attribute("data-state", "up")
     # the one that works:
-    expect(page.locator("#repertoire-note")).to_have_text(f"From {repertoire}")
+    link = page.get_by_role("link", name="Open the piano on the server")
+    expect(link).to_have_attribute("href", re.compile(rf"^{re.escape(repertoire)}/#"))
 
 
 def test_when_no_server_answers_the_rig_still_plays(page, device, down, failing):
     use_servers(device, down, failing)
     device.store_example(5)
     page.goto(device.http_url)
-    expect(page.locator("#repertoire-note")).to_have_text(
-        "No server can be reached. The rig still plays the plans in its setlist."
-    )
-    expect(page.locator("#duets li")).to_have_count(0)
+    expect(page.locator("#practise-note")).to_have_text(NONE_UP)
+    expect(page.locator("#practise-link")).to_be_hidden()
     page.get_by_role("button", name="Play Rain on the Bottles").click()
     expect(page.locator("#state")).not_to_have_text("Ready")
 
@@ -131,74 +116,48 @@ def test_a_server_that_goes_away(page, device):
     server = LibraryServer()
     use_servers(device, server.url)
     page.goto(device.http_url)
-    expect(page.locator("#repertoire-note")).to_have_text(f"From {server.url}")
+    expect(page.locator("#practise-link")).to_be_visible()
     server.stop()
-    page.get_by_role("button", name="Put Rain on the Bottles on the rig").click()
-    expect(page.locator("#message")).to_have_text(f"{server.url} stopped answering.")
+    page.clock.run_for(30_000)  # the servers are checked again
     expect(page.locator("#server-list li")).to_have_attribute("data-state", "down")
-    expect(page.locator("#repertoire-note")).to_have_text(
-        "No server can be reached. The rig still plays the plans in its setlist."
-    )
-    assert device.api("GET", "/api/setlist")[1]["plans"] == []
+    expect(page.locator("#practise-note")).to_have_text(NONE_UP)
+    expect(page.locator("#practise-link")).to_be_hidden()
 
 
-# Practice: the server plays a duet on the rig, live, listening to the pianist ----------
-
-PIANIST = SIMULATED_PIANIST
+# Practice: the board's page opens the server's Play page, which practises with it -----
 
 
-@pytest.fixture
-def listening():
-    """A server that hears the pianist (here a simulated one)."""
-    server = LibraryServer({PIANIST: lambda _robot: nullcontext(SimulatedPianist(reaction_s=0.2))})
-    yield server.url
-    server.stop()
-
-
-def poll_until(page, locator, text, timeout_s=30):
-    deadline = time.monotonic() + timeout_s
-    while text not in (locator.text_content() or ""):
-        assert time.monotonic() < deadline, f"no {text!r}: {locator.text_content()!r}"
-        page.clock.run_for(1000)  # the page follows the practice with each refresh
-        time.sleep(0.2)
-
-
-def test_practise_with_the_rig_waiting_for_me(page, device, listening):
-    use_servers(device, listening)
+def board_link(page, device, server: str) -> str:
+    """Where the board's page sends a person to practise: the server's Play page, with the
+    board in the link's fragment."""
+    use_servers(device, server)
     page.goto(device.http_url)
-    page.get_by_role("button", name="Practise Rain on the Bottles").click()
-    expect(page.locator("#practice-title")).to_have_text("Rain on the Bottles")
-    expect(page.locator("#practice-input")).to_have_value(PIANIST)
-    page.locator("#practice-mode").select_option("wait")
-    page.get_by_role("button", name="Start").click()
-    poll_until(page, page.locator("#practice-status"), "Done")
-    result = page.locator("#practice-result").text_content()
-    assert result.startswith("waited ") and "notes" in result  # how long, and the grade
-    expect(page.get_by_role("button", name="Start")).to_be_visible()  # ready to go again
+    link = page.get_by_role("link", name="Open the piano on the server")
+    expect(link).to_have_attribute("href", re.compile(rf"^{re.escape(server)}/#"))
+    return link.get_attribute("href")
 
 
-def test_stop_a_practice(page, device, listening):
-    use_servers(device, listening)
-    page.goto(device.http_url)
-    page.get_by_role("button", name="Practise Rain on the Bottles").click()
-    page.get_by_role("button", name="Start").click()  # play together
-    poll_until(page, page.locator("#practice-status"), "Playing: Play together")
-    watch = page.get_by_role("link", name="Watch it on the server")  # its Play page draws it
-    href = re.compile(rf"^{re.escape(listening)}/\?watch=\w+&song=")
-    expect(watch).to_have_attribute("href", href)
-    page.get_by_role("button", name="Stop practice").click()
-    poll_until(page, page.locator("#practice-status"), "Stopped")
-    expect(watch).to_be_hidden()
-
-
-def test_a_server_with_no_inputs_hears_through_the_rig_s_microphone(page, device, repertoire):
-    use_servers(device, repertoire)
-    page.goto(device.http_url)
-    expect(page.locator("#abilities")).to_contain_text("A microphone hears the pianist")
-    page.get_by_role("button", name="Practise Rain on the Bottles").click()
-    expect(page.locator("#practice-input option")).to_have_text([RIG_MIC])
-    expect(page.locator("#practice-mode option[value=wait]")).to_be_enabled()
-    expect(page.locator("#practice-note")).to_be_hidden()
+def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device, repertoire):
+    """A board with a carriage: the Play page draws its rig, practises on it (its link and
+    instrument), hears the pianist through its microphone in wait mode, and leaves the
+    board out of the address bar."""
+    expect_info = device.api("GET", "/api/info")[1]
+    play = browser.new_page(viewport={"width": 390, "height": 800})
+    play.goto(board_link(page, device, repertoire))
+    expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
+    assert play.url == f"{repertoire}/"  # the fragment read, then gone
+    with play.expect_request("**/v1/live") as asked:
+        play.get_by_role("button", name="Start").click()  # wait for the pianist
+    sent = asked.value.post_data_json
+    assert (sent["link"], sent["profile"]) == (expect_info["link"], "bottles-v1")
+    assert sent["mode"] == "wait" and sent["input"] == RIG_MIC
+    expect(play.locator("#play-note")).to_contain_text("Playing")
+    play.get_by_role("button", name="Stop").click()
+    expect(play.locator("#play-note")).to_have_text("Stopped.")
+    play.get_by_role("button", name="Listen", exact=True).click()
+    play.get_by_role("button", name="Start").click()  # the rig plays every part
+    expect(play.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+    play.close()
 
 
 # A rig that dialed the server: practice through the server, from anywhere ------------
@@ -217,14 +176,15 @@ def test_the_rig_s_link_to_a_server_is_set_with_its_key(page, device, repertoire
     assert KEY not in str(settings)
 
 
-def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(page, device):
+def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(
+    page, browser, device
+):
     """The rig's page, told by the rig that it is linked to the server (as the ESP32 says
-    once it has dialed; here a simulated rig dials in its place), asks that server to play
-    on rig://<device id> with the rig's key: the server plays it over the dialed link."""
+    once it has dialed; here a simulated rig dials in its place), sends the server's Play
+    page rig://<device id> with the rig's key: the server plays it over the dialed link."""
     server = LibraryServer(rig_keys=RigKeys({"sim-1": KEY}))
     rig = Dialing(server, "sim-1")
     assert eventually(lambda: "sim-1" in DIALED.connected(), 5)
-    use_servers(device, server.url)
     dial = {"state": "connected", "server": server.url, "link": "rig://sim-1", "key": KEY}
 
     def linked(route):
@@ -232,17 +192,19 @@ def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(p
         route.fulfill(json=info | {"dial": dial})
 
     page.route("**/api/info", linked)
-    page.goto(device.http_url)
+    play = browser.new_page(viewport={"width": 390, "height": 800})
+    play.goto(board_link(page, device, server.url))
     expect(page.locator("#dial-note")).to_have_text(
         f"Linked to {server.url}: it reaches the rig from anywhere."
     )
-    page.get_by_role("button", name="Practise Rain on the Bottles").click()
-    with page.expect_request("**/v1/live") as asked:
-        page.get_by_role("button", name="Start").click()  # play together
+    play.get_by_role("button", name="Listen", exact=True).click()
+    with play.expect_request("**/v1/live") as asked:
+        play.get_by_role("button", name="Start").click()
     assert asked.value.post_data_json["link"] == "rig://sim-1"
     assert asked.value.post_data_json["rig_key"] == KEY
-    poll_until(page, page.locator("#practice-status"), "Done", timeout_s=60)
+    expect(play.locator("#play-note")).to_have_text("Done.", timeout=60_000)
     assert rig.device.commands > 0  # the dialed rig played it
+    play.close()
     page.unroute_all(behavior="wait")  # the page asks again as it closes: answer it first
     rig.hang_up()
     server.stop()

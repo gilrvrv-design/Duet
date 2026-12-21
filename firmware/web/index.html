@@ -46,35 +46,14 @@
       </p>
     </section>
 
-    <section>
-      <h2>Repertoire</h2>
+    <section id="practise">
+      <h2>Practise on the piano</h2>
+      <p class="muted">A server plays the duet with this board: the songs, the score, the
+        tempo and the next key are on its Play page.</p>
       <ul id="server-list" class="servers"></ul>
       <p id="dial-note" class="muted" hidden></p>
-      <p id="repertoire-note" class="muted"></p>
-      <ul id="duets" class="songs"></ul>
-    </section>
-
-    <section id="practice" hidden>
-      <h2>Practice</h2>
-      <p id="practice-title" class="practice-title"></p>
-      <label class="inline">Mode
-        <select id="practice-mode">
-          <option value="play">Play together</option>
-          <option value="wait">Wait for me</option>
-          <option value="follow">Follow me</option>
-        </select>
-      </label>
-      <label class="inline">Listen with <select id="practice-input"></select></label>
-      <p id="practice-note" class="hint" hidden>
-        This server has no MIDI keyboard or microphone, so it can only play together with you.
-      </p>
-      <div class="buttons">
-        <button id="practice-start" type="button">Start</button>
-        <button id="practice-stop" class="secondary" type="button" hidden>Stop practice</button>
-      </div>
-      <p id="practice-status" class="practice-status" role="status"></p>
-      <p><a id="practice-watch" target="_blank" rel="noopener" hidden>Watch it on the server</a></p>
-      <pre id="practice-result" class="practice-result" hidden></pre>
+      <p id="practise-note" class="muted"></p>
+      <p><a id="practise-link" class="go" target="_blank" rel="noopener" hidden>Open the piano on the server →</a></p>
     </section>
 
     <section>
