@@ -71,15 +71,6 @@ def greeting(live: Practices, link: str, robot: RobotProfile | None) -> dict:
     }
 
 
-def board_view(board: Board) -> dict:
-    """A board as it describes itself, as a page sends it back for a plan file made for
-    it (POST /v1/songs/plan): its channel of each kind, and its LED strip's setup."""
-    setup = None
-    if board.strip is not None:
-        setup = {k: getattr(board.strip, k) for k in StripSetup.model_fields}
-    return {"channels": dict(board.channels), "strip": setup}
-
-
 class StripSetup(BaseModel):
     """An LED strip as its board is set up: its LED strip channel's fields."""
 
@@ -96,12 +87,21 @@ class DescribedBoard(BaseModel):
     channels: dict[str, Annotated[int, Field(ge=0, le=255)]]
     strip: StripSetup | None = None
 
+    def board(self) -> Board:
+        """The board as it describes itself; a strip it cannot have is PLAN_INVALID."""
+        if self.strip is None:
+            return Board(self.channels)
+        strip = Channel(kind=LED_STRIP, **self.strip.model_dump())
+        if problem := strip_problem(strip):
+            raise Problem("PLAN_INVALID", problem)
+        return Board(self.channels, strip)
 
-def described_board(described: DescribedBoard) -> Board:
-    """The board as it describes itself; a strip it cannot have is PLAN_INVALID."""
-    if described.strip is None:
-        return Board(described.channels)
-    strip = Channel(kind=LED_STRIP, **described.strip.model_dump())
-    if problem := strip_problem(strip):
-        raise Problem("PLAN_INVALID", problem)
-    return Board(described.channels, strip)
+
+def board_view(board: Board) -> dict:
+    """``board`` as a ``DescribedBoard``, as a page sends it back for a plan file made for
+    it (POST /v1/songs/plan). Its numbers as the board gave them: a model would make its
+    strip's whole numbers floats."""
+    setup = None
+    if board.strip is not None:
+        setup = {k: getattr(board.strip, k) for k in StripSetup.model_fields}
+    return {"channels": dict(board.channels), "strip": setup}

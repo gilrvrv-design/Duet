@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, ValidationError
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.performers import performers, repair_bots
-from duet.orchestrator.planfile import BOARDS, Board, BoardName, PlanError, plan_file
+from duet.orchestrator.planfile import BOARDS, BoardName, PlanError, plan_file
 from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.arrange_midi import PIANIST_LEVEL
@@ -27,7 +27,6 @@ from duet.studio.api.limits import MIDI_BYTES, read_upload
 from duet.studio.api.rig import (
     DescribedBoard,
     carriage_instrument,
-    described_board,
     for_the_rig,
     own_carriage,
 )
@@ -138,8 +137,7 @@ def plan_sent(ctx: Ctx, body: PlanIn):
         robot = own_carriage(ctx)
     else:
         robot = carriage_instrument(body.profile, "PLAN_INVALID")
-    board = BOARDS[body.board] if isinstance(body.board, str) else described_board(body.board)
-    return _plan(body.song, robot, board)
+    return _plan(body.song, robot, body.board)
 
 
 @router.get("/v1/songs/{song_id}")
@@ -164,12 +162,14 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
     play it, then compiled for the rig's channels. The rig's page stores it with
     PUT /api/setlist/<k> and plays it with no server."""
     score = ctx.store.get(SONG, song_id).data
-    return _plan(score, carriage_instrument(rig.profile, "PLAN_INVALID"), described_board(rig))
+    return _plan(score, carriage_instrument(rig.profile, "PLAN_INVALID"), rig)
 
 
-def _plan(score: Song, robot: RobotProfile, board: Board) -> Response:
-    """The song repaired for the rig whose carriage is ``robot``, as a plan file for
-    ``board``; what stops it is the problem PLAN_INVALID."""
+def _plan(score: Song, robot: RobotProfile, described: BoardName | DescribedBoard) -> Response:
+    """The song repaired for the rig whose carriage is ``robot``, as a plan file for the
+    board ``described`` (by name, or as it describes itself); what stops it is the problem
+    PLAN_INVALID."""
+    board = BOARDS[described] if isinstance(described, str) else described.board()
     try:
         playable, _ = for_the_rig(score, robot)
         plan = plan_file(playable, robot, keyboard_profile(), board)
