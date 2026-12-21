@@ -91,6 +91,7 @@ int8_t client = -1;  // a Hub on the home network, which has the rig while it is
 WebSocketsClient dialer;
 bool dialed = false;  // its link is open
 bool dial_failed = false;  // a try failed, and none has linked since
+std::string dial_host;     // the server's name, to say why a try failed
 constexpr unsigned long REDIAL_MS = 5000;
 // A link that goes quiet (a router dropped it) is closed after two pings unanswered.
 constexpr uint32_t DIAL_PING_MS = 15000, DIAL_PONG_MS = 5000;
@@ -227,6 +228,20 @@ void on_ws_event(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   }
 }
 
+// Why a dial failed, as far as the board can tell: the library says nothing when the
+// server's name cannot be looked up, so the board looks it up itself.
+void report_dial_failure() {
+  IPAddress ip;
+  if (!WiFi.hostByName(dial_host.c_str(), ip))
+    Serial.printf("duet: could not look up %s (the network's DNS server: %s); trying again "
+                  "every %u s\n", dial_host.c_str(), WiFi.dnsIP().toString().c_str(),
+                  REDIAL_MS / 1000);
+  else
+    Serial.printf("duet: %s (%s) did not take the link; trying again every %u s (check the "
+                  "address, and the key on the rig and on the server)\n", dial_host.c_str(),
+                  ip.toString().c_str(), REDIAL_MS / 1000);
+}
+
 // The link to the server the rig dialed. The server greets first, as over a serial port;
 // while a Hub on the home network has the rig, what the server says is not heard.
 void on_dial_event(WStype_t type, uint8_t* payload, size_t length) {
@@ -241,8 +256,7 @@ void on_dial_event(WStype_t type, uint8_t* payload, size_t length) {
       if (dialed) Serial.println("duet: the server it dialed hung up; dialing again");
       // Said once until a link is made: the library tries again every REDIAL_MS.
       else if (!dial_failed)
-        Serial.printf("duet: the server did not take the link; trying again every %u s "
-                      "(check its address, and the key in both places)\n", REDIAL_MS / 1000);
+        report_dial_failure();
       dial_failed = !dialed;
       dialed = false;
       panel.set_dial(duet::Dial::Dialing);
@@ -260,6 +274,7 @@ void on_dial_event(WStype_t type, uint8_t* payload, size_t length) {
 void start_dialing(const duet::Settings& saved) {
   if (saved.dial.empty()) return;
   duet::DialTarget target = duet::dial_target(saved.dial);
+  dial_host = target.host;
   std::string headers =
       std::string("X-Duet-Rig: ") + DEVICE_ID + "\r\nAuthorization: Bearer " + saved.dial_key;
   if (target.tls)
