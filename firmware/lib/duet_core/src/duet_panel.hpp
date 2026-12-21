@@ -31,6 +31,9 @@
 //   POST /api/piano/calibrate     light each C the strip reaches, middle C white: the saved
 //                                 setup, or with the body's fields tried over it, unsaved
 //   POST /api/piano/lights-off    the calibration lights off
+//   POST /api/piano/keys          {"low":36,"keys":[[0,1],[1,1],..]}: each key's LEDs from
+//                                 the low one up, [first, count] (count 0: the strip does
+//                                 not reach it), for the saved setup or the body's over it
 //
 // A request from a web page other than the rig's own (its Origin header is not
 // http://<its Host>) is refused, 403: another site's page in a browser on the rig's
@@ -131,6 +134,7 @@ class Panel {
   Response piano() const;
   Response save_piano(const char* body);
   Response calibrate(const char* body);
+  Response keys(const char* body) const;
   // Why a request may not change the rig (no PIN, a wrong one, too many wrong ones),
   // or nothing if it may.
   std::optional<Response> pin_refusal(const std::string& pin, int64_t now_us);

@@ -233,6 +233,10 @@ def test_the_piano_is_set_up_as_keyglow_and_calibrated_from_the_page(page, devic
     page.get_by_label("LEDs on the strip").fill("60")
     page.get_by_label("LEDs a metre").select_option("60")
     expect(page.locator("#density-hint")).to_have_text("The LEDs are 16.7 mm apart.")
+    expect(page.locator("#coverage")).to_have_text(
+        "The strip lights C2 to C8: 1 LED a white key, 1 a black key. A0 to B1 stay dark."
+    )
+    expect(page.locator("#keyboard rect.lit")).to_have_count(73)  # C2..C8
     page.get_by_role("button", name="Calibrate").click()
     assert lit_leds(device) == ["0+1", "10+1", "20+1", "30+1", "39+1", "49+1", "59+1"]
     page.get_by_role("button", name="Nudge one LED right").click()

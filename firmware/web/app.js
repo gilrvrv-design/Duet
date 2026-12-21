@@ -670,6 +670,7 @@ async function loadPiano() {
   $("piano-reversed").checked = piano.reversed;
   $("piano-brightness").value = piano.brightness;
   showPianoHints();
+  await showKeys();
 }
 
 function pianoFields() {
@@ -695,6 +696,84 @@ function showPianoHints() {
   $("nudge-hint").textContent = `${leds.toFixed(1)} LEDs. ◀ ▶ move the strip one LED.`;
 }
 
+// The keys under the strip, as the board lights them (POST /api/piano/keys): each key's
+// LEDs, [first, count], from the piano's lowest key up.
+async function showKeys() {
+  let answer;
+  try {
+    answer = await device("POST", "/api/piano/keys", asJson(pianoFields()));
+  } catch (failure) {
+    $("coverage").textContent = `Not set up: ${failure.message}.`;
+    return;
+  }
+  const keys = answer.keys.map(([first, count], i) => ({ midi: answer.low + i, first, count }));
+  $("keyboard").replaceChildren(keyboardFigure(keys));
+  $("coverage").textContent = coverage(keys);
+  const shared = sharedLeds(keys);
+  $("shared").textContent = shared.map(([a, b]) => `${keyName(a)} and ${keyName(b)} share an LED`)
+    .join("; ") + (shared.length ? ": nudge to part them." : "");
+  $("shared").hidden = shared.length === 0;
+}
+
+// "The strip lights C2 to C8: 1 LED a white key, 1 a black key. A0 to B1 stay dark."
+function coverage(keys) {
+  const lit = keys.filter((k) => k.count > 0);
+  if (lit.length === 0) return "The strip reaches none of the keys.";
+  const counts = (white) => {
+    const n = lit.filter((k) => isWhite(k.midi) === white).map((k) => k.count);
+    const [lo, hi] = [Math.min(...n), Math.max(...n)];
+    return lo === hi ? `${lo}` : `${lo}-${hi}`;
+  };
+  const leds = `${counts(true)} LED a white key, ${counts(false)} a black key`;
+  const dark = [keys.filter((k) => k.midi < lit[0].midi), keys.filter((k) => k.midi > lit.at(-1).midi)]
+    .filter((run) => run.length)
+    .map((run) => `${keyName(run[0].midi)} to ${keyName(run.at(-1).midi)}`);
+  const stay = dark.length ? ` ${dark.join(" and ")} stay dark.` : "";
+  return `The strip lights ${keyName(lit[0].midi)} to ${keyName(lit.at(-1).midi)}: ${leds}.${stay}`;
+}
+
+// Neighbouring keys that light the same LED, as [lower, higher] MIDI pitches.
+function sharedLeds(keys) {
+  const lit = keys.filter((k) => k.count > 0);
+  const pairs = [];
+  for (let i = 1; i < lit.length; ++i) {
+    const below = lit[i - 1];
+    if (lit[i].first < below.first + below.count) pairs.push([below.midi, lit[i].midi]);
+  }
+  return pairs;
+}
+
+// The keyboard, drawn by its white keys, the lit ones pink, the LEDs above each lit key.
+const SVG = "http://www.w3.org/2000/svg";
+function svg(tag, attrs) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+function keyboardFigure(keys) {
+  const W = 10, H = 44, BH = 27, TOP = 8;  // a white key's width and height, in the figure
+  const whites = keys.filter((k) => isWhite(k.midi));
+  const x = new Map(whites.map((k, i) => [k.midi, i * W]));
+  const shared = new Set(sharedLeds(keys).flat());
+  const figure = svg("svg", { viewBox: `0 0 ${whites.length * W} ${TOP + H}` });
+  figure.append(svg("rect", { class: "strip", x: 0, y: 0, width: whites.length * W, height: 5 }));
+  const key = (k, cls, kx, w, h) => {
+    const lit = k.count > 0 ? " lit" : "";
+    const part = shared.has(k.midi) ? " shared" : "";
+    figure.append(svg("rect", { class: cls + lit + part, x: kx, y: TOP, width: w, height: h }));
+    if (k.count > 0) figure.append(svg("circle", { class: "led", cx: kx + w / 2, cy: 2.5, r: 1.6 }));
+  };
+  for (const k of whites) key(k, "w", x.get(k.midi), W, H);
+  for (const k of keys.filter((k) => !isWhite(k.midi))) key(k, "b", x.get(k.midi + 1) - 3, 6, BH);
+  for (const k of whites.filter((k) => k.midi % 12 === 0)) {
+    const label = svg("text", { x: x.get(k.midi) + W / 2, y: TOP + H - 3 });
+    label.textContent = keyName(k.midi);
+    figure.append(label);
+  }
+  return figure;
+}
+
 function nudge(sign) {
   const mm = Number($("piano-nudge").value) + sign * ledPitchMm();
   $("piano-nudge").value = Math.round(mm * 10) / 10;
@@ -713,11 +792,14 @@ async function calibrate() {
   say("");
 }
 
+// After a pause in the changes, the keys drawn again and, while calibrating, lit again.
 function pianoChanged() {
   showPianoHints();
-  if (!state.calibrating) return;
   clearTimeout(state.preview);
-  state.preview = setTimeout(calibrate, PREVIEW_MS);
+  state.preview = setTimeout(() => {
+    showKeys();
+    if (state.calibrating) calibrate();
+  }, PREVIEW_MS);
 }
 
 async function lightsOff() {

@@ -10,7 +10,7 @@
 <body>
   <header>
     <div>
-      <h1>Duet</h1>
+      <h1>Du<span>et</span></h1>
       <p id="device" class="muted">Connecting…</p>
     </div>
     <span id="state" class="pill" role="status">…</span>
@@ -87,6 +87,9 @@
       <p class="muted">The keys under the LED strip, and where the strip lies over them.
         Calibrate lights every C, middle C white: nudge the strip until each sits over its
         key, then save.</p>
+      <div id="keyboard" class="keyboard" role="img" aria-labelledby="coverage"></div>
+      <p id="coverage" class="coverage"></p>
+      <p id="shared" class="warning" hidden></p>
       <form id="piano-form">
         <div class="pair">
           <label>Lowest key <select id="piano-low" name="low"></select></label>

@@ -857,6 +857,14 @@ static void test_the_piano_is_set_up_and_calibrated_through_the_api() {
   CHECK(settings.load().piano.leds == 60);
   CHECK(panel.handle("PUT", "/api/piano", "", Caller{}, 0).status == 405);
   CHECK(panel.handle("GET", "/api/piano/tune", "", Caller{}, 0).status == 404);
+  // Each key's LEDs, as the page draws them: A0 to B1 dark, C2 the first LED, C8 the last.
+  std::string keys = panel.handle("POST", "/api/piano/keys", "", Caller{}, 0).body;
+  CHECK(keys.rfind(R"({"low":21,"keys":[[0,0],)", 0) == 0);
+  size_t c2 = keys.find("[0,1]");  // the 16th key from A0
+  CHECK(c2 != std::string::npos && std::count(keys.begin(), keys.begin() + c2, '[') == 16);
+  CHECK(keys.size() > 7 && keys.compare(keys.size() - 9, 9, ",[59,1]]}") == 0);
+  CHECK(panel.handle("POST", "/api/piano/keys", R"({"leds":0})", Caller{}, 0).status == 400);
+  CHECK(panel.handle("GET", "/api/piano/keys", "", Caller{}, 0).status == 405);
 }
 
 static void test_settings_are_saved_and_the_password_never_leaves() {

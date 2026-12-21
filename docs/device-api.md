@@ -66,6 +66,7 @@ for people: it shows what the device is, and it plays the plans stored on it.
 | `POST /api/piano` | The same fields; any left out keep their saved value. Saved, `{"ok":true,"restart":true}`, and the board restarts with the new strip. |
 | `POST /api/piano/calibrate` | Light every C the strip reaches, middle C white: the saved setup, or the body's fields tried over it without saving. `409` while playing. |
 | `POST /api/piano/lights-off` | The calibration lights off |
+| `POST /api/piano/keys` | `{"low":21,"keys":[[0,0],..,[0,1],..]}`: each key's LEDs from the piano's lowest key up, `[first, count]` (count 0: the strip does not reach it), for the saved setup or the body's fields over it. The page draws its keyboard by it. |
 
 ### The PIN
 

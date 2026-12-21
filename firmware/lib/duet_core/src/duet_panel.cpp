@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "duet_json.hpp"
+#include "duet_keys.hpp"
 #include "duet_midi.hpp"  // kMaxMidiBytes only: Orchestrator Lite is linked only if installed
 
 namespace duet {
@@ -326,12 +327,14 @@ Response Panel::piano_route(bool get, bool post, const char* path, const char* b
                             const std::string& pin, int64_t now_us) {
   bool setup = std::strcmp(path, "/api/piano") == 0;
   bool calibration = std::strcmp(path, "/api/piano/calibrate") == 0;
-  if (!setup && !calibration && std::strcmp(path, "/api/piano/lights-off") != 0)
+  bool spans = std::strcmp(path, "/api/piano/keys") == 0;
+  if (!setup && !calibration && !spans && std::strcmp(path, "/api/piano/lights-off") != 0)
     return refused(404, "no such path");
   if (!player_.has_lights()) return refused(404, "this board has no LED strip");
   if (setup && get) return piano();
   if (!post) return refused(405, setup ? "use GET or POST" : "use POST");
   if (calibration) return calibrate(body);
+  if (spans) return keys(body);
   if (!setup) {
     player_.lights_off();
     return kOk;
@@ -363,6 +366,20 @@ Response Panel::calibrate(const char* body) {
   if (const char* problem = read_piano(body, p)) return refused(400, problem);
   Refusal why = player_.calibrate_lights(p);
   return why == Refusal::None ? kOk : refused(why);
+}
+
+Response Panel::keys(const char* body) const {
+  PianoSetup p = settings_.load().piano;
+  if (const char* problem = read_piano(body, p)) return refused(400, problem);
+  const KeyboardInstrument keyboard = piano_keyboard(p);
+  const Keys keys(keyboard);
+  std::string out = "{\"low\":" + std::to_string(p.low) + ",\"keys\":[";
+  for (int midi = p.low; midi <= p.high; ++midi) {
+    Span s = keys.span(static_cast<uint8_t>(midi));
+    out += (midi == p.low ? "[" : ",[") + std::to_string(s.first) + "," +
+           std::to_string(s.count) + "]";
+  }
+  return {200, out + "]}"};
 }
 
 Response Panel::setlist() const {
