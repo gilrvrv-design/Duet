@@ -241,10 +241,12 @@ class Streams:
         page_side.close()
 
 
-def test_a_stream_that_drops_is_followed_again_to_the_practice_s_end(hub, phone):
+@pytest.mark.parametrize("pianist", ["Virtual", "On screen"])
+def test_a_stream_that_drops_is_followed_again_to_the_practice_s_end(hub, phone, pianist):
     """The practice plays on on the server when the page's stream drops (a phone's network,
     a page put away a while): the page opens it again and plays on, each note heard once,
-    rather than stopping where it dropped."""
+    rather than stopping where it dropped; one played on screen too, its keys pressed on
+    the page that left (the server waits for it a while)."""
     song = json.loads((ROOT / "examples" / "rain-on-the-bottles.json").read_text())
     piano_notes = sum(e["part"] == "pianist" for e in song["events"])
     streams = Streams(phone)
@@ -252,14 +254,17 @@ def test_a_stream_that_drops_is_followed_again_to_the_practice_s_end(hub, phone)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     option = phone.locator("#song option", has_text=song["meta"]["title"])
     phone.select_option("#song", option.get_attribute("value"))
-    choice(phone, "Piano", "Virtual").click()
+    choice(phone, "Piano", pianist).click()
+    if pianist == "On screen":
+        phone.get_by_role("button", name="Play along").click()  # no keys pressed: not waited for
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#score-bar")).to_have_text("bar 2 of 4", timeout=60_000)
     streams.drop()
     expect(phone.locator("#score-bar")).to_have_text("bar 4 of 4", timeout=10_000)
     expect(phone.locator("#play-note")).to_have_text("Done.", timeout=10_000)
-    hits = phone.locator("#score-legend [data-grade=hit] b")
-    expect(hits).to_have_text(str(piano_notes))
+    if pianist == "Virtual":
+        hits = phone.locator("#score-legend [data-grade=hit] b")
+        expect(hits).to_have_text(str(piano_notes))
 
 
 def test_a_practice_the_server_no_longer_has_is_said_to_be_lost(hub, phone):
