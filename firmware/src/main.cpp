@@ -10,6 +10,7 @@
 #include <WebSocketsClient.h>
 #include <WebSocketsServer.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <esp_timer.h>
 
 #include "board.h"  // from boards/<name>/, chosen by the PlatformIO environment
@@ -91,7 +92,7 @@ int8_t client = -1;  // a Hub on the home network, which has the rig while it is
 WebSocketsClient dialer;
 bool dialed = false;  // its link is open
 bool dial_failed = false;  // a try failed, and none has linked since
-std::string dial_host;     // the server's name, to say why a try failed
+duet::DialTarget dial_to;  // the server dialed, to say why a try failed
 constexpr unsigned long REDIAL_MS = 5000;
 // A link that goes quiet (a router dropped it) is closed after two pings unanswered.
 constexpr uint32_t DIAL_PING_MS = 15000, DIAL_PONG_MS = 5000;
@@ -228,18 +229,34 @@ void on_ws_event(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   }
 }
 
-// Why a dial failed, as far as the board can tell: the library says nothing when the
-// server's name cannot be looked up, so the board looks it up itself.
+// Why a dial failed, as far as the board can tell. The library says nothing when the
+// server's name cannot be looked up, nor why a TLS connection failed; so the board looks
+// the name up itself, and tries a TLS connection of its own for its error.
 void report_dial_failure() {
+  const char* host = dial_to.host.c_str();
   IPAddress ip;
-  if (!WiFi.hostByName(dial_host.c_str(), ip))
-    Serial.printf("duet: could not look up %s (the network's DNS server: %s); trying again "
-                  "every %u s\n", dial_host.c_str(), WiFi.dnsIP().toString().c_str(),
-                  REDIAL_MS / 1000);
-  else
-    Serial.printf("duet: %s (%s) did not take the link; trying again every %u s (check the "
-                  "address, and the key on the rig and on the server)\n", dial_host.c_str(),
-                  ip.toString().c_str(), REDIAL_MS / 1000);
+  if (!WiFi.hostByName(host, ip)) {
+    Serial.printf("duet: could not look up %s (the network's DNS server: %s)\n", host,
+                  WiFi.dnsIP().toString().c_str());
+  } else if (dial_to.tls) {
+    WiFiClientSecure probe;
+    probe.setCACert(kDialRoots);
+    char why[100] = "";
+    if (probe.connect(host, dial_to.port)) {
+      probe.stop();
+      Serial.printf("duet: %s answers over TLS but did not take the link: check the key on "
+                    "the rig and on the server\n", host);
+    } else {
+      int code = probe.lastError(why, sizeof why);
+      Serial.printf("duet: no TLS connection to %s (%s): %d %s (free memory %u KB, largest "
+                    "block %u KB)\n", host, ip.toString().c_str(), code, why,
+                    ESP.getFreeHeap() / 1024, ESP.getMaxAllocHeap() / 1024);
+    }
+  } else {
+    Serial.printf("duet: %s (%s) did not take the link: check the address and the key\n",
+                  host, ip.toString().c_str());
+  }
+  Serial.printf("duet: trying again every %u s\n", REDIAL_MS / 1000);
 }
 
 // The link to the server the rig dialed. The server greets first, as over a serial port;
@@ -274,7 +291,7 @@ void on_dial_event(WStype_t type, uint8_t* payload, size_t length) {
 void start_dialing(const duet::Settings& saved) {
   if (saved.dial.empty()) return;
   duet::DialTarget target = duet::dial_target(saved.dial);
-  dial_host = target.host;
+  dial_to = target;
   std::string headers =
       std::string("X-Duet-Rig: ") + DEVICE_ID + "\r\nAuthorization: Bearer " + saved.dial_key;
   if (target.tls)
