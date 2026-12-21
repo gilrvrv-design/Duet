@@ -61,10 +61,11 @@ def stage(profile: RobotProfile, keyboard: KeyboardProfile) -> dict:
             "black_key_mm": keyboard.led.black_key_mm,
             "first_led_mm": keyboard.led.first_led_mm,
             # each key, low to high: the part of it that is lit (mm from the lowest key's
-            # left edge) and its LEDs
+            # left edge) and its LEDs (null: past the strip)
             "keys": [
-                {"mm": list(key_span_mm(m, keyboard)), "leds": list(led_span(m, keyboard))}
+                {"mm": list(key_span_mm(m, keyboard)), "leds": span and list(span)}
                 for m in range(keyboard.low, keyboard.high + 1)
+                for span in [led_span(m, keyboard)]
             ],
         },
     }

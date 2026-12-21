@@ -121,9 +121,10 @@ def key_span_mm(midi: int, keyboard: KeyboardProfile) -> tuple[float, float]:
     return a - origin + led.key_gap_mm / 2, b - origin - led.key_gap_mm / 2
 
 
-def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int]:
+def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int] | None:
     """(first LED, count) of the LEDs above a key: those whose centres are over its lit
     part (key_span_mm); on a sparse strip where none is, the LED nearest its middle.
+    None for a key the strip does not reach: it stays dark (as KeyGlow has it).
     LED i's centre is (i + 0.5) LED pitches past the strip's start, which is
     ``first_led_mm`` past the lowest key's left edge (as led_count and the views have it)."""
     if not keyboard.contains(midi):
@@ -134,8 +135,8 @@ def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int]:
     first, last = math.ceil(a / pitch_mm - 0.5), math.floor(b / pitch_mm - 0.5)
     if first > last:
         first = last = math.floor((a + b) / 2 / pitch_mm)
-    first = max(first, 0)
-    return first, max(1, last - first + 1)
+    first, last = max(first, 0), min(last, led_count(keyboard) - 1)
+    return (first, last - first + 1) if first <= last else None
 
 
 MIDDLE_C = 60
@@ -148,13 +149,16 @@ def calibration_frames(keyboard: KeyboardProfile) -> list[tuple[int, int, tuple[
     starts further right than the profile says: raise its ``first_led_mm`` by how far
     (to the left: lower it), and light them again."""
     return [
-        (*led_span(m, keyboard), WHITE if m == MIDDLE_C else RED)
+        (*span, WHITE if m == MIDDLE_C else RED)
         for m in range(keyboard.low, keyboard.high + 1)
-        if m % 12 == 0
+        if m % 12 == 0 and (span := led_span(m, keyboard))
     ]
 
 
 def led_count(keyboard: KeyboardProfile) -> int:
+    """The LEDs on the strip: as many as it has, else as many as reach the highest key."""
+    if keyboard.led.leds is not None:
+        return keyboard.led.leds
     whites = sum(1 for m in range(keyboard.low, keyboard.high + 1) if not is_black_key(m))
     length = whites * keyboard.led.white_key_mm - keyboard.led.first_led_mm
     return round(length * keyboard.led.leds_per_m / 1000)
@@ -191,7 +195,10 @@ def led_plan(
         cues.append(LedCue(on, on + spb / 2, 0, total, COUNT_IN, "count_in"))
     counted_in_s = -spb / 2 if beats else 0.0  # the last flash's end
     for t in timed_events(score, part):
-        first, count = led_span(t.event.pitch, keyboard)
+        span = led_span(t.event.pitch, keyboard)
+        if span is None:  # a key past the strip's end: played unlit
+            continue
+        first, count = span
         pre_on = max(t.start_s - lead_beats * spb, counted_in_s)
         if pre_on < t.start_s:
             cues.append(LedCue(pre_on, t.start_s, first, count, PRE_CUE, "pre"))

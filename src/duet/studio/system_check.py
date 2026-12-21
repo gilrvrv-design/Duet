@@ -611,7 +611,8 @@ def hardware_checks(run: Run) -> list[dict]:
                if n.performer == "bot"]  # fmt: skip
     lit = {(r["first"], r["count"]) for r in run.reports("led") if tuple(r["rgb"]) == PLAY_NOW}
     keys = [n.pitch for n in run.plan.planned if n.performer == "human"]
-    unlit = [k for k in keys if led_span(k, run.keyboard) not in lit]
+    spans = [led_span(k, run.keyboard) for k in keys]  # None: past the strip, unlit
+    unlit = [k for k, span in zip(keys, spans, strict=True) if span and span not in lit]
     if end is not None:  # stopped: what it got to
         planned = planned[: len(struck)]
         unlit = []

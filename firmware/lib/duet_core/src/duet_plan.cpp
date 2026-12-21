@@ -159,6 +159,9 @@ class Keys {
  public:
   explicit Keys(const KeyboardInstrument& kb) : kb_(kb), spans_(kb.high - kb.low + 1) {
     int whites = 0;
+    for (int midi = kb.low; midi <= kb.high; ++midi) whites += !is_black_key(midi);
+    double length = whites * kb.white_key_mm - kb.first_led_mm;
+    total_ = kb.leds ? kb.leds : static_cast<int32_t>(py_round(length * kb.leds_per_m / 1000));
     for (int midi = kb.low; midi <= kb.high; ++midi) {
       double a, b;
       lit_mm(midi, a, b);
@@ -169,16 +172,15 @@ class Keys {
       auto last = static_cast<int64_t>(std::floor(b / pitch_mm - 0.5));
       if (first > last) first = last = static_cast<int64_t>(std::floor((a + b) / 2 / pitch_mm));
       first = std::max<int64_t>(first, 0);
+      last = std::min<int64_t>(last, total_ - 1);
       spans_[midi - kb.low] = {static_cast<int32_t>(first),
-                               static_cast<int32_t>(std::max<int64_t>(1, last - first + 1))};
-      whites += !is_black_key(midi);
+                               static_cast<int32_t>(std::max<int64_t>(0, last - first + 1))};
     }
-    double length = whites * kb.white_key_mm - kb.first_led_mm;
-    total_ = static_cast<int32_t>(py_round(length * kb.leds_per_m / 1000));
   }
 
   bool contains(uint8_t midi) const { return kb_.low <= midi && midi <= kb_.high; }
-  Span span(uint8_t midi) const { return spans_[midi - kb_.low]; }
+  Span span(uint8_t midi) const { return spans_[midi - kb_.low]; }  // count 0: unlit
+  bool lit(uint8_t midi) const { return span(midi).count > 0; }  // the strip reaches it
   int32_t total() const { return total_; }
 
  private:
@@ -477,6 +479,7 @@ class PlanBuilder {
     }
     for (uint16_t h : human_) {
       const ScoreEvent& e = score_.events[h];
+      if (!keys_.lit(e.pitch)) continue;  // a key past the strip's end: played unlit
       double start = m_.seconds(e), end = start + e.dur * m_.spb;
       double pre_on = pre_on_s(start);
       if (pre_on < start) cue(us(pre_on), us(start), h, Kind::PreOn, Kind::KeyOff);

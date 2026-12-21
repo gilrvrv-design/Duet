@@ -42,6 +42,7 @@ struct KeyboardInstrument {
   const char* id;
   uint8_t low, high;  // its range, MIDI numbers
   double leds_per_m, white_key_mm, black_key_mm, key_gap_mm, first_led_mm;
+  int32_t leds;  // on the strip; 0: as many as reach the highest key
 };
 
 constexpr bool same_id(const char* a, const char* b) {

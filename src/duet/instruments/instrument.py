@@ -128,6 +128,9 @@ class LedStrip(FrozenModel):
     black_key_mm: float = Field(11.0, gt=0)  # a black key's width
     key_gap_mm: float = Field(1.5, ge=0)  # dark between neighbouring keys' lights
     first_led_mm: float = 0.0  # how far the strip starts past the lowest key's left edge
+    # LEDs on the strip; None: as many as reach the highest key. Keys it does not reach
+    # stay dark.
+    leds: int | None = Field(None, ge=1)
 
 
 Guide = Annotated[LedStrip, Field(discriminator="guide")]
