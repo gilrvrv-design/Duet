@@ -266,17 +266,13 @@ def perform(
     """
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {', '.join(MODES)}")
-    _check_routes(score, routes, instruments)
-    perf = Performance()
-    _enter(perf, State.PREPARING)
     if home:
         start_steps = None
-    plan = build_plan(score, instruments=instruments, start_steps=start_steps, count_in=count_in)
-    _check_channels(plan, routes)  # before anything moves
-    if home:
-        _home_carriages(score, routes, instruments, HOMING_TIMEOUT_S)
-    plan = _schedule(plan, score, perf, clock, start_steps, count_in, buffer_s, start_at_us)
-    perf.beat_us = round(seconds_per_beat(score.meta.tempo_bpm) * 1_000_000)
+    perf = Performance()
+    plan = _prepared(
+        perf, score, routes, clock, instruments, home, count_in, start_steps, buffer_s,
+        start_at_us,
+    )  # fmt: skip
     if keys is not None and mode == "play":  # due as planned, never waited for
         perf.due_us = {i: p.t_us for i, p in perf.pianist()}
     if keys is not None:
@@ -292,6 +288,39 @@ def perform(
         if keys is not None and mode == "wait"
         else None
     )
+    _streamed(perf, plan, clock, sender, keys, gates)
+    return _finished(perf, clock, keys, gates)
+
+
+def _prepared(
+    perf: Performance, score: Song, routes: Routes, clock: Clock, instruments: Instruments,
+    home: bool, count_in: bool, start_steps: Mapping[str, int] | None, buffer_s: float,
+    start_at_us: int | None,
+) -> Plan:  # fmt: skip
+    """The plan, its routes and channels checked, the carriages homed (with ``home``) and
+    its messages at the times the performance plays them; ``perf`` told when it starts,
+    its notes, and its beat."""
+    _check_routes(score, routes, instruments)
+    _enter(perf, State.PREPARING)
+    plan = build_plan(score, instruments=instruments, start_steps=start_steps, count_in=count_in)
+    _check_channels(plan, routes)  # before anything moves
+    if home:
+        _home_carriages(score, routes, instruments, HOMING_TIMEOUT_S)
+    plan = _schedule(plan, score, perf, clock, start_steps, count_in, buffer_s, start_at_us)
+    perf.beat_us = round(seconds_per_beat(score.meta.tempo_bpm) * 1_000_000)
+    return plan
+
+
+def _streamed(
+    perf: Performance,
+    plan: Plan,
+    clock: Clock,
+    sender: _Sender,
+    keys: KeyInput | None,
+    gates: _WaitGates | None,
+) -> None:
+    """Every message of ``plan`` sent ahead of its time, waiting at the ``gates`` (wait
+    mode) or hearing ``keys`` as it goes (play mode)."""
 
     def send(msg: Message) -> None:
         if clock.now_us() >= perf.start_us - LOOKAHEAD_US:
@@ -308,6 +337,13 @@ def perform(
         before=gates.wait_before if gates else None,
         time_of=gates.time_of if gates else message_time_us,
     )
+
+
+def _finished(
+    perf: Performance, clock: Clock, keys: KeyInput | None, gates: _WaitGates | None
+) -> Performance:
+    """``perf`` once every message is sent: what was played, how long the pianist was
+    waited for and when each note was then due, and its last states."""
     _enter(perf, State.PLAYING)
     if keys is not None:
         keys.poll(clock)
