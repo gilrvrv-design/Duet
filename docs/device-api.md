@@ -198,8 +198,8 @@ the practice can only play together.
 
 The rig's page links to the server's Play page with this board in the link's fragment
 (`#link=…&profile=…`, or `#lights=…` for a piano's own board; the browser never sends a
-fragment to a server). The Play page reads it once, takes it out of the address bar,
-and practises with it: on Start it asks the server (`POST /v1/live`) with the song, the
+fragment to a server). While the address carries it, reloads included, the Play page
+practises with the board; without it, the page is the plain Play page. On Start it asks the server (`POST /v1/live`) with the song, the
 `mode`, the `tempo`, how to reach the board, and as `input` the board's microphone
 (`rig_microphone` from `GET /v1/live/inputs`) when the fragment says it has one wired
 (`mic`). How to reach it is the `link` from `/api/info` (`ws://…` or `tcp://…`), or

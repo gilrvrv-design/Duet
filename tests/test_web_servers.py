@@ -145,7 +145,9 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     play = browser.new_page(viewport={"width": 390, "height": 800})
     play.goto(board_link(page, device, repertoire))
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
-    assert play.url == f"{repertoire}/"  # the fragment read, then gone
+    assert play.url.startswith(f"{repertoire}/#")  # the address says it practises with the board
+    play.reload()
+    expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
     with play.expect_request("**/v1/live") as asked:
         play.get_by_role("button", name="Start").click()  # wait for the pianist
     sent = asked.value.post_data_json
