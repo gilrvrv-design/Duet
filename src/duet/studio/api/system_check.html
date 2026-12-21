@@ -60,6 +60,7 @@
     </section>
     <div class="live" id="live" hidden>
       <iframe id="stage" title="The rig, as it plays the scenario"></iframe>
+      <p class="chips"><a id="stage-open" target="_blank" rel="noopener">Open the watch page →</a></p>
     </div>
     <ol class="results" id="scenarios"></ol>
     <div class="chips"><a href="/v1/how#scenario">What a scenario goes through →</a></div>
@@ -163,7 +164,7 @@ async function showHistory() {
 
 function watch(name, practice) {  // the play page draws the rig, watching the practice
   $("live").hidden = false;
-  $("stage").src = `/?watch=${practice}&song=${deployed.song}`;
+  $("stage").src = $("stage-open").href = `/?watch=${practice}&song=${deployed.song}`;
 }
 $("stage").addEventListener("load", () => {  // as tall as the stage it shows
   const fit = () => { const doc = $("stage").contentDocument; if (doc) $("stage").style.height = doc.querySelector(".stage")?.getBoundingClientRect().height + "px"; };

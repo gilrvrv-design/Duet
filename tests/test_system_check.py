@@ -128,6 +128,8 @@ def test_the_page_draws_the_system_as_a_scenario_goes(hub, browser, monkeypatch)
         expect(box("conductor")).to_have_attribute("data-state", "now", timeout=20_000)
         expect(box("rig")).to_have_attribute("data-state", "now")
         expect(page.locator("#map-caption")).to_have_text("The system, as Listen goes through it")
+        watch = page.get_by_role("link", name="Open the watch page")  # the stage, on its own
+        expect(watch).to_have_attribute("href", re.compile(r"^/\?watch=\w+&song="))
         expect(box("conductor")).to_have_attribute("data-state", "passed", timeout=60_000)
         expect(box("rig")).to_have_attribute("data-state", "failed")
         expect(box("rig")).to_contain_text("strike times: 21 ms late")
