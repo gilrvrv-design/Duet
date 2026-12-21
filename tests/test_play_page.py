@@ -754,6 +754,8 @@ def test_without_a_board_a_person_plays_on_screen_with_the_virtual_xylophone(hub
     start = phone.get_by_role("button", name="Start").click
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
     assert asked_to_practise(phone, start)["mode"] == "play"
+    colour = "(t) => getComputedStyle(document.documentElement).getPropertyValue(t)"
+    assert phone.evaluate(f"({colour})('--played')") != phone.evaluate(f"({colour})('--hit')")
 
 
 def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone):
