@@ -132,35 +132,33 @@ def cmd_convert(args) -> int:
     return 0
 
 
+def _flag_problem(args) -> str | None:
+    """What is wrong with ``duet play``'s flags together, or None: the first rule broken."""
+    rules = (
+        ((args.audio or args.view) and not args.sim,
+         "--audio and --view show the simulated rig: add --sim"),
+        (args.source != "hub" and not args.sim,
+         "--source is how the simulated rig gets the song: add --sim"),
+        (args.lights and not args.device,
+         "--lights is a second device for the pianist's lights: add --device"),
+        (args.firmware and not args.view,
+         "--firmware replays the performance for the view: add --view"),
+        (not args.device and not args.sim, "choose --sim or --device ws://host:port"),
+        (args.mic and not args.device, "--mic is the rig's microphone: add --device"),
+        (args.hearing and not args.mic, "--hearing is where the microphone is heard: add --mic"),
+        (args.mic and args.midi_in, "--mic or --midi-in: one way to hear the pianist"),
+    )  # fmt: skip
+    return next((message for broken, message in rules if broken), None)
+
+
 def cmd_play(args) -> int:
+    if problem := _flag_problem(args):
+        print(problem, file=sys.stderr)
+        return 2
     robot, instruments = _robot(args), _in_use(args)
     score = _source(args, robot)
     if args.only:
         print(f"playing the {args.only} part only ({len(score.events)} notes)")
-    if (args.audio or args.view) and not args.sim:
-        print("--audio and --view show the simulated rig: add --sim", file=sys.stderr)
-        return 2
-    if args.source != "hub" and not args.sim:
-        print("--source is how the simulated rig gets the song: add --sim", file=sys.stderr)
-        return 2
-    if args.lights and not args.device:
-        print("--lights is a second device for the pianist's lights: add --device", file=sys.stderr)
-        return 2
-    if args.firmware and not args.view:
-        print("--firmware replays the performance for the view: add --view", file=sys.stderr)
-        return 2
-    if not args.device and not args.sim:
-        print("choose --sim or --device ws://host:port", file=sys.stderr)
-        return 2
-    if args.mic and not args.device:
-        print("--mic is the rig's microphone: add --device", file=sys.stderr)
-        return 2
-    if args.hearing and not args.mic:
-        print("--hearing is where the microphone is heard: add --mic", file=sys.stderr)
-        return 2
-    if args.mic and args.midi_in:
-        print("--mic or --midi-in: one way to hear the pianist", file=sys.stderr)
-        return 2
     with _live_keys(args) as live:
         keys = None if args.mic else live if live is not None else _simulated_pianist(args)
         listens = keys is not None or args.mic

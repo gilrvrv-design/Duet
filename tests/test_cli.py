@@ -81,6 +81,20 @@ def test_the_simulated_rig_is_heard(tmp_path):
     assert main(["play", example, "--audio", str(wav)]) == 2  # only the simulated rig
 
 
+@pytest.mark.parametrize(
+    ("flags", "said"),
+    [
+        ([], "choose --sim or --device"),
+        (["--sim", "--firmware", "HEAD"], "add --view"),
+        (["--sim", "--lights", "ws://127.0.0.1:2"], "add --device"),
+        (["--device", "ws://127.0.0.1:1", "--mic", "--midi-in", "x"], "one way to hear"),
+    ],
+)
+def test_play_s_flags_are_checked_before_the_song_is_read(capsys, flags, said):
+    assert main(["play", "no-such-song.json", *flags]) == 2
+    assert said in capsys.readouterr().err
+
+
 def test_where_the_microphone_is_heard_needs_the_microphone(capsys):
     device = ["--device", "ws://127.0.0.1:1"]
     assert main(["play", str(EXAMPLE), *device, "--hearing", "hub"]) == 2
