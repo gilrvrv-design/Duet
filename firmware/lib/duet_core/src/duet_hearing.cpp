@@ -407,19 +407,31 @@ float Hearing::evidence(const float* frame, uint8_t pitch, float energy, const R
     ok = alone(frame, pitch, energy, rings, on);
     return on;
   }
-  for (size_t t = 0; t < s_.target_count_; ++t) {  // a note hidden in a lower one's overtones
+  float shared;
+  if (hidden_evidence(frame, pitch, energy, ok, shared)) {
+    hidden = true;
+    return shared;
+  }
+  return played_evidence(frame, pitch, energy, ok);
+}
+
+bool Hearing::hidden_evidence(const float* frame, uint8_t pitch, float energy, bool& ok,
+                              float& shared) const {
+  for (size_t t = 0; t < s_.target_count_; ++t) {
     uint8_t lower = s_.targets_[t];
     int d = pitch - lower;
     int m = d == 12 ? 2 : d == 19 ? 3 : d == 24 ? 4 : 0;
     if (!m) continue;
-    float shared;
     float ratio = hidden_ratio(frame, lower, m, shared);
     float base = learned_ratio(lower, m);
     float need = base ? kHiddenVsLearned * base : kHiddenDefault[m - 2];
     ok = ratio > need && shared > kChordShare * energy;
-    hidden = true;
-    return shared;
+    return true;
   }
+  return false;
+}
+
+float Hearing::played_evidence(const float* frame, uint8_t pitch, float energy, bool& ok) const {
   float on = 0, side = 0, odd = 0, even = 0;
   int used = 0;
   bool any_odd = false;

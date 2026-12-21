@@ -142,8 +142,19 @@ class Hearing {
                  float prev_energy);
   void judge(size_t target, const float* frame, float energy, bool loud, int64_t end_us,
              const float* prev, float prev_energy, const Rings& rings);
+  // How strongly `pitch` is in the frame (ExpectedNotes._evidence); in `ok` whether it
+  // counts as played there, in `hidden` whether it hides in a lower expected note's
+  // overtones.
   float evidence(const float* frame, uint8_t pitch, float energy, const Rings& rings, bool& ok,
                  bool& hidden) const;
+  // Whether `pitch` is an octave, a twelfth or two octaves above another expected note,
+  // hidden in its overtones: then the power they share in `shared`, and in `ok` whether
+  // it counts as played.
+  bool hidden_evidence(const float* frame, uint8_t pitch, float energy, bool& ok,
+                       float& shared) const;
+  // A note among others expected: the power of its overtones that no other shares, and
+  // in `ok` whether that counts as played (above its neighbours, odd overtones present).
+  float played_evidence(const float* frame, uint8_t pitch, float energy, bool& ok) const;
   bool alone(const float* frame, uint8_t pitch, float energy, const Rings& rings, float& on) const;
   bool is_note(float* raw, uint8_t pitch, int64_t ringing_at);
   float power(const float* frame, float hz) const;
