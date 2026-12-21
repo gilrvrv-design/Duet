@@ -171,7 +171,8 @@ A board with nothing saved, or one that cannot join its saved network within 20 
 opens an open network called `Duet-setup`. On that network, every name leads to the
 board (a captive portal), so a phone shows the setup page by itself. The page puts the
 Wi-Fi form first while `network` is `setup`. The board keeps trying a saved network
-meanwhile, and closes `Duet-setup` once it has joined.
+meanwhile, and closes `Duet-setup` once it has joined. The site's Setup page
+(`/v1/setup`) gives these steps with a QR code that joins `Duet-setup`.
 
 While a phone is on `Duet-setup` the board does not try its saved network: its one
 radio would leave the setup network's channel to look for the router, and the phone

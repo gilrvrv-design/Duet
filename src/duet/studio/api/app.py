@@ -46,6 +46,7 @@ from duet.studio.api.routes import (
     mic,
     play,
     rigs,
+    setup,
     songs,
     system,
     system_check,
@@ -258,6 +259,7 @@ def _include_routes(app: FastAPI) -> None:
         how,
         lab,
         mic,
+        setup,
         play,
     ):
         app.include_router(module.router)

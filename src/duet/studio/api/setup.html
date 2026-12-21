@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duet Setup</title>
+<!--DUET_LAB_STYLE-->
+<style>
+  /* a section's steps, numbered */
+  ol.steps { margin: 12px 0 0; padding-left: 22px; line-height: 1.5; }
+  ol.steps li + li { margin-top: 10px; }
+  /* the code keeps its white quiet zone, so it scans on a dark page too */
+  .qr { display: block; width: 168px; margin-top: 8px; }
+  .qr svg { display: block; width: 100%; height: auto; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<!--DUET_NAV-->
+  <h1>Setup</h1>
+  <p class="lede">Setting up the boards, one step at a time.</p>
+
+  <section class="card" id="board-wifi" aria-labelledby="board-wifi-h">
+    <h2 id="board-wifi-h">Set up a board</h2>
+    <ol class="steps">
+      <li>Away from its saved Wi-Fi, the board opens its own network, <b><!--DUET_SETUP_SSID--></b>, after <!--DUET_JOIN_SECONDS--> s.</li>
+      <li>Scan to join it.<span class="qr"><!--DUET_JOIN_SETUP_QR--></span></li>
+      <li>Choose the new Wi-Fi (a phone hotspot works) and save.</li>
+      <li>The board joins it and stays linked to its Duet website.</li>
+    </ol>
+  </section>
+</div>
+</body>
+</html>
