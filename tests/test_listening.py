@@ -8,7 +8,7 @@ from duet.listener.listening import MidiKeys, SimulatedPianist, VirtualPianist
 from duet.orchestrator.performers import in_use
 from duet.record import Expected, PlayedNote
 from duet.rig_sim.rig import SimulatedRig
-from duet.teacher.grading import ON_THE_BEAT, final, grade, strictness
+from duet.teacher.grading import ON_THE_BEAT, final, grade, graded_for_good, strictness
 from helpers import make_song
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
@@ -65,6 +65,22 @@ def test_play_and_follow_grades_are_final_once_their_window_passes():
     assert g.result == "missed"
     assert not final(g, now_us=200_000, strict=ON_THE_BEAT)
     assert final(g, now_us=301_000, strict=strictness("play", beat_us=500_000))
+
+
+def test_grades_as_the_pianist_plays_say_until_when_time_alone_settles_no_other():
+    """Graded again before that time with nothing more heard, nothing more is settled:
+    so a practice grades again only after it, or on a key or a note more."""
+    notes = {e: i for i, e in enumerate(expected((0, 60, 1), (1000, 62, 1), (2000, 64, 2)))}
+    heard = played((10, 60))
+    settled, until = graded_for_good(notes, heard, "play", 500_000, now_us=500_000)
+    assert settled == {0: "hit"}
+    assert until == 1_000_000 + ON_THE_BEAT.window_ms * 1000  # the second note's window
+    assert graded_for_good(notes, heard, "play", 500_000, now_us=until)[0] == settled
+    assert graded_for_good(notes, heard, "play", 500_000, now_us=until + 1)[0] == {
+        0: "hit",
+        1: "missed",
+    }
+    assert graded_for_good(notes, heard, "wait", 500_000, now_us=500_000) == ({0: "hit"}, None)
 
 
 def test_feedback_words():

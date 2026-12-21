@@ -271,9 +271,10 @@ LISTENING = "Listening"  # the title of a practice that only listens (Practices.
 
 # Grades the pianist as they play: the performance (its due times), what was heard, the
 # mode, and the time now -> each note whose grade can no longer change (its index in
-# ``Performance.planned`` -> hit, early, late, wrong or missed). The teacher's, given by
-# the studio: the conductor does not grade.
-Grader = Callable[[Performance, list[PlayedNote], Mode, int], dict[int, str]]
+# ``Performance.planned`` -> hit, early, late, wrong or missed), and the time until which
+# only a key or a note more can settle another (None: only they can). The teacher's,
+# given by the studio: the conductor does not grade.
+Grader = Callable[[Performance, list[PlayedNote], Mode, int], tuple[dict[int, str], float | None]]
 
 # name -> opens it; it closes when the practice ends
 KeyInputs = Mapping[str, Callable[[RobotProfile], AbstractContextManager[KeyInput]]]
@@ -428,25 +429,33 @@ class Practice:
         self._overhearing.start()
 
     def _overhear(self, keys: KeyInput) -> None:
-        heard = 0
+        heard, graded_on, settles_by = 0, None, None
         while True:
             done = self._all_heard.wait(OVERHEAR_S)  # read first: then one last look
             played = list(keys.played)
             for note in played[heard:]:
                 self.log.heard(note)
             heard = len(played)
-            self._grade(played, now_us=GRADE_ALL if done else self.clock.now_us())
+            now_us = GRADE_ALL if done else self.clock.now_us()
+            # Graded again only when it can tell more: a key or a due note more, or a window
+            # closed.
+            known = (heard, -1 if self._perf is None else len(self._perf.due_us))
+            if done or known != graded_on or (settles_by is not None and now_us > settles_by):
+                graded_on, settles_by = known, self._grade(played, now_us)
             if done:
                 return
 
-    def _grade(self, played: list[PlayedNote], now_us: int) -> None:
-        """Log each of the pianist's notes graded for good by ``now_us``, once."""
+    def _grade(self, played: list[PlayedNote], now_us: int) -> float | None:
+        """Log each of the pianist's notes graded for good by ``now_us``, once; until when
+        no other can be settled without a key or a note more (None: none can)."""
         if self.grader is None or self._perf is None:  # nobody grades; not yet planned
-            return
-        for note, result in sorted(self.grader(self._perf, played, self.mode, now_us).items()):
+            return None
+        grades, settles_by = self.grader(self._perf, played, self.mode, now_us)
+        for note, result in sorted(grades.items()):
             if note not in self._graded:
                 self._graded.add(note)
                 self.log.graded(note, result)
+        return settles_by
 
     def listened(self, keys: KeyInput, mic: Listening) -> None:
         """The microphone ``mic`` hears the pianist through ``keys``: log which it is,

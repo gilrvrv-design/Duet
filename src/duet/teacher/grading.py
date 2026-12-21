@@ -141,12 +141,17 @@ def _graded(exp: Expected, match, wrong, strict: Strictness) -> Grade:
     return Grade(exp, result, offset, match.pitch)
 
 
+def window_end_us(g: Grade, strict: Strictness) -> float | None:
+    """When ``g``'s window closes: after it, no key changes it. None: it has no window
+    (wait mode)."""
+    return None if strict.window_ms is None else g.expected.t_us + strict.window_ms * 1000
+
+
 def final(g: Grade, now_us: int, strict: Strictness) -> bool:
     """Whether ``g`` can no longer change by ``now_us``: its window has passed, or with no
     window (wait mode) a key has decided it."""
-    if strict.window_ms is None:
-        return g.result != "missed"
-    return now_us > g.expected.t_us + strict.window_ms * 1000
+    end = window_end_us(g, strict)
+    return g.result != "missed" if end is None else now_us > end
 
 
 def grade_take(score, played: list[PlayedNote], part: str) -> Report:
@@ -166,12 +171,16 @@ def grade_take(score, played: list[PlayedNote], part: str) -> Report:
 
 def graded_for_good(
     notes: dict[Expected, int], played: list[PlayedNote], mode: str, beat_us: int, now_us: int
-) -> dict[int, str]:
+) -> tuple[dict[int, str], float | None]:
     """As the pianist plays: each of ``notes`` (-> its key) whose grade can no longer
-    change by ``now_us``, graded as the end of the performance grades it."""
+    change by ``now_us``, graded as the end of the performance grades it; and when the
+    first window of the others closes, until which only a key or a note more can settle
+    one (None: no window closes, only keys and notes settle them)."""
     strict = strictness(mode, beat_us)
     report = grade(list(notes), played, strict)
-    return {notes[g.expected]: g.result for g in report.grades if final(g, now_us, strict)}
+    settled = {notes[g.expected]: g.result for g in report.grades if final(g, now_us, strict)}
+    open_until = (window_end_us(g, strict) for g in report.grades if not final(g, now_us, strict))
+    return settled, min((end for end in open_until if end is not None), default=None)
 
 
 def summary(record: Record) -> str:
