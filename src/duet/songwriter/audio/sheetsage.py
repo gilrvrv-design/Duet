@@ -20,6 +20,7 @@ from itertools import pairwise
 from pathlib import Path
 from statistics import median
 
+from duet.music.song import COMMON_TIME
 from duet.progress import Progress
 from duet.songwriter.accompaniment import key_of
 from duet.songwriter.audio.io import load_audio
@@ -93,8 +94,8 @@ def _stages(progress: Progress):
 
 def transcription(result: dict, duration_s: float, model: str) -> Transcription:
     """What SheetSage2 answered (its timed annotations, ``result["labs"]``) as a
-    Transcription: the melody, vocal and instrumental as one line; the tempo from its
-    beats; the key it heard longest."""
+    Transcription: the melody, vocal and instrumental as one line; the tempo, metre and
+    first bar line from its beats; the key it heard longest."""
     labs = {
         name: [row.split("\t") for row in text.splitlines()]
         for name, text in result["labs"].items()
@@ -104,14 +105,34 @@ def transcription(result: dict, duration_s: float, model: str) -> Transcription:
     for start, end, label in labs["key"]:
         heard_for[label] += float(end) - float(start)
     heard = [(n.pitch, n.end_s - n.start_s) for n in notes]
+    beats = [Beat(float(t), int(at), int(of), int(unit)) for t, at, of, unit in labs["beat"]]
     return Transcription(
         notes=notes,
-        tempo_bpm=_tempo([float(row[0]) for row in labs["beat"]]),
+        tempo_bpm=_tempo([b.time_s for b in beats]),
         key=heard_for.most_common(1)[0][0].replace(":", " ") if heard_for else key_of(heard)[0],
         duration_s=round(duration_s, 3),
         model=model,
         warnings=([] if notes else [SILENT]) + result["warnings"],
+        meter=_meter(beats),
+        downbeat_s=next((b.time_s for b in beats if b.in_bar == 1), None),
     )
+
+
+@dataclass(frozen=True)
+class Beat:
+    """A beat SheetSage2 heard (a row of its beat label): when, which beat of the bar
+    (1 is the bar line), and the metre it heard it in."""
+
+    time_s: float
+    in_bar: int
+    beats: int
+    unit: int
+
+
+def _meter(beats: list[Beat]) -> tuple[int, int]:
+    """The metre heard over the most beats (common time when none was heard)."""
+    heard = Counter((b.beats, b.unit) for b in beats)
+    return heard.most_common(1)[0][0] if heard else COMMON_TIME
 
 
 def _tempo(beats: list[float]) -> float:

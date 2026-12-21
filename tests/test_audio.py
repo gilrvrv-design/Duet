@@ -1,3 +1,4 @@
+import io
 import subprocess
 import threading
 
@@ -14,6 +15,7 @@ from duet.songwriter.audio.pipeline import (
     quantize,
     transcription_to_midi,
 )
+from duet.songwriter.midi_io import read_midi
 from helpers import FakeSheetSage2, hearing, synth
 
 SR = 22050
@@ -173,6 +175,33 @@ def test_the_midi_is_the_melody_on_the_beat_grid():
     ticks = np.cumsum([m.time for m in midi.tracks[1]])
     ons = [(m.note, t) for m, t in zip(midi.tracks[1], ticks, strict=True) if m.type == "note_on"]
     assert ons == [(72, 0), (76, 960)]  # two beats at 120 bpm
+
+
+def test_a_tune_that_starts_before_its_first_bar_line_keeps_its_bar_lines():
+    """Happy Birthday's two short notes come before the first strong beat: the bar lines
+    fall where the transcriber heard them, not on the first note."""
+    labs = {
+        "melody_full": "0.5\t0.8\t67\t0\n0.8\t1.0\t67\t0\n1.0\t1.5\t69\t0\n",
+        "key": "0\t9\tC:major\n",
+        "beat": "0.5\t3\t3\t4\n1.0\t1\t3\t4\n1.5\t2\t3\t4\n2.0\t3\t3\t4\n",
+    }
+    heard = sheetsage.transcription({"labs": labs, "warnings": []}, 9.0, "SheetSage2")
+    assert heard.meter == (3, 4) and heard.downbeat_s == 1.0 and heard.tempo_bpm == 120
+    song, _ = read_midi(_bytes(transcription_to_midi(heard)))
+    assert song.meta.time_signature == (3, 4)
+    assert [(e.bar, e.beat) for e in song.events] == [(1, 3.0), (1, 3.5), (2, 1.0)]
+
+
+def test_bars_heard_before_the_tune_are_left_out():
+    heard = Transcription([NoteEvent(8.5, 9.0, 72)], 120, "C major", 10, "t", downbeat_s=0.5)
+    song, _ = read_midi(_bytes(transcription_to_midi(heard)))
+    assert [(e.bar, e.beat) for e in song.events] == [(1, 1.0)]
+
+
+def _bytes(midi) -> bytes:
+    buffer = io.BytesIO()
+    midi.save(file=buffer)
+    return buffer.getvalue()
 
 
 def test_bad_files(tmp_path):
