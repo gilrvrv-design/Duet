@@ -44,6 +44,17 @@ def test_the_songs_are_listed_easiest_first(hub, phone):
     assert len(levels) > 1 and levels == sorted(levels)
 
 
+def test_on_a_phone_the_stage_fits_above_the_controls(hub, phone):
+    """The bottles, the score and the piano in one screen, with no scrolling, the
+    practice's controls pinned under them (as KeyGlow's page has its own)."""
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    piano = phone.locator("#piano-fig").bounding_box()
+    dock = phone.locator("#dock").bounding_box()
+    assert piano["y"] + piano["height"] <= dock["y"] <= 800 - dock["height"]
+    expect(phone.get_by_role("button", name="Start")).to_be_in_viewport()
+
+
 def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     import httpx
 
@@ -254,8 +265,8 @@ def test_the_system_lights_each_part_as_a_note_goes_through_it(hub, browser, mon
                "solenoid": "late", "bottle": "late"}  # fmt: skip
     for key, state in settled.items():  # once each has done its work
         expect(box(key)).to_have_attribute("data-state", state)
-    expect(box("solenoid")).to_have_css("border-top-color", "rgb(201, 143, 0)")  # --near
-    expect(box("carriage")).to_have_css("border-top-color", "rgb(180, 35, 24)")  # --fault
+    expect(box("solenoid")).to_have_css("border-top-color", "rgb(255, 181, 71)")  # --near
+    expect(box("carriage")).to_have_css("border-top-color", "rgb(255, 93, 93)")  # --fault
     seen = set(desk.evaluate("[...window.seen]"))
     assert {f"{key}=now" for key in settled} <= seen  # each lit as it worked
     desk.close()
@@ -422,15 +433,15 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     # bottles take the tune, moved up, over chords, or at level 1 a held note a bar.
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
-    phone.set_input_files("#midi", files=[midi("Held.mid", held.getvalue())])
+    phone.set_input_files("#song-file", files=[midi("Held.mid", held.getvalue())])
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
     expect(phone.locator("#song-note")).to_contain_text("piano level 4")
     expect(phone.locator("#song-note")).not_to_contain_text("pianist's notes C4–C4")
     phone.select_option("#level", "1")
-    phone.set_input_files("#midi", files=[midi("Held.mid", held.getvalue())])
+    phone.set_input_files("#song-file", files=[midi("Held.mid", held.getvalue())])
     expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
-    phone.set_input_files("#midi", files=[midi("Two notes.mid", two_notes)])
+    phone.set_input_files("#song-file", files=[midi("Two notes.mid", two_notes)])
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
     expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
@@ -438,7 +449,7 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
 
-    phone.set_input_files("#midi", files=[midi("notes.mid", b"not a song at all")])
+    phone.set_input_files("#song-file", files=[midi("notes.mid", b"not a song at all")])
     expect(phone.locator("#try-note")).to_have_text(
         "“notes.mid”: cannot read the MIDI file: MThd not found. Probably not a MIDI file"
     )
@@ -482,18 +493,20 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         stored = httpx.get(f"{hub.url}/v1/songs?limit=100").json()
         phone.goto(hub.url)
         expect(phone.locator("#status")).to_contain_text("bottles-v1")
-        expect(phone.locator("#audio")).to_be_disabled()  # until the rights are confirmed
+        expect(phone.get_by_label("Add a song: MIDI or MP3")).to_be_enabled()
         expect(phone.get_by_role("link", name="SheetSage2")).to_have_attribute(
             "href", "https://huggingface.co/m-a-p/SheetSage2"
         )
         expect(phone.locator(".try small").last).to_contain_text("CC BY-NC 4.0")
-        phone.get_by_label("I have the right to use it").check()
         recording = wav(tune, "Morning song.wav")["file"]
         upload = {"name": recording[0], "mimeType": recording[2], "buffer": recording[1]}
-        phone.set_input_files("#audio", files=[upload])
+        phone.set_input_files("#song-file", files=[upload])  # its rights not yet confirmed
+        expect(phone.locator("#try-note")).to_contain_text("“I have the right to use it” is ticked")
+        phone.get_by_label("I have the right to use it").check()
+        phone.set_input_files("#song-file", files=[upload])
         expect(phone.locator("#try-note")).to_contain_text("“Morning song.wav”: Listening…")
         expect(phone.locator("#try-note")).to_contain_text("about a minute")
-        expect(phone.locator("#audio")).to_be_disabled()
+        expect(phone.locator("#song-file")).to_be_disabled()
         go_on.set()
         expect(phone.locator("#song option:checked")).to_have_text(
             re.compile(r"^Morning song · piano level \d · this session$")
@@ -505,10 +518,10 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
             )
         )
         expect(phone.locator("#song-note")).to_contain_text("120 bpm")
-        expect(phone.locator("#audio")).to_be_enabled()
+        expect(phone.locator("#song-file")).to_be_enabled()
 
         junk = {"name": "noise.mp3", "mimeType": "audio/mpeg", "buffer": b"not audio"}
-        phone.set_input_files("#audio", files=[junk])
+        phone.set_input_files("#song-file", files=[junk])
         expect(phone.locator("#try-note")).to_contain_text("“noise.mp3”: cannot decode")
         expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
         assert httpx.get(f"{hub.url}/v1/songs?limit=100").json() == stored
