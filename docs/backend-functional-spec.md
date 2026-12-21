@@ -579,7 +579,7 @@ Built:
 | `POST /v1/arrange-lab/tries` | One try (`{piece, difficulty, style, instructions, effort}`, `effort` how hard ChatGPT thinks: `low`, `medium`, `high`, or its own): the piece arranged by ChatGPT in those words, within its budget an hour, repaired for the rig. A stream of JSON lines, then `{"result"}`: `{song, scores, rounds, feedback, repairs, explanation, warnings}`, `scores` as `service.arrangement_scores` gives them, or `{"problem"}` (`COMPOSITION_FAILED`, `LLM_ERROR`). Open with `DUET_READ_ONLY=1` |
 | `GET /` | The page for playing a duet with the server's rig |
 | `GET /v1/mic` | The microphone test: with a board with a microphone in the address's fragment (as the Play page has it), it listens (`POST /v1/live/listen`) and each note heard lights on an 88-key piano; out of the nav bar, linked from the Play page |
-| `GET /v1/setup` | Setting up the boards, a section each: a board onto a new Wi-Fi, through its own open network (`SETUP_SSID`, opened after `JOIN_TIMEOUT_MS`, `duet.protocol`), with a QR code that joins it |
+| `GET /v1/connect` | Connecting a rig, a section each: a rig onto a new Wi-Fi, through its own open network (`SETUP_SSID`, opened after `JOIN_TIMEOUT_MS`, `duet.protocol`), with a QR code that joins it |
 | `GET /piano/{name}.mp3` | One of that page's piano recordings |
 
 The rig's own HTTP API (`/api/info`, `/api/setlist`, `/api/stop`, `/api/estop`,
