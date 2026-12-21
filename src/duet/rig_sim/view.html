@@ -714,13 +714,13 @@ if (EDITOR) (async () => {
 
   editor = await codeEditor($("code-editor"), {
     files: FW.files,
-    groups: [["core", "Firmware core (built and played here)"], ["board", "ESP32 board (only for the real board)"]],
+    groups: [["core", "Firmware core (built and played here)"], ["board", "ESP32 board (only for the real rig)"]],
     base: (name) => fileOf(name).text,
     saved: (name) => edits.get(name)?.text,
     readOnly: (f) => f.generated,
     notes: (f) => [
       ...(f.generated ? ["Generated from the instrument files: read-only here."] : []),
-      ...(f.group === "board" ? ["ESP32-only code: it builds only for the real board, so the simulator cannot run it; edits are kept for the team and Claude."] : []),
+      ...(f.group === "board" ? ["ESP32-only code: it builds only for the real rig, so the simulator cannot run it; edits are kept for the team and Claude."] : []),
       ...(db && !canWrite ? ["Read-only: only the artifact's owner and editors save edits."] : []),
       ...(!db ? ["Edits are not saved from this view: they stay in this browser."] : []),
     ],
