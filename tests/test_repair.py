@@ -1,11 +1,12 @@
+from collections import Counter
+
 import pytest
 
 from duet.instruments.profile import robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.feasibility import check_robot
 from duet.orchestrator.repair import (
-    _fix_timing,
-    _fold,
+    folded_and_timed,
     grid_point_after,
     highest_first,
     repair_robot,
@@ -107,26 +108,30 @@ def test_the_carriage_speed_set_applies_to_instruments_loaded_after():
 
 
 def timing_fixed(score, profile, part: str) -> dict:
-    """``part`` folded onto ``profile``'s bottles, then its timing fixed (as
-    _repair_once does): how many notes are left and were folded, what the fix did to
-    each note it moved or dropped, and where each it moved went (the rest are as folded)."""
+    """``part`` folded onto ``profile``'s bottles, then its timing fixed: how many notes
+    are left and were folded, what the fix did to each note it moved or dropped, and
+    where each it moved went (each note of the result in no place a note was before)."""
     changes = []
-    folded = score.with_events(_fold(list(score.events), profile, part, changes))
-    folds = len(changes)
-    fixed = _fix_timing(folded, profile, part, changes)
-    before = {_note(e) for e in folded.part_events(part)}
-    after = [_note(e) for e in fixed.part_events(part)]
+    fixed = folded_and_timed(score, profile, part, changes)
+    folds = sum(c.kind == "fold" for c in changes)
+    places = Counter(_place(e) for e in score.with_events(score.events).part_events(part))
+    moved = []
+    for e in fixed.part_events(part):
+        if places[_place(e)]:
+            places[_place(e)] -= 1
+        else:
+            moved.append([*_place(e), e.pitch])
     return {
-        "notes": len(after),
+        "notes": len(fixed.part_events(part)),
         "folds": folds,
         "fixed": [str(c) for c in changes[folds:]],
-        "moved": [list(n) for n in after if n not in before],
+        "moved": moved,
     }
 
 
-def _note(event) -> tuple:
-    """A note as the pin shows it: bar, beat, length and pitch."""
-    return event.bar, event.beat, event.dur, event.pitch
+def _place(event) -> tuple:
+    """Where a note is, and how long (a fold changes only its pitch): as a song keeps it."""
+    return event.bar, event.beat, event.dur
 
 
 def test_fixed_timing_is_as_pinned():

@@ -93,12 +93,16 @@ def repair_robot(
 
 def _repair_once(score: Song, profile: RobotProfile, part: str) -> RepairResult:
     changes: list[Change] = []
-    events = list(score.events)
-    events = _fold(events, profile, part, changes)
-    score = score.with_events(events)
-    score = _fix_timing(score, profile, part, changes)
+    score = folded_and_timed(score, profile, part, changes)
     score = _fix_duty(score, profile, part, changes)
     return RepairResult(score, changes)
+
+
+def folded_and_timed(score: Song, profile: RobotProfile, part: str, changes: list[Change]) -> Song:
+    """``part`` folded onto ``profile``'s bottles, then its timing fixed: a repair's first
+    steps (each change said in ``changes``)."""
+    score = score.with_events(_fold(list(score.events), profile, part, changes))
+    return _fix_timing(score, profile, part, changes)
 
 
 def _fold(
@@ -140,7 +144,9 @@ def _fix_timing(score: Song, profile: RobotProfile, part: str, changes: list[Cha
         new_beats = grid_point_after(earliest, spb)
         shift = new_beats - beat_index(event.bar, event.beat, per_bar)
         if strike.time_s > prev[1] + EPSILON and shift <= MAX_SHIFT_BEATS + EPSILON:
-            events[strike.index] = _shifted(event, new_beats, shift, per_bar, changes)
+            events[strike.index] = _shifted(event, new_beats, shift, per_bar)
+            moved = f"{midi_to_name(event.pitch)} moved {shift:g} beat later"
+            changes.append(Change("shift", event.bar, event.beat, moved))
             prev = (strike.bottle, new_beats * spb)
         else:
             together = strike.time_s <= prev[1] + EPSILON
@@ -166,21 +172,11 @@ def grid_point_after(earliest_s: float, spb: float) -> float:
     return math.ceil(earliest_s / spb / GRID_BEATS - EPSILON) * GRID_BEATS
 
 
-def _shifted(
-    event: Event, new_beats: float, shift: float, per_bar: int, changes: list[Change]
-) -> Event:
+def _shifted(event: Event, new_beats: float, shift: float, per_bar: int) -> Event:
     """``event`` moved ``shift`` beats later, to ``new_beats``, ending where it did (but
-    never shorter than a grid step); the move said in ``changes``."""
+    never shorter than a grid step)."""
     bar, beat = bar_and_beat(new_beats, per_bar)
     dur = max(GRID_BEATS, event.dur - shift)
-    changes.append(
-        Change(
-            "shift",
-            event.bar,
-            event.beat,
-            f"{midi_to_name(event.pitch)} moved {shift:g} beat later",
-        )
-    )
     return event.revised({"bar": bar, "beat": beat, "dur": dur})
 
 
