@@ -203,13 +203,23 @@ def differences(model: RigRecords, firmware: FirmwareRun, name: str = "the model
     """Where a firmware core's run of a performance differs from ``model``'s (``name``):
     the Hub's simulated rig, or another firmware's run, such as the code before a change.
     One line per thing compared, ``ok`` or not, with what was found."""
+    strikes, hub = _struck(firmware), _struck(model)
+    apart = carriage_apart(model, firmware)
     return [
-        _bottles_struck(model, firmware, name),
-        _strike_times(model, firmware),
+        check(
+            "bottles struck",
+            [p for _, p in strikes] == [p for _, p in hub],
+            f"{len(strikes)} strikes; {name} {len(hub)}",
+        ),
+        _strike_times(strikes, hub),
         _solenoid_pulses(model, firmware),
         _led_frames(model, firmware, name),
         _homing(model, firmware),
-        _carriage(model, firmware),
+        check(
+            "carriage",
+            apart <= carriage_tolerance(model.profile),
+            f"at most {apart:.0f} steps apart",
+        ),
         check(
             "faults",
             [f.code for f in firmware.faults] == [f.code for f in model.faults],
@@ -225,22 +235,10 @@ def _struck(rig: RigRecords) -> list[tuple[int, int | None]]:
     return [(s.t_us, getattr(sound, "pitch", None)) for s, sound in rig.struck]
 
 
-def _bottles_struck(model: RigRecords, firmware: FirmwareRun, name: str) -> dict:
-    strikes, hub = _struck(firmware), _struck(model)
+def _strike_times(strikes: list[tuple[int, int | None]], hub: list[tuple[int, int | None]]) -> dict:
+    same, worst = len(strikes) == len(hub), _worst(strikes, hub)
     return check(
-        "bottles struck",
-        [p for _, p in strikes] == [p for _, p in hub],
-        f"{len(strikes)} strikes; {name} {len(hub)}",
-    )
-
-
-def _strike_times(model: RigRecords, firmware: FirmwareRun) -> dict:
-    strikes, hub = _struck(firmware), _struck(model)
-    same = len(strikes) == len(hub)
-    return check(
-        "strike times",
-        same and _worst(strikes, hub) <= 2 * TICK_US,
-        f"at most {_worst(strikes, hub)} µs apart" if same else "–",
+        "strike times", same and worst <= 2 * TICK_US, f"at most {worst} µs apart" if same else "–"
     )
 
 
@@ -270,12 +268,6 @@ def _homing(model: RigRecords, firmware: FirmwareRun) -> dict:
         and apart <= 2 * TICK_US,
         f"home found {apart} µs apart",
     )
-
-
-def _carriage(model: RigRecords, firmware: FirmwareRun) -> dict:
-    apart = carriage_apart(model, firmware)
-    ok = apart <= carriage_tolerance(model.profile)
-    return check("carriage", ok, f"at most {apart:.0f} steps apart")
 
 
 def carriage_apart(model: RigRecords, firmware: FirmwareRun) -> float:

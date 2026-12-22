@@ -616,12 +616,19 @@ def hardware_checks(run: Run) -> list[dict]:
     the commands the Hub sent (each done at its time: a command that arrived after its
     time, at once), up to a stop; and the rig's own word (faults, refusals)."""
     gateway = run.practice.gateways[0]
-    sent = due(run)
+    end = run.stopped_at
+    sent = due(run.sent, end)
+    strikes = run.reports("strike")
+    struck, planned = struck_and_planned(run, strikes, end)
+    homed = any(r["steps"] == 0 for r in run.reports("position"))
+    told = any(isinstance(m, Home) for _, m in run.sent)
     return [
         check("connected", True, f"{gateway.hello.board} · protocol {gateway.hello.protocol}"),
-        _homing(run),
-        _bottles_struck(run),
-        _same("strike times", sent, StrikeAt, run.reports("strike"), lambda m: (), lambda r: ()),
+        check("homing", told and homed, "home found" if homed else "never homed"),
+        check(
+            "bottles struck", struck == planned, f"{len(struck)} strikes; planned {len(planned)}"
+        ),
+        _same("strike times", sent, StrikeAt, strikes, lambda m: (), lambda r: ()),
         _same(
             "carriage",
             sent,
@@ -638,7 +645,7 @@ def hardware_checks(run: Run) -> list[dict]:
             lambda m: (m.first, m.count, tuple(m.rgb)),
             lambda r: (r["first"], r["count"], tuple(r["rgb"])),
         ),
-        _lights_over_the_keys(run),
+        _lights_over_the_keys(run, end),
         _same(
             "MIDI out",
             sent,
@@ -652,40 +659,29 @@ def hardware_checks(run: Run) -> list[dict]:
     ]
 
 
-def due(run: Run) -> list[tuple[int, Message]]:
-    """The timed commands sent, each with when it was due on the rig's clock (when it
-    arrived, if that was after its time), in that order, up to a stop."""
-    end = run.stopped_at
-    sent = [(max(m.t_us, at), m) for at, m in run.sent if isinstance(m, TIMED)]
-    return [(t, m) for t, m in sorted(sent, key=lambda s: s[0]) if end is None or t < end]
+def due(sent: list[tuple[int, Message]], end: int | None) -> list[tuple[int, Message]]:
+    """The timed commands ``sent``, each with when it was due on the rig's clock (when it
+    arrived, if that was after its time), in that order, up to a stop at ``end``."""
+    timed = [(max(m.t_us, at), m) for at, m in sent if isinstance(m, TIMED)]
+    return [(t, m) for t, m in sorted(timed, key=lambda s: s[0]) if end is None or t < end]
 
 
-def _homing(run: Run) -> dict:
-    homed = any(r["steps"] == 0 for r in run.reports("position"))
-    told = any(isinstance(m, Home) for _, m in run.sent)
-    return check("homing", told and homed, "home found" if homed else "never homed")
-
-
-def _bottles_struck(run: Run) -> dict:
-    struck, planned = struck_and_planned(run)
-    return check(
-        "bottles struck", struck == planned, f"{len(struck)} strikes; planned {len(planned)}"
-    )
-
-
-def struck_and_planned(run: Run) -> tuple[list[int | None], list[int]]:
-    """The bottles the rig struck (None: no bottle where it struck), and the bot's notes
-    as planned, in time; after a stop, as many as it struck."""
+def struck_and_planned(
+    run: Run, strikes: list[dict], end: int | None
+) -> tuple[list[int | None], list[int]]:
+    """The bottles the rig struck (``strikes``, its reports; None: no bottle where it
+    struck), and the bot's notes as planned, in time; after a stop at ``end``, as many as
+    it struck."""
     bottle_at = {b.steps: b.midi for b in run.robot.notes}
-    struck = [bottle_at.get(r["position"]) for r in run.reports("strike")]
+    struck = [bottle_at.get(r["position"]) for r in strikes]
     planned = [n.pitch for n in sorted(run.plan.planned, key=lambda n: n.t_us)
                if n.performer == "bot"]  # fmt: skip
-    return struck, planned if run.stopped_at is None else planned[: len(struck)]
+    return struck, planned if end is None else planned[: len(struck)]
 
 
-def _lights_over_the_keys(run: Run) -> dict:
+def _lights_over_the_keys(run: Run, end: int | None) -> dict:
     keys = [n.pitch for n in run.plan.planned if n.performer == "human"]
-    if run.stopped_at is not None:  # stopped: not every key had its time
+    if end is not None:  # stopped: not every key had its time
         return check("lights over the keys", True, "–")
     lit = unlit(run, keys)
     return check(

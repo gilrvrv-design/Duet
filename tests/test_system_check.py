@@ -233,21 +233,22 @@ def test_the_hardware_checks_are_as_pinned():
 
 def test_commands_are_due_at_their_time_or_on_arrival_until_a_stop():
     stopped = recorded_run(next(r for r in RECORDED if r["scenario"] == "stop"))
-    times = [t for t, _ in due(stopped)]
+    times = [t for t, _ in due(stopped.sent, stopped.stopped_at)]
     assert times == sorted(times) and times[-1] < stopped.stopped_at
     assert len(times) < sum(isinstance(m, TIMED) for _, m in stopped.sent)
     late = recorded_run(RECORDED[0])
     at, first = next((at, m) for at, m in late.sent if isinstance(m, TIMED))
     late.practice.gateways[0].sent.insert(0, (first.t_us + 7, first))  # arrived after its time
-    assert (first.t_us + 7, first) in due(late)
+    assert (first.t_us + 7, first) in due(late.sent, None)
 
 
 def test_after_a_stop_only_the_strikes_it_got_to_were_planned():
     played = recorded_run(RECORDED[0])
-    struck, planned = struck_and_planned(played)
+    struck, planned = struck_and_planned(played, played.reports("strike"), None)
     assert struck == planned and len(planned) == 9
     stopped = recorded_run(next(r for r in RECORDED if r["scenario"] == "stop"))
-    assert struck_and_planned(stopped) == (planned[:3], planned[:3])
+    strikes = stopped.reports("strike")
+    assert struck_and_planned(stopped, strikes, stopped.stopped_at) == (planned[:3], planned[:3])
 
 
 def test_keys_unlit_are_those_never_lit_to_play_now():
