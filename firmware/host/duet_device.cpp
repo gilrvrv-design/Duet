@@ -165,45 +165,44 @@ struct Console {
   }
 };
 
-}  // namespace
-
-int main(int argc, char** argv) {
-  const Options opts = options(argc, argv);
-  std::signal(SIGPIPE, SIG_IGN);
-
-  duet::ReportingHal hal(report);
+// The firmware's objects, wired as the ESP32's sketch wires them: the stubbed hardware,
+// the instruments and their player, its setlist and settings in RAM, and the device API
+// (with the optional Orchestrator Lite).
+struct Device {
+  duet::ReportingHal hal{report};
   SocketSink sink;
   duet::MemorySettingsStore settings{PIANO};  // nothing saved yet
-  duet::Config config;
-  config.piano = settings.load().piano;
-  duet::Instruments instruments(hal, sink, BOARD_CHANNELS, config);
-  static duet::Hearing ears(RIG_INSTRUMENT);  // what the simulated microphone hears
-  instruments.install_ears(ears);
+  duet::Config config = configured(settings);
+  duet::Instruments instruments{hal, sink, BOARD_CHANNELS, config};
   duet::MemorySetlist setlist;
-  duet::Player player(instruments, setlist, sink, IDENTITY);
-  duet::Panel panel(player, settings);
-  panel.set_network(duet::Network::Setup);  // nothing saved yet
+  duet::Player player{instruments, setlist, sink, IDENTITY};
+  duet::Panel panel{player, settings};
 #ifdef DUET_ORCHESTRATOR_LITE
   const duet::KeyboardInstrument piano_keys = duet::piano_keyboard(config.piano);
   duet::OrchestratorLite orchestrator = rig_orchestrator(player, piano_keys);
-  panel.install_orchestrator(orchestrator);
 #endif
-  HttpServer http([&](const std::string& method, const std::string& path,
-                      const std::string& query, const HttpServer::Headers& headers,
-                      const std::string& body) {
-    return serve(panel, hal.now_us, method, path, query, headers, body);
-  });
+
+  Device() {
+    static duet::Hearing ears(RIG_INSTRUMENT);  // what the simulated microphone hears
+    instruments.install_ears(ears);
+    panel.set_network(duet::Network::Setup);  // nothing saved yet
+#ifdef DUET_ORCHESTRATOR_LITE
+    panel.install_orchestrator(orchestrator);
+#endif
+  }
+
+  static duet::Config configured(duet::MemorySettingsStore& saved) {
+    duet::Config config;
+    config.piano = saved.load().piano;
+    return config;
+  }
+};
+
+// The device's loop: the Hub's link, the console and the web server, each read when it
+// has something, and the player polled at least every 0.1 ms. It never returns.
+[[noreturn]] void run(Device& device, int server, HttpServer& http) {
   duet::LineReader reader;
   Console console;
-  hal.now_us = now_us();
-  Listener serial = listen_loopback(opts.port, 1, "duet_device");
-  int server = serial.fd;
-  std::printf("listening %d\n", serial.port);
-  panel.set_link("tcp://127.0.0.1:" + std::to_string(serial.port));
-  std::printf("http %d\n", http.listen_on(opts.http_port));
-  std::fflush(stdout);
-  hal.set_position(opts.start_steps);  // reported: after the two lines that come first
-
   for (;;) {
     fd_set fds;
     FD_ZERO(&fds);
@@ -213,12 +212,33 @@ int main(int argc, char** argv) {
     int top = std::max({server, client, http.watch(fds)});
     timeval wait{0, 100};  // poll the instruments at least every 0.1 ms
     select(top + 1, &fds, nullptr, nullptr, &wait);
-    hal.now_us = now_us();
+    device.hal.now_us = now_us();
 
     if (FD_ISSET(server, &fds)) accept_hub(server);
-    if (client >= 0 && FD_ISSET(client, &fds)) read_hub(reader, player, hal.now_us);
-    if (console.open && FD_ISSET(STDIN_FILENO, &fds)) console.read(player, hal.now_us);
+    if (client >= 0 && FD_ISSET(client, &fds)) read_hub(reader, device.player, device.hal.now_us);
+    if (console.open && FD_ISSET(STDIN_FILENO, &fds)) console.read(device.player, device.hal.now_us);
     http.serve(fds);
-    player.poll(hal.now_us);
+    device.player.poll(device.hal.now_us);
   }
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  const Options opts = options(argc, argv);
+  std::signal(SIGPIPE, SIG_IGN);
+  Device device;
+  HttpServer http([&](const std::string& method, const std::string& path,
+                      const std::string& query, const HttpServer::Headers& headers,
+                      const std::string& body) {
+    return serve(device.panel, device.hal.now_us, method, path, query, headers, body);
+  });
+  device.hal.now_us = now_us();
+  Listener serial = listen_loopback(opts.port, 1, "duet_device");
+  std::printf("listening %d\n", serial.port);
+  device.panel.set_link("tcp://127.0.0.1:" + std::to_string(serial.port));
+  std::printf("http %d\n", http.listen_on(opts.http_port));
+  std::fflush(stdout);
+  device.hal.set_position(opts.start_steps);  // reported: after the two lines that come first
+  run(device, serial.fd, http);
 }
