@@ -1079,6 +1079,8 @@ def test_the_choice_made_is_filled_apart_from_the_others(hub, phone):
     other.click()
     expect(other).to_have_attribute("aria-pressed", "true")
     assert other.evaluate(background) != chosen.evaluate(background)
+    start = phone.get_by_role("button", name="Start")
+    assert other.evaluate(background) != start.evaluate(background)  # a choice, not an action
 
 
 def test_a_choice_without_its_board_is_off_and_says_why(hub, phone):
