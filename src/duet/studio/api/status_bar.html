@@ -58,13 +58,23 @@
     if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
     return `${Math.floor(s / 86400)} d ago`;
   }
+  // The light: the real rigs linked to the site where rigs may dial in (a rig that is
+  // on dials in), else the site's own rig.
+  function rigWords(rig, linked) {
+    const own = !rig ? "the site has no rig of its own"
+      : `${rig.simulated ? "simulated rig" : "rig"} ${rig.answers === false ? "not answering" : "answers"}: ${rig.detail}`;
+    if (linked === null || linked === undefined) return null;
+    return linked > 0 ? ["ok", linked === 1 ? "rig linked" : `${linked} rigs linked`, `linked to this site; the site's own ${own}`]
+      : ["none", "no rig linked", `no real rig is linked to this site now (a rig that is on dials in); the site's own ${own}`];
+  }
   function show(serverAnswers) {
     const rig = facts?.rig;
     const [state, text, detail] = !serverAnswers ? ["warn", "site not answering", "GET /v1/deployed failed"]
-      : !rig ? ["none", "no rig here", "the site has no rig of its own"]
+      : rigWords(rig, facts?.linked)
+      ?? (!rig ? ["none", "no rig here", "the site has no rig of its own"]
       : rig.answers === true ? ["ok", `${rig.simulated ? "simulated rig" : "rig"} answers`, rig.simulated ? `${rig.detail}: the site's own rig, a program; a real rig is checked on Setup and Play` : rig.detail]
       : rig.answers === null ? ["ok", "rig playing", rig.detail]
-      : ["warn", "rig not answering", rig.detail];
+      : ["warn", "rig not answering", rig.detail]);
     bar.dataset.state = state;
     part("rig").textContent = text;
     part("rig").title = detail || "";

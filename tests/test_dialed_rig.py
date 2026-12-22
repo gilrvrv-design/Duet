@@ -6,6 +6,7 @@ import asyncio
 
 import httpx
 import pytest
+from playwright.sync_api import expect
 from websockets.exceptions import InvalidStatus
 
 from duet.conductor.link.dialed import DIALED, DialedLink, RigKeys, parse_keys, rig_id
@@ -156,3 +157,28 @@ def test_the_rig_keys_setting():
     assert rig_id("rig://rig-a") == "rig-a"
     with pytest.raises(ValueError):
         rig_id("ws://rig-a:81")
+
+
+def test_the_status_bar_lights_while_a_rig_is_linked(server, browser):
+    """Where rigs may dial in, the bar's light is theirs: grey with none linked, green
+    while one is, grey again once it hangs up."""
+    page = browser.new_page()
+    page.goto(f"{server.url}/v1/how")
+    light, bar = page.locator(".duet-status .ds-rig"), page.locator(".duet-status")
+    expect(light).to_have_text("no rig linked")
+    expect(bar).to_have_attribute("data-state", "none")
+    rig = dialed(server, "rig-a")
+    page.reload()
+    expect(light).to_have_text("rig linked")
+    expect(bar).to_have_attribute("data-state", "ok")
+    rig.hang_up()
+    assert eventually(lambda: not DIALED.connected(), 5)
+    page.reload()
+    expect(light).to_have_text("no rig linked")
+    page.close()
+
+
+def test_a_site_no_rig_may_dial_says_so():
+    served = Served(create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={}))
+    assert httpx.get(f"{served.url}/v1/deployed").json()["linked"] is None
+    served.stop()
