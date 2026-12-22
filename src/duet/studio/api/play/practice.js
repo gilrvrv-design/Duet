@@ -47,7 +47,7 @@ function choosePianist(p) { pianist = p; if (!listened()) mode = "play"; showCho
 async function chooseBottles(real) {
   if (real === realBottles) return;
   realBottles = real;
-  try { showRig(await api(rigPath())); } catch (err) {
+  try { await askRig(real); } catch (err) {
     realBottles = !real;
     $("play-note").className = "note bad"; $("play-note").textContent = err.message;
   }

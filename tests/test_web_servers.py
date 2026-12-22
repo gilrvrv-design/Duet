@@ -259,6 +259,29 @@ def test_a_server_without_a_rig_of_its_own_has_no_virtual_xylophone(
     play.close()
 
 
+def test_a_choice_made_while_the_rig_loads_keeps_the_status_true(page, browser, device, repertoire):
+    """Virtual pressed before the page has its rig: the first answer, coming back while the
+    choice is being asked, is shown as the board's rig it was asked for (as on a slow
+    machine, here held back)."""
+    expect_info = device.api("GET", "/api/info")[1]
+    play = browser.new_page(viewport={"width": 390, "height": 800})
+    held = []
+    play.route("**/v1/live/rig*", lambda route: held.append(route))
+    play.goto(board_link(page, device, repertoire))
+    while not held:
+        play.wait_for_timeout(20)
+    play.get_by_role("group", name="Xylophone").get_by_role("button", name="Virtual").click()
+    while len(held) < 2:
+        play.wait_for_timeout(20)
+    first, virtual = held
+    first.continue_()  # the board's rig comes back while Virtual is still being asked
+    play.wait_for_timeout(200)
+    virtual.continue_()  # refused: the site has no rig of its own
+    expect(play.locator("#play-note")).to_contain_text("no rig of its own")
+    expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
+    play.close()
+
+
 # A rig that dialed the server: practice through the server, from anywhere ------------
 
 

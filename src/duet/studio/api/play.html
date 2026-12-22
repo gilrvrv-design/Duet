@@ -364,22 +364,30 @@ const busy = (now) => (practice?.socket && practice.until === Infinity) || ringi
 const watching = new URLSearchParams(location.search);
 if (watching.has("watch")) document.documentElement.classList.add("watching");
 tokens();
-// the rig the bottles are played on: the xylophone's board's, or the site's own
-const rigPath = () => `/v1/live/rig${realBottles && board.profile ? `?profile=${encodeURIComponent(board.profile)}` : ""}`;
-function showRig(rig) {
+// the rig the bottles are played on (real: the xylophone's board's), or the site's own
+const rigPath = (real) => `/v1/live/rig${real && board.profile ? `?profile=${encodeURIComponent(board.profile)}` : ""}`;
+// The rig, asked for (real: the board's) and shown, unless an answer to a later ask is
+// shown already: a choice made while the first was on its way has its own answer, and
+// the status says the rig shown, not the choice as it is when an answer comes back.
+let asks = 0, shownAsk = 0;
+async function askRig(real) {
+  const ask = ++asks;
+  const rig = await api(rigPath(real));
+  if (ask > shownAsk) { shownAsk = ask; showRig(rig, real); }
+}
+function showRig(rig, real) {
   stage = rig;
   shelf = shelved(rig.rig);
   wake();
   $("status").className = "status on";
   $("status").innerHTML = `Rig <b>${rig.profile}</b> · ${rig.rig.bottles.length} bottles`;
-  const with_ = board.lights ?? (realBottles ? board.link : undefined);  // the boards that play
+  const with_ = board.lights ?? (real ? board.link : undefined);  // the boards that play
   if (with_) $("status").innerHTML += ` · with <b>${esc(with_)}</b>`;
 }
 checkBoards();
 // the rig, the inputs and the songs (a watcher lists none), asked together
 const songs = watching.has("watch") ? null : api("/v1/songs?limit=100");
-Promise.all([api(rigPath()), api("/v1/live/inputs"), songs]).then(async ([rig, named, listed]) => {
-  showRig(rig);
+Promise.all([askRig(realBottles), api("/v1/live/inputs"), songs]).then(async ([, named, listed]) => {
   inputs = named;
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
   else await listSongs(listed);
