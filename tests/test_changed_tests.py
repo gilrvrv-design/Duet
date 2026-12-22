@@ -1,5 +1,6 @@
 """tools/changed_tests.py: the tests a change can affect, for make changed."""
 
+import subprocess
 import sys
 
 from helpers import ROOT
@@ -56,6 +57,14 @@ def test_a_run_installs_only_what_its_tests_need():
     page = changed_tests.needs(["tests/test_status_bar.py"])  # a page's test: no recordings
     assert "chromium" in page and "ffmpeg" not in page
     assert changed_tests.needs(["tests"]) == ["bubblewrap", "chromium", "ffmpeg", "uidmap"]
+    every = subprocess.run(
+        [sys.executable, "tools/changed_tests.py", "--all", "--needs"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )  # what the one download cache holds, whatever changed
+    assert every.stdout.split() == changed_tests.needs(["tests"])
     for source in changed_tests.SYSTEM:  # each is the Hub's code
         assert (ROOT / source).is_file()
 

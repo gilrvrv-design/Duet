@@ -13,7 +13,8 @@ the workflows) affects everything.
 
 A base that is not a known commit selects everything. ``--shard i/n`` gives the i-th of n
 shares, file by file (everything as its files), for runners side by side.
-``--needs`` prints instead what those tests need installed (``needs``), on one line.
+``--needs`` prints instead what those tests need installed (``needs``), on one line;
+``--all`` takes every test, whatever changed.
 """
 
 from __future__ import annotations
@@ -194,6 +195,7 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     part = args.pop(args.index("--shard") + 1) if "--shard" in args else "0/1"
     wanted = "--needs" in args
-    args = [a for a in args if a not in ("--shard", "--needs")]
-    tests = main(args[0] if args else "origin/staging", part)
+    every = "--all" in args  # every test, whatever changed: what a cache must hold
+    args = [a for a in args if a not in ("--shard", "--needs", "--all")]
+    tests = ["tests"] if every else main(args[0] if args else "origin/staging", part)
     print(" ".join(needs(tests)) if wanted else "\n".join(tests))

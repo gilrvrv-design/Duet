@@ -3,7 +3,7 @@ description: Python, the Hub's locked dependencies, and what the tests to run ne
 inputs:
   needs:
     description: What the tests to run need installed (tools/changed_tests.py --needs); everything by default
-    default: bubblewrap chromium ffmpeg uidmap
+    default: everything
 runs:
   using: composite
   steps:
@@ -13,30 +13,43 @@ runs:
     - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
       with:
         python-version: "3.12"
+    - id: packages
+      shell: bash
+      run: |
+        all=$(python3 tools/changed_tests.py --all --needs)
+        needs="${{ inputs.needs }}"
+        echo "all=$all" >> "$GITHUB_OUTPUT"
+        echo "needs=${needs/everything/$all}" >> "$GITHUB_OUTPUT"
     # The system packages' downloads and the browser, kept between runs: Ubuntu's mirror
-    # is at times very slow (one 9 MB package took 8 minutes and held the gate).
-    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+    # is at times very slow (22 MB took 8 minutes and held the gate). One cache for every
+    # run, holding what every test needs, so no run's mix of tests finds it short.
+    - id: cache
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
       with:
         path: |
           ~/apt-cache
           ~/.cache/ms-playwright
-        key: hub-${{ runner.os }}-${{ inputs.needs }}-${{ hashFiles('.github/actions/hub/action.yml', 'uv.lock') }}
-        # A run needing other packages starts from any earlier run's downloads (most are
-        # there), so a new mix fetches only what is missing from the slow mirror.
+        key: hub-${{ runner.os }}-${{ hashFiles('.github/actions/hub/action.yml', 'tools/changed_tests.py', 'uv.lock') }}
         restore-keys: hub-${{ runner.os }}-
-    # Slow downloads retried, a stalled one given up on after 20 s.
-    - if: inputs.needs != 'chromium' && inputs.needs != ''
-      shell: bash
+    # Slow downloads retried, a stalled one given up on after 20 s. A run that makes the
+    # cache fetches every package; a run then installs only what its tests need.
+    - shell: bash
+      env:
+        ALL: ${{ steps.packages.outputs.all }}
+        NEEDS: ${{ steps.packages.outputs.needs }}
+        FILL: ${{ steps.cache.outputs.cache-hit != 'true' }}
       run: |
         mkdir -p ~/apt-cache/partial
         apt="-o Dir::Cache::Archives=$HOME/apt-cache -o Acquire::Retries=3 -o Acquire::http::Timeout=20"
-        sudo apt-get update $apt
-        packages="${{ inputs.needs }}"
-        sudo apt-get install -y $apt ${packages/chromium/}
+        packages=$(echo ${NEEDS/chromium/})
+        if [ "$FILL" = true ] || [ -n "$packages" ]; then sudo apt-get update $apt; fi
+        if [ "$FILL" = true ]; then sudo apt-get install -y --download-only $apt ${ALL/chromium/}; fi
+        if [ -n "$packages" ]; then sudo apt-get install -y $apt $packages; fi
         sudo chown -R "$USER" ~/apt-cache  # so the cache can be saved
     - shell: bash
       run: make install
-    # The browser tests (the Hub's pages and the rig's web app).
-    - if: contains(inputs.needs, 'chromium')
+    # The browser tests (the Hub's pages and the rig's web app); a run that makes the
+    # cache fetches the browser for the runs after it.
+    - if: contains(steps.packages.outputs.needs, 'chromium') || steps.cache.outputs.cache-hit != 'true'
       shell: bash
       run: .venv/bin/playwright install --with-deps chromium
