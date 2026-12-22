@@ -19,6 +19,7 @@ import os
 import re
 import select
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -328,6 +329,24 @@ def test_bad_songs_and_plays_are_refused(device_url):
             gateway.upload(0, PlanFile("bad", bad))
     finally:
         gateway.close()
+
+
+def test_a_hub_that_comes_back_at_once_is_answered(device):
+    """A Hub that hangs up and a Hub that connects, both before the device looks: it takes
+    the new one, as it has no other. (Held still with SIGSTOP, so both arrive together, as
+    on a busy machine.)"""
+    for _ in range(3):
+        gone = connect(device.serial_url)
+        device.process.send_signal(signal.SIGSTOP)
+        try:
+            gone.close()
+            back = DeviceGateway(device.serial_url, timeout_s=5, profile=robot_profile())
+            threading.Timer(0.2, device.process.send_signal, (signal.SIGCONT,)).start()
+            back.connect()
+        finally:
+            device.process.send_signal(signal.SIGCONT)
+        assert back.hello.board
+        back.close()
 
 
 def test_the_play_button_plays_without_the_hub(device):

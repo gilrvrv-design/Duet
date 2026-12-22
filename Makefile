@@ -55,7 +55,9 @@ qemu-test:
 
 # Which lines the tests run: the Hub (Python, pytest-cov) and the firmware core (gcov).
 # Summaries here; the details in build/coverage/python/index.html and
-# firmware/build/coverage/index.html.
+# firmware/build/coverage/index.html. The tests that judge real-time timing run after,
+# alone and not measured: measuring slows the Hub and the rig by milliseconds.
 coverage:
-	pytest -q -n auto --cov=duet --cov-report=term:skip-covered --cov-report=html:build/coverage/python
+	pytest -q -n auto -m "not timing" --cov=duet --cov-report=term:skip-covered --cov-report=html:build/coverage/python
+	pytest -q -m timing
 	$(MAKE) -s -C firmware coverage

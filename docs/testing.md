@@ -95,7 +95,9 @@ A test fails while a generated figure (`led-strip`, `rig-layout`, `system-archit
 
 **Coverage.** `make coverage` reports which lines and branches the tests run: the Hub
 with pytest-cov (`build/coverage/python/index.html`), the firmware core with gcov through
-gcovr, from its own tests and the fuzzer (`firmware/build/coverage/index.html`).
+gcovr, from its own tests and the fuzzer (`firmware/build/coverage/index.html`). The
+tests marked `timing` run after, alone and not measured: measuring slows the Hub and
+the simulated rig by a few milliseconds.
 
 **Property tests.** `tests/test_properties.py` uses Hypothesis to check what must hold for
 every song, not just the examples: repair always ends playable, "easier" always lowers

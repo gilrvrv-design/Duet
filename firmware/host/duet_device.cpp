@@ -20,6 +20,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
@@ -136,15 +137,20 @@ void accept_hub(int server) {
   setsockopt(client, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof yes);  // greets when asked
 }
 
+// All the Hub has sent, to its end if it hung up: a Hub that writes its last lines and
+// hangs up is gone after one read, so a Hub connecting meanwhile is let in.
 void read_hub(duet::LineReader& reader, duet::Player& player, int64_t now) {
   char buf[512];
-  ssize_t n = recv(client, buf, sizeof buf, 0);
-  if (n <= 0) {
-    close(client);
-    client = -1;
-    return;
+  for (;;) {
+    ssize_t n = recv(client, buf, sizeof buf, MSG_DONTWAIT);
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return;  // all read
+    if (n <= 0) {
+      close(client);
+      client = -1;
+      return;
+    }
+    for (ssize_t i = 0; i < n; ++i) reader.feed(buf[i], player, now);
   }
-  for (ssize_t i = 0; i < n; ++i) reader.feed(buf[i], player, now);
 }
 
 // stdin: a line "press" presses the play button.
@@ -214,8 +220,10 @@ struct Device {
     select(top + 1, &fds, nullptr, nullptr, &wait);
     device.hal.now_us = now_us();
 
-    if (FD_ISSET(server, &fds)) accept_hub(server);
+    // The Hub's link before a new Hub: one that hung up as another connected is gone
+    // by the time the new one is let in (else it would be turned away as a second Hub).
     if (client >= 0 && FD_ISSET(client, &fds)) read_hub(reader, device.player, device.hal.now_us);
+    if (FD_ISSET(server, &fds)) accept_hub(server);
     if (console.open && FD_ISSET(STDIN_FILENO, &fds)) console.read(device.player, device.hal.now_us);
     http.serve(fds);
     device.player.poll(device.hal.now_us);
