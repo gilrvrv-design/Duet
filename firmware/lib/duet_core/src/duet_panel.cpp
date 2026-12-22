@@ -109,49 +109,61 @@ Route route(const char* method, const char* path) {
   return put && std::strncmp(path, "/api/setlist/", 13) == 0 ? Route::Upload : Route::Api;
 }
 
+bool Panel::Request::is(const char* m) const { return std::strcmp(method, m) == 0; }
+
 Response Panel::handle(const char* method, const char* path, const char* body,
                        const Caller& caller, int64_t now_us) {
   if (another_page(caller)) return kAnotherPage;
-  const std::string& pin = caller.pin;
-  bool get = std::strcmp(method, "GET") == 0;
-  bool post = std::strcmp(method, "POST") == 0;
-  if (std::strcmp(path, "/api/info") == 0)
-    return get ? info(caller, now_us) : refused(405, "use GET");
-  if (std::strcmp(path, "/api/setlist") == 0) return get ? setlist() : refused(405, "use GET");
-  if (std::strcmp(path, "/api/settings") == 0) {
-    if (get) return settings();
-    if (!post) return refused(405, "use GET or POST");
-    if (auto no = pin_refusal(pin, now_us)) return *no;
-    return save_settings(body);
-  }
-  if (std::strncmp(path, "/api/piano", 10) == 0)
-    return piano_route(get, post, path, body, pin, now_us);
-  if (std::strcmp(path, "/api/stop") == 0) {
-    if (!post) return refused(405, "use POST");
-    player_.stop();
-    return kOk;
-  }
-  if (std::strcmp(path, "/api/estop") == 0) {
-    if (!post) return refused(405, "use POST");
-    player_.estop(now_us);
-    return kOk;
-  }
-  int slot = setlist_slot(path, "/play");
-  if (slot >= 0) {
-    if (!post) return refused(405, "use POST");
-    Refusal why = player_.request_play(slot, now_us);
-    return why == Refusal::None ? kOk : refused(why);
-  }
-  slot = setlist_slot(path, "");
-  if (slot >= 0) {
-    if (std::strcmp(method, "DELETE") == 0) {
-      if (auto no = pin_refusal(pin, now_us)) return *no;
-      Refusal why = player_.delete_plan(slot);
-      return why == Refusal::None ? kOk : refused(why);
-    }
-    return refused(405, "use PUT or DELETE");  // a PUT streams through begin_upload
-  }
+  const Request r{method, path, body, caller, now_us};
+  if (std::strcmp(path, "/api/info") == 0) return info_route(r);
+  if (std::strcmp(path, "/api/setlist") == 0) return setlist_route(r);
+  if (std::strcmp(path, "/api/settings") == 0) return settings_route(r);
+  if (std::strncmp(path, "/api/piano", 10) == 0) return piano_route(r);
+  if (std::strcmp(path, "/api/stop") == 0) return stop_route(r);
+  if (std::strcmp(path, "/api/estop") == 0) return estop_route(r);
+  if (int slot = setlist_slot(path, "/play"); slot >= 0) return play_route(r, slot);
+  if (int slot = setlist_slot(path, ""); slot >= 0) return slot_route(r, slot);
   return refused(404, "no such path");
+}
+
+Response Panel::info_route(const Request& r) {
+  return r.is("GET") ? info(r.caller, r.now_us) : refused(405, "use GET");
+}
+
+Response Panel::setlist_route(const Request& r) const {
+  return r.is("GET") ? setlist() : refused(405, "use GET");
+}
+
+Response Panel::settings_route(const Request& r) {
+  if (r.is("GET")) return settings();
+  if (!r.is("POST")) return refused(405, "use GET or POST");
+  if (auto no = pin_refusal(r.caller.pin, r.now_us)) return *no;
+  return save_settings(r.body);
+}
+
+Response Panel::stop_route(const Request& r) {
+  if (!r.is("POST")) return refused(405, "use POST");
+  player_.stop();
+  return kOk;
+}
+
+Response Panel::estop_route(const Request& r) {
+  if (!r.is("POST")) return refused(405, "use POST");
+  player_.estop(r.now_us);
+  return kOk;
+}
+
+Response Panel::play_route(const Request& r, int slot) {
+  if (!r.is("POST")) return refused(405, "use POST");
+  Refusal why = player_.request_play(slot, r.now_us);
+  return why == Refusal::None ? kOk : refused(why);
+}
+
+Response Panel::slot_route(const Request& r, int slot) {
+  if (!r.is("DELETE")) return refused(405, "use PUT or DELETE");  // a PUT streams through begin_upload
+  if (auto no = pin_refusal(r.caller.pin, r.now_us)) return *no;
+  Refusal why = player_.delete_plan(slot);
+  return why == Refusal::None ? kOk : refused(why);
 }
 
 Response Panel::begin_upload(const char* path, const std::string& title,
@@ -335,24 +347,23 @@ Response Panel::save_settings(const char* body) {
   return {200, "{\"ok\":true,\"restart\":true}", true};
 }
 
-Response Panel::piano_route(bool get, bool post, const char* path, const char* body,
-                            const std::string& pin, int64_t now_us) {
-  bool setup = std::strcmp(path, "/api/piano") == 0;
-  bool calibration = std::strcmp(path, "/api/piano/calibrate") == 0;
-  bool spans = std::strcmp(path, "/api/piano/keys") == 0;
-  if (!setup && !calibration && !spans && std::strcmp(path, "/api/piano/lights-off") != 0)
+Response Panel::piano_route(const Request& r) {
+  bool setup = std::strcmp(r.path, "/api/piano") == 0;
+  bool calibration = std::strcmp(r.path, "/api/piano/calibrate") == 0;
+  bool spans = std::strcmp(r.path, "/api/piano/keys") == 0;
+  if (!setup && !calibration && !spans && std::strcmp(r.path, "/api/piano/lights-off") != 0)
     return refused(404, "no such path");
   if (!player_.has_lights()) return refused(404, "this board has no LED strip");
-  if (setup && get) return piano();
-  if (!post) return refused(405, setup ? "use GET or POST" : "use POST");
-  if (calibration) return calibrate(body);
-  if (spans) return keys(body);
+  if (setup && r.is("GET")) return piano();
+  if (!r.is("POST")) return refused(405, setup ? "use GET or POST" : "use POST");
+  if (calibration) return calibrate(r.body);
+  if (spans) return keys(r.body);
   if (!setup) {
     player_.lights_off();
     return kOk;
   }
-  if (auto no = pin_refusal(pin, now_us)) return *no;
-  return save_piano(body);
+  if (auto no = pin_refusal(r.caller.pin, r.now_us)) return *no;
+  return save_piano(r.body);
 }
 
 Response Panel::piano() const {

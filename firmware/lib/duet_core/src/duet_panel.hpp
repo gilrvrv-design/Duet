@@ -129,6 +129,25 @@ class Panel {
   void abort_upload();
 
  private:
+  // A request to the device API, as handle() was given it.
+  struct Request {
+    const char* method;
+    const char* path;
+    const char* body;
+    const Caller& caller;
+    int64_t now_us;
+    bool is(const char* m) const;  // its method
+  };
+  // Each route of the device API: its methods, and who may use them.
+  Response info_route(const Request& r);
+  Response setlist_route(const Request& r) const;
+  Response settings_route(const Request& r);
+  Response piano_route(const Request& r);  // /api/piano and the paths under it
+  Response stop_route(const Request& r);
+  Response estop_route(const Request& r);
+  Response play_route(const Request& r, int slot);
+  Response slot_route(const Request& r, int slot);  // DELETE /api/setlist/<k>
+
   void upload_line();
   void upload_failed(int status, const char* why);
   Response info(const Caller& caller, int64_t now_us);
@@ -136,8 +155,6 @@ class Panel {
   Response setlist() const;
   Response settings() const;
   Response save_settings(const char* body);
-  Response piano_route(bool get, bool post, const char* path, const char* body,
-                       const std::string& pin, int64_t now_us);
   Response piano() const;
   Response save_piano(const char* body);
   Response calibrate(const char* body);
