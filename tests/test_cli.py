@@ -1,10 +1,12 @@
 import json
+import shlex
 
 import mido
 import pytest
 
-from duet.studio.cli import main
+from duet.studio.cli import build_parser, main
 from helpers import EXAMPLE
+from pinned import pinned
 
 
 @pytest.mark.parametrize(
@@ -100,3 +102,90 @@ def test_where_the_microphone_is_heard_needs_the_microphone(capsys):
     assert main(["play", str(EXAMPLE), *device, "--hearing", "hub"]) == 2
     assert "add --mic" in capsys.readouterr().err
     assert main(["jam", "--hearing", "hub"]) == 2  # the simulated rig has no microphone
+
+
+# The parser, pinned: every command's arguments as argparse holds them (which decides its
+# --help, whatever the Python version's layout), and what real command lines parse to.
+COMMAND_LINES = [
+    "check examples/rain-on-the-bottles.json",
+    "repair song.json fixed.json",
+    "convert examples/rain-on-the-bottles.json rain.mid",
+    'compose "a gentle lullaby in 3/4" lullaby.mid --difficulty 1 --bars 8',
+    "compose x out.json --lead human --model some-model",
+    "transcribe hum.wav hum.mid --quantize 0.5 --duet duet.json --difficulty 2",
+    "play examples/rain-on-the-bottles.json --sim",
+    "play examples/rain-on-the-bottles.json --sim --follow --stretch 1.1",
+    "play examples/rain-on-the-bottles.json --sim --only pianist --wait",
+    "play song.json --sim --wait --carriage 12000 --view duet.html --firmware cli",
+    "play song.json --sim --audio duet.wav --record take.json --source rig --reaction 0.2",
+    "play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 "
+    "--lights ws://duet-piano-1.local:8765 --wait --mic --hearing hub",
+    "play x.json --device ws://h:1 --wait --midi-in port",
+    "--robot calibrated.yaml --piano keys-v1 play song.json --sim",
+    "eval",
+    "eval evals/prompts.yaml --out evals/baseline.json --baseline b.json --limit 3 --workers 2",
+    "vary song.json slower out.json",
+    "ensemble trio.mid --robots bottles-v1,glock-v1 --pianist C2-C5 --sim",
+    "ensemble trio.mid",
+    "teach take.wav --target 2 --out here",
+    "jam --turns 4 --tempo 90 --bars 3 --mic",
+    "grade take.json",
+    "grade examples/rain-on-the-bottles.json my-take.mid",
+    "sweep sweep.json",
+    "calibrate sweep.wav --out calibrated.yaml --first 1.5 --interval 0.4",
+    "upload song.json --device ws://h:1 --slot 3 --play --only robot",
+    "calibrate-lights --device serial:///dev/x --seconds 5",
+    "plan examples/rain-on-the-bottles.json -o rain.plan",
+    "firmware-test a.cpp b.hpp --song Sunrise --source stored --wait --carriage 9 --against none",
+    "firmware-test --example faster-homing --view v.html",
+    "device-sim --port 8765 --host 0.0.0.0",
+]
+
+
+def arguments(parser) -> list[dict]:
+    """What argparse holds of each of ``parser``'s arguments."""
+    held = []
+    for action in parser._actions:
+        held.append(
+            {
+                "kind": type(action).__name__,
+                "options": action.option_strings,
+                "dest": action.dest,
+                "default": repr(getattr(action.default, "__name__", action.default)),
+                "choices": list(action.choices) if action.choices is not None else None,
+                "help": action.help,
+                "metavar": action.metavar,
+                "nargs": action.nargs,
+                "required": action.required,
+                "type": getattr(action.type, "__name__", None),
+            }
+        )
+    return held
+
+
+def named(values: dict) -> dict:
+    """``values``, a function by its name (a command's ``func``)."""
+    return {k: getattr(v, "__name__", v) for k, v in values.items()}
+
+
+def test_the_parser_is_as_pinned():
+    parser = build_parser()
+    (commands,) = [a for a in parser._actions if type(a).__name__ == "_SubParsersAction"]
+    held = {
+        "duet": {
+            "description": parser.description,
+            "arguments": arguments(parser),
+            "order": list(commands.choices),  # as --help lists them
+        },
+        **{
+            name: {
+                "help": next(c.help for c in commands._choices_actions if c.dest == name),
+                "arguments": arguments(sub),
+                "defaults": named(sub._defaults),
+            }
+            for name, sub in commands.choices.items()
+        },
+    }
+    parsed = {line: named(vars(parser.parse_args(shlex.split(line)))) for line in COMMAND_LINES}
+    now, then = pinned("cli-parser", {"commands": held, "parsed": parsed})
+    assert now == then
