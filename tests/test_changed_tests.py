@@ -73,3 +73,28 @@ def test_a_tool_selects_its_tests_and_the_build_selects_everything():
     assert changed_tests.tests_for({"tools/smoke.py"}) == ["tests/test_smoke.py"]
     assert changed_tests.tests_for({".github/workflows/staging.yml"}) == ["tests"]
     assert changed_tests.tests_for({"tools/changed_tests.py"}) == ["tests"]
+
+
+def test_a_module_changed_in_some_names_selects_only_what_imports_those():
+    old = "import os\nA = 1\nB = 2\nC = (B, 3)\n"
+    assert changed_tests.changed_names(old, old.replace("B = 2", "B = 5")) == {"B", "C"}
+    assert changed_tests.changed_names(old, old + "D = 4\n") == {"D"}
+    assert changed_tests.changed_names(old, old.replace("os", "sys")) is None  # its imports
+    objects = {"duet.studio.architecture": {"FIRMWARE_OBJECTS"}}
+    chosen = changed_tests.tests_for({"src/duet/studio/architecture.py"}, objects)
+    assert "tests/test_firmware_objects.py" in chosen  # imports FIRMWARE_OBJECTS
+    assert "tests/test_live_api.py" not in chosen  # imports only LATE_US
+    assert "tests/test_play_page.py" not in chosen
+    whole = changed_tests.tests_for({"src/duet/studio/architecture.py"})
+    assert "tests/test_live_api.py" in whole  # without the names: everything importing it
+
+
+def test_a_doc_selects_the_tests_whose_code_names_it():
+    protocol = changed_tests.tests_for({"docs/device-protocol.md"})
+    assert "tests/test_play_page.py" in protocol  # ROOT / "docs" / "device-protocol.md"
+    assert "tests/test_docs.py" in protocol  # every "*.md"
+    assert "tests/test_api.py" not in protocol  # names a doc only in a comment
+    image = changed_tests.tests_for({"docs/images/firmware-objects.svg"})
+    assert "tests/test_doc_images.py" in image  # ROOT / "docs" / "images"
+    assert "tests/test_docs.py" not in image
+    assert "tests/test_web_servers.py" not in image  # a route pattern "*" is not a path
