@@ -31,8 +31,10 @@ runs:
           ~/.cache/ms-playwright
         key: hub-${{ runner.os }}-${{ hashFiles('.github/actions/hub/action.yml', 'tools/changed_tests.py', 'uv.lock') }}
         restore-keys: hub-${{ runner.os }}-
-    # Slow downloads retried, a stalled one given up on after 20 s. A run that makes the
-    # cache fetches every package; a run then installs only what its tests need.
+    # Every apt-get on the runner, Playwright's for the browser's libraries too, keeps its
+    # downloads in the cache; a slow download is retried, a stalled one given up on after
+    # 20 s. A run that makes the cache fetches every package; a run then installs only
+    # what its tests need.
     - shell: bash
       env:
         ALL: ${{ steps.packages.outputs.all }}
@@ -40,16 +42,18 @@ runs:
         FILL: ${{ steps.cache.outputs.cache-hit != 'true' }}
       run: |
         mkdir -p ~/apt-cache/partial
-        apt="-o Dir::Cache::Archives=$HOME/apt-cache -o Acquire::Retries=3 -o Acquire::http::Timeout=20"
+        printf 'Dir::Cache::Archives "%s";\nAcquire::Retries "3";\nAcquire::http::Timeout "20";\n' \
+          "$HOME/apt-cache" | sudo tee /etc/apt/apt.conf.d/99-hub-cache
         packages=$(echo ${NEEDS/chromium/})
-        if [ "$FILL" = true ] || [ -n "$packages" ]; then sudo apt-get update $apt; fi
-        if [ "$FILL" = true ]; then sudo apt-get install -y --download-only $apt ${ALL/chromium/}; fi
-        if [ -n "$packages" ]; then sudo apt-get install -y $apt $packages; fi
-        sudo chown -R "$USER" ~/apt-cache  # so the cache can be saved
+        if [ "$FILL" = true ] || [ -n "$packages" ]; then sudo apt-get update; fi
+        if [ "$FILL" = true ]; then sudo apt-get install -y --download-only ${ALL/chromium/}; fi
+        if [ -n "$packages" ]; then sudo apt-get install -y $packages; fi
     - shell: bash
       run: make install
     # The browser tests (the Hub's pages and the rig's web app); a run that makes the
-    # cache fetches the browser for the runs after it.
+    # cache fetches the browser and its libraries for the runs after it.
     - if: contains(steps.packages.outputs.needs, 'chromium') || steps.cache.outputs.cache-hit != 'true'
       shell: bash
       run: .venv/bin/playwright install --with-deps chromium
+    - shell: bash
+      run: sudo chown -R "$USER" ~/apt-cache  # so the cache can be saved
