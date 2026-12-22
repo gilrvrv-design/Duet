@@ -25,7 +25,7 @@ jobs:
   # files. Everything is tested before main (production.yml).
   quick:
     runs-on: ubuntu-latest
-    timeout-minutes: 15  # a hung install or test fails the gate instead of holding it
+    timeout-minutes: 10  # a hung install or test fails the gate instead of holding it (a run takes 3-4)
     strategy:
       matrix:
         shard: [0, 1, 2]
