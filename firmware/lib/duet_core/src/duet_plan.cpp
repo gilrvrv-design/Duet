@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <vector>
 
 #include "duet_keys.hpp"
@@ -194,43 +195,55 @@ void erase(Notes& notes, const std::vector<bool>& dropped) {
   notes.resize(kept);
 }
 
-// _fix_timing: a note that comes too soon after the one before moves to the next grid
-// point if that is a small move, else is dropped. Returns how many were dropped.
-size_t fix_timing(Notes& notes, const Robot& robot, const Meter& m) {
+// Among simultaneous notes the highest (usually the melody) first: the bot's strikes in
+// the order _fix_timing keeps them.
+Order highest_first(const Notes& notes, const Robot& robot, const Meter& m) {
   Order order = strikes(notes, robot, m);
-  // Among simultaneous notes, the highest (usually the melody) first.
   std::sort(order.begin(), order.end(), [&](uint16_t a, uint16_t b) {
     double ta = m.seconds(notes[a]), tb = m.seconds(notes[b]);
     if (ta != tb) return ta < tb;
     return notes[a].pitch != notes[b].pitch ? notes[a].pitch > notes[b].pitch : a < b;
   });
+  return order;
+}
+
+// grid_point_after: the first grid point at or after `earliest_s`, in beats; a hair past
+// one is that one.
+double grid_point_after(double earliest_s, double spb) {
+  return std::ceil(earliest_s / spb / kGridBeats - kEpsilon) * kGridBeats;
+}
+
+// _shifted: `e` moved `shift` beats later, to `new_beats`, ending where it did (but never
+// shorter than a grid step).
+void shift_later(ScoreEvent& e, double new_beats, double shift, int beats_per_bar) {
+  BarBeat at = bar_and_beat(new_beats, beats_per_bar);
+  e.dur = std::max(kGridBeats, e.dur - shift);
+  e.bar = at.bar;
+  e.beat = at.beat;
+}
+
+// _fix_timing: a note that comes too soon after the one before moves to the next grid
+// point if that is a small move, else is dropped. Returns how many were dropped.
+size_t fix_timing(Notes& notes, const Robot& robot, const Meter& m) {
   std::vector<bool> dropped(notes.size());
   size_t drops = 0;
-  int prev_bottle = -1;
+  int prev_bottle = -1;  // the last note kept: its bottle, and when it sounds
   double prev_s = 0;
-  for (uint16_t i : order) {
+  for (uint16_t i : highest_first(notes, robot, m)) {
     ScoreEvent& e = notes[i];
     int bottle = robot.bottle(e.pitch);
     double t = m.seconds(e);
-    if (prev_bottle < 0) {
-      prev_bottle = bottle;
-      prev_s = t;
-      continue;
-    }
-    double earliest = prev_s + needed_s(robot, prev_bottle, bottle);
+    double earliest = prev_bottle < 0 ? -std::numeric_limits<double>::infinity()
+                                      : prev_s + needed_s(robot, prev_bottle, bottle);
     if (t >= earliest - kEpsilon) {
       prev_bottle = bottle;
       prev_s = t;
       continue;
     }
-    double start_beats = m.beats(e);
-    double new_beats = std::ceil(earliest / m.spb / kGridBeats - kEpsilon) * kGridBeats;
-    double shift = new_beats - start_beats;
+    double new_beats = grid_point_after(earliest, m.spb);
+    double shift = new_beats - m.beats(e);
     if (t > prev_s + kEpsilon && shift <= kMaxShiftBeats + kEpsilon) {
-      BarBeat at = bar_and_beat(new_beats, m.beats_per_bar);
-      e.dur = std::max(kGridBeats, e.dur - shift);
-      e.bar = at.bar;
-      e.beat = at.beat;
+      shift_later(e, new_beats, shift, m.beats_per_bar);
       prev_bottle = bottle;
       prev_s = new_beats * m.spb;
     } else {
