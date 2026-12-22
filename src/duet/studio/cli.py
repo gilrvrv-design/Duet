@@ -759,7 +759,14 @@ SOURCE_HELP = "; ".join(f"{name}: {what}" for name, what in SOURCES.items())
 EXAMPLE_NAMES = list(EXAMPLES)
 
 
+LINK_HELP = "ws://host:port, serial:///dev/<port> or tcp://host:port"  # a rig's link
+
+Commands = argparse._SubParsersAction  # what each command's parser is added to
+Shared = dict[str, argparse.ArgumentParser]  # _options()
+
+
 def build_parser() -> argparse.ArgumentParser:
+    """The ``duet`` command line: the rig's profiles, then one command each (COMMANDS)."""
     shared = _options()
     parser = argparse.ArgumentParser(prog="duet", description=__doc__)
     parser.add_argument(
@@ -767,21 +774,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--piano", default=DUO.human_instrument, help="keyboard profile")
     sub = parser.add_subparsers(dest="command", required=True)
+    for add in COMMANDS:
+        add(sub, shared)
+    return parser
 
+
+def _add_check(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("check", help="can the robot play this song?")
     p.add_argument("song")
     p.set_defaults(func=cmd_check)
 
+
+def _add_repair(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("repair", help="make the robot part playable")
     p.add_argument("song")
     p.add_argument("out")
     p.set_defaults(func=cmd_repair)
 
+
+def _add_convert(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("convert", help="convert between Song JSON and MIDI")
     p.add_argument("song")
     p.add_argument("out")
     p.set_defaults(func=cmd_convert)
 
+
+def _add_compose(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser(
         "compose", help="write a duet from a text request (needs Claude)", parents=[shared["model"]]
     )
@@ -792,6 +810,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lead", choices=["bot", "human"], default="bot", help="who has the melody")
     p.set_defaults(func=cmd_compose)
 
+
+def _add_transcribe(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("transcribe", help="audio file (wav, mp3, m4a, video...) to MIDI")
     p.add_argument("audio")
     p.add_argument("out", help="output .mid")
@@ -800,6 +820,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--difficulty", type=int, default=1, help="pianist level for --duet")
     p.set_defaults(func=cmd_transcribe)
 
+
+def _add_play(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("play", help="perform a song", parents=[shared["source"], shared["pianist"]])
     p.add_argument("--sim", action="store_true", help="use the simulated rig")
     p.add_argument("--realtime", action="store_true", help="run the clock in real time")
@@ -818,6 +840,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--stretch", type=float, default=1.1, help="simulated pianist tempo factor")
     p.add_argument("--reaction", type=float, default=0.3, help="simulated pianist delay (s)")
     p.add_argument("--record", help="save the performance record here, for duet grade")
+    _add_simulation(p)
+    p.set_defaults(func=cmd_play)
+
+
+def _add_simulation(p: argparse.ArgumentParser) -> None:
+    """``play``'s options for the simulated rig: what it saves, where the plan is played
+    from, the firmware core beside it, and where its carriage starts."""
     p.add_argument("--audio", help="with --sim: save what it sounded like as a .wav file")
     p.add_argument(
         "--view", help="with --sim: save an animated view of the rig playing, as an .html page"
@@ -835,8 +864,9 @@ def build_parser() -> argparse.ArgumentParser:
         default=HOME_STEPS,
         help="with --sim: where the carriage stands (steps) before it is homed",
     )
-    p.set_defaults(func=cmd_play)
 
+
+def _add_eval(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser(
         "eval", help="run the composition evaluation set (calls Claude)", parents=[shared["model"]]
     )
@@ -847,12 +877,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--workers", type=int, default=4)
     p.set_defaults(func=cmd_eval)
 
+
+def _add_vary(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("vary", help="a variation: slower, faster, easier, swap, or any request")
     p.add_argument("song")
     p.add_argument("instruction", help="built in: slower faster easier swap; else asks Claude")
     p.add_argument("out")
     p.set_defaults(func=cmd_vary)
 
+
+def _add_ensemble(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("ensemble", help="play a multi-track MIDI file with several robots")
     p.add_argument("midi")
     p.add_argument(
@@ -866,12 +900,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sim", action="store_true")
     p.set_defaults(func=cmd_ensemble)
 
+
+def _add_teach(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("teach", help="teach me this song: lesson steps from a recording")
     p.add_argument("audio")
     p.add_argument("--target", type=int, default=3, help="the level to reach")
     p.add_argument("--out", default="lesson")
     p.set_defaults(func=cmd_teach)
 
+
+def _add_jam(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser(
         "jam", help="call and response: you play, the robot answers", parents=[shared["pianist"]]
     )
@@ -880,15 +918,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--tempo", type=float, default=90)
     p.set_defaults(func=cmd_jam)
 
+
+def _add_grade(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("grade", help="grade a performance: a record, or a song and MIDI")
     p.add_argument("source", help="a performance record (duet play --record), or a song")
     p.add_argument("played", nargs="?", help="with a song: MIDI file of what was played")
     p.set_defaults(func=cmd_grade)
 
+
+def _add_sweep(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("sweep", help="write the calibration sweep song")
     p.add_argument("out")
     p.set_defaults(func=cmd_sweep)
 
+
+def _add_calibrate(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("calibrate", help="new robot profile from a sweep recording")
     p.add_argument("recording")
     p.add_argument("--out", default="calibrated.yaml")
@@ -896,33 +940,37 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--interval", type=float, default=SWEEP_INTERVAL_S)
     p.set_defaults(func=cmd_calibrate)
 
+
+def _add_upload(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser(
         "upload",
         help="store a plan in the rig's setlist, to play without the Hub",
         parents=[shared["source"]],
     )
-    p.add_argument(
-        "--device", required=True, help="ws://host:port, serial:///dev/<port> or tcp://host:port"
-    )
+    p.add_argument("--device", required=True, help=LINK_HELP)
     p.add_argument("--slot", type=int, default=0, help=f"setlist slot 0-{SLOTS - 1} (default 0)")
     p.add_argument("--play", action="store_true", help="play it right away")
     p.set_defaults(func=cmd_upload)
 
+
+def _add_calibrate_lights(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser(
         "calibrate-lights", help="light every C red, middle C white: line the strip up"
     )
-    p.add_argument(
-        "--device", required=True, help="ws://host:port, serial:///dev/<port> or tcp://host:port"
-    )
+    p.add_argument("--device", required=True, help=LINK_HELP)
     p.add_argument("--seconds", type=float, help="keep them lit this long (default: until Enter)")
     p.set_defaults(func=cmd_calibrate_lights)
 
+
+def _add_plan(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser(
         "plan", help="write a plan file for the rig's page to load", parents=[shared["source"]]
     )
     p.add_argument("-o", "--out", required=True, help="the plan file to write (say rain.plan)")
     p.set_defaults(func=cmd_plan)
 
+
+def _add_firmware_test(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser(
         "firmware-test",
         help="try changed firmware core files: build, unit tests, fuzzer, a performance",
@@ -949,11 +997,36 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--view", help="save the animated view of your core and the Hub's model")
     p.set_defaults(func=cmd_firmware_test)
 
+
+def _add_device_sim(sub: Commands, shared: Shared) -> None:
     p = sub.add_parser("device-sim", help="run a simulated rig device on a WebSocket")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
     p.set_defaults(func=cmd_device_sim)
-    return parser
+
+
+# Each command's parser, in the order --help lists them.
+COMMANDS = (
+    _add_check,
+    _add_repair,
+    _add_convert,
+    _add_compose,
+    _add_transcribe,
+    _add_play,
+    _add_eval,
+    _add_vary,
+    _add_ensemble,
+    _add_teach,
+    _add_jam,
+    _add_grade,
+    _add_sweep,
+    _add_calibrate,
+    _add_upload,
+    _add_calibrate_lights,
+    _add_plan,
+    _add_firmware_test,
+    _add_device_sim,
+)
 
 
 # What a command can fail with that is not a bug: said in one line, not a traceback, with
