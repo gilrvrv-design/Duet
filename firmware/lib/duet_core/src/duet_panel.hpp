@@ -137,16 +137,11 @@ class Panel {
     const Caller& caller;
     int64_t now_us;
     bool is(const char* m) const;  // its method
+    std::optional<Response> only(const char* m) const;  // 405 "use <m>", unless it is m
   };
-  // Each route of the device API: its methods, and who may use them.
-  Response info_route(const Request& r);
-  Response setlist_route(const Request& r) const;
+  // The routes with more to them than one method and one call.
   Response settings_route(const Request& r);
   Response piano_route(const Request& r);  // /api/piano and the paths under it
-  Response stop_route(const Request& r);
-  Response estop_route(const Request& r);
-  Response play_route(const Request& r, int slot);
-  Response slot_route(const Request& r, int slot);  // DELETE /api/setlist/<k>
 
   void upload_line();
   void upload_failed(int status, const char* why);
