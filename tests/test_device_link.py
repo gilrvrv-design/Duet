@@ -448,3 +448,23 @@ def test_the_simulated_device_s_replies_are_as_pinned(monkeypatch):
     }
     now, then = pinned("simulated-device-replies", talks)
     assert now == then
+
+
+def test_a_refused_upload_takes_its_lines_and_is_answered_once_at_the_last():
+    device = SimulatedDevice()
+    assert device.handle(PlanUpload(slot=0, lines=3, seq=4)) == []
+    lines = [device.handle(StrikeAt(i, 12_000, seq=5 + i, ch=0)) for i in range(3)]
+    assert lines[:2] == [[], []] and [a.seq for _, a in lines[2]] == [4]
+    assert "not supported" in lines[2][0][1].status
+    assert not device.rig.received and device.commands == 0  # none reached the rig
+    assert [a.seq for _, a in device.handle(StrikeAt(9, 12_000, seq=8, ch=0))] == [8]  # run
+
+
+def test_homing_is_answered_when_it_ends():
+    far = SimulatedDevice(start_steps=8000)
+    (_, ack), (after_s, told) = far.handle(Home(seq=1))
+    homing = far.rig.homings[-1]
+    assert ack.status == "ok" and isinstance(told, Telemetry) and told.homed
+    assert after_s == (homing.end_us - homing.start_us) / 1e6 > 0
+    (_, ack), (_, told) = SimulatedDevice(home_sensor=False).handle(Home(seq=1))
+    assert isinstance(told, Fault) and told.code == "HOMING_TIMEOUT"

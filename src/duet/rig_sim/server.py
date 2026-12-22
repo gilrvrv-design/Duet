@@ -53,6 +53,7 @@ log = logging.getLogger(__name__)
 
 
 Link = ServerConnection | ClientConnection | LineLink  # every way a Hub reaches it
+UNSUPPORTED = "error: not supported by the simulator"  # a stored plan's upload, or play
 
 
 @dataclass
@@ -101,6 +102,23 @@ class SimulatedDevice:
         return replies
 
     def _replies(self, msg: Message) -> list[tuple[float, Message]]:
+        """Replies to one message, each with a delay in seconds, as the firmware's."""
+        if isinstance(msg, (TimePing, Heartbeat, Greet, Stop)):
+            return self._link_replies(msg)
+        if self.refusing[1] and isinstance(msg, TIMED):  # a line of the upload
+            return self._upload_line_replies()
+        if isinstance(msg, (PlanUpload, Play, Listen, Expect, Bottle)):
+            return self._unsupported_replies(msg)
+        if isinstance(msg, Estop):
+            self.estopped = True
+        elif self.estopped:
+            return [(0.0, Ack(seq=msg.seq, status="error: emergency stop"))]
+        return self._run_replies(msg)
+
+    def _link_replies(
+        self, msg: TimePing | Heartbeat | Greet | Stop
+    ) -> list[tuple[float, Message]]:
+        """The link's own messages: the clock, a heartbeat, a greeting, a stop."""
         if isinstance(msg, TimePing):
             arrived = self.now_us()
             return [(0.0, TimePong(msg.t1, arrived, self.now_us(), seq=msg.seq))]
@@ -110,28 +128,34 @@ class SimulatedDevice:
         if isinstance(msg, Greet):  # as the firmware: the greeting again, no ack
             self.answered.clear()  # a Hub starts a conversation: its seqs start again
             return [(0.0, m) for m in self.greeting()]
-        if isinstance(msg, Stop):  # as the firmware (protocol 5): what is queued is dropped
-            self.rig.received.clear()
-            return [(0.0, Ack(seq=msg.seq))]
-        unsupported = "error: not supported by the simulator"
+        # As the firmware (protocol 5): a stop drops what is queued.
+        self.rig.received.clear()
+        return [(0.0, Ack(seq=msg.seq))]
+
+    def _upload_line_replies(self) -> list[tuple[float, Message]]:
+        """A line of the upload being refused: kept out of the rig; the last is answered
+        for the whole upload."""
         seq, lines = self.refusing
-        if lines and isinstance(msg, TIMED):  # a line of the upload: kept out of the rig
-            self.refusing = (seq, lines - 1)
-            return [(0.0, Ack(seq=seq, status=unsupported))] if lines == 1 else []
+        self.refusing = (seq, lines - 1)
+        return [(0.0, Ack(seq=seq, status=UNSUPPORTED))] if lines == 1 else []
+
+    def _unsupported_replies(
+        self, msg: PlanUpload | Play | Listen | Expect | Bottle
+    ) -> list[tuple[float, Message]]:
+        """What the simulator does not do: store or play a plan, or hear."""
         # Plans stored on the rig live in the firmware; the full-loop tests cover them
         # (tests/test_firmware_loop.py). This simulator only streams live. Like the
         # firmware refusing an upload, it takes the plan's lines and answers once.
         if isinstance(msg, PlanUpload):
             self.refusing = (msg.seq, msg.lines)
-            return [] if msg.lines else [(0.0, Ack(seq=msg.seq, status=unsupported))]
+            return [] if msg.lines else [(0.0, Ack(seq=msg.seq, status=UNSUPPORTED))]
         if isinstance(msg, Play):
-            return [(0.0, Ack(seq=msg.seq, status=unsupported))]
-        if isinstance(msg, (Listen, Expect, Bottle)):  # as the firmware, even after an estop
-            return [(0.0, Ack(seq=msg.seq, status="error: no microphone wired"))]
-        if isinstance(msg, Estop):
-            self.estopped = True
-        elif self.estopped:
-            return [(0.0, Ack(seq=msg.seq, status="error: emergency stop"))]
+            return [(0.0, Ack(seq=msg.seq, status=UNSUPPORTED))]
+        # As the firmware, even after an estop: the bench has no microphone wired.
+        return [(0.0, Ack(seq=msg.seq, status="error: no microphone wired"))]
+
+    def _run_replies(self, msg: Message) -> list[tuple[float, Message]]:
+        """A command the rig runs: acknowledged now; a homing answered when it ends."""
         homing = self.rig.homings[-1] if self.rig.homings else None
         if isinstance(msg, TIMED) and (homing is None or msg.t_us < homing.end_us):
             self.early_commands += 1
@@ -139,14 +163,17 @@ class SimulatedDevice:
         self.commands += 1
         replies: list[tuple[float, Message]] = [(0.0, Ack(seq=msg.seq))]
         if isinstance(msg, Home):  # the answer comes when homing ends, as on the rig
-            homing = self.rig.homings[-1]
-            after_s = (homing.end_us - homing.start_us) / 1_000_000
-            replies.append(
-                (after_s, Telemetry(homed=True, position=0))
-                if homing.found
-                else (after_s, Fault(code="HOMING_TIMEOUT", detail="home sensor never triggered"))
-            )
+            replies.append(self._homing_ended())
         return replies
+
+    def _homing_ended(self) -> tuple[float, Message]:
+        """The rig's word on its last homing (home found, or the sensor never seen), and
+        how long after it started."""
+        homing = self.rig.homings[-1]
+        after_s = (homing.end_us - homing.start_us) / 1_000_000
+        if homing.found:
+            return after_s, Telemetry(homed=True, position=0)
+        return after_s, Fault(code="HOMING_TIMEOUT", detail="home sensor never triggered")
 
     def greeting(self) -> list[Message]:
         """What the firmware sends on connect (Player::greet): hello, then its channels,
