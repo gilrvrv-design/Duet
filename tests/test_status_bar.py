@@ -93,7 +93,7 @@ def test_the_bar_shows_the_rig_answering_and_turns_amber_when_nothing_answers(hu
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"{hub}/v1/architecture")
     bar = page.locator(".duet-status")
-    expect(bar.locator(".ds-rig")).to_have_text("rig answers")
+    expect(bar.locator(".ds-rig")).to_have_text("simulated rig answers")
     expect(bar).to_have_attribute("data-state", "ok")
     sha = release.commit()
     commit = bar.locator(".ds-commit a")
@@ -122,7 +122,7 @@ def test_the_bar_shows_the_rig_answering_and_turns_amber_when_nothing_answers(hu
 
     page.unroute("**/v1/deployed")
     asked_again()
-    expect(bar.locator(".ds-rig")).to_have_text("rig answers")
+    expect(bar.locator(".ds-rig")).to_have_text("simulated rig answers")
     assert page.evaluate("document.documentElement.scrollWidth") <= 390
     page.close()
     assert not errors
@@ -133,9 +133,9 @@ def test_the_bar_is_on_the_replays_and_not_in_a_frame(hub, browser):
     same page in a frame, does not: the page around it has it."""
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     page.goto(f"{hub}/v1/system-check")
-    expect(page.locator(".duet-status .ds-rig")).to_have_text("rig answers")
+    expect(page.locator(".duet-status .ds-rig")).to_have_text("simulated rig answers")
     page.goto(f"{hub}/?watch=nothing&song=nothing")
-    expect(page.locator(".duet-status .ds-rig")).to_have_text("rig answers")
+    expect(page.locator(".duet-status .ds-rig")).to_have_text("simulated rig answers")
     page.set_content(f'<iframe src="{hub}/" width="600" height="400"></iframe>')
     frame = page.frame_locator("iframe")
     expect(frame.locator("#rig")).to_be_attached()

@@ -62,7 +62,7 @@
     const rig = facts?.rig;
     const [state, text, detail] = !serverAnswers ? ["warn", "site not answering", "GET /v1/deployed failed"]
       : !rig ? ["none", "no rig here", "the site has no rig of its own"]
-      : rig.answers === true ? ["ok", "rig answers", rig.detail]
+      : rig.answers === true ? ["ok", `${rig.simulated ? "simulated rig" : "rig"} answers`, rig.simulated ? `${rig.detail}: the site's own rig, a program; a real rig is checked on Setup and Play` : rig.detail]
       : rig.answers === null ? ["ok", "rig playing", rig.detail]
       : ["warn", "rig not answering", rig.detail];
     bar.dataset.state = state;

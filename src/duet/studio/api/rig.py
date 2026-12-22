@@ -15,7 +15,7 @@ from duet.music.song import DUO, Song
 from duet.orchestrator.performers import Instruments, in_use, repair_bots
 from duet.orchestrator.planfile import Board
 from duet.orchestrator.repair import RepairResult
-from duet.protocol import LED_STRIP, Channel
+from duet.protocol import LED_STRIP, SIMULATED_BOARDS, Channel
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem
 
@@ -66,6 +66,7 @@ def greeting(live: Practices, link: str, robot: RobotProfile | None) -> dict:
         return {"answers": False, "detail": str(exc) or type(exc).__name__}
     return {
         "answers": True,
+        "simulated": hello.board in SIMULATED_BOARDS,
         "detail": f"{hello.board} {hello.device_id}, protocol {hello.protocol}",
         "board": board_view(board),
     }

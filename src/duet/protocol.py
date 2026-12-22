@@ -106,6 +106,11 @@ class Heartbeat(Message):
     type: ClassVar[str] = "heartbeat"
 
 
+# The boards (Hello.board) that are a program standing in for a rig, not a chip: the native
+# build of the firmware (firmware/boards/native) and the ESP32 image in QEMU.
+SIMULATED_BOARDS = frozenset({"native", "qemu"})
+
+
 @dataclass(frozen=True)
 class Hello(Message):
     """Who the device is: its first message on every connection. ``channels`` channel
