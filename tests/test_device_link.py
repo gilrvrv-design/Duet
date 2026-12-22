@@ -39,6 +39,7 @@ from duet.protocol import (
 )
 from duet.rig_sim.server import SimulatedDevice
 from helpers import EXAMPLE, ROOT, eventually
+from pinned import pinned
 
 
 def test_offset_and_delay_maths():
@@ -390,3 +391,60 @@ def test_a_strip_set_up_beyond_what_a_board_accepts_is_refused(strip):
     assert strip_problem(bench) is None
     assert strip_problem(Channel(ch=1, kind="led_strip", count=176)) is None  # no setup
     assert strip_problem(dataclasses.replace(bench, **strip)) is not None
+
+
+# What the simulated device answers to every kind of message, in a conversation that goes
+# through an upload it refuses, hearing, a stop, an emergency stop and a new greeting:
+# pinned, on a clock that ticks 10 µs each time it is read.
+CONVERSATION = [
+    Greet(),
+    TimePing(5, seq=1),
+    Heartbeat(),
+    Home(seq=2),
+    MoveAt(10, 6400, 500.0, 5000.0, seq=3, ch=0),  # before homing ends: early
+    StrikeAt(9_000_000_000, 12_000, seq=4, ch=0),
+    Home(seq=2),  # sent again: answered as the first time
+    LedFrameAt(9_000_100_000, 0, 3, (255, 255, 255), seq=5, ch=1),
+    PlanUpload(slot=1, lines=2, title="x", seq=6),
+    StrikeAt(1, 12_000, seq=7, ch=0),  # the upload's lines
+    StrikeAt(2, 12_000, seq=8, ch=0),
+    PlanUpload(slot=1, lines=0, seq=9),
+    Play(slot=1, seq=10),
+    Listen(ch=3, on=True, seq=11),
+    Expect(ch=3, t_us=5, pitches=(60,), seq=12),
+    Bottle(ch=3, t_us=5, pitch=72, seq=13),
+    Stop(seq=14),
+    Estop(seq=15),
+    StrikeAt(9_000_200_000, 12_000, seq=16, ch=0),
+    Listen(ch=3, on=False, seq=17),
+    Greet(),
+    Home(seq=2),  # a new conversation: answered anew
+]
+
+
+def conversation(device: SimulatedDevice, messages) -> dict:
+    """Each message's replies (with their delays), and what the device counted."""
+    replies = [
+        [m.to_json(), [[delay, r.to_json()] for delay, r in device.handle(m)]] for m in messages
+    ]
+    counted = {
+        "commands": device.commands,
+        "heartbeats": device.heartbeats,
+        "early_commands": device.early_commands,
+        "estopped": device.estopped,
+        "refusing": device.refusing,
+        "queued": len(device.rig.received),
+    }
+    return {"replies": replies, "counted": counted}
+
+
+def test_the_simulated_device_s_replies_are_as_pinned(monkeypatch):
+    ticks = iter(range(1_000_000, 10**12, 10))
+    monkeypatch.setattr("duet.rig_sim.server.hub_now_us", lambda: next(ticks))
+    talks = {
+        "every kind": conversation(SimulatedDevice(), CONVERSATION),
+        "homing from afar": conversation(SimulatedDevice(start_steps=8000), [Home(seq=1)]),
+        "no home sensor": conversation(SimulatedDevice(home_sensor=False), [Home(seq=1)]),
+    }
+    now, then = pinned("simulated-device-replies", talks)
+    assert now == then
