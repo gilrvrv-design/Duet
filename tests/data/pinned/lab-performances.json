@@ -1,0 +1,452 @@
+{
+ "with the Hub, waiting": {
+  "ok": true,
+  "steps": [
+   {
+    "name": "performance",
+    "ok": true,
+    "output": "ok  bottles struck: 9 strikes; the model 9\nok  strike times: at most 43 µs apart\nok  solenoid pulses: at most 45 µs apart\nok  LED frames: 23 frames; the model 23\nok  homing: home found 0 µs apart\nok  carriage: at most 6 steps apart\nok  faults: none\nok  on time: 0 commands late\nok  accepted: every command"
+   }
+  ],
+  "checks": [
+   {
+    "what": "bottles struck",
+    "ok": true,
+    "detail": "9 strikes; the model 9"
+   },
+   {
+    "what": "strike times",
+    "ok": true,
+    "detail": "at most 43 µs apart"
+   },
+   {
+    "what": "solenoid pulses",
+    "ok": true,
+    "detail": "at most 45 µs apart"
+   },
+   {
+    "what": "LED frames",
+    "ok": true,
+    "detail": "23 frames; the model 23"
+   },
+   {
+    "what": "homing",
+    "ok": true,
+    "detail": "home found 0 µs apart"
+   },
+   {
+    "what": "carriage",
+    "ok": true,
+    "detail": "at most 6 steps apart"
+   },
+   {
+    "what": "faults",
+    "ok": true,
+    "detail": "none"
+   },
+   {
+    "what": "on time",
+    "ok": true,
+    "detail": "0 commands late"
+   },
+   {
+    "what": "accepted",
+    "ok": true,
+    "detail": "every command"
+   }
+  ],
+  "against": null,
+  "changes": [],
+  "trials": [
+   {
+    "source": "hub",
+    "label": "with the Hub",
+    "step": "performance",
+    "ok": true,
+    "checks": [
+     {
+      "what": "bottles struck",
+      "ok": true,
+      "detail": "9 strikes; the model 9"
+     },
+     {
+      "what": "strike times",
+      "ok": true,
+      "detail": "at most 43 µs apart"
+     },
+     {
+      "what": "solenoid pulses",
+      "ok": true,
+      "detail": "at most 45 µs apart"
+     },
+     {
+      "what": "LED frames",
+      "ok": true,
+      "detail": "23 frames; the model 23"
+     },
+     {
+      "what": "homing",
+      "ok": true,
+      "detail": "home found 0 µs apart"
+     },
+     {
+      "what": "carriage",
+      "ok": true,
+      "detail": "at most 6 steps apart"
+     },
+     {
+      "what": "faults",
+      "ok": true,
+      "detail": "none"
+     },
+     {
+      "what": "on time",
+      "ok": true,
+      "detail": "0 commands late"
+     },
+     {
+      "what": "accepted",
+      "ok": true,
+      "detail": "every command"
+     }
+    ]
+   }
+  ],
+  "views": 1,
+  "digest": "710f8b34ec15ceb69c1eea634dc114dc942206e299fc8cfdb198011b4b24eec5"
+ },
+ "without the Hub, against HEAD": {
+  "ok": true,
+  "steps": [
+   {
+    "name": "performance, stored plan, no server",
+    "ok": true,
+    "output": "ok  bottles struck: 9 strikes; the model 9\nok  strike times: at most 93 µs apart\nok  solenoid pulses: at most 45 µs apart\nok  LED frames: 22 frames; the model 22\nok  homing: home found 0 µs apart\nok  carriage: at most 11 steps apart\nok  faults: none\nok  on time: 0 commands late\nok  accepted: every command"
+   },
+   {
+    "name": "performance, planned on the rig, no server",
+    "ok": true,
+    "output": "ok  bottles struck: 9 strikes; the model 9\nok  strike times: at most 93 µs apart\nok  solenoid pulses: at most 45 µs apart\nok  LED frames: 22 frames; the model 22\nok  homing: home found 0 µs apart\nok  carriage: at most 11 steps apart\nok  faults: none\nok  on time: 0 commands late\nok  accepted: every command"
+   }
+  ],
+  "checks": [
+   {
+    "what": "stored plan, no server: bottles struck",
+    "ok": true,
+    "detail": "9 strikes; the model 9"
+   },
+   {
+    "what": "stored plan, no server: strike times",
+    "ok": true,
+    "detail": "at most 93 µs apart"
+   },
+   {
+    "what": "stored plan, no server: solenoid pulses",
+    "ok": true,
+    "detail": "at most 45 µs apart"
+   },
+   {
+    "what": "stored plan, no server: LED frames",
+    "ok": true,
+    "detail": "22 frames; the model 22"
+   },
+   {
+    "what": "stored plan, no server: homing",
+    "ok": true,
+    "detail": "home found 0 µs apart"
+   },
+   {
+    "what": "stored plan, no server: carriage",
+    "ok": true,
+    "detail": "at most 11 steps apart"
+   },
+   {
+    "what": "stored plan, no server: faults",
+    "ok": true,
+    "detail": "none"
+   },
+   {
+    "what": "stored plan, no server: on time",
+    "ok": true,
+    "detail": "0 commands late"
+   },
+   {
+    "what": "stored plan, no server: accepted",
+    "ok": true,
+    "detail": "every command"
+   },
+   {
+    "what": "planned on the rig, no server: bottles struck",
+    "ok": true,
+    "detail": "9 strikes; the model 9"
+   },
+   {
+    "what": "planned on the rig, no server: strike times",
+    "ok": true,
+    "detail": "at most 93 µs apart"
+   },
+   {
+    "what": "planned on the rig, no server: solenoid pulses",
+    "ok": true,
+    "detail": "at most 45 µs apart"
+   },
+   {
+    "what": "planned on the rig, no server: LED frames",
+    "ok": true,
+    "detail": "22 frames; the model 22"
+   },
+   {
+    "what": "planned on the rig, no server: homing",
+    "ok": true,
+    "detail": "home found 0 µs apart"
+   },
+   {
+    "what": "planned on the rig, no server: carriage",
+    "ok": true,
+    "detail": "at most 11 steps apart"
+   },
+   {
+    "what": "planned on the rig, no server: faults",
+    "ok": true,
+    "detail": "none"
+   },
+   {
+    "what": "planned on the rig, no server: on time",
+    "ok": true,
+    "detail": "0 commands late"
+   },
+   {
+    "what": "planned on the rig, no server: accepted",
+    "ok": true,
+    "detail": "every command"
+   }
+  ],
+  "against": "HEAD",
+  "changes": [
+   {
+    "what": "stored plan, no server: bottles struck",
+    "ok": true,
+    "detail": "9 strikes; at HEAD 9"
+   },
+   {
+    "what": "stored plan, no server: strike times",
+    "ok": true,
+    "detail": "at most 0 µs apart"
+   },
+   {
+    "what": "stored plan, no server: solenoid pulses",
+    "ok": true,
+    "detail": "at most 0 µs apart"
+   },
+   {
+    "what": "stored plan, no server: LED frames",
+    "ok": true,
+    "detail": "22 frames; at HEAD 22"
+   },
+   {
+    "what": "stored plan, no server: homing",
+    "ok": true,
+    "detail": "home found 0 µs apart"
+   },
+   {
+    "what": "stored plan, no server: carriage",
+    "ok": true,
+    "detail": "at most 0 steps apart"
+   },
+   {
+    "what": "stored plan, no server: faults",
+    "ok": true,
+    "detail": "none"
+   },
+   {
+    "what": "stored plan, no server: on time",
+    "ok": true,
+    "detail": "0 commands late"
+   },
+   {
+    "what": "stored plan, no server: accepted",
+    "ok": true,
+    "detail": "every command"
+   },
+   {
+    "what": "planned on the rig, no server: bottles struck",
+    "ok": true,
+    "detail": "9 strikes; at HEAD 9"
+   },
+   {
+    "what": "planned on the rig, no server: strike times",
+    "ok": true,
+    "detail": "at most 0 µs apart"
+   },
+   {
+    "what": "planned on the rig, no server: solenoid pulses",
+    "ok": true,
+    "detail": "at most 0 µs apart"
+   },
+   {
+    "what": "planned on the rig, no server: LED frames",
+    "ok": true,
+    "detail": "22 frames; at HEAD 22"
+   },
+   {
+    "what": "planned on the rig, no server: homing",
+    "ok": true,
+    "detail": "home found 0 µs apart"
+   },
+   {
+    "what": "planned on the rig, no server: carriage",
+    "ok": true,
+    "detail": "at most 0 steps apart"
+   },
+   {
+    "what": "planned on the rig, no server: faults",
+    "ok": true,
+    "detail": "none"
+   },
+   {
+    "what": "planned on the rig, no server: on time",
+    "ok": true,
+    "detail": "0 commands late"
+   },
+   {
+    "what": "planned on the rig, no server: accepted",
+    "ok": true,
+    "detail": "every command"
+   }
+  ],
+  "trials": [
+   {
+    "source": "stored",
+    "label": "stored plan, no server",
+    "step": "performance, stored plan, no server",
+    "ok": true,
+    "checks": [
+     {
+      "what": "bottles struck",
+      "ok": true,
+      "detail": "9 strikes; the model 9"
+     },
+     {
+      "what": "strike times",
+      "ok": true,
+      "detail": "at most 93 µs apart"
+     },
+     {
+      "what": "solenoid pulses",
+      "ok": true,
+      "detail": "at most 45 µs apart"
+     },
+     {
+      "what": "LED frames",
+      "ok": true,
+      "detail": "22 frames; the model 22"
+     },
+     {
+      "what": "homing",
+      "ok": true,
+      "detail": "home found 0 µs apart"
+     },
+     {
+      "what": "carriage",
+      "ok": true,
+      "detail": "at most 11 steps apart"
+     },
+     {
+      "what": "faults",
+      "ok": true,
+      "detail": "none"
+     },
+     {
+      "what": "on time",
+      "ok": true,
+      "detail": "0 commands late"
+     },
+     {
+      "what": "accepted",
+      "ok": true,
+      "detail": "every command"
+     }
+    ]
+   },
+   {
+    "source": "rig",
+    "label": "planned on the rig, no server",
+    "step": "performance, planned on the rig, no server",
+    "ok": true,
+    "checks": [
+     {
+      "what": "bottles struck",
+      "ok": true,
+      "detail": "9 strikes; the model 9"
+     },
+     {
+      "what": "strike times",
+      "ok": true,
+      "detail": "at most 93 µs apart"
+     },
+     {
+      "what": "solenoid pulses",
+      "ok": true,
+      "detail": "at most 45 µs apart"
+     },
+     {
+      "what": "LED frames",
+      "ok": true,
+      "detail": "22 frames; the model 22"
+     },
+     {
+      "what": "homing",
+      "ok": true,
+      "detail": "home found 0 µs apart"
+     },
+     {
+      "what": "carriage",
+      "ok": true,
+      "detail": "at most 11 steps apart"
+     },
+     {
+      "what": "faults",
+      "ok": true,
+      "detail": "none"
+     },
+     {
+      "what": "on time",
+      "ok": true,
+      "detail": "0 commands late"
+     },
+     {
+      "what": "accepted",
+      "ok": true,
+      "detail": "every command"
+     }
+    ]
+   }
+  ],
+  "views": 2,
+  "digest": "18830ea82dd492a68bcc0bcb32d392a629bd1e7e7b0843a7b09a178d711b78b7"
+ },
+ "the core fails": {
+  "ok": false,
+  "steps": [
+   {
+    "name": "performance, with the Hub",
+    "ok": false,
+    "output": "the replay stopped (exit status 1):\nboom"
+   }
+  ],
+  "checks": [],
+  "against": null,
+  "changes": [],
+  "trials": [
+   {
+    "source": "hub",
+    "label": "with the Hub",
+    "step": "performance, with the Hub",
+    "ok": false,
+    "checks": []
+   }
+  ],
+  "views": 0,
+  "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+ }
+}
