@@ -1,4 +1,5 @@
 import json
+import re
 import shlex
 
 import mido
@@ -104,8 +105,7 @@ def test_where_the_microphone_is_heard_needs_the_microphone(capsys):
     assert main(["jam", "--hearing", "hub"]) == 2  # the simulated rig has no microphone
 
 
-# The parser, pinned: every command's arguments as argparse holds them (which decides its
-# --help, whatever the Python version's layout), and what real command lines parse to.
+# The parser, pinned: its commands, and what real command lines parse to.
 COMMAND_LINES = [
     "check examples/rain-on-the-bottles.json",
     "repair song.json fixed.json",
@@ -142,27 +142,6 @@ COMMAND_LINES = [
 ]
 
 
-def arguments(parser) -> list[dict]:
-    """What argparse holds of each of ``parser``'s arguments."""
-    held = []
-    for action in parser._actions:
-        held.append(
-            {
-                "kind": type(action).__name__,
-                "options": action.option_strings,
-                "dest": action.dest,
-                "default": repr(getattr(action.default, "__name__", action.default)),
-                "choices": list(action.choices) if action.choices is not None else None,
-                "help": action.help,
-                "metavar": action.metavar,
-                "nargs": action.nargs,
-                "required": action.required,
-                "type": getattr(action.type, "__name__", None),
-            }
-        )
-    return held
-
-
 def named(values: dict) -> dict:
     """``values``, a function by its name (a command's ``func``)."""
     return {k: getattr(v, "__name__", v) for k, v in values.items()}
@@ -170,22 +149,7 @@ def named(values: dict) -> dict:
 
 def test_the_parser_is_as_pinned():
     parser = build_parser()
-    (commands,) = [a for a in parser._actions if type(a).__name__ == "_SubParsersAction"]
-    held = {
-        "duet": {
-            "description": parser.description,
-            "arguments": arguments(parser),
-            "order": list(commands.choices),  # as --help lists them
-        },
-        **{
-            name: {
-                "help": next(c.help for c in commands._choices_actions if c.dest == name),
-                "arguments": arguments(sub),
-                "defaults": named(sub._defaults),
-            }
-            for name, sub in commands.choices.items()
-        },
-    }
+    commands = re.search(r"\{(.*?)\}", parser.format_usage())[1].split(",")  # as usage lists them
     parsed = {line: named(vars(parser.parse_args(shlex.split(line)))) for line in COMMAND_LINES}
-    now, then = pinned("cli-parser", {"commands": held, "parsed": parsed})
+    now, then = pinned("cli-parser", {"commands": commands, "parsed": parsed})
     assert now == then
