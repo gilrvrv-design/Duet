@@ -125,25 +125,12 @@ async def create_firmware_test(
     the Bottles, with the Hub): a job, whose result links the report and the view.
     ``compare``: the song is played all three ways (play.SOURCES) instead of ``source``'s,
     ``mode`` the Hub's."""
-    why = _why_off(ctx)
-    if why:
-        raise Problem("FIRMWARE_LAB_OFF", f"this site does not build uploaded firmware code: {why}")
-    files = [f for f in files or [] if f.filename]  # a form with no file chosen sends one
-    if files and example:
-        raise Problem("FIRMWARE_FILES_INVALID", "give uploaded files or an example, not both")
-    if source != "hub" and mode != "play" and not compare:
-        raise Problem("FIRMWARE_FILES_INVALID", f"without the Hub nobody waits: {mode} mode")
-    if len(files) > MAX_FILES:
-        raise Problem("FIRMWARE_FILES_INVALID", f"{len(files)} files; at most {MAX_FILES}")
-    uploaded = {f.filename: await f.read(MAX_FILE_BYTES + 1) for f in files}
+    chosen = [f for f in files or [] if f.filename]  # a form with no file chosen sends one
+    _check_form(ctx, chosen, example, source, mode, compare)
+    uploaded = {f.filename: await f.read(MAX_FILE_BYTES + 1) for f in chosen}
     robot = robot_profile()
     song = for_the_rig(ctx.store.get(SONG, song_id).data, robot)[0] if song_id else None
-    try:
-        if example:
-            uploaded = example_files(example)
-        check_files(uploaded, firmware_dir())  # said now, not after a queue
-    except LabError as exc:
-        raise Problem("FIRMWARE_FILES_INVALID", str(exc)) from exc
+    tried = _files_to_try(uploaded, example)
     trials = [
         Trial(
             song=song,
@@ -154,9 +141,46 @@ async def create_firmware_test(
         )
         for way in (SOURCES if compare else [source])
     ]
+    return _submit(ctx, tried, trials)
+
+
+def _check_form(
+    ctx: AppContext,
+    files: list[UploadFile],
+    example: str | None,
+    source: Source,
+    mode: Mode,
+    compare: bool,
+) -> None:
+    """Refuses a test this server cannot run, or a form that asks for one that cannot
+    be: files and an example both, waiting without the Hub, too many files."""
+    why = _why_off(ctx)
+    if why:
+        raise Problem("FIRMWARE_LAB_OFF", f"this site does not build uploaded firmware code: {why}")
+    if files and example:
+        raise Problem("FIRMWARE_FILES_INVALID", "give uploaded files or an example, not both")
+    if source != "hub" and mode != "play" and not compare:
+        raise Problem("FIRMWARE_FILES_INVALID", f"without the Hub nobody waits: {mode} mode")
+    if len(files) > MAX_FILES:
+        raise Problem("FIRMWARE_FILES_INVALID", f"{len(files)} files; at most {MAX_FILES}")
+
+
+def _files_to_try(uploaded: dict[str, bytes], example: str | None) -> dict[str, bytes]:
+    """The files the lab tries: ``example``'s, or those uploaded; checked now, not after
+    a queue."""
+    try:
+        files = example_files(example) if example else uploaded
+        check_files(files, firmware_dir())
+    except LabError as exc:
+        raise Problem("FIRMWARE_FILES_INVALID", str(exc)) from exc
+    return files
+
+
+def _submit(ctx: AppContext, files: dict[str, bytes], trials: list[Trial]):
+    """The lab's job for ``files`` and ``trials``, in the background: one at a time."""
 
     def work(progress) -> dict:
-        return _run(ctx, uploaded, trials, progress)
+        return _run(ctx, files, trials, progress)
 
     try:
         return ctx.run_or_submit(
