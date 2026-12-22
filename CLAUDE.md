@@ -88,8 +88,9 @@ The Pragmatic Programmer, applied:
 - No model identifiers in commits, code comments or PRs (the configurable default model
   setting in code is fine). Commit messages end with the session's attribution lines.
 - The site and the docs use a neutral voice, never "you". Use they/them for people.
-- The bench wiring is fixed: never suggest rewiring; change the code instead. The bench
-  has no microphone wired. Never say something works on hardware unless it was run on
+- The bench wiring is fixed: never suggest rewiring; change the code instead. The bottle
+  rig's bench has no microphone wired; the piano rig's SP805E has one built in, and it has
+  heard a real piano. Never say something works on hardware unless it was run on
   hardware.
 - Arduino sketches: each change gets a new sketch name and a top line saying what
   changed, given as one `cpp` block (the user uses the Arduino IDE).
