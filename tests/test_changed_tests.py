@@ -80,6 +80,8 @@ def test_a_module_changed_in_some_names_selects_only_what_imports_those():
     assert changed_tests.changed_names(old, old.replace("B = 2", "B = 5")) == {"B", "C"}
     assert changed_tests.changed_names(old, old + "D = 4\n") == {"D"}
     assert changed_tests.changed_names(old, old.replace("os", "sys")) is None  # its imports
+    command = '@command("play")\ndef add_play(p):\n    p.add("a")\n'
+    assert changed_tests.changed_names(command, command.replace('"a"', '"b"')) is None
     objects = {"duet.studio.architecture": {"FIRMWARE_OBJECTS"}}
     chosen = changed_tests.tests_for({"src/duet/studio/architecture.py"}, objects)
     assert "tests/test_firmware_objects.py" in chosen  # imports FIRMWARE_OBJECTS

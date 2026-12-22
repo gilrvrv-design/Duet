@@ -105,12 +105,15 @@ def definitions(source: str) -> dict[str, ast.stmt]:
 
 def changed_names(old: str, new: str) -> set[str] | None:
     """The top-level names whose definitions differ between two versions of a module, with
-    the names defined from them; None when more than names changed (its imports)."""
+    the names defined from them; None when more than names changed: its imports, or a
+    decorated definition (a decorator can register it elsewhere, as cli.py's commands)."""
     before, after = definitions(old), definitions(new)
     dump = lambda d, n: ast.dump(d[n]) if n in d else None  # noqa: E731
     if dump(before, "") != dump(after, ""):
         return None
     changed = {n for n in before.keys() | after.keys() if dump(before, n) != dump(after, n)}
+    if any(getattr(d.get(n), "decorator_list", None) for d in (before, after) for n in changed):
+        return None
     uses = {n: {x.id for x in ast.walk(s) if isinstance(x, ast.Name)} for n, s in after.items()}
     while grown := {n for n, used in uses.items() if used & changed} - changed:
         changed |= grown
