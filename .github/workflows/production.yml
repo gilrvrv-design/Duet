@@ -1,7 +1,8 @@
 name: Production
 # The live site, duet-p8mykg (fly.toml), deployed on each push to main, and only a commit
-# that passed on staging (staging.yml) both the gate (quick) and the full check (full: lint,
-# every test with coverage, the firmware for every board, QEMU, fuzzing). Main's branch
+# that passed on staging (staging.yml) the gate (quick), its deploy and the site's check,
+# and the full check (full: lint, every test with coverage, the firmware for every board,
+# QEMU, fuzzing): its check run "staged". Main's branch
 # rule refuses any other commit; this job checks again before deploying. The deploy then
 # checks the site (tools/smoke.py).
 # docs/cli.md#staging-and-production. Needs the repository secret FLY_API_TOKEN.
@@ -18,16 +19,17 @@ concurrency:  # one deploy at a time, none cut short
 env:
   FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 jobs:
-  # Promote what was tested: the commit passed the full check on staging (which runs only
-  # once its gate passed).
+  # Promote what was tested: the commit was staged (staging.yml's staged: its gate, its
+  # deploy and the site's check, and the full check all passed).
   staged:
+    if: github.ref == 'refs/heads/main'  # never another branch, run by hand
     runs-on: ubuntu-latest
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           passed=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs" \
-            --jq '[.check_runs[] | select(.name == "full / passed" and .conclusion == "success")] | if length > 0 then "yes" else "no" end')
+            --jq '[.check_runs[] | select(.name == "staged" and .conclusion == "success")] | if length > 0 then "yes" else "no" end')
           if [ "$passed" != yes ]; then
             echo "::error::${{ github.sha }} has not passed staging's gate and full check; push it to staging first"
             exit 1

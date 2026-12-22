@@ -58,3 +58,9 @@ def test_a_run_installs_only_what_its_tests_need():
     assert changed_tests.needs(["tests"]) == ["bubblewrap", "chromium", "ffmpeg", "uidmap"]
     for source in changed_tests.SYSTEM:  # each is the Hub's code
         assert (ROOT / source).is_file()
+
+
+def test_a_tool_selects_its_tests_and_the_build_selects_everything():
+    assert changed_tests.tests_for({"tools/smoke.py"}) == ["tests/test_smoke.py"]
+    assert changed_tests.tests_for({".github/workflows/staging.yml"}) == ["tests"]
+    assert changed_tests.tests_for({"tools/changed_tests.py"}) == ["tests"]

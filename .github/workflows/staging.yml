@@ -65,3 +65,12 @@ jobs:
       - uses: ./.github/actions/deploy
         with:
           app: ${{ env.APP }}
+
+  # One result for the commit: its gate, its deploy (with the site's check) and the full
+  # check all passed. What main's branch rule and production.yml require.
+  staged:
+    if: always()
+    needs: [quick, full, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}" = true

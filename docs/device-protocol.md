@@ -7,7 +7,7 @@ The contract between the **conductor** on the Hub (Python, `src/duet/protocol.py
 (`tests/conformance/test_firmware.py`) runs the Hub's real command stream through the C++
 core and checks that it agrees with the Python simulator.
 
-**Protocol version: 7** (sent by the device in `hello`).
+**Protocol version: 8** (sent by the device in `hello`).
 
 ## Channels
 

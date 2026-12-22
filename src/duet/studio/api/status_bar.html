@@ -69,12 +69,13 @@
   }
   function show(serverAnswers) {
     const rig = facts?.rig;
+    // the site's own rig not answering is a fault wherever rigs dial in or not
     const [state, text, detail] = !serverAnswers ? ["warn", "site not answering", "GET /v1/deployed failed"]
+      : rig?.answers === false ? ["warn", "rig not answering", rig.detail]
       : rigWords(rig, facts?.linked)
       ?? (!rig ? ["none", "no rig here", "the site has no rig of its own"]
       : rig.answers === true ? ["ok", `${rig.simulated ? "simulated rig" : "rig"} answers`, rig.simulated ? `${rig.detail}: the site's own rig, a program; a real rig is checked on Setup and Play` : rig.detail]
-      : rig.answers === null ? ["ok", "rig playing", rig.detail]
-      : ["warn", "rig not answering", rig.detail]);
+      : ["ok", "rig playing", rig.detail]);
     bar.dataset.state = state;
     part("rig").textContent = text;
     part("rig").title = detail || "";

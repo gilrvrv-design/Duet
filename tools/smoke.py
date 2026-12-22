@@ -63,7 +63,10 @@ def checked(site: str) -> str:
     if job["state"] != "succeeded":
         return f"the check {job['state']}: {job.get('error')}"
     run = job["result"]
-    return "" if run["failed"] == 0 else f"{run['failed']} of {run['scenarios']} failed"
+    # all passed: one that found the rig busy (someone practising) played nothing
+    return (
+        "" if run["passed"] == run["scenarios"] else f"{run['passed']} of {run['scenarios']} passed"
+    )
 
 
 def main(site: str, commit: str) -> int:

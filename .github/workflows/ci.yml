@@ -104,8 +104,8 @@ jobs:
           name: fuzz-crash
           path: firmware/crash-*
 
-  # One result for the whole check, whatever its jobs and boards: what main's branch rule
-  # and production.yml require.
+  # One result for the whole check, whatever its jobs and boards (staging.yml's staged
+  # requires it).
   passed:
     if: always()
     needs: [check, firmware, qemu, fuzz]

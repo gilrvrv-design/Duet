@@ -1,12 +1,13 @@
 """The tests a change can affect: the quick local check while working (``make changed``);
-the full suite runs on GitHub before staging deploys.
+and the staging gate; the full suite runs beside the staging deploy.
 
 A change is the files that differ from ``base`` (committed or not). A test is affected
 when it changed, or imports a Hub module that changed or that imports one that did (the
 import graph, transitively). A page file (HTML, JS) counts as a change to the modules that
-read it, a firmware file as a change to the tests that drive the firmware, and a doc to
-the tests that read the docs. A change to the build itself (Makefile, pyproject.toml, the
-test helpers) affects everything.
+read it, a firmware file as a change to the tests that drive the firmware, a doc to the
+tests that read the docs, and a tool (tools/smoke.py) to the tests that import it by name.
+A change to the build itself (Makefile, pyproject.toml, the test helpers, this selector,
+the workflows) affects everything.
 
     python tools/changed_tests.py [base] [--shard i/n]   # test files, one a line; "tests": all
 
@@ -27,7 +28,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 TESTS = ROOT / "tests"
-EVERYTHING = {"Makefile", "pyproject.toml", "uv.lock", "tests/conftest.py", "tests/helpers.py"}
+# The build: how tests are picked, installed and run (the selector, the workflows and the
+# setup they share) is checked by running them all.
+EVERYTHING = {
+    "Makefile",
+    "pyproject.toml",
+    "uv.lock",
+    "tests/conftest.py",
+    "tests/helpers.py",
+    "tools/changed_tests.py",
+}
+BUILD = ".github/"
 # What a change outside the Hub's Python touches, by where it is.
 FIRMWARE_TESTS = ("firmware", "duet_core_cli", "duet_device", "qemu")
 # The app wires every route in, so reaching it would select every test that starts a Hub.
@@ -106,7 +117,7 @@ def mentioning(files: Iterable[Path], words: Iterable[str]) -> set[Path]:
 
 def tests_for(changed: set[str]) -> list[str]:
     """The test files ``changed`` can affect, or ["tests"] for all of them."""
-    if changed & EVERYTHING:
+    if changed & EVERYTHING or any(f.startswith(BUILD) for f in changed):
         return ["tests"]
     sources = {module_of(p): p for p in SRC.rglob("*.py")}
     graph = {m: imports(p) for m, p in sources.items()}
@@ -122,8 +133,10 @@ def tests_for(changed: set[str]) -> list[str]:
     chosen = {t for t in tests if imports(t) & modules} | route_tests(modules, sources, tests)
     changed_tests = {ROOT / f for f in changed if f.startswith("tests/") and f.endswith(".py")}
     chosen |= {t for t in changed_tests if t.name.startswith("test_")}
-    # a test helper (native_device.py, or a test file others import): the tests importing it
-    helpers = {t.stem for t in changed_tests}
+    # a test helper (native_device.py, or a test file others import): the tests importing it,
+    # and a tool (tools/smoke.py): the tests importing it by its name
+    tools = {Path(f).stem for f in changed if f.startswith("tools/") and f.endswith(".py")}
+    helpers = {t.stem for t in changed_tests} | tools
     chosen |= {t for t in tests if any(imports(t, h) for h in helpers)}
     if any(f.startswith("firmware/") for f in changed):
         chosen |= mentioning(tests, FIRMWARE_TESTS)

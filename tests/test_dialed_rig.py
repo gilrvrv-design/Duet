@@ -175,6 +175,13 @@ def test_the_status_bar_lights_while_a_rig_is_linked(server, browser):
     assert eventually(lambda: not DIALED.connected(), 5)
     page.reload()
     expect(light).to_have_text("no rig linked")
+    deployed = page.request.get(f"{server.url}/v1/deployed").json()  # a rig of its own stops
+    own = {"simulated": True, "answers": False, "detail": "timed out"}
+    gone = {**deployed, "rig": own}
+    page.route("**/v1/deployed", lambda route: route.fulfill(json=gone))
+    page.reload()
+    expect(light).to_have_text("rig not answering")
+    expect(bar).to_have_attribute("data-state", "warn")
     page.close()
 
 
