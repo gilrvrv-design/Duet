@@ -42,3 +42,27 @@ def test_the_sandbox_s_command_line_is_as_pinned(root, monkeypatch):
             wrapped[f"{mode}, {name}"] = text.split(" ")
     now, then = pinned("sandbox-command", wrapped)
     assert now == then
+
+
+def test_the_machine_s_root_links_are_kept_as_links_and_directories_as_read_only(root):
+    bin_, lib, _ = sandbox.ROOT_LINKS
+    assert sandbox._root_links() == [
+        "--symlink",
+        "usr/bin",
+        f"/{bin_}",
+        "--ro-bind",
+        lib,
+        f"/{lib}",
+    ]
+
+
+def test_the_address_space_is_limited_unless_built_with_the_address_sanitizer():
+    assert f"--as={768 * 2**20}" in sandbox._limited(LIMITS["default"])
+    assert not any(a.startswith("--as=") for a in sandbox._limited(LIMITS["sanitized"]))
+    assert "--cpu=7" in sandbox._limited(LIMITS["sanitized"])
+
+
+def test_the_environment_is_a_path_a_home_and_the_sanitizers_limits():
+    env = sandbox._environment(Limits(sanitizer_memory_mb=99))
+    assert set(env) == {"PATH", "HOME", "TMPDIR", "LANG", "ASAN_OPTIONS"}
+    assert "malloc_limit_mb=99" in env["ASAN_OPTIONS"].split(":")

@@ -227,6 +227,15 @@ def _as_sandbox_user() -> list[str]:
 
 
 def _wrapped(command: Sequence[str], view: View, limits: Limits, cwd: str) -> list[str]:
+    """``command`` as the sandbox runs it: reaped, as the sandbox's user, in bubblewrap
+    seeing ``view`` from ``cwd``, within ``limits``."""
+    bwrap = _bubblewrap(view, limits, cwd)
+    return [*REAPER, *_as_sandbox_user(), *bwrap, *_limited(limits), "--", *command]
+
+
+def _bubblewrap(view: View, limits: Limits, cwd: str) -> list[str]:
+    """bubblewrap's command line: its own namespaces and user, an environment of its own,
+    and only what ``_filesystem`` shows, read-only but /tmp and ``view.write``."""
     bwrap = [
         "bwrap",
         "--unshare-user", "--unshare-pid", "--unshare-ipc", "--unshare-net", "--unshare-uts",
@@ -234,7 +243,18 @@ def _wrapped(command: Sequence[str], view: View, limits: Limits, cwd: str) -> li
         "--gid", str(INSIDE_UID), "--hostname", "lab", "--cap-drop", "ALL",
         "--die-with-parent", "--new-session", "--clearenv",
     ]  # fmt: skip
-    env = {
+    for name, value in _environment(limits).items():
+        bwrap += ["--setenv", name, value]
+    bwrap += _filesystem(view, limits)
+    # bubblewrap's own / and /dev are tmpfs as large as half the memory: read-only, so
+    # that /tmp, of its size, is the only place to write to (and view.write's).
+    return [*bwrap, "--remount-ro", "/dev", "--remount-ro", "/", "--chdir", cwd, "--"]
+
+
+def _environment(limits: Limits) -> dict[str, str]:
+    """The sandboxed command's whole environment: a path, a home and the sanitizers'
+    limits."""
+    return {
         "PATH": "/usr/bin:/bin",
         "HOME": "/tmp",
         "TMPDIR": "/tmp",
@@ -248,25 +268,40 @@ def _wrapped(command: Sequence[str], view: View, limits: Limits, cwd: str) -> li
             ]
         ),
     }
-    for name, value in env.items():
-        bwrap += ["--setenv", name, value]
+
+
+def _filesystem(view: View, limits: Limits) -> list[str]:
+    """What the sandbox sees, as bubblewrap's binds: the toolchain, its own /proc and
+    /dev, a /tmp of ``limits.scratch_bytes``, and ``view``."""
+    binds = []
     for path in TOOLCHAIN:
-        bwrap += ["--ro-bind-try", path, path]
+        binds += ["--ro-bind-try", path, path]
+    binds += _root_links()
+    binds += ["--proc", "/proc", "--dev", "/dev"]
+    binds += ["--size", str(limits.scratch_bytes), "--tmpfs", "/tmp"]
+    for inside, host in view.read.items():
+        binds += ["--ro-bind", str(host), inside]
+    for inside, host in view.write.items():
+        binds += ["--bind", str(host), inside]
+    return binds
+
+
+def _root_links() -> list[str]:
+    """The machine's /bin, /lib and the like as the sandbox sees them: the same link into
+    /usr where the machine's is one (/usr-merged), else the directory, read-only."""
+    binds = []
     for name in ROOT_LINKS:
         host = Path("/") / name
         if host.is_symlink():
-            bwrap += ["--symlink", os.readlink(host), f"/{name}"]
+            binds += ["--symlink", os.readlink(host), f"/{name}"]
         elif host.is_dir():
-            bwrap += ["--ro-bind", str(host), f"/{name}"]
-    bwrap += ["--proc", "/proc", "--dev", "/dev"]
-    bwrap += ["--size", str(limits.scratch_bytes), "--tmpfs", "/tmp"]
-    for inside, host in view.read.items():
-        bwrap += ["--ro-bind", str(host), inside]
-    for inside, host in view.write.items():
-        bwrap += ["--bind", str(host), inside]
-    # bubblewrap's own / and /dev are tmpfs as large as half the memory: read-only, so
-    # that /tmp, of its size, is the only place to write to (and view.write's).
-    bwrap += ["--remount-ro", "/dev", "--remount-ro", "/", "--chdir", cwd, "--"]
+            binds += ["--ro-bind", str(host), f"/{name}"]
+    return binds
+
+
+def _limited(limits: Limits) -> list[str]:
+    """What bounds the command inside the sandbox: the first to be killed when memory
+    runs out, and ``limits``' resource limits."""
     limited = [
         "choom", "-n", "1000", "--",  # first to go when memory runs out
         "prlimit", f"--cpu={limits.cpu_s}", f"--fsize={limits.file_bytes}",
@@ -275,7 +310,7 @@ def _wrapped(command: Sequence[str], view: View, limits: Limits, cwd: str) -> li
     ]  # fmt: skip
     if limits.address_space_bytes:
         limited.append(f"--as={limits.address_space_bytes}")
-    return [*REAPER, *_as_sandbox_user(), *bwrap, *limited, "--", *command]
+    return limited
 
 
 # Runs its arguments, and reaps whatever they leave behind (reaper.py).
