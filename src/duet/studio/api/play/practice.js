@@ -158,10 +158,13 @@ class Practice {
     if (at !== undefined) this.zero = Math.min(this.zero, performance.now() - at + this.playout);
     if (data.timing) this.timings.push(data.timing);
   }
-  press(m) {  // a key the pianist pressed, with when on its clock once that is known
+  // A key the pianist pressed, with when on its clock once that is known; in wait mode
+  // without (heard as it arrives): the rig answers the key, and the clock's error (the
+  // soonest message's delay, long on a busy machine) would make it early, not the note's.
+  press(m) {
     if (this.socket?.readyState !== WebSocket.OPEN) return;
     const at = this.now();
-    this.socket.send(JSON.stringify(at >= 0 ? { press: m, at_ms: at } : { press: m }));
+    this.socket.send(JSON.stringify(at >= 0 && this.mode !== "wait" ? { press: m, at_ms: at } : { press: m }));
   }
   // Its stream, from the first entry not heard yet. The practice plays on when the stream
   // drops (a phone's network, a page put away a while): the page opens it again from

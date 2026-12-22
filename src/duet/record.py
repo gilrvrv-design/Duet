@@ -15,6 +15,9 @@ from typing import Literal, get_args
 SCHEMA_ID = "duet-record/2"
 Mode = Literal["play", "wait", "follow"]  # fixed tempo; wait for each note; follow the tempo
 MODES: tuple[str, ...] = get_args(Mode)
+# Wait mode: a key pressed up to this long before its note's cue is that note's, and
+# the rig goes on; earlier, it is not (the conductor waits on, the grader does not count it).
+EARLY_PRESS_US = 300_000
 
 
 @dataclass(frozen=True)

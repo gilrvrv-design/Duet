@@ -32,9 +32,8 @@ from duet.protocol import (
     StrikeAt,
     message_time_us,
 )
-from duet.record import MODES, Expected, Mode, Record
+from duet.record import EARLY_PRESS_US, MODES, Expected, Mode, Record
 
-EARLY_PRESS_US = 300_000  # a key pressed this soon before its cue still counts
 LOOKAHEAD_US = 500_000  # how long before its time each message is sent
 # The conductor waits for homing longer than the firmware tries (it gives up after
 # HOMING_TIMEOUT_US with a HOMING_TIMEOUT fault), so the device's fault arrives and says

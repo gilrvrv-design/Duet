@@ -6,7 +6,7 @@ from duet.conductor.perform import State, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import MidiKeys, SimulatedPianist, VirtualPianist
 from duet.orchestrator.performers import in_use
-from duet.record import Expected, PlayedNote
+from duet.record import EARLY_PRESS_US, Expected, PlayedNote
 from duet.rig_sim.rig import SimulatedRig
 from duet.teacher.grading import ON_THE_BEAT, final, grade, graded_for_good, strictness
 from helpers import make_song
@@ -115,6 +115,18 @@ def run_in(mode, keys):
     )  # fmt: skip
     rig.run()
     return perf, rig
+
+
+@pytest.mark.parametrize("early_ms", [0, 100, 299, 300, 301, 400, 499])
+def test_wait_mode_grades_a_key_as_the_rig_takes_it(early_ms):
+    """A key the rig takes as the note's (no sooner than EARLY_PRESS_US before its cue) is
+    graded; one sooner is not the note's, as the rig waits on for it (it was once a hit
+    while the rig waited for ever)."""
+    played = [PlayedNote(1_000_000 - early_ms * 1000, 60)]
+    note = Expected(1_000_000, 60, 1)
+    report = grade([note], played, strictness("wait", beat_us=500_000))
+    the_rig_takes_it = played[0].t_us >= note.t_us - EARLY_PRESS_US  # the gate's own test
+    assert (report.grades[0].result != "missed") == the_rig_takes_it
 
 
 def test_wait_mode_shifts_everything_after_each_pianist_note():

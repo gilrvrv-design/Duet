@@ -17,7 +17,6 @@ from fastapi.responses import HTMLResponse
 import duet
 from duet.conductor.live import RING_OUT_US
 from duet.conductor.perform import (
-    EARLY_PRESS_US,
     FOLLOW_LOOKAHEAD_US,
     HOMING_TIMEOUT_S,
     LOOKAHEAD_US,
@@ -26,6 +25,7 @@ from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
 from duet.orchestrator.timelines import COUNT_IN_BARS
+from duet.record import EARLY_PRESS_US
 from duet.rig_sim.view import lab_about
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem

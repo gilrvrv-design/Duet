@@ -162,8 +162,9 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     assert eventually(played_until_done, 30, every_s=0.4), phone.locator("#play-note").inner_text()
     expect(phone.locator("#result")).to_contain_text("waited")
     expect(phone.locator("#score-legend [data-grade=come] b")).to_have_text("0")  # graded
-    # each key with when it was pressed, on the practice's clock as the page reckons it
-    assert keys and all(k["press"] == 60 and k["at_ms"] > 0 for k in keys)
+    # each key heard as it arrives: the page's clock is early by its soonest message's
+    # delay (long on a busy machine), which made a key too early to be the note's
+    assert keys and all(k["press"] == 60 and "at_ms" not in k for k in keys)
     assert len(samples) == 30 and set(samples) == {200}  # the piano's recordings, loaded
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390  # no sideways scroll
 
