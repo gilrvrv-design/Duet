@@ -54,9 +54,10 @@ class Plan:
     # The message that puts out a note's "play now" light -> when that light came on (the
     # note's start): wait mode puts it out as soon as the note is heard.
     lit_since: dict[int, int]
-    # Each of the people's onsets (its time) -> from when a key is its note's in wait mode
-    # (``keys_from``).
+    # Wait mode, each of the people's onsets (its time) -> when its early light comes on,
+    # and when the note before on each of its keys ends as written (``keys_from``).
     keys_from: dict[int, int]
+    keys_free: dict[int, int]
 
     def at(self, start_us: int) -> Plan:
         """The same plan with bar 1 beat 1 at ``start_us`` (it was built for 0)."""
@@ -67,6 +68,7 @@ class Plan:
             self.timelines,
             {seq: t + start_us for seq, t in self.lit_since.items()},
             {t + start_us: since + start_us for t, since in self.keys_from.items()},
+            {t + start_us: free + start_us for t, free in self.keys_free.items()},
         )
 
 
@@ -107,23 +109,29 @@ def build_plan(
     part_of = {i: part for i, (part, _, _) in enumerate(tagged)}
     lit_since = {i: since for i, (_, _, since) in enumerate(tagged) if since is not None}
     planned.sort(key=lambda n: (n.t_us, n.part))
-    return Plan(messages, part_of, planned, timelines, lit_since, keys_from(planned, early))
+    return Plan(messages, part_of, planned, timelines, lit_since, *keys_from(planned, early))
 
 
-def keys_from(planned: list[PlannedNote], early: Mapping[int, int]) -> dict[int, int]:
-    """Each of the people's onsets (its time) -> from when, in wait mode, a key pressed is
-    its note's: from its early light (``early``: a note's start -> when that light comes
-    on; a note without one, from its start), once the note before on the same key, in
-    the same part, has ended: so the key that played that note, or that note still
-    sounding, is never taken for this one. A chord's from when every one of its notes'."""
-    since: dict[int, int] = {}
+def keys_from(
+    planned: list[PlannedNote], early: Mapping[int, int]
+) -> tuple[dict[int, int], dict[int, int]]:
+    """For wait mode, each of the people's onsets (its time) -> from when a key pressed
+    may be its note's: its early light (``early``: a note's start -> when that light comes
+    on; a note without one, from its start; a chord's, when every one of its notes' is
+    on). And, for an onset with a note on a key the part played before, -> when that
+    note before ends as written (no later than the onset): a microphone may still hear
+    it, as if pressed again."""
+    lit: dict[int, int] = {}
+    free: dict[int, int] = {}
     ended: dict[tuple[str, int], int] = {}  # (part, key) -> when its last note ends
     for n in sorted((n for n in planned if n.performer == "human"), key=lambda n: n.t_us):
-        lit = early.get(n.t_us, n.t_us)
-        opens = min(n.t_us, max(lit, ended.get((n.part, n.pitch), lit)))
-        since[n.t_us] = max(since.get(n.t_us, opens), opens)
+        on = early.get(n.t_us, n.t_us)
+        lit[n.t_us] = max(lit.get(n.t_us, on), on)
+        if (n.part, n.pitch) in ended:
+            end = min(n.t_us, ended[n.part, n.pitch])
+            free[n.t_us] = max(free.get(n.t_us, end), end)
         ended[n.part, n.pitch] = n.t_us + n.dur_us
-    return since
+    return lit, free
 
 
 def _us(seconds: float) -> int:

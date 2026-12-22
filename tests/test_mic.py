@@ -204,6 +204,25 @@ def test_mic_keys_hear_a_note_listened_for_long_before_its_wait():
     assert abs(keys.wait_for(frozenset({60}), 200_000, clock) - 250_000) < 70_000
 
 
+def test_a_note_just_heard_can_be_heard_again_by_the_next_wait_on_its_key():
+    """Why wait mode, by microphone, takes a key for the next note on the same key only
+    once the note before has ended as written: its attack rises over two looks, so a wait
+    begun just after it was heard hears it again, though it was pressed once."""
+    from duet.listener.expected import ExpectedNotes
+
+    audio = np.zeros(SR * 3, np.float32)
+    piano(audio, 60, 0.25, dur=2.0)
+    ears = ExpectedNotes(SR)
+    ears.expect([60], 0)
+    heard = []
+    for i in range(0, audio.size, 512):
+        ears.feed(audio[i : i + 512], 0 if i == 0 else None)
+        if 60 in ears.heard and len(heard) < 2:
+            heard.append(ears.heard[60])
+            ears.expect([60], heard[-1] + 1)  # the next C4's wait, at once
+    assert len(heard) == 2 and heard[1] - heard[0] < 100_000  # one press, heard twice
+
+
 def knock(out, t, level=1.0, seed=0):
     """A knock on the piano's lid, a clap: a short burst of noise, far louder than a note."""
     n = int(SR * 0.08)

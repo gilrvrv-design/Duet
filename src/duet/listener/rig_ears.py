@@ -64,6 +64,7 @@ class RigEars(KeyInput):
     ``timeout_s``: how long wait mode waits for a note (None: as long as it takes)."""
 
     hears_wrong_notes: ClassVar[bool] = False  # another sound, more likely than a wrong key
+    hears_ringing: ClassVar[bool] = True
     ears: Ears
     strikes_itself: bool = False
     timeout_s: float | None = None

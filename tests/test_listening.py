@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -189,20 +190,64 @@ def test_wait_mode_goes_on_with_a_key_on_the_early_light_as_the_teacher_grades_i
     assert {g.result for g in report.grades} == results
 
 
-def test_wait_mode_does_not_take_the_key_of_a_note_for_the_next_on_that_key():
-    """C4 C4, back to back: the second C4's early light comes while the first sounds, so
-    a key then (or the first's own) is not the second's: the rig waits for another."""
-    repeated = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "C4")], tempo=60)
-    keys = EarlyPianist(early_s=0.3)
-    perf = perform(
-        repeated, one_rig(repeated, [SimulatedRig(ROBOT)]), VirtualClock(),
+REPEATED = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "C4")], tempo=60)  # back to back
+
+
+def run_repeated(keys):
+    return perform(
+        REPEATED, one_rig(REPEATED, [SimulatedRig(ROBOT)]), VirtualClock(),
         instruments=in_use(ROBOT, PIANO), keys=keys, mode="wait",
     )  # fmt: skip
-    first, second = sorted(perf.keys_from_us.items())
-    assert second[1] >= perf.due_us[first[0]] + 1_000_000  # once the first had ended
+
+
+def test_wait_mode_takes_a_fresh_key_for_a_note_right_after_one_on_the_same_key():
+    """C4 C4, back to back: a fresh press a little before the second is its own, once the
+    rig no longer waits for the first (the learner is never left stuck)."""
+    perf = run_repeated(EarlyPianist(early_s=0.05))
     report = grade(perf.expected_pianist(), perf.played, strictness("wait", perf.beat_us))
-    assert [g.result for g in report.grades] == ["early", "missed"]
-    assert perf.waited_us == 1_000_000  # the second waited on, until the pianist gave up
+    assert [g.result for g in report.grades] == ["hit", "hit"]  # 50 ms: within HIT_MS
+    assert perf.waited_us == 0
+
+
+@dataclass
+class OncePianist(EarlyPianist):
+    """Presses only the first note's key, ``late_s`` after it."""
+
+    late_s: float = 0.0
+
+    def begin(self, expected: list[Expected]) -> None:
+        first = min(expected, key=lambda e: e.t_us)
+        self.schedule = [PlayedNote(first.t_us + round(self.late_s * 1_000_000), first.pitch)]
+
+
+@pytest.mark.parametrize("late_s", [0.0, 0.3, 0.9])  # the pianist gives up after 1 s
+def test_wait_mode_never_takes_the_key_that_answered_a_note_for_the_next_on_that_key(late_s):
+    """Pressed once, however late (on the second's early light too): the second C4 waits
+    for a key of its own, until the pianist gives up."""
+    perf = run_repeated(OncePianist(late_s=late_s))
+    report = grade(perf.expected_pianist(), perf.played, strictness("wait", perf.beat_us))
+    assert [g.result for g in report.grades][1] == "missed"
+    first, second = sorted(perf.keys_from_us.values())
+    assert second > perf.played[0].t_us  # after the key that answered the first
+    assert perf.waited_us == round(late_s * 1_000_000) + 1_000_000
+
+
+@dataclass
+class HeardPianist(EarlyPianist):
+    """As a microphone hears the pianist: a note still sounding may seem pressed again."""
+
+    hears_ringing: ClassVar[bool] = True
+
+
+def test_wait_mode_by_microphone_takes_a_key_for_the_next_note_only_once_one_has_ended():
+    """By microphone, the first C4 still sounding may be heard as pressed again: the
+    second takes a key only from when the first ends as written, its own start here."""
+    early = run_repeated(HeardPianist(early_s=0.05))
+    first, second = sorted(early.keys_from_us.items())
+    assert second[1] == early.due_us[second[0]]  # from its start, not its early light
+    report = grade(early.expected_pianist(), early.played, strictness("wait", early.beat_us))
+    assert [g.result for g in report.grades] == ["hit", "missed"]
+    assert early.waited_us == 1_000_000  # the 50 ms early key was not the second's
 
 
 def test_wait_mode_shifts_everything_after_each_pianist_note():

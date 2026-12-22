@@ -282,6 +282,7 @@ class MicKeys(KeyInput):
     Both hear every sound, so the record has every note."""
 
     hears_wrong_notes: ClassVar[bool] = False  # another sound, more likely than a wrong key
+    hears_ringing: ClassVar[bool] = True
     listener: MicListener
     source: object
     timeout_s: float | None = None  # None: wait as long as it takes

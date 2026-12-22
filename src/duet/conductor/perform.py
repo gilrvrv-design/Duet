@@ -407,15 +407,20 @@ class _WaitGates:
     sounds as soon as its strike can after the key: the wait counts that strike's lead.
 
     A key is the note's from its early light (the plan's ``keys_from``), once the rig no
-    longer waits for the note before: pressed on that light, the rig does not wait. The
-    keys are listened for from then (``KeyInput.listen_for``), one note at a time."""
+    longer waits for the note before, after the key that answered it: pressed on that
+    light, the rig does not wait. A microphone, which may hear a note still sounding as
+    pressed again (``KeyInput.hears_ringing``), takes a key as the next note's on the same
+    key only once the one before has ended as written (``keys_free``). The keys are
+    listened for from then (``KeyInput.listen_for``), one note at a time."""
 
     def __init__(
         self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan, on_timing
     ) -> None:
         self.perf, self.clock, self.keys, self.on_timing = perf, clock, keys, on_timing
         self.lit_since = plan.lit_since  # a "play now" light's off -> its note's start
-        self.keys_from = plan.keys_from  # a gate's time -> from when a key is its note's
+        self.keys_from = plan.keys_from  # a gate's time -> its early light
+        # a gate's time -> when the note before on its key ends, for a microphone
+        self.keys_free = plan.keys_free if keys.hears_ringing else {}
         self.answered = -1  # when the rig stopped waiting for the last note (none yet)
         self.played_at: dict[int, int] = {}  # gate time -> when it was played, lit or later
         # (time, pitches) of each human onset
@@ -466,8 +471,11 @@ class _WaitGates:
 
     def _since(self, gate_t: int) -> int:
         """From when a key is the note at ``gate_t``'s: its early light, shifted as the
-        performance has waited so far, once the rig no longer waits for the note before."""
-        return max(self.keys_from[gate_t] + self.delay, self.answered)
+        performance has waited so far, after the key that answered the note before (that
+        key is never this note's too), and for a microphone once the note before on its
+        key has ended."""
+        lit = self.keys_from[gate_t]
+        return max(max(lit, self.keys_free.get(gate_t, lit)) + self.delay, self.answered + 1)
 
     def _listen(self) -> None:
         """Have the keys listened for the next note from when a key is its."""

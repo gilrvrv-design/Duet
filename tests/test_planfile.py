@@ -65,20 +65,24 @@ def test_the_people_s_onsets_are_their_keys_at_each_time_in_order():
     assert human_onsets(planned) == [(0, [60]), (500, [64, 67])]
 
 
-def test_a_key_is_a_note_s_from_its_early_light_once_the_note_before_on_it_has_ended():
-    """Wait mode takes a key as a note's from its early light (a beat before it), but not
-    while the note before on that key is due or sounding: C4 C4 back to back, the second
-    only from its own start; after a rest, from the first's end; a chord once all its
-    notes' are."""
+def test_a_key_is_a_note_s_from_its_early_light_and_the_note_before_on_it_ends_as_written():
+    """Wait mode takes a key as a note's from its early light (a beat before it; a chord's
+    once all its notes' are on); for a microphone, which may hear a note still sounding
+    as pressed again, the plan also says when the note before on that key ends."""
     from duet.orchestrator.plan import build_plan
 
     song = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "C4"), (1, 3, 0.5, "E4"),
                               (1, 4, 1, "E4"), (2, 1, 1, "G4"), (2, 1, 1, "E4")])  # fmt: skip
-    since = build_plan(song).keys_from  # 120 bpm: a beat is half a second
-    assert since == {
+    plan = build_plan(song)  # 120 bpm: a beat is half a second
+    assert plan.keys_from == {
         0: -250_000,  # the count-in's last flash ends a quarter second before bar 1
+        500_000: 0,
+        1_000_000: 500_000,
+        1_500_000: 1_000_000,
+        2_000_000: 1_500_000,
+    }
+    assert plan.keys_free == {
         500_000: 500_000,  # the C4 before ends as it starts
-        1_000_000: 500_000,  # a beat before: no E4 before it
-        1_500_000: 1_250_000,  # once the E4 before has ended
-        2_000_000: 2_000_000,  # E4 again, back to back: the chord waits for it
+        1_500_000: 1_250_000,  # after a rest
+        2_000_000: 2_000_000,  # E4 again, back to back: the chord's
     }

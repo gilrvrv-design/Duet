@@ -24,6 +24,10 @@ class KeyInput(Protocol):
     # Whether a note on a key not expected is the pianist's wrong note (a keyboard: it is),
     # which keeps their place in follow mode; else it is ignored.
     hears_wrong_notes: ClassVar[bool] = True
+    # Whether a note still sounding may be heard again as a press of its key (a
+    # microphone: the attack it hears can rise over two looks), so wait mode takes a key
+    # as the next note's on that key only once the one before has ended as written.
+    hears_ringing: ClassVar[bool] = False
 
     def wait_for(self, pitches: frozenset[int], since_us: int, clock: Clock) -> int:
         """Wait mode: block until every pitch was pressed at or after ``since_us``."""
