@@ -172,14 +172,14 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
 def test_the_computer_keyboard_lights_with_the_piano_and_plays_it(hub, browser):
     """The keys to press on a computer keyboard light when the piano's do: the note's
     own key in the computer keys' octave, else Z or X to reach it. Pressed, or tapped on
-    the map, they play the piano."""
+    the map, they play the piano. A key pressed on its note's dim "get ready" light is the
+    note's: the rig carries on, and the key shows the grade, early."""
     import httpx
 
-    from duet.music.timing import seconds_per_beat
     from helpers import make_song
 
     score = make_song(robot=[(1, 1, 1, "C5"), (2, 1, 1, "E5")],
-                      pianist=[(1, 1, 2, "C4"), (2, 1, 2, "D5")])  # fmt: skip
+                      pianist=[(1, 1, 2, "C4"), (2, 1, 2, "D5")], tempo=60)  # fmt: skip
     song = httpx.post(f"{hub}/v1/songs", json=score.model_dump(mode="json")).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})  # a computer keyboard
     desk.goto(hub)
@@ -201,13 +201,14 @@ def test_the_computer_keyboard_lights_with_the_piano_and_plays_it(hub, browser):
     key("x").click()  # tapped on the map: the octave up
     expect(key("s")).to_contain_text("D5")
     expect(key("s")).to_have_class(re.compile(r"\blit\b"))
-    # The light seen at once is D5's early one, a beat before the note: a key pressed that
-    # soon is not the note's (the rig waits on for another), so it is pressed on the beat.
-    desk.wait_for_timeout(seconds_per_beat(score.meta.tempo_bpm) * 1000)
+    # The light seen at once is D5's dim early one, a beat (a second) before the note: a
+    # key pressed on it is the note's, so the rig goes on, and the teacher grades it early.
     key("s").dispatch_event("pointerdown")
     expect(key("s")).to_have_class(re.compile(r"\bdown\b"))
     key("s").dispatch_event("pointerup")
+    expect(key("s")).to_have_attribute("data-grade", "near")  # amber, as on the score
     expect(desk.locator("#result-card")).to_be_visible(timeout=30_000)
+    expect(desk.locator("#score-legend [data-grade=come] b")).to_have_text("0")
     desk.close()
 
 

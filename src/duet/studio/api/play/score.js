@@ -15,6 +15,19 @@ const score = {
 };
 // a grade's colour token (and its count in the legend): the single place grades are coloured
 const GRADE = { come: "come", hit: "hit", early: "near", late: "near", missed: "miss", wrong: "miss" };
+// each piano key's latest grade, shown on the key a moment as it comes (its colour token):
+// a key pressed on its note's dim "get ready" light, which the rig takes, shows early
+const KEY_GRADE_MS = 1500;
+const keyGrades = new Map();  // MIDI pitch -> { token, until }
+function gradeKey(pitch, result) {
+  keyGrades.set(pitch, { token: GRADE[result], until: performance.now() + KEY_GRADE_MS });
+  setTimeout(wake, KEY_GRADE_MS);
+  wake();
+}
+function keyGrade(m) {  // the colour token of key m's grade while it shows, or null
+  const g = keyGrades.get(m);
+  return g && g.until > performance.now() ? g.token : null;
+}
 function planScore(planned) {
   const lane = (part) => (planned.parts[part].instrument.startsWith("piano") ? "piano" : "bottles");
   score.planned = planned;
@@ -38,6 +51,7 @@ function planScore(planned) {
 }
 function clearScore() {
   Object.assign(score, { planned: null, notes: [], piano: [], left: 0 });
+  keyGrades.clear();
   $("score-track").style.width = "";
   countGrades();
   wake();
@@ -45,7 +59,9 @@ function clearScore() {
 function heardScore(data) {
   if (data.planned) planScore(data.planned);
   if (data.graded) {  // the teacher's, as soon as it can no longer change
-    score.notes[data.graded.note].grade = data.graded.result;
+    const note = score.notes[data.graded.note];
+    note.grade = data.graded.result;
+    gradeKey(note.pitch, note.grade);
     countGrades();
   }
   if (data.practice?.grades) {  // the teacher's, at the end

@@ -237,13 +237,15 @@ function drawStrip(ctx, W) {  // the LED strip in its channel, over the keys
     else { ctx.fillStyle = css["led-off"]; ctx.beginPath(); ctx.arc(x, STRIP_Y, dot, 0, 7); ctx.fill(); }
   }
 }
-// one key: held down by the pianist, played by the rig, lit, the next, or at rest
+// one key: held down by the pianist, played by the rig, lit, the next, or at rest; ringed
+// in its grade's colour as the teacher grades it
 function fillKey(ctx, k, next) {
-  const down = youDown.has(k.m), bot = botDown.has(k.m), lit = litKey(k.m);
+  const down = youDown.has(k.m), bot = botDown.has(k.m), lit = litKey(k.m), graded = keyGrade(k.m);
   ctx.fillStyle = down ? css.you : bot ? css.bot : k.black ? css["key-black"] : css.key;
   ctx.beginPath(); ctx.roundRect(k.x, k.y, k.w, k.h - (down || k.black ? 0 : 2), k.black ? [0, 0, 3, 3] : [0, 0, 5, 5]); ctx.fill();
   if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
   else if (next.has(k.m) && !down) { ctx.fillStyle = css.next; ctx.globalAlpha = k.black ? 0.8 : 0.6; ctx.fill(); ctx.globalAlpha = 1; }
+  if (graded) { ctx.strokeStyle = css[graded]; ctx.lineWidth = 3; ctx.stroke(); }
   if (k.black) {
     if (!down && !bot) { ctx.fillStyle = "rgba(255,255,255,.10)"; ctx.fillRect(k.x + 2, k.y + k.h - 7, k.w - 4, 3); }  // ebony's sheen
     return;
