@@ -126,14 +126,16 @@ def run_in(mode, keys):
 
 
 def test_wait_mode_takes_a_key_from_the_note_s_early_light_and_grades_it_early():
-    """From its early light (``from_us``) a key is the note's: before its cue, early;
-    from it, within a beat, a hit. A key before that light is not the note's."""
+    """From its early light (``from_us``) a key is the note's: sooner than HIT_MS before
+    its cue, early; from then, within a beat, a hit. A key before that light is not the
+    note's."""
     wait = strictness("wait", beat_us=500_000)
     note = Expected(1_000_000, 60, 1, from_us=500_000)
     graded = lambda t_ms: grade([note], played((t_ms, 60)), wait).grades[0]  # noqa: E731
     assert (graded(600).result, graded(600).offset_ms) == ("early", -400)
     assert graded(500).result == "early"
-    assert graded(1000).result == "hit"
+    assert graded(1000).result == graded(900).result == "hit"  # on time, as in play mode
+    assert graded(899).result == "early"
     assert graded(499).result == "missed"
     assert final(graded(600), now_us=600_000, strict=wait)  # an early key settles it
 
@@ -150,7 +152,7 @@ def test_wait_mode_never_counts_one_key_for_two_notes_on_it():
     the key that played the first, or one while it sounds, is not the second's."""
     wait = strictness("wait", beat_us=500_000)
     notes = [Expected(0, 60, 1, from_us=-500_000), Expected(500_000, 60, 1, from_us=500_000)]
-    once = grade(notes, played((-100, 60)), wait)
+    once = grade(notes, played((-200, 60)), wait)
     assert [g.result for g in once.grades] == ["early", "missed"]
     ringing = grade(notes, played((0, 60), (300, 60)), wait)
     assert [g.result for g in ringing.grades] == ["hit", "missed"]

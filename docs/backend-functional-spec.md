@@ -294,7 +294,7 @@ Code: `duet.conductor` (`perform`, `follow`, `session`, `live`). CLI: `duet play
 |---|---|---|---|
 | **Fixed tempo** (`play`) | The robot keeps time; the lights lead the pianist | 1 | Built |
 | **Practice loop** | Loop selected bars, optionally slower | 1 | Not built yet |
-| **Wait mode** (`wait`) | The system pauses at each pianist note until the right key is played. The key counts from the note's dim "get ready" light, a beat before it (once the note before on that key has ended), and is then graded early | 2 | Built |
+| **Wait mode** (`wait`) | The system pauses at each pianist note until the right key is played. The key counts from the note's dim "get ready" light, a beat before it (once the note before on that key has ended), and is then graded early (a hit when as near the note as play mode's hit, `HIT_MS`) | 2 | Built |
 | **Follow mode** (`follow`) | Tempo follows the pianist (score following, §5.6) within limits | 2 | Built |
 | **Call & response** | Turns; the robot answers what the pianist actually played | 3 | Built (`duet jam`) |
 | **Jam** | Real-time co-improvisation within a key and groove | 3 | Not built yet |

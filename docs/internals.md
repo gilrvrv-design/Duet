@@ -149,7 +149,7 @@ The mode is a `Mode` (`duet.record`): `perform()` takes `"play"`, `"wait"` or `"
 | Mode | Who sets the time | How it works | Lookahead |
 |---|---|---|---|
 | **Play** (fixed tempo) | The song | Every command at its planned time | 500 ms |
-| **Wait** | The pianist | Commands up to the next pianist note are sent; the rest, a bot's note due with it included, wait until the key is pressed, then shift by the wait. A key is the note's from its dim "get ready" light (`EARLY_LIGHT_BEATS`, a beat before it; the plan's `keys_from`), once the rig no longer waits for the note before and the note before on that key has ended: pressed on that light, the rig does not wait and the teacher grades it early | 500 ms |
+| **Wait** | The pianist | Commands up to the next pianist note are sent; the rest, a bot's note due with it included, wait until the key is pressed, then shift by the wait. A key is the note's from its dim "get ready" light (`EARLY_LIGHT_BEATS`, a beat before it; the plan's `keys_from`), once the rig no longer waits for the note before and the note before on that key has ended: pressed on that light, the rig does not wait, and the teacher grades it early (within `HIT_MS` of the note, a hit, as in play mode) | 500 ms |
 | **Follow** | The pianist | Every command is timed through the follower's tempo map; speed-ups are capped by the robot's slack | 150 ms |
 | **Call and response** | Turns | The pianist plays a phrase; the robot answers right after | 500 ms |
 | **Ensemble** | The song | One stream for several rigs; each message goes to its own rig | 500 ms |

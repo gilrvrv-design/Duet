@@ -87,8 +87,8 @@ def strictness(mode: str, beat_us: int) -> Strictness:
     """How strictly ``mode`` times the pianist: play and follow mode on the note's due time
     (the song's beat; in follow mode the pianist's own, as followed); wait mode allows a
     beat's hesitation, then the bottles have waited too long; a key on the note's early
-    light, before its cue, is early."""
-    wait = Strictness(beat_us / 1000, None, early_hit_ms=0)
+    light, sooner than ``HIT_MS`` before its cue (as in play mode), is early."""
+    wait = Strictness(beat_us / 1000, None, early_hit_ms=HIT_MS)
     return wait if mode == "wait" else ON_THE_BEAT
 
 
