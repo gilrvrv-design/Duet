@@ -1,12 +1,20 @@
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import pytest
 
 from duet.conductor.perform import State, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.listener.listening import MidiKeys, SimulatedPianist, VirtualPianist
+from duet.listener.listening import (
+    MIDI_POLL_US,
+    MidiKeys,
+    ScriptedPianist,
+    SimulatedPianist,
+    VirtualPianist,
+    wait_for_pitches,
+)
 from duet.orchestrator.performers import in_use
-from duet.record import EARLY_PRESS_US, Expected, PlayedNote
+from duet.record import Expected, PlayedNote
 from duet.rig_sim.rig import SimulatedRig
 from duet.teacher.grading import ON_THE_BEAT, final, grade, graded_for_good, strictness
 from helpers import make_song
@@ -117,16 +125,82 @@ def run_in(mode, keys):
     return perf, rig
 
 
-@pytest.mark.parametrize("early_ms", [0, 100, 299, 300, 301, 400, 499])
-def test_wait_mode_grades_a_key_as_the_rig_takes_it(early_ms):
-    """A key the rig takes as the note's (no sooner than EARLY_PRESS_US before its cue) is
-    graded; one sooner is not the note's, as the rig waits on for it (it was once a hit
-    while the rig waited for ever)."""
-    played = [PlayedNote(1_000_000 - early_ms * 1000, 60)]
-    note = Expected(1_000_000, 60, 1)
-    report = grade([note], played, strictness("wait", beat_us=500_000))
-    the_rig_takes_it = played[0].t_us >= note.t_us - EARLY_PRESS_US  # the gate's own test
-    assert (report.grades[0].result != "missed") == the_rig_takes_it
+def test_wait_mode_takes_a_key_from_the_note_s_early_light_and_grades_it_early():
+    """From its early light (``from_us``) a key is the note's: before its cue, early;
+    from it, within a beat, a hit. A key before that light is not the note's."""
+    wait = strictness("wait", beat_us=500_000)
+    note = Expected(1_000_000, 60, 1, from_us=500_000)
+    graded = lambda t_ms: grade([note], played((t_ms, 60)), wait).grades[0]  # noqa: E731
+    assert (graded(600).result, graded(600).offset_ms) == ("early", -400)
+    assert graded(500).result == "early"
+    assert graded(1000).result == "hit"
+    assert graded(499).result == "missed"
+    assert final(graded(600), now_us=600_000, strict=wait)  # an early key settles it
+
+
+def test_wait_mode_takes_the_first_key_the_rig_took_not_the_nearest():
+    wait = strictness("wait", beat_us=500_000)
+    note = Expected(1_000_000, 60, 1, from_us=500_000)
+    report = grade([note], played((600, 60), (1010, 60)), wait)
+    assert report.grades[0].result == "early" and report.extras == [PlayedNote(1_010_000, 60)]
+
+
+def test_wait_mode_never_counts_one_key_for_two_notes_on_it():
+    """C4 C4: the second takes keys only once the first has ended (its ``from_us``), so
+    the key that played the first, or one while it sounds, is not the second's."""
+    wait = strictness("wait", beat_us=500_000)
+    notes = [Expected(0, 60, 1, from_us=-500_000), Expected(500_000, 60, 1, from_us=500_000)]
+    once = grade(notes, played((-100, 60)), wait)
+    assert [g.result for g in once.grades] == ["early", "missed"]
+    ringing = grade(notes, played((0, 60), (300, 60)), wait)
+    assert [g.result for g in ringing.grades] == ["hit", "missed"]
+    assert ringing.extras == [PlayedNote(300_000, 60)]
+
+
+@dataclass
+class EarlyPianist(ScriptedPianist):
+    """Presses each note's key ``early_s`` before it is written, and gives up waiting
+    after a second: the rig, not taking that key, waits on."""
+
+    early_s: float = 0.0
+
+    def begin(self, expected: list[Expected]) -> None:
+        early = round(self.early_s * 1_000_000)
+        presses = (PlayedNote(e.t_us - early, e.pitch) for e in expected)
+        self.schedule = sorted(presses, key=lambda p: p.t_us)
+
+    def wait_for(self, pitches, since_us, clock) -> int:
+        return wait_for_pitches(self, pitches, since_us, clock, 1.0, MIDI_POLL_US)
+
+
+@pytest.mark.parametrize("early_s", [0.0, 0.5, 0.999, 1.0, 1.001, 1.5])
+def test_wait_mode_goes_on_with_a_key_on_the_early_light_as_the_teacher_grades_it(early_s):
+    """The rig takes a key on the note's early light (a beat, 1 s here, before it) and
+    does not wait; one sooner it does not take, and waits on. The teacher grades the key
+    as the rig took it (it once graded a key the rig never took a hit)."""
+    perf, rig = run(EarlyPianist(early_s=early_s))
+    assert rig.faults == []
+    taken = early_s <= 1.0
+    assert (perf.waited_us == 0) == taken
+    report = grade(perf.expected_pianist(), perf.played, strictness("wait", perf.beat_us))
+    results = {"hit"} if early_s == 0 else {"early"} if taken else {"missed"}
+    assert {g.result for g in report.grades} == results
+
+
+def test_wait_mode_does_not_take_the_key_of_a_note_for_the_next_on_that_key():
+    """C4 C4, back to back: the second C4's early light comes while the first sounds, so
+    a key then (or the first's own) is not the second's: the rig waits for another."""
+    repeated = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "C4")], tempo=60)
+    keys = EarlyPianist(early_s=0.3)
+    perf = perform(
+        repeated, one_rig(repeated, [SimulatedRig(ROBOT)]), VirtualClock(),
+        instruments=in_use(ROBOT, PIANO), keys=keys, mode="wait",
+    )  # fmt: skip
+    first, second = sorted(perf.keys_from_us.items())
+    assert second[1] >= perf.due_us[first[0]] + 1_000_000  # once the first had ended
+    report = grade(perf.expected_pianist(), perf.played, strictness("wait", perf.beat_us))
+    assert [g.result for g in report.grades] == ["early", "missed"]
+    assert perf.waited_us == 1_000_000  # the second waited on, until the pianist gave up
 
 
 def test_wait_mode_shifts_everything_after_each_pianist_note():

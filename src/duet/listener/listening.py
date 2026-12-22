@@ -51,6 +51,11 @@ class KeyInput(Protocol):
     def robot_strike(self, t_us: int, pitch: int) -> None:
         """A bot will sound ``pitch`` at ``t_us``."""
 
+    def listen_for(self, pitches: frozenset[int], since_us: int) -> None:
+        """Wait mode: the next wait is for ``pitches``, pressed at or after ``since_us``
+        (maybe still to come). A microphone listens for them from then, so it hears a key
+        pressed long before the wait; keys are kept, so a keyboard needs nothing."""
+
 
 # A note waited for is heard before it is named (naming takes the sound after its
 # attack): the name, when it comes this near, is the same press.

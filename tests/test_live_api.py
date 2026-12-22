@@ -217,7 +217,8 @@ def test_the_inputs_name_a_page_s_keys_and_the_virtual_pianist(client):
 def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
     """The page's side of a practice: it hears what the rig's hardware does and presses
     the pianist's keys, and the server waits for them (wait mode, input "Browser"); a key
-    is heard when the page says it was pressed (here, as the lights came on)."""
+    is heard when the page says it was pressed (here, as the early light came on: a key is
+    the note's from then, so the rig goes on without waiting for another)."""
     two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
     song_id = client.post("/v1/songs", json=two_notes).json()["id"]
     started = practise(client, device, mode="wait", input="Browser", song_id=song_id)
@@ -235,8 +236,8 @@ def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
                 lit = event["kind"] == "led" and any(event["rgb"]) and event["count"] < 10
                 if lit and not pressed:
                     page.send_text('{"oops": 1}')  # not a key: ignored
-                    page.send_json({"press": 60, "at_ms": event["at_ms"]})
-                    pressed = event["at_ms"]
+                    pressed = event["at_ms"] + 1  # its at_ms is rounded down: just after
+                    page.send_json({"press": 60, "at_ms": pressed})
             elif "practice" in message:
                 views.append(message["practice"])
     kinds = {event["kind"] for event in rig}

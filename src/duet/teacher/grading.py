@@ -6,7 +6,7 @@ from __future__ import annotations
 import statistics
 from dataclasses import dataclass, replace
 
-from duet.record import EARLY_PRESS_US, Expected, PlayedNote, Record
+from duet.record import Expected, PlayedNote, Record
 
 HIT_MS = 100
 WINDOW_MS = 300
@@ -70,14 +70,14 @@ class Report:
 
 @dataclass(frozen=True)
 class Strictness:
-    """How near its due time a note counts: within ``hit_ms`` a hit, within ``window_ms``
-    early or late, beyond it missed. With no window (wait mode: the music waits for the
-    note) a right key counts however late it comes, and is late past ``hit_ms``; and no
-    sooner than ``earliest_ms`` before it, if given (when the rig takes it as the note's)."""
+    """How near its due time a note counts: within ``hit_ms`` a hit (``early_hit_ms``
+    before it, if given), within ``window_ms`` early or late, beyond it missed. With no
+    window (wait mode: the music waits for the note) the note takes the first right key
+    from when the rig took keys as its (``Expected.from_us``), however late it comes."""
 
     hit_ms: float = HIT_MS
     window_ms: float | None = WINDOW_MS
-    earliest_ms: float | None = None
+    early_hit_ms: float | None = None
 
 
 ON_THE_BEAT = Strictness()
@@ -86,14 +86,19 @@ ON_THE_BEAT = Strictness()
 def strictness(mode: str, beat_us: int) -> Strictness:
     """How strictly ``mode`` times the pianist: play and follow mode on the note's due time
     (the song's beat; in follow mode the pianist's own, as followed); wait mode allows a
-    beat's hesitation, then the bottles have waited too long."""
-    wait = Strictness(beat_us / 1000, None, EARLY_PRESS_US / 1000)
+    beat's hesitation, then the bottles have waited too long; a key on the note's early
+    light, before its cue, is early."""
+    wait = Strictness(beat_us / 1000, None, early_hit_ms=0)
     return wait if mode == "wait" else ON_THE_BEAT
 
 
-def _closest(played, exp: Expected, strict: Strictness) -> PlayedNote | None:
-    pool = [p for p in played if p.pitch == exp.pitch and _counts(p.t_us - exp.t_us, strict)]
-    return min(pool, key=lambda p: abs(p.t_us - exp.t_us)) if pool else None
+def _match(played, exp: Expected, strict: Strictness) -> PlayedNote | None:
+    """``exp``'s key among ``played`` (in time order): with a window, the nearest in it;
+    without (wait mode), the first the rig took as the note's."""
+    pool = [p for p in played if p.pitch == exp.pitch and _counts(p.t_us, exp, strict)]
+    if not pool or strict.window_ms is None:
+        return next(iter(pool), None)
+    return min(pool, key=lambda p: abs(p.t_us - exp.t_us))
 
 
 def grade(
@@ -101,7 +106,8 @@ def grade(
 ) -> Report:
     """Grade each expected note, at its due time (spec FR-H4), in time order.
 
-    Each note takes the nearest right key within the window, each key once. A wrong key
+    Each note takes the nearest right key within the window (wait mode: the first from
+    when the rig took keys as its), each key once. A wrong key
     played while the note was due (from ``hit_ms`` before it until its right key, or
     ``hit_ms`` after it with none) makes it wrong; else the right key makes it a hit, or
     early or late; with neither it is missed. Keys left over are extras."""
@@ -109,7 +115,7 @@ def grade(
     unused = sorted(played, key=lambda p: p.t_us)
     matched: dict[int, PlayedNote] = {}
     for i, exp in enumerate(notes):
-        match = _closest(unused, exp, strict)
+        match = _match(unused, exp, strict)
         if match is not None:
             matched[i] = match
             unused.remove(match)
@@ -123,11 +129,11 @@ def grade(
     return Report(grades, unused)
 
 
-def _counts(offset_us: int, strict: Strictness) -> bool:
-    """Whether a key ``offset_us`` from a note's due time may be that note's."""
-    if strict.earliest_ms is not None and offset_us < -strict.earliest_ms * 1000:
-        return False
-    return strict.window_ms is None or abs(offset_us) <= strict.window_ms * 1000
+def _counts(t_us: int, exp: Expected, strict: Strictness) -> bool:
+    """Whether a key pressed at ``t_us`` may be ``exp``'s."""
+    if strict.window_ms is None:  # wait mode: from when the rig took it as the note's
+        return t_us >= (exp.t_us if exp.from_us is None else exp.from_us)
+    return abs(t_us - exp.t_us) <= strict.window_ms * 1000
 
 
 def _wrong_key(unused, exp: Expected, match, strict: Strictness) -> PlayedNote | None:
@@ -145,7 +151,8 @@ def _graded(exp: Expected, match, wrong, strict: Strictness) -> Grade:
     if match is None:
         return Grade(exp, "missed")
     offset = (match.t_us - exp.t_us) / 1000
-    result = "hit" if abs(offset) <= strict.hit_ms else ("early" if offset < 0 else "late")
+    early_hit = strict.hit_ms if strict.early_hit_ms is None else strict.early_hit_ms
+    result = "hit" if -early_hit <= offset <= strict.hit_ms else ("early" if offset < 0 else "late")
     return Grade(exp, result, offset, match.pitch)
 
 

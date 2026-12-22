@@ -69,6 +69,8 @@ class RigEars(KeyInput):
     timeout_s: float | None = None
     presses: Presses = field(default_factory=Presses)
     _heard: queue.SimpleQueue[Heard] = field(default_factory=queue.SimpleQueue)
+    _waiting: tuple[frozenset[int], int] | None = None  # the notes listened for, and since
+    _times: dict[int, int] = field(default_factory=dict)  # each of them heard -> when
 
     def __post_init__(self) -> None:
         self._mic = self.ears.channels[MICROPHONE]
@@ -97,37 +99,48 @@ class RigEars(KeyInput):
     def next_event_us(self, clock: Clock) -> int:
         return clock.now_us() + POLL_US
 
-    def wait_for(self, pitches, since_us, clock) -> int:
-        """Wait mode: until the board heard every one of ``pitches`` pressed at or after
-        ``since_us``; when the last one was (as listening.wait_until). A note the board
-        waited for but has not named is played too, and takes its name when it comes."""
+    def listen_for(self, pitches, since_us) -> None:
+        """The board listens for ``pitches`` pressed at or after ``since_us`` from now."""
         self.ears.send(Expect(ch=self._mic, t_us=since_us, pitches=tuple(sorted(pitches))))
         # The board answers in order: what it heard before its ack answered the last wait.
         self.ears.wait_acked()
         self._take()
-        times: dict[int, int] = {}
+        self._waiting, self._times = (frozenset(pitches), since_us), {}
+
+    def wait_for(self, pitches, since_us, clock) -> int:
+        """Wait mode: until the board heard every one of ``pitches`` pressed at or after
+        ``since_us`` (listened for from ``listen_for``, else from now); when the last one
+        was (as listening.wait_until). A note the board waited for but has not named is
+        played too, and takes its name when it comes."""
+        if self._waiting != (pitches, since_us):
+            self.listen_for(pitches, since_us)
 
         def pressed() -> int | None:
-            for h in self._take():
-                if h.expected and h.pitch in pitches and h.t_us >= since_us:
-                    times.setdefault(h.pitch, h.t_us)
-            if len(times) < len(pitches):
+            self._take()
+            if len(self._times) < len(pitches):
                 return None
-            for pitch, t_us in times.items():
+            for pitch, t_us in self._times.items():
                 self.presses.waited(pitch, t_us, since_us)
-            return max(times.values())
+            return max(self._times.values())
 
         return wait_until(pressed, clock, self.timeout_s, POLL_US)
 
     def _take(self) -> list[Heard]:
-        """What the board heard since the last look; its named notes are played."""
+        """What the board heard since the last look: its named notes are played, and the
+        notes listened for kept with when they were pressed."""
         new = []
         while not self._heard.empty():
             new.append(self._heard.get())
         for h in new:
             if not h.expected:
                 self.presses.named(PlayedNote(h.t_us, h.pitch, h.vel))
+            elif self._waiting is not None and self._listened_for(h):
+                self._times.setdefault(h.pitch, h.t_us)
         return new
+
+    def _listened_for(self, h: Heard) -> bool:
+        pitches, since_us = self._waiting
+        return h.pitch in pitches and h.t_us >= since_us
 
 
 class RigSound:

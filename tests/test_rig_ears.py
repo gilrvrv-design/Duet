@@ -101,3 +101,14 @@ def test_a_note_the_last_wait_heard_late_does_not_answer_the_next():
     ears = RigEars(board)
     board.hear(Heard(ch=3, t_us=2_000, pitch=60, vel=0, expected=True))  # the last wait's
     assert ears.wait_for(frozenset({60}), 1_000, Waiting(board=board)) == 3_000
+
+
+def test_the_board_listens_for_the_next_note_from_its_early_light_before_the_wait():
+    """Told what the next wait is for (``listen_for``), the board listens from then, so a
+    key pressed long before the wait answers it; the wait does not ask again."""
+    board = Board(when_waited=[Heard(ch=3, t_us=1_200, pitch=60, vel=0, expected=True)])
+    ears = RigEars(board)
+    ears.listen_for(frozenset({60}), 1_000)
+    board.arrive()  # heard while the bottles still played
+    assert ears.wait_for(frozenset({60}), 1_000, Waiting(board=board)) == 1_200
+    assert board.sent[1:] == [Expect(ch=3, t_us=1_000, pitches=(60,))]

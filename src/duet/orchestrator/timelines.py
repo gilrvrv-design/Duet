@@ -17,6 +17,9 @@ from duet.orchestrator.feasibility import check_robot, robot_strikes
 
 HOME_STEPS = 0
 COUNT_IN_BARS = 1  # the lights count everyone in for this many bars
+# A person's note's dim "get ready" light comes on this many beats before its bright "play
+# now" light; in wait mode a key of the note pressed from then on is the note's.
+EARLY_LIGHT_BEATS = 1.0
 
 Color = tuple[int, int, int]
 PRE_CUE: Color = (40, 40, 40)
@@ -187,7 +190,7 @@ class LedCue:
 def led_plan(
     score: Song,
     keyboard: KeyboardProfile,
-    lead_beats: float = 1.0,
+    lead_beats: float = EARLY_LIGHT_BEATS,
     count_in_bars: int = COUNT_IN_BARS,
     *,
     part: str,

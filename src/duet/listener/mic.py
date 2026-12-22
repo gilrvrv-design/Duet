@@ -287,6 +287,7 @@ class MicKeys(KeyInput):
     timeout_s: float | None = None  # None: wait as long as it takes
     expected: ExpectedNotes | None = None
     presses: Presses = field(default_factory=Presses)
+    _waiting: tuple[frozenset[int], int] | None = None  # the notes listened for, and since
 
     def __post_init__(self) -> None:
         if self.expected is None:
@@ -313,10 +314,18 @@ class MicKeys(KeyInput):
     def next_event_us(self, clock) -> int:
         return clock.now_us() + POLL_US
 
-    def wait_for(self, pitches, since_us, clock) -> int:
-        """Wait mode: until every one of ``pitches`` was pressed at or after ``since_us``;
-        when the last one was (as listening.wait_until)."""
+    def listen_for(self, pitches, since_us) -> None:
+        """Listen for ``pitches`` pressed at or after ``since_us``, in the sound from now
+        (and the moments before)."""
         self.expected.expect(pitches, since_us)
+        self._waiting = (frozenset(pitches), since_us)
+
+    def wait_for(self, pitches, since_us, clock) -> int:
+        """Wait mode: until every one of ``pitches`` was pressed at or after ``since_us``
+        (listened for from ``listen_for``, else from now); when the last one was (as
+        listening.wait_until)."""
+        if self._waiting != (pitches, since_us):
+            self.listen_for(pitches, since_us)
 
         def pressed() -> int | None:
             self.poll(clock)

@@ -181,6 +181,29 @@ def test_mic_keys_give_up_on_a_note_after_the_timeout():
     assert keys.wait_for(frozenset({60}), 0, clock) == 500_000  # no real waiting
 
 
+def test_mic_keys_hear_a_note_listened_for_long_before_its_wait():
+    """Wait mode listens for the next note from its early light (``listen_for``): a key
+    then is heard, though the sound was taken in (the bottles playing on) long before the
+    wait, more than the half second a wait looks back."""
+    from duet.conductor.perform import VirtualClock
+
+    class Once:
+        def __init__(self, audio):
+            self.audio = audio
+
+        def read(self):
+            audio, self.audio = self.audio, np.zeros(0, np.float32)
+            return audio, 0 if audio.size else None
+
+    audio = np.zeros(SR * 3, np.float32)
+    piano(audio, 60, 0.25)
+    keys = MicKeys(MicListener(SR), Once(audio), timeout_s=0.5)
+    keys.listen_for(frozenset({60}), 200_000)
+    clock = VirtualClock(3_000_000)
+    keys.poll(clock)  # the sound until now
+    assert abs(keys.wait_for(frozenset({60}), 200_000, clock) - 250_000) < 70_000
+
+
 def knock(out, t, level=1.0, seed=0):
     """A knock on the piano's lid, a clap: a short burst of noise, far louder than a note."""
     n = int(SR * 0.08)

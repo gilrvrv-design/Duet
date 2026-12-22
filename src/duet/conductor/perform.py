@@ -32,7 +32,7 @@ from duet.protocol import (
     StrikeAt,
     message_time_us,
 )
-from duet.record import EARLY_PRESS_US, MODES, Expected, Mode, Record
+from duet.record import MODES, Expected, Mode, Record
 
 LOOKAHEAD_US = 500_000  # how long before its time each message is sent
 # The conductor waits for homing longer than the firmware tries (it gives up after
@@ -121,6 +121,8 @@ class Performance:
     # once known: as planned in play mode, when the bots began to wait for it in wait
     # mode, by the pianist's own tempo in follow mode. Only for a pianist who is heard.
     due_us: dict[int, int] = field(default_factory=dict)
+    # Wait mode: from when a key was each note's (as ``due_us``), set with its due time.
+    keys_from_us: dict[int, int] = field(default_factory=dict)
 
     def pianist(self) -> list[tuple[int, PlannedNote]]:
         """The pianist's notes, each with its index in ``planned``."""
@@ -134,8 +136,9 @@ class Performance:
         """The pianist's notes whose due times are known, at those times (for the teacher),
         each with its index in ``planned``."""
         due = dict(self.due_us)  # a copy: the performance may add to it meanwhile
+        since = dict(self.keys_from_us)
         notes = ((i, self.planned[i]) for i in sorted(due))
-        return {Expected(due[i], p.pitch, p.bar): i for i, p in notes}
+        return {Expected(due[i], p.pitch, p.bar, since.get(i)): i for i, p in notes}
 
     def expected_pianist(self) -> list[Expected]:
         return list(self.expected_notes())
@@ -145,13 +148,18 @@ class Performance:
         return Record(
             title,
             mode,
-            [replace(e, t_us=e.t_us - self.start_us) for e in self.expected_pianist()],
+            [_from_start(e, self.start_us) for e in self.expected_pianist()],
             [replace(p, t_us=p.t_us - self.start_us) for p in self.played],
             self.sent,
             self.waited_us,
             self.final_rate,
             self.beat_us,
         )
+
+
+def _from_start(e: Expected, start_us: int) -> Expected:
+    since = None if e.from_us is None else e.from_us - start_us
+    return replace(e, t_us=e.t_us - start_us, from_us=since)
 
 
 def send_to(device: Player, msg: Message) -> None:
@@ -396,13 +404,19 @@ class _WaitGates:
     by how long the pianist took. The lights due with the note are the exception: they
     show the pianist what to play, so they are on while the performance waits, and they go
     out as soon as the note is played. A bot's note due with the pianist's waits too, and
-    sounds as soon as its strike can after the key: the wait counts that strike's lead."""
+    sounds as soon as its strike can after the key: the wait counts that strike's lead.
+
+    A key is the note's from its early light (the plan's ``keys_from``), once the rig no
+    longer waits for the note before: pressed on that light, the rig does not wait. The
+    keys are listened for from then (``KeyInput.listen_for``), one note at a time."""
 
     def __init__(
         self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan, on_timing
     ) -> None:
         self.perf, self.clock, self.keys, self.on_timing = perf, clock, keys, on_timing
         self.lit_since = plan.lit_since  # a "play now" light's off -> its note's start
+        self.keys_from = plan.keys_from  # a gate's time -> from when a key is its note's
+        self.answered = -1  # when the rig stopped waiting for the last note (none yet)
         self.played_at: dict[int, int] = {}  # gate time -> when it was played, lit or later
         # (time, pitches) of each human onset
         self.pending = [(t, frozenset(keys)) for t, keys in human_onsets(perf.planned)]
@@ -417,6 +431,7 @@ class _WaitGates:
             if m.seq in self.sounds:
                 t = self.sounds[m.seq]
                 self.leads[t] = max(self.leads.get(t, 0), t - message_time_us(m))
+        self._listen()
 
     def heard_at(self, msg: Message) -> int:
         """When a message is heard or seen: a strike fires its latency before its bottle
@@ -434,18 +449,31 @@ class _WaitGates:
     def wait_before(self, msg: Message) -> None:
         while self.pending and self._held(msg):
             gate_t, pitches = self.pending.pop(0)
-            cue = gate_t + self.delay
+            cue, since = gate_t + self.delay, self._since(gate_t)
             score_us = gate_t - self.perf.start_us
             self.on_timing(Timing(cue, score_us, 0.0))  # the score holds at the note
             self.perf.due_us |= dict.fromkeys(self.at_gate[gate_t], cue)  # due as it waits
+            self.perf.keys_from_us |= dict.fromkeys(self.at_gate[gate_t], since)
             self.clock.sleep_until(cue)
             _enter(self.perf, State.WAITING)
-            pressed = self.keys.wait_for(pitches, cue - EARLY_PRESS_US, self.clock)
-            self.played_at[gate_t] = max(pressed, cue)  # never before its light came on
+            pressed = self.keys.wait_for(pitches, since, self.clock)
+            self.played_at[gate_t] = self.answered = max(pressed, cue)  # never before its cue
             self.delay += max(0, pressed + self.leads.get(gate_t, 0) - cue)
             self.shifts.append((gate_t, self.delay))
             self.on_timing(Timing(gate_t + self.delay, score_us, 1.0))  # and goes on
             _enter(self.perf, State.PLAYING)
+            self._listen()
+
+    def _since(self, gate_t: int) -> int:
+        """From when a key is the note at ``gate_t``'s: its early light, shifted as the
+        performance has waited so far, once the rig no longer waits for the note before."""
+        return max(self.keys_from[gate_t] + self.delay, self.answered)
+
+    def _listen(self) -> None:
+        """Have the keys listened for the next note from when a key is its."""
+        if self.pending:
+            gate_t, pitches = self.pending[0]
+            self.keys.listen_for(pitches, self._since(gate_t))
 
     def _held(self, msg: Message) -> bool:
         gate_t, t = self.pending[0][0], self.heard_at(msg)
