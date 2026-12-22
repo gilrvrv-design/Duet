@@ -462,12 +462,12 @@ ul { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
 <div class="tw" style="margin-top:10px">
 <table>
 <tr><th>SP805E terminal</th><th>Board's lead</th><th>Strip's cable</th><th>Use</th><th>Status</th></tr>
-<tr><td>VCC</td><td>white</td><td>red</td><td>the strip's 5 V</td><td><span class="no">from photo</span></td></tr>
-<tr><td>DATA1 (IO16)</td><td>green</td><td>green</td><td>the strip's data (DIN)</td><td><span class="no">from photo</span></td></tr>
+<tr><td>VCC</td><td>white</td><td>red</td><td>5 V</td><td><span class="no">from photo</span></td></tr>
+<tr><td>DATA1 (IO16)</td><td>green</td><td>green</td><td>data</td><td><span class="no">from photo</span></td></tr>
 <tr><td>GND</td><td>red</td><td>black</td><td>ground</td><td><span class="no">from photo</span></td></tr>
 </table>
 </div>
-<p class="sub" style="margin-top:8px">The piano rig is a BTF-LIGHTING SP805E, an ESP32 controller with the strip's terminals, a microphone and a button built in; it drives no carriage. The firmware sends the strip's data on DATA1 (IO16), which the board lifts to 5 V for the strip. The VCC terminals carry the board's own supply (5–24 V DC, on its barrel jack), so a 5 V strip needs a 5 V supply. The board's microphone (IO36) hears the piano and its KEY button (IO0) plays the next stored song; DATA2 (IO2) is a MIDI out, not used here. The strip reaches the board in two parts joined by a three-pin connector: a short lead in the board's terminals, and the strip's own cable. Their colours differ across the connector, so the terminal, not the colour, says what each wire carries.</p>
+<p class="sub" style="margin-top:8px">The colours change at the connector; go by the terminal. VCC carries the board's supply, so a 5 V strip needs a 5 V supply. The board lifts DATA1 to 5 V for the strip.</p>
 
 <h2>Notes</h2>
 <ul>
