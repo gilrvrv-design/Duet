@@ -43,7 +43,7 @@ function heardBy() {  // the input the site hears the pianist with (null: unhear
 }
 
 function chooseMode(m) { mode = m; showChoices(); }
-function choosePianist(p) { pianist = p; if (!listened()) mode = "play"; showChoices(); previewScore(); }
+function choosePianist(p) { pianist = p; if (!listened()) mode = "play"; choosable(true); showChoices(); previewScore(); }  // the modes heard follow the pianist
 async function chooseBottles(real) {
   if (real === realBottles) return;
   realBottles = real;
@@ -71,9 +71,20 @@ function showChoices() {
   showSummary();
 }
 function choosable(on) {  // what may be chosen: a real instrument only with its board in the address
-  for (const b of document.querySelectorAll("[data-pianist]")) b.disabled = !on || (b.dataset.pianist === "real" && !REAL_PIANO);
-  for (const b of document.querySelectorAll("[data-bottles]")) b.disabled = !on || (b.dataset.bottles === "robot" && !ROBOT);
-  for (const b of document.querySelectorAll("[data-mode]")) b.disabled = !on || (b.dataset.mode !== "play" && !listened());
+  const held = on ? "" : "Chosen before Start: held while the practice plays.";
+  for (const b of document.querySelectorAll("[data-pianist]")) {
+    unavailable(b, held || (b.dataset.pianist === "real" && !REAL_PIANO ? "No piano board linked to this page." : ""));
+  }
+  for (const b of document.querySelectorAll("[data-bottles]")) {
+    unavailable(b, held || (b.dataset.bottles === "robot" && !ROBOT ? "No bottle rig linked to this page." : ""));
+  }
+  for (const b of document.querySelectorAll("[data-mode]")) {
+    unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? "The real piano is heard only by a board's microphone, and this board has none." : ""));
+  }
+}
+function unavailable(button, why) {  // a choice off, with why in its title ("": on)
+  button.disabled = why !== "";
+  button.title = why;
 }
 
 // one line under each instrument: what plays it, and whether its board answers

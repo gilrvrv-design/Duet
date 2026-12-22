@@ -1067,3 +1067,42 @@ def test_the_robot_may_give_way_to_the_virtual_xylophone(hub, phone):
     expect(phone.locator("#xylophone-status")).to_have_text("The bottles play on screen.")
     expect(phone.locator("#status")).not_to_contain_text("with")
     assert "link" not in asked_to_practise(phone, start)
+
+
+def test_the_choice_made_is_filled_apart_from_the_others(hub, phone):
+    phone.goto(hub)
+    background = "(b) => getComputedStyle(b).backgroundColor"
+    chosen = choice(phone, "Piano", "On screen")
+    expect(chosen).to_have_attribute("aria-pressed", "true")
+    other = choice(phone, "Piano", "Virtual")
+    assert chosen.evaluate(background) != other.evaluate(background)
+    other.click()
+    expect(other).to_have_attribute("aria-pressed", "true")
+    assert other.evaluate(background) != chosen.evaluate(background)
+
+
+def test_a_choice_without_its_board_is_off_and_says_why(hub, phone):
+    phone.goto(hub)
+    for instrument, which in (("Piano", "Real"), ("Xylophone", "Bottle rig")):
+        off = choice(phone, instrument, which)
+        expect(off).to_be_disabled()
+        expect(off).to_have_attribute("title", re.compile("No .+ linked"))
+    expect(choice(phone, "Piano", "Virtual")).not_to_have_attribute("title", re.compile("."))
+
+
+def test_a_mode_unheard_is_off_until_the_pianist_is_heard(hub, phone):
+    """A real piano lit by its board, with no microphone, is not heard: only Play along."""
+    phone.goto(f"{hub}/#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k")
+    wait = phone.get_by_role("button", name="Wait", exact=True)
+    expect(wait).to_be_disabled()
+    expect(wait).to_have_attribute("title", re.compile("microphone"))
+    choice(phone, "Piano", "On screen").click()
+    expect(wait).to_be_enabled()
+
+
+def test_the_bottles_colour_is_none_of_the_grades(hub, phone):
+    phone.goto(hub)
+    token = "(t) => getComputedStyle(document.documentElement).getPropertyValue(t).trim()"
+    bottles = phone.evaluate(f"({token})('--bot')")
+    for grade in ("--hit", "--near", "--miss", "--come"):
+        assert phone.evaluate(f"({token})('{grade}')") != bottles, grade
