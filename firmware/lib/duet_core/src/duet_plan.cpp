@@ -521,34 +521,28 @@ struct Board {
   bool lights() const { return led_ch >= 0; }
 };
 
-struct Counted {
-  size_t bot;    // the carriage's commands, first in the plan before it is sorted
-  size_t total;  // with the light cues
-};
-
-// How many commands the plan will have, counted before any is made.
-Counted count(PlanBuilder& plan, const Notes& notes, const Board& board) {
-  const size_t bot = board.bottles() ? plan.robot_commands(notes, true) : 0;
-  return {bot, bot + (board.lights() ? plan.led_commands(true) : 0)};
+// Whether a plan of `total` commands can be stored; if not, `why`.
+bool fits(size_t total, std::string& why) {
+  if (total == 0) {
+    why = "the song has nothing to play";
+    return false;
+  }
+  if (total > static_cast<size_t>(kMaxPlanLines)) {
+    why = std::to_string(total) + " commands; a stored plan holds at most " +
+          std::to_string(kMaxPlanLines);
+    return false;
+  }
+  return true;
 }
 
-// Why a plan of `total` commands cannot be stored, or "".
-std::string size_refusal(size_t total) {
-  if (total == 0) return "the song has nothing to play";
-  if (total > static_cast<size_t>(kMaxPlanLines))
-    return std::to_string(total) + " commands; a stored plan holds at most " +
-           std::to_string(kMaxPlanLines);
-  return "";
-}
-
-// The plan's commands made, the bot's notes freed as soon as they are planned, and put
-// in build_plan's order.
-void fill(PlanBuilder& plan, Notes& notes, const Board& board, const Counted& counted) {
-  plan.reserve(counted.total);
+// The plan's `total` commands made, the bot's notes freed as soon as they are planned,
+// and put in build_plan's order (the carriage's `bot` commands are first before it is).
+void fill(PlanBuilder& plan, Notes& notes, const Board& board, size_t bot, size_t total) {
+  plan.reserve(total);
   if (board.bottles()) plan.robot_commands(notes, false);
   Notes().swap(notes);  // the bot's notes are planned: free them for the light cues
   if (board.lights()) plan.led_commands(false);
-  plan.sort(counted.bot);
+  plan.sort(bot);
 }
 
 }  // namespace
@@ -576,12 +570,11 @@ bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
     why = "key " + std::to_string(off->pitch) + " is not on the keyboard";  // led_span
     return false;
   }
-  const Counted counted = count(plan, notes, board);
-  if (std::string no = size_refusal(counted.total); !no.empty()) {
-    why = no;
-    return false;
-  }
-  fill(plan, notes, board, counted);
+  // How many commands the plan will have, counted before any is made.
+  const size_t bot = board.bottles() ? plan.robot_commands(notes, true) : 0;
+  const size_t total = bot + (board.lights() ? plan.led_commands(true) : 0);
+  if (!fits(total, why)) return false;
+  fill(plan, notes, board, bot, total);
   if (plan.length_us() > kMaxPlanUs) {  // the player refuses a line later than that
     why = "the plan lasts over an hour: a stored plan holds at most one";
     return false;
