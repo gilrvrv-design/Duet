@@ -100,6 +100,9 @@ The Pragmatic Programmer, applied:
 
 ## Open items
 
+- Main's branch rule (require `full / passed`, admins included; docs/cli.md one-time
+  setup 3) is not set yet: until it is, check that the commit's `full / passed` check
+  run succeeded before pushing `main`.
 - Fly's own GitHub connection for `duet-p8mykg` should be off (Fly dashboard → the app →
   its GitHub deploys): `main` holds only checked code, but Fly's own deploy skips the
   check that the site then runs it. Not yet confirmed by the user.
