@@ -13,7 +13,8 @@ import time
 import urllib.request
 
 SCENARIO = "listen"  # the rig plays both parts; nobody is listened to
-WAIT_S = 120  # the machine starts on the first visit and the check plays a short song
+WAIT_S = 120  # the new machine starts after the deploy; the check plays a short song
+AGAIN_S = 3
 
 
 def ask(url: str, body: dict | None = None) -> dict:
@@ -25,9 +26,23 @@ def ask(url: str, body: dict | None = None) -> dict:
 
 
 def deployed(site: str, commit: str) -> str:
-    """What is wrong with what runs at ``site`` (``GET /v1/deployed``), or "" if it runs
-    ``commit`` and its rig answers."""
-    running = ask(f"{site}/v1/deployed")
+    """What is wrong with what runs at ``site``, or "" once it runs ``commit`` and its rig
+    answers: asked again for ``WAIT_S``, while the new machine starts (it does not answer
+    yet, or the old one still does)."""
+    deadline = time.monotonic() + WAIT_S
+    while True:
+        try:
+            problem = running_wrong(ask(f"{site}/v1/deployed"), commit)
+        except OSError as e:  # not answering yet: refused, timed out
+            problem = f"does not answer: {e}"
+        if not problem or time.monotonic() > deadline:
+            return problem
+        time.sleep(AGAIN_S)
+
+
+def running_wrong(running: dict, commit: str) -> str:
+    """What is wrong with what a site says runs (``GET /v1/deployed``), or "" if it is
+    ``commit`` with a rig that answers."""
     if running["commit"] != commit:
         return f"runs {running['commit']}, not {commit}"
     if not running["rig"]["answers"]:

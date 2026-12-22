@@ -29,6 +29,29 @@ def test_a_site_running_the_commit_passes(site, capsys):
     assert capsys.readouterr().out == "deployed: ok\ncheck: ok\n"
 
 
-def test_a_site_running_another_commit_fails_before_the_check(site, capsys):
+def test_a_site_running_another_commit_fails_before_the_check(site, capsys, monkeypatch):
+    monkeypatch.setattr(smoke, "WAIT_S", 0)
     assert smoke.main(site, "not-this-one") == 1
     assert capsys.readouterr().out.startswith("deployed: runs ")
+
+
+def test_a_site_still_starting_is_asked_again(site, monkeypatch):
+    """A deploy job asks as soon as the deploy ends; the new machine answers seconds later."""
+    commit = httpx.get(f"{site}/v1/deployed").json()["commit"]
+    answers = [TimeoutError("The read operation timed out"), {"commit": "the-old-one"}]
+    real = smoke.ask
+
+    def ask(url):
+        answer = answers.pop(0) if answers else real(url)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(smoke, "ask", ask)
+    monkeypatch.setattr(smoke, "AGAIN_S", 0)
+    assert smoke.deployed(site, commit) == ""
+
+
+def test_a_site_that_never_answers_fails(monkeypatch):
+    monkeypatch.setattr(smoke, "WAIT_S", 0)
+    assert smoke.deployed("http://127.0.0.1:9", "any").startswith("does not answer")
