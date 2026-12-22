@@ -62,7 +62,7 @@ def test_the_lab_s_performances_are_as_pinned(unsandboxed, firmware_cli, monkeyp
         _performance(report, firmware_cli, trial, True, "core", firmware_cli)
     performed["without the Hub, against HEAD"] = reported(report)
 
-    def fails(*args):
+    def fails(*args, **kwargs):
         raise FirmwareFailed("the replay stopped (exit status 1):\nboom")
 
     monkeypatch.setattr(firmware_lab, "replay", fails)

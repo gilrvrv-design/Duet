@@ -36,7 +36,7 @@ from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_pro
 from duet.listener.listening import SimulatedPianist
 from duet.music.song import REFERENCE_SONG, Song, example
 from duet.rig_sim import sandbox
-from duet.rig_sim.firmware import FirmwareFailed, FirmwareRun, contained, replay
+from duet.rig_sim.firmware import FirmwareFailed, contained, replay
 from duet.rig_sim.play import DEFAULT_SOURCE, SOURCE_LABELS, Played, Source, play
 from duet.rig_sim.sandbox import MB, Limits, View
 from duet.rig_sim.view import compared_views
@@ -320,8 +320,9 @@ def _performance(
     step = f"performance, {SOURCE_LABELS[trial.source]}" if named else "performance"
     played = _played(trial)
     try:
-        core = _replay(played, trial, cli)
-        then = before and _replay(played, trial, before)
+        rig, inputs, midi = played.rig, played.inputs, played.midi
+        core = replay(rig, trial.carriage, cli, inputs, midi, sandboxed=True)
+        then = before and replay(rig, trial.carriage, before, inputs, midi, sandboxed=True)
     except FirmwareFailed as exc:
         report.steps.append(Step(step, False, str(exc)[-TAIL_CHARS:], time.monotonic() - start))
         report.trials.append(_trial(trial, step, False, []))
@@ -334,10 +335,10 @@ def _performance(
     output = "\n".join(compared(checks))  # what the step printed: its comparison
     report.steps.append(Step(step, True, output, time.monotonic() - start))
     report.trials.append(_trial(trial, step, all(c["ok"] for c in checks), checks))
-    report.checks += _named_after(trial, checks) if named else checks
+    report.checks += _named_after(trial, checks, named)
     if then:
         changes = views[0]["changes"]["items"]
-        report.changes += _named_after(trial, changes) if named else changes
+        report.changes += _named_after(trial, changes, named)
     report.views += views
 
 
@@ -356,13 +357,11 @@ def _played(trial: Trial) -> Played:
     )
 
 
-def _replay(played: Played, trial: Trial, cli: Path) -> FirmwareRun:
-    """``played`` replayed on the core at ``cli``, in the sandbox."""
-    return replay(played.rig, trial.carriage, cli, played.inputs, played.midi, True)
-
-
-def _named_after(trial: Trial, items: list[dict]) -> list[dict]:
-    """Checks, each said with ``trial``'s way of playing (one of several trials)."""
+def _named_after(trial: Trial, items: list[dict], named: bool) -> list[dict]:
+    """Checks, each said with ``trial``'s way of playing if ``named`` (one of several
+    trials)."""
+    if not named:
+        return items
     label = SOURCE_LABELS[trial.source]
     return [{**c, "what": f"{label}: {c['what']}"} for c in items]
 
