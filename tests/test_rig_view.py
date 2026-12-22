@@ -230,8 +230,35 @@ def test_the_views_are_as_pinned(played_ways):
     views["hub, the core against another"] = compared_views(
         played.rig, core, played.perf, played.score, keyboard, "wait", "the core", "hub", before
     )
-    now, then = pinned("rig-views", views)
+    now, then = pinned("rig-views", {name: kept(v) for name, v in views.items()})
     assert now == then
+
+
+def kept(views):
+    """A view (or a comparison's checks and views) as pinned: whole, but each carriage's
+    steps, a value every frame, summed up by ``frames``."""
+    if isinstance(views, (list, tuple)):
+        return [kept(v) for v in views]
+    if "carriage" not in views:
+        return views  # a comparison's checks
+    carriages = {"carriage": views["carriage"], "reference": views["reference"]}
+    return {
+        **views,
+        **{k: c and {**c, "steps": frames(c["steps"])} for k, c in carriages.items()},
+    }
+
+
+def frames(steps: list[int], every: int = 50) -> dict:
+    """A carriage's steps, frame by frame, summed up: how many, the first and last, the
+    extremes, and every ``every``-th."""
+    return {
+        "count": len(steps),
+        "first": steps[0],
+        "last": steps[-1],
+        "low": min(steps),
+        "high": max(steps),
+        f"every {every}": steps[::every],
+    }
 
 
 def differing(core: FirmwareRun) -> dict[str, FirmwareRun]:

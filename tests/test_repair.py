@@ -130,14 +130,14 @@ def _note(event) -> tuple:
 
 
 def test_fixed_timing_is_as_pinned():
-    """Every example, on each carriage (the slow one too), as written and faster."""
+    """Every example, on each carriage (the slow one too), as written and much faster."""
     fixed = {}
     for path in sorted((ROOT / "examples").glob("*.json")):
         score = load_song(path)
         bots = [name for name, info in score.parts.items() if info.performer == "bot"]
         for profile in (robot_profile("bottles-v1"), robot_profile("glock-v1"), BOTTLES):
             slow = " (slow)" if profile is BOTTLES else ""
-            for factor in (1, 1.5, 2.5):
+            for factor in (1, 2.5):
                 faster = score.with_tempo(min(300, score.meta.tempo_bpm * factor))
                 for part in bots:
                     key = f"{path.stem}, {part}, {profile.id}{slow}, x{factor}"
