@@ -4,16 +4,18 @@ import json
 import os
 import re
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import SimulatedPianist
 from duet.music.song import load_song
+from duet.record import PlayedNote
 from duet.rig_sim.firmware import FirmwareRun, differences, replay
 from duet.rig_sim.play import piano_part, play
-from duet.rig_sim.rig import SimFault
-from duet.rig_sim.view import compared_views, view_data
+from duet.rig_sim.rig import Homing, LedFrame, SimFault, Sound
+from duet.rig_sim.view import compared_views, first_and_last, view_data
 from duet.studio.cli import main
 from helpers import EXAMPLE
 from pinned import pinned
@@ -260,3 +262,18 @@ def test_the_differences_are_as_pinned(played_ways):
         found[f"hub, {what}"] = differences(played.rig, changed)
     now, then = pinned("rig-differences", found)
     assert now == then
+
+
+def records(**kept) -> SimpleNamespace:
+    """A rig's records, with nothing in them but ``kept``."""
+    return SimpleNamespace(**{"wire": [], "homings": [], "sounds": [], "led_frames": [], **kept})
+
+
+def test_a_view_runs_from_the_first_message_or_homing_to_the_last_event():
+    homing = Homing(-50, 900, 8000, True)
+    assert first_and_last(records(homings=[homing]), []) == (-50, 900)  # the button
+    told = records(wire=[(100, None), (7, None)], homings=[homing], sounds=[Sound(2_000, 72)])
+    assert first_and_last(told, [PlayedNote(3_000, 60)]) == (-50, 3_000)
+    lit = records(wire=[(100, None)], led_frames=[LedFrame(4_000, 0, 1, (0, 0, 0))])
+    assert first_and_last(lit, []) == (100, 4_000)
+    assert first_and_last(records(wire=[(100, None)]), []) == (100, 100)  # nothing after

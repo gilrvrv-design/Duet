@@ -91,25 +91,13 @@ def view_data(
     carriage; ``changes``: (what it is compared with, the differences). Times are µs from
     the first message or homing (the play button, without the Hub; on a virtual clock,
     the clock's own times). ``piano``: what the pianist plays, as heard or as planned."""
-    profile = rig.profile
-    t0 = min([t for t, _ in rig.wire[:1]] + [h.start_us for h in rig.homings])
-    last = max(
-        [s.t_us for s in rig.sounds]
-        + [n.t_us for n in piano]
-        + [f.t_us for f in rig.led_frames]
-        + [h.end_us for h in rig.homings],
-        default=t0,
-    )
-    end = last + round(profile.sound.decay_ms * 1000) + TAIL_US
+    t0, last = first_and_last(rig, piano)
+    end = last + round(rig.profile.sound.decay_ms * 1000) + TAIL_US
 
     def us(t: int) -> int:
         return t - t0
 
     span = range(t0, end + FRAME_US, FRAME_US)
-
-    def carriage(run: RigRecords) -> dict:
-        return {"every_us": FRAME_US, "steps": run.carriage_at(span).round().tolist()}
-
     return {
         "title": song.meta.title,
         "rig_name": rig_name,
@@ -121,10 +109,40 @@ def view_data(
         "tempo_bpm": song.meta.tempo_bpm,
         "end_us": us(end),
         "phases": _phases(rig, perf, us, us(last)),
-        **stage(profile, keyboard),
-        "carriage": carriage(rig),
-        "reference": {"name": reference[0], **carriage(reference[1])} if reference else None,
+        **stage(rig.profile, keyboard),
+        "carriage": _carriage(rig, span),
+        "reference": {"name": reference[0], **_carriage(reference[1], span)} if reference else None,
         "changes": {"against": changes[0], "items": changes[1]} if changes else None,
+        **_hardware(rig, us),
+        "notes": _notes(perf, rig, us),
+        "wire": [{"t": us(t), "text": msg.to_json()} for t, msg in rig.wire],
+        "faults": [{"t": us(f.t_us), "code": f.code, "detail": f.detail} for f in rig.faults],
+    }
+
+
+def first_and_last(rig: RigRecords, piano: list[PlayedNote]) -> tuple[int, int]:
+    """When the view starts (the first message, or homing: the play button, without the
+    Hub) and when the performance's last event is: a sound, a key, a frame, a homing's
+    end."""
+    t0 = min([t for t, _ in rig.wire[:1]] + [h.start_us for h in rig.homings])
+    last = max(
+        [s.t_us for s in rig.sounds]
+        + [n.t_us for n in piano]
+        + [f.t_us for f in rig.led_frames]
+        + [h.end_us for h in rig.homings],
+        default=t0,
+    )
+    return t0, last
+
+
+def _carriage(run: RigRecords, span: range) -> dict:
+    """Where ``run``'s carriage was every FRAME_US over ``span``, in whole steps."""
+    return {"every_us": FRAME_US, "steps": run.carriage_at(span).round().tolist()}
+
+
+def _hardware(rig: RigRecords, us) -> dict:
+    """What the rig's hardware did: its homings, moves, strikes and LED frames."""
+    return {
         "homings": [
             {
                 "start": us(h.start_us),
@@ -148,9 +166,6 @@ def view_data(
             {"t": us(f.t_us), "first": f.first, "count": f.count, "rgb": list(f.rgb)}
             for f in rig.led_frames
         ],
-        "notes": _notes(perf, rig, us),
-        "wire": [{"t": us(t), "text": msg.to_json()} for t, msg in rig.wire],
-        "faults": [{"t": us(f.t_us), "code": f.code, "detail": f.detail} for f in rig.faults],
     }
 
 
