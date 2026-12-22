@@ -175,6 +175,7 @@ def test_the_computer_keyboard_lights_with_the_piano_and_plays_it(hub, browser):
     the map, they play the piano."""
     import httpx
 
+    from duet.music.timing import seconds_per_beat
     from helpers import make_song
 
     score = make_song(robot=[(1, 1, 1, "C5"), (2, 1, 1, "E5")],
@@ -193,12 +194,16 @@ def test_the_computer_keyboard_lights_with_the_piano_and_plays_it(hub, browser):
     expect(key("a")).to_have_class(re.compile(r"\blit\b"))  # C4, as the piano's C4
 
     desk.keyboard.press("a")  # heard: the rig carries on, to the pianist's D5
-    expect(key("x")).to_have_class(re.compile(r"\blit\b"), timeout=30_000)  # an octave up
+    lit = "(k) => document.querySelector(`#kb [data-key=${k}]`).classList.contains('lit')"
+    desk.wait_for_function(lit, arg="x", polling="raf", timeout=30_000)  # an octave up, at once
     expect(desk.locator(".kk.lit")).to_have_count(1)
 
     key("x").click()  # tapped on the map: the octave up
     expect(key("s")).to_contain_text("D5")
     expect(key("s")).to_have_class(re.compile(r"\blit\b"))
+    # The light seen at once is D5's early one, a beat before the note: a key pressed that
+    # soon is not the note's (the rig waits on for another), so it is pressed on the beat.
+    desk.wait_for_timeout(seconds_per_beat(score.meta.tempo_bpm) * 1000)
     key("s").dispatch_event("pointerdown")
     expect(key("s")).to_have_class(re.compile(r"\bdown\b"))
     key("s").dispatch_event("pointerup")
