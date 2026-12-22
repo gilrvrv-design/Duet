@@ -176,11 +176,33 @@ function litKey(m) {  // the colour of the first lit LED over piano key m, or nu
 // KeyGlow's "show next key": the pianist's notes after the ones to play now (the first
 // still to come), in blue, so the hand can get there
 let showNext = false;
+const toCome = () => score.piano.filter((n) => n.grade === "come");  // in time order
+const keysAt = (notes, at) => new Set(notes.filter((n) => n.at_ms === at).map((n) => n.pitch));
 function nextKeys() {
-  const come = score.piano.filter((n) => n.grade === "come");
-  const later = come.find((n) => n.at_ms > come[0].at_ms);
-  return new Set(showNext && later ? come.filter((n) => n.at_ms === later.at_ms).map((n) => n.pitch) : []);
+  const come = toCome(), later = come.find((n) => n.at_ms > come[0].at_ms);
+  return showNext && later ? keysAt(come, later.at_ms) : new Set();
 }
+// Wait mode: the keys the rig waits for (MIDI pitches) while the practice's timing says it
+// waits, the pianist's first notes still to come; named large over the piano, and pulsing
+let awaited = new Set();
+function awaitedKeys(now) {
+  if (!score.practised || practice.mode !== "wait" || practice.until !== Infinity || !waitsAt(now)) return new Set();
+  const come = toCome();
+  return come.length ? keysAt(come, come[0].at_ms) : new Set();
+}
+function showAwaited(now, W) {  // named where it covers none of them; written only when they change
+  const keys = awaitedKeys(now), shown = [...keys].sort((a, b) => a - b);
+  if ($("piano").dataset.awaits === shown.join(" ")) return;
+  awaited = keys;
+  $("piano").dataset.awaits = shown.join(" ");
+  $("awaits").hidden = !keys.size;
+  if (!keys.size) return;
+  $("awaits").innerHTML = `Waiting for <b>${shown.map(nameOf).join(" + ")}</b>`;
+  const at = layout.keys.find((k) => k.m === shown[0]);
+  $("awaits").classList.toggle("left", at.x > W / 2);
+}
+const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const pulse = (now) => (STILL ? 1 : 0.55 + 0.45 * Math.sin(now / 160));  // an awaited key's glow, 0 to 1
 const SHOW_NEXT = "duet.play.next-key";
 function showNextKey(on) {
   showNext = on;
@@ -213,16 +235,17 @@ function layOut(W, H) {
       : { ...k, x: pad + k.x + 1, y: keyY, w: k.w - 2, h: keyH })),
   };
 }
-function drawPiano() {
+function drawPiano(now) {
   const [ctx, W, H] = fit($("piano"));
   ctx.clearRect(0, 0, W, H);
   if (!stage) return;
   const { pad, keyY, keys } = laidOut(W, H), next = nextKeys();
+  showAwaited(now, W);
   drawStrip(ctx, W);
   const nextShown = [...next].join(" ");  // the next keys, as drawn: MIDI pitches
   if ($("piano").dataset.next !== nextShown) $("piano").dataset.next = nextShown;
-  for (const k of keys.filter((k) => !k.black)) fillKey(ctx, k, next);
-  for (const k of keys.filter((k) => k.black)) fillKey(ctx, k, next);
+  for (const k of keys.filter((k) => !k.black)) fillKey(ctx, k, next, now);
+  for (const k of keys.filter((k) => k.black)) fillKey(ctx, k, next, now);
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(pad, keyY, W - 2 * pad, 3);  // the fallboard's shadow
 }
 function drawStrip(ctx, W) {  // the LED strip in its channel, over the keys
@@ -237,13 +260,16 @@ function drawStrip(ctx, W) {  // the LED strip in its channel, over the keys
     else { ctx.fillStyle = css["led-off"]; ctx.beginPath(); ctx.arc(x, STRIP_Y, dot, 0, 7); ctx.fill(); }
   }
 }
-// one key: held down by the pianist, played by the rig, lit, the next, or at rest; ringed
-// in its grade's colour as the teacher grades it
-function fillKey(ctx, k, next) {
+// one key: held down by the pianist, played by the rig, awaited (pulsing), lit, the next,
+// or at rest; ringed in its grade's colour as the teacher grades it
+function fillKey(ctx, k, next, now) {
   const down = youDown.has(k.m), bot = botDown.has(k.m), lit = litKey(k.m), graded = keyGrade(k.m);
   ctx.fillStyle = down ? css.you : bot ? css.bot : k.black ? css["key-black"] : css.key;
   ctx.beginPath(); ctx.roundRect(k.x, k.y, k.w, k.h - (down || k.black ? 0 : 2), k.black ? [0, 0, 3, 3] : [0, 0, 5, 5]); ctx.fill();
-  if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
+  if (awaited.has(k.m) && !down) {
+    ctx.save(); ctx.fillStyle = css.you; ctx.shadowColor = css.you; ctx.shadowBlur = 18 * pulse(now);
+    ctx.globalAlpha = 0.35 + 0.65 * pulse(now); ctx.fill(); ctx.restore();
+  } else if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
   else if (next.has(k.m) && !down) { ctx.fillStyle = css.next; ctx.globalAlpha = k.black ? 0.8 : 0.6; ctx.fill(); ctx.globalAlpha = 1; }
   if (graded) { ctx.strokeStyle = css[graded]; ctx.lineWidth = 3; ctx.stroke(); }
   if (k.black) {

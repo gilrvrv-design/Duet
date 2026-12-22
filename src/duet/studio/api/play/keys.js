@@ -57,7 +57,8 @@ nameKeys();
 
 // the computer keyboard: the keys that play the lit piano keys light with them; a lit
 // piano key outside the computer keys' octave lights Z or X, the way to reach it. A key
-// whose note was just graded shows its grade (data-grade: its colour token)
+// whose note was just graded shows its grade (data-grade: its colour token); one whose
+// note the rig waits for pulses
 function drawKeymap() {
   if (!stage || $("keymap").hidden) return;
   const P = stage.piano, light = new Map();  // computer key -> the brightest LED lighting it
@@ -70,8 +71,10 @@ function drawKeymap() {
   for (const el of $("kb").querySelectorAll(".kk")) {  // written only where it changed
     const k = el.dataset.key, c = light.get(k), lit = c ? strength(c) : 0, down = held.has(k);
     const grade = KEYS.includes(k) ? keyGrade(octave + KEYS.indexOf(k)) : null;
-    if (el.lit === lit && el.down === down && el.grade === grade) continue;
-    Object.assign(el, { lit, down, grade });
+    const waits = KEYS.includes(k) && awaited.has(octave + KEYS.indexOf(k));
+    if (el.lit === lit && el.down === down && el.grade === grade && el.waits === waits) continue;
+    Object.assign(el, { lit, down, grade, waits });
+    el.classList.toggle("awaited", waits);
     el.classList.toggle("lit", lit > 0);
     el.style.setProperty("--lit", lit);
     el.classList.toggle("down", down);

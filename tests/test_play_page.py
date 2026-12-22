@@ -396,12 +396,18 @@ def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, b
         "waits for the pianist · bar 1 of 1", timeout=30_000
     )
     expect(desk.locator("#kb [data-key=a]")).to_have_class(re.compile(r"\blit\b"))  # C4
+    expect(desk.locator("#awaits")).to_have_text("Waiting for C4")  # named, over the keys
+    expect(desk.locator("#piano")).to_have_attribute("data-awaits", "60")  # pulsing
+    expect(desk.locator("#kb [data-key=a]")).to_have_class(re.compile(r"\bawaited\b"))
     desk.wait_for_timeout(500)
     expect(desk.locator("#score-bar")).to_have_text("waits for the pianist · bar 1 of 1")  # held
     desk.keyboard.press("a")  # over a beat (0.5 s) after the rig began to wait
     expect(grade("near")).to_have_text("1")
     expect(grade("come")).to_have_text("0")
     expect(desk.locator("#score-bar")).not_to_contain_text("waits")  # on it goes
+    expect(desk.locator("#awaits")).to_be_hidden()
+    expect(desk.locator("#piano")).to_have_attribute("data-awaits", "")
+    expect(desk.locator("#kb [data-key=a]")).not_to_have_class(re.compile(r"\bawaited\b"))
     expect(desk.locator("#result-card")).to_be_visible(timeout=30_000)
     expect(grade("near")).to_have_text("1")  # the same at the end
     assert [grade(g).inner_text() for g in ("hit", "missed")] == ["0", "0"]
