@@ -89,7 +89,7 @@ Besides the files in the [component table](architecture.md#the-components-and-th
 `duet_protocol`; the Instruments' scheduler keeps its queue (`duet_queue.hpp`), answers
 the commands and owns the e-stop and the watchdog, while each instrument runs its own
 commands and keeps its own hardware safe, on its own part of `Hal` (`CarriageHal`,
-`LedStripHal`, `MidiOutHal` in `duet_hal.hpp`; the boards' pins in `firmware/boards/`).
+`LedStripHal`, `MidiOutHal`, and the microphone's `MicrophoneHal` in `duet_hal.hpp`; the boards' pins in `firmware/boards/`).
 The Setlist is `Setlist` and `MemorySetlist` (`duet_setlist.hpp`) or `FlashSetlist`, up to
 `kSetlistSlots` plans. Orchestrator Lite also has the instrument table
 (`duet_instrument_table.hpp`) and is installed by `firmware/src/rig_orchestrator.h`; the
