@@ -123,40 +123,24 @@ def _fold(
 
 
 def _fix_timing(score: Song, profile: RobotProfile, part: str, changes: list[Change]) -> Song:
+    """A note that comes too soon after the one before moves later, to the next grid
+    point, if that is a small move; otherwise it is dropped (each said in ``changes``)."""
     spb = seconds_per_beat(score.meta.tempo_bpm)
     per_bar = score.meta.beats_per_bar
     matrix = reachability(profile)
-    strikes, _ = robot_strikes(score, profile, part=part)
-    # Among simultaneous notes, play the highest (usually the melody) first.
-    strikes.sort(key=lambda s: (s.time_s, -score.events[s.index].pitch))
-
     events = list(score.events)
     dropped: set[int] = set()
-    prev = None  # (bottle, time_s)
-    for strike in strikes:
-        event = events[strike.index]
-        if prev is None:
-            prev = (strike.bottle, strike.time_s)
-            continue
-        earliest = prev[1] + needed_s(matrix, prev[0], strike.bottle)
+    prev = None  # (bottle, time_s) of the last note kept
+    for strike in highest_first(score, profile, part):
+        earliest = -math.inf if prev is None else prev[1] + needed_s(matrix, prev[0], strike.bottle)
         if strike.time_s >= earliest - EPSILON:
             prev = (strike.bottle, strike.time_s)
             continue
-        start_beats = beat_index(event.bar, event.beat, per_bar)
-        new_beats = math.ceil(earliest / spb / GRID_BEATS - EPSILON) * GRID_BEATS
-        shift = new_beats - start_beats
+        event = events[strike.index]
+        new_beats = grid_point_after(earliest, spb)
+        shift = new_beats - beat_index(event.bar, event.beat, per_bar)
         if strike.time_s > prev[1] + EPSILON and shift <= MAX_SHIFT_BEATS + EPSILON:
-            bar, beat = bar_and_beat(new_beats, per_bar)
-            dur = max(GRID_BEATS, event.dur - shift)
-            changes.append(
-                Change(
-                    "shift",
-                    event.bar,
-                    event.beat,
-                    f"{midi_to_name(event.pitch)} moved {shift:g} beat later",
-                )
-            )
-            events[strike.index] = event.revised({"bar": bar, "beat": beat, "dur": dur})
+            events[strike.index] = _shifted(event, new_beats, shift, per_bar, changes)
             prev = (strike.bottle, new_beats * spb)
         else:
             together = strike.time_s <= prev[1] + EPSILON
@@ -166,6 +150,38 @@ def _fix_timing(score: Song, profile: RobotProfile, part: str, changes: list[Cha
             )
             dropped.add(strike.index)
     return score.with_events([e for i, e in enumerate(events) if i not in dropped])
+
+
+def highest_first(score: Song, profile: RobotProfile, part: str) -> list:
+    """``part``'s strikes in time, and among simultaneous notes the highest (usually the
+    melody) first: the one kept."""
+    strikes, _ = robot_strikes(score, profile, part=part)
+    strikes.sort(key=lambda s: (s.time_s, -score.events[s.index].pitch))
+    return strikes
+
+
+def grid_point_after(earliest_s: float, spb: float) -> float:
+    """The first grid point (GRID_BEATS) at or after ``earliest_s``, in beats from the
+    start; a hair (EPSILON) past one is that one."""
+    return math.ceil(earliest_s / spb / GRID_BEATS - EPSILON) * GRID_BEATS
+
+
+def _shifted(
+    event: Event, new_beats: float, shift: float, per_bar: int, changes: list[Change]
+) -> Event:
+    """``event`` moved ``shift`` beats later, to ``new_beats``, ending where it did (but
+    never shorter than a grid step); the move said in ``changes``."""
+    bar, beat = bar_and_beat(new_beats, per_bar)
+    dur = max(GRID_BEATS, event.dur - shift)
+    changes.append(
+        Change(
+            "shift",
+            event.bar,
+            event.beat,
+            f"{midi_to_name(event.pitch)} moved {shift:g} beat later",
+        )
+    )
+    return event.revised({"bar": bar, "beat": beat, "dur": dur})
 
 
 def _fix_duty(score: Song, profile: RobotProfile, part: str, changes: list[Change]) -> Song:

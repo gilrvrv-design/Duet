@@ -3,7 +3,13 @@ import pytest
 from duet.instruments.profile import robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.feasibility import check_robot
-from duet.orchestrator.repair import _fix_timing, _fold, repair_robot
+from duet.orchestrator.repair import (
+    _fix_timing,
+    _fold,
+    grid_point_after,
+    highest_first,
+    repair_robot,
+)
 from helpers import ROOT, make_song
 from helpers import SLOW_BOTTLES as BOTTLES
 from pinned import pinned
@@ -125,3 +131,17 @@ def test_fixed_timing_is_as_pinned():
                     fixed[key] = timing_fixed(faster, profile, part)
     now, then = pinned("fixed-timing", fixed)
     assert now == then
+
+
+def test_the_grid_point_after_a_time_is_the_next_quarter_beat_or_that_one():
+    spb = 0.5  # 120 bpm: a quarter beat is 0.125 s
+    assert grid_point_after(0.25, spb) == 0.5  # on a grid point: that one
+    assert grid_point_after(0.25 + 1e-12, spb) == 0.5  # a hair past: still that one
+    assert grid_point_after(0.26, spb) == 0.75
+    assert grid_point_after(0.0, spb) == 0.0
+
+
+def test_among_notes_at_once_the_highest_comes_first():
+    score = make_song(robot=[(1, 2, 1, "C5"), (1, 1, 1, "C5"), (1, 1, 1, "G5"), (1, 1, 1, "E5")])
+    pitches = [score.events[s.index].pitch for s in highest_first(score, BOTTLES, "robot")]
+    assert pitches == [79, 76, 72, 72]  # beat 1 high to low, then beat 2
