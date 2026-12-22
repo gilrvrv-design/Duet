@@ -1,0 +1,660 @@
+{
+ "hub": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; the model 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 43 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 45 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "23 frames; the model 23"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 6 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "hub, the core against itself": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; itself 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 0 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 0 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "23 frames; itself 23"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 0 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "stored": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; the model 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 93 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 45 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "22 frames; the model 22"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 11 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "stored, the core against itself": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; itself 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 0 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 0 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "22 frames; itself 22"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 0 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "rig": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; the model 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 93 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 45 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "22 frames; the model 22"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 11 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "rig, the core against itself": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; itself 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 0 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 0 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "22 frames; itself 22"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 0 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "hub against stored": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; at HEAD 9"
+  },
+  {
+   "what": "strike times",
+   "ok": false,
+   "detail": "at most 1047950 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 0 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": false,
+   "detail": "23 frames; at HEAD 22"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": false,
+   "detail": "at most 8131 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "hub, a strike missed": [
+  {
+   "what": "bottles struck",
+   "ok": false,
+   "detail": "8 strikes; the model 9"
+  },
+  {
+   "what": "strike times",
+   "ok": false,
+   "detail": "–"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": false,
+   "detail": "at most 45 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "23 frames; the model 23"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 6 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "hub, a strike late": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; the model 9"
+  },
+  {
+   "what": "strike times",
+   "ok": false,
+   "detail": "at most 543 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 45 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "23 frames; the model 23"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 6 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "hub, a pulse longer": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; the model 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 43 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": false,
+   "detail": "at most 24495 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "23 frames; the model 23"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 6 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "hub, a frame lost": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; the model 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 43 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 45 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": false,
+   "detail": "22 frames; the model 23"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 6 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "hub, homing not found": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; the model 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 43 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 45 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "23 frames; the model 23"
+  },
+  {
+   "what": "homing",
+   "ok": false,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 6 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "hub, the carriage elsewhere": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; the model 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 43 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 45 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "23 frames; the model 23"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": false,
+   "detail": "at most 53 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "what": "on time",
+   "ok": true,
+   "detail": "0 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": true,
+   "detail": "every command"
+  }
+ ],
+ "hub, a fault, late and refused": [
+  {
+   "what": "bottles struck",
+   "ok": true,
+   "detail": "9 strikes; the model 9"
+  },
+  {
+   "what": "strike times",
+   "ok": true,
+   "detail": "at most 43 µs apart"
+  },
+  {
+   "what": "solenoid pulses",
+   "ok": true,
+   "detail": "at most 45 µs apart"
+  },
+  {
+   "what": "LED frames",
+   "ok": true,
+   "detail": "23 frames; the model 23"
+  },
+  {
+   "what": "homing",
+   "ok": true,
+   "detail": "home found 0 µs apart"
+  },
+  {
+   "what": "carriage",
+   "ok": true,
+   "detail": "at most 6 steps apart"
+  },
+  {
+   "what": "faults",
+   "ok": false,
+   "detail": "OFF_BOTTLE"
+  },
+  {
+   "what": "on time",
+   "ok": false,
+   "detail": "2 commands late"
+  },
+  {
+   "what": "accepted",
+   "ok": false,
+   "detail": "3 refused: no such channel, queue full"
+  }
+ ]
+}

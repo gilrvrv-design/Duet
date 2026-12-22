@@ -3,11 +3,20 @@
 import json
 import os
 import re
+from dataclasses import replace
 
 import pytest
 
+from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.listener.listening import SimulatedPianist
+from duet.music.song import load_song
+from duet.rig_sim.firmware import FirmwareRun, differences, replay
+from duet.rig_sim.play import piano_part, play
+from duet.rig_sim.rig import SimFault
+from duet.rig_sim.view import compared_views, view_data
 from duet.studio.cli import main
 from helpers import EXAMPLE
+from pinned import pinned
 
 
 @pytest.fixture(scope="module")
@@ -173,3 +182,81 @@ def test_a_title_that_looks_like_the_page_s_own_text_is_only_text(view):
     data[0]["title"] = SOUND_PLACEHOLDER
     parsed = json.loads(re.search(r"const VIEWS = (.*?);  //", page(data))[1])
     assert parsed[0]["title"] == SOUND_PLACEHOLDER
+
+
+# The views and the comparisons, pinned: a song played on the simulated rig each way
+# (with the Hub, waiting for a simulated pianist; from a stored plan; planned on the rig),
+# and the same replayed on the firmware core.
+WAYS = {"hub": "wait", "stored": "play", "rig": "play"}
+
+
+@pytest.fixture(scope="module")
+def played_ways(firmware_cli):
+    """Each way of playing: what the simulated rig played, and the firmware core's run."""
+    robot, keyboard = robot_profile(), keyboard_profile()
+    score = load_song(EXAMPLE)
+    ways = {}
+    for source, mode in WAYS.items():
+        keys = SimulatedPianist(reaction_s=0.3) if mode == "wait" else None
+        played = play(source, score, robot, keyboard, keys=keys, mode=mode, carriage=8000)
+        core = replay(played.rig, 8000, firmware_cli, played.inputs, played.midi)
+        ways[source] = (played, core)
+    return ways
+
+
+def test_the_views_are_as_pinned(played_ways):
+    keyboard = keyboard_profile()
+    views = {}
+    for source, (played, _) in played_ways.items():
+        piano = piano_part(played.perf)[0]
+        mode = WAYS[source]
+        views[source] = view_data(
+            played.rig, played.perf, played.score, keyboard, mode, piano, source=source
+        )
+    played, core = played_ways["hub"]
+    before = ("HEAD", played_ways["stored"][1])  # another run, as the lab's "before"
+    views["hub, the core against the model"] = compared_views(
+        played.rig, core, played.perf, played.score, keyboard, "wait", "the core", "hub"
+    )
+    views["hub, the core against another"] = compared_views(
+        played.rig, core, played.perf, played.score, keyboard, "wait", "the core", "hub", before
+    )
+    now, then = pinned("rig-views", views)
+    assert now == then
+
+
+def differing(core: FirmwareRun) -> dict[str, FirmwareRun]:
+    """``core``'s run with each thing ``differences`` compares made to differ in turn."""
+    strike, sound = core.struck[0]
+    return {
+        "a strike missed": replace(core, struck=core.struck[1:], strikes=core.strikes[1:]),
+        "a strike late": replace(
+            core,
+            struck=[(replace(strike, t_us=strike.t_us + 500), sound), *core.struck[1:]],
+        ),
+        "a pulse longer": replace(
+            core, strikes=[replace(strike, pulse_us=strike.pulse_us * 2), *core.strikes[1:]]
+        ),
+        "a frame lost": replace(core, led_frames=core.led_frames[1:]),
+        "homing not found": replace(core, homings=[replace(h, found=False) for h in core.homings]),
+        "the carriage elsewhere": replace(core, samples=(core.samples[0], core.samples[1] + 50)),
+        "a fault, late and refused": replace(
+            core,
+            faults=[SimFault(0, "OFF_BOTTLE", "x")],
+            late=2,
+            refused=["queue full", "no such channel", "queue full"],
+        ),
+    }
+
+
+def test_the_differences_are_as_pinned(played_ways):
+    found = {}
+    for source, (played, core) in played_ways.items():
+        found[source] = differences(played.rig, core)
+        found[f"{source}, the core against itself"] = differences(core, core, "itself")
+    played, core = played_ways["hub"]
+    found["hub against stored"] = differences(played_ways["stored"][1], core, "at HEAD")
+    for what, changed in differing(core).items():
+        found[f"hub, {what}"] = differences(played.rig, changed)
+    now, then = pinned("rig-differences", found)
+    assert now == then
