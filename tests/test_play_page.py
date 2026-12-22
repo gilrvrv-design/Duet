@@ -125,6 +125,7 @@ def test_the_score_shows_before_start_as_the_practice_will_plan_it(hub, phone):
     bottles = sum(e["part"] == "robot" for e in song["events"])
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#score-bar")).to_contain_text("bars")  # the first song's, at once
     option = phone.locator("#song option", has_text=song["meta"]["title"])
     with phone.expect_request("**/v1/live/planned") as asked:
         phone.select_option("#song", option.get_attribute("value"))
