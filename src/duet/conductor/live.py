@@ -437,9 +437,9 @@ class Practice:
                 self.log.heard(note)
             heard = len(played)
             now_us = GRADE_ALL if done else self.clock.now_us()
-            # Graded again only when it can tell more: a key or a due note more, or a window
-            # closed.
-            known = (heard, -1 if self._perf is None else len(self._perf.due_us))
+            # Graded again only when it can tell more: a key more, a due time known or moved
+            # (wait mode moves a note's to when the rig began to wait), or a window closed.
+            known = (heard, None if self._perf is None else dict(self._perf.due_us))
             if done or known != graded_on or (settles_by is not None and now_us > settles_by):
                 graded_on, settles_by = known, self._grade(played, now_us)
             if done:

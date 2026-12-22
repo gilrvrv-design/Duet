@@ -51,8 +51,9 @@ def module_of(path: Path) -> str:
     return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
 
 
-def imports(path: Path) -> set[str]:
-    """The duet modules a file imports, and the packages above them."""
+def imports(path: Path, prefix: str = "duet") -> set[str]:
+    """The modules a file imports from the top-level ``prefix`` (the Hub's, by default),
+    and the packages above them."""
     found = set()
     for node in ast.walk(ast.parse(path.read_text(), str(path))):
         names = []
@@ -61,7 +62,7 @@ def imports(path: Path) -> set[str]:
         elif isinstance(node, ast.ImportFrom) and node.module:
             names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
         for name in names:
-            if name.startswith("duet"):
+            if name.split(".")[0] == prefix:
                 parts = name.split(".")
                 found |= {".".join(parts[:i]) for i in range(1, len(parts) + 1)}
     return found
@@ -88,6 +89,11 @@ def route_tests(modules: set[str], sources: dict[str, Path], tests: list[Path]) 
     return mentioning(tests, paths) | {t for t in tests if any(n in t.stem for n in names)}
 
 
+def reading(sources: dict[str, Path], words: tuple[str, ...]) -> set[str]:
+    """The modules whose text names any of ``words``."""
+    return {m for m, p in sources.items() if any(w in p.read_text() for w in words)}
+
+
 def mentioning(files: Iterable[Path], words: Iterable[str]) -> set[Path]:
     """The files whose text names any of ``words``."""
     words = list(words)
@@ -102,20 +108,19 @@ def tests_for(changed: set[str]) -> list[str]:
     graph = {m: imports(p) for m, p in sources.items()}
     tests = list(TESTS.rglob("test_*.py"))
     touched = {module_of(ROOT / f) for f in changed if f.startswith("src/") and f.endswith(".py")}
-    # a page file: the modules that read it, by its name, or a script in a folder of its
-    # own (play/*.js) by the path that reads it (/ "play" /)
-    pages = {
-        w
-        for f in changed
-        if f.startswith("src/") and not f.endswith(".py")
-        for w in (Path(f).name, f'"{Path(f).parent.name}" /')
-    }
-    touched |= {m for m, p in sources.items() if any(w in p.read_text() for w in pages)}
+    # a page or data file: the modules that read it, by its name, or a script in a folder
+    # of its own (play/*.js) by the path that reads it (/ "play" /); else those that read
+    # files from its package (an instrument profile: resources.files("duet.instruments.profiles"))
+    for f in (Path(f) for f in changed if f.startswith("src/") and not f.endswith(".py")):
+        readers = reading(sources, (f.name, f'"{f.parent.name}" /'))
+        touched |= readers or reading(sources, (f'"{module_of(ROOT / f.parent / "__init__.py")}"',))
     modules = affected_modules(touched, graph)
     chosen = {t for t in tests if imports(t) & modules} | route_tests(modules, sources, tests)
-    chosen |= {
-        ROOT / f for f in changed if f.startswith("tests/") and Path(f).name.startswith("test_")
-    }
+    changed_tests = {ROOT / f for f in changed if f.startswith("tests/") and f.endswith(".py")}
+    chosen |= {t for t in changed_tests if t.name.startswith("test_")}
+    # a test helper (native_device.py, or a test file others import): the tests importing it
+    helpers = {t.stem for t in changed_tests}
+    chosen |= {t for t in tests if any(imports(t, h) for h in helpers)}
     if any(f.startswith("firmware/") for f in changed):
         chosen |= mentioning(tests, FIRMWARE_TESTS)
     if any(f.startswith(DOC_TESTS) for f in changed):
