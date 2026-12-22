@@ -17,7 +17,8 @@ import native_device
 from duet import __version__
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.plan import PlannedNote
-from duet.protocol import PROTOCOL, Fault, parse_message
+from duet.orchestrator.timelines import led_span
+from duet.protocol import PROTOCOL, TIMED, Fault, parse_message
 from duet.rig_sim.firmware import check
 from duet.studio import release
 from duet.studio.api.context import ServerRig
@@ -28,7 +29,10 @@ from duet.studio.system_check import (
     QUICK,
     SCENARIOS,
     Run,
+    due,
     hardware_checks,
+    struck_and_planned,
+    unlit,
 )
 from helpers import ROOT
 from pinned import pinned
@@ -225,3 +229,33 @@ def test_the_hardware_checks_are_as_pinned():
     checked = {name: hardware_checks(recorded_run(r)) for name, r in runs.items()}
     now, then = pinned("hardware-checks", checked)
     assert now == then
+
+
+def test_commands_are_due_at_their_time_or_on_arrival_until_a_stop():
+    stopped = recorded_run(next(r for r in RECORDED if r["scenario"] == "stop"))
+    times = [t for t, _ in due(stopped)]
+    assert times == sorted(times) and times[-1] < stopped.stopped_at
+    assert len(times) < sum(isinstance(m, TIMED) for _, m in stopped.sent)
+    late = recorded_run(RECORDED[0])
+    at, first = next((at, m) for at, m in late.sent if isinstance(m, TIMED))
+    late.practice.gateways[0].sent.insert(0, (first.t_us + 7, first))  # arrived after its time
+    assert (first.t_us + 7, first) in due(late)
+
+
+def test_after_a_stop_only_the_strikes_it_got_to_were_planned():
+    played = recorded_run(RECORDED[0])
+    struck, planned = struck_and_planned(played)
+    assert struck == planned and len(planned) == 9
+    stopped = recorded_run(next(r for r in RECORDED if r["scenario"] == "stop"))
+    assert struck_and_planned(stopped) == (planned[:3], planned[:3])
+
+
+def test_keys_unlit_are_those_never_lit_to_play_now():
+    played = recorded_run(RECORDED[0])
+    keys = [n.pitch for n in played.plan.planned if n.performer == "human"]
+    assert unlit(played, keys) == []
+    first = list(led_span(keys[0], played.keyboard))
+    played.practice.rig = [
+        r for r in played.practice.rig if r["kind"] != "led" or [r["first"], r["count"]] == first
+    ]
+    assert unlit(played, keys) == [k for k in keys if k != keys[0]]
