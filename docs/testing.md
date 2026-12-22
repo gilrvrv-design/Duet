@@ -37,6 +37,16 @@ for its paths), the tests that drive the firmware for a firmware change, and tho
 read the docs for a doc change. A change to the build or the test helpers runs everything.
 The full suite still runs on GitHub before staging deploys.
 
+**Pinned outputs.** Some functions' whole output on real inputs is kept, so that a change
+meant to keep their behaviour (a refactoring) is seen to keep it: the command line's
+parser, the system check's hardware checks on recorded runs
+(`tests/data/system-check-runs.json`), the rig's views and the firmware comparisons, the
+sandbox's command line, the simulated device's replies, the firmware lab's performance
+and its upload route, and the repair's timing fix. `tests/pinned.py` keeps them as JSON
+in `tests/data/pinned/`; `DUET_REPIN=1` writes them afresh, for a change meant to alter
+them. The firmware's tests pin theirs in `test_core.cpp`: whole plans, every route of
+the device API, and the instruments' answer to every kind of message.
+
 ### What stands in for what
 
 ![Testing without the hardware](images/test-setup.svg)
