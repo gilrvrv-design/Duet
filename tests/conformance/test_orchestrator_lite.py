@@ -7,6 +7,7 @@ on the rig, no server) makes the same plan as Full (read_midi, then repair_bots 
 plan_file), command by command, to the last bit of every float, and refuses what Full
 refuses."""
 
+import hashlib
 import json
 import random
 import subprocess
@@ -22,6 +23,8 @@ from duet.orchestrator.performers import in_use, repair_bots
 from duet.orchestrator.planfile import MAX_LINES, RIG, PlanError, plan_file
 from duet.songwriter.midi_io import read_midi
 from helpers import ROOT
+from pinned import pinned
+from test_repair import timing_fixed
 
 FIRMWARE = ROOT / "firmware"
 REPAIR_FAILED = "repair left violations"  # the Hub's AssertionError: a bug either side
@@ -249,3 +252,18 @@ def test_the_firmware_has_the_instruments_the_hub_has(tmp_path):
     )  # fmt: skip
     committed = FIRMWARE / "lib" / "duet_core" / "src" / "duet_instrument_data.hpp"
     assert committed.read_text() == fresh.read_text(), "run: make -C firmware instruments"
+
+
+def test_the_hub_s_fixed_timing_is_as_pinned():
+    """The Hub's _fix_timing on every case, as the rig plans it (both carriages): the
+    device must agree with it (above), and it with what it gave before (by a digest of
+    each: the cases are many and long)."""
+    fixed = {}
+    for name, data in ALL.items():
+        for instrument in ("bottles-v1", "glock-v1"):
+            score = read_midi(data, duo=Duo(bot_instrument=instrument))[0]
+            done = timing_fixed(score, robot_profile(instrument), "robot")
+            digest = hashlib.sha256(json.dumps(done).encode()).hexdigest()
+            fixed[f"{name}, {instrument}"] = [len(done["notes"]), len(done["changes"]), digest]
+    now, then = pinned("fixed-timing-midi", fixed)
+    assert now == then

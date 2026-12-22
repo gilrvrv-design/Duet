@@ -1,9 +1,12 @@
 import pytest
 
+from duet.instruments.profile import robot_profile
+from duet.music.song import load_song
 from duet.orchestrator.feasibility import check_robot
-from duet.orchestrator.repair import repair_robot
+from duet.orchestrator.repair import _fix_timing, _fold, repair_robot
+from helpers import ROOT, make_song
 from helpers import SLOW_BOTTLES as BOTTLES
-from helpers import make_song
+from pinned import pinned
 
 
 def robot_notes(score):
@@ -95,3 +98,30 @@ def test_the_carriage_speed_set_applies_to_instruments_loaded_after():
     finally:
         plan_carriages("limited")
     assert instrument(BOTTLES.id).bot.kinematics.limited
+
+
+def timing_fixed(score, profile, part: str) -> dict:
+    """``part`` folded onto ``profile``'s bottles, then its timing fixed (as
+    _repair_once does): the bot's notes after, and each change."""
+    changes = []
+    folded = score.with_events(_fold(list(score.events), profile, part, changes))
+    fixed = _fix_timing(folded, profile, part, changes)
+    notes = [[e.bar, e.beat, e.dur, e.pitch, e.vel] for e in fixed.part_events(part)]
+    return {"notes": notes, "changes": [str(c) for c in changes]}
+
+
+def test_fixed_timing_is_as_pinned():
+    """Every example, on each carriage (the slow one too), as written and faster."""
+    fixed = {}
+    for path in sorted((ROOT / "examples").glob("*.json")):
+        score = load_song(path)
+        bots = [name for name, info in score.parts.items() if info.performer == "bot"]
+        for profile in (robot_profile("bottles-v1"), robot_profile("glock-v1"), BOTTLES):
+            slow = " (slow)" if profile is BOTTLES else ""
+            for factor in (1, 1.5, 2.5):
+                faster = score.with_tempo(min(300, score.meta.tempo_bpm * factor))
+                for part in bots:
+                    key = f"{path.stem}, {part}, {profile.id}{slow}, x{factor}"
+                    fixed[key] = timing_fixed(faster, profile, part)
+    now, then = pinned("fixed-timing", fixed)
+    assert now == then

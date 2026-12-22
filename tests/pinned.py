@@ -22,6 +22,15 @@ def pinned(name: str, value) -> tuple[object, object]:
     now = plain(value)
     if os.environ.get("DUET_REPIN"):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(now, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        path.write_text(_written(now), encoding="utf-8")
     assert path.is_file(), f"nothing pinned as {name}: run once with DUET_REPIN=1"
     return now, json.loads(path.read_text(encoding="utf-8"))
+
+
+def _written(value) -> str:
+    """``value`` as JSON, a line for each of its keys (one compact line if it has none):
+    small, and a diff names the case that changed."""
+    if not isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False) + "\n"
+    lines = [f"{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in value.items()]
+    return "{\n" + ",\n".join(lines) + "\n}\n"
