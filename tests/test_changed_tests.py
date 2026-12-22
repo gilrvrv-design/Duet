@@ -49,9 +49,12 @@ def test_a_share_of_a_few_tests_is_a_share_of_those():
     assert [changed_tests.shard(few, i, 3) for i in range(3)] == [few[:1], few[1:], []]
 
 
-def test_a_run_installs_only_the_packages_its_tests_need():
-    assert changed_tests.packages(["tests/test_api.py"]) == []
-    assert changed_tests.packages(["tests/test_audio.py", "tests/test_api.py"]) == ["ffmpeg"]
-    assert changed_tests.packages(["tests"]) == ["bubblewrap", "ffmpeg", "uidmap"]
-    for test_file in changed_tests.PACKAGES:  # each named file is a test file
-        assert (ROOT / test_file).is_file()
+def test_a_run_installs_only_what_its_tests_need():
+    assert changed_tests.needs(["tests/test_record.py"]) == []
+    # the transcriber decodes MP3s: it needs ffmpeg though it is not the audio module's test
+    assert "ffmpeg" in changed_tests.needs(["tests/test_transcriber.py"])
+    page = changed_tests.needs(["tests/test_status_bar.py"])  # a page's test: no recordings
+    assert "chromium" in page and "ffmpeg" not in page
+    assert changed_tests.needs(["tests"]) == ["bubblewrap", "chromium", "ffmpeg", "uidmap"]
+    for source in changed_tests.SYSTEM:  # each is the Hub's code
+        assert (ROOT / source).is_file()

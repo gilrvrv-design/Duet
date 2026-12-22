@@ -1,9 +1,9 @@
 name: The Hub, installed
-description: Python, the Hub's locked dependencies and Chromium for the browser tests, as CI and staging run them.
+description: Python, the Hub's locked dependencies, and what the tests to run need beyond them, as CI and staging run them.
 inputs:
-  packages:
-    description: The system packages the tests to run need (tools/changed_tests.py --packages); all by default
-    default: ffmpeg bubblewrap uidmap
+  needs:
+    description: What the tests to run need installed (tools/changed_tests.py --needs); everything by default
+    default: bubblewrap chromium ffmpeg uidmap
 runs:
   using: composite
   steps:
@@ -20,18 +20,20 @@ runs:
         path: |
           ~/apt-cache
           ~/.cache/ms-playwright
-        key: hub-${{ runner.os }}-${{ hashFiles('.github/actions/hub/action.yml', 'uv.lock') }}
+        key: hub-${{ runner.os }}-${{ inputs.needs }}-${{ hashFiles('.github/actions/hub/action.yml', 'uv.lock') }}
     # Slow downloads retried, a stalled one given up on after 20 s.
-    - if: inputs.packages != ''
+    - if: inputs.needs != 'chromium' && inputs.needs != ''
       shell: bash
       run: |
         mkdir -p ~/apt-cache/partial
         apt="-o Dir::Cache::Archives=$HOME/apt-cache -o Acquire::Retries=3 -o Acquire::http::Timeout=20"
         sudo apt-get update $apt
-        sudo apt-get install -y $apt ${{ inputs.packages }}
+        packages="${{ inputs.needs }}"
+        sudo apt-get install -y $apt ${packages/chromium/}
         sudo chown -R "$USER" ~/apt-cache  # so the cache can be saved
     - shell: bash
       run: make install
     # The browser tests (the Hub's pages and the rig's web app).
-    - shell: bash
+    - if: contains(inputs.needs, 'chromium')
+      shell: bash
       run: .venv/bin/playwright install --with-deps chromium

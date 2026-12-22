@@ -36,7 +36,10 @@ picks them: a changed test, the tests that import a changed test helper, the tes
 (the app, which wires every route in, stops that), the tests of a changed route (they ask
 for its paths), the tests that drive the firmware for a firmware change, and those that
 read the docs for a doc change. A change to the build or the test helpers runs everything.
-The full suite still runs on GitHub before staging deploys.
+The staging gate installs only what the picked tests need (`--needs`): the browser for
+those that drive one, and a system package (ffmpeg, the sandbox's tools) for those a
+change to the code that uses it would pick. The full check runs on GitHub before main
+deploys.
 
 **Pinned outputs.** Some functions' whole output on real inputs is kept, so that a change
 meant to keep their behaviour (a refactoring) is seen to keep it: the command line's

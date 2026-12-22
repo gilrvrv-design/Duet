@@ -12,7 +12,7 @@ test helpers) affects everything.
 
 A base that is not a known commit selects everything. ``--shard i/n`` gives the i-th of n
 shares, file by file (everything as its files), for runners side by side.
-``--packages`` prints instead the system packages those tests need, on one line.
+``--needs`` prints instead what those tests need installed (``needs``), on one line.
 """
 
 from __future__ import annotations
@@ -132,19 +132,25 @@ def tests_for(changed: set[str]) -> list[str]:
     return sorted(str(t.relative_to(ROOT)) for t in chosen if t.exists())
 
 
-# The system packages a test file needs beyond the Hub's own: installed only for a run
-# that has it (ffmpeg reads recordings other than WAV and FLAC; the firmware lab's
-# sandbox runs in user namespaces).
-PACKAGES = {
-    "tests/test_audio.py": ("ffmpeg",),
-    "tests/test_firmware_lab.py": ("bubblewrap", "uidmap"),
+# What the system must have beyond the Hub's own packages, by the code that uses it: a
+# test needs it when a change to that code would select the test (ffmpeg reads
+# recordings other than WAV and FLAC; the firmware lab's sandbox runs in user namespaces).
+SYSTEM = {
+    "src/duet/songwriter/audio/io.py": ("ffmpeg",),
+    "src/duet/rig_sim/sandbox.py": ("bubblewrap", "uidmap"),
 }
+BROWSER = "chromium"  # for the tests that drive one (Playwright's)
 
 
-def packages(tests: list[str]) -> list[str]:
-    """The system packages ``tests`` (["tests"]: all of them) need."""
+def needs(tests: list[str]) -> list[str]:
+    """What ``tests`` (["tests"]: all of them) need installed: system packages, and the
+    browser if any drives one."""
     every = tests == ["tests"]
-    return sorted({p for f, ps in PACKAGES.items() if every or f in tests for p in ps})
+    files = sorted(str(p.relative_to(ROOT)) for p in TESTS.glob("test_*.py")) if every else tests
+    wanted = {n for src, ns in SYSTEM.items() if set(files) & set(tests_for({src})) for n in ns}
+    if mentioning((ROOT / f for f in files), ("playwright",)):
+        wanted.add(BROWSER)
+    return sorted(wanted)
 
 
 def known(base: str) -> bool:
@@ -174,7 +180,7 @@ def main(base: str, part: str) -> list[str]:
 if __name__ == "__main__":
     args = sys.argv[1:]
     part = args.pop(args.index("--shard") + 1) if "--shard" in args else "0/1"
-    wanted = "--packages" in args
-    args = [a for a in args if a not in ("--shard", "--packages")]
+    wanted = "--needs" in args
+    args = [a for a in args if a not in ("--shard", "--needs")]
     tests = main(args[0] if args else "origin/staging", part)
-    print(" ".join(packages(tests)) if wanted else "\n".join(tests))
+    print(" ".join(needs(tests)) if wanted else "\n".join(tests))
