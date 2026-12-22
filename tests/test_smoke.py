@@ -55,3 +55,18 @@ def test_a_site_still_starting_is_asked_again(site, monkeypatch):
 def test_a_site_that_never_answers_fails(monkeypatch):
     monkeypatch.setattr(smoke, "WAIT_S", 0)
     assert smoke.deployed("http://127.0.0.1:9", "any").startswith("does not answer")
+
+
+def test_a_check_cut_off_by_the_switch_over_is_started_again(site, monkeypatch):
+    """Right after a deploy, the first request of the check can lose its connection."""
+    real, cut = smoke.ask, []
+
+    def ask(url, body=None):
+        if body is not None and not cut:
+            cut.append(url)
+            raise OSError("EOF occurred in violation of protocol")
+        return real(url, body)
+
+    monkeypatch.setattr(smoke, "ask", ask)
+    monkeypatch.setattr(smoke, "AGAIN_S", 0)
+    assert smoke.checked(site) == "" and cut

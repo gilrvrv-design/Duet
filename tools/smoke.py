@@ -51,10 +51,23 @@ def running_wrong(running: dict, commit: str) -> str:
 
 
 def checked(site: str) -> str:
-    """What failed in one system-check scenario played on ``site``'s rig, or "" if it passed."""
+    """What failed in one system-check scenario played on ``site``'s rig, or "" if it
+    passed: started again when a connection drops (the site just switched machines)."""
+    deadline = time.monotonic() + WAIT_S
+    while True:
+        try:
+            return played(site, deadline)
+        except OSError as e:
+            if time.monotonic() > deadline:
+                return f"does not answer: {e}"
+        time.sleep(AGAIN_S)
+
+
+def played(site: str, deadline: float) -> str:
+    """What failed in one system-check scenario played on ``site``'s rig by ``deadline``
+    (monotonic), or "" if it passed."""
     job = ask(f"{site}/v1/system-checks", {"scenarios": [SCENARIO]})
     follow = site + job["links"]["self"]
-    deadline = time.monotonic() + WAIT_S
     while job["state"] not in ("succeeded", "failed", "cancelled"):
         if time.monotonic() > deadline:
             return f"the check did not end in {WAIT_S} s"
