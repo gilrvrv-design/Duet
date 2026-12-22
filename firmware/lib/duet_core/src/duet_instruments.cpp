@@ -52,45 +52,45 @@ void Instruments::on_message(const char* json, int64_t now_us) {
 
 void Instruments::on_command(const Command& c, int64_t now_us) {
   last_message_us_ = now_us;
+  if (answered_always(c, now_us)) return;
+  if (estopped_) return ack(c.seq, "error: emergency stop");
+  if (c.type == Type::Home) return on_home(c, now_us);
+  // Plan, play and stop are handled by duet::Player, not here.
+  if (!c.timed()) return ack(c.seq, "error: not supported");
+  admit_timed(c);
+}
+
+bool Instruments::answered_always(const Command& c, int64_t now_us) {
   switch (c.type) {
     case Type::Heartbeat:
-      return;  // last_message_us_ is already updated
-    case Type::TimePing: {
-      char buf[kMaxMessage + 1];
-      write_pong(buf, sizeof buf, c.seq, c.t1, now_us, now_us);
-      sink_.send(buf);
-      return;
-    }
+      return true;  // last_message_us_ is already updated
+    case Type::TimePing:
+      pong(c, now_us);
+      return true;
     case Type::Estop:
       estop();
       ack(c.seq, "ok");
-      return;
+      return true;
     case Type::Listen:  // hearing is safe, even after an emergency stop
     case Type::Expect:
     case Type::Bottle:
       hear(c);
-      return;
+      return true;
     default:
-      break;
+      return false;
   }
-  if (estopped_) {
-    ack(c.seq, "error: emergency stop");
-    return;
-  }
-  if (c.type == Type::Home) {
-    if (!channels_.any(ChannelKind::CarriageStriker)) {
-      ack(c.seq, "error: no such channel");
-      return;
-    }
-    ack(c.seq, "ok");
-    start_homing(now_us);
-    return;
-  }
-  if (!c.timed()) {  // plan, play and stop are handled by duet::Player, not here
-    ack(c.seq, "error: not supported");
-    return;
-  }
-  admit_timed(c);
+}
+
+void Instruments::pong(const Command& ping, int64_t now_us) {
+  char buf[kMaxMessage + 1];
+  write_pong(buf, sizeof buf, ping.seq, ping.t1, now_us, now_us);
+  sink_.send(buf);
+}
+
+void Instruments::on_home(const Command& c, int64_t now_us) {
+  if (!channels_.any(ChannelKind::CarriageStriker)) return ack(c.seq, "error: no such channel");
+  ack(c.seq, "ok");
+  start_homing(now_us);
 }
 
 void Instruments::admit_timed(const Command& c) {

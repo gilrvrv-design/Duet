@@ -108,6 +108,11 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   void report() override;  // telemetry: homed, position, queue depth
   void halt(const char* code, const char* detail) override;  // also the watchdog's
   void quiet();  // nothing more queued; each instrument quiet
+  // A message answered whatever the state, an emergency stop's too (a heartbeat, the
+  // clock, the stop itself, hearing): true if `c` was one, and is answered.
+  bool answered_always(const Command& c, int64_t now_us);
+  void pong(const Command& ping, int64_t now_us);  // the clock's answer: now, as the device has it
+  void on_home(const Command& c, int64_t now_us);  // acked and started, on a board with a carriage
   void admit_timed(const Command& c);  // queued and acked "ok", or refused saying why
   void hear(const Command& c);  // listen, expect, bottle: for the microphone
   const char* listen(const Command& c);  // why it cannot, or nullptr
