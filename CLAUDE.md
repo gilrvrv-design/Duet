@@ -14,15 +14,16 @@ docs/); this file says how to work on it.
    https://duet-p8mykg-staging.fly.dev only if it passes, in about ten minutes in all
    (`.github/workflows/staging.yml`). Check the run's result (its check runs on the
    commit) before telling the user it is on staging.
-3. **Production only when approved**: push to `main` (which Fly deploys as the live site,
-   https://duet-p8mykg.fly.dev) only after the user has approved the change on staging,
-   `/code-review` has reviewed everything since `main` (`origin/main...HEAD`) and its
-   findings are fixed or reported to the user as skipped, **and** a full `make check` has
-   passed (about 8 minutes; run it in the background,
-   and do not edit files while it runs). Push `main` only with a command that checks the
-   result first, so a failed check never ships:
-   `[ "$(tail -1 check.log)" = "exit=0" ] && [ -z "$(git status --short | grep -v '^??')" ] && git push origin HEAD:main`
-4. `GET /v1/deployed` (and every page's status bar) shows the commit a server runs.
+3. **Production only when approved**: push the commit that is on staging to `main` only
+   after the user has approved it there and `/code-review` has reviewed everything since
+   `main` (`origin/main...HEAD`), its findings fixed or reported to the user as skipped.
+   GitHub then refuses a commit that has not passed staging, runs the full check
+   (`ci.yml`, about 15 minutes) and only then deploys the live site,
+   https://duet-p8mykg.fly.dev (`.github/workflows/production.yml`). Check that run's
+   result before telling the user it is live.
+4. After each deploy, `tools/smoke.py` checks the site runs that commit and plays one
+   system-check scenario. `GET /v1/deployed` (and every page's status bar) shows the
+   commit a server runs.
 
 Steps are in docs/cli.md#staging-and-production.
 
@@ -97,6 +98,9 @@ The Pragmatic Programmer, applied:
 
 ## Open items
 
+- Fly's own GitHub connection for `duet-p8mykg` must be off (Fly dashboard → the app →
+  its GitHub deploys), or Fly deploys `main` on push without the check. Until the user
+  confirms it is off, also run `make check` here before pushing `main`.
 - Staging needs its own ChatGPT key: in the Fly dashboard, `duet-p8mykg-staging` →
   **Secrets** → `CHATGPT_Midi_Converter` (the live site's key). Until then staging
   arranges by the rules. Not yet added.

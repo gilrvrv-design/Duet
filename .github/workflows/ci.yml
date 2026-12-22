@@ -1,6 +1,10 @@
 name: CI
+# The full check: lint, every test with coverage, the firmware for every board, QEMU and
+# fuzzing. Run by production.yml before main deploys, on pull requests, and by hand; a
+# push to staging runs the quicker gate (staging.yml), so no push runs the tests twice.
 on:
-  push:
+  workflow_call:
+  workflow_dispatch:
   pull_request:
 # Read the code, nothing more; each action pinned to a commit (a tag can be moved).
 permissions:

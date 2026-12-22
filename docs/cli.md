@@ -228,14 +228,17 @@ Every change is seen on the staging server before the live site:
    GitHub's runner (lint and every test but those that compile C++, marked `builds`) and
    deploys only if it passes. Before pushing, `make changed` runs lint and the tests the
    change can affect (`tools/changed_tests.py`).
-2. **Production**: once the change is approved on staging, a code review of everything
-   since `main` has its findings fixed, and `make check` passes, the same commit is
-   pushed to `main`, which Fly deploys as the live site, `duet-p8mykg`,
-   https://duet-p8mykg.fly.dev (the app's GitHub connection on fly.io).
+2. **Production**: once the change is approved on staging and a code review of everything
+   since `main` has its findings fixed, the same commit is pushed to `main`
+   (`.github/workflows/production.yml`). GitHub refuses a commit that has not passed the
+   staging gate, runs the full check (`ci.yml`: lint, every test with coverage, the
+   firmware for every board, QEMU, fuzzing; about 15 minutes) and only then deploys the
+   live site, `duet-p8mykg`, https://duet-p8mykg.fly.dev.
 
-Both use the same transcription service. Each page's status bar shows the commit its
-server runs (`GET /v1/deployed`), so the live site can be checked to run what staging
-did.
+After each deploy, `tools/smoke.py` checks that the site runs the commit just deployed,
+that its rig answers, and plays one system-check scenario on it; a failure fails the
+run. Both use the same transcription service. Each page's status bar shows the commit
+its server runs (`GET /v1/deployed`).
 
 One-time setup, in the browser:
 
@@ -245,6 +248,8 @@ One-time setup, in the browser:
 2. For ChatGPT on staging: in the Fly dashboard, open `duet-p8mykg-staging`, then
    **Secrets**, and add `CHATGPT_Midi_Converter` with the live site's OpenAI key.
    Without it, staging arranges by the rules and says so.
+3. The live site is deployed by `production.yml` only: in the Fly dashboard, the app
+   `duet-p8mykg` has no GitHub connection deploying it on its own.
 
 ## The transcription service on Fly
 

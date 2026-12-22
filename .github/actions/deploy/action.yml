@@ -1,0 +1,16 @@
+name: Deploy to Fly, then check
+description: Deploys this commit to a Fly app (fly.toml), then checks the site runs it and plays one system-check scenario on its rig (tools/smoke.py). Needs FLY_API_TOKEN.
+inputs:
+  app:
+    description: The Fly app, e.g. duet-p8mykg-staging
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1  # 1.6
+    - shell: bash
+      run: >
+        flyctl deploy -c fly.toml -a "${{ inputs.app }}" --remote-only --ha=false
+        --build-arg DUET_COMMIT=${{ github.sha }}
+    - shell: bash
+      run: python3 tools/smoke.py "https://${{ inputs.app }}.fly.dev" "${{ github.sha }}"
