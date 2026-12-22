@@ -3,18 +3,17 @@ in duet.studio.api.routes.firmware), pinned: a performance played on the core's 
 line, run here as the checkout's own code; and what an upload asks the lab to try.
 test_firmware_lab builds and runs them in the sandbox."""
 
+from types import SimpleNamespace
+
 import pytest
-from fastapi.testclient import TestClient
 
 from duet.rig_sim import firmware, firmware_lab
 from duet.rig_sim.firmware import FirmwareFailed
 from duet.rig_sim.firmware_lab import LabReport, Trial, _performance
-from duet.studio.api import create_app
-from duet.studio.api.codecs import new_store
 from duet.studio.api.context import AppContext
 from duet.studio.api.routes import firmware as firmware_routes
 from duet.studio.jobs import Busy
-from helpers import ROOT
+from helpers import lab
 from pinned import digest, pinned
 
 
@@ -65,6 +64,9 @@ def test_the_lab_s_performances_are_as_pinned(unsandboxed, firmware_cli, monkeyp
     def fails(*args, **kwargs):
         raise FirmwareFailed("the replay stopped (exit status 1):\nboom")
 
+    monkeypatch.setattr(
+        firmware_lab, "_played", lambda trial: SimpleNamespace(rig=None, inputs=None, midi=None)
+    )  # no performance is needed: the replay fails before it is read
     monkeypatch.setattr(firmware_lab, "replay", fails)
     report = LabReport()
     _performance(report, firmware_cli, Trial(), True, "core", None)
@@ -93,11 +95,6 @@ FORMS = {
     "every way, waiting": ({"compare": "true", "mode": "wait", "source": "rig"}, []),
     "the carriage past the rail": ({"carriage": "2000000"}, []),
 }
-
-
-def lab_client(enabled: bool) -> TestClient:
-    app = create_app(store=new_store(), examples_dir=ROOT / "examples", firmware_lab=enabled)
-    return TestClient(app)
 
 
 def asked(trials: list[Trial]) -> list[dict]:
@@ -138,7 +135,7 @@ def lab_now(monkeypatch):
 
 
 def test_what_an_upload_asks_the_lab_is_as_pinned(lab_now):
-    client = lab_client(enabled=True)
+    client = lab(enabled=True)
     songs = {s["title"]: s["id"] for s in client.get("/v1/songs").json()}
     answered = {}
     for name, (form, files) in FORMS.items():
@@ -148,7 +145,7 @@ def test_what_an_upload_asks_the_lab_is_as_pinned(lab_now):
     lab_now.append(True)
     answer = client.post("/v1/firmware-tests", data={})
     answered["while another runs"] = [answer.status_code, answer.json()]
-    answer = lab_client(enabled=False).post("/v1/firmware-tests", data={})
+    answer = lab(enabled=False).post("/v1/firmware-tests", data={})
     answered["the lab off"] = [answer.status_code, answer.json()]
     now, then = pinned("firmware-test-requests", answered)
     assert now == then

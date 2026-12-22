@@ -177,6 +177,18 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def lab(enabled: bool):
+    """A client of the Hub with the example songs, its firmware lab on or off (its app is
+    the client's ``app``)."""
+    from fastapi.testclient import TestClient
+
+    from duet.studio.api.app import create_app
+    from duet.studio.api.codecs import new_store
+
+    app = create_app(store=new_store(), examples_dir=ROOT / "examples", firmware_lab=enabled)
+    return TestClient(app)
+
+
 def served_pages() -> list[str]:
     """Every page the Hub serves, as its routes describe them (a GET answering HTML), but
     those of one thing (a path with a parameter: a firmware test's view)."""

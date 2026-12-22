@@ -5,7 +5,6 @@ import os
 import re
 
 import pytest
-from fastapi.testclient import TestClient
 
 from duet.rig_sim import sandbox
 from duet.rig_sim.firmware_lab import (
@@ -16,10 +15,8 @@ from duet.rig_sim.firmware_lab import (
     example_files,
     firmware_dir,
 )
-from duet.studio.api import create_app
-from duet.studio.api.codecs import new_store
 from duet.studio.cli import main
-from helpers import ROOT, eventually
+from helpers import ROOT, eventually, lab
 
 pytestmark = pytest.mark.builds  # compiles C++: run by make check, not make quick
 
@@ -93,11 +90,6 @@ def test_a_build_that_fails_says_why(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "FAILED  build" in out and "duet_carriage_striker.cpp:" in out and "expected" in out
     assert "unit tests" not in out  # nothing to run
-
-
-def lab(enabled: bool) -> TestClient:
-    app = create_app(store=new_store(), examples_dir=ROOT / "examples", firmware_lab=enabled)
-    return TestClient(app)
 
 
 def song_id(client, title: str = "Rain on the Bottles") -> str:

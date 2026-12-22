@@ -11,16 +11,14 @@ import threading
 import time
 
 import pytest
-from fastapi.testclient import TestClient
 
 from duet.rig_sim import firmware_lab, sandbox
 from duet.rig_sim.firmware_lab import try_firmware
 from duet.rig_sim.sandbox import Limits
-from duet.studio.api import create_app
 from duet.studio.api.codecs import new_store
 from duet.studio.api.routes import firmware as firmware_routes
 from duet.studio.jobs import JobRunner, job_view
-from helpers import ROOT, eventually
+from helpers import ROOT, eventually, lab
 from test_firmware_lab import BUILDS_FIRMWARE, NEEDS_SANDBOX
 
 pytestmark = pytest.mark.builds  # compiles C++: run by make check, not make quick
@@ -332,8 +330,8 @@ def test_one_upload_is_built_at_a_time(monkeypatch):
     monkeypatch.setattr(sandbox, "unavailable", lambda: None)
     release = threading.Event()
     monkeypatch.setattr(firmware_routes, "_run", lambda *_: release.wait(10) and {})
-    app = create_app(store=new_store(), examples_dir=ROOT / "examples", firmware_lab=True)
-    client = TestClient(app)
+    client = lab(enabled=True)
+    app = client.app
     first = client.post("/v1/firmware-tests", data={"example": "as-is"})
     assert first.status_code == 202
     second = client.post("/v1/firmware-tests", data={"example": "as-is"})

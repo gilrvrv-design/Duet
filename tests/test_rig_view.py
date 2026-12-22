@@ -8,8 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.listener.listening import SimulatedPianist
+from duet.instruments.profile import keyboard_profile
 from duet.music.song import load_song
 from duet.record import PlayedNote
 from duet.rig_sim.firmware import (
@@ -20,7 +19,8 @@ from duet.rig_sim.firmware import (
     differences,
     replay,
 )
-from duet.rig_sim.play import piano_part, play
+from duet.rig_sim.firmware_lab import Trial, _played
+from duet.rig_sim.play import piano_part
 from duet.rig_sim.rig import Homing, LedFrame, SimFault, Sound
 from duet.rig_sim.view import compared_views, first_and_last, view_data
 from duet.studio.cli import main
@@ -202,12 +202,10 @@ WAYS = {"hub": "wait", "stored": "play", "rig": "play"}
 @pytest.fixture(scope="module")
 def played_ways(firmware_cli):
     """Each way of playing: what the simulated rig played, and the firmware core's run."""
-    robot, keyboard = robot_profile(), keyboard_profile()
     score = load_song(EXAMPLE)
     ways = {}
     for source, mode in WAYS.items():
-        keys = SimulatedPianist(reaction_s=0.3) if mode == "wait" else None
-        played = play(source, score, robot, keyboard, keys=keys, mode=mode, carriage=8000)
+        played = _played(Trial(song=score, source=source, mode=mode, carriage=8000))
         core = replay(played.rig, 8000, firmware_cli, played.inputs, played.midi)
         ways[source] = (played, core)
     return ways
