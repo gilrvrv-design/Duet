@@ -3,9 +3,6 @@ in duet.studio.api.routes.firmware), pinned: a performance played on the core's 
 line, run here as the checkout's own code; and what an upload asks the lab to try.
 test_firmware_lab builds and runs them in the sandbox."""
 
-import hashlib
-import json
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -18,7 +15,7 @@ from duet.studio.api.context import AppContext
 from duet.studio.api.routes import firmware as firmware_routes
 from duet.studio.jobs import Busy
 from helpers import ROOT
-from pinned import pinned, plain
+from pinned import digest, pinned
 
 
 @pytest.fixture
@@ -33,13 +30,25 @@ def unsandboxed(monkeypatch):
 
 
 def reported(report: LabReport) -> dict:
-    """The report, but for how long each step took; its views by a digest (rig-views
-    pins views whole)."""
+    """The report, but for how long each step took; each view by what it shows and a
+    digest of the rest (rig-views pins views whole)."""
     summary = report.summary()
     for step in summary["steps"]:
         step.pop("seconds")
-    views = json.dumps(plain(report.views), sort_keys=True).encode()
-    return {**summary, "views": len(report.views), "digest": hashlib.sha256(views).hexdigest()}
+    return {**summary, "views": [shown(v) for v in report.views]}
+
+
+def shown(view: dict) -> dict:
+    """What a view is of: its run, the run it is compared with, what was struck and when
+    it ends; and a digest of all of it."""
+    reference = view["reference"] and view["reference"]["name"]
+    kept = ("title", "rig_name", "source", "mode", "end_us")
+    return {
+        **{k: view[k] for k in kept},
+        "reference": reference,
+        "strikes": len(view["strikes"]),
+        "digest": digest(view),
+    }
 
 
 def test_the_lab_s_performances_are_as_pinned(unsandboxed, firmware_cli, monkeypatch):

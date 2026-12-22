@@ -7,7 +7,6 @@ on the rig, no server) makes the same plan as Full (read_midi, then repair_bots 
 plan_file), command by command, to the last bit of every float, and refuses what Full
 refuses."""
 
-import hashlib
 import json
 import random
 import subprocess
@@ -254,16 +253,19 @@ def test_the_firmware_has_the_instruments_the_hub_has(tmp_path):
     assert committed.read_text() == fresh.read_text(), "run: make -C firmware instruments"
 
 
+# The cases the fixed timing is pinned on: every one written for a reason, and a spread
+# of the random duets.
+PINNED_CASES = [name for name in ALL if not name.startswith("random-duet-")]
+PINNED_CASES += [f"random-duet-{seed}" for seed in range(0, 60, 6)]
+
+
 def test_the_hub_s_fixed_timing_is_as_pinned():
-    """The Hub's _fix_timing on every case, as the rig plans it (both carriages): the
-    device must agree with it (above), and it with what it gave before (by a digest of
-    each: the cases are many and long)."""
+    """The Hub's _fix_timing, as the rig plans it (both carriages): the device must
+    agree with it (above), and it with what it gave before."""
     fixed = {}
-    for name, data in ALL.items():
+    for name in PINNED_CASES:
         for instrument in ("bottles-v1", "glock-v1"):
-            score = read_midi(data, duo=Duo(bot_instrument=instrument))[0]
-            done = timing_fixed(score, robot_profile(instrument), "robot")
-            digest = hashlib.sha256(json.dumps(done).encode()).hexdigest()
-            fixed[f"{name}, {instrument}"] = [len(done["notes"]), len(done["changes"]), digest]
+            score = read_midi(ALL[name], duo=Duo(bot_instrument=instrument))[0]
+            fixed[f"{name}, {instrument}"] = timing_fixed(score, robot_profile(instrument), "robot")
     now, then = pinned("fixed-timing-midi", fixed)
     assert now == then

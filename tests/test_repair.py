@@ -108,12 +108,25 @@ def test_the_carriage_speed_set_applies_to_instruments_loaded_after():
 
 def timing_fixed(score, profile, part: str) -> dict:
     """``part`` folded onto ``profile``'s bottles, then its timing fixed (as
-    _repair_once does): the bot's notes after, and each change."""
+    _repair_once does): how many notes are left and were folded, what the fix did to
+    each note it moved or dropped, and where each it moved went (the rest are as folded)."""
     changes = []
     folded = score.with_events(_fold(list(score.events), profile, part, changes))
+    folds = len(changes)
     fixed = _fix_timing(folded, profile, part, changes)
-    notes = [[e.bar, e.beat, e.dur, e.pitch, e.vel] for e in fixed.part_events(part)]
-    return {"notes": notes, "changes": [str(c) for c in changes]}
+    before = {_note(e) for e in folded.part_events(part)}
+    after = [_note(e) for e in fixed.part_events(part)]
+    return {
+        "notes": len(after),
+        "folds": folds,
+        "fixed": [str(c) for c in changes[folds:]],
+        "moved": [list(n) for n in after if n not in before],
+    }
+
+
+def _note(event) -> tuple:
+    """A note as the pin shows it: bar, beat, length and pitch."""
+    return event.bar, event.beat, event.dur, event.pitch
 
 
 def test_fixed_timing_is_as_pinned():

@@ -4,6 +4,7 @@ so that a change meant to keep its behaviour (a refactoring) is seen to keep it.
 them, and prints what changed in each."""
 
 import difflib
+import hashlib
 import json
 import os
 
@@ -15,6 +16,12 @@ PINNED = ROOT / "tests" / "data" / "pinned"
 def plain(value):
     """``value`` as JSON reads it back: tuples as lists, keys as strings."""
     return json.loads(json.dumps(value, default=str))
+
+
+def digest(value) -> str:
+    """A fingerprint of ``value`` as JSON: for a part too large to pin whole, kept beside
+    a readable summary of it, so a change is still caught and the summary says where."""
+    return hashlib.sha256(json.dumps(plain(value), sort_keys=True).encode()).hexdigest()[:16]
 
 
 def pinned(name: str, value) -> tuple[object, object]:
