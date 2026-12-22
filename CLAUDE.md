@@ -10,8 +10,9 @@ docs/); this file says how to work on it.
    usually a minute or two. Keep one heavy job (a full suite, firmware builds) at a time
    on this machine: it has 4 cores, and the timing tests fail when it is busy.
 2. **Staging first**: once `make changed` passes, push the commit to the branch `staging`.
-   GitHub runs `make quick` there (lint and every test but the C++ builds) and deploys
-   https://duet-p8mykg-staging.fly.dev only if it passes, in about ten minutes in all
+   GitHub runs the gate there (`make changed` against the commit staging runs, on three
+   runners side by side; everything when the build changed) and deploys
+   https://duet-p8mykg-staging.fly.dev only if it passes, in about five minutes in all
    (`.github/workflows/staging.yml`). Check the run's result (its check runs on the
    commit) before telling the user it is on staging.
 3. **Production only when approved**: push the commit that is on staging to `main` only

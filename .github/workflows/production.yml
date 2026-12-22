@@ -25,8 +25,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           passed=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs" \
-            --jq '[.check_runs[] | select(.name == "quick" and .conclusion == "success")] | length')
-          if [ "$passed" = 0 ]; then
+            --jq '[.check_runs[] | select(.name | startswith("quick"))] | if length > 0 and all(.conclusion == "success") then "yes" else "no" end')
+          if [ "$passed" != yes ]; then
             echo "::error::${{ github.sha }} has not passed staging; push it to staging first"
             exit 1
           fi

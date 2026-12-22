@@ -30,3 +30,20 @@ def test_a_test_helper_or_a_profile_selects_the_tests_that_use_it():
 def test_a_changed_test_runs_and_the_build_runs_everything():
     assert changed_tests.tests_for({"tests/test_setup_page.py"}) == ["tests/test_setup_page.py"]
     assert changed_tests.tests_for({"Makefile"}) == ["tests"]
+
+
+def test_a_base_not_known_selects_every_test():
+    assert changed_tests.main("", "0/1") == ["tests"]
+    assert changed_tests.main("no-such-commit", "0/1") == ["tests"]
+
+
+def test_the_shares_of_everything_are_every_test_file_once():
+    files = sorted(str(f.relative_to(ROOT)) for f in (ROOT / "tests").rglob("test_*.py"))
+    shares = [changed_tests.shard(["tests"], i, 3) for i in range(3)]
+    assert sorted(sum(shares, [])) == files
+    assert max(map(len, shares)) - min(map(len, shares)) <= 1
+
+
+def test_a_share_of_a_few_tests_is_a_share_of_those():
+    few = ["tests/test_a.py", "tests/test_b.py"]
+    assert [changed_tests.shard(few, i, 3) for i in range(3)] == [few[:1], few[1:], []]

@@ -8,7 +8,10 @@ read it, a firmware file as a change to the tests that drive the firmware, and a
 the tests that read the docs. A change to the build itself (Makefile, pyproject.toml, the
 test helpers) affects everything.
 
-    python tools/changed_tests.py [base]     # prints test files, one a line; "tests" for all
+    python tools/changed_tests.py [base] [--shard i/n]   # test files, one a line; "tests": all
+
+A base that is not a known commit selects everything. ``--shard i/n`` gives the i-th of n
+shares, file by file (everything as its files), for runners side by side.
 """
 
 from __future__ import annotations
@@ -128,7 +131,32 @@ def tests_for(changed: set[str]) -> list[str]:
     return sorted(str(t.relative_to(ROOT)) for t in chosen if t.exists())
 
 
-if __name__ == "__main__":
-    print(
-        "\n".join(tests_for(changed_files(sys.argv[1] if len(sys.argv) > 1 else "origin/staging")))
+def known(base: str) -> bool:
+    """Whether ``base`` names a commit here (a first push, or a site that did not say what
+    it runs, has none)."""
+    found = subprocess.run(
+        ["git", "cat-file", "-e", f"{base}^{{commit}}"], cwd=ROOT, capture_output=True
     )
+    return bool(base) and found.returncode == 0
+
+
+def shard(tests: list[str], index: int, count: int) -> list[str]:
+    """The ``index``-th of ``count`` near-equal shares of ``tests`` (["tests"]: every test
+    file), file by file, so that runners can run them side by side."""
+    files = sorted(str(f.relative_to(ROOT)) for f in TESTS.rglob("test_*.py"))
+    return (files if tests == ["tests"] else tests)[index::count]
+
+
+def main(base: str, part: str) -> list[str]:
+    """The tests to run: those a change since ``base`` can affect (all, if ``base`` is not
+    known), the ``part`` ("i/n") of them."""
+    tests = tests_for(changed_files(base)) if known(base) else ["tests"]
+    index, count = map(int, part.split("/"))
+    return tests if count == 1 else shard(tests, index, count)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    part = args.pop(args.index("--shard") + 1) if "--shard" in args else "0/1"
+    args = [a for a in args if a != "--shard"]
+    print("\n".join(main(args[0] if args else "origin/staging", part)))

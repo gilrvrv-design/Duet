@@ -22,9 +22,10 @@ flowchart TB
 ```
 
 `make check` runs lint, every Python test (including the web app's browser tests against
-the native device) and the native firmware tests. `make quick`, before staging, runs lint
+the native device) and the native firmware tests. `make quick` runs lint
 and every test but those that compile C++ (the firmware lab and its sandbox, marked
-`builds`). Both run the tests on every core (pytest-xdist): each test has its own rig,
+`builds`); `make changed`, while working and as the staging gate, only those a change can
+affect. Both run the tests on every core (pytest-xdist): each test has its own rig,
 server and ports, so none waits for another. The few that judge the rig's timing in real
 time (marked `timing`) run afterwards, alone: beside the others, a busy processor made
 the simulated rig strike a few milliseconds late.
@@ -117,5 +118,5 @@ the wait it should give. The scenarios are defined once (`duet.studio.system_che
 
 CI (`.github/workflows/ci.yml`) runs `make check`, with the tests run once, with
 coverage, and compiles the firmware for every board. It runs before `main` deploys
-(`production.yml`) and on pull requests; a push to `staging` runs `make quick` instead
+(`production.yml`) and on pull requests; a push to `staging` runs the affected tests instead
 (`staging.yml`), so no push runs the tests twice.

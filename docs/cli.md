@@ -224,9 +224,11 @@ Every change is seen on the staging server before the live site:
 
 1. **Staging**: each push to the branch `staging` deploys the app in `fly.toml` as
    `duet-p8mykg-staging`, https://duet-p8mykg-staging.fly.dev, with its own machine and
-   volume (`.github/workflows/staging.yml`). The workflow first runs `make quick` on
-   GitHub's runner (lint and every test but those that compile C++, marked `builds`) and
-   deploys only if it passes. Before pushing, `make changed` runs lint and the tests the
+   volume (`.github/workflows/staging.yml`). The workflow first runs the gate on
+   three GitHub runners side by side: `make changed` against the commit staging runs now
+   (`GET /v1/deployed`), lint and the tests the change can affect but those that compile
+   C++, a third of the test files each; every test when that commit is not known or the
+   change touches the build (`tools/changed_tests.py`). It deploys only if all pass. Before pushing, `make changed` runs lint and the tests the
    change can affect (`tools/changed_tests.py`).
 2. **Production**: once the change is approved on staging and a code review of everything
    since `main` has its findings fixed, the same commit is pushed to `main`

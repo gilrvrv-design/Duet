@@ -19,14 +19,23 @@ env:
   FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
   APP: duet-p8mykg-staging
 jobs:
-  # The staging gate (CLAUDE.md, "Shipping a change"): lint and every test but the C++
-  # builds, on GitHub's runner, so a push is checked here and not waited on where it was made.
+  # The staging gate (CLAUDE.md, "Shipping a change"): lint and the tests a change can
+  # affect since the commit staging runs now (all of them if that is not known, or the
+  # change touches the build), on three runners side by side, each a third of the test
+  # files. Everything is tested before main (production.yml).
   quick:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          fetch-depth: 0  # the commit staging runs, to compare with
       - uses: ./.github/actions/hub
-      - run: . .venv/bin/activate && make quick
+      - run: |
+          base=$(curl -sf "https://$APP.fly.dev/v1/deployed" | jq -r .commit || true)
+          . .venv/bin/activate && make changed BASE="$base" SHARD=${{ matrix.shard }}/3
 
   deploy:
     needs: quick
