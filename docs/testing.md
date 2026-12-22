@@ -43,8 +43,10 @@ parser, the system check's hardware checks on recorded runs
 (`tests/data/system-check-runs.json`), the rig's views and the firmware comparisons, the
 sandbox's command line, the simulated device's replies, the firmware lab's performance
 and its upload route, and the repair's timing fix. `tests/pinned.py` keeps them as JSON
-in `tests/data/pinned/`; `DUET_REPIN=1` writes them afresh, for a change meant to alter
-them. The firmware's tests pin theirs in `test_core.cpp`: whole plans, every route of
+in `tests/data/pinned/`. For a change meant to alter some of them,
+`DUET_REPIN=<name>[,<name>]` writes only the named pins afresh and prints what changed in
+each (`pytest -s` shows it), so each repin is read before it is committed; CI refuses it.
+The firmware's tests pin theirs in `test_core.cpp`: whole plans, every route of
 the device API, and the instruments' answer to every kind of message.
 
 ### What stands in for what

@@ -1,7 +1,9 @@
 """Pinned outputs: what a function gave on real inputs, kept as JSON in tests/data/pinned/,
 so that a change meant to keep its behaviour (a refactoring) is seen to keep it.
-``DUET_REPIN=1`` writes them afresh, for a change meant to alter them."""
+``DUET_REPIN=<name>[,<name>]`` writes the named pins afresh, for a change meant to alter
+them, and prints what changed in each."""
 
+import difflib
 import json
 import os
 
@@ -16,15 +18,36 @@ def plain(value):
 
 
 def pinned(name: str, value) -> tuple[object, object]:
-    """``value`` as JSON, and the value pinned as ``name`` (written first, with
-    ``DUET_REPIN=1``): the test asserts they are equal."""
+    """``value`` as JSON, and the value pinned as ``name`` (written first, when
+    ``DUET_REPIN`` names it): the test asserts they are equal."""
     path = PINNED / f"{name}.json"
     now = plain(value)
-    if os.environ.get("DUET_REPIN"):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(_written(now), encoding="utf-8")
-    assert path.is_file(), f"nothing pinned as {name}: run once with DUET_REPIN=1"
+    if name in _to_repin():
+        _repin(path, _written(now))
+    assert path.is_file(), f"nothing pinned as {name}: run once with DUET_REPIN={name}"
     return now, json.loads(path.read_text(encoding="utf-8"))
+
+
+def _to_repin() -> set[str]:
+    """The pins ``DUET_REPIN`` names. Never on CI, where a repin would pass any change."""
+    names = {n.strip() for n in os.environ.get("DUET_REPIN", "").split(",") if n.strip()}
+    assert not (names and os.environ.get("CI")), "DUET_REPIN is refused on CI"
+    return names
+
+
+def _repin(path, text: str) -> None:
+    """Writes ``text`` to ``path``, and prints what it changed there, so a repin is read."""
+    before = path.read_text(encoding="utf-8") if path.is_file() else ""
+    diff = difflib.unified_diff(
+        before.splitlines(keepends=True),
+        text.splitlines(keepends=True),
+        f"{path.name} (pinned)",
+        f"{path.name} (now)",
+        n=0,
+    )
+    print("".join(diff) or f"{path.name}: unchanged")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
 
 
 def _written(value) -> str:
