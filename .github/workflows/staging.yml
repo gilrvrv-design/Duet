@@ -1,8 +1,9 @@
 name: Staging
 # The staging server: the live site's app (fly.toml) as a second Fly app, duet-p8mykg-staging,
-# deployed on each push to the branch staging once make quick passes here, then checked
-# (tools/smoke.py), so a change is seen live before it goes to main, which deploys the live
-# site (production.yml; docs/cli.md#staging-and-production). Its own machine and volume; it
+# deployed on each push to the branch staging once the gate (quick) passes here, then
+# checked (tools/smoke.py), so a change is seen live before it goes to main. Beside the
+# deploy, the full check (ci.yml) runs on the same commit: main takes only a commit that
+# passed it (main's branch rule; production.yml, docs/cli.md#staging-and-production). Its own machine and volume; it
 # shares the transcription service. Needs the repository secret FLY_API_TOKEN (as the
 # transcription service's workflow does) and, for ChatGPT, the app's own secret
 # CHATGPT_Midi_Converter, set once in the Fly dashboard.
@@ -22,7 +23,7 @@ jobs:
   # The staging gate (CLAUDE.md, "Shipping a change"): lint and the tests a change can
   # affect since the commit staging runs now (all of them if that is not known, or the
   # change touches the build), on three runners side by side, each a third of the test
-  # files. Everything is tested before main (production.yml).
+  # files. Everything is tested by the full check, below.
   quick:
     runs-on: ubuntu-latest
     timeout-minutes: 10  # a hung install or test fails the gate instead of holding it (a run takes 3-4)
@@ -46,6 +47,12 @@ jobs:
       - run: >
           . .venv/bin/activate &&
           make changed BASE="${{ steps.pick.outputs.base }}" SHARD=${{ matrix.shard }}/3
+
+  # Everything (ci.yml), once the gate passed, while staging deploys and is tried: its
+  # result is what main requires.
+  full:
+    needs: quick
+    uses: ./.github/workflows/ci.yml
 
   deploy:
     needs: quick

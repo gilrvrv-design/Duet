@@ -13,15 +13,16 @@ docs/); this file says how to work on it.
    GitHub runs the gate there (`make changed` against the commit staging runs, on three
    runners side by side; everything when the build changed) and deploys
    https://duet-p8mykg-staging.fly.dev only if it passes, in about five minutes in all
-   (`.github/workflows/staging.yml`). Check the run's result (its check runs on the
-   commit) before telling the user it is on staging.
+   (`.github/workflows/staging.yml`); beside the deploy, the full check (`ci.yml`, about
+   15 minutes) runs on the same commit. Check the gate's and deploy's results (check runs
+   on the commit) before telling the user it is on staging.
 3. **Production only when approved**: push the commit that is on staging to `main` only
    after the user has approved it there and `/code-review` has reviewed everything since
    `main` (`origin/main...HEAD`), its findings fixed or reported to the user as skipped.
-   GitHub then refuses a commit that has not passed staging, runs the full check
-   (`ci.yml`, about 15 minutes) and only then deploys the live site,
-   https://duet-p8mykg.fly.dev (`.github/workflows/production.yml`). Check that run's
-   result before telling the user it is live.
+   Main's branch rule refuses a commit whose gate and full check have not passed, so
+   `main` only holds code that passed everything; a push then deploys the live site,
+   https://duet-p8mykg.fly.dev, in about two minutes (`.github/workflows/production.yml`).
+   Check that run's result before telling the user it is live.
 4. After each deploy, `tools/smoke.py` checks the site runs that commit and plays one
    system-check scenario. `GET /v1/deployed` (and every page's status bar) shows the
    commit a server runs.
@@ -99,9 +100,9 @@ The Pragmatic Programmer, applied:
 
 ## Open items
 
-- Fly's own GitHub connection for `duet-p8mykg` must be off (Fly dashboard → the app →
-  its GitHub deploys), or Fly deploys `main` on push without the check. Until the user
-  confirms it is off, also run `make check` here before pushing `main`.
+- Fly's own GitHub connection for `duet-p8mykg` should be off (Fly dashboard → the app →
+  its GitHub deploys): `main` holds only checked code, but Fly's own deploy skips the
+  check that the site then runs it. Not yet confirmed by the user.
 - Staging needs its own ChatGPT key: in the Fly dashboard, `duet-p8mykg-staging` →
   **Secrets** → `CHATGPT_Midi_Converter` (the live site's key). Until then staging
   arranges by the rules. Not yet added.

@@ -1,7 +1,7 @@
 name: CI
 # The full check: lint, every test with coverage, the firmware for every board, QEMU and
-# fuzzing. Run by production.yml before main deploys, on pull requests, and by hand; a
-# push to staging runs the quicker gate (staging.yml), so no push runs the tests twice.
+# fuzzing. Run by staging.yml on each commit there once its quick gate passed (main takes
+# only a commit that passed it), on pull requests, and by hand.
 on:
   workflow_call:
   workflow_dispatch:

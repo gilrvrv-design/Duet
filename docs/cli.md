@@ -228,14 +228,17 @@ Every change is seen on the staging server before the live site:
    three GitHub runners side by side: `make changed` against the commit staging runs now
    (`GET /v1/deployed`), lint and the tests the change can affect but those that compile
    C++, a third of the test files each; every test when that commit is not known or the
-   change touches the build (`tools/changed_tests.py`). It deploys only if all pass. Before pushing, `make changed` runs lint and the tests the
-   change can affect (`tools/changed_tests.py`).
-2. **Production**: once the change is approved on staging and a code review of everything
-   since `main` has its findings fixed, the same commit is pushed to `main`
-   (`.github/workflows/production.yml`). GitHub refuses a commit that has not passed the
-   staging gate, runs the full check (`ci.yml`: lint, every test with coverage, the
-   firmware for every board, QEMU, fuzzing; about 15 minutes) and only then deploys the
-   live site, `duet-p8mykg`, https://duet-p8mykg.fly.dev.
+   change touches the build (`tools/changed_tests.py`). It deploys only if all pass, about
+   five minutes after the push. Beside the deploy, the full check runs on the same commit
+   (`ci.yml`: lint, every test with coverage, the firmware for every board, QEMU, fuzzing;
+   about 15 minutes), while the change is tried on staging. Before pushing, `make changed`
+   runs lint and the tests the change can affect.
+2. **Production**: once the change is approved on staging, its full check has passed and
+   a code review of everything since `main` has its findings fixed, the same commit is
+   pushed to `main`. Main takes no other commit: its branch rule requires the gate's and
+   the full check's results on it, so `main` only ever holds code that passed everything.
+   `.github/workflows/production.yml` then deploys the live site, `duet-p8mykg`,
+   https://duet-p8mykg.fly.dev, in about two minutes.
 
 After each deploy, `tools/smoke.py` checks that the site runs the commit just deployed,
 that its rig answers, and plays one system-check scenario on it; a failure fails the
@@ -250,8 +253,12 @@ One-time setup, in the browser:
 2. For ChatGPT on staging: in the Fly dashboard, open `duet-p8mykg-staging`, then
    **Secrets**, and add `CHATGPT_Midi_Converter` with the live site's OpenAI key.
    Without it, staging arranges by the rules and says so.
-3. The live site is deployed by `production.yml` only: in the Fly dashboard, the app
-   `duet-p8mykg` has no GitHub connection deploying it on its own.
+3. Main's branch rule (repository **Settings → Branches**, or the API): the checks
+   `quick (0)`, `quick (1)`, `quick (2)` and `full / check`, `full / firmware`,
+   `full / qemu`, `full / fuzz` are required, for administrators too.
+4. The live site is deployed by `production.yml` only: in the Fly dashboard, the app
+   `duet-p8mykg` has no GitHub connection deploying it on its own (it would deploy
+   without the check that the site then runs the commit).
 
 ## The transcription service on Fly
 
