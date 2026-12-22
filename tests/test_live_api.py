@@ -462,6 +462,22 @@ def test_the_stream_carries_the_song_as_played_and_when(client, device):
         assert at == pytest.approx(planned["start_ms"] + due, abs=80)
 
 
+def test_the_song_planned_before_a_practice_is_the_one_it_plays(client, device):
+    """For the page's score before Start (POST /v1/live/planned): the stream's
+    ``planned``, at the tempo asked, without when it starts; nothing connects."""
+    asked = {"song_id": rain(client), "profile": "bottles-v1", "tempo": FASTEST,
+             "input": SIMULATED_PIANIST}  # fmt: skip
+    ahead = client.post("/v1/live/planned", json=asked)
+    assert ahead.status_code == 200, ahead.text
+    messages = follow(client, practise(client, device, mode="wait", input=SIMULATED_PIANIST))
+    (planned,) = [m["planned"] for m in messages if "planned" in m]
+    assert ahead.json() == {k: v for k, v in planned.items() if k != "start_ms"}
+    assert ahead.json()["parts"]["pianist"]["performer"] == "human"  # heard: theirs to play
+    unheard = client.post("/v1/live/planned", json=asked | {"input": None}).json()
+    assert unheard["parts"]["pianist"]["performer"] == "bot"  # the rig plays it, as it would
+    assert client.post("/v1/live/planned", json={"tempo": 1}).status_code == 422  # no song
+
+
 def test_a_practice_plays_at_the_tempo_asked(client, device):
     """Twice the song's tempo (84 bpm, 3 beats a bar): each bar half as long; past what
     the page offers, refused."""

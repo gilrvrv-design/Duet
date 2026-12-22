@@ -43,7 +43,7 @@ function heardBy() {  // the input the site hears the pianist with (null: unhear
 }
 
 function chooseMode(m) { mode = m; showChoices(); }
-function choosePianist(p) { pianist = p; if (!listened()) mode = "play"; showChoices(); }
+function choosePianist(p) { pianist = p; if (!listened()) mode = "play"; showChoices(); previewScore(); }
 async function chooseBottles(real) {
   if (real === realBottles) return;
   realBottles = real;
@@ -52,6 +52,7 @@ async function chooseBottles(real) {
     $("play-note").className = "note bad"; $("play-note").textContent = err.message;
   }
   showChoices();
+  previewScore();
 }
 for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => chooseMode(b.dataset.mode);
 for (const b of document.querySelectorAll("[data-pianist]")) b.onclick = () => choosePianist(b.dataset.pianist);
@@ -120,7 +121,24 @@ choosable(true);
 showChoices();
 
 $("tempo").oninput = () => { $("tempo-out").textContent = `${$("tempo").value}%`; showSummary(); };
-function playing(on) { choosable(!on); $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("parts").disabled = on; $("level").disabled = on; adding(on); }
+$("tempo").onchange = () => previewScore();  // once let go: the score at that tempo
+let practising = false;  // whether a practice this page started plays
+function playing(on) {
+  practising = on;
+  choosable(!on); $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("parts").disabled = on; $("level").disabled = on; adding(on);
+}
+
+// The chosen song's score before Start, as a practice of it would plan it (POST
+// /v1/live/planned), asked again as the choices change; the latest asked is shown, and
+// none over a practice's own
+let previews = 0;
+async function previewScore() {
+  const ask = ++previews;
+  try {
+    const planned = await api("/v1/live/planned", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked()) });
+    if (ask === previews && !practising) planScore(planned, false);
+  } catch { if (ask === previews && !practising) clearScore(); }  // a song that cannot be planned: Start says why
+}
 
 // A practice this page runs (POST /v1/live), shown from when it is started until another
 // is: its id on the site, its stream, its mode and its clock. The clock: the practice's
@@ -216,14 +234,17 @@ function reset() {  // a new practice, shown: each view shows nothing of the las
   $("result-card").hidden = true; $("play-note").className = "note"; $("play-note").textContent = "Starting…";
   resetStage();
   clearWire();
-  clearScore();
+  freshScore();
   clearWay(mode);
   return practice;
 }
-async function request(p) {  // whether the site plays it, saying why not
+function asked() {  // what a practice is asked to play, as chosen: the song, on which boards, how fast, heard how
   const song = tried.has($("song").value) ? { song: tried.get($("song").value).song } : { song_id: $("song").value };
+  return { ...song, ...practisedWith(), tempo: $("tempo").value / 100, input: heardBy() };
+}
+async function request(p) {  // whether the site plays it, saying why not
   try {  // Start always plays: one rig, so it stops what plays
-    await p.start({ ...song, ...practisedWith(), tempo: $("tempo").value / 100, input: heardBy(), take_over: true });
+    await p.start({ ...asked(), take_over: true });
     return true;
   } catch (err) {
     $("play-note").className = "note bad";

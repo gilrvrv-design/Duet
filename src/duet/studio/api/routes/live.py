@@ -10,10 +10,10 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from duet.conductor.link.dialed import is_dialed, rig_id
-from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL
+from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, planned_ahead
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import Song, clamp_tempo
-from duet.orchestrator.performers import played_by_bots
+from duet.orchestrator.performers import Instruments, played_by_bots
 from duet.record import Mode
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim.view import stage
@@ -44,23 +44,29 @@ class BoardsIn(BaseModel):
     profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
 
 
-class PracticeIn(BoardsIn):
-    """A practice of a stored song (``song_id``) or of one sent with it (``song``, as
-    POST /v1/songs/try gives it), which is tried as that route tries it and not stored."""
+class SongIn(BoardsIn):
+    """A song a practice would play on the boards: a stored song (``song_id``) or one sent
+    with it (``song``, as POST /v1/songs/try gives it), which is tried as that route tries
+    it and not stored; at a tempo, the pianist heard by ``input``."""
 
     song_id: str | None = None
     song: Song | None = None
-    mode: Mode
     # how fast, as a share of the song's tempo (KeyGlow's 30-200%): slower to learn it
     tempo: float = Field(default=1.0, ge=0.3, le=2.0)
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
-    take_over: bool = False  # stop the practice that plays, if one does, instead of refusing
 
     @model_validator(mode="after")
-    def _one_song(self) -> PracticeIn:
+    def _one_song(self) -> SongIn:
         if (self.song_id is None) == (self.song is None):
             raise ValueError("a practice plays one song: give song_id or song")
         return self
+
+
+class PracticeIn(SongIn):
+    """A practice of a song, in a mode."""
+
+    mode: Mode
+    take_over: bool = False  # stop the practice that plays, if one does, instead of refusing
 
 
 class BoardIn(BaseModel):
@@ -113,15 +119,7 @@ def live_inputs(ctx: Ctx):
 @router.post("/v1/live", status_code=201)
 def start_practice(ctx: Ctx, practice: PracticeIn):
     link, robot = _rig(ctx, practice)
-    if practice.song is None:
-        score = ctx.store.get(SONG, practice.song_id).data
-    else:
-        score = try_on_the_rig(practice.song, robot, ctx.guard).score
-    score = score.with_tempo(clamp_tempo(score.meta.tempo_bpm * practice.tempo))
-    if practice.input is None and practice.lights is None:
-        score = played_by_bots(score)  # nobody plays: the rig plays every part, the piano's too
-    # (with the piano's own board, the pianist plays along by its lights, unheard)
-    playable, playing = for_the_rig(score, robot)
+    playable, playing = _practised(ctx, practice, robot)
     started = ctx.live.start(
         playable,
         link,
@@ -133,6 +131,32 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         lights=practice.lights,
     )
     return _view(started)
+
+
+@router.post("/v1/live/planned")
+def planned(ctx: Ctx, asked: SongIn):
+    """The song as a practice of it would plan it, before one starts: as its stream's
+    ``{"planned"}`` gives it, without ``start_ms``. Nothing connects: only the rig's
+    carriage instrument is needed (``profile``, else the site's own)."""
+    if asked.profile is None:
+        robot = own_carriage(ctx)
+    else:
+        robot = carriage_instrument(asked.profile, "LIVE_INVALID")
+    return planned_ahead(*_practised(ctx, asked, robot))
+
+
+def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Instruments]:
+    """The song a practice plays, at its tempo, repaired for the rig whose carriage is
+    ``robot``, and what plays each part."""
+    if asked.song is None:
+        score = ctx.store.get(SONG, asked.song_id).data
+    else:
+        score = try_on_the_rig(asked.song, robot, ctx.guard).score
+    score = score.with_tempo(clamp_tempo(score.meta.tempo_bpm * asked.tempo))
+    if asked.input is None and asked.lights is None:
+        score = played_by_bots(score)  # nobody plays: the rig plays every part, the piano's too
+    # (with the piano's own board, the pianist plays along by its lights, unheard)
+    return for_the_rig(score, robot)
 
 
 @router.post("/v1/live/listen", status_code=201)

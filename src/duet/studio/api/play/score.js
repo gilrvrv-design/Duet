@@ -1,6 +1,7 @@
 // the score ----------------------------------------------------------------------------
 // The song as the rig plays it, as the practice planned it ({"planned"}: repaired for the
-// rig, its notes from bar 1 beat 1): the bottles' part(s) above, the piano's below, each
+// rig, its notes from bar 1 beat 1), or before Start as one would plan it (POST
+// /v1/live/planned, all to come): the bottles' part(s) above, the piano's below, each
 // note a bar (x: time, y: pitch in its lane). The playhead is where the practice is in it,
 // on the practice's clock (Practice: its timings, from a moment on it a score time and a
 // rate, 0 while the rig waits for the pianist). The pianist's notes take their grade: from
@@ -8,6 +9,7 @@
 const BEAT_PX = 30;  // the score's scale
 const score = {
   planned: null,
+  practised: false,  // planned by the practice shown, which moves the playhead; else before one
   notes: [], piano: [],  // every note; the pianist's, in the order the teacher grades them
   low: 0, high: 0, keysLow: 0, keysHigh: 0,  // each lane's pitches
   heldUntil: 0, shown: "",
@@ -28,9 +30,9 @@ function keyGrade(m) {  // the colour token of key m's grade while it shows, or 
   const g = keyGrades.get(m);
   return g && g.until > performance.now() ? g.token : null;
 }
-function planScore(planned) {
+function planScore(planned, practised) {
   const lane = (part) => (planned.parts[part].instrument.startsWith("piano") ? "piano" : "bottles");
-  score.planned = planned;
+  Object.assign(score, { planned, practised });
   score.notes = planned.notes.map((n) => ({ ...n, lane: lane(n.part), grade: planned.parts[n.part].performer === "human" ? "come" : null }));
   score.piano = score.notes.filter((n) => n.grade).sort((a, b) => a.at_ms - b.at_ms || a.pitch - b.pitch);
   const span = (lane, more) => {
@@ -50,14 +52,20 @@ function planScore(planned) {
   wake();
 }
 function clearScore() {
-  Object.assign(score, { planned: null, notes: [], piano: [], left: 0 });
+  Object.assign(score, { planned: null, practised: false, notes: [], piano: [], left: 0 });
   keyGrades.clear();
   $("score-track").style.width = "";
   countGrades();
   wake();
 }
+// a new practice: the score shown, all to come again, until the practice's own plan comes
+// (none shown when the song could not be planned: Start says why)
+function freshScore() {
+  keyGrades.clear();
+  if (score.planned) planScore(score.planned, false);
+}
 function heardScore(data) {
-  if (data.planned) planScore(data.planned);
+  if (data.planned) planScore(data.planned, true);
   if (data.graded) {  // the teacher's, as soon as it can no longer change
     const note = score.notes[data.graded.note];
     note.grade = data.graded.result;
@@ -97,16 +105,16 @@ function showBar(at) {  // "bar N of M", and the score described for a screen re
   const bottles = score.notes.filter((n) => n.lane === "bottles").length;
   $("score").setAttribute("aria-label", P
     ? `The score: ${count(bottles, "bottle note")}, ${count(score.notes.length - bottles, "piano note")}; ${$("score-bar").textContent}`
-    : "The score: shown once a practice starts");
+    : "The score: shown once a song is chosen");
 }
 
 function drawScore(now) {
-  const [ctx, W, H] = fit($("score")), P = score.planned, at = P ? scoreAt(now) : null;
+  const [ctx, W, H] = fit($("score")), P = score.planned, at = score.practised ? scoreAt(now) : null;
   ctx.clearRect(0, 0, W, H);
   showBar(at);
   if (!P) {
     ctx.fillStyle = css.muted; ctx.font = "13px system-ui, sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("The score shows here once a practice starts.", W / 2, H / 2, W - 24);
+    ctx.fillText("The score shows here once a song is chosen.", W / 2, H / 2, W - 24);
     return;
   }
   if (at !== null && now > score.heldUntil) {  // the playhead in view; as far as it scrolls, not read back

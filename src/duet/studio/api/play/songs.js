@@ -3,7 +3,11 @@ const level = (n) => `piano level ${n}`;  // the pianist's part: 1 easiest, 5 ha
 async function listSongs(songs) {  // the site's songs (GET /v1/songs), the first shown
   songs.sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));  // easiest first
   $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)} · ${level(s.difficulty)}</option>`).join("");
+  await showChosen();
+}
+async function showChosen() {  // the song chosen, and its score as a practice would plan it
   await showSong();
+  previewScore();
 }
 // MIDI files tried for the rig on this page (POST /v1/songs/try), by their option's value:
 // stored nowhere, so a practice is sent the song itself; gone on reload
@@ -41,7 +45,7 @@ $("save-plan-file").onclick = async () => {
     URL.revokeObjectURL(a.href);
   } catch (err) { tryNote("note bad", err.message); }
 };
-$("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); clearScore(); showSong(); };
+$("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); clearScore(); showChosen(); };
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
 // Every duet loaded is arranged by ChatGPT; the server falls back to its rules when
 // ChatGPT cannot (not set up, past its budget, or no playable duet), and says so. "Piano
@@ -76,7 +80,7 @@ function addTried(view, note) {  // a song tried for the rig, kept by this page
   $("song").value = id;
   tryNote("note", note);
   $("try-note").title = view.report.warnings.join("\n");
-  return showSong();
+  return showChosen();
 }
 // A song added on the page: a MIDI file, or a recording.
 const RECORDING = /\.(mp3|wav|m4a)$/i;

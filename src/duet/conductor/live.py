@@ -12,7 +12,7 @@ from __future__ import annotations
 import contextlib
 import threading
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import AbstractContextManager, ExitStack, nullcontext
 from dataclasses import dataclass, field
 from typing import NoReturn
@@ -38,6 +38,7 @@ from duet.listener.rig_ears import Hearing, hearing_setting, rig_keys
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.performers import Instruments, keyboards_set_up
+from duet.orchestrator.plan import PlannedNote, build_plan
 from duet.orchestrator.planfile import Board
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import Hello, Message, MoveAt, Sound
@@ -347,24 +348,12 @@ class PracticeLog(list[dict]):
 
     def planned(self, perf: Performance, score: Song) -> None:
         """``{"planned": ...}``, once, before the count-in: the song as the rig plays it
-        (repaired for it, and in listen mode with the piano part on MIDI out): its parts,
-        bars and sections, and every note the performance planned, ``at_ms`` from bar 1
-        beat 1 at the song's tempo. ``start_ms``: when bar 1 beat 1 is due, from the
+        (repaired for it, and in listen mode with the piano part on MIDI out), as
+        ``planned_score`` gives it. ``start_ms``: when bar 1 beat 1 is due, from the
         practice's start."""
-        bar_ms = score.meta.beats_per_bar * seconds_per_beat(score.meta.tempo_bpm) * 1000
         self.append({"planned": {
             "start_ms": self.since_start_ms(perf.start_us),
-            "bar_ms": bar_ms,
-            "bars": score.bar_count,
-            "beats_per_bar": score.meta.beats_per_bar,
-            "parts": {name: {"instrument": p.instrument, "performer": p.performer}
-                      for name, p in score.parts.items()},
-            "sections": [{"name": s.name, "bars": list(s.bars)} for s in score.sections],
-            "notes": [
-                {"part": n.part, "pitch": n.pitch, "bar": n.bar,
-                 "at_ms": (n.t_us - perf.start_us) / 1000, "dur_ms": n.dur_us / 1000}
-                for n in perf.planned
-            ],
+            **planned_score(score, perf.planned, perf.start_us),
         }})  # fmt: skip
 
     def timing(self, timing: Timing) -> None:
@@ -382,6 +371,31 @@ class PracticeLog(list[dict]):
         """``{"graded": {"note", "result"}}``: one of the pianist's notes (its index in the
         planned notes) graded for good: hit, early, late, wrong or missed."""
         self.append({"graded": {"note": note, "result": result}})
+
+
+def planned_score(score: Song, planned: Iterable[PlannedNote], start_us: int = 0) -> dict:
+    """The song as a page draws its score: its parts, bars and sections, and every note
+    ``planned``, ``at_ms`` from bar 1 beat 1 (due at ``start_us``) at the song's tempo."""
+    bar_ms = score.meta.beats_per_bar * seconds_per_beat(score.meta.tempo_bpm) * 1000
+    return {
+        "bar_ms": bar_ms,
+        "bars": score.bar_count,
+        "beats_per_bar": score.meta.beats_per_bar,
+        "parts": {name: {"instrument": p.instrument, "performer": p.performer}
+                  for name, p in score.parts.items()},
+        "sections": [{"name": s.name, "bars": list(s.bars)} for s in score.sections],
+        "notes": [
+            {"part": n.part, "pitch": n.pitch, "bar": n.bar,
+             "at_ms": (n.t_us - start_us) / 1000, "dur_ms": n.dur_us / 1000}
+            for n in planned
+        ],
+    }  # fmt: skip
+
+
+def planned_ahead(score: Song, instruments: Instruments) -> dict:
+    """``planned_score`` of a practice of ``score`` on ``instruments``, before it plays:
+    the notes its plan has, as the practice's ``{"planned"}`` will give them."""
+    return planned_score(score, build_plan(score, instruments=instruments).planned)
 
 
 @dataclass

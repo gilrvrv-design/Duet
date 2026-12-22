@@ -93,6 +93,27 @@ def test_on_a_phone_the_stage_fits_above_the_controls(hub, phone):
     expect(phone.get_by_role("button", name="Start")).to_be_in_viewport()
 
 
+def test_the_score_shows_before_start_as_the_practice_will_plan_it(hub, phone):
+    """As soon as a song is chosen, its score, every note to come and no playhead; asked
+    again at the tempo chosen (POST /v1/live/planned)."""
+    song = json.loads((ROOT / "examples" / "rain-on-the-bottles.json").read_text())
+    bottles = sum(e["part"] == "robot" for e in song["events"])
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    option = phone.locator("#song option", has_text=song["meta"]["title"])
+    with phone.expect_request("**/v1/live/planned") as asked:
+        phone.select_option("#song", option.get_attribute("value"))
+    assert asked.value.post_data_json["song_id"] == option.get_attribute("value")
+    notes = f"{bottles} bottle notes, {len(song['events']) - bottles} piano notes; 4 bars"
+    expect(phone.locator("#score")).to_have_attribute("aria-label", re.compile(notes))
+    come = phone.locator("#score-legend [data-grade=come] b")
+    expect(come).to_have_text(str(len(song["events"]) - bottles))
+    with phone.expect_request("**/v1/live/planned") as asked:
+        phone.get_by_label("Tempo").fill("50")
+    assert asked.value.post_data_json["tempo"] == 0.5
+    expect(phone.locator("#score-bar")).to_have_text("4 bars")  # not playing: no bar to be at
+
+
 def test_a_practice_plays_at_the_tempo_chosen(hub, phone):
     """The tempo slider, as KeyGlow's: the practice is asked for at that share of the
     song's tempo, and the score drawn from the plan the server sends at it."""
