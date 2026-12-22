@@ -512,6 +512,45 @@ class PlanBuilder {
   std::vector<Command> cmds_;
 };
 
+// Where a plan's commands go (on_the_board): the bot's on the carriage, the person's
+// light cues on the strip; -1, the board has none.
+struct Board {
+  int carriage_ch;
+  int led_ch;
+  bool bottles() const { return carriage_ch >= 0; }
+  bool lights() const { return led_ch >= 0; }
+};
+
+struct Counted {
+  size_t bot;    // the carriage's commands, first in the plan before it is sorted
+  size_t total;  // with the light cues
+};
+
+// How many commands the plan will have, counted before any is made.
+Counted count(PlanBuilder& plan, const Notes& notes, const Board& board) {
+  const size_t bot = board.bottles() ? plan.robot_commands(notes, true) : 0;
+  return {bot, bot + (board.lights() ? plan.led_commands(true) : 0)};
+}
+
+// Why a plan of `total` commands cannot be stored, or "".
+std::string size_refusal(size_t total) {
+  if (total == 0) return "the song has nothing to play";
+  if (total > static_cast<size_t>(kMaxPlanLines))
+    return std::to_string(total) + " commands; a stored plan holds at most " +
+           std::to_string(kMaxPlanLines);
+  return "";
+}
+
+// The plan's commands made, the bot's notes freed as soon as they are planned, and put
+// in build_plan's order.
+void fill(PlanBuilder& plan, Notes& notes, const Board& board, const Counted& counted) {
+  plan.reserve(counted.total);
+  if (board.bottles()) plan.robot_commands(notes, false);
+  Notes().swap(notes);  // the bot's notes are planned: free them for the light cues
+  if (board.lights()) plan.led_commands(false);
+  plan.sort(counted.bot);
+}
+
 }  // namespace
 
 bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
@@ -524,44 +563,30 @@ bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
     why = std::string("repair left violations: ") + left;  // a bug, as the Hub's assertion
     return false;
   }
-  const Meter m(tempo, score.beats_per_bar);
-  const Keys keys(keyboard);
-  PlanBuilder plan(score, robot, keys, m);
-  // on_the_board: only the parts the board has a channel for, the bot's on the carriage
-  // and the person's light cues on the strip
-  const int carriage_ch = channels.first(ChannelKind::CarriageStriker);
-  const int led_ch = channels.first(ChannelKind::LedStrip);
-  const bool bottles = carriage_ch >= 0, lights = led_ch >= 0;
-  if (!bottles && !lights) {
+  const Board board{channels.first(ChannelKind::CarriageStriker),
+                    channels.first(ChannelKind::LedStrip)};
+  if (!board.bottles() && !board.lights()) {
     why = std::string("the rig has no channel for any part: they need ") +
           kind_name(ChannelKind::CarriageStriker) + ", " + kind_name(ChannelKind::LedStrip);
     return false;
   }
-  if (const ScoreEvent* off = lights ? plan.order_human() : nullptr) {
+  const Keys keys(keyboard);
+  PlanBuilder plan(score, robot, keys, Meter(tempo, score.beats_per_bar));
+  if (const ScoreEvent* off = board.lights() ? plan.order_human() : nullptr) {
     why = "key " + std::to_string(off->pitch) + " is not on the keyboard";  // led_span
     return false;
   }
-  const size_t bot_commands = bottles ? plan.robot_commands(notes, true) : 0;
-  const size_t total = bot_commands + (lights ? plan.led_commands(true) : 0);
-  if (total == 0) {
-    why = "the song has nothing to play";
+  const Counted counted = count(plan, notes, board);
+  if (std::string no = size_refusal(counted.total); !no.empty()) {
+    why = no;
     return false;
   }
-  if (total > static_cast<size_t>(kMaxPlanLines)) {
-    why = std::to_string(total) + " commands; a stored plan holds at most " +
-          std::to_string(kMaxPlanLines);
-    return false;
-  }
-  plan.reserve(total);
-  if (bottles) plan.robot_commands(notes, false);
-  Notes().swap(notes);  // the bot's notes are planned: free them for the light cues
-  if (lights) plan.led_commands(false);
-  plan.sort(bot_commands);
+  fill(plan, notes, board, counted);
   if (plan.length_us() > kMaxPlanUs) {  // the player refuses a line later than that
     why = "the plan lasts over an hour: a stored plan holds at most one";
     return false;
   }
-  plan.write(sink, carriage_ch, led_ch, instrument);
+  plan.write(sink, board.carriage_ch, board.led_ch, instrument);
   return true;
 }
 
