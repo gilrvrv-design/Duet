@@ -47,3 +47,11 @@ def test_the_shares_of_everything_are_every_test_file_once():
 def test_a_share_of_a_few_tests_is_a_share_of_those():
     few = ["tests/test_a.py", "tests/test_b.py"]
     assert [changed_tests.shard(few, i, 3) for i in range(3)] == [few[:1], few[1:], []]
+
+
+def test_a_run_installs_only_the_packages_its_tests_need():
+    assert changed_tests.packages(["tests/test_api.py"]) == []
+    assert changed_tests.packages(["tests/test_audio.py", "tests/test_api.py"]) == ["ffmpeg"]
+    assert changed_tests.packages(["tests"]) == ["bubblewrap", "ffmpeg", "uidmap"]
+    for test_file in changed_tests.PACKAGES:  # each named file is a test file
+        assert (ROOT / test_file).is_file()

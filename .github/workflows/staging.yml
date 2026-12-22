@@ -33,10 +33,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           fetch-depth: 0  # the commit staging runs, to compare with
-      - uses: ./.github/actions/hub
-      - run: |
+      # The tests first, then only the system packages they need (ffmpeg for the audio
+      # tests, say): a change that runs none of them installs none.
+      - id: pick
+        run: |
           base=$(curl -sf "https://$APP.fly.dev/v1/deployed" | jq -r .commit || true)
-          . .venv/bin/activate && make changed BASE="$base" SHARD=${{ matrix.shard }}/3
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "packages=$(python3 tools/changed_tests.py "$base" --shard ${{ matrix.shard }}/3 --packages)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/hub
+        with:
+          packages: ${{ steps.pick.outputs.packages }}
+      - run: >
+          . .venv/bin/activate &&
+          make changed BASE="${{ steps.pick.outputs.base }}" SHARD=${{ matrix.shard }}/3
 
   deploy:
     needs: quick

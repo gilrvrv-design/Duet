@@ -12,6 +12,7 @@ test helpers) affects everything.
 
 A base that is not a known commit selects everything. ``--shard i/n`` gives the i-th of n
 shares, file by file (everything as its files), for runners side by side.
+``--packages`` prints instead the system packages those tests need, on one line.
 """
 
 from __future__ import annotations
@@ -131,6 +132,21 @@ def tests_for(changed: set[str]) -> list[str]:
     return sorted(str(t.relative_to(ROOT)) for t in chosen if t.exists())
 
 
+# The system packages a test file needs beyond the Hub's own: installed only for a run
+# that has it (ffmpeg reads recordings other than WAV and FLAC; the firmware lab's
+# sandbox runs in user namespaces).
+PACKAGES = {
+    "tests/test_audio.py": ("ffmpeg",),
+    "tests/test_firmware_lab.py": ("bubblewrap", "uidmap"),
+}
+
+
+def packages(tests: list[str]) -> list[str]:
+    """The system packages ``tests`` (["tests"]: all of them) need."""
+    every = tests == ["tests"]
+    return sorted({p for f, ps in PACKAGES.items() if every or f in tests for p in ps})
+
+
 def known(base: str) -> bool:
     """Whether ``base`` names a commit here (a first push, or a site that did not say what
     it runs, has none)."""
@@ -158,5 +174,7 @@ def main(base: str, part: str) -> list[str]:
 if __name__ == "__main__":
     args = sys.argv[1:]
     part = args.pop(args.index("--shard") + 1) if "--shard" in args else "0/1"
-    args = [a for a in args if a != "--shard"]
-    print("\n".join(main(args[0] if args else "origin/staging", part)))
+    wanted = "--packages" in args
+    args = [a for a in args if a not in ("--shard", "--packages")]
+    tests = main(args[0] if args else "origin/staging", part)
+    print(" ".join(packages(tests)) if wanted else "\n".join(tests))
