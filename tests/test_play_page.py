@@ -94,26 +94,39 @@ def test_on_a_phone_the_stage_fits_above_the_controls(hub, phone):
 
 
 def test_on_a_laptop_the_song_stays_in_view_while_it_plays(hub, browser):
-    """At 1280 × 800, during a practice: the bottles, the score and the keys on the screen
-    together, with Start and Stop, however far the controls beside them are scrolled."""
+    """At 1280 × 800: before Start, the controls and Start on the screen under the page's
+    head, nothing over them; during a practice, the bottles, the score and the keys on the
+    screen together, with Start and Stop, however far the controls beside them are
+    scrolled."""
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
     desk.goto(hub)
     expect(desk.locator("#status")).to_contain_text("bottles-v1")
-    expect(desk.get_by_role("button", name="Start")).to_be_in_viewport()  # held at its foot
-    desk.get_by_role("button", name="Play along").click()  # on screen, the computer keys shown
-    desk.get_by_role("button", name="Start").click()
-    expect(desk.locator("#play-note")).to_contain_text("Playing", timeout=60_000)
+    box = lambda selector: desk.locator(selector).bounding_box()  # noqa: E731
 
     def in_view(selector):
-        box = desk.locator(selector).bounding_box()
-        return box["y"] >= 0 and box["y"] + box["height"] <= 800
+        b = box(selector)
+        return b["y"] >= 0 and b["y"] + b["height"] <= 800
 
+    def clear_of_the_choices():  # Start under the modes, on the screen, and on top
+        modes, start = box("#modes"), box("#start-card")
+        assert in_view("#modes") and in_view("#start-card")
+        assert modes["y"] + modes["height"] <= start["y"]
+        on_top = "(([x, y]) => document.elementFromPoint(x, y).id)"
+        middle = [start["x"] + start["width"] / 2, box("#start")["y"] + 10]
+        assert desk.evaluate(on_top, middle) == "start"
+
+    desk.get_by_role("button", name="Play along").click()  # on screen, the computer keys shown
+    clear_of_the_choices()
+    desk.get_by_role("button", name="Start").click()
+    expect(desk.locator("#play-note")).to_contain_text("Playing", timeout=60_000)
     # where Start put the page, then the controls scrolled to their last (the folded panels)
     last = "scrollY + document.querySelector('aside').getBoundingClientRect().bottom - innerHeight"
     for scrolled in ("scrollY", last):
         desk.evaluate(f"scrollTo(0, {scrolled})")
         for part in ("#rig-fig", "#score-card", "#piano-fig", "#keymap", "#start", "#stop"):
             assert in_view(part), (part, scrolled)
+    desk.evaluate("scrollTo(0, 0)")
+    clear_of_the_choices()
     desk.get_by_role("button", name="Stop").click()
     desk.close()
 
