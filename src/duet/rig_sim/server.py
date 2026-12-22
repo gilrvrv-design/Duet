@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from websockets.asyncio.client import ClientConnection, connect
@@ -102,35 +103,45 @@ class SimulatedDevice:
         return replies
 
     def _replies(self, msg: Message) -> list[tuple[float, Message]]:
-        """Replies to one message, each with a delay in seconds, as the firmware's."""
-        if isinstance(msg, (TimePing, Heartbeat, Greet, Stop)):
-            return self._link_replies(msg)
+        """Replies to one message, each with a delay in seconds, as the firmware's: by its
+        type (REPLIES), else a line of an upload being refused, else a command to run."""
+        if reply := REPLIES.get(type(msg)):
+            return reply(self, msg)
         if self.refusing[1] and isinstance(msg, TIMED):  # a line of the upload
             return self._upload_line_replies()
-        if isinstance(msg, (PlanUpload, Play, Listen, Expect, Bottle)):
-            return self._unsupported_replies(msg)
-        if isinstance(msg, Estop):
-            self.estopped = True
-        elif self.estopped:
+        if self.estopped:
             return [(0.0, Ack(seq=msg.seq, status="error: emergency stop"))]
         return self._run_replies(msg)
 
-    def _link_replies(
-        self, msg: TimePing | Heartbeat | Greet | Stop
-    ) -> list[tuple[float, Message]]:
-        """The link's own messages: the clock, a heartbeat, a greeting, a stop."""
-        if isinstance(msg, TimePing):
-            arrived = self.now_us()
-            return [(0.0, TimePong(msg.t1, arrived, self.now_us(), seq=msg.seq))]
-        if isinstance(msg, Heartbeat):
-            self.heartbeats += 1
-            return []
-        if isinstance(msg, Greet):  # as the firmware: the greeting again, no ack
-            self.answered.clear()  # a Hub starts a conversation: its seqs start again
-            return [(0.0, m) for m in self.greeting()]
-        # As the firmware (protocol 5): a stop drops what is queued.
+    def _pong(self, msg: TimePing) -> list[tuple[float, Message]]:
+        arrived = self.now_us()
+        return [(0.0, TimePong(msg.t1, arrived, self.now_us(), seq=msg.seq))]
+
+    def _heartbeat(self, msg: Heartbeat) -> list[tuple[float, Message]]:
+        self.heartbeats += 1
+        return []
+
+    def _greet(self, msg: Greet) -> list[tuple[float, Message]]:
+        """As the firmware: the greeting again, no ack."""
+        self.answered.clear()  # a Hub starts a conversation: its seqs start again
+        return [(0.0, m) for m in self.greeting()]
+
+    def _stop(self, msg: Stop) -> list[tuple[float, Message]]:
+        """As the firmware (protocol 5): a stop drops what is queued."""
         self.rig.received.clear()
         return [(0.0, Ack(seq=msg.seq))]
+
+    def _estop(self, msg: Estop) -> list[tuple[float, Message]]:
+        """Latched, then run: the rig stops itself."""
+        self.estopped = True
+        return self._run_replies(msg)
+
+    # Plans stored on the rig live in the firmware; the full-loop tests cover them
+    # (tests/test_firmware_loop.py). This simulator only streams live. Like the firmware
+    # refusing an upload, it takes the plan's lines and answers once.
+    def _upload(self, msg: PlanUpload) -> list[tuple[float, Message]]:
+        self.refusing = (msg.seq, msg.lines)
+        return [] if msg.lines else [(0.0, Ack(seq=msg.seq, status=UNSUPPORTED))]
 
     def _upload_line_replies(self) -> list[tuple[float, Message]]:
         """A line of the upload being refused: kept out of the rig; the last is answered
@@ -139,19 +150,11 @@ class SimulatedDevice:
         self.refusing = (seq, lines - 1)
         return [(0.0, Ack(seq=seq, status=UNSUPPORTED))] if lines == 1 else []
 
-    def _unsupported_replies(
-        self, msg: PlanUpload | Play | Listen | Expect | Bottle
-    ) -> list[tuple[float, Message]]:
-        """What the simulator does not do: store or play a plan, or hear."""
-        # Plans stored on the rig live in the firmware; the full-loop tests cover them
-        # (tests/test_firmware_loop.py). This simulator only streams live. Like the
-        # firmware refusing an upload, it takes the plan's lines and answers once.
-        if isinstance(msg, PlanUpload):
-            self.refusing = (msg.seq, msg.lines)
-            return [] if msg.lines else [(0.0, Ack(seq=msg.seq, status=UNSUPPORTED))]
-        if isinstance(msg, Play):
-            return [(0.0, Ack(seq=msg.seq, status=UNSUPPORTED))]
-        # As the firmware, even after an estop: the bench has no microphone wired.
+    def _play(self, msg: Play) -> list[tuple[float, Message]]:
+        return [(0.0, Ack(seq=msg.seq, status=UNSUPPORTED))]
+
+    def _hear(self, msg: Listen | Expect | Bottle) -> list[tuple[float, Message]]:
+        """As the firmware, even after an estop: the bench has no microphone wired."""
         return [(0.0, Ack(seq=msg.seq, status="error: no microphone wired"))]
 
     def _run_replies(self, msg: Message) -> list[tuple[float, Message]]:
@@ -243,6 +246,23 @@ class SimulatedDevice:
             if ready is not None:
                 ready(server.sockets[0].getsockname()[1])
             await asyncio.Future()  # run until cancelled
+
+
+# What the device answers to each type of message that is not a command it runs: the
+# link's own (the clock, a heartbeat, a greeting, a stop), an emergency stop, and what the
+# simulator does not do (store or play a plan, hear).
+REPLIES: dict[type[Message], Callable[[SimulatedDevice, Message], list[tuple[float, Message]]]] = {
+    TimePing: SimulatedDevice._pong,
+    Heartbeat: SimulatedDevice._heartbeat,
+    Greet: SimulatedDevice._greet,
+    Stop: SimulatedDevice._stop,
+    Estop: SimulatedDevice._estop,
+    PlanUpload: SimulatedDevice._upload,
+    Play: SimulatedDevice._play,
+    Listen: SimulatedDevice._hear,
+    Expect: SimulatedDevice._hear,
+    Bottle: SimulatedDevice._hear,
+}
 
 
 def _log_failure(task: asyncio.Future) -> None:
