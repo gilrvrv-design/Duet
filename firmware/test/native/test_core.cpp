@@ -643,6 +643,99 @@ static void test_commands_must_name_a_channel_of_their_kind() {
   CHECK(out.has(R"({"type":"ack","seq":4,"status":"ok"})") && instruments.queued() == 1);
 }
 
+// Every kind of message the instruments answer, in turn: on the rig's board, and on a
+// board with no carriage and no microphone (a strip on channel 0); what each sent back,
+// pinned. An emergency stop part way: after it only hearing is still answered.
+static const char* const kEveryCommand[] = {
+    R"({"type":"heartbeat","seq":0})",
+    R"({"type":"time_ping","seq":1,"t1":5})",
+    R"({"type":"home","seq":2})",
+    R"({"type":"move_at","seq":3,"ch":0,"t_us":900000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})",
+    R"({"type":"strike_at","seq":4,"ch":0,"t_us":2000000,"pulse_us":20000})",
+    R"({"type":"led_frame_at","seq":5,"ch":1,"t_us":5,"first":0,"count":1,"rgb":[1,2,3]})",
+    R"({"type":"led_frame_at","seq":6,"ch":0,"t_us":5,"first":0,"count":1,"rgb":[1,2,3]})",
+    R"({"type":"note_at","seq":7,"ch":2,"t_us":5,"midi":0,"pitch":60,"vel":90})",
+    R"({"type":"plan","seq":8,"slot":1,"lines":2,"title":"x"})",
+    R"({"type":"play","seq":9,"slot":1})",
+    R"({"type":"stop","seq":10})",
+    R"({"type":"listen","seq":11,"ch":3,"on":true,"sound":false})",
+    R"({"type":"expect","seq":12,"ch":3,"t_us":5,"pitches":[60]})",
+    R"({"type":"bottle","seq":13,"ch":3,"t_us":5,"pitch":72})",
+    R"({"type":"listen","seq":14,"ch":0,"on":true,"sound":false})",
+    R"({"type":"estop","seq":15})",
+    R"({"type":"strike_at","seq":16,"ch":0,"t_us":3000000,"pulse_us":20000})",
+    R"({"type":"home","seq":17})",
+    R"({"type":"plan","seq":18,"slot":1,"lines":2,"title":"x"})",
+    R"({"type":"listen","seq":19,"ch":3,"on":false,"sound":false})",
+    R"({"type":"time_ping","seq":20,"t1":6})",
+    R"({"type":"heartbeat","seq":0})",
+};
+
+static std::string answered(const Channels& channels) {
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, channels);
+  int64_t now = 1000;
+  for (const char* json : kEveryCommand) instruments.on_message(json, now += 1000);
+  std::string text;
+  for (const std::string& line : out.sent) text += line + "\n";
+  return text;
+}
+
+static const char* const kRigAnswers = R"({"type":"time_pong","seq":1,"t1":5,"t2":3000,"t3":3000}
+{"type":"ack","seq":2,"status":"ok"}
+{"type":"telemetry","seq":0,"homed":true,"position":0,"queued":0}
+{"type":"ack","seq":3,"status":"ok"}
+{"type":"ack","seq":4,"status":"ok"}
+{"type":"ack","seq":5,"status":"ok"}
+{"type":"ack","seq":6,"status":"error: no such channel"}
+{"type":"ack","seq":7,"status":"ok"}
+{"type":"ack","seq":8,"status":"error: not supported"}
+{"type":"ack","seq":9,"status":"error: not supported"}
+{"type":"ack","seq":10,"status":"error: not supported"}
+{"type":"ack","seq":11,"status":"error: no microphone wired"}
+{"type":"ack","seq":12,"status":"error: not listening"}
+{"type":"ack","seq":13,"status":"ok"}
+{"type":"ack","seq":14,"status":"error: no such channel"}
+{"type":"ack","seq":15,"status":"ok"}
+{"type":"ack","seq":16,"status":"error: emergency stop"}
+{"type":"ack","seq":17,"status":"error: emergency stop"}
+{"type":"ack","seq":18,"status":"error: emergency stop"}
+{"type":"ack","seq":19,"status":"error: no microphone wired"}
+{"type":"time_pong","seq":20,"t1":6,"t2":22000,"t3":22000}
+)";
+static const char* const kStripAnswers = R"({"type":"time_pong","seq":1,"t1":5,"t2":3000,"t3":3000}
+{"type":"ack","seq":2,"status":"error: no such channel"}
+{"type":"ack","seq":3,"status":"error: no such channel"}
+{"type":"ack","seq":4,"status":"error: no such channel"}
+{"type":"ack","seq":5,"status":"error: no such channel"}
+{"type":"ack","seq":6,"status":"ok"}
+{"type":"ack","seq":7,"status":"error: no such channel"}
+{"type":"ack","seq":8,"status":"error: not supported"}
+{"type":"ack","seq":9,"status":"error: not supported"}
+{"type":"ack","seq":10,"status":"error: not supported"}
+{"type":"ack","seq":11,"status":"error: no such channel"}
+{"type":"ack","seq":12,"status":"error: no such channel"}
+{"type":"ack","seq":13,"status":"error: no such channel"}
+{"type":"ack","seq":14,"status":"error: no such channel"}
+{"type":"ack","seq":15,"status":"ok"}
+{"type":"ack","seq":16,"status":"error: emergency stop"}
+{"type":"ack","seq":17,"status":"error: emergency stop"}
+{"type":"ack","seq":18,"status":"error: emergency stop"}
+{"type":"ack","seq":19,"status":"error: no such channel"}
+{"type":"time_pong","seq":20,"t1":6,"t2":22000,"t3":22000}
+)";
+
+static void test_every_command_answers_as_pinned() {
+  const std::string rig = answered(kRig);
+  if (rig != kRigAnswers) std::printf("rig answers:\n%s", rig.c_str());
+  CHECK(rig == kRigAnswers);
+  static constexpr Channel kStrip[] = {{ChannelKind::LedStrip, 0}};
+  const std::string strip = answered(Channels{kStrip, 1});
+  if (strip != kStripAnswers) std::printf("strip answers:\n%s", strip.c_str());
+  CHECK(strip == kStripAnswers);
+}
+
 static int midi_count(const SimHal& hal, int status_and_data1) {
   int n = 0;
   for (auto& e : hal.events) n += e.kind[0] == 'm' && e.a == status_and_data1;
@@ -750,6 +843,94 @@ static void test_the_api_refuses_unknown_paths_and_wrong_methods() {
   CHECK(panel.handle("GET", "/api/stop", "", Caller{}, 0).status == 405);
   CHECK(panel.handle("GET", "/api/setlist/1/play", "", Caller{}, 0).status == 405);
   CHECK(!r.player.estopped());
+}
+
+// Every route of the device API, in turn on one rig with a plan in slot 2 and a PIN set:
+// each request's status, and its body (whole, or how it starts where it is long),
+// pinned. Each request may change what the next one finds: a play, a stop, a delete.
+struct Asked {
+  const char* method;
+  const char* path;
+  const char* body;
+  const char* pin;
+  const char* origin;
+  int status;
+  const char* answer;  // the body, or how it starts (ending in "..")
+};
+
+static const Asked kEveryRoute[] = {
+    {"GET", "/api/info", "", "", "", 200, R"({"hello":{"type":"hello"..)"},
+    {"POST", "/api/info", "", "", "", 405, R"({"error":"use GET"})"},
+    {"GET", "/api/setlist", "", "", "", 200, R"({"slots":8,"plans":[{"slot":2,"title":""}]})"},
+    {"DELETE", "/api/setlist", "", "", "", 405, R"({"error":"use GET"})"},
+    {"GET", "/api/settings", "", "", "", 200, R"({"wifi_ssid":"","wifi_password_set":false,"pin_set":true,"dial":"","dial_key_set":false,"servers":[]})"},
+    {"PUT", "/api/settings", "", "", "", 405, R"({"error":"use GET or POST"})"},
+    {"POST", "/api/settings", R"({"wifi_ssid":"home","servers":[]})", "", "", 403, R"({"error":"this rig has a PIN: enter it to make changes"})"},
+    {"POST", "/api/settings", R"({"wifi_ssid":"home","servers":[]})", "9", "", 403, R"({"error":"wrong PIN"})"},
+    {"POST", "/api/settings", R"({"servers":[]})", "1234", "", 400, R"({"error":"send wifi_ssid, servers and (to change it) wifi_password"})"},
+    {"POST", "/api/settings", R"({"wifi_ssid":"home","servers":[]})", "1234", "", 200, R"({"ok":true,"restart":true})"},
+    {"GET", "/api/piano", "", "", "", 200, R"({"low":21,"high":108,"strip_key":21,"nudge_mm":0,"leds":176,"leds_per_m":144,"reversed":false,"brightness":80})"},
+    {"PUT", "/api/piano", "", "", "", 405, R"({"error":"use GET or POST"})"},
+    {"POST", "/api/piano", R"({"brightness":50})", "", "", 403, R"({"error":"this rig has a PIN: enter it to make changes"})"},
+    {"POST", "/api/piano", R"({"brightness":500})", "1234", "", 400, R"({"error":"keys and brightness are whole numbers, 0-255"})"},
+    {"POST", "/api/piano", R"({"brightness":50})", "1234", "", 200, R"({"ok":true,"restart":true})"},
+    {"GET", "/api/piano/calibrate", "", "", "", 405, R"({"error":"use POST"})"},
+    {"POST", "/api/piano/calibrate", "", "", "", 200, R"({"ok":true})"},
+    {"POST", "/api/piano/lights-off", "", "", "", 200, R"({"ok":true})"},
+    {"GET", "/api/piano/keys", "", "", "", 405, R"({"error":"use POST"})"},
+    {"POST", "/api/piano/keys", "", "", "", 200, R"({"low":21,"keys":[[0,3],..)"},
+    {"POST", "/api/piano/tune", "", "", "", 404, R"({"error":"no such path"})"},
+    {"GET", "/api/stop", "", "", "", 405, R"({"error":"use POST"})"},
+    {"POST", "/api/stop", "", "", "", 200, R"({"ok":true})"},
+    {"GET", "/api/setlist/2/play", "", "", "", 405, R"({"error":"use POST"})"},
+    {"POST", "/api/setlist/0/play", "", "", "", 404, R"({"error":"no plan in that slot"})"},
+    {"POST", "/api/setlist/2/play", "", "", "", 200, R"({"ok":true})"},
+    {"POST", "/api/setlist/2/play", "", "", "", 409, R"({"error":"already playing"})"},
+    {"DELETE", "/api/setlist/2", "", "", "", 403, R"({"error":"this rig has a PIN: enter it to make changes"})"},
+    {"DELETE", "/api/setlist/2", "", "1234", "", 409, R"({"error":"playing from memory"})"},
+    {"POST", "/api/stop", "", "", "", 200, R"({"ok":true})"},
+    {"DELETE", "/api/setlist/2", "", "1234", "", 200, R"({"ok":true})"},
+    {"DELETE", "/api/setlist/2", "", "1234", "", 404, R"({"error":"no plan in that slot"})"},
+    {"POST", "/api/setlist/2", "", "", "", 405, R"({"error":"use PUT or DELETE"})"},
+    {"PUT", "/api/setlist/2", "", "", "", 405, R"({"error":"use PUT or DELETE"})"},
+    {"GET", "/api/setlist/9", "", "", "", 404, R"({"error":"no such path"})"},
+    {"POST", "/api/setlist/x/play", "", "", "", 404, R"({"error":"no such path"})"},
+    {"GET", "/api/nothing", "", "", "", 404, R"({"error":"no such path"})"},
+    {"POST", "/api/estop", "", "", "http://elsewhere", 403, R"({"error":"only the rig's own page may use its API"})"},
+    {"POST", "/api/estop", "", "", "http://rig.local", 200, R"({"ok":true})"},
+    {"GET", "/api/estop", "", "", "", 405, R"({"error":"use POST"})"},
+    {"POST", "/api/setlist/0/play", "", "", "", 404, R"({"error":"no plan in that slot"})"},
+    {"POST", "/api/settings", "", "1", "", 403, R"({"error":"wrong PIN"})"},
+    {"POST", "/api/settings", "", "2", "", 403, R"({"error":"wrong PIN"})"},
+    {"POST", "/api/settings", "", "3", "", 403, R"({"error":"wrong PIN"})"},
+    {"POST", "/api/settings", "", "4", "", 403, R"({"error":"wrong PIN"})"},
+    {"POST", "/api/settings", "", "5", "", 403, R"({"error":"wrong PIN"})"},
+    {"POST", "/api/settings", "", "1234", "", 429, R"({"error":"too many wrong PINs: wait 30 s"})"},
+};
+
+static bool answers(const Response& got, const Asked& asked) {
+  std::string want = asked.answer;
+  bool starts = want.size() >= 2 && want.compare(want.size() - 2, 2, "..") == 0;
+  if (starts) want.resize(want.size() - 2);
+  return got.status == asked.status &&
+         (starts ? got.body.rfind(want, 0) == 0 : got.body == want);
+}
+
+static void test_every_route_answers_as_pinned() {
+  Rig r;
+  upload(r, 2);
+  MemorySettingsStore settings;
+  Settings with_pin;
+  with_pin.pin = "1234";
+  settings.save(with_pin);
+  Panel panel(r.player, settings);
+  for (const Asked& a : kEveryRoute) {
+    Caller caller{a.pin, a.origin, "rig.local"};
+    Response got = panel.handle(a.method, a.path, a.body, caller, r.hal.now_us);
+    if (!answers(got, a))
+      std::printf("ROUTE {\"%s\", \"%s\", %d, %s}\n", a.method, a.path, got.status, got.body.c_str());
+    CHECK(answers(got, a));
+  }
 }
 
 static std::string plan_file(const char* title) {
@@ -1405,6 +1586,113 @@ static void test_lite_slows_down_rather_than_drop_many_notes() {
     CHECK(gap >= 205479 && gap <= 205480);  // half a beat at 146 bpm
   }
   CHECK(lines.of(Type::LedFrameAt)[2].t_us - lines.of(Type::LedFrameAt)[0].t_us == 410959);
+}
+
+// plan_song's whole output, pinned (before its steps were split into functions, they
+// must come out the same): a song with every repair, a fold, a note moved later, one
+// dropped, a chord's lower notes; and one played slower rather than drop many notes.
+struct PlanText : PlanSink {
+  std::string text;
+  void line(const char* json) override { text += std::string(json) + "\n"; }
+};
+
+static std::string planned_text(const MidiScore& s) {
+  PlanText out;
+  std::string why;
+  CHECK(plan_song(s, kSlowBottles, kPiano88, kRig, out, why) && why.empty());
+  return out.text;
+}
+
+static const char* const kEveryRepairPlan = R"({"type":"led_frame_at","seq":0,"t_us":0,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
+{"type":"led_frame_at","seq":1,"t_us":250000,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":2,"t_us":500000,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
+{"type":"led_frame_at","seq":3,"t_us":750000,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":4,"t_us":1000000,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
+{"type":"led_frame_at","seq":5,"t_us":1250000,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":6,"t_us":1500000,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
+{"type":"led_frame_at","seq":7,"t_us":1750000,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":8,"t_us":1750000,"first":78,"count":2,"rgb":[40,40,40],"ch":1}
+{"type":"move_at","seq":9,"t_us":1863455,"target_steps":1200,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":10,"t_us":1988000,"pulse_us":24405,"ch":0}
+{"type":"led_frame_at","seq":11,"t_us":2000000,"first":78,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":12,"t_us":2000000,"first":78,"count":2,"rgb":[255,255,255],"ch":1}
+{"type":"move_at","seq":13,"t_us":2135999,"target_steps":5680,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":14,"t_us":2363000,"pulse_us":24405,"ch":0}
+{"type":"led_frame_at","seq":15,"t_us":2500000,"first":78,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":16,"t_us":2500000,"first":86,"count":2,"rgb":[40,40,40],"ch":1}
+{"type":"move_at","seq":17,"t_us":2760999,"target_steps":10160,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":18,"t_us":2988000,"pulse_us":24405,"ch":0}
+{"type":"led_frame_at","seq":19,"t_us":3000000,"first":86,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":20,"t_us":3000000,"first":86,"count":2,"rgb":[255,255,255],"ch":1}
+{"type":"led_frame_at","seq":21,"t_us":3500000,"first":86,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":22,"t_us":3500000,"first":0,"count":3,"rgb":[40,40,40],"ch":1}
+{"type":"move_at","seq":23,"t_us":3704999,"target_steps":3440,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":24,"t_us":3988000,"pulse_us":30000,"ch":0}
+{"type":"led_frame_at","seq":25,"t_us":4000000,"first":0,"count":3,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":26,"t_us":4000000,"first":0,"count":3,"rgb":[255,255,255],"ch":1}
+{"type":"led_frame_at","seq":27,"t_us":4500000,"first":0,"count":3,"rgb":[0,0,0],"ch":1}
+{"type":"move_at","seq":28,"t_us":5823333,"target_steps":1200,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":29,"t_us":5988000,"pulse_us":24405,"ch":0}
+{"type":"strike_at","seq":30,"t_us":6488000,"pulse_us":24405,"ch":0}
+{"type":"strike_at","seq":31,"t_us":6988000,"pulse_us":24405,"ch":0}
+{"type":"strike_at","seq":32,"t_us":7488000,"pulse_us":24405,"ch":0}
+{"type":"strike_at","seq":33,"t_us":7988000,"pulse_us":24405,"ch":0}
+{"type":"strike_at","seq":34,"t_us":8488000,"pulse_us":24405,"ch":0}
+{"type":"strike_at","seq":35,"t_us":8988000,"pulse_us":24405,"ch":0}
+{"type":"strike_at","seq":36,"t_us":9488000,"pulse_us":24405,"ch":0}
+)";
+static const char* const kSlowerPlan = R"({"type":"led_frame_at","seq":0,"t_us":0,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
+{"type":"led_frame_at","seq":1,"t_us":205480,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":2,"t_us":410959,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
+{"type":"led_frame_at","seq":3,"t_us":616439,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":4,"t_us":821918,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
+{"type":"led_frame_at","seq":5,"t_us":1027398,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":6,"t_us":1232877,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
+{"type":"led_frame_at","seq":7,"t_us":1438357,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
+{"type":"move_at","seq":8,"t_us":1507291,"target_steps":1200,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":9,"t_us":1631836,"pulse_us":24405,"ch":0}
+{"type":"led_frame_at","seq":10,"t_us":1643836,"first":54,"count":2,"rgb":[40,40,40],"ch":1}
+{"type":"move_at","seq":11,"t_us":1672648,"target_steps":3440,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":12,"t_us":1837315,"pulse_us":24405,"ch":0}
+{"type":"move_at","seq":13,"t_us":1878128,"target_steps":5680,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":14,"t_us":2042795,"pulse_us":24405,"ch":0}
+{"type":"led_frame_at","seq":15,"t_us":2054795,"first":54,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":16,"t_us":2054795,"first":54,"count":2,"rgb":[255,255,255],"ch":1}
+{"type":"move_at","seq":17,"t_us":2083607,"target_steps":7920,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":18,"t_us":2248274,"pulse_us":24405,"ch":0}
+{"type":"move_at","seq":19,"t_us":2289087,"target_steps":10160,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":20,"t_us":2453754,"pulse_us":24405,"ch":0}
+{"type":"led_frame_at","seq":21,"t_us":2465754,"first":54,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"move_at","seq":22,"t_us":2494566,"target_steps":12400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":23,"t_us":2659233,"pulse_us":24405,"ch":0}
+{"type":"move_at","seq":24,"t_us":2700046,"target_steps":14640,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":25,"t_us":2864713,"pulse_us":24405,"ch":0}
+{"type":"move_at","seq":26,"t_us":2905525,"target_steps":16880,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
+{"type":"strike_at","seq":27,"t_us":3070192,"pulse_us":24405,"ch":0}
+)";
+
+static void test_lite_plans_as_pinned() {
+  MidiScore s = duet_score(120);
+  bot(s, 1, 1.0, 61);   // C#4: folded onto C5
+  bot(s, 1, 1.5, 76);   // E5 half a beat later: too soon, moved a quarter beat later
+  bot(s, 1, 1.75, 84);  // C6 a quarter beat after that: too far, dropped
+  bot(s, 1, 3.0, 76);   // a chord: G5 kept, E5 dropped
+  bot(s, 1, 3.0, 79);
+  bot(s, 2, 1.0, 74, 127);
+  for (int beat = 1; beat <= 8; ++beat) bot(s, 3 + (beat - 1) / 4, 1 + (beat - 1) % 4, 72);
+  human(s, 1, 1.0, 60);
+  human(s, 1, 3.0, 64);
+  human(s, 2, 1.0, 21);
+  const std::string every = planned_text(s);
+  if (every != kEveryRepairPlan) std::printf("every repair:\n%s", every.c_str());
+  CHECK(every == kEveryRepairPlan);
+  MidiScore scale = duet_score(160);
+  const uint8_t notes[] = {72, 74, 76, 77, 79, 81, 83, 84};
+  for (int i = 0; i < 8; ++i) bot(scale, 1 + i / 8, 1 + (i % 8) * 0.5, notes[i]);
+  human(scale, 1, 2.0, 48);
+  const std::string slower = planned_text(scale);
+  if (slower != kSlowerPlan) std::printf("slower:\n%s", slower.c_str());
+  CHECK(slower == kSlowerPlan);
 }
 
 static void test_lite_lights_the_keys_at_both_ends_of_the_keyboard() {
@@ -2110,6 +2398,7 @@ int main() {
   test_greeting_hello_then_channels_and_oversize_is_rejected();
   test_time_ping();
   test_commands_must_name_a_channel_of_their_kind();
+  test_every_command_answers_as_pinned();
   test_midi_notes_play_and_are_silenced_when_the_hub_goes_quiet();
   test_midi_notes_off_and_estop_and_boards_without_midi();
   test_upload_then_play_from_memory();
@@ -2124,6 +2413,7 @@ int main() {
   test_the_api_reports_the_device_and_plays_its_setlist();
   test_requests_are_routed_alike_on_every_transport();
   test_the_api_refuses_unknown_paths_and_wrong_methods();
+  test_every_route_answers_as_pinned();
   test_the_api_stores_a_plan_file();
   test_a_plan_for_another_board_is_refused_saying_why();
   test_the_api_refuses_a_bad_plan_file_whole();
@@ -2149,6 +2439,7 @@ int main() {
   test_lite_drops_a_note_it_cannot_reach();
   test_lite_drops_strikes_over_the_duty_limit();
   test_lite_slows_down_rather_than_drop_many_notes();
+  test_lite_plans_as_pinned();
   test_lite_lights_the_keys_at_both_ends_of_the_keyboard();
   test_lite_plans_only_the_parts_the_board_plays();
   test_lite_refuses_what_the_rig_cannot_store_or_play();
