@@ -6,6 +6,7 @@ import ast
 import json
 import re
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -14,13 +15,23 @@ from websockets.sync.client import connect
 
 import native_device
 from duet import __version__
-from duet.protocol import PROTOCOL
+from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.orchestrator.plan import PlannedNote
+from duet.protocol import PROTOCOL, Fault, parse_message
 from duet.rig_sim.firmware import check
 from duet.studio import release
 from duet.studio.api.context import ServerRig
 from duet.studio.architecture import COMPONENTS
-from duet.studio.system_check import CHECKED, IN_A_SCENARIO, QUICK, SCENARIOS, hardware_checks
+from duet.studio.system_check import (
+    CHECKED,
+    IN_A_SCENARIO,
+    QUICK,
+    SCENARIOS,
+    Run,
+    hardware_checks,
+)
 from helpers import ROOT
+from pinned import pinned
 from test_web_servers import LibraryServer
 
 TOLD = re.compile(r"^(\S+) · (\w+)=(waiting|now|passed|failed) · (.*)$", re.S)  # system_check.stage
@@ -155,3 +166,62 @@ def test_a_person_playing_is_not_interrupted(hub):
     finally:
         httpx.post(f"{hub}/v1/live/{playing['id']}/stop")
     assert httpx.post(f"{hub}/v1/system-checks", json={"scenarios": ["nope"]}).status_code == 422
+
+
+# What the hardware did in each scenario, recorded on the firmware as a PC program: what
+# hardware_checks reads of a run (the gateway's greeting, faults, refusals and messages
+# sent, the rig's reports, the plan's notes).
+RECORDED = json.loads((ROOT / "tests/data/system-check-runs.json").read_text())
+
+
+def recorded_run(r: dict) -> Run:
+    """A run as hardware_checks sees it, from its recording."""
+    gateway = SimpleNamespace(
+        hello=SimpleNamespace(**r["hello"]),
+        faults=[parse_message(json.dumps(f)) for f in r["faults"]],
+        errors=r["errors"],
+        sent=[(t, parse_message(m)) for t, m in r["sent"]],
+    )
+    planned = [PlannedNote("", who, t, 0, pitch) for t, pitch, who in r["planned"]]
+    return Run(
+        None,
+        SimpleNamespace(gateways=[gateway], rig=r["rig"]),
+        SimpleNamespace(planned=planned),
+        robot_profile(r["robot"]),
+        keyboard_profile(),
+    )
+
+
+def gone_wrong(r: dict) -> dict[str, dict]:
+    """A recorded run, with each thing the checks look for gone wrong in turn."""
+    rig = r["rig"]
+    first_strike = next(i for i, x in enumerate(rig) if x["kind"] == "strike")
+    late = {**rig[first_strike], "t_us": rig[first_strike]["t_us"] + 6_000}
+    return {
+        "a fault and a refusal": {
+            **r,
+            "faults": [json.loads(Fault(code="HOMING_TIMEOUT", detail="x").to_json())],
+            "errors": ["queue full", "no such channel"],
+        },
+        "a strike missed": {**r, "rig": rig[:first_strike] + rig[first_strike + 1 :]},
+        "a strike late": {
+            **r,
+            "rig": [late if i == first_strike else x for i, x in enumerate(rig)],
+        },
+        "never homed": {
+            **r,
+            "rig": [x for x in rig if not (x["kind"] == "position" and x["steps"] == 0)],
+        },
+        "no key lit": {
+            **r,
+            "rig": [x for x in rig if not (x["kind"] == "led" and x["rgb"] == [255] * 3)],
+        },
+    }
+
+
+def test_the_hardware_checks_are_as_pinned():
+    runs = {r["scenario"]: r for r in RECORDED}
+    runs |= {f"listen, {what}": r for what, r in gone_wrong(runs["listen"]).items()}
+    checked = {name: hardware_checks(recorded_run(r)) for name, r in runs.items()}
+    now, then = pinned("hardware-checks", checked)
+    assert now == then
