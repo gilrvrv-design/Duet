@@ -203,65 +203,105 @@ def differences(model: RigRecords, firmware: FirmwareRun, name: str = "the model
     """Where a firmware core's run of a performance differs from ``model``'s (``name``):
     the Hub's simulated rig, or another firmware's run, such as the code before a change.
     One line per thing compared, ``ok`` or not, with what was found."""
-    strikes = [(s.t_us, getattr(sound, "pitch", None)) for s, sound in firmware.struck]
-    hub = [(s.t_us, getattr(sound, "pitch", None)) for s, sound in model.struck]
-    frames = [(f.first, f.count, f.rgb) for f in firmware.led_frames]
-    hub_frames = [(f.first, f.count, f.rgb) for f in model.led_frames]
-    pulse_gap = max(
-        (
-            abs(a.pulse_us - b.pulse_us)
-            for a, b in zip(firmware.strikes, model.strikes, strict=False)
-        ),
-        default=0,
-    )
-    times, steps = firmware.samples  # where the core said its carriage was, and when
-    apart = np.max(np.abs(model.carriage_at(times) - steps), initial=0)
-    kin = model.profile.kinematics
-    # A tick at speed each for when the core started (a stored plan's clock starts at the
-    # tick it sees home) and when it was sampled, and a step for rounding.
-    a_tick = 2 * kin.v_max_mm_s * kin.steps_per_mm * TICK_US / 1e6 + 1
     return [
-        check(
-            "bottles struck",
-            [p for _, p in strikes] == [p for _, p in hub],
-            f"{len(strikes)} strikes; {name} {len(hub)}",
-        ),
-        check(
-            "strike times",
-            len(strikes) == len(hub) and _worst(strikes, hub) <= 2 * TICK_US,
-            f"at most {_worst(strikes, hub)} µs apart" if len(strikes) == len(hub) else "–",
-        ),
-        check(
-            "solenoid pulses",
-            len(firmware.strikes) == len(model.strikes) and pulse_gap <= 2 * TICK_US,
-            f"at most {pulse_gap} µs apart",
-        ),
-        check(
-            "LED frames",
-            frames == hub_frames,
-            f"{len(frames)} frames; {name} {len(hub_frames)}",
-        ),
-        check(
-            "homing",
-            [h.found for h in firmware.homings] == [h.found for h in model.homings]
-            and _worst(_ends(firmware), _ends(model)) <= 2 * TICK_US,
-            f"home found {_worst(_ends(firmware), _ends(model))} µs apart",
-        ),
-        check("carriage", apart <= a_tick, f"at most {apart:.0f} steps apart"),
+        _bottles_struck(model, firmware, name),
+        _strike_times(model, firmware),
+        _solenoid_pulses(model, firmware),
+        _led_frames(model, firmware, name),
+        _homing(model, firmware),
+        _carriage(model, firmware),
         check(
             "faults",
             [f.code for f in firmware.faults] == [f.code for f in model.faults],
             ", ".join(f.code for f in firmware.faults) or "none",
         ),
         check("on time", firmware.late == 0, f"{firmware.late} commands late"),
-        check(
-            "accepted",
-            not firmware.refused,
-            f"{len(firmware.refused)} refused: {', '.join(sorted(set(firmware.refused)))}"
-            if firmware.refused
-            else "every command",
-        ),
+        _accepted(firmware),
     ]
+
+
+def _struck(rig: RigRecords) -> list[tuple[int, int | None]]:
+    """Each strike's time, and the bottle it sounded (None: none)."""
+    return [(s.t_us, getattr(sound, "pitch", None)) for s, sound in rig.struck]
+
+
+def _bottles_struck(model: RigRecords, firmware: FirmwareRun, name: str) -> dict:
+    strikes, hub = _struck(firmware), _struck(model)
+    return check(
+        "bottles struck",
+        [p for _, p in strikes] == [p for _, p in hub],
+        f"{len(strikes)} strikes; {name} {len(hub)}",
+    )
+
+
+def _strike_times(model: RigRecords, firmware: FirmwareRun) -> dict:
+    strikes, hub = _struck(firmware), _struck(model)
+    same = len(strikes) == len(hub)
+    return check(
+        "strike times",
+        same and _worst(strikes, hub) <= 2 * TICK_US,
+        f"at most {_worst(strikes, hub)} µs apart" if same else "–",
+    )
+
+
+def _solenoid_pulses(model: RigRecords, firmware: FirmwareRun) -> dict:
+    pairs = zip(firmware.strikes, model.strikes, strict=False)
+    gap = max((abs(a.pulse_us - b.pulse_us) for a, b in pairs), default=0)
+    return check(
+        "solenoid pulses",
+        len(firmware.strikes) == len(model.strikes) and gap <= 2 * TICK_US,
+        f"at most {gap} µs apart",
+    )
+
+
+def _led_frames(model: RigRecords, firmware: FirmwareRun, name: str) -> dict:
+    frames = [(f.first, f.count, f.rgb) for f in firmware.led_frames]
+    hub_frames = [(f.first, f.count, f.rgb) for f in model.led_frames]
+    return check(
+        "LED frames", frames == hub_frames, f"{len(frames)} frames; {name} {len(hub_frames)}"
+    )
+
+
+def _homing(model: RigRecords, firmware: FirmwareRun) -> dict:
+    apart = _worst(_ends(firmware), _ends(model))
+    return check(
+        "homing",
+        [h.found for h in firmware.homings] == [h.found for h in model.homings]
+        and apart <= 2 * TICK_US,
+        f"home found {apart} µs apart",
+    )
+
+
+def _carriage(model: RigRecords, firmware: FirmwareRun) -> dict:
+    apart = carriage_apart(model, firmware)
+    ok = apart <= carriage_tolerance(model.profile)
+    return check("carriage", ok, f"at most {apart:.0f} steps apart")
+
+
+def carriage_apart(model: RigRecords, firmware: FirmwareRun) -> float:
+    """The most steps ``model``'s carriage was from the core's, at each moment the core
+    said where its carriage was."""
+    times, steps = firmware.samples
+    return np.max(np.abs(model.carriage_at(times) - steps), initial=0)
+
+
+def carriage_tolerance(profile: RobotProfile) -> float:
+    """How many steps two runs' carriages may be apart and still agree: a tick at speed
+    each for when the core started (a stored plan's clock starts at the tick it sees
+    home) and when it was sampled, and a step for rounding."""
+    kin = profile.kinematics
+    return 2 * kin.v_max_mm_s * kin.steps_per_mm * TICK_US / 1e6 + 1
+
+
+def _accepted(firmware: FirmwareRun) -> dict:
+    refused = firmware.refused
+    return check(
+        "accepted",
+        not refused,
+        f"{len(refused)} refused: {', '.join(sorted(set(refused)))}"
+        if refused
+        else "every command",
+    )
 
 
 def _ends(rig) -> list[tuple[int, None]]:

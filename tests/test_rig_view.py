@@ -12,7 +12,14 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import SimulatedPianist
 from duet.music.song import load_song
 from duet.record import PlayedNote
-from duet.rig_sim.firmware import FirmwareRun, differences, replay
+from duet.rig_sim.firmware import (
+    TICK_US,
+    FirmwareRun,
+    carriage_apart,
+    carriage_tolerance,
+    differences,
+    replay,
+)
 from duet.rig_sim.play import piano_part, play
 from duet.rig_sim.rig import Homing, LedFrame, SimFault, Sound
 from duet.rig_sim.view import compared_views, first_and_last, view_data
@@ -277,3 +284,14 @@ def test_a_view_runs_from_the_first_message_or_homing_to_the_last_event():
     lit = records(wire=[(100, None)], led_frames=[LedFrame(4_000, 0, 1, (0, 0, 0))])
     assert first_and_last(lit, []) == (100, 4_000)
     assert first_and_last(records(wire=[(100, None)]), []) == (100, 100)  # nothing after
+
+
+def test_carriages_agree_within_two_ticks_at_speed_and_a_step(played_ways):
+    played, core = played_ways["hub"]
+    kin = played.rig.profile.kinematics
+    at_speed = kin.v_max_mm_s * kin.steps_per_mm * TICK_US / 1e6  # steps in a tick
+    assert carriage_tolerance(played.rig.profile) == pytest.approx(2 * at_speed + 1)
+    assert carriage_apart(played.rig, core) <= carriage_tolerance(played.rig.profile)
+    times, steps = core.samples
+    assert carriage_apart(played.rig, replace(core, samples=(times, steps - 30))) >= 30
+    assert carriage_apart(played.rig, replace(core, samples=(times[:0], steps[:0]))) == 0
