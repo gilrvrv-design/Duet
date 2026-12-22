@@ -267,7 +267,11 @@ async function request(p) {  // whether the site plays it, saying why not
   }
 }
 function begin(p) { playing(true); p.follow(); }
+// The song in view as it plays: the stage scrolled to the top of the screen, where on a
+// wide screen it stays (sticky) while the controls beside it scroll
+const toTheStage = () => scrollTo({ top: scrollY + document.querySelector(".grid").getBoundingClientRect().top - 8 });
 $("start").onclick = async () => {
+  toTheStage();
   const p = reset();
   if (await request(p)) begin(p);
 };

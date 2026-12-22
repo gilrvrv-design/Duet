@@ -93,6 +93,31 @@ def test_on_a_phone_the_stage_fits_above_the_controls(hub, phone):
     expect(phone.get_by_role("button", name="Start")).to_be_in_viewport()
 
 
+def test_on_a_laptop_the_song_stays_in_view_while_it_plays(hub, browser):
+    """At 1280 × 800, during a practice: the bottles, the score and the keys on the screen
+    together, with Start and Stop, however far the controls beside them are scrolled."""
+    desk = browser.new_page(viewport={"width": 1280, "height": 800})
+    desk.goto(hub)
+    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    expect(desk.get_by_role("button", name="Start")).to_be_in_viewport()  # held at its foot
+    desk.get_by_role("button", name="Play along").click()  # on screen, the computer keys shown
+    desk.get_by_role("button", name="Start").click()
+    expect(desk.locator("#play-note")).to_contain_text("Playing", timeout=60_000)
+
+    def in_view(selector):
+        box = desk.locator(selector).bounding_box()
+        return box["y"] >= 0 and box["y"] + box["height"] <= 800
+
+    # where Start put the page, then the controls scrolled to their last (the folded panels)
+    last = "scrollY + document.querySelector('aside').getBoundingClientRect().bottom - innerHeight"
+    for scrolled in ("scrollY", last):
+        desk.evaluate(f"scrollTo(0, {scrolled})")
+        for part in ("#rig-fig", "#score-card", "#piano-fig", "#keymap", "#start", "#stop"):
+            assert in_view(part), (part, scrolled)
+    desk.get_by_role("button", name="Stop").click()
+    desk.close()
+
+
 def test_the_score_shows_before_start_as_the_practice_will_plan_it(hub, phone):
     """As soon as a song is chosen, its score, every note to come and no playhead; asked
     again at the tempo chosen (POST /v1/live/planned)."""

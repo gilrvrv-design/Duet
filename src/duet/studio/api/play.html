@@ -46,7 +46,14 @@ h1 span{color:var(--accent)}
 .status.off::before{background:var(--fault)}
 .status b{color:var(--fg);font-weight:600}
 .grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){.log-lines{height:330px}.grid{grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}h1{font-size:30px}}
+@media(min-width:900px){.log-lines{height:330px}.grid{grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}h1{font-size:30px}
+  /* a laptop: the song (the bottles, the score, the keys) fits the screen's height and stays
+     on it while the controls beside it scroll, Start and Stop held at the screen's foot */
+  html:not(.watching) .main{position:sticky;top:8px}
+  html:not(.watching) #rig-fig{max-height:25vh}
+  html:not(.watching) .score-view{max-height:14vh}
+  html:not(.watching) #piano-fig{max-height:17vh}
+  #start-card{position:sticky;bottom:8px;z-index:2;box-shadow:0 -10px 24px -14px #000}}
 .main{display:flex;flex-direction:column;gap:12px}
 /* the score, over the stage: the song as the rig plays it, the playhead where the practice is */
 .score{padding:12px 14px 10px}
@@ -73,7 +80,7 @@ h1 span{color:var(--accent)}
 .legend i{width:9px;height:9px;border-radius:50%;display:block}
 /* the computer keyboard as it looks, its note keys capped like the piano's */
 .keymap{container-type:inline-size;padding:14px 12px 4px;border-top:1px solid rgba(255,255,255,.06);touch-action:none;user-select:none;-webkit-user-select:none}
-.kb{--u:min(44px,calc((100cqi - 2px)/10));width:calc(var(--u)*10);margin:0 auto}
+.kb{--u:min(44px,calc((100cqi - 2px)/10),5vh);width:calc(var(--u)*10);margin:0 auto}
 .kb-row{display:flex;align-items:center;gap:calc(var(--u)*.1);margin-bottom:calc(var(--u)*.1)}
 .kb-row:nth-child(2){padding-left:calc(var(--u)*.25)}
 .kb-row:nth-child(3){padding-left:calc(var(--u)*.75)}
@@ -314,7 +321,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo">100%</output></div>
         <p class="note" id="heard-by"></p>
       </section>
-      <section class="card">
+      <section class="card" id="start-card">
         <div class="dock" id="dock">
           <p class="summary" id="summary"></p>
           <div class="row"><button class="go" id="start" disabled>Start</button><button id="stop" disabled>Stop</button></div>
