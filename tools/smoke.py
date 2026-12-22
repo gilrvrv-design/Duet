@@ -7,14 +7,19 @@ runs it without installing the Hub.
 
 from __future__ import annotations
 
+import http.client
 import json
 import sys
 import time
 import urllib.request
+from collections.abc import Callable
 
 SCENARIO = "listen"  # the rig plays both parts; nobody is listened to
 WAIT_S = 120  # the new machine starts after the deploy; the check plays a short song
 AGAIN_S = 3
+# A request that got no whole answer: refused, timed out, cut (urllib's errors are
+# OSErrors; a reply cut while it is read is http.client's).
+DROPPED = (OSError, http.client.HTTPException)
 
 
 def ask(url: str, body: dict | None = None) -> dict:
@@ -33,7 +38,7 @@ def deployed(site: str, commit: str) -> str:
     while True:
         try:
             problem = running_wrong(ask(f"{site}/v1/deployed"), commit)
-        except OSError as e:  # not answering yet: refused, timed out
+        except DROPPED as e:  # not answering yet
             problem = f"does not answer: {e}"
         if not problem or time.monotonic() > deadline:
             return problem
@@ -52,27 +57,19 @@ def running_wrong(running: dict, commit: str) -> str:
 
 def checked(site: str) -> str:
     """What failed in one system-check scenario played on ``site``'s rig, or "" if it
-    passed: started again when a connection drops (the site just switched machines)."""
+    passed. A request whose connection drops (the site just switched machines) is sent
+    again: the start until it is answered, then the same job's state."""
     deadline = time.monotonic() + WAIT_S
-    while True:
-        try:
-            return played(site, deadline)
-        except OSError as e:
+    try:
+        job = again(lambda: ask(f"{site}/v1/system-checks", {"scenarios": [SCENARIO]}), deadline)
+        follow = site + job["links"]["self"]
+        while job["state"] not in ("succeeded", "failed", "cancelled"):
             if time.monotonic() > deadline:
-                return f"does not answer: {e}"
-        time.sleep(AGAIN_S)
-
-
-def played(site: str, deadline: float) -> str:
-    """What failed in one system-check scenario played on ``site``'s rig by ``deadline``
-    (monotonic), or "" if it passed."""
-    job = ask(f"{site}/v1/system-checks", {"scenarios": [SCENARIO]})
-    follow = site + job["links"]["self"]
-    while job["state"] not in ("succeeded", "failed", "cancelled"):
-        if time.monotonic() > deadline:
-            return f"the check did not end in {WAIT_S} s"
-        time.sleep(2)
-        job = ask(follow)
+                return f"the check did not end in {WAIT_S} s"
+            time.sleep(2)
+            job = again(lambda: ask(follow), deadline)
+    except DROPPED as e:
+        return f"does not answer: {e}"
     if job["state"] != "succeeded":
         return f"the check {job['state']}: {job.get('error')}"
     run = job["result"]
@@ -80,6 +77,18 @@ def played(site: str, deadline: float) -> str:
     return (
         "" if run["passed"] == run["scenarios"] else f"{run['passed']} of {run['scenarios']} passed"
     )
+
+
+def again(request: Callable[[], dict], deadline: float) -> dict:
+    """What ``request`` answers, sent again while its connection drops, until ``deadline``
+    (monotonic): then the drop is raised."""
+    while True:
+        try:
+            return request()
+        except DROPPED:
+            if time.monotonic() > deadline:
+                raise
+        time.sleep(AGAIN_S)
 
 
 def main(site: str, commit: str) -> int:

@@ -1,5 +1,6 @@
 """tools/smoke.py: the check a deploy job runs on the site it deployed."""
 
+import http.client
 import sys
 
 import httpx
@@ -70,3 +71,21 @@ def test_a_check_cut_off_by_the_switch_over_is_started_again(site, monkeypatch):
     monkeypatch.setattr(smoke, "ask", ask)
     monkeypatch.setattr(smoke, "AGAIN_S", 0)
     assert smoke.checked(site) == "" and cut
+
+
+def test_a_poll_cut_off_asks_the_same_job_again(site, monkeypatch):
+    """A drop after the check started does not start a second one (it would find the
+    rig busy), and a reply cut while it is read counts as a drop."""
+    real, posts, cut = smoke.ask, [], []
+
+    def ask(url, body=None):
+        if body is not None:
+            posts.append(url)
+        elif "/v1/jobs/" in url and not cut:
+            cut.append(url)
+            raise http.client.IncompleteRead(b"")
+        return real(url, body)
+
+    monkeypatch.setattr(smoke, "ask", ask)
+    monkeypatch.setattr(smoke, "AGAIN_S", 0)
+    assert smoke.checked(site) == "" and cut and len(posts) == 1
