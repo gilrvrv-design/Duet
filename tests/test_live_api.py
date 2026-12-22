@@ -13,6 +13,7 @@ from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, PracticeLog, heard_wh
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.listener.rig_ears import HEARING
+from duet.orchestrator.timelines import PLAY_NOW
 from duet.record import MODES, PlayedNote
 from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.app import create_app
@@ -217,8 +218,7 @@ def test_the_inputs_name_a_page_s_keys_and_the_virtual_pianist(client):
 def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
     """The page's side of a practice: it hears what the rig's hardware does and presses
     the pianist's keys, and the server waits for them (wait mode, input "Browser"); a key
-    is heard when the page says it was pressed (here, as the early light came on: a key is
-    the note's from then, so the rig goes on without waiting for another)."""
+    is heard when the page says it was pressed (here, as C4's "play now" light came on)."""
     two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
     song_id = client.post("/v1/songs", json=two_notes).json()["id"]
     started = practise(client, device, mode="wait", input="Browser", song_id=song_id)
@@ -232,12 +232,10 @@ def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
             if "rig" in message:
                 rig.append(message["rig"])
                 event = message["rig"]
-                # the strip lights C4's few LEDs (not the count-in's whole strip): play it
-                lit = event["kind"] == "led" and any(event["rgb"]) and event["count"] < 10
-                if lit and not pressed:
+                if play_now(event) and not pressed:
                     page.send_text('{"oops": 1}')  # not a key: ignored
-                    pressed = event["at_ms"] + 1  # its at_ms is rounded down: just after
-                    page.send_json({"press": 60, "at_ms": pressed})
+                    page.send_json({"press": 60, "at_ms": event["at_ms"]})
+                    pressed = event["at_ms"]
             elif "practice" in message:
                 views.append(message["practice"])
     kinds = {event["kind"] for event in rig}
@@ -293,11 +291,18 @@ def stream(client, started: dict):
     return client.websocket_connect(f"/v1/live/{started['id']}/stream")
 
 
+def play_now(event: dict) -> bool:
+    """Whether a rig report is a key's "play now" light. Not its dim early light: a key is
+    the note's from when that comes on, and that light's at_ms (whole ms, rounded down,
+    from the rig's clock) can be a moment before it, so a key pressed then may not be."""
+    return event.get("kind") == "led" and tuple(event["rgb"]) == PLAY_NOW
+
+
 def until_lit(page) -> float:
-    """When the strip lights the first key to play (not the count-in's whole strip)."""
+    """When the strip lights the first key to play now."""
     while True:
         event = page.receive_json().get("rig", {})
-        if event.get("kind") == "led" and any(event["rgb"]) and event["count"] < 10:
+        if play_now(event):
             return event["at_ms"]
 
 
