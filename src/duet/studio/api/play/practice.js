@@ -126,7 +126,21 @@ let practising = false;  // whether a practice this page started plays
 function playing(on) {
   practising = on;
   choosable(!on); $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("parts").disabled = on; $("level").disabled = on; adding(on);
+  foldPanels();
 }
+
+// The engineering panels (the system as a note goes through it, the wire to the rig),
+// folded to their headings while a practice plays, so the song keeps the screen; each
+// open or folded as this viewer last had it, playing or not (kept): by default the system
+// open and the wire open on a wide screen.
+const PANELS = { "way-card": ["duet.play.way", true], "log-card": ["duet.play.wire", matchMedia("(min-width: 900px)").matches] };
+const panelKey = (id) => PANELS[id][0] + (practising ? ".playing" : "");
+function foldPanels() {
+  for (const [id, [, open]] of Object.entries(PANELS)) $(id).open = kept.get(panelKey(id), open && !practising);
+}
+for (const id of Object.keys(PANELS))  // a tap on the heading: clicked before it toggles
+  $(id).querySelector("summary").addEventListener("click", () => kept.set(panelKey(id), !$(id).open));
+foldPanels();
 
 // The chosen song's score before Start, as a practice of it would plan it (POST
 // /v1/live/planned), asked again as the choices change; the latest asked is shown, and

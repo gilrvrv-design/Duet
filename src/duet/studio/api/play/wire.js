@@ -108,18 +108,5 @@ $("log").addEventListener("scroll", () => {
 $("log").addEventListener("pointerenter", (e) => { wire.hover = e.pointerType === "mouse"; });
 $("log").addEventListener("pointerleave", () => { wire.hover = false; if (wire.bottom) followWire(); });
 $("log-more").onclick = followWire;
-// shown on a wide screen, folded on a phone, or as last chosen
-const SHOW_WIRE = "duet.play.wire";
-function showWire(on) {
-  $("log-body").hidden = !on;
-  $("log-card").classList.toggle("shut", !on);
-  $("log-toggle").setAttribute("aria-expanded", on);
-  $("log-toggle").textContent = on ? "Hide" : "Show";
-  if (on) followWire();
-}
-$("log-toggle").onclick = () => {
-  showWire($("log-body").hidden);
-  kept.set(SHOW_WIRE, !$("log-body").hidden);
-};
-showWire(kept.get(SHOW_WIRE, matchMedia("(min-width: 900px)").matches));
+$("log-card").addEventListener("toggle", () => { if ($("log-card").open) followWire(); });  // folded: practice.js
 showWireCount();

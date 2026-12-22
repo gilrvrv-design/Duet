@@ -114,6 +114,34 @@ def test_the_score_shows_before_start_as_the_practice_will_plan_it(hub, phone):
     expect(phone.locator("#score-bar")).to_have_text("4 bars")  # not playing: no bar to be at
 
 
+def test_the_engineering_panels_fold_while_a_practice_plays(hub, browser):
+    """The system and the wire fold to their headings while a practice plays, and open
+    again after it; one opened while playing is kept open while playing."""
+    desk = browser.new_page(viewport={"width": 1280, "height": 800})
+    desk.goto(hub)
+    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    way, wire = desk.locator("#way"), desk.locator("#log")
+    expect(way).to_be_visible()
+    expect(wire).to_be_visible()
+    choice(desk, "Piano", "Virtual").click()
+    desk.get_by_role("button", name="Start").click()
+    expect(way).to_be_hidden()
+    expect(wire).to_be_hidden()
+    desk.get_by_text("The system, as a note goes through it").click()  # one tap
+    expect(way).to_be_visible()
+    desk.get_by_role("button", name="Stop").click()
+    expect(desk.locator("#play-note")).to_have_text("Stopped.", timeout=10_000)
+    expect(wire).to_be_visible()
+    desk.reload()
+    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    choice(desk, "Piano", "Virtual").click()
+    desk.get_by_role("button", name="Start").click()
+    expect(wire).to_be_hidden()
+    expect(way).to_be_visible()  # as chosen while playing
+    desk.get_by_role("button", name="Stop").click()
+    desk.close()
+
+
 def test_a_practice_plays_at_the_tempo_chosen(hub, phone):
     """The tempo slider, as KeyGlow's: the practice is asked for at that share of the
     song's tempo, and the score drawn from the plan the server sends at it."""
@@ -557,7 +585,7 @@ def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#keymap")).to_be_hidden()
     expect(phone.locator("#log")).to_be_hidden()  # the messages, folded until asked for
-    phone.get_by_role("button", name="Show").click()
+    phone.get_by_text("Hub ⇄ rig").click()
     expect(phone.locator("#log")).to_be_visible()
     phone.get_by_role("button", name="Computer keys").click()
     expect(phone.locator("#keymap")).to_be_visible()
