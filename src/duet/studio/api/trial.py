@@ -15,7 +15,7 @@ from duet.music.pitch import midi_to_name
 from duet.music.song import Level, Song
 from duet.music.timing import timed_events
 from duet.orchestrator.performers import Instruments, human_difficulty, off_the_keyboard
-from duet.orchestrator.plan import build_plan
+from duet.orchestrator.plan import Plan, build_plan
 from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
 from duet.songwriter.arrange_midi import Arrangement
 from duet.songwriter.compose.service import ComposerError, CompositionError
@@ -125,11 +125,16 @@ def try_on_the_rig(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> T
     _keeps_its_notes(score, repaired)
     _fits_the_time(repaired.song)
     _on_the_lit_keys(repaired.song, playing)
+    plannable(repaired.song, playing)
+    return Trial(score, repaired, playing)
+
+
+def plannable(score: Song, playing: Instruments) -> Plan:
+    """``score``'s plan on ``playing``; one that cannot be built is SONG_UNPLAYABLE."""
     try:
-        build_plan(repaired.song, instruments=playing)
+        return build_plan(score, instruments=playing)
     except ValueError as exc:
         raise Problem("SONG_UNPLAYABLE", f"the plan for the rig cannot be built: {exc}") from exc
-    return Trial(score, repaired, playing)
 
 
 def _has_its_parts(score: Song, robot: RobotProfile) -> None:

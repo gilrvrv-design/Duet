@@ -10,7 +10,7 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from duet.conductor.link.dialed import is_dialed, rig_id
-from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, planned_ahead
+from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, planned_score
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.performers import Instruments, played_by_bots
@@ -20,7 +20,7 @@ from duet.rig_sim.view import stage
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import carriage_instrument, for_the_rig, greeting, own_carriage, own_rig
-from duet.studio.api.trial import try_on_the_rig
+from duet.studio.api.trial import plannable, try_on_the_rig
 from duet.teacher.grading import graded_record, summary
 
 router = APIRouter()
@@ -136,13 +136,10 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
 @router.post("/v1/live/planned")
 def planned(ctx: Ctx, asked: SongIn):
     """The song as a practice of it would plan it, before one starts: as its stream's
-    ``{"planned"}`` gives it, without ``start_ms``. Nothing connects: only the rig's
-    carriage instrument is needed (``profile``, else the site's own)."""
-    if asked.profile is None:
-        robot = own_carriage(ctx)
-    else:
-        robot = carriage_instrument(asked.profile, "LIVE_INVALID")
-    return planned_ahead(*_practised(ctx, asked, robot))
+    ``{"planned"}`` gives it, without ``start_ms``. Nothing connects: only the carriage
+    instrument the practice would play on is needed (as ``_rig`` chooses it)."""
+    score, playing = _practised(ctx, asked, _carriage(ctx, asked))
+    return planned_score(score, plannable(score, playing).planned)
 
 
 def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Instruments]:
@@ -176,9 +173,17 @@ def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[str, RobotProfile]:
         _may_play(ctx, boards.lights, boards.lights_key)
     if boards.link is None:
         return own_rig(ctx).link, own_carriage(ctx)
+    return boards.link, _carriage(ctx, boards)
+
+
+def _carriage(ctx: Ctx, boards: BoardsIn) -> RobotProfile:
+    """The carriage instrument a practice on ``boards`` plays on: the site's own rig's
+    without a link (its profile is the rig's, whatever is asked), else ``profile``."""
+    if boards.link is None:
+        return own_carriage(ctx)
     if boards.profile is None:
         raise Problem("LIVE_INVALID", "a rig's link needs its carriage instrument (profile)")
-    return boards.link, carriage_instrument(boards.profile, "LIVE_INVALID")
+    return carriage_instrument(boards.profile, "LIVE_INVALID")
 
 
 @router.post("/v1/live/board")

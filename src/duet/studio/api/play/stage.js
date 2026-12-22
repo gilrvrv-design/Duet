@@ -198,8 +198,8 @@ function showAwaited(now, W) {  // named where it covers none of them; written o
   $("awaits").hidden = !keys.size;
   if (!keys.size) return;
   $("awaits").innerHTML = `Waiting for <b>${shown.map(nameOf).join(" + ")}</b>`;
-  const at = layout.keys.find((k) => k.m === shown[0]);
-  $("awaits").classList.toggle("left", at.x > W / 2);
+  const at = layout.keys.find((k) => k.m === shown[0]);  // none: a human part off the drawn piano
+  $("awaits").classList.toggle("left", at !== undefined && at.x > W / 2);
 }
 const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const pulse = (now) => (STILL ? 1 : 0.55 + 0.45 * Math.sin(now / 160));  // an awaited key's glow, 0 to 1

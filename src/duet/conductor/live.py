@@ -38,7 +38,7 @@ from duet.listener.rig_ears import Hearing, hearing_setting, rig_keys
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.performers import Instruments, keyboards_set_up
-from duet.orchestrator.plan import PlannedNote, build_plan
+from duet.orchestrator.plan import PlannedNote
 from duet.orchestrator.planfile import Board
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import Hello, Message, MoveAt, Sound
@@ -390,12 +390,6 @@ def planned_score(score: Song, planned: Iterable[PlannedNote], start_us: int = 0
             for n in planned
         ],
     }  # fmt: skip
-
-
-def planned_ahead(score: Song, instruments: Instruments) -> dict:
-    """``planned_score`` of a practice of ``score`` on ``instruments``, before it plays:
-    the notes its plan has, as the practice's ``{"planned"}`` will give them."""
-    return planned_score(score, build_plan(score, instruments=instruments).planned)
 
 
 @dataclass

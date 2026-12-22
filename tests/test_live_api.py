@@ -478,6 +478,25 @@ def test_the_song_planned_before_a_practice_is_the_one_it_plays(client, device):
     assert client.post("/v1/live/planned", json={"tempo": 1}).status_code == 422  # no song
 
 
+def test_the_song_planned_before_a_practice_is_on_the_carriage_it_would_play_on(
+    client, monkeypatch
+):
+    """As POST /v1/live picks it: without a link, the site's own rig, whatever profile is
+    asked; a link without its profile, refused; a plan that cannot be built, unplayable."""
+    asked = {"song_id": rain(client), "input": SIMULATED_PIANIST}
+    own = client.post("/v1/live/planned", json=asked).json()
+    assert client.post("/v1/live/planned", json=asked | {"profile": "glock-v1"}).json() == own
+    linked = client.post("/v1/live/planned", json=asked | {"link": "tcp://127.0.0.1:9"})
+    assert (linked.status_code, linked.json()["code"]) == (422, "LIVE_INVALID")
+
+    def unbuildable(score, instruments):
+        raise ValueError("key 200 is not on the keyboard")
+
+    monkeypatch.setattr("duet.studio.api.trial.build_plan", unbuildable)
+    refused = client.post("/v1/live/planned", json=asked)
+    assert (refused.status_code, refused.json()["code"]) == (422, "SONG_UNPLAYABLE")
+
+
 def test_a_practice_plays_at_the_tempo_asked(client, device):
     """Twice the song's tempo (84 bpm, 3 beats a bar): each bar half as long; past what
     the page offers, refused."""
