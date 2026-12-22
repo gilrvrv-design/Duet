@@ -21,6 +21,9 @@ runs:
           ~/apt-cache
           ~/.cache/ms-playwright
         key: hub-${{ runner.os }}-${{ inputs.needs }}-${{ hashFiles('.github/actions/hub/action.yml', 'uv.lock') }}
+        # A run needing other packages starts from any earlier run's downloads (most are
+        # there), so a new mix fetches only what is missing from the slow mirror.
+        restore-keys: hub-${{ runner.os }}-
     # Slow downloads retried, a stalled one given up on after 20 s.
     - if: inputs.needs != 'chromium' && inputs.needs != ''
       shell: bash

@@ -38,8 +38,9 @@ for its paths), the tests that drive the firmware for a firmware change, and tho
 read the docs for a doc change. A change to the build or the test helpers runs everything.
 The staging gate installs only what the picked tests need (`--needs`): the browser for
 those that drive one, and a system package (ffmpeg, the sandbox's tools) for those a
-change to the code that uses it would pick. The full check runs on GitHub before main
-deploys.
+change to the code that uses it would pick. Downloads and the firmware built for the
+tests are kept between runs (the firmware while its sources are the same). The full
+check runs beside the staging deploy; main takes only a commit that passed it.
 
 **Pinned outputs.** Some functions' whole output on real inputs is kept, so that a change
 meant to keep their behaviour (a refactoring) is seen to keep it: the command line's
