@@ -21,6 +21,7 @@ WAY_PLACEHOLDER = "/*DUET_WAY*/"
 PIANO_PLACEHOLDER = "/*DUET_PIANO*/"
 CALLS_PLACEHOLDER = "/*DUET_CALLS*/"
 KEPT_PLACEHOLDER = "/*DUET_KEPT*/"
+HEARING_PLACEHOLDER = "/*DUET_HEARING*/"
 # The page's own script, by concern, each a file in play/ put in at its placeholder
 # (/*DUET_PLAY_STAGE*/, ...), in this order: each uses what the ones before it declare.
 PLAY_SCRIPTS = ("stage", "score", "wire", "way", "keys", "midi", "songs", "practice")
@@ -49,6 +50,7 @@ def play_html() -> str:
             PIANO_PLACEHOLDER: piano_js(),
             CALLS_PLACEHOLDER: calls_js(),
             KEPT_PLACEHOLDER: kept_js(),
+            HEARING_PLACEHOLDER: hearing_js(),
             **{f"/*DUET_PLAY_{name.upper()}*/": play_js(name) for name in PLAY_SCRIPTS},
             WAY_PLACEHOLDER: json.dumps(WAY),  # in way.js: put in after it
         },
@@ -72,6 +74,12 @@ def play_js(name: str) -> str:
 def kept_js() -> str:
     """What the pages keep in the browser between visits: ``kept.get`` and ``kept.set``."""
     return (resources.files("duet.studio.api") / "kept.js").read_text(encoding="utf-8")
+
+
+def hearing_js() -> str:
+    """The ways a microphone hears the piano, in words, and the one kept as chosen:
+    ``HEARINGS``, ``HEARING_KEPT``, ``micInputs`` and ``defaultHearing``."""
+    return (resources.files("duet.studio.api") / "hearing.js").read_text(encoding="utf-8")
 
 
 def piano_js() -> str:

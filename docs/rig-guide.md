@@ -317,8 +317,9 @@ another. The site can learn each key's sound from one press of it
    ([dialing a server](device-api.md#dialing-a-server)).
 2. On the rig's own page, press **Open the Play page**; there, under **Who plays**, open
    **Test the microphone**.
-3. Press **Learn this keyboard**, and play each key once, alone, as it lights. **Skip**
-   passes over a key; **Stop learning** keeps the keys learned so far.
+3. Choose **Standard: this piano's profile**, open **Learn this keyboard**, press its
+   button, and play each key once, alone, as it lights. **Skip** passes over a key; **Stop
+   learning** keeps the keys learned so far.
 4. Press **Start listening** and play a few keys to try it.
 
 A key "not heard" is left as it was: learn again to retry. What is learned is kept for that

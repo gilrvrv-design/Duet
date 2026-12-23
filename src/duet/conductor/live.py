@@ -38,7 +38,7 @@ from duet.listener.keyboard import Keyboards, KeyLearner, KeySound, MemoryKeyboa
 from duet.listener.listening import BrowserKeyboard, KeyInput, VirtualPianist, midi_keys
 from duet.listener.mic import POLL_US
 from duet.listener.recording import SCRIPT, Tape
-from duet.listener.rig_ears import Hearing, hearing_setting, rig_keys, rig_sound
+from duet.listener.rig_ears import Hearing, hearing_setting, hearings, rig_keys, rig_sound
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
@@ -52,7 +52,7 @@ from duet.orchestrator.performers import (
 from duet.orchestrator.plan import PlannedNote
 from duet.orchestrator.planfile import Board
 from duet.orchestrator.timelines import HOME_STEPS, OFF, PLAY_NOW, led_span
-from duet.protocol import Hello, LedFrameAt, Message, MoveAt, Sound
+from duet.protocol import SIMULATED_BOARDS, Hello, LedFrameAt, Message, MoveAt, Sound
 from duet.record import Mode, PlayedNote, Record
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
@@ -403,7 +403,7 @@ def boards(
 @dataclass(frozen=True)
 class Listening:
     """The microphone that hears the pianist: the board it is on, and where its sound is
-    heard ("rig" or "hub", ``heard_where``)."""
+    heard (``heard_where``)."""
 
     board: DeviceGateway
     heard_on: Hearing
@@ -420,12 +420,21 @@ def microphone_keys(
     """The pianist, as the microphone on these boards hears them, where ``heard_where``
     says, open until ``devices`` closes; ``on_listening`` is told of the keys, and which
     microphone it is, once open. Heard on the Hub, the piano is heard by its own sound
-    where ``keyboards`` has it learned for that board."""
+    where ``keyboards`` has it learned for that board, unless ``hearing`` is
+    "hub-typical"."""
     board = listening_board(played)
-    mic = Listening(board, heard_where(board, hearing))
-    keyboard = None if keyboards is None else keyboards.sound(board.hello.device_id)
+    mic = Listening(board, heard_where(board.url, hearing))
+    by_its_sound = keyboards is not None and mic.heard_on == "hub"
+    keyboard = keyboards.sound(board.hello.device_id) if by_its_sound else None
     keys = devices.enter_context(
-        rig_keys(board, robot, mic.heard_on, strikes_itself=board is played.rig, keyboard=keyboard)
+        rig_keys(
+            board,
+            robot,
+            mic.heard_on,
+            strikes_itself=board is played.rig,
+            keyboard=keyboard,
+            virtual_bottles=played.rig.hello.board in SIMULATED_BOARDS,
+        )
     )
     on_listening(keys, mic)
     return keys
@@ -440,12 +449,18 @@ def listening_board(played: Boards) -> DeviceGateway:
     raise DeviceMismatch(f"no microphone wired to hear the pianist on {names}")
 
 
-def heard_where(board: DeviceGateway, hearing: Hearing) -> Hearing:
-    """Where the pianist is heard in the sound of ``board``'s microphone: on the Hub for
-    a board that dialed in, else where ``hearing`` says. A board dials a server over
-    TLS, whose memory leaves its ears none (firmware duet_hearing: "not enough memory to
-    listen"); its dialed WebSocket carries the sound instead."""
-    return "hub" if is_dialed(board.url) else hearing
+def heard_where(link: str, hearing: Hearing) -> Hearing:
+    """Where the pianist is heard in the sound of the microphone on the board at ``link``:
+    on the Hub for a board that dialed in, not on it, else where ``hearing`` says. A board
+    dials a server over TLS, whose memory leaves its ears none (firmware duet_hearing: "not
+    enough memory to listen"); its dialed WebSocket carries the sound instead."""
+    return "hub" if is_dialed(link) and hearing == "rig" else hearing
+
+
+def ways_to_hear(link: str) -> list[Hearing]:
+    """The ways this server can hear the microphone of the board at ``link``: those
+    installed, less the ears of a board that dialed in (``heard_where``)."""
+    return [h for h in hearings() if heard_where(link, h) == h]
 
 
 # Live sessions on a server ---------------------------------------------------------
@@ -807,10 +822,12 @@ class Practices:
         take_over: bool = False,
         lights: str | None = None,
         show_next: bool = False,
+        hearing: Hearing | None = None,
     ) -> Practice:
         """Start a practice; refused while another plays, unless ``take_over``: then that
         one is stopped first, and this one starts once it has ended. ``show_next``: the
-        lights show the pianist's next keys too."""
+        lights show the pianist's next keys too; ``hearing``: how the rig's microphone is
+        heard, instead of the server's own way."""
         offered = ", ".join(self.offered)
         if input_name is not None and input_name not in self.offered:
             raise Problem("LIVE_INVALID", f"no input {input_name!r} here (offered: {offered})")
@@ -823,14 +840,36 @@ class Practices:
             uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name, lights,
             show_next, grader=self.grader,
         )  # fmt: skip
-        return self._begin(practice, take_over, self._run, score, robot, instruments, input_name)
+        return self._begin(
+            practice,
+            take_over,
+            self._run,
+            score,
+            robot,
+            instruments,
+            input_name,
+            self._hearing(hearing),
+        )
 
-    def listen(self, link: str, robot: RobotProfile, lights: str | None = None) -> Practice:
+    def _hearing(self, asked: Hearing | None) -> Hearing:
+        """How the rig's microphone is heard: as ``asked``, else the server's own way;
+        refused if it is not installed."""
+        if asked is not None and asked not in hearings():
+            raise Problem("LIVE_INVALID", f"{asked} hearing is not installed on this server")
+        return asked or self.hearing
+
+    def listen(
+        self,
+        link: str,
+        robot: RobotProfile,
+        lights: str | None = None,
+        hearing: Hearing | None = None,
+    ) -> Practice:
         """Hear the pianist through the microphone a practice on these boards would hear
         them with, and log each note heard, until stopped (``listen_live``); refused while
-        a practice plays, as one is while this listens."""
+        a practice plays, as one is while this listens. ``hearing``: as ``start`` takes it."""
         practice = Practice(uuid.uuid4().hex[:12], LISTENING, None, link, RIG_MIC, lights)
-        return self._begin(practice, False, self._listen, robot)
+        return self._begin(practice, False, self._listen, robot, self._hearing(hearing))
 
     def learn(
         self, link: str, robot: RobotProfile, pitch: int, lights: str | None = None
@@ -919,7 +958,7 @@ class Practices:
         with self._lock:
             self._greeted.wait_for(lambda: not self._greeting)
 
-    def _run(self, practice, score, robot, instruments, input_name) -> None:
+    def _run(self, practice, score, robot, instruments, input_name, hearing) -> None:
         """Open the input (if the pianist is heard) and overhear it, play, and close the
         input again."""
         self._after_greeting()
@@ -933,8 +972,8 @@ class Practices:
                     practice.detail = f"could not open {input_name}: {exc}"
                     return
                 practice.overhear(keys)
-            hearing = self.hearing if input_name == RIG_MIC else None
-            self._perform(practice, score, robot, instruments, keys, hearing)
+            mic = hearing if input_name == RIG_MIC else None
+            self._perform(practice, score, robot, instruments, keys, mic)
 
     def _perform(self, practice, score, robot, instruments, keys, hearing) -> None:
         def play(connected) -> None:
@@ -950,10 +989,10 @@ class Practices:
 
         self._on_the_boards(practice, play)
 
-    def _listen(self, practice: Practice, robot: RobotProfile) -> None:
+    def _listen(self, practice: Practice, robot: RobotProfile, hearing: Hearing) -> None:
         def listen(connected) -> None:
             listen_live(
-                practice.link, robot, clock=practice.clock, hearing=self.hearing,
+                practice.link, robot, clock=practice.clock, hearing=hearing,
                 lights_url=practice.lights, keyboards=self.keyboards,
                 on_connect=connected, on_listening=practice.listened,
             )  # fmt: skip

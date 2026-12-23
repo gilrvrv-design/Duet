@@ -7,6 +7,7 @@ const MODES = {  // how to practise: each mode's button, and what it does
 };
 $("modes").innerHTML = Object.entries(MODES).map(([key, m]) => `<button data-mode="${key}">${m.label}</button>`).join("");
 let mode = "wait";  // as chosen
+let inputs = null;  // how the site names what hears the pianist (GET /v1/live/inputs)
 // a board that opened this page to practise with it. The address says it: with the
 // fragment the page practises with the board, reload or not; without it, it is the plain
 // Play page.
@@ -56,6 +57,10 @@ function keyboardsChanged() {
   choosable(!practising);
   showChoices();
 }
+
+// whether a board's microphone hears the pianist: heard the way chosen on the
+// Microphone page (hearing.js)
+const byMicrophone = () => pianist === "real" && boardMic && !byMidi();
 
 function chooseMode(m) { mode = m; showChoices(); }
 function choosePianist(p) {  // the modes heard follow the pianist
@@ -145,7 +150,9 @@ async function checkBoards() {
 
 function heardWords() {  // what hears a pianist at the real piano, in words
   if (byMidi()) return `Heard by ${keyboards.get(ear)}, through this browser.`;
-  return pianist === "real" && boardMic ? `Heard by the ${BOARD_PIANO ? "piano rig" : "bottle rig"}’s microphone.` : "";
+  if (!byMicrophone()) return "";
+  const way = inputs ? ` (${HEARINGS[defaultHearing(inputs)].label})` : "";
+  return `Heard by the ${BOARD_PIANO ? "piano rig" : "bottle rig"}’s microphone${way}.`;
 }
 const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
 function showSummary() {  // the choices in one line, over Start
@@ -304,7 +311,7 @@ function asked() {  // what a practice is asked to play, as chosen: the song, on
 }
 async function request(p) {  // whether the site plays it, saying why not
   try {  // Start always plays: one rig, so it stops what plays
-    await p.start({ ...asked(), take_over: true, show_next: showNext });
+    await p.start({ ...asked(), take_over: true, show_next: showNext, ...(byMicrophone() ? { hearing: defaultHearing(inputs) } : {}) });
     return true;
   } catch (err) {
     $("play-note").className = "note bad";
@@ -336,4 +343,3 @@ function watch(id, song) {
   $("hear").onclick = () => { sound.start(); $("hear").hidden = true; };
 }
 
-let inputs = null;  // how the site names what hears the pianist (GET /v1/live/inputs)

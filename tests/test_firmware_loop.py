@@ -32,6 +32,7 @@ from duet.conductor.link.gateway import DeviceFault, DeviceGateway
 from duet.conductor.link.lines import GREET_RETRY_S
 from duet.conductor.perform import RealClock, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.listener.basic_pitch import FRAME, RATE
 from duet.listener.rig_ears import HEARING, rig_keys
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
@@ -466,7 +467,9 @@ def test_the_rig_s_microphone_hears_the_pianist(device_url, hearing):
     assert all(n.velocity > 0 for n in named)
     if steady_clock(gateway):
         apart = [b.t_us - a.t_us for a, b in itertools.pairwise(named)]
-        assert all(abs(gap - 600_000) < 10_000 for gap in apart), apart
+        # Basic Pitch times each start to a frame of its answer, which may be the next one's
+        near_us = 2 * FRAME / RATE * 1e6 if hearing == "basic-pitch" else 10_000
+        assert all(abs(gap - 600_000) < near_us for gap in apart), apart
         assert abs(waited - named[1].t_us) < 70_000  # a look is 64 ms
 
 

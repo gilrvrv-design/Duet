@@ -34,7 +34,8 @@ board's microphone listens, and the Hub tells it when each bottle sounds so the 
 are not taken for the pianist.
 Where the listening runs is a setting: `--hearing rig` (the default) hears the notes on the
 rig's board; `--hearing hub` has the rig send the sound and the Hub hear it, for when the
-board is too busy. `DUET_HEARING` sets the default ([configuration](configuration.md)).
+board is too busy; `--hearing basic-pitch` is [on trial](design/basic-pitch.md).
+`DUET_HEARING` sets the default ([configuration](configuration.md)).
 
 ```bash
 duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 \

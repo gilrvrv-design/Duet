@@ -25,7 +25,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 COPY src src
-RUN uv sync --frozen --no-dev --extra api --extra llm
+RUN uv sync --frozen --no-dev --extra api --extra llm --extra pitch
 
 COPY firmware firmware
 COPY tools tools

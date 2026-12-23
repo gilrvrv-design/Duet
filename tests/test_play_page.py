@@ -1354,6 +1354,26 @@ window.unplug = () => {
 NOTE_ON, NOTE_OFF = 0x90, 0x80
 
 
+def test_a_microphone_hears_the_way_chosen_on_the_microphone_page(hub, phone):
+    """A real piano heard by a microphone: its notes are heard the site's own way, or as
+    chosen on the Microphone page and kept. Not for a pianist on screen."""
+    board = "#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k&mic=1"
+    heard_by, start = phone.locator("#heard-by"), phone.get_by_role("button", name="Start")
+    phone.goto(f"{hub}/{board}")
+    expect(heard_by).to_have_text("Heard by the piano rig’s microphone (On the board).")
+    expect(start).to_be_enabled()
+    assert asked_to_practise(phone, start.click)["hearing"] == "rig"
+    phone.goto(f"{hub}/v1/mic{board}")
+    phone.get_by_label("Basic Pitch").check()
+    phone.goto(f"{hub}/{board}")
+    expect(heard_by).to_have_text("Heard by the piano rig’s microphone (Basic Pitch (trial)).")
+    expect(start).to_be_enabled()
+    assert asked_to_practise(phone, start.click)["hearing"] == "basic-pitch"
+    expect(phone.locator("#play-note")).to_have_text("Rig busy: a test")
+    choice(phone, "Piano", "On screen").click()
+    assert "hearing" not in asked_to_practise(phone, start.click)
+
+
 def test_a_midi_keyboard_is_offered_beside_the_board_s_microphone(hub, phone):
     """At the real piano, a MIDI keyboard plugged into the computer may hear the pianist,
     named as it names itself; heard by the site as the page's keys. Unplugged, the
@@ -1382,7 +1402,9 @@ def test_a_midi_keyboard_is_offered_beside_the_board_s_microphone(hub, phone):
     expect(ears).to_be_visible()
     phone.evaluate("unplug()")
     expect(ears).to_be_hidden()  # no keyboard: nothing to choose
-    expect(phone.locator("#heard-by")).to_have_text("Heard by the piano rig’s microphone.")
+    expect(phone.locator("#heard-by")).to_have_text(
+        "Heard by the piano rig’s microphone (On the board)."
+    )
     assert asked_to_practise(phone, start)["input"] == "Rig microphone"
 
 

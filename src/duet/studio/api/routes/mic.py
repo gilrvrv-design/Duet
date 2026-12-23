@@ -1,6 +1,7 @@
 """The microphone test (``/v1/mic``): the board whose microphone a practice hears the
 pianist with listens, as in a practice (``POST /v1/live/listen``), and each note it hears
-lights on a piano on the page. It also learns the piano's own sound, key by key (``POST
+lights on a piano on the page, named the way chosen there (``hearing.js``), which the
+practices this browser starts then use. It also learns the piano's own sound, key by key (``POST
 /v1/live/learn``), which practices then hear it by, and shows and forgets what was learned
 (``/v1/mic/keyboards/{device_id}``). A test tool, out of the nav bar; the Play page links
 to it when a board with a microphone opened it. It also records a fixed script on the
@@ -25,7 +26,16 @@ from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js, stage
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import page
-from duet.studio.api.routes.play import CALLS_PLACEHOLDER, PIANO_PLACEHOLDER, calls_js, piano_js
+from duet.studio.api.routes.play import (
+    CALLS_PLACEHOLDER,
+    HEARING_PLACEHOLDER,
+    KEPT_PLACEHOLDER,
+    PIANO_PLACEHOLDER,
+    calls_js,
+    hearing_js,
+    kept_js,
+    piano_js,
+)
 
 router = APIRouter()
 PATH = "/v1/mic"
@@ -69,6 +79,8 @@ def mic_html() -> str:
         # its keys' names; no key is played: the microphone would hear it
         PIANO_PLACEHOLDER: piano_js(),
         CALLS_PLACEHOLDER: calls_js(),
+        KEPT_PLACEHOLDER: kept_js(),
+        HEARING_PLACEHOLDER: hearing_js(),
         SOUND_PLACEHOLDER: sound_js(),  # the bottles a recording with bottles sounds
         KEYS_PLACEHOLDER: json.dumps(keys()),
         SCRIPT_PLACEHOLDER: json.dumps(script()),

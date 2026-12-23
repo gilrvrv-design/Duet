@@ -10,9 +10,19 @@ from fastapi import APIRouter, Query, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from duet.conductor.link.dialed import is_dialed, rig_id
-from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, Mark, Practice, planned_score
+from duet.conductor.live import (
+    BROWSER,
+    RIG_MIC,
+    VIRTUAL,
+    Mark,
+    Practice,
+    heard_where,
+    planned_score,
+    ways_to_hear,
+)
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.listener.recording import SCRIPT
+from duet.listener.rig_ears import Hearing
 from duet.music.pitch import HEARD_RANGE
 from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.performers import (
@@ -57,6 +67,13 @@ class BoardsIn(BaseModel):
     lights: str | None = Field(default=None, pattern=rf"^({BOARD_LINK})$")
     lights_key: str | None = Field(default=None, max_length=128)
     profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
+
+
+class ListenIn(BoardsIn):
+    """The boards whose microphone listens, and how it is heard."""
+
+    # one of GET /v1/live/inputs's hearings; none: DUET_HEARING
+    hearing: Hearing | None = None
 
 
 class LearnIn(BoardsIn):
@@ -104,6 +121,8 @@ class PracticeIn(SongIn):
     # light the pianist's next keys too, in a colour of their own (the Play page's "Show
     # next key")
     show_next: bool = False
+    # how the rig's microphone is heard (GET /v1/live/inputs, hearings); none: DUET_HEARING
+    hearing: Hearing | None = None
 
 
 class BoardIn(BaseModel):
@@ -156,16 +175,20 @@ def server_rig(ctx: Ctx, profile: str | None = None):
 
 
 @router.get("/v1/live/inputs")
-def live_inputs(ctx: Ctx):
+def live_inputs(ctx: Ctx, board: str = ""):
     """What a rig's own page may practise with; ``rig_microphone`` names the rig's
     microphone among them, which a page of a rig without one leaves out. ``browser`` and
     ``virtual`` name the two inputs only the site's pages ask for: a page's keys, and the
-    virtual pianist."""
+    virtual pianist. ``hearings``: the ways this server can hear the microphone of the
+    ``board`` at that link (none: its own rig's), and ``hearing`` the one it uses unless a
+    practice asks for another."""
     return {
         "inputs": ctx.live.for_rigs,
         "rig_microphone": RIG_MIC,
         "browser": BROWSER,
         "virtual": VIRTUAL,
+        "hearings": ways_to_hear(board),
+        "hearing": heard_where(board, ctx.live.hearing),
     }
 
 
@@ -183,6 +206,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         practice.take_over,
         lights=practice.lights,
         show_next=practice.show_next,
+        hearing=practice.hearing,
     )
     return _view(started)
 
@@ -215,11 +239,11 @@ def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Inst
 
 
 @router.post("/v1/live/listen", status_code=201)
-def start_listening(ctx: Ctx, boards: BoardsIn):
+def start_listening(ctx: Ctx, boards: ListenIn):
     """Hear the pianist through the microphone a practice on these boards would hear them
     with, until stopped; followed and stopped as a practice is."""
     link, robot = _rig(ctx, boards)
-    return _view(ctx.live.listen(link, robot, boards.lights))
+    return _view(ctx.live.listen(link, robot, boards.lights, boards.hearing))
 
 
 @router.post("/v1/live/learn", status_code=201)

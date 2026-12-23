@@ -16,13 +16,22 @@
   .piano .key.unheard { background: #e4ded1; }
   .piano .key.black.unheard { background: #4a453e; }
   .piano .key.lit { background: var(--accent); transition: none; }
+  /* the ways to hear the piano: one a row, the whole row its button */
+  fieldset.ways { border: 0; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+  .ways label { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; cursor: pointer; }
+  .ways label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ways label:has(:disabled) { cursor: not-allowed; color: var(--muted); }
+  .ways input { grid-row: span 2; margin: 4px 0 0; accent-color: var(--accent); }
+  .ways b { font-weight: 600; }
+  .ways small { font-size: 14px; color: var(--muted); }
+  .chips button:disabled { opacity: .45; cursor: default; }
   .range { font-size: 14px; margin: 8px 0 0; }
   ol.heard { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
   ol.heard li { font: 500 14px "IBM Plex Mono", monospace; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
   ol.heard li:first-child { border-color: var(--accent); color: var(--accent); }
   /* learning the keyboard: the key asked for, the keys learned, and each key's result */
   .piano .key.asked { outline: 3px solid var(--accent); outline-offset: -3px; }
-  .piano .key.learned { box-shadow: inset 0 -8px 0 var(--accent); }
+  .piano.by-profile .key.learned { box-shadow: inset 0 -8px 0 var(--accent); }
   ol.learned { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
   ol.learned li { font: 500 13px "IBM Plex Mono", monospace; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
   ol.learned li.learned { border-color: var(--accent); }
@@ -36,13 +45,19 @@
 <body>
 <div class="wrap">
 <!--DUET_NAV-->
-  <h1>Microphone test</h1>
-  <p class="lede">The rig's microphone listens as it does in a practice, and each note it hears lights on the piano.</p>
+  <h1>Microphone</h1>
+  <p class="lede">How the site hears the piano.</p>
+  <p class="note muted" id="board" role="status"></p>
 
-  <section class="card" aria-labelledby="board-h">
-    <h2 id="board-h">Listening</h2>
-    <p class="note" id="board" role="status"></p>
-    <div id="test" hidden>
+  <section class="card" aria-labelledby="ways-h" id="choosing" hidden>
+    <h2 id="ways-h">1. Choose how it listens</h2>
+    <fieldset class="ways" id="ways" aria-labelledby="ways-h"></fieldset>
+    <p class="note muted" id="saved" role="status"></p>
+  </section>
+
+  <section class="card" aria-labelledby="test-h" id="test" hidden>
+    <h2 id="test-h">2. Try it</h2>
+    <p class="note">Start, then play some keys: each note heard lights below.</p>
       <div class="actions">
         <button type="button" class="run" id="start">Start listening</button>
         <div class="chips" style="margin:0"><button type="button" id="stop" disabled>Stop</button></div>
@@ -51,12 +66,11 @@
       <div class="piano" id="piano" aria-label="The piano: each note heard lights its key"></div>
       <p class="range muted" id="range"></p>
       <ol class="heard" id="heard" aria-label="The last notes heard, the latest first" aria-live="polite"></ol>
-    </div>
   </section>
 
-  <section class="card" aria-labelledby="learn-h" id="learning" hidden>
-    <h2 id="learn-h">Learn this keyboard</h2>
-    <p class="note">Each key lights in turn, from the lowest to the highest: play it once. The site then knows how each key of this keyboard sounds, and hears a key that sounds thin or unusual. It is kept for this rig.</p>
+  <details class="card" id="learning" hidden>
+    <summary>Learn this keyboard <small id="learned-count"></small></summary>
+    <p class="note">Each key lights in turn, from the lowest to the highest: play it once. This is the profile; it is saved on this site, for this board.</p>
     <p class="note" id="kept" role="status"></p>
     <div class="actions">
       <button type="button" class="run" id="learn">Learn this keyboard</button>
@@ -68,10 +82,10 @@
     </div>
     <p class="note" id="asking" role="status" aria-live="polite"></p>
     <ol class="learned" id="learned" aria-label="Each key, as learned"></ol>
-  </section>
+  </details>
 
-  <section class="card" aria-labelledby="record-h" id="recording" hidden>
-    <h2 id="record-h">Record</h2>
+  <details class="card" id="recording" hidden>
+    <summary>Record a hearing check <small>for developers</small></summary>
     <p class="note">A recording for checking how the site hears this keyboard: each key lights in turn, from the lowest to the highest, then a few chords; play each once when it lights. Then a few seconds of the room alone: nothing is played. With bottles, the computer's speaker also sounds bottles at set moments, as the rig's would ring. The site keeps nothing: the recording is downloaded at the end, and <code>duet hearing-check</code> scores the listeners on it.</p>
     <fieldset class="choice">
       <legend>What sounds</legend>
@@ -84,12 +98,14 @@
     </div>
     <p class="note" id="recording-state" role="status" aria-live="polite"></p>
     <p class="note" id="downloaded" hidden><a id="download" download>Download the recording</a></p>
-  </section>
+  </details>
 </div>
 <script>
 /*DUET_SOUND*/
 /*DUET_PIANO*/
 /*DUET_CALLS*/
+/*DUET_KEPT*/
+/*DUET_HEARING*/
 {
 const $ = (id) => document.getElementById(id);
 const KEYS = /*DUET_MIC_KEYS*/;
@@ -97,6 +113,8 @@ const SCRIPT = /*DUET_MIC_SCRIPT*/;  // the Record step's (duet.listener.recordi
 const LIT_MS = 600, LAST = 12;  // how long a heard key stays lit; how many notes are listed
 const { board, mic } = boardGiven();
 let listening = null;
+let inputs = null;  // the ways this site can hear this board's microphone (micInputs)
+let hearing = null;  // the one chosen, which the test listens with
 let keyboard = null;  // the board whose microphone listens: its device id, its piano's keys
 // while learning: the keys to learn, the one at, its practice, and whether it is to be
 // skipped or every one stopped (asked maybe before the practice began)
@@ -108,7 +126,7 @@ function drawPiano() {
   const P = KEYS.piano, across = new Map(keysAcross(P, P.low, P.high, 100).keys.map((k) => [k.m, k]));
   for (let m = P.low; m <= P.high; m++) {
     const key = document.createElement("div");
-    key.className = `key${black(m) ? " black" : ""}${m < KEYS.heard[0] || m > KEYS.heard[1] ? " unheard" : ""}`;
+    key.className = `key${black(m) ? " black" : ""}`;
     key.dataset.pitch = m;
     key.title = nameOf(m);
     if (black(m)) {  // over the white keys, as a percentage of the piano's width
@@ -117,7 +135,37 @@ function drawPiano() {
     }
     $("piano").append(key);
   }
-  $("range").textContent = `Heard from ${nameOf(KEYS.heard[0])} to ${nameOf(KEYS.heard[1])}, as in a practice; the shaded keys are not heard.`;
+}
+// The ways to hear the piano, one a row; the one this board does not have says why.
+function drawWays() {
+  $("ways").replaceChildren(...Object.entries(HEARINGS).map(([way, words]) => {
+    const has = inputs.hearings.includes(way), row = el("label"), input = el("input");
+    Object.assign(input, { type: "radio", name: "way", value: way, disabled: !has, checked: way === hearing });
+    input.onchange = () => {
+      hearing = way;
+      $("saved").textContent = kept.set(HEARING_KEPT, way) ? "Saved. Practices started in this browser use it too."
+        : "For this visit only: this browser saves nothing.";
+      offerWay();
+    };
+    row.append(input, el("b", "", words.label), Object.assign(el("small", "", has ? words.what : words.without), { id: `what-${way}` }));
+    return row;
+  }));
+}
+// what goes with the way chosen: the keys it hears, and learning the keyboard, if it can
+function offerWay() {
+  const every = hearing === "basic-pitch";
+  $("learning").hidden = !keyboard || hearing !== "hub";
+  $("piano").classList.toggle("by-profile", hearing === "hub");  // marks the keys learned
+  for (const key of $("piano").children) {
+    const m = Number(key.dataset.pitch);
+    key.classList.toggle("unheard", !every && (m < KEYS.heard[0] || m > KEYS.heard[1]));
+  }
+  $("range").textContent = every ? "Every key is listened for; the lowest and highest are heard less well."
+    : `Heard from ${nameOf(KEYS.heard[0])} to ${nameOf(KEYS.heard[1])}; the shaded keys are not heard.`;
+}
+// one at a time: it listens, learns or records, the way it hears held meanwhile
+function busy(on) {
+  for (const id of ["start", "learn", "record", "ways", "forget"]) $(id).disabled = on;
 }
 
 function heard(pitch) {
@@ -133,10 +181,7 @@ function heard(pitch) {
 
 function showListening(l) {
   if (keyboard) Object.assign(keyboard, { device_id: l.device_id, link: l.link });  // the board whose microphone listens
-  const where = l.heard_on === "hub" ? "named on the website" : "named on the rig";
-  // the rig's own ears do not use a learned keyboard yet: only the website's do
-  const learned = l.heard_on === "rig" && $("forget").hidden === false ? " The learned keyboard is used only where the website names the notes." : "";
-  $("board").textContent = `Listening: ${l.board} ${l.device_id} at ${l.link} (${where}).${learned}`;
+  $("board").textContent = `Listening: ${l.board} ${l.device_id} at ${l.link} (${HEARINGS[l.heard_on].label}).`;
 }
 
 // a practice that only listens, in words
@@ -148,13 +193,13 @@ function showState(p) {
 
 function running(on) {
   $("start").disabled = on; $("stop").disabled = !on;
-  $("learn").disabled = $("record").disabled = on;  // one at a time: it listens, learns or records
+  busy(on);
 }
 
 $("start").onclick = async () => {
   $("state").className = "note"; $("state").textContent = "Starting…";
   try {
-    listening = await api("/v1/live/listen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(board) });
+    listening = await api("/v1/live/listen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...board, hearing }) });
   } catch (err) {
     $("state").className = "note bad";
     $("state").textContent = problemText(err);
@@ -198,7 +243,8 @@ function keysToLearn(answer) {
 
 async function offerLearning(answer) {
   keyboard = { device_id: answer.device_id, link: board.lights ?? board.link, keys: keysToLearn(answer) };
-  $("learning").hidden = $("recording").hidden = false;
+  $("recording").hidden = false;
+  offerWay();
   showKept(await api(`/v1/mic/keyboards/${encodeURIComponent(keyboard.device_id)}`));
 }
 
@@ -209,6 +255,9 @@ function showKept(kept) {
     ? `Learned for this rig: ${count(learned.length, "key")}, ${nameOf(Math.min(...learned))} to ${nameOf(Math.max(...learned))}. Each is heard by its own sound.`
     : "Nothing learned for this rig yet: each key is heard as a typical piano's.";
   $("forget").hidden = !learned.length;
+  const saved = learned.length ? `${count(learned.length, "key")} saved` : "no keys saved yet";
+  $("learned-count").textContent = saved;
+  $("what-hub").textContent = `${HEARINGS.hub.what} ${learned.length ? `${saved}.` : "No keys saved yet: teach it below."}`;
   for (const key of $("piano").children) key.classList.toggle("learned", learned.includes(Number(key.dataset.pitch)));
 }
 
@@ -221,12 +270,9 @@ function showResult(pitch, result) {
 }
 
 function learningOn(on) {
-  $("learn").disabled = on || $("stop").disabled === false;
-  $("start").disabled = on || $("stop").disabled === false;
-  $("record").disabled = on || $("stop").disabled === false;
+  busy(on);
   $("skip").disabled = !on;
   $("stop-learning").disabled = !on;
-  $("forget").disabled = on;
 }
 
 // Light the next key and learn it; once its practice ends (learned, not heard, skipped
@@ -311,9 +357,8 @@ const stepsToRecord = () => SCRIPT.steps.map((s, index) => ({ ...s, index }))
   .filter((s) => s.pitches.every((p) => keyboard.keys.includes(p)));
 
 function recordingOn(on) {
-  $("record").disabled = on;
+  busy(on);
   $("stop-recording").disabled = !on;
-  $("start").disabled = $("learn").disabled = on;
   for (const choice of document.querySelectorAll("[name=sounds]")) choice.disabled = on;
 }
 
@@ -391,9 +436,15 @@ $("stop-recording").onclick = () => recorder && api(`/v1/live/${recorder.id}/sto
 
 if (!mic) $("board").textContent = "No rig with a microphone is connected.";
 else {
-  $("test").hidden = false;
   drawPiano();
-  showBoard();
+  micInputs(board).then((named) => {
+    inputs = named;
+    hearing = defaultHearing(inputs);
+    drawWays();
+    offerWay();
+    $("choosing").hidden = $("test").hidden = false;
+    return showBoard();
+  });
 }
 }
 </script>
