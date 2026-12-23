@@ -29,6 +29,9 @@ from duet.record import PlayedNote
 from duet.rig_sim.rig import Homing, Move, RigRecords
 
 RATE = 44_100  # samples per second
+# What the simulated rig's microphone hears from when it starts: each key's pitch, and when
+# (s). The firmware's (duet_sim_hal.hpp, ScriptedPianist; tests/test_mic_page.py compares).
+SCRIPTED_PIANIST = ((60, 0.5), (64, 1.1), (67, 1.7))
 MICROSTEPS = 16  # the driver's microstepping (docs/rig-guide.md): full steps make the whine
 LEAD_S = 0.25  # silence before the first sound
 TAIL_S = 2.0  # time after the last event for the last notes to ring out

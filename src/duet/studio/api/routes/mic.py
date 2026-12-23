@@ -23,6 +23,7 @@ from duet.listener.keyboard import KeyboardSound
 from duet.listener.recording import script_view
 from duet.listener.rig_ears import PageSound
 from duet.music.pitch import HEARD_RANGE
+from duet.rig_sim.audio import SCRIPTED_PIANIST
 from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js, stage
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
@@ -56,13 +57,15 @@ def keys() -> dict:
     and highest key, and where each key is), and the keys a microphone names (the lowest
     and highest) and the bottles, as MIDI pitches;
     and how many samples a second of its own microphone the page sends,
-    and the link that asks for it (``PAGE``)."""
+    and the link that asks for it (``PAGE``); and what the
+    virtual pianist plays, from when the microphone listens."""
     return {
         "piano": stage(robot_profile(), keyboard_profile())["piano"],
         "heard": list(HEARD_RANGE),
         "bottles": robot_profile().pitches,
         "rate": PageSound().rate,
         "page": PAGE,
+        "scripted": [{"pitch": p, "at_ms": round(s * 1000)} for p, s in SCRIPTED_PIANIST],
     }
 
 

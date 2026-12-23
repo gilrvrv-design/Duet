@@ -21,6 +21,8 @@
   .piano .key.unheard { background: #e4ded1; }
   .piano .key.black.unheard { background: #4a453e; }
   .piano .key.lit { background: var(--accent); transition: none; }
+  .piano .key.lit.right { background: var(--ok); }
+  .piano .key.lit.wrong, .piano .key.lit.missed { background: var(--bad); }
   /* the ways to hear the piano: one a row, the whole row its button */
   fieldset.ways { border: 0; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
   .ways label { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; cursor: pointer; }
@@ -43,6 +45,11 @@
   ol.heard { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
   ol.heard li { font: 500 14px "IBM Plex Mono", monospace; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
   ol.heard li:first-child { border-color: var(--accent); color: var(--accent); }
+  /* where what was played is known: each note right, or a mistake */
+  ol.heard li.right { border-color: var(--ok); color: var(--ok); }
+  ol.heard li.wrong, ol.heard li.missed { border-color: var(--bad); color: var(--bad); }
+  ol.heard li.missed { border-style: dashed; }
+  #score { font-weight: 600; }
   /* learning the keyboard: the key asked for, the keys learned, and each key's result */
   .piano .key.asked { outline: 3px solid var(--accent); outline-offset: -3px; }
   .piano.by-profile .key.learned { box-shadow: inset 0 -8px 0 var(--accent); }
@@ -96,6 +103,7 @@
       <div id="keys"><div class="piano" id="piano" aria-label="The piano: each note heard lights its key"></div></div>
       <div class="chips" id="octaves" hidden><button type="button" id="lower">◀ Lower keys</button><button type="button" id="higher">Higher keys ▶</button></div>
       <p class="range muted" id="range"></p>
+      <p class="note" id="score" role="status"></p>
       <ol class="heard" id="heard" aria-label="The last notes heard, the latest first" aria-live="polite"></ol>
   </section>
 
@@ -222,16 +230,62 @@ function offerPianist() {
   for (const b of document.querySelectorAll("[data-pianist]")) b.disabled = held || !pianists[b.dataset.pianist];
 }
 
-function heard(pitch) {
+// A note on the piano and in the list: heard, or judged where what was played is known.
+const MARKS = { right: (name) => `✓ ${name}`, wrong: (name) => `✗ ${name} not played`, missed: (name) => `${name} missed` };
+function show(item, pitch, result) {
   const key = $("piano").querySelector(`[data-pitch="${pitch}"]`);
+  key.classList.remove(...Object.keys(MARKS));
   key.classList.add("lit");
   clearTimeout(key.dim);
   key.dim = setTimeout(() => key.classList.remove("lit"), LIT_MS);
-  const item = document.createElement("li");
-  item.textContent = nameOf(pitch);
-  inView(pitch);
-  $("heard").prepend(item);
+  if (pianist !== "screen") inView(pitch);  // not moved from under a finger
+  item.className = result ?? "";
+  item.textContent = result ? MARKS[result](nameOf(pitch)) : nameOf(pitch);
+  if (result) key.classList.add(result);
+  if (!item.isConnected) $("heard").prepend(item);
   while ($("heard").children.length > LAST) $("heard").lastChild.remove();
+}
+function heard({ pitch, at_ms }) {
+  if (pianist === "real") return show(el("li"), pitch);  // what was played is not known
+  const press = presses.filter((p) => p.pitch === pitch && p.result !== "right" && at_ms > p.at_ms - EARLY_MS && at_ms < p.at_ms + LATE_MS)
+    .sort((a, b) => Math.abs(a.at_ms - at_ms) - Math.abs(b.at_ms - at_ms))[0];
+  if (press) settle(press, "right");
+  else { wrong++; show(el("li"), pitch, "wrong"); }
+  showScore();
+}
+
+// Judging the detection: each key the page knows was played (tapped here, or the virtual
+// pianist's), when on the log's clock, and whether the Hub named it. One not named within
+// MISSED_MS is missed, unless its name comes later still.
+const EARLY_MS = 400, LATE_MS = 1200;  // how far from the press its note may be heard
+const MISSED_MS = 3000;
+let presses = [], wrong = 0;
+function played(pitch, at_ms) {
+  if (hearing !== "basic-pitch" && (pitch < KEYS.heard[0] || pitch > KEYS.heard[1])) return;  // a key it does not listen for
+  const press = { pitch, at_ms, result: null, item: el("li") };
+  press.wait = setTimeout(() => { settle(press, "missed"); showScore(); }, at_ms + zero - performance.now() + MISSED_MS);
+  presses.push(press);
+  showScore();
+}
+function settle(press, result) {
+  clearTimeout(press.wait);
+  press.result = result;
+  show(press.item, press.pitch, result);
+}
+function judging() {  // from nothing
+  notJudged();
+  presses = [];
+  wrong = 0;
+  $("score").textContent = "";
+  $("heard").replaceChildren();
+}
+function notJudged() {  // stopped: the keys still waited for are not counted
+  for (const p of presses) clearTimeout(p.wait);
+  presses = presses.filter((p) => p.result);
+}
+function showScore() {
+  const of = (result) => presses.filter((p) => p.result === result).length, waited = of(null);
+  $("score").textContent = `Played ${presses.length}: ${of("right")} heard, ${of("missed")} missed${waited ? `, ${waited} waited for` : ""}. Wrong notes: ${wrong}.`;
 }
 
 function showListening(l) {
@@ -268,17 +322,28 @@ $("start").onclick = async () => {
     return;
   }
   running(true);
+  judging();
   zero = Infinity;
   const ws = stream(`/v1/live/${listening.id}/stream`);  // Start stays off until it closes
   ws.onmessage = (msg) => {
     const data = JSON.parse(msg.data);
     const at = (data.sent || data.reply || data.rig || data.listening)?.at_ms;  // written as it happened
     if (at !== undefined) clockFrom(at);
-    if (data.listening) { showListening(data.listening); tellHub = ws; }
-    if (data.heard) heard(data.heard.pitch);
+    if (data.listening) {
+      showListening(data.listening);
+      tellHub = ws;
+      if (pianist === "virtual") for (const k of KEYS.scripted) played(k.pitch, at + k.at_ms);
+    }
+    if (data.heard) heard(data.heard);
     if (data.practice) showState(data.practice);
   };
-  ws.onclose = () => { tellHub = null; closed(); running(false); };
+  ws.onclose = () => {
+    tellHub = null;
+    closed();
+    running(false);
+    notJudged();
+    if (presses.length || wrong) showScore();
+  };
 };
 
 // The page's clock on the practice's: its log's start, by the soonest entry to come.
@@ -309,7 +374,9 @@ function playable(on) {
 }
 function pressable(key, pitch) {
   let release = null;
-  const press = () => { piano.load(); release = piano.press(pitch); key.classList.add("down"); };
+  const press = () => { piano.load(); release = piano.press(pitch); key.classList.add("down");
+    if (tellHub && pianist === "screen") played(pitch, performance.now() + latency() - zero);
+  };
   const let_go = () => { release?.(); release = null; key.classList.remove("down"); };
   key.onpointerdown = (e) => {
     if (!$("piano").classList.contains("playable")) return;
@@ -611,9 +678,9 @@ const PIANISTS = {
   real: { board: given, try: "Start, then play some keys, on the piano or on the one below: each note heard lights its key." },
   screen: { board: { link: KEYS.page }, without: { hub: NO_PIANO, rig: NO_PIANO },
     says: "The piano on this page, through this device's speaker, heard by its own microphone: no rig is needed. Turn the volume up, and use no headphones.",
-    try: "Start, allow the microphone, then tap keys below: each note heard lights its key." },
+    try: "Start, allow the microphone, then tap keys below. Each is marked: green, heard; red, missed or not played. A shaded key is not counted." },
   virtual: { board: {}, says: "A simulated piano on the Hub: no rig is needed.",
-    try: "Start: the virtual pianist plays three notes, and each one heard lights below." },
+    try: "Start: the virtual pianist plays C4, E4 and G4. Each is marked: green, heard; red, missed or not played." },
 };
 async function listenTo(chosen) {
   pianist = chosen;
@@ -630,7 +697,7 @@ async function listenTo(chosen) {
   $("learned").replaceChildren();
   $("forget").hidden = $("downloaded").hidden = true;
   $("state").textContent = "";
-  $("heard").replaceChildren();
+  judging();
   for (const key of $("piano").children) key.classList.remove("learned");
   const named = await micInputs(board);
   if (pianist !== chosen) return;

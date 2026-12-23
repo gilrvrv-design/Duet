@@ -13,8 +13,10 @@ from playwright.sync_api import expect
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.recording import SCRIPT, Recording
 from duet.music.pitch import HEARD_RANGE, is_black_key
+from duet.rig_sim.audio import SCRIPTED_PIANIST
 from duet.rig_sim.view import stage
 from duet.studio.api.context import ServerRig
+from helpers import ROOT
 from test_web_servers import LibraryServer
 
 
@@ -143,7 +145,7 @@ def test_without_a_board_the_virtual_pianist_is_listened_to(hub, phone):
         "Listening: the virtual pianist (Standard: any piano)."
     )
     expect(virtual).to_be_disabled()  # held while it listens
-    expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
+    expect(phone.locator("#heard li")).to_have_text(["✓ G4", "✓ E4", "✓ C4"])
     for tool in ("Learn this keyboard", "Record"):  # both shown, saying what they need
         section = phone.get_by_role("region", name=tool)
         expect(section.get_by_role("button", name=tool, exact=True)).to_be_disabled()
@@ -243,11 +245,43 @@ def test_the_page_s_piano_is_heard_by_the_device_s_own_microphone(hub, phone, wa
     for i, (pitch, name) in enumerate([(60, "C4"), (64, "E4"), (67, "G4")], start=1):
         tap(phone, pitch)
         expect(phone.locator("#heard li")).to_have_count(i)
-        expect(phone.locator("#heard li").first).to_have_text(name)
+        expect(phone.locator("#heard li").first).to_have_text(f"✓ {name}")
+    expect(phone.locator("#score")).to_have_text("Played 3: 3 heard, 0 missed. Wrong notes: 0.")
     phone.get_by_role("button", name="Stop", exact=True).click()
     expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
     assert phone.evaluate("microphone.readyState") == "ended"
     assert phone.evaluate("Object.values(asked)") == [False, False, False]  # nothing cleaned up
+
+
+def test_a_note_missed_or_not_played_is_marked(hub, phone):
+    """What the Hub names is held against the keys tapped: one it does not hear is missed,
+    one nobody tapped is wrong; a key still waited for at Stop is not counted."""
+    phone.goto(f"{hub}/v1/mic")
+    phone.evaluate(ROOM)
+    who_plays(phone)[1].click()
+    phone.get_by_label("Standard: any piano").check()
+    phone.get_by_role("button", name="Start listening").click()
+    expect(phone.locator("#board")).to_contain_text("Listening: this device's microphone")
+    phone.evaluate("piano.loading")
+    notes, score = phone.locator("#heard li"), phone.locator("#score")
+    phone.evaluate("piano.press(67)")  # it sounds, and nobody tapped it
+    expect(notes).to_have_text(["✗ G4 not played"])
+    phone.evaluate("microphone.enabled = false")
+    tap(phone, 60)
+    expect(score).to_have_text("Played 1: 0 heard, 0 missed, 1 waited for. Wrong notes: 1.")
+    expect(notes).to_have_text(["C4 missed", "✗ G4 not played"])
+    expect(score).to_have_text("Played 1: 0 heard, 1 missed. Wrong notes: 1.")
+    tap(phone, 62)
+    phone.get_by_role("button", name="Stop", exact=True).click()
+    expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
+    expect(score).to_have_text("Played 1: 0 heard, 1 missed. Wrong notes: 1.")
+
+
+def test_the_virtual_pianist_plays_what_the_page_expects():
+    core = ROOT / "firmware" / "lib" / "duet_core" / "src" / "duet_sim_hal.hpp"
+    keys = re.search(r"kKeys\[\] = \{(.*)\};", core.read_text())[1]
+    played = re.findall(r"\{(\d+), ([\d.]+)f\}", keys)
+    assert [(int(pitch), float(at_s)) for pitch, at_s in played] == list(SCRIPTED_PIANIST)
 
 
 def test_a_microphone_the_browser_refuses_is_said(hub, phone):
