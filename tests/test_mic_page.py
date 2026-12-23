@@ -44,7 +44,7 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
     expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])  # the latest first
     expect(phone.locator("#board")).to_contain_text("Listening: ")
     expect(phone.locator("#board")).to_contain_text(f"at {device.serial_url} (named on the rig)")
-    phone.get_by_role("button", name="Stop").click()
+    phone.get_by_role("button", name="Stop", exact=True).click()  # not "Stop learning"
     expect(phone.locator("#state")).to_have_text("Stopped.")
     expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
 
@@ -91,3 +91,50 @@ def test_the_nav_keeps_the_board_on_every_page(hub, phone):
     expect(phone).to_have_url(f"{hub}/{board}")
     nav.get_by_role("link", name="How it works").click()  # every page: back on Play, kept
     expect(phone).to_have_url(f"{hub}/v1/how{board}")
+
+
+def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
+    device, piano_device, phone, monkeypatch
+):
+    """Learn this keyboard, on the piano's own board set up for C4-C5: each key lights
+    in turn and is asked for; C4 and E4 are learned from the simulated pianist, the keys
+    between skipped, and learning stopped at F4; what is kept is shown, the test then
+    hears the rig by it (named on the website), and Forget forgets it."""
+    monkeypatch.setenv("DUET_HEARING", "hub")
+    c4_to_c5 = {"low": 60, "high": 72, "strip_key": 60}
+    assert piano_device.api("POST", "/api/piano", c4_to_c5)[0] == 200
+    server = LibraryServer(rig=ServerRig(device.serial_url, "bottles-v1"))
+    try:
+        lights = piano_device.serial_url.replace(":", "%3A").replace("/", "%2F")
+        phone.goto(f"{server.url}/v1/mic#lights={lights}&mic=1")
+        kept, asking = phone.locator("#kept"), phone.locator("#asking")
+        expect(kept).to_have_text(
+            "Nothing learned for this rig yet: each key is heard as a typical piano's."
+        )
+        expect(phone.get_by_role("button", name="Forget")).to_be_hidden()
+        phone.get_by_role("button", name="Learn this keyboard").click()
+        expect(asking).to_have_text("Play C4 once, when it lights (1 of 13).")
+        expect(phone.locator('#piano [data-pitch="60"]')).to_have_class("key asked")
+        for key in ("C♯4", "D4", "D♯4"):  # the simulated pianist plays none of them
+            expect(asking).to_contain_text(f"Play {key} once")
+            phone.get_by_role("button", name="Skip").click()
+        expect(asking).to_contain_text("Play F4 once", timeout=10_000)
+        phone.get_by_role("button", name="Stop learning").click()
+        expect(asking).to_have_text("Done. Start listening above to try it.")
+        expect(phone.locator("#learned li")).to_have_text(
+            ["C4 learned", "C♯4 skipped", "D4 skipped", "D♯4 skipped", "E4 learned"]
+        )
+        expect(kept).to_have_text(
+            "Learned for this rig: 2 keys, C4 to E4. Each is heard by its own sound."
+        )
+        expect(phone.locator("#piano .key.learned")).to_have_count(2)
+        phone.get_by_role("button", name="Start listening").click()
+        expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
+        expect(phone.locator("#board")).to_contain_text("(named on the website)")
+        phone.get_by_role("button", name="Stop", exact=True).click()
+        expect(phone.locator("#state")).to_have_text("Stopped.")
+        phone.get_by_role("button", name="Forget").click()
+        expect(kept).to_contain_text("Nothing learned for this rig yet")
+        expect(phone.locator("#piano .key.learned")).to_have_count(0)
+    finally:
+        server.stop()
