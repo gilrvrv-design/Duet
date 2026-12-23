@@ -10,7 +10,7 @@ Environment variables. Unset means the default.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | none | Claude credentials, to compose new songs. Without it, the stored songs still play. |
+| `ANTHROPIC_API_KEY` | none | Claude credentials, to compose new songs when `CHATGPT_Midi_Converter` is not set. With neither, composing says it needs a key; the stored songs still play. |
 | `DUET_MODEL` | `claude-opus-5-5` | The Claude model that composes (`duet compose --model` overrides it). |
 | `DUET_DB` | in memory | A SQLite file that keeps songs, jobs and practices across restarts, e.g. `duet.db`. |
 | `DUET_EXAMPLES` | none (`make serve` sets `examples`) | A folder of songs offered as featured on start. |
@@ -23,9 +23,10 @@ Environment variables. Unset means the default.
 | `DUET_RIG_KEYS` | none | The rigs that may dial this server, and their keys: `<device id>=<key>`, comma-separated (docs/device-api.md, "Dialing a server"). A rig that dialed in is played as `rig://<device id>`, with its key. |
 | `DUET_CARRIAGE_SPEED` | `limited` | `unlimited`: songs are planned as if the carriage moved between bottles in no time, so no song is slowed or thinned for the motor; the real carriage then arrives late on fast leaps. The striker's limits still hold. Read once, as the site or a `duet` command starts. The live site sets it for now. |
 | `DUET_HEARING` | `rig` | Where the pianist is heard in the rig's microphone sound: `rig` (on the board), `hub` (the rig sends the sound and the Hub hears it, each key by its own sound where learned), `hub-typical` (as `hub`, but every key as a typical piano's) or `basic-pitch` (as `hub`, heard by [Basic Pitch](design/basic-pitch.md), on trial). `duet play --hearing` overrides it. |
-| `CHATGPT_Midi_Converter` | none | The OpenAI API key with which ChatGPT arranges MIDI files (`split=chatgpt`). Without it, those files are arranged by the rules, and the import says so. |
-| `DUET_CHATGPT_MODEL` | `gpt-5.5` | The OpenAI model that arranges. |
+| `CHATGPT_Midi_Converter` | none | The OpenAI API key with which ChatGPT arranges MIDI files (`split=chatgpt`) and composes (the Play page's "Describe a song", `POST /v1/compositions`), before Claude. Without it, those files are arranged by the rules, and the import says so. |
+| `DUET_CHATGPT_MODEL` | `gpt-5.5` | The OpenAI model that arranges and composes. |
 | `DUET_CHATGPT_PER_HOUR` | `100` | Arrangements by ChatGPT an hour, at most; past it, the rules arrange. Each one costs up to three API calls. |
+| `DUET_COMPOSE_PER_HOUR` | `20` | Compositions an hour, at most, by whichever composer: past it, composing says so. Each one costs up to three API calls on the Play page, four by the API. |
 | `DUET_LAB_PER_HOUR` | `20` | The arrange lab's tries by ChatGPT an hour, at most: a budget of their own, so tries never use up MIDI import's. |
 | `DUET_TRANSCRIBER_URL` | SheetSage2 on this machine | A transcription service that turns recordings into MIDI, e.g. `http://127.0.0.1:8080`. |
 | `DUET_FIRMWARE_LAB` | off | `1`: firmware code may be uploaded, built and run here, in its sandbox. |

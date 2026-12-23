@@ -216,12 +216,12 @@ def create_variation(ctx: Ctx, song_id: str, body: VariationIn, background: bool
 
     def work(progress):
         edit = None
-        if not is_built_in(body.instruction):
-            edit = partial(
-                revise, composer=ctx.composer_factory(), guard=ctx.guard, progress=progress
-            )
         try:
             with composer_problems():
+                if not is_built_in(body.instruction):
+                    edit = partial(
+                        revise, composer=ctx.composer(), guard=ctx.guard, progress=progress
+                    )
                 score, note = vary(parent.data, body.instruction, edit=edit)
         except VariationError as exc:
             raise Problem("VARIATION_INVALID", str(exc)) from exc

@@ -19,6 +19,7 @@ from duet.songwriter.audio.pipeline import Transcriber
 from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.arranger import Arranger
+from duet.studio.api.budget import Budget
 from duet.studio.api.errors import Problem
 from duet.studio.api.followers import Followers
 from duet.studio.jobs import JobRunner, Work, job_view
@@ -39,6 +40,7 @@ class AppContext:
     jobs: JobRunner
     guard: CopyrightGuard
     composer_factory: Callable[[], Composer]
+    composing: Budget  # compositions an hour, each paid for
     live: Practices
     transcriber: Transcriber  # recordings to MIDI: SheetSage2, here or as a service
     arranger: Arranger  # MIDI files to duets by ChatGPT, within a budget
@@ -48,6 +50,13 @@ class AppContext:
     rig_keys: RigKeys = field(default_factory=RigKeys)  # the rigs that may dial in (rig://)
     read_only: bool = False  # no route stores what it is sent
     followers: Followers = field(default_factory=Followers)  # the streams practices follow
+
+    def composer(self) -> Composer:
+        """A composer for one more composition, within the hour's budget (``composing``;
+        past it, ComposerUnavailable)."""
+        composer = self.composer_factory()
+        self.composing.spend()
+        return composer
 
     def run_or_submit(self, kind: str, work: Work, background: bool, **submit):
         """Run ``work`` now (a Problem it raises is the answer), or as a job

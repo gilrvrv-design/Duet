@@ -1,22 +1,38 @@
-"""Composing with the LLM (spec §5.1)."""
+"""Composing with the LLM (spec §5.1): stored, or tried for the rig and kept by the page."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter
+from pydantic import BaseModel, ConfigDict, Field
 
+from duet.music.song import Level
 from duet.progress import Progress
 from duet.repertoire.songs import add_song
 from duet.songwriter.compose import CompositionRequest, compose
+from duet.studio.api.arranger import ROUNDS
 from duet.studio.api.context import WRITES, AppContext, Ctx
 from duet.studio.api.errors import composer_problems
+from duet.studio.api.rig import own_carriage
+from duet.studio.api.streams import progress_stream
+from duet.studio.api.trial import trial_view, try_on_the_rig
 from duet.studio.api.views import song_view
 
 router = APIRouter()
+DESCRIBED_BARS = 16  # a described song: long enough to practise, quick to write
+
+
+class Description(BaseModel):
+    """A song described in a few words, and the pianist's level."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    prompt: str = Field(min_length=1, max_length=300)
+    difficulty: Level = 2
 
 
 def run_composition(ctx: AppContext, request: CompositionRequest, progress: Progress) -> dict:
     with composer_problems():
-        result = compose(request, ctx.composer_factory(), progress=progress, guard=ctx.guard)
+        result = compose(request, ctx.composer(), progress=progress, guard=ctx.guard)
     record = add_song(
         ctx.store,
         result.song,
@@ -32,3 +48,27 @@ def run_composition(ctx: AppContext, request: CompositionRequest, progress: Prog
 @router.post("/v1/compositions", status_code=201, dependencies=WRITES)
 def create_composition(ctx: Ctx, request: CompositionRequest, background: bool = False):
     return ctx.run_or_submit("composition", lambda p: run_composition(ctx, request, p), background)
+
+
+@router.post("/v1/compositions/try")
+async def try_description(ctx: Ctx, description: Description):
+    """The duet a description makes, composed and tried on the server's rig as
+    ``POST /v1/songs/try`` tries a file, and not stored: a page plays it by sending it with
+    the practice. Answered as it goes (duet.studio.api.streams), with as few rounds as
+    ChatGPT arranges in: each is paid for."""
+    with composer_problems():
+        composer = ctx.composer()  # before the stream: no key, or no budget, is the answer
+    request = CompositionRequest(
+        prompt=description.prompt, difficulty=description.difficulty, bars=DESCRIBED_BARS
+    )
+
+    def work(progress: Progress) -> dict:
+        with composer_problems():
+            result = compose(
+                request, composer, progress=progress, guard=ctx.guard, max_rounds=ROUNDS
+            )
+        trial = try_on_the_rig(result.song, own_carriage(ctx), ctx.guard)
+        composed = {"rounds": result.rounds, "explanation": result.explanation}
+        return {**trial_view(trial, result.warnings), "composed": composed}
+
+    return progress_stream(work)

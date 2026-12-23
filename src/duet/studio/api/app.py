@@ -25,9 +25,12 @@ from duet.record import Mode, PlayedNote
 from duet.repertoire.songs import seed_featured
 from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.audio.pipeline import Transcriber
+from duet.songwriter.compose.chatgpt import KEY as CHATGPT_KEY
+from duet.songwriter.compose.chatgpt import ChatGPTComposer
 from duet.songwriter.compose.service import Composer
 from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.arranger import Arranger, chatgpt_arranger, lab_arranger
+from duet.studio.api.budget import Budget
 from duet.studio.api.codecs import store_from_env
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem, problem_response
@@ -57,11 +60,23 @@ from duet.studio.api.transcriber import transcriber_from_env
 from duet.studio.jobs import JobRunner
 from duet.teacher.grading import graded_for_good
 
+CLAUDE_KEY = "ANTHROPIC_API_KEY"
+COMPOSE_PER_HOUR = 20  # DUET_COMPOSE_PER_HOUR: compositions an hour, at most
 
-def _claude() -> Composer:
-    from duet.songwriter.compose.claude import ClaudeComposer
 
-    return ClaudeComposer()
+def composer_from_env() -> Composer:
+    """The composer this server has a key for: ChatGPT (``CHATGPT_Midi_Converter``), else
+    Claude (``ANTHROPIC_API_KEY``); with neither, the problem COMPOSER_NOT_SET_UP."""
+    if os.environ.get(CHATGPT_KEY):
+        return ChatGPTComposer()
+    if os.environ.get(CLAUDE_KEY):
+        from duet.songwriter.compose.claude import ClaudeComposer
+
+        return ClaudeComposer()
+    raise Problem(
+        "COMPOSER_NOT_SET_UP",
+        f"Composing needs an API key on the site ({CHATGPT_KEY} or {CLAUDE_KEY})",
+    )
 
 
 # The rig's web page calls the server from its own origin (docs/device-api.md): a .local
@@ -156,6 +171,8 @@ def context_from_env(
     inputs; the rig's microphone is offered besides, ``RIG_MIC``). ``firmware_lab``:
     firmware code may be uploaded, built and run here (default: ``DUET_FIRMWARE_LAB=1``),
     in its sandbox (``duet.rig_sim.sandbox``).
+    ``composer_factory``: a new composer for each composition (default:
+    ``composer_from_env``), at most ``DUET_COMPOSE_PER_HOUR`` an hour.
     ``read_only``: no route stores what it is sent (default: ``DUET_READ_ONLY=1``); songs
     are still read and practised.
     ``rig``: a rig the site plays on, which its pages offer (default: ``DUET_RIG_LINK``,
@@ -180,7 +197,8 @@ def context_from_env(
         store=store,
         jobs=JobRunner(store),
         guard=guard or CopyrightGuard.load(),
-        composer_factory=composer_factory or _claude,
+        composer_factory=composer_factory or composer_from_env,
+        composing=composing_budget(),
         live=Practices(
             machine_inputs() if live_inputs is None else live_inputs,
             grader=_graded_live,
@@ -195,6 +213,14 @@ def context_from_env(
         read_only=os.environ.get("DUET_READ_ONLY") == "1" if read_only is None else read_only,
         rig=rig or _rig_from_env(),
         rig_keys=rig_keys or RigKeys(parse_keys(os.environ.get("DUET_RIG_KEYS", ""))),
+    )
+
+
+def composing_budget() -> Budget:
+    """Compositions an hour, at most ``DUET_COMPOSE_PER_HOUR``: each is paid for."""
+    per_hour = int(os.environ.get("DUET_COMPOSE_PER_HOUR", COMPOSE_PER_HOUR))
+    return Budget(
+        per_hour, f"the site composed {per_hour} songs in the last hour, the most allowed"
     )
 
 
