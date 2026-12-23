@@ -204,6 +204,32 @@ sequenceDiagram
     end
 ```
 
+## Hearing the pianist
+
+Through the microphone (`duet.listener`), the Hub names any note heard in play and follow
+modes (`MicListener`), and wait mode asks only whether the notes it waits for were played
+(`ExpectedNotes`, which also hears chords; the method and its rules are in its module).
+A note alone counts when four measures (`Ratios`) clear a bar: its power against its
+neighbouring semitones', against what the octave below would add, its odd overtones
+against its even ones (else it is the octave above), and its share of all the sound.
+
+**A keyboard's own sound** (`duet.listener.keyboard`). The bar is a typical piano's
+(`TYPICAL`). A small keyboard's speaker can play a low key thinly: with a weak third
+overtone, C3's odd overtones fall under a tenth of its even ones, and it passes for C4.
+So the Microphone page learns the keyboard key by key (`POST /v1/live/learn`): the key
+lights, the board sends its sound, and the Hub measures the four in the looks just after
+the key's first press (`KeyLearner`, `MEASURED_FRAMES`). That key's bar is then half of
+what it measured (`MARGIN`), never higher than a typical piano's and never under
+`FLOOR`, which still tells the key from its neighbours (a semitone away, its power sits
+beside the key's) and from the octave above (almost no odd overtones). `MicListener`
+also takes a sound named as the key above a learned one for that key when it holds as
+it. An unlearned key keeps the typical bar, so chords, unlearned keys and the board's own
+ears hear as before. The keyboard is kept in the store by the device id of the board whose
+microphone heard it (`StoredKeyboards`), shown and forgotten through
+`/v1/mic/keyboards/{device_id}`, and every practice heard on the Hub hears that board's
+piano by it: always for a board that dialed in. The board's own ears (`duet_hearing`, used
+with `DUET_HEARING=rig`) do not use it yet.
+
 ## Background jobs
 
 Composition and transcription can take seconds to minutes, so the API can run them in

@@ -47,6 +47,8 @@ it hears. `DUET_HEARING=hub` moves it back to the Hub: the board sends its sound
 listen; it needs the Wi-Fi link, since a serial port is too slow for the sound.
 A board that dialed the server (`rig://`) is always heard on the Hub: its encrypted link
 leaves its ears too little memory (it refuses: "not enough memory to listen").
+A keyboard learned on the Microphone page is used only where the Hub hears
+([how](internals.md#hearing-the-pianist)).
 
 ## Tests only
 
