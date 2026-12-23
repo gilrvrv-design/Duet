@@ -5,14 +5,15 @@ track per part, named after it, on its own channel, with its instrument's Genera
 program.
 
 Import makes a duet for a ``Duo`` (by default the rig's: a bot on the bottles, a human
-at the piano), in one of three ways (``Split``). The bot's track is the one named after
+at the piano), in one of four ways (``Split``). The bot's track is the one named after
 its part; else, of several tracks, the one with the highest average pitch; a single
 track is all of it. "top", as written (``read_midi``): the bot's track goes to the bot
 and the rest to the human; a single track is split by taking the top note of each onset
 for the bot (a "skyline" split). "line", arranged (``arrange_midi_file``): the bot's
 track is the tune, and duet.songwriter.arrange_midi makes the duet from it and the rest.
-"piano" (``piano_midi_file``): no duet, the person's part alone: the same tune in the
-right hand over a left hand from the chords (``arrange_midi.arrange_for_piano``).
+"piano" and "tune" (``piano_midi_file``): no duet, the person's part alone: the same
+tune in the right hand, over a left hand from the chords ("piano") or alone ("tune")
+(``arrange_midi.for_piano``).
 """
 
 from __future__ import annotations
@@ -34,8 +35,8 @@ from duet.songwriter import arrange_midi
 
 TICKS_PER_QUARTER = 480
 # as written (read_midi), arranged (arrange_midi_file), or for the piano alone
-# (piano_midi_file)
-Split = Literal["top", "line", "piano"]
+# (piano_midi_file: both hands, or the tune alone)
+Split = Literal["top", "line"] | arrange_midi.PianoSplit
 DRUMS = 9  # General MIDI's percussion channel: never a part's
 
 
@@ -292,13 +293,16 @@ def piano_midi_file(
     title: str | None = None,
     duo: Duo = DUO,
     level: int = arrange_midi.PIANIST_LEVEL,
+    split: arrange_midi.PianoSplit = "piano",
 ) -> tuple[Song, list[str]]:
-    """The song for the piano alone (duet.songwriter.arrange_midi.arrange_for_piano): the
-    tune ``arrange_midi_file`` gives the bot in the person's right hand, a left hand at
-    ``level`` from the chords; and what the import had to ignore or change."""
+    """The song for the piano alone (duet.songwriter.arrange_midi.for_piano): the tune
+    ``arrange_midi_file`` gives the bot in the person's right hand, over a left hand at
+    ``level`` from the chords ("piano") or alone ("tune"); and what the import had to
+    ignore or change."""
     read = _read(source, title)
     tune, rest = _tune_and_rest(read, duo)
-    return arrange_midi.arrange_for_piano(tune, rest, read.meta, duo, level), read.warnings
+    song = arrange_midi.for_piano(tune, rest, read.meta, duo, split, level)
+    return song, read.warnings
 
 
 def _tune_and_rest(

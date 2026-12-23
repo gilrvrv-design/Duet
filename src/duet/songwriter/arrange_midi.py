@@ -17,9 +17,10 @@ which the bottles' line is taken, and the rest (duet.songwriter.midi_io chooses 
 5. Retuning a bottle is suggested when it would put more of the line on the bottles
    (FR-A24).
 
-For the piano alone (``arrange_for_piano``) the same line is the right hand's, moved by
-octaves to TUNE_RANGE, over a left hand written from the same chords at the level, in
-LEFT_HAND: one part, no bottles, no repair.
+For the piano alone (``for_piano``) the same line is the right hand's, moved by octaves
+to TUNE_RANGE, over a left hand written from the same chords at the level, in LEFT_HAND
+(``arrange_for_piano``), or alone (``tune_for_piano``): one part, no bottles, no repair.
+A stored song's tune is its melody parts' notes (``song_for_piano``).
 
 Measured on POP909 songs merged into one track (their MELODY track as the answer), songs
 1-30 to choose the rules and 31-60 to check them: the line finds 86% and 93% of the
@@ -35,6 +36,7 @@ import statistics
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import (
@@ -48,7 +50,7 @@ from duet.music.pitch import (
     name_to_midi,
 )
 from duet.music.song import Duo, PartInfo, Song
-from duet.music.timing import position
+from duet.music.timing import beat_index, position
 from duet.orchestrator.repair import Change, RepairResult, repair_robot
 from duet.songwriter.accompaniment import (
     PIANIST_RANGE,
@@ -176,6 +178,24 @@ def _written(
     )
 
 
+PianoSplit = Literal["piano", "tune"]  # the piano alone: both hands, or the tune alone
+
+
+def for_piano(
+    tune: Sequence[Placed],
+    rest: Sequence[Placed],
+    meta: dict,
+    duo: Duo,
+    split: PianoSplit,
+    level: int = PIANIST_LEVEL,
+) -> Song:
+    """The song for the piano alone as ``split`` asks: both hands at ``level``
+    (``arrange_for_piano``) or the tune alone (``tune_for_piano``)."""
+    if split == "tune":
+        return tune_for_piano(tune, rest, meta, duo)
+    return arrange_for_piano(tune, rest, meta, duo, level)
+
+
 def arrange_for_piano(
     tune: Sequence[Placed],
     rest: Sequence[Placed],
@@ -184,28 +204,67 @@ def arrange_for_piano(
     level: int = PIANIST_LEVEL,
 ) -> Song:
     """The song for the piano alone, the person's part of ``duo`` and no other: the
-    melody line of ``tune`` in the right hand (moved by octaves to TUNE_RANGE), over a
-    left hand at ``level`` from the chords of every note (in LEFT_HAND). The level is the
-    left hand's: the tune is whole."""
+    melody line of ``tune`` in the right hand (``_right_hand``), over a left hand at
+    ``level`` from the chords of every note (in LEFT_HAND). The level is the left hand's:
+    the tune is whole."""
     beats_per_bar = meta["time_signature"][0]
+    key, chords = harmony([*tune, *rest], beats_per_bar)
+    events = _events(duo.human, _right_hand(tune), beats_per_bar)
+    events += pianist_part(duo.human, chords, level, *LEFT_HAND, beats_per_bar)
+    return _piano_song(meta, key, duo, events, "both", (LEFT_HAND[0], TUNE_RANGE[1]))
+
+
+def tune_for_piano(tune: Sequence[Placed], rest: Sequence[Placed], meta: dict, duo: Duo) -> Song:
+    """The song for the piano alone with the tune alone: the melody line of ``tune`` in
+    the person's right hand (``_right_hand``), in the key of every note, and no left hand."""
+    key = key_of([(n.pitch, n.dur) for n in [*tune, *rest]])[0]
+    events = _events(duo.human, _right_hand(tune), meta["time_signature"][0])
+    return _piano_song(meta, key, duo, events, "right", TUNE_RANGE)
+
+
+def _right_hand(tune: Sequence[Placed]) -> list[Placed]:
+    """The melody line of ``tune``, moved by the whole octaves that put the most of it in
+    TUNE_RANGE, each note still out of it folded to its nearest octave in it."""
     tune_keys = list(range(TUNE_RANGE[0], TUNE_RANGE[1] + 1))  # over an octave: names kept
     line = [tune[i] for i in melody_line(tune)]
     shift = best_transpose([n.pitch for n in line], tune_keys, step=12)
-    right_hand = [
-        Placed(n.start, n.dur, fold_into(n.pitch + shift, tune_keys), n.vel) for n in line
-    ]
-    events = _events(duo.human, right_hand, beats_per_bar)
-    key, chords = harmony([*tune, *rest], beats_per_bar)
-    events += pianist_part(duo.human, chords, level, *LEFT_HAND, beats_per_bar)
+    return [Placed(n.start, n.dur, fold_into(n.pitch + shift, tune_keys), n.vel) for n in line]
+
+
+def _piano_song(
+    meta: dict, key: str, duo: Duo, events: list[dict], hand: str, keys: tuple[int, int]
+) -> Song:
+    """The song of ``events``, one part, the person's of ``duo``, played with ``hand``
+    within ``keys``."""
     part = PartInfo(
         instrument=duo.human_instrument,
         performer="human",
-        hand="both",
-        range=(midi_to_name(LEFT_HAND[0]), midi_to_name(TUNE_RANGE[1])),
+        hand=hand,
+        range=(midi_to_name(keys[0]), midi_to_name(keys[1])),
     )
     return Song.model_validate(
         {"meta": {**meta, "key": key}, "parts": {duo.human: part}, "events": events}
     )
+
+
+def song_for_piano(score: Song, split: PianoSplit, level: int = PIANIST_LEVEL) -> Song:
+    """A stored song made for the piano alone as ``split`` asks (``for_piano``), for its
+    person's part: its tune is the notes of its parts whose role is "melody", whoever
+    plays them, and the others are its harmony."""
+    beats_per_bar = score.meta.beats_per_bar
+    tune, rest = [], []
+    for e in score.events:
+        start = beat_index(e.bar, e.beat, beats_per_bar)
+        notes = tune if score.parts[e.part].role == "melody" else rest
+        notes.append(Placed(start, e.dur, e.pitch, e.vel))
+    human = score.part_played_by("human")
+    duo = Duo(human=human, human_instrument=score.parts[human].instrument)
+    meta = {
+        "title": score.meta.title,
+        "tempo_bpm": score.meta.tempo_bpm,
+        "time_signature": score.meta.time_signature,
+    }
+    return for_piano(tune, rest, meta, duo, split, level)
 
 
 def harmony(notes: Sequence[Placed], beats_per_bar: int) -> tuple[str, list[Chord | None]]:

@@ -45,16 +45,16 @@ def duet_from_midi(
     """The duet a MIDI file makes (duet.songwriter.midi_io): as written ("top"),
     arranged by the rules with the pianist's part at ``difficulty`` ("line"; the song is
     as arranged, before repair, and the arrangement is given too), or by ChatGPT
-    (``arranged_by_chatgpt``, which also says who arranged it); or, for the piano alone
-    ("piano"), the tune and a left hand at ``difficulty``; and what reading it had to
-    ignore or change. A file that cannot be read is a MIDI_INVALID problem
+    (``arranged_by_chatgpt``, which also says who arranged it); or, for the piano alone,
+    the tune and a left hand at ``difficulty`` ("piano") or the tune alone ("tune"); and
+    what reading it had to ignore or change. A file that cannot be read is a MIDI_INVALID problem
     (``midi_problems``)."""
     with midi_problems():
         if making == "top":
             score, warnings = read_midi(data, title=title)
             return score, None, warnings, None
-        if making == "piano":
-            score, warnings = piano_midi_file(data, title=title, level=difficulty)
+        if making in ("piano", "tune"):
+            score, warnings = piano_midi_file(data, title, level=difficulty, split=making)
             return score, None, warnings, None
         if making == "chatgpt":
             return arranged_by_chatgpt(data, title, difficulty, arranger)
