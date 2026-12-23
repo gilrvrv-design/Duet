@@ -62,8 +62,12 @@ classDiagram
   same notes make the same duet.
 - Pitches are stored as MIDI numbers and written as names (`"E5"`), so JSON stays readable.
 - `duet.music.timing` is the only module that turns bars and beats into seconds.
-- Claude never writes a song directly. It writes a smaller, strict **draft** JSON
-  (`songwriter/compose/draft.py`), and code converts it. That lets the API enforce the draft's shape.
+- The composer (ChatGPT or Claude, whichever the server has a key for:
+  `studio/api/app.py`, `composer_from_env`) never writes a song directly. It writes a
+  smaller, strict **draft** JSON (`songwriter/compose/draft.py`), and code converts it.
+  That lets the API enforce the draft's shape. Each composition is paid for, so a server
+  composes at most `DUET_COMPOSE_PER_HOUR` an hour (`studio/api/budget.py`), as ChatGPT
+  arranges within a budget of its own.
 
 ## Check, repair, plan
 
@@ -261,7 +265,8 @@ sequenceDiagram
 Jobs live in the store, so they work the same with the in-memory store and SQLite.
 
 Work whose result must not be kept, a visitor's recording tried as a duet
-(`POST /v1/transcriptions/try`, open on a read-only server), is not a job: its answer is
+(`POST /v1/transcriptions/try`) or a song described on the Play page
+(`POST /v1/compositions/try`), both open on a read-only server, is not a job: its answer is
 the progress itself, a stream of JSON lines (`studio/api/streams.py`), each stage as it
 begins and said again every 10 s (no proxy on the way takes the connection for idle),
 then the result or the problem. The transcription service answers the same way, and the

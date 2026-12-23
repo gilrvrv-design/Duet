@@ -11,11 +11,12 @@ async function showChosen() {  // the song chosen, and its score as a practice w
   await showSong();
   previewScore();
 }
-// Songs added on this page (POST /v1/songs/try, /v1/transcriptions/try), by their option's
-// value: stored by no site, so a practice is sent the song itself. Kept in this browser
-// with what made them (``made``: the file's fingerprint ``fp`` and how it was asked to be
-// made, ``asked``; ``site``: the site's song it was made from, if it was), so the same file
-// asked for the same way is not arranged again. A duet the rules made
+// Songs added on this page (POST /v1/songs/try, /v1/transcriptions/try, and described ones,
+// compose.js), by their option's value: stored by no site, so a practice is sent the song
+// itself. Kept in this browser with what made them (``made``: the file's fingerprint ``fp``
+// and how it was asked to be made, ``asked``, a described song's with its words;
+// ``site``: the site's song it was made from, if it was), so the same file asked for the
+// same way is not arranged again. A duet the rules made
 // because ChatGPT could not is for this visit only: added again, ChatGPT is asked again.
 const KEPT_SONGS = "play.songs";
 const KEPT = "kept on this computer", THIS_VISIT = "this visit";
@@ -84,7 +85,8 @@ function showMaking() {
   menus();
 }
 // The song chosen, made again as now asked: a site's song for the piano alone from the
-// song itself (``sitePiano``), back to the site's duet, or an added file made another way.
+// song itself (``sitePiano``), back to the site's duet, or an added file made another way;
+// a described song is described again.
 $("parts").onchange = $("level").onchange = async () => {
   if (!$("song").value) return;  // no song to make
   const t = tried.get($("song").value), site = t ? t.site : $("song").value;
@@ -94,7 +96,8 @@ $("parts").onchange = $("level").onchange = async () => {
   }
   if (site) return make(() => siteSong(site), site);
   if (files.has(t.fp)) return make(() => files.get(t.fp), null);
-  tryNote("note", `To make “${t.title}” this way, choose its file again: this page keeps its song, not the file.`);
+  if (t.asked?.prompt) tryNote("note", `To make “${t.title}” another way, describe it again.`);
+  else tryNote("note", `To make “${t.title}” this way, choose its file again: this page keeps its song, not the file.`);
   showMaking();
 };
 // A site's song as a file, named by its title: fingerprinted as an added file is, so the
@@ -196,7 +199,7 @@ let beingMade = false;  // whether a song is being made
 // which keeps its own piano part (a file added is made at the level shown, and can be made
 // again at another).
 function menus() {
-  for (const id of ["song-file", "parts", "level"]) $(id).disabled = beingMade || practising;
+  for (const id of ["song-file", "parts", "level", "description", "describe-level", "compose"]) $(id).disabled = beingMade || practising;
   const siteDuet = $("parts").value === "duet" && !tried.has($("song").value);
   if ($("parts").value === "tune" || siteDuet) $("level").disabled = true;
   $("level").title = siteDuet ? "Site duets keep their own piano part." : "";

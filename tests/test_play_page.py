@@ -907,13 +907,16 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     opened.goto(hub)
     expect(opened.locator("#song-note")).to_contain_text("bars")
     opened.locator("#forget-song").evaluate("b => b.hidden = false")  # the most the card holds
+    opened.locator("#describe>summary").click()
     looks = opened.evaluate("""() => {
       const card = document.querySelector(".what").getBoundingClientRect();
-      const shown = [...document.querySelectorAll(".what select, .what .acts button, #add>summary")]
+      const all = ".what select, .what .acts button, .add>summary, .what input[type=text]";
+      const shown = [...document.querySelectorAll(all)]
         .filter((e) => e.offsetParent);
       return { card: [card.left, card.right], controls: shown.map((e) => {
         const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-        return { id: e.id || e.tagName, left: r.left, right: r.right, top: r.top, height: r.height,
+        return { id: e.id || e.parentElement.id + ">summary",
+          left: r.left, right: r.right, top: r.top, height: r.height,
           look: [s.borderRadius, s.fontSize, s.fontFamily], cut: e.scrollWidth > e.clientWidth };
       }) };
     }""")
@@ -923,7 +926,11 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
         "song",
         "parts",
         "level",
-        "SUMMARY",
+        "add>summary",
+        "describe>summary",
+        "description",
+        "describe-level",
+        "compose",
         "save-plan-file",
     }
     assert len({c["height"] for c in controls.values()}) == 1
@@ -932,9 +939,66 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
         assert not c["cut"], c
         assert looks["card"][0] < c["left"] and c["right"] < looks["card"][1], c
     song, parts, level = controls["song"], controls["parts"], controls["level"]
-    assert song["top"] < parts["top"] == level["top"] < controls["SUMMARY"]["top"]
+    add, describe = controls["add>summary"], controls["describe>summary"]
+    assert song["top"] < parts["top"] == level["top"] < add["top"] <= describe["top"]
     assert parts["right"] - parts["left"] == level["right"] - level["left"]
-    assert controls["save-plan-file"]["top"] >= controls["SUMMARY"]["top"]
+    words, its_level, compose = (controls[i] for i in ("description", "describe-level", "compose"))
+    assert describe["top"] < words["top"] < its_level["top"] == compose["top"]
+    assert controls["save-plan-file"]["top"] >= describe["top"]
+
+
+def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
+    """ "Describe a song": the words and the piano part, composed by the site's composer
+    (scripted here) and tried for the rig (POST /v1/compositions/try), on a site that keeps
+    nothing; the duet is kept in this browser, chosen, and plays at once."""
+    from helpers import GOOD, ScriptedComposer
+
+    server = LibraryServer(
+        rig=ServerRig(device.serial_url, "bottles-v1"),
+        composer_factory=lambda: ScriptedComposer(GOOD),
+        read_only=True,
+    )
+    try:
+        phone.goto(server.url)
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        phone.get_by_text("+ Describe a song").click()
+        expect(phone.locator("#description")).to_have_attribute(
+            "placeholder", "A cheerful pop tune"
+        )
+        phone.locator("#description").fill("a cheerful pop tune")
+        phone.get_by_label("Its piano part").select_option(label="One note a bar")
+        phone.get_by_role("button", name="Compose").click()
+        expect(phone.locator("#song option:checked")).to_have_text(
+            "Test · piano level 1 · kept on this computer"
+        )
+        expect(phone.locator("#try-note")).to_have_text(
+            "Composed (1 round). Plays on the rig as written."
+        )
+        expect(phone.locator("#describe")).not_to_have_attribute("open", "")
+        expect(phone.locator("#level")).to_have_value("1")
+        phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
+        phone.get_by_role("button", name="Start").click()
+        expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+        phone.reload()
+        expect(phone.locator("#song option", has_text="Test · piano level 1")).to_have_count(1)
+    finally:
+        server.stop()
+
+
+def test_without_a_key_describing_a_song_says_what_the_site_needs(hub, phone, monkeypatch):
+    monkeypatch.delenv("CHATGPT_Midi_Converter", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.get_by_text("+ Describe a song").click()
+    phone.locator("#description").fill("a cheerful pop tune")
+    phone.locator("#description").press("Enter")
+    expect(phone.locator("#try-note")).to_have_text(
+        "Not composed: Composing needs an API key on the site "
+        "(CHATGPT_Midi_Converter or ANTHROPIC_API_KEY)"
+    )
+    expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
+    expect(phone.get_by_role("button", name="Compose")).to_be_enabled()
 
 
 def test_an_added_song_is_made_again_another_way(hub, phone):
