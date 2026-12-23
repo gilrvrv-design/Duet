@@ -53,10 +53,11 @@ class ForgetIn(BaseModel):
 def keys() -> dict:
     """The piano the page draws, as the Play page draws it (``stage``'s piano: its lowest
     and highest key, and where each key is), and the keys a microphone names (the lowest
-    and highest), as MIDI pitches."""
+    and highest) and the bottles, as MIDI pitches."""
     return {
         "piano": stage(robot_profile(), keyboard_profile())["piano"],
         "heard": list(HEARD_RANGE),
+        "bottles": robot_profile().pitches,
     }
 
 

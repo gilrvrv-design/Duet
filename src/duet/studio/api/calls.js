@@ -44,6 +44,7 @@ function updateLink(answer) {
   link.href = answer.update; link.textContent = "Update its firmware";
   return link;
 }
+const PLAYOUT_MS = 150;  // what a rig struck, a page sounds this much after it could first arrive
 // a practice's state in words (GET /v1/live/{id}); one that failed says why
 const PRACTICE_WORDS = { connecting: "Connecting to the rig…", playing: "Playing…", done: "Done.", stopped: "Stopped.", failed: "It could not play." };
 function practiceText(practice, words = PRACTICE_WORDS) {

@@ -74,6 +74,12 @@
   <section class="card" aria-labelledby="test-h" id="test" hidden>
     <h2 id="test-h">3. Try it</h2>
     <p class="note" id="try"></p>
+    <fieldset class="choice" id="background">
+      <legend>What sounds</legend>
+      <label><input type="radio" name="background" value="keys" checked> Keys only</label>
+      <label><input type="radio" name="background" id="background-bottles" value="bottles"> Keys with bottles</label>
+    </fieldset>
+    <p class="note muted" id="background-note"></p>
       <div class="actions">
         <button type="button" class="run" id="start">Start listening</button>
         <div class="chips" style="margin:0"><button type="button" id="stop" disabled>Stop</button></div>
@@ -226,6 +232,7 @@ function running(on) {
 }
 
 $("start").onclick = async () => {
+  if ($("background-bottles").checked) sound.start();
   $("state").className = "note"; $("state").textContent = "Starting…";
   try {
     listening = await api("/v1/live/listen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...board, hearing }) });
@@ -238,12 +245,32 @@ $("start").onclick = async () => {
   const ws = stream(`/v1/live/${listening.id}/stream`);  // Start stays off until it closes
   ws.onmessage = (msg) => {
     const data = JSON.parse(msg.data);
-    if (data.listening) showListening(data.listening);
+    if (data.listening) { showListening(data.listening); tellHub = ws; }
     if (data.heard) heard(data.heard.pitch);
     if (data.practice) showState(data.practice);
   };
-  ws.onclose = () => running(false);
+  ws.onclose = () => { tellHub = null; running(false); };
 };
+
+// The xylophone in the background: while it listens with bottles chosen, a virtual bottle
+// is struck every BOTTLE_MS, on a new note each time. The Hub is told of each as a practice
+// tells it, and the speaker sounds it as late as the Play page does (PLAYOUT_MS).
+const BOTTLE_MS = 900, BOTTLE_STEP = 3;  // the next note, so many bottles on
+let tellHub = null, struck = 0;  // the stream of the listening, while it hears
+setInterval(() => {
+  if (!tellHub || !$("background-bottles").checked) return;
+  const pitch = KEYS.bottles[struck++ * BOTTLE_STEP % KEYS.bottles.length];
+  tellHub.send(JSON.stringify({ bottle: pitch }));
+  setTimeout(() => sound.note(pitch, "bottle", SCRIPT.decay_s), PLAYOUT_MS);
+}, BOTTLE_MS);
+$("background-bottles").onchange = () => sound.start();  // a tap lets the page make sound
+function offerBackground() {
+  const real = pianist === "real";
+  if (!real) document.querySelector("[name=background][value=keys]").checked = true;
+  $("background-bottles").disabled = !real;
+  $("background-note").textContent = real ? "With bottles, this device's speaker plays the xylophone. The Hub should leave it out: a key that lights but was not played is a mistake."
+    : "Bottles need a real piano: the virtual pianist's microphone does not hear this device's speaker.";
+}
 $("stop").onclick = () => listening && api(`/v1/live/${listening.id}/stop`, { method: "POST" });
 
 // the board in the address, as the Play page has it: the one whose microphone listens
@@ -474,6 +501,7 @@ async function listenTo(chosen) {
   board = PIANISTS[pianist].board;
   for (const b of document.querySelectorAll("[data-pianist]")) b.setAttribute("aria-pressed", b.dataset.pianist === pianist);
   $("try").textContent = PIANISTS[pianist].try;
+  offerBackground();
   // nothing of the one before
   keyboard = null;
   busy(held);

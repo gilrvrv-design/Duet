@@ -213,7 +213,6 @@ async function previewScore() {
 // hardware is heard on that clock, and each key is sent with its time on it: one map both
 // ways, so its error cancels, and the network's delay up to the playout is no one's. Wait
 // mode has none: there the rig answers a key, and sooner is better.
-const PLAYOUT_MS = 150;  // what the rig did is heard this much after it could first arrive
 const FOLLOW_AGAIN_MS = 1000;
 let practice = null;  // the practice shown
 class Practice {

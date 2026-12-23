@@ -182,6 +182,10 @@ def needs_ears(mode: Mode) -> bool:
     return mode != "play"
 
 
+# Virtual bottles as a page strikes them: when the Hub heard of each, and its pitch.
+Strikes = queue.SimpleQueue[tuple[int, int]]
+
+
 def listen_live(
     url: str,
     robot: RobotProfile,
@@ -192,16 +196,23 @@ def listen_live(
     on_listening=lambda keys, listening: None,
     lights_url: str | None = None,
     keyboards: Keyboards | None = None,
+    bottles: Strikes | None = None,
 ) -> NoReturn:
     """Hear the pianist through the microphone a practice on the same boards hears them
     with (``play_live``'s), naming each note as play and follow modes do (none is
     expected: only wait mode tells the microphone what to wait for), until stopped
-    through ``clock``, which raises. Nothing is played. ``keyboards``: as ``play_live``
-    takes them."""
+    through ``clock``, which raises. The rig plays nothing. ``keyboards``: as ``play_live``
+    takes them. ``bottles``: each virtual bottle the page strikes meanwhile, which the
+    microphone is told of as a practice tells it of the rig's, so that it is not taken for
+    the pianist."""
     with ExitStack() as devices:
         played = boards(devices, url, robot, lights_url, on_connect)
-        keys = microphone_keys(devices, played, robot, hearing, on_listening, keyboards)
+        keys = microphone_keys(
+            devices, played, robot, hearing, on_listening, keyboards, page_bottles=True
+        )
         while True:
+            while bottles is not None and not bottles.empty():
+                keys.robot_strike(*bottles.get())
             keys.poll(clock)
             clock.sleep_until(keys.next_event_us(clock))
 
@@ -416,12 +427,15 @@ def microphone_keys(
     hearing: Hearing,
     on_listening: Callable[[KeyInput, Listening], None],
     keyboards: Keyboards | None = None,
+    *,
+    page_bottles: bool = False,
 ) -> KeyInput:
     """The pianist, as the microphone on these boards hears them, where ``heard_where``
     says, open until ``devices`` closes; ``on_listening`` is told of the keys, and which
     microphone it is, once open. Heard on the Hub, the piano is heard by its own sound
     where ``keyboards`` has it learned for that board, unless ``hearing`` is
-    "hub-typical"."""
+    "hub-typical". ``page_bottles``: the bottles are a page's virtual ones, whatever the
+    rig is: it does not strike them itself."""
     board = listening_board(played)
     mic = Listening(board, heard_where(board.url, hearing))
     by_its_sound = keyboards is not None and mic.heard_on == "hub"
@@ -431,9 +445,9 @@ def microphone_keys(
             board,
             robot,
             mic.heard_on,
-            strikes_itself=board is played.rig,
+            strikes_itself=board is played.rig and not page_bottles,
             keyboard=keyboard,
-            virtual_bottles=played.rig.hello.board in SIMULATED_BOARDS,
+            virtual_bottles=page_bottles or played.rig.hello.board in SIMULATED_BOARDS,
         )
     )
     on_listening(keys, mic)
@@ -657,6 +671,7 @@ class Practice:
     detail: str = ""
     record: Record | None = None  # when done: the performance record, for the teacher
     take: Take | None = None  # a recording of the script: its marks, then its sound
+    bottles: Strikes | None = None  # while only listened to: the page's virtual bottles
     clock: StoppableClock = field(default_factory=StoppableClock, repr=False)
     gateways: list[DeviceGateway] = field(default_factory=list, repr=False)  # once connected
     grader: Grader | None = field(default=None, repr=False)
@@ -869,6 +884,7 @@ class Practices:
         them with, and log each note heard, until stopped (``listen_live``); refused while
         a practice plays, as one is while this listens. ``hearing``: as ``start`` takes it."""
         practice = Practice(uuid.uuid4().hex[:12], LISTENING, None, link, RIG_MIC, lights)
+        practice.bottles = queue.SimpleQueue()
         return self._begin(practice, False, self._listen, robot, self._hearing(hearing))
 
     def learn(
@@ -995,6 +1011,7 @@ class Practices:
                 practice.link, robot, clock=practice.clock, hearing=hearing,
                 lights_url=practice.lights, keyboards=self.keyboards,
                 on_connect=connected, on_listening=practice.listened,
+                bottles=practice.bottles,
             )  # fmt: skip
 
         self._after_greeting()

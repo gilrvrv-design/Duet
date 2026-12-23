@@ -3,6 +3,7 @@
 the Hub and the firmware as a PC program, whose simulated microphone hears C4, E4 and G4
 (duet_sim_hal.hpp's ScriptedPianist), end to end."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -134,7 +135,7 @@ def test_without_a_board_the_virtual_pianist_is_listened_to(hub, phone):
         section = phone.get_by_role("region", name=tool)
         expect(section.get_by_role("button", name=tool, exact=True)).to_be_disabled()
         expect(section.locator(".needs-rig")).to_be_visible()
-    expect(phone.get_by_label("Keys with bottles")).to_be_visible()
+    expect(phone.locator("#with-bottles")).to_be_visible()
     phone.get_by_role("button", name="Stop", exact=True).click()
     expect(virtual).to_be_enabled()
 
@@ -152,6 +153,41 @@ def test_the_real_piano_or_the_virtual_pianist_is_chosen(hub, device, phone):
     real.click()
     expect(phone.locator("#board")).to_contain_text(f"Rig: {device.serial_url} (")
     expect(phone.locator("#record")).to_be_enabled()
+
+
+def test_the_xylophone_plays_in_the_background(hub, device, phone):
+    """With bottles: while it listens, the page strikes a bottle every so often, tells the
+    Hub of it, and then sounds it; not once back to keys only, nor without a real piano."""
+    link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
+    said = []
+    phone.on("websocket", lambda ws: ws.on("framesent", lambda sent: said.append(json.loads(sent))))
+    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
+    phone.evaluate(
+        "() => { window.rung = []; sound.note = (pitch, voice) => rung.push([pitch, voice]); }"
+    )
+    part = phone.get_by_role("region", name="3. Try it")
+    with_bottles, keys_only = (part.get_by_label(f"Keys {w}") for w in ("with bottles", "only"))
+    expect(keys_only).to_be_checked()
+    with_bottles.check()
+    phone.wait_for_timeout(1200)
+    assert said == []  # nothing listens yet
+    phone.get_by_role("button", name="Start listening").click()
+    phone.wait_for_function("rung.length >= 3")
+    keys_only.check()  # as it listens
+    phone.wait_for_timeout(300)
+    rung = phone.evaluate("rung")
+    assert [pitch for pitch, _ in rung] == [s["bottle"] for s in said]
+    assert {voice for _, voice in rung} == {"bottle"}
+    assert {pitch for pitch, _ in rung} <= set(robot_profile().pitches)
+    phone.wait_for_timeout(1200)
+    assert phone.evaluate("rung") == rung
+    phone.get_by_role("button", name="Stop", exact=True).click()
+    with_bottles.check()
+    virtual = who_plays(phone)[1]
+    virtual.click()
+    expect(keys_only).to_be_checked()
+    expect(with_bottles).to_be_disabled()
+    expect(phone.locator("#background-note")).to_contain_text("need a real piano")
 
 
 def test_with_neither_pianist_there_is_nothing_to_start(phone):
@@ -252,7 +288,7 @@ def test_the_script_is_recorded_and_downloaded(device, piano_device, browser, bo
     try:
         lights = piano_device.serial_url.replace(":", "%3A").replace("/", "%2F")
         phone.goto(f"{server.url}/v1/mic#lights={lights}&mic=1")
-        phone.get_by_label("Keys with bottles" if bottles else "Keys only").check()
+        phone.locator("#with-bottles" if bottles else "#keys-only").check()
         phone.get_by_role("button", name="Record", exact=True).click()
         state = phone.locator("#recording-state")
         expect(state).to_have_text("Play C3 once, when it lights (1 of 32).")

@@ -8,6 +8,7 @@ from contextlib import ExitStack, contextmanager
 import pytest
 from fastapi.testclient import TestClient
 
+from duet.conductor import live
 from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, PracticeLog, heard_where, needs_ears
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
@@ -811,6 +812,44 @@ def test_the_microphone_test_hears_the_pianist_as_a_practice_would(device, monke
         again = client.post("/v1/live/listen", json=board).json()  # free again
         assert client.post(f"/v1/live/{again['id']}/stop").json()["id"] == again["id"]
         assert until_over(client, again["id"])["state"] == "stopped"
+
+
+@pytest.mark.parametrize("hearing", HEARING)
+def test_the_microphone_is_told_of_the_bottles_the_page_strikes(
+    client, device, monkeypatch, hearing
+):
+    """While it only listens, the page's virtual bottles are told to the microphone as a
+    practice tells it of the rig's: when each was struck, and its pitch. What is no bottle
+    is not."""
+    opened, told = [], []
+    real = live.rig_keys
+
+    @contextmanager
+    def rig_keys(*args, **kwargs):
+        opened.append(kwargs)
+        with real(*args, **kwargs) as keys:
+            strike = keys.robot_strike
+            keys.robot_strike = lambda t_us, pitch: (
+                told.append((t_us, pitch)),
+                strike(t_us, pitch),
+            )
+            yield keys
+
+    monkeypatch.setattr(live, "rig_keys", rig_keys)
+    board = {"link": device.serial_url, "profile": "bottles-v1", "hearing": hearing}
+    started = client.post("/v1/live/listen", json=board).json()
+    clock = client.app.state.ctx.live.get(started["id"]).clock
+    with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
+        while "listening" not in page.receive_json():
+            pass
+        before = clock.now_us()
+        for said in ({"bottle": 72}, {"bottle": 999}, {"press": 60}, {"bottle": 76}):
+            page.send_json(said)
+        assert eventually(lambda: len(told) == 2, 5)
+    assert [pitch for _, pitch in told] == [72, 76]
+    assert all(before <= t_us <= clock.now_us() for t_us, _ in told)
+    # the page's bottles, not that rig's own: it does not know when they sound
+    assert opened[0]["strikes_itself"] is False and opened[0]["virtual_bottles"] is True
 
 
 def test_a_practice_heard_through_the_rig_s_microphone_says_which_board_hears(client, device):

@@ -159,6 +159,12 @@ class MarkIn(BaseModel):
         return self
 
 
+class BottleIn(BaseModel):
+    """A virtual bottle the page struck while it only listens: its MIDI pitch."""
+
+    bottle: int = Field(ge=0, le=127)
+
+
 STREAM_EVERY_S = 0.02
 
 
@@ -381,8 +387,9 @@ async def stream_practice(
     it is played and where the practice is in it, each grade), from its start, its
     state as it changes (``{"practice": ...}``, with the teacher's summary at the end),
     and hears each key the pianist presses on the page (``{"press": pitch, "at_ms":
-    when}``, KeyIn), or while it records the script, what the page does (MarkIn), while
-    it is the latest stream to follow the practice. A page that
+    when}``, KeyIn), or while it records the script, what the page does (MarkIn), or while
+    it only listens, each virtual bottle the page strikes (BottleIn), while it is the
+    latest stream to follow the practice. A page that
     played the piano part or only listened and leaves stops the practice, unless a new
     stream follows it within its grace (Followers). ``watch``: only watch it (the
     system check's page): no key is heard, and leaving stops nothing. ``from``: its log
@@ -430,9 +437,14 @@ async def stream_practice(
 
 async def _hear_keys(websocket: WebSocket, practice, ctx: AppContext, gone) -> None:
     """Hear the keys the page presses on the app's browser keyboard, or while it records
-    the script what it does, while the practice is followed on this stream, and notice
+    the script what it does, or while it only listens the bottles it strikes,
+    while the practice is followed on this stream, and notice
     when it goes away (``gone``)."""
-    heard = KeyIn if practice.take is None else MarkIn
+    heard = KeyIn
+    if practice.take is not None:
+        heard = MarkIn
+    elif practice.bottles is not None:
+        heard = BottleIn
     while True:
         try:
             said = heard.model_validate_json(await websocket.receive_text())
@@ -446,6 +458,8 @@ async def _hear_keys(websocket: WebSocket, practice, ctx: AppContext, gone) -> N
         if isinstance(said, MarkIn):  # stamped as it arrives, on the Hub's clock
             marked = said.model_dump()
             practice.take.marks.put(Mark(practice.clock.now_us(), **marked))
+        elif isinstance(said, BottleIn):
+            practice.bottles.put((practice.clock.now_us(), said.bottle))
         else:
             at_us = None if said.at_ms is None else practice.hub_us(said.at_ms)
             ctx.live.browser.press(said.press, said.velocity, at_us)
