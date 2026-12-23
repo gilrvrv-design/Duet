@@ -122,3 +122,12 @@ def test_a_data_file_selects_the_tests_that_read_it_or_a_helper_s_name_that_does
     assert "tests/test_song.py" not in pinned
     defined = changed_tests.definitions('A = "x/a.json"\nB = A.upper()\nC = 1\n')
     assert changed_tests.defined_from(defined, {"A"}) == {"A", "B"}
+
+
+def test_the_quick_look_is_the_changed_tests_and_those_named_after_a_change_but_pages():
+    chosen = changed_tests.named_tests(
+        {"src/duet/conductor/live.py", "src/duet/songwriter/audio/io.py", "tests/test_song.py"}
+    )
+    assert chosen == ["tests/test_live_api.py", "tests/test_midi_io.py", "tests/test_song.py"]
+    assert "tests/test_audio.py" not in chosen  # "io" only inside a word
+    assert changed_tests.named_tests({"tests/test_play_page.py"}) == []  # drives a browser

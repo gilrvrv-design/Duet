@@ -1,4 +1,4 @@
-.PHONY: install install-sheetsage check quick changed test lint format serve firmware qemu-test coverage coverage-tests timing-tests coverage-report changed-tests changed-timing
+.PHONY: install install-sheetsage check quick changed precheck test lint format serve firmware qemu-test coverage coverage-tests timing-tests coverage-report changed-tests changed-timing
 
 EXTRAS = --extra dev --extra llm --extra audio --extra api
 
@@ -39,15 +39,21 @@ quick: lint
 # a failure.
 BASE ?= origin/staging
 SHARD ?= 0/1
-PICKED = T="$$(python tools/changed_tests.py "$(BASE)" --shard $(SHARD))" || exit 1; \
-	echo "$$T" | tr '\n' ' '; echo; if [ -z "$$T" ]; then echo "no test affected"; exit 0; fi
+picked = T="$$(python tools/changed_tests.py "$(BASE)" $(1))" || exit 1; \
+	echo "$$T" | tr '\n' ' '; echo; if [ -z "$$T" ]; then echo "no test picked"; exit 0; fi
 changed: lint changed-tests changed-timing
 
 changed-tests:
-	@$(PICKED); pytest $(CORES) -m "not builds and not timing" $$T || [ $$? = 5 ]
+	@$(call picked,--shard $(SHARD)); pytest $(CORES) -m "not builds and not timing" $$T || [ $$? = 5 ]
 
 changed-timing:
-	@$(PICKED); pytest -m "timing and not builds" $$T || [ $$? = 5 ]
+	@$(call picked,--shard $(SHARD)); pytest -m "timing and not builds" $$T || [ $$? = 5 ]
+
+# Before pushing to staging, in about a minute: lint, and the changed test files and
+# those named after a changed Hub file, but those that drive a browser or judge timing
+# (tools/changed_tests.py --named). The staging gate is the real check.
+precheck: lint
+	@$(call picked,--named); pytest $(CORES) -m "not builds and not timing" $$T || [ $$? = 5 ]
 
 # Before main: everything.
 check: lint test firmware

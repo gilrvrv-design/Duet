@@ -1,5 +1,5 @@
-"""The tests a change can affect: the quick local check while working (``make changed``);
-and the staging gate; the full suite runs beside the staging deploy.
+"""The tests a change can affect, for the staging gate (``make changed``; the full suite
+runs beside it), and a quicker look before staging (``--named``, ``make precheck``).
 
 A change is the files that differ from ``base`` (committed or not). A test is affected
 when it changed, or imports a Hub module that changed or that imports one that did (the
@@ -13,6 +13,7 @@ A change to the build itself (Makefile, pyproject.toml, the test helpers, this s
 the workflows) affects everything.
 
     python tools/changed_tests.py [base] [--shard i/n]   # test files, one a line; "tests": all
+    python tools/changed_tests.py [base] --named         # the quick look (make precheck)
 
 A base that is not a known commit selects everything. ``--shard i/n`` gives the i-th of n
 shares, file by file (everything as its files), for runners side by side.
@@ -351,6 +352,17 @@ def shard(tests: list[str], index: int, count: int) -> list[str]:
     return sorted(shares[index])
 
 
+def named_tests(changed: set[str]) -> list[str]:
+    """A quick look before staging, not what a change can affect: the changed test files,
+    and those named after a changed Hub file (src/duet/conductor/live.py: test_live_api.py),
+    but those that drive a browser."""
+    tests = list(TESTS.rglob("test_*.py"))
+    stems = {Path(f).stem for f in changed if f.startswith("src/")}
+    chosen = {t for t in tests if str(t.relative_to(ROOT)) in changed}
+    chosen |= {t for t in tests for s in stems if f"_{s}_" in f"{t.stem}_"}
+    return sorted(str(t.relative_to(ROOT)) for t in chosen - mentioning(chosen, ("playwright",)))
+
+
 def main(base: str, part: str) -> list[str]:
     """The tests to run: those a change since ``base`` can affect (all, if ``base`` is not
     known), the ``part`` ("i/n") of them."""
@@ -365,6 +377,8 @@ if __name__ == "__main__":
     part = args.pop(args.index("--shard") + 1) if "--shard" in args else "0/1"
     wanted = "--needs" in args
     every = "--all" in args  # every test, whatever changed: what a cache must hold
-    args = [a for a in args if a not in ("--shard", "--needs", "--all")]
-    tests = main("" if every else args[0] if args else "origin/staging", part)
+    look = "--named" in args  # the quick look before staging (make precheck)
+    args = [a for a in args if a not in ("--shard", "--needs", "--all", "--named")]
+    base = "" if every else args[0] if args else "origin/staging"
+    tests = named_tests(changed_files(base)) if look else main(base, part)
     print(" ".join(needs(tests)) if wanted else "\n".join(tests))

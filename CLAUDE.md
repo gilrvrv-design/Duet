@@ -6,12 +6,15 @@ docs/); this file says how to work on it.
 ## Shipping a change
 
 1. Commit after each step, on the session's working branch. While working, run
-   `make changed`: lint and only the tests the change can affect (`tools/changed_tests.py`),
-   usually a minute or two. Keep one heavy job (a full suite, firmware builds) at a time
-   on this machine: it has 4 cores, and the timing tests fail when it is busy.
-2. **Staging first**: once `make changed` passes, push the commit to the branch `staging`.
-   GitHub runs the gate there (`make changed` against the commit staging runs, on three
-   runners side by side; everything when the build changed) and deploys
+   `make precheck`: lint, the changed test files and those named after a changed module,
+   no browser or timing tests, about a minute; the gate on staging is the real check (run
+   a page's browser tests by name when changing it). Keep one heavy job (a full suite,
+   firmware builds) at a time on this machine: it has 4 cores, and the timing tests fail
+   when it is busy.
+2. **Staging first**: once `make precheck` passes, push the commit to the branch `staging`.
+   GitHub runs the gate there (`make changed` against the commit staging runs: the tests
+   the change can affect, on three runners side by side and the timing tests on a fourth;
+   everything when the build changed) and deploys
    https://duet-p8mykg-staging.fly.dev only if it passes, in about five minutes in all
    (`.github/workflows/staging.yml`); beside the gate and the deploy, the full check
    (`ci.yml`, about 10 minutes) runs on the same commit. Check the gate's and deploy's results (check runs
