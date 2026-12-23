@@ -704,7 +704,7 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     expect(phone.locator("#song-note")).to_contain_text("piano level 4")
     expect(phone.locator("#song-note")).not_to_contain_text("pianist's notes C4–C4")
     phone.get_by_text("+ Add a song (MIDI or MP3)").click()  # the level, under adding
-    phone.select_option("#level", "1")
+    way(phone, level="1")
     phone.set_input_files("#song-file", files=[midi("Held.mid", held.getvalue())])
     expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
@@ -749,13 +749,15 @@ def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(h
     expect(phone.locator("#song option", has_text="Two notes")).to_have_count(1)
     assert len(tries) == 2
     phone.get_by_text("+ Add a song (MIDI or MP3)").click()
-    phone.get_by_label("Who plays a loaded song").select_option(label="Piano only")
+    way(phone, parts="Piano only")
     phone.set_input_files("#song-file", files=[upload])  # made as asked: kept
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_KEPT)
     phone.reload()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    kept_one = phone.locator("#song option", has_text="Two notes").inner_text()
+    phone.select_option("#song", label=kept_one)
+    expect(phone.locator("#parts")).to_have_value("piano")  # as it was made
     phone.get_by_text("+ Add a song (MIDI or MP3)").click()
-    phone.get_by_label("Who plays a loaded song").select_option(label="Piano only")
     phone.set_input_files("#song-file", files=[{**upload, "name": "renamed.mid"}])
     expect(phone.locator("#try-note")).to_contain_text("Made before on this computer: ")
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_KEPT)
@@ -783,13 +785,80 @@ def test_a_song_the_browser_cannot_keep_is_said_to_be_for_this_visit(hub, phone)
         }
     }""")
     phone.get_by_text("+ Add a song (MIDI or MP3)").click()
-    phone.get_by_label("Who plays a loaded song").select_option(label="Piano only")
+    way(phone, parts="Piano only")
     phone.set_input_files("#song-file", files=[
         {"name": "Two notes.mid", "mimeType": "audio/midi", "buffer": two_notes}])  # fmt: skip
     expect(phone.locator("#try-note")).to_contain_text(
         "Kept for this visit only: this browser's storage is full."
     )
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
+
+
+def way(phone, parts: str | None = None, level: str | None = None):
+    """Chooses who plays the song chosen and its piano part, and waits for it to be made so."""
+    if parts:
+        phone.get_by_label("Who plays the song").select_option(label=parts)
+        expect(phone.locator("#parts")).to_be_enabled(timeout=30_000)
+    if level:
+        phone.select_option("#level", level)
+        expect(phone.locator("#level")).to_be_enabled(timeout=30_000)
+
+
+def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
+    """ "Piano only" on a site's song: made for the piano alone from its MIDI (GET
+    /v1/songs/{id}/midi), the tune in the right hand, kept; it plays with no bottles. Back
+    to the duet, the site's song again."""
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    first = phone.locator("#song option:checked").inner_text()
+    title = first.split(" · ")[0]
+    expect(phone.locator("#parts")).to_have_value("duet")
+    way(phone, parts="Piano only", level="1")
+    expect(phone.locator("#try-note")).to_have_text(
+        "Piano only: the tune in the right hand, its chords in the left."
+    )
+    expect(phone.locator("#song option:checked")).to_have_text(
+        re.compile(rf"^{re.escape(title)} · piano level \d · kept on this computer$")
+    )
+    expect(phone.locator("#level")).to_have_value("1")
+    choice(phone, "Piano", "Virtual").click()
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#score")).to_have_attribute(
+        "aria-label", re.compile(r"^The score: 0 bottle notes, \d+ piano notes"), timeout=60_000
+    )
+    expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+    way(phone, parts="Duet with the bottles")
+    expect(phone.locator("#song option:checked")).to_have_text(first)
+    phone.select_option("#song", index=phone.locator("#song option").count() - 1)
+    expect(phone.locator("#parts")).to_have_value("piano")  # the menus say how it was made
+
+
+def test_an_added_song_is_made_again_another_way(hub, phone):
+    """A file added, then asked for another way, is made again from it; one kept from an
+    earlier visit, whose file this page no longer has, says to choose the file again."""
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.set_input_files("#song-file", files=[upload])
+    expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
+    way(phone, parts="Piano only")
+    expect(phone.locator("#try-note")).to_have_text(
+        "Piano only: the tune in the right hand, its chords in the left."
+    )
+    expect(phone.locator("#song option:checked")).to_have_text(
+        re.compile(r"^Held · piano level \d · kept on this computer$")
+    )
+    phone.reload()
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    held_one = phone.locator("#song option", has_text="Held").inner_text()
+    phone.select_option("#song", label=held_one)
+    way(phone, level="1")
+    expect(phone.locator("#try-note")).to_contain_text(
+        "To make “Held” this way, choose its file again"
+    )
+    expect(phone.locator("#level")).to_have_value("4")  # as it was made
 
 
 def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
@@ -801,10 +870,8 @@ def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.get_by_text("+ Add a song (MIDI or MP3)").click()
-    parts = phone.get_by_label("Who plays a loaded song")
-    expect(parts).to_have_value("duet")
-    parts.select_option(label="Piano only")
-    phone.select_option("#level", "1")
+    expect(phone.get_by_label("Who plays the song")).to_have_value("duet")
+    way(phone, parts="Piano only", level="1")
     phone.set_input_files("#song-file", files=[
         {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}])  # fmt: skip
     expect(phone.locator("#try-note")).to_have_text(

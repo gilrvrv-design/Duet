@@ -107,9 +107,6 @@ The Pragmatic Programmer, applied:
 - Fly's own GitHub connection for `duet-p8mykg` should be off (Fly dashboard → the app →
   its GitHub deploys): `main` holds only checked code, but Fly's own deploy skips the
   check that the site then runs it. Not yet confirmed by the user.
-- Staging needs its own ChatGPT key: in the Fly dashboard, `duet-p8mykg-staging` →
-  **Secrets** → `CHATGPT_Midi_Converter` (the live site's key). Until then staging
-  arranges by the rules. Not yet added.
 - ChatGPT's arranging words are being tuned in the arrange lab (`/v1/arrange-lab`,
   docs/design/arranging.md step 6). The target is the duet ChatGPT wrote in the chat
   test, which sounds best: piano carries the tune over both hands across the keyboard,

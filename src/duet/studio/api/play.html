@@ -310,6 +310,17 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <h2 class="step" id="what-h"><span>1</span>What to play</h2>
         <label for="song">Song</label>
         <select id="song"></select>
+        <div class="try" id="made-as" title="How the song chosen is played, and how an added file is made">
+          <select id="parts" aria-label="Who plays the song">
+            <option value="duet" selected>Duet with the bottles</option>
+            <option value="piano">Piano only</option>
+          </select>
+          <select id="level" aria-label="The piano part">
+            <option value="1">Piano: one note a bar</option>
+            <option value="2">Piano: two notes a bar</option>
+            <option value="4" selected>Piano: chords</option>
+          </select>
+        </div>
         <p class="note" id="song-note"></p>
         <div class="save" id="save-plan" hidden>
           <button id="save-plan-file">Save plan file</button>
@@ -321,17 +332,6 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <div class="try" title="Checked for the rig and kept in this browser only: not added to the site's songs">
             <label class="pick" for="song-file">Choose a file</label>
             <input id="song-file" type="file" accept=".mid,.midi,audio/midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
-          </div>
-          <div class="try">
-            <select id="parts" aria-label="Who plays a loaded song">
-              <option value="duet" selected>Duet with the bottles</option>
-              <option value="piano">Piano only</option>
-            </select>
-            <select id="level" aria-label="The piano part of a loaded song">
-              <option value="1">Piano: one note a bar</option>
-              <option value="2">Piano: two notes a bar</option>
-              <option value="4" selected>Piano: chords</option>
-            </select>
           </div>
           <small>MIDI: about a minute. MP3, WAV or M4A: two or three. Kept on this computer; the same file again is not made again.</small>
         </details>

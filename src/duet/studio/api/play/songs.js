@@ -12,12 +12,14 @@ async function showChosen() {  // the song chosen, and its score as a practice w
 }
 // Songs added on this page (POST /v1/songs/try, /v1/transcriptions/try), by their option's
 // value: stored by no site, so a practice is sent the song itself. Kept in this browser
-// with what made them (``made``: the file's fingerprint, and how it was to be arranged),
-// so the same file asked for the same way is not arranged again. A duet the rules made
+// with what made them (``made``: the file's fingerprint ``fp`` and how it was asked to be
+// made, ``asked``; ``site``: the site's song it was made from, if it was), so the same file
+// asked for the same way is not arranged again. A duet the rules made
 // because ChatGPT could not is for this visit only: added again, ChatGPT is asked again.
 const KEPT_SONGS = "play.songs";
 const KEPT = "kept on this computer", THIS_VISIT = "this visit";
-const tried = new Map();  // option value -> { ...the view, adjusted: its note, made }
+const tried = new Map();  // option value -> { ...the view, adjusted: its note, made, fp, asked, site }
+const files = new Map();  // fp -> the file added, for this visit: made again another way
 const triedId = (made) => `tried-${made}`;
 const lasting = (t) => !/^the rules/.test(t.report.arranger || "");  // made as it was asked
 function listTried(t, where) {  // an added song in the list, in place of one made before
@@ -70,7 +72,33 @@ $("save-plan-file").onclick = async () => {
     URL.revokeObjectURL(a.href);
   } catch (err) { tryNote("note bad", err.message); }
 };
-$("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); clearScore(); showChosen(); };
+$("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); showMaking(); clearScore(); showChosen(); };
+// Who plays the song chosen and its piano part, as it was made: the site's songs are duets
+// (a song kept before this was said has no ``asked``: shown as it is).
+function showMaking() {
+  const asked = tried.get($("song").value)?.asked;
+  $("parts").value = asked?.split === "piano" ? "piano" : "duet";
+  if (asked) $("level").value = asked.difficulty;
+}
+// The song chosen, made again as now asked: a site's song for the piano only from its MIDI
+// (GET /v1/songs/{id}/midi), back to the site's duet, or an added file made another way.
+$("parts").onchange = $("level").onchange = async () => {
+  const t = tried.get($("song").value), site = t ? t.site : $("song").value;
+  if (site && $("parts").value === "duet") {
+    $("song").value = site;
+    $("song").onchange();
+    return;
+  }
+  if (site) return make(() => siteMidi(site, t ? t.title : shown.meta.title), site);
+  if (files.has(t.fp)) return make(() => files.get(t.fp), null);
+  tryNote("note", `To make “${t.title}” this way, choose its file again: this page keeps its song, not the file.`);
+  showMaking();
+};
+async function siteMidi(id, title) {  // a site's song as a MIDI file
+  const midi = await fetch(`/v1/songs/${id}/midi`);
+  if (!midi.ok) await answered(midi);
+  return new File([await midi.blob()], `${title}.mid`, { type: "audio/midi" });
+}
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
 // Every duet loaded is arranged by ChatGPT; the server falls back to its rules when
 // ChatGPT cannot (not set up, past its budget, or no playable duet), and says so. "Piano
@@ -85,13 +113,17 @@ function formFor(file) {  // the form that makes ``file`` into a song, as the pa
   for (const [k, v] of Object.entries(making())) form.append(k, v);
   return form;
 }
-// What makes a song: the file's bytes (SHA-256; where the page is not served securely,
-// which has no hashing, its name, size and date) and how it is to be arranged.
-async function madeOf(file) {
-  const how = Object.values(making()).join("-");
-  if (!crypto.subtle) return `${file.name}-${file.size}-${file.lastModified}-${how}`;
+// A file's fingerprint: its bytes' SHA-256 (where the page is not served securely, which
+// has no hashing, its name, size and date).
+async function fingerprint(file) {
+  if (!crypto.subtle) return `${file.name}-${file.size}-${file.lastModified}`;
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
-  return `${[...digest].map((b) => b.toString(16).padStart(2, "0")).join("")}-${how}`;
+  return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+// What makes a song: the file, how it is asked to be made, and the site's song it is, if one.
+async function madeOf(file, site) {
+  const fp = await fingerprint(file), asked = making();
+  return { made: `${fp}-${Object.values(asked).join("-")}`, fp, asked, site };
 }
 function arranged(view) {  // how it was made, and what repair changed for the rig
   const bottles = Object.values(view.song.parts).some((p) => p.performer === "bot");
@@ -109,8 +141,8 @@ function adjusted(report) {  // what repair changed for the rig, in one line
   ].filter(Boolean);
   return changes.length ? `Adjusted for the rig: ${changes.join(", ")}.` : "Plays on the rig as written.";
 }
-function addTried(view, note, made) {  // a song tried for the rig, kept in this browser if it can be
-  const t = { ...view, adjusted: note, made };
+function addTried(view, note, from) {  // a song tried for the rig, kept in this browser if it can be
+  const t = { ...view, adjusted: note, ...from }, made = from.made;
   tried.set(triedId(made), t);  // before it is kept, with the others
   const why = !lasting(t) ? "ChatGPT did not arrange it, so it is asked again when the file is added again"
     : !keepTried() ? "this browser's storage is full" : null;
@@ -129,24 +161,30 @@ $("song-file").onchange = async () => {
   const file = $("song-file").files[0];
   if (!file) return;
   $("song-file").value = "";  // the same file may be chosen again
-  adding(true);  // one file at a time, from reading it to its song
-  try { await add(file); } finally { adding(false); }
+  return make(() => file, null);
 };
-async function add(file) {  // the song ``file`` makes: made before as asked, or made now
-  tryNote("note", `Reading “${file.name}”…`);
-  const made = await madeOf(file);
-  const before = tried.get(triedId(made));
-  if (before && lasting(before)) return chooseTried(made, `Made before on this computer: ${before.adjusted}`);
-  if (!RECORDING.test(file.name)) return addMidi(file, made);
-  return addRecording(file, made);
+// One song made at a time, from getting its file (``source``) to the song; the menus then
+// say how the song chosen was made.
+async function make(source, site) {
+  adding(true);
+  try { await add(await source(), site); } catch (err) { tryNote("note bad", err.message); } finally { adding(false); showMaking(); }
 }
-function adding(on) { $("song-file").disabled = on; }
-async function addMidi(file, made) {
+async function add(file, site) {  // the song ``file`` makes: made before as asked, or made now
+  tryNote("note", `Reading “${file.name}”…`);
+  const from = await madeOf(file, site);
+  files.set(from.fp, file);
+  const before = tried.get(triedId(from.made));
+  if (before && lasting(before)) return chooseTried(from.made, `Made before on this computer: ${before.adjusted}`);
+  if (!RECORDING.test(file.name)) return addMidi(file, from);
+  return addRecording(file, from);
+}
+function adding(on) { for (const id of ["song-file", "parts", "level"]) $(id).disabled = on; }
+async function addMidi(file, from) {
   const form = formFor(file);
   tryNote("note", `Arranging “${file.name}” and checking it for the rig…`);
   try {
     const view = await api("/v1/songs/try", { method: "POST", body: form });
-    await addTried(view, arranged(view), made);
+    await addTried(view, arranged(view), from);
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
 }
 
@@ -158,7 +196,7 @@ const HEARING = {
   listening: "Listening", transcribing: "Writing down its melody", ready: "Transcribed",
   arranging: "Arranging the duet",
 };
-async function addRecording(file, made) {
+async function addRecording(file, from) {
   const form = formFor(file);
   const since = Date.now();
   let stage = "started";
@@ -168,7 +206,7 @@ async function addRecording(file, made) {
   try {
     const view = await streamed("/v1/transcriptions/try", { method: "POST", body: form }, (s) => { stage = s; say(); });
     const heard = view.heard;
-    await addTried(view, `${arranged(view)} SheetSage2 heard ${count(heard.notes, "note")} in ${heard.key}, ${Math.round(heard.tempo_bpm)} bpm.`, made);
+    await addTried(view, `${arranged(view)} SheetSage2 heard ${count(heard.notes, "note")} in ${heard.key}, ${Math.round(heard.tempo_bpm)} bpm.`, from);
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
   clearInterval(ticking);
 }
