@@ -37,6 +37,13 @@ const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;  // 
 function problemText(err) {  // a problem in words: the rig busy is one person at a time, by design
   return err.code === "PRACTICE_BUSY" ? `Rig busy: ${err.message}` : err.message;
 }
+// where the site says how to update a board's firmware, as a link: for a board that
+// answered with another protocol (POST /v1/live/board's ``update``)
+function updateLink(answer) {
+  const link = document.createElement("a");
+  link.href = answer.update; link.textContent = "Update its firmware";
+  return link;
+}
 // a practice's state in words (GET /v1/live/{id}); one that failed says why
 const PRACTICE_WORDS = { connecting: "Connecting to the rig…", playing: "Playing…", done: "Done.", stopped: "Stopped.", failed: "It could not play." };
 function practiceText(practice, words = PRACTICE_WORDS) {

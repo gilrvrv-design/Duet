@@ -9,6 +9,8 @@
   /* a section's steps, numbered */
   ol.steps { margin: 12px 0 0; padding-left: 22px; line-height: 1.5; }
   ol.steps li + li { margin-top: 10px; }
+  ul.boards { margin: 6px 0 0; padding-left: 18px; }
+  ul.boards li { margin-top: 4px; }
   /* the code keeps its white quiet zone, so it scans on a dark page too */
   .qr { display: block; width: 168px; margin-top: 8px; }
   .qr svg { display: block; width: 100%; height: auto; border-radius: 6px; }
@@ -28,6 +30,19 @@
       <li>Choose the new Wi-Fi (a phone hotspot works) and save.</li>
       <li>The rig joins it and stays linked to its Duet website.</li>
     </ol>
+  </section>
+
+  <section class="card" id="<!--DUET_UPDATE_FIRMWARE_ID-->" aria-labelledby="update-firmware-h">
+    <h2 id="update-firmware-h">Update the rig's firmware</h2>
+    <ol class="steps">
+      <li>Once, on the computer: <code><!--DUET_INSTALL--></code></li>
+      <li>Plug the board into the computer by USB.</li>
+      <li>In the Duet code's <code>firmware</code> folder (the one that holds <code>platformio.ini</code>), run the board's command:
+        <ul class="boards"><!--DUET_BOARD_COMMANDS--></ul></li>
+      <li>A good upload ends with <code><!--DUET_UPLOADED--></code>. The board restarts on its saved Wi-Fi.</li>
+      <li>On Play, the rig's line says “found” with protocol <!--DUET_PROTOCOL-->: the site's, as the status bar shows.</li>
+    </ol>
+    <p class="muted">A board that restarts over and over (it ran other sketches before): run its command with <code>erase</code> in place of <code>upload</code>, then as it was. Erasing clears its Wi-Fi: <a href="#rig-wifi">connect it again</a>.</p>
   </section>
 </div>
 </body>

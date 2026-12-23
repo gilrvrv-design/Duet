@@ -110,3 +110,20 @@ def test_the_specs_built_routes_are_the_servers():
     }
     same_names = lambda routes: {(m, re.sub(r"\{[^}]+\}", "{}", p)) for m, p in routes}  # noqa: E731
     assert same_names(built_routes()) == same_names(served)
+
+
+def test_the_rig_guide_updates_the_firmware_as_the_setup_page_does():
+    """The Setup page's firmware commands (duet.studio.api.routes.setup) are the rig
+    guide's, for boards platformio.ini builds."""
+    from duet.studio.api.routes.setup import BOARDS, INSTALL, UPDATE_FIRMWARE_ID, UPLOADED, upload
+
+    guide = (ROOT / "docs" / "rig-guide.md").read_text()
+    section = guide.split("### Update the firmware\n", 1)[1].split("\n#", 1)[0].lower()
+    environments = re.findall(
+        r"^\[env:([\w-]+)\]", (ROOT / "firmware" / "platformio.ini").read_text(), re.M
+    )
+    assert f"`{INSTALL}`" in section and f"`{UPLOADED}`".lower() in section
+    assert f"/v1/setup#{UPDATE_FIRMWARE_ID}" in section
+    for name, env in BOARDS.items():
+        assert env in environments
+        assert f"{name.lower()}: `{upload(env)}`" in section

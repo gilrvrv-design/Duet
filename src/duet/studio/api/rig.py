@@ -7,7 +7,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
-from duet.conductor.link.gateway import DeviceFault, DeviceMismatch
+from duet.conductor.link.gateway import DeviceFault, DeviceMismatch, OtherProtocol
 from duet.conductor.link.limits import strip_problem
 from duet.conductor.live import Practices
 from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
@@ -18,6 +18,7 @@ from duet.orchestrator.repair import RepairResult
 from duet.protocol import LED_STRIP, SIMULATED_BOARDS, Channel
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem
+from duet.studio.api.routes.setup import UPDATE_FIRMWARE
 
 
 def carriage_instrument(profile_id: str, code: str) -> RobotProfile:
@@ -58,11 +59,14 @@ def greeting(live: Practices, link: str, robot: RobotProfile | None) -> dict:
     """Whether the board at ``link`` answers, and who it says it is: its firmware's board,
     device id (``device_id``) and protocol, and the board it describes (``board_view``).
     While a practice plays, it is not asked: a board takes one Hub at a time (``answers``
-    None: busy)."""
+    None: busy). A board on firmware of another protocol gives where the site says how
+    to update it (``update``)."""
     try:
         hello, board = live.greet(link, robot)
     except Problem as exc:  # PRACTICE_BUSY
         return {"answers": None, "detail": f"busy: {exc.detail}"}
+    except OtherProtocol as exc:
+        return {"answers": False, "detail": str(exc), "update": UPDATE_FIRMWARE}
     except (OSError, ConnectionError, TimeoutError, DeviceFault, DeviceMismatch) as exc:
         return {"answers": False, "detail": str(exc) or type(exc).__name__}
     return {
