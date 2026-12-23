@@ -240,6 +240,7 @@ async function showBoard() {
     const answer = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ask) });
     if (board !== asked) return;  // the emulator was chosen meanwhile
     $("board").textContent = `Rig: ${ask.link} (${answer.detail}).`;
+    if (answer.update) $("board").append(" ", updateLink(answer));
     if (answer.answers) offerLearning(answer);
   } catch (err) {
     if (board === asked) $("board").textContent = `Rig: ${ask.link} (${err.message}).`;

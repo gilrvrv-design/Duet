@@ -550,6 +550,27 @@ cd firmware && pio run -e esp32-classic -t upload && pio device monitor
 Use the environment for your board, say `esp32-bench` until the emergency stop button is
 wired ([boards](../firmware/README.md#boards)).
 
+### Update the firmware
+
+A rig on firmware of another protocol than the site's is refused (`device <id> speaks
+protocol <n>; this Hub speaks <m>: update one of them`); the Play and Microphone pages
+then link to these steps on the site's Setup page (`/v1/setup#update-firmware`), which
+gives the same commands (`duet.studio.api.routes.setup`).
+
+1. Once, on the computer: `pip install platformio`
+2. Plug the board into the computer by USB.
+3. In the Duet code's `firmware` folder (the one that holds `platformio.ini`), run the
+   board's command:
+   - the bottle rig: `pio run -e esp32-bench -t upload`
+   - the piano rig (SP805E): `pio run -e piano-sp805e -t upload`
+4. A good upload ends with `[SUCCESS]`. The board restarts on its saved Wi-Fi.
+5. On Play, the rig's line says "found" with the site's protocol, as the status bar
+   (and `GET /v1/deployed`) shows it.
+
+A board that restarts over and over (it ran other sketches before): run its command with
+`erase` in place of `upload`, then as it was. Erasing clears its Wi-Fi: connect it
+again through `Duet-setup`.
+
 ## Bench test over serial
 
 With the monitor open, type one JSON message per line. A command with `"t_us":0` is

@@ -126,6 +126,7 @@ function statusLine(id, text, answer) {
   const line = $(id);
   line.className = `note ${answer?.answers ? "good" : answer && answer.answers !== null ? "bad" : ""}`;
   line.textContent = text;
+  if (answer?.update) line.append(" ", updateLink(answer));
   if (answer) { const again = document.createElement("button"); again.textContent = "Check again"; again.onclick = checkBoards; line.append(again); }
 }
 function showStatus() {
