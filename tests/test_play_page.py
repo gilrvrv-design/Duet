@@ -806,7 +806,13 @@ def test_a_plan_file_is_for_the_board_chosen_or_the_one_that_opened_the_page(
     assert sent["board"] == {
         "channels": {"led_strip": 0, "midi_out": 1, "microphone": 2},
         "strip": {
-            "count": 60, "strip_key": 36, "nudge_mm": 0, "leds_per_m": 60, "white_key_mm": 23.5
+            "count": 60,
+            "strip_key": 36,
+            "nudge_mm": 0,
+            "leds_per_m": 60,
+            "white_key_mm": 23.5,
+            "low": 21,
+            "high": 108,
         },
     }
     assert piano_device.api("PUT", "/api/setlist/1", plan) == (200, {"ok": True})

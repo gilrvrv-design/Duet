@@ -80,6 +80,8 @@ class StripSetup(BaseModel):
     nudge_mm: float
     leds_per_m: float
     white_key_mm: float
+    low: int
+    high: int
 
 
 class DescribedBoard(BaseModel):

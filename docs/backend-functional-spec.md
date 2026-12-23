@@ -534,7 +534,7 @@ Built:
 | `GET /v1/songs/{song_id}` · `DELETE` | A song, with each part's problems, its difficulty and copyright status |
 | `GET /v1/songs/{song_id}/midi` | MIDI download |
 | `POST /v1/songs/plan` | A song that is not stored (`{song, profile, board}`, the song as `POST /v1/songs/try` gives it; `profile` the rig's carriage instrument, by default the server's rig's) as a plan file, as `duet plan` writes it, for `board`: `"rig"` (the default) or `"piano"` (the piano's own board, the SP805E), as the firmware builds them, or `{channels, strip}` as a board describes itself (`POST /v1/live/board`); stored nowhere. Open with `DUET_READ_ONLY=1` |
-| `POST /v1/songs/{song_id}/plan` | The song as a plan file for a rig: `{profile, channels, strip}`, as the rig's `/api/info` says (`channels` kind → number; `strip` its LED strip channel's `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, optional); only the parts it has a channel for, the light cues on its strip as it is set up. A strip no board can have is `PLAN_INVALID` |
+| `POST /v1/songs/{song_id}/plan` | The song as a plan file for a rig: `{profile, channels, strip}`, as the rig's `/api/info` says (`channels` kind → number; `strip` its LED strip channel's `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`, optional); only the parts it has a channel for, the light cues on its strip as it is set up. A strip no board can have is `PLAN_INVALID` |
 | `POST /v1/songs/{song_id}/repair` | Repair; a new version with the changes |
 | `POST /v1/songs/{song_id}/variations` | A variation: `{instruction}`; `?background=true` |
 | `GET /v1/songs/{song_id}/versions` | The song's versions |

@@ -85,7 +85,7 @@ def strip_problem(strip: Channel) -> str | None:
     """Why an LED strip's channel cannot be lit by, or None. ``leds_per_m`` 0: the board
     gives no setup of its own (the profile's strip is used). A board's message is read
     as JSON, so its fields may be anything: each is checked for its kind first."""
-    wholes = (strip.count, strip.strip_key)
+    wholes = (strip.count, strip.strip_key, strip.low, strip.high)
     reals = (strip.leds_per_m, strip.nudge_mm, strip.white_key_mm)
     if not all(type(n) is int for n in wholes) or not all(
         type(n) in (int, float) and math.isfinite(n) for n in reals
@@ -102,6 +102,8 @@ def strip_problem(strip: Channel) -> str | None:
         return "its strip is nudged further than its length"
     if not 0 <= strip.strip_key <= 127:
         return "its strip starts at no key"
+    if not 0 <= strip.low <= strip.high <= 127:
+        return f"its piano's keys, {strip.low}-{strip.high}, are not keys"
     narrow, wide = WHITE_KEY_MM
     if not narrow <= strip.white_key_mm <= wide:
         return f"its white keys are {strip.white_key_mm:g} mm wide, not {narrow}-{wide}"

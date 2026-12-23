@@ -268,7 +268,7 @@ def test_a_board_with_narrower_keys_and_the_hub_light_the_same_leds(device):
     assert device.api("POST", "/api/piano", setup) == (200, {"ok": True, "restart": True})
     channels = device.api("GET", "/api/info")[1]["channels"]
     strip = parse_message(next(c for c in channels if c["kind"] == LED_STRIP))
-    assert strip.white_key_mm == 20
+    assert (strip.white_key_mm, strip.low, strip.high) == (20, 21, 108)
     keyboard = KeyboardProfile(strip_over(keyboard_profile().instrument, strip))
     board = device.api("POST", "/api/piano/keys", "")[1]
     hub = [list(led_span(m, keyboard) or (0, 0)) for m in range(board["low"], 109)]

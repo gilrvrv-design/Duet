@@ -332,7 +332,7 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     CHECK(out.sent[1].find(R"({"type":"channel","seq":0,"ch":0,"kind":"carriage_striker")") == 0);
     CHECK(out.sent[1].find(R"("travel_steps":18288)") != std::string::npos);
     CHECK(out.sent[1].find(R"("duty_limit":0.200)") != std::string::npos);
-    CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144,"white_key_mm":23.5})");
+    CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144,"white_key_mm":23.5,"low":21,"high":108})");
     CHECK(out.sent[3] == R"({"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0})");
     // Built without a microphone wired: its channel says so, with no samples a second.
     CHECK(out.sent[4] == R"({"type":"channel","seq":0,"ch":3,"kind":"microphone","count":0})");
@@ -1956,7 +1956,7 @@ static void test_the_white_key_width_round_trips_through_the_api() {
   write_channel(buf, sizeof buf, 1, Channel{ChannelKind::LedStrip, 44}, config);
   CHECK(std::string(buf) ==
         R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":44,"strip_key":48,)"
-        R"("nudge_mm":0,"leds_per_m":144,"white_key_mm":20})");
+        R"("nudge_mm":0,"leds_per_m":144,"white_key_mm":20,"low":48,"high":72})");
   // A key tapped on the page: only its LEDs lit, white, and which they are.
   CHECK(panel.handle("POST", "/api/piano/light", R"({"midi":60})", Caller{}, 0).body ==
         R"({"first":20,"count":2})");

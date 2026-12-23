@@ -394,7 +394,9 @@ def test_a_key_tapped_in_the_drawing_is_lit_alone(page, device):
     for midi, name in [(60, "C4"), (61, "C♯4")]:
         first, count = spans[midi - 21]
         page.locator(f'#keyboard rect[data-midi="{midi}"]').click()
-        expect(page.locator("#piano-message")).to_have_text(f"{name} lights {count} LED{'s' * (count > 1)}.")
+        expect(page.locator("#piano-message")).to_have_text(
+            f"{name} lights {count} LED{'s' * (count > 1)}."
+        )
         assert lit_leds(device) == [f"{first}+{count}"]
     page.get_by_role("button", name="Nudge one LED right").click()
     expect(page.get_by_label("Nudge right (mm)")).to_have_value("6.9")

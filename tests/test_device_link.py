@@ -385,13 +385,23 @@ def test_the_simulator_has_no_microphone_wired_as_the_bench_rig():
         {"nudge_mm": 1000.1},  # past the end of its metre of LEDs
         {"white_key_mm": 0},  # a board that does not say: before protocol 9
         {"white_key_mm": 31},
+        {"low": 200, "high": 220},
+        {"low": 60, "high": 48},
+        {"high": "C8"},
     ],
 )
 def test_a_strip_set_up_beyond_what_a_board_accepts_is_refused(strip):
     from duet.conductor.link.limits import strip_problem
 
     bench = Channel(
-        ch=1, kind="led_strip", count=60, strip_key=36, leds_per_m=60, white_key_mm=23.5
+        ch=1,
+        kind="led_strip",
+        count=60,
+        strip_key=36,
+        leds_per_m=60,
+        white_key_mm=23.5,
+        low=21,
+        high=108,
     )
     assert strip_problem(bench) is None
     assert strip_problem(Channel(ch=1, kind="led_strip", count=176)) is None  # no setup

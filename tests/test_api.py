@@ -9,6 +9,7 @@ from duet.music.song import examples
 from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 from duet.studio.api import create_app
 from duet.studio.api.codecs import new_store
+from duet.studio.api.rig import StripSetup
 from helpers import EXAMPLE, GOOD, ROOT, ScriptedComposer, eventually, hearing, make_song, synth
 
 EXAMPLE = (EXAMPLE).read_text()
@@ -447,7 +448,7 @@ def test_a_plan_for_the_piano_board_is_stored_by_it(piano_device):
     strip = next(c for c in info["channels"] if c["kind"] == "led_strip")
     described = {
         "channels": {c["kind"]: c["ch"] for c in info["channels"]},
-        "strip": {k: strip[k] for k in ("count", "strip_key", "nudge_mm", "leds_per_m", "white_key_mm")},
+        "strip": {k: strip[k] for k in StripSetup.model_fields},
     }
     for board in ("piano", described):
         plan = client.post("/v1/songs/plan", json={**song, "board": board})

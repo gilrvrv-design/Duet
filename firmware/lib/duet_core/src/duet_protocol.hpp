@@ -11,7 +11,7 @@ namespace duet {
 // Longest message either side may send, in bytes (the Hub checks this too:
 // duet.protocol.MAX_MESSAGE_BYTES).
 constexpr size_t kMaxMessage = 255;
-// 9: the keys' width; 8: the LED strip's setup; 7: the microphone and listen; 6: the upload
+// 9: the piano's keys and their width; 8: the LED strip's setup; 7: the microphone and listen; 6: the upload
 // message is plan
 constexpr int kProtocol = 9;
 
