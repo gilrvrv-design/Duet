@@ -171,14 +171,16 @@ class BasicPitchListener:
         if self._first_us is None:
             self._first_us = t0_us
         notes = []
-        for i in range(0, samples.size, LONGEST_LOOK):
-            block = samples[i : i + LONGEST_LOOK]
+        i = 0
+        while i < samples.size:  # blocks that fill a look, with what the last one left
+            block = samples[i : i + LONGEST_LOOK - self._new]
+            i += block.size
             self._audio = np.concatenate([self._audio, block])[-WINDOW:]
             self._new += block.size
             self._room = min([self._room, *map(loudness, moments(self._audio, block.size))])
-            self._end_us = t0_us + round((i + block.size) / RATE * 1e6)
+            self._end_us = t0_us + round(i / RATE * 1e6)
             if self._new >= HOP and self._audio.size > LEAD:
-                notes += self._look(min(self._new, LONGEST_LOOK))
+                notes += self._look(self._new)
                 self._new = 0
         return notes
 

@@ -89,3 +89,17 @@ def test_a_poll_cut_off_asks_the_same_job_again(site, monkeypatch):
     monkeypatch.setattr(smoke, "ask", ask)
     monkeypatch.setattr(smoke, "AGAIN_S", 0)
     assert smoke.checked(site) == "" and cut and len(posts) == 1
+
+
+def test_a_scenario_not_passed_says_why():
+    found = {"verdict": "busy", "detail": "a practice is running", "checks": []}
+    played = {
+        "verdict": "failed",
+        "detail": "3 of 4 hit",
+        "checks": [
+            {"what": "ended", "ok": True, "detail": "ended"},
+            {"what": "bottles", "ok": False, "detail": "1 late"},
+        ],
+    }
+    assert smoke.failure(found) == "busy: a practice is running"
+    assert smoke.failure(played) == "failed: bottles (1 late)"
