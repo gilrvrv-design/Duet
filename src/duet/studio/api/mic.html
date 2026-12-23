@@ -26,6 +26,7 @@
   .ways small { font-size: 14px; color: var(--muted); }
   /* who plays: the Play page's segmented control, the choice made raised with a mark */
   .label { display: block; margin: 12px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  h2 small { font: 500 13px "IBM Plex Sans", sans-serif; color: var(--muted); }
   .modes { display: flex; gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
   .modes button { position: relative; flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: none; font: 600 14px "IBM Plex Sans", sans-serif; color: var(--fg); cursor: pointer; }
   .modes button[aria-pressed=true] { background: var(--panel); box-shadow: 0 1px 3px rgb(0 0 0 / .18); }
@@ -54,14 +55,14 @@
 <div class="wrap">
 <!--DUET_NAV-->
   <h1>Microphone</h1>
-  <p class="lede">How the site hears the piano.</p>
+  <p class="lede">How the Hub hears the piano.</p>
 
   <section class="card" aria-labelledby="who-h">
     <h2 id="who-h">1. Who plays</h2>
     <span class="label" id="piano-is">Piano</span>
     <div class="modes" role="group" aria-labelledby="piano-is"><button type="button" data-pianist="real" aria-pressed="false" disabled>Real</button><button type="button" data-pianist="virtual" aria-pressed="false" disabled>Virtual pianist</button></div>
     <p class="note muted" id="board" role="status"></p>
-    <p class="note muted" id="no-rig" hidden>For a real piano, open this page from its board's own page.</p>
+    <p class="note muted" id="no-rig" hidden>For a real piano, open this page from the rig's own page.</p>
   </section>
 
   <section class="card" aria-labelledby="ways-h" id="choosing" hidden>
@@ -83,9 +84,10 @@
       <ol class="heard" id="heard" aria-label="The last notes heard, the latest first" aria-live="polite"></ol>
   </section>
 
-  <details class="card" id="learning" hidden>
-    <summary>Learn this keyboard <small id="learned-count"></small></summary>
-    <p class="note">Each key lights in turn, from the lowest to the highest: play it once. This is the profile; it is saved on this site, for this board.</p>
+  <section class="card" aria-labelledby="learn-h" id="learning">
+    <h2 id="learn-h">Learn this keyboard <small id="learned-count"></small></h2>
+    <p class="note">Each key lights in turn, from the lowest to the highest: play it once. This is the profile that <b>Standard: this piano's profile</b> uses; it is saved on the Hub, for this rig.</p>
+    <p class="note needs-rig">Needs a real piano: choose Real, with the rig connected.</p>
     <p class="note" id="kept" role="status"></p>
     <div class="actions">
       <button type="button" class="run" id="learn">Learn this keyboard</button>
@@ -97,11 +99,12 @@
     </div>
     <p class="note" id="asking" role="status" aria-live="polite"></p>
     <ol class="learned" id="learned" aria-label="Each key, as learned"></ol>
-  </details>
+  </section>
 
-  <details class="card" id="recording" hidden>
-    <summary>Record a hearing check <small>for developers</small></summary>
-    <p class="note">A recording for checking how the site hears this keyboard: each key lights in turn, from the lowest to the highest, then a few chords; play each once when it lights. Then a few seconds of the room alone: nothing is played. With bottles, the computer's speaker also sounds bottles at set moments, as the rig's would ring. The site keeps nothing: the recording is downloaded at the end, and <code>duet hearing-check</code> scores the listeners on it.</p>
+  <section class="card" aria-labelledby="record-h" id="recording">
+    <h2 id="record-h">Record</h2>
+    <p class="note">A recording for checking how the Hub hears this keyboard: each key lights in turn, from the lowest to the highest, then a few chords; play each once when it lights. Then a few seconds of the room alone: nothing is played. With bottles, the computer's speaker also sounds bottles at set moments, as the rig's would ring. The Hub keeps nothing: the recording is downloaded at the end, and <code>duet hearing-check</code> scores the listeners on it.</p>
+    <p class="note needs-rig">Needs a real piano: choose Real, with the rig connected.</p>
     <fieldset class="choice">
       <legend>What sounds</legend>
       <label><input type="radio" name="sounds" id="keys-only" value="keys" checked> Keys only</label>
@@ -113,7 +116,7 @@
     </div>
     <p class="note" id="recording-state" role="status" aria-live="polite"></p>
     <p class="note" id="downloaded" hidden><a id="download" download>Download the recording</a></p>
-  </details>
+  </section>
 </div>
 <script>
 /*DUET_SOUND*/
@@ -171,7 +174,6 @@ function drawWays() {
 // what goes with the way chosen: the keys it hears, and learning the keyboard, if it can
 function offerWay() {
   const every = hearing === "basic-pitch";
-  $("learning").hidden = !keyboard || hearing !== "hub";
   $("piano").classList.toggle("by-profile", hearing === "hub");  // marks the keys learned
   for (const key of $("piano").children) {
     const m = Number(key.dataset.pitch);
@@ -180,11 +182,14 @@ function offerWay() {
   $("range").textContent = every ? "Every key is listened for; the lowest and highest are heard less well."
     : `Heard from ${nameOf(KEYS.heard[0])} to ${nameOf(KEYS.heard[1])}; the shaded keys are not heard.`;
 }
-// one at a time: it listens, learns or records, the way it hears held meanwhile
+// One at a time: it listens, learns or records, the way it hears held meanwhile. Learning and
+// recording need a real piano whose board answered (``keyboard``), and say so without one.
 let held = false;
 function busy(on) {
   held = on;
-  for (const id of ["start", "learn", "record", "ways", "forget"]) $(id).disabled = on;
+  for (const id of ["start", "ways"]) $(id).disabled = on;
+  for (const id of ["learn", "record", "forget"]) $(id).disabled = on || !keyboard;
+  for (const note of document.querySelectorAll(".needs-rig")) note.hidden = keyboard !== null;
   offerPianist();
 }
 function offerPianist() {
@@ -268,8 +273,7 @@ function keysToLearn(answer) {
 
 async function offerLearning(answer) {
   keyboard = { device_id: answer.device_id, link: board.lights ?? board.link, keys: keysToLearn(answer) };
-  $("recording").hidden = false;
-  offerWay();
+  busy(held);
   showKept(await api(`/v1/mic/keyboards/${encodeURIComponent(keyboard.device_id)}`));
 }
 
@@ -455,7 +459,7 @@ $("record").onclick = async () => {
     if (data.listening && !recorder.playing) { recorder.playing = true; playStep(0); }  // it hears: the script begins
     if (data.practice && ["done", "stopped", "failed"].includes(data.practice.state)) over = data.practice;
   };
-  ws.onclose = () => doneRecording(over || { state: "failed", detail: "the site stopped following it" });
+  ws.onclose = () => doneRecording(over || { state: "failed", detail: "the Hub stopped following it" });
 };
 $("stop-recording").onclick = () => recorder && api(`/v1/live/${recorder.id}/stop`, { method: "POST" });
 
@@ -472,7 +476,10 @@ async function listenTo(chosen) {
   $("try").textContent = PIANISTS[pianist].try;
   // nothing of the one before
   keyboard = null;
-  $("recording").hidden = true;
+  busy(held);
+  for (const id of ["kept", "learned-count", "asking", "recording-state"]) $(id).textContent = "";
+  $("learned").replaceChildren();
+  $("forget").hidden = $("downloaded").hidden = true;
   $("state").textContent = $("saved").textContent = "";
   $("heard").replaceChildren();
   for (const key of $("piano").children) key.classList.remove("learned");
@@ -484,7 +491,7 @@ async function listenTo(chosen) {
   offerWay();
   $("choosing").hidden = $("test").hidden = false;
   if (pianist === "real") return showBoard();
-  $("board").textContent = "A simulated piano on this site: no board is needed.";
+  $("board").textContent = "A simulated piano on the Hub: no rig is needed.";
 }
 for (const b of document.querySelectorAll("[data-pianist]")) b.onclick = () => listenTo(b.dataset.pianist);
 

@@ -46,33 +46,27 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
         phone.wait_for_selector(f'#piano [data-pitch="{pitch}"].lit')
     expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])  # the latest first
     expect(phone.locator("#board")).to_contain_text("Listening: ")
-    expect(phone.locator("#board")).to_contain_text(f"at {device.serial_url} (On the board)")
+    expect(phone.locator("#board")).to_contain_text(f"at {device.serial_url} (On the rig)")
     phone.get_by_role("button", name="Stop", exact=True).click()  # not "Stop learning"
     expect(phone.locator("#state")).to_have_text("Stopped.")
     expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
 
 
 def test_how_it_listens_is_chosen_and_kept(hub, device, phone):
-    """The ways to hear: the one chosen listens at once and is kept in the browser; learning
-    the keyboard is offered only with the way that uses it."""
+    """The ways to hear: the one chosen listens at once and is kept in the browser."""
     link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
     phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
     standard, profile, basic, board = (
         phone.locator(f'#ways [value="{way}"]')
         for way in ("hub-typical", "hub", "basic-pitch", "rig")
     )
-    learning = phone.locator("#learning")
     expect(board).to_be_checked()  # this site's own way
-    expect(phone.locator("#recording")).to_be_visible()  # the board answered
-    expect(learning).to_be_hidden()
+    expect(phone.locator("#record")).to_be_enabled()  # the board answered
     profile.check()
-    expect(learning).to_be_visible()
     expect(phone.locator("#what-hub")).to_contain_text("No keys saved yet")
     standard.check()
-    expect(learning).to_be_hidden()
     basic.check()
     expect(phone.locator("#saved")).to_contain_text("Saved.")
-    expect(learning).to_be_hidden()
     expect(phone.locator("#piano .key.unheard")).to_have_count(0)  # it names every key
     phone.get_by_role("button", name="Start listening").click()
     expect(phone.locator("#board")).to_contain_text("(Basic Pitch (trial))")
@@ -91,7 +85,7 @@ def test_a_way_the_site_does_not_have_for_the_board_is_off_and_says_why(hub, pho
     phone.goto(f"{hub}/v1/mic#lights=rig%3A%2F%2Fpiano-1&lights_key=k&mic=1")
     ways = phone.locator("#ways label")
     expect(ways).to_contain_text(
-        ["Duet's own", "The same", "Not on this site yet.", "too little memory"]
+        ["Duet's own", "The same", "Not on this Hub yet.", "too little memory"]
     )
     expect(ways.nth(1).get_by_role("radio")).to_be_checked()
     for off in (2, 3):
@@ -136,7 +130,11 @@ def test_without_a_board_the_virtual_pianist_is_listened_to(hub, phone):
     )
     expect(virtual).to_be_disabled()  # held while it listens
     expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
-    expect(phone.locator("#learning")).to_be_hidden()  # there is no keyboard to learn
+    for tool in ("Learn this keyboard", "Record"):  # both shown, saying what they need
+        section = phone.get_by_role("region", name=tool)
+        expect(section.get_by_role("button", name=tool, exact=True)).to_be_disabled()
+        expect(section.locator(".needs-rig")).to_be_visible()
+    expect(phone.get_by_label("Keys with bottles")).to_be_visible()
     phone.get_by_role("button", name="Stop", exact=True).click()
     expect(virtual).to_be_enabled()
 
@@ -146,14 +144,14 @@ def test_the_real_piano_or_the_virtual_pianist_is_chosen(hub, device, phone):
     phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
     real, virtual = who_plays(phone)
     expect(real).to_have_attribute("aria-pressed", "true")  # the one in the address first
-    expect(phone.locator("#recording")).to_be_visible()
+    expect(phone.locator("#record")).to_be_enabled()
     virtual.click()
     expect(phone.locator("#board")).to_contain_text("A simulated piano")
     expect(phone.locator("#try")).to_contain_text("the virtual pianist plays")
-    expect(phone.locator("#recording")).to_be_hidden()
+    expect(phone.locator("#record")).to_be_disabled()
     real.click()
     expect(phone.locator("#board")).to_contain_text(f"Rig: {device.serial_url} (")
-    expect(phone.locator("#recording")).to_be_visible()
+    expect(phone.locator("#record")).to_be_enabled()
 
 
 def test_with_neither_pianist_there_is_nothing_to_start(phone):
@@ -208,7 +206,6 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
             "Nothing learned for this rig yet: each key is heard as a typical piano's."
         )
         expect(phone.get_by_role("button", name="Forget")).to_be_hidden()
-        phone.locator("#learning summary").click()
         phone.get_by_role("button", name="Learn this keyboard").click()
         expect(asking).to_have_text("Play C4 once, when it lights (1 of 13).")
         expect(phone.locator('#piano [data-pitch="60"]')).to_have_class("key asked")
@@ -255,7 +252,6 @@ def test_the_script_is_recorded_and_downloaded(device, piano_device, browser, bo
     try:
         lights = piano_device.serial_url.replace(":", "%3A").replace("/", "%2F")
         phone.goto(f"{server.url}/v1/mic#lights={lights}&mic=1")
-        phone.locator("#recording summary").click()
         phone.get_by_label("Keys with bottles" if bottles else "Keys only").check()
         phone.get_by_role("button", name="Record", exact=True).click()
         state = phone.locator("#recording-state")

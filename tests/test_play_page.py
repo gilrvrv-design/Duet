@@ -417,7 +417,7 @@ def test_a_practice_the_server_no_longer_has_is_said_to_be_lost(hub, phone):
     expect(phone.locator("#play-note")).to_contain_text("Playing", timeout=60_000)
     streams.drop()
     expect(phone.locator("#play-note")).to_have_text(
-        "This practice was lost: the site restarted. Press Start to play again."
+        "This practice was lost: the Hub restarted. Press Start to play again."
     )
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
 
@@ -1360,7 +1360,7 @@ def test_a_microphone_hears_the_way_chosen_on_the_microphone_page(hub, phone):
     board = "#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k&mic=1"
     heard_by, start = phone.locator("#heard-by"), phone.get_by_role("button", name="Start")
     phone.goto(f"{hub}/{board}")
-    expect(heard_by).to_have_text("Heard by the piano rig’s microphone (On the board).")
+    expect(heard_by).to_have_text("Heard by the piano rig’s microphone (On the rig).")
     expect(start).to_be_enabled()
     assert asked_to_practise(phone, start.click)["hearing"] == "rig"
     phone.goto(f"{hub}/v1/mic{board}")
@@ -1403,7 +1403,7 @@ def test_a_midi_keyboard_is_offered_beside_the_board_s_microphone(hub, phone):
     phone.evaluate("unplug()")
     expect(ears).to_be_hidden()  # no keyboard: nothing to choose
     expect(phone.locator("#heard-by")).to_have_text(
-        "Heard by the piano rig’s microphone (On the board)."
+        "Heard by the piano rig’s microphone (On the rig)."
     )
     assert asked_to_practise(phone, start)["input"] == "Rig microphone"
 

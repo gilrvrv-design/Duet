@@ -101,13 +101,13 @@ function showChoices() {
 function choosable(on) {  // what may be chosen: a real instrument only with its board in the address
   const held = on ? "" : "Chosen before Start: held while the practice plays.";
   for (const b of document.querySelectorAll("[data-pianist]")) {
-    unavailable(b, held || (b.dataset.pianist === "real" && !REAL_PIANO ? "No piano board linked to this page." : ""));
+    unavailable(b, held || (b.dataset.pianist === "real" && !REAL_PIANO ? "No piano rig linked to this page." : ""));
   }
   for (const b of document.querySelectorAll("[data-bottles]")) {
     unavailable(b, held || (b.dataset.bottles === "robot" && !ROBOT ? "No bottle rig linked to this page." : ""));
   }
   for (const b of document.querySelectorAll("[data-mode]")) {
-    unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? "The real piano is heard only by a board's microphone or a MIDI keyboard, and neither is here." : ""));
+    unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? "The real piano is heard only by a rig's microphone or a MIDI keyboard, and neither is here." : ""));
   }
   for (const b of document.querySelectorAll("[data-ear]")) unavailable(b, held);
 }
@@ -291,7 +291,7 @@ function told(p, data) {  // one entry of a practice's stream, to each view, at 
 }
 function lost() {
   $("play-note").className = "note bad";
-  $("play-note").textContent = "This practice was lost: the site restarted. Press Start to play again.";
+  $("play-note").textContent = "This practice was lost: the Hub restarted. Press Start to play again.";
 }
 
 function reset() {  // a new practice, shown: each view shows nothing of the last
