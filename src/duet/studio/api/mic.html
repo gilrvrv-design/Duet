@@ -179,6 +179,7 @@ async function showBoard() {
   try {
     const answer = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ask) });
     $("board").textContent = `Rig: ${ask.link} (${answer.detail}).`;
+    if (answer.update) $("board").append(" ", updateLink(answer));
     if (answer.answers) offerLearning(answer);
   } catch (err) {
     $("board").textContent = `Rig: ${ask.link} (${err.message}).`;

@@ -84,6 +84,11 @@ class DeviceMismatch(ConnectionError):
     what a board accepts."""
 
 
+class OtherProtocol(ConnectionError):
+    """The device speaks another protocol than this Hub: its firmware, or the Hub, is
+    older than the other."""
+
+
 class WebSocketLink(ClientConnection):
     """A rig over Wi-Fi (``ws://``): a WebSocket connection to it."""
 
@@ -210,7 +215,7 @@ class DeviceGateway:
         self._pongs = asyncio.Queue()
         self._sync_lock = asyncio.Lock()
         if self.hello.protocol != PROTOCOL:
-            raise ConnectionError(
+            raise OtherProtocol(
                 f"device {self.hello.device_id} speaks protocol {self.hello.protocol}; "
                 f"this Hub speaks {PROTOCOL}: update one of them"
             )
