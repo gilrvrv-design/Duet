@@ -12,7 +12,7 @@ from websockets.exceptions import InvalidStatus
 from duet.conductor.link.dialed import DIALED, DialedLink, RigKeys, parse_keys, rig_id
 from duet.conductor.link.gateway import DeviceGateway
 from duet.conductor.link.lines import GREET_RETRY_S
-from duet.protocol import PROTOCOL, Greet, Hello
+from duet.protocol import PROTOCOL, Greet, Hello, Sound
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from helpers import KEY, ROOT, Dialing, Served, eventually
@@ -72,6 +72,23 @@ def test_a_dialed_rig_is_asked_for_its_greeting_once():
         link = DialedLink(rig)
         asyncio.get_running_loop().call_later(3 * GREET_RETRY_S, link.deliver, hello)
         return await link.greeting(lambda: link.send(Greet().to_json()), timeout_s=5)
+
+    assert asyncio.run(greeted()) == hello
+    assert rig.sent == [Greet().to_json()]
+
+
+def test_what_a_rig_sent_before_it_heard_the_greet_is_passed_over():
+    """A rig streaming its microphone to the last practice keeps sending until the greet
+    reaches it (greeted, it stops): the next practice takes its hello, not that sound."""
+    rig, hello = Written(), Hello(device_id="rig-a")
+    gateway = DeviceGateway("rig://rig-a")
+
+    async def greeted() -> Hello:
+        gateway._ws = link = DialedLink(rig)
+        for _ in range(3):
+            link.deliver(Sound(ch=2, t_us=1, pcm="AAAA").to_json())
+        link.deliver(hello.to_json())
+        return await gateway._hello()
 
     assert asyncio.run(greeted()) == hello
     assert rig.sent == [Greet().to_json()]

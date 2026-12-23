@@ -204,12 +204,11 @@ class DeviceGateway:
     async def _connect(self) -> None:
         self._ws = await self._open()
         try:
-            first = await self._ws.greeting(self._greet, self.timeout_s)
+            self.hello = await asyncio.wait_for(self._hello(), self.timeout_s)
         except TimeoutError:
             raise ConnectionError(f"no greeting from {self.url}") from None
         self._pongs = asyncio.Queue()
         self._sync_lock = asyncio.Lock()
-        self.hello = self._greeting(first, Hello)
         if self.hello.protocol != PROTOCOL:
             raise ConnectionError(
                 f"device {self.hello.device_id} speaks protocol {self.hello.protocol}; "
@@ -234,6 +233,15 @@ class DeviceGateway:
         if is_dialed(self.url):
             return self.dialed.open(self.url)  # a rig that dialed this server
         return await connect(self.url, create_connection=WebSocketLink)
+
+    async def _hello(self) -> Hello:
+        """The device's hello. What comes before it was sent before the device heard the
+        greet (a microphone streaming to the Hub's last practice: greeted, it stops), so is
+        passed over."""
+        msg = parse_message(await self._ws.greeting(self._greet, self.timeout_s))
+        while not isinstance(msg, Hello):
+            msg = parse_message(await self._ws.recv())
+        return msg
 
     async def _greet(self) -> None:
         """Ask the device for its greeting."""
