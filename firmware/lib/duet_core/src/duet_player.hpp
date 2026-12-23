@@ -76,6 +76,7 @@ class Player {
   bool has_lights() const { return instruments_.has(ChannelKind::LedStrip); }
   // The calibration lights over `piano`'s keys, only while nothing plays; lights off.
   Refusal calibrate_lights(const PianoSetup& piano);
+  Refusal light_key(const PianoSetup& piano, int midi);  // one key, as calibrate_lights
   void lights_off() { instruments_.lights_off(); }
 
   // Storing a plan, from the Hub (the plan message) or the device API (a plan file), one

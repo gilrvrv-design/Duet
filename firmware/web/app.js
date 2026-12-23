@@ -39,6 +39,7 @@ const state = {
   settings: null,  // the rig's settings
   serverChecks: [],  // [{url, state: "up" | "down" | "failing", detail}]
   calibrating: false,  // the calibration lights are on
+  litKey: undefined,  // the key tapped in the drawing, lit alone; undefined for none
   preview: null,  // the timer that lights them again after a change
 };
 
@@ -536,7 +537,8 @@ function showPractise() {
 
 // The piano and its lights (docs/device-api.md, "The piano and its lights"): the keys
 // under the LED strip and where it lies over them, set up as KeyGlow has it. Calibrate
-// lights every C; while it is lit, each change lights them again where they now fall.
+// lights every C; while it is lit, each change lights them again where they now fall. A
+// key tapped in the drawing is lit alone, the same way.
 
 const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const keyName = (midi) => `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
@@ -660,7 +662,10 @@ function keyboardFigure(keys) {
   const key = (k, cls, kx, w, h) => {
     const lit = k.count > 0 ? " lit" : "";
     const part = shared.has(k.midi) ? " shared" : "";
-    figure.append(svg("rect", { class: cls + lit + part, x: kx, y: TOP, width: w, height: h }));
+    const rect = svg("rect", { class: cls + lit + part, x: kx, y: TOP, width: w, height: h,
+      "data-midi": k.midi });
+    rect.addEventListener("click", () => lightKey(k.midi));
+    figure.append(rect);
     if (k.count > 0) figure.append(svg("circle", { class: "led", cx: kx + w / 2, cy: 2.5, r: 1.6 }));
   };
   for (const k of whites) key(k, "w", x.get(k.midi), W, H);
@@ -695,7 +700,25 @@ async function calibrate() {
     return;
   }
   state.calibrating = true;
+  state.litKey = undefined;
   say("piano-message", "");
+}
+
+// A key tapped in the drawing, white or black: only its LEDs lit, white, until another
+// is tapped or the lights go off. The message says how many LEDs it has.
+async function lightKey(midi) {
+  let span;
+  try {
+    span = await device("POST", "/api/piano/light", asJson({ ...pianoFields(), midi }));
+  } catch (failure) {
+    say("piano-message", `Not lit: ${failure.message}.`);
+    return;
+  }
+  state.calibrating = false;
+  state.litKey = midi;
+  const leds = span.count === 1 ? "1 LED" : `${span.count} LEDs`;
+  say("piano-message", span.count ? `${keyName(midi)} lights ${leds}.`
+    : `${keyName(midi)}: the strip does not reach it.`, "ok");
 }
 
 // After a pause in the changes, the keys drawn again and, while calibrating, lit again.
@@ -704,12 +727,14 @@ function pianoChanged() {
   clearTimeout(state.preview);
   state.preview = setTimeout(() => {
     showKeys();
-    if (state.calibrating) calibrate();
+    if (state.litKey !== undefined) lightKey(state.litKey);
+    else if (state.calibrating) calibrate();
   }, PREVIEW_MS);
 }
 
 async function lightsOff() {
   state.calibrating = false;
+  state.litKey = undefined;
   clearTimeout(state.preview);
   await command("/api/piano/lights-off", "piano-message");
 }

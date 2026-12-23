@@ -384,6 +384,28 @@ def test_the_nudge_buttons_say_why_they_stop(page, device):
     expect(page.locator("#piano-message")).to_be_hidden()
 
 
+def test_a_key_tapped_in_the_drawing_is_lit_alone(page, device):
+    """Any key, white or black: its LEDs lit white, as the board lights it, and the
+    message says how many; a change lights it again where it now falls."""
+    page.goto(device.http_url)
+    unfold(page, "Piano and lights")
+    spans = device.api("POST", "/api/piano/keys", "")[1]["keys"]
+    lit_leds(device)  # whatever the page's loading lit
+    for midi, name in [(60, "C4"), (61, "C♯4")]:
+        first, count = spans[midi - 21]
+        page.locator(f'#keyboard rect[data-midi="{midi}"]').click()
+        expect(page.locator("#piano-message")).to_have_text(f"{name} lights {count} LED{'s' * (count > 1)}.")
+        assert lit_leds(device) == [f"{first}+{count}"]
+    page.get_by_role("button", name="Nudge one LED right").click()
+    expect(page.get_by_label("Nudge right (mm)")).to_have_value("6.9")
+    assert lit_leds(device) == [f"{spans[61 - 21][0] - 1}+{spans[61 - 21][1]}"]  # C♯4 again
+    page.get_by_label("LEDs on the strip").fill("10")
+    page.locator('#keyboard rect[data-midi="108"]').click()
+    expect(page.locator("#piano-message")).to_have_text("C8: the strip does not reach it.")
+    page.get_by_role("button", name="Lights off").click()
+    assert device.api("GET", "/api/piano")[1]["nudge_mm"] == 0  # tried, never saved
+
+
 def test_a_board_with_nothing_that_moves_has_no_emergency_stop(page, device):
     """A light strip only (the piano's board): nothing to stop, so no button and no line."""
 

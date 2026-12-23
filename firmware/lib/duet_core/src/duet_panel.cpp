@@ -57,12 +57,8 @@ int setlist_slot(const char* path, const char* rest) {
   return static_cast<int>(slot);
 }
 
-// The body's piano fields over `p`: why they cannot be used, or nullptr. An empty body
-// changes nothing.
-const char* read_piano(const char* body, PianoSetup& p) {
-  if (*body == '\0') return nullptr;
-  JsonObject f;
-  if (!read_object(body, f)) return "send the piano's fields as one JSON object";
+// The piano fields `f` over `p`: why they cannot be used, or nullptr.
+const char* piano_fields(JsonObject& f, PianoSetup& p) {
   static const std::set<std::string> kNumbers{"low",        "high",       "strip_key",
                                               "nudge_mm",   "leds",       "leds_per_m",
                                               "brightness", "white_key_mm"};
@@ -91,6 +87,17 @@ const char* read_piano(const char* body, PianoSetup& p) {
     p.white_key_mm = static_cast<float>(f.numbers["white_key_mm"]);
   if (f.flags.count("reversed")) p.reversed = f.flags["reversed"];
   return piano_problem(p);
+}
+
+constexpr const char* kNotAnObject = "send the piano's fields as one JSON object";
+
+// The body's piano fields over `p`: why they cannot be used, or nullptr. An empty body
+// changes nothing.
+const char* read_piano(const char* body, PianoSetup& p) {
+  if (*body == '\0') return nullptr;
+  JsonObject f;
+  if (!read_object(body, f)) return kNotAnObject;
+  return piano_fields(f, p);
 }
 
 // Whether a web page other than the rig's own sent the request.
@@ -349,13 +356,16 @@ Response Panel::piano_route(const Request& r) {
   bool setup = std::strcmp(r.path, "/api/piano") == 0;
   bool calibration = std::strcmp(r.path, "/api/piano/calibrate") == 0;
   bool spans = std::strcmp(r.path, "/api/piano/keys") == 0;
-  if (!setup && !calibration && !spans && std::strcmp(r.path, "/api/piano/lights-off") != 0)
+  bool one_key = std::strcmp(r.path, "/api/piano/light") == 0;
+  if (!setup && !calibration && !spans && !one_key &&
+      std::strcmp(r.path, "/api/piano/lights-off") != 0)
     return refused(404, "no such path");
   if (!player_.has_lights()) return refused(404, "this board has no LED strip");
   if (setup && r.is("GET")) return piano();
   if (!r.is("POST")) return refused(405, setup ? "use GET or POST" : "use POST");
   if (calibration) return calibrate(r.body);
   if (spans) return keys(r.body);
+  if (one_key) return light_key(r.body);
   if (!setup) {
     player_.lights_off();
     return kOk;
@@ -387,6 +397,26 @@ Response Panel::calibrate(const char* body) {
   if (const char* problem = read_piano(body, p)) return refused(400, problem);
   Refusal why = player_.calibrate_lights(p);
   return why == Refusal::None ? kOk : refused(why);
+}
+
+Response Panel::light_key(const char* body) {
+  JsonObject f;
+  if (!read_object(body, f)) return refused(400, kNotAnObject);
+  auto given = f.numbers.find("midi");
+  if (given == f.numbers.end()) return refused(400, "send the key to light: midi");
+  double midi = given->second;
+  f.numbers.erase(given);
+  PianoSetup p = settings_.load().piano;
+  if (const char* problem = piano_fields(f, p)) return refused(400, problem);
+  if (midi != std::floor(midi) || midi < p.low || midi > p.high)
+    return refused(400, "the key is not on the piano");
+  const int key = static_cast<int>(midi);
+  Refusal why = player_.light_key(p, key);
+  if (why != Refusal::None) return refused(why);
+  const KeyboardInstrument keyboard = piano_keyboard(p);
+  Span s = Keys(keyboard).span(static_cast<uint8_t>(key));
+  return {200, "{\"first\":" + std::to_string(s.first) + ",\"count\":" +
+                   std::to_string(s.count) + "}"};
 }
 
 Response Panel::keys(const char* body) const {

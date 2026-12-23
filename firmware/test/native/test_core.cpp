@@ -879,6 +879,13 @@ static const Asked kEveryRoute[] = {
     {"POST", "/api/piano/lights-off", "", "", "", 200, R"({"ok":true})"},
     {"GET", "/api/piano/keys", "", "", "", 405, R"({"error":"use POST"})"},
     {"POST", "/api/piano/keys", "", "", "", 200, R"({"low":21,"keys":[[0,3],..)"},
+    {"GET", "/api/piano/light", "", "", "", 405, R"({"error":"use POST"})"},
+    {"POST", "/api/piano/light", "", "", "", 400, R"({"error":"send the piano's fields as one JSON object"})"},
+    {"POST", "/api/piano/light", R"({"leds":60})", "", "", 400, R"({"error":"send the key to light: midi"})"},
+    {"POST", "/api/piano/light", R"({"midi":20})", "", "", 400, R"({"error":"the key is not on the piano"})"},
+    {"POST", "/api/piano/light", R"({"midi":60.5})", "", "", 400, R"({"error":"the key is not on the piano"})"},
+    {"POST", "/api/piano/light", R"({"midi":60,"leds":0})", "", "", 400, R"({"error":"a strip has 1-600 LEDs"})"},
+    {"POST", "/api/piano/light", R"({"midi":61})", "", "", 200, R"({"first":..)"},
     {"POST", "/api/piano/tune", "", "", "", 404, R"({"error":"no such path"})"},
     {"GET", "/api/stop", "", "", "", 405, R"({"error":"use POST"})"},
     {"POST", "/api/stop", "", "", "", 200, R"({"ok":true})"},
@@ -886,6 +893,7 @@ static const Asked kEveryRoute[] = {
     {"POST", "/api/setlist/0/play", "", "", "", 404, R"({"error":"no plan in that slot"})"},
     {"POST", "/api/setlist/2/play", "", "", "", 200, R"({"ok":true})"},
     {"POST", "/api/setlist/2/play", "", "", "", 409, R"({"error":"already playing"})"},
+    {"POST", "/api/piano/light", R"({"midi":60})", "", "", 409, R"({"error":"already playing"})"},
     {"DELETE", "/api/setlist/2", "", "", "", 403, R"({"error":"this rig has a PIN: enter it to make changes"})"},
     {"DELETE", "/api/setlist/2", "", "1234", "", 409, R"({"error":"playing from memory"})"},
     {"POST", "/api/stop", "", "", "", 200, R"({"ok":true})"},
@@ -1949,6 +1957,19 @@ static void test_the_white_key_width_round_trips_through_the_api() {
   CHECK(std::string(buf) ==
         R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":44,"strip_key":48,)"
         R"("nudge_mm":0,"leds_per_m":144,"white_key_mm":20})");
+  // A key tapped on the page: only its LEDs lit, white, and which they are.
+  CHECK(panel.handle("POST", "/api/piano/light", R"({"midi":60})", Caller{}, 0).body ==
+        R"({"first":20,"count":2})");
+  const SimEvent& lit = r.hal.events.back();
+  CHECK(std::string(lit.kind) == "led" && lit.a == 20 && lit.b == 2 && lit.rgb == 0xFFFFFF);
+  CHECK(std::string(r.hal.events[r.hal.events.size() - 2].kind) == "clear");
+  // Tried over the saved setup: reversed, the strip's own LEDs 22-23 (44 from the right).
+  CHECK(panel.handle("POST", "/api/piano/light", R"({"midi":60,"reversed":true})", Caller{}, 0)
+            .body == R"({"first":20,"count":2})");
+  CHECK(r.hal.events.back().a == 22);
+  CHECK(panel.handle("POST", "/api/piano/light", R"({"midi":61})", Caller{}, 0).body ==
+        R"({"first":22,"count":1})");  // C#4, a black key
+  CHECK(settings.load().piano.reversed == false);  // tried, not saved
   CHECK(panel.handle("POST", "/api/piano", R"({"white_key_mm":40})", Caller{}, 0).body ==
         R"({"error":"a white key is 15-30 mm wide"})");
   CHECK(settings.load().piano.white_key_mm == 20);

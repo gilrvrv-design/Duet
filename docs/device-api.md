@@ -71,7 +71,8 @@ for people: it shows what the device is, and it plays the plans stored on it.
 | `GET /api/piano` | `{"low":21,"high":108,"strip_key":36,"nudge_mm":0,"leds":60,"leds_per_m":60,"reversed":false,"brightness":50,"white_key_mm":23.5}`: the piano and its lights (below). On a board with no LED strip, `404`. |
 | `POST /api/piano` | The same fields; any left out keep their saved value. Saved, `{"ok":true,"restart":true}`, and the board restarts with the new strip. |
 | `POST /api/piano/calibrate` | Light every C the strip reaches, middle C white: the saved setup, or the body's fields tried over it without saving. `409` while playing. |
-| `POST /api/piano/lights-off` | The calibration lights off |
+| `POST /api/piano/light` | `{"midi":60,..}`: only that key (white or black, `low`-`high`) lit white, for the saved setup or the body's other fields tried over it without saving. Answers its LEDs, `{"first":20,"count":2}`, counted from the strip's left (count 0: the strip does not reach it). `409` while playing. |
+| `POST /api/piano/lights-off` | The calibration's lights, or the key's, off |
 | `POST /api/piano/keys` | `{"low":21,"keys":[[0,0],..,[0,1],..]}`: each key's LEDs from the piano's lowest key up, `[first, count]` (count 0: the strip does not reach it), for the saved setup or the body's fields over it. The page draws its keyboard by it. |
 
 ### The PIN
@@ -80,8 +81,8 @@ Anyone on the rig's network can use its page. A PIN (4-8 digits, set in the sett
 keeps changes to whoever knows it: once one is set, `POST /api/settings`,
 `POST /api/piano`, `PUT /api/setlist/<k>` (and `/midi`) and `DELETE /api/setlist/<k>` need it in an
 `X-Duet-PIN` header, and answer `403` without it or with a wrong one. Playing, stopping
-and the emergency stop never need it, nor lighting the calibration (`/api/piano/calibrate`)
-and turning it off: they save nothing, and a playing rig refuses the calibration. After five wrong PINs in a row, changes are refused
+and the emergency stop never need it, nor lighting the calibration
+(`/api/piano/calibrate`) or one key (`/api/piano/light`) and turning them off: they save nothing, and a playing rig refuses the calibration. After five wrong PINs in a row, changes are refused
 for 30 seconds (`429`), so a PIN cannot be found by trying them all. The page asks for the
 PIN when the rig has one and keeps it for the tab.
 
@@ -107,7 +108,10 @@ the board's calibration does. Until a setup is saved, the board's own holds (the
 To calibrate: Calibrate lights every C. The nudge buttons move the strip one LED either
 way, and while the lights are on each change lights the Cs again where they now fall. A
 press that would nudge it further than its own length leaves it, and the page says so:
-"Strip starts at" moves it further.
+"Strip starts at" moves it further. A key tapped in the page's drawing of the keyboard,
+white or black, is lit alone, and the page says how many LEDs it has; it stays lit, and is
+lit again after each change, until another is tapped, Calibrate is pressed or the lights
+go off.
 When each C sits over its key, save.
 
 ### Other sites' pages

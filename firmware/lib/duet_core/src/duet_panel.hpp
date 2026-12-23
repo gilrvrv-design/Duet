@@ -31,6 +31,9 @@
 //                                 saved, {"ok":true,"restart":true}, the board restarts
 //   POST /api/piano/calibrate     light each C the strip reaches, middle C white: the saved
 //                                 setup, or with the body's fields tried over it, unsaved
+//   POST /api/piano/light         {"midi":60,..}: only that key lit, white, for the saved
+//                                 setup or the body's fields over it, unsaved; answers its
+//                                 LEDs, {"first":20,"count":2} (count 0: none reach it)
 //   POST /api/piano/lights-off    the calibration lights off
 //   POST /api/piano/keys          {"low":36,"keys":[[0,1],[1,1],..]}: each key's LEDs from
 //                                 the low one up, [first, count] (count 0: the strip does
@@ -155,6 +158,7 @@ class Panel {
   Response save_piano(const char* body);
   Response calibrate(const char* body);
   Response keys(const char* body) const;
+  Response light_key(const char* body);
   // Why a request may not change the rig (no PIN, a wrong one, too many wrong ones),
   // or nothing if it may.
   std::optional<Response> pin_refusal(const std::string& pin, int64_t now_us);

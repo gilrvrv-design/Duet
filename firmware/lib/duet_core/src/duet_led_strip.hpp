@@ -37,16 +37,11 @@ class LedStrip : public Instrument {
   // Every C red and middle C white over the keys of `p` (the saved setup, or one being
   // tried), to line the strip up with the keys, as the Hub's calibration_frames.
   void calibrate(const PianoSetup& p) {
-    const KeyboardInstrument keyboard = piano_keyboard(p);  // Keys keeps a reference
-    Keys keys(keyboard);
-    hal_.led_clear();
-    for (int midi = p.low; midi <= p.high; ++midi) {
-      if (midi % 12 != 0 || !keys.lit(midi)) continue;
-      Span span = keys.span(midi);
-      uint8_t gb = midi == kMiddleC ? 255 : 0;
-      hal_.led_fill(strip_index(p, span.first, span.count), span.count, 255, gb, gb);
-    }
-    hal_.led_show();
+    light(p, [](int midi) { return midi % 12 != 0 ? kDark : midi == kMiddleC ? kWhite : kRed; });
+  }
+  // Only `key` (white or black) lit white over the keys of `p`: where its LEDs fall.
+  void light_key(const PianoSetup& p, int key) {
+    light(p, [key](int midi) { return midi == key ? kWhite : kDark; });
   }
   void poll(int64_t) override {}
   Readiness check(int64_t) override { return Readiness::Ready; }
@@ -57,6 +52,23 @@ class LedStrip : public Instrument {
   void distrust() override {}
 
  private:
+  enum Glow { kDark, kRed, kWhite };
+  // The strip cleared, then each key of `p` lit as `glow` says.
+  template <class GlowOf>
+  void light(const PianoSetup& p, GlowOf glow) {
+    const KeyboardInstrument keyboard = piano_keyboard(p);  // Keys keeps a reference
+    Keys keys(keyboard);
+    hal_.led_clear();
+    for (int midi = p.low; midi <= p.high; ++midi) {
+      Glow g = glow(midi);
+      if (g == kDark || !keys.lit(midi)) continue;
+      Span span = keys.span(midi);
+      uint8_t gb = g == kWhite ? 255 : 0;
+      hal_.led_fill(strip_index(p, span.first, span.count), span.count, 255, gb, gb);
+    }
+    hal_.led_show();
+  }
+
   LedStripHal& hal_;
   const PianoSetup& piano_;
 };

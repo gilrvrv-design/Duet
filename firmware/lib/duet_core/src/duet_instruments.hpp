@@ -64,6 +64,7 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   // The calibration lights over `piano`'s keys (the saved setup, or one being tried),
   // and lights off again: only while nothing plays.
   void calibrate_lights(const PianoSetup& piano) { strip_.calibrate(piano); }
+  void light_key(const PianoSetup& piano, int midi) { strip_.light_key(piano, midi); }
   void lights_off() { strip_.cancel(); }
   void poll(int64_t now_us);  // call as often as possible (every loop iteration)
 

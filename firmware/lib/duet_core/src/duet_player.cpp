@@ -117,6 +117,12 @@ Refusal Player::calibrate_lights(const PianoSetup& piano) {
   return Refusal::None;
 }
 
+Refusal Player::light_key(const PianoSetup& piano, int midi) {
+  if (!at_rest()) return Refusal::AlreadyPlaying;
+  instruments_.light_key(piano, midi);
+  return Refusal::None;
+}
+
 Refusal Player::begin_plan(int slot, const std::string& title) {
   if (writing_) return Refusal::Busy;
   if (playing()) return Refusal::PlayingFromMemory;
