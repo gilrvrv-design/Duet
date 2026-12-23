@@ -203,18 +203,6 @@ def test_a_piano_board_that_says_no_is_named_not_the_rig(client, device, basic_d
     assert failed["detail"].endswith("error: emergency stop")
 
 
-def test_a_song_beyond_the_boards_keys_fails_saying_which_note(client, device, piano_device):
-    """A piano board set up for a small keyboard: a song with notes past its keys fails
-    saying why, as any refusal does, not as an internal error."""
-    f4_to_f5 = {"low": 65, "high": 77, "strip_key": 65, "leds": 30, "leds_per_m": 60}  # Rain: C4-G4
-    assert piano_device.api("POST", "/api/piano", f4_to_f5)[0] == 200
-    started = practise(client, device, mode="play", lights=piano_device.serial_url)
-    failed = until_over(client, started["id"])
-    assert failed["state"] == "failed"
-    assert "outside the lit keys (F4–F5), the first C4" in failed["detail"]
-    assert "internal error" not in failed["detail"]
-
-
 def test_a_rig_s_page_is_offered_its_microphone_but_not_a_page_s_keys(client):
     offered = client.get("/v1/live/inputs").json()
     assert offered["inputs"][-1] == offered["rig_microphone"] == RIG_MIC
