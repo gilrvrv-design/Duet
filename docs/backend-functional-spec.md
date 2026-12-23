@@ -261,14 +261,16 @@ Code: `led_plan` and `led_span` in `duet.orchestrator.timelines`; the guide in
 |---|---|---|---|
 | FR-L1 Key mapping | Map each MIDI pitch to a range of LEDs (about 2 LEDs per semitone at 144/m, 23.5 mm per white key). Calibrate per piano: the user taps the lowest and highest keys, and a fine-offset wizard lines up the light with each key. | the mapping, from the strip's `leds_per_m`, `white_key_mm` and `first_led_mm` in the instrument file; `duet calibrate-lights` lights every C (middle C white) so `first_led_mm` can be set by hand ([rig guide](rig-guide.md#the-led-strip-over-the-keys)) | the tap and offset wizard |
 | FR-L2 Cue language | Colors configurable and color-blind safe; the cues below. | the cues marked built below | configurable and color-blind-safe colors (they are constants) |
-| FR-L3 Look-ahead depth | Show 1–3 upcoming notes at decreasing brightness, depending on difficulty level. | one pre-cue per note | deeper look-ahead |
+| FR-L3 Look-ahead depth | Show 1–3 upcoming notes at decreasing brightness, depending on difficulty level. | one pre-cue per note; with `show_next`, the next keys too | deeper look-ahead |
 | FR-L4 Count-in | Run a full-strip count-in in time with the tempo before the first note. | all (one bar) | — |
 | FR-L5 Power budget | Limit brightness and the number of lit LEDs to the 5 V supply rating (current estimate per frame). | a global brightness limit in the firmware (`LED_BRIGHTNESS` in `firmware/src/rig.h`) | a current estimate per frame |
 
 | Cue (FR-L2) | Default | Status |
 |---|---|---|
-| Next key (pre-cue) | dim white, `lead_time` before the onset (1 beat) | Built (not adaptive) |
-| Play now | bright, at the onset | Built |
+| Get ready (pre-cue) | dim violet, `lead_time` before the onset (1 beat), once the note before on the key has gone out | Built (not adaptive) |
+| Play now | bright white, at the onset; the key goes dark for `DARK_GAP_S` before it if lit just before, so a repeated key flashes afresh | Built |
+| Next key (`show_next`) | dim azure, on the keys after the ones to play now, while those are to play | Built |
+| Finish | the whole strip glows soft green for `FINISH_S` once a song has ended (not after a stop) | Built |
 | Hold | stays lit for the duration, fading toward the end | Partly built: stays lit, no fade |
 | Count-in | the whole strip flashes on each beat | Built |
 | Your turn (call and response) | the whole strip glows soft blue | Built |
@@ -554,7 +556,7 @@ Built:
 | `POST /v1/users/{user}/compositions` | Compose the next song at the user's level: `{prompt, bars}` |
 | `GET /v1/jobs/{job_id}` | A background job's state and result |
 | `GET /v1/live/inputs` | How a rig's page can have this server hear the pianist (`inputs`: MIDI inputs, the rig's microphone), and the names of the rig's microphone (`rig_microphone`), a page's keys (`browser`) and the virtual pianist (`virtual`) |
-| `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, tempo, input, take_over}`; `tempo` is a share of the song's tempo, 0.3-2 (default 1); `link` is `ws://`, `tcp://` or `serial://`; with `DUET_READ_ONLY=1`, only the server's own rig's (else `READ_ONLY`). `input` is what hears the pianist, in every mode: one of `GET /v1/live/inputs`, `Browser` (the page's keys: its piano, the computer keys, or a MIDI keyboard the browser hears, which the Play page offers under Real, its notes pressed as those keys are) or `Virtual pianist` (the server plays the part, heard and graded as a person's keys); with none, nobody is heard and the rig plays the piano part too (play mode only). Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
+| `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, tempo, input, take_over, show_next}`; `tempo` is a share of the song's tempo, 0.3-2 (default 1); `show_next` (default false) lights the pianist's next keys on the strip too, as the Play page's "Show next key" marks them; `link` is `ws://`, `tcp://` or `serial://`; with `DUET_READ_ONLY=1`, only the server's own rig's (else `READ_ONLY`). `input` is what hears the pianist, in every mode: one of `GET /v1/live/inputs`, `Browser` (the page's keys: its piano, the computer keys, or a MIDI keyboard the browser hears, which the Play page offers under Real, its notes pressed as those keys are) or `Virtual pianist` (the server plays the part, heard and graded as a person's keys); with none, nobody is heard and the rig plays the piano part too (play mode only). Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
 | `POST /v1/live/planned` | The song as a practice of it would plan it, before one starts (`{song_id, profile, lights, tempo, input}`, as `POST /v1/live` takes them, or `song` in place of `song_id`; `profile` the rig's carriage instrument, by default the server's rig's; nothing connects): the practice stream's `planned` without `start_ms` (parts, bars, sections and every planned note, `at_ms` from bar 1 beat 1 at the chosen tempo). The Play page draws the score from it before Start. Stores nothing |
 | `GET /v1/live/{practice_id}` | The practice's state; once done, its grade |
 | `POST /v1/live/{practice_id}/stop` | Stop the practice; the rig goes quiet |

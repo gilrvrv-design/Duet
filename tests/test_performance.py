@@ -132,6 +132,36 @@ def test_in_wait_mode_the_pianist_sees_each_note_s_light_before_playing_it():
     assert before == [PRE_CUE] * count, "the first note's early light went out"
 
 
+def test_in_wait_mode_the_next_keys_change_as_the_pianist_plays_and_the_song_ends_lit():
+    """With show_next, the strip shows the key after the one to play in its own colour,
+    and moves on as each is played, however late; once the song has ended, every key
+    is lit a moment, then none."""
+    from duet.listener.listening import SimulatedPianist
+    from duet.orchestrator.timelines import FINISH, FINISH_S, NEXT_KEY, led_count, led_span
+
+    notes = [(1, 1, 2, "C4"), (1, 3, 2, "E4"), (2, 1, 2, "G4")]
+    song = make_song(robot=[(1, 1, 1, "C5")], pianist=notes)
+    clock = VirtualClock()
+    rig = SimulatedRig(BOTTLES, clock=clock)
+    perf = perform(song, one_rig(song, [rig]), clock, instruments=in_use(BOTTLES, PIANO),
+                   keys=SimulatedPianist(reaction_s=0.4), mode="wait", show_next=True)  # fmt: skip
+    rig.run()
+    leds = led_count(PIANO)
+
+    def colour(pitch, t_us):
+        first_led, _ = led_span(pitch, PIANO)
+        return rig.strip_at(t_us, leds)[first_led]
+
+    c4, e4, g4 = perf.played
+    assert colour(64, c4.t_us - 1) == NEXT_KEY  # waiting for C4: E4 is next
+    assert colour(67, c4.t_us - 1) == (0, 0, 0)  # G4 not yet
+    assert colour(67, c4.t_us + 10_000) == NEXT_KEY  # C4 played: G4 is
+    assert colour(64, c4.t_us + 10_000) != NEXT_KEY
+    end = rig.strip_at(g4.t_us + 2_000_000, leds)
+    assert end == [FINISH] * leds  # G4 has ended (a bar in all, at 120 bpm: 1 s)
+    assert rig.strip_at(g4.t_us + round((1 + FINISH_S) * 1e6) + 10_000, leds) == [(0, 0, 0)] * leds
+
+
 def test_in_wait_mode_a_note_s_light_goes_out_once_it_is_played():
     """Not at the note's written end: the light says "play this", and it was played.
     Each note here lasts a whole bar, so the light would otherwise stay on long after."""

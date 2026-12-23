@@ -18,6 +18,7 @@ from duet.orchestrator.timelines import (
     CarriageTimeline,
     LedCue,
     carriage_timeline,
+    early_lights,
     led_plan,
 )
 from duet.protocol import LedFrameAt, Message, MoveAt, StrikeAt, message_time_us
@@ -51,8 +52,9 @@ class Plan:
     part_of: dict[int, str]  # message seq -> part
     planned: list[PlannedNote]
     timelines: dict[str, CarriageTimeline]  # bot part -> its carriage timeline
-    # The message that puts out a note's "play now" light -> when that light came on (the
-    # note's start): wait mode puts it out as soon as the note is heard.
+    # A message that lights or puts out a key as a note is played (its "play now" light
+    # goes out, a "next key" light comes on or goes out) -> that note's start: wait mode
+    # sends it as soon as the note is heard.
     lit_since: dict[int, int]
     # Wait mode, each of the people's onsets (its time) -> when its early light comes on,
     # and when the note before on each of its keys ends as written (``keys_from``).
@@ -78,18 +80,25 @@ def build_plan(
     instruments: Instruments = NO_OVERRIDES,
     start_steps: Mapping[str, int] | None = None,
     count_in: bool = True,
+    show_next: bool = False,
+    finish: bool = True,
+    stored: bool = False,
 ) -> Plan:
     """Every part's messages: each bot part's moves and strikes, each human part's light
-    cues (the first human part's lights also count everyone in). ``start_steps``: where
-    each bot's carriage is now (default: home). Times count from bar 1 beat 1 at 0; see
-    :meth:`Plan.at`."""
+    cues (the first human part's lights also count everyone in; with ``finish``, the last
+    one's glow once the song has ended; with ``show_next``, each lights the next keys
+    too; ``stored``: lit as the rig's own planner lights a stored plan). ``start_steps``:
+    where each bot's carriage is now (default: home). Times count from bar 1 beat 1 at 0;
+    see :meth:`Plan.at`."""
     start_steps = start_steps or {}
     tagged: list[tuple[str, Message, int | None]] = []  # part, message, lit since
     planned: list[PlannedNote] = []
     timelines: dict[str, CarriageTimeline] = {}
     early: dict[int, int] = {}  # a person's note's start -> when its early light comes on
     counted_in = not count_in
-    for p in performers(score, instruments):
+    line_up = performers(score, instruments)
+    last_human = next((p for p in reversed(line_up) if not isinstance(p, Bot)), None)
+    for p in line_up:
         if isinstance(p, Bot) and not p.moves:
             messages, notes = _midi_part(score, p)
             entries = [(m, None) for m in messages]
@@ -99,7 +108,8 @@ def build_plan(
             messages, notes = _carriage_part(p, timelines[p.part])
             entries = [(m, None) for m in messages]
         else:
-            entries, notes, lights = _light_part(score, p, count_in=not counted_in)
+            lights_for = _Lights(not counted_in, show_next, finish and p is last_human, stored)
+            entries, notes, lights = _light_part(score, p, lights_for)
             early |= {t: max(on, early.get(t, on)) for t, on in lights.items()}
             counted_in = True
         tagged += [(p.part, m, since) for m, since in entries]
@@ -163,20 +173,39 @@ def _carriage_part(p: Bot, timeline: CarriageTimeline) -> tuple[list[Message], l
     return messages, planned
 
 
+@dataclass(frozen=True)
+class _Lights:
+    """Which of the light cues a person's part has besides its notes'."""
+
+    count_in: bool  # the count-in
+    show_next: bool  # the next keys
+    finish: bool  # the glow once the song has ended
+    stored: bool  # lit as the rig's own planner lights a stored plan
+
+
 def _light_part(
-    score: Song, p, count_in: bool
+    score: Song, p, lights_for: _Lights
 ) -> tuple[list[tuple[Message, int | None]], list[PlannedNote], dict[int, int]]:
-    """A person guided by lights: each note's light on, then off; with ``count_in``, the
-    lights also count everyone in. With each message, for the off of a "play now" light,
-    when that light came on (else None). And for each note's start with an early light,
-    when that light comes on."""
-    cues = led_plan(score, p.profile, count_in_bars=COUNT_IN_BARS if count_in else 0, part=p.part)
+    """A person guided by lights: each note's lights on, then off, and the others
+    ``lights_for`` asks for. With each message, for one sent as a note is played, that
+    note's start (else None). And for each note's start with an early window, when it
+    opens."""
+    bars = COUNT_IN_BARS if lights_for.count_in else 0
+    cues = led_plan(
+        score, p.profile, count_in_bars=bars, part=p.part,
+        show_next=lights_for.show_next, finish=lights_for.finish, stored=lights_for.stored,
+    )  # fmt: skip
     lights: list[tuple[Message, int | None]] = []
     for cue in cues:
         on, off = _led_messages(cue)
-        lights += [(on, None), (off, on.t_us if cue.kind == "now" else None)]
-    early = {_us(c.off_s): _us(c.on_s) for c in cues if c.kind == "pre"}  # it ends at the note
-    return lights, _planned(score, p.part, "human"), early
+        lights += [(on, _with(cue.on_with)), (off, _with(cue.off_with))]
+    early = early_lights(score, p.profile, count_in_bars=bars, part=p.part)
+    windows = {_us(start): _us(on) for start, on in early.items()}
+    return lights, _planned(score, p.part, "human"), windows
+
+
+def _with(note_s: float | None) -> int | None:
+    return None if note_s is None else _us(note_s)
 
 
 def _planned(score: Song, part: str, performer: PerformerKind) -> list[PlannedNote]:

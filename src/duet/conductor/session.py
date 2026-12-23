@@ -120,6 +120,7 @@ class _Turns:
             instruments=in_use(self.robot, self.keyboard),
             home=False,
             count_in=False,
+            finish=False,
             start_steps={bot: self.position},
             start_at_us=end,
             buffer_s=REPLY_BUFFER_S,

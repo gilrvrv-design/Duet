@@ -118,7 +118,14 @@ on the beat.
 The conductor (`duet.conductor.perform`) takes the plan (`build_plan` in
 `duet.orchestrator.plan`) and streams its messages to the players ahead of time. Every
 part is played: each bot part's moves and strikes, each human part's light cues (the
-first human part's lights also count everyone in). `routes` say which devices play
+first human part's lights also count everyone in, and the last one's glow over the whole
+strip once the song has ended, `FINISH`; never after a stop, which clears the boards).
+A key shows one light at a time (`timelines.led_plan`): a note's dim "get ready" light
+(`PRE_CUE`) waits for the note before on that key to go out, and a key lit just before
+a "play now" light (`PLAY_NOW`) goes dark for `DARK_GAP_S` first, so a key played twice
+in a row flashes twice; with `show_next` (`POST /v1/live`, the Play page's "Show next
+key"), the keys after the ones to play now are lit too (`NEXT_KEY`), and in wait mode go
+out as those are played. `routes` say which devices play
 each part: `one_rig(song, devices)` for the usual single board, `lights_apart(song, rig,
 lights)` for the bots on the rig and the people's lights on a board of their own (a piano
 too far away; `duet play --lights`), or a rig per part for an ensemble. Two bot parts on one device are refused: one carriage cannot be in two
@@ -149,7 +156,7 @@ The mode is a `Mode` (`duet.record`): `perform()` takes `"play"`, `"wait"` or `"
 | Mode | Who sets the time | How it works | Lookahead |
 |---|---|---|---|
 | **Play** (fixed tempo) | The song | Every command at its planned time | 500 ms |
-| **Wait** | The pianist | Commands up to the next pianist note are sent; the rest, a bot's note due with it included, wait until the key is pressed, then shift by the wait. A key is the note's from its dim "get ready" light (`EARLY_LIGHT_BEATS`, a beat before it; the plan's `keys_from`), once the rig no longer waits for the note before, after the key that answered it (so one press answers one note); by microphone, which may hear a note still sounding as pressed again, also once the note before on that key has ended as written (`keys_free`): pressed on that light, the rig does not wait, and the teacher grades it early (within `HIT_MS` of the note, a hit, as in play mode) | 500 ms |
+| **Wait** | The pianist | Commands up to the next pianist note are sent; the rest, a bot's note due with it included, wait until the key is pressed, then shift by the wait. A key is the note's from its early window (`EARLY_LIGHT_BEATS`, a beat before it, when its dim "get ready" light comes on, unless the note before on that key still shows; the plan's `keys_from`), once the rig no longer waits for the note before, after the key that answered it (so one press answers one note); by microphone, which may hear a note still sounding as pressed again, also once the note before on that key has ended as written (`keys_free`): pressed on that light, the rig does not wait, and the teacher grades it early (within `HIT_MS` of the note, a hit, as in play mode) | 500 ms |
 | **Follow** | The pianist | Every command is timed through the follower's tempo map; speed-ups are capped by the robot's slack | 150 ms |
 | **Call and response** | Turns | The pianist plays a phrase; the robot answers right after | 500 ms |
 | **Ensemble** | The song | One stream for several rigs; each message goes to its own rig | 500 ms |

@@ -6,6 +6,13 @@ from duet.instruments.profile import KeyboardProfile, keyboard_profile, robot_pr
 from duet.music.pitch import is_black_key
 from duet.orchestrator.performers import keyboards_set_up, off_the_keyboard, strip_over
 from duet.orchestrator.timelines import (
+    COUNT_IN,
+    DARK_GAP_S,
+    FINISH,
+    FINISH_S,
+    NEXT_KEY,
+    PLAY_NOW,
+    PRE_CUE,
     InfeasibleSongError,
     calibration_frames,
     carriage_timeline,
@@ -109,11 +116,103 @@ def test_led_plan_cues():
     now = [c for c in cues if c.kind == "now"]
     assert (now[1].on_s, now[1].off_s) == (1.0, 2.0)
     pre = [c for c in cues if c.kind == "pre"]
-    assert pre[1].on_s == 0.5 and pre[1].off_s == 1.0
+    # each early light ends a dark gap before its note's "play now" light
+    assert pre[1].on_s == 0.5 and pre[1].off_s == pytest.approx(1.0 - DARK_GAP_S)
     # the count-in's last flash is on from -0.5 s to -0.25 s: the first early light
     # waits for it, or that flash's "off" would put it out
-    assert (pre[0].on_s, pre[0].off_s) == (-0.25, 0.0)
+    assert (pre[0].on_s, pre[0].off_s) == (-0.25, pytest.approx(-DARK_GAP_S))
     assert cues[0].on_s == -2.0
+    assert "next" not in kinds and "finish" not in kinds  # neither unless asked for
+
+
+def _on(cues, kind, first_led):
+    return [c for c in cues if c.kind == kind and c.first_led == first_led]
+
+
+def test_the_song_ends_with_the_whole_strip_glowing():
+    """Once the last note of the song has ended (the bot's here, after the pianist's),
+    every key is lit for FINISH_S, then off."""
+    score = make_song(pianist=[(1, 1, 1, "C4")], robot=[(1, 2, 2, "C5")], tempo=120)
+    (finish,) = [
+        c for c in led_plan(score, PIANO, part="pianist", finish=True) if c.kind == "finish"
+    ]
+    assert (finish.on_s, finish.off_s) == (1.5, 1.5 + FINISH_S)
+    assert (finish.first_led, finish.count, finish.color) == (0, led_count(PIANO), FINISH)
+
+
+def test_a_key_played_twice_in_a_row_goes_dark_before_its_second_play_now_light():
+    """C4 twice, legato: the first "play now" light goes out a dark gap before the second
+    comes on, so the second press shows as a fresh flash; no early light squeezes in."""
+    score = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "C4")], tempo=120)
+    first_led = led_span(60, PIANO)[0]
+    cues = led_plan(score, PIANO, count_in_bars=0, part="pianist")
+    first, second = _on(cues, "now", first_led)
+    assert first.off_s == pytest.approx(second.on_s - DARK_GAP_S)
+    assert _on(cues, "pre", first_led) == []  # the key was lit to play until then
+
+
+def test_a_repeated_key_s_early_light_waits_for_the_note_before_to_go_out():
+    score = make_song(pianist=[(1, 1, 0.5, "C4"), (1, 2, 1, "C4")], tempo=120)
+    first_led = led_span(60, PIANO)[0]
+    cues = led_plan(score, PIANO, count_in_bars=0, part="pianist")
+    first, second = _on(cues, "now", first_led)
+    (pre,) = _on(cues, "pre", first_led)
+    assert (first.on_s, first.off_s) == (0.0, 0.25)  # as written: it is not just before
+    assert (pre.on_s, pre.off_s) == (0.25, pytest.approx(0.5 - DARK_GAP_S))
+    lit = sorted((c for c in cues if c.first_led == first_led), key=lambda c: c.on_s)
+    assert all(a.off_s <= b.on_s for a, b in zip(lit, lit[1:], strict=False))  # one at a time
+
+
+def test_a_note_on_another_key_keeps_the_light_before_as_it_was():
+    """C4 then E4, legato: no gap cuts C4's light, which lights other LEDs."""
+    score = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "E4")], tempo=120)
+    cues = led_plan(score, PIANO, count_in_bars=0, part="pianist")
+    (c4,) = _on(cues, "now", led_span(60, PIANO)[0])
+    (e4,) = _on(cues, "now", led_span(64, PIANO)[0])
+    assert c4.off_s == e4.on_s == 0.5
+
+
+def test_the_next_keys_light_only_when_asked_for():
+    """C4, E4, G4 two beats apart, with a count-in: while C4 is the one to play (once
+    counted in), E4 is next; while E4 is, G4. Each next light comes on as the note two
+    before it is played and goes out as the one before it is (in wait mode, just after:
+    ``on_with``, ``off_with``)."""
+    score = make_song(pianist=[(1, 1, 2, "C4"), (1, 3, 2, "E4"), (2, 1, 2, "G4")], tempo=120)
+    assert not [c for c in led_plan(score, PIANO, part="pianist") if c.kind == "next"]
+    cues = led_plan(score, PIANO, part="pianist", show_next=True)
+    nexts = [c for c in cues if c.kind == "next"]
+    assert [(c.first_led, c.on_s, c.off_s, c.on_with, c.off_with) for c in nexts] == [
+        (led_span(64, PIANO)[0], -0.25, 0.0, None, 0.0),
+        (led_span(67, PIANO)[0], 0.0, 1.0, 0.0, 1.0),
+    ]
+    assert {c.color for c in nexts} == {NEXT_KEY}
+    # the rest as without them
+    others = [c for c in cues if c.kind != "next"]
+    assert others == led_plan(score, PIANO, part="pianist")
+
+
+def test_a_next_light_gives_way_to_its_own_early_light():
+    """Dotted eighths (0.375 s apart): G4's early light comes on a beat (0.5 s) before it,
+    while C4 is still the next to play; its next light ends there, on time."""
+    notes = [(1, 1, 0.75, "C4"), (1, 1.75, 0.75, "E4"), (1, 2.5, 0.75, "G4")]
+    cues = led_plan(
+        make_song(pianist=notes), PIANO, count_in_bars=0, part="pianist", show_next=True
+    )
+    (nxt,) = _on(cues, "next", led_span(67, PIANO)[0])
+    (pre,) = _on(cues, "pre", led_span(67, PIANO)[0])
+    assert (nxt.on_s, nxt.off_s, nxt.on_with, nxt.off_with) == (0.0, 0.25, 0.0, None)
+    assert pre.on_s == 0.25
+
+
+def test_each_cue_has_a_colour_of_its_own():
+    """Get ready is no dimmer white: a hue of its own, away from the count-in's blue and
+    the grades' green and amber, as the next keys' is from it and from play now."""
+    colours = [PRE_CUE, PLAY_NOW, NEXT_KEY, COUNT_IN, FINISH]
+    assert len(set(colours)) == len(colours)
+    assert len(set(PRE_CUE)) > 1  # not a grey
+    red, green, blue = PRE_CUE
+    assert green < min(red, blue)  # a violet: neither blue, green nor amber
+    assert max(PRE_CUE) < max(PLAY_NOW) and max(NEXT_KEY) < max(PLAY_NOW)  # both dim
 
 
 def test_the_strip_s_offset_moves_every_key_s_leds_the_same_way_as_its_length():

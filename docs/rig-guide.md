@@ -426,9 +426,11 @@ average) across the solenoid, stripe to +12 V.
   middle C white. If they sit to the right of the C keys, raise `first_led_mm` in
   `src/duet/instruments/profiles/piano-88.yaml` by that distance in millimetres (how far
   the strip starts past A0's left edge); to the left, lower it. Then run it again.
-- Colours: dim white before a note (pre-cue, one beat ahead; in wait mode a key pressed on
-  it counts, graded early), bright white to play now,
-  blue for the count-in, soft blue over the whole strip for "your turn" in a jam.
+- Colours (`timelines.py`): dim violet before a note (get ready, one beat ahead; in wait
+  mode a key pressed on it counts, graded early), then a short dark gap and bright white to
+  play now, so a key played twice in a row flashes twice; with "Show next key", dim azure
+  on the keys after those; blue for the count-in; soft green over the whole strip once a
+  song has ended; soft blue over the whole strip for "your turn" in a jam.
 
 ## Mechanical setup
 

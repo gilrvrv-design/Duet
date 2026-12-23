@@ -97,14 +97,16 @@ def plan_file(
 ) -> PlanFile:
     """The commands a live performance would send, from the home position, shifted so
     the first one is at t_us 0, for ``board``: on its channels, of the parts it has a
-    channel for (``on_the_board``), its light cues on its strip as it is set up (as a
-    practice lights them). A song lives on one device, which has one carriage: at most
-    one bot part, and it must already be playable."""
+    channel for (``on_the_board``), its light cues on its strip as it is set up (as the
+    rig's own planner lights them). A song lives on one device, which has one carriage:
+    at most one bot part, and it must already be playable."""
     playing = keyboards_set_up(score, in_use(robot, keyboard), board.strip)
     score = on_the_board(score, playing, board.channels)
     _one_carriage(score, playing)
     _on_the_keyboard(score, playing)
-    messages = build_plan(score, instruments=playing, count_in=count_in).messages
+    # lit as the rig's own planner lights a song it is sent (Orchestrator Lite): no finish
+    plan = build_plan(score, instruments=playing, count_in=count_in, finish=False, stored=True)
+    messages = plan.messages
     _fits_the_device(messages)
     return PlanFile(plan_title(score.meta.title), _from_zero(messages, board.channels))
 

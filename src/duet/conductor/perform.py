@@ -249,6 +249,8 @@ def perform(
     mode: Mode = "wait",
     home: bool = True,
     count_in: bool = True,
+    finish: bool = True,
+    show_next: bool = False,
     start_steps: Mapping[str, int] | None = None,
     start_at_us: int | None = None,
     on_planned: Callable[[Performance], None] = _unheard,
@@ -266,10 +268,11 @@ def perform(
 
     With ``keys``: in "wait" mode the performance pauses at every note of the human
     parts until it is played, and everything after shifts by the wait; in "follow" mode
-    the bots follow the humans' tempo.
+    the bots follow the humans' tempo. With ``show_next``, the lights show the pianist's
+    next keys too; with ``finish``, the strip glows once the song has ended.
 
     For back-to-back pieces (call and response), pass ``home=False``, ``count_in=False``,
-    where each bot's carriage is (``start_steps``), and when to start.
+    ``finish=False``, where each bot's carriage is (``start_steps``), and when to start.
     """
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {', '.join(MODES)}")
@@ -278,7 +281,7 @@ def perform(
     perf = Performance()
     plan = _prepared(
         perf, score, routes, clock, instruments, home, count_in, start_steps, buffer_s,
-        start_at_us,
+        start_at_us, show_next=show_next, finish=finish,
     )  # fmt: skip
     if keys is not None and mode == "play":  # due as planned, never waited for
         perf.due_us = {i: p.t_us for i, p in perf.pianist()}
@@ -302,14 +305,17 @@ def perform(
 def _prepared(
     perf: Performance, score: Song, routes: Routes, clock: Clock, instruments: Instruments,
     home: bool, count_in: bool, start_steps: Mapping[str, int] | None, buffer_s: float,
-    start_at_us: int | None,
+    start_at_us: int | None, *, show_next: bool, finish: bool,
 ) -> Plan:  # fmt: skip
     """The plan, its routes and channels checked, the carriages homed (with ``home``) and
     its messages at the times the performance plays them; ``perf`` told when it starts,
     its notes, and its beat."""
     _check_routes(score, routes, instruments)
     _enter(perf, State.PREPARING)
-    plan = build_plan(score, instruments=instruments, start_steps=start_steps, count_in=count_in)
+    plan = build_plan(
+        score, instruments=instruments, start_steps=start_steps, count_in=count_in,
+        show_next=show_next, finish=finish,
+    )  # fmt: skip
     _check_channels(plan, routes)  # before anything moves
     if home:
         _home_carriages(score, routes, instruments, HOMING_TIMEOUT_S)
@@ -417,7 +423,7 @@ class _WaitGates:
         self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan, on_timing
     ) -> None:
         self.perf, self.clock, self.keys, self.on_timing = perf, clock, keys, on_timing
-        self.lit_since = plan.lit_since  # a "play now" light's off -> its note's start
+        self.lit_since = plan.lit_since  # a light sent as a note is played -> its start
         self.keys_from = plan.keys_from  # a gate's time -> its early light
         # a gate's time -> when the note before on its key ends, for a microphone
         self.keys_free = plan.keys_free if keys.hears_ringing else {}
@@ -441,7 +447,8 @@ class _WaitGates:
     def heard_at(self, msg: Message) -> int:
         """When a message is heard or seen: a strike fires its latency before its bottle
         sounds, and waits with the note it sounds, not with the time it fires; a note's
-        "play now" light goes out just after the note is played, not when it ends."""
+        "play now" light goes out just after the note is played, not when it ends, and the
+        "next key" lights change then too."""
         if msg.seq in self.lit_since:
             return self.lit_since[msg.seq] + 1
         return self.sounds.get(msg.seq, message_time_us(msg))
