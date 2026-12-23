@@ -4,7 +4,7 @@ import pytest
 
 from duet.instruments.profile import KeyboardProfile, keyboard_profile, robot_profile
 from duet.music.pitch import is_black_key
-from duet.orchestrator.performers import keyboards_set_up, off_the_keyboard, strip_over
+from duet.orchestrator.performers import fitted_to_keys, keyboards_set_up, strip_over
 from duet.orchestrator.timelines import (
     COUNT_IN,
     DARK_GAP_S,
@@ -284,17 +284,12 @@ def test_a_board_with_narrower_keys_lights_them_as_the_board_does():
     assert led_span(60, full)[0] == 24
 
 
-def test_a_song_beyond_the_boards_keys_says_which_note_first():
-    """A practice on a 25-key board (C3-C5) refuses a part that goes past it, naming the
-    keys and the first note off them (duet.conductor.live raises it as SONG_UNPLAYABLE)."""
+def test_a_song_beyond_the_boards_keys_is_fitted_onto_them():
+    """A practice on a 25-key board (C3-C5) fits a part that goes past it onto its keys
+    (duet.conductor.live): the keys are the board's, as it set them up."""
     mini = Channel(kind=LED_STRIP, count=101, strip_key=48, leds_per_m=332, low=48, high=72)
     mini = replace(mini, white_key_mm=19.5)
-    score = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "G5"), (1, 3, 1, "A5")])
-    off = off_the_keyboard(score, keyboards_set_up(score, {}, mini))
-    assert str(off) == (
-        "the pianist part has 2 notes outside the lit keys (C3–C5), the first G5 in bar 1 beat 2"
-    )
-    assert (
-        off_the_keyboard(make_song(pianist=[(1, 1, 1, "C5")]), keyboards_set_up(score, {}, mini))
-        is None
-    )
+    score = make_song(pianist=[(1, 1, 1, "C5"), (1, 2, 1, "G5"), (1, 3, 1, "A5")])
+    fitted, (fit,) = fitted_to_keys(score, keyboards_set_up(score, {}, mini))
+    assert [e.pitch for e in fitted.events] == [60, 67, 69]  # an octave down: all three on
+    assert (fit.octaves, fit.folded, fit.dropped, fit.low, fit.high) == (-1, 0, 0, 48, 72)

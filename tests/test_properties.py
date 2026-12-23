@@ -1,16 +1,19 @@
 """Properties that hold for every input of a kind, checked by Hypothesis on many generated
 ones (and shrunk to the smallest counterexample when one fails)."""
 
+from collections import Counter
+
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from duet.conductor.perform import VirtualClock, one_rig, perform
+from duet.instruments.instrument import instrument
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.pitch import to_midi
 from duet.music.song import load_song
 from duet.orchestrator.difficulty import pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
-from duet.orchestrator.performers import in_use, repair_bots
+from duet.orchestrator.performers import fitted_to_keys, in_use, repair_bots
 from duet.orchestrator.repair import repair_robot
 from duet.protocol import LedFrameAt, MoveAt, NoteAt, StrikeAt, parse_message
 from duet.rig_sim.rig import SimulatedRig
@@ -44,6 +47,40 @@ tempos = st.sampled_from([40, 60, 90, 120, 160, 200, 240])
 def test_repair_always_ends_playable(robot, tempo):
     score = make_song(robot=robot, tempo=tempo)
     assert check_robot(repair_robot(score, BOTTLES, part="robot").song, BOTTLES, part="robot").ok
+
+
+# a keyboard of an octave or more, as a board's piano is (from A0 to C8 at most)
+keyboards = st.tuples(st.integers(21, 97), st.integers(11, 87)).map(
+    lambda low_span: (low_span[0], min(108, low_span[0] + low_span[1]))
+)
+
+
+@given(notes(list(range(128)), 40), notes(ROBOT_PITCHES), keyboards)
+@SLOW
+def test_a_part_fitted_to_the_keys_keeps_its_rhythm_on_them(pianist, robot, keys):
+    """Every note on the keys afterwards, each at its time for as long, in its own pitch
+    class; only a folded note that doubled another at its time goes; the bots' as written."""
+    score = make_song(robot=robot, pianist=pianist)
+    on = {"piano-88": instrument("piano-88").revised({"range": keys})}
+    fitted, fits = fitted_to_keys(score, on)
+    dropped = sum(f.dropped for f in fits)
+    before, after = score.part_events("pianist"), fitted.part_events("pianist")
+    assert all(keys[0] <= e.pitch <= keys[1] for e in after)
+    rhythm = lambda events: Counter((e.bar, e.beat, e.dur) for e in events)  # noqa: E731
+    assert rhythm(after) <= rhythm(before) and (rhythm(before) - rhythm(after)).total() == dropped
+    assert {(e.bar, e.beat) for e in after} == {(e.bar, e.beat) for e in before}
+    assert {(e.bar, e.beat, e.pitch % 12) for e in after} == {
+        (e.bar, e.beat, e.pitch % 12) for e in before
+    }
+    assert fitted.part_events("robot") == score.part_events("robot")
+
+
+@given(notes(list(range(48, 73)), 40), st.integers(21, 48), st.integers(72, 108))
+@SLOW
+def test_a_part_already_on_the_keys_is_left_as_written(pianist, low, high):
+    score = make_song(pianist=pianist)
+    on = {"piano-88": instrument("piano-88").revised({"range": (low, high)})}
+    assert fitted_to_keys(score, on) == (score, [])
 
 
 @given(notes(PIANIST_PITCHES), st.sampled_from([60, 100, 140]))

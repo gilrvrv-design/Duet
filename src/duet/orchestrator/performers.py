@@ -144,11 +144,95 @@ def off_the_keyboard(score: Song, instruments: Instruments = NO_OVERRIDES) -> Of
     """The first person's part with notes off their keyboard (the keys the light guide
     shows), or None when every person's note is on it."""
     for person in people(score, instruments):
-        timed = timed_events(score, person.part)
-        off = [t.event for t in timed if not person.profile.contains(t.event.pitch)]
-        if off:
+        timed = [t.event for t in timed_events(score, person.part)]
+        if off := off_keys(timed, person.profile):
             return OffTheKeys(person.part, person.profile, off)
     return None
+
+
+OCTAVE = 12
+SHIFTS = range(-10, 11)  # whole octaves: enough to bring any MIDI pitch to any key
+
+
+@dataclass(frozen=True)
+class KeysFit:
+    """How a person's part was fitted onto their keyboard (``fitted_to_keys``): moved
+    ``octaves`` whole octaves (up when positive), then ``folded`` notes still off the keys
+    moved by octaves onto them, and ``dropped`` notes that, folded, doubled another; the
+    keys ``low`` to ``high``."""
+
+    part: str
+    octaves: int
+    folded: int
+    dropped: int
+    low: int
+    high: int
+
+
+def fitted_to_keys(
+    score: Song, instruments: Instruments = NO_OVERRIDES
+) -> tuple[Song, list[KeysFit]]:
+    """``score`` with each person's part on their keyboard's keys, and how each part that
+    was not was fitted. A part is moved by the whole octaves that put the most of its notes
+    on the keys (of those, the smallest move, then upward); each note still off them is
+    folded to its nearest octave on them, and dropped where that doubles a note of the
+    part at the same time. The bots' parts are left as they are."""
+    fits = []
+    for person in people(score, instruments):
+        if not off_keys(score.part_events(person.part), person.profile):
+            continue
+        score, fit = _fitted(score, person.part, person.profile)
+        fits.append(fit)
+    return score, fits
+
+
+def off_keys(notes: list[Event], keys: KeyboardProfile) -> list[Event]:
+    """Those of ``notes`` that are not on ``keys``."""
+    return [e for e in notes if not keys.contains(e.pitch)]
+
+
+def _fitted(score: Song, part: str, keys: KeyboardProfile) -> tuple[Song, KeysFit]:
+    """``score`` with ``part`` fitted onto ``keys`` (as ``fitted_to_keys`` does it)."""
+    octaves = best_shift([e.pitch for e in score.part_events(part)], keys)
+    moved = {i: e.pitch + OCTAVE * octaves for i, e in enumerate(score.events) if e.part == part}
+    # a folded note gives way to one already on the keys, never the other way round
+    taken = {
+        (score.events[i].bar, score.events[i].beat, p) for i, p in moved.items() if keys.contains(p)
+    }
+    events, folded, dropped = [], 0, 0
+    for i, e in enumerate(score.events):
+        if i not in moved:
+            events.append(e)
+            continue
+        on = folded_onto(moved[i], keys)
+        if on != moved[i] and (e.bar, e.beat, on) in taken:
+            dropped += 1
+            continue
+        taken.add((e.bar, e.beat, on))
+        folded += on != moved[i]
+        events.append(e.revised({"pitch": on}))
+    fit = KeysFit(part, octaves, folded, dropped, keys.low, keys.high)
+    return score.with_events(events), fit
+
+
+def best_shift(pitches: list[int], keys: KeyboardProfile) -> int:
+    """The whole octaves that put the most of ``pitches`` on ``keys``: of those, the
+    smallest, then upward."""
+
+    def on_keys(octaves: int) -> int:
+        return sum(keys.contains(p + OCTAVE * octaves) for p in pitches)
+
+    return max(SHIFTS, key=lambda octaves: (on_keys(octaves), -abs(octaves), octaves))
+
+
+def folded_onto(pitch: int, keys: KeyboardProfile) -> int:
+    """``pitch`` moved by whole octaves to its nearest octave on ``keys`` (a keyboard has
+    an octave of keys at least, so it has one)."""
+    if pitch < keys.low:
+        return pitch + OCTAVE * -(-(keys.low - pitch) // OCTAVE)
+    if pitch > keys.high:
+        return pitch - OCTAVE * -(-(pitch - keys.high) // OCTAVE)
+    return pitch
 
 
 def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | None) -> Instruments:

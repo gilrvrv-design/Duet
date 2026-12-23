@@ -102,8 +102,10 @@ def strip_problem(strip: Channel) -> str | None:
         return "its strip is nudged further than its length"
     if not 0 <= strip.strip_key <= 127:
         return "its strip starts at no key"
-    if not 0 <= strip.low <= strip.high <= 127:
-        return f"its piano's keys, {strip.low}-{strip.high}, are not keys"
+    # an octave at least, as the firmware's piano_problem has it: a note off them folds
+    # onto them (duet.orchestrator.performers.fitted_to_keys)
+    if not (strip.low >= 0 and strip.high <= 127 and strip.high - strip.low >= 11):
+        return f"its piano's keys, {strip.low}-{strip.high}, are not an octave of keys"
     narrow, wide = WHITE_KEY_MM
     if not narrow <= strip.white_key_mm <= wide:
         return f"its white keys are {strip.white_key_mm:g} mm wide, not {narrow}-{wide}"

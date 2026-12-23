@@ -13,13 +13,25 @@ from duet.conductor.link.dialed import is_dialed, rig_id
 from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, planned_score
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import Song, clamp_tempo
-from duet.orchestrator.performers import Instruments, played_by_bots
+from duet.orchestrator.performers import (
+    Instruments,
+    fitted_to_keys,
+    keyboards_set_up,
+    played_by_bots,
+)
 from duet.record import Mode
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim.view import stage
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
-from duet.studio.api.rig import carriage_instrument, for_the_rig, greeting, own_carriage, own_rig
+from duet.studio.api.rig import (
+    DescribedBoard,
+    carriage_instrument,
+    for_the_rig,
+    greeting,
+    own_carriage,
+    own_rig,
+)
 from duet.studio.api.trial import plannable, try_on_the_rig
 from duet.teacher.grading import graded_record, summary
 
@@ -60,6 +72,13 @@ class SongIn(BoardsIn):
         if (self.song_id is None) == (self.song is None):
             raise ValueError("a practice plays one song: give song_id or song")
         return self
+
+
+class PlannedIn(SongIn):
+    """A song a practice would play, and the board that would light the keys as it
+    describes itself (``board`` of POST /v1/live/board; none: the keyboard profile's)."""
+
+    board: DescribedBoard | None = None
 
 
 class PracticeIn(SongIn):
@@ -138,12 +157,16 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
 
 
 @router.post("/v1/live/planned")
-def planned(ctx: Ctx, asked: SongIn):
+def planned(ctx: Ctx, asked: PlannedIn):
     """The song as a practice of it would plan it, before one starts: as its stream's
-    ``{"planned"}`` gives it, without ``start_ms``. Nothing connects: only the carriage
-    instrument the practice would play on is needed (as ``_rig`` chooses it)."""
+    ``{"planned"}`` gives it, without ``start_ms``, fitted onto the keys of ``board`` as
+    the practice fits it. Nothing connects: only the carriage instrument the practice
+    would play on is needed (as ``_rig`` chooses it)."""
     score, playing = _practised(ctx, asked, _carriage(ctx, asked))
-    return planned_score(score, plannable(score, playing).planned)
+    if asked.board is not None:
+        playing = keyboards_set_up(score, playing, asked.board.board("LIVE_INVALID").strip)
+    score, fit = fitted_to_keys(score, playing)
+    return planned_score(score, plannable(score, playing).planned, fit)
 
 
 def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Instruments]:

@@ -6,7 +6,9 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.planfile import RIG, Board, PlanError, plan_file, plan_title
 from duet.protocol import TITLE_BYTES
-from helpers import EXAMPLE, make_song
+from helpers import EXAMPLE, ROOT, make_song
+
+EXAMPLES = ROOT / "examples"
 
 RAIN = EXAMPLE
 
@@ -41,6 +43,23 @@ def test_a_board_with_no_channel_for_any_part_is_refused():
     needs = "no channel for any part: they need carriage_striker, led_strip"
     with pytest.raises(PlanError, match=needs):
         plan_file(load_song(RAIN), robot_profile(), keyboard_profile(), Board({"midi_out": 2}))
+
+
+def test_a_plan_for_a_smaller_piano_lights_the_part_fitted_onto_its_keys():
+    """A piano board over a 25-key keyboard (C3-C5): Brahms' Lullaby, up to G5, is
+    planned an octave down (fitted_to_keys), as a practice on it plays it."""
+    from dataclasses import replace
+
+    from duet.orchestrator.performers import fitted_to_keys, in_use, keyboards_set_up
+    from duet.protocol import PIANO_CHANNELS, PIANO_STRIP
+
+    board = Board(PIANO_CHANNELS, replace(PIANO_STRIP, low=48, high=72, strip_key=48))
+    brahms = load_song(EXAMPLES / "brahms-lullaby.json")
+    robot, keyboard = robot_profile(), keyboard_profile()
+    playing = keyboards_set_up(brahms, in_use(robot, keyboard), board.strip)
+    fitted, (fit,) = fitted_to_keys(brahms, playing)
+    assert fit.octaves == -1
+    assert plan_file(brahms, robot, keyboard, board) == plan_file(fitted, robot, keyboard, board)
 
 
 def test_a_title_keeps_any_letter_but_no_control_character():

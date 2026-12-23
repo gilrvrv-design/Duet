@@ -509,6 +509,55 @@ def test_the_song_planned_before_a_practice_is_on_the_carriage_it_would_play_on(
     assert (refused.status_code, refused.json()["code"]) == (422, "SONG_UNPLAYABLE")
 
 
+def brahms(client) -> str:
+    return client.get("/v1/songs", params={"q": "Brahms"}).json()[0]["id"]
+
+
+# the piano board's strip over a 25-key keyboard, C3-C5, as its page sets it up
+TWENTY_FIVE_KEYS = {"low": 48, "high": 72, "strip_key": 48}
+
+
+def test_a_practice_on_a_smaller_piano_fits_the_part_onto_its_keys(client, device, piano_device):
+    """The piano board set up for a 25-key keyboard (C3-C5): Brahms' Lullaby, which goes
+    up to G5, is played an octave down, to the end, and its stream says so; the score
+    planned before Start with the board's description (POST /v1/live/planned) is the
+    one played."""
+    assert piano_device.api("POST", "/api/piano", TWENTY_FIVE_KEYS)[0] == 200
+    lights = piano_device.serial_url
+    board = client.post("/v1/live/board", json={"link": lights}).json()["board"]
+    asked = {"song_id": brahms(client), "link": device.serial_url, "profile": "bottles-v1",
+             "tempo": FASTEST, "lights": lights}  # fmt: skip
+    ahead = client.post("/v1/live/planned", json=asked | {"board": board}).json()
+    messages = follow(client, practise(client, device, **asked, mode="play"))
+    assert messages[-1]["practice"]["state"] == "done", messages[-1]["practice"]["detail"]
+    (planned,) = [m["planned"] for m in messages if "planned" in m]
+    assert planned["fit"] == [
+        {"part": "pianist", "octaves": -1, "folded": 0, "dropped": 0, "keys": ["C3", "C5"]}
+    ]
+    assert {n["pitch"] for n in planned["notes"] if n["part"] == "pianist"} <= set(range(48, 73))
+    assert ahead == {k: v for k, v in planned.items() if k != "start_ms"}
+
+
+def test_the_song_planned_for_a_board_is_fitted_onto_its_piano_s_keys(client):
+    """POST /v1/live/planned with the board's description, as POST /v1/live/board gives
+    it: the pianist's notes on its piano's keys, and how they were fitted; without one,
+    the keyboard profile's 88 keys, and nothing fitted."""
+    strip = {"count": 101, "strip_key": 48, "nudge_mm": 0, "leds_per_m": 332,
+             "white_key_mm": 19.5, "low": 48, "high": 72}  # fmt: skip
+    board = {"channels": {"led_strip": 0, "midi_out": 1, "microphone": 2}, "strip": strip}
+    asked = {"song_id": brahms(client), "input": SIMULATED_PIANIST}
+    full = client.post("/v1/live/planned", json=asked).json()
+    small = client.post("/v1/live/planned", json=asked | {"board": board}).json()
+    assert full["fit"] == [] and small["fit"][0]["octaves"] == -1
+    pitches = [(n["at_ms"], n["pitch"]) for n in full["notes"] if n["part"] == "pianist"]
+    assert [(n["at_ms"], n["pitch"] + 12) for n in small["notes"] if n["part"] == "pianist"] == (
+        pitches
+    )
+    narrow = asked | {"board": board | {"strip": strip | {"high": 58}}}
+    refused = client.post("/v1/live/planned", json=narrow)
+    assert (refused.status_code, refused.json()["code"]) == (422, "LIVE_INVALID")
+
+
 def test_a_practice_plays_at_the_tempo_asked(client, device):
     """Twice the song's tempo (84 bpm, 3 beats a bar): each bar half as long; past what
     the page offers, refused."""

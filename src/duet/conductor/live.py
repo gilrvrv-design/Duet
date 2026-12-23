@@ -35,9 +35,10 @@ from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import RobotProfile
 from duet.listener.listening import BrowserKeyboard, KeyInput, VirtualPianist, midi_keys
 from duet.listener.rig_ears import Hearing, hearing_setting, rig_keys
+from duet.music.pitch import midi_to_name
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
-from duet.orchestrator.performers import Instruments, keyboards_set_up, off_the_keyboard
+from duet.orchestrator.performers import Instruments, KeysFit, fitted_to_keys, keyboards_set_up
 from duet.orchestrator.plan import PlannedNote
 from duet.orchestrator.planfile import Board
 from duet.orchestrator.timelines import HOME_STEPS
@@ -96,7 +97,7 @@ def play_live(
     hearing: Hearing | None = None,
     on_connect=lambda gateway: None,
     on_listening=lambda keys, listening: None,
-    on_planned=lambda perf: None,
+    on_planned=lambda perf, score, fit: None,
     on_timing=lambda timing: None,
     lights_url: str | None = None,
     show_next: bool = False,
@@ -107,9 +108,10 @@ def play_live(
     ``on_listening`` is told of the microphone's keys, and which it is, once open); with
     ``lights_url``, the pianist's lights on that board instead (a piano with its own LED
     strip), which then has the microphone too; with ``show_next``, the lights show the
-    pianist's next keys too. Stopped through ``clock``, or by Ctrl-C,
-    it stops every device too and raises. ``on_planned``, ``on_timing``: as
-    ``perform`` calls them."""
+    pianist's next keys too. Each person's part is fitted onto the keys of the board's
+    piano (``fitted_to_keys``). Stopped through ``clock``, or by Ctrl-C, it stops every
+    device too and raises. ``on_planned``: as ``perform`` calls it, with the score as
+    played (fitted) and how it was fitted; ``on_timing``: as ``perform`` calls it."""
     if needs_ears(mode) and (keys is None) == (hearing is None):
         raise ValueError(
             f"{mode} mode listens to the pianist: a key input, or the rig's microphone"
@@ -123,8 +125,7 @@ def play_live(
             else lights_apart(score, rig, played.lights, instruments)
         )
         instruments = keyboards_set_up(score, instruments, played.lighting.strip)
-        if off := off_the_keyboard(score, instruments):  # the board's piano is smaller
-            raise Problem("SONG_UNPLAYABLE", str(off))
+        score, fit = fitted_to_keys(score, instruments)  # the board's piano may be smaller
         if hearing is not None:
             keys = microphone_keys(devices, played, robot, hearing, on_listening)
         try:
@@ -136,7 +137,7 @@ def play_live(
                 keys=keys,
                 mode=mode,
                 show_next=show_next,
-                on_planned=on_planned,
+                on_planned=lambda perf: on_planned(perf, score, fit),
                 on_timing=on_timing,
             )
             for gateway in played.all:
@@ -351,14 +352,14 @@ class PracticeLog(list[dict]):
             "heard_on": mic.heard_on,
         }})  # fmt: skip
 
-    def planned(self, perf: Performance, score: Song) -> None:
+    def planned(self, perf: Performance, score: Song, fit: list[KeysFit]) -> None:
         """``{"planned": ...}``, once, before the count-in: the song as the rig plays it
-        (repaired for it, and in listen mode with the piano part on MIDI out), as
-        ``planned_score`` gives it. ``start_ms``: when bar 1 beat 1 is due, from the
-        practice's start."""
+        (repaired for it, fitted onto the keys, and in listen mode with the piano part on
+        MIDI out), as ``planned_score`` gives it. ``start_ms``: when bar 1 beat 1 is due,
+        from the practice's start."""
         self.append({"planned": {
             "start_ms": self.since_start_ms(perf.start_us),
-            **planned_score(score, perf.planned, perf.start_us),
+            **planned_score(score, perf.planned, fit, perf.start_us),
         }})  # fmt: skip
 
     def timing(self, timing: Timing) -> None:
@@ -378,9 +379,12 @@ class PracticeLog(list[dict]):
         self.append({"graded": {"note": note, "result": result}})
 
 
-def planned_score(score: Song, planned: Iterable[PlannedNote], start_us: int = 0) -> dict:
-    """The song as a page draws its score: its parts, bars and sections, and every note
-    ``planned``, ``at_ms`` from bar 1 beat 1 (due at ``start_us``) at the song's tempo."""
+def planned_score(
+    score: Song, planned: Iterable[PlannedNote], fit: list[KeysFit], start_us: int = 0
+) -> dict:
+    """The song as a page draws its score: its parts, bars and sections, every note
+    ``planned``, ``at_ms`` from bar 1 beat 1 (due at ``start_us``) at the song's tempo,
+    and how each person's part was fitted onto the keys (``fit_view``; none: as written)."""
     bar_ms = score.meta.beats_per_bar * seconds_per_beat(score.meta.tempo_bpm) * 1000
     return {
         "bar_ms": bar_ms,
@@ -394,7 +398,20 @@ def planned_score(score: Song, planned: Iterable[PlannedNote], start_us: int = 0
              "at_ms": (n.t_us - start_us) / 1000, "dur_ms": n.dur_us / 1000}
             for n in planned
         ],
+        "fit": [fit_view(f) for f in fit],
     }  # fmt: skip
+
+
+def fit_view(fit: KeysFit) -> dict:
+    """How a person's part was fitted onto the keys, as a page says it: ``octaves`` moved
+    (up when positive), notes ``folded`` and ``dropped``, and the ``keys`` by name."""
+    return {
+        "part": fit.part,
+        "octaves": fit.octaves,
+        "folded": fit.folded,
+        "dropped": fit.dropped,
+        "keys": [midi_to_name(fit.low), midi_to_name(fit.high)],
+    }
 
 
 @dataclass
@@ -492,9 +509,9 @@ class Practice:
             return
         self.log.reply(msg, hub_us)
 
-    def planned(self, perf: Performance, score: Song) -> None:
+    def planned(self, perf: Performance, score: Song, fit: list[KeysFit]) -> None:
         self._perf = perf  # graded from now on
-        self.log.planned(perf, score)
+        self.log.planned(perf, score, fit)
 
     def timed(self, timing: Timing) -> None:
         self.log.timing(timing)
@@ -679,7 +696,7 @@ class Practices:
                 mode=practice.mode, keys=keys, clock=practice.clock, hearing=hearing,
                 lights_url=practice.lights, show_next=practice.show_next,
                 on_connect=connected, on_listening=practice.listened,
-                on_planned=lambda perf: practice.planned(perf, score), on_timing=practice.timed,
+                on_planned=practice.planned, on_timing=practice.timed,
             )  # fmt: skip
             practice.record = perf.record(practice.title, practice.mode)
 

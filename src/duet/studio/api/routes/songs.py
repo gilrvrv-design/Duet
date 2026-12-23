@@ -169,7 +169,7 @@ def _plan(score: Song, robot: RobotProfile, described: BoardName | DescribedBoar
     """The song repaired for the rig whose carriage is ``robot``, as a plan file for the
     board ``described`` (by name, or as it describes itself); what stops it is the problem
     PLAN_INVALID."""
-    board = BOARDS[described] if isinstance(described, str) else described.board()
+    board = BOARDS[described] if isinstance(described, str) else described.board("PLAN_INVALID")
     try:
         playable, _ = for_the_rig(score, robot)
         plan = plan_file(playable, robot, keyboard_profile(), board)

@@ -91,13 +91,14 @@ class DescribedBoard(BaseModel):
     channels: dict[str, Annotated[int, Field(ge=0, le=255)]]
     strip: StripSetup | None = None
 
-    def board(self) -> Board:
-        """The board as it describes itself; a strip it cannot have is PLAN_INVALID."""
+    def board(self, code: str) -> Board:
+        """The board as it describes itself; a strip it cannot have is the problem
+        ``code``."""
         if self.strip is None:
             return Board(self.channels)
         strip = Channel(kind=LED_STRIP, **self.strip.model_dump())
         if problem := strip_problem(strip):
-            raise Problem("PLAN_INVALID", problem)
+            raise Problem(code, problem)
         return Board(self.channels, strip)
 
 

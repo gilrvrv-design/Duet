@@ -388,6 +388,7 @@ def test_the_simulator_has_no_microphone_wired_as_the_bench_rig():
         {"white_key_mm": 31},
         {"low": 200, "high": 220},
         {"low": 60, "high": 48},
+        {"low": 48, "high": 58},  # less than an octave: a note off it has nowhere to fold
         {"high": "C8"},
     ],
 )

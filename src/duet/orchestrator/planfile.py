@@ -20,9 +20,9 @@ from duet.orchestrator.performers import (
     Instruments,
     Performer,
     carriage_bots,
+    fitted_to_keys,
     in_use,
     keyboards_set_up,
-    off_the_keyboard,
     performers,
 )
 from duet.orchestrator.plan import build_plan
@@ -98,12 +98,13 @@ def plan_file(
     """The commands a live performance would send, from the home position, shifted so
     the first one is at t_us 0, for ``board``: on its channels, of the parts it has a
     channel for (``on_the_board``), its light cues on its strip as it is set up (as the
-    rig's own planner lights them). A song lives on one device, which has one carriage:
-    at most one bot part, and it must already be playable."""
+    rig's own planner lights them), each person's part fitted onto its piano's keys (as a
+    practice fits it, ``fitted_to_keys``). A song lives on one device, which has one
+    carriage: at most one bot part, and it must already be playable."""
     playing = keyboards_set_up(score, in_use(robot, keyboard), board.strip)
     score = on_the_board(score, playing, board.channels)
     _one_carriage(score, playing)
-    _on_the_keyboard(score, playing)
+    score, _ = fitted_to_keys(score, playing)
     # lit as the rig's own planner lights a song it is sent (Orchestrator Lite): no finish
     plan = build_plan(score, instruments=playing, count_in=count_in, finish=False, stored=True)
     messages = plan.messages
@@ -116,12 +117,6 @@ def _one_carriage(score: Song, playing: Instruments) -> None:
     carriages = [p.part for p in carriage_bots(score, playing)]
     if len(carriages) > 1:
         raise PlanError(f"a plan plays on one rig, which has one carriage: {carriages}")
-
-
-def _on_the_keyboard(score: Song, playing: Instruments) -> None:
-    """Every person's note is on their keyboard: the light guide shows only its keys."""
-    if off := off_the_keyboard(score, playing):
-        raise PlanError(f"key {off.notes[0].pitch} is not on the keyboard")
 
 
 def _fits_the_device(messages: list[Message]) -> None:
