@@ -4,6 +4,7 @@ async function listSongs(songs) {  // the site's songs (GET /v1/songs), the firs
   songs.sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));  // easiest first
   $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)} · ${level(s.difficulty)}</option>`).join("");
   for (const t of kept.get(KEPT_SONGS, [])) listTried(t, KEPT);
+  showMaking();
   await showChosen();
 }
 async function showChosen() {  // the song chosen, and its score as a practice would plan it
@@ -88,11 +89,8 @@ $("parts").onchange = $("level").onchange = async () => {
   if (!$("song").value) return;  // no song to make
   const t = tried.get($("song").value), site = t ? t.site : $("song").value;
   if (site && $("parts").value === "duet") {
-    const level = $("level").value;  // kept for the next song added
     $("song").value = site;
-    $("song").onchange();
-    $("level").value = level;
-    return tryNote("note", "The site's duets keep their own piano part: the level is for a song added, or played on the piano with both hands.");
+    return $("song").onchange();
   }
   if (site) return make(() => siteSong(site), site);
   if (files.has(t.fp)) return make(() => files.get(t.fp), null);
@@ -194,10 +192,14 @@ async function add(file, site) {  // the song ``file`` makes: made before as ask
 }
 let beingMade = false;  // whether a song is being made
 // The menus that make a song: shut while one is made or a practice plays; the level, too,
-// for the tune alone, which has no left hand.
+// where it makes nothing: for the tune alone, which has no left hand, and for a site's duet,
+// which keeps its own piano part (a file added is made at the level shown, and can be made
+// again at another).
 function menus() {
   for (const id of ["song-file", "parts", "level"]) $(id).disabled = beingMade || practising;
-  if ($("parts").value === "tune") $("level").disabled = true;
+  const siteDuet = $("parts").value === "duet" && !tried.has($("song").value);
+  if ($("parts").value === "tune" || siteDuet) $("level").disabled = true;
+  $("level").title = siteDuet ? "Site duets keep their own piano part." : "";
 }
 function adding(on) { beingMade = on; menus(); }
 async function addMidi(file, from) {

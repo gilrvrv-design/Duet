@@ -21,7 +21,8 @@ left hand from the same chords at the level (`arrange_midi.arrange_for_piano`), 
 `tune` (2026-12-23): the right hand alone, no left hand (`arrange_midi.tune_for_piano`),
 for playing a song alone on a small keyboard. The Play page's Parts menu offers "Duet"
 (`chatgpt`), "Piano: tune" (`tune`) and "Piano: both hands" (`piano`), for the song
-chosen; the level menu is for the duet and both hands, shut for the tune. A site's song
+chosen; the level menu is for an added duet and both hands, shut for the tune and for a
+site's duet, which keeps its own piano part. A site's song
 is made for the piano from the stored song (`POST /v1/songs/{song_id}/piano`,
 `arrange_midi.song_for_piano`), not its MIDI file: its tune is the part whose role is
 `melody`, which in most of the examples is the pianist's (Mary's bottles accompany), so
