@@ -68,7 +68,7 @@ function wentThrough(data) {  // one entry of the practice's stream, when the st
 function waitsForThePianist(waits) {  // as the practice's timing says, when it says it
   if (waits === !!part("conductor").held) return;
   holds("conductor", waits ? "waits for the pianist" : "");
-  if (!waits) works("conductor", "heard the pianist: plays on");
+  if (!waits && !practice.over) works("conductor", "heard the pianist: plays on");
 }
 function wentOnTheRig(r) {  // what the rig's hardware did, against when it was due
   if (r.kind === "move" && r.to < 0) holds("carriage", "homes: toward the sensor");  // the motor end

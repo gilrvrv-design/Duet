@@ -263,6 +263,7 @@ class Practice {
         return;
       }
       this.until = performance.now();
+      waitsForThePianist(false);  // a practice over waits for no one
       wake();
       playing(false);
       $("log-card").classList.remove("live");

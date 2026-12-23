@@ -109,8 +109,9 @@ function countGrades() {
   for (const [grade, count] of Object.entries({ come: counts.come, hit: counts.hit, near: counts.near, missed: counts.miss }))
     $("score-legend").querySelector(`[data-grade=${grade}] b`).textContent = count;
 }
-// whether the rig waits for the pianist at ``now``, as the practice's timings say
-const waitsAt = (now) => practice.timings.findLast((s) => s.at_ms <= now - practice.zero)?.rate === 0;
+// whether the rig waits for the pianist at ``now``, as the practice's timings say: never
+// once it ended (an entry shown after its end may be timed before it)
+const waitsAt = (now) => now < practice.until && practice.timings.findLast((s) => s.at_ms <= now - practice.zero)?.rate === 0;
 function showBar(at) {  // "bar N of M", and the score described for a screen reader
   const P = score.planned, waits = at !== null && waitsAt(performance.now());
   const where = !P ? "" : at === null ? `${P.bars} bars` : at < 0 ? "count-in" : `bar <b>${Math.min(P.bars, Math.floor(at / P.bar_ms) + 1)}</b> of ${P.bars}`;
