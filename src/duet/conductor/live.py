@@ -244,7 +244,9 @@ def light_key(board: DeviceGateway, pitch: int, clock: RealClock) -> None:
     """Light the key ``pitch`` on ``board``'s strip, as a key to play now is lit; a key
     the strip does not reach, or a board with no strip, stays dark. Its piano is as the
     board is set up; a key off it is refused."""
-    show_keys(board, key_spans(board, (pitch,)), (), clock)
+    spans = key_spans(board, (pitch,))
+    if spans:  # else nothing is sent
+        show_keys(board, spans, (), clock)
 
 
 Span = tuple[int, int]  # LEDs on a strip: the first, and how many
