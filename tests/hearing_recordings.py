@@ -83,7 +83,8 @@ def synthetic(
             bottles.append(Struck(cue.pitch, round(at + cue.at_ms / 1000, 6), i))
     ends = [*starts[1:], audio.size / RATE]
     played = tuple(
-        Played(i, SCRIPT[i].pitches, at, end) for i, at, end in zip(steps, starts, ends, strict=True)
+        Played(i, SCRIPT[i].pitches, at, end)
+        for i, at, end in zip(steps, starts, ends, strict=True)
     )
     sound = np.round(np.clip(audio, -1, 32767 / 32768) * 32768).astype(np.int16)
     return Recording(

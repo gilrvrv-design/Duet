@@ -27,6 +27,7 @@ from duet.instruments.profile import (
     save_profile_file,
 )
 from duet.listener.listening import SimulatedPianist, TempoPianist, midi_keys
+from duet.listener.recording import RecordingError
 from duet.listener.rig_ears import HEARING, hearing_setting
 from duet.music.pitch import COMFORTABLE_RANGE, PitchError, midi_to_name
 from duet.music.song import COMMON_TIME, DUO, REFERENCE_SONG, Duo, LineUpError, Song, load_song
@@ -662,6 +663,28 @@ def cmd_calibrate(args) -> int:
     return 0
 
 
+def cmd_hearing_check(args) -> int:
+    import json
+
+    from duet.listener.hearing_check import check, report_text
+    from duet.listener.recording import Recording
+
+    recording = Recording.from_zip(Path(args.recording).read_bytes())
+    others = {}
+    if args.rig_ears:
+        from duet.rig_sim.firmware_ears import firmware_heard
+
+        others["the rig's own ears (duet_hearing)"] = firmware_heard(args.rig_ears, recording)
+    done = check(recording, others)
+    print(report_text(done))
+    if not args.rig_ears:
+        print("\nThe rig's own ears: not run (--rig-ears DUET_CORE_CLI runs them)")
+    if args.totals:
+        totals = {s.ears: s.totals() for s in done.scores}
+        Path(args.totals).write_text(json.dumps(totals, indent=1) + "\n", encoding="utf-8")
+    return 0
+
+
 def cmd_compose(args) -> int:
     from duet.songwriter.compose import CompositionRequest, compose
     from duet.songwriter.compose.claude import ClaudeComposer
@@ -950,6 +973,21 @@ def _add_calibrate(p: argparse.ArgumentParser) -> None:
     p.set_defaults(func=cmd_calibrate)
 
 
+@command("hearing-check", "score the listeners on a recording of the Microphone page's script")
+def _add_hearing_check(p: argparse.ArgumentParser) -> None:
+    p.add_argument("recording", help="the .zip the Microphone page's Record step downloads")
+    p.add_argument(
+        "--rig-ears",
+        metavar="DUET_CORE_CLI",
+        help="also the rig's own ears, in the firmware's tool "
+        "(make -C firmware build/duet_core_cli)",
+    )
+    p.add_argument(
+        "--totals", help="save each listener's totals here (JSON), for a regression test"
+    )
+    p.set_defaults(func=cmd_hearing_check)
+
+
 @command("upload", "store a plan in the rig's setlist, to play without the Hub", "source")
 def _add_upload(p: argparse.ArgumentParser) -> None:
     p.add_argument("--device", required=True, help=LINK_HELP)
@@ -1011,6 +1049,7 @@ def _add_device_sim(p: argparse.ArgumentParser) -> None:
 FAILURES: tuple[tuple[type[Exception], int], ...] = (
     (LineUpError, 2),
     (RecordError, 2),
+    (RecordingError, 2),
     (PlanError, 2),
     (VariationError, 2),
     (AudioError, 2),

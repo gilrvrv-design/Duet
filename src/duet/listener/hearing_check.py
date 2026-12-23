@@ -30,8 +30,15 @@ from duet.music.pitch import midi_to_name
 BLOCK = 512  # samples a block, as the rig's sound comes
 BEFORE_BOTTLE_S, AFTER_BOTTLE_S = 0.08, 0.25  # a note named this close to a bottle: maybe it
 ONSET_SEARCH_S = (-0.3, 0.8)  # a bottle's onset is looked for this far around its stamp
-ONSET_FRAME_S, ONSET_HOP_S = 0.02, 0.005
+# Each look at a bottle's note: long enough to tell it from its neighbouring semitones
+ONSET_FRAME_S, ONSET_HOP_S = 0.064, 0.005
+ONSET_APART = 4  # a rise is from the look this many hops before
+ONSET_IN_LOOK = (
+    0.64  # a note gains most with its start this far into the later look (of struck bottles)
+)
 ONSET_RISE = 10.0  # a bottle's note this much louder (power) than just before: its onset
+ONSET_OWN = 3.0  # and gaining this much more than its neighbouring semitones: not a key's attack
+SEMITONE = 2 ** (1 / 12)
 SPEAKER_DELAY_S = 0.01  # a delay under this is no delay
 ONSET_AGREES_S = 0.05  # a bottle's own onset this close to the delay found: taken as its time
 
@@ -173,9 +180,10 @@ class BottleTimes:
 def bottle_times(recording: Recording) -> BottleTimes:
     """Each bottle's time in the sound: as the Hub stamped it, or, where the bottles'
     onsets say the speaker was late (by their median), at its own onset where that agrees,
-    else at its stamp plus the delay."""
+    else at its stamp plus the delay. A bottle on the note of a key lit then (or an octave
+    from it) is not looked for: the key's own onset would be taken for it."""
     robot = robot_profile(recording.robot)
-    onsets = [onset_s(recording, robot, b) for b in recording.bottles]
+    onsets = [None if on_a_lit_note(b) else onset_s(recording, robot, b) for b in recording.bottles]
     found = [o - b.at_s for o, b in zip(onsets, recording.bottles, strict=True) if o is not None]
     delay = median(found) if found else None
     if delay is None or abs(delay) < SPEAKER_DELAY_S:
@@ -188,26 +196,47 @@ def bottle_times(recording: Recording) -> BottleTimes:
     return BottleTimes(moved, delay, len(found), moved=True)
 
 
+def on_a_lit_note(bottle: Struck) -> bool:
+    """Whether ``bottle`` sounds a note of a key lit then, or one an octave from it."""
+    lit = () if bottle.step is None else SCRIPT[bottle.step].pitches
+    return any(p % 12 == bottle.pitch % 12 for p in lit)
+
+
 def onset_s(recording: Recording, robot: RobotProfile, bottle: Struck) -> float | None:
-    """When ``bottle``'s note starts in the sound, near its stamp: the look at which its
-    fundamental grows most, if it grows ``ONSET_RISE`` times; else None."""
+    """When ``bottle``'s note starts in the sound, near its stamp: where its fundamental
+    gains most, if it grows ``ONSET_RISE`` times there and gains ``ONSET_OWN`` times what
+    its neighbouring semitones gain (a key's attack, which is broad, raises them too);
+    else None."""
     rate = recording.rate
     hz = robot.notes[robot.bottle_index(bottle.pitch)].hz
     lo = max(0, round((bottle.at_s + ONSET_SEARCH_S[0]) * rate))
     hi = min(recording.sound.size, round((bottle.at_s + ONSET_SEARCH_S[1]) * rate))
     n, hop = round(ONSET_FRAME_S * rate), round(ONSET_HOP_S * rate)
-    if hi - lo < 3 * n:
-        return None
     audio = recording.sound[lo:hi].astype(np.float64) / 32768
+    if audio.size < n + (ONSET_APART + 1) * hop:
+        return None
+    own, up, down = (powers(audio, f, n, hop, rate) for f in (hz, hz * SEMITONE, hz / SEMITONE))
+    before, after = own[:-ONSET_APART], own[ONSET_APART:]
+    gain = after - before
+    neighbours = np.maximum(gain_of(up), gain_of(down))
+    onset = np.where((after >= ONSET_RISE * before) & (gain >= ONSET_OWN * neighbours), gain, 0)
+    best = int(np.argmax(onset))
+    if onset[best] <= 0:
+        return None
+    return (lo + best * hop + ONSET_IN_LOOK * n) / rate
+
+
+def powers(audio: np.ndarray, hz: float, n: int, hop: int, rate: int) -> np.ndarray:
+    """The power at ``hz`` in each look of ``n`` samples, every ``hop``."""
     wave = np.exp(-2j * np.pi * hz * np.arange(n) / rate) * np.hanning(n)
-    power = np.array(
+    return np.array(
         [abs(np.dot(audio[i : i + n], wave)) ** 2 for i in range(0, audio.size - n, hop)]
     )
-    rise = power[2:] / np.maximum(power[:-2], 1e-12)
-    best = int(np.argmax(rise))
-    if rise[best] < ONSET_RISE or power[best + 2] < 1e-8:
-        return None
-    return (lo + (best + 1) * hop + n / 2) / rate
+
+
+def gain_of(power: np.ndarray) -> np.ndarray:
+    """How much ``power`` gained at each look, from the look ``ONSET_APART`` before."""
+    return power[ONSET_APART:] - power[:-ONSET_APART]
 
 
 # Scoring ---------------------------------------------------------------------------------
@@ -389,7 +418,7 @@ def times_text(times: BottleTimes) -> str:
     found = f"{round(times.delay_s * 1000)} ms, from {times.onsets} of {len(times.bottles)} onsets"
     if not times.moved:
         return f"Bottle times: as the Hub stamped them (the speaker's delay {found})"
-    return f"Bottle times: moved to their onsets in the sound (the speaker's delay {found})"
+    return f"Bottle times: moved by the speaker's delay ({found}), each to its onset where found"
 
 
 def key_text(k: KeyResult) -> str:

@@ -107,7 +107,9 @@ def test_a_recording_stopped_is_not_given_and_a_newer_one_drops_the_older(client
 def test_a_step_off_the_board_s_piano_fails_it_and_a_mark_is_one_thing(
     client, device, piano_device
 ):
-    assert piano_device.api("POST", "/api/piano", {"low": 48, "high": 72, "strip_key": 48})[0] == 200
+    assert (
+        piano_device.api("POST", "/api/piano", {"low": 48, "high": 72, "strip_key": 48})[0] == 200
+    )
     _, messages = record(
         client, device, [(0.0, {"step": key_step(84)})], lights=piano_device.serial_url
     )

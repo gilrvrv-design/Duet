@@ -31,6 +31,10 @@ SCHEMA = "duet-hearing-recording/1"
 LABELS, SOUND = "labels.json", "sound.wav"  # the files in a recording's zip
 
 
+class RecordingError(ValueError):
+    """Not a recording of the script, as the Record step downloads it."""
+
+
 @dataclass(frozen=True)
 class BottleCue:
     """A bottle the page sounds during a step, only in a recording with bottles: its
@@ -184,11 +188,14 @@ class Recording:
 
     @classmethod
     def from_zip(cls, data: bytes) -> Recording:
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            labels = json.loads(z.read(LABELS))
-            sound, rate = read_wav(z.read(SOUND))
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                labels = json.loads(z.read(LABELS))
+                sound, rate = read_wav(z.read(SOUND))
+        except (zipfile.BadZipFile, KeyError) as exc:
+            raise RecordingError(f"not a recording of the script: {exc}") from None
         if labels.get("schema") != SCHEMA:
-            raise ValueError(f"not a hearing recording ({LABELS} schema {labels.get('schema')!r})")
+            raise RecordingError(f"not a recording of the script (schema {labels.get('schema')!r})")
         keyboard = labels["keyboard"]
         return cls(
             rate=rate,
@@ -221,7 +228,7 @@ def read_wav(data: bytes) -> tuple[np.ndarray, int]:
     """A 16-bit mono WAV file's samples, and its rate."""
     with wave.open(io.BytesIO(data)) as w:
         if (w.getnchannels(), w.getsampwidth()) != (1, 2):
-            raise ValueError("a recording's sound is 16-bit mono")
+            raise RecordingError("a recording's sound is 16-bit mono")
         return np.frombuffer(w.readframes(w.getnframes()), "<i2").copy(), w.getframerate()
 
 
