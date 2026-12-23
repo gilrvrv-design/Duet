@@ -229,9 +229,9 @@ Every change is seen on the staging server before the live site:
    (`GET /v1/deployed`), lint and the tests the change can affect but those that compile
    C++, a third of the test files each; every test when that commit is not known or the
    change touches the build (`tools/changed_tests.py`). It deploys only if all pass, about
-   five minutes after the push. Beside the deploy, the full check runs on the same commit
-   (`ci.yml`: lint, every test with coverage, the firmware for every board, QEMU, fuzzing;
-   about 15 minutes), while the change is tried on staging. Before pushing, `make changed`
+   five minutes after the push. Beside the gate and the deploy, the full check runs on the
+   same commit (`ci.yml`: lint, every test with coverage, the firmware for every board,
+   QEMU, fuzzing; about 10 minutes), while the change is tried on staging. Before pushing, `make changed`
    runs lint and the tests the change can affect.
 2. **Production**: once the change is approved on staging, its full check has passed and
    a code review of everything since `main` has its findings fixed, the same commit is

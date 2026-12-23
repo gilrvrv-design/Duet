@@ -2,7 +2,7 @@ name: Staging
 # The staging server: the live site's app (fly.toml) as a second Fly app, duet-p8mykg-staging,
 # deployed on each push to the branch staging once the gate (quick) passes here, then
 # checked (tools/smoke.py), so a change is seen live before it goes to main. Beside the
-# deploy, the full check (ci.yml) runs on the same commit: main takes only a commit that
+# gate and the deploy, the full check (ci.yml) runs on the same commit: main takes only a commit that
 # passed it (main's branch rule; production.yml, docs/cli.md#staging-and-production). Its own machine and volume; it
 # shares the transcription service. Needs the repository secret FLY_API_TOKEN (as the
 # transcription service's workflow does) and, for ChatGPT, the app's own secret
@@ -58,10 +58,9 @@ jobs:
           . .venv/bin/activate &&
           make changed BASE="${{ steps.pick.outputs.base }}" SHARD=${{ matrix.shard }}/3
 
-  # Everything (ci.yml), once the gate passed, while staging deploys and is tried: its
-  # result is what main requires.
+  # Everything (ci.yml), beside the gate rather than after it, so the commit's whole result
+  # comes in the time of the longer of the two: its result is what main requires.
   full:
-    needs: quick
     uses: ./.github/workflows/ci.yml
 
   deploy:
@@ -77,7 +76,8 @@ jobs:
           app: ${{ env.APP }}
 
   # One result for the commit: its gate, its deploy (with the site's check) and the full
-  # check all passed. What main's branch rule and production.yml require.
+  # check all passed; any of them failed, cancelled or skipped (a failed gate skips the
+  # deploy) fails it. What main's branch rule and production.yml require.
   staged:
     if: always()
     needs: [quick, full, deploy]
