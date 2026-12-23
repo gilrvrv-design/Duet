@@ -1191,13 +1191,15 @@ def test_a_watcher_taps_once_to_hear_the_rig(hub, phone):
 
 
 def asked_to_practise(page, start) -> dict:
-    """What the page asks the server to practise (POST /v1/live), answered as busy."""
+    """What the page asks the server to practise (POST /v1/live), answered as busy. The
+    answer is awaited before the stand-in goes: taken away once the request is seen, it
+    could go before it answered, and the request reach the server."""
     page.route("**/v1/live", lambda r: r.fulfill(
         status=409, json={"code": "PRACTICE_BUSY", "detail": "a test"}))  # fmt: skip
-    with page.expect_request("**/v1/live") as asked:
+    with page.expect_response("**/v1/live") as answered:
         start()
     page.unroute("**/v1/live")
-    return asked.value.post_data_json
+    return answered.value.request.post_data_json
 
 
 def choice(page, instrument: str, which: str):
