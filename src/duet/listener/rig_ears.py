@@ -25,6 +25,7 @@ import numpy as np
 
 from duet.clock import Clock
 from duet.instruments.profile import RobotProfile
+from duet.listener.keyboard import KeyboardSound
 from duet.listener.listening import KeyInput, Presses, wait_until
 from duet.listener.mic import POLL_US, REANCHOR_US, MicKeys, MicListener
 from duet.protocol import MICROPHONE, Bottle, Expect, Heard, Listen, Message, Sound
@@ -189,16 +190,23 @@ class RigSound:
 
 @contextmanager
 def rig_keys(
-    board: Ears, robot: RobotProfile, hearing: Hearing, *, strikes_itself: bool
+    board: Ears,
+    robot: RobotProfile,
+    hearing: Hearing,
+    *,
+    strikes_itself: bool,
+    keyboard: KeyboardSound | None = None,
 ) -> Iterator[KeyInput]:
     """The pianist, as the microphone on ``board`` hears them, heard where ``hearing``
-    says. ``strikes_itself``: that board also strikes the bottles (``robot``'s)."""
+    says. ``strikes_itself``: that board also strikes the bottles (``robot``'s).
+    ``keyboard``: the piano's own sound, as learned, for the Hub's listeners (the board's
+    own ears do not use it yet)."""
     if hearing == "rig":
         ears = RigEars(board, strikes_itself=strikes_itself)
         keys, listening = ears, ears
     else:
         listening = RigSound(board)
-        keys = MicKeys(MicListener(listening.rate, robot=robot), listening)
+        keys = MicKeys(MicListener(listening.rate, robot=robot, keyboard=keyboard), listening)
     try:
         yield keys
     except BaseException:

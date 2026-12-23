@@ -7,6 +7,10 @@ do not, and they do not raise the bar for the next attack. Bottles are filtered 
 what the conductor already knows: when each one was struck (onset attribution) and what
 it sounds like (spectral masking of its partials while it rings).
 
+With a keyboard's own sound learned (``keyboard``, duet.listener.keyboard), a learned key
+is judged by its own bar, and a sound named as the key above a learned one is that lower
+key if it holds as it: a key whose odd overtones are weak sounds like the octave above.
+
 Naming any note suits one pianist note at a time (follow mode). Wait mode knows the notes
 it waits for, and asks whether it was those (duet.listener.expected), which also hears
 chords.
@@ -22,6 +26,7 @@ import numpy as np
 
 from duet.instruments.profile import RobotProfile
 from duet.listener.expected import ExpectedNotes, bottle_partials, ringing, struck_on
+from duet.listener.keyboard import KeyboardSound
 from duet.listener.listening import KeyInput, Presses, wait_until
 from duet.music.pitch import HEARD_RANGE, midi_to_hz
 from duet.record import PlayedNote
@@ -52,6 +57,7 @@ class MicListener:
     piano_range: tuple[int, int] = HEARD_RANGE  # what the pianist plays
     flux_threshold: float = 0.5  # relative to the attacks of the last notes heard
     residual_ratio: float = 0.35  # what must remain after masking to count as piano
+    keyboard: KeyboardSound | None = None  # its keys' own sound, where learned
     robot_sounds: list[RobotSound] = field(default_factory=list)
     _buffer: np.ndarray = field(default_factory=lambda: np.zeros(0, np.float32))
     _buffer_t0: int = 0
@@ -65,7 +71,7 @@ class MicListener:
     _judge: ExpectedNotes = field(init=False)  # whether a named note is a piano note
 
     def __post_init__(self) -> None:
-        self._judge = ExpectedNotes(self.sr, robot=self.robot)
+        self._judge = ExpectedNotes(self.sr, robot=self.robot, keyboard=self.keyboard)
 
     def expect_robot(self, sounds: list[RobotSound]) -> None:
         """Tell the listener when the robot will sound (from the conductor's plan)."""
@@ -195,12 +201,13 @@ class MicListener:
             # A piano note quieter than the bottle leaves little, but still holds.
             _, full = self._best_pitch(spectrum, freqs)
             pitch, residual = self._best_pitch(self._mask_ringing(spectrum, freqs, t_us), freqs)
+            pitch = self._learned_below(start, pitch)
             if residual < self.residual_ratio * full and not self._holds(start, pitch):
                 return None  # the attack was only the bottle
         else:
             # Nothing was struck, so the new energy is all piano: bottles that were already
             # ringing are removed by the before/after difference, even on the same note.
-            pitch, _ = self._best_pitch(spectrum, freqs)
+            pitch = self._learned_below(start, self._best_pitch(spectrum, freqs)[0])
             if not self._holds(start, pitch):
                 return None  # speech, a knock, a cough: not a piano note
         strikes = [(s.t_us, s.pitch) for s in self.robot_sounds]
@@ -229,6 +236,17 @@ class MicListener:
             )
             for at in (0, HOLD)
         )
+
+    def _learned_below(self, start: int, pitch: int) -> int:
+        """The key an octave below ``pitch`` if its own sound was learned and the sound
+        from the attack at ``start`` holds as it (a key whose odd overtones are weak is
+        named as the octave above); else ``pitch``. A real key above has next to no odd
+        overtones of the lower one, so it does not hold as it."""
+        lower = pitch - 12
+        known = self.keyboard is not None and self.keyboard.knows(lower)
+        if known and lower >= self.piano_range[0] and self._holds(start, lower):
+            return lower
+        return pitch
 
     def _best_pitch(self, spectrum, freqs) -> tuple[int, float]:
         def peak(hz: float) -> float:
@@ -292,7 +310,9 @@ class MicKeys(KeyInput):
 
     def __post_init__(self) -> None:
         if self.expected is None:
-            self.expected = ExpectedNotes(self.listener.sr, robot=self.listener.robot)
+            self.expected = ExpectedNotes(
+                self.listener.sr, robot=self.listener.robot, keyboard=self.listener.keyboard
+            )
 
     @property
     def played(self) -> list[PlayedNote]:
