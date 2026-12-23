@@ -14,47 +14,34 @@ API takes it as `hearing: "basic-pitch"`, the CLI as `--hearing basic-pitch`, an
 
 ## How it works
 
-The components, and what passes between them:
+The model is Spotify's, unchanged and not retrained. Duet's own code feeds it and judges
+what it answers; what Duet knows of the bottles never enters the model:
 
 ```mermaid
 flowchart TB
-    subgraph room["Room"]
-        piano["Piano<br/>acoustic or digital"]
-        bottles["Bottles<br/>real, or virtual from the page's speaker"]
-        mic["Board with the microphone<br/>ESP32"]
-    end
+    mic["Microphone<br/>any piano + bottles"]
+    before["<b>Before the model</b><br/>keep the last 2 s of live sound"]
+    model["<b>Basic Pitch model</b><br/>which of 88 keys are starting, and sounding"]
+    after["<b>After the model</b><br/>drop bottles, overtones, ringing notes"]
+    strikes["Conductor<br/>which bottle, and when"]
+    notes["The pianist's notes<br/>to the conductor"]
 
-    page["Play page<br/>browser"]
-    rig["Bottle rig<br/>ESP32, or simulated"]
+    mic -->|"sound"| before
+    before -->|"2 s of sound, the model's own input format"| model
+    model -->|"its own answer: a likelihood per key"| after
+    strikes -->|"bottle strikes"| after
+    before -->|"the same sound, to compare with the bottle's tone"| after
+    after --> notes
 
-    subgraph hub["Duet Hub"]
-        subgraph module["duet.listener.basic_pitch, in a thread of its own"]
-            keys["BasicPitchKeys<br/>the practice's key input"]
-            listener["BasicPitchListener<br/>names the keys pressed"]
-            model["BasicPitch<br/>note model, ONNX Runtime"]
-            delay["BottleDelay<br/>how late bottles sound"]
-            tone["BottleTone<br/>how each bottle sounds"]
-        end
-        conductor["Conductor<br/>play · wait · follow"]
-    end
-
-    piano -->|"sound"| mic
-    bottles -->|"sound"| mic
-    mic -->|"sound messages"| keys
-    keys -->|"samples"| listener
-    listener -->|"last 2 s"| model
-    model -->|"starting, sounding:<br/>88 keys"| listener
-    listener --- delay
-    listener --- tone
-    listener -->|"notes"| keys
-    keys -->|"notes played"| conductor
-    conductor -->|"each strike:<br/>time, pitch"| keys
-    conductor -->|"move, strike"| rig
-    rig -->|"strikes (real)"| bottles
-    rig -->|"strike reports<br/>(simulated)"| conductor
-    conductor -->|"practice stream"| page
-    page -->|"plays (virtual)"| bottles
+    classDef spotify fill:#fde68a,stroke:#b45309,color:#111
+    classDef ours fill:#bfdbfe,stroke:#1d4ed8,color:#111
+    class model spotify
+    class before,after ours
 ```
+
+Yellow is Spotify's, as is; blue is Duet's (`BasicPitchListener`). Spotify's own step that
+turns the model's answer into notes is not used: Duet's replaces it, with stricter limits
+(`STARTS`, `SOUNDS`), and the model's third output, the pitch's fine contour, is ignored.
 
 What the listener asks of each key the model says is starting:
 
@@ -73,8 +60,8 @@ flowchart TB
     doubt -->|"no"| press
 ```
 
-The model (`src/duet/listener/basic_pitch_model/`) is unchanged, Apache 2.0. What the
-listener adds is what the model does not know:
+What the listener adds to the model (`src/duet/listener/basic_pitch_model/`, Apache 2.0) is
+what it does not know:
 
 - **When each bottle sounds.** The page plays a bottle later than its strike: by 150 ms on
   purpose in play and follow modes (`PLAYOUT_MS`), then by the network and the speaker. The
