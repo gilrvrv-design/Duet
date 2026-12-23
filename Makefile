@@ -1,6 +1,6 @@
 .PHONY: install install-sheetsage check quick changed precheck test lint format serve firmware qemu-test coverage coverage-tests timing-tests coverage-report changed-tests changed-timing
 
-EXTRAS = --extra dev --extra llm --extra audio --extra api
+EXTRAS = --extra dev --extra llm --extra audio --extra api --extra pitch
 
 install:  # exactly the versions in uv.lock; run `uv lock` after changing dependencies
 	uv sync -q --frozen $(EXTRAS)

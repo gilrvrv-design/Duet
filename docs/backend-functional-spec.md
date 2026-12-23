@@ -488,11 +488,12 @@ every note is heard and graded. Nothing is transposed or repaired: no bottles pl
 | librosa | ISC | Resampling | Yes |
 | mido | MIT | MIDI reading and writing | Yes |
 | SheetSage2 (Junyan Jiang, Ruibin Yuan et al., m-a-p; arXiv:2610.05336) and the MERT-v2-FullSong model it is built on | Code: see the model card. Weights: **CC BY-NC 4.0, non-commercial only** | Transcription (§5.14.1), credited on the Play page, in `docs/cli.md` and in `Dockerfile.transcriber` | Yes (optional extra `sheetsage`; the transcription service) |
+| Basic Pitch (Spotify), ONNX Runtime | Apache 2.0, MIT | A listener on trial ([Basic Pitch](design/basic-pitch.md)) | No (optional extra `pitch`) |
 | PyTorch, transformers | BSD-style, Apache 2.0 | Run SheetSage2 | Yes (optional extra `sheetsage`) |
 
 Not used today: ByteDance piano transcription (piano route; check the repository's and
 the weights' licence), MT3 (high-quality route; Apache 2.0 code, check the weights),
-Demucs (MIT) and Basic Pitch (Apache 2.0), which an earlier full-mix route used,
+Demucs (MIT) and Basic Pitch, which an earlier full-mix route used,
 torchcrepe (MIT), Beat This! (MIT; beats and downbeats),
 music21 (BSD; MusicXML), pyrubberband / Rubber Band (time-stretch; Rubber Band is GPL or
 commercial, so it needs a commercial licence or an alternative), madmom (chords, beats;
