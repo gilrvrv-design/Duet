@@ -429,12 +429,16 @@ async def stream_practice(
     try:
         while True:
             over = practice.over  # read first: every report before the end is sent below
+            # Read before the log, which grows before the state changes: a state is sent
+            # after every entry made before it (a page may stop reading at "done").
+            # Once done, the record is there: it is set first.
+            view = _view(practice) if practice.state != state else None
             for entry in practice.log[sent:]:
                 await websocket.send_json(entry)
                 sent += 1
-            if practice.state != state:  # once done, the record is there: it is set first
-                state = practice.state
-                await websocket.send_json({"practice": _view(practice)})
+            if view is not None:
+                state = view["state"]
+                await websocket.send_json({"practice": view})
             if over:
                 break
             await asyncio.sleep(STREAM_EVERY_S)
