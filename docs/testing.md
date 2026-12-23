@@ -38,8 +38,9 @@ picks them: a changed test, the tests that import a changed test helper, the tes
 import a changed module or one that imports it (the app, which wires every route in, stops
 that; where only some of a module's names changed, only what imports those names counts),
 the tests of a changed route (they ask for its paths), the tests that drive the firmware
-for a firmware change, and for a doc change the tests whose code names it or a folder
-above it (not a comment). A change to the build or the test helpers runs everything.
+for a firmware change, and for any file that is not Python (a doc, an example song, a
+pinned output) the tests whose code names it, a folder above it or a pattern it matches
+(not a comment), and those importing a test helper's name whose code does. A change to the build or the test helpers runs everything.
 The staging gate installs only what the picked tests need (`--needs`): the browser for
 those that drive one, and a system package (ffmpeg, the sandbox's tools) for those a
 change to the code that uses it would pick. Downloads are kept between runs in one cache

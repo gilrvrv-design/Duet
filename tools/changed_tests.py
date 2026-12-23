@@ -6,8 +6,9 @@ when it changed, or imports a Hub module that changed or that imports one that d
 import graph, transitively). Where the module was there before, only the names whose
 definitions changed count: a module importing others of its names is not affected. A
 page file (HTML, JS) counts as a change to the modules that read it, a firmware file as a
-change to the tests that drive the firmware, a doc to the tests whose code names it or a
-folder above it, and a tool (tools/smoke.py) to the tests that import it by name.
+change to the tests that drive the firmware, any file that is not Python (a doc, an
+example song, a pinned output) to the tests whose code, or whose helpers' code, names it
+or a folder above it, and a tool (tools/smoke.py) to the tests that import it by name.
 A change to the build itself (Makefile, pyproject.toml, the test helpers, this selector,
 the workflows) affects everything.
 
@@ -49,7 +50,6 @@ FIRMWARE_TESTS = ("firmware", "duet_core_cli", "duet_device", "qemu")
 # A change stops there; the tests of a route are those that ask for its paths or are named
 # after it.
 APP = "duet.studio.api.app"
-DOC_TESTS = ("docs/", "README.md")
 
 
 def changed_files(base: str) -> set[str]:
@@ -114,10 +114,17 @@ def changed_names(old: str, new: str) -> set[str] | None:
     changed = {n for n in before.keys() | after.keys() if dump(before, n) != dump(after, n)}
     if any(getattr(d.get(n), "decorator_list", None) for d in (before, after) for n in changed):
         return None
-    uses = {n: {x.id for x in ast.walk(s) if isinstance(x, ast.Name)} for n, s in after.items()}
-    while grown := {n for n, used in uses.items() if used & changed} - changed:
-        changed |= grown
-    return changed
+    return defined_from(after, changed)
+
+
+def defined_from(found: dict[str, ast.stmt], names: set[str]) -> set[str]:
+    """``names`` and the names among ``found`` (``definitions``) defined from them,
+    transitively."""
+    uses = {n: {x.id for x in ast.walk(s) if isinstance(x, ast.Name)} for n, s in found.items()}
+    names = set(names)
+    while grown := {n for n, used in uses.items() if used & names} - names:
+        names |= grown
+    return names
 
 
 def uses_names(path: Path, module: str, names: set[str]) -> bool:
@@ -172,9 +179,13 @@ def route_tests(modules: set[str], sources: dict[str, Path], tests: list[Path]) 
 
 
 def named_paths(path: Path) -> set[str]:
-    """The paths a file's code names: its strings (not its docstrings), and the paths it
-    joins with "/" (ROOT / "docs" / "a.md" names docs/a.md, not the docs folder alone)."""
-    tree = ast.parse(path.read_text(), str(path))
+    """The paths a file's code names (``paths_in``)."""
+    return paths_in(ast.parse(path.read_text(), str(path)))
+
+
+def paths_in(tree: ast.AST) -> set[str]:
+    """The paths code names: its strings (not its docstrings), and the paths it joins with
+    "/" (ROOT / "docs" / "a.md" names docs/a.md, not the docs folder alone)."""
     docstrings = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
     joined, parts_of = set(), set()
     for node in ast.walk(tree):
@@ -234,6 +245,26 @@ def mentioning(files: Iterable[Path], words: Iterable[str]) -> set[Path]:
     return {f for f in files if any(w in f.read_text() for w in words)}
 
 
+def reading_names(helper: Path, files: set[str]) -> set[str]:
+    """The names a test helper defines from code naming any of ``files`` (helpers.py's
+    EXAMPLE, examples/rain-on-the-bottles.json, and what uses it); "*" when code outside
+    its definitions does."""
+    found = definitions(helper.read_text())
+    named = {n for n, s in found.items() if any(reads(f, paths_in(s)) for f in files)}
+    return {"*"} if "" in named else defined_from(found, named)
+
+
+def data_tests(files: set[str], tests: list[Path]) -> set[Path]:
+    """The tests that read any of ``files`` (data, docs, songs: what is not Python): those
+    whose code names one, a folder above it or a pattern it matches, and those that import
+    from a test helper a name defined from such code."""
+    chosen = {t for t in tests if any(reads(f, named_paths(t)) for f in files)}
+    for helper in (p for p in TESTS.rglob("*.py") if not p.name.startswith("test_")):
+        if names := reading_names(helper, files):
+            chosen |= {t for t in tests if uses_names(t, helper.stem, names)}
+    return chosen
+
+
 def tests_for(changed: set[str], names: dict[str, set[str]] | None = None) -> list[str]:
     """The test files ``changed`` can affect, or ["tests"] for all of them; ``names``: the
     changed modules that changed only in these names (``name_changes``)."""
@@ -266,8 +297,7 @@ def tests_for(changed: set[str], names: dict[str, set[str]] | None = None) -> li
     chosen |= {t for t in tests if any(imports(t, h) for h in helpers)}
     if any(f.startswith("firmware/") for f in changed):
         chosen |= mentioning(tests, FIRMWARE_TESTS)
-    for doc in (f for f in changed if f.startswith(DOC_TESTS)):
-        chosen |= {t for t in tests if reads(doc, named_paths(t))}
+    chosen |= data_tests({f for f in changed if not f.endswith(".py")}, tests)
     return sorted(str(t.relative_to(ROOT)) for t in chosen if t.exists())
 
 

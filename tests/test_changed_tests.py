@@ -9,10 +9,12 @@ sys.path.insert(0, str(ROOT / "tools"))
 import changed_tests  # noqa: E402
 
 
-def test_a_page_selects_the_tests_of_its_route():
-    assert changed_tests.tests_for({"src/duet/studio/api/setup.html"}) == [
-        "tests/test_setup_page.py"
-    ]
+def test_a_page_selects_the_tests_of_its_route_and_those_that_read_it():
+    chosen = changed_tests.tests_for({"src/duet/studio/api/setup.html"})
+    assert "tests/test_setup_page.py" in chosen  # its route's
+    assert "tests/test_live_api.py" not in chosen
+    script = changed_tests.tests_for({"src/duet/studio/api/piano.js"})
+    assert "tests/test_pages.py" in script  # ROOT / "src" / ... / "piano.js"
 
 
 def test_a_module_selects_the_tests_that_import_it_or_what_imports_it():
@@ -103,3 +105,20 @@ def test_a_doc_selects_the_tests_whose_code_names_it():
     assert "tests/test_doc_images.py" in image  # ROOT / "docs" / "images"
     assert "tests/test_docs.py" not in image
     assert "tests/test_web_servers.py" not in image  # a route pattern "*" is not a path
+
+
+def test_a_data_file_selects_the_tests_that_read_it_or_a_helper_s_name_that_does():
+    song = changed_tests.tests_for({"examples/new-song.json"})
+    assert "tests/test_repair.py" in song  # every (ROOT / "examples").glob("*.json")
+    assert "tests/test_firmware_lab.py" in song  # helpers' lab(): examples_dir=ROOT / "examples"
+    assert "tests/test_song.py" not in song  # helpers' EXAMPLE is another song
+    rain = changed_tests.tests_for({"examples/rain-on-the-bottles.json"})
+    assert "tests/test_song.py" in rain  # through helpers' EXAMPLE
+    two_notes = changed_tests.tests_for({"tests/data/two-notes.json"})
+    assert "tests/test_device_link.py" in two_notes  # ROOT / "tests" / "data" / "two-notes.json"
+    assert "tests/test_song.py" not in two_notes
+    pinned = changed_tests.tests_for({"tests/data/pinned/fixed-timing.json"})
+    assert "tests/test_repair.py" in pinned  # through pinned.py's pinned()
+    assert "tests/test_song.py" not in pinned
+    defined = changed_tests.definitions('A = "x/a.json"\nB = A.upper()\nC = 1\n')
+    assert changed_tests.defined_from(defined, {"A"}) == {"A", "B"}
