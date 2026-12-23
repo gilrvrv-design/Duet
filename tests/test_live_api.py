@@ -856,7 +856,10 @@ def test_a_board_that_dialed_in_is_not_heard_by_its_own_ears(client):
     own = client.get("/v1/live/inputs", params={"board": "ws://10.0.0.7:8765"}).json()
     assert (own["hearings"], own["hearing"]) == (list(HEARING), "rig")
     dialed = client.get("/v1/live/inputs", params={"board": "rig://piano-1"}).json()
-    assert (dialed["hearings"], dialed["hearing"]) == (["hub", "basic-pitch"], "hub")
+    assert (dialed["hearings"], dialed["hearing"]) == (
+        ["hub", "hub-typical", "basic-pitch"],
+        "hub",
+    )
 
 
 def piano_only() -> dict:

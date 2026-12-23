@@ -3,7 +3,8 @@
 // the Microphone page, kept in this browser (kept.js), which practices then use. Shared by
 // that page and the Play page (duet.studio.api.routes.play.hearing_js).
 const HEARINGS = {
-  hub: { label: "Standard", what: "Duet's own method. It can learn this keyboard's sound." },
+  "hub-typical": { label: "Standard: any piano", what: "Duet's own method. Expects each key to sound like a typical piano's." },
+  hub: { label: "Standard: this piano's profile", what: "The same method, using how each key of this piano sounds." },
   "basic-pitch": { label: "Basic Pitch (trial)", what: "Spotify's note model. It listens for every key, with nothing to learn.", without: "Not on this site yet." },
   rig: { label: "On the board", what: "The standard method, run on the board itself.", without: "Not for a board linked to the website: too little memory is left on it." },
 };

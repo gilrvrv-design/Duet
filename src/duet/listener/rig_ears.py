@@ -8,7 +8,9 @@ heard in its sound is a setting (``Hearing``, ``DUET_HEARING``):
   bottle for the pianist (``RigEars``).
 - "hub": the board sends the Hub the sound (``Sound``, over a WebSocket: a serial link
   is too slow), and the Hub's own listeners hear the pianist in it (``MicKeys``), as
-  the rig's are a port of: where the rig has too little time or memory to spare.
+  the rig's are a port of: where the rig has too little time or memory to spare. Each
+  key is heard by its own sound, where learned (duet.listener.keyboard).
+- "hub-typical": as "hub", but every key heard as a typical piano's, whatever was learned.
 - "basic-pitch": as "hub", but heard by Basic Pitch (``BasicPitchKeys``), on trial: needs
   the optional extra "pitch" (``hearings`` says whether it is there).
 """
@@ -42,7 +44,7 @@ from duet.protocol import MICROPHONE, Bottle, Expect, Heard, Listen, Message, So
 from duet.record import PlayedNote
 
 # where the pianist is heard in the microphone's sound, and by which listener
-Hearing = Literal["rig", "hub", "basic-pitch"]
+Hearing = Literal["rig", "hub", "hub-typical", "basic-pitch"]
 HEARING: tuple[Hearing, ...] = get_args(Hearing)
 
 
@@ -52,7 +54,7 @@ def hearings() -> list[Hearing]:
 
 
 def hearing_setting() -> Hearing:
-    """Where the pianist is heard: ``DUET_HEARING``, "rig" unless it says "hub"."""
+    """Where the pianist is heard: ``DUET_HEARING``, "rig" unless it says otherwise."""
     where = os.environ.get("DUET_HEARING", "rig")
     if where not in HEARING:
         raise ValueError(f"DUET_HEARING={where!r}: one of {', '.join(HEARING)}")

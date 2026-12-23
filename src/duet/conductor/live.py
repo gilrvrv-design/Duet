@@ -403,7 +403,7 @@ def boards(
 @dataclass(frozen=True)
 class Listening:
     """The microphone that hears the pianist: the board it is on, and where its sound is
-    heard ("rig" or "hub", ``heard_where``)."""
+    heard (``heard_where``)."""
 
     board: DeviceGateway
     heard_on: Hearing
@@ -420,10 +420,12 @@ def microphone_keys(
     """The pianist, as the microphone on these boards hears them, where ``heard_where``
     says, open until ``devices`` closes; ``on_listening`` is told of the keys, and which
     microphone it is, once open. Heard on the Hub, the piano is heard by its own sound
-    where ``keyboards`` has it learned for that board."""
+    where ``keyboards`` has it learned for that board, unless ``hearing`` is
+    "hub-typical"."""
     board = listening_board(played)
     mic = Listening(board, heard_where(board.url, hearing))
-    keyboard = None if keyboards is None else keyboards.sound(board.hello.device_id)
+    by_its_sound = keyboards is not None and mic.heard_on == "hub"
+    keyboard = keyboards.sound(board.hello.device_id) if by_its_sound else None
     keys = devices.enter_context(
         rig_keys(
             board,

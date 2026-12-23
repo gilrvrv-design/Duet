@@ -627,7 +627,7 @@ Not built yet:
   it did it, the rig's clock read on the Hub's); each key the pianist plays, as the Hub
   hears it (`{"heard": {pitch, at_ms}}`; once, before the first, which board's microphone
   hears them, `{"listening": {board, device_id, link, heard_on}}`, `heard_on` "rig",
-  "hub" or "basic-pitch"), and each of the pianist's notes graded as soon as
+  "hub", "hub-typical" or "basic-pitch"), and each of the pianist's notes graded as soon as
   its grade can no longer change (`{"graded": {note, result}}`: `note` its index in the
   planned notes; on the beat in play along and follow, within a beat of its cue in wait);
   once, before the count-in, the song as

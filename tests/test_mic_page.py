@@ -53,19 +53,23 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
 
 
 def test_how_it_listens_is_chosen_and_kept(hub, device, phone):
-    """The three ways: the one chosen listens at once and is kept in the browser; learning
+    """The ways to hear: the one chosen listens at once and is kept in the browser; learning
     the keyboard is offered only with the way that uses it."""
     link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
     phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
-    standard, basic, board = (
-        phone.locator(f'#ways [value="{way}"]') for way in ("hub", "basic-pitch", "rig")
+    standard, profile, basic, board = (
+        phone.locator(f'#ways [value="{way}"]')
+        for way in ("hub-typical", "hub", "basic-pitch", "rig")
     )
     learning = phone.locator("#learning")
     expect(board).to_be_checked()  # this site's own way
     expect(phone.locator("#recording")).to_be_visible()  # the board answered
     expect(learning).to_be_hidden()
-    standard.check()
+    profile.check()
     expect(learning).to_be_visible()
+    expect(phone.locator("#what-hub")).to_contain_text("No keys saved yet")
+    standard.check()
+    expect(learning).to_be_hidden()
     basic.check()
     expect(phone.locator("#saved")).to_contain_text("Saved.")
     expect(learning).to_be_hidden()
@@ -86,9 +90,11 @@ def test_a_way_the_site_does_not_have_for_the_board_is_off_and_says_why(hub, pho
     monkeypatch.setattr("duet.listener.rig_ears.installed", lambda: False)
     phone.goto(f"{hub}/v1/mic#lights=rig%3A%2F%2Fpiano-1&lights_key=k&mic=1")
     ways = phone.locator("#ways label")
-    expect(ways).to_contain_text(["Duet's own", "Not on this site yet.", "too little memory"])
-    expect(ways.nth(0).get_by_role("radio")).to_be_checked()
-    for off in (1, 2):
+    expect(ways).to_contain_text(
+        ["Duet's own", "The same", "Not on this site yet.", "too little memory"]
+    )
+    expect(ways.nth(1).get_by_role("radio")).to_be_checked()
+    for off in (2, 3):
         expect(ways.nth(off).get_by_role("radio")).to_be_disabled()
 
 
@@ -142,7 +148,7 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
     """Learn this keyboard, on the piano's own board set up for C4-C5: each key lights
     in turn and is asked for; C4 and E4 are learned from the simulated pianist, the keys
     between skipped, and learning stopped at F4; what is kept is shown, the test then
-    hears the rig by it (Standard), and Forget forgets it."""
+    hears the rig by it, and Forget forgets it."""
     monkeypatch.setenv("DUET_HEARING", "hub")
     c4_to_c5 = {"low": 60, "high": 72, "strip_key": 60}
     assert piano_device.api("POST", "/api/piano", c4_to_c5)[0] == 200
@@ -151,7 +157,7 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
         lights = piano_device.serial_url.replace(":", "%3A").replace("/", "%2F")
         phone.goto(f"{server.url}/v1/mic#lights={lights}&mic=1")
         kept, asking = phone.locator("#kept"), phone.locator("#asking")
-        expect(phone.locator("#learned-count")).to_have_text("optional")
+        expect(phone.locator("#learned-count")).to_have_text("no keys saved yet")
         expect(kept).to_have_text(
             "Nothing learned for this rig yet: each key is heard as a typical piano's."
         )
@@ -175,7 +181,8 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
         expect(phone.locator("#piano .key.learned")).to_have_count(2)
         phone.get_by_role("button", name="Start listening").click()
         expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
-        expect(phone.locator("#board")).to_contain_text("(Standard)")
+        expect(phone.locator("#board")).to_contain_text("(Standard: this piano's profile)")
+        expect(phone.locator("#what-hub")).to_contain_text("2 keys saved.")
         phone.get_by_role("button", name="Stop", exact=True).click()
         expect(phone.locator("#state")).to_have_text("Stopped.")
         phone.get_by_role("button", name="Forget").click()

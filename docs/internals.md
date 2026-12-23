@@ -227,7 +227,8 @@ it. An unlearned key keeps the typical bar, so chords, unlearned keys and the bo
 ears hear as before. The keyboard is kept in the store by the device id of the board whose
 microphone heard it (`StoredKeyboards`), shown and forgotten through
 `/v1/mic/keyboards/{device_id}`, and every practice heard on the Hub hears that board's
-piano by it: always for a board that dialed in. The board's own ears (`duet_hearing`, used
+piano by it (always for a board that dialed in), unless the Microphone page's
+**Standard: any piano** (`hub-typical`) is chosen. The board's own ears (`duet_hearing`, used
 with `DUET_HEARING=rig`) do not use it yet.
 
 ## Background jobs

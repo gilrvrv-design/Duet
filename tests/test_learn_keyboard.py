@@ -74,10 +74,10 @@ def test_a_key_nobody_plays_is_not_heard_and_nothing_is_kept(client, device):
     assert client.get(f"/v1/mic/keyboards/{learned['device_id']}").json()["keys"] == {}
 
 
-def test_practices_hear_the_board_s_piano_by_what_was_learned(client, device, monkeypatch):
+@pytest.mark.parametrize("hearing", ["hub", "hub-typical"])
+def test_practices_hear_the_board_s_piano_by_what_was_learned(client, device, monkeypatch, hearing):
     """Once learned, the microphone test (as every practice) hears that board with its
-    keyboard's sound."""
-    monkeypatch.setattr(client.app.state.ctx.live, "hearing", "hub")
+    keyboard's sound; or, asked to, as a typical piano, with what was learned kept."""
     (learned,) = [m["learned"] for m in learn(client, C4, **on(device)) if "learned" in m]
     opened = []
 
@@ -87,13 +87,14 @@ def test_practices_hear_the_board_s_piano_by_what_was_learned(client, device, mo
 
     real = live.rig_keys
     monkeypatch.setattr(live, "rig_keys", rig_keys)
-    started = client.post("/v1/live/listen", json=on(device)).json()
+    started = client.post("/v1/live/listen", json=on(device) | {"hearing": hearing}).json()
     with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
         while "heard" not in page.receive_json():
             pass  # until the microphone hears C4
     (keyboard,) = opened
-    assert keyboard == client.app.state.ctx.live.keyboards.sound(learned["device_id"])
-    assert keyboard.knows(C4) and not keyboard.knows(D4)
+    kept = client.app.state.ctx.live.keyboards.sound(learned["device_id"])
+    assert kept.knows(C4) and not kept.knows(D4)
+    assert keyboard == (kept if hearing == "hub" else None)
 
 
 def test_a_keyboard_is_forgotten(client):
