@@ -1,5 +1,5 @@
 // How a board's microphone hears the piano: each way in words, in the order a page offers
-// them (the site says which it has for a board, GET /v1/live/inputs), and the one chosen on
+// them (the site says which it has for a board, GET /v1/live/inputs), and the one saved on
 // the Microphone page, kept in this browser (kept.js), which practices then use. Shared by
 // that page and the Play page (duet.studio.api.routes.play.hearing_js).
 const HEARINGS = {
@@ -13,7 +13,7 @@ const micInputs = (board) => {  // the site's inputs, for the board whose microp
   const link = board.lights ?? board.link;
   return api(`/v1/live/inputs${link ? `?board=${encodeURIComponent(link)}` : ""}`);
 };
-function defaultHearing(inputs) {  // the one chosen, if the site has it for this board, else the site's own
+function defaultHearing(inputs) {  // the one saved, if the site has it for this board, else the site's own
   const chosen = kept.get(HEARING_KEPT, null);
   return inputs.hearings.includes(chosen) ? chosen : inputs.hearing;
 }

@@ -321,6 +321,7 @@ another. The site can learn each key's sound from one press of it
    key once, alone, as it lights. **Skip** passes over a key; **Stop learning** keeps the
    keys learned so far.
 4. Press **Start listening** and play a few keys to try it.
+5. Press **Save for the Play page**: practices then use this way (kept in that browser).
 
 A key "not heard" is left as it was: learn again to retry. What is learned is kept for that
 rig; **Forget** clears it, for when the board moves to another piano.

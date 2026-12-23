@@ -228,7 +228,7 @@ ears hear as before. The keyboard is kept in the store by the device id of the b
 microphone heard it (`StoredKeyboards`), shown and forgotten through
 `/v1/mic/keyboards/{device_id}`, and every practice heard on the Hub hears that board's
 piano by it (always for a board that dialed in), unless the Microphone page's
-**Standard: any piano** (`hub-typical`) is chosen. The board's own ears (`duet_hearing`, used
+**Standard: any piano** (`hub-typical`) is saved. The board's own ears (`duet_hearing`, used
 with `DUET_HEARING=rig`) do not use it yet.
 
 ## Background jobs

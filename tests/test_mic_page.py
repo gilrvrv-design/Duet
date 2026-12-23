@@ -54,8 +54,9 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
     expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
 
 
-def test_how_it_listens_is_chosen_and_kept(hub, device, phone):
-    """The ways to hear: the one chosen listens at once and is kept in the browser."""
+def test_how_it_listens_is_tried_then_saved_for_the_play_page(hub, device, phone):
+    """The way chosen listens at once, here only; saved, the Play page uses it, and this page
+    starts with it."""
     link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
     phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
     standard, profile, basic, board = (
@@ -68,7 +69,8 @@ def test_how_it_listens_is_chosen_and_kept(hub, device, phone):
     expect(phone.locator("#what-hub")).to_contain_text("No keys saved yet")
     standard.check()
     basic.check()
-    expect(phone.locator("#saved")).to_contain_text("Saved.")
+    saved, save = phone.locator("#saved"), phone.get_by_role("button", name="Save for the Play")
+    expect(saved).to_have_text("The Play page uses: On the rig.")
     expect(phone.locator("#piano .key.unheard")).to_have_count(0)  # it names every key
     phone.get_by_role("button", name="Start listening").click()
     expect(phone.locator("#board")).to_contain_text("(Basic Pitch (trial))")
@@ -77,6 +79,16 @@ def test_how_it_listens_is_chosen_and_kept(hub, device, phone):
     phone.get_by_role("button", name="Stop", exact=True).click()
     expect(standard).to_be_enabled()
     phone.reload()
+    expect(board).to_be_checked()  # tried, not saved
+    basic.check()
+    save.click()
+    expect(saved).to_have_text("The Play page uses: Basic Pitch (trial).")
+    expect(save).to_be_disabled()
+    standard.check()  # tried only
+    expect(saved).to_have_text("The Play page uses: Basic Pitch (trial).")
+    phone.goto(f"{hub}/#link={link}&profile=bottles-v1&mic=1")
+    expect(phone.locator("#detection")).to_have_text("Pitch detection: Basic Pitch (trial)")
+    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
     expect(basic).to_be_checked()
 
 

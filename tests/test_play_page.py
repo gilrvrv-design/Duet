@@ -1354,19 +1354,20 @@ window.unplug = () => {
 NOTE_ON, NOTE_OFF = 0x90, 0x80
 
 
-def test_a_microphone_hears_the_way_chosen_on_the_microphone_page(hub, phone):
+def test_a_microphone_hears_the_way_saved_on_the_microphone_page(hub, phone):
     """A real piano heard by a microphone: its notes are heard the site's own way, or as
-    chosen on the Microphone page and kept. Not for a pianist on screen."""
+    saved on the Microphone page, and the page says which. Not for a pianist on screen."""
     board = "#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k&mic=1"
-    heard_by, start = phone.locator("#heard-by"), phone.get_by_role("button", name="Start")
+    detection, start = phone.locator("#detection"), phone.get_by_role("button", name="Start")
     phone.goto(f"{hub}/{board}")
-    expect(heard_by).to_have_text("Heard by the piano rig’s microphone (On the rig).")
+    expect(detection).to_have_text("Pitch detection: On the rig")
     expect(start).to_be_enabled()
     assert asked_to_practise(phone, start.click)["hearing"] == "rig"
     phone.goto(f"{hub}/v1/mic{board}")
     phone.get_by_label("Basic Pitch").check()
+    phone.get_by_role("button", name="Save for the Play page").click()
     phone.goto(f"{hub}/{board}")
-    expect(heard_by).to_have_text("Heard by the piano rig’s microphone (Basic Pitch (trial)).")
+    expect(detection).to_have_text("Pitch detection: Basic Pitch (trial)")
     expect(start).to_be_enabled()
     assert asked_to_practise(phone, start.click)["hearing"] == "basic-pitch"
     expect(phone.locator("#play-note")).to_have_text("Rig busy: a test")
@@ -1394,6 +1395,9 @@ def test_a_midi_keyboard_is_offered_beside_the_board_s_microphone(hub, phone):
     expect(phone.locator("#heard-by")).to_have_text(
         "Heard by Akai MPK Mini (MIDI), through this browser."
     )
+    expect(phone.locator("#detection")).to_have_text(
+        "Pitch detection: not needed, the Hub is told each key"
+    )
     sent = asked_to_practise(phone, start)
     assert (sent["input"], sent["lights"]) == ("Browser", "tcp://127.0.0.1:9")
     choice(phone, "Piano", "On screen").click()
@@ -1402,9 +1406,7 @@ def test_a_midi_keyboard_is_offered_beside_the_board_s_microphone(hub, phone):
     expect(ears).to_be_visible()
     phone.evaluate("unplug()")
     expect(ears).to_be_hidden()  # no keyboard: nothing to choose
-    expect(phone.locator("#heard-by")).to_have_text(
-        "Heard by the piano rig’s microphone (On the rig)."
-    )
+    expect(phone.locator("#heard-by")).to_have_text("Heard by the piano rig’s microphone.")
     assert asked_to_practise(phone, start)["input"] == "Rig microphone"
 
 

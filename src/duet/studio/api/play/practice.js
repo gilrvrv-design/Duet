@@ -95,6 +95,8 @@ function showChoices() {
   showKeymap(keysWanted);
   $("mode-note").textContent = MODES[mode].note;
   $("heard-by").textContent = heardWords();
+  $("detection").hidden = pianist !== "real";
+  $("detection").replaceChildren("Pitch detection: ", Object.assign(document.createElement("b"), { textContent: detectionWords() }));
   showStatus();
   showSummary();
 }
@@ -151,9 +153,15 @@ async function checkBoards() {
 function heardWords() {  // what hears a pianist at the real piano, in words
   if (byMidi()) return `Heard by ${keyboards.get(ear)}, through this browser.`;
   if (!byMicrophone()) return "";
-  const way = inputs ? ` (${HEARINGS[defaultHearing(inputs)].label})` : "";
-  return `Heard by the ${BOARD_PIANO ? "piano rig" : "bottle rig"}’s microphone${way}.`;
+  return `Heard by the ${BOARD_PIANO ? "piano rig" : "bottle rig"}’s microphone.`;
 }
+function detectionWords() {  // what finds the notes in the microphone's sound, if one hears
+  if (byMicrophone()) return inputs ? HEARINGS[defaultHearing(inputs)].label : "asking the Hub…";
+  return byMidi() ? "not needed, the Hub is told each key" : "none, no microphone";
+}
+// saved meanwhile on the Microphone page: in another tab, or before coming back to this one
+addEventListener("storage", showChoices);
+addEventListener("pageshow", (e) => e.persisted && showChoices());
 const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
 function showSummary() {  // the choices in one line, over Start
   const song = $("song").selectedOptions[0]?.text.split(" · ")[0];

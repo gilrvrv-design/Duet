@@ -74,7 +74,9 @@
   <section class="card" aria-labelledby="ways-h" id="choosing" hidden>
     <h2 id="ways-h">2. How it listens</h2>
     <fieldset class="ways" id="ways" aria-labelledby="ways-h"></fieldset>
-    <p class="note muted" id="saved" role="status"></p>
+    <p class="note muted">Choosing one here only tries it, below. Save it for the Play page to use it.</p>
+    <div class="actions"><button type="button" class="run" id="save">Save for the Play page</button></div>
+    <p class="note" id="saved" role="status"></p>
   </section>
 
   <section class="card" aria-labelledby="test-h" id="test" hidden>
@@ -177,14 +179,24 @@ function drawWays() {
     Object.assign(input, { type: "radio", name: "way", value: way, disabled: !has, checked: way === hearing });
     input.onchange = () => {
       hearing = way;
-      $("saved").textContent = kept.set(HEARING_KEPT, way) ? "Saved. Practices started in this browser use it too."
-        : "For this visit only: this browser saves nothing.";
       offerWay();
+      offerSaving();
     };
     row.append(input, el("b", "", words.label), Object.assign(el("small", "", has ? words.what : PIANISTS[pianist].without?.[way] ?? words.without), { id: `what-${way}` }));
     return row;
   }));
 }
+// The way the Play page uses: the one saved, not the one tried. Of a real piano's rig, what
+// it comes to there; else as saved.
+function offerSaving() {
+  const saved = kept.get(HEARING_KEPT, null), used = pianist === "real" ? defaultHearing(inputs) : saved;
+  $("save").disabled = saved === hearing;
+  $("saved").textContent = `The Play page uses: ${used === null ? "the Hub's own setting" : HEARINGS[used].label}.`;
+}
+$("save").onclick = () => {
+  if (kept.set(HEARING_KEPT, hearing)) offerSaving();
+  else $("saved").textContent = "Not saved: this browser keeps nothing (a private window, or its storage is off).";
+};
 // what goes with the way chosen: the keys it hears, and learning the keyboard, if it can
 function offerWay() {
   const every = hearing === "basic-pitch";
@@ -617,7 +629,7 @@ async function listenTo(chosen) {
   for (const id of ["kept", "learned-count", "asking", "recording-state"]) $(id).textContent = "";
   $("learned").replaceChildren();
   $("forget").hidden = $("downloaded").hidden = true;
-  $("state").textContent = $("saved").textContent = "";
+  $("state").textContent = "";
   $("heard").replaceChildren();
   for (const key of $("piano").children) key.classList.remove("learned");
   const named = await micInputs(board);
@@ -626,6 +638,7 @@ async function listenTo(chosen) {
   hearing = defaultHearing(inputs);
   drawWays();
   offerWay();
+  offerSaving();
   $("choosing").hidden = $("test").hidden = false;
   inView(60, true);  // the middle of the piano first
   if (pianist === "real") return showBoard();
