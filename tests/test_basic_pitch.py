@@ -8,6 +8,7 @@ import pytest
 from duet.conductor.perform import RealClock
 from duet.instruments.profile import robot_profile
 from duet.listener.basic_pitch import (
+    LONGEST_LOOK,
     LOWEST,
     OVERTONES,
     RATE,
@@ -65,6 +66,21 @@ def test_every_key_of_a_chord_is_named_when_it_was_pressed(model, chord):
     # the synthesized keys' strong overtones may be named too, and nothing else
     assert all(any(p - low in OVERTONES for low in chord) for p in pitches - set(chord))
     assert all(n.t_us == pytest.approx(PRESSED_S * 1e6, abs=40_000) for n in notes)
+
+
+def test_sound_that_comes_in_a_lump_after_a_little_is_all_judged():
+    looked = []
+
+    class Looks(BasicPitchListener):
+        def _look(self, new):
+            looked.append(new)
+            return []
+
+    listener = Looks(model=None)
+    listener.feed(np.zeros(1000), 0)  # too little for a look: carried over
+    listener.feed(np.zeros(3 * RATE), round(1000 / RATE * 1e6))  # a hearing fallen behind
+    assert sum(looked) + listener._new == 1000 + 3 * RATE
+    assert max(looked) <= LONGEST_LOOK
 
 
 def test_a_bottle_is_a_key_unless_told_of_its_strike(model):
