@@ -751,7 +751,7 @@ def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(h
     expect(phone.locator("#song option", has_text="Two notes")).to_have_count(1)
     assert len(tries) == 2
     phone.get_by_text("+ Add a song (MIDI or MP3)").click()
-    way(phone, parts="Piano only")
+    way(phone, parts="Piano: both hands")
     phone.set_input_files("#song-file", files=[upload])  # made as asked: kept
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_KEPT)
     phone.reload()
@@ -787,7 +787,7 @@ def test_a_song_the_browser_cannot_keep_is_said_to_be_for_this_visit(hub, phone)
         }
     }""")
     phone.get_by_text("+ Add a song (MIDI or MP3)").click()
-    way(phone, parts="Piano only")
+    way(phone, parts="Piano: both hands")
     phone.set_input_files("#song-file", files=[
         {"name": "Two notes.mid", "mimeType": "audio/midi", "buffer": two_notes}])  # fmt: skip
     expect(phone.locator("#try-note")).to_contain_text(
@@ -807,9 +807,9 @@ def way(phone, parts: str | None = None, level: str | None = None):
 
 
 def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
-    """ "Piano only" on a site's song: made for the piano alone from its MIDI (GET
-    /v1/songs/{id}/midi), the tune in the right hand, kept; it plays with no bottles. Back
-    to the duet, the site's song again."""
+    """ "Piano: both hands" on a site's song: made for the piano alone from the song (POST
+    /v1/songs/{id}/piano), the tune in the right hand, kept; it plays with no bottles.
+    Back to the duet, the site's song again."""
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.select_option(
@@ -818,9 +818,9 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
     first = phone.locator("#song option:checked").inner_text()
     title = first.split(" · ")[0]
     expect(phone.locator("#parts")).to_have_value("duet")
-    way(phone, parts="Piano only", level="1")
+    way(phone, parts="Piano: both hands", level="1")
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano only: the tune in the right hand, its chords in the left."
+        "Piano, both hands: the tune in the right hand, its chords in the left."
     )
     expect(phone.locator("#song option:checked")).to_have_text(
         re.compile(rf"^{re.escape(title)} · piano level \d · kept on this computer$")
@@ -839,6 +839,42 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
     expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
 
 
+def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
+    """ "Piano: tune" on Mary, whose melody is the pianist's part (the bottles accompany
+    it): the tune alone is that melody, moved by whole octaves only, made from the song
+    (POST /v1/songs/{id}/piano with split=tune), no left hand; the level menu is shut, and
+    open again for both hands. The Parts menu offers the tune first after the duet."""
+    from duet.music.pitch import name_to_midi
+
+    mary = json.loads((ROOT / "examples" / "mary-had-a-little-lamb.json").read_text())
+    melody = [name_to_midi(e["pitch"]) for e in mary["events"] if e["part"] == "pianist"]
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#parts option")).to_have_text(
+        ["Duet", "Piano: tune", "Piano: both hands"]
+    )
+    title = mary["meta"]["title"]
+    phone.select_option("#song", label=phone.locator("#song option", has_text=title).inner_text())
+    expect(phone.locator("#level")).to_be_enabled()
+    with phone.expect_response("**/v1/songs/*/piano") as made:
+        phone.get_by_label("Who plays the song").select_option(label="Piano: tune")
+    assert made.value.request.post_data_json == {"split": "tune"}
+    expect(phone.locator("#try-note")).to_have_text("Piano: the tune alone, in the right hand.")
+    expect(phone.locator("#song option:checked")).to_contain_text("kept on this computer")
+    expect(phone.locator("#parts")).to_have_value("tune")
+    expect(phone.locator("#level")).to_be_disabled()
+    song = made.value.json()["song"]
+    played = [name_to_midi(e["pitch"]) for e in song["events"]]
+    moves = {p - m for p, m in zip(played, melody, strict=True)}
+    assert len(moves) == 1 and moves.pop() % 12 == 0
+    assert song["parts"]["pianist"]["hand"] == "right"
+    way(phone, parts="Piano: both hands")
+    expect(phone.locator("#level")).to_be_enabled()
+    expect(phone.locator("#try-note")).to_have_text(
+        "Piano, both hands: the tune in the right hand, its chords in the left."
+    )
+
+
 def test_an_added_song_is_made_again_another_way(hub, phone):
     """A file added, then asked for another way, is made again from it; one kept from an
     earlier visit, whose file this page no longer has, says to choose the file again."""
@@ -849,9 +885,9 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.set_input_files("#song-file", files=[upload])
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
-    way(phone, parts="Piano only")
+    way(phone, parts="Piano: both hands")
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano only: the tune in the right hand, its chords in the left."
+        "Piano, both hands: the tune in the right hand, its chords in the left."
     )
     expect(phone.locator("#song option:checked")).to_have_text(
         re.compile(r"^Held · piano level \d · kept on this computer$")
@@ -868,7 +904,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
 
 
 def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
-    """ "Piano only": the tune and its chords both on the piano, no bottles (split=piano),
+    """ "Piano: both hands": the tune and its chords both on the piano, no bottles (split=piano),
     at the level chosen for the left hand; it plays with nothing struck, and its plan file
     lights the keys on either board."""
     held = io.BytesIO()
@@ -877,11 +913,11 @@ def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.get_by_text("+ Add a song (MIDI or MP3)").click()
     expect(phone.get_by_label("Who plays the song")).to_have_value("duet")
-    way(phone, parts="Piano only", level="1")
+    way(phone, parts="Piano: both hands", level="1")
     phone.set_input_files("#song-file", files=[
         {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}])  # fmt: skip
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano only: the tune in the right hand, its chords in the left."
+        "Piano, both hands: the tune in the right hand, its chords in the left."
     )
     expect(phone.locator("#song option:checked")).to_contain_text("Held · piano level")
     for board in ("rig", "piano"):

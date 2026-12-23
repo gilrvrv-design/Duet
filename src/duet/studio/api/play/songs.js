@@ -74,15 +74,16 @@ $("save-plan-file").onclick = async () => {
 };
 $("song").onchange = () => { tryNote("note", tried.get($("song").value)?.adjusted || ""); showMaking(); clearScore(); showChosen(); };
 // Who plays the song chosen and its piano part, as it was made: the site's songs are duets
-// (a song kept before this was said has no ``asked``: shown as it is).
+// (a song kept before this was said has no ``asked``: shown as it is; the tune alone has
+// no level).
 function showMaking() {
   const asked = tried.get($("song").value)?.asked;
-  $("parts").value = asked?.split === "piano" ? "piano" : "duet";
-  if (asked) $("level").value = asked.difficulty;
+  $("parts").value = PIANO[asked?.split] ? asked.split : "duet";
+  if (asked?.difficulty) $("level").value = asked.difficulty;
   menus();
 }
-// The song chosen, made again as now asked: a site's song for the piano only from its MIDI
-// (GET /v1/songs/{id}/midi), back to the site's duet, or an added file made another way.
+// The song chosen, made again as now asked: a site's song for the piano alone from the
+// song itself (``sitePiano``), back to the site's duet, or an added file made another way.
 $("parts").onchange = $("level").onchange = async () => {
   if (!$("song").value) return;  // no song to make
   const t = tried.get($("song").value), site = t ? t.site : $("song").value;
@@ -91,26 +92,35 @@ $("parts").onchange = $("level").onchange = async () => {
     $("song").value = site;
     $("song").onchange();
     $("level").value = level;
-    return tryNote("note", "The site's duets keep their own piano part: the level is for a song added, or played on the piano only.");
+    return tryNote("note", "The site's duets keep their own piano part: the level is for a song added, or played on the piano with both hands.");
   }
-  if (site) return make(() => siteMidi(site), site);
+  if (site) return make(() => siteSong(site), site);
   if (files.has(t.fp)) return make(() => files.get(t.fp), null);
   tryNote("note", `To make “${t.title}” this way, choose its file again: this page keeps its song, not the file.`);
   showMaking();
 };
-async function siteMidi(id) {  // a site's song as a MIDI file, named by its title
-  const [view, midi] = await Promise.all([api(`/v1/songs/${id}`), fetch(`/v1/songs/${id}/midi`)]);
-  if (!midi.ok) await answered(midi);
-  return new File([await midi.blob()], `${view.song.meta.title}.mid`, { type: "audio/midi" });
+// A site's song as a file, named by its title: fingerprinted as an added file is, so the
+// same song asked for the same way is not made again, and made for the piano alone from
+// what the site stores (POST /v1/songs/{id}/piano), whose parts say which is the tune.
+async function siteSong(id) {
+  const view = await api(`/v1/songs/${id}`);
+  return new File([JSON.stringify(view.song)], `${view.song.meta.title}.json`, { type: "application/json" });
 }
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
 // Every duet loaded is arranged by ChatGPT; the server falls back to its rules when
-// ChatGPT cannot (not set up, past its budget, or no playable duet), and says so. "Piano
-// only": the tune and its chords on the piano, by the rules, and no bottles; the level
-// is the left hand's.
+// ChatGPT cannot (not set up, past its budget, or no playable duet), and says so. On the
+// piano alone, by the rules, and no bottles: the tune, or the tune and its chords, the
+// level the left hand's. The Parts menu's value is how the song is asked to be made.
 const ARRANGER = "chatgpt";
-const PIANO_ONLY = "Piano only: the tune in the right hand, its chords in the left.";
-const making = () => ({ split: $("parts").value === "piano" ? "piano" : ARRANGER, difficulty: $("level").value });
+const PIANO = {
+  tune: "Piano: the tune alone, in the right hand.",
+  piano: "Piano, both hands: the tune in the right hand, its chords in the left.",
+};
+function making() {
+  const parts = $("parts").value;
+  if (parts === "tune") return { split: parts };  // one hand: no level
+  return { split: parts === "piano" ? parts : ARRANGER, difficulty: $("level").value };
+}
 function formFor(file) {  // the form that makes ``file`` into a song, as the page asks it
   const form = new FormData();
   form.append("file", file);
@@ -129,9 +139,8 @@ async function madeOf(file, site) {
   const fp = await fingerprint(file), asked = making();
   return { made: `${fp}-${Object.values(asked).join("-")}`, fp, asked, site };
 }
-function arranged(view) {  // how it was made, and what repair changed for the rig
-  const bottles = Object.values(view.song.parts).some((p) => p.performer === "bot");
-  return bottles ? `${arrangedBy(view.report)} ${adjusted(view.report)}` : PIANO_ONLY;
+function arranged(view, asked) {  // how it was made, and what repair changed for the rig
+  return PIANO[asked.split] || `${arrangedBy(view.report)} ${adjusted(view.report)}`;
 }
 function arrangedBy(report) {  // "Arranged by ChatGPT (1 round)." or "Arranged by the rules: why."
   return report.arranger ? `Arranged by ${report.arranger}.` : "";
@@ -179,13 +188,16 @@ async function add(file, site) {  // the song ``file`` makes: made before as ask
   files.set(from.fp, file);
   const before = tried.get(triedId(from.made));
   if (before && lasting(before)) return chooseTried(from.made, `Made before on this computer: ${before.adjusted}`);
+  if (site) return addSite(from);
   if (!RECORDING.test(file.name)) return addMidi(file, from);
   return addRecording(file, from);
 }
 let beingMade = false;  // whether a song is being made
-// The menus that make a song: shut while one is made or a practice plays.
+// The menus that make a song: shut while one is made or a practice plays; the level, too,
+// for the tune alone, which has no left hand.
 function menus() {
   for (const id of ["song-file", "parts", "level"]) $(id).disabled = beingMade || practising;
+  if ($("parts").value === "tune") $("level").disabled = true;
 }
 function adding(on) { beingMade = on; menus(); }
 async function addMidi(file, from) {
@@ -193,8 +205,14 @@ async function addMidi(file, from) {
   tryNote("note", `Arranging “${file.name}” and checking it for the rig…`);
   try {
     const view = await api("/v1/songs/try", { method: "POST", body: form });
-    await addTried(view, arranged(view), from);
+    await addTried(view, arranged(view, from.asked), from);
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
+}
+async function addSite(from) {  // a site's song for the piano alone, tried for the rig
+  tryNote("note", "Making it for the piano and checking it for the rig…");
+  const view = await api(`/v1/songs/${from.site}/piano`, { method: "POST",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify(from.asked) });
+  await addTried(view, arranged(view, from.asked), from);
 }
 
 // A recording, transcribed by SheetSage2 on the server's transcriber, arranged and tried
@@ -215,7 +233,7 @@ async function addRecording(file, from) {
   try {
     const view = await streamed("/v1/transcriptions/try", { method: "POST", body: form }, (s) => { stage = s; say(); });
     const heard = view.heard;
-    await addTried(view, `${arranged(view)} SheetSage2 heard ${count(heard.notes, "note")} in ${heard.key}, ${Math.round(heard.tempo_bpm)} bpm.`, from);
+    await addTried(view, `${arranged(view, from.asked)} SheetSage2 heard ${count(heard.notes, "note")} in ${heard.key}, ${Math.round(heard.tempo_bpm)} bpm.`, from);
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
   clearInterval(ticking);
 }
