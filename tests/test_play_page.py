@@ -1318,26 +1318,25 @@ window.unplug = () => {
 NOTE_ON, NOTE_OFF = 0x90, 0x80
 
 
-def test_basic_pitch_may_name_the_notes_a_board_s_microphone_hears(hub, phone):
-    """A real piano heard by a microphone: its notes are named the site's own way, or, as
-    chosen and kept, by Basic Pitch. Nothing to choose for a pianist on screen."""
-    phone.goto(f"{hub}/#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k&mic=1")
-    named_by = phone.get_by_role("group", name="Notes named by")
-    standard = named_by.get_by_role("button", name="Standard")
-    expect(standard).to_have_attribute("aria-pressed", "true")
-    start = phone.get_by_role("button", name="Start").click
-    expect(phone.get_by_role("button", name="Start")).to_be_enabled()
-    assert "hearing" not in asked_to_practise(phone, start)
-    expect(phone.locator("#play-note")).to_have_text("Rig busy: a test")  # answered
-    named_by.get_by_role("button", name="Basic Pitch (trial)").click()
-    expect(standard).to_have_attribute("aria-pressed", "false")
-    assert asked_to_practise(phone, start)["hearing"] == "basic-pitch"
+def test_a_microphone_s_notes_are_named_as_the_microphone_page_s_default_says(hub, phone):
+    """A real piano heard by a microphone: its notes are named the site's own way, or as
+    chosen on the Microphone page and kept. Not for a pianist on screen."""
+    board = "#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k&mic=1"
+    heard_by, start = phone.locator("#heard-by"), phone.get_by_role("button", name="Start")
+    phone.goto(f"{hub}/{board}")
+    expect(heard_by).to_have_text("Heard by the piano rig’s microphone, named on the rig.")
+    expect(start).to_be_enabled()
+    assert asked_to_practise(phone, start.click)["hearing"] == "rig"
+    phone.goto(f"{hub}/v1/mic{board}")
+    phone.get_by_role("button", name="Basic Pitch (trial)").click()
+    phone.get_by_role("button", name="Make it the default").click()
+    phone.goto(f"{hub}/{board}")
+    expect(heard_by).to_have_text("Heard by the piano rig’s microphone, named by Basic Pitch.")
+    expect(start).to_be_enabled()
+    assert asked_to_practise(phone, start.click)["hearing"] == "basic-pitch"
     expect(phone.locator("#play-note")).to_have_text("Rig busy: a test")
     choice(phone, "Piano", "On screen").click()
-    expect(named_by).to_be_hidden()
-    assert "hearing" not in asked_to_practise(phone, start)
-    phone.reload()
-    expect(standard).to_have_attribute("aria-pressed", "false")  # kept
+    assert "hearing" not in asked_to_practise(phone, start.click)
 
 
 def test_a_midi_keyboard_is_offered_beside_the_board_s_microphone(hub, phone):
@@ -1368,7 +1367,9 @@ def test_a_midi_keyboard_is_offered_beside_the_board_s_microphone(hub, phone):
     expect(ears).to_be_visible()
     phone.evaluate("unplug()")
     expect(ears).to_be_hidden()  # no keyboard: nothing to choose
-    expect(phone.locator("#heard-by")).to_have_text("Heard by the piano rig’s microphone.")
+    expect(phone.locator("#heard-by")).to_have_text(
+        "Heard by the piano rig’s microphone, named on the rig."
+    )
     assert asked_to_practise(phone, start)["input"] == "Rig microphone"
 
 

@@ -49,6 +49,46 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
     expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
 
 
+def test_what_names_the_notes_is_chosen_and_one_made_the_default(hub, device, phone):
+    """The three ways: one chosen listens, whatever the default; the default, kept in the
+    browser, is chosen when the page opens."""
+    link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
+    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
+    ways = phone.get_by_role("group", name="Notes named").get_by_role("button")
+    default = phone.locator("#default")
+    expect(ways).to_have_text(["On the rig", "On the website", "Basic Pitch (trial)"])
+    expect(ways.nth(0)).to_have_attribute("aria-pressed", "true")
+    expect(default).to_have_text("Default, used in practices: On the rig.")
+    expect(phone.get_by_role("button", name="This is the default")).to_be_disabled()
+    ways.nth(2).click()
+    expect(phone.locator("#piano .key.unheard")).to_have_count(0)  # it names every key
+    expect(default).to_contain_text("On the rig")  # chosen to try only
+    phone.get_by_role("button", name="Start listening").click()
+    expect(phone.locator("#board")).to_contain_text("(named by Basic Pitch)")
+    expect(ways.nth(0)).to_be_disabled()  # held while it listens
+    expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
+    phone.get_by_role("button", name="Stop", exact=True).click()
+    expect(ways.nth(0)).to_be_enabled()
+    phone.get_by_role("button", name="Make it the default").click()
+    expect(default).to_have_text("Default, used in practices: Basic Pitch (trial).")
+    phone.reload()
+    expect(ways.nth(2)).to_have_attribute("aria-pressed", "true")
+
+
+def test_a_way_the_site_does_not_have_for_the_board_is_off_and_says_why(hub, phone, monkeypatch):
+    """A board that dialed in is not heard by its own ears, nor any by Basic Pitch where it
+    is not installed."""
+    monkeypatch.setattr("duet.listener.rig_ears.installed", lambda: False)
+    phone.goto(f"{hub}/v1/mic#lights=rig%3A%2F%2Fpiano-1&lights_key=k&mic=1")
+    ways = phone.get_by_role("group", name="Notes named").get_by_role("button")
+    expect(ways.nth(1)).to_have_attribute("aria-pressed", "true")
+    expect(ways.nth(0)).to_be_disabled()
+    expect(ways.nth(2)).to_be_disabled()
+    said = phone.locator("#hearing-what")
+    expect(said).to_contain_text("On the rig: a rig linked to the website has too little memory")
+    expect(said).to_contain_text("Basic Pitch (trial): not installed on this site.")
+
+
 def assert_black_keys_sit_where_the_site_has_them(phone):
     """Each black key's middle where the site's key geometry puts it, as the Play page
     draws it: across the white keys, in mm from the lowest key's left edge."""

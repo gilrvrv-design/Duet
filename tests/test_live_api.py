@@ -8,7 +8,6 @@ from contextlib import ExitStack, contextmanager
 import pytest
 from fastapi.testclient import TestClient
 
-from duet.conductor.link.gateway import DeviceGateway
 from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, PracticeLog, heard_where, needs_ears
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
@@ -191,10 +190,10 @@ def test_only_wait_and_follow_modes_need_ears():
 def test_a_board_that_dialed_in_is_heard_on_the_hub():
     """A board dials a server over TLS, which leaves its ears no memory: it sends its
     sound, and the Hub hears the pianist in it."""
-    assert heard_where(DeviceGateway("rig://piano-1"), "rig") == "hub"
-    assert heard_where(DeviceGateway("ws://10.0.0.7:8765"), "rig") == "rig"
-    assert heard_where(DeviceGateway("ws://10.0.0.7:8765"), "hub") == "hub"
-    assert heard_where(DeviceGateway("rig://piano-1"), "basic-pitch") == "basic-pitch"
+    assert heard_where("rig://piano-1", "rig") == "hub"
+    assert heard_where("ws://10.0.0.7:8765", "rig") == "rig"
+    assert heard_where("ws://10.0.0.7:8765", "hub") == "hub"
+    assert heard_where("rig://piano-1", "basic-pitch") == "basic-pitch"
 
 
 def test_a_piano_board_that_says_no_is_named_not_the_rig(client, device, basic_device):
@@ -838,6 +837,9 @@ def test_a_practice_says_how_the_microphone_is_heard(client, device, monkeypatch
     until_over(client, started["id"])
     (listening,) = [entry["listening"] for entry in log if "listening" in entry]
     assert listening["heard_on"] == "basic-pitch"
+    test = {"link": device.serial_url, "profile": "bottles-v1", "hearing": "basic-pitch"}
+    assert client.post("/v1/live/listen", json=test).status_code == 201  # the test too
+    client.app.state.ctx.live.shutdown()
 
     monkeypatch.setattr("duet.listener.rig_ears.installed", lambda: False)
     assert "basic-pitch" not in client.get("/v1/live/inputs").json()["hearings"]
@@ -845,6 +847,16 @@ def test_a_practice_says_how_the_microphone_is_heard(client, device, monkeypatch
         "song_id": rain(client), "mode": "play", "input": RIG_MIC, "hearing": "basic-pitch",
         "link": device.serial_url, "profile": "bottles-v1"})  # fmt: skip
     assert refused.json()["code"] == "LIVE_INVALID" and "not installed" in refused.json()["detail"]
+    refused = client.post("/v1/live/listen", json=test).json()
+    assert refused["code"] == "LIVE_INVALID" and "not installed" in refused["detail"]
+
+
+def test_a_board_that_dialed_in_is_not_heard_by_its_own_ears(client):
+    """What the site offers for a board's microphone, and its own way for it."""
+    own = client.get("/v1/live/inputs", params={"board": "ws://10.0.0.7:8765"}).json()
+    assert (own["hearings"], own["hearing"]) == (list(HEARING), "rig")
+    dialed = client.get("/v1/live/inputs", params={"board": "rig://piano-1"}).json()
+    assert (dialed["hearings"], dialed["hearing"]) == (["hub", "basic-pitch"], "hub")
 
 
 def piano_only() -> dict:

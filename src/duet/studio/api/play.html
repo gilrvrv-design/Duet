@@ -349,7 +349,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual pianist</button></div>
         <div class="modes ears" role="group" aria-label="Heard by" id="ears" hidden></div>
         <p class="note" id="piano-status"></p>
-        <p class="note" id="mic-test" hidden><a id="mic-test-link" href="/v1/mic">Test the microphone</a>: each note it hears lights on a piano.</p>
+        <p class="note" id="mic-test" hidden><a id="mic-test-link" href="/v1/mic">Test the microphone</a>, and choose what names its notes.</p>
         <span class="label who-next" id="xylophone-is">Xylophone</span>
         <div class="modes two" role="group" aria-labelledby="xylophone-is"><button data-bottles="robot">Bottle rig</button><button data-bottles="virtual">Virtual</button></div>
         <p class="note" id="xylophone-status"></p>
@@ -360,7 +360,6 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <p class="note" id="mode-note"></p>
         <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo">100%</output></div>
         <p class="note" id="heard-by"></p>
-        <div class="modes two" role="group" aria-label="Notes named by" id="hearings" hidden><button data-hearing="">Standard</button><button data-hearing="basic-pitch">Basic Pitch (trial)</button></div>
       </section>
       <section class="card" id="start-card">
         <div class="dock" id="dock">
@@ -397,6 +396,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
 /*DUET_PIANO*/
 /*DUET_CALLS*/
 /*DUET_KEPT*/
+/*DUET_HEARING*/
 
 {
 const $ = (id) => document.getElementById(id);
@@ -450,7 +450,7 @@ function showRig(rig, real) {
 checkBoards();
 // the rig, the inputs and the songs (a watcher lists none), asked together
 const songs = watching.has("watch") ? null : api("/v1/songs?limit=100");
-Promise.all([askRig(realBottles), api("/v1/live/inputs"), songs]).then(async ([, named, listed]) => {
+Promise.all([askRig(realBottles), micInputs(board), songs]).then(async ([, named, listed]) => {
   inputs = named;
   showChoices();  // how the site can hear a microphone is known
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
