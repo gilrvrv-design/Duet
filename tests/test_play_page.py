@@ -1136,11 +1136,15 @@ def test_the_bottles_colour_is_none_of_the_grades(hub, phone):
 # A MIDI keyboard plugged into the computer, as Web MIDI gives it: one input, its
 # messages sent by the test (midi(status, pitch, velocity)), unplugged by unplug().
 MIDI_KEYBOARD = """
-const akai = { id: "akai-1", name: "Akai MPK Mini (MIDI)", state: "connected", onmidimessage: null };
-const access = { inputs: new Map([[akai.id, akai]]), onstatechange: null };
+const akai = { id: "akai-1", name: "Akai MPK Mini (MIDI)", state: "connected" };
+const access = { inputs: new Map([[akai.id, akai]]) };
 navigator.requestMIDIAccess = () => Promise.resolve(access);
 window.midi = (...data) => akai.onmidimessage({ data: new Uint8Array(data) });
-window.unplug = () => { akai.state = "disconnected"; access.inputs.delete(akai.id); access.onstatechange({ port: akai }); };
+window.unplug = () => {
+  akai.state = "disconnected";
+  access.inputs.delete(akai.id);
+  access.onstatechange({ port: akai });
+};
 """
 NOTE_ON, NOTE_OFF = 0x90, 0x80
 
@@ -1198,9 +1202,7 @@ def test_a_midi_note_on_at_velocity_0_is_a_release(hub, phone):
 
 
 @pytest.mark.timeout(120)
-def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(
-    hub, phone, piano_device
-):
+def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(hub, phone, piano_device):
     """The piano's own board lights the keys (no microphone): the keyboard's note, sent
     over MIDI as the rig waits for it, is graded; the lights went to that board."""
     two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
