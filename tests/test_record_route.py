@@ -123,3 +123,14 @@ def test_the_whole_script_fits_in_a_recording():
     gaps = len(SCRIPT) * GAP_MS
     assert sum(s.ms for s in SCRIPT) + gaps < RECORD_MAX_S * 1000
     assert {s.ms for s in SCRIPT} == {KEY_MS, CHORD_MS, SILENCE_MS}
+
+
+def test_a_page_sending_more_marks_than_the_script_makes_is_not_heard_past_them():
+    """The marks are capped at what the script makes, so a page that floods them keeps
+    neither the Hub's memory nor the rig's strip busy."""
+    from duet.conductor.live import MOST_MARKS, Mark, Marks
+
+    marks = Marks()
+    for _ in range(MOST_MARKS + 50):
+        marks.put(Mark(0, bottle=72))
+    assert len(marks.take()) == MOST_MARKS

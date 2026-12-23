@@ -33,7 +33,7 @@ from duet.conductor.perform import (
 )
 from duet.errors import Problem
 from duet.instruments.kinematics import move_time_s
-from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.listener.keyboard import Keyboards, KeyLearner, KeySound, MemoryKeyboards
 from duet.listener.listening import BrowserKeyboard, KeyInput, VirtualPianist, midi_keys
 from duet.listener.mic import POLL_US
@@ -293,14 +293,22 @@ class Mark:
     done: bool = False
 
 
+# the most marks the script makes: each step lit and put out, its bottles, and its end
+MOST_MARKS = sum(2 + len(step.bottles) for step in SCRIPT) + 1
+
+
 class Marks:
-    """The page's marks as they come (from its stream), for the recording to take."""
+    """The page's marks as they come (from its stream), for the recording to take: no
+    more than the script makes (a page sending more is not playing it)."""
 
     def __init__(self) -> None:
         self._marks: queue.SimpleQueue[Mark] = queue.SimpleQueue()
+        self._count = 0
 
     def put(self, mark: Mark) -> None:
-        self._marks.put(mark)
+        if self._count < MOST_MARKS:
+            self._count += 1
+            self._marks.put(mark)
 
     def take(self) -> list[Mark]:
         """The marks since the last take, in order."""
@@ -844,7 +852,8 @@ class Practices:
         a practice plays, as one is while this records."""
         title = RECORDING + (" with bottles" if with_bottles else "")
         practice = Practice(uuid.uuid4().hex[:12], title, None, link, RIG_MIC, lights)
-        practice.take = Take(with_bottles, robot.id)
+        # the page's virtual bottles are the script's, whatever the rig's carriage
+        practice.take = Take(with_bottles, robot_profile().id)
         begun = self._begin(practice, False, self._record, robot)
         for other in self._all.values():  # a recording's sound is large: one is kept
             if other.take is not None and other is not begun:

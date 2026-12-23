@@ -665,8 +665,9 @@ def cmd_calibrate(args) -> int:
 
 def cmd_hearing_check(args) -> int:
     import json
+    from dataclasses import replace
 
-    from duet.listener.hearing_check import check, report_text
+    from duet.listener.hearing_check import bottle_times, check, report_text
     from duet.listener.recording import Recording
 
     recording = Recording.from_zip(Path(args.recording).read_bytes())
@@ -674,7 +675,9 @@ def cmd_hearing_check(args) -> int:
     if args.rig_ears:
         from duet.rig_sim.firmware_ears import firmware_heard
 
-        others["the rig's own ears (duet_hearing)"] = firmware_heard(args.rig_ears, recording)
+        # told of the bottles at the times the others are, as the sound has them
+        timed = replace(recording, bottles=bottle_times(recording).bottles)
+        others["the rig's own ears (duet_hearing)"] = firmware_heard(args.rig_ears, timed)
     done = check(recording, others)
     print(report_text(done))
     if not args.rig_ears:
