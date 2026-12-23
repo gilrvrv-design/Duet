@@ -13,7 +13,7 @@ from playwright.sync_api import expect
 
 from duet.studio.api.context import ServerRig
 from helpers import HELD_TUNE, ROOT, eventually, timed_midi
-from test_web_servers import LibraryServer
+from test_web_servers import LibraryServer, fastest
 
 
 @pytest.fixture
@@ -810,6 +810,9 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
     to the duet, the site's song again."""
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.select_option(
+        "#song", label=phone.locator("#song option", has_text="Rain on the Bottles").inner_text()
+    )  # short
     first = phone.locator("#song option:checked").inner_text()
     title = first.split(" · ")[0]
     expect(phone.locator("#parts")).to_have_value("duet")
@@ -826,6 +829,7 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
     phone.select_option("#song", index=phone.locator("#song option").count() - 1)
     expect(phone.locator("#parts")).to_have_value("piano")  # the menus say how it was made
     choice(phone, "Piano", "Virtual").click()
+    fastest(phone)
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#score")).to_have_attribute(
         "aria-label", re.compile(r"^The score: 0 bottle notes, \d+ piano notes"), timeout=60_000

@@ -2,10 +2,12 @@
 to the Play page of a server that answers, to practise with the board there, and falls
 back to the setlist on the rig."""
 
+import json
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import httpx
 import pytest
 from playwright.sync_api import expect
 
@@ -215,6 +217,17 @@ def fastest(play) -> None:
     play.get_by_label("Tempo").fill("200")
 
 
+def shortest(play, server: str) -> None:
+    """A song of two notes added to ``server``'s songs, chosen on the Play page at its
+    fastest: a test that plays a song to the end, whatever the song, waits a second or two."""
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    song = httpx.post(f"{server}/v1/songs", json=two_notes).json()
+    play.reload()
+    expect(play.locator(f'#song option[value="{song["id"]}"]')).to_have_count(1)
+    play.select_option("#song", song["id"])
+    fastest(play)
+
+
 def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device, repertoire):
     """A board with a carriage: the Play page draws its rig, practises on it (its link and
     instrument), hears the pianist through its microphone in wait mode, and leaves the
@@ -236,8 +249,8 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     expect(play.locator("#play-note")).to_contain_text("Playing")
     play.get_by_role("button", name="Stop").click()
     expect(play.locator("#play-note")).to_have_text("Stopped.")
+    shortest(play, repertoire)
     play.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
-    fastest(play)
     play.get_by_role("button", name="Start").click()  # the rig plays every part
     expect(play.locator("#play-note")).to_have_text("Done.", timeout=60_000)
     play.close()
@@ -340,8 +353,8 @@ def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(
     expect(page.locator("#dial-note")).to_have_text(
         f"Linked to {server.url}: it reaches the rig from anywhere."
     )
+    shortest(play, server.url)
     play.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
-    fastest(play)
     with play.expect_request("**/v1/live") as asked:
         play.get_by_role("button", name="Start").click()
     assert asked.value.post_data_json["link"] == "rig://sim-1"
