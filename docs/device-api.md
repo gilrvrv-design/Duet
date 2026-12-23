@@ -96,7 +96,7 @@ key is (`white_key_mm`, 15-30: a full-size piano's is 23.5, a 25-key mini keyboa
 20; an octave, C to C, measured and divided by 7; the black keys and the dark gaps between
 the keys' lights scale with it), the white key whose
 left edge the strip's first LED starts at (`strip_key`), the strip's LEDs (`leds`, 1-600)
-and LEDs a metre (`leds_per_m`, 10-400), which end its first LED is at (`reversed`: the
+and LEDs a metre (`leds_per_m`, 10-400: any density, the common ones offered), which end its first LED is at (`reversed`: the
 right), how bright it shines (`brightness`, 1-255) and how far right of `strip_key` it
 really starts (`nudge_mm`, at most the strip's length either way). Each key lights the LEDs over it; a key
 the strip does not reach stays dark. The board tells the Hub where the strip lies in its

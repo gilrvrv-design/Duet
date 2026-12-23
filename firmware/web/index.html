@@ -100,7 +100,9 @@
             </div>
             <div class="field">
               <label for="piano-density">LEDs a metre</label>
-              <select id="piano-density" name="leds_per_m" aria-describedby="density-hint"></select>
+              <input id="piano-density" name="leds_per_m" type="number" min="10" max="400"
+                     step="any" required list="densities" aria-describedby="density-hint">
+              <datalist id="densities"></datalist>
               <span id="density-hint" class="hint"></span>
             </div>
             <div class="field">

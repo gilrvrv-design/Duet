@@ -542,21 +542,20 @@ const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A"
 const keyName = (midi) => `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 const isWhite = (midi) => !NOTE_NAMES[midi % 12].includes("♯");
 const WHITE_KEYS = Array.from({ length: 88 }, (_, i) => 21 + i).filter(isWhite);  // A0-C8
-const DENSITIES = [30, 60, 96, 144, 332];  // LEDs a metre: the strips sold
+const DENSITIES = [30, 60, 96, 144, 332];  // LEDs a metre: the strips sold, offered
 const PREVIEW_MS = 200;  // a change while calibrating lights the Cs again after this pause
 
 function offerPiano(channels) {
   if (!channels.some((c) => c.kind === "led_strip")) return;
   const keys = WHITE_KEYS.map((m) => [m, keyName(m)]);
   for (const id of ["piano-low", "piano-high", "piano-strip-key"]) options($(id), keys);
+  options($("densities"), DENSITIES.map((d) => [d, `${d}`]));
   $("piano").hidden = false;
   loadPiano();
 }
 
 async function loadPiano() {
   const piano = await device("GET", "/api/piano");
-  const densities = [...new Set([...DENSITIES, piano.leds_per_m])].sort((a, b) => a - b);
-  options($("piano-density"), densities.map((d) => [d, `${d}`]));
   $("piano-low").value = piano.low;
   $("piano-high").value = piano.high;
   $("piano-strip-key").value = piano.strip_key;

@@ -304,7 +304,12 @@ def test_the_piano_is_set_up_as_keyglow_and_calibrated_from_the_page(page, devic
     lit_leds(device)  # whatever the page's loading lit
     page.get_by_label("Strip starts at").select_option(label="C2")
     page.get_by_label("LEDs on the strip").fill("60")
-    page.get_by_label("LEDs a metre").select_option("60")
+    expect(page.locator("#densities option")).to_have_count(5)  # the strips sold, offered
+    page.get_by_label("LEDs a metre", exact=True).fill("500")
+    expect(page.locator("#coverage")).to_have_text("Not set up: a strip has 10-400 LEDs a metre.")
+    page.get_by_label("LEDs a metre", exact=True).fill("75")  # any density a strip has
+    expect(page.locator("#density-hint")).to_have_text("The LEDs are 13.3 mm apart.")
+    page.get_by_label("LEDs a metre", exact=True).fill("60")
     expect(page.locator("#density-hint")).to_have_text("The LEDs are 16.7 mm apart.")
     expect(page.locator("#coverage")).to_have_text(
         "The strip lights C2 to C8: 1 LED a white key, 1 a black key. A0 to B1 stay dark."
@@ -339,7 +344,7 @@ def test_a_mini_keyboard_s_narrower_keys_are_set_on_the_page(page, device):
     page.get_by_label("Highest key").select_option(label="C5")
     page.get_by_label("Strip starts at").select_option(label="C3")
     page.get_by_label("LEDs on the strip").fill("44")
-    page.get_by_label("LEDs a metre").select_option("144")
+    page.get_by_label("LEDs a metre", exact=True).fill("144")
     expect(page.locator("#coverage")).to_have_text(
         "The strip lights C3 to A4: 2 LED a white key, 1-2 a black key. A♯4 to C5 stay dark."
     )  # a full-size piano's keys: the strip ends before the keyboard does
@@ -363,7 +368,7 @@ def test_the_nudge_buttons_say_why_they_stop(page, device):
     page.goto(device.http_url)
     unfold(page, "Piano and lights")
     page.get_by_label("LEDs on the strip").fill("3")
-    page.get_by_label("LEDs a metre").select_option("60")
+    page.get_by_label("LEDs a metre", exact=True).fill("60")
     right = page.get_by_role("button", name="Nudge one LED right")
     right.click()
     right.click()
