@@ -131,3 +131,22 @@ def test_a_key_off_the_board_s_piano_or_unheard_is_refused(client, device, piano
     view = messages[-1]["practice"]
     assert view["state"] == "failed" and "D5 is not on the piano's keys (C3-C5)" in view["detail"]
     assert client.post("/v1/live/learn", json={"pitch": 30, **on(device)}).status_code == 422
+
+
+def test_a_board_with_no_strip_learns_with_its_key_dark():
+    """A board with a microphone and no LED strip: nothing is lit (nothing is sent to it),
+    and the key is still learned."""
+    from types import SimpleNamespace
+
+    live.light_key(SimpleNamespace(strip=None), C4, clock=None)  # a send would fail here
+
+
+def test_a_dialed_rig_s_keyboard_is_forgotten_only_with_its_key():
+    """On a site that keeps what it is sent too: a rig that dials in is played with its
+    key, and its keyboard is forgotten only with it."""
+    with TestClient(app(rig_keys=RigKeys({"piano-1": KEY}))) as client:
+        client.app.state.ctx.live.keyboards.learned("piano-1", C4, KeySound(Ratios(4, 1e6, 1, 1)))
+        path = "/v1/mic/keyboards/piano-1/forget"
+        assert client.post(path, json={}).json()["code"] == "RIG_KEY_INVALID"
+        assert client.get("/v1/mic/keyboards/piano-1").json()["keys"] != {}
+        assert client.post(path, json={"key": KEY}).json()["keys"] == {}

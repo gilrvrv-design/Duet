@@ -250,22 +250,37 @@ def mentioning(files: Iterable[Path], words: Iterable[str]) -> set[Path]:
     return {f for f in files if any(w in f.read_text() for w in words)}
 
 
-def reading_names(helper: Path, files: set[str]) -> set[str]:
-    """The names a test helper defines from code naming any of ``files`` (helpers.py's
-    EXAMPLE, examples/rain-on-the-bottles.json, and what uses it); "*" when code outside
-    its definitions does."""
+def reading_names(helper: Path, files: set[str]) -> tuple[bool, set[str]]:
+    """Whether a test helper's code outside its definitions names any of ``files`` (so all
+    it gives may depend on them), and the names it defines from code that does (helpers.py's
+    EXAMPLE, examples/rain-on-the-bottles.json, and what uses it)."""
     found = definitions(helper.read_text())
     named = {n for n, s in found.items() if any(reads(f, paths_in(s)) for f in files)}
-    return {"*"} if "" in named else defined_from(found, named)
+    return "" in named, defined_from(found, named - {""})
+
+
+def imports_from(path: Path, module: str) -> bool:
+    """Whether a file imports ``module`` or anything from it."""
+    return any(
+        isinstance(node, ast.ImportFrom)
+        and node.module == module
+        or isinstance(node, ast.Import)
+        and any(a.name == module for a in node.names)
+        for node in ast.walk(ast.parse(path.read_text(), str(path)))
+    )
 
 
 def data_tests(files: set[str], tests: list[Path]) -> set[Path]:
     """The tests that read any of ``files`` (data, docs, songs: what is not Python): those
     whose code names one, a folder above it or a pattern it matches, and those that import
-    from a test helper a name defined from such code."""
+    from a test helper what is defined from such code (anything, when its code that runs
+    on loading names one)."""
     chosen = {t for t in tests if any(reads(f, named_paths(t)) for f in files)}
     for helper in (p for p in TESTS.rglob("*.py") if not p.name.startswith("test_")):
-        if names := reading_names(helper, files):
+        on_load, names = reading_names(helper, files)
+        if on_load:
+            chosen |= {t for t in tests if imports_from(t, helper.stem)}
+        elif names:
             chosen |= {t for t in tests if uses_names(t, helper.stem, names)}
     return chosen
 

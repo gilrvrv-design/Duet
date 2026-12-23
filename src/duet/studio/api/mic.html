@@ -110,6 +110,7 @@ function heard(pitch) {
 }
 
 function showListening(l) {
+  if (keyboard) keyboard.device_id = l.device_id;  // the board whose microphone listens
   const where = l.heard_on === "hub" ? "named on the website" : "named on the rig";
   // the rig's own ears do not use a learned keyboard yet: only the website's do
   const learned = l.heard_on === "rig" && $("forget").hidden === false ? " The learned keyboard is used only where the website names the notes." : "";
@@ -228,6 +229,7 @@ async function learnNext() {
   const ws = stream(`/v1/live/${started.id}/stream`);
   ws.onmessage = (msg) => {
     const data = JSON.parse(msg.data);
+    if (data.learned) keyboard.device_id = data.learned.device_id;  // the board that heard it
     if (data.learned) result = !data.learned.key ? "unheard" : data.learned.key.typical ? "learned" : "unusual";
     if (data.practice && data.practice.state === "failed") failed = data.practice;
   };

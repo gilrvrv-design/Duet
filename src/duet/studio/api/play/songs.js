@@ -79,10 +79,12 @@ function showMaking() {
   const asked = tried.get($("song").value)?.asked;
   $("parts").value = asked?.split === "piano" ? "piano" : "duet";
   if (asked) $("level").value = asked.difficulty;
+  menus();
 }
 // The song chosen, made again as now asked: a site's song for the piano only from its MIDI
 // (GET /v1/songs/{id}/midi), back to the site's duet, or an added file made another way.
 $("parts").onchange = $("level").onchange = async () => {
+  if (!$("song").value) return;  // no song to make
   const t = tried.get($("song").value), site = t ? t.site : $("song").value;
   if (site && $("parts").value === "duet") {
     $("song").value = site;
@@ -178,7 +180,15 @@ async function add(file, site) {  // the song ``file`` makes: made before as ask
   if (!RECORDING.test(file.name)) return addMidi(file, from);
   return addRecording(file, from);
 }
-function adding(on) { for (const id of ["song-file", "parts", "level"]) $(id).disabled = on; }
+let beingMade = false;  // whether a song is being made
+// The menus that make a song: shut while one is made or a practice plays, and the level
+// while a site's duet is chosen, whose piano part is the site's own.
+function menus() {
+  const busy = beingMade || practising;
+  $("song-file").disabled = $("parts").disabled = busy;
+  $("level").disabled = busy || (!tried.get($("song").value)?.asked && $("parts").value === "duet");
+}
+function adding(on) { beingMade = on; menus(); }
 async function addMidi(file, from) {
   const form = formFor(file);
   tryNote("note", `Arranging “${file.name}” and checking it for the rig…`);

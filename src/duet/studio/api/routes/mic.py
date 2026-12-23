@@ -74,9 +74,13 @@ def learned_keyboard(ctx: Ctx, device_id: str):
 @router.post(KEYBOARD + "/forget")
 def forget_keyboard(ctx: Ctx, device_id: str, asking: ForgetIn):
     """Forget all that was learned of that piano: it is heard as a typical piano again.
-    On a site that keeps nothing sent to it, only for a rig that dialed in, with its key."""
-    if ctx.read_only and not ctx.rig_keys.admits(device_id, asking.key):
+    A rig that dialed in only with its key, as it is played; on a site that keeps nothing
+    sent to it, only such a rig."""
+    admitted = ctx.rig_keys.admits(device_id, asking.key)
+    if ctx.read_only and not admitted:
         raise Problem("READ_ONLY", "this site forgets only a dialed rig's keyboard, with its key")
+    if device_id in ctx.rig_keys.keys and not admitted:
+        raise Problem("RIG_KEY_INVALID", "a dialed rig's keyboard is forgotten only with its key")
     ctx.live.keyboards.forget(device_id)
     return keyboard_view(device_id, KeyboardSound())
 

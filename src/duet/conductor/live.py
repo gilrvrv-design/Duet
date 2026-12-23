@@ -239,14 +239,14 @@ def learn_live(
 
 def light_key(board: DeviceGateway, pitch: int, clock: RealClock) -> None:
     """Light the key ``pitch`` on ``board``'s strip, as a key to play now is lit; a key
-    the strip does not reach stays dark. Its piano is as the board is set up; a key off
-    it is refused."""
+    the strip does not reach, or a board with no strip, stays dark. Its piano is as the
+    board is set up; a key off it is refused."""
     piano = piano_under(board.strip, keyboard_profile())
     if not piano.contains(pitch):
         keys = f"{midi_to_name(piano.low)}-{midi_to_name(piano.high)}"
         raise DeviceMismatch(f"{midi_to_name(pitch)} is not on the piano's keys ({keys})")
     span = led_span(pitch, piano)
-    if span is not None:
+    if board.strip is not None and span is not None:
         send_to(board, LedFrameAt(clock.now_us() + LOOKAHEAD_US, *span, PLAY_NOW))
         board.wait_acked()
 

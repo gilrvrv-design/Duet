@@ -163,7 +163,7 @@ $("tempo").onchange = () => previewScore();  // once let go: the score at that t
 let practising = false;  // whether a practice this page started plays
 function playing(on) {
   practising = on;
-  choosable(!on); $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; $("parts").disabled = on; $("level").disabled = on; adding(on);
+  choosable(!on); $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; menus();
   foldPanels();
 }
 

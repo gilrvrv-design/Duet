@@ -164,3 +164,17 @@ def test_the_quick_look_is_the_changed_tests_and_those_named_after_a_change_but_
     assert chosen == ["tests/test_live_api.py", "tests/test_midi_io.py", "tests/test_song.py"]
     assert "tests/test_audio.py" not in chosen  # "io" only inside a word
     assert changed_tests.named_tests({"tests/test_play_page.py"}) == []  # drives a browser
+
+
+def test_a_helper_reading_a_data_file_as_it_loads_selects_every_test_importing_it(tmp_path):
+    """Code that runs when the helper loads reads the file: whatever a test imports from
+    the helper may depend on it."""
+    helper = tmp_path / "loading.py"
+    helper.write_text(
+        "import json\nif True:\n    DATA = json.loads(open('tests/data/x.json').read())\n"
+        "def song():\n    return DATA\n"
+    )
+    assert changed_tests.reading_names(helper, {"tests/data/x.json"})[0] is True
+    user = tmp_path / "test_user.py"
+    user.write_text("from loading import song\n")
+    assert changed_tests.imports_from(user, "loading")
