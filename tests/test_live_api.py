@@ -965,3 +965,47 @@ def test_a_song_for_the_piano_alone_is_practised_with_no_bottles(device, mode, h
         assert bool(notes_on) == (heard is None)  # the piano is the rig's only with nobody
         if heard:
             assert {g["result"] for g in view["grades"]} == {"hit"}
+
+
+class _EndsAsItsLogIsRead(list):
+    """A practice's log that, just after the stream first reads it, gets its last entry and
+    the practice ends: what a practice does when it ends while the stream sends."""
+
+    def __init__(self, practice):
+        super().__init__([{"started": True}])
+        self.practice = practice
+
+    def __getitem__(self, index):
+        read = super().__getitem__(index)
+        if isinstance(index, slice) and self.practice.state == "playing":
+            self.append({"learned": True})
+            self.practice.state = "done"
+        return read
+
+
+class _Ending:
+    id, title, mode, link, lights, detail = "p1", "Learning C4", None, "x", None, ""
+    input = take = bottles = record = None
+
+    def __init__(self):
+        self.state = "playing"
+        self.log = _EndsAsItsLogIsRead(self)
+
+    @property
+    def over(self):
+        return self.state == "done"
+
+    def view(self):
+        return {"id": self.id, "state": self.state}
+
+
+def test_a_practice_s_state_comes_after_every_entry_made_before_it(monkeypatch):
+    """A page that stops reading at "done" has had the whole log."""
+    app = create_app(store=new_store(), live_inputs={})
+    practice = _Ending()
+    monkeypatch.setattr(app.state.ctx.live, "get", lambda _: practice)
+    with TestClient(app) as client, client.websocket_connect("/v1/live/p1/stream?watch=1") as page:
+        messages = [page.receive_json()]
+        while messages[-1].get("practice", {}).get("state") != "done":
+            messages.append(page.receive_json())
+    assert {"learned": True} in messages
