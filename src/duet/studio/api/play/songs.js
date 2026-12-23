@@ -55,7 +55,7 @@ async function showSong(id = $("song").value) {
   nameKeys();
   showSummary();
   $("start").disabled = false;  // a song to practise: until now, Start had none to send
-  $("song-note").textContent = `${level(view.difficulty)} · ${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
+  $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
 // The song shown, saved as a plan file for a board (planFor), as `duet plan` writes it
 // (POST /v1/songs/plan): the board's own page loads it and plays it with no Hub.

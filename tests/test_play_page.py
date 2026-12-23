@@ -701,7 +701,7 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     timed_midi(*HELD_TUNE).save(file=held)
     phone.set_input_files("#song-file", files=[midi("Held.mid", held.getvalue())])
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
-    expect(phone.locator("#song-note")).to_contain_text("piano level 4")
+    expect(phone.locator("#song option:checked")).to_contain_text("piano level 4")
     expect(phone.locator("#song-note")).not_to_contain_text("pianist's notes C4–C4")
     phone.get_by_text("+ Add a song (MIDI or MP3)").click()  # the level, under adding
     way(phone, level="1")
@@ -821,16 +821,16 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
         re.compile(rf"^{re.escape(title)} · piano level \d · kept on this computer$")
     )
     expect(phone.locator("#level")).to_have_value("1")
+    way(phone, parts="Duet")
+    expect(phone.locator("#song option:checked")).to_have_text(first)
+    phone.select_option("#song", index=phone.locator("#song option").count() - 1)
+    expect(phone.locator("#parts")).to_have_value("piano")  # the menus say how it was made
     choice(phone, "Piano", "Virtual").click()
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#score")).to_have_attribute(
         "aria-label", re.compile(r"^The score: 0 bottle notes, \d+ piano notes"), timeout=60_000
     )
     expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
-    way(phone, parts="Duet with the bottles")
-    expect(phone.locator("#song option:checked")).to_have_text(first)
-    phone.select_option("#song", index=phone.locator("#song option").count() - 1)
-    expect(phone.locator("#parts")).to_have_value("piano")  # the menus say how it was made
 
 
 def test_an_added_song_is_made_again_another_way(hub, phone):

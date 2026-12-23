@@ -190,6 +190,10 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .save{display:flex;gap:6px;align-items:center;margin-top:8px}
 .save button{font-size:12px;min-height:28px;padding:0 10px}
 .save select{width:auto;font-size:12px;padding:4px 30px 4px 8px;border-radius:8px}
+#made-as{margin:0 0 4px;gap:6px;flex-wrap:nowrap}
+@media(min-width:900px){#made-as{margin:0}#made-as select{padding-block:2px}}
+.song-head{display:flex;justify-content:space-between;align-items:flex-end;gap:6px}
+#made-as select{width:auto;font-size:12px;padding:4px 30px 4px 8px;border-radius:8px}
 .save[hidden],.save select[hidden]{display:none}
 h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px}
 h2.step span{font-size:12px;color:var(--muted)}
@@ -227,7 +231,7 @@ aside .modes{margin-top:0}
   header{margin-bottom:8px}
   aside{gap:6px}
   aside .card:not(.log){padding:10px 14px}
-  h2.step{margin-bottom:4px}
+  h2.step{margin-bottom:2px}
   label,.label{margin-bottom:4px}
   label[for=song]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   select{padding-block:7px}
@@ -235,8 +239,8 @@ aside .modes{margin-top:0}
   .note{font-size:13px;line-height:1.35;margin-top:4px}
   aside .modes button{min-height:36px}
   .who-next{margin-top:10px}
-  .save{margin-top:6px}
-  .add{margin-top:2px}
+  .save{margin-top:3px}
+  .add{margin-top:0}
   .add summary{min-height:26px}
   .tempo{margin-top:6px}
   .dock .summary{display:none}
@@ -308,19 +312,21 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
     <aside>
       <section class="card" aria-labelledby="what-h">
         <h2 class="step" id="what-h"><span>1</span>What to play</h2>
-        <label for="song">Song</label>
-        <select id="song"></select>
-        <div class="try" id="made-as" title="How the song chosen is played, and how an added file is made">
-          <select id="parts" aria-label="Who plays the song">
-            <option value="duet" selected>Duet with the bottles</option>
-            <option value="piano">Piano only</option>
-          </select>
-          <select id="level" aria-label="The piano part">
-            <option value="1">Piano: one note a bar</option>
-            <option value="2">Piano: two notes a bar</option>
-            <option value="4" selected>Piano: chords</option>
-          </select>
+        <div class="song-head">
+          <label for="song">Song</label>
+          <div class="try" id="made-as" title="How the song chosen is played, and how an added file is made">
+            <select id="parts" aria-label="Who plays the song">
+              <option value="duet" selected>Duet</option>
+              <option value="piano">Piano only</option>
+            </select>
+            <select id="level" aria-label="The piano part">
+              <option value="1">One note a bar</option>
+              <option value="2">Two notes a bar</option>
+              <option value="4" selected>Chords</option>
+            </select>
+          </div>
         </div>
+        <select id="song"></select>
         <p class="note" id="song-note"></p>
         <div class="save" id="save-plan" hidden>
           <button id="save-plan-file">Save plan file</button>
