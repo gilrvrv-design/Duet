@@ -13,6 +13,8 @@ from duet.songwriter.compose import CompositionRequest
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples" / "rain-on-the-bottles.json"  # the example duet, 9 bottle notes
+# two bottle notes over one key: a song that a practice plays to the end in a second
+TWO_NOTES = ROOT / "tests" / "data" / "two-notes.json"
 
 
 def bottles_on_a_carriage(v_max_mm_s: float, a_max_mm_s2: float) -> RobotProfile:

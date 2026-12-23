@@ -12,7 +12,7 @@ import pytest
 from playwright.sync_api import expect
 
 from duet.studio.api.context import ServerRig
-from helpers import HELD_TUNE, ROOT, eventually, timed_midi
+from helpers import HELD_TUNE, ROOT, TWO_NOTES, eventually, timed_midi
 from test_web_servers import LibraryServer, fastest
 
 
@@ -208,7 +208,7 @@ def test_the_next_key_shows_in_blue_once_asked(hub, phone):
     shown, and the choice is remembered."""
     import httpx
 
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    two_notes = json.loads(TWO_NOTES.read_text())
     c4 = next(e for e in two_notes["events"] if e["part"] == "pianist")
     c4["dur"] = 1.0
     two_notes["events"].append(c4 | {"beat": 2.0, "pitch": "E4"})
@@ -236,7 +236,7 @@ def test_the_next_key_shows_in_blue_once_asked(hub, phone):
 def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     import httpx
 
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     samples, keys = [], []
     phone.on("response", lambda r: "/piano/" in r.url and samples.append(r.status))
@@ -342,13 +342,14 @@ def test_the_score_shows_both_parts_and_its_playhead_follows_the_practice(hub, p
     top = lambda selector: phone.locator(selector).bounding_box()["y"]  # noqa: E731
     assert top("#rig") < top("#score-card") < top("#piano")  # the score, between the two
     phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
+    fastest(phone)
     phone.get_by_role("button", name="Start").click()
     notes = f"{bottles} bottle notes, {len(song['events']) - bottles} piano notes"
     expect(phone.locator("#score")).to_have_attribute(
         "aria-label", re.compile(notes), timeout=60_000
     )
     expect(phone.locator("#score-bar")).to_have_text("bar 1 of 4", timeout=10_000)
-    expect(phone.locator("#score-bar")).to_have_text("bar 2 of 4", timeout=5_000)  # 2.1 s a bar
+    expect(phone.locator("#score-bar")).to_have_text("bar 2 of 4", timeout=5_000)  # 1.1 s a bar
     expect(phone.locator("#score-legend [data-grade=rig]")).to_be_hidden()  # it is heard
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390
     expect(phone.locator("#score-bar")).to_have_text("bar 4 of 4", timeout=10_000)
@@ -395,6 +396,7 @@ def test_a_stream_that_drops_is_followed_again_to_the_practice_s_end(hub, phone,
     choice(phone, "Piano", pianist).click()
     if pianist == "On screen":
         phone.get_by_role("button", name="Play along").click()  # no keys pressed: not waited for
+    fastest(phone)
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#score-bar")).to_have_text("bar 2 of 4", timeout=60_000)
     streams.drop()
@@ -426,7 +428,7 @@ def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, b
     it: at once, and the same at the end."""
     import httpx
 
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
     desk.goto(hub)
@@ -498,7 +500,7 @@ def test_the_system_lights_each_part_as_a_note_goes_through_it(hub, browser, mon
     rig_report, real_reported = live.rig_report, live.Practice.reported
     monkeypatch.setattr(live, "rig_report", report)
     monkeypatch.setattr(live.Practice, "reported", reported)
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
     desk.add_init_script(SEEN)
@@ -558,7 +560,7 @@ def test_a_strike_the_rig_refused_is_never_paired_with_the_next(hub, browser, mo
 
     monkeypatch.setattr(live.Practice, "told", tell)
     monkeypatch.setattr(live.Practice, "reported", report)
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
     errors = []
@@ -585,7 +587,7 @@ def test_a_practice_started_again_shows_nothing_of_the_last(hub, browser):
     part of the new one on time."""
     import httpx
 
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
     errors = []
@@ -689,7 +691,7 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     from duet.songwriter.midi_io import song_to_midi_bytes
 
     stored = httpx.get(f"{hub}/v1/songs?limit=100").json()
-    two_notes = song_to_midi_bytes(load_song(ROOT / "tests" / "data" / "two-notes.json"))
+    two_notes = song_to_midi_bytes(load_song(TWO_NOTES))
     midi = lambda name, data: {"name": name, "mimeType": "audio/midi", "buffer": data}  # noqa: E731
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
@@ -736,7 +738,7 @@ def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(h
     from duet.music.song import load_song
     from duet.songwriter.midi_io import song_to_midi_bytes
 
-    two_notes = song_to_midi_bytes(load_song(ROOT / "tests" / "data" / "two-notes.json"))
+    two_notes = song_to_midi_bytes(load_song(TWO_NOTES))
     upload = {"name": "Two notes.mid", "mimeType": "audio/midi", "buffer": two_notes}
     tries = []
     phone.on("request", lambda r: tries.append(r.url) if "/v1/songs/try" in r.url else None)
@@ -776,7 +778,7 @@ def test_a_song_the_browser_cannot_keep_is_said_to_be_for_this_visit(hub, phone)
     from duet.music.song import load_song
     from duet.songwriter.midi_io import song_to_midi_bytes
 
-    two_notes = song_to_midi_bytes(load_song(ROOT / "tests" / "data" / "two-notes.json"))
+    two_notes = song_to_midi_bytes(load_song(TWO_NOTES))
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.evaluate("""() => {  // fill the storage, halving what is left until nothing fits
@@ -902,7 +904,7 @@ def test_the_song_shown_is_saved_as_a_plan_file(hub, phone):
     from duet.music.song import load_song
     from duet.songwriter.midi_io import song_to_midi_bytes
 
-    two_notes = song_to_midi_bytes(load_song(ROOT / "tests" / "data" / "two-notes.json"))
+    two_notes = song_to_midi_bytes(load_song(TWO_NOTES))
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     upload = {"name": "Two notes.mid", "mimeType": "audio/midi", "buffer": two_notes}
@@ -1371,7 +1373,7 @@ def test_a_midi_note_on_at_velocity_0_is_a_release(hub, phone):
 def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(hub, phone, piano_device):
     """The piano's own board lights the keys (no microphone): the keyboard's note, sent
     over MIDI as the rig waits for it, is graded; the lights went to that board."""
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     frames = []
     phone.on("websocket", lambda ws: ws.on("framereceived", lambda f: frames.append(f)))

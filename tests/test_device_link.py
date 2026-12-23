@@ -38,7 +38,7 @@ from duet.protocol import (
     parse_message,
 )
 from duet.rig_sim.server import SimulatedDevice
-from helpers import EXAMPLE, ROOT, eventually
+from helpers import EXAMPLE, TWO_NOTES, eventually
 from pinned import pinned
 
 
@@ -151,7 +151,7 @@ def test_cli_play_on_device(sim_device, capsys):
     from duet.studio.cli import main
 
     _, url = sim_device
-    score = ROOT / "tests" / "data" / "two-notes.json"
+    score = TWO_NOTES
     assert main(["play", str(score), "--device", url]) == 0
     out = capsys.readouterr().out
     # 12 for the song, 2 for its finish, and the park at home after it; errors would raise
@@ -188,7 +188,7 @@ def test_conductor_waits_for_slow_homing(sim_device):
     from duet.conductor.perform import RealClock
 
     sim, url = sim_device
-    score = load_song(ROOT / "tests" / "data" / "two-notes.json")
+    score = load_song(TWO_NOTES)
     with DeviceGateway(url) as gateway:
         sent_home = hub_now_us()
         perf = perform(
@@ -213,7 +213,7 @@ def test_messages_over_the_size_limit_are_refused():
 def test_two_performances_with_the_same_plan_seqs_are_acked_apart(sim_device):
     """Plans number from 1 every time; the gateway's wire seqs keep acks apart."""
     sim, url = sim_device
-    score = load_song(ROOT / "tests" / "data" / "two-notes.json")
+    score = load_song(TWO_NOTES)
     with DeviceGateway(url, profile=robot_profile()) as gateway:
         for _ in range(2):
             perform(

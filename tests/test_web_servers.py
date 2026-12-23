@@ -15,7 +15,7 @@ from duet.conductor.link.dialed import DIALED, RigKeys
 from duet.conductor.live import RIG_MIC
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
-from helpers import KEY, ROOT, Dialing, Served, eventually, free_port, unfold
+from helpers import KEY, ROOT, TWO_NOTES, Dialing, Served, eventually, free_port, unfold
 
 
 class LibraryServer(Served):
@@ -220,7 +220,7 @@ def fastest(play) -> None:
 def shortest(play, server: str) -> None:
     """A song of two notes added to ``server``'s songs, chosen on the Play page at its
     fastest: a test that plays a song to the end, whatever the song, waits a second or two."""
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{server}/v1/songs", json=two_notes).json()
     play.reload()
     expect(play.locator(f'#song option[value="{song["id"]}"]')).to_have_count(1)

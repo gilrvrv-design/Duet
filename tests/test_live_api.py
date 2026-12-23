@@ -19,7 +19,7 @@ from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from duet.studio.architecture import LATE_US
-from helpers import HELD_TUNE, ROOT, SIMULATED_PIANIST, eventually, timed_midi
+from helpers import ROOT, SIMULATED_PIANIST, TWO_NOTES, eventually, timed_midi
 
 
 class Pianist:
@@ -59,6 +59,11 @@ def rain(client) -> str:
     return client.get("/v1/songs", params={"q": "Rain on the Bottles"}).json()[0]["id"]
 
 
+def two_notes(client) -> str:
+    """two-notes.json, stored: for a test that needs only some song played to the end."""
+    return client.post("/v1/songs", json=json.loads(TWO_NOTES.read_text())).json()["id"]
+
+
 # A practice here is played at the fastest tempo a practice may have (twice the song's),
 # so the suite waits half as long; a test that is about the tempo asks for its own.
 FASTEST = 2.0
@@ -90,9 +95,9 @@ def test_the_server_offers_its_inputs(client):
 def test_a_practice_waits_for_the_pianist_and_grades_them(client, device, pianist):
     # Two notes, so the whole practice takes a few seconds (the page's test plays the
     # whole example song: tests/test_web_servers.py).
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
-    song_id = client.post("/v1/songs", json=two_notes).json()["id"]
-    started = practise(client, device, mode="wait", input=SIMULATED_PIANIST, song_id=song_id)
+    started = practise(
+        client, device, mode="wait", input=SIMULATED_PIANIST, song_id=two_notes(client)
+    )
     assert started["state"] in ("connecting", "playing")
     assert started["title"] == "Two notes"
     done = until_over(client, started["id"])
@@ -219,9 +224,7 @@ def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
     """The page's side of a practice: it hears what the rig's hardware does and presses
     the pianist's keys, and the server waits for them (wait mode, input "Browser"); a key
     is heard when the page says it was pressed (here, as C4's "play now" light came on)."""
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
-    song_id = client.post("/v1/songs", json=two_notes).json()["id"]
-    started = practise(client, device, mode="wait", input="Browser", song_id=song_id)
+    started = practise(client, device, mode="wait", input="Browser", song_id=two_notes(client))
     rig, views = [], []
     with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
         pressed, start_ms = None, None
@@ -282,9 +285,7 @@ def test_a_stop_while_the_rig_homes_ends_the_practice_at_once(client):
 
 def waiting_for_keys(client, device) -> dict:
     """A practice of two-notes.json that waits for the page's keys (input "Browser")."""
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
-    song_id = client.post("/v1/songs", json=two_notes).json()["id"]
-    return practise(client, device, mode="wait", input="Browser", song_id=song_id)
+    return practise(client, device, mode="wait", input="Browser", song_id=two_notes(client))
 
 
 def stream(client, started: dict):
@@ -374,7 +375,7 @@ def test_only_the_latest_stream_s_keys_are_heard(client, device):
 
 def test_a_page_that_comes_late_still_hears_everything(client, device):
     """The stream sends every report the rig made, and the end, even once it is over."""
-    started = practise(client, device, mode="play")
+    started = practise(client, device, mode="play", song_id=two_notes(client))
     done = until_over(client, started["id"])
     with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
         messages = []
@@ -395,7 +396,7 @@ def test_a_page_that_comes_late_still_hears_everything(client, device):
 def test_a_page_that_follows_again_hears_the_log_from_where_it_was(client, device):
     """Opened ``?from=N`` (a page whose stream dropped, with N entries heard), the stream
     sends the log from entry N, then the practice's state."""
-    started = practise(client, device, mode="play")
+    started = practise(client, device, mode="play", song_id=two_notes(client))
     until_over(client, started["id"])
     log = client.app.state.ctx.live.get(started["id"]).log
     with client.websocket_connect(f"/v1/live/{started['id']}/stream?from=5") as page:
@@ -408,7 +409,7 @@ def test_a_page_that_follows_again_hears_the_log_from_where_it_was(client, devic
 def test_a_page_follows_every_message_the_hub_sends_the_rig(client, device):
     """As they are written: the homing first, the song's commands each due about half a
     second ahead, the park last; each acknowledged by the rig, and the heartbeats too."""
-    started = practise(client, device, mode="play")
+    started = practise(client, device, mode="play", song_id=two_notes(client))
     messages = follow(client, started)
     assert messages[-1]["practice"]["state"] == "done"
     sent = [m["sent"] for m in messages if "sent" in m]
@@ -465,11 +466,14 @@ def test_the_stream_carries_the_song_as_played_and_when(client, device):
 def test_the_song_planned_before_a_practice_is_the_one_it_plays(client, device):
     """For the page's score before Start (POST /v1/live/planned): the stream's
     ``planned``, at the tempo asked, without when it starts; nothing connects."""
-    asked = {"song_id": rain(client), "profile": "bottles-v1", "tempo": FASTEST,
+    asked = {"song_id": two_notes(client), "profile": "bottles-v1", "tempo": FASTEST,
              "input": SIMULATED_PIANIST}  # fmt: skip
     ahead = client.post("/v1/live/planned", json=asked)
     assert ahead.status_code == 200, ahead.text
-    messages = follow(client, practise(client, device, mode="wait", input=SIMULATED_PIANIST))
+    played = practise(
+        client, device, mode="wait", input=SIMULATED_PIANIST, song_id=asked["song_id"]
+    )
+    messages = follow(client, played)
     (planned,) = [m["planned"] for m in messages if "planned" in m]
     assert ahead.json() == {k: v for k, v in planned.items() if k != "start_ms"}
     assert ahead.json()["parts"]["pianist"]["performer"] == "human"  # heard: theirs to play
@@ -506,14 +510,17 @@ TWENTY_FIVE_KEYS = {"low": 48, "high": 72, "strip_key": 48}
 
 
 def test_a_practice_on_a_smaller_piano_fits_the_part_onto_its_keys(client, device, piano_device):
-    """The piano board set up for a 25-key keyboard (C3-C5): Brahms' Lullaby, which goes
-    up to G5, is played an octave down, to the end, and its stream says so; the score
+    """The piano board set up for a 25-key keyboard (C3-C5): a song whose piano part goes
+    up to G5 is played an octave down, to the end, and its stream says so; the score
     planned before Start with the board's description (POST /v1/live/planned) is the
     one played."""
     assert piano_device.api("POST", "/api/piano", TWENTY_FIVE_KEYS)[0] == 200
     lights = piano_device.serial_url
     board = client.post("/v1/live/board", json={"link": lights}).json()["board"]
-    asked = {"song_id": brahms(client), "link": device.serial_url, "profile": "bottles-v1",
+    high = json.loads(TWO_NOTES.read_text())
+    high["events"][2]["pitch"] = "G5"  # the pianist's key, above the board's C5
+    song_id = client.post("/v1/songs", json=high).json()["id"]
+    asked = {"song_id": song_id, "link": device.serial_url, "profile": "bottles-v1",
              "tempo": FASTEST, "lights": lights}  # fmt: skip
     ahead = client.post("/v1/live/planned", json=asked | {"board": board}).json()
     messages = follow(client, practise(client, device, **asked, mode="play"))
@@ -547,20 +554,20 @@ def test_the_song_planned_for_a_board_is_fitted_onto_its_piano_s_keys(client):
 
 
 def test_a_practice_plays_at_the_tempo_asked(client, device):
-    """Twice the song's tempo (84 bpm, 3 beats a bar): each bar half as long; past what
+    """Twice the song's tempo (120 bpm, 2 beats a bar): each bar half as long; past what
     the page offers, refused."""
-    messages = follow(client, practise(client, device, mode="play"))  # at FASTEST
-    (planned,) = [m["planned"] for m in messages if "planned" in m]
-    assert planned["bar_ms"] == pytest.approx(3 * 60_000 / 84 / FASTEST)
+    messages = follow(client, practise(client, device, mode="play", song_id=two_notes(client)))
+    (planned,) = [m["planned"] for m in messages if "planned" in m]  # at FASTEST
+    assert planned["bar_ms"] == pytest.approx(2 * 60_000 / 120 / FASTEST)
     for tempo in (0.1, 3):
         asked = {"song_id": rain(client), "mode": "play", "tempo": tempo}
         assert client.post("/v1/live", json=asked).status_code == 422
 
 
 def test_in_wait_mode_the_stream_says_when_the_rig_waits_and_grades_each_note(client, device):
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
-    song_id = client.post("/v1/songs", json=two_notes).json()["id"]
-    started = practise(client, device, mode="wait", input=SIMULATED_PIANIST, song_id=song_id)
+    started = practise(
+        client, device, mode="wait", input=SIMULATED_PIANIST, song_id=two_notes(client)
+    )
     messages = follow(client, started)
     planned = next(m["planned"] for m in messages if "planned" in m)
     timings = [m["timing"] for m in messages if "timing" in m]
@@ -617,7 +624,7 @@ def test_the_stream_says_when_the_rig_did_each_thing(client, device):
 def test_after_a_practice_the_carriage_is_parked_at_home(client, device):
     """At full speed, once the song is over: the next practice's homing, a slow creep
     toward the sensor, then starts beside it rather than across the rail."""
-    started = practise(client, device, mode="play")
+    started = practise(client, device, mode="play", song_id=two_notes(client))
     assert until_over(client, started["id"])["state"] == "done"
     practice = client.app.state.ctx.live.get(started["id"])
     moves = [r for r in practice.rig if r["kind"] == "move"]
@@ -626,7 +633,7 @@ def test_after_a_practice_the_carriage_is_parked_at_home(client, device):
 
 def test_in_listen_mode_the_rig_plays_the_piano_part_too(client, device):
     """Nobody plays: the piano part is heard, through the rig's MIDI out."""
-    started = practise(client, device, mode="play")
+    started = practise(client, device, mode="play", song_id=two_notes(client))
     assert until_over(client, started["id"])["state"] == "done"
     practice = client.app.state.ctx.live.get(started["id"])
     assert [r for r in practice.rig if r["kind"] == "midi" and r["bytes"][0] & 0xF0 == 0x90]
@@ -635,7 +642,7 @@ def test_in_listen_mode_the_rig_plays_the_piano_part_too(client, device):
 @pytest.mark.parametrize("mode", ["play", "wait"])
 def test_the_virtual_pianist_plays_the_piano_part_and_is_graded_like_a_person(client, device, mode):
     """The Hub plays the pianist's part as their keys: the rig plays only its own part."""
-    started = practise(client, device, mode=mode, input=VIRTUAL)
+    started = practise(client, device, mode=mode, input=VIRTUAL, song_id=two_notes(client))
     messages = follow(client, started)
     view = messages[-1]["practice"]
     assert view["state"] == "done"
@@ -649,7 +656,7 @@ def test_the_virtual_pianist_plays_the_piano_part_and_is_graded_like_a_person(cl
 def test_show_next_lights_the_next_keys_on_the_strip_and_the_end_lights_it_all(client, device):
     """``show_next``: the strip shows the pianist's next keys in their own colour; and once
     the song has ended, the rig lights the whole strip, before the practice ends."""
-    started = practise(client, device, mode="wait", input=VIRTUAL, show_next=True)
+    started = practise(client, device, mode="wait", input=VIRTUAL, show_next=True)  # many keys
     assert until_over(client, started["id"])["state"] == "done"
     practice = client.app.state.ctx.live.get(started["id"])
     assert practice.show_next
@@ -659,7 +666,7 @@ def test_show_next_lights_the_next_keys_on_the_strip_and_the_end_lights_it_all(c
 
 
 def test_without_show_next_no_key_is_lit_as_next(client, device):
-    started = practise(client, device, mode="play", input=VIRTUAL)
+    started = practise(client, device, mode="play", input=VIRTUAL, song_id=two_notes(client))
     assert until_over(client, started["id"])["state"] == "done"
     sent = client.app.state.ctx.live.get(started["id"]).gateways[0].sent
     assert not [m for _, m in sent if getattr(m, "rgb", None) == NEXT_KEY]
@@ -673,7 +680,7 @@ def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device
     app = app_with({})
     with TestClient(app) as client:
         app.state.ctx.rig = ServerRig(device.serial_url, "bottles-v1")  # after the page loaded
-        asked = {"song_id": rain(client), "mode": "play", "tempo": FASTEST}
+        asked = {"song_id": two_notes(client), "mode": "play", "tempo": FASTEST}
         reply = client.post("/v1/live", json=asked)
         assert reply.status_code == 201, reply.text
         assert until_over(client, reply.json()["id"])["state"] == "done"
@@ -685,7 +692,7 @@ def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device
 def test_a_song_that_is_not_stored_plays_and_stays_unstored(client, device):
     """A song sent with the practice (as POST /v1/songs/try gives it) is played as a
     stored one is, and the repertoire is as it was."""
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    two_notes = json.loads(TWO_NOTES.read_text())
     stored = client.get("/v1/songs?limit=100").json()
     body = {"song": two_notes, "link": device.serial_url, "profile": "bottles-v1", "mode": "play"}
     started = client.post("/v1/live", json=body)
@@ -696,7 +703,7 @@ def test_a_song_that_is_not_stored_plays_and_stays_unstored(client, device):
 
 
 def test_a_practice_plays_one_song_and_one_it_can(client, device):
-    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    two_notes = json.loads(TWO_NOTES.read_text())
     base = {"link": device.serial_url, "profile": "bottles-v1", "mode": "play"}
     for songs in ({}, {"song_id": rain(client), "song": two_notes}):
         answer = client.post("/v1/live", json=base | songs)
@@ -819,9 +826,10 @@ def test_a_practice_heard_through_the_rig_s_microphone_says_which_board_hears(cl
     assert listening["heard_on"] == client.app.state.ctx.live.hearing
 
 
-def piano_only(tune=HELD_TUNE) -> dict:
-    """A song for the piano alone, as POST /v1/songs/try gives it with split=piano."""
-    song, _ = piano_midi_file(timed_midi(*tune), title="Piano alone")
+def piano_only() -> dict:
+    """A song for the piano alone, as POST /v1/songs/try gives it with split=piano: a key
+    held over two below it, two beats long, so that a practice of it ends at once."""
+    song, _ = piano_midi_file(timed_midi((0, 2, 64), (0, 1, 48), (1, 1, 55)), title="Piano alone")
     return song.to_dict()
 
 
@@ -838,7 +846,7 @@ def test_a_song_for_the_piano_alone_is_practised_with_no_bottles(device, mode, h
     app = app_with({})
     with TestClient(app) as client:
         app.state.ctx.rig = ServerRig(device.serial_url, "bottles-v1")
-        body = {"song": piano_only(), "mode": mode, "input": heard}
+        body = {"song": piano_only(), "mode": mode, "input": heard, "tempo": FASTEST}
         if bottles == "robot":
             body |= {"link": device.serial_url, "profile": "bottles-v1"}
         reply = client.post("/v1/live", json=body)
