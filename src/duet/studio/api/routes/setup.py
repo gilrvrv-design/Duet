@@ -14,10 +14,11 @@ from fastapi.responses import HTMLResponse
 from duet.protocol import JOIN_TIMEOUT_MS, PROTOCOL, SETUP_SSID
 from duet.studio.api.firmware_update import (
     BOARDS,
+    FAILED,
     INSTALL,
+    ONLINE,
     SECTION_ID,
     SETUP_PATH,
-    UPLOADED,
     upload,
 )
 from duet.studio.api.pages import page
@@ -51,7 +52,8 @@ PARTS = {
     "<!--DUET_UPDATE_FIRMWARE_ID-->": SECTION_ID,
     "<!--DUET_INSTALL-->": escape(INSTALL),
     "<!--DUET_BOARD_COMMANDS-->": board_commands(),
-    "<!--DUET_UPLOADED-->": escape(UPLOADED),
+    "<!--DUET_FAILED-->": escape(FAILED),
+    "<!--DUET_ONLINE-->": escape(ONLINE),
     "<!--DUET_PROTOCOL-->": str(PROTOCOL),
 }
 

@@ -562,14 +562,18 @@ gives the same commands (`duet.studio.api.routes.setup`).
 2. Plug the board into the computer by USB.
 3. In the Duet code's `firmware` folder (the one that holds `platformio.ini`), run the
    board's command:
-   - the bottle rig: `pio run -e esp32-bench -t upload`
-   - the piano rig (SP805E): `pio run -e piano-sp805e -t upload`
-4. A good upload ends with `[SUCCESS]`. The board restarts on its saved Wi-Fi.
-5. On Play, the rig's line says "found" with the site's protocol, as the status bar
+   - the bottle rig: `pio run -e esp32-bench -t upload -t monitor`
+   - the piano rig (SP805E): `pio run -e piano-sp805e -t upload -t monitor`
+4. A failed upload ends with `[FAILED]`. After a good one, the board restarts on its saved
+   Wi-Fi and the computer shows what it says: `duet: <name> on ws://<IP address>:8765`. Not
+   there after half a minute: press the board's reset button.
+5. That IP address, after `http://` in a browser on the same Wi-Fi, opens the rig's own
+   page. Ctrl+C stops showing what the rig says; the rig keeps running.
+6. On Play, the rig's line says "found" with the Hub's protocol, as the status bar
    (and `GET /v1/deployed`) shows it.
 
 A board that restarts over and over (it ran other sketches before): run its command with
-`erase` in place of `upload`, then as it was. Erasing clears its Wi-Fi: connect it
+`-t erase` in place of `-t upload -t monitor`, then as it was. Erasing clears its Wi-Fi: connect it
 again through `Duet-setup`.
 
 ## Bench test over serial

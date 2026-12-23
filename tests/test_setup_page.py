@@ -11,7 +11,7 @@ from playwright.sync_api import expect
 from duet.protocol import JOIN_TIMEOUT_MS, PROTOCOL, SETUP_SSID
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
-from duet.studio.api.firmware_update import BOARDS, INSTALL, LINK, UPLOADED, upload
+from duet.studio.api.firmware_update import BOARDS, FAILED, INSTALL, LINK, ONLINE, upload
 from duet.studio.api.routes.setup import join_qr
 from test_web_servers import LibraryServer
 
@@ -64,6 +64,7 @@ def test_the_page_gives_each_board_s_upload_command(hub, browser):
     expect(section).to_contain_text(INSTALL)
     boards = section.locator("ul.boards > li")
     expect(boards).to_have_text([f"{name}: {upload(env)}" for name, env in BOARDS.items()])
-    expect(section).to_contain_text(UPLOADED)
+    expect(section).to_contain_text(FAILED)
+    expect(section).to_contain_text(ONLINE)
     expect(section).to_contain_text(f"protocol {PROTOCOL}")
     phone.close()

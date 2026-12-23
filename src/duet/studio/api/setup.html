@@ -39,10 +39,11 @@
       <li>Plug the board into the computer by USB.</li>
       <li>In the Duet code's <code>firmware</code> folder (the one that holds <code>platformio.ini</code>), run the board's command:
         <ul class="boards"><!--DUET_BOARD_COMMANDS--></ul></li>
-      <li>A good upload ends with <code><!--DUET_UPLOADED--></code>. The board restarts on its saved Wi-Fi.</li>
-      <li>On Play, the rig's line says “found” with protocol <!--DUET_PROTOCOL-->: the site's, as the status bar shows.</li>
+      <li>A failed upload ends with <code><!--DUET_FAILED--></code>. After a good one, the board restarts on its saved Wi-Fi and the computer shows what it says: <code><!--DUET_ONLINE--></code>. Not there after half a minute: press the board's reset button.</li>
+      <li>That IP address, after <code>http://</code> in a browser on the same Wi-Fi, opens the rig's own page. Ctrl+C stops showing what the rig says; the rig keeps running.</li>
+      <li>On Play, the rig's line says “found” with protocol <!--DUET_PROTOCOL-->: the Hub's, as the status bar shows.</li>
     </ol>
-    <p class="muted">A board that restarts over and over (it ran other sketches before): run its command with <code>erase</code> in place of <code>upload</code>, then as it was. Erasing clears its Wi-Fi: <a href="#rig-wifi">connect it again</a>.</p>
+    <p class="muted">A board that restarts over and over (it ran other sketches before): run its command with <code>-t erase</code> in place of <code>-t upload -t monitor</code>, then as it was. Erasing clears its Wi-Fi: <a href="#rig-wifi">connect it again</a>.</p>
   </section>
 </div>
 </body>
