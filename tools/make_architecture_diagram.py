@@ -399,7 +399,7 @@ def test_setup() -> str:
         ("Native device", ("the C++ core on Linux", "make -C firmware device"), False),
         ("QEMU", ("the real ESP32 image", "make qemu-test"), False),
         ("Wokwi", ("the real firmware with", "virtual parts (WOKWI.md)"), False),
-        ("Real rig", ("ESP32, motors, LEDs:", "not yet run"), True),
+        ("Real rig", ("ESP32, motors, LEDs:", "tried by hand"), True),
     ]
     add('<path d="M140,448 L1140,448" fill="none" stroke="#334155" stroke-width="1.6"/>')
     for i, (title, sub, dashed) in enumerate(rigs):

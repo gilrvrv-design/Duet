@@ -4,12 +4,10 @@ How to wire, flash, test, calibrate and run the Duet rig. For what the firmware 
 Hub say to each other, see the [device protocol](device-protocol.md); for how the
 software fits together, see the [architecture](architecture.md).
 
-> **Status:** the [bench build](#the-bench-build-one-board-for-the-bottles-and-the-pianos-lights)
-> is wired, but the firmware has **not yet been run on real hardware**, and the wiring
-> checks below are on paper: measure before connecting, and expect to fix small things on
-> first flash. The firmware core is tested natively, in QEMU and against the Hub; CI
-> compiles `firmware/src/main.cpp` for every hardware board (the `qemu` board builds
-> `firmware/src/main_qemu.cpp`).
+> **Status:** the system works end to end on the
+> [bench build](#the-bench-build-one-board-for-the-bottles-and-the-pianos-lights) and the
+> [piano's board](#the-pianos-controller-an-sp805e). Its timing and hearing accuracy are not
+> measured yet. The wiring checks below are on paper: measure before connecting.
 
 ## What you are building
 
@@ -300,8 +298,7 @@ duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 
 ```
 
 Where the notes are named in its sound, on the board or on the Hub, is the `DUET_HEARING`
-setting ([configuration](configuration.md)). Not yet run on the board itself: it is
-tested in QEMU and on the native build.
+setting ([configuration](configuration.md#where-the-pianist-is-heard)).
 
 A MIDI keyboard (a 25-key Akai mini, say) is heard exactly, where the microphone misses
 notes from a small speaker: plugged into the computer by USB, the Play page hears it
@@ -309,6 +306,23 @@ through the browser (Web MIDI: Chrome or Edge, not Safari) and offers it by name
 **Real**, beside the board's microphone. The board still lights the keys; the notes go to
 the site as the page's keys (input `Browser`). Tested with a stand-in for Web MIDI, not
 yet with a keyboard.
+
+### Teach it the piano
+
+A small keyboard's speaker can make a key sound thin, so that it is missed or taken for
+another. The site can learn each key's sound from one press of it
+([how, and where it is used](internals.md#hearing-the-pianist)).
+
+1. Set up **Piano and lights** (above), and link the board to the website
+   ([dialing a server](device-api.md#dialing-a-server)).
+2. On the rig's own page, press **Open the Play page**; there, under **Who plays**, open
+   **Test the microphone**.
+3. Press **Learn this keyboard**, and play each key once, alone, as it lights. **Skip**
+   passes over a key; **Stop learning** keeps the keys learned so far.
+4. Press **Start listening** and play a few keys to try it.
+
+A key "not heard" is left as it was: learn again to retry. What is learned is kept for that
+rig; **Forget** clears it, for when the board moves to another piano.
 
 ### Why each connection is the way it is
 
