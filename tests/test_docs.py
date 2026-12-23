@@ -115,24 +115,20 @@ def test_the_specs_built_routes_are_the_servers():
 def test_the_rig_guide_updates_the_firmware_as_the_setup_page_does():
     """The Setup page's firmware commands (duet.studio.api.routes.setup) are the rig
     guide's, for boards platformio.ini builds."""
-    from duet.studio.api.firmware_update import (
-        BOARDS,
-        FAILED,
-        INSTALL,
-        ONLINE,
-        SECTION_ID,
-        upload,
-    )
+    from duet.studio.api import firmware_update as update
 
     guide = (ROOT / "docs" / "rig-guide.md").read_text()
     section = guide.split("### Update the firmware\n", 1)[1].split("\n#", 1)[0].lower()
     environments = re.findall(
         r"^\[env:([\w-]+)\]", (ROOT / "firmware" / "platformio.ini").read_text(), re.M
     )
-    assert all(f"`{said}`".lower() in section for said in (INSTALL, FAILED, ONLINE))
+    steps = (update.INSTALL, update.LATEST, update.UPLOADED, update.ONLINE, update.MAC_PORTS)
+    assert all(f"`{said}`".lower() in section for said in steps)
     # the line the rig says, as the firmware prints it: its name, IP address and port
     assert '"duet: %s on ws://%s:%u, ' in (ROOT / "firmware" / "src" / "main.cpp").read_text()
-    assert f"/v1/setup#{SECTION_ID}" in section
-    for name, env in BOARDS.items():
+    assert f"/v1/setup#{update.SECTION_ID}" in section
+    for name, env in update.BOARDS.items():
         assert env in environments
-        assert f"{name.lower()}: `{upload(env)}`" in section
+        assert f"{name.lower()}: `{update.upload(env)}`" in section
+    for command in (update.MAC_LATEST, update.MAC_UPLOAD, update.MAC_UPLOAD_TO_PORT):
+        assert f"```bash\n{command}\n```".lower() in section

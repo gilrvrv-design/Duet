@@ -559,22 +559,44 @@ then link to these steps on the site's Setup page (`/v1/setup#update-firmware`),
 gives the same commands (`duet.studio.api.routes.setup`).
 
 1. Once, on the computer: `pip install platformio`
-2. Plug the board into the computer by USB.
-3. In the Duet code's `firmware` folder (the one that holds `platformio.ini`), run the
+2. Get the latest version from GitHub: in the Duet code's folder, run `git pull`
+3. Plug the board into the computer by USB.
+4. In the Duet code's `firmware` folder (the one that holds `platformio.ini`), run the
    board's command:
-   - the bottle rig: `pio run -e esp32-bench -t upload -t monitor`
-   - the piano rig (SP805E): `pio run -e piano-sp805e -t upload -t monitor`
-4. A failed upload ends with `[FAILED]`. After a good one, the board restarts on its saved
-   Wi-Fi and the computer shows what it says: `duet: <name> on ws://<IP address>:8765`. Not
-   there after half a minute: press the board's reset button.
-5. That IP address, after `http://` in a browser on the same Wi-Fi, opens the rig's own
+   - the bottle rig: `pio run -e esp32-bench -t upload && pio device monitor`
+   - the piano rig (SP805E): `pio run -e piano-sp805e -t upload && pio device monitor`
+5. A good upload ends with `[SUCCESS]`. The board then restarts on its saved Wi-Fi, and the
+   computer shows what it says: `duet: <name> on ws://<IP address>:8765`. Not there after
+   half a minute: press the board's reset button.
+6. That IP address, after `http://` in a browser on the same Wi-Fi, opens the rig's own
    page. Ctrl+C stops showing what the rig says; the rig keeps running.
-6. On Play, the rig's line says "found" with the Hub's protocol, as the status bar
+7. On Play, the rig's line says "found" with the Hub's protocol, as the status bar
    (and `GET /v1/deployed`) shows it.
 
-A board that restarts over and over (it ran other sketches before): run its command with
-`-t erase` in place of `-t upload -t monitor`, then as it was. Erasing clears its Wi-Fi: connect it
-again through `Duet-setup`.
+A board that restarts over and over (it ran other sketches before): run its command only up
+to `&&`, with `erase` in place of `upload`, then the whole command as it was. Erasing clears
+its Wi-Fi: connect it again through `Duet-setup`.
+
+**Example: the piano rig, from a Mac**, with the Duet code in `~/Duet` and the rig on USB.
+For the bottle rig, use `-e esp32-bench` instead. Get the latest version:
+
+```bash
+cd ~/Duet && git pull
+```
+
+Build and upload, then watch it start (it says its IP address, at 115200 baud; Ctrl+C to
+leave):
+
+```bash
+cd ~/Duet/firmware && pio run -e piano-sp805e -t upload && pio device monitor
+```
+
+If the board is not found, name its port. `ls /dev/cu.*` lists them; here it is
+`/dev/cu.usbserial-110`:
+
+```bash
+cd ~/Duet/firmware && pio run -e piano-sp805e -t upload --upload-port /dev/cu.usbserial-110 && pio device monitor --port /dev/cu.usbserial-110
+```
 
 ## Bench test over serial
 

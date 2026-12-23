@@ -11,6 +11,9 @@
   ol.steps li + li { margin-top: 10px; }
   ul.boards { margin: 6px 0 0; padding-left: 18px; }
   ul.boards li { margin-top: 4px; }
+  /* commands to copy: a long one wraps, so none is cut on a phone */
+  h3 { font-size: 16px; margin: 22px 0 0; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0 14px; font: 400 13px/1.5 "IBM Plex Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
   /* the code keeps its white quiet zone, so it scans on a dark page too */
   .qr { display: block; width: 168px; margin-top: 8px; }
   .qr svg { display: block; width: 100%; height: auto; border-radius: 6px; }
@@ -36,14 +39,23 @@
     <h2 id="update-firmware-h">Update the rig's firmware</h2>
     <ol class="steps">
       <li>Once, on the computer: <code><!--DUET_INSTALL--></code></li>
+      <li>Get the latest version from GitHub: in the Duet code's folder, run <code><!--DUET_LATEST--></code></li>
       <li>Plug the board into the computer by USB.</li>
       <li>In the Duet code's <code>firmware</code> folder (the one that holds <code>platformio.ini</code>), run the board's command:
         <ul class="boards"><!--DUET_BOARD_COMMANDS--></ul></li>
-      <li>A failed upload ends with <code><!--DUET_FAILED--></code>. After a good one, the board restarts on its saved Wi-Fi and the computer shows what it says: <code><!--DUET_ONLINE--></code>. Not there after half a minute: press the board's reset button.</li>
+      <li>A good upload ends with <code><!--DUET_UPLOADED--></code>. The board then restarts on its saved Wi-Fi, and the computer shows what it says: <code><!--DUET_ONLINE--></code>. Not there after half a minute: press the board's reset button.</li>
       <li>That IP address, after <code>http://</code> in a browser on the same Wi-Fi, opens the rig's own page. Ctrl+C stops showing what the rig says; the rig keeps running.</li>
       <li>On Play, the rig's line says “found” with protocol <!--DUET_PROTOCOL-->: the Hub's, as the status bar shows.</li>
     </ol>
-    <p class="muted">A board that restarts over and over (it ran other sketches before): run its command with <code>-t erase</code> in place of <code>-t upload -t monitor</code>, then as it was. Erasing clears its Wi-Fi: <a href="#rig-wifi">connect it again</a>.</p>
+    <p class="muted">A board that restarts over and over (it ran other sketches before): run its command only up to <code>&amp;&amp;</code>, with <code>erase</code> in place of <code>upload</code>, then the whole command as it was. Erasing clears its Wi-Fi: <a href="#rig-wifi">connect it again</a>.</p>
+    <h3>Example: the piano rig, from a Mac</h3>
+    <p>With the Duet code in <code>~/Duet</code> and the rig on USB. For the bottle rig, use <code>-e <!--DUET_BOTTLE_RIG--></code> instead.</p>
+    <p>Get the latest version:</p>
+    <pre><code><!--DUET_MAC_LATEST--></code></pre>
+    <p>Build and upload, then watch it start (it says its IP address; Ctrl+C to leave):</p>
+    <pre><code><!--DUET_MAC_UPLOAD--></code></pre>
+    <p>If the board is not found, name its port. <code><!--DUET_MAC_PORTS--></code> lists them; here it is <code><!--DUET_MAC_PORT--></code>:</p>
+    <pre><code><!--DUET_MAC_UPLOAD_TO_PORT--></code></pre>
   </section>
 </div>
 </body>

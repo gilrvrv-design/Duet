@@ -14,11 +14,17 @@ from fastapi.responses import HTMLResponse
 from duet.protocol import JOIN_TIMEOUT_MS, PROTOCOL, SETUP_SSID
 from duet.studio.api.firmware_update import (
     BOARDS,
-    FAILED,
     INSTALL,
+    LATEST,
+    MAC_LATEST,
+    MAC_PORT,
+    MAC_PORTS,
+    MAC_UPLOAD,
+    MAC_UPLOAD_TO_PORT,
     ONLINE,
     SECTION_ID,
     SETUP_PATH,
+    UPLOADED,
     upload,
 )
 from duet.studio.api.pages import page
@@ -52,7 +58,14 @@ PARTS = {
     "<!--DUET_UPDATE_FIRMWARE_ID-->": SECTION_ID,
     "<!--DUET_INSTALL-->": escape(INSTALL),
     "<!--DUET_BOARD_COMMANDS-->": board_commands(),
-    "<!--DUET_FAILED-->": escape(FAILED),
+    "<!--DUET_UPLOADED-->": escape(UPLOADED),
+    "<!--DUET_LATEST-->": escape(LATEST),
+    "<!--DUET_MAC_LATEST-->": escape(MAC_LATEST),
+    "<!--DUET_MAC_UPLOAD-->": escape(MAC_UPLOAD),
+    "<!--DUET_MAC_PORT-->": escape(MAC_PORT),
+    "<!--DUET_MAC_PORTS-->": escape(MAC_PORTS),
+    "<!--DUET_MAC_UPLOAD_TO_PORT-->": escape(MAC_UPLOAD_TO_PORT),
+    "<!--DUET_BOTTLE_RIG-->": escape(BOARDS["The bottle rig"]),
     "<!--DUET_ONLINE-->": escape(ONLINE),
     "<!--DUET_PROTOCOL-->": str(PROTOCOL),
 }
