@@ -54,11 +54,11 @@ LATE_US = 235_000  # as learned from the songs below
 LATE_S = 0.22  # a page's playout (150 ms), and an ordinary network's and speaker's delay
 JITTER_S = 0.03  # a bottle is up to this much later still
 SPEAKER = butter(2, 200, "high", fs=RATE, output="sos")  # a small one: little below 200 Hz
-SONG_S = 10.0  # of each song, from
-LEAD_S = 2.5
+SONG_S = 8.0  # of each song, from
+LEAD_S = 0.5
 NEAR_S = 0.1  # a note named this close to a played one is that note
-AT_S = 2.2  # when the key is pressed in a scene: Basic Pitch hears from 2 s on
-SCENE_S = 2.75
+AT_S = 1.2  # when the key is pressed in a scene
+SCENE_S = 1.75
 Notes = list[tuple[float, int]]  # (seconds, MIDI pitch)
 
 
@@ -207,6 +207,15 @@ def keys_heard(basic: bool, piano: Callable, bottle_at: float | None, keys=KEYS)
     return share(name for name, _ in scenes), share(w for _, [w] in scenes)
 
 
+def same_note(basic: bool) -> tuple:
+    """A bottle's own key, pressed up to 50 ms before or after it sounds."""
+    waits = []
+    for b in ROBOT.pitches:
+        for off in (-0.05, 0, 0.05):
+            waits += scene(basic, electronic, (b,), [(AT_S + off - LATE_S, b)])[1]
+    return "", share(waits)
+
+
 def chords_heard(basic: bool, bottle_at: float | None) -> tuple:
     bottles = with_bottles(bottle_at)
     return "", share(w for c in CHORDS for b in bottles for w in scene(basic, electronic, c, b)[1])
@@ -237,9 +246,10 @@ def learned_keys(basic: bool) -> tuple:
 
 
 def bottles_alone(basic: bool) -> tuple:
-    """Bottles with no pianist: how many are taken for a key."""
-    silent = [scene(basic, electronic, (), [(AT_S - LATE_S, b)])[0] for b in ROBOT.pitches]
-    return share(not nothing for nothing in silent), ""
+    """Bottles with no pianist: how many are named as a key, and how many are taken for
+    their own key when it is waited for."""
+    alone = [scene(basic, electronic, (), [(AT_S - LATE_S, b)], [(b,)]) for b in ROBOT.pitches]
+    return share(not nothing for nothing, _ in alone), share(w for _, [w] in alone)
 
 
 def song(basic: bool, name: str, with_bottles: bool) -> tuple[int, int, int, list[float]]:
@@ -283,6 +293,7 @@ SCENES: dict[str, Callable[[bool], tuple]] = {
         keys_heard, piano=electronic, bottle_at=AT_S - 0.4, keys=KEYS[::3]
     ),
     "key as a bottle sounds": partial(keys_heard, piano=electronic, bottle_at=AT_S, keys=KEYS[::3]),
+    "key as its own bottle sounds": same_note,
     "chords": partial(chords_heard, bottle_at=None),
     "chords while a bottle rings": partial(chords_heard, bottle_at=AT_S - 0.4),
     "chords as a bottle sounds": partial(chords_heard, bottle_at=AT_S),

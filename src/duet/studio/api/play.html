@@ -360,6 +360,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <p class="note" id="mode-note"></p>
         <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo">100%</output></div>
         <p class="note" id="heard-by"></p>
+        <div class="modes two" role="group" aria-label="Notes named by" id="hearings" hidden><button data-hearing="">Standard</button><button data-hearing="basic-pitch">Basic Pitch (trial)</button></div>
       </section>
       <section class="card" id="start-card">
         <div class="dock" id="dock">
@@ -451,6 +452,7 @@ checkBoards();
 const songs = watching.has("watch") ? null : api("/v1/songs?limit=100");
 Promise.all([askRig(realBottles), api("/v1/live/inputs"), songs]).then(async ([, named, listed]) => {
   inputs = named;
+  showChoices();  // how the site can hear a microphone is known
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
   else await listSongs(listed);
 }).catch((err) => { $("status").className = "status off"; $("status").textContent = `No rig: ${err.message}`; $("start").disabled = true; });

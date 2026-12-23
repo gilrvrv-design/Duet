@@ -488,7 +488,7 @@ every note is heard and graded. Nothing is transposed or repaired: no bottles pl
 | librosa | ISC | Resampling | Yes |
 | mido | MIT | MIDI reading and writing | Yes |
 | SheetSage2 (Junyan Jiang, Ruibin Yuan et al., m-a-p; arXiv:2610.05336) and the MERT-v2-FullSong model it is built on | Code: see the model card. Weights: **CC BY-NC 4.0, non-commercial only** | Transcription (§5.14.1), credited on the Play page, in `docs/cli.md` and in `Dockerfile.transcriber` | Yes (optional extra `sheetsage`; the transcription service) |
-| Basic Pitch (Spotify), ONNX Runtime | Apache 2.0, MIT | A listener on trial ([Basic Pitch](design/basic-pitch.md)) | No (optional extra `pitch`) |
+| Basic Pitch (Spotify), ONNX Runtime | Apache 2.0, MIT | A listener on trial ([Basic Pitch](design/basic-pitch.md)) | When chosen (optional extra `pitch`) |
 | PyTorch, transformers | BSD-style, Apache 2.0 | Run SheetSage2 | Yes (optional extra `sheetsage`) |
 
 Not used today: ByteDance piano transcription (piano route; check the repository's and
@@ -556,8 +556,8 @@ Built:
 | `GET /v1/users/{user}/skills` | A user's skill model |
 | `POST /v1/users/{user}/compositions` | Compose the next song at the user's level: `{prompt, bars}` |
 | `GET /v1/jobs/{job_id}` | A background job's state and result |
-| `GET /v1/live/inputs` | How a rig's page can have this server hear the pianist (`inputs`: MIDI inputs, the rig's microphone), and the names of the rig's microphone (`rig_microphone`), a page's keys (`browser`) and the virtual pianist (`virtual`) |
-| `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, tempo, input, take_over, show_next}`; `tempo` is a share of the song's tempo, 0.3-2 (default 1); `show_next` (default false) lights the pianist's next keys on the strip too, as the Play page's "Show next key" marks them; `link` is `ws://`, `tcp://` or `serial://`; with `DUET_READ_ONLY=1`, only the server's own rig's (else `READ_ONLY`). `input` is what hears the pianist, in every mode: one of `GET /v1/live/inputs`, `Browser` (the page's keys: its piano, the computer keys, or a MIDI keyboard the browser hears, which the Play page offers under Real, its notes pressed as those keys are) or `Virtual pianist` (the server plays the part, heard and graded as a person's keys); with none, nobody is heard and the rig plays the piano part too (play mode only). Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
+| `GET /v1/live/inputs` | How a rig's page can have this server hear the pianist (`inputs`: MIDI inputs, the rig's microphone), and the names of the rig's microphone (`rig_microphone`), a page's keys (`browser`) and the virtual pianist (`virtual`); `hearings`: the ways this server can hear the rig's microphone (`DUET_HEARING`'s) |
+| `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, tempo, input, take_over, show_next, hearing}`; `tempo` is a share of the song's tempo, 0.3-2 (default 1); `show_next` (default false) lights the pianist's next keys on the strip too, as the Play page's "Show next key" marks them; `link` is `ws://`, `tcp://` or `serial://`; with `DUET_READ_ONLY=1`, only the server's own rig's (else `READ_ONLY`). `input` is what hears the pianist, in every mode, and `hearing` how the rig's microphone is heard, one of `hearings` (default: as `DUET_HEARING` says; one not installed is `LIVE_INVALID`): one of `GET /v1/live/inputs`, `Browser` (the page's keys: its piano, the computer keys, or a MIDI keyboard the browser hears, which the Play page offers under Real, its notes pressed as those keys are) or `Virtual pianist` (the server plays the part, heard and graded as a person's keys); with none, nobody is heard and the rig plays the piano part too (play mode only). Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
 | `POST /v1/live/planned` | The song as a practice of it would plan it, before one starts (`{song_id, profile, lights, tempo, input, board}`, as `POST /v1/live` takes them, or `song` in place of `song_id`; `profile` the rig's carriage instrument, by default the server's rig's; `board` the board that lights the keys as it describes itself, `{channels, strip}` as `POST /v1/live/board` gives it, by default the keyboard profile's 88 keys; nothing connects): the practice stream's `planned` without `start_ms` (parts, bars, sections, every planned note, `at_ms` from bar 1 beat 1 at the chosen tempo, and `fit`: the pianist's part fitted onto the board's piano's keys as the practice fits it). The Play page draws the score from it before Start, with the board that answered it, and says the fit under it. A strip the board cannot have is `LIVE_INVALID`. Stores nothing |
 | `GET /v1/live/{practice_id}` | The practice's state; once done, its grade |
 | `POST /v1/live/{practice_id}/stop` | Stop the practice; the rig goes quiet |
@@ -619,8 +619,8 @@ Not built yet:
   (`{"rig": {kind, ..., at_ms, done_ms}}`, as a simulated rig reports it; `done_ms`: when
   it did it, the rig's clock read on the Hub's); each key the pianist plays, as the Hub
   hears it (`{"heard": {pitch, at_ms}}`; once, before the first, which board's microphone
-  hears them, `{"listening": {board, device_id, link, heard_on}}`, `heard_on` "rig" or
-  "hub"), and each of the pianist's notes graded as soon as
+  hears them, `{"listening": {board, device_id, link, heard_on}}`, `heard_on` "rig",
+  "hub" or "basic-pitch"), and each of the pianist's notes graded as soon as
   its grade can no longer change (`{"graded": {note, result}}`: `note` its index in the
   planned notes; on the beat in play along and follow, within a beat of its cue in wait);
   once, before the count-in, the song as

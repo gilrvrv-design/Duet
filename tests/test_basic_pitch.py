@@ -5,12 +5,23 @@ it sounds."""
 import numpy as np
 import pytest
 
+from duet.conductor.perform import RealClock
 from duet.instruments.profile import robot_profile
-from duet.listener.basic_pitch import RATE, BasicPitch, BasicPitchListener, BottleDelay
+from duet.listener.basic_pitch import (
+    OVERTONES,
+    RATE,
+    VIRTUAL,
+    BasicPitch,
+    BasicPitchKeys,
+    BasicPitchListener,
+    BottleDelay,
+    BottleTone,
+    has,
+)
 from duet.listener.mic import RobotSound
 from duet.rig_sim.audio import bottle_tone, piano_tone
 
-PRESSED_S = 2.2  # past the two seconds it only listens
+PRESSED_S = 0.6
 ROBOT = robot_profile()
 C5 = 72
 
@@ -32,23 +43,54 @@ def heard(listener, *sounds, at_s=PRESSED_S):
     return notes
 
 
+def bottle(partials=(1, 2.76, 5.4)):
+    """C5's bottle, by default as the page plays it: with none of a key's overtones."""
+    return bottle_tone(ROBOT.notes[ROBOT.bottle_index(C5)].hz, partials, 1.8, RATE)
+
+
+def told(model, **known):
+    """A listener told of C5's strike, which is heard on time."""
+    strike = RobotSound(round(PRESSED_S * 1e6), C5)
+    return BasicPitchListener(model, robot_sounds=[strike], delay=BottleDelay(us=0), **known)
+
+
 @pytest.mark.parametrize("chord", [(60,), (60, 64, 67)])
 def test_every_key_of_a_chord_is_named_when_it_was_pressed(model, chord):
     notes = heard(BasicPitchListener(model), *(piano_tone(p, 90, RATE) for p in chord))
-    assert sorted(n.pitch for n in notes) == sorted(chord)
+    pitches = {n.pitch for n in notes}
+    assert set(chord) <= pitches
+    # the synthesized keys' strong overtones may be named too, and nothing else
+    assert all(any(p - low in OVERTONES for low in chord) for p in pitches - set(chord))
     assert all(n.t_us == pytest.approx(PRESSED_S * 1e6, abs=40_000) for n in notes)
 
 
 def test_a_bottle_is_a_key_unless_told_of_its_strike(model):
-    bottle = bottle_tone(ROBOT.notes[ROBOT.bottle_index(C5)].hz, ROBOT.sound.partials, 1.8, RATE)
-    assert C5 in {n.pitch for n in heard(BasicPitchListener(model), bottle)}
-    strike = RobotSound(round(PRESSED_S * 1e6), C5)
-    told = BasicPitchListener(model, robot_sounds=[strike])
-    assert C5 not in {n.pitch for n in heard(told, bottle)}
+    like_a_key = bottle((1, 2, 3))
+    assert C5 in {n.pitch for n in heard(BasicPitchListener(model), like_a_key)}
+    listener = told(model, tone=BottleTone())  # its tone is not known: only its strike
+    assert C5 not in {n.pitch for n in heard(listener, like_a_key)}
 
 
-def test_the_first_two_seconds_name_nothing(model):
-    assert heard(BasicPitchListener(model), piano_tone(60, 90, RATE), at_s=0.6) == []
+def test_a_page_s_bottle_is_not_taken_for_its_key(model):
+    assert C5 not in {n.pitch for n in heard(told(model), bottle())}
+
+
+def test_a_key_pressed_as_its_own_bottle_sounds_is_what_is_left_over_the_bottle(model):
+    assert C5 in {n.pitch for n in heard(told(model), bottle(), piano_tone(C5, 90, RATE))}
+
+
+def test_a_tone_is_learned_as_the_least_heard_of_each_bottle():
+    tone = BottleTone()
+    assert not tone.left_over(C5, {2: -10})  # the first: maybe the bottle's own
+    assert not tone.left_over(C5, {2: -40})  # less: the bottle's own was no more than this
+    assert tone.left_over(C5, {2: -10})
+    assert not tone.left_over(C5 + 2, {2: -10})  # another bottle
+    assert BottleTone(VIRTUAL).left_over(C5, {2: -40})  # known from the start
+
+
+def test_the_keys_with_an_overtone_where_the_bottles_is():
+    assert has(C5 - 12, C5, 2) and has(C5 - 7, C5, 2) and has(C5 + 12, C5, 2)
+    assert not has(C5 - 7, C5, 3) and not has(C5 + 1, C5, 2) and not has(C5 + 24, C5, 2)
 
 
 LATE_US = 240_000
@@ -70,3 +112,35 @@ def test_a_start_may_be_any_late_bottle_until_the_delay_is_known():
     known = BottleDelay(us=LATE_US)
     assert known.is_bottle(strike.t_us + LATE_US, strike)
     assert not known.is_bottle(1_400_000, strike)
+
+
+class Recorded:
+    """A microphone that gives ``sound`` at once, then nothing."""
+
+    def __init__(self, sound):
+        self.sound = sound
+
+    def read(self):
+        sound, self.sound = self.sound, np.zeros(0, np.float32)
+        return sound, 0 if sound.size else None
+
+
+def test_a_practice_waits_for_a_key_heard_in_a_thread_of_its_own(model):
+    audio = np.random.default_rng(1).normal(0, 0.001, RATE).astype(np.float32)
+    start = round(PRESSED_S * RATE)
+    audio[start:] += 0.35 * piano_tone(60, 90, RATE)[: audio.size - start]
+    keys = BasicPitchKeys(BasicPitchListener(model), Recorded(audio), timeout_s=20)
+    with keys.hearing():
+        pressed = keys.wait_for(frozenset({60}), 0, RealClock())
+    assert pressed == pytest.approx(PRESSED_S * 1e6, abs=40_000)
+    assert [n.pitch for n in keys.played] == [60]
+
+
+def test_what_ends_the_hearing_is_told_to_the_practice():
+    class Broken:
+        def read(self):
+            raise ConnectionError("the board left")
+
+    keys = BasicPitchKeys(None, Broken(), timeout_s=20)
+    with keys.hearing(), pytest.raises(ConnectionError, match="the board left"):
+        keys.wait_for(frozenset({60}), 0, RealClock())

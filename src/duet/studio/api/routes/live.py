@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from duet.conductor.link.dialed import is_dialed, rig_id
 from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, planned_score
 from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.listener.rig_ears import Hearing, hearings
 from duet.music.pitch import HEARD_RANGE
 from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.performers import (
@@ -96,6 +97,8 @@ class PracticeIn(SongIn):
     # light the pianist's next keys too, in a colour of their own (the Play page's "Show
     # next key")
     show_next: bool = False
+    # how the rig's microphone is heard (GET /v1/live/inputs, hearings); none: DUET_HEARING
+    hearing: Hearing | None = None
 
 
 class BoardIn(BaseModel):
@@ -136,12 +139,13 @@ def live_inputs(ctx: Ctx):
     """What a rig's own page may practise with; ``rig_microphone`` names the rig's
     microphone among them, which a page of a rig without one leaves out. ``browser`` and
     ``virtual`` name the two inputs only the site's pages ask for: a page's keys, and the
-    virtual pianist."""
+    virtual pianist. ``hearings``: the ways this server can hear the rig's microphone."""
     return {
         "inputs": ctx.live.for_rigs,
         "rig_microphone": RIG_MIC,
         "browser": BROWSER,
         "virtual": VIRTUAL,
+        "hearings": hearings(),
     }
 
 
@@ -159,6 +163,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         practice.take_over,
         lights=practice.lights,
         show_next=practice.show_next,
+        hearing=practice.hearing,
     )
     return _view(started)
 

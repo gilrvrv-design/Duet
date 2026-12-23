@@ -111,7 +111,7 @@ function heard(pitch) {
 
 function showListening(l) {
   if (keyboard) keyboard.device_id = l.device_id;  // the board whose microphone listens
-  const where = l.heard_on === "hub" ? "named on the website" : "named on the rig";
+  const where = l.heard_on !== "rig" ? "named on the website" : "named on the rig";
   // the rig's own ears do not use a learned keyboard yet: only the website's do
   const learned = l.heard_on === "rig" && $("forget").hidden === false ? " The learned keyboard is used only where the website names the notes." : "";
   $("board").textContent = `Listening: ${l.board} ${l.device_id} at ${l.link} (${where}).${learned}`;

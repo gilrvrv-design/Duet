@@ -194,6 +194,7 @@ def test_a_board_that_dialed_in_is_heard_on_the_hub():
     assert heard_where(DeviceGateway("rig://piano-1"), "rig") == "hub"
     assert heard_where(DeviceGateway("ws://10.0.0.7:8765"), "rig") == "rig"
     assert heard_where(DeviceGateway("ws://10.0.0.7:8765"), "hub") == "hub"
+    assert heard_where(DeviceGateway("rig://piano-1"), "basic-pitch") == "basic-pitch"
 
 
 def test_a_piano_board_that_says_no_is_named_not_the_rig(client, device, basic_device):
@@ -824,6 +825,26 @@ def test_a_practice_heard_through_the_rig_s_microphone_says_which_board_hears(cl
     (listening,) = [entry["listening"] for entry in log if "listening" in entry]
     assert listening["link"] == device.serial_url and listening["device_id"]
     assert listening["heard_on"] == client.app.state.ctx.live.hearing
+
+
+def test_a_practice_says_how_the_microphone_is_heard(client, device, monkeypatch):
+    """``hearing``: Basic Pitch for one practice, whatever the server's own way; offered,
+    and played, only by a server that has it."""
+    assert client.get("/v1/live/inputs").json()["hearings"] == list(HEARING)
+    started = practise(client, device, mode="play", input=RIG_MIC, hearing="basic-pitch")
+    log = client.app.state.ctx.live.get(started["id"]).log
+    assert eventually(lambda: any("listening" in entry for entry in log), 10, every_s=0.05)
+    client.post(f"/v1/live/{started['id']}/stop")
+    until_over(client, started["id"])
+    (listening,) = [entry["listening"] for entry in log if "listening" in entry]
+    assert listening["heard_on"] == "basic-pitch"
+
+    monkeypatch.setattr("duet.listener.rig_ears.installed", lambda: False)
+    assert "basic-pitch" not in client.get("/v1/live/inputs").json()["hearings"]
+    refused = client.post("/v1/live", json={
+        "song_id": rain(client), "mode": "play", "input": RIG_MIC, "hearing": "basic-pitch",
+        "link": device.serial_url, "profile": "bottles-v1"})  # fmt: skip
+    assert refused.json()["code"] == "LIVE_INVALID" and "not installed" in refused.json()["detail"]
 
 
 def piano_only() -> dict:

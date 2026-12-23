@@ -9,6 +9,8 @@ heard in its sound is a setting (``Hearing``, ``DUET_HEARING``):
 - "hub": the board sends the Hub the sound (``Sound``, over a WebSocket: a serial link
   is too slow), and the Hub's own listeners hear the pianist in it (``MicKeys``), as
   the rig's are a port of: where the rig has too little time or memory to spare.
+- "basic-pitch": as "hub", but heard by Basic Pitch (``BasicPitchKeys``), on trial: needs
+  the optional extra "pitch" (``hearings`` says whether it is there).
 """
 
 from __future__ import annotations
@@ -25,14 +27,28 @@ import numpy as np
 
 from duet.clock import Clock
 from duet.instruments.profile import RobotProfile
+from duet.listener.basic_pitch import (
+    VIRTUAL,
+    BasicPitch,
+    BasicPitchKeys,
+    BasicPitchListener,
+    BottleTone,
+    installed,
+)
 from duet.listener.keyboard import KeyboardSound
 from duet.listener.listening import KeyInput, Presses, wait_until
 from duet.listener.mic import POLL_US, REANCHOR_US, MicKeys, MicListener
 from duet.protocol import MICROPHONE, Bottle, Expect, Heard, Listen, Message, Sound
 from duet.record import PlayedNote
 
-Hearing = Literal["rig", "hub"]  # where the pianist is heard in the microphone's sound
+# where the pianist is heard in the microphone's sound, and by which listener
+Hearing = Literal["rig", "hub", "basic-pitch"]
 HEARING: tuple[Hearing, ...] = get_args(Hearing)
+
+
+def hearings() -> list[Hearing]:
+    """The ways to hear the pianist this machine can run."""
+    return [h for h in HEARING if h != "basic-pitch" or installed()]
 
 
 def hearing_setting() -> Hearing:
@@ -196,14 +212,25 @@ def rig_keys(
     *,
     strikes_itself: bool,
     keyboard: KeyboardSound | None = None,
+    virtual_bottles: bool = False,
 ) -> Iterator[KeyInput]:
     """The pianist, as the microphone on ``board`` hears them, heard where ``hearing``
     says. ``strikes_itself``: that board also strikes the bottles (``robot``'s).
     ``keyboard``: the piano's own sound, as learned, for the Hub's listeners (the board's
-    own ears do not use it yet)."""
+    own ears do not use it yet). ``virtual_bottles``: a page plays the bottles' sound (Basic
+    Pitch knows their tone)."""
     if hearing == "rig":
         ears = RigEars(board, strikes_itself=strikes_itself)
         keys, listening = ears, ears
+    elif hearing == "basic-pitch":
+        named = BasicPitchListener(
+            BasicPitch(), tone=BottleTone(VIRTUAL if virtual_bottles else None)
+        )
+        listening = RigSound(board)
+        keys = BasicPitchKeys(named, listening)
+        with _until_closed(listening), keys.hearing():
+            yield keys
+        return
     else:
         listening = RigSound(board)
         keys = MicKeys(MicListener(listening.rate, robot=robot, keyboard=keyboard), listening)

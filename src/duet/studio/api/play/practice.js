@@ -7,6 +7,7 @@ const MODES = {  // how to practise: each mode's button, and what it does
 };
 $("modes").innerHTML = Object.entries(MODES).map(([key, m]) => `<button data-mode="${key}">${m.label}</button>`).join("");
 let mode = "wait";  // as chosen
+let inputs = null;  // how the site names what hears the pianist (GET /v1/live/inputs)
 // a board that opened this page to practise with it. The address says it: with the
 // fragment the page practises with the board, reload or not; without it, it is the plain
 // Play page.
@@ -57,6 +58,15 @@ function keyboardsChanged() {
   showChoices();
 }
 
+// How the site names the notes in a board's microphone's sound: its own way (""), or Basic
+// Pitch, on trial, on a site that has it (inputs.hearings). Kept.
+const NAMED_BY = "duet.play.hearing";
+let hearing = kept.get(NAMED_BY, "");
+const byMicrophone = () => pianist === "real" && boardMic && !byMidi();
+const basicPitch = () => byMicrophone() && hearing !== "" && inputs?.hearings.includes(hearing);
+function chooseHearing(h) { hearing = h; kept.set(NAMED_BY, h); showChoices(); }
+for (const b of document.querySelectorAll("[data-hearing]")) b.onclick = () => chooseHearing(b.dataset.hearing);
+
 function chooseMode(m) { mode = m; showChoices(); }
 function choosePianist(p) {  // the modes heard follow the pianist
   pianist = p;
@@ -85,6 +95,8 @@ function showChoices() {
   pressed("[data-bottles]", (b) => (b.dataset.bottles === "robot") === realBottles);
   pressed("[data-mode]", (b) => b.dataset.mode === mode);
   pressed("[data-ear]", (b) => (b.dataset.ear || null) === (byMidi() ? ear : null));
+  pressed("[data-hearing]", (b) => b.dataset.hearing === (basicPitch() ? hearing : ""));
+  $("hearings").hidden = !byMicrophone() || !inputs?.hearings.includes("basic-pitch");
   $("ears").hidden = pianist !== "real" || keyboards.size === 0;  // nothing new without a keyboard
   $("keys-toggle").hidden = pianist !== "screen";  // the computer keys play for a pianist on screen only
   showKeymap(keysWanted);
@@ -104,7 +116,7 @@ function choosable(on) {  // what may be chosen: a real instrument only with its
   for (const b of document.querySelectorAll("[data-mode]")) {
     unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? "The real piano is heard only by a board's microphone or a MIDI keyboard, and neither is here." : ""));
   }
-  for (const b of document.querySelectorAll("[data-ear]")) unavailable(b, held);
+  for (const b of document.querySelectorAll("[data-ear], [data-hearing]")) unavailable(b, held);
 }
 function unavailable(button, why) {  // a choice off, with why in its title ("": on)
   button.disabled = why !== "";
@@ -302,7 +314,7 @@ function asked() {  // what a practice is asked to play, as chosen: the song, on
 }
 async function request(p) {  // whether the site plays it, saying why not
   try {  // Start always plays: one rig, so it stops what plays
-    await p.start({ ...asked(), take_over: true, show_next: showNext });
+    await p.start({ ...asked(), take_over: true, show_next: showNext, ...(basicPitch() ? { hearing } : {}) });
     return true;
   } catch (err) {
     $("play-note").className = "note bad";
@@ -334,4 +346,3 @@ function watch(id, song) {
   $("hear").onclick = () => { sound.start(); $("hear").hidden = true; };
 }
 
-let inputs = null;  // how the site names what hears the pianist (GET /v1/live/inputs)
