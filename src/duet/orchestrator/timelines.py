@@ -17,23 +17,22 @@ from duet.orchestrator.feasibility import check_robot, robot_strikes
 
 HOME_STEPS = 0
 COUNT_IN_BARS = 1  # the lights count everyone in for this many bars
-# A person's note's dim "get ready" light comes on this many beats before its bright "play
-# now" light; in wait mode a key of the note pressed from then on is the note's.
+# In wait mode a key of a person's note pressed from this many beats before it is the
+# note's (its early window); a stored plan's dim light comes on then too.
 EARLY_LIGHT_BEATS = 1.0
 
-# A key's light goes dark this long before its "play now" light, if lit just before (by its
-# "get ready" light, or the note before on it), so each press shows as a fresh flash.
+# A key's light goes dark this long before its "play now" light, if lit just before (by the
+# note before on it, or its "next key" light), so each press shows as a fresh flash.
 DARK_GAP_S = 0.09
 FINISH_S = 1.5  # how long the whole strip glows once the song has ended
 
 Color = tuple[int, int, int]
-# Each cue a colour of its own, the "get ready" light apart from the count-in's blue and
-# the grades' green and amber.
-PRE_CUE: Color = (60, 0, 110)  # get ready: a dim violet
+# A key lights white only when it is to be played; the rest of the strip's lights are the
+# count-in, the next keys ("Show next key") and the finish, each a colour of its own.
 PLAY_NOW: Color = (255, 255, 255)  # play now: bright white
 NEXT_KEY: Color = (0, 30, 80)  # the next keys ("Show next key"): a dim azure, as the page's
 COUNT_IN: Color = (0, 80, 255)
-# A stored plan's "get ready" light: the rig's own planner (Orchestrator Lite,
+# A stored plan's dim early light: the rig's own planner (Orchestrator Lite,
 # duet_plan.cpp) plans a stored plan as the Hub does, bit for bit, with its own colours.
 STORED_PRE_CUE: Color = (40, 40, 40)
 FINISH: Color = (40, 160, 60)  # the song has ended: a soft green over the whole strip
@@ -215,20 +214,20 @@ def led_plan(
     stored: bool = False,
 ) -> list[LedCue]:
     """The light cues guiding a human through ``part`` on a keyboard, after a count-in:
-    each note's "get ready" light, then its "play now" light; with ``show_next``, before
-    them, the "next key" light while the notes before it are the ones to play (as the
-    Play page's "Show next key" marks them); with ``finish``, the whole strip glows once
-    the song has ended. ``stored``: as the rig's own planner lights a stored plan, each
-    note's two lights as they fall (``_stored_note``).
+    each note's "play now" light, white, as long as the note; with ``show_next``, before
+    it, the "next key" light from when the note two before it is played (as the Play
+    page's "Show next key" marks them); with ``finish``, the whole strip glows once the
+    song has ended. ``stored``: as the rig's own planner lights a stored plan, each note's
+    dim early light, then its "play now" light, as they fall (``_stored_note``).
 
-    The count-in flashes the whole strip, so a note's early light waits for the last
-    flash to end: lit sooner, that flash's "off" would put it out. A key shows one light
-    at a time: a note's lights wait for the note before on that key to go out."""
+    The count-in flashes the whole strip, so a "next key" light waits for the last flash
+    to end: lit sooner, that flash's "off" would put it out. A key shows one light at a
+    time: a note's lights wait for the note before on that key to go out."""
     total = led_count(keyboard)
     cues = _count_in(score, total, count_in_bars)
     counted_in_s = _counted_in_s(score, count_in_bars)
     early = early_lights(score, keyboard, lead_beats, count_in_bars, part=part)
-    after = _next_after(score, part) if show_next else {}
+    after = _next_after(score, part, counted_in_s) if show_next else {}
     keys: dict[tuple[int, int], list[LedCue]] = {}  # a key's LEDs -> its lights so far
     for t in timed_events(score, part):
         span = led_span(t.event.pitch, keyboard)
@@ -238,7 +237,7 @@ def led_plan(
             cues += _stored_note(t, span, early.get(t.start_s))
             continue
         lights = keys.setdefault(span, [])
-        _light_note(lights, t, span, early.get(t.start_s), after.get(t.start_s), counted_in_s)
+        _light_note(lights, t, span, after.get(t.start_s))
     cues += [c for lights in keys.values() for c in lights]
     if finish:
         end = max(t.end_s for t in timed_events(score))
@@ -256,7 +255,7 @@ def early_lights(
 ) -> dict[float, float]:
     """Each lit note's start -> when its early window opens: ``lead_beats`` before it,
     once the count-in has ended; a note whose window would open at its start has none.
-    Its "get ready" light shows from then, unless the note before on its key still does."""
+    The pianist's key counts as the note's from then (in wait mode)."""
     spb = seconds_per_beat(score.meta.tempo_bpm)
     counted_in_s = _counted_in_s(score, count_in_bars)
     return {
@@ -280,13 +279,21 @@ def _counted_in_s(score: Song, count_in_bars: int) -> float:
     return -seconds_per_beat(score.meta.tempo_bpm) / 2 if count_in_bars else 0.0
 
 
-def _next_after(score: Song, part: str) -> dict[float, tuple[float | None, float]]:
-    """Each onset's start -> while it is the next (from, until): from when the onset two
-    before it is played (the second onset: once counted in, None) until the one just
-    before it is; the first onset is never next."""
+@dataclass(frozen=True)
+class _Next:
+    """When a note's "next key" light comes on: at ``from_s``, as the note starting at
+    ``with_note`` is played (None: on time)."""
+
+    from_s: float
+    with_note: float | None
+
+
+def _next_after(score: Song, part: str, counted_in_s: float) -> dict[float, _Next]:
+    """Each onset's start -> when it becomes the next: as the onset two before it is
+    played, or for the second onset once counted in; the first onset is never next."""
     starts = [g[0].start_s for g in onset_groups(timed_events(score, part))]
     return {
-        start: (starts[j - 2] if j > 1 else None, starts[j - 1])
+        start: _Next(starts[j - 2], starts[j - 2]) if j > 1 else _Next(counted_in_s, None)
         for j, start in enumerate(starts)
         if j > 0
     }
@@ -303,33 +310,20 @@ def _stored_note(t: TimedEvent, span: tuple[int, int], early_s: float | None) ->
 
 
 def _light_note(
-    lights: list[LedCue],
-    t: TimedEvent,
-    span: tuple[int, int],
-    early_s: float | None,
-    next_s: tuple[float | None, float] | None,
-    counted_in_s: float,
+    lights: list[LedCue], t: TimedEvent, span: tuple[int, int], next_s: _Next | None
 ) -> None:
-    """Add a note's lights to its key's (``lights``, in time order): its "next key" light
-    (``next_s``, once counted in), its "get ready" light (from ``early_s``) and its "play
-    now" light, each after the key's light before has gone out; the light just before
-    "play now" goes out ``DARK_GAP_S`` before it (at most half way through)."""
+    """Add a note's lights to its key's (``lights``, in time order): with ``next_s``, its
+    "next key" light until it is to be played, then its "play now" light, each after the
+    key's light before has gone out; the light just before "play now" goes out
+    ``DARK_GAP_S`` before it (at most half way through)."""
     first, count = span
     start = t.start_s
     free = lights[-1].off_s if lights else -math.inf  # the key's light before goes out
-    pre_on = start if early_s is None else max(early_s, free)
     if next_s is not None:
-        since, until = next_s
-        on = max(counted_in_s if since is None else since, counted_in_s, free)
-        on_with = since if on == since else None  # it comes on as that note is played
-        if pre_on <= until:  # the "get ready" light comes first: it ends the next light
-            cue = LedCue(on, pre_on, first, count, NEXT_KEY, "next", on_with)
-        else:  # it goes out as the note before it is played
-            cue = LedCue(on, until, first, count, NEXT_KEY, "next", on_with, off_with=until)
-        if cue.on_s < cue.off_s:
-            lights.append(cue)
-    if pre_on < start - DARK_GAP_S:
-        lights.append(LedCue(pre_on, start, first, count, PRE_CUE, "pre"))
+        on = max(next_s.from_s, free)
+        on_with = next_s.with_note if on == next_s.from_s else None  # as that note is played
+        if on < start:
+            lights.append(LedCue(on, start, first, count, NEXT_KEY, "next", on_with))
     if lights and lights[-1].off_s > start - DARK_GAP_S:
         last = lights[-1]
         dark_from = max(start - DARK_GAP_S, (last.on_s + start) / 2)

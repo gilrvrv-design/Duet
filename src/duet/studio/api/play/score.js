@@ -18,7 +18,7 @@ const score = {
 // a grade's colour token (and its count in the legend): the single place grades are coloured
 const GRADE = { come: "come", hit: "hit", early: "near", late: "near", missed: "miss", wrong: "miss" };
 // each piano key's latest grade, shown on the key a moment as it comes (its colour token):
-// a key pressed on its note's dim "get ready" light, which the rig takes, shows early
+// a key pressed in its note's early window, which the rig takes, shows early
 const KEY_GRADE_MS = 1500;
 const keyGrades = new Map();  // MIDI pitch -> { token, until }
 function gradeKey(pitch, result) {

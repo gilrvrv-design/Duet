@@ -110,9 +110,9 @@ def test_bot_notes_keep_their_bars():
     assert bars == list(range(1, 33))
 
 
-def test_in_wait_mode_the_pianist_sees_each_note_s_light_before_playing_it():
+def test_in_wait_mode_the_pianist_sees_each_note_s_light_only_when_it_is_to_be_played():
     from duet.listener.listening import SimulatedPianist
-    from duet.orchestrator.timelines import PLAY_NOW, PRE_CUE, led_count, led_span
+    from duet.orchestrator.timelines import PLAY_NOW, led_count, led_span
 
     song = load_song(EXAMPLE)
     clock = VirtualClock()
@@ -129,15 +129,22 @@ def test_in_wait_mode_the_pianist_sees_each_note_s_light_before_playing_it():
     first_led, count = led_span(perf.played[0].pitch, PIANO)  # on the first beat
     quarter_beat_us = round(60 / song.meta.tempo_bpm / 4 * 1e6)
     before = rig.strip_at(perf.start_us - quarter_beat_us, leds)[first_led : first_led + count]
-    assert before == [PRE_CUE] * count, "the first note's early light went out"
+    assert before == [(0, 0, 0)] * count, "the first note lit before its time"
 
 
 def test_in_wait_mode_the_next_keys_change_as_the_pianist_plays_and_the_song_ends_lit():
     """With show_next, the strip shows the key after the one to play in its own colour,
-    and moves on as each is played, however late; once the song has ended, every key
+    until it is to be played, however late the one before is; once the song has ended, every key
     is lit a moment, then none."""
     from duet.listener.listening import SimulatedPianist
-    from duet.orchestrator.timelines import FINISH, FINISH_S, NEXT_KEY, led_count, led_span
+    from duet.orchestrator.timelines import (
+        FINISH,
+        FINISH_S,
+        NEXT_KEY,
+        PLAY_NOW,
+        led_count,
+        led_span,
+    )
 
     notes = [(1, 1, 2, "C4"), (1, 3, 2, "E4"), (2, 1, 2, "G4")]
     song = make_song(robot=[(1, 1, 1, "C5")], pianist=notes)
@@ -156,7 +163,8 @@ def test_in_wait_mode_the_next_keys_change_as_the_pianist_plays_and_the_song_end
     assert colour(64, c4.t_us - 1) == NEXT_KEY  # waiting for C4: E4 is next
     assert colour(67, c4.t_us - 1) == (0, 0, 0)  # G4 not yet
     assert colour(67, c4.t_us + 10_000) == NEXT_KEY  # C4 played: G4 is
-    assert colour(64, c4.t_us + 10_000) != NEXT_KEY
+    assert colour(64, c4.t_us + 10_000) == NEXT_KEY  # E4: next until its time
+    assert colour(64, e4.t_us - 1) == PLAY_NOW
     end = rig.strip_at(g4.t_us + 2_000_000, leds)
     assert end == [FINISH] * leds  # G4 has ended (a bar in all, at 120 bpm: 1 s)
     assert rig.strip_at(g4.t_us + round((1 + FINISH_S) * 1e6) + 10_000, leds) == [(0, 0, 0)] * leds

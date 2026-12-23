@@ -294,13 +294,12 @@ def test_the_computer_keyboard_lights_with_the_piano_and_plays_it(hub, browser):
 
     key("x").click()  # tapped on the map: the octave up
     expect(key("s")).to_contain_text("D5")
-    expect(key("s")).to_have_class(re.compile(r"\blit\b"))
-    # The light seen at once is D5's dim early one, a beat (a second) before the note: a
-    # key pressed on it is the note's, so the rig goes on, and the teacher grades it early.
+    # D5 lights only when it is to be played: pressed then, the rig goes on
+    expect(key("s")).to_have_class(re.compile(r"\blit\b"), timeout=10_000)
     key("s").dispatch_event("pointerdown")
     expect(key("s")).to_have_class(re.compile(r"\bdown\b"))
     key("s").dispatch_event("pointerup")
-    expect(key("s")).to_have_attribute("data-grade", "near")  # amber, as on the score
+    expect(key("s")).to_have_attribute("data-grade", re.compile("hit|near"))
     expect(desk.locator("#result-card")).to_be_visible(timeout=30_000)
     expect(desk.locator("#score-legend [data-grade=come] b")).to_have_text("0")
     desk.close()

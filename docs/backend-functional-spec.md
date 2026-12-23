@@ -267,9 +267,9 @@ Code: `led_plan` and `led_span` in `duet.orchestrator.timelines`; the guide in
 
 | Cue (FR-L2) | Default | Status |
 |---|---|---|
-| Get ready (pre-cue) | dim violet, `lead_time` before the onset (1 beat), once the note before on the key has gone out | Built (not adaptive) |
+| Get ready (pre-cue) | none: a key lights only when it is to be played (a stored plan, planned by the rig's own planner, still has a dim grey one) | Removed |
 | Play now | bright white, at the onset; the key goes dark for `DARK_GAP_S` before it if lit just before, so a repeated key flashes afresh | Built |
-| Next key (`show_next`) | dim azure, on the keys after the ones to play now, while those are to play | Built |
+| Next key (`show_next`) | dim azure, on each key from when the note two before it is played until it is to be played | Built |
 | Finish | the whole strip glows soft green for `FINISH_S` once a song has ended (not after a stop) | Built |
 | Hold | stays lit for the duration, fading toward the end | Partly built: stays lit, no fade |
 | Count-in | the whole strip flashes on each beat | Built |
@@ -296,7 +296,7 @@ Code: `duet.conductor` (`perform`, `follow`, `session`, `live`). CLI: `duet play
 |---|---|---|---|
 | **Fixed tempo** (`play`) | The robot keeps time; the lights lead the pianist | 1 | Built |
 | **Practice loop** | Loop selected bars, optionally slower | 1 | Not built yet |
-| **Wait mode** (`wait`) | The system pauses at each pianist note until the right key is played. The key counts from the note's dim "get ready" light, a beat before it (after the key that answered the note before; by microphone, once the note before on that key has ended), and is then graded early (a hit when as near the note as play mode's hit, `HIT_MS`) | 2 | Built |
+| **Wait mode** (`wait`) | The system pauses at each pianist note until the right key is played. The key counts from a beat before the note (after the key that answered the note before; by microphone, once the note before on that key has ended), and is then graded early (a hit when as near the note as play mode's hit, `HIT_MS`) | 2 | Built |
 | **Follow mode** (`follow`) | Tempo follows the pianist (score following, §5.6) within limits | 2 | Built |
 | **Call & response** | Turns; the robot answers what the pianist actually played | 3 | Built (`duet jam`) |
 | **Jam** | Real-time co-improvisation within a key and groove | 3 | Not built yet |
