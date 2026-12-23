@@ -1,14 +1,17 @@
 """How well each listener hears the pianist (docs/design/basic-pitch.md): today's
 (``MicListener`` names a note, ``ExpectedNotes`` knows the notes it waits for) and Basic
-Pitch, on the same sound: single keys, chords and songs, with and without bottles.
+Pitch, on the same sound, as a practice with an electronic piano and the page's virtual
+bottles sounds: single keys, chords and songs.
 
-    python tools/pitch_benchmark.py            # needs the extra "pitch": make install
+    python tools/pitch_benchmark.py      # needs Chromium, as the browser tests
 
-The piano is the Play page's (recordings of a grand piano), a synthesized one, and one with
-a small speaker's thin low keys; the bottles are the simulated rig's."""
+The piano is a digital one: recordings of a grand piano (the Play page's) out of a small
+speaker. The bottles are the page's own (sound.js, played in Chromium), heard ``LATE_S``
+after the time the Hub tells the listeners, as a page plays them."""
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor
@@ -17,18 +20,26 @@ from pathlib import Path
 
 import numpy as np
 import soundfile
-from scipy.signal import resample_poly
+from playwright.sync_api import sync_playwright
+from scipy.signal import butter, resample_poly, sosfilt
 
 import duet.studio.api
 from duet.instruments.profile import robot_profile
-from duet.listener.basic_pitch import HOP, RATE, WINDOW, BasicPitch, BasicPitchListener
+from duet.listener.basic_pitch import (
+    HOP,
+    RATE,
+    WINDOW,
+    BasicPitch,
+    BasicPitchListener,
+    BottleDelay,
+)
 from duet.listener.expected import ExpectedNotes
 from duet.listener.keyboard import KeyboardSound, KeyLearner
 from duet.listener.mic import MicListener, RobotSound
 from duet.music.pitch import HEARD_RANGE, midi_to_hz, name_to_midi
 from duet.music.song import load_song
 from duet.music.timing import timed_events
-from duet.rig_sim.audio import bottle_tone, piano_tone
+from duet.rig_sim.view import sound_js
 
 ROOT = Path(__file__).parents[1]
 SAMPLES = Path(duet.studio.api.__file__).parent / "piano"
@@ -37,8 +48,13 @@ LOW = range(48, 60)  # C3-B3
 KEYS = range(HEARD_RANGE[0], HEARD_RANGE[1] + 1)
 CHORDS = [(48, 52, 55), (60, 64, 67), (57, 60, 64), (55, 59, 62), (60, 67), (60, 72), (48, 60, 64)]
 THIN = (0.2, 1, 0.2, 0.3, 0.15)  # a small speaker's low key: tests/test_keyboard_sound.py
-SONGS = ["fur-elise", "the-entertainer", "night-walk", "ode-to-joy"]
-SONG_S = 16.0  # of each song, from
+TUNED_ON = ["fur-elise", "the-entertainer", "night-walk", "ode-to-joy"]  # its limits were
+SONGS = TUNED_ON + sorted({p.stem for p in (ROOT / "examples").glob("*.json")} - {*TUNED_ON})
+LATE_US = 235_000  # as learned from the songs below
+LATE_S = 0.22  # a page's playout (150 ms), and an ordinary network's and speaker's delay
+JITTER_S = 0.03  # a bottle is up to this much later still
+SPEAKER = butter(2, 200, "high", fs=RATE, output="sos")  # a small one: little below 200 Hz
+SONG_S = 10.0  # of each song, from
 LEAD_S = 2.5
 NEAR_S = 0.1  # a note named this close to a played one is that note
 AT_S = 2.2  # when the key is pressed in a scene: Basic Pitch hears from 2 s on
@@ -59,8 +75,38 @@ def grand(pitch: int) -> np.ndarray:
     return 0.35 * sound / np.abs(sound).max()
 
 
-def synthesized(pitch: int) -> np.ndarray:
-    return 0.35 * piano_tone(pitch, 127, RATE)
+@cache
+def electronic(pitch: int) -> np.ndarray:
+    """A key of a digital piano: the grand piano's, out of a small speaker."""
+    sound = sosfilt(SPEAKER, grand(pitch))
+    return 0.35 * sound / np.abs(sound).max()
+
+
+PAGE_BOTTLES = """async ([pitches, rate, decay_s]) => {
+  const all = [];
+  for (const pitch of pitches) {
+    const ctx = new OfflineAudioContext(1, rate * 2.5, rate);
+    Object.assign(sound, { ctx, voices: sound.room(ctx) });
+    sound.glass(440 * 2 ** ((pitch - 69) / 12), decay_s);
+    all.push([...(await ctx.startRendering()).getChannelData(0)]);
+  }
+  return all;
+}"""
+
+
+def page_bottles() -> dict[int, np.ndarray]:
+    """Each bottle as the page plays it, in its room."""
+    with sync_playwright() as p:
+        page = p.chromium.launch(executable_path=os.environ.get("DUET_CHROMIUM")).new_page()
+        page.add_script_tag(content=sound_js())
+        played = page.evaluate(
+            PAGE_BOTTLES, [list(ROBOT.pitches), RATE, ROBOT.sound.decay_ms / 1000]
+        )
+    sounds = (np.array(x) for x in played)
+    return {b: 0.35 * x / np.abs(x).max() for b, x in zip(ROBOT.pitches, sounds, strict=True)}
+
+
+BOTTLES: dict[int, np.ndarray] = {}  # page_bottles, in each process
 
 
 def thin(pitch: int) -> np.ndarray:
@@ -77,12 +123,11 @@ def released(sound: np.ndarray, held_s: float) -> np.ndarray:
     return sound * np.exp(-np.maximum(0, t - held_s) / 0.05)
 
 
-def mixed(
-    piano: Callable, notes: Notes, bottles: Notes, seconds: float, cents: float = 0, held=None
-):
-    """A quiet room with ``notes`` on ``piano`` and ``bottles`` struck, ``cents`` sharp;
-    each key held for its time in ``held`` (None: to the end)."""
-    audio = np.random.default_rng(1).normal(0, 0.001, round(seconds * RATE))
+def mixed(piano: Callable, notes: Notes, bottles: Notes, seconds: float, held=None):
+    """A quiet room with ``notes`` on ``piano``, each key held for its time in ``held``
+    (None: to the end), and ``bottles`` struck, each heard late."""
+    rng = np.random.default_rng(1)
+    audio = rng.normal(0, 0.001, round(seconds * RATE))
 
     def add(t_s: float, sound: np.ndarray) -> None:
         start = round(t_s * RATE)
@@ -91,8 +136,7 @@ def mixed(
     for i, (t_s, pitch) in enumerate(notes):
         add(t_s, piano(pitch) if held is None else released(piano(pitch), held[i]))
     for t_s, pitch in bottles:
-        hz = ROBOT.notes[ROBOT.bottle_index(pitch)].hz * 2 ** (cents / 1200)
-        add(t_s, 0.5 * bottle_tone(hz, ROBOT.sound.partials, ROBOT.sound.decay_ms / 1000, RATE))
+        add(t_s + LATE_S + rng.uniform(0, JITTER_S), BOTTLES[pitch])
     return audio.astype(np.float32)
 
 
@@ -108,13 +152,15 @@ def model() -> BasicPitch:
 
 
 def named(
-    basic: bool, audio: np.ndarray, bottles: Notes, learned=None
+    basic: bool, audio: np.ndarray, bottles: Notes, learned=None, late_us=None
 ) -> tuple[Notes, list[float]]:
     """The notes a listener names in ``audio``, and how long after each it did. ``learned``:
-    the piano's own sound, which today's can use."""
-    listener = (
-        BasicPitchListener(model(), ROBOT) if basic else MicListener(RATE, ROBOT, keyboard=learned)
-    )
+    the piano's own sound, which today's can use; ``late_us``: how late the bottles
+    sound, where Basic Pitch learned it before."""
+    if basic:
+        listener = BasicPitchListener(model(), delay=BottleDelay(us=late_us))
+    else:
+        listener = MicListener(RATE, ROBOT, keyboard=learned)
     listener.robot_sounds = [RobotSound(round(t * 1e6), p) for t, p in bottles]
     notes, delays = [], []
     for samples, t0 in blocks(audio):
@@ -140,29 +186,30 @@ def share(found: Iterable[bool]) -> str:
     return f"{sum(found)}/{len(found)}"
 
 
-def scene(basic: bool, piano: Callable, keys: tuple[int, ...], bottle_at: float | None, wanted=()):
-    """``keys`` pressed together (with every other bottle struck at ``bottle_at``): for each
-    bottle, whether they and nothing else are named, and for each of ``wanted`` (the keys
-    themselves by default) whether it is heard when waited for."""
-    names, waits = [], []
-    for bottle in ROBOT.pitches[::2] if bottle_at is not None else [None]:
-        bottles = [] if bottle is None else [(bottle_at, bottle)]
-        audio = mixed(piano, [(AT_S, p) for p in keys], bottles, SCENE_S)
-        heard = {p for _, p in named(basic, audio, bottles)[0]}
-        names.append(heard == set(keys))
-        for w in wanted or [keys]:
-            waits.append(set(w) <= heard if basic else awaited(audio, bottles, w))
-    return names, waits
+def scene(basic: bool, piano: Callable, keys: tuple[int, ...], bottle: Notes, wanted=()):
+    """``keys`` pressed together, with ``bottle`` struck: whether they and nothing else are
+    named, and for each of ``wanted`` (the keys themselves by default) whether it is heard
+    when waited for."""
+    audio = mixed(piano, [(AT_S, p) for p in keys], bottle, SCENE_S)
+    heard = {p for _, p in named(basic, audio, bottle, late_us=LATE_US)[0]}
+    waits = [set(w) <= heard if basic else awaited(audio, bottle, w) for w in wanted or [keys]]
+    return heard == set(keys), waits
+
+
+def with_bottles(heard_at: float | None) -> list[Notes]:
+    """Every other bottle, each heard at ``heard_at``: told of ``LATE_S`` before; or none."""
+    return [[]] if heard_at is None else [[(heard_at - LATE_S, b)] for b in ROBOT.pitches[::2]]
 
 
 def keys_heard(basic: bool, piano: Callable, bottle_at: float | None, keys=KEYS) -> tuple:
-    """Each key alone: named, and heard when waited for."""
-    scenes = [scene(basic, piano, (key,), bottle_at) for key in keys]
-    return share(n for names, _ in scenes for n in names), share(w for _, ws in scenes for w in ws)
+    """Each key, with each bottle: named, and heard when waited for."""
+    scenes = [scene(basic, piano, (k,), b) for k in keys for b in with_bottles(bottle_at)]
+    return share(name for name, _ in scenes), share(w for _, [w] in scenes)
 
 
 def chords_heard(basic: bool, bottle_at: float | None) -> tuple:
-    return "", share(w for c in CHORDS for w in scene(basic, grand, c, bottle_at)[1])
+    bottles = with_bottles(bottle_at)
+    return "", share(w for c in CHORDS for b in bottles for w in scene(basic, electronic, c, b)[1])
 
 
 def wrong_keys(basic: bool) -> tuple:
@@ -170,7 +217,7 @@ def wrong_keys(basic: bool) -> tuple:
     waits = []
     for key in KEYS[::2]:
         others = [(key + d,) for d in (-12, -1, 1, 12) if key + d in KEYS]
-        waits += scene(basic, grand, (key,), None, others)[1]
+        waits += scene(basic, electronic, (key,), [], others)[1]
     return "", share(waits)
 
 
@@ -189,13 +236,10 @@ def learned_keys(basic: bool) -> tuple:
     return share(names), share(waits)
 
 
-def bottles_alone(basic: bool, cents: float = 0, told_early_s: float = 0) -> tuple:
+def bottles_alone(basic: bool) -> tuple:
     """Bottles with no pianist: how many are taken for a key."""
-    names = []
-    for bottle in ROBOT.pitches:
-        audio = mixed(grand, [], [(AT_S, bottle)], SCENE_S, cents)
-        names.append(bool(named(basic, audio, [(AT_S - told_early_s, bottle)])[0]))
-    return share(names), ""
+    silent = [scene(basic, electronic, (), [(AT_S - LATE_S, b)])[0] for b in ROBOT.pitches]
+    return share(not nothing for nothing in silent), ""
 
 
 def song(basic: bool, name: str, with_bottles: bool) -> tuple[int, int, int, list[float]]:
@@ -211,7 +255,7 @@ def song(basic: bool, name: str, with_bottles: bool) -> tuple[int, int, int, lis
         for t in bot
         if with_bottles and t.start_s + LEAD_S + 0.5 < SONG_S
     ]
-    audio = mixed(grand, played, bottles, SONG_S, held=held)
+    audio = mixed(electronic, played, bottles, SONG_S, held=held)
     names, delays = named(basic, audio, bottles)
     found, left = 0, list(names)
     for t, p in played:
@@ -232,27 +276,24 @@ def load() -> float:
 
 
 SCENES: dict[str, Callable[[bool], tuple]] = {
-    "grand piano, each key": partial(keys_heard, piano=grand, bottle_at=None),
-    "synthesized piano, each key": partial(keys_heard, piano=synthesized, bottle_at=None),
-    "thin low keys (C3-B3)": partial(keys_heard, piano=thin, bottle_at=None, keys=LOW),
-    "thin low keys, learned": learned_keys,
+    "each key": partial(keys_heard, piano=electronic, bottle_at=None),
+    "each key, thin (C3-B3)": partial(keys_heard, piano=thin, bottle_at=None, keys=LOW),
+    "each key, thin, learned": learned_keys,
     "key while a bottle rings": partial(
-        keys_heard, piano=grand, bottle_at=AT_S - 0.4, keys=KEYS[::3]
+        keys_heard, piano=electronic, bottle_at=AT_S - 0.4, keys=KEYS[::3]
     ),
-    "key with a bottle struck": partial(keys_heard, piano=grand, bottle_at=AT_S, keys=KEYS[::3]),
+    "key as a bottle sounds": partial(keys_heard, piano=electronic, bottle_at=AT_S, keys=KEYS[::3]),
     "chords": partial(chords_heard, bottle_at=None),
     "chords while a bottle rings": partial(chords_heard, bottle_at=AT_S - 0.4),
-    "chords with a bottle struck": partial(chords_heard, bottle_at=AT_S),
+    "chords as a bottle sounds": partial(chords_heard, bottle_at=AT_S),
     "WRONG key accepted": wrong_keys,
-    "FALSE notes: bottles": bottles_alone,
-    "FALSE notes: bottles 40 cents sharp": partial(bottles_alone, cents=40),
-    "FALSE notes: strike told 100 ms early": partial(bottles_alone, told_early_s=0.1),
+    "FALSE notes: bottles alone": bottles_alone,
 }
 
 
 def main() -> None:
     print(f"Basic Pitch takes {load():.0%} of one core of this machine\n")
-    with ProcessPoolExecutor() as pool:
+    with ProcessPoolExecutor(initializer=BOTTLES.update, initargs=(page_bottles(),)) as pool:
         songs = {
             (s, bottles, basic): pool.submit(song, basic, s, bottles)
             for s in SONGS
@@ -264,11 +305,17 @@ def main() -> None:
         for s in SCENES:
             (n0, w0), (n1, w1) = scenes[s, False].result(), scenes[s, True].result()
             print(f"{s:38}{n0:>12}{n1:>10}{w0:>14}{w1:>10}")
-        print(f"\n{'song, notes named':38}{'played':>12}{'found':>10}{'false':>14}{'delay':>10}")
-        for (s, bottles, basic), done in songs.items():
-            played, found, false, delays = done.result()
-            who = f"{s}{' + bottles' if bottles else ''}, {'Basic Pitch' if basic else 'today'}"
-            print(f"{who:38}{played:>12}{found:>10}{false:>14}{np.median(delays):>8.2f} s")
+        print(f"\n{'songs, notes named':44}{'played':>8}{'found':>8}{'false':>8}{'delay':>8}")
+        for which, names in {"tuned on": TUNED_ON, "others": SONGS[len(TUNED_ON) :]}.items():
+            for bottles in (False, True):
+                for basic in (False, True):
+                    done = [songs[s, bottles, basic].result() for s in names]
+                    played, found, false = (sum(d[i] for d in done) for i in range(3))
+                    delay = np.median([x for d in done for x in d[3]])
+                    how = f"{which}{' + bottles' if bottles else ''}"
+                    who = "Basic Pitch" if basic else "today"
+                    print(f"{how}, {who:<22}"[:44].ljust(44), end="")
+                    print(f"{played:>8}{found:>8}{false:>8}{delay:>6.2f} s")
 
 
 if __name__ == "__main__":
