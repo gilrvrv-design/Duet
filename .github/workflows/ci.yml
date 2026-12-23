@@ -143,20 +143,11 @@ jobs:
       - run: make install
       - run: . .venv/bin/activate && make qemu-test
 
-  # Fuzz the firmware core under libFuzzer for five minutes (make test runs a fixed,
-  # seeded set every time; this searches further).
+  # Fuzz the firmware core under libFuzzer, two minutes (fuzz.yml; an hour each night).
   fuzz:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
-      - run: sudo apt-get update && sudo apt-get install -y clang libclang-rt-18-dev
-      - run: make -C firmware fuzz FUZZ_SECONDS=300
-      # A crash: keep the input libFuzzer saved, to add to test/native/fuzz-regressions/.
-      - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
-        with:
-          name: fuzz-crash
-          path: firmware/crash-*
+    uses: ./.github/workflows/fuzz.yml
+    with:
+      seconds: 120
 
   # One result for the whole check, whatever its jobs and boards (staging.yml's staged
   # requires it).

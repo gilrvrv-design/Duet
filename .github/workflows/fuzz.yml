@@ -1,0 +1,36 @@
+name: Fuzz
+# Fuzz the firmware core under libFuzzer (make test runs a fixed, seeded set every time;
+# this searches further): two minutes in each full check (ci.yml), and an hour each night
+# on main. The inputs it found worth keeping (its corpus) are kept between runs, so each
+# run goes on from where the last left off.
+on:
+  workflow_call:
+    inputs:
+      seconds:
+        description: How long to fuzz
+        type: number
+        default: 120
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"  # nightly, 03:17 UTC
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libclang-rt-18-dev
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+        with:
+          path: firmware/build/fuzz-corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      # A run that is not the full check's (the night's, or by hand): an hour.
+      - run: make -C firmware fuzz FUZZ_SECONDS=${{ inputs.seconds || 3600 }}
+      # A crash: keep the input libFuzzer saved, to add to test/native/fuzz-regressions/.
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: fuzz-crash
+          path: firmware/crash-*

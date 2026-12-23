@@ -84,7 +84,9 @@ seeded cases on each (`FUZZ_CASES=`). Besides not crashing, the rig must keep it
 rules: strike only when homed and at rest, stay within its travel, never strike after
 an e-stop, never overflow its queue. `make -C firmware fuzz` runs the same targets under
 libFuzzer for `FUZZ_SECONDS` (default 60); it needs clang with its runtime libraries
-(`libclang-rt-18-dev` on Ubuntu).
+(`libclang-rt-18-dev` on Ubuntu). The full check fuzzes for two minutes, and a nightly
+run on `main` for an hour, each going on from the inputs the last kept
+(`.github/workflows/fuzz.yml`).
 
 A board (needs [PlatformIO](https://platformio.org)); then set up its Wi-Fi
 ([rig guide](../docs/rig-guide.md#flashing-the-firmware)). Add `-lite` to the environment
