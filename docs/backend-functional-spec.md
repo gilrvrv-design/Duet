@@ -98,7 +98,7 @@ The system is a band of components, each with one job and a contract
 | Setlist | Rig | `duet_setlist.hpp`, `flash_setlist.h` | Built: 8 plan slots in flash; plays with no Hub |
 | Conductor | Hub | `duet.conductor` | Built: play, wait and follow modes; call and response; ensembles on several rigs |
 | Conductor link | Hub | `duet.conductor.link` | Built: protocol to the ESP32, clock sync, acknowledgements, heartbeats |
-| Player | Rig | `duet_player` | Built; not yet run on hardware. Every board builds in CI; the firmware runs the full loop in QEMU and as a native process |
+| Player | Rig | `duet_player` | Built; not yet run on the bottle rig; the piano rig's board (SP805E) has run it. Every board builds in CI; the firmware runs the full loop in QEMU and as a native process |
 | Instruments | Rig | `duet_instruments` (the scheduler), `duet_carriage_striker`, `duet_led_strip.hpp`, `duet_midi_out.hpp` (descriptions: `duet.instruments`) | Built; not yet run on hardware: stepper motion, solenoid, LED strip and MIDI out from timed commands, with the safety rules. The LED guide (planning and firmware): a 144 LED/m addressable RGB strip, about 2 LEDs per semitone, on the same ESP32 |
 | Listener | Hub | `duet.listener` | Built: MIDI keys, microphone with robot self-filtering; the piano rig's microphone (SP805E) heard a real piano; no real MIDI keyboard tested |
 | Teacher | Hub | `duet.teacher` | Built: grading, skill model, difficulty targeting, lesson paths |

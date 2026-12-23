@@ -5,9 +5,10 @@ Hub say to each other, see the [device protocol](device-protocol.md); for how th
 software fits together, see the [architecture](architecture.md).
 
 > **Status:** the [bench build](#the-bench-build-one-board-for-the-bottles-and-the-pianos-lights)
-> is wired, but the firmware has **not yet been run on real hardware**, and the wiring
+> is wired, but the firmware has **not yet played the bottle rig**, and the wiring
 > checks below are on paper: measure before connecting, and expect to fix small things on
-> first flash. The firmware core is tested natively, in QEMU and against the Hub; CI
+> first flash. The piano's board has run it
+> ([what is proven there](#the-pianos-controller-an-sp805e)). The firmware core is tested natively, in QEMU and against the Hub; CI
 > compiles `firmware/src/main.cpp` for every hardware board (the `qemu` board builds
 > `firmware/src/main_qemu.cpp`).
 
@@ -300,8 +301,14 @@ duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 
 ```
 
 Where the notes are named in its sound, on the board or on the Hub, is the `DUET_HEARING`
-setting ([configuration](configuration.md)). Not yet run on the board itself: it is
-tested in QEMU and on the native build.
+setting ([configuration](configuration.md#where-the-pianist-is-heard)).
+
+**Run on the board itself:** the firmware starts, serves its page and dials the live site,
+and the board's microphone has heard a real piano. How well it hears one is not measured.
+Lighting the strip, naming the notes on the board and
+[learning the piano](#teach-it-the-piano) have no recorded run on the board: they are
+tested only on [stand-ins](testing.md#what-stands-in-for-what) (QEMU, the native build, the
+simulated rig).
 
 A MIDI keyboard (a 25-key Akai mini, say) is heard exactly, where the microphone misses
 notes from a small speaker: plugged into the computer by USB, the Play page hears it
@@ -309,6 +316,50 @@ through the browser (Web MIDI: Chrome or Edge, not Safari) and offers it by name
 **Real**, beside the board's microphone. The board still lights the keys; the notes go to
 the site as the page's keys (input `Browser`). Tested with a stand-in for Web MIDI, not
 yet with a keyboard.
+
+### Teach it the piano
+
+A small keyboard's speaker can make a key sound thin, so that it is missed or taken for
+another. The Microphone page's **Learn this keyboard** learns each key's own sound from one
+press of it ([how](internals.md#hearing-the-pianist)).
+
+What is learned is used only where the Hub names the notes: always for a board linked to a
+Duet website ([dialing a server](device-api.md#dialing-a-server)), otherwise only with
+`DUET_HEARING=hub` ([configuration](configuration.md#where-the-pianist-is-heard)). The
+board's own ears do not use it.
+
+1. Power the strip from the board's power input and set up **Piano and lights** (above).
+   On a public website that keeps nothing sent to it, as the live site does, the board
+   must be linked to that website first; with a PIN set, the rig's page must be unlocked
+   for its link to carry the rig's key.
+2. On the rig's own page, under **Online**, open **Open the Play page**. Opened from there,
+   the Play page knows the board.
+3. On the Play page, under **Who plays**, open **Test the microphone**.
+4. The **Learn this keyboard** card shows once the board answers. Press its **Learn this
+   keyboard** button; it is off while **Start listening** runs, and refused while a
+   practice plays.
+5. Each key lights in turn, from the lowest to the highest of the board's piano that a
+   microphone names, and the page names it and outlines it. Play it once, alone, within a
+   few seconds of its light. A key the strip does not reach stays dark: play it as the page
+   names it.
+6. **Skip** passes over the key asked for. **Stop learning** ends there and keeps the keys
+   already learned.
+7. At the end, **Start listening** tries it: each note heard lights on the page's piano.
+
+Each key's result is listed as it comes:
+
+| Result | Meaning |
+|---|---|
+| learned | It sounds as a typical piano's key does, and was heard. |
+| learned: unusual sound, now heard | A typical piano's measure would miss it; it is now heard by its own. |
+| not heard | No press of it was heard in time. Nothing changes for it. |
+| skipped | Passed over. Nothing changes for it. |
+
+The keys learned are marked on the page's piano and kept on that server for that rig, by its
+device id (across the server's restarts with [`DUET_DB`](configuration.md)). Learning again
+starts from the lowest key and replaces each key it hears.
+**Forget** drops them all, so each key is heard as a typical piano's again: use it when the
+board moves to another piano.
 
 ### Why each connection is the way it is
 
