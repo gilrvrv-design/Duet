@@ -295,7 +295,7 @@ function asked() {  // what a practice is asked to play, as chosen: the song, on
 }
 async function request(p) {  // whether the site plays it, saying why not
   try {  // Start always plays: one rig, so it stops what plays
-    await p.start({ ...asked(), take_over: true });
+    await p.start({ ...asked(), take_over: true, show_next: showNext });
     return true;
   } catch (err) {
     $("play-note").className = "note bad";

@@ -168,13 +168,15 @@ function drawCarriage(ctx, cx, railY, tipY) {  // the carriage on its rail, the 
 const glow = (c) => `rgb(${c.map((v) => Math.round(70 + 185 * v / 255)).join(",")})`;  // a dim LED still shows
 // a key whose LEDs are lit glows, as strongly as they are bright: that is the key to play
 const strength = (c) => 0.3 + 0.5 * Math.max(...c) / 255;
-function litKey(m) {  // the colour of the first lit LED over piano key m, or null
+const nextLit = (c) => c.every((v, i) => v === stage.piano.next_rgb[i]);  // lit as a next key
+function litKey(m) {  // the colour of the first LED over piano key m lit to play, or null
   const [first, count] = stage.piano.keys[m - stage.piano.low].leds;
-  for (let i = first; i < first + count; i++) if (leds[i]) return leds[i];
+  for (let i = first; i < first + count; i++) if (leds[i] && !nextLit(leds[i])) return leds[i];
   return null;
 }
 // KeyGlow's "show next key": the pianist's notes after the ones to play now (the first
-// still to come), in blue, so the hand can get there
+// still to come), in blue, so the hand can get there; a practice lights them on the strip
+// too (show_next)
 let showNext = false;
 const toCome = () => score.piano.filter((n) => n.grade === "come");  // in time order
 const keysAt = (notes, at) => new Set(notes.filter((n) => n.at_ms === at).map((n) => n.pitch));

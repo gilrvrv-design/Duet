@@ -67,6 +67,9 @@ class PracticeIn(SongIn):
 
     mode: Mode
     take_over: bool = False  # stop the practice that plays, if one does, instead of refusing
+    # light the pianist's next keys too, in a colour of their own (the Play page's "Show
+    # next key")
+    show_next: bool = False
 
 
 class BoardIn(BaseModel):
@@ -129,6 +132,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         practice.input,
         practice.take_over,
         lights=practice.lights,
+        show_next=practice.show_next,
     )
     return _view(started)
 

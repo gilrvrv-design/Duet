@@ -23,7 +23,7 @@ from duet.conductor.perform import Performance
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
-from duet.orchestrator.timelines import key_span_mm, led_count, led_span
+from duet.orchestrator.timelines import NEXT_KEY, key_span_mm, led_count, led_span
 from duet.record import PlayedNote
 from duet.rig_sim.firmware import FirmwareRun, differences
 from duet.rig_sim.play import DEFAULT_SOURCE, SOURCE_LABELS, SOURCES, Source, piano_part
@@ -60,6 +60,8 @@ def stage(profile: RobotProfile, keyboard: KeyboardProfile) -> dict:
             "white_key_mm": keyboard.led.white_key_mm,
             "black_key_mm": keyboard.led.black_key_mm,
             "first_led_mm": keyboard.led.first_led_mm,
+            # the "next key" light's colour: a key lit only in it is the next, not to play
+            "next_rgb": list(NEXT_KEY),
             # each key, low to high: the part of it that is lit (mm from the lowest key's
             # left edge) and its LEDs (null: past the strip)
             "keys": [

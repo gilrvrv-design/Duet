@@ -194,6 +194,7 @@ def test_a_practice_plays_at_the_tempo_chosen(hub, phone):
     with phone.expect_request(lambda r: r.url.endswith("/v1/live") and r.method == "POST") as asked:
         phone.get_by_role("button", name="Start").click()
     assert asked.value.post_data_json["tempo"] == 0.5
+    assert asked.value.post_data_json["show_next"] is False  # "Next key" is off
     expect(phone.locator("#play-note")).to_contain_text("Playing")
     expect(phone.get_by_label("Tempo")).to_be_disabled()
     phone.get_by_role("button", name="Stop").click()
@@ -202,8 +203,9 @@ def test_a_practice_plays_at_the_tempo_chosen(hub, phone):
 
 
 def test_the_next_key_shows_in_blue_once_asked(hub, phone):
-    """KeyGlow's "show next key": waiting for the pianist's C4, the E4 after it is next;
-    off, none is shown, and the choice is remembered."""
+    """KeyGlow's "show next key": waiting for the pianist's C4, the E4 after it is next,
+    and the practice is asked to light it on the strip too (``show_next``); off, none is
+    shown, and the choice is remembered."""
     import httpx
 
     two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
@@ -219,7 +221,9 @@ def test_the_next_key_shows_in_blue_once_asked(hub, phone):
     expect(toggle).to_have_attribute("aria-pressed", "false")
     toggle.click()
     phone.get_by_role("button", name="Wait", exact=True).click()
-    phone.get_by_role("button", name="Start").click()
+    with phone.expect_request(lambda r: r.url.endswith("/v1/live") and r.method == "POST") as asked:
+        phone.get_by_role("button", name="Start").click()
+    assert asked.value.post_data_json["show_next"] is True
     expect(phone.locator("#piano")).to_have_attribute("data-next", "64", timeout=30_000)
     toggle.click()
     expect(phone.locator("#piano")).to_have_attribute("data-next", "")

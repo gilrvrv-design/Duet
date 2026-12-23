@@ -13,7 +13,7 @@ from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, PracticeLog, heard_wh
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
 from duet.listener.rig_ears import HEARING
-from duet.orchestrator.timelines import PLAY_NOW
+from duet.orchestrator.timelines import FINISH, NEXT_KEY, PLAY_NOW
 from duet.record import MODES, PlayedNote
 from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.app import create_app
@@ -595,6 +595,25 @@ def test_the_virtual_pianist_plays_the_piano_part_and_is_graded_like_a_person(cl
     practice = client.app.state.ctx.live.get(started["id"])
     notes_on = [r for r in practice.rig if r["kind"] == "midi" and r["bytes"][0] & 0xF0 == 0x90]
     assert notes_on == []  # the piano: not the rig's
+
+
+def test_show_next_lights_the_next_keys_on_the_strip_and_the_end_lights_it_all(client, device):
+    """``show_next``: the strip shows the pianist's next keys in their own colour; and once
+    the song has ended, the rig lights the whole strip, before the practice ends."""
+    started = practise(client, device, mode="wait", input=VIRTUAL, show_next=True)
+    assert until_over(client, started["id"])["state"] == "done"
+    practice = client.app.state.ctx.live.get(started["id"])
+    assert practice.show_next
+    shown = [tuple(r["rgb"]) for r in practice.rig if r["kind"] == "led"]
+    assert NEXT_KEY in shown
+    assert shown[-2:] == [FINISH, (0, 0, 0)]  # the finish, then off: the last lights
+
+
+def test_without_show_next_no_key_is_lit_as_next(client, device):
+    started = practise(client, device, mode="play", input=VIRTUAL)
+    assert until_over(client, started["id"])["state"] == "done"
+    sent = client.app.state.ctx.live.get(started["id"]).gateways[0].sent
+    assert not [m for _, m in sent if getattr(m, "rgb", None) == NEXT_KEY]
 
 
 def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device):

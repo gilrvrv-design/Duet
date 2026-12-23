@@ -99,13 +99,15 @@ def play_live(
     on_planned=lambda perf: None,
     on_timing=lambda timing: None,
     lights_url: str | None = None,
+    show_next: bool = False,
 ) -> Performance:
     """Play ``score`` on the rig at ``url`` in ``mode``, hearing the pianist through ``keys``
     or, with ``hearing``, through the microphone on the piano's board, heard where it
     says (duet.listener.rig_ears; wait and follow modes need one or the other, and
     ``on_listening`` is told of the microphone's keys, and which it is, once open); with
     ``lights_url``, the pianist's lights on that board instead (a piano with its own LED
-    strip), which then has the microphone too. Stopped through ``clock``, or by Ctrl-C,
+    strip), which then has the microphone too; with ``show_next``, the lights show the
+    pianist's next keys too. Stopped through ``clock``, or by Ctrl-C,
     it stops every device too and raises. ``on_planned``, ``on_timing``: as
     ``perform`` calls them."""
     if needs_ears(mode) and (keys is None) == (hearing is None):
@@ -133,6 +135,7 @@ def play_live(
                 instruments=instruments,
                 keys=keys,
                 mode=mode,
+                show_next=show_next,
                 on_planned=on_planned,
                 on_timing=on_timing,
             )
@@ -405,6 +408,7 @@ class Practice:
     link: str  # the rig's link, ws://... or tcp://...
     input: str | None = None  # how the pianist is heard (None: not listened to)
     lights: str | None = None  # the piano's own board, which shows the pianist's lights
+    show_next: bool = False  # the lights show the pianist's next keys too
     state: str = "connecting"  # then "playing"; at the end "done", "stopped" or "failed"
     # Why it stopped or failed; once done, the studio fills it with the teacher's summary.
     detail: str = ""
@@ -566,9 +570,11 @@ class Practices:
         input_name: str | None,
         take_over: bool = False,
         lights: str | None = None,
+        show_next: bool = False,
     ) -> Practice:
         """Start a practice; refused while another plays, unless ``take_over``: then that
-        one is stopped first, and this one starts once it has ended."""
+        one is stopped first, and this one starts once it has ended. ``show_next``: the
+        lights show the pianist's next keys too."""
         offered = ", ".join(self.offered)
         if input_name is not None and input_name not in self.offered:
             raise Problem("LIVE_INVALID", f"no input {input_name!r} here (offered: {offered})")
@@ -579,7 +585,7 @@ class Practices:
             )
         practice = Practice(
             uuid.uuid4().hex[:12], score.meta.title, mode, link, input_name, lights,
-            grader=self.grader,
+            show_next, grader=self.grader,
         )  # fmt: skip
         return self._begin(practice, take_over, self._run, score, robot, instruments, input_name)
 
@@ -671,7 +677,7 @@ class Practices:
             perf = play_live(
                 score, practice.link, robot, instruments,
                 mode=practice.mode, keys=keys, clock=practice.clock, hearing=hearing,
-                lights_url=practice.lights,
+                lights_url=practice.lights, show_next=practice.show_next,
                 on_connect=connected, on_listening=practice.listened,
                 on_planned=lambda perf: practice.planned(perf, score), on_timing=practice.timed,
             )  # fmt: skip
