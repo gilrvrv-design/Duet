@@ -143,8 +143,8 @@ def test_performance_over_the_socket_lands_on_time(sim_device):
     assert len(heard) == len(planned) == 9
     worst = max(abs(h - p.t_us) for h, p in zip(heard, planned, strict=True))
     assert worst < 2000, f"worst onset error {worst} us"
-    # the strip goes dark at home, then the song's 22, then its finish's 2
-    assert len(sim.rig.led_frames) == 25
+    # the strip goes dark at home, then the song's 14, then its finish's 2
+    assert len(sim.rig.led_frames) == 17
 
 
 def test_cli_play_on_device(sim_device, capsys):
@@ -155,7 +155,7 @@ def test_cli_play_on_device(sim_device, capsys):
     assert main(["play", str(score), "--device", url]) == 0
     out = capsys.readouterr().out
     # 12 for the song, 2 for its finish, and the park at home after it; errors would raise
-    assert "connected to sim-1" in out and "played 15 commands" in out
+    assert "connected to sim-1" in out and "played 13 commands" in out
 
 
 def test_drift_estimate_maths():
