@@ -32,6 +32,7 @@ from duet.studio.api.codecs import store_from_env
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem, problem_response
 from duet.studio.api.idle import Activity, IdleStop, TrackActivity
+from duet.studio.api.keyboards import StoredKeyboards
 from duet.studio.api.limits import LimitBody
 from duet.studio.api.routes import (
     architecture,
@@ -181,7 +182,9 @@ def context_from_env(
         guard=guard or CopyrightGuard.load(),
         composer_factory=composer_factory or _claude,
         live=Practices(
-            machine_inputs() if live_inputs is None else live_inputs, grader=_graded_live
+            machine_inputs() if live_inputs is None else live_inputs,
+            grader=_graded_live,
+            keyboards=StoredKeyboards(store),
         ),
         transcriber=transcriber or transcriber_from_env(),
         arranger=arranger,

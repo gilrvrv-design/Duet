@@ -24,17 +24,25 @@ a bottle's sound shares does not count when that bottle was just struck; and a b
 still ringing is no evidence of a neighbouring semitone (rule 1) or of the octave below
 (rule 2), so a bottle a semitone from one of the note's overtones, or a fifth above the
 note, does not hide it.
+
+A note alone is judged against a typical piano's bar (``TYPICAL``), or, for a key whose
+own sound was learned (``keyboard``, duet.listener.keyboard), against a bar set by how
+that key really sounds.
 """
 
 from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_hz
+
+if TYPE_CHECKING:
+    from duet.listener.keyboard import KeyboardSound
 
 FRAME_S = 0.128  # each look at the sound
 HOP_S = 0.064  # a new look this often
@@ -55,6 +63,22 @@ PLAYED_FRAMES = 8  # a press is judged in the frames (~0.5 s) after it
 REANCHOR_US = 20_000  # audio that starts this far from where it should: some was lost
 SHARED_CENTS = 0.012  # overtones this close (as a fraction) are the same frequency
 SAME_HZ = 0.03  # a bottle's partial this close (as a fraction) to a frequency is on it
+
+
+@dataclass(frozen=True)
+class Ratios:
+    """The four measures a note alone is judged by: its power against its neighbouring
+    semitones' (``match``, rule 1), against what the octave below would add
+    (``octave``, rule 2), its odd overtones against its even ones (``odd``: else it is
+    the octave above, rule 2), and its share of all the sound (``share``)."""
+
+    match: float
+    octave: float
+    odd: float
+    share: float
+
+
+TYPICAL = Ratios(MATCH_RATIO, OCTAVE_RATIO, ODD_RATIO, MIN_SHARE)  # a typical piano's bar
 
 
 def bottle_partials(robot: RobotProfile, pitch: int) -> list[float]:
@@ -104,6 +128,7 @@ class ExpectedNotes:
     sr: int
     robot: RobotProfile | None = None
     sensitivity: float = SENSITIVITY
+    keyboard: KeyboardSound | None = None  # its keys' own sound, where learned
     heard: dict[int, int] = field(default_factory=dict)  # pitch -> when pressed (us)
     _targets: tuple[int, ...] = ()
     _since_us: int = 0  # presses before this are not the ones waited for
@@ -246,13 +271,18 @@ class ExpectedNotes:
         """How strongly ``pitch`` is in the frame, and whether it counts as that one note
         played there (rules 1 and 2 above, and a fair share of all the sound)."""
         on, side, low, odd, even = self._features(frame, pitch, rings)
+        bar = self._bar(pitch)
         ok = (
-            on > MIN_SHARE * energy
-            and on > MATCH_RATIO * side
-            and odd >= ODD_RATIO * even
-            and on >= OCTAVE_RATIO * low
+            on > bar.share * energy
+            and on > bar.match * side
+            and odd >= bar.odd * even
+            and on >= bar.octave * low
         )
         return on, ok
+
+    def _bar(self, pitch: int) -> Ratios:
+        """What ``pitch`` alone must clear: its learned key's bar, else a typical piano's."""
+        return TYPICAL if self.keyboard is None else self.keyboard.bar(pitch)
 
     def is_note(self, raw: np.ndarray, pitch: int, rings=()) -> bool:
         """Whether one look of sound (``FRAME_S`` long) is ``pitch`` played on a piano,

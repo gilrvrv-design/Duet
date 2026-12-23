@@ -17,7 +17,7 @@ import base64
 import os
 import queue
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager, suppress
+from contextlib import AbstractContextManager, contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import ClassVar, Literal, Protocol, get_args
 
@@ -25,6 +25,7 @@ import numpy as np
 
 from duet.clock import Clock
 from duet.instruments.profile import RobotProfile
+from duet.listener.keyboard import KeyboardSound
 from duet.listener.listening import KeyInput, Presses, wait_until
 from duet.listener.mic import POLL_US, REANCHOR_US, MicKeys, MicListener
 from duet.protocol import MICROPHONE, Bottle, Expect, Heard, Listen, Message, Sound
@@ -189,18 +190,37 @@ class RigSound:
 
 @contextmanager
 def rig_keys(
-    board: Ears, robot: RobotProfile, hearing: Hearing, *, strikes_itself: bool
+    board: Ears,
+    robot: RobotProfile,
+    hearing: Hearing,
+    *,
+    strikes_itself: bool,
+    keyboard: KeyboardSound | None = None,
 ) -> Iterator[KeyInput]:
     """The pianist, as the microphone on ``board`` hears them, heard where ``hearing``
-    says. ``strikes_itself``: that board also strikes the bottles (``robot``'s)."""
+    says. ``strikes_itself``: that board also strikes the bottles (``robot``'s).
+    ``keyboard``: the piano's own sound, as learned, for the Hub's listeners (the board's
+    own ears do not use it yet)."""
     if hearing == "rig":
         ears = RigEars(board, strikes_itself=strikes_itself)
         keys, listening = ears, ears
     else:
         listening = RigSound(board)
-        keys = MicKeys(MicListener(listening.rate, robot=robot), listening)
-    try:
+        keys = MicKeys(MicListener(listening.rate, robot=robot, keyboard=keyboard), listening)
+    with _until_closed(listening):
         yield keys
+
+
+def rig_sound(board: Ears) -> AbstractContextManager[RigSound]:
+    """The sound of ``board``'s microphone, sent to the Hub until the context ends."""
+    return _until_closed(RigSound(board))
+
+
+@contextmanager
+def _until_closed(listening: RigEars | RigSound) -> Iterator[RigEars | RigSound]:
+    """``listening``, closed (the board stops listening) as the context ends."""
+    try:
+        yield listening
     except BaseException:
         # What ended the performance is the error to tell, not a refused or lost
         # stop: a board stops listening by itself once the Hub falls silent.

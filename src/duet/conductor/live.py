@@ -14,7 +14,7 @@ import threading
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import AbstractContextManager, ExitStack, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import NoReturn
 
 from duet.conductor.link.dialed import is_dialed
@@ -32,17 +32,25 @@ from duet.conductor.perform import (
 )
 from duet.errors import Problem
 from duet.instruments.kinematics import move_time_s
-from duet.instruments.profile import RobotProfile
+from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.listener.keyboard import Keyboards, KeyLearner, KeySound, MemoryKeyboards
 from duet.listener.listening import BrowserKeyboard, KeyInput, VirtualPianist, midi_keys
-from duet.listener.rig_ears import Hearing, hearing_setting, rig_keys
+from duet.listener.mic import POLL_US
+from duet.listener.rig_ears import Hearing, hearing_setting, rig_keys, rig_sound
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
-from duet.orchestrator.performers import Instruments, KeysFit, fitted_to_keys, keyboards_set_up
+from duet.orchestrator.performers import (
+    Instruments,
+    KeysFit,
+    fitted_to_keys,
+    keyboards_set_up,
+    piano_under,
+)
 from duet.orchestrator.plan import PlannedNote
 from duet.orchestrator.planfile import Board
-from duet.orchestrator.timelines import HOME_STEPS
-from duet.protocol import Hello, Message, MoveAt, Sound
+from duet.orchestrator.timelines import HOME_STEPS, PLAY_NOW, led_span
+from duet.protocol import Hello, LedFrameAt, Message, MoveAt, Sound
 from duet.record import Mode, PlayedNote, Record
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
@@ -50,6 +58,7 @@ GREET_TIMEOUT_S = 2.0  # a rig asked who it is answers within this
 TAKE_OVER_S = 10.0  # a stopped practice ends within this; if not, the next is refused
 GRADE_ALL = 2**62  # a time after every note: the end of a practice, when all are graded
 OVERHEAR_S = 0.01  # how often the keys an input heard are looked at, while a practice plays
+LEARN_S = 6.0  # how long a key to learn is listened for, from when it lights
 
 
 class Stopped(Exception):
@@ -101,6 +110,7 @@ def play_live(
     on_timing=lambda timing: None,
     lights_url: str | None = None,
     show_next: bool = False,
+    keyboards: Keyboards | None = None,
 ) -> Performance:
     """Play ``score`` on the rig at ``url`` in ``mode``, hearing the pianist through ``keys``
     or, with ``hearing``, through the microphone on the piano's board, heard where it
@@ -108,10 +118,12 @@ def play_live(
     ``on_listening`` is told of the microphone's keys, and which it is, once open); with
     ``lights_url``, the pianist's lights on that board instead (a piano with its own LED
     strip), which then has the microphone too; with ``show_next``, the lights show the
-    pianist's next keys too. Each person's part is fitted onto the keys of the board's
-    piano (``fitted_to_keys``). Stopped through ``clock``, or by Ctrl-C, it stops every
-    device too and raises. ``on_planned``: as ``perform`` calls it, with the score as
-    played (fitted) and how it was fitted; ``on_timing``: as ``perform`` calls it."""
+    pianist's next keys too; ``keyboards``: the pianos' own sound, as learned, which the
+    Hub's listeners hear the microphone's piano by. Each person's part is fitted onto the
+    keys of the board's piano (``fitted_to_keys``). Stopped through ``clock``, or by
+    Ctrl-C, it stops every device too and raises. ``on_planned``: as ``perform`` calls
+    it, with the score as played (fitted) and how it was fitted; ``on_timing``: as
+    ``perform`` calls it."""
     if needs_ears(mode) and (keys is None) == (hearing is None):
         raise ValueError(
             f"{mode} mode listens to the pianist: a key input, or the rig's microphone"
@@ -127,7 +139,7 @@ def play_live(
         instruments = keyboards_set_up(score, instruments, played.lighting.strip)
         score, fit = fitted_to_keys(score, instruments)  # the board's piano may be smaller
         if hearing is not None:
-            keys = microphone_keys(devices, played, robot, hearing, on_listening)
+            keys = microphone_keys(devices, played, robot, hearing, on_listening, keyboards)
         try:
             perf = perform(
                 score,
@@ -148,12 +160,17 @@ def play_live(
                 park(rig, robot, clock, at_steps)
                 perf.sent += 1  # the park: one more command the rig was sent
         except (Stopped, Interrupted, KeyboardInterrupt):
-            for gateway in played.all:  # each clears what it has queued and goes quiet; one
-                # that has failed already must not keep the others playing
-                with contextlib.suppress(DeviceFault, TimeoutError, ConnectionError):
-                    gateway.stop()
+            silenced(played)
             raise
     return perf
+
+
+def silenced(played: Boards) -> None:
+    """Each board clears what it has queued and goes quiet, its lights off; one that has
+    failed already must not keep the others playing."""
+    for gateway in played.all:
+        with contextlib.suppress(DeviceFault, TimeoutError, ConnectionError):
+            gateway.stop()
 
 
 def needs_ears(mode: Mode) -> bool:
@@ -171,17 +188,67 @@ def listen_live(
     on_connect=lambda gateway: None,
     on_listening=lambda keys, listening: None,
     lights_url: str | None = None,
+    keyboards: Keyboards | None = None,
 ) -> NoReturn:
     """Hear the pianist through the microphone a practice on the same boards hears them
     with (``play_live``'s), naming each note as play and follow modes do (none is
     expected: only wait mode tells the microphone what to wait for), until stopped
-    through ``clock``, which raises. Nothing is played."""
+    through ``clock``, which raises. Nothing is played. ``keyboards``: as ``play_live``
+    takes them."""
     with ExitStack() as devices:
         played = boards(devices, url, robot, lights_url, on_connect)
-        keys = microphone_keys(devices, played, robot, hearing, on_listening)
+        keys = microphone_keys(devices, played, robot, hearing, on_listening, keyboards)
         while True:
             keys.poll(clock)
             clock.sleep_until(keys.next_event_us(clock))
+
+
+def learn_live(
+    url: str,
+    robot: RobotProfile,
+    pitch: int,
+    *,
+    clock: StoppableClock,
+    on_connect=lambda gateway: None,
+    on_listening=lambda listening: None,
+    lights_url: str | None = None,
+    listen_s: float = LEARN_S,
+) -> tuple[str, KeySound | None]:
+    """Light the key ``pitch`` and listen for its press, through the microphone a
+    practice on the same boards hears the pianist with, for at most ``listen_s``: the
+    device id of the board whose microphone it is, and how the key sounded (None: no
+    press of it was heard). Its sound is heard on the Hub, wherever a practice hears it:
+    only the Hub learns a key. ``on_listening`` is told which microphone it is, once it
+    listens; stopped through ``clock``, which raises. The light goes out at the end."""
+    with ExitStack() as devices:
+        played = boards(devices, url, robot, lights_url, on_connect)
+        board = listening_board(played)
+        sound = devices.enter_context(rig_sound(board))
+        on_listening(Listening(board, "hub"))
+        try:
+            light_key(played.lighting, pitch, clock)
+            learner = KeyLearner(sound.rate, pitch)
+            until_us, key = clock.now_us() + round(listen_s * 1e6), None
+            while key is None and clock.now_us() < until_us:
+                clock.sleep_until(clock.now_us() + POLL_US)
+                key = learner.feed(*sound.read())
+        finally:
+            silenced(played)
+    return board.hello.device_id, key
+
+
+def light_key(board: DeviceGateway, pitch: int, clock: RealClock) -> None:
+    """Light the key ``pitch`` on ``board``'s strip, as a key to play now is lit; a key
+    the strip does not reach stays dark. Its piano is as the board is set up; a key off
+    it is refused."""
+    piano = piano_under(board.strip, keyboard_profile())
+    if not piano.contains(pitch):
+        keys = f"{midi_to_name(piano.low)}-{midi_to_name(piano.high)}"
+        raise DeviceMismatch(f"{midi_to_name(pitch)} is not on the piano's keys ({keys})")
+    span = led_span(pitch, piano)
+    if span is not None:
+        send_to(board, LedFrameAt(clock.now_us() + LOOKAHEAD_US, *span, PLAY_NOW))
+        board.wait_acked()
 
 
 @dataclass(frozen=True)
@@ -236,14 +303,17 @@ def microphone_keys(
     robot: RobotProfile,
     hearing: Hearing,
     on_listening: Callable[[KeyInput, Listening], None],
+    keyboards: Keyboards | None = None,
 ) -> KeyInput:
     """The pianist, as the microphone on these boards hears them, where ``heard_where``
     says, open until ``devices`` closes; ``on_listening`` is told of the keys, and which
-    microphone it is, once open."""
+    microphone it is, once open. Heard on the Hub, the piano is heard by its own sound
+    where ``keyboards`` has it learned for that board."""
     board = listening_board(played)
     mic = Listening(board, heard_where(board, hearing))
+    keyboard = None if keyboards is None else keyboards.sound(board.hello.device_id)
     keys = devices.enter_context(
-        rig_keys(board, robot, mic.heard_on, strikes_itself=board is played.rig)
+        rig_keys(board, robot, mic.heard_on, strikes_itself=board is played.rig, keyboard=keyboard)
     )
     on_listening(keys, mic)
     return keys
@@ -275,6 +345,7 @@ BROWSER = "Browser"  # a web page's keys (Practices.browser): asked for by the p
 RIG_MIC = "Rig microphone"  # the microphone on the rig, heard where DUET_HEARING says
 VIRTUAL = "Virtual pianist"  # the Hub plays the pianist's part, heard like a person's keys
 LISTENING = "Listening"  # the title of a practice that only listens (Practices.listen)
+LEARNING = "Learning"  # the title of one that learns a key (Practices.learn), and the key
 
 # Grades the pianist as they play: the performance (its due times), what was heard, the
 # mode, and the time now -> each note whose grade can no longer change (its index in
@@ -373,10 +444,24 @@ class PracticeLog(list[dict]):
             "rate": timing.rate,
         }})  # fmt: skip
 
+    def learned(self, pitch: int, device_id: str, key: KeySound | None) -> None:
+        """``{"learned": {"pitch", "device_id", "key"}}``: how the key ``pitch`` sounded
+        through the microphone of the board ``device_id`` (``key_view``), learned for
+        it; ``key`` null: no press of it was heard."""
+        view = None if key is None else key_view(key)
+        self.append({"learned": {"pitch": pitch, "device_id": device_id, "key": view}})
+
     def graded(self, note: int, result: str) -> None:
         """``{"graded": {"note", "result"}}``: one of the pianist's notes (its index in the
         planned notes) graded for good: hit, early, late, wrong or missed."""
         self.append({"graded": {"note": note, "result": result}})
+
+
+def key_view(key: KeySound) -> dict:
+    """A key's learned sound, as a page shows it: its four measures (``measured``), the
+    bar it must now clear (``bar``), and whether a typical piano's bar hears it too
+    (``typical``: if not, only learned is it heard)."""
+    return {"measured": asdict(key.measured), "bar": asdict(key.bar), "typical": key.typical}
 
 
 def planned_score(
@@ -541,10 +626,17 @@ class Practices:
     """The server's practices: one at a time, as a rig takes one Hub at a time."""
 
     def __init__(
-        self, inputs: KeyInputs, hearing: Hearing | None = None, grader: Grader | None = None
+        self,
+        inputs: KeyInputs,
+        hearing: Hearing | None = None,
+        grader: Grader | None = None,
+        keyboards: Keyboards | None = None,
     ) -> None:
         self.inputs = inputs  # this machine's: offered to every page, with RIG_MIC
         self.grader = grader  # grades the pianist as they play (None: not graded live)
+        # the pianos' own sound, as learned (Practices.learn), which the Hub hears them by
+        self.keyboards = MemoryKeyboards() if keyboards is None else keyboards
+        self.learn_s = LEARN_S  # how long a key to learn is listened for
         self.hearing = hearing_setting() if hearing is None else hearing  # where RIG_MIC is heard
         self.browser = BrowserKeyboard(RealClock())  # one, as there is one practice at a time
         self._lock = threading.Lock()  # held only briefly: never while the rig is asked
@@ -612,6 +704,17 @@ class Practices:
         a practice plays, as one is while this listens."""
         practice = Practice(uuid.uuid4().hex[:12], LISTENING, None, link, RIG_MIC, lights)
         return self._begin(practice, False, self._listen, robot)
+
+    def learn(
+        self, link: str, robot: RobotProfile, pitch: int, lights: str | None = None
+    ) -> Practice:
+        """Learn how the key ``pitch`` sounds on the piano the microphone a practice on
+        these boards would hear: light it, hear its press (``learn_live``), keep it in
+        ``keyboards`` for that microphone's board, and log it (``PracticeLog.learned``);
+        refused while a practice plays, as one is while this listens."""
+        title = f"{LEARNING} {midi_to_name(pitch)}"
+        practice = Practice(uuid.uuid4().hex[:12], title, None, link, RIG_MIC, lights)
+        return self._begin(practice, False, self._learn, robot, pitch)
 
     def _begin(self, practice: Practice, take_over: bool, run: Callable, *args) -> Practice:
         """Run ``practice`` (``run(practice, *args)``, on its own thread); refused while
@@ -695,6 +798,7 @@ class Practices:
                 score, practice.link, robot, instruments,
                 mode=practice.mode, keys=keys, clock=practice.clock, hearing=hearing,
                 lights_url=practice.lights, show_next=practice.show_next,
+                keyboards=self.keyboards,
                 on_connect=connected, on_listening=practice.listened,
                 on_planned=practice.planned, on_timing=practice.timed,
             )  # fmt: skip
@@ -706,12 +810,26 @@ class Practices:
         def listen(connected) -> None:
             listen_live(
                 practice.link, robot, clock=practice.clock, hearing=self.hearing,
-                lights_url=practice.lights,
+                lights_url=practice.lights, keyboards=self.keyboards,
                 on_connect=connected, on_listening=practice.listened,
             )  # fmt: skip
 
         self._after_greeting()
         self._on_the_boards(practice, listen)
+
+    def _learn(self, practice: Practice, robot: RobotProfile, pitch: int) -> None:
+        def learn(connected) -> None:
+            device_id, key = learn_live(
+                practice.link, robot, pitch, clock=practice.clock,
+                lights_url=practice.lights, listen_s=self.learn_s,
+                on_connect=connected, on_listening=practice.log.listening,
+            )  # fmt: skip
+            if key is not None:
+                self.keyboards.learned(device_id, pitch, key)
+            practice.log.learned(pitch, device_id, key)
+
+        self._after_greeting()
+        self._on_the_boards(practice, learn)
 
     def _on_the_boards(self, practice: Practice, run: Callable[[Callable], None]) -> None:
         """``run(connected)`` on the practice's boards, ``connected`` told of each as it

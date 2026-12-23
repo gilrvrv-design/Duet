@@ -426,6 +426,14 @@ sound is a setting on the Hub (`DUET_HEARING`, [configuration](configuration.md)
   A board that dialed the server is always heard this way: its encrypted link leaves
   its ears too little memory (`error: not enough memory to listen`).
 
+**Learning the keyboard.** The Microphone page's "Learn this keyboard" (`POST
+/v1/live/learn`) lights each key in turn and asks the board for its sound (`listen {on:
+true, sound: true}`) wherever `DUET_HEARING` says, and the Hub learns how the key sounds
+from its press ([how the Hub hears](internals.md#hearing-the-pianist)). What is learned is
+used where the Hub hears the pianist: always for a board that dialed in, and with
+`DUET_HEARING=hub`. The board's own ears do not use it yet: with `DUET_HEARING=rig`, they
+judge every key as a typical piano's.
+
 Listening stops when the Hub falls silent or another Hub connects. `t_us` in all these
 messages is device time; the gateway converts it both ways.
 

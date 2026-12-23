@@ -56,8 +56,9 @@ def for_the_rig(score: Song, robot: RobotProfile) -> tuple[Song, Instruments]:
 
 def greeting(live: Practices, link: str, robot: RobotProfile | None) -> dict:
     """Whether the board at ``link`` answers, and who it says it is: its firmware's board,
-    device id and protocol, and the board it describes (``board_view``). While a practice
-    plays, it is not asked: a board takes one Hub at a time (``answers`` None: busy)."""
+    device id (``device_id``) and protocol, and the board it describes (``board_view``).
+    While a practice plays, it is not asked: a board takes one Hub at a time (``answers``
+    None: busy)."""
     try:
         hello, board = live.greet(link, robot)
     except Problem as exc:  # PRACTICE_BUSY
@@ -68,6 +69,7 @@ def greeting(live: Practices, link: str, robot: RobotProfile | None) -> dict:
         "answers": True,
         "simulated": hello.board in SIMULATED_BOARDS,
         "detail": f"{hello.board} {hello.device_id}, protocol {hello.protocol}",
+        "device_id": hello.device_id,
         "board": board_view(board),
     }
 

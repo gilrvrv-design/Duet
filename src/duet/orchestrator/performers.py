@@ -255,6 +255,14 @@ def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | Non
     return {**instruments, **{k.id: strip_over(k, strip) for k in humans}}
 
 
+def piano_under(strip: Channel | None, keyboard: KeyboardProfile) -> KeyboardProfile:
+    """The piano a board lights: ``keyboard`` under ``strip``, as the board is set up;
+    ``keyboard`` itself for a board that does not say (as ``keyboards_set_up`` has it)."""
+    if strip is None or not strip.leds_per_m:
+        return keyboard
+    return KeyboardProfile(strip_over(keyboard.instrument, strip))
+
+
 def strip_over(keyboard: Instrument, strip: Channel) -> Instrument:
     """``keyboard`` with ``strip`` over it, its white keys ``white_key_mm`` wide (the black
     keys and the gaps scaled with them): its first LED ``nudge_mm`` past the left edge of
