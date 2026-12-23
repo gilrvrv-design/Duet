@@ -672,7 +672,12 @@ def test_start_takes_the_rig_over_from_a_practice_left_playing(hub, phone):
         httpx.post(f"{hub}/v1/live/{playing['id']}/stop")
 
 
-TWO_NOTES_TRIED = re.compile(r"^Two notes · piano level \d · kept on this computer$")
+TWO_NOTES_TRIED = re.compile(r"^Two notes · piano level \d · this visit$")  # the rules made it
+TWO_NOTES_KEPT = re.compile(r"^Two notes · piano level \d · kept on this computer$")
+NOT_BY_CHATGPT = (
+    "Kept for this visit only: ChatGPT did not arrange it, so it is asked again when the file is "
+    "added again."
+)
 
 
 def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
@@ -718,14 +723,16 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
     assert httpx.get(f"{hub}/v1/songs?limit=100").json() == stored
-    phone.reload()  # kept by this browser alone: Held twice (two levels), Two notes
+    phone.reload()  # duets the rules made in ChatGPT's place: for that visit only
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
-    expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(3)
+    expect(phone.locator("#song option", has_text="this visit")).to_have_count(0)
+    expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
 
 
 def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(hub, phone):
     """The same file, asked for the same way, is the song made before: the site is not
-    asked again (nor ChatGPT). Forgotten, it is gone from this browser."""
+    asked again (nor ChatGPT). A duet the rules made in ChatGPT's place is made again.
+    Forgotten, a song is gone from this browser."""
     from duet.music.song import load_song
     from duet.songwriter.midi_io import song_to_midi_bytes
 
@@ -736,19 +743,53 @@ def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(h
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#forget-song")).to_be_hidden()  # a site song: nothing to forget
-    phone.set_input_files("#song-file", files=[upload])
-    expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
+    for _ in range(2):  # ChatGPT is not set up here: the rules make it, each time
+        phone.set_input_files("#song-file", files=[upload])
+        expect(phone.locator("#try-note")).to_contain_text(NOT_BY_CHATGPT)
+    expect(phone.locator("#song option", has_text="Two notes")).to_have_count(1)
+    assert len(tries) == 2
+    phone.get_by_text("+ Add a song (MIDI or MP3)").click()
+    phone.get_by_label("Who plays a loaded song").select_option(label="Piano only")
+    phone.set_input_files("#song-file", files=[upload])  # made as asked: kept
+    expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_KEPT)
     phone.reload()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.get_by_text("+ Add a song (MIDI or MP3)").click()
+    phone.get_by_label("Who plays a loaded song").select_option(label="Piano only")
     phone.set_input_files("#song-file", files=[{**upload, "name": "renamed.mid"}])
     expect(phone.locator("#try-note")).to_contain_text("Made before on this computer: ")
-    expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
-    assert len(tries) == 1
+    expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_KEPT)
+    expect(phone.locator("#song-file")).to_be_enabled()
+    assert len(tries) == 3
     phone.get_by_role("button", name="Forget song").click()
     expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
     phone.reload()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
+
+
+def test_a_song_the_browser_cannot_keep_is_said_to_be_for_this_visit(hub, phone):
+    """With this browser's storage full, an added song is listed for this visit only, and
+    the page says why."""
+    from duet.music.song import load_song
+    from duet.songwriter.midi_io import song_to_midi_bytes
+
+    two_notes = song_to_midi_bytes(load_song(ROOT / "tests" / "data" / "two-notes.json"))
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.evaluate("""() => {  // fill the storage, halving what is left until nothing fits
+        for (let n = 1 << 24, i = 0; n >= 1; ) {
+            try { localStorage.setItem(`filler-${i++}`, "x".repeat(n)); } catch { n >>= 1; }
+        }
+    }""")
+    phone.get_by_text("+ Add a song (MIDI or MP3)").click()
+    phone.get_by_label("Who plays a loaded song").select_option(label="Piano only")
+    phone.set_input_files("#song-file", files=[
+        {"name": "Two notes.mid", "mimeType": "audio/midi", "buffer": two_notes}])  # fmt: skip
+    expect(phone.locator("#try-note")).to_contain_text(
+        "Kept for this visit only: this browser's storage is full."
+    )
+    expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
 
 
 def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
@@ -915,12 +956,14 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         expect(phone.locator("#song-file")).to_be_disabled()
         go_on.set()
         expect(phone.locator("#song option:checked")).to_have_text(
-            re.compile(r"^Morning song · piano level \d · kept on this computer$")
+            re.compile(r"^Morning song · piano level \d · this visit$")
         )
         expect(phone.locator("#try-note")).to_have_text(
             re.compile(
                 r"^Arranged by the rules: ChatGPT is not set up here.*\. Plays on the rig as "
-                r"written\. SheetSage2 heard 7 notes in C major, 120 bpm\.$"
+                r"written\. SheetSage2 heard 7 notes in C major, 120 bpm\. "
+                + re.escape(NOT_BY_CHATGPT)
+                + "$"
             )
         )
         expect(phone.locator("#song-note")).to_contain_text("120 bpm")
@@ -931,9 +974,9 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         expect(phone.locator("#try-note")).to_contain_text("“noise.mp3”: cannot decode")
         expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
         assert httpx.get(f"{hub.url}/v1/songs?limit=100").json() == stored
-        phone.reload()  # kept by this browser alone
+        phone.reload()  # the rules made it in ChatGPT's place: for that visit only
         expect(phone.locator("#status")).to_contain_text("bottles-v1")
-        expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(1)
+        expect(phone.locator("#song option", has_text="Morning song")).to_have_count(0)
     finally:
         go_on.set()
         hub.stop()

@@ -3,7 +3,7 @@ const level = (n) => `piano level ${n}`;  // the pianist's part: 1 easiest, 5 ha
 async function listSongs(songs) {  // the site's songs (GET /v1/songs), the first shown
   songs.sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));  // easiest first
   $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)} · ${level(s.difficulty)}</option>`).join("");
-  for (const t of kept.get(KEPT_SONGS, [])) listTried(t);
+  for (const t of kept.get(KEPT_SONGS, [])) listTried(t, KEPT);
   await showChosen();
 }
 async function showChosen() {  // the song chosen, and its score as a practice would plan it
@@ -13,15 +13,21 @@ async function showChosen() {  // the song chosen, and its score as a practice w
 // Songs added on this page (POST /v1/songs/try, /v1/transcriptions/try), by their option's
 // value: stored by no site, so a practice is sent the song itself. Kept in this browser
 // with what made them (``made``: the file's fingerprint, and how it was to be arranged),
-// so the same file asked for the same way is not arranged again.
+// so the same file asked for the same way is not arranged again. A duet the rules made
+// because ChatGPT could not is for this visit only: added again, ChatGPT is asked again.
 const KEPT_SONGS = "play.songs";
+const KEPT = "kept on this computer", THIS_VISIT = "this visit";
 const tried = new Map();  // option value -> { ...the view, adjusted: its note, made }
 const triedId = (made) => `tried-${made}`;
-function listTried(t) {  // a kept song in the list
-  tried.set(triedId(t.made), t);
-  $("song").insertAdjacentHTML("beforeend", `<option value="${esc(triedId(t.made))}">${esc(t.title)} · ${level(t.difficulty)} · kept on this computer</option>`);
+const lasting = (t) => !/^the rules/.test(t.report.arranger || "");  // made as it was asked
+function listTried(t, where) {  // an added song in the list, in place of one made before
+  const id = triedId(t.made);
+  tried.set(id, t);
+  [...$("song").options].find((o) => o.value === id)?.remove();
+  $("song").insertAdjacentHTML("beforeend", `<option value="${esc(id)}">${esc(t.title)} · ${level(t.difficulty)} · ${where}</option>`);
 }
-function keepTried() { kept.set(KEPT_SONGS, [...tried.values()]); }
+// Whether the songs made as asked are kept: a browser with its storage full keeps none.
+function keepTried() { return kept.set(KEPT_SONGS, [...tried.values()].filter(lasting)); }
 $("forget-song").onclick = () => {  // the kept song chosen, out of the list and this browser
   tried.delete($("song").value);
   keepTried();
@@ -103,10 +109,13 @@ function adjusted(report) {  // what repair changed for the rig, in one line
   ].filter(Boolean);
   return changes.length ? `Adjusted for the rig: ${changes.join(", ")}.` : "Plays on the rig as written.";
 }
-function addTried(view, note, made) {  // a song tried for the rig, kept in this browser
-  listTried({ ...view, adjusted: note, made });
-  keepTried();
-  return chooseTried(made, note);
+function addTried(view, note, made) {  // a song tried for the rig, kept in this browser if it can be
+  const t = { ...view, adjusted: note, made };
+  tried.set(triedId(made), t);  // before it is kept, with the others
+  const why = !lasting(t) ? "ChatGPT did not arrange it, so it is asked again when the file is added again"
+    : !keepTried() ? "this browser's storage is full" : null;
+  listTried(t, why ? THIS_VISIT : KEPT);
+  return chooseTried(made, why ? `${note} Kept for this visit only: ${why}.` : note);
 }
 function chooseTried(made, note) {
   $("song").value = triedId(made);
@@ -120,22 +129,25 @@ $("song-file").onchange = async () => {
   const file = $("song-file").files[0];
   if (!file) return;
   $("song-file").value = "";  // the same file may be chosen again
+  adding(true);  // one file at a time, from reading it to its song
+  try { await add(file); } finally { adding(false); }
+};
+async function add(file) {  // the song ``file`` makes: made before as asked, or made now
+  tryNote("note", `Reading “${file.name}”…`);
   const made = await madeOf(file);
   const before = tried.get(triedId(made));
-  if (before) return chooseTried(made, `Made before on this computer: ${before.adjusted}`);
+  if (before && lasting(before)) return chooseTried(made, `Made before on this computer: ${before.adjusted}`);
   if (!RECORDING.test(file.name)) return addMidi(file, made);
   return addRecording(file, made);
-};
+}
 function adding(on) { $("song-file").disabled = on; }
 async function addMidi(file, made) {
   const form = formFor(file);
-  adding(true);
   tryNote("note", `Arranging “${file.name}” and checking it for the rig…`);
   try {
     const view = await api("/v1/songs/try", { method: "POST", body: form });
     await addTried(view, arranged(view), made);
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
-  adding(false);
 }
 
 // A recording, transcribed by SheetSage2 on the server's transcriber, arranged and tried
@@ -148,7 +160,6 @@ const HEARING = {
 };
 async function addRecording(file, made) {
   const form = formFor(file);
-  adding(true);
   const since = Date.now();
   let stage = "started";
   const say = () => tryNote("note", `“${file.name}”: ${HEARING[stage] || stage}… ${Math.round((Date.now() - since) / 1000)} s. A song takes about a minute, more when the transcriber has to start.`);
@@ -160,5 +171,4 @@ async function addRecording(file, made) {
     await addTried(view, `${arranged(view)} SheetSage2 heard ${count(heard.notes, "note")} in ${heard.key}, ${Math.round(heard.tempo_bpm)} bpm.`, made);
   } catch (err) { tryNote("note bad", `“${file.name}”: ${err.message}`); }
   clearInterval(ticking);
-  adding(false);
 }
