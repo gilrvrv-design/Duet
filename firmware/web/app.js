@@ -586,6 +586,8 @@ function pianoFields() {
 }
 
 const ledPitchMm = () => 1000 / Number($("piano-density").value);
+// The strip's length: the furthest the board lets it be nudged either way (piano_problem).
+const stripMm = () => Number($("piano-leds").value) * ledPitchMm();
 
 function showPianoHints() {
   const pitch = ledPitchMm();
@@ -672,9 +674,16 @@ function keyboardFigure(keys) {
   return figure;
 }
 
+// One LED either way; past the strip's length it stays, saying why.
 function nudge(sign) {
-  const mm = Number($("piano-nudge").value) + sign * ledPitchMm();
-  $("piano-nudge").value = Math.round(mm * 10) / 10;
+  const mm = Math.round((Number($("piano-nudge").value) + sign * ledPitchMm()) * 10) / 10;
+  if (Math.abs(mm) > stripMm()) {
+    say("piano-message", `The nudge is at most the strip's length, ${Math.floor(stripMm())} mm: ` +
+      "move “Strip starts at” for a bigger shift.");
+    return;
+  }
+  say("piano-message", "");
+  $("piano-nudge").value = mm;
   $("piano-form").dispatchEvent(new Event("input"));
 }
 

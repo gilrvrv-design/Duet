@@ -1085,7 +1085,7 @@ static void test_the_piano_is_set_up_and_calibrated_through_the_api() {
   CHECK(saved.status == 200 && saved.restart);
   CHECK(settings.load().piano.strip_key == 36 && settings.load().piano.brightness == 50);
   CHECK(settings.load().pin == "1234");  // the rest kept
-  for (const char* bad : {R"({"leds":0})", R"({"low":300})", R"({"low":22})", R"({"nudge_mm":500})",
+  for (const char* bad : {R"({"leds":0})", R"({"low":300})", R"({"low":22})", R"({"nudge_mm":1500})",
                           R"({"leds_per_m":"60"})", R"({"white_key_mm":14.9})",
                           R"({"white_key_mm":30.1})", "[1]"})
     CHECK(panel.handle("POST", "/api/piano", bad, Caller{"1234", "", ""}, 0).status == 400);
@@ -1913,6 +1913,23 @@ static void test_a_narrower_keyboard_lights_narrower_keys() {
   }
 }
 
+// The strip can be nudged as far as its own length either way: 44 LEDs at 144 a metre
+// are 305.6 mm, so the white light can be put over any key it reaches.
+static void test_the_nudge_reaches_as_far_as_the_strip_is_long() {
+  PianoSetup mini;
+  mini.leds = 44;
+  mini.leds_per_m = 144;
+  CHECK(strip_mm(mini) == 44 * 1000.0 / 144);
+  for (float nudge : {305.5f, -305.5f, 150.0f}) {
+    mini.nudge_mm = nudge;
+    CHECK(piano_problem(mini) == nullptr);
+  }
+  for (float nudge : {305.7f, -305.7f}) {
+    mini.nudge_mm = nudge;
+    CHECK(std::string(piano_problem(mini)) == "the nudge is at most the strip's length");
+  }
+}
+
 // The width set on the page is kept, given back, and told to the Hub.
 static void test_the_white_key_width_round_trips_through_the_api() {
   Rig r;
@@ -2430,6 +2447,7 @@ int main() {
   test_the_led_strip_alone();
   test_the_calibration_lights_each_c_the_strip_reaches();
   test_a_narrower_keyboard_lights_narrower_keys();
+  test_the_nudge_reaches_as_far_as_the_strip_is_long();
   test_the_white_key_width_round_trips_through_the_api();
   test_midi_out_alone();
   test_the_carriage_and_striker_alone();

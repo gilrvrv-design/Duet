@@ -17,7 +17,7 @@ inline constexpr const KeyboardInstrument& kStandardPiano = kKeyboardInstruments
 struct PianoSetup {
   uint8_t low = 21, high = 108;  // the piano's lowest and highest keys (MIDI): A0-C8
   uint8_t strip_key = 21;        // the white key whose left edge the first LED starts at
-  float nudge_mm = 0;            // calibration: how much further right the strip starts
+  float nudge_mm = 0;  // calibration: how much further right the strip starts, up to its length
   int32_t leds = 176;            // on the strip
   float leds_per_m = 144;
   bool reversed = false;    // its first LED at the right-hand end
@@ -33,6 +33,9 @@ const char* white_key_rule();  // "a white key is 15-30 mm wide"
 
 constexpr int32_t kMaxLeds = 600;  // 1.8 KB of pixels: plenty for any piano
 const char* strip_length_rule();  // "a strip has 1-<kMaxLeds> LEDs"
+
+// The strip's length: the furthest it can be nudged either way.
+double strip_mm(const PianoSetup& p);
 
 // Why `p` cannot be used, or nullptr if it can.
 const char* piano_problem(const PianoSetup& p);

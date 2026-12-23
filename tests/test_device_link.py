@@ -382,6 +382,7 @@ def test_the_simulator_has_no_microphone_wired_as_the_bench_rig():
         {"strip_key": "C2"},
         {"count": 10**9},
         {"leds_per_m": 1000},
+        {"nudge_mm": 1000.1},  # past the end of its metre of LEDs
         {"white_key_mm": 0},  # a board that does not say: before protocol 9
         {"white_key_mm": 31},
     ],
@@ -395,6 +396,7 @@ def test_a_strip_set_up_beyond_what_a_board_accepts_is_refused(strip):
     assert strip_problem(bench) is None
     assert strip_problem(Channel(ch=1, kind="led_strip", count=176)) is None  # no setup
     assert strip_problem(dataclasses.replace(bench, **strip)) is not None
+    assert strip_problem(dataclasses.replace(bench, nudge_mm=-1000)) is None  # its length
 
 
 # What the simulated device answers to every kind of message, in a conversation that goes

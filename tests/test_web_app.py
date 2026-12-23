@@ -357,6 +357,28 @@ def test_a_mini_keyboard_s_narrower_keys_are_set_on_the_page(page, device):
     assert device.api("GET", "/api/piano")[1]["white_key_mm"] == 20
 
 
+def test_the_nudge_buttons_say_why_they_stop(page, device):
+    """A strip of 3 LEDs at 60 a metre is 50 mm long: nudged that far at most, either
+    way. A press past it leaves the nudge as it was and says what moves it further."""
+    page.goto(device.http_url)
+    unfold(page, "Piano and lights")
+    page.get_by_label("LEDs on the strip").fill("3")
+    page.get_by_label("LEDs a metre").select_option("60")
+    right = page.get_by_role("button", name="Nudge one LED right")
+    right.click()
+    right.click()
+    expect(page.get_by_label("Nudge right (mm)")).to_have_value("33.4")
+    expect(page.locator("#piano-message")).to_be_hidden()
+    right.click()
+    expect(page.get_by_label("Nudge right (mm)")).to_have_value("33.4")
+    expect(page.locator("#piano-message")).to_have_text(
+        "The nudge is at most the strip's length, 50 mm: move “Strip starts at” for a bigger shift."
+    )
+    page.get_by_role("button", name="Nudge one LED left").click()
+    expect(page.get_by_label("Nudge right (mm)")).to_have_value("16.7")
+    expect(page.locator("#piano-message")).to_be_hidden()
+
+
 def test_a_board_with_nothing_that_moves_has_no_emergency_stop(page, device):
     """A light strip only (the piano's board): nothing to stop, so no button and no line."""
 

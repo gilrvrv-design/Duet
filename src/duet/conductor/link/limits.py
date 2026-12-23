@@ -27,7 +27,6 @@ HOMING_TIMEOUT_US = 20_000_000
 # The piano setups the firmware accepts (piano_problem in duet_piano.cpp, kMaxLeds).
 MAX_LEDS = 600
 LEDS_PER_M = (10, 400)
-MAX_NUDGE_MM = 100
 WHITE_KEY_MM = (15, 30)  # kMinWhiteKeyMm, kMaxWhiteKeyMm
 
 
@@ -97,8 +96,10 @@ def strip_problem(strip: Channel) -> str | None:
     if strip.leds_per_m == 0:
         return None
     lo, hi = LEDS_PER_M
-    if not lo <= strip.leds_per_m <= hi or abs(strip.nudge_mm) > MAX_NUDGE_MM:
-        return f"its strip has {lo}-{hi} LEDs a metre, nudged at most {MAX_NUDGE_MM} mm"
+    if not lo <= strip.leds_per_m <= hi:
+        return f"its strip has {lo}-{hi} LEDs a metre"
+    if abs(strip.nudge_mm) > strip.count * 1000 / strip.leds_per_m:
+        return "its strip is nudged further than its length"
     if not 0 <= strip.strip_key <= 127:
         return "its strip starts at no key"
     narrow, wide = WHITE_KEY_MM

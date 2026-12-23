@@ -19,6 +19,8 @@ const char* white_key_rule() {
   return rule.c_str();
 }
 
+double strip_mm(const PianoSetup& p) { return p.leds * 1000.0 / p.leds_per_m; }
+
 const char* piano_problem(const PianoSetup& p) {
   if (p.low < kStandardPiano.low || p.high > kStandardPiano.high || p.high - p.low < 11)
     return "the piano's keys are A0 to C8 at most, and an octave at least";
@@ -27,7 +29,7 @@ const char* piano_problem(const PianoSetup& p) {
     return "the strip starts at a white key of the piano";
   if (p.leds < 1 || p.leds > kMaxLeds) return strip_length_rule();
   if (!(p.leds_per_m >= 10 && p.leds_per_m <= 400)) return "a strip has 10-400 LEDs a metre";
-  if (!(std::fabs(p.nudge_mm) <= 100)) return "the nudge is at most 100 mm either way";
+  if (!(std::fabs(p.nudge_mm) <= strip_mm(p))) return "the nudge is at most the strip's length";
   if (!(p.white_key_mm >= kMinWhiteKeyMm && p.white_key_mm <= kMaxWhiteKeyMm))
     return white_key_rule();
   if (p.brightness < 1) return "the brightness is 1-255";
