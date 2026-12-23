@@ -17,7 +17,7 @@ docs/); this file says how to work on it.
    everything when the build changed) and deploys
    https://duet-p8mykg-staging.fly.dev only if it passes, in about five minutes in all
    (`.github/workflows/staging.yml`); beside the gate and the deploy, the full check
-   (`ci.yml`, about 10 minutes) runs on the same commit. Check the gate's and deploy's results (check runs
+   (`ci.yml`, about six minutes) runs on the same commit. Check the gate's and deploy's results (check runs
    on the commit) before telling the user it is on staging.
 3. **Production only when approved**: push the commit that is on staging to `main` only
    after the user has approved it there and `/code-review` has reviewed everything since
