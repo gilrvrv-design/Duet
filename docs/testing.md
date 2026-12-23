@@ -27,8 +27,10 @@ and every test but those that compile C++ (the firmware lab and its sandbox, mar
 `builds`); `make changed`, while working and as the staging gate, only those a change can
 affect. Both run the tests on every core (pytest-xdist): each test has its own rig,
 server and ports, so none waits for another. The few that judge the rig's timing in real
-time (marked `timing`) run afterwards, alone: beside the others, a busy processor made
-the simulated rig strike a few milliseconds late.
+time (marked `timing`) run afterwards, alone (`make changed-timing`, `make timing-tests`):
+beside the others, a busy processor made the simulated rig strike a few milliseconds
+late. The staging gate and the full check give them a runner of their own, beside the
+others.
 
 `make changed` runs lint and only the tests a change can affect, against `BASE` (by
 default `origin/staging`), for a quick check while working. `tools/changed_tests.py`
@@ -104,10 +106,11 @@ A test fails while a generated figure (`led-strip`, `rig-layout`, `system-archit
 **Coverage.** `make coverage` reports which lines and branches the tests run: the Hub
 with pytest-cov (`build/coverage/python/index.html`), the firmware core with gcov through
 gcovr, from its own tests and the fuzzer (`firmware/build/coverage/index.html`). The
-tests marked `timing` run after, alone and not measured: measuring slows the Hub and
-the simulated rig by a few milliseconds. The full check (`ci.yml`) runs the Hub's tests on
-three runners side by side (`make coverage-tests SHARD=i/3`, a third of the test files
-each) and combines their measures (`coverage combine`, `make coverage-report`). Every run
+tests marked `timing` run apart, alone and not measured (`make timing-tests`):
+measuring slows the Hub and the simulated rig by a few milliseconds. The full check
+(`ci.yml`) runs the Hub's tests on three runners side by side (`make coverage-tests
+SHARD=i/3`, a third of the test files each; the `timing` ones on a fourth) and combines
+the three's measures (`coverage combine`, `make coverage-report`). Every run
 gives each core the next test waiting (`--dist worksteal`), so a long test left for last
 does not hold the run while the other cores sit idle.
 

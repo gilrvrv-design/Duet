@@ -11,13 +11,20 @@ permissions:
   contents: read
 jobs:
   # Every test of the Hub, measured, on three runners side by side (a third of the test
-  # files each, tools/changed_tests.py --shard), each keeping its measure for coverage.
+  # files each, tools/changed_tests.py --shard), each keeping its measure for coverage;
+  # the few that judge real-time timing on a fourth, alone and not measured, so the others
+  # do not wait for them at the end.
   check:
+    name: check (${{ matrix.shard }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2]
+        include:
+          - {shard: 0, tests: coverage-tests}
+          - {shard: 1, tests: coverage-tests}
+          - {shard: 2, tests: coverage-tests}
+          - {shard: timing, tests: timing-tests}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: ./.github/actions/hub
@@ -31,9 +38,11 @@ jobs:
           done
       - if: matrix.shard == 0
         run: . .venv/bin/activate && make lint
-      - run: . .venv/bin/activate && make coverage-tests SHARD=${{ matrix.shard }}/3
-      - run: mv .coverage .coverage.${{ matrix.shard }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+      - run: . .venv/bin/activate && make ${{ matrix.tests }} SHARD=${{ matrix.shard }}/3
+      - if: matrix.tests == 'coverage-tests'
+        run: mv .coverage .coverage.${{ matrix.shard }}
+      - if: matrix.tests == 'coverage-tests'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: coverage-data-${{ matrix.shard }}
           path: .coverage.${{ matrix.shard }}

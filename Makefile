@@ -1,4 +1,4 @@
-.PHONY: install install-sheetsage check quick changed test lint format serve firmware qemu-test coverage coverage-tests coverage-report
+.PHONY: install install-sheetsage check quick changed test lint format serve firmware qemu-test coverage coverage-tests timing-tests coverage-report changed-tests changed-timing
 
 EXTRAS = --extra dev --extra llm --extra audio --extra api
 
@@ -34,14 +34,20 @@ quick: lint
 # While working, and as the staging gate: lint and the tests the change can affect
 # (tools/changed_tests.py) but the C++ builds, against BASE (what staging runs; all of
 # them when BASE is not a known commit), the SHARD ("i/n") of them for runners side by
-# side. Exit 5 is pytest's "no test selected", not a failure.
+# side: on every core (changed-tests), then those that judge timing alone (changed-timing),
+# which the gate runs on a runner of their own. Exit 5 is pytest's "no test selected", not
+# a failure.
 BASE ?= origin/staging
 SHARD ?= 0/1
-changed: lint
-	@T="$$(python tools/changed_tests.py "$(BASE)" --shard $(SHARD))" || exit 1; echo "$$T" | tr '\n' ' '; echo; \
-	if [ -z "$$T" ]; then echo "no test affected"; exit 0; fi; \
-	pytest $(CORES) -m "not builds and not timing" $$T || [ $$? = 5 ] || exit 1; \
-	pytest -m "timing and not builds" $$T || [ $$? = 5 ]
+PICKED = T="$$(python tools/changed_tests.py "$(BASE)" --shard $(SHARD))" || exit 1; \
+	echo "$$T" | tr '\n' ' '; echo; if [ -z "$$T" ]; then echo "no test affected"; exit 0; fi
+changed: lint changed-tests changed-timing
+
+changed-tests:
+	@$(PICKED); pytest $(CORES) -m "not builds and not timing" $$T || [ $$? = 5 ]
+
+changed-timing:
+	@$(PICKED); pytest -m "timing and not builds" $$T || [ $$? = 5 ]
 
 # Before main: everything.
 check: lint test firmware
@@ -62,17 +68,19 @@ qemu-test:
 # Which lines the tests run: the Hub (Python, pytest-cov) and the firmware core (gcov).
 # Summaries here; the details in build/coverage/python/index.html and
 # firmware/build/coverage/index.html.
-coverage: coverage-tests coverage-report
+coverage: coverage-tests timing-tests coverage-report
 	$(MAKE) -s -C firmware coverage
 
 # The Hub's tests, measured, or the SHARD ("i/n") of them for runners side by side, each
-# leaving its measure in .coverage (CI combines theirs). The tests that judge real-time
-# timing run after, alone and not measured: measuring slows the Hub and the rig by
-# milliseconds.
+# leaving its measure in .coverage (CI combines theirs), but those that judge real-time
+# timing: they run alone and not measured (timing-tests; CI gives them a runner of their
+# own), as measuring slows the Hub and the rig by milliseconds.
 coverage-tests:
 	@T="$$(python tools/changed_tests.py --all --shard $(SHARD))" || exit 1; echo "$$T" | tr '\n' ' '; echo; \
-	pytest -q $(CORES) -m "not timing" --cov=duet --cov-report= $$T || exit 1; \
-	pytest -q -m timing $$T || [ $$? = 5 ]
+	pytest -q $(CORES) -m "not timing" --cov=duet --cov-report= $$T
+
+timing-tests:
+	pytest -q -m timing
 
 # What the measured tests ran, from .coverage.
 coverage-report:
