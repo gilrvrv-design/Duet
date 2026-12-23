@@ -44,16 +44,6 @@ jobs:
       - uses: ./.github/actions/hub
         with:
           needs: ${{ steps.pick.outputs.needs }}
-      # The firmware built for the tests (the rig as a Linux process), kept while its
-      # sources are the same: a rebuild takes two minutes. A hit is marked newer than the
-      # checkout, or make would rebuild it all the same.
-      - id: firmware
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
-        with:
-          path: firmware/build
-          key: firmware-build-${{ runner.os }}-${{ hashFiles('firmware/**') }}
-      - if: steps.firmware.outputs.cache-hit == 'true'
-        run: find firmware/build -type f -exec touch {} +
       - run: >
           . .venv/bin/activate &&
           make changed BASE="${{ steps.pick.outputs.base }}" SHARD=${{ matrix.shard }}/3

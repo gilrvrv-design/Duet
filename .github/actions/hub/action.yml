@@ -4,6 +4,9 @@ inputs:
   needs:
     description: What the tests to run need installed (tools/changed_tests.py --needs); everything by default
     default: everything
+  firmware:
+    description: Whether to keep the firmware built for the tests between runs ("false" for a job that runs none)
+    default: "true"
 runs:
   using: composite
   steps:
@@ -57,3 +60,15 @@ runs:
       run: .venv/bin/playwright install --with-deps chromium
     - shell: bash
       run: sudo chown -R "$USER" ~/apt-cache  # so the cache can be saved
+    # The firmware built for the tests (the rig as a Linux process), kept while its sources
+    # are the same: a rebuild takes two minutes. A hit is marked newer than the checkout, or
+    # make would rebuild it all the same.
+    - if: inputs.firmware == 'true'
+      id: firmware
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+      with:
+        path: firmware/build
+        key: firmware-build-${{ runner.os }}-${{ hashFiles('firmware/**') }}
+    - if: steps.firmware.outputs.cache-hit == 'true'
+      shell: bash
+      run: find firmware/build -type f -exec touch {} +
