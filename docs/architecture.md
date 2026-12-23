@@ -118,8 +118,9 @@ flowchart LR
 ### Orchestrator Full and Lite
 
 Orchestrator Lite is a strict subset of Full: for any input within Lite's limits (two
-parts, bot and pianist, on the built-in instruments, from a MIDI file), both give the same
-plan. The conformance suite in `tests/conformance/` checks this, on about a hundred files:
+parts, bot and pianist, on the built-in instruments, from a MIDI file, the pianist's notes
+on the keyboard's keys), both give the same plan; a key off the keyboard Full fits onto it
+and Lite refuses. The conformance suite in `tests/conformance/` checks this, on about a hundred files:
 `test_orchestrator_lite.py` (Lite's plans equal Full's), `test_midi_reader.py` (Lite's MIDI
 importer equals the songwriter's) and `test_firmware.py` (the rig's player and instruments
 behave as the Hub's simulated rig, and both sides share their constants). Lite plans for

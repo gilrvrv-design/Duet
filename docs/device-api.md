@@ -141,7 +141,8 @@ Success is `200 {"ok":true}`. Errors are `{"error":"..."}` with one of these sta
   busy playing`, `playing from memory`, `another plan is being stored`: the texts the
   firmware sends);
 - 413: a MIDI file larger than 32 KB;
-- 422: a MIDI file whose song the Hub refuses too (say a key off the keyboard);
+- 422: a MIDI file whose song Orchestrator Lite does not plan (say a key off the keyboard,
+  which the Hub fits onto the keys);
 - 429: too many wrong PINs; try again in 30 seconds;
 - 500: the device failed (flash it could not write; an Orchestrator Lite bug);
 - 507: no room in flash for the plan.

@@ -139,6 +139,7 @@ async function checkBoards() {
     } catch (err) { found[which] = { error: err.message }; }
     showStatus();
   }));
+  if ($("song").value) previewScore();  // on the keys of the boards as they answered
 }
 
 function heardWords() {  // what hears a pianist at the real piano, in words
@@ -180,13 +181,19 @@ for (const id of Object.keys(PANELS))  // a tap on the heading: clicked before i
 foldPanels();
 
 // The chosen song's score before Start, as a practice of it would plan it (POST
-// /v1/live/planned), asked again as the choices change; the latest asked is shown, and
-// none over a practice's own
+// /v1/live/planned), asked again as the choices change and once the boards have answered;
+// the latest asked is shown, and none over a practice's own. A practice fits the pianist's
+// part onto the keys of the piano under the board that lights them: that board, as it
+// describes itself (the piano's own with a pianist at it, else the bottle rig), goes too.
+function lighting() {
+  const by = pianist === "real" && BOARD_PIANO ? found.lights : realBottles ? found.link : null;
+  return by?.board ? { board: by.board } : {};
+}
 let previews = 0;
 async function previewScore() {
   const ask = ++previews;
   try {
-    const planned = await api("/v1/live/planned", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked()) });
+    const planned = await api("/v1/live/planned", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...asked(), ...lighting() }) });
     if (ask === previews && !practising) planScore(planned, false);
   } catch { if (ask === previews && !practising) clearScore(); }  // a song that cannot be planned: Start says why
 }

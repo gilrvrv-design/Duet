@@ -822,6 +822,26 @@ def test_a_plan_file_is_for_the_board_chosen_or_the_one_that_opened_the_page(
     assert piano_device.api("PUT", "/api/setlist/1", plan) == (200, {"ok": True})
 
 
+def test_the_score_says_how_the_part_was_fitted_onto_a_smaller_piano(hub, phone, piano_device):
+    """Opened from a piano board over a 25-key keyboard (C3-C5): the score before Start is
+    planned for its keys (POST /v1/live/planned, with the board as it describes itself),
+    and one line under it says how Brahms' Lullaby, which goes up to G5, was fitted; a
+    song already on the keys has none."""
+    piano = {"low": 48, "high": 72, "strip_key": 48}
+    assert piano_device.api("POST", "/api/piano", piano)[0] == 200
+    phone.goto(f"{hub}/#lights={piano_device.serial_url}")
+    phone.reload()  # the address's fragment alone does not load the page again
+    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    brahms = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
+    with phone.expect_request(lambda r: r.url.endswith("/v1/live/planned")) as asked:
+        phone.select_option("#song", brahms)
+    assert asked.value.post_data_json["board"]["strip"]["high"] == 72
+    expect(phone.locator("#score-fit")).to_have_text("Moved down an octave to fit C3–C5.")
+    twinkle = phone.locator("#song option", has_text="Twinkle").get_attribute("value")
+    phone.select_option("#song", twinkle)
+    expect(phone.locator("#score-fit")).to_be_empty()
+
+
 def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
     """A recording loaded on the page is transcribed by
     the server's transcription service (here with a fake SheetSage2 that waits to be

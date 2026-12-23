@@ -45,14 +45,31 @@ function planScore(planned, practised) {
   [score.keysLow, score.keysHigh] = span("piano", []);
   const listened = score.piano.length > 0;
   for (const el of $("score-legend").querySelectorAll("[data-grade]")) el.hidden = (el.dataset.grade === "rig") === listened;
+  $("score-fit").textContent = fitWords(planned.fit);
   score.track = Math.ceil(pxOf(planned.bars * planned.bar_ms)) + 24;
   $("score-track").style.width = `${score.track}px`;
   $("score-scroll").scrollLeft = score.left = 0;
   countGrades();
   wake();
 }
+// How the pianist's part was fitted onto the piano's keys ({"planned"}'s fit), in words:
+// "Moved down an octave, 3 notes folded, to fit C3–C5"; "" when it was played as written.
+function fitWords(fit) {
+  const notes = (n) => `${n} note${n === 1 ? "" : "s"}`;
+  return fit.map((f) => {
+    const octaves = Math.abs(f.octaves) === 1 ? "an octave" : `${Math.abs(f.octaves)} octaves`;
+    const changes = [
+      ...(f.octaves ? [`moved ${f.octaves > 0 ? "up" : "down"} ${octaves}`] : []),
+      ...(f.folded ? [`${notes(f.folded)} folded`] : []),
+      ...(f.dropped ? [`${notes(f.dropped)} dropped`] : []),
+    ];
+    const words = `${changes.join(", ")}${changes.length > 1 ? "," : ""} to fit ${f.keys[0]}–${f.keys[1]}.`;
+    return fit.length > 1 ? `The ${f.part} part: ${words}` : words[0].toUpperCase() + words.slice(1);
+  }).join(" ");
+}
 function clearScore() {
   Object.assign(score, { planned: null, practised: false, notes: [], piano: [], left: 0 });
+  $("score-fit").textContent = "";
   keyGrades.clear();
   $("score-track").style.width = "";
   countGrades();

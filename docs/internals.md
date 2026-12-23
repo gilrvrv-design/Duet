@@ -105,6 +105,29 @@ The diagonal is the solenoid's recovery time. Off the diagonal: the 30 ms pulse,
 travel, then 15 ms to settle. Regenerate with `reachability(robot_profile()).as_table()`.
 </details>
 
+### Fitting the pianist's part onto the keys
+
+A board's piano can be smaller than the song: the piano board's strip says its keys,
+`low` to `high` (protocol 9), and `keyboards_set_up` gives the person's keyboard those
+keys. A practice (`duet.conductor.live.play_live`), its score before Start
+(`POST /v1/live/planned`, given the board as it describes itself) and a plan file for
+the board (`plan_file`) then fit each person's part onto them with one function,
+`fitted_to_keys` in `duet.orchestrator.performers`:
+
+1. The whole part moves by the whole octaves that put the most of its notes on the keys
+   (of those, the smallest move, then upward).
+2. Each note still off them folds by octaves to its nearest octave on them.
+3. A folded note that lands on a pitch the part already plays at the same time is
+   dropped.
+
+Times and durations stay as written; the bots' parts are not moved, since an octave keeps
+the harmony. A part already on the keys is left as it is. What changed (`KeysFit`: the
+octaves moved, the notes folded and dropped, the keys) goes with the planned song, and
+the Play page says it in one line under the score ("Moved down an octave, 3 notes folded,
+to fit C3–C5."). A board's piano has an octave of keys at least, as its firmware has it,
+so a note always has somewhere to fold. A song tried for the site (`POST /v1/songs/try`)
+is still refused when it goes past the 88 keys of the keyboard profile.
+
 ### How a strike is planned
 
 The carriage leaves **as late as possible**, so it waits at the last bottle while that

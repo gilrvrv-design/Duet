@@ -5,7 +5,8 @@ Lite's limits: a MIDI file, two parts (a bot on the rig's built-in carriage inst
 pianist on its built-in keyboard), the rig's channels. Within them Lite (duet_plan.cpp,
 on the rig, no server) makes the same plan as Full (read_midi, then repair_bots and
 plan_file), command by command, to the last bit of every float, and refuses what Full
-refuses."""
+refuses. A pianist's key off the keyboard is beyond them: Full fits it onto the keys,
+Lite refuses it."""
 
 import json
 import random
@@ -188,11 +189,27 @@ LITE_CASES = {
     **{f"random-duet-{seed}": random_duet(seed) for seed in range(60)},
 }
 ALL = {**CASES, **LITE_CASES}
+# Beyond Lite's limits: a pianist's key off the keyboard, which Full fits onto it
+# (fitted_to_keys) and Lite refuses, naming the first in time.
+OFF_THE_KEYS = {
+    "key-below-the-keyboard": "key 20 is not on the keyboard",
+    "key-above-the-keyboard": "key 127 is not on the keyboard",
+}
+WITHIN_LITE = {name: data for name, data in ALL.items() if name not in OFF_THE_KEYS}
 
 
-@pytest.mark.parametrize("data", ALL.values(), ids=ALL.keys())
+@pytest.mark.parametrize("data", WITHIN_LITE.values(), ids=WITHIN_LITE.keys())
 def test_device_and_hub_plan_the_same_song(data, firmware_cli, tmp_path):
     assert device(firmware_cli, data, tmp_path, "bottles-v1") == hub(data, "bottles-v1")
+
+
+@pytest.mark.parametrize("name", OFF_THE_KEYS)
+def test_a_key_off_the_keyboard_is_fitted_by_the_hub_and_refused_by_lite(
+    name, firmware_cli, tmp_path
+):
+    assert device(firmware_cli, ALL[name], tmp_path, "bottles-v1") == {"error": OFF_THE_KEYS[name]}
+    lights = [c for c in hub(ALL[name], "bottles-v1") if c["type"] == "led_frame_at"]
+    assert lights  # the pianist's note, on the keys
 
 
 @pytest.mark.parametrize(
@@ -224,12 +241,6 @@ def test_the_cases_cover_what_they_claim():
     edges = hub(ALL["keyboard-edges"], "bottles-v1")
     firsts = {(c["first"], c["count"]) for c in edges if c["type"] == "led_frame_at"}
     assert {(0, 3), (173, 3)} <= firsts  # A0 and C8: the strip's 176 LEDs end at 175
-    assert hub(ALL["key-below-the-keyboard"], "bottles-v1") == {
-        "error": "key 20 is not on the keyboard"
-    }
-    assert hub(ALL["key-above-the-keyboard"], "bottles-v1") == {
-        "error": "key 127 is not on the keyboard"
-    }
     bottles = robot_profile("bottles-v1")
     strikes, _ = robot_strikes(read_midi(ALL["gap-a-hair-short"])[0], bottles, part="robot")
     (hair,) = strike_gaps(strikes, bottles)
