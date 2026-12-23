@@ -171,7 +171,9 @@ def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
         HOMING_ACCEL_STEPS_S2,
         HOMING_SPEED_STEPS_S,
         HOMING_TIMEOUT_US,
+        MAX_LEDS,
         STRIKE_HISTORY,
+        WHITE_KEY_MM,
     )
     from duet.orchestrator.planfile import MAX_LINES, MAX_PLAN_US, SLOTS
     from duet.protocol import MAX_MESSAGE_BYTES, PROTOCOL, TITLE_BYTES
@@ -195,6 +197,8 @@ def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
         "homing_timeout_us": HOMING_TIMEOUT_US,
         "play_lead_us": PLAY_LEAD_US,
         "play_lookahead_us": PLAY_LOOKAHEAD_US,
+        "max_leds": MAX_LEDS,
+        "white_key_mm": list(WHITE_KEY_MM),
     }
     # The Hub's heartbeats keep the watchdog quiet with room for three to be lost.
     assert firmware["watchdog_us"] >= HEARTBEAT_EVERY_S * 4 * 1_000_000
@@ -249,3 +253,24 @@ def test_the_setup_network_is_the_one_the_firmware_opens():
     rig = (ROOT / "firmware" / "src" / "rig.h").read_text()
     assert re.search(r'\bSETUP_SSID = "([^"]*)"', rig).group(1) == SETUP_SSID
     assert int(re.search(r"\bJOIN_TIMEOUT_MS = (\d+)", rig).group(1)) == JOIN_TIMEOUT_MS
+
+
+def test_a_board_with_narrower_keys_and_the_hub_light_the_same_leds(device):
+    """A piano with 20 mm white keys set up on the native device's page: the Hub, reading
+    its LED strip's channel as a practice does, lights each key with the LEDs the board
+    gives it (POST /api/piano/keys)."""
+    from duet.instruments.profile import KeyboardProfile, keyboard_profile
+    from duet.orchestrator.performers import strip_over
+    from duet.orchestrator.timelines import led_span
+    from duet.protocol import LED_STRIP, parse_message
+
+    setup = {"strip_key": 48, "nudge_mm": 3.5, "leds": 120, "leds_per_m": 96, "white_key_mm": 20}
+    assert device.api("POST", "/api/piano", setup) == (200, {"ok": True, "restart": True})
+    channels = device.api("GET", "/api/info")[1]["channels"]
+    strip = parse_message(next(c for c in channels if c["kind"] == LED_STRIP))
+    assert strip.white_key_mm == 20
+    keyboard = KeyboardProfile(strip_over(keyboard_profile().instrument, strip))
+    board = device.api("POST", "/api/piano/keys", "")[1]
+    hub = [list(led_span(m, keyboard) or (0, 0)) for m in range(board["low"], 109)]
+    assert [k if k[1] else [0, 0] for k in board["keys"]] == hub
+    assert sum(k[1] > 0 for k in board["keys"]) > 40  # most keys are under the strip

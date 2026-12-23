@@ -213,9 +213,11 @@ int write_channel(char* buf, size_t n, int ch, const Channel& channel, const Con
     const PianoSetup& p = cfg.piano;
     return std::snprintf(buf, n,
                          "{\"type\":\"channel\",\"seq\":0,\"ch\":%d,\"kind\":\"%s\","
-                         "\"count\":%d,\"strip_key\":%d,\"nudge_mm\":%g,\"leds_per_m\":%g}",
+                         "\"count\":%d,\"strip_key\":%d,\"nudge_mm\":%g,\"leds_per_m\":%g,"
+                         "\"white_key_mm\":%g}",
                          ch, kind_name(channel.kind), static_cast<int>(p.leds), p.strip_key,
-                         static_cast<double>(p.nudge_mm), static_cast<double>(p.leds_per_m));
+                         static_cast<double>(p.nudge_mm), static_cast<double>(p.leds_per_m),
+                         static_cast<double>(p.white_key_mm));
   }
   return std::snprintf(buf, n,
                        "{\"type\":\"channel\",\"seq\":0,\"ch\":%d,\"kind\":\"%s\","

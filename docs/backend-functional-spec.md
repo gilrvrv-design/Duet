@@ -68,7 +68,7 @@ configuration.
 | A1 | The bottles form one diatonic octave (C5 to C6, 8 notes) by default. The real pitch of each bottle is measured during calibration and stored in the instrument file (§7.2). |
 | A2 | The robot is monophonic: one striker, so one note at a time. |
 | A3 | A **Duet Hub** runs the back end: a laptop or a Raspberry Pi 5 class machine on the same LAN as the ESP32. It runs the Studio (CLI and REST API), the Repertoire, the Songwriter, Orchestrator Full, the Conductor, the Listener and the Teacher. The only cloud service used today is the Claude API, for composition. Real-time timing never depends on the internet. The rig also works with no Hub: it plays the plans in its Setlist. |
-| A4 | ESP32 ↔ Hub uses WebSocket over Wi-Fi as the primary link, with USB serial as a fallback and for bench work (protocol 8). The ESP32 is a timed executor, not a decision maker. |
+| A4 | ESP32 ↔ Hub uses WebSocket over Wi-Fi as the primary link, with USB serial as a fallback and for bench work (protocol 9). The ESP32 is a timed executor, not a decision maker. |
 | A5 | The piano is any acoustic or digital piano. Digital pianos give MIDI over USB (BLE not built yet). Acoustic pianos are heard through a microphone with pitch detection. A digital piano can also be played by a bot, over the rig's MIDI out. |
 | A6 | The LLM is a hosted frontier model (the Claude family), set by `DUET_MODEL`. Not built yet: a fast model for interactive composition and a stronger one for hard or long pieces. |
 | A7 | Target users are beginners, families, classrooms, makers and live audiences (exhibitions and demos). |
@@ -350,7 +350,7 @@ Code: `duet.repertoire` (`storage`, `songs`). API: `/v1/songs`.
 
 Code: `duet.protocol` (the messages), `duet.conductor.link` (gateway, lines, clock,
 limits, features), `firmware/lib/duet_core/` (`Player`, `Instruments`). The details are
-the [device protocol](device-protocol.md), **protocol 8**.
+the [device protocol](device-protocol.md), **protocol 9**.
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|
@@ -534,7 +534,7 @@ Built:
 | `GET /v1/songs/{song_id}` · `DELETE` | A song, with each part's problems, its difficulty and copyright status |
 | `GET /v1/songs/{song_id}/midi` | MIDI download |
 | `POST /v1/songs/plan` | A song that is not stored (`{song, profile, board}`, the song as `POST /v1/songs/try` gives it; `profile` the rig's carriage instrument, by default the server's rig's) as a plan file, as `duet plan` writes it, for `board`: `"rig"` (the default) or `"piano"` (the piano's own board, the SP805E), as the firmware builds them, or `{channels, strip}` as a board describes itself (`POST /v1/live/board`); stored nowhere. Open with `DUET_READ_ONLY=1` |
-| `POST /v1/songs/{song_id}/plan` | The song as a plan file for a rig: `{profile, channels, strip}`, as the rig's `/api/info` says (`channels` kind → number; `strip` its LED strip channel's `count`, `strip_key`, `nudge_mm`, `leds_per_m`, optional); only the parts it has a channel for, the light cues on its strip as it is set up. A strip no board can have is `PLAN_INVALID` |
+| `POST /v1/songs/{song_id}/plan` | The song as a plan file for a rig: `{profile, channels, strip}`, as the rig's `/api/info` says (`channels` kind → number; `strip` its LED strip channel's `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, optional); only the parts it has a channel for, the light cues on its strip as it is set up. A strip no board can have is `PLAN_INVALID` |
 | `POST /v1/songs/{song_id}/repair` | Repair; a new version with the changes |
 | `POST /v1/songs/{song_id}/variations` | A variation: `{instruction}`; `?background=true` |
 | `GET /v1/songs/{song_id}/versions` | The song's versions |

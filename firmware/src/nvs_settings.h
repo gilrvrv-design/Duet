@@ -7,9 +7,14 @@
 #pragma once
 #include <Preferences.h>
 
+#include <cstddef>
+
 #include "duet_settings.hpp"
 
 class NvsSettingsStore : public duet::SettingsStore {
+  static constexpr size_t kBeforeWhiteKey = offsetof(duet::PianoSetup, white_key_mm);
+  static_assert(kBeforeWhiteKey == 20, "protocol 8's firmware saved a 20-byte piano setup");
+
  public:
   explicit NvsSettingsStore(const duet::PianoSetup& piano) : piano_(piano) {}
 
@@ -19,8 +24,10 @@ class NvsSettingsStore : public duet::SettingsStore {
     duet::Settings s{p.getString("ssid", "").c_str(), p.getString("password", "").c_str(), {},
                      p.getString("pin", "").c_str(), p.getString("dial", "").c_str(),
                      p.getString("dial_key", "").c_str(), piano_};
-    // A blob of another size was saved by another firmware: the board's own instead.
-    if (p.getBytesLength("piano") == sizeof s.piano) p.getBytes("piano", &s.piano, sizeof s.piano);
+    // A blob saved before white_key_mm is the setup's first part: the rest keep the
+    // board's own. One of another size was saved by another firmware: the board's own.
+    size_t saved = p.getBytesLength("piano");
+    if (saved == sizeof s.piano || saved == kBeforeWhiteKey) p.getBytes("piano", &s.piano, saved);
     String servers = p.getString("servers", "");  // one per line
     p.end();
     for (int start = 0; start < static_cast<int>(servers.length());) {

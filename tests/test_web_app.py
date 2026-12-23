@@ -3,6 +3,7 @@ device. Set DUET_CHROMIUM to a Chromium binary to use it instead of Playwright's
 
 from playwright.sync_api import Page, expect
 
+from duet.instruments.profile import keyboard_profile
 from duet.music.song import load_song
 from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.studio.cli import main
@@ -323,6 +324,37 @@ def test_the_piano_is_set_up_as_keyglow_and_calibrated_from_the_page(page, devic
     saved = device.api("GET", "/api/piano")[1]
     assert (saved["strip_key"], saved["leds"], saved["leds_per_m"]) == (36, 60, 60)
     assert saved["nudge_mm"] == 16.7
+
+
+def test_a_mini_keyboard_s_narrower_keys_are_set_on_the_page(page, device):
+    """A 25-key mini keyboard, C3 to C5, its white keys 20 mm wide, under 44 LEDs at 144
+    a metre: the drawn keys and the calibration follow the width, and it is saved."""
+    page.goto(device.http_url)
+    unfold(page, "Piano and lights")
+    width = page.get_by_label("White key width (mm)")
+    expect(width).to_have_value("23.5")
+    full_size = keyboard_profile().led.white_key_mm
+    expect(page.locator("#white-key-hint")).to_contain_text(f"A full-size piano's is {full_size:g}")
+    page.get_by_label("Lowest key").select_option(label="C3")
+    page.get_by_label("Highest key").select_option(label="C5")
+    page.get_by_label("Strip starts at").select_option(label="C3")
+    page.get_by_label("LEDs on the strip").fill("44")
+    page.get_by_label("LEDs a metre").select_option("144")
+    expect(page.locator("#coverage")).to_have_text(
+        "The strip lights C3 to A4: 2 LED a white key, 1-2 a black key. A♯4 to C5 stay dark."
+    )  # a full-size piano's keys: the strip ends before the keyboard does
+    width.fill("20")
+    expect(page.locator("#coverage")).to_have_text(
+        "The strip lights C3 to C5: 1-3 LED a white key, 1-2 a black key."
+    )
+    lit_leds(device)  # whatever the page's loading lit
+    page.get_by_role("button", name="Calibrate").click()
+    assert lit_leds(device) == ["0+2", "20+2", "40+3"]  # C3, C4 (white), C5 (no C♯5 beside it)
+    page.get_by_role("button", name="Save the piano").click()
+    expect(page.locator("#piano-message")).to_have_text(
+        "Saved. The rig is restarting with the new strip."
+    )
+    assert device.api("GET", "/api/piano")[1]["white_key_mm"] == 20
 
 
 def test_a_board_with_nothing_that_moves_has_no_emergency_stop(page, device):

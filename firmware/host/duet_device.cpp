@@ -11,7 +11,8 @@
 // rig. A line "press" on stdin presses the play button.
 //
 // Wi-Fi settings are kept in RAM. With none saved the device reports its setup network,
-// as an ESP32 does on first boot; saving a network stands for the restart that joins it.
+// as an ESP32 does on first boot; saving a network stands for the restart that joins it,
+// and saving the piano for the restart that starts the strip as saved.
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -27,6 +28,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <functional>
 #include <string>
 
 #include "board.h"  // boards/native
@@ -95,9 +97,10 @@ Options options(int argc, char** argv) {
 }
 
 // The device API and the web app, as the ESP32 serves them.
-HttpReply serve(duet::Panel& panel, int64_t now, const std::string& method, const std::string& path,
-                const std::string& query, const HttpServer::Headers& headers,
-                const std::string& body) {
+// `restart`: what a restart the answer asks for changes.
+HttpReply serve(duet::Panel& panel, const std::function<void()>& restart, int64_t now,
+                const std::string& method, const std::string& path, const std::string& query,
+                const HttpServer::Headers& headers, const std::string& body) {
   auto header = [&headers](const char* name) {
     auto given = headers.find(name);
     return given == headers.end() ? std::string() : given->second;
@@ -114,7 +117,7 @@ HttpReply serve(duet::Panel& panel, int64_t now, const std::string& method, cons
     }
     case duet::Route::Api: {
       duet::Response r = panel.handle(method.c_str(), path.c_str(), body.c_str(), caller, now);
-      if (r.restart) panel.set_network(duet::Network::Station);  // "restarted and joined"
+      if (r.restart) restart();
       return HttpReply{r.status, "application/json", r.body};
     }
     case duet::Route::WebApp:
@@ -184,7 +187,7 @@ struct Device {
   duet::Player player{instruments, setlist, sink, IDENTITY};
   duet::Panel panel{player, settings};
 #ifdef DUET_ORCHESTRATOR_LITE
-  const duet::KeyboardInstrument piano_keys = duet::piano_keyboard(config.piano);
+  duet::KeyboardInstrument piano_keys = duet::piano_keyboard(config.piano);
   duet::OrchestratorLite orchestrator = rig_orchestrator(player, piano_keys);
 #endif
 
@@ -194,6 +197,15 @@ struct Device {
     panel.set_network(duet::Network::Setup);  // nothing saved yet
 #ifdef DUET_ORCHESTRATOR_LITE
     panel.install_orchestrator(orchestrator);
+#endif
+  }
+
+  // As if restarted: joined the saved network, the strip and its keys as saved.
+  void restart() {
+    panel.set_network(duet::Network::Station);
+    instruments.set_piano(settings.load().piano);
+#ifdef DUET_ORCHESTRATOR_LITE
+    piano_keys = duet::piano_keyboard(settings.load().piano);
 #endif
   }
 
@@ -239,7 +251,8 @@ int main(int argc, char** argv) {
   HttpServer http([&](const std::string& method, const std::string& path,
                       const std::string& query, const HttpServer::Headers& headers,
                       const std::string& body) {
-    return serve(device.panel, device.hal.now_us, method, path, query, headers, body);
+    return serve(device.panel, [&device] { device.restart(); }, device.hal.now_us, method, path,
+                 query, headers, body);
   });
   device.hal.now_us = now_us();
   Listener serial = listen_loopback(opts.port, 1, "duet_device");

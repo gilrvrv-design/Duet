@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from duet.instruments.profile import KeyboardProfile, keyboard_profile, robot_profile
@@ -145,7 +147,9 @@ def test_a_short_strip_lights_only_the_keys_it_reaches():
 def test_a_board_set_up_as_keyglow_lights_the_keys_as_the_board_does():
     """The piano board's greeting says where its strip lies (KeyGlow's bench: 60 LEDs at
     60/m from C2); the Hub then lights the keys as the board's calibration does."""
-    strip = Channel(kind=LED_STRIP, count=60, strip_key=36, nudge_mm=0, leds_per_m=60)
+    strip = Channel(
+        kind=LED_STRIP, count=60, strip_key=36, nudge_mm=0, leds_per_m=60, white_key_mm=23.5
+    )
     bench = KeyboardProfile(strip_over(PIANO.instrument, strip))
     assert led_count(bench) == 60 and bench.led.first_led_mm == 9 * 23.5
     assert [f[0] for f in calibration_frames(bench)] == [0, 10, 20, 30, 39, 49, 59]
@@ -153,3 +157,19 @@ def test_a_board_set_up_as_keyglow_lights_the_keys_as_the_board_does():
     assert keyboards_set_up(score, {}, Channel(kind=LED_STRIP, count=176)) == {}  # the sim
     (keyboard,) = keyboards_set_up(score, {}, strip).values()
     assert keyboard == bench.instrument
+
+
+def test_a_board_with_narrower_keys_lights_them_as_the_board_does():
+    """A 25-key mini keyboard, its white keys 20 mm wide, under a strip of 144 LEDs a
+    metre from C3: the black keys and gaps shrink with the white keys, so C4 is 140 mm on
+    (LED 20, where a full-size piano's is LED 24), as the board's own key spans
+    (test_a_narrower_keyboard_lights_narrower_keys in firmware/test/native/test_core.cpp)."""
+    mini = Channel(kind=LED_STRIP, count=44, strip_key=48, leds_per_m=144, white_key_mm=20)
+    keyboard = KeyboardProfile(strip_over(PIANO.instrument, mini))
+    assert keyboard.led.white_key_mm == 20 and keyboard.led.first_led_mm == 20 * 16
+    assert keyboard.led.black_key_mm == 11.0 * 20 / 23.5
+    assert keyboard.led.key_gap_mm == 1.5 * 20 / 23.5
+    assert [led_span(m, keyboard) for m in (48, 49)] == [(0, 2), (2, 1)]
+    assert led_span(60, keyboard)[0] == 20 and led_span(72, keyboard)[0] == 40
+    full = KeyboardProfile(strip_over(PIANO.instrument, replace(mini, white_key_mm=23.5)))
+    assert led_span(60, full)[0] == 24

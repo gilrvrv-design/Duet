@@ -13,7 +13,7 @@ from typing import ClassVar
 
 MAX_MESSAGE_BYTES = 255  # same as kMaxMessage in firmware/lib/duet_core/src/duet_protocol.hpp
 TITLE_BYTES = 64  # a stored plan's title; same as kMaxTitle in duet_setlist.hpp
-PROTOCOL = 8  # same as kProtocol; 8: the LED strip's setup; 7: the microphone and listen
+PROTOCOL = 9  # same as kProtocol; 9: the keys' width; 8: the LED strip's setup
 CARRIAGE_STRIKER, LED_STRIP, MIDI_OUT = "carriage_striker", "led_strip", "midi_out"
 MICROPHONE = "microphone"  # the rig's ears by the piano: count is its samples a second, 0 for none
 # Every rig's channels and LED strip, as RIG_CHANNELS and LED_COUNT in firmware/src/rig.h
@@ -130,7 +130,7 @@ class Channel(Message):
     """One thing the device drives. A carriage-striker channel carries the safety limits
     the firmware enforces; an LED strip its number of LEDs and where it lies over the
     keys, as the board is set up: the white key its first LED starts at, nudged so many
-    mm right, and its LEDs a metre."""
+    mm right, its LEDs a metre, and how wide the piano's white keys are."""
 
     type: ClassVar[str] = "channel"
     ch: int = 0
@@ -144,13 +144,16 @@ class Channel(Message):
     strip_key: int = 0
     nudge_mm: float = 0.0
     leds_per_m: float = 0.0
+    white_key_mm: float = 0.0
 
 
 # The piano's own board (the SP805E: firmware/src/rig.h built with DUET_NO_CARRIAGE): its
 # channels, and its LED strip until a person sets it up (boards/sp805e/piano.h), as its
 # /api/info gives them. tests/test_device_api.py keeps them the firmware's.
 PIANO_CHANNELS = {LED_STRIP: 0, MIDI_OUT: 1, MICROPHONE: 2}
-PIANO_STRIP = Channel(ch=0, kind=LED_STRIP, count=60, strip_key=36, leds_per_m=60)
+PIANO_STRIP = Channel(
+    ch=0, kind=LED_STRIP, count=60, strip_key=36, leds_per_m=60, white_key_mm=23.5
+)
 
 
 @dataclass(frozen=True)

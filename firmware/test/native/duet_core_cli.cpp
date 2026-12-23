@@ -283,13 +283,15 @@ int main(int argc, char** argv) {
         "{\"protocol\":%d,\"max_message\":%zu,\"max_title\":%zu,\"setlist_slots\":%d,"
         "\"max_plan_lines\":%d,\"max_plan_us\":%lld,\"duty_slots\":%zu,\"watchdog_us\":%lld,"
         "\"homing_speed_steps_s\":%d,\"homing_accel_steps_s2\":%.0f,\"homing_timeout_us\":%lld,"
-        "\"play_lead_us\":%lld,\"play_lookahead_us\":%lld}\n",
+        "\"play_lead_us\":%lld,\"play_lookahead_us\":%lld,\"max_leds\":%d,"
+        "\"white_key_mm\":[%g,%g]}\n",
         kProtocol, kMaxMessage, kMaxTitle, kSetlistSlots, static_cast<int>(kMaxPlanLines),
         static_cast<long long>(kMaxPlanUs), kDutySlots, static_cast<long long>(Config{}.watchdog_us),
         static_cast<int>(Config{}.homing_speed_steps_s),
         static_cast<double>(Config{}.homing_accel_steps_s2),
         static_cast<long long>(Config{}.homing_timeout_us), static_cast<long long>(kPlayLeadUs),
-        static_cast<long long>(kPlayLookaheadUs));
+        static_cast<long long>(kPlayLookaheadUs), static_cast<int>(kMaxLeds),
+        static_cast<double>(kMinWhiteKeyMm), static_cast<double>(kMaxWhiteKeyMm));
     return 0;
   }
   if (argc > 1 && std::string(argv[1]) == "--features") {  // every feature it knows

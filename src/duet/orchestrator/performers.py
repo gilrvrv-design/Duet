@@ -153,14 +153,19 @@ def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | Non
 
 
 def strip_over(keyboard: Instrument, strip: Channel) -> Instrument:
-    """``keyboard`` with ``strip`` over it: its first LED ``nudge_mm`` past the left edge
-    of ``strip_key``, so ``first_led_mm`` past the keyboard's lowest key (as the board's
+    """``keyboard`` with ``strip`` over it, its white keys ``white_key_mm`` wide (the black
+    keys and the gaps scaled with them): its first LED ``nudge_mm`` past the left edge of
+    ``strip_key``, so ``first_led_mm`` past the keyboard's lowest key (as the board's
     piano_keyboard has it)."""
     guide = keyboard.human.guide
+    w = strip.white_key_mm
     whites = white_keys(keyboard.range[0], strip.strip_key)
     led = {
         "leds_per_m": strip.leds_per_m,
-        "first_led_mm": whites * guide.white_key_mm + strip.nudge_mm,
+        "white_key_mm": w,
+        "black_key_mm": guide.black_key_mm * w / guide.white_key_mm,
+        "key_gap_mm": guide.key_gap_mm * w / guide.white_key_mm,
+        "first_led_mm": whites * w + strip.nudge_mm,
         "leds": strip.count,
     }
     return keyboard.revised({"human": {"guide": guide.revised(led)}})

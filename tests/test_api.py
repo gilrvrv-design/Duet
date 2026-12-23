@@ -447,7 +447,7 @@ def test_a_plan_for_the_piano_board_is_stored_by_it(piano_device):
     strip = next(c for c in info["channels"] if c["kind"] == "led_strip")
     described = {
         "channels": {c["kind"]: c["ch"] for c in info["channels"]},
-        "strip": {k: strip[k] for k in ("count", "strip_key", "nudge_mm", "leds_per_m")},
+        "strip": {k: strip[k] for k in ("count", "strip_key", "nudge_mm", "leds_per_m", "white_key_mm")},
     }
     for board in ("piano", described):
         plan = client.post("/v1/songs/plan", json={**song, "board": board})

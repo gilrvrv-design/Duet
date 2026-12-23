@@ -565,6 +565,7 @@ async function loadPiano() {
   $("piano-nudge").value = piano.nudge_mm;
   $("piano-reversed").checked = piano.reversed;
   $("piano-brightness").value = piano.brightness;
+  $("piano-white-key").value = piano.white_key_mm;
   showPianoHints();
   await showKeys();
 }
@@ -580,6 +581,7 @@ function pianoFields() {
     nudge_mm: number("piano-nudge"),
     reversed: $("piano-reversed").checked,
     brightness: number("piano-brightness"),
+    white_key_mm: number("piano-white-key"),
   };
 }
 

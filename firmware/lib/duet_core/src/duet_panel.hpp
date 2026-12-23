@@ -24,7 +24,8 @@
 //                                 answers {"ok":true,"restart":true}: the board restarts
 //                                 to join it.
 //   GET  /api/piano               {"low":21,"high":108,"strip_key":36,"nudge_mm":0,"leds":60,
-//                                 "leds_per_m":60,"reversed":false,"brightness":50}: the
+//                                 "leds_per_m":60,"reversed":false,"brightness":50,
+//                                 "white_key_mm":23.5}: the
 //                                 piano's keys and the LED strip over them (PianoSetup)
 //   POST /api/piano               the same fields (any left out keep their saved value):
 //                                 saved, {"ok":true,"restart":true}, the board restarts

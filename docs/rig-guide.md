@@ -280,8 +280,10 @@ xylophone keeps its own board. Its pins, as printed on the board:
 The strip takes its 5 V from the board's power input, not from the USB port: on USB
 alone the board runs and answers, but the strip stays dark (seen on the bench).
 
-Its strip is set up on its page (**Piano and lights**): the piano's keys, the key the
-strip starts at, its LEDs and LEDs a metre, direction and brightness. It starts as the
+Its strip is set up on its page (**Piano and lights**): the piano's keys and how wide its
+white keys are (a full-size piano's are 23.5 mm; for a smaller keyboard, an octave, C to C,
+measured and divided by 7), the key the strip starts at, its LEDs and LEDs a metre,
+direction and brightness. It starts as the
 bench strip KeyGlow drives: 60 LEDs at 60 a metre, the first over C2. **Calibrate**
 lights every C, middle C white; ◀ ▶ move the strip one LED until each C sits over its
 key; then **Save the piano** ([the piano and its lights](device-api.md#the-piano-and-its-lights)).

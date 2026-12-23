@@ -327,12 +327,12 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     player.greet();
     CHECK(out.sent.size() == 5);  // hello, then one message per channel
     CHECK(out.sent[0] ==
-          R"({"type":"hello","seq":0,"protocol":8,"device_id":"duet-rig-1","board":"esp32-classic",)"
+          R"({"type":"hello","seq":0,"protocol":9,"device_id":"duet-rig-1","board":"esp32-classic",)"
           R"("profile":"bottles-v1","features":["wifi","play_button"],"channels":4})");
     CHECK(out.sent[1].find(R"({"type":"channel","seq":0,"ch":0,"kind":"carriage_striker")") == 0);
     CHECK(out.sent[1].find(R"("travel_steps":18288)") != std::string::npos);
     CHECK(out.sent[1].find(R"("duty_limit":0.200)") != std::string::npos);
-    CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144})");
+    CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144,"white_key_mm":23.5})");
     CHECK(out.sent[3] == R"({"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0})");
     // Built without a microphone wired: its channel says so, with no samples a second.
     CHECK(out.sent[4] == R"({"type":"channel","seq":0,"ch":3,"kind":"microphone","count":0})");
@@ -869,7 +869,7 @@ static const Asked kEveryRoute[] = {
     {"POST", "/api/settings", R"({"wifi_ssid":"home","servers":[]})", "9", "", 403, R"({"error":"wrong PIN"})"},
     {"POST", "/api/settings", R"({"servers":[]})", "1234", "", 400, R"({"error":"send wifi_ssid, servers and (to change it) wifi_password"})"},
     {"POST", "/api/settings", R"({"wifi_ssid":"home","servers":[]})", "1234", "", 200, R"({"ok":true,"restart":true})"},
-    {"GET", "/api/piano", "", "", "", 200, R"({"low":21,"high":108,"strip_key":21,"nudge_mm":0,"leds":176,"leds_per_m":144,"reversed":false,"brightness":80})"},
+    {"GET", "/api/piano", "", "", "", 200, R"({"low":21,"high":108,"strip_key":21,"nudge_mm":0,"leds":176,"leds_per_m":144,"reversed":false,"brightness":80,"white_key_mm":23.5})"},
     {"PUT", "/api/piano", "", "", "", 405, R"({"error":"use GET or POST"})"},
     {"POST", "/api/piano", R"({"brightness":50})", "", "", 403, R"({"error":"this rig has a PIN: enter it to make changes"})"},
     {"POST", "/api/piano", R"({"brightness":500})", "1234", "", 400, R"({"error":"keys and brightness are whole numbers, 0-255"})"},
@@ -1071,7 +1071,7 @@ static void test_the_piano_is_set_up_and_calibrated_through_the_api() {
   Panel panel(r.player, settings);
   CHECK(panel.handle("GET", "/api/piano", "", Caller{}, 0).body ==
         R"({"low":21,"high":108,"strip_key":21,"nudge_mm":0,"leds":176,"leds_per_m":144,)"
-        R"("reversed":false,"brightness":80})");
+        R"("reversed":false,"brightness":80,"white_key_mm":23.5})");
   const char* bench = R"({"strip_key":36,"leds":60,"leds_per_m":60,"brightness":50})";
   CHECK(panel.handle("POST", "/api/piano/calibrate", bench, Caller{}, 0).status == 200);
   int lit = 0;
@@ -1086,7 +1086,8 @@ static void test_the_piano_is_set_up_and_calibrated_through_the_api() {
   CHECK(settings.load().piano.strip_key == 36 && settings.load().piano.brightness == 50);
   CHECK(settings.load().pin == "1234");  // the rest kept
   for (const char* bad : {R"({"leds":0})", R"({"low":300})", R"({"low":22})", R"({"nudge_mm":500})",
-                          R"({"leds_per_m":"60"})", "[1]"})
+                          R"({"leds_per_m":"60"})", R"({"white_key_mm":14.9})",
+                          R"({"white_key_mm":30.1})", "[1]"})
     CHECK(panel.handle("POST", "/api/piano", bad, Caller{"1234", "", ""}, 0).status == 400);
   CHECK(settings.load().piano.leds == 60);
   CHECK(panel.handle("PUT", "/api/piano", "", Caller{}, 0).status == 405);
@@ -1878,6 +1879,64 @@ static void test_the_calibration_lights_each_c_the_strip_reaches() {
   CHECK(std::string(piano_problem(bench)) == "the strip starts at a white key of the piano");
 }
 
+// A 25-key mini keyboard, C3 to C5, its white keys 20 mm wide: the black keys and the
+// gaps shrink with them, so its octave is 140 mm of strip, not a full-size piano's 164.5.
+static void test_a_narrower_keyboard_lights_narrower_keys() {
+  PianoSetup mini;
+  mini.low = 48;
+  mini.high = 72;
+  mini.strip_key = 48;
+  mini.leds = 44;
+  mini.leds_per_m = 144;
+  mini.white_key_mm = 20;
+  CHECK(piano_problem(mini) == nullptr);
+  const KeyboardInstrument keyboard = piano_keyboard(mini);
+  CHECK(keyboard.white_key_mm == 20 && keyboard.first_led_mm == 0);
+  CHECK(keyboard.black_key_mm == 11.0 * 20 / 23.5 && keyboard.key_gap_mm == 1.5 * 20 / 23.5);
+  Keys keys(keyboard);
+  // LED i's centre is (i + 0.5) * 6.94 mm along: C3's lit part is 0.6-12.7 mm, C4's
+  // starts at 140.6 mm, C5's at 280.6 mm.
+  CHECK(keys.span(48).first == 0 && keys.span(48).count == 2);
+  CHECK(keys.span(60).first == 20 && keys.span(72).first == 40);
+  CHECK(keys.span(49).count == 1);  // C#3: 9.4 mm wide, one LED
+  PianoSetup full = mini;
+  full.white_key_mm = 23.5;
+  const KeyboardInstrument wide = piano_keyboard(full);
+  CHECK(Keys(wide).span(60).first == 24);  // a full-size octave further on
+  for (float width : {14.9f, 30.1f}) {
+    mini.white_key_mm = width;
+    CHECK(std::string(piano_problem(mini)) == "a white key is 15-30 mm wide");
+  }
+  for (float width : {15.0f, 30.0f}) {
+    mini.white_key_mm = width;
+    CHECK(piano_problem(mini) == nullptr);
+  }
+}
+
+// The width set on the page is kept, given back, and told to the Hub.
+static void test_the_white_key_width_round_trips_through_the_api() {
+  Rig r;
+  MemorySettingsStore settings;
+  Panel panel(r.player, settings);
+  const char* mini = R"({"low":48,"high":72,"strip_key":48,"leds":44,"white_key_mm":20})";
+  CHECK(panel.handle("POST", "/api/piano", mini, Caller{}, 0).status == 200);
+  CHECK(settings.load().piano.white_key_mm == 20);
+  CHECK(panel.handle("GET", "/api/piano", "", Caller{}, 0).body.find(R"("white_key_mm":20})") !=
+        std::string::npos);
+  std::string keys = panel.handle("POST", "/api/piano/keys", "", Caller{}, 0).body;
+  CHECK(keys.rfind(R"({"low":48,"keys":[[0,2],)", 0) == 0);
+  Config config;
+  config.piano = settings.load().piano;
+  char buf[kMaxMessage + 1];
+  write_channel(buf, sizeof buf, 1, Channel{ChannelKind::LedStrip, 44}, config);
+  CHECK(std::string(buf) ==
+        R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":44,"strip_key":48,)"
+        R"("nudge_mm":0,"leds_per_m":144,"white_key_mm":20})");
+  CHECK(panel.handle("POST", "/api/piano", R"({"white_key_mm":40})", Caller{}, 0).body ==
+        R"({"error":"a white key is 15-30 mm wide"})");
+  CHECK(settings.load().piano.white_key_mm == 20);
+}
+
 static void test_midi_out_alone() {
   struct Port : MidiOutHal {
     std::vector<int> sent;  // status << 16 | data1 << 8 | data2
@@ -2370,6 +2429,8 @@ int main() {
   test_a_coarser_driver_keeps_the_protocols_count();
   test_the_led_strip_alone();
   test_the_calibration_lights_each_c_the_strip_reaches();
+  test_a_narrower_keyboard_lights_narrower_keys();
+  test_the_white_key_width_round_trips_through_the_api();
   test_midi_out_alone();
   test_the_carriage_and_striker_alone();
   test_a_fault_stops_the_hardware_before_it_is_sent();

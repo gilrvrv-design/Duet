@@ -68,7 +68,7 @@ for people: it shows what the device is, and it plays the plans stored on it.
 | `POST /api/estop` | Emergency stop, latched as with the hardware button |
 | `GET /api/settings` | `{"wifi_ssid":..,"wifi_password_set":bool,"pin_set":bool,"dial":..,"dial_key_set":bool,"servers":[..]}`. The password, the PIN and the dial key are never sent back. |
 | `POST /api/settings` | Body `{"wifi_ssid":..,"wifi_password":..,"servers":[..],"pin":".."}`; `wifi_ssid` and `servers` are required. Leave out `wifi_password`, `pin`, `dial` or `dial_key` to keep the saved one; `"pin":""` removes the PIN, `"dial":""` the server to dial. `dial` is a server's `http://` or `https://` address, which needs `dial_key`, the rig's key there (8-64 characters, no spaces). A new network, or a new server to dial, answers `{"ok":true,"restart":true}`, and the board restarts to join or dial it. |
-| `GET /api/piano` | `{"low":21,"high":108,"strip_key":36,"nudge_mm":0,"leds":60,"leds_per_m":60,"reversed":false,"brightness":50}`: the piano and its lights (below). On a board with no LED strip, `404`. |
+| `GET /api/piano` | `{"low":21,"high":108,"strip_key":36,"nudge_mm":0,"leds":60,"leds_per_m":60,"reversed":false,"brightness":50,"white_key_mm":23.5}`: the piano and its lights (below). On a board with no LED strip, `404`. |
 | `POST /api/piano` | The same fields; any left out keep their saved value. Saved, `{"ok":true,"restart":true}`, and the board restarts with the new strip. |
 | `POST /api/piano/calibrate` | Light every C the strip reaches, middle C white: the saved setup, or the body's fields tried over it without saving. `409` while playing. |
 | `POST /api/piano/lights-off` | The calibration lights off |
@@ -91,7 +91,10 @@ can, and the PIN is gone (the Wi-Fi settings and the setlist stay).
 ### The piano and its lights
 
 The board's page sets up the piano under the LED strip, as KeyGlow does: its lowest and
-highest keys (`low`, `high`: white keys, A0-C8, an octave at least), the white key whose
+highest keys (`low`, `high`: white keys, A0-C8, an octave at least) and how wide a white
+key is (`white_key_mm`, 15-30: a full-size piano's is 23.5, a 25-key mini keyboard's about
+20; an octave, C to C, measured and divided by 7; the black keys and the dark gaps between
+the keys' lights scale with it), the white key whose
 left edge the strip's first LED starts at (`strip_key`), the strip's LEDs (`leds`, 1-600)
 and LEDs a metre (`leds_per_m`, 10-400), which end its first LED is at (`reversed`: the
 right), how bright it shines (`brightness`, 1-255) and how far right of `strip_key` it

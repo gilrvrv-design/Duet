@@ -28,6 +28,7 @@ HOMING_TIMEOUT_US = 20_000_000
 MAX_LEDS = 600
 LEDS_PER_M = (10, 400)
 MAX_NUDGE_MM = 100
+WHITE_KEY_MM = (15, 30)  # kMinWhiteKeyMm, kMaxWhiteKeyMm
 
 
 @dataclass(frozen=True)
@@ -85,7 +86,8 @@ def strip_problem(strip: Channel) -> str | None:
     """Why an LED strip's channel cannot be lit by, or None. ``leds_per_m`` 0: the board
     gives no setup of its own (the profile's strip is used). A board's message is read
     as JSON, so its fields may be anything: each is checked for its kind first."""
-    wholes, reals = (strip.count, strip.strip_key), (strip.leds_per_m, strip.nudge_mm)
+    wholes = (strip.count, strip.strip_key)
+    reals = (strip.leds_per_m, strip.nudge_mm, strip.white_key_mm)
     if not all(type(n) is int for n in wholes) or not all(
         type(n) in (int, float) and math.isfinite(n) for n in reals
     ):
@@ -99,4 +101,7 @@ def strip_problem(strip: Channel) -> str | None:
         return f"its strip has {lo}-{hi} LEDs a metre, nudged at most {MAX_NUDGE_MM} mm"
     if not 0 <= strip.strip_key <= 127:
         return "its strip starts at no key"
+    narrow, wide = WHITE_KEY_MM
+    if not narrow <= strip.white_key_mm <= wide:
+        return f"its white keys are {strip.white_key_mm:g} mm wide, not {narrow}-{wide}"
     return None

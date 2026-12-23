@@ -20,7 +20,7 @@ namespace {
 
 constexpr int kPinTries = 5;                  // wrong PINs in a row before a lockout
 constexpr int64_t kPinLockoutUs = 30000000;  // whole seconds: the refusal says how many
-// GET /api/piano's answer: about 130 bytes with every field at its longest (piano_problem
+// GET /api/piano's answer: about 160 bytes with every field at its longest (piano_problem
 // bounds them all).
 constexpr size_t kPianoJson = 200;
 
@@ -63,8 +63,9 @@ const char* read_piano(const char* body, PianoSetup& p) {
   if (*body == '\0') return nullptr;
   JsonObject f;
   if (!read_object(body, f)) return "send the piano's fields as one JSON object";
-  static const std::set<std::string> kNumbers{"low", "high", "strip_key", "nudge_mm",
-                                              "leds", "leds_per_m", "brightness"};
+  static const std::set<std::string> kNumbers{"low",        "high",       "strip_key",
+                                              "nudge_mm",   "leds",       "leds_per_m",
+                                              "brightness", "white_key_mm"};
   bool unknown = !f.strings.empty() || !f.lists.empty() ||
                  std::any_of(f.numbers.begin(), f.numbers.end(),
                              [](auto& kv) { return !kNumbers.count(kv.first); }) ||
@@ -86,6 +87,8 @@ const char* read_piano(const char* body, PianoSetup& p) {
   }
   if (f.numbers.count("leds_per_m")) p.leds_per_m = static_cast<float>(f.numbers["leds_per_m"]);
   if (f.numbers.count("nudge_mm")) p.nudge_mm = static_cast<float>(f.numbers["nudge_mm"]);
+  if (f.numbers.count("white_key_mm"))
+    p.white_key_mm = static_cast<float>(f.numbers["white_key_mm"]);
   if (f.flags.count("reversed")) p.reversed = f.flags["reversed"];
   return piano_problem(p);
 }
@@ -366,9 +369,9 @@ Response Panel::piano() const {
   char buf[kPianoJson];
   std::snprintf(buf, sizeof buf,
                 "{\"low\":%d,\"high\":%d,\"strip_key\":%d,\"nudge_mm\":%g,\"leds\":%d,"
-                "\"leds_per_m\":%g,\"reversed\":%s,\"brightness\":%d}",
+                "\"leds_per_m\":%g,\"reversed\":%s,\"brightness\":%d,\"white_key_mm\":%g}",
                 p.low, p.high, p.strip_key, p.nudge_mm, static_cast<int>(p.leds), p.leds_per_m,
-                p.reversed ? "true" : "false", p.brightness);
+                p.reversed ? "true" : "false", p.brightness, p.white_key_mm);
   return {200, buf};
 }
 
