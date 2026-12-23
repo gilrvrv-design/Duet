@@ -16,9 +16,9 @@ from duet.orchestrator.performers import Instruments, in_use, repair_bots
 from duet.orchestrator.planfile import Board
 from duet.orchestrator.repair import RepairResult
 from duet.protocol import LED_STRIP, SIMULATED_BOARDS, Channel
+from duet.studio.api import firmware_update
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem
-from duet.studio.api.routes.setup import UPDATE_FIRMWARE
 
 
 def carriage_instrument(profile_id: str, code: str) -> RobotProfile:
@@ -66,7 +66,7 @@ def greeting(live: Practices, link: str, robot: RobotProfile | None) -> dict:
     except Problem as exc:  # PRACTICE_BUSY
         return {"answers": None, "detail": f"busy: {exc.detail}"}
     except OtherProtocol as exc:
-        return {"answers": False, "detail": str(exc), "update": UPDATE_FIRMWARE}
+        return {"answers": False, "detail": str(exc), "update": firmware_update.LINK}
     except (OSError, ConnectionError, TimeoutError, DeviceFault, DeviceMismatch) as exc:
         return {"answers": False, "detail": str(exc) or type(exc).__name__}
     return {

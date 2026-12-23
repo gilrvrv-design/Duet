@@ -115,7 +115,7 @@ def test_the_specs_built_routes_are_the_servers():
 def test_the_rig_guide_updates_the_firmware_as_the_setup_page_does():
     """The Setup page's firmware commands (duet.studio.api.routes.setup) are the rig
     guide's, for boards platformio.ini builds."""
-    from duet.studio.api.routes.setup import BOARDS, INSTALL, UPDATE_FIRMWARE_ID, UPLOADED, upload
+    from duet.studio.api.firmware_update import BOARDS, INSTALL, SECTION_ID, UPLOADED, upload
 
     guide = (ROOT / "docs" / "rig-guide.md").read_text()
     section = guide.split("### Update the firmware\n", 1)[1].split("\n#", 1)[0].lower()
@@ -123,7 +123,7 @@ def test_the_rig_guide_updates_the_firmware_as_the_setup_page_does():
         r"^\[env:([\w-]+)\]", (ROOT / "firmware" / "platformio.ini").read_text(), re.M
     )
     assert f"`{INSTALL}`" in section and f"`{UPLOADED}`".lower() in section
-    assert f"/v1/setup#{UPDATE_FIRMWARE_ID}" in section
+    assert f"/v1/setup#{SECTION_ID}" in section
     for name, env in BOARDS.items():
         assert env in environments
         assert f"{name.lower()}: `{upload(env)}`" in section
