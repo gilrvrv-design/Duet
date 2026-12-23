@@ -17,7 +17,7 @@ import base64
 import os
 import queue
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager, suppress
+from contextlib import AbstractContextManager, contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import ClassVar, Literal, Protocol, get_args
 
@@ -207,8 +207,20 @@ def rig_keys(
     else:
         listening = RigSound(board)
         keys = MicKeys(MicListener(listening.rate, robot=robot, keyboard=keyboard), listening)
-    try:
+    with _until_closed(listening):
         yield keys
+
+
+def rig_sound(board: Ears) -> AbstractContextManager[RigSound]:
+    """The sound of ``board``'s microphone, sent to the Hub until the context ends."""
+    return _until_closed(RigSound(board))
+
+
+@contextmanager
+def _until_closed(listening: RigEars | RigSound) -> Iterator[RigEars | RigSound]:
+    """``listening``, closed (the board stops listening) as the context ends."""
+    try:
+        yield listening
     except BaseException:
         # What ended the performance is the error to tell, not a refused or lost
         # stop: a board stops listening by itself once the Hub falls silent.

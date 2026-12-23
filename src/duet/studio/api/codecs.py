@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+from duet.listener.keyboard import KeyboardSound
 from duet.music.song import Song
 from duet.repertoire.songs import KIND as SONG
 from duet.repertoire.storage import Codec, Store
 from duet.songwriter.audio.pipeline import Transcription
+from duet.studio.api.keyboards import KIND as KEYBOARD
 from duet.teacher.pedagogy import SkillModel
 
 
@@ -23,6 +25,7 @@ def default_codecs() -> dict[str, Codec]:
         "lesson": (_same, _same),
         "firmware_test": (_same, _same),
         "system_check": (_same, _same),
+        KEYBOARD: (lambda k: k.to_dict(), KeyboardSound.from_dict),
     }
 
 

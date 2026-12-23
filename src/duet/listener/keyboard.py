@@ -96,6 +96,9 @@ class Keyboards(Protocol):
     def learned(self, device_id: str, pitch: int, key: KeySound) -> None:
         """Keep ``key`` as how ``pitch`` sounds on the keyboard ``device_id`` hears."""
 
+    def forget(self, device_id: str) -> None:
+        """Forget all that was learned of the keyboard ``device_id`` hears."""
+
 
 @dataclass
 class MemoryKeyboards:
@@ -108,6 +111,9 @@ class MemoryKeyboards:
 
     def learned(self, device_id: str, pitch: int, key: KeySound) -> None:
         self.kept[device_id] = self.kept.get(device_id, KeyboardSound()).with_key(pitch, key)
+
+    def forget(self, device_id: str) -> None:
+        del self.kept[device_id]
 
 
 class _Lenient(ExpectedNotes):

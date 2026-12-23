@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from duet.conductor.link.dialed import is_dialed, rig_id
 from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, planned_score
 from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.music.pitch import HEARD_RANGE
 from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.performers import (
     Instruments,
@@ -54,6 +55,12 @@ class BoardsIn(BaseModel):
     lights: str | None = Field(default=None, pattern=rf"^({BOARD_LINK})$")
     lights_key: str | None = Field(default=None, max_length=128)
     profile: str | None = Field(default=None, min_length=1, max_length=64)  # its carriage
+
+
+class LearnIn(BoardsIn):
+    """A key to learn the sound of, on the boards: its MIDI pitch, one a microphone names."""
+
+    pitch: int = Field(ge=HEARD_RANGE[0], le=HEARD_RANGE[1])
 
 
 class SongIn(BoardsIn):
@@ -189,6 +196,19 @@ def start_listening(ctx: Ctx, boards: BoardsIn):
     with, until stopped; followed and stopped as a practice is."""
     link, robot = _rig(ctx, boards)
     return _view(ctx.live.listen(link, robot, boards.lights))
+
+
+@router.post("/v1/live/learn", status_code=201)
+def start_learning(ctx: Ctx, key: LearnIn):
+    """Learn how a key sounds on the piano the microphone a practice on these boards
+    would hear: it lights, its press is heard, and its sound is kept for that board
+    (``Practices.learn``); followed, stopped and refused as a practice is. On a site that
+    keeps nothing sent to it, only for a board that dialed in, played with its key."""
+    heard_by = key.lights or key.link  # the board whose microphone hears; None: the site's
+    if ctx.read_only and (heard_by is None or not is_dialed(heard_by)):
+        raise Problem("READ_ONLY", "this site learns only the keyboard of a rig that dialed in")
+    link, robot = _rig(ctx, key)
+    return _view(ctx.live.learn(link, robot, key.pitch, key.lights))
 
 
 def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[str, RobotProfile]:
