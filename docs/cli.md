@@ -227,7 +227,7 @@ Every change is seen on the staging server before the live site:
    volume (`.github/workflows/staging.yml`). The workflow first runs the gate: `make
    changed` against the commit staging runs now (`GET /v1/deployed`), lint and the tests
    the change can affect but those that compile C++, on three GitHub runners side by side
-   (a third of the test files each) and the timing
+   (a third of the test files each, shared out by their measured times) and the timing
    tests on a fourth; every test when that commit is not known or the change touches the
    build (`tools/changed_tests.py`). It deploys only if all pass, about five minutes after
    the push. Beside the gate and the deploy, the full check runs on the same commit

@@ -111,7 +111,11 @@ tests marked `timing` run apart, alone and not measured (`make timing-tests`):
 measuring slows the Hub and the simulated rig by a few milliseconds. The full check
 (`ci.yml`) runs the Hub's tests on three runners side by side (`make coverage-tests
 SHARD=i/3`, a third of the test files each; the `timing` ones on a fourth) and combines
-the three's measures (`coverage combine`, `make coverage-report`). Every run
+the three's measures (`coverage combine`, `make coverage-report`). The files are shared
+out by how long each took in a full check (`tests/durations.json`, from the runners'
+`test-times-*` artifacts by `tools/test_times.py`; a file not measured yet counts its
+tests at the seconds a test takes on the whole); the gate leaves out the files that
+only compile C++. Every run
 gives each core the next test waiting (`--dist worksteal`), so a long test left for last
 does not hold the run while the other cores sit idle.
 

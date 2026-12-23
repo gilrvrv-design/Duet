@@ -37,6 +37,7 @@ def test_a_changed_test_runs_and_the_build_runs_everything():
 
 def test_a_base_not_known_selects_every_test():
     assert changed_tests.main("", "0/1") == ["tests"]
+    assert changed_tests.main("HEAD", "0/1", every=True) == ["tests"]
     assert changed_tests.main("no-such-commit", "0/1") == ["tests"]
 
 
@@ -46,6 +47,38 @@ def test_the_shares_of_everything_are_every_test_file_once():
     assert sorted(sum(shares, [])) == files
     loads = [sum(map(changed_tests.weight, share)) for share in shares]
     assert max(loads) - min(loads) <= max(map(changed_tests.weight, files))  # near together
+
+
+def test_the_gate_s_shares_leave_out_the_files_that_only_compile_c_plus_plus():
+    files = sorted(str(f.relative_to(ROOT)) for f in (ROOT / "tests").rglob("test_*.py"))
+    shares = [changed_tests.shard(["tests"], i, 3, builds=False) for i in range(3)]
+    left_out = sorted(set(files) - set(sum(shares, [])))
+    assert left_out == ["tests/test_firmware_lab.py", "tests/test_firmware_sandbox.py"]
+    assert "tests/test_firmware_lab.py" not in changed_tests.main("", "0/3")
+    assert "tests/test_firmware_lab.py" in sum((changed_tests.main("", f"{i}/3", every=True)
+                                               for i in range(3)), [])  # fmt: skip
+
+
+def test_a_file_weighs_its_measured_seconds_or_its_tests_at_the_seconds_a_test(monkeypatch):
+    monkeypatch.setattr(changed_tests, "measured", lambda: {"tests/test_song.py": 12.0})
+    monkeypatch.setattr(changed_tests, "seconds_a_test", lambda: 0.5)
+    assert changed_tests.weight("tests/test_song.py") == 12.0
+    pitch = "tests/test_pitch.py"  # not measured: a new file
+    assert changed_tests.weight(pitch) == changed_tests.tests_in(pitch) * 0.5
+
+
+def test_every_file_s_time_is_its_tests_added_up(tmp_path):
+    import test_times
+
+    report = tmp_path / "times.xml"
+    report.write_text(
+        '<testsuites><testsuite><testcase file="tests/test_a.py" time="1.25"/>'
+        '<testcase file="tests/test_b.py" time="2"/><testcase file="tests/test_a.py" time="0.5"/>'
+        "</testsuite></testsuites>"
+    )
+    assert test_times.file_times([str(report)]) == {"tests/test_a.py": 1.8, "tests/test_b.py": 2.0}
+    measured = changed_tests.measured()
+    assert "tests/test_play_page.py" in measured and changed_tests.seconds_a_test() > 0
 
 
 def test_a_share_of_a_few_tests_is_a_share_of_those_the_heaviest_first():

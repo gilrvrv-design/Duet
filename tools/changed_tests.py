@@ -16,7 +16,8 @@ the workflows) affects everything.
     python tools/changed_tests.py [base] --named         # the quick look (make precheck)
 
 A base that is not a known commit selects everything. ``--shard i/n`` gives the i-th of n
-shares, file by file (everything as its files), for runners side by side.
+shares, file by file (everything as its files), for runners side by side, by the
+files' times as the full check measured them (tests/durations.json).
 ``--needs`` prints instead what those tests need installed (``needs``), on one line;
 ``--all`` takes every test, whatever changed.
 """
@@ -25,6 +26,8 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+import functools
+import json
 import re
 import subprocess
 import sys
@@ -34,6 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 TESTS = ROOT / "tests"
+DURATIONS = TESTS / "durations.json"  # each test file's seconds (tools/test_times.py)
 # The build: how tests are picked, installed and run (the selector, the workflows and the
 # setup they share) is checked by running them all.
 EVERYTHING = {
@@ -332,20 +336,46 @@ def known(base: str) -> bool:
     return bool(base) and found.returncode == 0
 
 
-def weight(test: str) -> int:
-    """How long a test file is likely to take, as its number of tests (each starts a rig,
-    a Hub or a page in the longest files)."""
+@functools.cache
+def measured() -> dict[str, float]:
+    """Each test file's seconds, as the full check last measured them (tools/test_times.py)."""
+    return json.loads(DURATIONS.read_text())
+
+
+def tests_in(test: str) -> int:
+    """How many tests a file defines (at least one)."""
     return max(1, len(re.findall(r"^(?:async )?def test_", (ROOT / test).read_text(), re.M)))
 
 
-def shard(tests: list[str], index: int, count: int) -> list[str]:
+@functools.cache
+def seconds_a_test() -> float:
+    """The measured seconds a test takes, on the whole."""
+    files = [f for f in measured() if (ROOT / f).exists()]
+    return sum(measured()[f] for f in files) / sum(map(tests_in, files))
+
+
+def weight(test: str) -> float:
+    """How long a test file is likely to take: its seconds as measured, or, for a file not
+    measured yet, its number of tests times the seconds a test takes on the whole."""
+    return measured()[test] if test in measured() else tests_in(test) * seconds_a_test()
+
+
+def compiles(test: str) -> bool:
+    """Whether a test file's tests all compile C++ (marked ``builds`` as a whole), which
+    the gate leaves out."""
+    return "pytestmark = pytest.mark.builds" in (ROOT / test).read_text()
+
+
+def shard(tests: list[str], index: int, count: int, builds: bool = True) -> list[str]:
     """The ``index``-th of ``count`` shares of ``tests`` (["tests"]: every test file), file
     by file, so that runners can run them side by side: the heaviest files first, each to
-    the lightest share so far, so the shares end near together."""
-    files = sorted(str(f.relative_to(ROOT)) for f in TESTS.rglob("test_*.py"))
+    the lightest share so far, so the shares end near together. Without ``builds``, as the
+    gate runs them: without the files that only compile C++."""
+    every = sorted(str(f.relative_to(ROOT)) for f in TESTS.rglob("test_*.py"))
+    files = [t for t in (every if tests == ["tests"] else tests) if builds or not compiles(t)]
     shares: list[list[str]] = [[] for _ in range(count)]
-    loads = [0] * count
-    for test in sorted(files if tests == ["tests"] else tests, key=lambda t: (-weight(t), t)):
+    loads = [0.0] * count
+    for test in sorted(files, key=lambda t: (-weight(t), t)):
         lightest = loads.index(min(loads))
         shares[lightest].append(test)
         loads[lightest] += weight(test)
@@ -363,13 +393,14 @@ def named_tests(changed: set[str]) -> list[str]:
     return sorted(str(t.relative_to(ROOT)) for t in chosen - mentioning(chosen, ("playwright",)))
 
 
-def main(base: str, part: str) -> list[str]:
+def main(base: str, part: str, every: bool = False) -> list[str]:
     """The tests to run: those a change since ``base`` can affect (all, if ``base`` is not
-    known), the ``part`` ("i/n") of them."""
-    changed = changed_files(base) if known(base) else None
+    known), or with ``every`` all of them, as the full check runs them (the C++ builds
+    too); the ``part`` ("i/n") of them."""
+    changed = changed_files(base) if known(base) and not every else None
     tests = tests_for(changed, name_changes(base, changed)) if changed is not None else ["tests"]
     index, count = map(int, part.split("/"))
-    return tests if count == 1 else shard(tests, index, count)
+    return tests if count == 1 else shard(tests, index, count, builds=every)
 
 
 if __name__ == "__main__":
@@ -379,6 +410,6 @@ if __name__ == "__main__":
     every = "--all" in args  # every test, whatever changed: what a cache must hold
     look = "--named" in args  # the quick look before staging (make precheck)
     args = [a for a in args if a not in ("--shard", "--needs", "--all", "--named")]
-    base = "" if every else args[0] if args else "origin/staging"
-    tests = named_tests(changed_files(base)) if look else main(base, part)
+    base = args[0] if args else "origin/staging"
+    tests = named_tests(changed_files(base)) if look else main(base, part, every)
     print(" ".join(needs(tests)) if wanted else "\n".join(tests))
