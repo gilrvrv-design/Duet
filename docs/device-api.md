@@ -238,7 +238,8 @@ microphone a practice would hear the pianist with, on the same path (`POST
 `DUET_HEARING` says, or as chosen on the page, for the practices started from that browser
 too), and each note heard lights on a piano on the page, with the range
 of keys a microphone names. Its "Learn this keyboard" lights each key of the board's
-piano in turn (`POST /v1/live/learn`), and the Hub learns how each sounds there.
+piano in turn (`POST /v1/live/learn`), and the Hub learns how each sounds there. With no
+board at hand, its **Emulator** listens to the site's own simulated rig instead.
 
 ## Dialing a server
 
