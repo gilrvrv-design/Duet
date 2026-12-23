@@ -7,8 +7,7 @@ tuned for the page's virtual bottles, and so far has heard simulated sound only.
 
 ## Trying it
 
-With the optional extra `pitch` installed (`make install` has it; the site's image does not),
-the Microphone page offers **Basic Pitch (trial)** beside the present ways: the one
+With the optional extra `pitch` installed (`make install` and the site's image have it), the Microphone page offers **Basic Pitch (trial)** beside the present ways: the one
 chosen there listens in its test and in the practices started from that browser. The API takes it as `hearing: "basic-pitch"`, the CLI as `--hearing basic-pitch`, and
 `DUET_HEARING=basic-pitch` makes it the server's own way. It is off otherwise.
 
@@ -49,7 +48,9 @@ What the listener asks of each key the model says is starting:
 flowchart TB
     start(["A key is starting"]) --> new{"Named less than<br/>80 ms ago?"}
     new -->|"yes"| drop(["Not a press"])
-    new -->|"no"| due{"Bottle of that pitch<br/>due now?"}
+    new -->|"no"| loud{"Louder than<br/>the quiet room?"}
+    loud -->|"no"| drop
+    loud -->|"yes"| due{"Bottle of that pitch<br/>due now?"}
     due -->|"yes"| over{"Overtones left over<br/>the bottle's tone?"}
     over -->|"no"| drop
     over -->|"yes"| press(["The pianist's note"])
@@ -71,9 +72,13 @@ what it does not know:
 - **What each bottle sounds like.** The tone expected of the bottle is compared with what is
   heard: overtones left over are a key's, pressed with it (`BottleTone`). The page's bottles
   are known to have none of a key's; a real bottle's are learned as the least heard at its
-  strikes.
+  strikes. One such overtone is enough for a key that wait mode waits for, two for any other.
+- **How loud the room is.** A press is three times as loud as the quietest moment heard
+  (`OVER_ROOM`): the model may hear notes in noise.
 - **The model's own mistakes.** An overtone of a note that starts with it, or a note still
-  ringing, counts as a press only if the model is very sure of it.
+  ringing, counts as a press only if the model is very sure of it. Ringing is judged a
+  moment before the start (`BEFORE`), as the model hears a press a little early. A key that
+  clearly starts may sound faintly (`CLEARLY`, `FAINT`): a short or soft note.
 
 ## Result (2026-12-23)
 
@@ -82,8 +87,8 @@ simulated small speaker, and the page's own bottles, heard 220 to 250 ms after t
 
 | | Present | Basic Pitch |
 |---|---|---|
-| Twelve songs with bottles: notes found | 118/150 | **149/150** |
-| ... and notes named that were not played | 74 | **6** |
+| Twelve songs with bottles: notes found | 121/150 | **149/150** |
+| ... and notes named that were not played | 68 | **4** |
 | The same without bottles: notes found | 140/150 | **149/150** |
 | ... and notes named that were not played | **0** | 6 |
 | Wait: a bottle alone taken for its key | 8/8 | **0/8** |
@@ -95,7 +100,9 @@ simulated small speaker, and the page's own bottles, heard 220 to 250 ms after t
 | One core of the test machine | about 2% | about 55 to 75% |
 
 The limits were set on four of the songs; on the other eight it found 69 of 69 notes with
-bottles, and named one that was not played.
+bottles, and named none that was not played. Played unevenly (loud, soft, a little early or
+late), in recordings its later rules were not set on, it found 714 of 740 notes and named 5
+that were not played; before those rules, 696 and 11.
 
 - **It names every key**, where the present listeners name C3 to C6. On an acoustic grand, a
   digital piano's small speaker and a synthesized piano, it heard each key tried from C3 to

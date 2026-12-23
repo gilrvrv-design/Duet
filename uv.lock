@@ -490,9 +490,7 @@ llm = [
     { name = "openai" },
 ]
 pitch = [
-    { name = "librosa" },
     { name = "onnxruntime" },
-    { name = "soundfile" },
 ]
 sheetsage = [
     { name = "fastapi" },
@@ -514,7 +512,6 @@ sheetsage = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", marker = "extra == 'llm'", specifier = ">=2.14" },
-    { name = "duet", extras = ["audio"], marker = "extra == 'pitch'" },
     { name = "duet", extras = ["audio", "api"], marker = "extra == 'sheetsage'" },
     { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.110" },
     { name = "gcovr", marker = "extra == 'dev'", specifier = ">=7" },

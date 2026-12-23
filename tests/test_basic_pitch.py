@@ -8,6 +8,7 @@ import pytest
 from duet.conductor.perform import RealClock
 from duet.instruments.profile import robot_profile
 from duet.listener.basic_pitch import (
+    LOWEST,
     OVERTONES,
     RATE,
     VIRTUAL,
@@ -16,7 +17,9 @@ from duet.listener.basic_pitch import (
     BasicPitchListener,
     BottleDelay,
     BottleTone,
+    doubtful,
     has,
+    started,
 )
 from duet.listener.mic import RobotSound
 from duet.rig_sim.audio import bottle_tone, piano_tone
@@ -31,9 +34,9 @@ def model():
     return BasicPitch()
 
 
-def heard(listener, *sounds, at_s=PRESSED_S):
-    """What ``listener`` names in a quiet room where ``sounds`` start together at ``at_s``."""
-    audio = np.random.default_rng(1).normal(0, 0.001, round((at_s + 0.5) * RATE))
+def heard(listener, *sounds, at_s=PRESSED_S, room=0.001):
+    """What ``listener`` names in a room of this noise where ``sounds`` start together."""
+    audio = np.random.default_rng(1).normal(0, room, round((at_s + 0.5) * RATE))
     for sound in sounds:
         start = round(at_s * RATE)
         audio[start:] += 0.35 * sound[: audio.size - start]
@@ -86,6 +89,68 @@ def test_a_tone_is_learned_as_the_least_heard_of_each_bottle():
     assert tone.left_over(C5, {2: -10})
     assert not tone.left_over(C5 + 2, {2: -10})  # another bottle
     assert BottleTone(VIRTUAL).left_over(C5, {2: -40})  # known from the start
+
+
+def test_a_key_not_waited_for_takes_two_overtones_over_its_bottle(model):
+    one, two = {2: -10, 3: -60}, {2: -10, 3: -10}
+    assert BottleTone(VIRTUAL).left_over(C5, one, enough=1)
+    assert not BottleTone(VIRTUAL).left_over(C5, one, enough=2)
+    assert BottleTone(VIRTUAL).left_over(C5, two, enough=2)
+    assert BottleTone(VIRTUAL).left_over(C5, {2: -10}, enough=2)  # all there is to judge by
+    assert not BottleTone(VIRTUAL).left_over(C5, {}, enough=2)  # nothing tells them apart
+    listener = told(model)
+    BasicPitchKeys(listener, Recorded(np.zeros(0))).listen_for(frozenset({C5}), 0)
+    assert listener.waited == {C5}
+
+
+FRAME, KEY = 20, 40
+
+
+def answer(start, sounding, others=()):
+    """What the model says where ``KEY`` starts at ``FRAME``, and each of ``others`` too."""
+    starts, sounds = np.zeros((40, 88)), np.zeros((40, 88))
+    starts[FRAME, KEY], sounds[FRAME:, KEY] = start, sounding
+    for other in others:
+        starts[FRAME, other], sounds[FRAME:, other] = 0.9, 0.9
+    return starts, sounds
+
+
+@pytest.mark.parametrize(
+    ("start", "sounding", "others", "is_start"),
+    [
+        (0.65, 0.5, [], True),
+        (0.65, 0.3, [], False),
+        (0.75, 0.3, [], True),  # clearly starting: it may sound faintly
+        (0.75, 0.3, [KEY - 12], False),  # but not where it may be an overtone
+        (0.75, 0.2, [], False),
+    ],
+)
+def test_a_key_that_clearly_starts_may_sound_faintly(start, sounding, others, is_start):
+    starts, sounds = answer(start, sounding, others)
+    assert started(starts, sounds[FRAME:].max(axis=0), FRAME)[KEY] == is_start
+
+
+def test_a_note_rings_on_only_if_it_sounded_well_before_its_start():
+    starts, sounds = answer(0.7, 0.9)
+    assert not doubtful(starts, sounds, FRAME, KEY)
+    sounds[FRAME - 5 : FRAME, KEY] = 0.9  # the model hears a press a little early
+    assert not doubtful(starts, sounds, FRAME, KEY)
+    sounds[FRAME - 12 : FRAME, KEY] = 0.9
+    assert doubtful(starts, sounds, FRAME, KEY)
+
+
+def test_a_sound_no_louder_than_the_room_is_no_press(model):
+    key = piano_tone(60, 90, RATE)
+    assert {n.pitch for n in heard(BasicPitchListener(model), key)} >= {60}
+    # as faint beside a louder room, with a model that names it all the same
+    assert heard(BasicPitchListener(lambda _: loud_answer()), 0.01 * key, room=0.05) == []
+
+
+def loud_answer():
+    """A model sure that C4 starts at every other look's frame."""
+    starts, sounds = np.zeros((172, 88)), np.ones((172, 88))
+    starts[::3, 60 - LOWEST] = 0.95
+    return starts, sounds
 
 
 def test_the_keys_with_an_overtone_where_the_bottles_is():
@@ -141,6 +206,6 @@ def test_what_ends_the_hearing_is_told_to_the_practice():
         def read(self):
             raise ConnectionError("the board left")
 
-    keys = BasicPitchKeys(None, Broken(), timeout_s=20)
+    keys = BasicPitchKeys(BasicPitchListener(None), Broken(), timeout_s=20)
     with keys.hearing(), pytest.raises(ConnectionError, match="the board left"):
         keys.wait_for(frozenset({60}), 0, RealClock())

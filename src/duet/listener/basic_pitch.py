@@ -42,12 +42,17 @@ LEAD = 8 * FRAME  # the first sound, taken for the room before it: 0.1 s
 DEAF = 2 * LEAD  # what starts this soon after may be where the two meet
 LONGEST_LOOK = 86 * FRAME  # the most new sound one look judges: a second
 SETTLE = 9  # frames of sound after a start before it is judged: 0.1 s
+MOMENT = SETTLE * FRAME  # the sound each loudness is measured in
 STARTS = 0.6  # how likely a key must be to be starting,
-SOUNDS = 0.45  # and to be sounding just after
+SOUNDS = 0.45  # and to be sounding just after;
+CLEARLY = 0.7  # this likely to be starting, and no overtone,
+FAINT = 0.25  # it need only sound this much: a short or soft note
 SURE = 0.8  # the same to be starting, where it may be an overtone or a note ringing on
 OVERTONES = (12, 19, 24)  # semitones above a note: its 2nd, 3rd and 4th
 TOGETHER = 3  # frames within which two starts are one press
-RINGS = 0.3  # how likely a key is to be sounding, if it still rings
+RINGS = 0.3  # how likely a key is to be sounding, if it still rings,
+BEFORE = (12, 8)  # so many frames before its start: nearer, the model already hears it
+OVER_ROOM = 3  # a press is this many times as loud as the quietest moment heard
 BOTTLE_US = 60_000  # a start this close to when a bottle sounds is the bottle
 KEY_OVERTONES = (2, 3, 4)  # those a key has, which tell it from its bottle
 SILENT_DB = -60.0  # an overtone this far under its note is none
@@ -130,14 +135,15 @@ class BottleTone:
     known: dict[int, float] | None = None
     _least: dict[tuple[int, int], float] = field(default_factory=dict)  # (bottle, overtone)
 
-    def left_over(self, pitch: int, levels: dict[int, float]) -> bool:
-        """Whether a sound with overtones of these ``levels`` is more than the bottle."""
-        over = False
+    def left_over(self, pitch: int, levels: dict[int, float], enough: int = 1) -> bool:
+        """Whether a sound with overtones of these ``levels`` is more than the bottle:
+        ``enough`` of them are, or all there are."""
+        over = 0
         for h, level in levels.items():
             expected = self.known[h] if self.known else self._least.get((pitch, h), level)
-            over = over or level > expected + OVER_DB
+            over += level > expected + OVER_DB
             self._least[pitch, h] = max(SILENT_DB, min(expected, level))
-        return over
+        return over >= max(1, min(enough, len(levels)))
 
 
 @dataclass
@@ -152,10 +158,12 @@ class BasicPitchListener:
     robot_sounds: list[RobotSound] = field(default_factory=list)
     delay: BottleDelay = field(default_factory=BottleDelay)
     tone: BottleTone = field(default_factory=lambda: BottleTone(VIRTUAL))
+    waited: frozenset[int] = frozenset()  # the keys wait mode waits for: likely a press
     _audio: np.ndarray = field(default_factory=lambda: np.zeros(0, np.float32))
     _new: int = 0  # samples since the last look
     _first_us: int | None = None  # the time of the first sample
     _end_us: int = 0  # the time of the last sample
+    _room: float = np.inf  # how loud the quietest moment heard was
     _last: dict[int, int] = field(default_factory=dict)  # key -> its last start
 
     def feed(self, samples: np.ndarray, t0_us: int) -> list[PlayedNote]:
@@ -167,6 +175,7 @@ class BasicPitchListener:
             block = samples[i : i + LONGEST_LOOK]
             self._audio = np.concatenate([self._audio, block])[-WINDOW:]
             self._new += block.size
+            self._room = min([self._room, *map(loudness, moments(self._audio, block.size))])
             self._end_us = t0_us + round((i + block.size) / RATE * 1e6)
             if self._new >= HOP and self._audio.size > LEAD:
                 notes += self._look(min(self._new, LONGEST_LOOK))
@@ -186,7 +195,7 @@ class BasicPitchListener:
             sounding = sounds[frame : frame + SETTLE].max(axis=0)
             for key in np.flatnonzero(started(starts, sounding, frame)):
                 pitch = int(key) + LOWEST
-                if not self._new_start(pitch, t_us):
+                if not self._new_start(pitch, t_us) or not self._over_room(frame):
                     continue
                 strikes = tuple(self.robot_sounds)  # the conductor adds to them meanwhile
                 self.delay.start_heard(t_us, pitch, strikes)
@@ -202,7 +211,8 @@ class BasicPitchListener:
     def _key_too(self, starts: np.ndarray, frame: int, pitch: int) -> bool:
         """Whether the piano's ``pitch`` was pressed as its own bottle sounded at ``frame``:
         an overtone that no other key pressed then has is over the bottle's own. (A key that
-        is itself an overtone of the note is one only if the model is ``SURE``.)"""
+        is itself an overtone of the note is one only if the model is ``SURE``.) One is enough
+        for a key waited for; for any other, which is less likely pressed, it takes two."""
         together = starts[frame - TOGETHER : frame + TOGETHER + 1].max(axis=0)
         sure = np.full(together.size, STARTS)
         sure[[pitch - LOWEST + o for o in OVERTONES if pitch - LOWEST + o < sure.size]] = SURE
@@ -211,7 +221,13 @@ class BasicPitchListener:
         at, n = frame * FRAME, SETTLE * FRAME
         after = spectrum(self._audio[at : at + n])
         before = spectrum(self._audio[at - 3 * n // 2 : at - n // 2])
-        return self.tone.left_over(pitch, overtone_levels(after, before, pitch, overtones))
+        levels = overtone_levels(after, before, pitch, overtones)
+        return self.tone.left_over(pitch, levels, enough=1 if pitch in self.waited else 2)
+
+    def _over_room(self, frame: int) -> bool:
+        """Whether the sound from ``frame`` on is louder than the room alone."""
+        at = frame * FRAME
+        return loudness(self._audio[at : at + MOMENT]) > OVER_ROOM * self._room
 
     def _new_start(self, pitch: int, t_us: int) -> bool:
         """Whether a start of ``pitch`` at ``t_us`` is not one already named, nor where the
@@ -223,8 +239,29 @@ class BasicPitchListener:
 
 def started(starts: np.ndarray, sounding: np.ndarray, frame: int) -> np.ndarray:
     """For each key, whether it starts at ``frame``, and sounds just after (``sounding``)."""
-    around = starts[frame - 1 : frame + 2].max(axis=0)
-    return (starts[frame] >= STARTS) & (starts[frame] == around) & (sounding >= SOUNDS)
+    start = starts[frame]
+    first = (start >= STARTS) & (start == starts[frame - 1 : frame + 2].max(axis=0))
+    clearly = (start >= CLEARLY) & ~overtone_of_another(starts, frame)
+    return first & (sounding >= np.where(clearly, FAINT, SOUNDS))
+
+
+def overtone_of_another(starts: np.ndarray, frame: int) -> np.ndarray:
+    """For each key, whether it is an overtone of a key that starts with it at ``frame``."""
+    together = starts[frame - TOGETHER : frame + TOGETHER + 1].max(axis=0) >= STARTS
+    overtone = np.zeros(together.size, bool)
+    for o in OVERTONES:
+        overtone[o:] |= together[:-o]
+    return overtone
+
+
+def loudness(sound: np.ndarray) -> float:
+    return float(np.std(sound))
+
+
+def moments(audio: np.ndarray, new: int) -> Iterator[np.ndarray]:
+    """Each whole ``MOMENT`` of ``audio`` that ends in its last ``new`` samples."""
+    for end in range(max(MOMENT, audio.size - new + 1), audio.size + 1, FRAME):
+        yield audio[end - MOMENT : end]
 
 
 def doubtful(starts: np.ndarray, sounds: np.ndarray, frame: int, key: int) -> bool:
@@ -232,9 +269,8 @@ def doubtful(starts: np.ndarray, sounds: np.ndarray, frame: int, key: int) -> bo
     it, and a note it is an overtone of starts with it, or it was still ringing."""
     if starts[frame, key] >= SURE:
         return False
-    together = starts[frame - TOGETHER : frame + TOGETHER + 1]
-    overtone = any(together[:, key - o].max() >= STARTS for o in OVERTONES if key >= o)
-    return overtone or sounds[frame - 4 : frame - 1, key].max() > RINGS
+    ringing = sounds[frame - BEFORE[0] : frame - BEFORE[1], key].max() > RINGS
+    return bool(overtone_of_another(starts, frame)[key] or ringing)
 
 
 def has(key: int, pitch: int, overtone: int) -> bool:
@@ -339,9 +375,13 @@ class BasicPitchKeys(KeyInput):
     def robot_strike(self, t_us: int, pitch: int) -> None:
         self.listener.robot_sounds.append(RobotSound(t_us, pitch))
 
+    def listen_for(self, pitches, since_us) -> None:
+        self.listener.waited = frozenset(pitches)
+
     def wait_for(self, pitches, since_us, clock) -> int:
         """Wait mode: until every one of ``pitches`` was named, pressed at or after
         ``since_us``; when the last one was."""
+        self.listen_for(pitches, since_us)
 
         def pressed() -> int | None:
             self.poll(clock)

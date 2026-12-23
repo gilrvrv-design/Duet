@@ -152,13 +152,16 @@ def model() -> BasicPitch:
 
 
 def named(
-    basic: bool, audio: np.ndarray, bottles: Notes, learned=None, late_us=None
+    basic: bool, audio: np.ndarray, bottles: Notes, learned=None, late_us=None, waited=()
 ) -> tuple[Notes, list[float]]:
     """The notes a listener names in ``audio``, and how long after each it did. ``learned``:
     the piano's own sound, which today's can use; ``late_us``: how late the bottles
-    sound, where Basic Pitch learned it before."""
+    sound, where Basic Pitch learned it before; ``waited``: the keys wait mode waits for,
+    for Basic Pitch."""
     if basic:
-        listener = BasicPitchListener(model(), delay=BottleDelay(us=late_us))
+        listener = BasicPitchListener(
+            model(), delay=BottleDelay(us=late_us), waited=frozenset(waited)
+        )
     else:
         listener = MicListener(RATE, ROBOT, keyboard=learned)
     listener.robot_sounds = [RobotSound(round(t * 1e6), p) for t, p in bottles]
@@ -191,8 +194,15 @@ def scene(basic: bool, piano: Callable, keys: tuple[int, ...], bottle: Notes, wa
     named, and for each of ``wanted`` (the keys themselves by default) whether it is heard
     when waited for."""
     audio = mixed(piano, [(AT_S, p) for p in keys], bottle, SCENE_S)
-    heard = {p for _, p in named(basic, audio, bottle, late_us=LATE_US)[0]}
-    waits = [set(w) <= heard if basic else awaited(audio, bottle, w) for w in wanted or [keys]]
+
+    def names(waited=()) -> set[int]:
+        return {p for _, p in named(basic, audio, bottle, late_us=LATE_US, waited=waited)[0]}
+
+    heard = names()
+    if basic:  # which keys are waited for matters only beside a bottle
+        waits = [set(w) <= (names(w) if bottle else heard) for w in wanted or [keys]]
+    else:
+        waits = [awaited(audio, bottle, w) for w in wanted or [keys]]
     return heard == set(keys), waits
 
 
