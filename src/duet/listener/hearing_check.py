@@ -383,7 +383,11 @@ def report_text(done: Check) -> str:
         f"{r.rate} Hz, {len(r.played)} steps ({keys} keys lit), {len(r.bottles)} bottles; "
         f"rig {r.device_id}, commit {r.commit or 'unknown'}",
         "Learned keyboard: "
-        + (f"{len(r.keyboard.keys)} keys" if r.keyboard else "none in the recording"),
+        + (
+            f"{len(r.keyboard.keys)} key(s) learned, heard by it below"
+            if r.keyboard
+            else "none in the recording"
+        ),
         times_text(done.times),
     ]
     for s in done.scores:
