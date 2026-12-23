@@ -97,6 +97,24 @@ def test_a_poll_cut_off_asks_the_same_job_again(site, monkeypatch):
     assert smoke.checked(site) == "" and cut and len(posts) == 1
 
 
+@pytest.mark.timing
+def test_a_restart_during_the_check_is_said(site, monkeypatch):
+    """A second deploy (Fly's own, from GitHub) replaces the machine while the check
+    plays: the rig stops under it, and the next server answers the job as failed."""
+    real, posted = smoke.ask, []
+
+    def ask(url, body=None):
+        answer = real(url, body)
+        if body is not None:
+            posted.append(url)
+        elif url.endswith("/v1/deployed") and posted:
+            answer = {**answer, "started": "a moment later"}
+        return answer
+
+    monkeypatch.setattr(smoke, "ask", ask)
+    assert smoke.checked(site).startswith("the site restarted during the check")
+
+
 def test_a_scenario_not_passed_says_why():
     found = {"verdict": "busy", "detail": "a practice is running", "checks": []}
     played = {

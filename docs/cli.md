@@ -263,7 +263,8 @@ Every change is seen on the staging server before the live site:
 
 After each deploy, `tools/smoke.py` checks that the site runs the commit just deployed,
 that its rig answers, and plays one system-check scenario on it; a failure fails the
-run. Both use the same transcription service. Each page's status bar shows the commit
+run, and so does a restart of the site's server during the check (`started` in
+`GET /v1/deployed` changed), which stops the rig under it. Both use the same transcription service. Each page's status bar shows the commit
 its server runs (`GET /v1/deployed`).
 
 One-time setup, in the browser:
@@ -280,7 +281,10 @@ One-time setup, in the browser:
    passed) is required, for administrators too.
 4. The live site is deployed by `production.yml` only: in the Fly dashboard, the app
    `duet-p8mykg` has no GitHub connection deploying it on its own (it would deploy
-   without the check that the site then runs the commit).
+   without the check that the site then runs the commit). Left on, it deploys each push
+   to `main` too, beside `production.yml`, and its machine update can land while the
+   check plays: the smoke check then says the site restarted during the check (the
+   GitHub check run "Fly.io" on a `main` commit shows it is on).
 
 ## The transcription service on Fly
 

@@ -1,6 +1,6 @@
 """The check after a deploy: the site runs the commit just deployed, its rig answers, and
-one system-check scenario plays through on it. Standard library only, so a deploy job
-runs it without installing the Hub.
+one system-check scenario plays through on it, its server not restarted meanwhile.
+Standard library only, so a deploy job runs it without installing the Hub.
 
     python tools/smoke.py https://duet-p8mykg-staging.fly.dev <commit>
 """
@@ -57,10 +57,12 @@ def running_wrong(running: dict, commit: str) -> str:
 
 def checked(site: str) -> str:
     """What failed in one system-check scenario played on ``site``'s rig, or "" if it
-    passed. A request whose connection drops (the site just switched machines) is sent
-    again: the start until it is answered, then the same job's state."""
+    passed; or that the site's server restarted meanwhile, whatever the check found. A
+    request whose connection drops (the site just switched machines) is sent again: the
+    start until it is answered, then the same job's state."""
     deadline = time.monotonic() + WAIT_S
     try:
+        before = started(site, deadline)
         job = again(lambda: ask(f"{site}/v1/system-checks", {"scenarios": [SCENARIO]}), deadline)
         follow = site + job["links"]["self"]
         while job["state"] not in ("succeeded", "failed", "cancelled"):
@@ -68,8 +70,16 @@ def checked(site: str) -> str:
                 return f"the check did not end in {WAIT_S} s"
             time.sleep(2)
             job = again(lambda: ask(follow), deadline)
+        after = started(site, deadline)
     except DROPPED as e:
         return f"does not answer: {e}"
+    # A restart stops the rig under the check, and the job, kept on the site's volume, is
+    # then answered by the next server: its failure would read as the rig's.
+    if after != before:
+        return (
+            f"the site restarted during the check (its server started at {before}, then "
+            f"at {after}): another deploy replaced it, or it stopped and was started again"
+        )
     if job["state"] != "succeeded":
         return f"the check {job['state']}: {job.get('error')}"
     run = job["result"]
@@ -78,6 +88,11 @@ def checked(site: str) -> str:
     return f"{run['passed']} of {run['scenarios']} passed: " + "; ".join(
         map(failure, run["results"])
     )
+
+
+def started(site: str, deadline: float) -> str:
+    """When the server at ``site`` started (``GET /v1/deployed``)."""
+    return again(lambda: ask(f"{site}/v1/deployed"), deadline)["started"]
 
 
 def failure(result: dict) -> str:
