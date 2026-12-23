@@ -194,6 +194,8 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px}
 h2.step span{font-size:12px;color:var(--muted)}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.modes.ears{grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:6px}
+.modes.ears button{overflow:hidden;text-overflow:ellipsis}
 aside .modes{margin-top:0}
 .who-next{margin-top:14px}
 .add{margin-top:8px}
@@ -337,6 +339,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <h2 class="step" id="who-h"><span>2</span>Who plays</h2>
         <span class="label" id="piano-is">Piano</span>
         <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual pianist</button></div>
+        <div class="modes ears" role="group" aria-label="Heard by" id="ears" hidden></div>
         <p class="note" id="piano-status"></p>
         <p class="note" id="mic-test" hidden><a id="mic-test-link" href="/v1/mic">Test the microphone</a>: each note it hears lights on a piano.</p>
         <span class="label who-next" id="xylophone-is">Xylophone</span>
@@ -391,13 +394,14 @@ const $ = (id) => document.getElementById(id);
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // The page's script, by concern, each its own file (duet.studio.api.routes.play): the
 // stage (the rig and the piano, drawn), the score, the wire (the Hub's messages to the rig
-// and back), the way (the system as a note goes through it), the computer keys, the
-// songs, and the practice.
+// and back), the way (the system as a note goes through it), the computer keys, a MIDI
+// keyboard, the songs, and the practice.
 /*DUET_PLAY_STAGE*/
 /*DUET_PLAY_SCORE*/
 /*DUET_PLAY_WIRE*/
 /*DUET_PLAY_WAY*/
 /*DUET_PLAY_KEYS*/
+/*DUET_PLAY_MIDI*/
 /*DUET_PLAY_SONGS*/
 /*DUET_PLAY_PRACTICE*/
 

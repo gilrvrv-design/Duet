@@ -303,6 +303,13 @@ Where the notes are named in its sound, on the board or on the Hub, is the `DUET
 setting ([configuration](configuration.md)). Not yet run on the board itself: it is
 tested in QEMU and on the native build.
 
+A MIDI keyboard (a 25-key Akai mini, say) is heard exactly, where the microphone misses
+notes from a small speaker: plugged into the computer by USB, the Play page hears it
+through the browser (Web MIDI: Chrome or Edge, not Safari) and offers it by name under
+**Real**, beside the board's microphone. The board still lights the keys; the notes go to
+the site as the page's keys (input `Browser`). Tested with a stand-in for Web MIDI, not
+yet with a keyboard.
+
 ### Why each connection is the way it is
 
 These come from the datasheets and Adafruit's guides (see

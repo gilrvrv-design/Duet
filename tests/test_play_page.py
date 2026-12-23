@@ -1131,3 +1131,92 @@ def test_the_bottles_colour_is_none_of_the_grades(hub, phone):
     bottles = phone.evaluate(f"({token})('--bot')")
     for grade in ("--hit", "--near", "--miss", "--come"):
         assert phone.evaluate(f"({token})('{grade}')") != bottles, grade
+
+
+# A MIDI keyboard plugged into the computer, as Web MIDI gives it: one input, its
+# messages sent by the test (midi(status, pitch, velocity)), unplugged by unplug().
+MIDI_KEYBOARD = """
+const akai = { id: "akai-1", name: "Akai MPK Mini (MIDI)", state: "connected", onmidimessage: null };
+const access = { inputs: new Map([[akai.id, akai]]), onstatechange: null };
+navigator.requestMIDIAccess = () => Promise.resolve(access);
+window.midi = (...data) => akai.onmidimessage({ data: new Uint8Array(data) });
+window.unplug = () => { akai.state = "disconnected"; access.inputs.delete(akai.id); access.onstatechange({ port: akai }); };
+"""
+NOTE_ON, NOTE_OFF = 0x90, 0x80
+
+
+def test_a_midi_keyboard_is_offered_beside_the_board_s_microphone(hub, phone):
+    """At the real piano, a MIDI keyboard plugged into the computer may hear the pianist,
+    named as it names itself; heard by the site as the page's keys. Unplugged, the
+    microphone hears them again."""
+    phone.add_init_script(MIDI_KEYBOARD)
+    phone.goto(f"{hub}/#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k&mic=1")
+    ears = phone.get_by_role("group", name="Heard by")
+    midi = ears.get_by_role("button", name="Akai MPK Mini (MIDI)")
+    microphone = ears.get_by_role("button", name="Microphone")
+    expect(microphone).to_have_attribute("aria-pressed", "true")
+    expect(midi).to_have_attribute("aria-pressed", "false")
+    start = phone.get_by_role("button", name="Start").click
+    expect(phone.get_by_role("button", name="Start")).to_be_enabled()
+    assert asked_to_practise(phone, start)["input"] == "Rig microphone"
+    midi.click()
+    expect(midi).to_have_attribute("aria-pressed", "true")
+    expect(phone.locator("#heard-by")).to_have_text(
+        "Heard by Akai MPK Mini (MIDI), through this browser."
+    )
+    sent = asked_to_practise(phone, start)
+    assert (sent["input"], sent["lights"]) == ("Browser", "tcp://127.0.0.1:9")
+    choice(phone, "Piano", "On screen").click()
+    expect(ears).to_be_hidden()  # the screen's keys are heard as they are
+    choice(phone, "Piano", "Real").click()
+    expect(ears).to_be_visible()
+    phone.evaluate("unplug()")
+    expect(ears).to_be_hidden()  # no keyboard: nothing to choose
+    expect(phone.locator("#heard-by")).to_have_text("Heard by the piano rig’s microphone.")
+    assert asked_to_practise(phone, start)["input"] == "Rig microphone"
+
+
+def test_without_web_midi_nothing_new_is_offered(hub, phone):
+    phone.add_init_script("delete Navigator.prototype.requestMIDIAccess;")
+    phone.goto(f"{hub}/#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k&mic=1")
+    expect(phone.locator("#heard-by")).to_contain_text("microphone")
+    expect(phone.get_by_role("group", name="Heard by")).to_be_hidden()
+
+
+def test_a_midi_note_on_at_velocity_0_is_a_release(hub, phone):
+    phone.add_init_script(MIDI_KEYBOARD)
+    phone.goto(f"{hub}/#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k")
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#heard-by")).to_contain_text("Akai")  # no microphone: the keyboard
+    keys = phone.locator("#piano")
+    phone.evaluate(f"midi({NOTE_ON}, 60, 100); midi({NOTE_ON}, 64, 90)")
+    expect(keys).to_have_attribute("data-down", "60 64")  # drawn pressed
+    phone.evaluate(f"midi({NOTE_ON}, 60, 0)")
+    expect(keys).to_have_attribute("data-down", "64")
+    phone.evaluate(f"midi({NOTE_OFF}, 64, 0)")
+    expect(keys).to_have_attribute("data-down", "")
+
+
+@pytest.mark.timeout(120)
+def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(
+    hub, phone, piano_device
+):
+    """The piano's own board lights the keys (no microphone): the keyboard's note, sent
+    over MIDI as the rig waits for it, is graded; the lights went to that board."""
+    two_notes = json.loads((ROOT / "tests" / "data" / "two-notes.json").read_text())
+    song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
+    frames = []
+    phone.on("websocket", lambda ws: ws.on("framereceived", lambda f: frames.append(f)))
+    phone.add_init_script(MIDI_KEYBOARD)
+    phone.goto(f"{hub}/#lights={piano_device.serial_url}")
+    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    phone.select_option("#song", song["id"])
+    phone.get_by_role("button", name="Wait", exact=True).click()
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#piano")).to_have_attribute("data-awaits", "60", timeout=60_000)
+    phone.evaluate(f"midi({NOTE_ON}, 60, 100); midi({NOTE_OFF}, 60, 0)")
+    expect(phone.locator("#result-card")).to_be_visible(timeout=30_000)
+    expect(phone.locator("#score-legend [data-grade=come] b")).to_have_text("0")  # graded
+    assert phone.locator("#score-legend [data-grade=missed] b").inner_text() == "0"
+    sent = [json.loads(f)["sent"]["message"]["type"] for f in frames if '"sent"' in f]
+    assert "led_frame_at" in sent

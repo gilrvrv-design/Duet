@@ -244,6 +244,8 @@ function drawPiano(now) {
   drawStrip(ctx, W);
   const nextShown = [...next].join(" ");  // the next keys, as drawn: MIDI pitches
   if ($("piano").dataset.next !== nextShown) $("piano").dataset.next = nextShown;
+  const downShown = [...youDown.keys()].sort((a, b) => a - b).join(" ");  // the pianist's keys held
+  if ($("piano").dataset.down !== downShown) $("piano").dataset.down = downShown;
   for (const k of keys.filter((k) => !k.black)) fillKey(ctx, k, next, now);
   for (const k of keys.filter((k) => k.black)) fillKey(ctx, k, next, now);
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(pad, keyY, W - 2 * pad, 3);  // the fallboard's shadow

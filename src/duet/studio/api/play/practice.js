@@ -16,14 +16,17 @@ $("mic-test-link").href = `/v1/mic${location.hash}`;
 // Who plays each instrument. The piano: a person at the real piano (its light strip, a
 // board in the address, lights the keys; a board's microphone hears them), a person on the
 // screen's keys, or the virtual pianist (the site plays the part as a person's keys).
-// Each is heard, and graded, in every mode; a real piano only by a microphone. The xylophone: the
+// Each is heard, and graded, in every mode; a real piano only by a board's microphone, or
+// by its own MIDI (midi.js), which the site hears as the page's keys. The xylophone: the
 // robot in the address, or the virtual xylophone (the site's own rig).
 const BOARD_PIANO = board.lights !== undefined, ROBOT = board.link !== undefined;
 const REAL_PIANO = BOARD_PIANO || boardMic;  // a real piano is lit or heard by a board
 let pianist = REAL_PIANO ? "real" : "screen";
 let realBottles = ROBOT;
 const found = { lights: null, link: null };  // what each board said when asked (POST /v1/live/board)
-const listened = () => !(pianist === "real" && !boardMic);  // a real piano is heard only by its microphone
+let ear = null;  // the MIDI keyboard that hears a real piano (its input's id; null: the board's microphone)
+const byMidi = () => pianist === "real" && keyboards.has(ear);
+const listened = () => pianist !== "real" || boardMic || byMidi();
 // The board a plan file is for: the one in the address, else the one chosen (the bottle
 // rig or the piano's own board). Sent as it describes itself once it has answered, else
 // by name: as the firmware builds it.
@@ -39,11 +42,29 @@ function practisedWith() {  // the boards a practice plays on, besides the site'
 function heardBy() {  // the input the site hears the pianist with (null: unheard)
   if (pianist === "virtual") return inputs.virtual;
   if (pianist === "screen") return inputs.browser;
-  return listened() ? inputs.rig_microphone : null;
+  if (byMidi()) return inputs.browser;
+  return boardMic ? inputs.rig_microphone : null;
+}
+// The keyboards connected, as the browser lists them again: offered beside the board's
+// microphone; one chosen that was unplugged gives way to the microphone, else the first.
+function keyboardsChanged() {
+  if (!keyboards.has(ear)) ear = boardMic ? null : keyboards.keys().next().value ?? null;
+  $("ears").innerHTML = [...(boardMic ? [["", "Microphone"]] : []), ...keyboards]
+    .map(([id, name]) => `<button data-ear="${esc(id)}">${esc(name)}</button>`).join("");
+  for (const b of document.querySelectorAll("[data-ear]")) b.onclick = () => chooseEar(b.dataset.ear || null);
+  if (!listened()) mode = "play";
+  choosable(!practising);
+  showChoices();
 }
 
 function chooseMode(m) { mode = m; showChoices(); }
-function choosePianist(p) { pianist = p; if (!listened()) mode = "play"; choosable(true); showChoices(); previewScore(); }  // the modes heard follow the pianist
+function choosePianist(p) {  // the modes heard follow the pianist
+  pianist = p;
+  if (p === "real") askMidi();
+  if (!listened()) mode = "play";
+  choosable(true); showChoices(); previewScore();
+}
+function chooseEar(id) { ear = id; showChoices(); }
 async function chooseBottles(real) {
   if (real === realBottles) return;
   realBottles = real;
@@ -63,6 +84,8 @@ function showChoices() {
   pressed("[data-pianist]", (b) => b.dataset.pianist === pianist);
   pressed("[data-bottles]", (b) => (b.dataset.bottles === "robot") === realBottles);
   pressed("[data-mode]", (b) => b.dataset.mode === mode);
+  pressed("[data-ear]", (b) => (b.dataset.ear || null) === (byMidi() ? ear : null));
+  $("ears").hidden = pianist !== "real" || keyboards.size === 0;  // nothing new without a keyboard
   $("keys-toggle").hidden = pianist !== "screen";  // the computer keys play for a pianist on screen only
   showKeymap(keysWanted);
   $("mode-note").textContent = MODES[mode].note;
@@ -79,8 +102,9 @@ function choosable(on) {  // what may be chosen: a real instrument only with its
     unavailable(b, held || (b.dataset.bottles === "robot" && !ROBOT ? "No bottle rig linked to this page." : ""));
   }
   for (const b of document.querySelectorAll("[data-mode]")) {
-    unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? "The real piano is heard only by a board's microphone, and this board has none." : ""));
+    unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? "The real piano is heard only by a board's microphone or a MIDI keyboard, and neither is here." : ""));
   }
+  for (const b of document.querySelectorAll("[data-ear]")) unavailable(b, held);
 }
 function unavailable(button, why) {  // a choice off, with why in its title ("": on)
   button.disabled = why !== "";
@@ -118,7 +142,8 @@ async function checkBoards() {
 }
 
 function heardWords() {  // what hears a pianist at the real piano, in words
-  return pianist === "real" && listened() ? `Heard by the ${BOARD_PIANO ? "piano rig" : "bottle rig"}’s microphone.` : "";
+  if (byMidi()) return `Heard by ${keyboards.get(ear)}, through this browser.`;
+  return pianist === "real" && boardMic ? `Heard by the ${BOARD_PIANO ? "piano rig" : "bottle rig"}’s microphone.` : "";
 }
 const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
 function showSummary() {  // the choices in one line, over Start
@@ -127,6 +152,7 @@ function showSummary() {  // the choices in one line, over Start
     ? [song, PLAYS[pianist], realBottles ? "bottle rig" : "virtual xylophone", MODES[mode].label.toLowerCase(), `${$("tempo").value}%`].join(" · ")
     : "";
 }
+if (pianist === "real") askMidi();
 if (!listened()) mode = "play";
 choosable(true);
 showChoices();
