@@ -235,8 +235,8 @@ With a board whose microphone is wired (`mic` in the fragment), the Play page li
 the microphone test (`/v1/mic`, with the same fragment): the server listens through the
 microphone a practice would hear the pianist with, on the same path (`POST
 /v1/live/listen`: on the board, or on the Hub for a board that dialed in, as
-`DUET_HEARING` says, or as chosen on the page, which can keep the choice as the default of
-the practices started from that browser), and each note heard lights on a piano on the page, with the range
+`DUET_HEARING` says, or as chosen on the page, for the practices started from that browser
+too), and each note heard lights on a piano on the page, with the range
 of keys a microphone names. Its "Learn this keyboard" lights each key of the board's
 piano in turn (`POST /v1/live/learn`), and the Hub learns how each sounds there.
 

@@ -17,7 +17,7 @@ from duet.orchestrator.performers import performers, repair_bots
 from duet.orchestrator.planfile import BOARDS, BoardName, PlanError, plan_file
 from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
-from duet.songwriter.arrange_midi import PIANIST_LEVEL
+from duet.songwriter.arrange_midi import PIANIST_LEVEL, PianoSplit, song_for_piano
 from duet.songwriter.compose.service import revise
 from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
@@ -30,7 +30,14 @@ from duet.studio.api.rig import (
     for_the_rig,
     own_carriage,
 )
-from duet.studio.api.trial import Making, duet_from_midi, not_too_long, tried
+from duet.studio.api.trial import (
+    Making,
+    duet_from_midi,
+    not_too_long,
+    trial_view,
+    tried,
+    try_on_the_rig,
+)
 from duet.studio.api.views import song_view, summary_view
 
 router = APIRouter()
@@ -57,6 +64,14 @@ class PlanIn(BaseModel):
     song: Song
     profile: str | None = Field(default=None, min_length=1, max_length=64)
     board: BoardName | DescribedBoard = "rig"
+
+
+class PianoIn(BaseModel):
+    """How a stored song is made for the piano alone: both hands, the left at
+    ``difficulty`` ("piano"), or the tune alone ("tune")."""
+
+    split: PianoSplit = "piano"
+    difficulty: Level = PIANIST_LEVEL
 
 
 class PublishIn(BaseModel):
@@ -163,6 +178,15 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
     PUT /api/setlist/<k> and plays it with no server."""
     score = ctx.store.get(SONG, song_id).data
     return _plan(score, carriage_instrument(rig.profile, "PLAN_INVALID"), rig)
+
+
+@router.post("/v1/songs/{song_id}/piano")
+def song_for_the_piano(ctx: Ctx, song_id: str, body: PianoIn):
+    """The stored song made for the piano alone, its tune from its melody parts
+    (duet.songwriter.arrange_midi.song_for_piano), tried as ``POST /v1/songs/try`` tries a
+    file, and not stored: a page plays it by sending it with the practice."""
+    score = song_for_piano(ctx.store.get(SONG, song_id).data, body.split, body.difficulty)
+    return trial_view(try_on_the_rig(score, own_carriage(ctx), ctx.guard), [])
 
 
 def _plan(score: Song, robot: RobotProfile, described: BoardName | DescribedBoard) -> Response:

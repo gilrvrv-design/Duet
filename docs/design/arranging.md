@@ -17,8 +17,16 @@ no other was found with weights (ByteDance's ISMIR 2022 model publishes code onl
 The choices on MIDI import and on a recording (`split`): `top` (as written), `line`
 (step 1, by the rules), `chatgpt` (step 2, falling back to `line`), and `piano` (built
 2026-12-21): no duet, the piano alone, the melody line of step 1 in the right hand over a
-left hand from the same chords at the level (`arrange_midi.arrange_for_piano`). The Play
-page offers "Duet" (`chatgpt`) and "Piano only" (`piano`), for the song chosen.
+left hand from the same chords at the level (`arrange_midi.arrange_for_piano`), and
+`tune` (2026-12-23): the right hand alone, no left hand (`arrange_midi.tune_for_piano`),
+for playing a song alone on a small keyboard. The Play page's Parts menu offers "Duet"
+(`chatgpt`), "Piano: tune" (`tune`) and "Piano: both hands" (`piano`), for the song
+chosen; the level menu is for the duet and both hands, shut for the tune. A site's song
+is made for the piano from the stored song (`POST /v1/songs/{song_id}/piano`,
+`arrange_midi.song_for_piano`), not its MIDI file: its tune is the part whose role is
+`melody`, which in most of the examples is the pianist's (Mary's bottles accompany), so
+the tune is not taken from the track named after the bottles' part. A MIDI file a person
+adds keeps the file's rule.
 
 ## The problem
 

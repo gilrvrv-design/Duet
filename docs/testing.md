@@ -67,6 +67,30 @@ the device API, and the instruments' answer to every kind of message.
 In every test the Hub runs its real code; only what is around it is replaced. The
 [development tools](#development-tools) list the stand-ins and how to run them.
 
+### Recordings of a real keyboard
+
+How well the Hub hears a real piano through the rig's microphone is checked on
+recordings of it. The Microphone page's Record step plays a fixed script on the rig's
+piano (`duet.listener.recording`: each key a microphone names, lit in turn, then chords,
+then the room alone; with bottles, virtual bottles through the computer's speaker at set
+moments: between keys, as a key is played, on its note, an octave from it, during a
+chord) and downloads one zip: the rig microphone's sound and its labels.
+`duet hearing-check` scores the listeners on it ([command line](cli.md)).
+
+A recording becomes a regression test by putting its zip in `tests/data/hearing/` with
+the totals it is heard with now beside it:
+
+```bash
+duet hearing-check tests/data/hearing/<name>.zip --totals tests/data/hearing/<name>.totals.json
+```
+
+`tests/test_hearing_check.py` then checks that every listener hears each recording there
+at least as well as its totals say: no fewer keys heard, no more bottles or room noise
+taken for the pianist. A change that hears better writes the totals afresh the same way.
+The first, `synthetic-thin-c3-with-bottles.zip`, is made by
+`tests/hearing_recordings.py` (a thin C3, a bottle on a key's note, the room), not on a
+rig; real recordings are added beside it.
+
 ## Development tools
 
 Everything can be run and tested without the rig. The

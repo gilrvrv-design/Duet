@@ -3,10 +3,13 @@
 the Hub and the firmware as a PC program, whose simulated microphone hears C4, E4 and G4
 (duet_sim_hal.hpp's ScriptedPianist), end to end."""
 
+from pathlib import Path
+
 import pytest
 from playwright.sync_api import expect
 
 from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.listener.recording import SCRIPT, Recording
 from duet.music.pitch import HEARD_RANGE, is_black_key
 from duet.rig_sim.view import stage
 from duet.studio.api.context import ServerRig
@@ -43,36 +46,38 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
         phone.wait_for_selector(f'#piano [data-pitch="{pitch}"].lit')
     expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])  # the latest first
     expect(phone.locator("#board")).to_contain_text("Listening: ")
-    expect(phone.locator("#board")).to_contain_text(f"at {device.serial_url} (named on the rig)")
+    expect(phone.locator("#board")).to_contain_text(f"at {device.serial_url} (On the board)")
     phone.get_by_role("button", name="Stop", exact=True).click()  # not "Stop learning"
     expect(phone.locator("#state")).to_have_text("Stopped.")
     expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
 
 
-def test_what_names_the_notes_is_chosen_and_one_made_the_default(hub, device, phone):
-    """The three ways: one chosen listens, whatever the default; the default, kept in the
-    browser, is chosen when the page opens."""
+def test_how_it_listens_is_chosen_and_kept(hub, device, phone):
+    """The three ways: the one chosen listens at once and is kept in the browser; learning
+    the keyboard is offered only with the way that uses it."""
     link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
     phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
-    ways = phone.get_by_role("group", name="Notes named").get_by_role("button")
-    default = phone.locator("#default")
-    expect(ways).to_have_text(["On the rig", "On the website", "Basic Pitch (trial)"])
-    expect(ways.nth(0)).to_have_attribute("aria-pressed", "true")
-    expect(default).to_have_text("Default, used in practices: On the rig.")
-    expect(phone.get_by_role("button", name="This is the default")).to_be_disabled()
-    ways.nth(2).click()
+    standard, basic, board = (
+        phone.locator(f'#ways [value="{way}"]') for way in ("hub", "basic-pitch", "rig")
+    )
+    learning = phone.locator("#learning")
+    expect(board).to_be_checked()  # this site's own way
+    expect(phone.locator("#recording")).to_be_visible()  # the board answered
+    expect(learning).to_be_hidden()
+    standard.check()
+    expect(learning).to_be_visible()
+    basic.check()
+    expect(phone.locator("#saved")).to_contain_text("Saved.")
+    expect(learning).to_be_hidden()
     expect(phone.locator("#piano .key.unheard")).to_have_count(0)  # it names every key
-    expect(default).to_contain_text("On the rig")  # chosen to try only
     phone.get_by_role("button", name="Start listening").click()
-    expect(phone.locator("#board")).to_contain_text("(named by Basic Pitch)")
-    expect(ways.nth(0)).to_be_disabled()  # held while it listens
+    expect(phone.locator("#board")).to_contain_text("(Basic Pitch (trial))")
+    expect(standard).to_be_disabled()  # held while it listens
     expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
     phone.get_by_role("button", name="Stop", exact=True).click()
-    expect(ways.nth(0)).to_be_enabled()
-    phone.get_by_role("button", name="Make it the default").click()
-    expect(default).to_have_text("Default, used in practices: Basic Pitch (trial).")
+    expect(standard).to_be_enabled()
     phone.reload()
-    expect(ways.nth(2)).to_have_attribute("aria-pressed", "true")
+    expect(basic).to_be_checked()
 
 
 def test_a_way_the_site_does_not_have_for_the_board_is_off_and_says_why(hub, phone, monkeypatch):
@@ -80,13 +85,11 @@ def test_a_way_the_site_does_not_have_for_the_board_is_off_and_says_why(hub, pho
     is not installed."""
     monkeypatch.setattr("duet.listener.rig_ears.installed", lambda: False)
     phone.goto(f"{hub}/v1/mic#lights=rig%3A%2F%2Fpiano-1&lights_key=k&mic=1")
-    ways = phone.get_by_role("group", name="Notes named").get_by_role("button")
-    expect(ways.nth(1)).to_have_attribute("aria-pressed", "true")
-    expect(ways.nth(0)).to_be_disabled()
-    expect(ways.nth(2)).to_be_disabled()
-    said = phone.locator("#hearing-what")
-    expect(said).to_contain_text("On the rig: a rig linked to the website has too little memory")
-    expect(said).to_contain_text("Basic Pitch (trial): not installed on this site.")
+    ways = phone.locator("#ways label")
+    expect(ways).to_contain_text(["Duet's own", "Not on this site yet.", "too little memory"])
+    expect(ways.nth(0).get_by_role("radio")).to_be_checked()
+    for off in (1, 2):
+        expect(ways.nth(off).get_by_role("radio")).to_be_disabled()
 
 
 def assert_black_keys_sit_where_the_site_has_them(phone):
@@ -139,7 +142,7 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
     """Learn this keyboard, on the piano's own board set up for C4-C5: each key lights
     in turn and is asked for; C4 and E4 are learned from the simulated pianist, the keys
     between skipped, and learning stopped at F4; what is kept is shown, the test then
-    hears the rig by it (named on the website), and Forget forgets it."""
+    hears the rig by it (Standard), and Forget forgets it."""
     monkeypatch.setenv("DUET_HEARING", "hub")
     c4_to_c5 = {"low": 60, "high": 72, "strip_key": 60}
     assert piano_device.api("POST", "/api/piano", c4_to_c5)[0] == 200
@@ -148,10 +151,12 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
         lights = piano_device.serial_url.replace(":", "%3A").replace("/", "%2F")
         phone.goto(f"{server.url}/v1/mic#lights={lights}&mic=1")
         kept, asking = phone.locator("#kept"), phone.locator("#asking")
+        expect(phone.locator("#learned-count")).to_have_text("optional")
         expect(kept).to_have_text(
             "Nothing learned for this rig yet: each key is heard as a typical piano's."
         )
         expect(phone.get_by_role("button", name="Forget")).to_be_hidden()
+        phone.locator("#learning summary").click()
         phone.get_by_role("button", name="Learn this keyboard").click()
         expect(asking).to_have_text("Play C4 once, when it lights (1 of 13).")
         expect(phone.locator('#piano [data-pitch="60"]')).to_have_class("key asked")
@@ -170,7 +175,7 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
         expect(phone.locator("#piano .key.learned")).to_have_count(2)
         phone.get_by_role("button", name="Start listening").click()
         expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
-        expect(phone.locator("#board")).to_contain_text("(named on the website)")
+        expect(phone.locator("#board")).to_contain_text("(Standard)")
         phone.get_by_role("button", name="Stop", exact=True).click()
         expect(phone.locator("#state")).to_have_text("Stopped.")
         phone.get_by_role("button", name="Forget").click()
@@ -178,3 +183,43 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
         expect(phone.locator("#piano .key.learned")).to_have_count(0)
     finally:
         server.stop()
+
+
+@pytest.mark.parametrize("bottles", [False, True], ids=["keys only", "keys with bottles"])
+def test_the_script_is_recorded_and_downloaded(device, piano_device, browser, bottles):
+    """Record, on the piano's own board set up for C3-C5: the page lights each step of the
+    script on those keys in turn (its clock run on by the test), with bottles sounds each
+    bottle and tells the site, and downloads the recording at the end: its labels say
+    each step played and each bottle sounded."""
+    assert (
+        piano_device.api("POST", "/api/piano", {"low": 48, "high": 72, "strip_key": 48})[0] == 200
+    )
+    server = LibraryServer(rig=ServerRig(device.serial_url, "bottles-v1"))
+    phone = browser.new_page(viewport={"width": 390, "height": 800})
+    errors = []
+    phone.on("pageerror", lambda e: errors.append(str(e)))
+    phone.clock.install()  # the script's timers run when the test says
+    try:
+        lights = piano_device.serial_url.replace(":", "%3A").replace("/", "%2F")
+        phone.goto(f"{server.url}/v1/mic#lights={lights}&mic=1")
+        phone.locator("#recording summary").click()
+        phone.get_by_label("Keys with bottles" if bottles else "Keys only").check()
+        phone.get_by_role("button", name="Record", exact=True).click()
+        state = phone.locator("#recording-state")
+        expect(state).to_have_text("Play C3 once, when it lights (1 of 32).")
+        expect(phone.locator('#piano [data-pitch="48"]')).to_have_class("key asked")
+        expect(phone.get_by_role("button", name="Start listening")).to_be_disabled()
+        with phone.expect_download() as downloading:
+            phone.clock.run_for(200_000)  # the whole script, at once
+            expect(state).to_have_text("Done: the recording is downloaded.", timeout=20_000)
+        kept = Recording.from_zip(Path(downloading.value.path()).read_bytes())
+        expect(phone.get_by_role("button", name="Record", exact=True)).to_be_enabled()
+    finally:
+        phone.close()
+        server.stop()
+    assert not errors
+    on_keys = [i for i, s in enumerate(SCRIPT) if all(48 <= p <= 72 for p in s.pitches)]
+    assert [p.step for p in kept.played] == on_keys
+    assert kept.with_bottles is bottles
+    cues = [c.pitch for i in on_keys for c in SCRIPT[i].bottles] if bottles else []
+    assert [b.pitch for b in kept.bottles] == cues

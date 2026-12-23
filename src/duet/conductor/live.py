@@ -10,6 +10,7 @@ rig is then told to stop, which clears what it has queued (protocol 5).
 from __future__ import annotations
 
 import contextlib
+import queue
 import threading
 import uuid
 from collections.abc import Callable, Iterable, Mapping
@@ -32,10 +33,11 @@ from duet.conductor.perform import (
 )
 from duet.errors import Problem
 from duet.instruments.kinematics import move_time_s
-from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.listener.keyboard import Keyboards, KeyLearner, KeySound, MemoryKeyboards
 from duet.listener.listening import BrowserKeyboard, KeyInput, VirtualPianist, midi_keys
 from duet.listener.mic import POLL_US
+from duet.listener.recording import SCRIPT, Tape
 from duet.listener.rig_ears import Hearing, hearing_setting, hearings, rig_keys, rig_sound
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
@@ -49,7 +51,7 @@ from duet.orchestrator.performers import (
 )
 from duet.orchestrator.plan import PlannedNote
 from duet.orchestrator.planfile import Board
-from duet.orchestrator.timelines import HOME_STEPS, PLAY_NOW, led_span
+from duet.orchestrator.timelines import HOME_STEPS, OFF, PLAY_NOW, led_span
 from duet.protocol import SIMULATED_BOARDS, Hello, LedFrameAt, Message, MoveAt, Sound
 from duet.record import Mode, PlayedNote, Record
 
@@ -59,6 +61,7 @@ TAKE_OVER_S = 10.0  # a stopped practice ends within this; if not, the next is r
 GRADE_ALL = 2**62  # a time after every note: the end of a practice, when all are graded
 OVERHEAR_S = 0.01  # how often the keys an input heard are looked at, while a practice plays
 LEARN_S = 6.0  # how long a key to learn is listened for, from when it lights
+RECORD_MAX_S = 240.0  # a recording of the script is at most this long: its sound kept small
 
 
 class Stopped(Exception):
@@ -241,14 +244,123 @@ def light_key(board: DeviceGateway, pitch: int, clock: RealClock) -> None:
     """Light the key ``pitch`` on ``board``'s strip, as a key to play now is lit; a key
     the strip does not reach, or a board with no strip, stays dark. Its piano is as the
     board is set up; a key off it is refused."""
+    spans = key_spans(board, (pitch,))
+    if spans:  # else nothing is sent
+        show_keys(board, spans, (), clock)
+
+
+Span = tuple[int, int]  # LEDs on a strip: the first, and how many
+
+
+def key_spans(board: DeviceGateway, pitches: Iterable[int]) -> tuple[Span, ...]:
+    """The LEDs over the keys ``pitches`` on ``board``'s strip (none for a key it does not
+    reach, or a board with no strip). Its piano is as the board is set up; a key off it is
+    refused."""
     piano = piano_under(board.strip, keyboard_profile())
-    if not piano.contains(pitch):
-        keys = f"{midi_to_name(piano.low)}-{midi_to_name(piano.high)}"
-        raise DeviceMismatch(f"{midi_to_name(pitch)} is not on the piano's keys ({keys})")
-    span = led_span(pitch, piano)
-    if board.strip is not None and span is not None:
-        send_to(board, LedFrameAt(clock.now_us() + LOOKAHEAD_US, *span, PLAY_NOW))
-        board.wait_acked()
+    for pitch in pitches:
+        if not piano.contains(pitch):
+            keys = f"{midi_to_name(piano.low)}-{midi_to_name(piano.high)}"
+            raise DeviceMismatch(f"{midi_to_name(pitch)} is not on the piano's keys ({keys})")
+    if board.strip is None:
+        return ()
+    return tuple(span for p in pitches if (span := led_span(p, piano)) is not None)
+
+
+def show_keys(board: DeviceGateway, lit: tuple[Span, ...], dark: tuple[Span, ...], clock) -> int:
+    """Light the LEDs ``lit`` as keys to play now and put out ``dark``, at one moment: when
+    it shows, on the Hub's clock (now, if nothing is sent)."""
+    if not lit and not dark:
+        return clock.now_us()
+    t_us = clock.now_us() + LOOKAHEAD_US
+    for span in dark:
+        send_to(board, LedFrameAt(t_us, *span, OFF))
+    for span in lit:
+        send_to(board, LedFrameAt(t_us, *span, PLAY_NOW))
+    board.wait_acked()
+    return t_us
+
+
+@dataclass(frozen=True)
+class Mark:
+    """What the page did while it records: lit the script's step ``step``, put the keys
+    out (``dark``), sounded a bottle on ``bottle``, or came to the script's end (``done``);
+    ``hub_us``: when the Hub heard of it."""
+
+    hub_us: int
+    step: int | None = None
+    dark: bool = False
+    bottle: int | None = None
+    done: bool = False
+
+
+# the most marks the script makes: each step lit and put out, its bottles, and its end
+MOST_MARKS = sum(2 + len(step.bottles) for step in SCRIPT) + 1
+
+
+class Marks:
+    """The page's marks as they come (from its stream), for the recording to take: no
+    more than the script makes (a page sending more is not playing it)."""
+
+    def __init__(self) -> None:
+        self._marks: queue.SimpleQueue[Mark] = queue.SimpleQueue()
+        self._count = 0
+
+    def put(self, mark: Mark) -> None:
+        if self._count < MOST_MARKS:
+            self._count += 1
+            self._marks.put(mark)
+
+    def take(self) -> list[Mark]:
+        """The marks since the last take, in order."""
+        taken = []
+        while not self._marks.empty():
+            taken.append(self._marks.get())
+        return taken
+
+
+def record_live(
+    url: str,
+    robot: RobotProfile,
+    marks: Marks,
+    *,
+    clock: StoppableClock,
+    on_connect=lambda gateway: None,
+    on_listening=lambda listening: None,
+    lights_url: str | None = None,
+    max_s: float = RECORD_MAX_S,
+) -> tuple[str, Tape]:
+    """Keep the sound of the microphone a practice on the same boards hears the pianist
+    with, as the page plays the script: each step it lights (``marks``) lit on the board's
+    strip and kept with when it showed, each bottle it sounds kept with when the Hub heard
+    of it, until the page says the script is done or ``max_s`` of sound is kept. The
+    device id of the board whose microphone it is, and the sound with its labels.
+    ``on_listening`` is told which microphone it is, once it listens; stopped through
+    ``clock``, which raises. The lights go out at the end."""
+    with ExitStack() as devices:
+        played = boards(devices, url, robot, lights_url, on_connect)
+        board = listening_board(played)
+        sound = devices.enter_context(rig_sound(board))
+        on_listening(Listening(board, "hub"))
+        tape, lit = Tape(sound.rate, max_s), ()
+        try:
+            while not tape.full:
+                clock.sleep_until(clock.now_us() + POLL_US)
+                tape.add(*sound.read())
+                for mark in marks.take():
+                    if mark.done:
+                        return board.hello.device_id, tape
+                    if mark.bottle is not None:
+                        tape.struck(mark.bottle, mark.hub_us)
+                    elif mark.dark:
+                        show_keys(played.lighting, (), lit, clock)
+                        lit = ()
+                    else:
+                        spans = key_spans(played.lighting, SCRIPT[mark.step].pitches)
+                        tape.lit(mark.step, show_keys(played.lighting, spans, lit, clock))
+                        lit = spans
+        finally:
+            silenced(played)
+    return board.hello.device_id, tape
 
 
 @dataclass(frozen=True)
@@ -359,6 +471,7 @@ RIG_MIC = "Rig microphone"  # the microphone on the rig, heard where DUET_HEARIN
 VIRTUAL = "Virtual pianist"  # the Hub plays the pianist's part, heard like a person's keys
 LISTENING = "Listening"  # the title of a practice that only listens (Practices.listen)
 LEARNING = "Learning"  # the title of one that learns a key (Practices.learn), and the key
+RECORDING = "Recording keys"  # the title of one that records the script (Practices.record)
 
 # Grades the pianist as they play: the performance (its due times), what was heard, the
 # mode, and the time now -> each note whose grade can no longer change (its index in
@@ -513,6 +626,19 @@ def fit_view(fit: KeysFit) -> dict:
 
 
 @dataclass
+class Take:
+    """A recording of the script, as a practice makes it: whether the page sounds bottles,
+    the bottles' robot, the page's marks as they come and, once done, the board whose
+    microphone it is and the sound with its labels (dropped when a newer one begins)."""
+
+    with_bottles: bool
+    robot: str
+    marks: Marks = field(default_factory=Marks)
+    device_id: str | None = None
+    tape: Tape | None = None
+
+
+@dataclass
 class Practice:
     """One practice on a rig, as the page sees it: its log (PracticeLog), the keys it
     overhears, and its grades as the pianist plays."""
@@ -528,6 +654,7 @@ class Practice:
     # Why it stopped or failed; once done, the studio fills it with the teacher's summary.
     detail: str = ""
     record: Record | None = None  # when done: the performance record, for the teacher
+    take: Take | None = None  # a recording of the script: its marks, then its sound
     clock: StoppableClock = field(default_factory=StoppableClock, repr=False)
     gateways: list[DeviceGateway] = field(default_factory=list, repr=False)  # once connected
     grader: Grader | None = field(default=None, repr=False)
@@ -753,6 +880,23 @@ class Practices:
         practice = Practice(uuid.uuid4().hex[:12], title, None, link, RIG_MIC, lights)
         return self._begin(practice, False, self._learn, robot, pitch)
 
+    def record(
+        self, link: str, robot: RobotProfile, with_bottles: bool, lights: str | None = None
+    ) -> Practice:
+        """Record the script as the page plays it, through the microphone a practice on
+        these boards would hear the pianist with (``record_live``): the sound and its
+        labels kept in memory (``Practice.take``), the last recording's only; refused while
+        a practice plays, as one is while this records."""
+        title = RECORDING + (" with bottles" if with_bottles else "")
+        practice = Practice(uuid.uuid4().hex[:12], title, None, link, RIG_MIC, lights)
+        # the page's virtual bottles are the script's, whatever the rig's carriage
+        practice.take = Take(with_bottles, robot_profile().id)
+        begun = self._begin(practice, False, self._record, robot)
+        for other in self._all.values():  # a recording's sound is large: one is kept
+            if other.take is not None and other is not begun:
+                other.take.tape = None
+        return begun
+
     def _begin(self, practice: Practice, take_over: bool, run: Callable, *args) -> Practice:
         """Run ``practice`` (``run(practice, *args)``, on its own thread); refused while
         another plays, unless ``take_over``: then that one is stopped first."""
@@ -867,6 +1011,18 @@ class Practices:
 
         self._after_greeting()
         self._on_the_boards(practice, learn)
+
+    def _record(self, practice: Practice, robot: RobotProfile) -> None:
+        def record(connected) -> None:
+            take = practice.take
+            take.device_id, take.tape = record_live(
+                practice.link, robot, take.marks, clock=practice.clock,
+                lights_url=practice.lights,
+                on_connect=connected, on_listening=practice.log.listening,
+            )  # fmt: skip
+
+        self._after_greeting()
+        self._on_the_boards(practice, record)
 
     def _on_the_boards(self, practice: Practice, run: Callable[[Callable], None]) -> None:
         """``run(connected)`` on the practice's boards, ``connected`` told of each as it

@@ -1,11 +1,11 @@
-// What names the notes in the sound of a board's microphone: each way in words (the site
-// says which it has for a board, GET /v1/live/inputs), and the one chosen as the default
-// on the Microphone page, kept in this browser (kept.js), which practices then use. Shared
-// by that page and the Play page (duet.studio.api.routes.play.hearing_js).
+// How a board's microphone hears the piano: each way in words, in the order a page offers
+// them (the site says which it has for a board, GET /v1/live/inputs), and the one chosen on
+// the Microphone page, kept in this browser (kept.js), which practices then use. Shared by
+// that page and the Play page (duet.studio.api.routes.play.hearing_js).
 const HEARINGS = {
-  rig: { label: "On the rig", by: "named on the rig", what: "The board listens to itself and sends only the notes.", without: "a rig linked to the website has too little memory left to listen." },
-  hub: { label: "On the website", by: "named on the website", what: "The same method as on the rig, run on the website; it uses a learned keyboard." },
-  "basic-pitch": { label: "Basic Pitch (trial)", by: "named by Basic Pitch", what: "Spotify's note model, run on the website: every key, with nothing to learn.", without: "not installed on this site." },
+  hub: { label: "Standard", what: "Duet's own method. It can learn this keyboard's sound." },
+  "basic-pitch": { label: "Basic Pitch (trial)", what: "Spotify's note model. It listens for every key, with nothing to learn.", without: "Not on this site yet." },
+  rig: { label: "On the board", what: "The standard method, run on the board itself.", without: "Not for a board linked to the website: too little memory is left on it." },
 };
 const HEARING_KEPT = "duet.hearing";
 const micInputs = (board) => {  // the site's inputs, for the board whose microphone hears

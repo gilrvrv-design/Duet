@@ -1,0 +1,42 @@
+{
+ "wait mode (typical piano)": {
+  "keys": 2,
+  "heard": 0,
+  "missed": 2,
+  "other": 0,
+  "median_ms": null,
+  "bottles": 2,
+  "bottles_taken": 0,
+  "in_silence": 0
+ },
+ "naming (typical piano)": {
+  "keys": 2,
+  "heard": 0,
+  "missed": 1,
+  "other": 1,
+  "median_ms": null,
+  "bottles": 2,
+  "bottles_taken": 0,
+  "in_silence": 0
+ },
+ "wait mode (learned keyboard)": {
+  "keys": 2,
+  "heard": 1,
+  "missed": 1,
+  "other": 0,
+  "median_ms": 79,
+  "bottles": 2,
+  "bottles_taken": 0,
+  "in_silence": 0
+ },
+ "naming (learned keyboard)": {
+  "keys": 2,
+  "heard": 1,
+  "missed": 1,
+  "other": 0,
+  "median_ms": 194,
+  "bottles": 2,
+  "bottles_taken": 0,
+  "in_silence": 0
+ }
+}

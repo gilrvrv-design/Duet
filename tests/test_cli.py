@@ -133,6 +133,7 @@ COMMAND_LINES = [
     "grade examples/rain-on-the-bottles.json my-take.mid",
     "sweep sweep.json",
     "calibrate sweep.wav --out calibrated.yaml --first 1.5 --interval 0.4",
+    "hearing-check take.zip --rig-ears firmware/build/duet_core_cli --totals take.json",
     "upload song.json --device ws://h:1 --slot 3 --play --only robot",
     "calibrate-lights --device serial:///dev/x --seconds 5",
     "plan examples/rain-on-the-bottles.json -o rain.plan",

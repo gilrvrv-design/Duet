@@ -77,7 +77,7 @@ def kept_js() -> str:
 
 
 def hearing_js() -> str:
-    """The ways a microphone's notes are named, in words, and the one kept as the default:
+    """The ways a microphone hears the piano, in words, and the one kept as chosen:
     ``HEARINGS``, ``HEARING_KEPT``, ``micInputs`` and ``defaultHearing``."""
     return (resources.files("duet.studio.api") / "hearing.js").read_text(encoding="utf-8")
 

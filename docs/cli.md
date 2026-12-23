@@ -159,6 +159,24 @@ duet sweep sweep.json
 duet calibrate sweep-recording.wav --out calibrated.yaml
 ```
 
+Score the listeners on a recording of the Microphone page's script (its Record step,
+keys only or keys with bottles: one zip of the rig microphone's sound and its labels).
+The sound is replayed through the Hub's listeners as a practice hears the rig's
+microphone: wait mode's (`ExpectedNotes`, waiting for each lit step's keys) and the
+other modes' (`MicListener`, naming every note), each told of every bottle, as a typical
+piano and, when the recording has the keyboard's learned sound, by it. For each lit key
+it says heard, missed or heard as another note, and how long the listener took to say so;
+each bottle taken for the pianist; the notes named in the silence; then totals. The page
+tells the Hub of a bottle as it sounds it, so the speaker's own delay is found in the
+bottles' onsets in the sound, and the bottles moved to them; the report says so.
+`--rig-ears` also runs the rig's own ears (the firmware's `duet_hearing`, in its
+command line tool), and `--totals` saves each listener's totals, for a regression test
+([testing](testing.md#recordings-of-a-real-keyboard)):
+
+```bash
+duet hearing-check duet-hearing-keys-with-bottles-piano-1.zip --rig-ears firmware/build/duet_core_cli
+```
+
 Line up the LED strip with the keys: `duet calibrate-lights --device <link>` lights every C
 ([rig guide](rig-guide.md#the-led-strip-over-the-keys)).
 

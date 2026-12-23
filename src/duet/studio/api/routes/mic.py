@@ -1,10 +1,12 @@
 """The microphone test (``/v1/mic``): the board whose microphone a practice hears the
 pianist with listens, as in a practice (``POST /v1/live/listen``), and each note it hears
-lights on a piano on the page, named the way chosen there (``hearing.js``), which can be
-made the default of the practices this browser starts. It also learns the piano's own
-sound, key by key (``POST /v1/live/learn``), which practices then hear it by, and shows and
-forgets what was learned (``/v1/mic/keyboards/{device_id}``). A test tool, out of the nav
-bar; the Play page links to it when a board with a microphone opened it."""
+lights on a piano on the page, named the way chosen there (``hearing.js``), which the
+practices this browser starts then use. It also learns the piano's own sound, key by key (``POST
+/v1/live/learn``), which practices then hear it by, and shows and forgets what was learned
+(``/v1/mic/keyboards/{device_id}``). A test tool, out of the nav bar; the Play page links
+to it when a board with a microphone opened it. It also records a fixed script on the
+board's piano, with or without virtual bottles sounding (``POST /v1/live/record``), for
+``duet hearing-check`` to score the listeners on."""
 
 from __future__ import annotations
 
@@ -18,8 +20,9 @@ from pydantic import BaseModel, Field
 from duet.conductor.live import key_view
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.keyboard import KeyboardSound
+from duet.listener.recording import script_view
 from duet.music.pitch import HEARD_RANGE
-from duet.rig_sim.view import stage
+from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js, stage
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import page
@@ -37,6 +40,7 @@ from duet.studio.api.routes.play import (
 router = APIRouter()
 PATH = "/v1/mic"
 KEYS_PLACEHOLDER = "/*DUET_MIC_KEYS*/"
+SCRIPT_PLACEHOLDER = "/*DUET_MIC_SCRIPT*/"
 KEYBOARD = "/v1/mic/keyboards/{device_id}"
 
 
@@ -56,6 +60,12 @@ def keys() -> dict:
     }
 
 
+def script() -> dict:
+    """The Record step's script, as the page plays it (``script_view``), and how long a
+    bottle rings (s), as the Play page sounds it."""
+    return {**script_view(), "decay_s": robot_profile().sound.decay_ms / 1000}
+
+
 @router.get(PATH, response_class=HTMLResponse)
 def mic_page():
     return mic_html()
@@ -66,12 +76,14 @@ def mic_html() -> str:
     """The microphone test's page, put together once: none of its parts changes while the
     server runs."""
     parts = {
-        # its keys' names; nothing is played: the microphone would hear it
+        # its keys' names; no key is played: the microphone would hear it
         PIANO_PLACEHOLDER: piano_js(),
         CALLS_PLACEHOLDER: calls_js(),
         KEPT_PLACEHOLDER: kept_js(),
         HEARING_PLACEHOLDER: hearing_js(),
+        SOUND_PLACEHOLDER: sound_js(),  # the bottles a recording with bottles sounds
         KEYS_PLACEHOLDER: json.dumps(keys()),
+        SCRIPT_PLACEHOLDER: json.dumps(script()),
     }
     return page("mic.html", PATH, parts)
 

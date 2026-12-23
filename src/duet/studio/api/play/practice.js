@@ -58,8 +58,8 @@ function keyboardsChanged() {
   showChoices();
 }
 
-// whether a board's microphone hears the pianist: its notes named as the Microphone page's
-// default says (hearing.js)
+// whether a board's microphone hears the pianist: heard the way chosen on the
+// Microphone page (hearing.js)
 const byMicrophone = () => pianist === "real" && boardMic && !byMidi();
 
 function chooseMode(m) { mode = m; showChoices(); }
@@ -150,8 +150,8 @@ async function checkBoards() {
 function heardWords() {  // what hears a pianist at the real piano, in words
   if (byMidi()) return `Heard by ${keyboards.get(ear)}, through this browser.`;
   if (!byMicrophone()) return "";
-  const named = inputs ? `, ${HEARINGS[defaultHearing(inputs)].by}` : "";
-  return `Heard by the ${BOARD_PIANO ? "piano rig" : "bottle rig"}’s microphone${named}.`;
+  const way = inputs ? ` (${HEARINGS[defaultHearing(inputs)].label})` : "";
+  return `Heard by the ${BOARD_PIANO ? "piano rig" : "bottle rig"}’s microphone${way}.`;
 }
 const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
 function showSummary() {  // the choices in one line, over Start
@@ -270,6 +270,7 @@ class Practice {
         return;
       }
       this.until = performance.now();
+      waitsForThePianist(false);  // a practice over waits for no one
       wake();
       playing(false);
       $("log-card").classList.remove("live");

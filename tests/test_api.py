@@ -651,6 +651,44 @@ def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
     assert list(stored.json()["song"]["parts"]) == ["pianist"]
 
 
+def test_a_midi_file_s_tune_alone_is_tried_for_the_piano():
+    """split=tune: the person's part alone, the tune in the right hand, no left hand."""
+    from duet.music.song import load_song
+
+    client = TestClient(create_app(store=new_store()))
+    sunrise = midi_file(load_song(ROOT / "examples" / "sunrise.json"))
+    tried = client.post("/v1/songs/try", files=sunrise, data={"split": "tune"})
+    assert tried.status_code == 200, tried.text
+    parts = tried.json()["song"]["parts"]
+    assert list(parts) == ["pianist"] and parts["pianist"]["hand"] == "right"
+
+
+def test_a_stored_song_is_made_for_the_piano_from_its_melody_part():
+    """POST /v1/songs/{id}/piano: the tune is the part whose role is melody (Mary's is the
+    pianist's), answered as POST /v1/songs/try answers, and nothing stored."""
+    from duet.music.pitch import name_to_midi
+    from duet.music.song import load_song
+
+    client = TestClient(create_app(store=new_store()))
+    mary = load_song(ROOT / "examples" / "mary-had-a-little-lamb.json")
+    song_id = client.post("/v1/songs", json=mary.to_dict()).json()["id"]
+    before = client.get("/v1/songs?limit=100").json()
+    melody = [e.pitch for e in mary.part_events("pianist")]
+    tune = client.post(f"/v1/songs/{song_id}/piano", json={"split": "tune"})
+    assert tune.status_code == 200, tune.text
+    view = tune.json()
+    assert view["title"] == mary.meta.title and list(view["song"]["parts"]) == ["pianist"]
+    played = [name_to_midi(e["pitch"]) for e in view["song"]["events"]]
+    assert {p - m for p, m in zip(played, melody, strict=True)} <= {-12, 0, 12}
+    assert len({p - m for p, m in zip(played, melody, strict=True)}) == 1
+    both = client.post(f"/v1/songs/{song_id}/piano", json={"split": "piano", "difficulty": 4})
+    assert both.status_code == 200, both.text
+    assert len(both.json()["song"]["events"]) > len(melody)  # a left hand too
+    assert client.get("/v1/songs?limit=100").json() == before
+    assert client.post(f"/v1/songs/{song_id}/piano", json={"split": "x"}).status_code == 422
+    assert client.post("/v1/songs/nope/piano", json={}).status_code == 404
+
+
 def test_a_slower_song_says_so():
     client = TestClient(create_app(store=new_store()))
     jumps = make_song(robot=[(1, 1 + i / 2, 0.5, "C5" if i % 2 else "C6") for i in range(8)],
