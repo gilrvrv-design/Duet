@@ -3,10 +3,13 @@
 the Hub and the firmware as a PC program, whose simulated microphone hears C4, E4 and G4
 (duet_sim_hal.hpp's ScriptedPianist), end to end."""
 
+from pathlib import Path
+
 import pytest
 from playwright.sync_api import expect
 
 from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.listener.recording import SCRIPT, Recording
 from duet.music.pitch import HEARD_RANGE, is_black_key
 from duet.rig_sim.view import stage
 from duet.studio.api.context import ServerRig
@@ -138,3 +141,42 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
         expect(phone.locator("#piano .key.learned")).to_have_count(0)
     finally:
         server.stop()
+
+
+@pytest.mark.parametrize("bottles", [False, True], ids=["keys only", "keys with bottles"])
+def test_the_script_is_recorded_and_downloaded(device, piano_device, browser, bottles):
+    """Record, on the piano's own board set up for C3-C5: the page lights each step of the
+    script on those keys in turn (its clock run on by the test), with bottles sounds each
+    bottle and tells the site, and downloads the recording at the end: its labels say
+    each step played and each bottle sounded."""
+    assert (
+        piano_device.api("POST", "/api/piano", {"low": 48, "high": 72, "strip_key": 48})[0] == 200
+    )
+    server = LibraryServer(rig=ServerRig(device.serial_url, "bottles-v1"))
+    phone = browser.new_page(viewport={"width": 390, "height": 800})
+    errors = []
+    phone.on("pageerror", lambda e: errors.append(str(e)))
+    phone.clock.install()  # the script's timers run when the test says
+    try:
+        lights = piano_device.serial_url.replace(":", "%3A").replace("/", "%2F")
+        phone.goto(f"{server.url}/v1/mic#lights={lights}&mic=1")
+        phone.get_by_label("Keys with bottles" if bottles else "Keys only").check()
+        phone.get_by_role("button", name="Record", exact=True).click()
+        state = phone.locator("#recording-state")
+        expect(state).to_have_text("Play C3 once, when it lights (1 of 32).")
+        expect(phone.locator('#piano [data-pitch="48"]')).to_have_class("key asked")
+        expect(phone.get_by_role("button", name="Start listening")).to_be_disabled()
+        with phone.expect_download() as downloading:
+            phone.clock.run_for(200_000)  # the whole script, at once
+            expect(state).to_have_text("Done: the recording is downloaded.", timeout=20_000)
+        kept = Recording.from_zip(Path(downloading.value.path()).read_bytes())
+        expect(phone.get_by_role("button", name="Record", exact=True)).to_be_enabled()
+    finally:
+        phone.close()
+        server.stop()
+    assert not errors
+    on_keys = [i for i, s in enumerate(SCRIPT) if all(48 <= p <= 72 for p in s.pitches)]
+    assert [p.step for p in kept.played] == on_keys
+    assert kept.with_bottles is bottles
+    cues = [c.pitch for i in on_keys for c in SCRIPT[i].bottles] if bottles else []
+    assert [b.pitch for b in kept.bottles] == cues
