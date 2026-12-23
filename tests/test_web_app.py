@@ -494,7 +494,9 @@ def test_one_control_is_pink_the_play_page(page, device):
 def test_a_message_shows_by_the_button_that_caused_it(page, device):
     device.store_example(1)
     page.goto(device.http_url)
+    play = page.get_by_role("button", name="Play Rain on the Bottles")
+    expect(play).to_be_enabled()  # the page has the rig as it was: stopped after, it has not
     device.api("POST", "/api/estop")
-    page.get_by_role("button", name="Play Rain on the Bottles").click()
+    play.click()
     setlist = page.locator("#setlist")
     expect(setlist.get_by_role("alert")).to_have_text("The rig refused: emergency stop.")
