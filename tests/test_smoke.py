@@ -14,6 +14,9 @@ from test_web_servers import LibraryServer
 sys.path.insert(0, str(ROOT / "tools"))
 import smoke  # noqa: E402
 
+# The tests marked timing play a scenario, whose checks judge the rig's timing to the
+# millisecond: on a busy processor a strike or a light comes late, and "0 of 1 passed".
+
 
 @pytest.fixture(scope="module")
 def site():
@@ -24,6 +27,7 @@ def site():
     rig.stop()
 
 
+@pytest.mark.timing
 def test_a_site_running_the_commit_passes(site, capsys):
     commit = httpx.get(f"{site}/v1/deployed").json()["commit"]
     assert smoke.main(site, commit) == 0
@@ -58,6 +62,7 @@ def test_a_site_that_never_answers_fails(monkeypatch):
     assert smoke.deployed("http://127.0.0.1:9", "any").startswith("does not answer")
 
 
+@pytest.mark.timing
 def test_a_check_cut_off_by_the_switch_over_is_started_again(site, monkeypatch):
     """Right after a deploy, the first request of the check can lose its connection."""
     real, cut = smoke.ask, []
@@ -73,6 +78,7 @@ def test_a_check_cut_off_by_the_switch_over_is_started_again(site, monkeypatch):
     assert smoke.checked(site) == "" and cut
 
 
+@pytest.mark.timing
 def test_a_poll_cut_off_asks_the_same_job_again(site, monkeypatch):
     """A drop after the check started does not start a second one (it would find the
     rig busy), and a reply cut while it is read counts as a drop."""
@@ -89,6 +95,24 @@ def test_a_poll_cut_off_asks_the_same_job_again(site, monkeypatch):
     monkeypatch.setattr(smoke, "ask", ask)
     monkeypatch.setattr(smoke, "AGAIN_S", 0)
     assert smoke.checked(site) == "" and cut and len(posts) == 1
+
+
+@pytest.mark.timing
+def test_a_restart_during_the_check_is_said(site, monkeypatch):
+    """A second deploy (Fly's own, from GitHub) replaces the machine while the check
+    plays: the rig stops under it, and the next server answers the job as failed."""
+    real, posted = smoke.ask, []
+
+    def ask(url, body=None):
+        answer = real(url, body)
+        if body is not None:
+            posted.append(url)
+        elif url.endswith("/v1/deployed") and posted:
+            answer = {**answer, "started": "a moment later"}
+        return answer
+
+    monkeypatch.setattr(smoke, "ask", ask)
+    assert smoke.checked(site).startswith("the site restarted during the check")
 
 
 def test_a_scenario_not_passed_says_why():
