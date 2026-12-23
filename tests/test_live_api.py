@@ -2,9 +2,12 @@
 plays a duet from the repertoire on the native device while it listens to a simulated pianist."""
 
 import json
+import struct
 import time
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
+from math import nan
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -12,7 +15,8 @@ from duet.conductor import live
 from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, PracticeLog, heard_where, needs_ears
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.listener.listening import SimulatedPianist
-from duet.listener.rig_ears import HEARING
+from duet.listener.mic import MicKeys, MicListener
+from duet.listener.rig_ears import HEARING, PageSound
 from duet.orchestrator.timelines import FINISH, NEXT_KEY, PLAY_NOW
 from duet.record import MODES, PlayedNote
 from duet.songwriter.midi_io import piano_midi_file
@@ -838,18 +842,42 @@ def test_the_microphone_is_told_of_the_bottles_the_page_strikes(
     monkeypatch.setattr(live, "rig_keys", rig_keys)
     board = {"link": device.serial_url, "profile": "bottles-v1", "hearing": hearing}
     started = client.post("/v1/live/listen", json=board).json()
-    clock = client.app.state.ctx.live.get(started["id"]).clock
+    practice = client.app.state.ctx.live.get(started["id"])
+    clock = practice.clock
     with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
         while "listening" not in page.receive_json():
             pass
         before = clock.now_us()
-        for said in ({"bottle": 72}, {"bottle": 999}, {"press": 60}, {"bottle": 76}):
+        for said in ({"bottle": 72}, {"bottle": 999}, {"press": 60}, {"bottle": 76, "at_ms": 1.5}):
             page.send_json(said)
         assert eventually(lambda: len(told) == 2, 5)
     assert [pitch for _, pitch in told] == [72, 76]
-    assert all(before <= t_us <= clock.now_us() for t_us, _ in told)
+    assert before <= told[0][0] <= clock.now_us()  # as it arrives
+    assert told[1][0] == practice.hub_us(1.5)  # when the page says it sounded
     # the page's bottles, not that rig's own: it does not know when they sound
     assert opened[0]["strikes_itself"] is False and opened[0]["virtual_bottles"] is True
+
+
+def test_the_page_s_own_microphone_is_heard_frame_by_frame(client, monkeypatch):
+    """Each frame is kept with when it was heard; what is no frame of sound is not."""
+    deaf = MicKeys(MicListener(22050), PageSound())  # leaves the frames to the test
+    monkeypatch.setattr(live, "keys_in", lambda *_, **__: nullcontext(deaf))
+    started = client.post("/v1/live/listen", json={"link": "page", "hearing": "rig"}).json()
+    practice = client.app.state.ctx.live.get(started["id"])
+    pcm = np.array([0, 16384, -16384], "<i2").tobytes()
+    with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
+        while "listening" not in (said := page.receive_json()):
+            pass
+        assert said["listening"]["link"] == "page" and said["listening"]["board"] is None
+        assert said["listening"]["heard_on"] == "hub-typical"  # no rig, no learned piano
+        for at_ms, sent in ((-1, pcm), (nan, pcm), (5, b""), (5, b"odd"), (5, bytes(1 << 17))):
+            page.send_bytes(struct.pack("<d", at_ms) + sent)
+        page.send_bytes(b"short")
+        page.send_bytes(struct.pack("<d", 250) + pcm)
+        page.send_json({"bottle": 72})
+        assert eventually(lambda: practice.sound._frames.qsize() == 1, 5)
+        samples, t0_us = practice.sound.read()
+    assert list(samples) == [0, 0.5, -0.5] and t0_us == practice.hub_us(250)
 
 
 def test_a_practice_heard_through_the_rig_s_microphone_says_which_board_hears(client, device):

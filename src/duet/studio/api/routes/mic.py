@@ -17,10 +17,11 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from duet.conductor.live import key_view
+from duet.conductor.live import PAGE, key_view
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.keyboard import KeyboardSound
 from duet.listener.recording import script_view
+from duet.listener.rig_ears import PageSound
 from duet.music.pitch import HEARD_RANGE
 from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js, stage
 from duet.studio.api.context import Ctx
@@ -53,11 +54,15 @@ class ForgetIn(BaseModel):
 def keys() -> dict:
     """The piano the page draws, as the Play page draws it (``stage``'s piano: its lowest
     and highest key, and where each key is), and the keys a microphone names (the lowest
-    and highest) and the bottles, as MIDI pitches."""
+    and highest) and the bottles, as MIDI pitches;
+    and how many samples a second of its own microphone the page sends,
+    and the link that asks for it (``PAGE``)."""
     return {
         "piano": stage(robot_profile(), keyboard_profile())["piano"],
         "heard": list(HEARD_RANGE),
         "bottles": robot_profile().pitches,
+        "rate": PageSound().rate,
+        "page": PAGE,
     }
 
 

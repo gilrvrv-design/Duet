@@ -5,6 +5,8 @@ page can follow a practice and play the piano part on it (``/v1/live/{id}/stream
 from __future__ import annotations
 
 import asyncio
+import math
+import struct
 
 from fastapi import APIRouter, Query, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
@@ -12,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from duet.conductor.link.dialed import is_dialed, rig_id
 from duet.conductor.live import (
     BROWSER,
+    PAGE,
     RIG_MIC,
     VIRTUAL,
     Mark,
@@ -20,7 +23,7 @@ from duet.conductor.live import (
     planned_score,
     ways_to_hear,
 )
-from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.listener.recording import SCRIPT
 from duet.listener.rig_ears import Hearing
 from duet.music.pitch import HEARD_RANGE
@@ -72,6 +75,8 @@ class BoardsIn(BaseModel):
 class ListenIn(BoardsIn):
     """The boards whose microphone listens, and how it is heard."""
 
+    # as BoardsIn's, or PAGE: no board, the microphone of the device the page is open on
+    link: str | None = Field(default=None, pattern=rf"^({BOARD_LINK}|serial://\S+|{PAGE})$")
     # one of GET /v1/live/inputs's hearings; none: DUET_HEARING
     hearing: Hearing | None = None
 
@@ -160,9 +165,11 @@ class MarkIn(BaseModel):
 
 
 class BottleIn(BaseModel):
-    """A virtual bottle the page struck while it only listens: its MIDI pitch."""
+    """A virtual bottle the page struck while it only listens: its MIDI pitch, and when it
+    sounded, as ``KeyIn`` has it."""
 
     bottle: int = Field(ge=0, le=127)
+    at_ms: float | None = Field(default=None, ge=0)
 
 
 STREAM_EVERY_S = 0.02
@@ -247,7 +254,11 @@ def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Inst
 @router.post("/v1/live/listen", status_code=201)
 def start_listening(ctx: Ctx, boards: ListenIn):
     """Hear the pianist through the microphone a practice on these boards would hear them
-    with, until stopped; followed and stopped as a practice is."""
+    with, until stopped; followed and stopped as a practice is. Through the page's own
+    microphone (``PAGE``), the page sends its sound on the practice's stream
+    (``_hear_sound``)."""
+    if boards.link == PAGE:
+        return _view(ctx.live.listen_page(robot_profile(), boards.hearing))
     link, robot = _rig(ctx, boards)
     return _view(ctx.live.listen(link, robot, boards.lights, boards.hearing))
 
@@ -435,6 +446,22 @@ async def stream_practice(
         gone()
 
 
+FRAME_AT = struct.Struct("<d")  # a sound frame's start: when it was heard, as KeyIn's at_ms
+MOST_FRAME = 1 << 16  # bytes: over a second of sound
+
+
+def _hear_sound(practice: Practice, frame: bytes) -> None:
+    """A frame of the page's own microphone's sound, where that is what hears: when its
+    first sample was heard (``FRAME_AT``), then the samples, 16-bit little-endian, at the
+    rate a page is given (``PageSound``). What is no such frame is not heard."""
+    pcm = frame[FRAME_AT.size :]
+    if practice.sound is None or not pcm or len(pcm) % 2 or len(frame) > MOST_FRAME:
+        return
+    [at_ms] = FRAME_AT.unpack_from(frame)
+    if math.isfinite(at_ms) and at_ms >= 0:
+        practice.sound.put(pcm, practice.hub_us(at_ms))
+
+
 async def _hear_keys(websocket: WebSocket, practice, ctx: AppContext, gone) -> None:
     """Hear the keys the page presses on the app's browser keyboard, or while it records
     the script what it does, or while it only listens the bottles it strikes,
@@ -446,20 +473,26 @@ async def _hear_keys(websocket: WebSocket, practice, ctx: AppContext, gone) -> N
     elif practice.bottles is not None:
         heard = BottleIn
     while True:
-        try:
-            said = heard.model_validate_json(await websocket.receive_text())
-        except ValidationError:
-            continue  # not a key, nor a mark: nothing to hear
-        except WebSocketDisconnect:
+        sent = await websocket.receive()
+        if sent["type"] == "websocket.disconnect":
             gone()
             return
         if not ctx.followers.heard(practice.id, websocket):
             continue
+        if sent.get("bytes") is not None:
+            _hear_sound(practice, sent["bytes"])
+            continue
+        try:
+            said = heard.model_validate_json(sent["text"])
+        except ValidationError:
+            continue  # not a key, nor a mark: nothing to hear
         if isinstance(said, MarkIn):  # stamped as it arrives, on the Hub's clock
             marked = said.model_dump()
             practice.take.marks.put(Mark(practice.clock.now_us(), **marked))
         elif isinstance(said, BottleIn):
-            practice.bottles.put((practice.clock.now_us(), said.bottle))
+            now_us = practice.clock.now_us()
+            at_us = now_us if said.at_ms is None else practice.hub_us(said.at_ms)
+            practice.bottles.put((at_us, said.bottle))
         else:
             at_us = None if said.at_ms is None else practice.hub_us(said.at_ms)
             ctx.live.browser.press(said.press, said.velocity, at_us)

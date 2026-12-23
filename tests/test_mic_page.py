@@ -4,6 +4,7 @@ the Hub and the firmware as a PC program, whose simulated microphone hears C4, E
 (duet_sim_hal.hpp's ScriptedPianist), end to end."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -110,17 +111,17 @@ def assert_black_keys_sit_where_the_site_has_them(phone):
 
 
 def who_plays(phone):
-    """The buttons Real and Virtual pianist, named as the Play page's."""
+    """The buttons Real, On screen and Virtual pianist, named as the Play page's."""
     return [
         phone.get_by_role("group", name="Piano").get_by_role("button", name=name, exact=True)
-        for name in ("Real", "Virtual pianist")
+        for name in ("Real", "On screen", "Virtual pianist")
     ]
 
 
 def test_without_a_board_the_virtual_pianist_is_listened_to(hub, phone):
     """The site's own simulated rig, whose pianist plays C4, E4 and G4."""
     phone.goto(f"{hub}/v1/mic")
-    real, virtual = who_plays(phone)
+    real, _, virtual = who_plays(phone)
     expect(virtual).to_have_attribute("aria-pressed", "true")
     expect(real).to_be_disabled()
     expect(phone.locator("#no-rig")).to_be_visible()  # how to use one
@@ -143,7 +144,7 @@ def test_without_a_board_the_virtual_pianist_is_listened_to(hub, phone):
 def test_the_real_piano_or_the_virtual_pianist_is_chosen(hub, device, phone):
     link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
     phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
-    real, virtual = who_plays(phone)
+    real, _, virtual = who_plays(phone)
     expect(real).to_have_attribute("aria-pressed", "true")  # the one in the address first
     expect(phone.locator("#record")).to_be_enabled()
     virtual.click()
@@ -183,11 +184,87 @@ def test_the_xylophone_plays_in_the_background(hub, device, phone):
     assert phone.evaluate("rung") == rung
     phone.get_by_role("button", name="Stop", exact=True).click()
     with_bottles.check()
-    virtual = who_plays(phone)[1]
+    virtual = who_plays(phone)[2]
     virtual.click()
     expect(keys_only).to_be_checked()
     expect(with_bottles).to_be_disabled()
-    expect(phone.locator("#background-note")).to_contain_text("need a real piano")
+    expect(phone.locator("#background-note")).to_contain_text("a piano that sounds in the room")
+
+
+# the room: the device's microphone hears what its speaker plays, and a little noise
+ROOM = """() => {
+  navigator.mediaDevices.getUserMedia = async (asked) => {
+    window.asked = asked.audio;
+    const room = sound.ctx.createMediaStreamDestination();
+    for (const voice of ["bottle", "piano"]) sound.voices[voice].connect(room);
+    window.microphone = room.stream.getTracks()[0];
+    return room.stream;
+  };
+}"""
+
+
+def tap(phone, pitch: int) -> None:
+    """The key ``pitch`` of the page's piano pressed for half a second."""
+    x, y, w, h = phone.locator(f'[data-pitch="{pitch}"]').bounding_box().values()
+    phone.mouse.move(x + w / 2, y + h - 10)
+    phone.mouse.down()
+    phone.wait_for_timeout(500)
+    phone.mouse.up()
+
+
+@pytest.mark.parametrize("way", ["Standard: any piano", "Basic Pitch (trial)"])
+def test_the_page_s_piano_is_heard_by_the_device_s_own_microphone(hub, phone, way):
+    """No rig: each key tapped sounds from the speaker, and the Hub names it in the
+    microphone's sound, which is given untouched and let go at the end."""
+    if way.startswith("Basic"):
+        pytest.importorskip("onnxruntime")
+    phone.goto(f"{hub}/v1/mic")
+    phone.evaluate(ROOM)
+    who_plays(phone)[1].click()
+    for needs_a_piano in ("this piano's profile", "On the rig"):
+        expect(phone.get_by_label(re.compile(needs_a_piano))).to_be_disabled()
+    phone.get_by_label(re.compile(re.escape(way))).check()
+    phone.get_by_role("button", name="Start listening").click()
+    expect(phone.locator("#board")).to_contain_text("Listening: this device's microphone")
+    phone.evaluate("piano.loading")
+    phone.wait_for_timeout(500)
+    for i, (pitch, name) in enumerate([(60, "C4"), (64, "E4"), (67, "G4")], start=1):
+        tap(phone, pitch)
+        expect(phone.locator("#heard li")).to_have_count(i)
+        expect(phone.locator("#heard li").first).to_have_text(name)
+    phone.get_by_role("button", name="Stop", exact=True).click()
+    expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
+    assert phone.evaluate("microphone.readyState") == "ended"
+    assert phone.evaluate("Object.values(asked)") == [False, False, False]  # nothing cleaned up
+
+
+def test_a_microphone_the_browser_refuses_is_said(hub, phone):
+    phone.goto(f"{hub}/v1/mic")
+    phone.evaluate("""() => { navigator.mediaDevices.getUserMedia =
+        async () => { throw new DOMException("no", "NotAllowedError"); }; }""")
+    who_plays(phone)[1].click()
+    phone.get_by_role("button", name="Start listening").click()
+    expect(phone.locator("#state")).to_contain_text("not allowed to use the microphone")
+    expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
+
+
+def test_the_page_s_piano_is_moved_an_octave_at_a_time(hub, phone):
+    phone.goto(f"{hub}/v1/mic")
+    who_plays(phone)[1].click()
+    phone.locator("#lower").scroll_into_view_if_needed()
+    c3, c4, c5 = (phone.locator(f'[data-pitch="{m}"]') for m in (48, 60, 72))
+    expect(c4).to_be_in_viewport()
+    expect(c3).not_to_be_in_viewport()
+    assert c4.bounding_box()["width"] > 30  # a finger's
+    phone.get_by_role("button", name="Lower keys").click()
+    expect(c3).to_be_in_viewport()
+    for _ in range(2):
+        phone.get_by_role("button", name="Higher keys").click()
+    expect(c5).to_be_in_viewport()
+    who_plays(phone)[2].click()  # nobody's to play: seen whole
+    expect(phone.get_by_role("button", name="Lower keys")).to_be_hidden()
+    phone.locator("#range").scroll_into_view_if_needed()
+    expect(c3).to_be_in_viewport()
 
 
 def test_with_neither_pianist_there_is_nothing_to_start(phone):
@@ -195,8 +272,9 @@ def test_with_neither_pianist_there_is_nothing_to_start(phone):
     try:
         phone.goto(f"{server.url}/v1/mic")
         expect(phone.locator("#no-rig")).to_be_visible()
-        expect(who_plays(phone)[1]).to_be_disabled()
-        expect(phone.get_by_role("button", name="Start listening")).to_be_hidden()
+        real, screen, virtual = who_plays(phone)
+        expect(virtual).to_be_disabled()
+        expect(screen).to_have_attribute("aria-pressed", "true")  # it needs no rig
     finally:
         server.stop()
 

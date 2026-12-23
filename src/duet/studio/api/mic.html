@@ -13,6 +13,11 @@
   .piano { position: relative; display: flex; height: 120px; margin-top: 16px; }
   .piano .key { flex: 1; min-width: 0; background: #fbf8f1; border: 1px solid #b9b2a3; border-radius: 0 0 3px 3px; transition: background .25s; }
   .piano .key.black { position: absolute; top: 0; height: 62%; background: #24211d; border-color: #24211d; z-index: 1; }
+  /* played by touch: keys wide enough for a finger, some octaves in view */
+  #keys { position: relative; overflow: hidden; }
+  .piano.playable { width: 1872px; height: 170px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .piano.playable .key { cursor: pointer; }
+  .piano .key.down { filter: brightness(.8); }
   .piano .key.unheard { background: #e4ded1; }
   .piano .key.black.unheard { background: #4a453e; }
   .piano .key.lit { background: var(--accent); transition: none; }
@@ -60,9 +65,10 @@
   <section class="card" aria-labelledby="who-h">
     <h2 id="who-h">1. Who plays</h2>
     <span class="label" id="piano-is">Piano</span>
-    <div class="modes" role="group" aria-labelledby="piano-is"><button type="button" data-pianist="real" aria-pressed="false" disabled>Real</button><button type="button" data-pianist="virtual" aria-pressed="false" disabled>Virtual pianist</button></div>
+    <div class="modes" role="group" aria-labelledby="piano-is"><button type="button" data-pianist="real" aria-pressed="false" disabled>Real</button><button type="button" data-pianist="screen" aria-pressed="false" disabled>On screen</button><button type="button" data-pianist="virtual" aria-pressed="false" disabled>Virtual pianist</button></div>
     <p class="note muted" id="board" role="status"></p>
     <p class="note muted" id="no-rig" hidden>For a real piano, open this page from the rig's own page.</p>
+    <p class="note muted" id="no-microphone" hidden>On screen needs this device's microphone, which a browser gives only to a page opened over https.</p>
   </section>
 
   <section class="card" aria-labelledby="ways-h" id="choosing" hidden>
@@ -76,7 +82,7 @@
     <p class="note" id="try"></p>
     <fieldset class="choice" id="background">
       <legend>What sounds</legend>
-      <label><input type="radio" name="background" value="keys" checked> Keys only</label>
+      <label><input type="radio" name="background" id="background-keys" value="keys" checked> Keys only</label>
       <label><input type="radio" name="background" id="background-bottles" value="bottles"> Keys with bottles</label>
     </fieldset>
     <p class="note muted" id="background-note"></p>
@@ -85,7 +91,8 @@
         <div class="chips" style="margin:0"><button type="button" id="stop" disabled>Stop</button></div>
       </div>
       <p class="note" id="state" role="status"></p>
-      <div class="piano" id="piano" aria-label="The piano: each note heard lights its key"></div>
+      <div id="keys"><div class="piano" id="piano" aria-label="The piano: each note heard lights its key"></div></div>
+      <div class="chips" id="octaves" hidden><button type="button" id="lower">◀ Lower keys</button><button type="button" id="higher">Higher keys ▶</button></div>
       <p class="range muted" id="range"></p>
       <ol class="heard" id="heard" aria-label="The last notes heard, the latest first" aria-live="polite"></ol>
   </section>
@@ -136,7 +143,7 @@ const KEYS = /*DUET_MIC_KEYS*/;
 const SCRIPT = /*DUET_MIC_SCRIPT*/;  // the Record step's (duet.listener.recording)
 const LIT_MS = 600, LAST = 12;  // how long a heard key stays lit; how many notes are listed
 const { board: given, mic } = boardGiven();
-const pianists = { real: mic, virtual: false };  // which there are to listen to (offerPianists)
+const pianists = { real: mic, screen: false, virtual: false };  // which there are to listen to (offerPianists)
 let pianist = null, board = {};  // the one listened to, and the boards (none: the site's own rig)
 let listening = null;
 let inputs = null;  // the ways this site can hear this board's microphone (micInputs)
@@ -159,6 +166,7 @@ function drawPiano() {
       key.style.width = `${across.get(m).w}%`;
       key.style.left = `${across.get(m).x}%`;
     }
+    pressable(key, m);
     $("piano").append(key);
   }
 }
@@ -173,7 +181,7 @@ function drawWays() {
         : "For this visit only: this browser saves nothing.";
       offerWay();
     };
-    row.append(input, el("b", "", words.label), Object.assign(el("small", "", has ? words.what : words.without), { id: `what-${way}` }));
+    row.append(input, el("b", "", words.label), Object.assign(el("small", "", has ? words.what : PIANISTS[pianist].without?.[way] ?? words.without), { id: `what-${way}` }));
     return row;
   }));
 }
@@ -209,13 +217,14 @@ function heard(pitch) {
   key.dim = setTimeout(() => key.classList.remove("lit"), LIT_MS);
   const item = document.createElement("li");
   item.textContent = nameOf(pitch);
+  inView(pitch);
   $("heard").prepend(item);
   while ($("heard").children.length > LAST) $("heard").lastChild.remove();
 }
 
 function showListening(l) {
   if (keyboard) Object.assign(keyboard, { device_id: l.device_id, link: l.link });  // the board whose microphone listens
-  const heardBy = pianist === "virtual" ? "the virtual pianist" : `${l.board} ${l.device_id} at ${l.link}`;
+  const heardBy = pianist === "virtual" ? "the virtual pianist" : pianist === "screen" ? "this device's microphone" : `${l.board} ${l.device_id} at ${l.link}`;
   $("board").textContent = `Listening: ${heardBy} (${HEARINGS[l.heard_on].label}).`;
 }
 
@@ -232,45 +241,135 @@ function running(on) {
 }
 
 $("start").onclick = async () => {
-  if ($("background-bottles").checked) sound.start();
+  sound.start();  // a tap lets the page make sound
+  piano.load();
   $("state").className = "note"; $("state").textContent = "Starting…";
+  busy(true);  // the browser may ask first
   try {
+    if (pianist === "screen") closeMicrophone = await openMicrophone();
     listening = await api("/v1/live/listen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...board, hearing }) });
   } catch (err) {
+    closed();
+    busy(false);
     $("state").className = "note bad";
-    $("state").textContent = problemText(err);
+    $("state").textContent = err.name === "NotAllowedError" ? "The browser was not allowed to use the microphone: allow it in the browser's settings for this page." : problemText(err);
     return;
   }
   running(true);
+  zero = Infinity;
   const ws = stream(`/v1/live/${listening.id}/stream`);  // Start stays off until it closes
   ws.onmessage = (msg) => {
     const data = JSON.parse(msg.data);
+    const at = (data.sent || data.reply || data.rig || data.listening)?.at_ms;  // written as it happened
+    if (at !== undefined) clockFrom(at);
     if (data.listening) { showListening(data.listening); tellHub = ws; }
     if (data.heard) heard(data.heard.pitch);
     if (data.practice) showState(data.practice);
   };
-  ws.onclose = () => { tellHub = null; running(false); };
+  ws.onclose = () => { tellHub = null; closed(); running(false); };
 };
 
+// The page's clock on the practice's: its log's start, by the soonest entry to come.
+let tellHub = null, zero = Infinity;  // the listening's stream, while it hears
+const clockFrom = (at_ms) => { zero = Math.min(zero, performance.now() - at_ms); };
+const latency = () => (sound.ctx.outputLatency || 0) * 1000;  // a sound's way to the speaker
+
 // The xylophone in the background: while it listens with bottles chosen, a virtual bottle
-// is struck every BOTTLE_MS, on a new note each time. The Hub is told of each as a practice
-// tells it, and the speaker sounds it as late as the Play page does (PLAYOUT_MS).
+// is struck every BOTTLE_MS, on a new note each time, as loud as on the Play page. The Hub
+// is told of each, with when it sounds, as a practice tells the microphone of the rig's.
 const BOTTLE_MS = 900, BOTTLE_STEP = 3;  // the next note, so many bottles on
-let tellHub = null, struck = 0;  // the stream of the listening, while it hears
+let struck = 0;
 setInterval(() => {
   if (!tellHub || !$("background-bottles").checked) return;
   const pitch = KEYS.bottles[struck++ * BOTTLE_STEP % KEYS.bottles.length];
-  tellHub.send(JSON.stringify({ bottle: pitch }));
-  setTimeout(() => sound.note(pitch, "bottle", SCRIPT.decay_s), PLAYOUT_MS);
+  sound.note(pitch, "bottle", SCRIPT.decay_s);
+  tellHub.send(JSON.stringify({ bottle: pitch, at_ms: performance.now() + latency() - zero }));
 }, BOTTLE_MS);
 $("background-bottles").onchange = () => sound.start();  // a tap lets the page make sound
-function offerBackground() {
-  const real = pianist === "real";
-  if (!real) document.querySelector("[name=background][value=keys]").checked = true;
-  $("background-bottles").disabled = !real;
-  $("background-note").textContent = real ? "With bottles, this device's speaker plays the xylophone. The Hub should leave it out: a key that lights but was not played is a mistake."
-    : "Bottles need a real piano: the virtual pianist's microphone does not hear this device's speaker.";
+
+// The piano on the page, played by touch as on the Play page, through this device's
+// speaker: what is heard of it is heard by a microphone, not told to the Hub.
+function playable(on) {
+  $("piano").classList.toggle("playable", on);
+  $("octaves").hidden = !on;
+  $("background-bottles").disabled = !on;
+  if (!on) $("background-keys").checked = true;
 }
+function pressable(key, pitch) {
+  let release = null;
+  const press = () => { piano.load(); release = piano.press(pitch); key.classList.add("down"); };
+  const let_go = () => { release?.(); release = null; key.classList.remove("down"); };
+  key.onpointerdown = (e) => {
+    if (!$("piano").classList.contains("playable")) return;
+    e.preventDefault();
+    if (sound.ctx?.state === "running") return press();
+    key.onpointerup = async () => {  // the first touch: only its end lets a page sound
+      key.onpointerup = let_go;
+      sound.start();
+      await sound.ctx.resume();
+      press();
+      setTimeout(let_go, TAP_MS);
+    };
+  };
+  key.onpointerup = key.onpointerleave = key.onpointercancel = let_go;
+}
+const TAP_MS = 400;
+// the piano moved so that a key is seen: an octave of keys at a time, or this one first
+function inView(pitch, first = false) {
+  const view = $("keys"), key = $("piano").querySelector(`[data-pitch="${pitch}"]`);
+  const from = key.offsetLeft, to = from + key.offsetWidth;
+  if (first || from < view.scrollLeft || to > view.scrollLeft + view.clientWidth) view.scrollLeft = from;
+}
+const octave = (by) => { $("keys").scrollLeft += by * 7 * $("piano").firstChild.offsetWidth; };
+$("lower").onclick = () => octave(-1);
+$("higher").onclick = () => octave(1);
+
+// This device's microphone, as the browser gives it untouched (what cleans up speech would
+// take the speaker's sound out, and cut a piano's long notes), sent to the Hub in frames
+// (duet.studio.api.routes.live, _hear_sound): when the first sample was heard, then 16-bit
+// samples at the Hub's rate, once the Hub listens.
+const FRAME = 512;
+const TAKE_SOUND = `registerProcessor("take", class extends AudioWorkletProcessor {
+  constructor() { super(); this.at = 0; this.last = 0; this.frame = []; }
+  process([[heard]]) {
+    if (!heard) return true;
+    const step = sampleRate / ${KEYS.rate};
+    for (; this.at < heard.length; this.at += step) {  // between two samples, on the line
+      const i = Math.floor(this.at), before = i ? heard[i - 1] : this.last;
+      const x = before + (heard[i] - before) * (this.at - i);
+      this.frame.push(Math.round(Math.max(-1, Math.min(1, x)) * 32767));
+      if (this.frame.length === ${FRAME}) { this.port.postMessage(Int16Array.from(this.frame)); this.frame = []; }
+    }
+    this.at -= heard.length;
+    this.last = heard[heard.length - 1];
+    return true;
+  }
+});`;
+async function openMicrophone() {  // -> its end
+  const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const ctx = sound.ctx, module = URL.createObjectURL(new Blob([TAKE_SOUND], { type: "text/javascript" }));
+  await ctx.audioWorklet.addModule(module);
+  URL.revokeObjectURL(module);
+  const heard = ctx.createMediaStreamSource(mic), take = new AudioWorkletNode(ctx, "take", { numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
+  const low = Array.from({ length: 2 }, () => Object.assign(ctx.createBiquadFilter(), { type: "lowpass" }));
+  for (const f of low) f.frequency.value = KEYS.rate * 0.4;  // what the Hub's rate cannot hold
+  heard.connect(low[0]).connect(low[1]).connect(take);
+  let begun = Infinity, taken = 0;  // when the first sample was heard, by the soonest frame
+  take.port.onmessage = ({ data }) => {
+    begun = Math.min(begun, performance.now() - (taken + data.length) / KEYS.rate * 1000);
+    const at_ms = begun + taken / KEYS.rate * 1000 - zero;
+    taken += data.length;
+    if (!tellHub || at_ms < 0) return;
+    const frame = new Uint8Array(8 + data.byteLength);
+    new DataView(frame.buffer).setFloat64(0, at_ms, true);
+    frame.set(new Uint8Array(data.buffer), 8);
+    tellHub.send(frame);
+  };
+  return () => { heard.disconnect(); take.port.close(); for (const t of mic.getTracks()) t.stop(); };
+}
+const canHear = Boolean(navigator.mediaDevices?.getUserMedia);  // over https, or on the Hub's own machine
+let closeMicrophone = null;
+function closed() { closeMicrophone?.(); closeMicrophone = null; }
 $("stop").onclick = () => listening && api(`/v1/live/${listening.id}/stop`, { method: "POST" });
 
 // the board in the address, as the Play page has it: the one whose microphone listens
@@ -339,6 +438,7 @@ async function learnNext() {
   if (learning.stopping || at >= keys.length) return doneLearning();
   const pitch = keys[at];
   $("piano").querySelector(`[data-pitch="${pitch}"]`).classList.add("asked");
+  inView(pitch);
   $("asking").className = "note";
   $("asking").textContent = `Play ${nameOf(pitch)} once, when it lights (${at + 1} of ${keys.length}).`;
   let started;
@@ -426,6 +526,7 @@ function says(text, bad = false) {
 function lightOnPiano(pitches) {
   for (const key of $("piano").querySelectorAll(".asked")) key.classList.remove("asked");
   for (const p of pitches) $("piano").querySelector(`[data-pitch="${p}"]`).classList.add("asked");
+  if (pitches.length) inView(pitches[0]);
 }
 
 function mark(what) {
@@ -491,17 +592,25 @@ $("record").onclick = async () => {
 $("stop-recording").onclick = () => recorder && api(`/v1/live/${recorder.id}/stop`, { method: "POST" });
 
 // Who plays, as the Play page names them: a person at the real piano, heard by the board in
-// the address; or the virtual pianist, heard by the site's own simulated rig.
+// the address; a person at the piano on the page, heard by this device's microphone; or
+// the virtual pianist, heard by the site's own simulated rig.
+const NO_PIANO = "Needs a real piano: choose Real, with the rig connected.";
 const PIANISTS = {
-  real: { board: given, try: "Start, then play some keys: each note heard lights below." },
-  virtual: { board: {}, try: "Start: the virtual pianist plays three notes, and each one heard lights below." },
+  real: { board: given, try: "Start, then play some keys, on the piano or on the one below: each note heard lights its key." },
+  screen: { board: { link: KEYS.page }, without: { hub: NO_PIANO, rig: NO_PIANO },
+    says: "The piano on this page, through this device's speaker, heard by its own microphone: no rig is needed. Turn the volume up, and use no headphones.",
+    try: "Start, allow the microphone, then tap keys below: each note heard lights its key." },
+  virtual: { board: {}, says: "A simulated piano on the Hub: no rig is needed.",
+    try: "Start: the virtual pianist plays three notes, and each one heard lights below." },
 };
 async function listenTo(chosen) {
   pianist = chosen;
   board = PIANISTS[pianist].board;
   for (const b of document.querySelectorAll("[data-pianist]")) b.setAttribute("aria-pressed", b.dataset.pianist === pianist);
   $("try").textContent = PIANISTS[pianist].try;
-  offerBackground();
+  playable(pianist !== "virtual");
+  $("background-note").textContent = pianist === "virtual" ? "Bottles need a piano that sounds in the room: the virtual pianist's microphone does not hear this device's speaker."
+    : "With bottles, this device's speaker plays the xylophone. The Hub should leave it out: a key that lights but was not played is a mistake.";
   // nothing of the one before
   keyboard = null;
   busy(held);
@@ -518,8 +627,9 @@ async function listenTo(chosen) {
   drawWays();
   offerWay();
   $("choosing").hidden = $("test").hidden = false;
+  inView(60, true);  // the middle of the piano first
   if (pianist === "real") return showBoard();
-  $("board").textContent = "A simulated piano on the Hub: no rig is needed.";
+  $("board").textContent = PIANISTS[pianist].says;
 }
 for (const b of document.querySelectorAll("[data-pianist]")) b.onclick = () => listenTo(b.dataset.pianist);
 
@@ -527,11 +637,13 @@ for (const b of document.querySelectorAll("[data-pianist]")) b.onclick = () => l
 // the virtual pianist, once the site has said whether its own rig is one (it asks that rig)
 async function offerPianists() {
   $("no-rig").hidden = mic;
+  $("no-microphone").hidden = canHear;
+  pianists.screen = canHear;
   if (mic) listenTo("real");
   const own = (await api("/v1/deployed")).rig;
   pianists.virtual = own !== null && own.simulated !== false;
   offerPianist();
-  if (!mic && pianists.virtual) listenTo("virtual");
+  if (!mic && (pianists.virtual || canHear)) listenTo(pianists.virtual ? "virtual" : "screen");
 }
 drawPiano();
 offerPianists();

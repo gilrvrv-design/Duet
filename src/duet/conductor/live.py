@@ -18,6 +18,7 @@ from contextlib import AbstractContextManager, ExitStack, nullcontext
 from dataclasses import asdict, dataclass, field
 from typing import NoReturn
 
+from duet.clock import hub_now_us
 from duet.conductor.link.dialed import is_dialed
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch, Interrupted
 from duet.conductor.link.reports import rig_report
@@ -38,7 +39,15 @@ from duet.listener.keyboard import Keyboards, KeyLearner, KeySound, MemoryKeyboa
 from duet.listener.listening import BrowserKeyboard, KeyInput, VirtualPianist, midi_keys
 from duet.listener.mic import POLL_US
 from duet.listener.recording import SCRIPT, Tape
-from duet.listener.rig_ears import Hearing, hearing_setting, hearings, rig_keys, rig_sound
+from duet.listener.rig_ears import (
+    Hearing,
+    PageSound,
+    hearing_setting,
+    hearings,
+    keys_in,
+    rig_keys,
+    rig_sound,
+)
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
@@ -210,11 +219,33 @@ def listen_live(
         keys = microphone_keys(
             devices, played, robot, hearing, on_listening, keyboards, page_bottles=True
         )
-        while True:
-            while bottles is not None and not bottles.empty():
-                keys.robot_strike(*bottles.get())
-            keys.poll(clock)
-            clock.sleep_until(keys.next_event_us(clock))
+        _hear(keys, bottles, clock)
+
+
+def listen_page(
+    sound: PageSound,
+    robot: RobotProfile,
+    *,
+    clock: StoppableClock,
+    hearing: Hearing,
+    bottles: Strikes,
+    on_listening=lambda keys, listening: None,
+) -> NoReturn:
+    """Hear the pianist in ``sound``, a page's own microphone, as ``listen_live`` does
+    through a rig's: no rig is there. The page strikes ``bottles`` (``robot``'s)."""
+    heard_on = heard_where(PAGE, hearing)
+    with keys_in(sound, robot, heard_on, virtual_bottles=True) as keys:
+        on_listening(keys, Listening(None, heard_on))
+        _hear(keys, bottles, clock)
+
+
+def _hear(keys: KeyInput, bottles: Strikes | None, clock: StoppableClock) -> NoReturn:
+    """Hear the pianist until stopped, told of each of ``bottles`` as it is struck."""
+    while True:
+        while bottles is not None and not bottles.empty():
+            keys.robot_strike(*bottles.get())
+        keys.poll(clock)
+        clock.sleep_until(keys.next_event_us(clock))
 
 
 def learn_live(
@@ -413,10 +444,10 @@ def boards(
 
 @dataclass(frozen=True)
 class Listening:
-    """The microphone that hears the pianist: the board it is on, and where its sound is
-    heard (``heard_where``)."""
+    """The microphone that hears the pianist: the board it is on (None: it is the page's),
+    and where its sound is heard (``heard_where``)."""
 
-    board: DeviceGateway
+    board: DeviceGateway | None
     heard_on: Hearing
 
 
@@ -467,7 +498,10 @@ def heard_where(link: str, hearing: Hearing) -> Hearing:
     """Where the pianist is heard in the sound of the microphone on the board at ``link``:
     on the Hub for a board that dialed in, not on it, else where ``hearing`` says. A board
     dials a server over TLS, whose memory leaves its ears none (firmware duet_hearing: "not
-    enough memory to listen"); its dialed WebSocket carries the sound instead."""
+    enough memory to listen"); its dialed WebSocket carries the sound instead. A page's own
+    microphone (``PAGE``) has no rig, nor a piano whose sound is learned."""
+    if link == PAGE:
+        return hearing if hearing == "basic-pitch" else "hub-typical"
     return "hub" if is_dialed(link) and hearing == "rig" else hearing
 
 
@@ -484,7 +518,9 @@ def ways_to_hear(link: str) -> list[Hearing]:
 
 BROWSER = "Browser"  # a web page's keys (Practices.browser): asked for by the page that has them
 RIG_MIC = "Rig microphone"  # the microphone on the rig, heard where DUET_HEARING says
+PAGE_MIC = "Page microphone"  # the microphone of the device a page is open on
 VIRTUAL = "Virtual pianist"  # the Hub plays the pianist's part, heard like a person's keys
+PAGE = "page"  # in a link's place: the microphone of the device the page is open on
 LISTENING = "Listening"  # the title of a practice that only listens (Practices.listen)
 LEARNING = "Learning"  # the title of one that learns a key (Practices.learn), and the key
 RECORDING = "Recording keys"  # the title of one that records the script (Practices.record)
@@ -555,14 +591,16 @@ class PracticeLog(list[dict]):
         self.append({"heard": {"pitch": note.pitch, "at_ms": self.since_start_ms(note.t_us)}})
 
     def listening(self, mic: Listening) -> None:
-        """``{"listening": {"board", "device_id", "link", "heard_on"}}``, once the
-        microphone listens: the board whose microphone it is, and where its sound is
-        heard ("rig" or "hub")."""
+        """``{"listening": {"board", "device_id", "link", "heard_on", "at_ms"}}``, once the
+        microphone listens (``at_ms``): the board whose microphone it is (null, with the
+        link ``PAGE``: the page's own), and where its sound is heard (``Hearing``)."""
+        board = mic.board
         self.append({"listening": {
-            "board": mic.board.hello.board,
-            "device_id": mic.board.hello.device_id,
-            "link": mic.board.url,
+            "board": None if board is None else board.hello.board,
+            "device_id": None if board is None else board.hello.device_id,
+            "link": PAGE if board is None else board.url,
             "heard_on": mic.heard_on,
+            "at_ms": self.since_start_ms(hub_now_us()),
         }})  # fmt: skip
 
     def planned(self, perf: Performance, score: Song, fit: list[KeysFit]) -> None:
@@ -672,6 +710,7 @@ class Practice:
     record: Record | None = None  # when done: the performance record, for the teacher
     take: Take | None = None  # a recording of the script: its marks, then its sound
     bottles: Strikes | None = None  # while only listened to: the page's virtual bottles
+    sound: PageSound | None = None  # the page's own microphone's, where that is what hears
     clock: StoppableClock = field(default_factory=StoppableClock, repr=False)
     gateways: list[DeviceGateway] = field(default_factory=list, repr=False)  # once connected
     grader: Grader | None = field(default=None, repr=False)
@@ -887,6 +926,13 @@ class Practices:
         practice.bottles = queue.SimpleQueue()
         return self._begin(practice, False, self._listen, robot, self._hearing(hearing))
 
+    def listen_page(self, robot: RobotProfile, hearing: Hearing | None = None) -> Practice:
+        """As ``listen``, through the microphone of the device the page is open on, whose
+        sound the page sends (``Practice.sound``). Its virtual bottles are ``robot``'s."""
+        practice = Practice(uuid.uuid4().hex[:12], LISTENING, None, PAGE, PAGE_MIC)
+        practice.bottles, practice.sound = queue.SimpleQueue(), PageSound()
+        return self._begin(practice, False, self._listen_page, robot, self._hearing(hearing))
+
     def learn(
         self, link: str, robot: RobotProfile, pitch: int, lights: str | None = None
     ) -> Practice:
@@ -1015,6 +1061,16 @@ class Practices:
             )  # fmt: skip
 
         self._after_greeting()
+        self._on_the_boards(practice, listen)
+
+    def _listen_page(self, practice: Practice, robot: RobotProfile, hearing: Hearing) -> None:
+        def listen(_) -> None:
+            practice.state = "playing"
+            listen_page(
+                practice.sound, robot, clock=practice.clock, hearing=hearing,
+                bottles=practice.bottles, on_listening=practice.listened,
+            )  # fmt: skip
+
         self._on_the_boards(practice, listen)
 
     def _learn(self, practice: Practice, robot: RobotProfile, pitch: int) -> None:

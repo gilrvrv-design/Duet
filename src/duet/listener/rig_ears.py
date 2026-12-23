@@ -30,6 +30,7 @@ import numpy as np
 from duet.clock import Clock
 from duet.instruments.profile import RobotProfile
 from duet.listener.basic_pitch import (
+    RATE,
     VIRTUAL,
     BasicPitch,
     BasicPitchKeys,
@@ -163,26 +164,20 @@ class RigEars(KeyInput):
         return h.pitch in pitches and h.t_us >= since_us
 
 
-class RigSound:
-    """The sound the board with the microphone sends (``Sound``), as a source for the
-    Hub's listeners (``MicKeys``): ``read()`` gives the samples heard without a break
-    since the last read, and when the first was heard. After a break, the next read
-    starts at it, so the listeners take up the new times."""
+class SentSound:
+    """A microphone's sound as it is sent, a frame at a time, as a source for the Hub's
+    listeners (``MicKeys``): ``read()`` gives the samples heard without a break since the
+    last read, and when the first was heard. After a break, the next read starts at it, so
+    the listeners take up the new times."""
 
-    def __init__(self, board: Ears) -> None:
-        self.rate = board.mic_rate
-        self._mic = board.channels[MICROPHONE]
-        self._board = board
+    def __init__(self, rate: int) -> None:
+        self.rate = rate
         self._frames: queue.SimpleQueue[tuple[np.ndarray, int]] = queue.SimpleQueue()
         self._next: tuple[np.ndarray, int] | None = None  # after a break: the next read's
-        self._open = True
-        board.on_received(self._received)
-        board.send(Listen(ch=self._mic, on=True, sound=True))
 
-    def _received(self, msg: Message, _: int) -> None:
-        if self._open and isinstance(msg, Sound):
-            pcm = np.frombuffer(base64.b64decode(msg.pcm), "<i2").astype(np.float32) / 32768
-            self._frames.put((pcm, msg.t_us))
+    def put(self, pcm: bytes, t0_us: int) -> None:
+        """A frame, as 16-bit samples, the first heard at ``t0_us``."""
+        self._frames.put((np.frombuffer(pcm, "<i2").astype(np.float32) / 32768, t0_us))
 
     def read(self) -> tuple[np.ndarray, int | None]:
         blocks = [self._next] if self._next is not None else []
@@ -200,6 +195,35 @@ class RigSound:
     def _end_us(self, block: tuple[np.ndarray, int]) -> int:
         samples, t0 = block
         return t0 + round(len(samples) * 1_000_000 / self.rate)
+
+
+class PageSound(SentSound):
+    """The sound of the microphone of the device a page is open on, as the page sends it."""
+
+    MOST_FRAMES = 500  # kept unread: more is a page sending faster than it hears
+
+    def __init__(self) -> None:
+        super().__init__(RATE)
+
+    def put(self, pcm: bytes, t0_us: int) -> None:
+        if self._frames.qsize() < self.MOST_FRAMES:
+            super().put(pcm, t0_us)
+
+
+class RigSound(SentSound):
+    """The sound the board with the microphone sends (``Sound``)."""
+
+    def __init__(self, board: Ears) -> None:
+        super().__init__(board.mic_rate)
+        self._mic = board.channels[MICROPHONE]
+        self._board = board
+        self._open = True
+        board.on_received(self._received)
+        board.send(Listen(ch=self._mic, on=True, sound=True))
+
+    def _received(self, msg: Message, _: int) -> None:
+        if self._open and isinstance(msg, Sound):
+            self.put(base64.b64decode(msg.pcm), msg.t_us)
 
     def close(self) -> None:
         self._open = False
@@ -223,20 +247,33 @@ def rig_keys(
     Pitch knows their tone)."""
     if hearing == "rig":
         ears = RigEars(board, strikes_itself=strikes_itself)
-        keys, listening = ears, ears
-    elif hearing == "basic-pitch":
-        named = BasicPitchListener(
-            BasicPitch(), tone=BottleTone(VIRTUAL if virtual_bottles else None)
-        )
-        listening = RigSound(board)
-        keys = BasicPitchKeys(named, listening)
-        with _until_closed(listening), keys.hearing():
-            yield keys
+        with _until_closed(ears):
+            yield ears
         return
-    else:
-        listening = RigSound(board)
-        keys = MicKeys(MicListener(listening.rate, robot=robot, keyboard=keyboard), listening)
-    with _until_closed(listening):
+    with (
+        rig_sound(board) as sound,
+        keys_in(sound, robot, hearing, keyboard=keyboard, virtual_bottles=virtual_bottles) as keys,
+    ):
+        yield keys
+
+
+@contextmanager
+def keys_in(
+    sound: SentSound,
+    robot: RobotProfile,
+    hearing: Hearing,
+    *,
+    keyboard: KeyboardSound | None = None,
+    virtual_bottles: bool = False,
+) -> Iterator[KeyInput]:
+    """The pianist, as the Hub's own listeners hear them in ``sound``: by Basic Pitch if
+    ``hearing`` says so, else the standard way. The rest as ``rig_keys``."""
+    if hearing != "basic-pitch":
+        yield MicKeys(MicListener(sound.rate, robot=robot, keyboard=keyboard), sound)
+        return
+    tone = BottleTone(VIRTUAL if virtual_bottles else None)
+    keys = BasicPitchKeys(BasicPitchListener(BasicPitch(), tone=tone), sound)
+    with keys.hearing():
         yield keys
 
 
