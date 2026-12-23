@@ -1163,6 +1163,7 @@ def test_a_midi_keyboard_is_offered_beside_the_board_s_microphone(hub, phone):
     start = phone.get_by_role("button", name="Start").click
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
     assert asked_to_practise(phone, start)["input"] == "Rig microphone"
+    expect(phone.locator("#play-note")).to_have_text("Rig busy: a test")  # answered
     midi.click()
     expect(midi).to_have_attribute("aria-pressed", "true")
     expect(phone.locator("#heard-by")).to_have_text(
