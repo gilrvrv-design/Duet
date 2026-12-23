@@ -29,6 +29,8 @@
     line.textContent = `Something on this page failed: ${what}. Reloading may help.`;
     line.hidden = false;
   };
-  addEventListener("error", (e) => failed(e.message));
+  // Chrome reports a ResizeObserver that lays out again within a frame as an error; it is
+  // not one (the stage is drawn at the next frame).
+  addEventListener("error", (e) => { if (!/^ResizeObserver loop/.test(e.message)) failed(e.message); });
   addEventListener("unhandledrejection", (e) => failed(e.reason?.message ?? String(e.reason)));
 </script>

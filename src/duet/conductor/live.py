@@ -718,6 +718,8 @@ class Practices:
         except (OSError, ConnectionError, TimeoutError, DeviceMismatch) as exc:
             # The rig is the outside world: it may be off, busy with another Hub, or say no.
             ending = "failed", f"the rig at {practice.link}: {exc}"
+        except Problem as exc:  # the song cannot be played on these boards (SONG_UNPLAYABLE)
+            ending = "failed", exc.detail
         except BaseException as exc:  # a bug: say so, and still free the server for the next
             practice.overheard()
             practice.state, practice.detail = "failed", f"internal error: {exc!r}"

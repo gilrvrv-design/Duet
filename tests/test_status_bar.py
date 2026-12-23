@@ -182,6 +182,11 @@ def test_a_page_whose_script_fails_says_so(hub, browser):
         page.wait_for_load_state("networkidle")
         expect(page.locator(".site-failed")).to_be_hidden()
     page.goto(f"{hub}/")
+    page.evaluate(  # Chrome's report of a ResizeObserver laid out again: not a failure
+        "() => dispatchEvent(new ErrorEvent('error', "
+        "{ message: 'ResizeObserver loop completed with undelivered notifications.' }))"
+    )
+    expect(page.locator(".site-failed")).to_be_hidden()
     page.evaluate("setTimeout(() => { throw new Error('the keys are gone') })")
     expect(page.locator(".site-failed")).to_have_text(
         "Something on this page failed: Uncaught Error: the keys are gone. Reloading may help."

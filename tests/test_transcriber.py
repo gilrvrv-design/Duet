@@ -128,10 +128,12 @@ def test_a_long_transcription_says_its_stage_again_so_no_proxy_takes_it_for_idle
     class Slow(FakeSheetSage2):
         def transcribe(self, audio, sampling_rate, progress):
             progress({"stage": "encoding", "window": 1, "windows": 1})
+            # timed from here, not from before the service starts: on a busy runner that
+            # start can take the whole half second, and then nothing is waited for
+            threading.Timer(0.5, go_on.set).start()
             go_on.wait(10)
             return super().transcribe(audio, sampling_rate, progress)
 
-    threading.Timer(0.5, go_on.set).start()
     client = TestClient(service.create_service(SheetSage2(loader=lambda: Slow(TUNE))))
     said = lines(client.post(service.ROUTE, files=wav(TUNE)))
     listening = [line for line in said if line.get("stage") == "listening"]
