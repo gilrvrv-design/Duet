@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Query, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from duet.conductor.link.dialed import is_dialed, rig_id
-from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, planned_score
+from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, Mark, Practice, planned_score
 from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.listener.recording import SCRIPT
 from duet.music.pitch import HEARD_RANGE
 from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.performers import (
@@ -34,6 +35,7 @@ from duet.studio.api.rig import (
     own_rig,
 )
 from duet.studio.api.trial import plannable, try_on_the_rig
+from duet.studio.release import commit
 from duet.teacher.grading import graded_record, summary
 
 router = APIRouter()
@@ -61,6 +63,12 @@ class LearnIn(BoardsIn):
     """A key to learn the sound of, on the boards: its MIDI pitch, one a microphone names."""
 
     pitch: int = Field(ge=HEARD_RANGE[0], le=HEARD_RANGE[1])
+
+
+class RecordIn(BoardsIn):
+    """A recording of the script on the boards: with the page's bottles sounding, or not."""
+
+    with_bottles: bool = False
 
 
 class SongIn(BoardsIn):
@@ -114,6 +122,22 @@ class KeyIn(BaseModel):
     # When, in ms from the practice's start, as the page maps its clock onto the log's
     # ``at_ms``; without it, when it arrives.
     at_ms: float | None = Field(default=None, ge=0)
+
+
+class MarkIn(BaseModel):
+    """What the page did while it records the script: lit a step (its index in the
+    script), put the keys out, sounded a bottle (its MIDI pitch), or came to the end."""
+
+    step: int | None = Field(default=None, ge=0, lt=len(SCRIPT))
+    dark: bool = False
+    bottle: int | None = Field(default=None, ge=0, le=127)
+    done: bool = False
+
+    @model_validator(mode="after")
+    def _one(self) -> MarkIn:
+        if [self.step is not None, self.dark, self.bottle is not None, self.done].count(True) != 1:
+            raise ValueError("a mark is one of step, dark, bottle and done")
+        return self
 
 
 STREAM_EVERY_S = 0.02
@@ -211,6 +235,40 @@ def start_learning(ctx: Ctx, key: LearnIn):
     return _view(ctx.live.learn(link, robot, key.pitch, key.lights))
 
 
+@router.post("/v1/live/record", status_code=201)
+def start_recording(ctx: Ctx, asked: RecordIn):
+    """Record the script (duet.listener.recording) as the page plays it on these boards:
+    the microphone's sound kept with when each step lit and each bottle sounded, as the
+    page tells it on the practice's stream (``MarkIn``); followed, stopped and refused as
+    a practice is. Kept in memory only, the last recording's: ``GET
+    /v1/live/{id}/recording`` gives it."""
+    link, robot = _rig(ctx, asked)
+    return _view(ctx.live.record(link, robot, asked.with_bottles, asked.lights))
+
+
+@router.get("/v1/live/{practice_id}/recording")
+def recording(ctx: Ctx, practice_id: str):
+    """A recording practice's sound and labels, once done, as one zip (``Recording``):
+    the labels with the board's learned keyboard, if any, and the Hub's commit."""
+    take = _practice(ctx, practice_id).take
+    if take is None or take.tape is None:
+        raise Problem("NOT_FOUND", f"practice {practice_id!r} has no recording (or no longer)")
+    kept = take.tape.recording(
+        with_bottles=take.with_bottles,
+        device_id=take.device_id,
+        robot=take.robot,
+        keyboard=ctx.live.keyboards.sound(take.device_id),
+        commit=commit(),
+    )
+    which = "keys-with-bottles" if take.with_bottles else "keys"
+    name = f"duet-hearing-{which}-{take.device_id}-{practice_id}.zip"
+    return Response(
+        kept.to_zip(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
 def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[str, RobotProfile]:
     """The rig's link and carriage instrument: the boards', or the site's own rig;
     refused for a board the site may not play."""
@@ -264,7 +322,7 @@ def stop_practice(ctx: Ctx, practice_id: str):
     return _view(ctx.live.stop(practice_id))
 
 
-def _practice(ctx: Ctx, practice_id: str):
+def _practice(ctx: Ctx, practice_id: str) -> Practice:
     try:
         return ctx.live.get(practice_id)
     except KeyError as exc:
@@ -299,7 +357,8 @@ async def stream_practice(
     it is played and where the practice is in it, each grade), from its start, its
     state as it changes (``{"practice": ...}``, with the teacher's summary at the end),
     and hears each key the pianist presses on the page (``{"press": pitch, "at_ms":
-    when}``, KeyIn) while it is the latest stream to follow the practice. A page that
+    when}``, KeyIn), or while it records the script, what the page does (MarkIn), while
+    it is the latest stream to follow the practice. A page that
     played the piano part or only listened and leaves stops the practice, unless a new
     stream follows it within its grace (Followers). ``watch``: only watch it (the
     system check's page): no key is heard, and leaving stops nothing. ``from``: its log
@@ -346,16 +405,23 @@ async def stream_practice(
 
 
 async def _hear_keys(websocket: WebSocket, practice, ctx: AppContext, gone) -> None:
-    """Hear the keys the page presses on the app's browser keyboard, while the practice
-    is followed on this stream, and notice when it goes away (``gone``)."""
+    """Hear the keys the page presses on the app's browser keyboard, or while it records
+    the script what it does, while the practice is followed on this stream, and notice
+    when it goes away (``gone``)."""
+    heard = KeyIn if practice.take is None else MarkIn
     while True:
         try:
-            key = KeyIn.model_validate_json(await websocket.receive_text())
+            said = heard.model_validate_json(await websocket.receive_text())
         except ValidationError:
-            continue  # not a key: nothing to hear
+            continue  # not a key, nor a mark: nothing to hear
         except WebSocketDisconnect:
             gone()
             return
-        if ctx.followers.heard(practice.id, websocket):
-            at_us = None if key.at_ms is None else practice.hub_us(key.at_ms)
-            ctx.live.browser.press(key.press, key.velocity, at_us)
+        if not ctx.followers.heard(practice.id, websocket):
+            continue
+        if isinstance(said, MarkIn):  # stamped as it arrives, on the Hub's clock
+            marked = said.model_dump()
+            practice.take.marks.put(Mark(practice.clock.now_us(), **marked))
+        else:
+            at_us = None if said.at_ms is None else practice.hub_us(said.at_ms)
+            ctx.live.browser.press(said.press, said.velocity, at_us)

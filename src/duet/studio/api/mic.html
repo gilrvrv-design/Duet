@@ -27,6 +27,10 @@
   ol.learned li { font: 500 13px "IBM Plex Mono", monospace; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
   ol.learned li.learned { border-color: var(--accent); }
   ol.learned li.unheard { color: var(--bad); }
+  /* recording the script: the choice of bottles, and the download at the end */
+  fieldset.choice { border: 0; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+  fieldset.choice legend { padding: 0; margin-bottom: 6px; font-weight: 500; }
+  fieldset.choice label { display: flex; align-items: center; gap: 6px; }
 </style>
 </head>
 <body>
@@ -65,13 +69,31 @@
     <p class="note" id="asking" role="status" aria-live="polite"></p>
     <ol class="learned" id="learned" aria-label="Each key, as learned"></ol>
   </section>
+
+  <section class="card" aria-labelledby="record-h" id="recording" hidden>
+    <h2 id="record-h">Record</h2>
+    <p class="note">A recording for checking how the site hears this keyboard: each key lights in turn, from the lowest to the highest, then a few chords; play each once when it lights. Then a few seconds of the room alone: nothing is played. With bottles, the computer's speaker also sounds bottles at set moments, as the rig's would ring. The site keeps nothing: the recording is downloaded at the end, and <code>duet hearing-check</code> scores the listeners on it.</p>
+    <fieldset class="choice">
+      <legend>What sounds</legend>
+      <label><input type="radio" name="sounds" id="keys-only" value="keys" checked> Keys only</label>
+      <label><input type="radio" name="sounds" id="with-bottles" value="bottles"> Keys with bottles</label>
+    </fieldset>
+    <div class="actions">
+      <button type="button" class="run" id="record">Record</button>
+      <div class="chips" style="margin:0"><button type="button" id="stop-recording" disabled>Stop recording</button></div>
+    </div>
+    <p class="note" id="recording-state" role="status" aria-live="polite"></p>
+    <p class="note" id="downloaded" hidden><a id="download" download>Download the recording</a></p>
+  </section>
 </div>
 <script>
+/*DUET_SOUND*/
 /*DUET_PIANO*/
 /*DUET_CALLS*/
 {
 const $ = (id) => document.getElementById(id);
 const KEYS = /*DUET_MIC_KEYS*/;
+const SCRIPT = /*DUET_MIC_SCRIPT*/;  // the Record step's (duet.listener.recording)
 const LIT_MS = 600, LAST = 12;  // how long a heard key stays lit; how many notes are listed
 const { board, mic } = boardGiven();
 let listening = null;
@@ -126,7 +148,7 @@ function showState(p) {
 
 function running(on) {
   $("start").disabled = on; $("stop").disabled = !on;
-  $("learn").disabled = on;  // one at a time: the microphone listens, or learns
+  $("learn").disabled = $("record").disabled = on;  // one at a time: it listens, learns or records
 }
 
 $("start").onclick = async () => {
@@ -175,7 +197,7 @@ function keysToLearn(answer) {
 
 async function offerLearning(answer) {
   keyboard = { device_id: answer.device_id, link: board.lights ?? board.link, keys: keysToLearn(answer) };
-  $("learning").hidden = false;
+  $("learning").hidden = $("recording").hidden = false;
   showKept(await api(`/v1/mic/keyboards/${encodeURIComponent(keyboard.device_id)}`));
 }
 
@@ -200,6 +222,7 @@ function showResult(pitch, result) {
 function learningOn(on) {
   $("learn").disabled = on || $("stop").disabled === false;
   $("start").disabled = on || $("stop").disabled === false;
+  $("record").disabled = on || $("stop").disabled === false;
   $("skip").disabled = !on;
   $("stop-learning").disabled = !on;
   $("forget").disabled = on;
@@ -276,6 +299,94 @@ $("forget").onclick = async () => {
     $("asking").textContent = problemText(err);
   }
 };
+
+// Recording the script --------------------------------------------------------------
+// The page plays the script: it lights each step on its piano and tells the site (which
+// lights it on the rig and stamps it on the sound's clock), and with bottles sounds each
+// bottle through the computer's speaker and tells the site that too. The steps played
+// are those whose keys are all on the board's piano, as it is set up.
+let recorder = null;  // while recording: its practice, its stream, its timers
+const stepsToRecord = () => SCRIPT.steps.map((s, index) => ({ ...s, index }))
+  .filter((s) => s.pitches.every((p) => keyboard.keys.includes(p)));
+
+function recordingOn(on) {
+  $("record").disabled = on;
+  $("stop-recording").disabled = !on;
+  $("start").disabled = $("learn").disabled = on;
+  for (const choice of document.querySelectorAll("[name=sounds]")) choice.disabled = on;
+}
+
+function says(text, bad = false) {
+  $("recording-state").className = bad ? "note bad" : "note";
+  $("recording-state").textContent = text;
+}
+
+function lightOnPiano(pitches) {
+  for (const key of $("piano").querySelectorAll(".asked")) key.classList.remove("asked");
+  for (const p of pitches) $("piano").querySelector(`[data-pitch="${p}"]`).classList.add("asked");
+}
+
+function mark(what) {
+  if (recorder.ws.readyState === WebSocket.OPEN) recorder.ws.send(JSON.stringify(what));
+}
+
+function later(ms, then) { recorder.timers.push(setTimeout(then, ms)); }
+
+const STEP_WORDS = (s, at, of) => s.pitches.length === 0 ? `Silence: play nothing (${at} of ${of}).`
+  : `Play ${s.pitches.map(nameOf).join(" + ")} once, when it lights (${at} of ${of}).`;
+
+// The step ``at`` of the steps to record, then the next after its time and the dark gap.
+function playStep(at) {
+  const { steps, bottles } = recorder;
+  if (at >= steps.length) { lightOnPiano([]); mark({ done: true }); says("Saving the recording…"); return; }
+  const step = steps[at];
+  mark({ step: step.index });
+  lightOnPiano(step.pitches);
+  says(STEP_WORDS(step, at + 1, steps.length));
+  if (bottles) {
+    for (const b of step.bottles) later(b.at_ms, () => { sound.note(b.pitch, "bottle", SCRIPT.decay_s); mark({ bottle: b.pitch }); });
+  }
+  later(step.ms, () => { lightOnPiano([]); mark({ dark: true }); });
+  later(step.ms + SCRIPT.gap_ms, () => playStep(at + 1));
+}
+
+function doneRecording(practice) {
+  for (const t of recorder.timers) clearTimeout(t);
+  lightOnPiano([]);
+  recordingOn(false);
+  if (practice.state === "done") {
+    $("download").href = `/v1/live/${recorder.id}/recording`;
+    $("downloaded").hidden = false;
+    $("download").click();
+    says("Done: the recording is downloaded.");
+  } else says(practiceText(practice, LISTENING_WORDS), practice.state === "failed");
+  recorder = null;
+}
+
+$("record").onclick = async () => {
+  const bottles = $("with-bottles").checked;
+  if (bottles) sound.start();  // a tap lets the page make sound
+  $("downloaded").hidden = true;
+  recordingOn(true);
+  says("Starting…");
+  let started;
+  try {
+    started = await api("/v1/live/record", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...board, with_bottles: bottles }) });
+  } catch (err) {
+    recordingOn(false);
+    return says(problemText(err), true);
+  }
+  recorder = { id: started.id, steps: stepsToRecord(), bottles, timers: [], playing: false };
+  const ws = recorder.ws = stream(`/v1/live/${started.id}/stream`);
+  let over = null;
+  ws.onmessage = (msg) => {
+    const data = JSON.parse(msg.data);
+    if (data.listening && !recorder.playing) { recorder.playing = true; playStep(0); }  // it hears: the script begins
+    if (data.practice && ["done", "stopped", "failed"].includes(data.practice.state)) over = data.practice;
+  };
+  ws.onclose = () => doneRecording(over || { state: "failed", detail: "the site stopped following it" });
+};
+$("stop-recording").onclick = () => recorder && api(`/v1/live/${recorder.id}/stop`, { method: "POST" });
 
 if (!mic) $("board").textContent = "No rig with a microphone is connected.";
 else {
