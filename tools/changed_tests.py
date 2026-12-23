@@ -301,11 +301,24 @@ def known(base: str) -> bool:
     return bool(base) and found.returncode == 0
 
 
+def weight(test: str) -> int:
+    """How long a test file is likely to take, as its number of tests (each starts a rig,
+    a Hub or a page in the longest files)."""
+    return max(1, len(re.findall(r"^(?:async )?def test_", (ROOT / test).read_text(), re.M)))
+
+
 def shard(tests: list[str], index: int, count: int) -> list[str]:
-    """The ``index``-th of ``count`` near-equal shares of ``tests`` (["tests"]: every test
-    file), file by file, so that runners can run them side by side."""
+    """The ``index``-th of ``count`` shares of ``tests`` (["tests"]: every test file), file
+    by file, so that runners can run them side by side: the heaviest files first, each to
+    the lightest share so far, so the shares end near together."""
     files = sorted(str(f.relative_to(ROOT)) for f in TESTS.rglob("test_*.py"))
-    return (files if tests == ["tests"] else tests)[index::count]
+    shares: list[list[str]] = [[] for _ in range(count)]
+    loads = [0] * count
+    for test in sorted(files if tests == ["tests"] else tests, key=lambda t: (-weight(t), t)):
+        lightest = loads.index(min(loads))
+        shares[lightest].append(test)
+        loads[lightest] += weight(test)
+    return sorted(shares[index])
 
 
 def main(base: str, part: str) -> list[str]:

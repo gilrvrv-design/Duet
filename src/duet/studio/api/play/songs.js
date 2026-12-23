@@ -89,15 +89,15 @@ $("parts").onchange = $("level").onchange = async () => {
     $("song").onchange();
     return;
   }
-  if (site) return make(() => siteMidi(site, t ? t.title : shown.meta.title), site);
+  if (site) return make(() => siteMidi(site), site);
   if (files.has(t.fp)) return make(() => files.get(t.fp), null);
   tryNote("note", `To make “${t.title}” this way, choose its file again: this page keeps its song, not the file.`);
   showMaking();
 };
-async function siteMidi(id, title) {  // a site's song as a MIDI file
-  const midi = await fetch(`/v1/songs/${id}/midi`);
+async function siteMidi(id) {  // a site's song as a MIDI file, named by its title
+  const [view, midi] = await Promise.all([api(`/v1/songs/${id}`), fetch(`/v1/songs/${id}/midi`)]);
   if (!midi.ok) await answered(midi);
-  return new File([await midi.blob()], `${title}.mid`, { type: "audio/midi" });
+  return new File([await midi.blob()], `${view.song.meta.title}.mid`, { type: "audio/midi" });
 }
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
 // Every duet loaded is arranged by ChatGPT; the server falls back to its rules when

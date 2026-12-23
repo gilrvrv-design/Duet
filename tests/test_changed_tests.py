@@ -42,12 +42,15 @@ def test_the_shares_of_everything_are_every_test_file_once():
     files = sorted(str(f.relative_to(ROOT)) for f in (ROOT / "tests").rglob("test_*.py"))
     shares = [changed_tests.shard(["tests"], i, 3) for i in range(3)]
     assert sorted(sum(shares, [])) == files
-    assert max(map(len, shares)) - min(map(len, shares)) <= 1
+    loads = [sum(map(changed_tests.weight, share)) for share in shares]
+    assert max(loads) - min(loads) <= max(map(changed_tests.weight, files))  # near together
 
 
-def test_a_share_of_a_few_tests_is_a_share_of_those():
-    few = ["tests/test_a.py", "tests/test_b.py"]
-    assert [changed_tests.shard(few, i, 3) for i in range(3)] == [few[:1], few[1:], []]
+def test_a_share_of_a_few_tests_is_a_share_of_those_the_heaviest_first():
+    light, heavy = "tests/test_song.py", "tests/test_play_page.py"
+    assert changed_tests.weight(heavy) > changed_tests.weight(light)
+    shares = [changed_tests.shard([light, heavy], i, 3) for i in range(3)]
+    assert shares == [[heavy], [light], []]
 
 
 def test_a_run_installs_only_what_its_tests_need():
