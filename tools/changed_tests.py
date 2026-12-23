@@ -323,5 +323,5 @@ if __name__ == "__main__":
     wanted = "--needs" in args
     every = "--all" in args  # every test, whatever changed: what a cache must hold
     args = [a for a in args if a not in ("--shard", "--needs", "--all")]
-    tests = ["tests"] if every else main(args[0] if args else "origin/staging", part)
+    tests = main("" if every else args[0] if args else "origin/staging", part)
     print(" ".join(needs(tests)) if wanted else "\n".join(tests))

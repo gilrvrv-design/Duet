@@ -10,8 +10,14 @@ on:
 permissions:
   contents: read
 jobs:
+  # Every test of the Hub, measured, on three runners side by side (a third of the test
+  # files each, tools/changed_tests.py --shard), each keeping its measure for coverage.
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: ./.github/actions/hub
@@ -23,15 +29,53 @@ jobs:
           for ids in /etc/subuid /etc/subgid; do
             grep -q "^$USER:" "$ids" || echo "$USER:100000:65536" | sudo tee -a "$ids"
           done
-      # make check, with the tests run once: with coverage. A summary on the run's page,
-      # the details as an artifact.
-      - run: . .venv/bin/activate && make lint firmware
-      - shell: bash  # with pipefail: a failing test fails the job despite the tee
-        run: . .venv/bin/activate && make coverage | tee coverage.txt
+      - if: matrix.shard == 0
+        run: . .venv/bin/activate && make lint
+      - run: . .venv/bin/activate && make coverage-tests SHARD=${{ matrix.shard }}/3
+      - run: mv .coverage .coverage.${{ matrix.shard }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: coverage-data-${{ matrix.shard }}
+          path: .coverage.${{ matrix.shard }}
+          include-hidden-files: true
+
+  # The firmware core's own tests and fuzzing, measured (gcov).
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: ./.github/actions/hub
+      - run: . .venv/bin/activate && make firmware && make -s -C firmware coverage
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: coverage-firmware
+          path: firmware/build/coverage
+
+  # The three runners' measures as one: a summary on the run's page, the details as an
+  # artifact.
+  coverage:
+    needs: [check, core]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: ./.github/actions/hub
+        with:
+          needs: ""  # the Hub's packages alone: no test runs here
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          pattern: coverage-data-*
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: coverage-firmware
+          path: firmware/build/coverage
+      - shell: bash  # with pipefail: a failing report fails the job despite the tee
+        run: . .venv/bin/activate && coverage combine && make -s coverage-report | tee coverage.txt
       - run: |
           echo '## Coverage' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-          grep -E '^TOTAL|^lines:|^functions:|^branches:' coverage.txt >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^TOTAL' coverage.txt >> "$GITHUB_STEP_SUMMARY"
+          cat firmware/build/coverage/summary.txt >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
@@ -108,7 +152,7 @@ jobs:
   # requires it).
   passed:
     if: always()
-    needs: [check, firmware, qemu, fuzz]
+    needs: [check, core, coverage, firmware, qemu, fuzz]
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}" = true
