@@ -73,10 +73,17 @@ def checked(site: str) -> str:
     if job["state"] != "succeeded":
         return f"the check {job['state']}: {job.get('error')}"
     run = job["result"]
-    # all passed: one that found the rig busy (someone practising) played nothing
-    return (
-        "" if run["passed"] == run["scenarios"] else f"{run['passed']} of {run['scenarios']} passed"
+    if run["passed"] == run["scenarios"]:
+        return ""
+    return f"{run['passed']} of {run['scenarios']} passed: " + "; ".join(
+        map(failure, run["results"])
     )
+
+
+def failure(result: dict) -> str:
+    """A scenario that did not pass, in words: its verdict and the checks it failed."""
+    failed = [f"{c['what']} ({c['detail']})" for c in result["checks"] if not c["ok"]]
+    return f"{result['verdict']}: {', '.join(failed) or result['detail']}"
 
 
 def again(request: Callable[[], dict], deadline: float) -> dict:
