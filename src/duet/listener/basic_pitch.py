@@ -29,7 +29,7 @@ import numpy as np
 
 from duet.listener.listening import KeyInput, Presses, wait_until
 from duet.listener.mic import POLL_US, RobotSound
-from duet.music.pitch import HEARD_RANGE, midi_to_hz
+from duet.music.pitch import midi_to_hz
 from duet.record import PlayedNote
 
 MODEL = Path(__file__).parent / "basic_pitch_model" / "nmp.onnx"
@@ -149,7 +149,6 @@ class BasicPitchListener:
     after nothing, for a key."""
 
     model: BasicPitch
-    piano_range: tuple[int, int] = HEARD_RANGE
     robot_sounds: list[RobotSound] = field(default_factory=list)
     delay: BottleDelay = field(default_factory=BottleDelay)
     tone: BottleTone = field(default_factory=lambda: BottleTone(VIRTUAL))
@@ -215,12 +214,11 @@ class BasicPitchListener:
         return self.tone.left_over(pitch, overtone_levels(after, before, pitch, overtones))
 
     def _new_start(self, pitch: int, t_us: int) -> bool:
-        """Whether a start of ``pitch`` at ``t_us`` is in the piano's range, not one already
-        named, and not where the sound began."""
+        """Whether a start of ``pitch`` at ``t_us`` is not one already named, nor where the
+        sound began."""
         if t_us < self._first_us + DEAF / RATE * 1e6:
             return False
-        low, high = self.piano_range
-        return low <= pitch <= high and t_us - self._last.get(pitch, -MIN_GAP_US) >= MIN_GAP_US
+        return t_us - self._last.get(pitch, -MIN_GAP_US) >= MIN_GAP_US
 
 
 def started(starts: np.ndarray, sounding: np.ndarray, frame: int) -> np.ndarray:

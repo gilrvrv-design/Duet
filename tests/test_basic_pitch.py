@@ -54,7 +54,7 @@ def told(model, **known):
     return BasicPitchListener(model, robot_sounds=[strike], delay=BottleDelay(us=0), **known)
 
 
-@pytest.mark.parametrize("chord", [(60,), (60, 64, 67)])
+@pytest.mark.parametrize("chord", [(60,), (60, 64, 67), (43,), (91,)])  # and past C3 to C6
 def test_every_key_of_a_chord_is_named_when_it_was_pressed(model, chord):
     notes = heard(BasicPitchListener(model), *(piano_tone(p, 90, RATE) for p in chord))
     pitches = {n.pitch for n in notes}
