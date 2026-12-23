@@ -11,13 +11,24 @@
   .site-nav a:hover { color: var(--fg); }
   .site-nav a[aria-current=page] { color: var(--fg); border-bottom-color: currentColor; font-weight: 600; }
   @media (max-width: 380px) { .site-nav { gap: 0 12px; font-size: 13px; } }
+  .site-failed { margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; font-size: 14px;
+    color: var(--fg); background: color-mix(in srgb, #e5484d 18%, transparent); border: 1px solid #e5484d; }
 </style>
 <nav class="site-nav" aria-label="Duet's pages"><!--DUET_NAV_LINKS--></nav>
+<p class="site-failed" role="alert" hidden></p>
 <script>
-  // From a page that took a board from the address, the other such pages keep it.
-  document.querySelectorAll(".site-nav a[data-board]").forEach((a) => {
-    a.onclick = () => {
-      if (document.querySelector(".site-nav a[aria-current][data-board]")) a.hash = location.hash;
-    };
+  // A board in the address (calls.js boardGiven) goes with every link: the board a page
+  // was opened from stays chosen after a visit to another page. An anchor (#piano) does not.
+  const boardHash = () => /(^#|&)(link|lights|mic)(=|&|$)/.test(location.hash);
+  document.querySelectorAll(".site-nav a").forEach((a) => {
+    a.onclick = () => { if (boardHash()) a.hash = location.hash; };
   });
+  // A script that fails shows why, instead of leaving controls that do nothing.
+  const failed = (what) => {
+    const line = document.querySelector(".site-failed");
+    line.textContent = `Something on this page failed: ${what}. Reloading may help.`;
+    line.hidden = false;
+  };
+  addEventListener("error", (e) => failed(e.message));
+  addEventListener("unhandledrejection", (e) => failed(e.reason?.message ?? String(e.reason)));
 </script>

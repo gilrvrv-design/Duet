@@ -128,6 +128,8 @@ def test_on_a_laptop_the_song_stays_in_view_while_it_plays(hub, browser):
     desk.evaluate("scrollTo(0, 0)")
     clear_of_the_choices()
     desk.get_by_role("button", name="Stop").click()
+    expect(desk.locator("#play-note")).not_to_contain_text("Playing")
+    expect(desk.locator(".site-failed")).to_be_hidden()  # a whole practice, nothing failed
     desk.close()
 
 

@@ -154,3 +154,38 @@ def test_the_nav_bar_is_one_line_on_every_page_at_phone_width(hub, browser):
         assert len(set(heights)) == 1, path
         assert page.evaluate("document.documentElement.scrollWidth") == 340, path
     page.close()
+
+
+def test_a_board_in_the_address_goes_with_every_link(hub, browser):
+    """Opened from a board's page, the Play page keeps that board after a visit to another
+    page through the nav bar; a page's own anchor is not carried."""
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    board = "#lights=rig://duet-piano-1&lights_key=k&mic"
+    page.goto(f"{hub}/{board}")
+    page.locator("nav.site-nav a", has_text="How it works").click()
+    page.wait_for_url(f"**/v1/how{board}")
+    page.locator("nav.site-nav a", has_text="Play").click()
+    page.wait_for_url(f"**/{board}")
+    expect(page.locator("[data-pianist=real]")).to_be_enabled()
+    page.goto(f"{hub}/v1/how#piano")
+    page.locator("nav.site-nav a", has_text="Play").click()
+    page.wait_for_url(lambda url: "#" not in url)
+    expect(page.locator("[data-pianist=real]")).to_be_disabled()
+    page.close()
+
+
+def test_a_page_whose_script_fails_says_so(hub, browser):
+    """Shown under the nav bar, on every page; nothing shown on a page that works."""
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    for path in served_pages():
+        page.goto(f"{hub}{path}")
+        page.wait_for_load_state("networkidle")
+        expect(page.locator(".site-failed")).to_be_hidden()
+    page.goto(f"{hub}/")
+    page.evaluate("setTimeout(() => { throw new Error('the keys are gone') })")
+    expect(page.locator(".site-failed")).to_have_text(
+        "Something on this page failed: Uncaught Error: the keys are gone. Reloading may help."
+    )
+    page.evaluate("() => { Promise.reject(new Error('no answer')); }")
+    expect(page.locator(".site-failed")).to_contain_text("no answer")
+    page.close()
