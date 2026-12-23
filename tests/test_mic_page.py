@@ -114,11 +114,47 @@ def assert_black_keys_sit_where_the_site_has_them(phone):
         assert abs(middle - (a + b) / 2 / mm_wide) * whole["width"] < 0.25
 
 
-def test_without_a_board_with_a_microphone_it_says_so_and_nothing_else(hub, phone):
+def test_without_a_rig_the_emulator_is_listened_to(hub, phone):
+    """The site's own simulated rig, whose pianist plays C4, E4 and G4."""
     phone.goto(f"{hub}/v1/mic")
-    expect(phone.locator("#board")).to_have_text("No rig with a microphone is connected.")
-    expect(phone.get_by_role("button", name="Start listening")).to_be_hidden()
-    expect(phone.locator("#piano")).to_be_hidden()
+    rig, emulator = (phone.get_by_role("button", name=n, exact=True) for n in ("Rig", "Emulator"))
+    expect(emulator).to_have_attribute("aria-pressed", "true")
+    expect(rig).to_be_disabled()
+    expect(phone.locator("#no-rig")).to_be_visible()  # how to use one
+    phone.locator('#ways [value="hub-typical"]').check()
+    phone.get_by_role("button", name="Start listening").click()
+    expect(phone.locator("#board")).to_have_text("Listening: the emulator (Standard: any piano).")
+    expect(emulator).to_be_disabled()  # held while it listens
+    expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
+    expect(phone.locator("#learning")).to_be_hidden()  # there is no keyboard to learn
+    phone.get_by_role("button", name="Stop", exact=True).click()
+    expect(emulator).to_be_enabled()
+
+
+def test_the_rig_or_the_emulator_is_chosen(hub, device, phone):
+    link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
+    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
+    rig, emulator = (phone.get_by_role("button", name=n, exact=True) for n in ("Rig", "Emulator"))
+    expect(rig).to_have_attribute("aria-pressed", "true")  # the one in the address first
+    expect(phone.locator("#recording")).to_be_visible()
+    emulator.click()
+    expect(phone.locator("#board")).to_contain_text("Emulator: ")
+    expect(phone.locator("#try")).to_contain_text("a simulated pianist plays")
+    expect(phone.locator("#recording")).to_be_hidden()
+    rig.click()
+    expect(phone.locator("#board")).to_contain_text(f"Rig: {device.serial_url} (")
+    expect(phone.locator("#recording")).to_be_visible()
+
+
+def test_with_neither_a_rig_nor_an_emulator_there_is_nothing_to_start(phone):
+    server = LibraryServer()
+    try:
+        phone.goto(f"{server.url}/v1/mic")
+        expect(phone.locator("#no-rig")).to_be_visible()
+        expect(phone.get_by_role("button", name="Emulator")).to_be_disabled()
+        expect(phone.get_by_role("button", name="Start listening")).to_be_hidden()
+    finally:
+        server.stop()
 
 
 def test_the_play_page_links_to_it_with_its_board(hub, phone):

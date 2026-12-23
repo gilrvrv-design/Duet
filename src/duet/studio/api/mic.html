@@ -24,6 +24,7 @@
   .ways input { grid-row: span 2; margin: 4px 0 0; accent-color: var(--accent); }
   .ways b { font-weight: 600; }
   .ways small { font-size: 14px; color: var(--muted); }
+  .chips button[aria-pressed=true] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
   .chips button:disabled { opacity: .45; cursor: default; }
   .range { font-size: 14px; margin: 8px 0 0; }
   ol.heard { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
@@ -47,7 +48,12 @@
 <!--DUET_NAV-->
   <h1>Microphone</h1>
   <p class="lede">How the site hears the piano.</p>
+  <div class="chips" role="group" aria-label="What to listen to">
+    <button type="button" data-source="rig" aria-pressed="false" disabled>Rig</button>
+    <button type="button" data-source="emulator" aria-pressed="false" disabled>Emulator</button>
+  </div>
   <p class="note muted" id="board" role="status"></p>
+  <p class="note muted" id="no-rig" hidden>To use a real rig, open this page from the rig's own page.</p>
 
   <section class="card" aria-labelledby="ways-h" id="choosing" hidden>
     <h2 id="ways-h">1. Choose how it listens</h2>
@@ -57,7 +63,7 @@
 
   <section class="card" aria-labelledby="test-h" id="test" hidden>
     <h2 id="test-h">2. Try it</h2>
-    <p class="note">Start, then play some keys: each note heard lights below.</p>
+    <p class="note" id="try"></p>
       <div class="actions">
         <button type="button" class="run" id="start">Start listening</button>
         <div class="chips" style="margin:0"><button type="button" id="stop" disabled>Stop</button></div>
@@ -111,7 +117,9 @@ const $ = (id) => document.getElementById(id);
 const KEYS = /*DUET_MIC_KEYS*/;
 const SCRIPT = /*DUET_MIC_SCRIPT*/;  // the Record step's (duet.listener.recording)
 const LIT_MS = 600, LAST = 12;  // how long a heard key stays lit; how many notes are listed
-const { board, mic } = boardGiven();
+const { board: given, mic } = boardGiven();
+const sources = { rig: mic, emulator: false };  // which there are to listen to (offerSources)
+let source = null, board = {};  // the one listened to, and its boards (none: the site's own rig)
 let listening = null;
 let inputs = null;  // the ways this site can hear this board's microphone (micInputs)
 let hearing = null;  // the one chosen, which the test listens with
@@ -164,8 +172,14 @@ function offerWay() {
     : `Heard from ${nameOf(KEYS.heard[0])} to ${nameOf(KEYS.heard[1])}; the shaded keys are not heard.`;
 }
 // one at a time: it listens, learns or records, the way it hears held meanwhile
+let held = false;
 function busy(on) {
+  held = on;
   for (const id of ["start", "learn", "record", "ways", "forget"]) $(id).disabled = on;
+  offerSource();
+}
+function offerSource() {
+  for (const b of document.querySelectorAll("[data-source]")) b.disabled = held || !sources[b.dataset.source];
 }
 
 function heard(pitch) {
@@ -181,7 +195,8 @@ function heard(pitch) {
 
 function showListening(l) {
   if (keyboard) Object.assign(keyboard, { device_id: l.device_id, link: l.link });  // the board whose microphone listens
-  $("board").textContent = `Listening: ${l.board} ${l.device_id} at ${l.link} (${HEARINGS[l.heard_on].label}).`;
+  const heardBy = source === "emulator" ? "the emulator" : `${l.board} ${l.device_id} at ${l.link}`;
+  $("board").textContent = `Listening: ${heardBy} (${HEARINGS[l.heard_on].label}).`;
 }
 
 // a practice that only listens, in words
@@ -219,15 +234,16 @@ $("stop").onclick = () => listening && api(`/v1/live/${listening.id}/stop`, { me
 
 // the board in the address, as the Play page has it: the one whose microphone listens
 async function showBoard() {
-  const ask = boardAsk(board, board.lights !== undefined ? "lights" : "link");
+  const asked = board, ask = boardAsk(board, board.lights !== undefined ? "lights" : "link");
   $("board").textContent = `Rig: ${ask.link}`;
   try {
     const answer = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ask) });
+    if (board !== asked) return;  // the emulator was chosen meanwhile
     $("board").textContent = `Rig: ${ask.link} (${answer.detail}).`;
     if (answer.update) $("board").append(" ", updateLink(answer));
     if (answer.answers) offerLearning(answer);
   } catch (err) {
-    $("board").textContent = `Rig: ${ask.link} (${err.message}).`;
+    if (board === asked) $("board").textContent = `Rig: ${ask.link} (${err.message}).`;
   }
 }
 
@@ -434,18 +450,46 @@ $("record").onclick = async () => {
 };
 $("stop-recording").onclick = () => recorder && api(`/v1/live/${recorder.id}/stop`, { method: "POST" });
 
-if (!mic) $("board").textContent = "No rig with a microphone is connected.";
-else {
-  drawPiano();
-  micInputs(board).then((named) => {
-    inputs = named;
-    hearing = defaultHearing(inputs);
-    drawWays();
-    offerWay();
-    $("choosing").hidden = $("test").hidden = false;
-    return showBoard();
-  });
+// What is listened to: the rig in the address, or the emulator, the site's own simulated rig.
+const SOURCES = {
+  rig: { board: given, try: "Start, then play some keys: each note heard lights below." },
+  emulator: { board: {}, try: "Start: a simulated pianist plays three notes, and each one heard lights below." },
+};
+async function listenTo(chosen) {
+  source = chosen;
+  board = SOURCES[source].board;
+  for (const b of document.querySelectorAll("[data-source]")) b.setAttribute("aria-pressed", b.dataset.source === source);
+  $("try").textContent = SOURCES[source].try;
+  // nothing of the one before
+  keyboard = null;
+  $("recording").hidden = true;
+  $("state").textContent = $("saved").textContent = "";
+  $("heard").replaceChildren();
+  for (const key of $("piano").children) key.classList.remove("learned");
+  const named = await micInputs(board);
+  if (source !== chosen) return;
+  inputs = named;
+  hearing = defaultHearing(inputs);
+  drawWays();
+  offerWay();
+  $("choosing").hidden = $("test").hidden = false;
+  if (source === "rig") return showBoard();
+  $("board").textContent = "Emulator: a simulated rig on this site. No real piano is needed.";
 }
+for (const b of document.querySelectorAll("[data-source]")) b.onclick = () => listenTo(b.dataset.source);
+
+// what there is to listen to: a rig with a microphone in the address, at once; and the
+// emulator, once the site has said whether its own rig is one (it asks that rig)
+async function offerSources() {
+  $("no-rig").hidden = mic;
+  if (mic) listenTo("rig");
+  const own = (await api("/v1/deployed")).rig;
+  sources.emulator = own !== null && own.simulated !== false;
+  offerSource();
+  if (!mic && sources.emulator) listenTo("emulator");
+}
+drawPiano();
+offerSources();
 }
 </script>
 </body>
