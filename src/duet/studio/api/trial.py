@@ -196,14 +196,7 @@ def _fits_the_time(score: Song) -> None:
 
 def _on_the_lit_keys(score: Song, playing: Instruments) -> None:
     if off := off_the_keyboard(score, playing):
-        keys, first = off.keys, off.notes[0]
-        notes = "note" if len(off.notes) == 1 else "notes"
-        raise Problem(
-            "SONG_UNPLAYABLE",
-            f"the {off.part} part has {len(off.notes)} {notes} outside the lit keys "
-            f"({midi_to_name(keys.low)}–{midi_to_name(keys.high)}), the first "
-            f"{midi_to_name(first.pitch)} in bar {first.bar} beat {first.beat:g}",
-        )
+        raise Problem("SONG_UNPLAYABLE", str(off))
 
 
 def trial_view(trial: Trial, warnings: list[str], arranger: str | None = None) -> dict:

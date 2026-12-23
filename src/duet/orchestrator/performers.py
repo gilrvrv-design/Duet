@@ -15,6 +15,7 @@ from types import MappingProxyType
 
 from duet.instruments.instrument import CarriageStriker, Instrument, MidiOut, instrument
 from duet.instruments.profile import KeyboardProfile, RobotProfile
+from duet.music.pitch import midi_to_name
 from duet.music.song import MIN_LEVEL, Event, LineUpError, Song
 from duet.music.timing import timed_events
 from duet.orchestrator import midi_bot
@@ -130,6 +131,14 @@ class OffTheKeys:
     keys: KeyboardProfile
     notes: list[Event]
 
+    def __str__(self) -> str:
+        first, notes = self.notes[0], "note" if len(self.notes) == 1 else "notes"
+        return (
+            f"the {self.part} part has {len(self.notes)} {notes} outside the lit keys "
+            f"({midi_to_name(self.keys.low)}–{midi_to_name(self.keys.high)}), the first "
+            f"{midi_to_name(first.pitch)} in bar {first.bar} beat {first.beat:g}"
+        )
+
 
 def off_the_keyboard(score: Song, instruments: Instruments = NO_OVERRIDES) -> OffTheKeys | None:
     """The first person's part with notes off their keyboard (the keys the light guide
@@ -155,11 +164,11 @@ def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | Non
 def strip_over(keyboard: Instrument, strip: Channel) -> Instrument:
     """``keyboard`` with ``strip`` over it, its white keys ``white_key_mm`` wide (the black
     keys and the gaps scaled with them): its first LED ``nudge_mm`` past the left edge of
-    ``strip_key``, so ``first_led_mm`` past the keyboard's lowest key (as the board's
-    piano_keyboard has it)."""
+    ``strip_key``, so ``first_led_mm`` past the board's piano's lowest key; its keys the
+    board's piano's, ``low`` to ``high`` (as the board's piano_keyboard has it)."""
     guide = keyboard.human.guide
     w = strip.white_key_mm
-    whites = white_keys(keyboard.range[0], strip.strip_key)
+    whites = white_keys(strip.low, strip.strip_key)
     led = {
         "leds_per_m": strip.leds_per_m,
         "white_key_mm": w,
@@ -168,7 +177,9 @@ def strip_over(keyboard: Instrument, strip: Channel) -> Instrument:
         "first_led_mm": whites * w + strip.nudge_mm,
         "leds": strip.count,
     }
-    return keyboard.revised({"human": {"guide": guide.revised(led)}})
+    return keyboard.revised(
+        {"range": [strip.low, strip.high], "human": {"guide": guide.revised(led)}}
+    )
 
 
 def played_by_bots(score: Song) -> Song:

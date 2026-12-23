@@ -37,7 +37,7 @@ from duet.listener.listening import BrowserKeyboard, KeyInput, VirtualPianist, m
 from duet.listener.rig_ears import Hearing, hearing_setting, rig_keys
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
-from duet.orchestrator.performers import Instruments, keyboards_set_up
+from duet.orchestrator.performers import Instruments, keyboards_set_up, off_the_keyboard
 from duet.orchestrator.plan import PlannedNote
 from duet.orchestrator.planfile import Board
 from duet.orchestrator.timelines import HOME_STEPS
@@ -121,6 +121,8 @@ def play_live(
             else lights_apart(score, rig, played.lights, instruments)
         )
         instruments = keyboards_set_up(score, instruments, played.lighting.strip)
+        if off := off_the_keyboard(score, instruments):  # the board's piano is smaller
+            raise Problem("SONG_UNPLAYABLE", str(off))
         if hearing is not None:
             keys = microphone_keys(devices, played, robot, hearing, on_listening)
         try:
