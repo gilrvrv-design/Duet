@@ -24,7 +24,14 @@
   .ways input { grid-row: span 2; margin: 4px 0 0; accent-color: var(--accent); }
   .ways b { font-weight: 600; }
   .ways small { font-size: 14px; color: var(--muted); }
-  .chips button[aria-pressed=true] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  /* who plays: the Play page's segmented control, the choice made raised with a mark */
+  .label { display: block; margin: 12px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .modes { display: flex; gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+  .modes button { position: relative; flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: none; font: 600 14px "IBM Plex Sans", sans-serif; color: var(--fg); cursor: pointer; }
+  .modes button[aria-pressed=true] { background: var(--panel); box-shadow: 0 1px 3px rgb(0 0 0 / .18); }
+  .modes button[aria-pressed=true]::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 18px; height: 2px; margin-left: -9px; border-radius: 2px; background: var(--accent); }
+  .modes button:disabled { opacity: .45; cursor: default; }
+  .modes button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .chips button:disabled { opacity: .45; cursor: default; }
   .range { font-size: 14px; margin: 8px 0 0; }
   ol.heard { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
@@ -48,21 +55,23 @@
 <!--DUET_NAV-->
   <h1>Microphone</h1>
   <p class="lede">How the site hears the piano.</p>
-  <div class="chips" role="group" aria-label="What to listen to">
-    <button type="button" data-source="rig" aria-pressed="false" disabled>Rig</button>
-    <button type="button" data-source="emulator" aria-pressed="false" disabled>Emulator</button>
-  </div>
-  <p class="note muted" id="board" role="status"></p>
-  <p class="note muted" id="no-rig" hidden>To use a real rig, open this page from the rig's own page.</p>
+
+  <section class="card" aria-labelledby="who-h">
+    <h2 id="who-h">1. Who plays</h2>
+    <span class="label" id="piano-is">Piano</span>
+    <div class="modes" role="group" aria-labelledby="piano-is"><button type="button" data-pianist="real" aria-pressed="false" disabled>Real</button><button type="button" data-pianist="virtual" aria-pressed="false" disabled>Virtual pianist</button></div>
+    <p class="note muted" id="board" role="status"></p>
+    <p class="note muted" id="no-rig" hidden>For a real piano, open this page from its board's own page.</p>
+  </section>
 
   <section class="card" aria-labelledby="ways-h" id="choosing" hidden>
-    <h2 id="ways-h">1. Choose how it listens</h2>
+    <h2 id="ways-h">2. How it listens</h2>
     <fieldset class="ways" id="ways" aria-labelledby="ways-h"></fieldset>
     <p class="note muted" id="saved" role="status"></p>
   </section>
 
   <section class="card" aria-labelledby="test-h" id="test" hidden>
-    <h2 id="test-h">2. Try it</h2>
+    <h2 id="test-h">3. Try it</h2>
     <p class="note" id="try"></p>
       <div class="actions">
         <button type="button" class="run" id="start">Start listening</button>
@@ -118,8 +127,8 @@ const KEYS = /*DUET_MIC_KEYS*/;
 const SCRIPT = /*DUET_MIC_SCRIPT*/;  // the Record step's (duet.listener.recording)
 const LIT_MS = 600, LAST = 12;  // how long a heard key stays lit; how many notes are listed
 const { board: given, mic } = boardGiven();
-const sources = { rig: mic, emulator: false };  // which there are to listen to (offerSources)
-let source = null, board = {};  // the one listened to, and its boards (none: the site's own rig)
+const pianists = { real: mic, virtual: false };  // which there are to listen to (offerPianists)
+let pianist = null, board = {};  // the one listened to, and the boards (none: the site's own rig)
 let listening = null;
 let inputs = null;  // the ways this site can hear this board's microphone (micInputs)
 let hearing = null;  // the one chosen, which the test listens with
@@ -176,10 +185,10 @@ let held = false;
 function busy(on) {
   held = on;
   for (const id of ["start", "learn", "record", "ways", "forget"]) $(id).disabled = on;
-  offerSource();
+  offerPianist();
 }
-function offerSource() {
-  for (const b of document.querySelectorAll("[data-source]")) b.disabled = held || !sources[b.dataset.source];
+function offerPianist() {
+  for (const b of document.querySelectorAll("[data-pianist]")) b.disabled = held || !pianists[b.dataset.pianist];
 }
 
 function heard(pitch) {
@@ -195,7 +204,7 @@ function heard(pitch) {
 
 function showListening(l) {
   if (keyboard) Object.assign(keyboard, { device_id: l.device_id, link: l.link });  // the board whose microphone listens
-  const heardBy = source === "emulator" ? "the emulator" : `${l.board} ${l.device_id} at ${l.link}`;
+  const heardBy = pianist === "virtual" ? "the virtual pianist" : `${l.board} ${l.device_id} at ${l.link}`;
   $("board").textContent = `Listening: ${heardBy} (${HEARINGS[l.heard_on].label}).`;
 }
 
@@ -238,7 +247,7 @@ async function showBoard() {
   $("board").textContent = `Rig: ${ask.link}`;
   try {
     const answer = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ask) });
-    if (board !== asked) return;  // the emulator was chosen meanwhile
+    if (board !== asked) return;  // the virtual pianist was chosen meanwhile
     $("board").textContent = `Rig: ${ask.link} (${answer.detail}).`;
     if (answer.update) $("board").append(" ", updateLink(answer));
     if (answer.answers) offerLearning(answer);
@@ -450,16 +459,17 @@ $("record").onclick = async () => {
 };
 $("stop-recording").onclick = () => recorder && api(`/v1/live/${recorder.id}/stop`, { method: "POST" });
 
-// What is listened to: the rig in the address, or the emulator, the site's own simulated rig.
-const SOURCES = {
-  rig: { board: given, try: "Start, then play some keys: each note heard lights below." },
-  emulator: { board: {}, try: "Start: a simulated pianist plays three notes, and each one heard lights below." },
+// Who plays, as the Play page names them: a person at the real piano, heard by the board in
+// the address; or the virtual pianist, heard by the site's own simulated rig.
+const PIANISTS = {
+  real: { board: given, try: "Start, then play some keys: each note heard lights below." },
+  virtual: { board: {}, try: "Start: the virtual pianist plays three notes, and each one heard lights below." },
 };
 async function listenTo(chosen) {
-  source = chosen;
-  board = SOURCES[source].board;
-  for (const b of document.querySelectorAll("[data-source]")) b.setAttribute("aria-pressed", b.dataset.source === source);
-  $("try").textContent = SOURCES[source].try;
+  pianist = chosen;
+  board = PIANISTS[pianist].board;
+  for (const b of document.querySelectorAll("[data-pianist]")) b.setAttribute("aria-pressed", b.dataset.pianist === pianist);
+  $("try").textContent = PIANISTS[pianist].try;
   // nothing of the one before
   keyboard = null;
   $("recording").hidden = true;
@@ -467,29 +477,29 @@ async function listenTo(chosen) {
   $("heard").replaceChildren();
   for (const key of $("piano").children) key.classList.remove("learned");
   const named = await micInputs(board);
-  if (source !== chosen) return;
+  if (pianist !== chosen) return;
   inputs = named;
   hearing = defaultHearing(inputs);
   drawWays();
   offerWay();
   $("choosing").hidden = $("test").hidden = false;
-  if (source === "rig") return showBoard();
-  $("board").textContent = "Emulator: a simulated rig on this site. No real piano is needed.";
+  if (pianist === "real") return showBoard();
+  $("board").textContent = "A simulated piano on this site: no board is needed.";
 }
-for (const b of document.querySelectorAll("[data-source]")) b.onclick = () => listenTo(b.dataset.source);
+for (const b of document.querySelectorAll("[data-pianist]")) b.onclick = () => listenTo(b.dataset.pianist);
 
-// what there is to listen to: a rig with a microphone in the address, at once; and the
-// emulator, once the site has said whether its own rig is one (it asks that rig)
-async function offerSources() {
+// who there is to listen to: with a microphone in the address, the real piano, at once; and
+// the virtual pianist, once the site has said whether its own rig is one (it asks that rig)
+async function offerPianists() {
   $("no-rig").hidden = mic;
-  if (mic) listenTo("rig");
+  if (mic) listenTo("real");
   const own = (await api("/v1/deployed")).rig;
-  sources.emulator = own !== null && own.simulated !== false;
-  offerSource();
-  if (!mic && sources.emulator) listenTo("emulator");
+  pianists.virtual = own !== null && own.simulated !== false;
+  offerPianist();
+  if (!mic && pianists.virtual) listenTo("virtual");
 }
 drawPiano();
-offerSources();
+offerPianists();
 }
 </script>
 </body>
