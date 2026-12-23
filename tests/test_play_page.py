@@ -672,12 +672,12 @@ def test_start_takes_the_rig_over_from_a_practice_left_playing(hub, phone):
         httpx.post(f"{hub}/v1/live/{playing['id']}/stop")
 
 
-TWO_NOTES_TRIED = re.compile(r"^Two notes · piano level \d · this session$")
+TWO_NOTES_TRIED = re.compile(r"^Two notes · piano level \d · kept on this computer$")
 
 
 def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
-    """A MIDI file loaded on the page is checked for the rig (POST /v1/songs/try), kept by
-    the page alone and sent with the practice; one that cannot be played says why."""
+    """A MIDI file loaded on the page is checked for the rig (POST /v1/songs/try), kept in
+    this browser alone and sent with the practice; one that cannot be played says why."""
     import httpx
 
     from duet.music.song import load_song
@@ -718,9 +718,37 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
     assert httpx.get(f"{hub}/v1/songs?limit=100").json() == stored
-    phone.reload()  # kept by the page alone
+    phone.reload()  # kept by this browser alone: Held twice (two levels), Two notes
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
-    expect(phone.locator("#song option", has_text="this session")).to_have_count(0)
+    expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(3)
+
+
+def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(hub, phone):
+    """The same file, asked for the same way, is the song made before: the site is not
+    asked again (nor ChatGPT). Forgotten, it is gone from this browser."""
+    from duet.music.song import load_song
+    from duet.songwriter.midi_io import song_to_midi_bytes
+
+    two_notes = song_to_midi_bytes(load_song(ROOT / "tests" / "data" / "two-notes.json"))
+    upload = {"name": "Two notes.mid", "mimeType": "audio/midi", "buffer": two_notes}
+    tries = []
+    phone.on("request", lambda r: tries.append(r.url) if "/v1/songs/try" in r.url else None)
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#forget-song")).to_be_hidden()  # a site song: nothing to forget
+    phone.set_input_files("#song-file", files=[upload])
+    expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
+    phone.reload()
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.set_input_files("#song-file", files=[{**upload, "name": "renamed.mid"}])
+    expect(phone.locator("#try-note")).to_contain_text("Made before on this computer: ")
+    expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
+    assert len(tries) == 1
+    phone.get_by_role("button", name="Forget song").click()
+    expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
+    phone.reload()
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
 
 
 def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
@@ -844,8 +872,8 @@ def test_the_score_says_how_the_part_was_fitted_onto_a_smaller_piano(hub, phone,
 def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
     """A recording loaded on the page is transcribed by
     the server's transcription service (here with a fake SheetSage2 that waits to be
-    let go), arranged and tried for the rig, saying how far it has got; kept by the page
-    alone, as a MIDI file is."""
+    let go), arranged and tried for the rig, saying how far it has got; kept by this
+    browser alone, as a MIDI file is."""
     import threading
 
     import httpx
@@ -887,7 +915,7 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         expect(phone.locator("#song-file")).to_be_disabled()
         go_on.set()
         expect(phone.locator("#song option:checked")).to_have_text(
-            re.compile(r"^Morning song · piano level \d · this session$")
+            re.compile(r"^Morning song · piano level \d · kept on this computer$")
         )
         expect(phone.locator("#try-note")).to_have_text(
             re.compile(
@@ -903,9 +931,9 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         expect(phone.locator("#try-note")).to_contain_text("“noise.mp3”: cannot decode")
         expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
         assert httpx.get(f"{hub.url}/v1/songs?limit=100").json() == stored
-        phone.reload()  # kept by the page alone
+        phone.reload()  # kept by this browser alone
         expect(phone.locator("#status")).to_contain_text("bottles-v1")
-        expect(phone.locator("#song option", has_text="this session")).to_have_count(0)
+        expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(1)
     finally:
         go_on.set()
         hub.stop()

@@ -314,10 +314,11 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <div class="save" id="save-plan" hidden>
           <button id="save-plan-file">Save plan file</button>
           <select id="plan-for" aria-label="Plan file for"><option value="rig">for the bottle rig</option><option value="piano">for the piano rig</option></select>
+          <button id="forget-song" hidden title="Kept in this browser only: forgetting it here removes it">Forget song</button>
         </div>
         <details class="add" id="add">
           <summary>+ Add a song (MIDI or MP3)</summary>
-          <div class="try" title="Checked for the rig and kept on this page only: not added to the site's songs, gone on reload">
+          <div class="try" title="Checked for the rig and kept in this browser only: not added to the site's songs">
             <label class="pick" for="song-file">Choose a file</label>
             <input id="song-file" type="file" accept=".mid,.midi,audio/midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
           </div>
@@ -332,7 +333,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
               <option value="4" selected>Piano: chords</option>
             </select>
           </div>
-          <small>MIDI: about a minute. MP3, WAV or M4A: two or three. Kept until reload.</small>
+          <small>MIDI: about a minute. MP3, WAV or M4A: two or three. Kept on this computer; the same file again is not made again.</small>
         </details>
         <p class="note" id="try-note" role="status"></p>
       </section>
