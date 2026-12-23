@@ -245,7 +245,12 @@ def test_each_kept_recording_is_heard_at_least_as_well_as_when_it_was_added(path
 
 
 def test_the_regression_recording_is_the_synthetic_one():
-    """tests/data/hearing's synthetic recording is ``regression()``'s, as made now."""
+    """tests/data/hearing's synthetic recording is ``regression()``'s, as made now: its
+    learned keyboard to the last digits a machine's arithmetic may change."""
     kept = Recording.from_zip((DATA / "synthetic-thin-c3-with-bottles.zip").read_bytes())
     made = regression()
-    assert np.array_equal(kept.sound, made.sound) and kept.labels() == made.labels()
+    assert np.array_equal(kept.sound, made.sound)
+    was, now = kept.labels(), made.labels()
+    assert {**was, "keyboard": None} == {**now, "keyboard": None}
+    for pitch, key in was["keyboard"]["keys"].items():
+        assert key == pytest.approx(now["keyboard"]["keys"][pitch], rel=1e-9)
