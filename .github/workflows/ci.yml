@@ -47,6 +47,12 @@ jobs:
           name: coverage-data-${{ matrix.shard }}
           path: .coverage.${{ matrix.shard }}
           include-hidden-files: true
+      # Each test's time, by which the test files are shared out (tools/test_times.py).
+      - if: matrix.tests == 'coverage-tests'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: test-times-${{ matrix.shard }}
+          path: build/test-times.xml
 
   # The firmware core's own tests and fuzzing, measured (gcov).
   core:

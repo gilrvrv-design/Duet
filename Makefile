@@ -74,10 +74,12 @@ coverage: coverage-tests timing-tests coverage-report
 # The Hub's tests, measured, or the SHARD ("i/n") of them for runners side by side, each
 # leaving its measure in .coverage (CI combines theirs), but those that judge real-time
 # timing: they run alone and not measured (timing-tests; CI gives them a runner of their
-# own), as measuring slows the Hub and the rig by milliseconds.
+# own), as measuring slows the Hub and the rig by milliseconds. Each test's time goes to
+# build/test-times.xml (tools/test_times.py).
 coverage-tests:
 	@T="$$(python tools/changed_tests.py --all --shard $(SHARD))" || exit 1; echo "$$T" | tr '\n' ' '; echo; \
-	pytest -q $(CORES) -m "not timing" --cov=duet --cov-report= $$T
+	pytest -q $(CORES) -m "not timing" --cov=duet --cov-report= \
+		--junitxml=build/test-times.xml -o junit_family=xunit1 $$T
 
 timing-tests:
 	pytest -q -m timing
