@@ -116,6 +116,15 @@ def test_a_note_folded_onto_another_of_the_part_at_the_same_time_is_dropped():
     assert pitches == [62, 62, 60] and fits[0].folded == 1  # at another time: kept
 
 
+def test_a_note_folded_onto_a_key_still_held_is_dropped():
+    """The key is the pianist's held note's until it ends: a folded note there would ask
+    for a key that is already down."""
+    pitches, fits = fitted_pitches([(1, 1, 4, "C5"), (1, 1, 1, "C3"), (1, 2, 1, "C6")])
+    assert pitches == [72, 48] and fits[0].dropped == 1  # C5 is held through beat 2
+    pitches, _ = fitted_pitches([(1, 1, 1, "C5"), (1, 1, 1, "C3"), (1, 2, 1, "C6")])
+    assert pitches == [72, 48, 72]  # C5 is let go at beat 2: kept
+
+
 def test_a_part_on_the_keys_is_left_as_it_is():
     assert fitted_to_keys(PLAYABLE) == (PLAYABLE, [])
     on_them = make_song(pianist=[(1, 1, 1, "C3"), (1, 2, 1, "C5")])

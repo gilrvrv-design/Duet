@@ -117,8 +117,8 @@ the board (`plan_file`) then fit each person's part onto them with one function,
 1. The whole part moves by the whole octaves that put the most of its notes on the keys
    (of those, the smallest move, then upward).
 2. Each note still off them folds by octaves to its nearest octave on them.
-3. A folded note that lands on a pitch the part already plays at the same time is
-   dropped.
+3. A folded note that would sound while the part sounds another note on its key (the
+   key still held) is dropped.
 
 Times and durations stay as written; the bots' parts are not moved, since an octave keeps
 the harmony. A part already on the keys is left as it is. What changed (`KeysFit`: the

@@ -59,7 +59,7 @@ keyboards = st.tuples(st.integers(21, 97), st.integers(11, 87)).map(
 @SLOW
 def test_a_part_fitted_to_the_keys_keeps_its_rhythm_on_them(pianist, robot, keys):
     """Every note on the keys afterwards, each at its time for as long, in its own pitch
-    class; only a folded note that doubled another at its time goes; the bots' as written."""
+    class; only a folded note goes, where its key is held then; the bots' as written."""
     score = make_song(robot=robot, pianist=pianist)
     on = {"piano-88": instrument("piano-88").revised({"range": keys})}
     fitted, fits = fitted_to_keys(score, on)
@@ -68,8 +68,7 @@ def test_a_part_fitted_to_the_keys_keeps_its_rhythm_on_them(pianist, robot, keys
     assert all(keys[0] <= e.pitch <= keys[1] for e in after)
     rhythm = lambda events: Counter((e.bar, e.beat, e.dur) for e in events)  # noqa: E731
     assert rhythm(after) <= rhythm(before) and (rhythm(before) - rhythm(after)).total() == dropped
-    assert {(e.bar, e.beat) for e in after} == {(e.bar, e.beat) for e in before}
-    assert {(e.bar, e.beat, e.pitch % 12) for e in after} == {
+    assert {(e.bar, e.beat, e.pitch % 12) for e in after} <= {
         (e.bar, e.beat, e.pitch % 12) for e in before
     }
     assert fitted.part_events("robot") == score.part_events("robot")

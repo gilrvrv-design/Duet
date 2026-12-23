@@ -175,8 +175,8 @@ def fitted_to_keys(
     """``score`` with each person's part on their keyboard's keys, and how each part that
     was not was fitted. A part is moved by the whole octaves that put the most of its notes
     on the keys (of those, the smallest move, then upward); each note still off them is
-    folded to its nearest octave on them, and dropped where that doubles a note of the
-    part at the same time. The bots' parts are left as they are."""
+    folded to its nearest octave on them, and dropped where it would sound while another
+    note of the part sounds on that key. The bots' parts are left as they are."""
     fits = []
     for person in people(score, instruments):
         if not off_keys(score.part_events(person.part), person.profile):
@@ -196,23 +196,33 @@ def _fitted(score: Song, part: str, keys: KeyboardProfile) -> tuple[Song, KeysFi
     octaves = best_shift([e.pitch for e in score.part_events(part)], keys)
     moved = {i: e.pitch + OCTAVE * octaves for i, e in enumerate(score.events) if e.part == part}
     # a folded note gives way to one already on the keys, never the other way round
-    taken = {
-        (score.events[i].bar, score.events[i].beat, p) for i, p in moved.items() if keys.contains(p)
-    }
+    bar = score.meta.beats_per_bar
+    sounding: dict[int, list[tuple[float, float]]] = {}  # a key -> when its notes sound
+    for i, p in moved.items():
+        if keys.contains(p):
+            sounding.setdefault(p, []).append(_beats(score.events[i], bar))
     events, folded, dropped = [], 0, 0
     for i, e in enumerate(score.events):
         if i not in moved:
             events.append(e)
             continue
         on = folded_onto(moved[i], keys)
-        if on != moved[i] and (e.bar, e.beat, on) in taken:
-            dropped += 1
-            continue
-        taken.add((e.bar, e.beat, on))
-        folded += on != moved[i]
+        if on != moved[i]:
+            start, end = _beats(e, bar)
+            if any(s < end and start < t for s, t in sounding.get(on, [])):  # its key is held
+                dropped += 1
+                continue
+            sounding.setdefault(on, []).append((start, end))
+            folded += 1
         events.append(e.revised({"pitch": on}))
     fit = KeysFit(part, octaves, folded, dropped, keys.low, keys.high)
     return score.with_events(events), fit
+
+
+def _beats(e: Event, beats_per_bar: int) -> tuple[float, float]:
+    """When ``e`` sounds, in beats from bar 1 beat 1: its start and its end."""
+    start = (e.bar - 1) * beats_per_bar + e.beat - 1
+    return start, start + e.dur
 
 
 def best_shift(pitches: list[int], keys: KeyboardProfile) -> int:
