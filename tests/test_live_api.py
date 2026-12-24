@@ -1009,3 +1009,20 @@ def test_a_practice_s_state_comes_after_every_entry_made_before_it(monkeypatch):
         while messages[-1].get("practice", {}).get("state") != "done":
             messages.append(page.receive_json())
     assert {"learned": True} in messages
+
+
+def test_a_song_is_planned_on_the_keys_the_microphone_hears_in_the_mode():
+    """Für Elise goes down to G2: heard where it is waited for, not where every key played
+    is named; and without a microphone it is as written."""
+    from duet.music.song import load_song
+
+    song = load_song("examples/fur-elise.json").to_dict()
+    with TestClient(create_app()) as client:
+
+        def lowest(**asked):
+            planned = client.post("/v1/live/planned", json={"song": song, **asked}).json()
+            return min(n["pitch"] for n in planned["notes"] if n["part"] == "pianist")
+
+        assert lowest(input="Rig microphone", mode="wait") == 43
+        assert lowest(input="Rig microphone", mode="follow") >= 48
+        assert lowest(input="Browser", mode="follow") == 43

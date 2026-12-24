@@ -21,6 +21,7 @@ from duet.music.timing import timed_events
 from duet.orchestrator import midi_bot
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
+from duet.orchestrator.passages import OCTAVE, SHIFTS, Note, onto_keys
 from duet.orchestrator.repair import RepairResult, repair_robot
 from duet.orchestrator.timelines import white_keys
 from duet.protocol import Channel
@@ -150,16 +151,12 @@ def off_the_keyboard(score: Song, instruments: Instruments = NO_OVERRIDES) -> Of
     return None
 
 
-OCTAVE = 12
-SHIFTS = range(-10, 11)  # whole octaves: enough to bring any MIDI pitch to any key
-
-
 @dataclass(frozen=True)
 class KeysFit:
-    """How a person's part was fitted onto their keyboard (``fitted_to_keys``): moved
-    ``octaves`` whole octaves (up when positive), then ``folded`` notes still off the keys
-    moved by octaves onto them, and ``dropped`` notes that, folded, doubled another; the
-    keys ``low`` to ``high``."""
+    """How a person's part was fitted onto their keys (``fitted_to_keys``): moved
+    ``octaves`` whole octaves (up when positive), then ``folded`` notes moved by octaves
+    besides, in passages, and ``dropped`` notes that, so moved, doubled another; the keys
+    ``low`` to ``high``."""
 
     part: str
     octaves: int
@@ -170,20 +167,37 @@ class KeysFit:
 
 
 def fitted_to_keys(
-    score: Song, instruments: Instruments = NO_OVERRIDES
+    score: Song,
+    instruments: Instruments = NO_OVERRIDES,
+    heard: tuple[int, int] | None = None,
 ) -> tuple[Song, list[KeysFit]]:
     """``score`` with each person's part on their keyboard's keys, and how each part that
-    was not was fitted. A part is moved by the whole octaves that put the most of its notes
-    on the keys (of those, the smallest move, then upward); each note still off them is
-    folded to its nearest octave on them, and dropped where it would sound while another
-    note of the part sounds on that key. The bots' parts are left as they are."""
+    was not was fitted. ``heard``: the lowest and highest keys a microphone that listens to
+    them hears: only those are used, as a key it misses is graded as not played, or waited
+    for in vain. A
+    part is moved by the whole octaves that put the most of its notes on the keys (of
+    those, the smallest move, then upward); where notes are still off them, whole passages
+    move (``passages.onto_keys``), and of two notes that would then sound at once on one
+    key, one is dropped. The bots' parts are left as they are."""
     fits = []
     for person in people(score, instruments):
-        if not off_keys(score.part_events(person.part), person.profile):
+        keys = keys_to_play(person.profile, heard)
+        if all(e.pitch in keys for e in score.part_events(person.part)):
             continue
-        score, fit = _fitted(score, person.part, person.profile)
+        score, fit = _fitted(score, person.part, keys)
         fits.append(fit)
     return score, fits
+
+
+def keys_to_play(keyboard: KeyboardProfile, heard: tuple[int, int] | None) -> range:
+    """The pitches of ``keyboard``'s keys, and of those only the ones ``heard`` (lowest,
+    highest) where a microphone listens, if there is an octave of them: with fewer, a
+    note may have nowhere to go."""
+    keys = range(keyboard.low, keyboard.high + 1)
+    if heard is None:
+        return keys
+    both = range(max(keys.start, heard[0]), min(keys.stop, heard[1] + 1))
+    return both if len(both) >= OCTAVE else keys
 
 
 def off_keys(notes: list[Event], keys: KeyboardProfile) -> list[Event]:
@@ -191,58 +205,39 @@ def off_keys(notes: list[Event], keys: KeyboardProfile) -> list[Event]:
     return [e for e in notes if not keys.contains(e.pitch)]
 
 
-def _fitted(score: Song, part: str, keys: KeyboardProfile) -> tuple[Song, KeysFit]:
+def _fitted(score: Song, part: str, keys: range) -> tuple[Song, KeysFit]:
     """``score`` with ``part`` fitted onto ``keys`` (as ``fitted_to_keys`` does it)."""
-    octaves = best_shift([e.pitch for e in score.part_events(part)], keys)
-    moved = {i: e.pitch + OCTAVE * octaves for i, e in enumerate(score.events) if e.part == part}
-    # a folded note gives way to one already on the keys, never the other way round
+    of_part = [i for i, e in enumerate(score.events) if e.part == part]
+    octaves = best_shift([score.events[i].pitch for i in of_part], keys)
     bar = score.meta.beats_per_bar
-    sounding: dict[int, list[tuple[float, float]]] = {}  # a key -> when its notes sound
-    for i, p in moved.items():
-        if keys.contains(p):
-            sounding.setdefault(p, []).append(_beats(score.events[i], bar))
-    events, folded, dropped = [], 0, 0
-    for i, e in enumerate(score.events):
-        if i not in moved:
-            events.append(e)
-            continue
-        on = folded_onto(moved[i], keys)
-        if on != moved[i]:
-            start, end = _beats(e, bar)
-            if any(s < end and start < t for s, t in sounding.get(on, [])):  # its key is held
-                dropped += 1
-                continue
-            sounding.setdefault(on, []).append((start, end))
-            folded += 1
-        events.append(e.revised({"pitch": on}))
-    fit = KeysFit(part, octaves, folded, dropped, keys.low, keys.high)
+    whole = [_note(score.events[i], OCTAVE * octaves, bar) for i in of_part]
+    hand = score.parts[part].hand
+    pitches = onto_keys(whole, keys, None if hand == "both" else hand)
+    on = dict(zip(of_part, pitches, strict=True))
+    events = [
+        e.revised({"pitch": on[i]}) if i in on else e
+        for i, e in enumerate(score.events)
+        if on.get(i, e.pitch) is not None
+    ]
+    folded = sum(p not in (None, n.pitch) for p, n in zip(pitches, whole, strict=True))
+    fit = KeysFit(part, octaves, folded, pitches.count(None), keys[0], keys[-1])
     return score.with_events(events), fit
 
 
-def _beats(e: Event, beats_per_bar: int) -> tuple[float, float]:
-    """When ``e`` sounds, in beats from bar 1 beat 1: its start and its end."""
+def _note(e: Event, semitones: int, beats_per_bar: int) -> Note:
+    """``e`` moved by ``semitones``, in beats from bar 1 beat 1."""
     start = (e.bar - 1) * beats_per_bar + e.beat - 1
-    return start, start + e.dur
+    return Note(start, start + e.dur, e.pitch + semitones)
 
 
-def best_shift(pitches: list[int], keys: KeyboardProfile) -> int:
+def best_shift(pitches: list[int], keys: range) -> int:
     """The whole octaves that put the most of ``pitches`` on ``keys``: of those, the
     smallest, then upward."""
 
     def on_keys(octaves: int) -> int:
-        return sum(keys.contains(p + OCTAVE * octaves) for p in pitches)
+        return sum(p + OCTAVE * octaves in keys for p in pitches)
 
     return max(SHIFTS, key=lambda octaves: (on_keys(octaves), -abs(octaves), octaves))
-
-
-def folded_onto(pitch: int, keys: KeyboardProfile) -> int:
-    """``pitch`` moved by whole octaves to its nearest octave on ``keys`` (a keyboard has
-    an octave of keys at least, so it has one)."""
-    if pitch < keys.low:
-        return pitch + OCTAVE * -(-(keys.low - pitch) // OCTAVE)
-    if pitch > keys.high:
-        return pitch - OCTAVE * -(-(pitch - keys.high) // OCTAVE)
-    return pitch
 
 
 def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | None) -> Instruments:

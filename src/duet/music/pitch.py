@@ -26,6 +26,9 @@ COMFORTABLE_RANGE = (48, 84)  # C3..C6: where a pianist plays without stretching
 # The keys a microphone names (duet.listener.mic, and on the board duet_hearing's
 # kPianoLow and kPianoHigh, checked against it).
 HEARD_RANGE = COMFORTABLE_RANGE
+# The keys heard when they are waited for by name (duet.listener.expected): C2..C7. Of
+# recorded piano notes, all from C3 up and most of C2 to B2; few below or above.
+WAITED_RANGE = (36, 96)
 
 
 def name_to_midi(name: str) -> int:

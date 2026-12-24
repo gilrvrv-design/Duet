@@ -17,9 +17,11 @@ which the bottles' line is taken, and the rest (duet.songwriter.midi_io chooses 
 5. Retuning a bottle is suggested when it would put more of the line on the bottles
    (FR-A24).
 
-For the piano alone (``for_piano``) the same line is the right hand's, moved by octaves
-to TUNE_RANGE, over a left hand written from the same chords at the level, in LEFT_HAND
-(``arrange_for_piano``): one part, no bottles, no repair. A stored song's tune is then its
+For the piano alone (``for_piano``) the same line is the right hand's, in the octave it
+was written in, over a left hand written from the same chords at the level, in an octave
+below it (``arrange_for_piano``): one part, no bottles, no repair. What keys there are,
+and which a microphone hears, is not known here: a practice fits the part to them
+(duet.orchestrator.performers.fitted_to_keys). A stored song's tune is then its
 melody parts' notes (``song_for_piano``). The tune alone (``tune_for_piano``) is found
 note by note instead, whoever plays it (duet.songwriter.melody).
 
@@ -34,18 +36,17 @@ the line's (songs 31-60: 68% of the melody found).
 from __future__ import annotations
 
 import statistics
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Literal
 
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import (
-    HEARD_RANGE,
     best_transpose,
     cents_between,
     coverage,
-    fold_into,
     midi_to_hz,
     midi_to_name,
     name_to_midi,
@@ -69,11 +70,10 @@ BELOW_SEMITONES = 12  # a note further below it is accompaniment
 SILENT_BEATS = 8  # after this long without a note, the line takes any register
 RETUNE_CENTS = 200  # a bottle is retuned by at most this much
 RETUNINGS = 2  # suggested at most
-# The piano alone, as MIDI pitches, all within what a microphone hears: the left hand's
-# chords in its lowest octave, so every chord tone is in it and a level-4 triad (up to a
-# fifth above its root) stays in it, and the right hand's tune over them.
-LEFT_HAND = (HEARD_RANGE[0], HEARD_RANGE[0] + 11)
-TUNE_RANGE = (LEFT_HAND[1] + 1, HEARD_RANGE[1])
+# The octaves of keys, by their lowest, C to B, that the left hand's chords are written in
+# for the piano alone, the highest under the tune (every chord tone is in an octave, and
+# so is a level-4 triad, up to a fifth above its root)
+LEFT_HANDS = (48, 36, 24)  # C3, C2, C1
 FAR_SEMITONES = 9  # a tune seldom leaps further: passed on this far, it is in another octave
 
 
@@ -192,65 +192,61 @@ def arrange_for_piano(
     level: int = PIANIST_LEVEL,
 ) -> Song:
     """The song for the piano alone, the person's part of ``duo`` and no other: the
-    melody line of ``tune`` in the right hand (``_right_hand``), over a left hand at
-    ``level`` from the chords of every note (in LEFT_HAND). The level is the left hand's:
-    the tune is whole."""
+    melody line of ``tune`` in the right hand, as written, over a left hand at ``level``
+    from the chords of every note (``_left_hand``). The level is the left hand's: the tune
+    is whole."""
     beats_per_bar = meta["time_signature"][0]
     key, chords = harmony([*tune, *rest], beats_per_bar)
     line = [tune[i] for i in melody_line(tune)]
-    events = _events(duo.human, _right_hand(line), beats_per_bar)
-    events += pianist_part(duo.human, chords, level, *LEFT_HAND, beats_per_bar)
-    return _piano_song(meta, key, duo, events, "both", (LEFT_HAND[0], TUNE_RANGE[1]))
+    events = _events(duo.human, line, beats_per_bar)
+    events += pianist_part(duo.human, chords, level, *_left_hand(line), beats_per_bar)
+    return _piano_song(meta, key, duo, events, "both")
 
 
 def tune_for_piano(players: Sequence[Sequence[Placed]], meta: dict, duo: Duo) -> Song:
     """The song for the piano alone with the tune alone: the tune of all the ``players``
-    (duet.songwriter.melody finds it, whoever has it) in the person's right hand
-    (``_right_hand``), in the key of every note, and no left hand."""
+    (duet.songwriter.melody finds it, whoever has it) in the person's right hand, as
+    written, in the key of every note, and no left hand."""
     signature = meta["time_signature"]
     found = tune_notes(
         [[(n.start, n.dur, n.pitch, n.vel) for n in notes] for notes in players], signature
     )
     line = _joined([(player, players[player][i]) for player, i in found])
     key = key_of([(n.pitch, n.dur) for notes in players for n in notes])[0]
-    events = _events(duo.human, _right_hand(line), signature[0])
-    return _piano_song(meta, key, duo, events, "right", TUNE_RANGE)
+    events = _events(duo.human, line, signature[0])
+    return _piano_song(meta, key, duo, events, "right")
 
 
 def _joined(line: Sequence[tuple[int, Placed]]) -> list[Placed]:
-    """The notes of ``line``, each with its player, as one tune: players may play it octaves
-    apart, so where it passes to another more than FAR_SEMITONES away, their notes move by
-    the octaves that bring it nearest, until it passes on again."""
-    joined: list[Placed] = []
-    shift, last_player = 0, None
-    for player, note in line:
-        if player != last_player:
-            shift, last_player = 0, player
-            if joined and abs(leap := note.pitch - joined[-1].pitch) > FAR_SEMITONES:
-                shift = -12 * round(leap / 12)
-        joined.append(Placed(note.start, note.dur, note.pitch + shift, note.vel))
-    return joined
+    """The notes of ``line``, each with its player, as one tune. Players may play it octaves
+    apart: each one's notes move, all alike, by the octaves that bring them nearest to the
+    others' where the tune passes between them, when it mostly passes on more than
+    FAR_SEMITONES away. The player with the most of it stays where they are."""
+    most_first = [player for player, _ in Counter(player for player, _ in line).most_common()]
+    octaves = {most_first[0]: 0}
+    for player in most_first[1:]:
+        leaps = [  # from the player's note to the other's, already in place
+            other.pitch + 12 * octaves[who] - own.pitch
+            for a, b in pairwise(line)
+            for (at, own), (who, other) in ((a, b), (b, a))
+            if at == player and who in octaves
+        ]
+        far = statistics.median(leaps) if leaps else 0
+        octaves[player] = round(far / 12) if abs(far) > FAR_SEMITONES else 0
+    return [Placed(n.start, n.dur, n.pitch + 12 * octaves[p], n.vel) for p, n in line]
 
 
-def _right_hand(line: Sequence[Placed]) -> list[Placed]:
-    """The notes of ``line``, moved by the whole octaves that put the most of them in
-    TUNE_RANGE, each note still out of it folded to its nearest octave in it."""
-    tune_keys = list(range(TUNE_RANGE[0], TUNE_RANGE[1] + 1))  # over an octave: names kept
-    shift = best_transpose([n.pitch for n in line], tune_keys, step=12)
-    return [Placed(n.start, n.dur, fold_into(n.pitch + shift, tune_keys), n.vel) for n in line]
+def _left_hand(line: Sequence[Placed]) -> tuple[int, int]:
+    """The lowest and highest keys of the left hand under the tune ``line``: the highest
+    of LEFT_HANDS wholly below its lowest note, else the lowest."""
+    lowest = min(n.pitch for n in line)
+    start = next((low for low in LEFT_HANDS if low + 12 <= lowest), LEFT_HANDS[-1])
+    return start, start + 11
 
 
-def _piano_song(
-    meta: dict, key: str, duo: Duo, events: list[dict], hand: str, keys: tuple[int, int]
-) -> Song:
-    """The song of ``events``, one part, the person's of ``duo``, played with ``hand``
-    within ``keys``."""
-    part = PartInfo(
-        instrument=duo.human_instrument,
-        performer="human",
-        hand=hand,
-        range=(midi_to_name(keys[0]), midi_to_name(keys[1])),
-    )
+def _piano_song(meta: dict, key: str, duo: Duo, events: list[dict], hand: str) -> Song:
+    """The song of ``events``, one part, the person's of ``duo``, played with ``hand``."""
+    part = PartInfo(instrument=duo.human_instrument, performer="human", hand=hand)
     return Song.model_validate(
         {"meta": {**meta, "key": key}, "parts": {duo.human: part}, "events": events}
     )

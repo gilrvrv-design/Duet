@@ -8,7 +8,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from duet.music.song import load_song
-from duet.songwriter.arrange_midi import TUNE_RANGE, song_for_piano
+from duet.songwriter.arrange_midi import Placed, _joined, song_for_piano
 from duet.songwriter.melody import tune_notes
 from duet.songwriter.melody.notes import cheapest
 from duet.songwriter.midi_io import MOST_NOTES, piano_midi_file, song_to_midi
@@ -68,12 +68,12 @@ def test_a_player_without_notes_is_no_player():
 
 def test_ode_to_joy_s_tune_is_found_where_the_bottles_have_it():
     """In bars 5-8 the bottles have the tune and the piano, labelled the melody, a bass. It
-    is one tune on the piano: no leap where it passes between players octaves apart."""
+    is one tune on the piano: the bottles' notes come down an octave, all alike, to the
+    piano's, though their one octave wraps the tune round once (a leap of ten)."""
     song = song_for_piano(ODE, "tune")
     assert names(song, 8) == ODE_TUNE
     keys = [e.pitch for e in song.events]
-    assert max(abs(b - a) for a, b in itertools.pairwise(keys)) <= 7
-    assert all(TUNE_RANGE[0] <= k <= TUNE_RANGE[1] for k in keys)
+    assert max(abs(b - a) for a, b in itertools.pairwise(keys)) <= 10
 
 
 def test_a_midi_file_gives_the_tune_its_song_gives():
@@ -127,3 +127,18 @@ def test_any_notes_have_a_tune_one_note_at_a_time(players, signature):
     starts = [players[p][i][0] for p, i in found]
     assert found and len(set(found)) == len(found)
     assert np.all(np.diff(starts) > 0)
+
+
+def test_a_tune_passed_to_and_fro_does_not_drift_from_its_octave():
+    """Each time the tune comes back a little higher than it left: brought to the nearest
+    octave each time, it would climb off the piano."""
+    up, down = [60, 62, 64], [55, 57, 59]
+    line, t = [], 0.0
+    for _ in range(40):
+        for player, run in enumerate((up, down)):
+            for p in run:
+                line.append((player, Placed(t, 1, p, 80)))
+                t += 1
+    assert _joined(line) == [n for _, n in line]
+    apart = [(player, Placed(n.start, 1, n.pitch + 24 * player, 80)) for player, n in line]
+    assert _joined(apart) == [n for _, n in line]

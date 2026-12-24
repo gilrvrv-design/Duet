@@ -1,7 +1,10 @@
+import itertools
+
 import pytest
 
 from duet.instruments.instrument import Instrument, instrument
 from duet.music.song import LineUpError
+from duet.orchestrator.passages import Note, hands, onto_keys
 from duet.orchestrator.performers import (
     Bot,
     Human,
@@ -108,21 +111,45 @@ def test_of_moves_that_put_as_many_on_the_keys_the_smallest_then_upward_is_taken
     assert pitches == [48, 72] and (fits[0].octaves, fits[0].folded) == (1, 1)
 
 
-def test_a_note_folded_onto_another_of_the_part_at_the_same_time_is_dropped():
+def test_a_note_moved_onto_another_of_the_part_at_the_same_time_is_dropped():
     pitches, fits = fitted_pitches([(1, 1, 1, "D4"), (1, 1, 1, "D6"), (1, 2, 1, "C4")])
-    assert pitches == [62, 60]  # D6 folds to D4, which already sounds then
-    assert fits == [KeysFit("pianist", 0, 0, 1, 48, 72)]
-    pitches, fits = fitted_pitches([(1, 1, 1, "D4"), (1, 2, 1, "D6"), (1, 3, 1, "C4")])
-    assert pitches == [62, 62, 60] and fits[0].folded == 1  # at another time: kept
+    assert pitches == [62, 60]  # D6 goes to D4 or D5; of one on D4, the other goes
 
 
-def test_a_note_folded_onto_a_key_still_held_is_dropped():
-    """The key is the pianist's held note's until it ends: a folded note there would ask
-    for a key that is already down."""
-    pitches, fits = fitted_pitches([(1, 1, 4, "C5"), (1, 1, 1, "C3"), (1, 2, 1, "C6")])
-    assert pitches == [72, 48] and fits[0].dropped == 1  # C5 is held through beat 2
-    pitches, _ = fitted_pitches([(1, 1, 1, "C5"), (1, 1, 1, "C3"), (1, 2, 1, "C6")])
-    assert pitches == [72, 48, 72]  # C5 is let go at beat 2: kept
+def test_a_passage_moves_whole_and_the_tune_keeps_its_steps():
+    """B4 C5 D5 E5 D5 C5 B4, off C3-C5 from D5 on: moved a note at a time it would leap a
+    seventh twice; it moves whole, to where all of it is on the keys."""
+    low = [(b, 1, 4, "C3") for b in range(1, 4)]  # which keeps the whole part from moving
+    up = ["B4", "C5", "D5", "E5", "D5", "C5", "B4"]
+    tune = [(5 + i // 4, 1 + i % 4, 1, p) for i, p in enumerate(up)]
+    pitches, (fit,) = fitted_pitches(low + tune)
+    steps = [b - a for a, b in itertools.pairwise(pitches[3:])]
+    assert steps == [1, 2, 2, -2, -2, -1] and fit.dropped == 0
+
+
+def test_a_passage_begins_after_a_rest_and_ends_at_one():
+    """C3 C5, a rest, D5 E5 D5, a rest, C3: only the phrase between the rests moves."""
+    part = [(1, 1, 1, "C3"), (1, 2, 1, "C5")]
+    part += [(2, 1, 1, "C5"), (2, 2, 1, "E5"), (2, 3, 1, "D5"), (3, 1, 1, "C3"), (3, 2, 1, "C5")]
+    pitches, _ = fitted_pitches(part)
+    assert pitches == [48, 72, 60, 64, 62, 48, 72]
+
+
+def test_the_left_hand_gives_way_where_the_tune_comes_down_onto_its_key():
+    held = [Note(0, 4, 60), Note(0, 4, 48), Note(0, 4, 52)]
+    tune = [Note(0, 1, 74), Note(1, 2, 72), Note(2, 3, 74)]
+    assert hands([*held, *tune]) == [[1, 2, 0], [3, 4, 5]]
+    assert onto_keys([*held, *tune], range(48, 73), None) == [None, 48, 52, 62, 60, 62]
+
+
+def test_where_a_microphone_listens_only_the_keys_it_hears_are_played():
+    song = make_song(pianist=[(1, 1, 1, "G2"), (1, 2, 1, "A2")])
+    assert fitted_to_keys(song) == (song, [])
+    fitted, (fit,) = fitted_to_keys(song, heard=(48, 84))
+    assert [e.pitch for e in fitted.events] == [55, 57] and (fit.low, fit.high) == (48, 84)
+    # a piano with less than an octave of the keys it hears: the piano's own are used
+    high = {"piano-88": instrument("piano-88").revised({"range": (80, 104)})}
+    assert fitted_to_keys(song, high, heard=(48, 84))[1][0].high == 104
 
 
 def test_a_part_on_the_keys_is_left_as_it_is():

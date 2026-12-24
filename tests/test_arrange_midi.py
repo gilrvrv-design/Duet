@@ -6,12 +6,12 @@ import pytest
 
 from duet.instruments.instrument import instrument
 from duet.instruments.profile import keyboard_profile, robot_profile
-from duet.music.pitch import HEARD_RANGE, best_transpose, coverage, fold_into
+from duet.music.pitch import best_transpose, coverage, fold_into
 from duet.music.song import load_song
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.orchestrator.performers import fitted_to_keys
-from duet.songwriter.arrange_midi import LEFT_HAND, TUNE_RANGE, song_for_piano, suggest_retuning
+from duet.songwriter.arrange_midi import song_for_piano, suggest_retuning
 from duet.songwriter.audio.pipeline import NoteEvent, Transcription, transcription_to_midi
 from duet.songwriter.midi_io import arrange_midi_file, piano_midi_file
 from helpers import ROOT, timed_midi
@@ -122,15 +122,10 @@ def test_the_tune_is_the_bot_s_track_and_the_others_are_harmony():
 
 # The piano alone (split=piano): the tune and its chords, both the person's ---------------
 
-RIGHT = range(TUNE_RANGE[0], TUNE_RANGE[1] + 1)
-LEFT = range(LEFT_HAND[0], LEFT_HAND[1] + 1)
-HEARD = range(HEARD_RANGE[0], HEARD_RANGE[1] + 1)
-
 
 @pytest.mark.parametrize("level", [1, 2, 4])
 def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
-    """Both hands within the keys a microphone hears (every note is graded), the left
-    under the right."""
+    """The tune in the octave it was written in, the left hand in the octave under it."""
     song, warnings = piano_midi_file(tune(TWINKLE_G), title="Twinkle", level=level)
     assert warnings == []
     (name,) = song.parts
@@ -141,12 +136,10 @@ def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
         "human",
         "both",
     )
-    right = [e for e in song.part_events(name) if e.pitch in RIGHT]
-    left = [e for e in song.part_events(name) if e.pitch in LEFT]
-    assert len(right) + len(left) == len(song.events)  # the hands apart
-    assert max(e.pitch for e in left) < min(e.pitch for e in right)
-    assert all(e.pitch in HEARD for e in song.events)
-    assert [e.pitch for e in right] == [p + 12 for p in TWINKLE_G]  # whole, an octave up
+    right = [e for e in song.part_events(name) if e.pitch >= min(TWINKLE_G)]
+    left = [e for e in song.part_events(name) if e.pitch < min(TWINKLE_G)]
+    assert [e.pitch for e in right] == TWINKLE_G  # whole, as written
+    assert all(36 <= e.pitch < 48 for e in left)  # C2-B2: C3-B3 has some of the tune
     assert song.meta.key == "G major" and song.meta.difficulty_target is None
     at_once = max(sum((o.bar, o.beat) == (e.bar, e.beat) for o in left) for e in left)
     assert at_once == (3 if level >= 4 else 1)  # the level is the left hand's
@@ -157,8 +150,7 @@ def test_for_the_piano_alone_the_tune_is_the_track_a_duet_s_bottles_take():
     sung = [(i, 0.9, p) for i, p in enumerate([72, 76, 79, 76, 79, 83, 86, 83])]
     bass = [(0, 3.9, 48), (4, 3.9, 43)]
     song = piano_midi_file(tracks(120, vocals=sung, bass=bass))[0]
-    # an octave down, to keep its top D6 under C6
-    assert [e.pitch for e in song.events if e.pitch in RIGHT] == [p - 12 for _, _, p in sung]
+    assert [e.pitch for e in song.events if e.pitch >= 60] == [p for _, _, p in sung]
 
 
 def test_for_the_piano_alone_the_tune_alone_is_the_right_hand_and_no_left():
@@ -166,7 +158,7 @@ def test_for_the_piano_alone_the_tune_alone_is_the_right_hand_and_no_left():
     assert warnings == []
     (name,) = song.parts
     assert song.parts[name].hand == "right"
-    assert [e.pitch for e in song.part_events(name)] == [p + 12 for p in TWINKLE_G]
+    assert [e.pitch for e in song.part_events(name)] == TWINKLE_G
     assert song.meta.key == "G major"
     assert check_pianist(song, PIANO, part=name) == []
 
@@ -176,35 +168,24 @@ MARY = load_song(ROOT / "examples" / "mary-had-a-little-lamb.json")
 TWENTY_FIVE = {"piano-88": instrument("piano-88").revised({"range": (48, 72)})}
 
 
-def octaves_apart(pitches, tune):
-    """Whether ``pitches`` are ``tune`` moved by one whole number of octaves."""
-    moves = {p - t for p, t in zip(pitches, tune, strict=True)}
-    return len(moves) == 1 and moves.pop() % 12 == 0
-
-
 def test_a_stored_song_s_tune_alone_on_the_piano_is_its_melody_part():
     """Mary's melody is the pianist's part (the bottles accompany it): the tune alone is
-    that melody, moved by whole octaves only, and on C3-C5 it stays that tune, nothing
-    folded or dropped."""
+    that melody, as written, and on C3-C5 too."""
     melody = [e.pitch for e in MARY.part_events("pianist")]  # E4 D4 C4 D4 E4 E4 E4 ...
     assert MARY.parts["pianist"].role == "melody"
     song = song_for_piano(MARY, "tune")
     assert list(song.parts) == ["pianist"] and song.parts["pianist"].hand == "right"
     right = [e.pitch for e in song.part_events("pianist")]
-    assert octaves_apart(right, melody)
-    assert all(TUNE_RANGE[0] <= p <= TUNE_RANGE[1] for p in right)
-    fitted, fits = fitted_to_keys(song, TWENTY_FIVE)
-    assert all(fit.folded == fit.dropped == 0 for fit in fits)
-    keys = [e.pitch for e in fitted.part_events("pianist")]
-    assert all(48 <= p <= 72 for p in keys) and octaves_apart(keys, melody)
+    assert right == melody
+    assert fitted_to_keys(song, TWENTY_FIVE) == (song, [])
 
 
 def test_a_stored_song_on_the_piano_puts_its_melody_part_in_the_right_hand():
     melody = [e.pitch for e in MARY.part_events("pianist")]
     song = song_for_piano(MARY, "piano", level=1)
-    right = [e.pitch for e in song.part_events("pianist") if e.pitch in RIGHT]
-    left = [e for e in song.part_events("pianist") if e.pitch in LEFT]
-    assert octaves_apart(right, melody) and left  # over a left hand from the chords
+    right = [e.pitch for e in song.part_events("pianist") if e.pitch >= 60]
+    left = [e for e in song.part_events("pianist") if e.pitch < 60]
+    assert right == melody and left  # over a left hand from the chords
     assert song.meta.title == MARY.meta.title and song.meta.difficulty_target is None
 
 

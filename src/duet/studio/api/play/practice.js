@@ -62,14 +62,14 @@ function keyboardsChanged() {
 // Microphone page (hearing.js)
 const byMicrophone = () => pianist === "real" && boardMic && !byMidi();
 
-function chooseMode(m) { mode = m; showChoices(); }
+function chooseMode(m) { mode = m; showChoices(); previewScore(); }  // a microphone hears more keys in some
 function choosePianist(p) {  // the modes heard follow the pianist
   pianist = p;
   if (p === "real") askMidi();
   if (!listened()) mode = "play";
   choosable(true); showChoices(); previewScore();
 }
-function chooseEar(id) { ear = id; showChoices(); }
+function chooseEar(id) { ear = id; showChoices(); previewScore(); }
 async function chooseBottles(real) {
   if (real === realBottles) return;
   realBottles = real;
@@ -209,7 +209,7 @@ let previews = 0;
 async function previewScore() {
   const ask = ++previews;
   try {
-    const planned = await api("/v1/live/planned", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...asked(), ...lighting() }) });
+    const planned = await api("/v1/live/planned", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...asked(), mode, ...lighting() }) });
     if (ask === previews && !practising) planScore(planned, false);
   } catch { if (ask === previews && !practising) clearScore(); }  // a song that cannot be planned: Start says why
 }

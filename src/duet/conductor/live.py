@@ -48,7 +48,7 @@ from duet.listener.rig_ears import (
     rig_keys,
     rig_sound,
 )
-from duet.music.pitch import midi_to_name
+from duet.music.pitch import HEARD_RANGE, WAITED_RANGE, midi_to_name
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.performers import (
@@ -132,7 +132,8 @@ def play_live(
     strip), which then has the microphone too; with ``show_next``, the lights show the
     pianist's next keys too; ``keyboards``: the pianos' own sound, as learned, which the
     Hub's listeners hear the microphone's piano by. Each person's part is fitted onto the
-    keys of the board's piano (``fitted_to_keys``). Stopped through ``clock``, or by
+    keys of the board's piano, those a microphone hears if one listens
+    (``fitted_to_keys``). Stopped through ``clock``, or by
     Ctrl-C, it stops every device too and raises. ``on_planned``: as ``perform`` calls
     it, with the score as played (fitted) and how it was fitted; ``on_timing``: as
     ``perform`` calls it."""
@@ -149,7 +150,9 @@ def play_live(
             else lights_apart(score, rig, played.lights, instruments)
         )
         instruments = keyboards_set_up(score, instruments, played.lighting.strip)
-        score, fit = fitted_to_keys(score, instruments)  # the board's piano may be smaller
+        # the board's piano may be smaller than the song, and what a microphone hears is
+        heard = None if hearing is None else heard_in(mode)
+        score, fit = fitted_to_keys(score, instruments, heard)
         if hearing is not None:
             keys = microphone_keys(devices, played, robot, hearing, on_listening, keyboards)
         try:
@@ -189,6 +192,12 @@ def needs_ears(mode: Mode) -> bool:
     """Whether a practice in ``mode`` listens to the pianist: wait and follow modes do;
     play mode plays in time, whoever plays along."""
     return mode != "play"
+
+
+def heard_in(mode: Mode) -> tuple[int, int]:
+    """The lowest and highest keys a microphone hears in ``mode``: more where it is told
+    which to wait for than where it names whatever is played."""
+    return WAITED_RANGE if mode == "wait" else HEARD_RANGE
 
 
 # Virtual bottles as a page strikes them: when the Hub heard of each, and its pitch.

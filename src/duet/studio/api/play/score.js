@@ -53,14 +53,14 @@ function planScore(planned, practised) {
   wake();
 }
 // How the pianist's part was fitted onto the piano's keys ({"planned"}'s fit), in words:
-// "Moved down an octave, 3 notes folded, to fit C3–C5"; "" when it was played as written.
+// "Moved down an octave, 3 notes in another octave, to fit C3–C5"; "" when it was played as written.
 function fitWords(fit) {
   const notes = (n) => `${n} note${n === 1 ? "" : "s"}`;
   return fit.map((f) => {
     const octaves = Math.abs(f.octaves) === 1 ? "an octave" : `${Math.abs(f.octaves)} octaves`;
     const changes = [
       ...(f.octaves ? [`moved ${f.octaves > 0 ? "up" : "down"} ${octaves}`] : []),
-      ...(f.folded ? [`${notes(f.folded)} folded`] : []),
+      ...(f.folded ? [`${notes(f.folded)} in another octave`] : []),
       ...(f.dropped ? [`${notes(f.dropped)} dropped`] : []),
     ];
     const words = `${changes.join(", ")}${changes.length > 1 ? "," : ""} to fit ${f.keys[0]}–${f.keys[1]}.`;

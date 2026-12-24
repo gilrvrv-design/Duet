@@ -104,7 +104,7 @@ bottles, and named none that was not played. Played unevenly (loud, soft, a litt
 late), in recordings its later rules were not set on, it found 714 of 740 notes and named 5
 that were not played; before those rules, 696 and 11.
 
-- **It names every key**, where the present listeners name C3 to C6. On an acoustic grand, a
+- **It names every key**, where the present listeners name C3 to C6 (and hear C2 to C7 when waited for). On an acoustic grand, a
   digital piano's small speaker and a synthesized piano, it heard each key tried from C3 to
   C6, most from C2 to C7, and few of the lowest octave and a half.
 - **The live site's shared core suits short practices**: it may burst for a while (an

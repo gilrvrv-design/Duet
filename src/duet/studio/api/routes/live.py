@@ -19,6 +19,7 @@ from duet.conductor.live import (
     VIRTUAL,
     Mark,
     Practice,
+    heard_in,
     heard_where,
     planned_score,
     ways_to_hear,
@@ -116,6 +117,7 @@ class PlannedIn(SongIn):
     describes itself (``board`` of POST /v1/live/board; none: the keyboard profile's)."""
 
     board: DescribedBoard | None = None
+    mode: Mode = "wait"  # the practice's: a microphone hears more keys in some
 
 
 class PracticeIn(SongIn):
@@ -233,7 +235,8 @@ def planned(ctx: Ctx, asked: PlannedIn):
     score, playing = _practised(ctx, asked, _carriage(ctx, asked))
     if asked.board is not None:
         playing = keyboards_set_up(score, playing, asked.board.board("LIVE_INVALID").strip)
-    score, fit = fitted_to_keys(score, playing)
+    heard = heard_in(asked.mode) if asked.input == RIG_MIC else None
+    score, fit = fitted_to_keys(score, playing, heard)
     return planned_score(score, plannable(score, playing).planned, fit)
 
 

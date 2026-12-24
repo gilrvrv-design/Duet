@@ -467,11 +467,11 @@ Code: `arrange_midi_file` in `duet.songwriter.midi_io`, the rules in
 `POST /v1/songs/import` and `POST /v1/songs/try` with `split=line`.
 
 For the piano alone (`split=piano`, `piano_midi_file`, `arrange_for_piano`) the same tune
-and chords make one part, the pianist's: the melody line in the right hand, moved by
-octaves into `TUNE_RANGE`, over a left hand at the chosen level in `LEFT_HAND` (both in
-`duet.songwriter.arrange_midi`): the left hand in the lowest octave of `HEARD_RANGE`
-(`duet.music.pitch`, the keys a microphone names), the tune above it to its top, so
-every note is heard and graded. Nothing is transposed or repaired: no bottles play. A
+and chords make one part, the pianist's: the melody line in the right hand, in the
+octave it was written in, over a left hand at the chosen level in an octave below it
+(`LEFT_HANDS` in `duet.songwriter.arrange_midi`). Nothing is transposed or repaired: no
+bottles play. The song knows no keyboard and no microphone: a practice fits it to them
+([internals](internals.md#fitting-the-pianists-part-onto-the-keys)). A
 stored song made for the piano alone (`POST /v1/songs/{song_id}/piano`, `song_for_piano`)
 is made from its original where it has one: the MIDI file it was arranged from (a
 recording's: what the transcriber heard), kept with it as it came, because a duet shares
@@ -484,8 +484,8 @@ originals in the browser with them, and makes each other way of a song from its 
 With `split=tune` (`tune_for_piano`) the right hand plays the tune alone, and the tune is
 found note by note in all the parts of a stored song, or all the tracks of a file but the
 drums (`duet.songwriter.melody`): no role, name or height of a track is taken for it, as
-players often share a tune. Where it passes to a player in another octave, it is brought
-to the nearest one. A file of more than `MOST_NOTES` notes, or of drums alone, is
+players often share a tune. A player who mostly takes it over octaves away has all their
+notes brought to the others' octave. A file of more than `MOST_NOTES` notes, or of drums alone, is
 `MIDI_INVALID`. Music of one note at a time, as a transcription is, is all tune.
 
 | ID | Requirement | Built | Not built yet |
@@ -579,7 +579,7 @@ Built:
 | `GET /v1/jobs/{job_id}` | A background job's state and result (its id unguessable: only who asked for it knows it) |
 | `GET /v1/live/inputs` | How a rig's page can have this server hear the pianist (`inputs`: MIDI inputs, the rig's microphone), and the names of the rig's microphone (`rig_microphone`), a page's keys (`browser`) and the virtual pianist (`virtual`); `hearings`: the ways this server can hear the microphone of the board at `?board=<link>` (`DUET_HEARING`'s; not `rig` for one that dialed in), and `hearing`: its own way for it |
 | `POST /v1/live` | Practise a song on a rig, live: `{song_id, link, profile, mode, tempo, input, take_over, show_next, hearing}`; `tempo` is a share of the song's tempo, 0.3-2 (default 1); `show_next` (default false) lights the pianist's next keys on the strip too, as the Play page's "Show next key" marks them; `link` is `ws://`, `tcp://` or `serial://`; with `DUET_READ_ONLY=1`, only the server's own rig's (else `READ_ONLY`). `input` is what hears the pianist, in every mode, and `hearing` how the rig's microphone is heard, one of `hearings` (default: as `DUET_HEARING` says; one not installed is `LIVE_INVALID`): one of `GET /v1/live/inputs`, `Browser` (the page's keys: its piano, the computer keys, or a MIDI keyboard the browser hears, which the Play page offers under Real, its notes pressed as those keys are) or `Virtual pianist` (the server plays the part, heard and graded as a person's keys); with none, nobody is heard and the rig plays the piano part too (play mode only). Refused (`PRACTICE_BUSY`) while another practice plays, unless `take_over`: then that one is stopped first. In place of `song_id`, `song`: a song that is not stored (as `POST /v1/songs/try` gives it), tried as that route tries it |
-| `POST /v1/live/planned` | The song as a practice of it would plan it, before one starts (`{song_id, profile, lights, tempo, input, board}`, as `POST /v1/live` takes them, or `song` in place of `song_id`; `profile` the rig's carriage instrument, by default the server's rig's; `board` the board that lights the keys as it describes itself, `{channels, strip}` as `POST /v1/live/board` gives it, by default the keyboard profile's 88 keys; nothing connects): the practice stream's `planned` without `start_ms` (parts, bars, sections, every planned note, `at_ms` from bar 1 beat 1 at the chosen tempo, and `fit`: the pianist's part fitted onto the board's piano's keys as the practice fits it). The Play page draws the score from it before Start, with the board that answered it, and says the fit under it. A strip the board cannot have is `LIVE_INVALID`. Stores nothing |
+| `POST /v1/live/planned` | The song as a practice of it would plan it, before one starts (`{song_id, profile, lights, tempo, input, mode, board}`, as `POST /v1/live` takes them (`mode` by default `wait`), or `song` in place of `song_id`; `profile` the rig's carriage instrument, by default the server's rig's; `board` the board that lights the keys as it describes itself, `{channels, strip}` as `POST /v1/live/board` gives it, by default the keyboard profile's 88 keys; nothing connects): the practice stream's `planned` without `start_ms` (parts, bars, sections, every planned note, `at_ms` from bar 1 beat 1 at the chosen tempo, and `fit`: the pianist's part fitted onto the board's piano's keys, those a microphone hears in that mode if one listens, as the practice fits it). The Play page draws the score from it before Start, with the board that answered it, and says the fit under it. A strip the board cannot have is `LIVE_INVALID`. Stores nothing |
 | `GET /v1/live/{practice_id}` | The practice's state; once done, its grade |
 | `POST /v1/live/{practice_id}/stop` | Stop the practice; the rig goes quiet |
 | `POST /v1/live/listen` | Hear the pianist through the microphone a practice on these boards would hear them with (`{link, rig_key, profile, lights, lights_key, hearing}`, as `POST /v1/live` takes them), naming each note as play and follow modes do, until stopped: a practice that plays nothing (`mode` null, `input` the rig's microphone), followed, stopped and refused (`PRACTICE_BUSY`) as one is. While it listens, the page may strike virtual bottles through its speaker and say so on the stream (`{"bottle": pitch, "at_ms": when}`): the microphone is told of each as of a rig's, so that it is not taken for the pianist. With `link` `"page"` no rig is there: the page sends the sound of its own device's microphone on the stream, in binary frames (when its first sample was heard, as `at_ms`, a little-endian double; then 16-bit little-endian samples, 22050 a second), heard the standard way as any piano or by Basic Pitch, and kept nowhere. The microphone test's page uses it |

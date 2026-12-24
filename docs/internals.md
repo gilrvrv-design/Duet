@@ -118,17 +118,23 @@ keys. A practice (`duet.conductor.live.play_live`), its score before Start
 the board (`plan_file`) then fit each person's part onto them with one function,
 `fitted_to_keys` in `duet.orchestrator.performers`:
 
-1. The whole part moves by the whole octaves that put the most of its notes on the keys
+1. The keys are the piano's; where a microphone listens, those of them it hears
+   (`keys_to_play`): `WAITED_RANGE` in wait mode, where it is told which key to listen
+   for, else `HEARD_RANGE`, the keys it can name (`duet.music.pitch`).
+2. The whole part moves by the whole octaves that put the most of its notes on the keys
    (of those, the smallest move, then upward).
-2. Each note still off them folds by octaves to its nearest octave on them.
-3. A folded note that would sound while the part sounds another note on its key (the
-   key still held) is dropped.
+3. Where notes are still off them, whole passages move by octaves
+   (`duet.orchestrator.passages`), never a note alone, which would make a leap of a step:
+   each hand's for itself, as few as can be, beginning after a rest or where the tune
+   leaps anyway, and off the keys the other hand holds where there is a choice.
+4. Of two notes that would then sound at once on one key, one is dropped: the left
+   hand's, as the right mostly has the tune.
 
 Times and durations stay as written; the bots' parts are not moved, since an octave keeps
 the harmony. A part already on the keys is left as it is. What changed (`KeysFit`: the
-octaves moved, the notes folded and dropped, the keys) goes with the planned song, and
-the Play page says it in one line under the score ("Moved down an octave, 3 notes folded,
-to fit C3–C5."). A board's piano has an octave of keys at least, as its firmware has it,
+octaves moved, the notes of passages moved besides, `folded`, and those dropped, the keys) goes with the planned song, and
+the Play page says it in one line under the score ("Moved down an octave, 3 notes in
+another octave, to fit C3–C5."). A board's piano has an octave of keys at least, as its firmware has it,
 so a note always has somewhere to fold. A song tried for the site (`POST /v1/songs/try`)
 is still refused when it goes past the 88 keys of the keyboard profile.
 
