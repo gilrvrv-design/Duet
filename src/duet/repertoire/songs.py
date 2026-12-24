@@ -13,6 +13,7 @@ from duet.orchestrator.performers import human_difficulty
 from duet.repertoire.storage import Entry, Store, new_id
 
 KIND = "song"
+EXAMPLE = "example"  # in a featured song's meta: its source
 ORIGINAL = "original"  # in a song's meta: the MIDI file it was arranged from, as base64
 
 
@@ -59,20 +60,24 @@ def versions(store: Store, song_id: str) -> list[Entry]:
 
 
 def seed_featured(store: Store, examples_dir: Path | None) -> None:
-    """Add each example duet once (by title), marked as featured, with its original (the
-    MIDI file of its name in ``originals``) if it was arranged from one: a store kept from
-    an earlier version gets the examples and originals added since."""
+    """The example duets in ``store``, each once (by title), marked as featured, with its
+    original (the MIDI file of its name in ``originals``) if it was arranged from one. A
+    store kept from an earlier version is brought up to date: an example changed since is
+    replaced where it is, and one no longer among them goes."""
     if examples_dir is None or not Path(examples_dir).is_dir():
         return
-    featured = {r.data.meta.title: r for r in store.list(KIND) if r.meta.get("featured")}
+    featured = {r.data.meta.title: r for r in store.list(KIND) if r.meta.get("source") == EXAMPLE}
     for path in sorted(Path(examples_dir).glob("*.json")):
         score, midi = load_song(path), path.parent / "originals" / f"{path.stem}.mid"
         kept = with_original(midi.read_bytes()) if midi.exists() else {}
-        song = featured.get(score.meta.title)
+        song = featured.pop(score.meta.title, None)
         if song is None:
-            add_song(store, score, source="example", featured=True, **kept)
-        elif not kept.items() <= same_original(song).items():
-            store.put(KIND, song.id, song.data, **{**song.meta, **kept})
+            add_song(store, score, source=EXAMPLE, featured=True, **kept)
+        elif song.data != score or same_original(song) != kept:
+            meta = {k: v for k, v in song.meta.items() if k != ORIGINAL}
+            store.put(KIND, song.id, score, **meta, **kept)
+    for gone in featured.values():
+        store.delete(KIND, gone.id)
 
 
 def search(

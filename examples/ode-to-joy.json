@@ -7,7 +7,7 @@
       4,
       4
     ],
-    "tempo_bpm": 104.0,
+    "tempo_bpm": 100.0,
     "style_tags": [
       "classic"
     ],
@@ -23,897 +23,933 @@
       "instrument": "piano-88",
       "performer": "human",
       "role": "melody",
-      "hand": "both"
+      "hand": "right",
+      "range": [
+        "C2",
+        "C7"
+      ]
     }
   },
   "events": [
     {
-      "part": "pianist",
+      "part": "robot",
       "bar": 1,
       "beat": 1.0,
-      "dur": 0.910417,
-      "pitch": "E4",
-      "vel": 84
-    },
-    {
-      "part": "pianist",
-      "bar": 1,
-      "beat": 2.0,
-      "dur": 0.910417,
-      "pitch": "E4",
-      "vel": 78
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
     },
     {
       "part": "robot",
       "bar": 1,
       "beat": 2.0,
-      "dur": 0.8,
+      "dur": 1.0,
       "pitch": "C5",
-      "vel": 51
+      "vel": 55
     },
     {
-      "part": "pianist",
+      "part": "robot",
       "bar": 1,
       "beat": 3.0,
-      "dur": 0.910417,
-      "pitch": "F4",
-      "vel": 84
-    },
-    {
-      "part": "pianist",
-      "bar": 1,
-      "beat": 4.0,
-      "dur": 0.910417,
-      "pitch": "G4",
-      "vel": 89
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
     },
     {
       "part": "robot",
       "bar": 1,
       "beat": 4.0,
-      "dur": 0.679167,
-      "pitch": "C5",
-      "vel": 54
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 55
     },
     {
-      "part": "pianist",
+      "part": "robot",
       "bar": 2,
       "beat": 1.0,
-      "dur": 0.910417,
-      "pitch": "G4",
-      "vel": 86
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 55
     },
     {
       "part": "robot",
-      "bar": 2,
-      "beat": 1.5,
-      "dur": 0.45,
-      "pitch": "C5",
-      "vel": 53
-    },
-    {
-      "part": "pianist",
       "bar": 2,
       "beat": 2.0,
-      "dur": 0.910417,
-      "pitch": "F4",
-      "vel": 80
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
     },
     {
       "part": "robot",
       "bar": 2,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 2,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 3,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 3,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 3,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 3,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 4,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 4,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 5,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 5,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 5,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 5,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 6,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 6,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 6,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 6,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 7,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 7,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 7,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 7,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 8,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 8,
+      "beat": 3.0,
+      "dur": 2.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 9,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 9,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 9,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 9,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 10,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 10,
+      "beat": 2.0,
+      "dur": 0.5,
+      "pitch": "E5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 10,
       "beat": 2.5,
-      "dur": 0.45,
-      "pitch": "A5",
+      "dur": 0.5,
+      "pitch": "F5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 10,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 10,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 11,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 11,
+      "beat": 2.0,
+      "dur": 0.5,
+      "pitch": "E5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 11,
+      "beat": 2.5,
+      "dur": 0.5,
+      "pitch": "F5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 11,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 11,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 12,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 12,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 12,
+      "beat": 3.0,
+      "dur": 2.0,
+      "pitch": "G5",
+      "vel": 95
+    },
+    {
+      "part": "robot",
+      "bar": 13,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 13,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 13,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 13,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 14,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 14,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 14,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 14,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 15,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 15,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 15,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 15,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 16,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 55
+    },
+    {
+      "part": "robot",
+      "bar": 16,
+      "beat": 3.0,
+      "dur": 2.0,
+      "pitch": "C5",
       "vel": 55
     },
     {
       "part": "pianist",
-      "bar": 2,
-      "beat": 3.0,
-      "dur": 0.910417,
-      "pitch": "E4",
-      "vel": 79
-    },
-    {
-      "part": "pianist",
-      "bar": 2,
-      "beat": 4.0,
-      "dur": 0.910417,
-      "pitch": "D4",
-      "vel": 76
-    },
-    {
-      "part": "robot",
-      "bar": 2,
-      "beat": 4.0,
-      "dur": 0.65,
-      "pitch": "G5",
-      "vel": 51
-    },
-    {
-      "part": "pianist",
-      "bar": 3,
+      "bar": 1,
       "beat": 1.0,
-      "dur": 0.910417,
-      "pitch": "C4",
-      "vel": 81
-    },
-    {
-      "part": "robot",
-      "bar": 3,
-      "beat": 1.0,
-      "dur": 0.75,
+      "dur": 1.0,
       "pitch": "E5",
-      "vel": 54
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 3,
+      "bar": 1,
       "beat": 2.0,
-      "dur": 0.910417,
-      "pitch": "C4",
-      "vel": 76
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 3,
+      "bar": 1,
       "beat": 3.0,
-      "dur": 0.910417,
-      "pitch": "D4",
-      "vel": 80
-    },
-    {
-      "part": "robot",
-      "bar": 3,
-      "beat": 3.0,
-      "dur": 0.75,
-      "pitch": "G5",
-      "vel": 51
+      "dur": 1.0,
+      "pitch": "F5",
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 3,
+      "bar": 1,
       "beat": 4.0,
-      "dur": 0.910417,
-      "pitch": "E4",
-      "vel": 85
-    },
-    {
-      "part": "robot",
-      "bar": 3,
-      "beat": 4.0,
-      "dur": 0.739583,
-      "pitch": "C5",
-      "vel": 56
+      "dur": 1.0,
+      "pitch": "G5",
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 4,
+      "bar": 2,
       "beat": 1.0,
-      "dur": 1.364583,
-      "pitch": "E4",
-      "vel": 83
-    },
-    {
-      "part": "robot",
-      "bar": 4,
-      "beat": 1.0,
-      "dur": 0.9,
+      "dur": 1.0,
       "pitch": "G5",
-      "vel": 58
+      "vel": 105
     },
     {
-      "part": "robot",
-      "bar": 4,
+      "part": "pianist",
+      "bar": 2,
+      "beat": 2.0,
+      "dur": 0.5,
+      "pitch": "F5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 2,
       "beat": 2.5,
-      "dur": 0.410417,
-      "pitch": "D5",
-      "vel": 74
-    },
-    {
-      "part": "pianist",
-      "bar": 4,
-      "beat": 3.0,
-      "dur": 1.770833,
-      "pitch": "D4",
-      "vel": 79
-    },
-    {
-      "part": "robot",
-      "bar": 4,
-      "beat": 3.5,
-      "dur": 0.410417,
-      "pitch": "G5",
-      "vel": 52
-    },
-    {
-      "part": "robot",
-      "bar": 4,
-      "beat": 4.0,
       "dur": 0.5,
       "pitch": "D5",
-      "vel": 53
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 5,
-      "beat": 1.0,
-      "dur": 1.779167,
-      "pitch": "C4",
-      "vel": 68
-    },
-    {
-      "part": "robot",
-      "bar": 5,
-      "beat": 1.0,
-      "dur": 0.75,
+      "bar": 2,
+      "beat": 3.0,
+      "dur": 1.0,
       "pitch": "E5",
-      "vel": 81
-    },
-    {
-      "part": "robot",
-      "bar": 5,
-      "beat": 2.0,
-      "dur": 0.75,
-      "pitch": "E5",
-      "vel": 74
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 5,
-      "beat": 3.0,
-      "dur": 1.820833,
-      "pitch": "A3",
-      "vel": 65
-    },
-    {
-      "part": "robot",
-      "bar": 5,
-      "beat": 3.0,
-      "dur": 0.75,
-      "pitch": "F5",
-      "vel": 80
-    },
-    {
-      "part": "robot",
-      "bar": 5,
+      "bar": 2,
       "beat": 4.0,
-      "dur": 0.75,
-      "pitch": "G5",
-      "vel": 85
-    },
-    {
-      "part": "pianist",
-      "bar": 6,
-      "beat": 1.0,
-      "dur": 1.779167,
-      "pitch": "C4",
-      "vel": 70
-    },
-    {
-      "part": "robot",
-      "bar": 6,
-      "beat": 1.0,
-      "dur": 0.75,
-      "pitch": "G5",
-      "vel": 82
-    },
-    {
-      "part": "robot",
-      "bar": 6,
-      "beat": 2.0,
-      "dur": 0.75,
-      "pitch": "F5",
-      "vel": 78
-    },
-    {
-      "part": "pianist",
-      "bar": 6,
-      "beat": 3.0,
-      "dur": 1.8,
-      "pitch": "G3",
-      "vel": 67
-    },
-    {
-      "part": "robot",
-      "bar": 6,
-      "beat": 3.0,
-      "dur": 0.75,
-      "pitch": "E5",
-      "vel": 75
-    },
-    {
-      "part": "robot",
-      "bar": 6,
-      "beat": 4.0,
-      "dur": 0.75,
+      "dur": 1.0,
       "pitch": "D5",
-      "vel": 73
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 3,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 3,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 3,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 3,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 4,
+      "beat": 1.0,
+      "dur": 1.5,
+      "pitch": "E5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 4,
+      "beat": 2.5,
+      "dur": 0.5,
+      "pitch": "D5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 4,
+      "beat": 3.0,
+      "dur": 2.0,
+      "pitch": "D5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 5,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 5,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 5,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "F5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 5,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "G5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 6,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "G5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 6,
+      "beat": 2.0,
+      "dur": 0.5,
+      "pitch": "F5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 6,
+      "beat": 2.5,
+      "dur": 0.5,
+      "pitch": "D5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 6,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 6,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 105
     },
     {
       "part": "pianist",
       "bar": 7,
       "beat": 1.0,
-      "dur": 1.860417,
-      "pitch": "C4",
-      "vel": 68
-    },
-    {
-      "part": "robot",
-      "bar": 7,
-      "beat": 1.0,
-      "dur": 0.75,
+      "dur": 1.0,
       "pitch": "C5",
-      "vel": 80
+      "vel": 105
     },
     {
-      "part": "robot",
+      "part": "pianist",
       "bar": 7,
       "beat": 2.0,
-      "dur": 0.75,
+      "dur": 1.0,
       "pitch": "C5",
-      "vel": 74
+      "vel": 105
     },
     {
       "part": "pianist",
       "bar": 7,
       "beat": 3.0,
-      "dur": 1.760417,
-      "pitch": "G3",
-      "vel": 65
-    },
-    {
-      "part": "robot",
-      "bar": 7,
-      "beat": 3.0,
-      "dur": 0.75,
+      "dur": 1.0,
       "pitch": "D5",
-      "vel": 77
+      "vel": 105
     },
     {
-      "part": "robot",
+      "part": "pianist",
       "bar": 7,
       "beat": 4.0,
-      "dur": 0.75,
+      "dur": 1.0,
       "pitch": "E5",
-      "vel": 81
+      "vel": 105
     },
     {
       "part": "pianist",
       "bar": 8,
       "beat": 1.0,
-      "dur": 1.820833,
-      "pitch": "G3",
-      "vel": 69
-    },
-    {
-      "part": "robot",
-      "bar": 8,
-      "beat": 1.0,
-      "dur": 1.120833,
+      "dur": 1.0,
       "pitch": "D5",
-      "vel": 78
+      "vel": 105
     },
     {
-      "part": "robot",
+      "part": "pianist",
+      "bar": 8,
+      "beat": 2.0,
+      "dur": 0.5,
+      "pitch": "B4",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
       "bar": 8,
       "beat": 2.5,
-      "dur": 0.410417,
+      "dur": 0.5,
       "pitch": "C5",
-      "vel": 74
+      "vel": 105
     },
     {
       "part": "pianist",
       "bar": 8,
       "beat": 3.0,
-      "dur": 1.8,
-      "pitch": "C4",
-      "vel": 71
-    },
-    {
-      "part": "robot",
-      "bar": 8,
-      "beat": 3.0,
-      "dur": 1.55,
+      "dur": 2.0,
       "pitch": "C5",
-      "vel": 81
+      "vel": 105
     },
     {
       "part": "pianist",
       "bar": 9,
       "beat": 1.0,
-      "dur": 0.910417,
-      "pitch": "D4",
-      "vel": 83
-    },
-    {
-      "part": "robot",
-      "bar": 9,
-      "beat": 1.0,
-      "dur": 0.8,
-      "pitch": "G5",
+      "dur": 2.0,
+      "pitch": "A4",
       "vel": 60
     },
     {
       "part": "pianist",
       "bar": 9,
-      "beat": 2.0,
-      "dur": 0.910417,
-      "pitch": "D4",
-      "vel": 78
-    },
-    {
-      "part": "robot",
-      "bar": 9,
-      "beat": 2.0,
-      "dur": 0.7,
-      "pitch": "D5",
-      "vel": 56
-    },
-    {
-      "part": "pianist",
-      "bar": 9,
       "beat": 3.0,
-      "dur": 0.910417,
-      "pitch": "E4",
-      "vel": 84
-    },
-    {
-      "part": "robot",
-      "bar": 9,
-      "beat": 3.0,
-      "dur": 0.8,
-      "pitch": "G5",
-      "vel": 57
-    },
-    {
-      "part": "pianist",
-      "bar": 9,
-      "beat": 4.0,
-      "dur": 0.910417,
-      "pitch": "C4",
-      "vel": 78
-    },
-    {
-      "part": "robot",
-      "bar": 9,
-      "beat": 4.0,
-      "dur": 0.660417,
-      "pitch": "E5",
-      "vel": 52
+      "dur": 2.0,
+      "pitch": "G4",
+      "vel": 60
     },
     {
       "part": "pianist",
       "bar": 10,
       "beat": 1.0,
-      "dur": 0.910417,
-      "pitch": "D4",
-      "vel": 84
+      "dur": 4.0,
+      "pitch": "A4",
+      "vel": 60
     },
     {
-      "part": "robot",
-      "bar": 10,
+      "part": "pianist",
+      "bar": 11,
       "beat": 1.0,
-      "dur": 0.760417,
-      "pitch": "G5",
-      "vel": 55
+      "dur": 4.0,
+      "pitch": "G4",
+      "vel": 60
     },
     {
-      "part": "robot",
-      "bar": 10,
-      "beat": 2.0,
-      "dur": 0.410417,
+      "part": "pianist",
+      "bar": 12,
+      "beat": 1.0,
+      "dur": 2.0,
+      "pitch": "A4",
+      "vel": 60
+    },
+    {
+      "part": "pianist",
+      "bar": 12,
+      "beat": 3.0,
+      "dur": 2.0,
+      "pitch": "B4",
+      "vel": 60
+    },
+    {
+      "part": "pianist",
+      "bar": 13,
+      "beat": 1.0,
+      "dur": 1.0,
       "pitch": "E5",
-      "vel": 79
+      "vel": 105
     },
     {
-      "part": "robot",
-      "bar": 10,
-      "beat": 2.5,
-      "dur": 0.410417,
+      "part": "pianist",
+      "bar": 13,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 13,
+      "beat": 3.0,
+      "dur": 1.0,
       "pitch": "F5",
-      "vel": 76
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 10,
-      "beat": 3.0,
-      "dur": 1.65,
-      "pitch": "C4",
-      "vel": 64
-    },
-    {
-      "part": "robot",
-      "bar": 10,
-      "beat": 3.0,
-      "dur": 0.75,
-      "pitch": "E5",
-      "vel": 82
-    },
-    {
-      "part": "robot",
-      "bar": 10,
+      "bar": 13,
       "beat": 4.0,
-      "dur": 0.75,
-      "pitch": "C5",
-      "vel": 75
+      "dur": 1.0,
+      "pitch": "G5",
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 11,
+      "bar": 14,
       "beat": 1.0,
-      "dur": 0.910417,
-      "pitch": "D4",
-      "vel": 85
-    },
-    {
-      "part": "robot",
-      "bar": 11,
-      "beat": 1.0,
-      "dur": 0.8,
+      "dur": 1.0,
       "pitch": "G5",
-      "vel": 58
+      "vel": 105
     },
     {
-      "part": "robot",
-      "bar": 11,
+      "part": "pianist",
+      "bar": 14,
       "beat": 2.0,
-      "dur": 0.410417,
-      "pitch": "E5",
-      "vel": 82
-    },
-    {
-      "part": "robot",
-      "bar": 11,
-      "beat": 2.5,
-      "dur": 0.410417,
+      "dur": 0.5,
       "pitch": "F5",
-      "vel": 80
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 11,
-      "beat": 3.0,
-      "dur": 1.55,
-      "pitch": "G4",
-      "vel": 66
-    },
-    {
-      "part": "robot",
-      "bar": 11,
-      "beat": 3.0,
-      "dur": 0.75,
-      "pitch": "E5",
-      "vel": 84
-    },
-    {
-      "part": "robot",
-      "bar": 11,
-      "beat": 4.0,
-      "dur": 0.75,
-      "pitch": "D5",
-      "vel": 79
-    },
-    {
-      "part": "pianist",
-      "bar": 12,
-      "beat": 1.0,
-      "dur": 0.910417,
-      "pitch": "C5",
-      "vel": 80
-    },
-    {
-      "part": "robot",
-      "bar": 12,
-      "beat": 1.0,
-      "dur": 0.7,
-      "pitch": "A5",
-      "vel": 55
-    },
-    {
-      "part": "robot",
-      "bar": 12,
-      "beat": 2.0,
-      "dur": 0.75,
-      "pitch": "D5",
-      "vel": 78
-    },
-    {
-      "part": "pianist",
-      "bar": 12,
-      "beat": 3.0,
-      "dur": 1.75,
-      "pitch": "G4",
-      "vel": 84
-    },
-    {
-      "part": "robot",
-      "bar": 12,
-      "beat": 3.0,
-      "dur": 0.779167,
-      "pitch": "B5",
-      "vel": 55
-    },
-    {
-      "part": "robot",
-      "bar": 12,
-      "beat": 4.5,
-      "dur": 0.4,
-      "pitch": "D5",
-      "vel": 53
-    },
-    {
-      "part": "pianist",
-      "bar": 13,
-      "beat": 1.0,
-      "dur": 0.910417,
-      "pitch": "E4",
-      "vel": 87
-    },
-    {
-      "part": "robot",
-      "bar": 13,
-      "beat": 1.0,
-      "dur": 0.820833,
-      "pitch": "C5",
-      "vel": 61
-    },
-    {
-      "part": "pianist",
-      "bar": 13,
-      "beat": 2.0,
-      "dur": 0.910417,
-      "pitch": "E4",
-      "vel": 82
-    },
-    {
-      "part": "robot",
-      "bar": 13,
-      "beat": 2.0,
-      "dur": 0.420833,
-      "pitch": "G5",
-      "vel": 62
-    },
-    {
-      "part": "robot",
-      "bar": 13,
+      "bar": 14,
       "beat": 2.5,
-      "dur": 0.4,
-      "pitch": "A5",
-      "vel": 60
-    },
-    {
-      "part": "pianist",
-      "bar": 13,
-      "beat": 3.0,
-      "dur": 0.910417,
-      "pitch": "F4",
-      "vel": 87
-    },
-    {
-      "part": "robot",
-      "bar": 13,
-      "beat": 3.0,
-      "dur": 0.770833,
-      "pitch": "C6",
-      "vel": 63
-    },
-    {
-      "part": "pianist",
-      "bar": 13,
-      "beat": 4.0,
-      "dur": 0.910417,
-      "pitch": "G4",
-      "vel": 93
-    },
-    {
-      "part": "robot",
-      "bar": 13,
-      "beat": 4.0,
-      "dur": 0.410417,
-      "pitch": "G5",
-      "vel": 58
-    },
-    {
-      "part": "robot",
-      "bar": 13,
-      "beat": 4.5,
-      "dur": 0.420833,
-      "pitch": "C5",
-      "vel": 58
-    },
-    {
-      "part": "pianist",
-      "bar": 14,
-      "beat": 1.0,
-      "dur": 0.910417,
-      "pitch": "G4",
-      "vel": 90
-    },
-    {
-      "part": "robot",
-      "bar": 14,
-      "beat": 1.0,
-      "dur": 0.8,
-      "pitch": "C5",
-      "vel": 62
-    },
-    {
-      "part": "pianist",
-      "bar": 14,
-      "beat": 2.0,
-      "dur": 0.910417,
-      "pitch": "F4",
-      "vel": 85
-    },
-    {
-      "part": "robot",
-      "bar": 14,
-      "beat": 2.0,
-      "dur": 0.8,
-      "pitch": "A5",
-      "vel": 60
-    },
-    {
-      "part": "pianist",
-      "bar": 14,
-      "beat": 3.0,
-      "dur": 0.910417,
-      "pitch": "E4",
-      "vel": 84
-    },
-    {
-      "part": "robot",
-      "bar": 14,
-      "beat": 3.0,
-      "dur": 0.479167,
-      "pitch": "G5",
-      "vel": 58
-    },
-    {
-      "part": "robot",
-      "bar": 14,
-      "beat": 3.5,
-      "dur": 0.4,
-      "pitch": "E5",
-      "vel": 55
-    },
-    {
-      "part": "pianist",
-      "bar": 14,
-      "beat": 4.0,
-      "dur": 0.910417,
-      "pitch": "D4",
-      "vel": 80
-    },
-    {
-      "part": "robot",
-      "bar": 14,
-      "beat": 4.0,
-      "dur": 0.6,
+      "dur": 0.5,
       "pitch": "D5",
-      "vel": 56
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 15,
-      "beat": 1.0,
-      "dur": 0.910417,
-      "pitch": "C4",
-      "vel": 84
-    },
-    {
-      "part": "robot",
-      "bar": 15,
-      "beat": 1.0,
-      "dur": 0.460417,
+      "bar": 14,
+      "beat": 3.0,
+      "dur": 1.0,
       "pitch": "E5",
-      "vel": 61
-    },
-    {
-      "part": "robot",
-      "bar": 15,
-      "beat": 1.5,
-      "dur": 0.4,
-      "pitch": "G5",
-      "vel": 56
+      "vel": 105
     },
     {
       "part": "pianist",
-      "bar": 15,
-      "beat": 2.0,
-      "dur": 0.910417,
-      "pitch": "C4",
-      "vel": 80
-    },
-    {
-      "part": "robot",
-      "bar": 15,
-      "beat": 2.0,
-      "dur": 0.729167,
-      "pitch": "C6",
-      "vel": 60
-    },
-    {
-      "part": "pianist",
-      "bar": 15,
-      "beat": 3.0,
-      "dur": 0.910417,
-      "pitch": "D4",
-      "vel": 83
-    },
-    {
-      "part": "robot",
-      "bar": 15,
-      "beat": 3.0,
-      "dur": 0.720833,
-      "pitch": "G5",
-      "vel": 59
-    },
-    {
-      "part": "pianist",
-      "bar": 15,
+      "bar": 14,
       "beat": 4.0,
-      "dur": 0.910417,
-      "pitch": "E4",
-      "vel": 88
-    },
-    {
-      "part": "robot",
-      "bar": 15,
-      "beat": 4.0,
-      "dur": 0.8,
-      "pitch": "C5",
-      "vel": 61
-    },
-    {
-      "part": "pianist",
-      "bar": 16,
-      "beat": 1.0,
-      "dur": 1.364583,
-      "pitch": "D4",
-      "vel": 84
-    },
-    {
-      "part": "robot",
-      "bar": 16,
-      "beat": 1.0,
-      "dur": 0.8,
-      "pitch": "G5",
-      "vel": 63
-    },
-    {
-      "part": "robot",
-      "bar": 16,
-      "beat": 2.0,
-      "dur": 0.4,
+      "dur": 1.0,
       "pitch": "D5",
-      "vel": 58
+      "vel": 105
     },
     {
-      "part": "robot",
+      "part": "pianist",
+      "bar": 15,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 15,
+      "beat": 2.0,
+      "dur": 1.0,
+      "pitch": "C5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 15,
+      "beat": 3.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 15,
+      "beat": 4.0,
+      "dur": 1.0,
+      "pitch": "E5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 16,
+      "beat": 1.0,
+      "dur": 1.0,
+      "pitch": "D5",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
+      "bar": 16,
+      "beat": 2.0,
+      "dur": 0.5,
+      "pitch": "B4",
+      "vel": 105
+    },
+    {
+      "part": "pianist",
       "bar": 16,
       "beat": 2.5,
-      "dur": 0.410417,
+      "dur": 0.5,
       "pitch": "C5",
-      "vel": 79
+      "vel": 105
     },
     {
       "part": "pianist",
       "bar": 16,
       "beat": 3.0,
-      "dur": 1.960417,
-      "pitch": "C4",
-      "vel": 87
-    },
-    {
-      "part": "robot",
-      "bar": 16,
-      "beat": 3.0,
-      "dur": 1.9,
-      "pitch": "C6",
-      "vel": 71
+      "dur": 2.0,
+      "pitch": "C5",
+      "vel": 105
     }
   ],
   "sections": [],

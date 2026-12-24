@@ -54,7 +54,7 @@ def test_a_plan_for_a_smaller_piano_lights_the_part_fitted_onto_its_keys():
     from duet.protocol import PIANO_CHANNELS, PIANO_STRIP
 
     board = Board(PIANO_CHANNELS, replace(PIANO_STRIP, low=48, high=72, strip_key=48))
-    brahms = load_song(EXAMPLES / "brahms-lullaby.json")
+    brahms = load_song(EXAMPLES.parent / "tests" / "data" / "songs" / "brahms-lullaby.json")
     robot, keyboard = robot_profile(), keyboard_profile()
     playing = keyboards_set_up(brahms, in_use(robot, keyboard), board.strip)
     fitted, (fit,) = fitted_to_keys(brahms, playing)

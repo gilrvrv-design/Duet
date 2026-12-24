@@ -1016,7 +1016,7 @@ def test_a_song_is_planned_on_the_keys_the_microphone_hears_in_the_mode():
     is named; and without a microphone it is as written."""
     from duet.music.song import load_song
 
-    song = load_song("examples/fur-elise.json").to_dict()
+    song = load_song("tests/data/songs/fur-elise.json").to_dict()
     with TestClient(create_app()) as client:
 
         def lowest(**asked):

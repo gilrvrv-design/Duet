@@ -443,7 +443,8 @@ def test_a_plan_for_the_piano_board_is_stored_by_it(piano_device):
     it) is the one it takes: its strip's channel, its LEDs. One made for the rig is
     refused, saying why."""
     client = TestClient(create_app(store=new_store(), read_only=True))
-    song = {"song": json.loads((ROOT / "examples" / "brahms-lullaby.json").read_text("utf-8"))}
+    lullaby = ROOT / "tests" / "data" / "songs" / "brahms-lullaby.json"
+    song = {"song": json.loads(lullaby.read_text("utf-8"))}
     info = piano_device.api("GET", "/api/info")[1]
     strip = next(c for c in info["channels"] if c["kind"] == "led_strip")
     described = {
@@ -670,7 +671,7 @@ def test_a_stored_song_is_made_for_the_piano_from_its_melody_part():
     from duet.music.song import load_song
 
     client = TestClient(create_app(store=new_store()))
-    mary = load_song(ROOT / "examples" / "mary-had-a-little-lamb.json")
+    mary = load_song(ROOT / "tests" / "data" / "songs" / "mary-had-a-little-lamb.json")
     song_id = client.post("/v1/songs", json=mary.to_dict()).json()["id"]
     before = client.get("/v1/songs?limit=100").json()
     melody = [e.pitch for e in mary.part_events("pianist")]
@@ -696,7 +697,7 @@ def test_a_stored_song_is_made_for_the_piano_from_the_file_it_came_from():
     from duet.music.song import load_song
 
     client = TestClient(create_app(store=new_store()))
-    file = midi_file(load_song(ROOT / "examples" / "the-entertainer.json"))
+    file = midi_file(load_song(ROOT / "tests" / "data" / "songs" / "the-entertainer.json"))
     imported = client.post("/v1/songs/import", files=file, data={"split": "line"}).json()
     assert "original" not in imported
     of_file = client.post("/v1/songs/try", files=file, data={"split": "tune"}).json()["song"]

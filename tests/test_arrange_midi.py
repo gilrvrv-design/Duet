@@ -172,7 +172,7 @@ def test_for_the_piano_alone_the_tune_alone_is_the_right_hand_and_no_left():
     assert check_pianist(song, PIANO, part=name) == []
 
 
-MARY = load_song(ROOT / "examples" / "mary-had-a-little-lamb.json")
+MARY = load_song(ROOT / "tests" / "data" / "songs" / "mary-had-a-little-lamb.json")
 # a 25-key keyboard, C3-C5: the piano rig's lit keys
 TWENTY_FIVE = {"piano-88": instrument("piano-88").revised({"range": (48, 72)})}
 

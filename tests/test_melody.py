@@ -14,7 +14,7 @@ from duet.songwriter.melody.notes import cheapest
 from duet.songwriter.midi_io import MOST_NOTES, piano_midi_file, song_to_midi
 from helpers import ROOT, timed_midi
 
-ODE = load_song(ROOT / "examples" / "ode-to-joy.json")
+ODE = load_song(ROOT / "tests" / "data" / "songs" / "ode-to-joy.json")
 # its first eight bars, as everyone knows them, as semitones above C
 ODE_TUNE = [4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4, 4, 2, 2]
 ODE_TUNE += [4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4, 2, 0, 0]

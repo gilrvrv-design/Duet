@@ -312,6 +312,8 @@ def test_the_page_shows_the_messages_the_hub_sends_the_rig_as_it_plays(hub, brow
     desk.goto(hub)
     expect(desk.locator("#status")).to_contain_text("bottles-v1")
     expect(desk.locator("#log")).to_be_visible()  # shown on a wide screen
+    sunrise = desk.locator("#song option", has_text="Sunrise").get_attribute("value")
+    desk.select_option("#song", sunrise)  # its bottles come in on their own, not with a key
     desk.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
     desk.get_by_role("button", name="Start").click()
     expect(desk.locator(".ln.out .ty").first).to_have_text("home")
@@ -839,21 +841,21 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
 
 
 def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
-    """ "Piano: tune" on Mary, whose melody is the pianist's part (the bottles accompany
-    it): the tune alone is that melody, moved by whole octaves only, made from the song
-    (POST /v1/songs/{id}/piano with split=tune), no left hand; the level menu is shut, as
-    for the site's duet, and open for both hands. The Parts menu offers the tune first after
-    the duet."""
+    """ "Piano: tune" on Mary, whose duet shares the tune out: the tune alone is its
+    original's, whole, moved by whole octaves only (POST /v1/songs/{id}/piano with
+    split=tune), no left hand; the level menu is shut, as for the site's duet, and open for
+    both hands. The Parts menu offers the tune first after the duet."""
     from duet.music.pitch import name_to_midi
+    from duet.songwriter.midi_io import read_midi
 
-    mary = json.loads((ROOT / "examples" / "mary-had-a-little-lamb.json").read_text())
-    melody = [name_to_midi(e["pitch"]) for e in mary["events"] if e["part"] == "pianist"]
+    title = "Mary Had a Little Lamb"
+    original = read_midi(ROOT / "examples" / "originals" / "mary-had-a-little-lamb.mid")[0]
+    melody = [e.pitch for e in original.events]
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#parts option")).to_have_text(
         ["Duet", "Piano: tune", "Piano: both hands"]
     )
-    title = mary["meta"]["title"]
     phone.select_option("#song", label=phone.locator("#song option", has_text=title).inner_text())
     expect(phone.locator("#level")).to_be_disabled()
     with phone.expect_response("**/v1/songs/*/piano") as made:
@@ -1118,12 +1120,12 @@ def test_a_song_that_arrives_late_does_not_replace_the_one_chosen_since(hub, pho
     phone.route(f"**/v1/songs/{late}", lambda route: held.append(route))
     phone.select_option("#song", late)
     phone.select_option("#song", chosen)
-    expect(phone.locator("#song-note")).to_contain_text("8 bars")
+    expect(phone.locator("#song-note")).to_contain_text("9 bars")
     with phone.expect_response(f"**/v1/songs/{late}") as arrived:
         held[0].continue_()
     arrived.value.finished()
     phone.wait_for_timeout(200)  # for the page to have done with it
-    expect(phone.locator("#song-note")).to_contain_text("8 bars")  # Mary's, not the Ode's 16
+    expect(phone.locator("#song-note")).to_contain_text("9 bars")  # Mary's, not the Ode's 16
 
 
 def test_a_song_for_the_piano_kept_from_before_it_was_made_better_is_made_again(hub, phone):

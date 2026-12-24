@@ -117,6 +117,24 @@ def test_examples_added_since_join_a_kept_store(store, tmp_path):
     assert sorted(r.data.meta.title for r in store.list(KIND)) == ["A", "B"]
 
 
+def test_an_example_changed_since_replaces_the_one_kept_and_one_removed_goes(store, tmp_path):
+    from duet.repertoire.songs import KIND, seed_featured
+
+    def example(name: str, pitch: str) -> None:
+        song = make_song(robot=[(1, 1, 1, pitch)], title=name)
+        (tmp_path / f"{name}.json").write_text(song.to_json())
+
+    example("a", "C5")
+    example("b", "D5")
+    seed_featured(store, tmp_path)
+    ids = {r.data.meta.title: r.id for r in store.list(KIND)}
+    example("a", "E5")
+    (tmp_path / "b.json").unlink()
+    seed_featured(store, tmp_path)
+    [song] = store.list(KIND)
+    assert (song.id, song.data.events[0].pitch) == (ids["a"], 76)  # under the same link
+
+
 def test_an_example_has_its_original_also_in_a_store_that_had_it_without(store, tmp_path):
     from duet.repertoire.songs import KIND, original, seed_featured
 

@@ -1,0 +1,376 @@
+{
+  "schema": "duet-song/3",
+  "meta": {
+    "title": "Mary Had a Little Lamb",
+    "prompt": "Five notes, middle C to G.",
+    "key": "C major",
+    "time_signature": [
+      4,
+      4
+    ],
+    "tempo_bpm": 100,
+    "style_tags": [
+      "traditional",
+      "small keyboard"
+    ],
+    "difficulty_target": 3
+  },
+  "parts": {
+    "robot": {
+      "instrument": "bottles-v1",
+      "performer": "bot",
+      "role": "accompaniment"
+    },
+    "pianist": {
+      "instrument": "piano-88",
+      "performer": "human",
+      "role": "melody",
+      "hand": "right",
+      "range": [
+        "C3",
+        "C5"
+      ]
+    }
+  },
+  "events": [
+    {
+      "part": "pianist",
+      "bar": 1,
+      "beat": 1.0,
+      "dur": 0.9,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 1,
+      "beat": 1.0,
+      "dur": 1.5,
+      "pitch": "C5",
+      "vel": 60
+    },
+    {
+      "part": "pianist",
+      "bar": 1,
+      "beat": 2.0,
+      "dur": 0.9,
+      "pitch": "D4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 1,
+      "beat": 3.0,
+      "dur": 0.9,
+      "pitch": "C4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 1,
+      "beat": 3.0,
+      "dur": 1.5,
+      "pitch": "G5",
+      "vel": 55
+    },
+    {
+      "part": "pianist",
+      "bar": 1,
+      "beat": 4.0,
+      "dur": 0.9,
+      "pitch": "D4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 2,
+      "beat": 1.0,
+      "dur": 0.9,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 2,
+      "beat": 1.0,
+      "dur": 1.5,
+      "pitch": "C5",
+      "vel": 60
+    },
+    {
+      "part": "pianist",
+      "bar": 2,
+      "beat": 2.0,
+      "dur": 0.9,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 2,
+      "beat": 3.0,
+      "dur": 1.8,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 2,
+      "beat": 3.0,
+      "dur": 1.5,
+      "pitch": "G5",
+      "vel": 55
+    },
+    {
+      "part": "pianist",
+      "bar": 3,
+      "beat": 1.0,
+      "dur": 0.9,
+      "pitch": "D4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 3,
+      "beat": 1.0,
+      "dur": 1.5,
+      "pitch": "G5",
+      "vel": 60
+    },
+    {
+      "part": "pianist",
+      "bar": 3,
+      "beat": 2.0,
+      "dur": 0.9,
+      "pitch": "D4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 3,
+      "beat": 3.0,
+      "dur": 1.8,
+      "pitch": "D4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 3,
+      "beat": 3.0,
+      "dur": 1.5,
+      "pitch": "B5",
+      "vel": 55
+    },
+    {
+      "part": "pianist",
+      "bar": 4,
+      "beat": 1.0,
+      "dur": 0.9,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 4,
+      "beat": 1.0,
+      "dur": 1.5,
+      "pitch": "C5",
+      "vel": 60
+    },
+    {
+      "part": "pianist",
+      "bar": 4,
+      "beat": 2.0,
+      "dur": 0.9,
+      "pitch": "G4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 4,
+      "beat": 3.0,
+      "dur": 1.8,
+      "pitch": "G4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 4,
+      "beat": 3.0,
+      "dur": 1.5,
+      "pitch": "G5",
+      "vel": 55
+    },
+    {
+      "part": "pianist",
+      "bar": 5,
+      "beat": 1.0,
+      "dur": 0.9,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 5,
+      "beat": 1.0,
+      "dur": 1.5,
+      "pitch": "C5",
+      "vel": 60
+    },
+    {
+      "part": "pianist",
+      "bar": 5,
+      "beat": 2.0,
+      "dur": 0.9,
+      "pitch": "D4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 5,
+      "beat": 3.0,
+      "dur": 0.9,
+      "pitch": "C4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 5,
+      "beat": 3.0,
+      "dur": 1.5,
+      "pitch": "G5",
+      "vel": 55
+    },
+    {
+      "part": "pianist",
+      "bar": 5,
+      "beat": 4.0,
+      "dur": 0.9,
+      "pitch": "D4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 6,
+      "beat": 1.0,
+      "dur": 0.9,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 6,
+      "beat": 1.0,
+      "dur": 1.5,
+      "pitch": "C5",
+      "vel": 60
+    },
+    {
+      "part": "pianist",
+      "bar": 6,
+      "beat": 2.0,
+      "dur": 0.9,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 6,
+      "beat": 3.0,
+      "dur": 0.9,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 6,
+      "beat": 3.0,
+      "dur": 1.5,
+      "pitch": "G5",
+      "vel": 55
+    },
+    {
+      "part": "pianist",
+      "bar": 6,
+      "beat": 4.0,
+      "dur": 0.9,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 7,
+      "beat": 1.0,
+      "dur": 0.9,
+      "pitch": "D4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 7,
+      "beat": 1.0,
+      "dur": 1.5,
+      "pitch": "G5",
+      "vel": 60
+    },
+    {
+      "part": "pianist",
+      "bar": 7,
+      "beat": 2.0,
+      "dur": 0.9,
+      "pitch": "D4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 7,
+      "beat": 3.0,
+      "dur": 0.9,
+      "pitch": "E4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 7,
+      "beat": 3.0,
+      "dur": 1.5,
+      "pitch": "B5",
+      "vel": 55
+    },
+    {
+      "part": "pianist",
+      "bar": 7,
+      "beat": 4.0,
+      "dur": 0.9,
+      "pitch": "D4",
+      "vel": 80
+    },
+    {
+      "part": "pianist",
+      "bar": 8,
+      "beat": 1.0,
+      "dur": 3.6,
+      "pitch": "C4",
+      "vel": 80
+    },
+    {
+      "part": "robot",
+      "bar": 8,
+      "beat": 1.0,
+      "dur": 1.5,
+      "pitch": "C5",
+      "vel": 60
+    },
+    {
+      "part": "robot",
+      "bar": 8,
+      "beat": 3.0,
+      "dur": 1.5,
+      "pitch": "G5",
+      "vel": 55
+    }
+  ],
+  "sections": [],
+  "turns": [],
+  "annotations": []
+}
