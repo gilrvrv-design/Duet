@@ -335,19 +335,22 @@ def _streamed(
     """Every message of ``plan`` sent ahead of its time, waiting at the ``gates`` (wait
     mode) or hearing ``keys`` as it goes (play mode)."""
 
+    def listen(msg: Message) -> None:  # play mode: each key heard as it is played
+        while (due := message_time_us(msg) - LOOKAHEAD_US) > clock.now_us():
+            listen_until(keys, clock, due)
+
     def send(msg: Message) -> None:
         if clock.now_us() >= perf.start_us - LOOKAHEAD_US:
             _enter(perf, State.PLAYING)
         sender.send(msg)
-        if keys is not None and gates is None:  # play mode: heard as it goes
-            keys.poll(clock)
 
+    before = gates.wait_before if gates else listen if keys is not None else None
     stream(
         gates.in_order(plan.messages) if gates else plan.messages,
         clock,
         LOOKAHEAD_US,
         send,
-        before=gates.wait_before if gates else None,
+        before=before,
         time_of=gates.time_of if gates else message_time_us,
     )
 

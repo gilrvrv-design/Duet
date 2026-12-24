@@ -1,7 +1,10 @@
+from dataclasses import dataclass, field
+
 import pytest
 
 from duet.conductor.perform import State, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.listener.listening import VirtualPianist
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.plan import build_plan
@@ -45,6 +48,33 @@ def test_simulated_performance_plays_every_note_on_time():
         State.REVIEW,
     ]
     assert isinstance(rig.received, list)
+
+
+def test_in_play_mode_each_key_is_heard_as_it_is_played():
+    """Not when the next command goes to the rig: a page plays the virtual pianist's notes
+    as it hears of them, and a keyboard's keys are timed as they are heard."""
+
+    @dataclass
+    class Noted(VirtualPianist):
+        heard_late: list[int] = field(default_factory=list)
+
+        def poll(self, clock):
+            new = super().poll(clock)
+            self.heard_late += [clock.now_us() - n.t_us for n in new]
+            return new
+
+    # one note starts, and ends, within another: few commands come between them
+    score = make_song(pianist=[(1, 1, 4, "C5"), (1, 2.5, 0.5, "A4"), (2, 1, 1, "B4")])
+    pianist = Noted()
+    perform(
+        score,
+        one_rig(score, [SimulatedRig(BOTTLES)]),
+        VirtualClock(),
+        instruments=in_use(BOTTLES, PIANO),
+        keys=pianist,
+        mode="play",
+    )
+    assert pianist.heard_late == [0, 0, 0]
 
 
 def test_simulator_catches_a_bad_plan():
