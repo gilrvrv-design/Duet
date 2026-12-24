@@ -74,7 +74,7 @@ RETUNINGS = 2  # suggested at most
 # for the piano alone, the highest under the tune (every chord tone is in an octave, and
 # so is a level-4 triad, up to a fifth above its root)
 LEFT_HANDS = (48, 36, 24)  # C3, C2, C1
-FAR_SEMITONES = 9  # a tune seldom leaps further: passed on this far, it is in another octave
+NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
 
 
 @dataclass(frozen=True)
@@ -220,20 +220,30 @@ def tune_for_piano(players: Sequence[Sequence[Placed]], meta: dict, duo: Duo) ->
 def _joined(line: Sequence[tuple[int, Placed]]) -> list[Placed]:
     """The notes of ``line``, each with its player, as one tune. Players may play it octaves
     apart: each one's notes move, all alike, by the octaves that bring them nearest to the
-    others' where the tune passes between them, when it mostly passes on more than
-    FAR_SEMITONES away. The player with the most of it stays where they are."""
-    most_first = [player for player, _ in Counter(player for player, _ in line).most_common()]
-    octaves = {most_first[0]: 0}
-    for player in most_first[1:]:
+    others' where the tune passes between them (``_nearest_octaves``). The
+    player with the most of it stays where they are."""
+    first, *others = [player for player, _ in Counter(player for player, _ in line).most_common()]
+    octaves = {first: 0}
+    for player in others:
         leaps = [  # from the player's note to the other's, already in place
             other.pitch + 12 * octaves[who] - own.pitch
             for a, b in pairwise(line)
             for (at, own), (who, other) in ((a, b), (b, a))
             if at == player and who in octaves
         ]
-        far = statistics.median(leaps) if leaps else 0
-        octaves[player] = round(far / 12) if abs(far) > FAR_SEMITONES else 0
+        octaves[player] = _nearest_octaves(leaps) if leaps else 0
     return [Placed(n.start, n.dur, n.pitch + 12 * octaves[p], n.vel) for p, n in line]
+
+
+def _nearest_octaves(leaps: Sequence[int]) -> int:
+    """The octaves up that make ``leaps`` (semitones up to other notes) least in all, if
+    much less (NEARER) than they are; else none."""
+
+    def left(octaves: int) -> int:
+        return sum(abs(leap - 12 * octaves) for leap in leaps)
+
+    best = min(range(min(leaps) // 12, max(leaps) // 12 + 2), key=left)
+    return best if left(best) <= NEARER * left(0) else 0
 
 
 def _left_hand(line: Sequence[Placed]) -> tuple[int, int]:
