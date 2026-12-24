@@ -16,6 +16,7 @@ from duet.instruments.profile import RobotProfile
 from duet.music.pitch import is_black_key
 from duet.music.song import DUO, MAX_LEVEL, MIN_LEVEL, Duo, Song
 from duet.music.timing import EPSILON, onset_groups, timed_events
+from duet.orchestrator.difficulty import by_hand
 from duet.songwriter.midi_io import Source, arrange_midi_file
 from duet.teacher.grading import Report
 
@@ -49,8 +50,10 @@ def note_features(score: Song, part: str) -> list[set[str]]:
     grading order)."""
     timed = timed_events(score, part)
     size = {id(t): len(group) for group in onset_groups(timed) for t in group}
+    left = {id(t) for hand in by_hand(score, timed)[:-1] for t in hand} if timed else set()
     features = []
-    prev_pitch, prev_start = None, None
+    prev_pitch: dict[bool, int] = {}  # each hand's last, whether it is the left
+    prev_start = None
     for t in timed:
         e = t.event
         together = size[id(t)]
@@ -63,14 +66,15 @@ def note_features(score: Song, part: str) -> list[set[str]]:
             f.add("chords")
         if together >= 3:
             f.add("big_chords")
-        if prev_pitch is not None and together == 1:
-            jump = abs(e.pitch - prev_pitch)
+        hand = id(t) in left
+        if prev_start is not None and together == 1:
+            jump = abs(e.pitch - prev_pitch.get(hand, e.pitch))
             f |= {"jump5"} if 5 <= jump < 7 else set()
             f |= {"jump7"} if 7 <= jump < 12 else set()
             f |= {"jump12"} if jump >= 12 else set()
             if 0 < t.start_s - prev_start < FAST_GAP_S:
                 f.add("fast")
-        prev_pitch, prev_start = e.pitch, t.start_s
+        prev_pitch[hand], prev_start = e.pitch, t.start_s
         features.append(f)
     return features
 

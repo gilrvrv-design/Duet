@@ -54,3 +54,29 @@ def test_a_part_beyond_every_rule_is_top_level():
     assert pianist_difficulty(make_song(pianist=chord), part="pianist") == MAX_LEVEL
     with pytest.raises(ValueError, match="outside 1..5"):
         rules_for(6)
+
+
+def over_a_bass(*tune: str) -> list:
+    """``tune``, a note a beat, over a bass note held in each bar, struck after the first."""
+    notes = [(1 + i // 4, 1 + i % 4, 1, p) for i, p in enumerate(tune)]
+    return notes + [(bar, 2.5, 2, "C3") for bar in range(1, 2 + (len(tune) - 1) // 4)]
+
+
+def test_each_hand_s_jumps_are_its_own():
+    """A bass note struck alone, two octaves under the tune, is not a jump of the tune."""
+    score = make_song(pianist=over_a_bass("C5", "D5", "E5", "D5", "C5", "D5", "E5", "G5"))
+    assert pianist_stats(score, part="pianist").max_jump == 3  # E5 to G5
+
+
+def test_a_hand_s_leap_is_found_under_a_steady_tune():
+    bass = [(1, 1, 4, "C2"), (2, 1, 4, "C4")]
+    tune = [(bar, beat, 1, "C6") for bar in (1, 2) for beat in (1, 2, 3, 4)]
+    assert pianist_stats(make_song(pianist=bass + tune), part="pianist").max_jump == 24
+
+
+def test_a_line_and_chords_within_reach_are_one_hand_s():
+    """However far they leap: leaps are not hidden by giving them to another hand."""
+    line = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "C6"), (1, 3, 1, "C4")])
+    assert pianist_stats(line, part="pianist").max_jump == 24
+    thirds = [(1, 1, 1, "C4"), (1, 1, 1, "E4"), (1, 2, 1, "B4"), (1, 3, 1, "C4")]
+    assert pianist_stats(make_song(pianist=thirds), part="pianist").max_jump == 11

@@ -33,6 +33,7 @@ flowchart TB
     conductor --> orchestrator
     conductor --> listener
     conductor --> songwriter
+    teacher --> orchestrator
     teacher --> repertoire
     teacher --> songwriter
     rig_sim --> orchestrator
@@ -59,7 +60,7 @@ Every package may import the shared modules at the top. Every component may impo
 | `songwriter` | `music`, `instruments`, `orchestrator` |
 | `repertoire` | `music`, `orchestrator` |
 | `conductor` | `music`, `instruments`, `listener`, `orchestrator`, `songwriter` |
-| `teacher` | `music`, `instruments`, `repertoire`, `songwriter` |
+| `teacher` | `music`, `instruments`, `orchestrator`, `repertoire`, `songwriter` |
 | `rig_sim` | `music`, `instruments`, `listener`, `orchestrator`, `conductor`, `songwriter` |
 | `studio` | anything |
 

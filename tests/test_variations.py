@@ -8,7 +8,7 @@ from duet.music.song import load_song
 from duet.orchestrator.difficulty import pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.songwriter.compose.service import revise
-from duet.songwriter.variations import vary
+from duet.songwriter.variations import simplify_part, vary
 from helpers import EXAMPLE, SLOW_BOTTLES, make_song
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
@@ -95,3 +95,12 @@ def test_cli_vary(tmp_path, capsys):
     assert main(["vary", example, "slower", str(out)]) == 0
     assert "tempo 84 -> 71.4 bpm" in capsys.readouterr().out
     assert load_song(out).meta.tempo_bpm == 71.4
+
+
+def test_a_part_for_two_hands_made_easier_keeps_both():
+    """Each hand's leaps shrink where it plays: the left does not join the right."""
+    tune = [(bar, beat, 1, p) for bar in (1, 2) for beat, p in ((1, "C5"), (2, "C6"), (3, "D5"))]
+    bass = [(1, 1.5, 3, "C3"), (2, 1.5, 3, "D3")]
+    easier = simplify_part(make_song(pianist=tune + bass, tempo=60), "pianist", 3)
+    assert pianist_difficulty(easier, part="pianist") <= 3
+    assert {e.pitch for e in easier.part_events("pianist") if e.pitch < 60} == {48, 50}

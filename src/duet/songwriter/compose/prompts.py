@@ -55,7 +55,7 @@ def difficulty_rules(level: int) -> str:
         f"at most {rules.max_notes_per_s:g} pianist notes per second"
         if rules.max_notes_per_s < 1e6
         else "any speed",
-        f"jumps of at most {rules.max_jump} semitones between notes",
+        f"jumps of at most {rules.max_jump} semitones between notes, each hand's on its own",
         f"at most {rules.max_polyphony} notes at once",
         "notes may start between beats" if rules.offbeats else "every note starts on a beat",
         "black keys allowed" if rules.black_keys else "white keys only",

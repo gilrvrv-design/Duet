@@ -8,24 +8,33 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import pairwise
+from statistics import median
 
 from duet.instruments.profile import KeyboardProfile
 from duet.music.pitch import is_black_key, midi_to_name
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
-from duet.music.timing import EPSILON, onset_groups, polyphony, timed_events
+from duet.music.timing import (
+    EPSILON,
+    TimedEvent,
+    beat_index,
+    onset_groups,
+    polyphony,
+    timed_events,
+)
+from duet.orchestrator.passages import Note, hands
 
 
 @dataclass(frozen=True)
 class LevelRules:
     level: int
     max_notes_per_s: float
-    max_jump: int  # semitones between consecutive onsets
+    max_jump: int  # semitones between one hand's consecutive onsets
     max_polyphony: int
     offbeats: bool  # onsets between beats
     black_keys: bool
 
 
-# Where most people play without stretching, when a part gives no range of its own.
+HANDS_APART = 12  # semitones: what lies nearer than an octave, one hand can play
 
 LEVELS = (
     LevelRules(1, 1.0, 4, 1, offbeats=False, black_keys=False),
@@ -59,6 +68,29 @@ class PartStats:
     high: int | None
 
 
+def by_hand(score: Song, timed: list[TimedEvent]) -> list[list[TimedEvent]]:
+    """``timed``, a human part's notes, as each hand plays them, the left's first: one hand
+    all of a line, and of notes together that lie within its reach; else each hand its own
+    (duet.orchestrator.passages.hands)."""
+    beats = score.meta.beats_per_bar
+    starts = [beat_index(t.event.bar, t.event.beat, beats) for t in timed]
+    notes = [
+        Note(start, start + t.event.dur, t.event.pitch)
+        for start, t in zip(starts, timed, strict=True)
+    ]
+    played = hands(notes)
+    middles = [median(notes[i].pitch for i in hand) for hand in played]
+    if middles[-1] - middles[0] < HANDS_APART:
+        return [timed]
+    return [[timed[i] for i in sorted(hand)] for hand in played]
+
+
+def _largest_jump(hand: list[TimedEvent]) -> int:
+    """The furthest one hand moves between two onsets, by their top notes."""
+    tops = [max(t.event.pitch for t in group) for group in onset_groups(hand)]
+    return max((abs(b - a) for a, b in pairwise(tops)), default=0)
+
+
 def pianist_stats(score: Song, *, part: str) -> PartStats:
     """What makes a human's part hard."""
     timed = timed_events(score, part)
@@ -67,12 +99,11 @@ def pianist_stats(score: Song, *, part: str) -> PartStats:
     groups = onset_groups(timed)
     # Speed between notes: what makes a part hard. One note has no speed.
     span = groups[-1][0].start_s - groups[0][0].start_s
-    tops = [max(t.event.pitch for t in group) for group in groups]
     pitches = [t.event.pitch for t in timed]
     return PartStats(
         notes=len(groups),
         notes_per_s=(len(groups) - 1) / span if span > 0 else 0.0,
-        max_jump=max((abs(b - a) for a, b in pairwise(tops)), default=0),
+        max_jump=max(_largest_jump(hand) for hand in by_hand(score, timed)),
         max_polyphony=polyphony(timed),
         has_offbeats=any(abs(t.event.beat - round(t.event.beat)) > EPSILON for t in timed),
         has_black_keys=any(is_black_key(p) for p in pitches),
@@ -86,7 +117,7 @@ def broken_rules(stats: PartStats, rules: LevelRules) -> list[str]:
     if stats.notes_per_s > rules.max_notes_per_s + EPSILON:
         problems.append(f"{stats.notes_per_s:.1f} notes per second (max {rules.max_notes_per_s:g})")
     if stats.max_jump > rules.max_jump:
-        problems.append(f"a jump of {stats.max_jump} semitones (max {rules.max_jump})")
+        problems.append(f"a jump of {stats.max_jump} semitones in one hand (max {rules.max_jump})")
     if stats.max_polyphony > rules.max_polyphony:
         problems.append(f"{stats.max_polyphony} notes at once (max {rules.max_polyphony})")
     if stats.has_offbeats and not rules.offbeats:

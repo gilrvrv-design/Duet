@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import COMFORTABLE_RANGE, best_transpose, is_black_key
 from duet.music.song import Event, Song, clamp_tempo
-from duet.music.timing import EPSILON, beat_index
-from duet.orchestrator.difficulty import clamp_level, pianist_stats, rules_for
+from duet.music.timing import EPSILON, beat_index, timed_events
+from duet.orchestrator.difficulty import LevelRules, by_hand, clamp_level, pianist_stats, rules_for
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import Bot, human_difficulty, in_use, performer, performers
 
@@ -77,8 +77,34 @@ def simplify_part(score: Song, part: str, target_level: int) -> Song:
         ):
             break
         events = [e for e in events if keep(e)] or events[:1]
-    events = _shrink_jumps(events, rules.max_jump, low, high, rules.black_keys)
-    return score.with_events(others + events)
+    return score.with_events(others + _with_small_jumps(score, part, events, rules, (low, high)))
+
+
+def _with_small_jumps(
+    score: Song, part: str, events: list[Event], rules: LevelRules, keys: tuple[int, int]
+) -> list[Event]:
+    """``events``, all of ``part``, with no jump over ``rules``' largest: each hand's shrunk
+    where it plays; if that brings the hands together, both as one hand's; else the top
+    line alone, which one hand plays."""
+
+    def shrunk(notes: list[Event], stays: bool = False) -> list[Event]:
+        return _shrink_jumps(notes, rules.max_jump, *keys, rules.black_keys, stays)
+
+    def as_part(notes: list[Event]) -> Song:
+        return score.with_events([e for e in score.events if e.part != part] + notes)
+
+    written = as_part(events)
+    apart = by_hand(written, timed_events(written, part)) if events else []
+    if len(apart) > 1:
+        ways = [[e for hand in apart for e in shrunk([t.event for t in hand], stays=True)]]
+    else:
+        ways = []
+    ways.append(shrunk(events))
+    for way in ways:
+        if pianist_stats(as_part(way), part=part).max_jump <= rules.max_jump:
+            return way
+    line = _limit_held(_limit_chords(events, 1), 1, score.meta.beats_per_bar)
+    return shrunk(line)
 
 
 def _limit_held(events: list[Event], keep: int, beats_per_bar: int) -> list[Event]:
@@ -124,9 +150,13 @@ def _onto_beats(events: list[Event]) -> list[Event]:
     return out
 
 
-def _shrink_jumps(events, max_jump: int, low: int, high: int, black_ok: bool) -> list[Event]:
-    """Jumps are measured between the top notes of consecutive onsets, so each onset (a
-    chord moves as one) is shifted to bring its top note near the previous top."""
+def _shrink_jumps(
+    events: list[Event], max_jump: int, low: int, high: int, black_ok: bool, stays: bool
+) -> list[Event]:
+    """One hand's ``events`` with no jump over ``max_jump``, beginning in the middle of the
+    range, or, if it ``stays``, where it was written. Jumps are measured between the top
+    notes of consecutive onsets, so each onset (a chord moves as one) is shifted to bring
+    its top note near the previous top."""
     groups: dict[tuple, list[Event]] = {}
     for e in events:
         groups.setdefault((e.bar, e.beat), []).append(e)
@@ -138,8 +168,8 @@ def _shrink_jumps(events, max_jump: int, low: int, high: int, black_ok: bool) ->
         bottom = min(e.pitch for e in group)
         shifts = [k for k in range(-48, 49, 12) if low <= bottom + k and top + k <= high] or [0]
         if prev_top is None:
-            middle = (low + high) / 2
-            shift = min(shifts, key=lambda k: abs(top + k - middle))
+            start = top if stays else (low + high) / 2
+            shift = min(shifts, key=lambda k: abs(top + k - start))
         else:
             shift = min(shifts, key=lambda k: (abs(top + k - prev_top), k))
             new_top = top + shift

@@ -140,3 +140,9 @@ def test_cli_teach(tmp_path, monkeypatch):
 def test_a_skill_comes_from_a_graded_part():
     with pytest.raises(ValueError, match="grading a part"):
         SkillModel().update(EASY, Report([], []))
+
+
+def test_a_jump_is_from_the_same_hand_s_last_note():
+    tune = [(1, beat, 1, p) for beat, p in ((1, "C5"), (2, "D5"), (3, "C5"), (4, "D5"))]
+    features = note_features(make_song(pianist=[*tune, (1, 2.5, 2, "C3")], tempo=60), "pianist")
+    assert not any(f & {"jump5", "jump7", "jump12"} for f in features)

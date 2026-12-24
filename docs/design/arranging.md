@@ -164,8 +164,8 @@ problems back and repairs at the end):
    under the tune at each level: at levels 1 and 2, one key at a time, there can be no
    chords, so the bottles have the harmony. Ode to Joy, Brahms' Lullaby (level 2), Für
    Elise and The Entertainer (level 5) then kept 100% of their tunes, with 1 clash in 225
-   bottle notes. Not solved: at level 3 a left-hand note struck alone counts as a jump, so
-   one of two other pieces came back with no left hand.
+   bottle notes. Jumps are measured in each hand (`difficulty.by_hand`): measured from the
+   tune down to a left-hand note struck alone, they left level 3 with no left hand.
 5. **Tests**: recorded Claude replies, so no test calls the API. The benchmark runs by
    hand (`make arrange-benchmark`), because each run costs API calls.
 6. **Finding the words**: the arranging lab (`/v1/arrange-lab`) tries other words on the
