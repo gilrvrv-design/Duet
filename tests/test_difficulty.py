@@ -2,7 +2,12 @@ import pytest
 
 from duet.instruments.profile import keyboard_profile
 from duet.music.song import load_song
-from duet.orchestrator.difficulty import check_pianist, pianist_difficulty, pianist_stats
+from duet.orchestrator.difficulty import (
+    check_pianist,
+    level_problems,
+    pianist_difficulty,
+    pianist_stats,
+)
 from helpers import make_song
 
 PIANO = keyboard_profile()
@@ -80,3 +85,10 @@ def test_a_line_and_chords_within_reach_are_one_hand_s():
     assert pianist_stats(line, part="pianist").max_jump == 24
     thirds = [(1, 1, 1, "C4"), (1, 1, 1, "E4"), (1, 2, 1, "B4"), (1, 3, 1, "C4")]
     assert pianist_stats(make_song(pianist=thirds), part="pianist").max_jump == 11
+
+
+def test_a_jump_too_big_for_the_level_is_said_with_its_place():
+    line = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "D4"), (2, 1, 1, "A4")])
+    assert "jumps too big for level 2 lead to bar 2 beat 1" in level_problems(
+        line, part="pianist", level=2
+    )

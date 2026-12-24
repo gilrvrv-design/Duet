@@ -17,6 +17,7 @@ from duet.songwriter.compose.service import (
     ComposerRefused,
     ComposerUnavailable,
     arrange,
+    arranged_part,
     clashes,
     held_as_written,
     rests_lost,
@@ -203,6 +204,14 @@ def test_a_note_held_to_the_robot_s_does_not_clash_with_it():
     after = held_as_written(source, duet, 2)
     assert [e.dur for e in after.part_events("pianist")] == [0.5]
     assert not clashes(after)
+
+
+def test_the_composer_is_given_the_tune_as_a_line_and_the_piece_stays_as_written():
+    sung = make_song(robot=[(1, 1, 2.05, "E5"), (1, 3, 2, "G5"), (2, 1, 4, "C6")], pianist=PIANIST)
+    part = arranged_part(sung)
+    assert [e.dur for e in part.part_events("robot")] == [2, 2, 4]
+    assert part.part_events("pianist") == sung.part_events("pianist")
+    assert sung.part_events("robot")[0].dur == 2.05
 
 
 # Two bars before the tune: C and E, then F and A, under a song that starts in bar 3.

@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -178,8 +179,9 @@ the tune, how busy each part is, the registers, and how the parts answer each ot
   what is under it.
 - Where the tune rests and the piece plays on (an introduction, a break, an ending), play
   what the piece plays there, in the same bars: the piano has its clearest line or figure,
-  simplified to the level, and both parts keep to its chords, beat by beat. Never put the
-  tune there, and never start it early.
+  simplified to the level, and both parts keep to its chords. Read the chord of each
+  beat from the piece's own notes in that beat: it may change within a bar, and a chord
+  pattern may not repeat. Never put the tune there, and never start it early.
 - Write each note's real length: a sung note is held, not tapped.
 - Hand a phrase of the tune to the robot now and then (call and response), and take it
   back. When the robot has the tune, the piano only accompanies, below it.
@@ -255,15 +257,26 @@ def arrange(
     )
     result = talk.run(text)
     result.song = held_as_written(source, result.song, difficulty)
-    if source is not whole:
+    if source.bar_count < whole.bar_count:
         result.opening_of = whole.bar_count
     return result
 
 
 def arranged_part(piece: Song) -> Song:
     """The part of ``piece`` that ``arrange`` sends the composer: all of it, or of one
-    longer than MAX_BARS, its ``opening``."""
-    return opening(piece, EXCERPT_BARS) if piece.bar_count > MAX_BARS else piece
+    longer than MAX_BARS, its ``opening``; its tune a line, each note over as the next
+    starts. A singer's notes run into each other a little, and copied so they are two notes
+    at once, which a person at an easy level is never asked for."""
+    part = opening(piece, EXCERPT_BARS) if piece.bar_count > MAX_BARS else piece
+    beats, tune = piece.meta.beats_per_bar, _tune(part)
+    starts = sorted({_in_beats(e, beats).start for e in tune})
+    after = dict(pairwise(starts))
+    line = [
+        e.model_copy(update={"dur": min(e.dur, round(after.get(start, math.inf) - start, 6))})
+        for e in tune
+        for start in [_in_beats(e, beats).start]
+    ]
+    return part.with_events([*line, *part.part_events(part.part_played_by("human"))])
 
 
 def _guides_text(guides: Sequence[Song]) -> str:
