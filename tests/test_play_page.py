@@ -1347,7 +1347,7 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         phone.goto(hub.url)
         expect(phone.locator("#status")).to_contain_text("bottles-v1")
         phone.get_by_text("+ Add a song").click()
-        expect(phone.get_by_label("Choose a file")).to_be_enabled()
+        expect(phone.get_by_label("Choose a MIDI file or a recording")).to_be_enabled()
         expect(phone.get_by_role("link", name="SheetSage2")).to_have_attribute(
             "href", "https://huggingface.co/m-a-p/SheetSage2"
         )
