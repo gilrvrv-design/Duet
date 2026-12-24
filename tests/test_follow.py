@@ -71,6 +71,21 @@ def test_follower_keeps_a_pianist_who_starts_late_plays_slowly_and_misses_a_note
     assert follow(300_000, 1.2, {3, 9}).position == 16
 
 
+def test_the_keys_of_a_chord_are_one_onset_not_the_next_notes():
+    """Each key heard after the chord's first moves nothing, though the next note may be on
+    it; a key of the chord that was missed is the next note's once that is due."""
+    beat = 500_000
+    chords = [Expected(i * beat, p, 1) for i in range(4) for p in (48, 64)]
+    f = Follower(chords)
+    for i in range(4):
+        assert f.hear(PlayedNote(i * beat, 64)) and not f.hear(PlayedNote(i * beat + 20_000, 48))
+        assert f.position == 2 * (i + 1)
+    assert f.rate == 1.0
+    g = Follower(chords)
+    assert g.hear(PlayedNote(0, 64))  # its 48 is never played
+    assert g.hear(PlayedNote(beat, 48)) and g.position == 4
+
+
 def test_the_bottles_hold_back_while_the_pianist_is_late_on_a_note():
     """A bottle note after the pianist's next note waits as long as they are late on it,
     up to that note's window; one before it does not."""

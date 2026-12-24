@@ -29,6 +29,8 @@ class Follower:
     anchor_clock_us: int = 0
     position: int = 0  # index of the next expected note
     matches: list[tuple[int, int]] = field(default_factory=list)  # (score us, clock us)
+    # the keys of the chord matched last not heard yet
+    chord: list[int] = field(default_factory=list)
     wrong_notes: bool = True  # whether a wrong key is the pianist's (KeyInput.hears_wrong_notes)
     # When each note was due, by the map as it stood until the note was heard or passed
     # (its index in ``expected`` -> clock time): the pianist's own beat, for the teacher.
@@ -59,7 +61,11 @@ class Follower:
         when that is longer: a pianist slower than the map still matches the note they
         are on. The first note matches however late it is: the pianist starts when they
         start; the second, as late as the slowest tempo followed (max_rate), as there is
-        no tempo yet to expect it by."""
+        no tempo yet to expect it by. The other keys of the chord it matched last are that
+        chord's: they move nothing."""
+        if self._of_the_chord(note):
+            self.chord.remove(note.pitch)
+            return False
         upcoming = range(self.position, min(self.position + 3, len(self.expected)))
         close = [k for k in upcoming if self._close(k, note.t_us)]
         k = next((k for k in close if self.expected[k].pitch == note.pitch), None)
@@ -68,7 +74,20 @@ class Follower:
         if k is None:
             return False
         self._match(k, note.t_us)
+        self.chord = [e.pitch for e in self.expected if e.t_us == self.anchor_score_us]
+        if note.pitch in self.chord:
+            self.chord.remove(note.pitch)
         return True
+
+    def _of_the_chord(self, note: PlayedNote) -> bool:
+        """Whether ``note`` is one more key of the chord matched last: one not heard yet,
+        and nearer to it than to the next note, which may be on the same key."""
+        if note.pitch not in self.chord:
+            return False
+        if self.position == len(self.expected):
+            return True
+        following = self.to_clock(self.expected[self.position].t_us)
+        return note.t_us - self.anchor_clock_us < following - note.t_us
 
     def _close(self, k: int, t_us: int) -> bool:
         due = self.to_clock(self.expected[k].t_us)
