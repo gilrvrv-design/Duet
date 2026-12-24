@@ -182,7 +182,7 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
 
 @router.post("/v1/songs/{song_id}/piano")
 def song_for_the_piano(ctx: Ctx, song_id: str, body: PianoIn):
-    """The stored song made for the piano alone, its tune from its melody parts
+    """The stored song made for the piano alone
     (duet.songwriter.arrange_midi.song_for_piano), tried as ``POST /v1/songs/try`` tries a
     file, and not stored: a page plays it by sending it with the practice."""
     score = song_for_piano(ctx.store.get(SONG, song_id).data, body.split, body.difficulty)

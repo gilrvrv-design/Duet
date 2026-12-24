@@ -12,8 +12,8 @@ and the rest to the human; a single track is split by taking the top note of eac
 for the bot (a "skyline" split). "line", arranged (``arrange_midi_file``): the bot's
 track is the tune, and duet.songwriter.arrange_midi makes the duet from it and the rest.
 "piano" and "tune" (``piano_midi_file``): no duet, the person's part alone: the same
-tune in the right hand, over a left hand from the chords ("piano") or alone ("tune")
-(``arrange_midi.for_piano``).
+tune in the right hand, over a left hand from the chords ("piano"), or the tune alone,
+found in all the tracks note by note ("tune", duet.songwriter.melody).
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ TICKS_PER_QUARTER = 480
 # as written (read_midi), arranged (arrange_midi_file), or for the piano alone
 # (piano_midi_file: both hands, or the tune alone)
 Split = Literal["top", "line"] | arrange_midi.PianoSplit
+MOST_NOTES = 20_000  # a tune is looked for among no more: longer than any song
 DRUMS = 9  # General MIDI's percussion channel: never a part's
 
 
@@ -115,6 +116,7 @@ def save_midi(score: Song, path: str | Path) -> None:
 @dataclass(frozen=True)
 class _Note:
     track: int
+    channel: int
     start: int  # ticks
     end: int
     pitch: int
@@ -169,7 +171,7 @@ def _read_notes(midi: mido.MidiFile, warnings: list[str] | None = None):
                 open_notes[(msg.channel, msg.note)].append((now, msg.velocity))
             elif msg.type in ("note_off", "note_on") and open_notes[(msg.channel, msg.note)]:
                 start, vel = open_notes[(msg.channel, msg.note)].pop(0)
-                notes.append(_Note(t, start, now, msg.note, vel))
+                notes.append(_Note(t, msg.channel, start, now, msg.note, vel))
         unreleased += sum(len(v) for v in open_notes.values())
     if tempo_changes:
         warnings.append(f"{tempo_changes} later tempo change(s) ignored: one tempo per score")
@@ -295,14 +297,28 @@ def piano_midi_file(
     level: int = arrange_midi.PIANIST_LEVEL,
     split: arrange_midi.PianoSplit = "piano",
 ) -> tuple[Song, list[str]]:
-    """The song for the piano alone (duet.songwriter.arrange_midi.for_piano): the tune
-    ``arrange_midi_file`` gives the bot in the person's right hand, over a left hand at
-    ``level`` from the chords ("piano") or alone ("tune"); and what the import had to
-    ignore or change."""
+    """The song for the piano alone (duet.songwriter.arrange_midi) as ``split`` asks: the
+    tune ``arrange_midi_file`` gives the bot in the person's right hand, over a left hand
+    at ``level`` from the chords ("piano"), or the tune alone, whichever tracks have it
+    ("tune"); and what the import had to ignore or change."""
     read = _read(source, title)
+    if split == "tune":
+        return arrange_midi.tune_for_piano(_players(read), read.meta, duo), read.warnings
     tune, rest = _tune_and_rest(read, duo)
-    song = arrange_midi.for_piano(tune, rest, read.meta, duo, split, level)
-    return song, read.warnings
+    return arrange_midi.arrange_for_piano(tune, rest, read.meta, duo, level), read.warnings
+
+
+def _players(read: _Read) -> list[list[arrange_midi.Placed]]:
+    """The notes of each player: a channel of a track. Drums have no tune."""
+    players = defaultdict(list)
+    for n, placed in zip(read.notes, read.placed, strict=True):
+        if n.channel != DRUMS:
+            players[n.track, n.channel].append(placed)
+    if not players:
+        raise ValueError("the file has no notes but drums, so no tune")
+    if len(read.notes) > MOST_NOTES:
+        raise ValueError(f"the file has {len(read.notes)} notes: a tune is found in {MOST_NOTES}")
+    return list(players.values())
 
 
 def _tune_and_rest(

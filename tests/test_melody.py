@@ -1,0 +1,123 @@
+"""The tune found note by note, whoever plays it (duet.songwriter.melody)."""
+
+import itertools
+
+import numpy as np
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from duet.music.song import load_song
+from duet.songwriter.arrange_midi import TUNE_RANGE, song_for_piano
+from duet.songwriter.melody import tune_notes
+from duet.songwriter.melody.notes import cheapest
+from duet.songwriter.midi_io import MOST_NOTES, piano_midi_file, song_to_midi
+from helpers import ROOT, timed_midi
+
+ODE = load_song(ROOT / "examples" / "ode-to-joy.json")
+# its first eight bars, as everyone knows them, as semitones above C
+ODE_TUNE = [4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4, 4, 2, 2]
+ODE_TUNE += [4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4, 2, 0, 0]
+
+# "Twinkle", a note a beat, and a bass in half notes under it
+TWINKLE = [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60, 60, 60] * 2
+BASS = [48, 52, 53, 52, 50, 48, 47, 48] * 2
+
+
+def notes(pitches, length=1.0, start=0.0):
+    return [(start + i * length, length * 0.9, p, 80) for i, p in enumerate(pitches)]
+
+
+def pitches(players, signature=(4, 4)):
+    return [players[p][i][2] for p, i in tune_notes(players, signature)]
+
+
+def names(song, bars):
+    return [e.pitch % 12 for e in song.events if e.bar <= bars]
+
+
+def test_a_tune_over_a_bass_is_found():
+    """Even one unlike what was learned from: note after note, without a pause."""
+    assert pitches([notes(TWINKLE), notes(BASS, 2.0)]) == TWINKLE
+    assert pitches([notes(BASS, 2.0), notes(TWINKLE)]) == TWINKLE  # whoever comes first
+
+
+def test_a_tune_passed_between_the_players_is_followed():
+    """The players change places every two bars; the tune is the same."""
+    phrases = [[60, 60, 67, 67, 69, 69, 67], [65, 65, 64, 64, 62, 62, 60]] * 3
+    tune = [n for i, phrase in enumerate(phrases) for n in notes(phrase, start=8.0 * i)]
+    bass = notes(BASS + BASS[:8], 2.0)
+    here = [n for n in tune if n[0] % 16 < 8] + [n for n in bass if n[0] % 16 >= 8]
+    there = [n for n in tune if n[0] % 16 >= 8] + [n for n in bass if n[0] % 16 < 8]
+    players = [sorted(here), sorted(there)]
+    found = {players[p][i] for p, i in tune_notes(players, (4, 4))}
+    assert len(found & set(tune)) >= 0.9 * len(tune)
+    assert len(found & set(bass)) <= 0.1 * len(tune)
+
+
+def test_a_player_without_notes_is_no_player():
+    assert pitches([[], notes(TWINKLE), notes(BASS, 2.0)]) == TWINKLE
+    assert tune_notes([[], notes(TWINKLE)], (4, 4))[0] == (1, 0)
+
+
+def test_ode_to_joy_s_tune_is_found_where_the_bottles_have_it():
+    """In bars 5-8 the bottles have the tune and the piano, labelled the melody, a bass. It
+    is one tune on the piano: no leap where it passes between players octaves apart."""
+    song = song_for_piano(ODE, "tune")
+    assert names(song, 8) == ODE_TUNE
+    keys = [e.pitch for e in song.events]
+    assert max(abs(b - a) for a, b in itertools.pairwise(keys)) <= 7
+    assert all(TUNE_RANGE[0] <= k <= TUNE_RANGE[1] for k in keys)
+
+
+def test_a_midi_file_gives_the_tune_its_song_gives():
+    from_file, _ = piano_midi_file(song_to_midi(ODE), split="tune")
+    assert names(from_file, 16) == names(song_for_piano(ODE, "tune"), 16)
+
+
+def test_drums_have_no_tune():
+    drums = timed_midi(*((i, 0.5, 38) for i in range(8)))
+    for message in drums.tracks[-1]:
+        if message.type in ("note_on", "note_off"):
+            message.channel = 9
+    with pytest.raises(ValueError, match="no notes but drums"):
+        piano_midi_file(drums, split="tune")
+
+
+def test_a_file_with_too_many_notes_is_refused():
+    with pytest.raises(ValueError, match=str(MOST_NOTES)):
+        piano_midi_file(timed_midi(*((i, 0.5, 60) for i in range(MOST_NOTES + 1))), split="tune")
+
+
+@given(
+    st.integers(1, 4).flatmap(
+        lambda rows: st.lists(
+            st.lists(st.integers(0, 20), min_size=5, max_size=5), min_size=rows, max_size=rows
+        )
+    )
+)
+def test_the_cheapest_columns_are_the_cheapest_there_are(cost):
+    chosen = cheapest(cost)
+    assert len(set(chosen)) == len(cost)
+    least = min(
+        sum(row[c] for row, c in zip(cost, columns, strict=True))
+        for columns in itertools.permutations(range(5), len(cost))
+    )
+    assert sum(row[c] for row, c in zip(cost, chosen, strict=True)) == least
+
+
+note = st.tuples(
+    st.integers(0, 60).map(lambda t: t / 4), st.sampled_from([0.25, 0.5, 1.0, 3.0]),
+    st.integers(21, 108), st.integers(1, 127),
+)  # fmt: skip
+
+
+@given(
+    st.lists(st.lists(note, max_size=12), min_size=1, max_size=3).filter(any),
+    st.sampled_from([(4, 4), (3, 4), (3, 8), (6, 8), (12, 8), (2, 2)]),
+)
+def test_any_notes_have_a_tune_one_note_at_a_time(players, signature):
+    found = tune_notes(players, signature)
+    starts = [players[p][i][0] for p, i in found]
+    assert found and len(set(found)) == len(found)
+    assert np.all(np.diff(starts) > 0)

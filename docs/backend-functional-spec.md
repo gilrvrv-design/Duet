@@ -468,11 +468,18 @@ and chords make one part, the pianist's: the melody line in the right hand, move
 octaves into `TUNE_RANGE`, over a left hand at the chosen level in `LEFT_HAND` (both in
 `duet.songwriter.arrange_midi`): the left hand in the lowest octave of `HEARD_RANGE`
 (`duet.music.pitch`, the keys a microphone names), the tune above it to its top, so
-every note is heard and graded. Nothing is transposed or repaired: no bottles play. With
-`split=tune` (`tune_for_piano`) the right hand plays alone. A stored song made for the
-piano alone (`POST /v1/songs/{song_id}/piano`, `song_for_piano`) takes its tune from its
-parts whose role is `melody`, whoever plays them, and the rest as its harmony: from the
-song itself, not from its MIDI file, whose tracks say who plays, not which is the tune.
+every note is heard and graded. Nothing is transposed or repaired: no bottles play. A
+stored song made for the piano alone (`POST /v1/songs/{song_id}/piano`, `song_for_piano`)
+takes its tune from its parts whose role is `melody`, whoever plays them, and the rest as
+its harmony: from the song itself, not from its MIDI file, whose tracks say who plays, not
+which is the tune.
+
+With `split=tune` (`tune_for_piano`) the right hand plays the tune alone, and the tune is
+found note by note in all the parts of a stored song, or all the tracks of a file but the
+drums (`duet.songwriter.melody`): no role, name or height of a track is taken for it, as
+players often share a tune. Where it passes to a player in another octave, it is brought
+to the nearest one. A file of more than `MOST_NOTES` notes, or of drums alone, is
+`MIDI_INVALID`.
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|
@@ -493,6 +500,7 @@ song itself, not from its MIDI file, whose tracks say who plays, not which is th
 | mido | MIT | MIDI reading and writing | Yes |
 | SheetSage2 (Junyan Jiang, Ruibin Yuan et al., m-a-p; arXiv:2610.05336) and the MERT-v2-FullSong model it is built on | Code: see the model card. Weights: **CC BY-NC 4.0, non-commercial only** | Transcription (§5.14.1), credited on the Play page, in `docs/cli.md` and in `Dockerfile.transcriber` | Yes (optional extra `sheetsage`; the transcription service) |
 | Basic Pitch (Spotify), ONNX Runtime | Apache 2.0, MIT | A listener on trial ([Basic Pitch](design/basic-pitch.md)) | When chosen (optional extra `pitch`) |
+| The tune finder's trees (`duet.songwriter.melody`), learned from CMU's melody labels (Z. Jiang and R. B. Dannenberg, SMC 2019), POP909, folk tunes in music21's corpus and Mutopia Project piano pieces | Labels CC BY 4.0; POP909 MIT; Mutopia: public domain, CC BY or CC BY-SA by piece; **the folk tunes' terms are not checked yet** | `split=tune` (§5.14.3): only the learned numbers are kept, none of the music | Yes |
 | PyTorch, transformers | BSD-style, Apache 2.0 | Run SheetSage2 | Yes (optional extra `sheetsage`) |
 
 Not used today: ByteDance piano transcription (piano route; check the repository's and
@@ -541,7 +549,7 @@ Built:
 | `GET /v1/songs/{song_id}` · `DELETE` | A song, with each part's problems, its difficulty and copyright status |
 | `GET /v1/songs/{song_id}/midi` | MIDI download |
 | `POST /v1/songs/plan` | A song that is not stored (`{song, profile, board}`, the song as `POST /v1/songs/try` gives it; `profile` the rig's carriage instrument, by default the server's rig's) as a plan file, as `duet plan` writes it, for `board`: `"rig"` (the default) or `"piano"` (the piano's own board, the SP805E), as the firmware builds them, or `{channels, strip}` as a board describes itself (`POST /v1/live/board`), the pianist's part fitted onto its piano's keys as a practice fits it; stored nowhere. Open with `DUET_READ_ONLY=1` |
-| `POST /v1/songs/{song_id}/piano` | The stored song made for the piano alone, not stored: `{split, difficulty}`, `split` `piano` (both hands, the left at `difficulty`, the default) or `tune` (the tune alone); its tune is its parts whose role is `melody` (§5.14.3). Answered and refused as `POST /v1/songs/try` (`SONG_UNPLAYABLE`, `SONG_TOO_LONG`, `COPYRIGHT_MATCH`). Open with `DUET_READ_ONLY=1` |
+| `POST /v1/songs/{song_id}/piano` | The stored song made for the piano alone, not stored: `{split, difficulty}`, `split` `piano` (both hands, the left at `difficulty`, the default) or `tune` (the tune alone); for both hands its tune is its parts whose role is `melody`; for `tune` it is found in all of them (§5.14.3). Answered and refused as `POST /v1/songs/try` (`SONG_UNPLAYABLE`, `SONG_TOO_LONG`, `COPYRIGHT_MATCH`). Open with `DUET_READ_ONLY=1` |
 | `POST /v1/songs/{song_id}/plan` | The song as a plan file for a rig: `{profile, channels, strip}`, as the rig's `/api/info` says (`channels` kind → number; `strip` its LED strip channel's `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`, optional); only the parts it has a channel for, the light cues on its strip as it is set up. A strip no board can have is `PLAN_INVALID` |
 | `POST /v1/songs/{song_id}/repair` | Repair; a new version with the changes |
 | `POST /v1/songs/{song_id}/variations` | A variation: `{instruction}`; `?background=true` |
