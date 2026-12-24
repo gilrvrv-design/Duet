@@ -1669,7 +1669,7 @@ def test_the_page_plays_each_of_the_virtual_pianist_s_notes_once_on_time_and_as_
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     lullaby = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
     phone.select_option("#song", lullaby)
-    way(phone, parts="Piano: tune")
+    way(phone, parts="Piano: melody")
     choice(phone, "Piano", "Virtual").click()
     phone.get_by_role("group", name="Mode").get_by_role("button", name="Play along").click()
     phone.evaluate("""() => {
@@ -1701,7 +1701,7 @@ def test_stop_lifts_the_virtual_pianist_s_keys(hub, phone):
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     lullaby = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
     phone.select_option("#song", lullaby)
-    way(phone, parts="Piano: tune")
+    way(phone, parts="Piano: melody")
     phone.locator("#tempo").fill("30")  # its third note is held for 3.75 s
     choice(phone, "Piano", "Virtual").click()
     phone.evaluate("""() => {

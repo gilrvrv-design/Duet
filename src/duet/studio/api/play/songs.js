@@ -153,38 +153,38 @@ function chosen() {  // another song, or another way to play it
 $("song").onchange = chosen;
 // How the song chosen is played, as the buttons "Who plays" and "Left hand" have it: who
 // plays it (duet: with the bottles; tune; piano: both hands) and the left hand's level.
-const madeAs = { parts: "duet", level: "4" };
+const choice = { parts: "duet", level: "4" };
 function showMadeAs(change) {  // ``change`` made, and shown
-  Object.assign(madeAs, change);
-  pressed("[data-parts]", (b) => b.dataset.parts === madeAs.parts);
-  pressed("#level [data-level]", (b) => b.dataset.level === madeAs.level);
+  Object.assign(choice, change);
+  pressed("[data-parts]", (b) => b.dataset.parts === choice.parts);
+  pressed("#level [data-level]", (b) => b.dataset.level === choice.level);
   $("hand").hidden = !handPlays();
 }
 // Whether the left hand's level makes something: not for the tune alone, which has no left
 // hand, nor for a site's duet, which keeps its own piano part (a file added is made at the
 // level shown, and can be made again at another).
-const handPlays = () => madeAs.parts === "piano" || (madeAs.parts === "duet" && tried.has($("song").value));
+const handPlays = () => choice.parts === "piano" || (choice.parts === "duet" && tried.has($("song").value));
 // The choices for the song chosen: the way to play it stays as it was chosen, but a file
 // with no duet is played on the piano; and an added duet's level is the one it was made at
 // (a described one's too).
 function showMaking() {
   const t = tried.get($("song").value);
-  const parts = t && !isDuet(t) && madeAs.parts === "duet" ? t.asked.split : madeAs.parts;
+  const parts = t && !isDuet(t) && choice.parts === "duet" ? t.asked.split : choice.parts;
   const made = parts === "duet" && t?.asked?.difficulty;  // the level an added duet was made at
   showMadeAs(made ? { parts, level: String(made) } : { parts });
   menus();
 }
 for (const b of document.querySelectorAll("[data-parts]")) b.onclick = () => {
-  if (b.dataset.parts === madeAs.parts) return;  // chosen already: nothing to make
+  if (b.dataset.parts === choice.parts) return;  // chosen already: nothing to make
   showMadeAs({ parts: b.dataset.parts });
   const t = tried.get($("song").value);
-  return madeAs.parts === "duet" && t && !isDuet(t) ? makeAgain(t) : playedThisWay(t);
+  return choice.parts === "duet" && t && !isDuet(t) ? makeAgain(t) : playedThisWay(t);
 };
 for (const b of document.querySelectorAll("#level [data-level]")) b.onclick = () => {
-  if (b.dataset.level === madeAs.level) return;
+  if (b.dataset.level === choice.level) return;
   showMadeAs({ level: b.dataset.level });
   const t = tried.get($("song").value);
-  return madeAs.parts === "duet" ? makeAgain(t) : playedThisWay(t);
+  return choice.parts === "duet" ? makeAgain(t) : playedThisWay(t);
 };
 showMadeAs({});
 function playedThisWay(t) {
@@ -211,7 +211,7 @@ const PIANO = {
 };
 const isDuet = (t) => !(t.asked?.split in PIANO);
 function making() {
-  const { parts, level } = madeAs;
+  const { parts, level } = choice;
   if (parts === "tune") return { split: parts };  // one hand: no level
   return { split: parts === "piano" ? parts : ARRANGER, difficulty: level };
 }

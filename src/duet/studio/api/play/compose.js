@@ -16,13 +16,13 @@ const composingWords = (stage) => {  // "revising:2": the composer's second try
   return name === "revising" ? `Writing it again, as the last try did not pass the check (try ${round})` : COMPOSING[stage] || stage;
 };
 $("describe-level").innerHTML = $("level").innerHTML;
-let describedLevel = madeAs.level;  // the left hand the song described is composed with
+let describedLevel = choice.level;  // the left hand the song described is composed with
 function showDescribedLevel(level) {
   describedLevel = String(level);
   pressed("#describe-level [data-level]", (b) => b.dataset.level === describedLevel);
 }
 for (const b of document.querySelectorAll("#describe-level [data-level]")) b.onclick = () => showDescribedLevel(b.dataset.level);
-$("describe").ontoggle = () => { if ($("describe").open && !beingMade) showDescribedLevel(madeAs.level); };
+$("describe").ontoggle = () => { if ($("describe").open && !beingMade) showDescribedLevel(choice.level); };
 let composing = null;  // how to stop waiting for the song being composed
 function waiting(on) {  // Cancel in Compose's place while a song is composed
   $("compose").hidden = on;
