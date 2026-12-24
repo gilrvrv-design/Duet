@@ -10,7 +10,7 @@ import numpy as np
 
 TOGETHER = 0.03  # notes this close, in beats, start together
 OVERLAP = 0.12  # beats a player may hold a note into the next one of a line
-LINE_NOTES = 3  # fewer than this alone are no line: a held bass, before the tune comes in
+LINE_NOTES = 2  # one note alone is no line: a held bass, before the tune comes in
 SLOTS = 12  # places in a beat that a start is rounded to: halves, thirds and quarters
 BAR_BEATS = (2, 6)  # a bar is counted in this many beats, however it is written
 # Joining a note to a voice costs a semitone's worth for each semitone of the step and

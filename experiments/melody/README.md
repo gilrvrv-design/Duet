@@ -59,7 +59,7 @@ players, so the `role` labels in `examples/` do not say where it is; `nb/truth.p
 ### Lines that play alone (2026-12-24)
 
 Since then `tune_notes` keeps whole every stretch of a bar or more that one player plays
-alone, one note at a time and three notes at least (a held bass is no line): before, only a piece that was so throughout was all tune, and a
+alone, one note at a time and more than one (a held bass is no line): before, only a piece that was so throughout was all tune, and a
 stray second note in a recording's transcription, or a bar the piano answers in, lost notes.
 
 | Test | Before | After |

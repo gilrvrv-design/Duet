@@ -32,7 +32,6 @@ SAMPLE_RATE = 24_000  # what the model listens at
 SILENT = "no notes found; is the recording silent or very noisy?"
 NO_BEATS_BPM = 120.0  # MIDI's own tempo, for a recording with fewer than two beats heard
 NEARBY = 4  # the beats before and after one that say how long a beat is there
-TOO_SOON = 0.75  # of a beat after one: no beat of its own, if its number is the same
 # Its progress, as Duet's stages (duet.progress), each with where it starts in a window.
 STAGES = {"encoding": ("listening", 0.0), "decoding": ("transcribing", 0.1)}
 
@@ -147,7 +146,7 @@ def _counted(
     and when that bar line is. A song has one metre: where a bar is heard in another (a
     pickup as a bar of 3/8), the bar lines after it no longer fit those before, and the
     count is from the first of those that the most agree on."""
-    beats, count = _numbered(beats, meter[1])
+    count = _numbered(beats, meter[1])
     lines = [i for i, b in enumerate(beats) if b.in_bar == 1]
     if not lines:
         return [(b.time_s, at) for b, at in zip(beats, count, strict=False)], None
@@ -159,24 +158,18 @@ def _counted(
     )
 
 
-def _numbered(beats: list[Beat], unit: int) -> tuple[list[Beat], list[float]]:
-    """The ``beats``, and which each is, in beats of ``unit`` from the first. A beat that
-    was missed is counted: the next one's number in the bar skips it, and comes as much
-    later. One heard twice (the same number again, TOO_SOON) is left out; on time, it is a
-    beat, as where a bar is cut short."""
-    if not beats:
-        return [], []
+def _numbered(beats: list[Beat], unit: int) -> list[float]:
+    """Which each beat is, in beats of ``unit`` from the first. A beat that was missed is
+    counted: the next one's number in the bar skips it, and comes as much later. Any other
+    is one more, whatever its number: a bar may be cut short."""
     # seconds a beat of ``unit``, between each two
     pace = [(b.time_s - a.time_s) * a.unit / unit for a, b in pairwise(beats)]
-    kept, count = [beats[0]], [0.0]
+    count = [0.0]
     for i, (a, b) in enumerate(pairwise(beats)):
-        steps = (b.in_bar - a.in_bar) % a.beats or a.beats
-        passed = pace[i] / median(pace[max(0, i - NEARBY) : i + NEARBY + 1])
-        if b.in_bar == a.in_bar and passed < TOO_SOON:
-            continue
-        kept.append(b)
-        count.append(count[-1] + (steps if round(passed) == steps else 1) * unit / a.unit)
-    return kept, count
+        steps = (b.in_bar - a.in_bar) % a.beats
+        passed = round(pace[i] / median(pace[max(0, i - NEARBY) : i + NEARBY + 1]))
+        count.append(count[-1] + (steps if steps == passed > 0 else 1) * unit / a.unit)
+    return count
 
 
 def _tempo(beats: list[tuple[float, float]]) -> float:

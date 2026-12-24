@@ -83,6 +83,13 @@ def test_a_bass_held_alone_before_the_tune_is_no_part_of_it():
     assert pitches([notes(TWINKLE[:8], start=4.0), held]) == TWINKLE[:8]
 
 
+def test_two_long_notes_alone_are_a_line():
+    answer = [(8.0, 2.0, 55, 80), (10.0, 2.0, 57, 80)]
+    high = notes(TWINKLE[:8]) + notes(TWINKLE[8:16], start=12.0)
+    low = notes(BASS[:4], 2.0) + answer + notes(BASS[4:8], 2.0, 12.0)
+    assert [p for p in pitches([high, low]) if p < 60] == [55, 57]
+
+
 def test_the_songs_written_for_duet_keep_the_bars_the_piano_plays_alone():
     song = song_for_piano(load_song(ROOT / "examples" / "rain.json"), "tune")
     assert {e.bar for e in song.events} == set(range(1, 15))
