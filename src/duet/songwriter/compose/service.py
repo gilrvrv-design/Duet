@@ -7,8 +7,9 @@ or Claude (:mod:`duet.songwriter.compose.claude`), whichever the server has a ke
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,8 +17,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Duo, Event, Level, PerformerKind, Song, Tempo
-from duet.music.timing import timed_events
-from duet.orchestrator.difficulty import level_problems
+from duet.music.timing import beat_index, sounding_at, timed_events
+from duet.orchestrator.difficulty import level_problems, rules_for
+from duet.orchestrator.passages import Note
 from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, song_problems
 from duet.orchestrator.repair import Change
 from duet.progress import Progress, no_progress
@@ -222,7 +224,8 @@ def arrange(
     with both hands, their part at ``difficulty``; ``guides``, finished duets, show the
     composer the result wanted, and ``prompts`` are the words it is asked in.
     Checked as a composition is, for how much of the piece's tune it keeps, and for the
-    robot's notes that clash with the piano."""
+    robot's notes that clash with the piano; then the tune's notes are held as written
+    (``with_tune_held``)."""
     whole, source = source, arranged_part(source)
     robot, keyboard = robot or robot_profile(), keyboard or keyboard_profile()
     request = CompositionRequest(
@@ -245,6 +248,7 @@ def arrange(
         request, composer, robot, keyboard, None, progress, max_rounds, source, prompts.style
     )
     result = talk.run(text)
+    result.song = with_tune_held(source, result.song, difficulty)
     if source is not whole:
         result.opening_of = whole.bar_count
     return result
@@ -277,8 +281,8 @@ def clashes(score: Song) -> list[Event]:
         t.event
         for t in timed_events(score, bot)
         if any(
-            p.start_s <= t.start_s < p.end_s and abs(p.event.pitch - t.event.pitch) % 12 in CLASHING
-            for p in piano
+            abs(p.event.pitch - t.event.pitch) % 12 in CLASHING
+            for p in sounding_at(piano, t.start_s)
         )
     ]
 
@@ -286,17 +290,80 @@ def clashes(score: Song) -> list[Event]:
 def tune_kept(source: Song, duet: Song) -> float:
     """The share of ``source``'s tune (its bot's part) that ``duet`` sounds at its time, in
     either part, in any octave, under the one transposition that keeps the most."""
-    tune = source.part_events(source.part_played_by("bot"))
-    heard: dict[tuple[int, float], set[int]] = {}
-    for e in duet.events:
-        heard.setdefault(_onset(e), set()).add(e.pitch % 12)
-    kept = max(
-        sum((e.pitch + shift) % 12 in heard.get(_onset(e), ()) for e in tune) for shift in range(12)
-    )
-    return kept / len(tune) if tune else 1.0
+    tune = _tune(source)
+    return len(_tune_heard(tune, duet)) / len(tune) if tune else 1.0
+
+
+def _tune(source: Song) -> list[Event]:
+    return source.part_events(source.part_played_by("bot"))
+
+
+def _tune_heard(tune: list[Event], duet: Song) -> dict[tuple[tuple[int, float], int], float]:
+    """The notes of ``tune`` that ``duet`` sounds, as ``tune_kept`` counts them: when each
+    starts and its pitch class in the duet -> how long it is written, in beats."""
+    sounded = {_note_heard(e) for e in duet.events}
+    moved = ({_note_heard(e, shift): e.dur for e in tune} for shift in range(12))
+    return max(({n: d for n, d in m.items() if n in sounded} for m in moved), key=len)
+
+
+def _note_heard(event: Event, shift: int = 0) -> tuple[tuple[int, float], int]:
+    return _onset(event), (event.pitch + shift) % 12
 
 
 LEFT_HAND_BELOW = 60  # C4: a piano note under it is the left hand's
+CUT_SHORT = 0.5  # a tune note held for less of its length than this was not meant so
+
+
+def with_tune_held(source: Song, duet: Song, level: Level) -> Song:
+    """``duet``, an arrangement of ``source``, with the tune notes the piano cuts short
+    (CUT_SHORT) held as long as in ``source``: composers get a tune's keys and times right
+    and its lengths wrong. Held only until the piano needs the key again, or would hold
+    more keys at once than ``level`` allows, or a robot's note would clash with it; no note
+    is moved, added, taken out or made shorter."""
+    human, beats = duet.part_played_by("human"), duet.meta.beats_per_bar
+    events, keys = list(duet.events), rules_for(level).max_polyphony
+    notes = [_in_beats(e, beats) for e in events]
+    piano = [i for i, e in enumerate(events) if e.part == human]
+    robot = [n for n, e in zip(notes, events, strict=True) if e.part != human]
+    for i, length in sorted(
+        _tune_on_the_piano(source, duet).items(), key=lambda at: notes[at[0]].start
+    ):
+        note, dur = notes[i], events[i].dur
+        if dur < CUT_SHORT * length:
+            others = [notes[j] for j in piano if j != i]
+            held = max(dur, min(length, _free_until(note, others, robot, keys) - note.start))
+            notes[i] = replace(note, end=note.start + held)
+            events[i] = events[i].model_copy(update={"dur": round(held, 6)})
+    return duet.with_events(events)
+
+
+def _in_beats(event: Event, beats_per_bar: int) -> Note:
+    start = beat_index(event.bar, event.beat, beats_per_bar)
+    return Note(start, start + event.dur, event.pitch)
+
+
+def _tune_on_the_piano(source: Song, duet: Song) -> dict[int, float]:
+    """Where in ``duet``'s events the piano has a note of ``source``'s tune -> how long it
+    is written: the highest key it starts then, and the right hand's. A lower one is the
+    accompaniment, though it may be the tune's note in another octave."""
+    human, written = duet.part_played_by("human"), _tune_heard(_tune(source), duet)
+    top: dict[tuple[int, float], int] = {}
+    for i, e in enumerate(duet.events):
+        if e.part == human and e.pitch >= LEFT_HAND_BELOW:
+            top[_onset(e)] = max(top.get(_onset(e), i), i, key=lambda k: duet.events[k].pitch)
+    return {i: written[n] for i in top.values() if (n := _note_heard(duet.events[i])) in written}
+
+
+def _free_until(note: Note, piano: list[Note], robot: list[Note], keys: int) -> float:
+    """The beat until which a piano ``note`` may be held, over the ``piano``'s other notes
+    and the ``robot``'s, with at most ``keys`` held at once."""
+
+    def full(start: float) -> bool:
+        return sum(n.start <= start < n.end for n in piano) >= keys
+
+    ends = [n.start for n in piano if n.pitch == note.pitch or full(n.start)]
+    ends += [n.start for n in robot if abs(n.pitch - note.pitch) % 12 in CLASHING]
+    return min((end for end in ends if end > note.start), default=math.inf)
 
 
 def arrangement_scores(source: Song, duet: Song) -> dict:

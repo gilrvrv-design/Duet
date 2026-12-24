@@ -19,6 +19,7 @@ from duet.songwriter.compose.service import (
     arrange,
     clashes,
     tune_kept,
+    with_tune_held,
 )
 from duet.songwriter.excerpt import opening
 from duet.songwriter.midi_io import read_with_tune
@@ -151,6 +152,62 @@ def test_an_arrangement_whose_robot_clashes_with_the_piano_is_sent_back():
         and "bar 1 beat 1, bar 2 beat 1" in problem
         for problem in result.feedback[0]
     )
+
+
+# The piano's tune, over WRITTEN's: E5 for two beats, G5 for two, C6 for four.
+CLICKED = [(1, 1, 0.1, "E5"), (1, 3, 0.1, "G5"), (2, 1, 0.1, "C6")]
+
+
+def held(pianist, robot=((1, 1, 1, "C5"),), level=2):
+    """How many beats each piano note lasts, in order, with the tune held as WRITTEN's."""
+    duet = make_song(robot=list(robot), pianist=pianist)
+    after = with_tune_held(WRITTEN, duet, level)
+    assert [(e.part, e.bar, e.beat, e.pitch) for e in after.events] == [
+        (e.part, e.bar, e.beat, e.pitch) for e in duet.events
+    ]
+    return [e.dur for e in after.part_events("pianist")]
+
+
+def test_tune_notes_the_composer_cuts_short_are_held_as_written():
+    assert held(CLICKED) == [2, 2, 4]
+    up_a_tone = [(1, 1, 0.1, "F#4"), (1, 3, 0.1, "A4"), (2, 1, 0.1, "D5")]
+    assert held(up_a_tone) == [2, 2, 4]
+
+
+def test_a_note_long_enough_or_not_the_tune_s_keeps_its_length():
+    assert held([(1, 1, 1, "E5"), (1, 2, 0.1, "D5"), *CLICKED[1:]]) == [1, 0.1, 2, 4]
+
+
+def test_the_accompaniment_is_not_the_tune_though_it_is_its_note_in_another_octave():
+    under = [(1, 1, 2, "E5"), (1, 1, 0.5, "E4"), (1, 3, 0.5, "G2")]  # the robot has the G5
+    assert sorted(held(under, robot=[(1, 3, 2, "G5")], level=5)) == [0.5, 0.5, 2]
+
+
+def test_a_tune_note_is_held_until_the_piano_needs_the_key_or_the_hand():
+    again = [*CLICKED, (2, 2, 0.5, "C6")]
+    assert held(again, level=5) == [2, 2, 1, 0.5]
+    fill = [*CLICKED, (2, 3, 0.5, "E5")]
+    assert held(fill) == [2, 2, 2, 0.5]  # one note at a time at level 2
+    assert held(fill, level=3) == [2, 2, 4, 0.5]  # two at once
+
+
+def test_a_tune_note_is_held_until_a_bottle_clashes_with_it():
+    assert held(CLICKED, robot=[(2, 1, 1, "E5"), (2, 4, 1, "B5")]) == [2, 2, 3]
+
+
+def test_a_note_held_to_the_robot_s_does_not_clash_with_it():
+    """At 79 bpm its end, in seconds, comes out a hair after the robot's start."""
+    source = make_song(robot=[(22, 4.5, 2, "B5")], pianist=PIANIST, tempo=79.0)
+    duet = make_song(robot=[(23, 1, 0.5, "F5")], pianist=[(22, 4.5, 0.1, "B5")], tempo=79.0)
+    after = with_tune_held(source, duet, 2)
+    assert [e.dur for e in after.part_events("pianist")] == [0.5]
+    assert not clashes(after)
+
+
+def test_an_arrangement_has_its_tune_held():
+    clicked = draft([(1, 1, 1, "C5"), (2, 1, 1, "C5")], CLICKED)
+    result = arrange(WRITTEN, ScriptedComposer(clicked), difficulty=3)
+    assert [e.dur for e in result.song.part_events("pianist")] == [2, 2, 4]
 
 
 def test_an_arrangement_is_asked_for_both_hands_and_shown_the_guides():
