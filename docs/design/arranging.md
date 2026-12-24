@@ -127,7 +127,10 @@ problems back and repairs at the end):
    transposition). Under a set share (80% to start), it goes back as a problem, like the
    copyright guard's. The other checks are the existing ones: the bot's part (the
    bottles, one at a time, the travel times, the duty limit) and the person's level.
-   What comes back then has its tune held (`service.held_as_written`): a tune note the
+   The bars where the tune rests and the piece plays on (an introduction, a break) must
+   be the piece's too (`service.rests_lost`): some piano, and both parts on its chords.
+   The composer is given the tune as a line, each note over as the next starts. What comes
+   back has its short notes held (`service.held_as_written`): a note of the piece that the
    piano holds for less than half its written length gets that length back, until the
    piano needs the key again, or would hold more keys at once than the level allows, or a
    bottle would clash with it. ChatGPT once wrote a whole piece in notes of 0.1 beat.

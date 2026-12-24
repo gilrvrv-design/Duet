@@ -470,7 +470,8 @@ def _onset(event) -> tuple[int, float]:
 @dataclass
 class _Conversation:
     """Ask the composer, check its draft, feed the problems back, repeat; then, if it
-    never gets there, repair its best draft deterministically."""
+    never gets there, repair its best draft (the latest with the fewest problems)
+    deterministically."""
 
     request: CompositionRequest
     composer: Composer
@@ -485,6 +486,7 @@ class _Conversation:
     def run(self, first_message: str) -> CompositionResult:
         messages: list[dict] = [{"role": "user", "content": first_message}]
         best: tuple[Song, str] | None = None
+        fewest = math.inf  # the problems of the best
         history: list[list[str]] = []
         total = self.max_rounds + 1  # the first draft, then the feedback rounds
         for round_no in range(1, total + 1):
@@ -495,7 +497,8 @@ class _Conversation:
             messages.append({"role": "assistant", "content": text})
             draft, problems = self._check(text)
             if draft is not None:
-                best = draft
+                if len(problems) <= fewest:
+                    best, fewest = draft, len(problems)
                 if not problems:
                     self.progress("ready", 1.0)
                     return CompositionResult(*draft, round_no, history)

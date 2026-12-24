@@ -243,6 +243,14 @@ def test_an_arrangement_that_makes_up_the_introduction_is_sent_back():
     assert any("in bars 1, 2 the tune rests" in problem for problem in result.feedback[0])
 
 
+def test_of_drafts_that_never_pass_the_one_with_the_fewest_problems_is_played():
+    nearly = draft([(1, 1, 1, "C5"), (3, 1, 1, "C5")], SUNG)  # no introduction
+    worse = draft([(1, 1, 1, "D5"), (3, 1, 1, "F5")], [(1, 1, 2, "D4"), SUNG[0]])  # nor its tune
+    result = arrange(SONG, ScriptedComposer(nearly, worse), difficulty=5, max_rounds=1)
+    assert [len(problems) for problems in result.feedback] == [1, 3]
+    assert len(result.song.part_events("pianist")) == len(SUNG)
+
+
 def test_the_accompaniment_is_held_as_written_too():
     clicked = [(1, 1, 0.1, "C3"), (1, 3, 0.1, "E3"), (2, 1, 0.1, "D3")]
     duet = make_song(robot=[(3, 1, 1, "C5")], pianist=[*clicked, *SUNG])
