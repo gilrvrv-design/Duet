@@ -1,7 +1,7 @@
 # Melody extraction: an experiment
 
 Finds the tune in a MIDI file or a duet, note by note, whoever plays it. What it learned
-is in `duet.orchestrator.melody`, which "Piano: tune" uses: the method written again in
+is in `duet.orchestrator.melody`, which the Play page's "Piano: melody" uses: the method written again in
 numpy, with the trees of the last version (`keep_trees.py` writes them there). `make`
 does not check this folder: these are the scripts as they were run, kept so the results
 can be made again.

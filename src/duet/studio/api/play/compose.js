@@ -1,6 +1,6 @@
 // A song described in a few words, composed by the site's composer with its piano part as
-// chosen in the form (the Level menu's choices: that menu is shut while a site's duet is
-// chosen, as the duet keeps its own part), tried for the rig (POST
+// chosen in the form (the "Left hand" choices: those under the songs are hidden while a
+// site's duet is chosen, as the duet keeps its own part), tried for the rig (POST
 // /v1/compositions/try): a job on the site, followed until it ends (jobResult); then kept
 // in this browser and chosen, as an added file is. The job is kept in this browser while
 // it runs, so a page that lost the site (a phone locked) or was opened again follows it
@@ -16,7 +16,13 @@ const composingWords = (stage) => {  // "revising:2": the composer's second try
   return name === "revising" ? `Writing it again, as the last try did not pass the check (try ${round})` : COMPOSING[stage] || stage;
 };
 $("describe-level").innerHTML = $("level").innerHTML;
-$("describe").ontoggle = () => { if ($("describe").open && !beingMade) $("describe-level").value = $("level").value; };
+let describedLevel = choice.level;  // the left hand the song described is composed with
+function showDescribedLevel(level) {
+  describedLevel = String(level);
+  pressed("#describe-level [data-level]", (b) => b.dataset.level === describedLevel);
+}
+for (const b of document.querySelectorAll("#describe-level [data-level]")) b.onclick = () => showDescribedLevel(b.dataset.level);
+$("describe").ontoggle = () => { if ($("describe").open && !beingMade) showDescribedLevel(choice.level); };
 let composing = null;  // how to stop waiting for the song being composed
 function waiting(on) {  // Cancel in Compose's place while a song is composed
   $("compose").hidden = on;
@@ -25,7 +31,7 @@ function waiting(on) {  // Cancel in Compose's place while a song is composed
 }
 $("describe-form").onsubmit = (event) => {
   event.preventDefault();
-  const prompt = $("description").value.trim(), difficulty = Number($("describe-level").value);
+  const prompt = $("description").value.trim(), difficulty = Number(describedLevel);
   if (!prompt) return;
   const since = Date.now();
   return composed(async () => {
@@ -71,7 +77,7 @@ function composeAgain() {
   if (!asked) return;
   $("describe").open = true;
   $("description").value = asked.prompt;
-  $("describe-level").value = asked.difficulty;
+  showDescribedLevel(asked.difficulty);
   return composed(async () => asked, asked.since);
 }
 $("cancel-compose").onclick = () => composing.abort();
