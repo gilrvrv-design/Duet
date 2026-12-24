@@ -17,7 +17,6 @@ from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_pro
 from duet.music.pitch import midi_to_name
 from duet.music.song import Duo, Event, Level, PerformerKind, Song, Tempo
 from duet.music.timing import timed_events
-from duet.music.track import skyline
 from duet.orchestrator.difficulty import level_problems
 from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, song_problems
 from duet.orchestrator.repair import Change
@@ -30,9 +29,11 @@ from duet.songwriter.compose.prompts import (
     system_prompt,
 )
 from duet.songwriter.copyright import CopyrightGuard
+from duet.songwriter.excerpt import opening
 
 MAX_FEEDBACK_ROUNDS = 3
 MAX_BARS = 64  # the longest duet asked of the composer, written or arranged
+EXCERPT_BARS = 32  # of a longer piece, its opening is arranged: at most this much of it
 
 
 class Composer(Protocol):
@@ -62,6 +63,7 @@ class CompositionResult:
     feedback: list[list[str]] = field(default_factory=list)
     repairs: list[Change] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    opening_of: int | None = None  # the bars of the piece, where only its opening is arranged
 
 
 class CompositionError(Exception):
@@ -156,8 +158,8 @@ ARRANGING_STYLE = """The person at the piano leads, and the robot follows them. 
 sound like music: a clear tune, a sensible harmony between the two parts, and phrases
 that answer each other.
 
-The piano (a person): at most 3 notes at a time in the right hand and 2 in the left,
-with no big jumps at speed.
+The piano (a person): never more notes at once, faster, or with bigger jumps than their
+level allows.
 
 The robot: avoid clashes with the piano notes sounding at the same moment, and play at
 least one note in every bar."""
@@ -166,15 +168,25 @@ ARRANGING = """Write a duet like the finished duets above: study them first, who
 the tune, how busy each part is, the registers, and how the parts answer each other.
 - The listener must recognise the song from the first bar. The tune is always the
   highest, clearest line: keep its notes and rhythm exactly as written, and play it
-  louder than everything around it.
-- The piano carries the tune most of the time, in the right hand on top, an octave up if
-  that lifts it clear of the chords. The left hand plays a bass note and a light chord in
-  every bar, below the tune; the piano alone should sound like the song.
+  louder than everything around it. The tune is the notes labelled as the robot's part
+  in the piece below, wherever they lie; the other notes are its accompaniment, there
+  for the harmony and the style: keep their chords, not every note.
+- The piano carries the tune most of the time, an octave up if that lifts it clear of
+  what is under it.
 - Hand a phrase of the tune to the robot now and then (call and response), and take it
   back. When the robot has the tune, the piano only accompanies, below it.
-- While the piano has the tune, the robot never plays above it or against its notes: it
-  answers in the tune's long notes and rests, echoes its last few notes, or rings a
-  chord tone on a strong beat. Fewer, well-placed robot notes are better than many.
+- What the piano plays under the tune depends on the level:
+  - One note at a time: the piano is a single line, with no chords and nothing held under
+    another note. The robot fills in the harmony, two to four notes in most bars. The
+    level's notes per second are an average over the piece, and its largest jump is for
+    every step of the line: where the tune is faster or leaps further, the robot plays
+    those notes or that phrase, and the piano has fewer, slower notes near by.
+  - More than one: the left hand plays in every bar, below C4 and below the tune, also
+    while the robot has the tune: a bass note, then a light chord or a broken one. The
+    piano alone should sound like the song.
+- While the piano has the tune, the robot never plays against its notes: it answers in
+  the tune's long notes and rests, echoes its last few notes, or rings a chord tone on a
+  strong beat.
 - No robot note may clash with a piano note sounding at the same moment: a semitone, a
   tritone or a major seventh apart, in any octave.
 - You may move the whole piece to another key or octave to fit the robot. Say when you
@@ -204,17 +216,16 @@ def arrange(
     guides: Sequence[Song] = (),
     prompts: ArrangingPrompts = AS_WRITTEN_HERE,
 ) -> CompositionResult:
-    """A piece written for other players (``source``, as written: its top line the bot's,
-    the rest the person's) arranged as the duet by the composer (docs/design/arranging.md,
-    step 2), the person leading with its tune, with both hands, their part at
-    ``difficulty``; ``guides``, finished duets, show the composer the result wanted, and
-    ``prompts`` are the words it is asked in.
+    """A piece written for other players (``source``, as written: its tune the bot's, the
+    rest the person's; of one longer than MAX_BARS, its ``opening``) arranged as the duet
+    by the composer (docs/design/arranging.md, step 2), the person leading with its tune,
+    with both hands, their part at ``difficulty``; ``guides``, finished duets, show the
+    composer the result wanted, and ``prompts`` are the words it is asked in.
     Checked as a composition is, for how much of the piece's tune it keeps, and for the
     robot's notes that clash with the piano."""
-    if source.bar_count > MAX_BARS:
-        raise CompositionError(
-            f"{source.bar_count} bars is too long to arrange (at most {MAX_BARS})"
-        )
+    whole = source
+    if whole.bar_count > MAX_BARS:
+        source = opening(whole, EXCERPT_BARS)
     robot, keyboard = robot or robot_profile(), keyboard or keyboard_profile()
     request = CompositionRequest(
         prompt=f"an arrangement of {source.meta.title}",
@@ -228,14 +239,17 @@ def arrange(
     text = (
         f"{_request_text(request)}\n\n{_guides_text(guides)}"
         f"{prompts.instructions}\n"
-        "Here it is as written, its top line (the tune) labelled as the robot's only "
-        f"because it was read that way:\n{song_to_draft(source)}\n\n"
+        "Here it is as written, whoever played each note: its tune labelled as the "
+        f"robot's part, everything else as the pianist's.\n{song_to_draft(source)}\n\n"
         "Answer with the full JSON object."
     )
     talk = _Conversation(
         request, composer, robot, keyboard, None, progress, max_rounds, source, prompts.style
     )
-    return talk.run(text)
+    result = talk.run(text)
+    if source is not whole:
+        result.opening_of = whole.bar_count
+    return result
 
 
 def _guides_text(guides: Sequence[Song]) -> str:
@@ -266,10 +280,9 @@ def clashes(score: Song) -> list[Event]:
 
 
 def tune_kept(source: Song, duet: Song) -> float:
-    """The share of ``source``'s tune (the top note of each onset) that ``duet`` sounds
-    at its time, in either part, in any octave, under the one transposition that keeps
-    the most."""
-    tune = [source.events[i] for i in skyline(source.events, _onset, lambda e: e.pitch)]
+    """The share of ``source``'s tune (its bot's part) that ``duet`` sounds at its time, in
+    either part, in any octave, under the one transposition that keeps the most."""
+    tune = source.part_events(source.part_played_by("bot"))
     heard: dict[tuple[int, float], set[int]] = {}
     for e in duet.events:
         heard.setdefault(_onset(e), set()).add(e.pitch % 12)
@@ -388,7 +401,7 @@ def _arrangement_problems(source: Song, duet: Song) -> list[str]:
     if (kept := tune_kept(source, duet)) < TUNE_KEPT:
         problems.append(
             f"the duet keeps {kept:.0%} of the piece's tune; keep at least {TUNE_KEPT:.0%} "
-            "(its top line, at its times, in either part, in any octave)"
+            "(at its times, in either part, in any octave)"
         )
     bot_notes = len(duet.part_events(duet.part_played_by("bot")))
     if (clashing := clashes(duet)) and len(clashing) > CLASHES_ALLOWED * bot_notes:

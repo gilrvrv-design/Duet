@@ -26,7 +26,7 @@ from duet.songwriter.compose.service import (
     ArrangingPrompts,
     arrangement_scores,
 )
-from duet.songwriter.midi_io import Source, read_midi
+from duet.songwriter.midi_io import Source, read_with_tune
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import composer_problems
 from duet.studio.api.limits import MIDI_BYTES, read_upload
@@ -132,7 +132,7 @@ async def try_words(ctx: Ctx, attempt: Try):
 def as_written(data: Source, title: str) -> dict:
     """The piece in ``data`` as written, and what reading it ignored."""
     with midi_problems():
-        piece, warnings = read_midi(data, title=title)
+        piece, warnings = read_with_tune(data, title=title)
     return {"piece": piece.to_dict(), "warnings": warnings}
 
 

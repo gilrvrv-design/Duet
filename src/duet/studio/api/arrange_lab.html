@@ -98,6 +98,7 @@
 const SITE = /*DUET_LAB_PROMPTS*/;  // the site's own words
 const MAX_TRIES = 20;  // kept in this browser, newest first
 const TUNE_KEPT = 0.8, CLASHES_ALLOWED = 0.05, LEFT_HAND = 0.75;  // what a good try reaches
+const ONE_KEY = 2;  // up to this level one key at a time: no left hand under the tune
 const $ = (id) => document.getElementById(id);
 
 let pieces = kept.get("lab.pieces", {});  // title -> {piece, from, warnings}
@@ -184,7 +185,7 @@ function checks(s, level) {  // a try's scores, each with whether it is good
     { ok: s.tune_kept >= TUNE_KEPT, what: "Tune kept", detail: `${percent(s.tune_kept)} (at least ${percent(TUNE_KEPT)})` },
     { ok: clashesOk, what: "Clashes", detail: `${s.clashes} of ${count(s.robot_notes, "bottle note")} (at most ${percent(CLASHES_ALLOWED)})` },
     { ok: s.robot_silent_bars === 0, what: "Bottles in every bar", detail: `${count(s.robot_silent_bars, "bar")} without them; ${s.robot_notes_per_bar} notes a bar` },
-    { ok: s.left_hand_bars >= LEFT_HAND * s.bars, what: "Left hand", detail: `in ${s.left_hand_bars} of ${s.bars} bars (below C4)` },
+    ...(level > ONE_KEY ? [{ ok: s.left_hand_bars >= LEFT_HAND * s.bars, what: "Left hand", detail: `in ${s.left_hand_bars} of ${s.bars} bars (below C4)` }] : []),
     { ok: s.piano_level === level, what: "Piano level", detail: `${s.piano_level} (asked ${level})` },
     { info: true, what: "Piano notes", detail: `${s.piano_notes}, ${s.piano_notes_per_s} a second` },
   ];

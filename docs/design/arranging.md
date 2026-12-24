@@ -155,6 +155,17 @@ problems back and repairs at the end):
    `CHATGPT_Midi_Converter`; at most `DUET_CHATGPT_PER_HOUR` arrangements an hour
    (`studio/api/arranger.py`). Past that, without the key, or when no playable duet comes
    back, the rules arrange and the warnings say why.
+   Since 2026-12-24 ChatGPT is given the tune the melody finder finds
+   (`midi_io.read_with_tune`, `duet.songwriter.melody`), not the top line, and the tune
+   kept is measured against it: on Brahms' Lullaby the finder has 51 of the tune's 53
+   notes and 3 others, the top line 42 and 15 others. Of a piece over 64 bars, its
+   opening is arranged, at most 32 bars, to where the music comes home
+   (`duet.songwriter.excerpt`); the piece itself is kept whole. The words say what goes
+   under the tune at each level: at levels 1 and 2, one key at a time, there can be no
+   chords, so the bottles have the harmony. Ode to Joy, Brahms' Lullaby (level 2), Für
+   Elise and The Entertainer (level 5) then kept 100% of their tunes, with 1 clash in 225
+   bottle notes. Not solved: at level 3 a left-hand note struck alone counts as a jump, so
+   one of two other pieces came back with no left hand.
 5. **Tests**: recorded Claude replies, so no test calls the API. The benchmark runs by
    hand (`make arrange-benchmark`), because each run costs API calls.
 6. **Finding the words**: the arranging lab (`/v1/arrange-lab`) tries other words on the

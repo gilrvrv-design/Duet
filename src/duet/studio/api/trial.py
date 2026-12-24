@@ -26,6 +26,7 @@ from duet.songwriter.midi_io import (
     arrange_midi_file,
     piano_midi_file,
     read_midi,
+    read_with_tune,
 )
 from duet.studio.api.arranger import Arranger
 from duet.studio.api.context import AppContext
@@ -81,7 +82,7 @@ def arranged_by_chatgpt(
     """The duet ChatGPT arranges from the file as written; when it cannot (unavailable,
     past this server's budget, or no playable duet), the rules' ("line"), saying why;
     and who arranged it ("ChatGPT (1 round)", "the rules: why"), a warning too."""
-    written, warnings = read_midi(data, title=title)
+    written, warnings = read_with_tune(data, title=title)
     try:
         result = arranger.arrange(written, difficulty)
     except (ComposerError, CompositionError) as exc:
@@ -89,6 +90,8 @@ def arranged_by_chatgpt(
         by = f"the rules: {exc}"
         return arrangement.written, arrangement, [*read, f"arranged by {by}"], by
     by = f"ChatGPT ({result.rounds} round{'s' if result.rounds > 1 else ''})"
+    if result.opening_of is not None:
+        by += f", only the opening: {result.song.bar_count} of its {result.opening_of} bars"
     return result.song, None, [*warnings, *result.warnings, f"arranged by {by}"], by
 
 

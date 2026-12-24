@@ -8,24 +8,28 @@ import pytest
 from fastapi.testclient import TestClient
 
 from duet.songwriter.compose.chatgpt import KEY, ChatGPTComposer
-from duet.songwriter.compose.draft import DRAFT_SCHEMA
+from duet.songwriter.compose.draft import DRAFT_SCHEMA, song_to_draft
 from duet.songwriter.compose.service import (
     ARRANGING,
     ARRANGING_STYLE,
+    EXCERPT_BARS,
     ComposerError,
     ComposerRefused,
     ComposerUnavailable,
-    CompositionError,
     arrange,
     clashes,
     tune_kept,
 )
+from duet.songwriter.excerpt import opening
+from duet.songwriter.midi_io import read_with_tune
 from duet.studio.api.app import create_app
 from duet.studio.api.arranger import GUIDES, Arranger, guides
 from duet.studio.api.budget import HOUR_S
 from duet.studio.api.codecs import new_store
 from helpers import GOOD, ROOT, ScriptedComposer, draft, make_song
 from test_api import midi_file
+from test_arrange_midi import tracks
+from test_excerpt import phrases
 
 # The OpenAI Responses API as ChatGPTComposer uses it ------------------------------------
 
@@ -154,16 +158,30 @@ def test_an_arrangement_is_asked_for_both_hands_and_shown_the_guides():
     shown = guides(ROOT / "examples")
     arrange(WRITTEN, composer, difficulty=1, guides=shown)
     asked = composer.calls[0][1][0]["content"]
-    assert "Pianist range: C2 to C7." in asked and "The left hand plays" in asked
+    assert "Pianist range: C2 to C7." in asked and "the left hand plays in every bar" in asked
     assert "Who leads with the melody" not in asked  # the instructions say who has the tune
     assert ARRANGING in asked and ARRANGING_STYLE in composer.calls[0][0]
     assert all(g.meta.title in asked for g in shown) and len(shown) == len(GUIDES)
 
 
-def test_a_piece_too_long_to_arrange_is_refused():
-    long = make_song(robot=[(bar, 1, 4, "C5") for bar in range(1, 66)])
-    with pytest.raises(CompositionError, match="65 bars"):
-        arrange(long, ScriptedComposer())
+TUNE = [60, 62, 64, 65, 67, 65, 64, 62]
+
+
+def test_of_a_piece_too_long_to_arrange_its_opening_is_and_the_piece_stays_whole():
+    """65 bars: the composer is given it to a bar that comes home, and the result says so."""
+    long = phrases(65, home=range(4, 65, 4))
+    composer = ScriptedComposer(*[song_to_draft(opening(long, EXCERPT_BARS))] * 4)
+    result = arrange(long, composer, difficulty=5)
+    assert "Length: 32 bars." in composer.calls[0][1][0]["content"]
+    assert result.opening_of == long.bar_count == 65
+
+
+def test_the_tune_the_composer_is_given_is_the_one_found_not_the_top_line():
+    """A tune under a high accompaniment: it is the bot's part of the piece as given."""
+    piece, _ = read_with_tune(tracks(100, only=[(i, 1, p) for i, p in enumerate(TUNE)]))
+    assert [e.pitch for e in piece.part_events("robot")] == TUNE
+    source = make_song(robot=[(1, 1, 1, "C4")], pianist=[(1, 1, 1, "G6")])
+    assert tune_kept(source, make_song(pianist=[(1, 1, 1, "C5")])) == 1.0
 
 
 # Its budget an hour ------------------------------------------------------------------------

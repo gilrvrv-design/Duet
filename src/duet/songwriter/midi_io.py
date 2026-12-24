@@ -19,6 +19,7 @@ found in all the tracks note by note ("tune", duet.songwriter.melody).
 from __future__ import annotations
 
 import io
+import itertools
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +33,7 @@ from duet.music.song import COMMON_TIME, DUO, Duo, PartName, Song, clamp_tempo
 from duet.music.timing import beat_index, position
 from duet.music.track import TrackNote, skyline
 from duet.songwriter import arrange_midi
+from duet.songwriter.melody import tune_notes
 
 TICKS_PER_QUARTER = 480
 # as written (read_midi), arranged (arrange_midi_file), or for the piano alone
@@ -273,6 +275,26 @@ def read_midi(
     return score, read.warnings
 
 
+def read_with_tune(
+    source: Source, title: str | None = None, duo: Duo = DUO
+) -> tuple[Song, list[str]]:
+    """The piece as written, its tune (duet.songwriter.melody) the bot's part, whoever plays
+    it, and every other note but the drums' the person's: what a composer is given to
+    arrange; and what the import had to ignore or change."""
+    read = _read(source, title)
+    players = _players(read)
+    tune = {players[player][i] for player, i in _tune(read, players)}
+    beats = read.meta["time_signature"][0]
+    events = [
+        {"part": duo.bot if i in tune else duo.human, **position(p.start, beats),
+         "dur": p.dur, "pitch": p.pitch, "vel": p.vel}
+        for i, p in ((i, read.placed[i]) for i in sorted(itertools.chain(*players)))
+    ]  # fmt: skip
+    return Song.model_validate(
+        {"meta": read.meta, "parts": duo.parts(), "events": events}
+    ), read.warnings
+
+
 def arrange_midi_file(
     source: Source,
     title: str | None = None,
@@ -307,17 +329,25 @@ def piano_midi_file(
     ("tune"); and what the import had to ignore or change."""
     read = _read(source, title)
     if split == "tune":
-        return arrange_midi.tune_for_piano(_players(read), read.meta, duo), read.warnings
+        players = [[read.placed[i] for i in notes] for notes in _players(read)]
+        return arrange_midi.tune_for_piano(players, read.meta, duo), read.warnings
     tune, rest = _tune_and_rest(read, duo)
     return arrange_midi.arrange_for_piano(tune, rest, read.meta, duo, level), read.warnings
 
 
-def _players(read: _Read) -> list[list[arrange_midi.Placed]]:
-    """The notes of each player: a channel of a track. Drums have no tune."""
+def _tune(read: _Read, players: list[list[int]]) -> list[tuple[int, int]]:
+    """The tune's notes, as (player, index in that player's notes)."""
+    placed = [[read.placed[i] for i in notes] for notes in players]
+    notes = [[(p.start, p.dur, p.pitch, p.vel) for p in played] for played in placed]
+    return tune_notes(notes, read.meta["time_signature"])
+
+
+def _players(read: _Read) -> list[list[int]]:
+    """Which notes each player has: a channel of a track. Drums have no tune."""
     players = defaultdict(list)
-    for n, placed in zip(read.notes, read.placed, strict=True):
+    for i, n in enumerate(read.notes):
         if n.channel != DRUMS:
-            players[n.track, n.channel].append(placed)
+            players[n.track, n.channel].append(i)
     if not players:
         raise ValueError("the file has no notes but drums, so no tune")
     if len(read.notes) > MOST_NOTES:
