@@ -294,7 +294,7 @@ function told(p, data) {  // one entry of a practice's stream, to each view, at 
   const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;
   if (at !== undefined) p.later(p.msTo(at), () => wentThrough(data));
   if (data.rig) setTimeout(() => heard(data.rig), p.msTo(data.rig.at_ms));
-  if (data.heard && pianist === "virtual") p.later(p.msTo(data.heard.at_ms), () => { if (!p.cut) sounded(data.heard.pitch); });
+  if (data.heard && pianist === "virtual") p.later(p.msTo(data.heard.at_ms), () => { if (!p.cut) sounded(data.heard); });
   if (data.sent || data.reply || data.rig) logWire(data);
   if (!data.practice) return;
   showPractice(data.practice);

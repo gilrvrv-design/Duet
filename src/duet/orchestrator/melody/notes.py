@@ -130,7 +130,7 @@ def _voices(start: np.ndarray, end: np.ndarray, pitch: np.ndarray) -> np.ndarray
         free = [
             v
             for v, (_, ended, began) in enumerate(last)
-            if ended <= now + max(0.12, 0.3 * (ended - began)) and now - ended < SILENCE_BEATS
+            if ended <= now + max(OVERLAP, 0.3 * (ended - began)) and now - ended < SILENCE_BEATS
         ][-VOICES_OPEN:]
         cost = [
             [abs(last[v][0] - pitch[a]) + (now - last[v][1]) for v in free]

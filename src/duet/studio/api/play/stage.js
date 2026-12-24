@@ -64,12 +64,10 @@ function heard(event) {  // one thing the rig's hardware did
   wake();
 }
 
-function sounded(pitch) {  // a key the virtual pianist played: its next note there, held as long as written
-  const note = score.piano.find((n) => n.pitch === pitch && !n.sounded);
-  note.sounded = true;
+function sounded({ pitch, dur_ms }) {  // a key the virtual pianist played, held as long as the Hub says
   const lift = piano.press(pitch);
   pianistDown.add(lift);
-  setTimeout(() => { if (pianistDown.delete(lift)) lift(); }, note.dur_ms);
+  setTimeout(() => { if (pianistDown.delete(lift)) lift(); }, dur_ms);
 }
 function liftPianist() {  // the virtual pianist's keys still down, up
   for (const lift of pianistDown) lift();

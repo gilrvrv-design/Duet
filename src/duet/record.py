@@ -22,6 +22,7 @@ class PlayedNote:
     t_us: int
     pitch: int
     velocity: int = 80
+    dur_us: int | None = None  # how long the key was held, if known
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class Expected:
     # Wait mode: from when a key was this note's, as the rig took it (its early light, once
     # the note before on its key had ended); None: from its due time.
     from_us: int | None = None
+    dur_us: int | None = None  # how long the note is held, as planned
 
 
 class RecordError(ValueError):

@@ -183,8 +183,13 @@ def test_a_practice_s_log_counts_from_its_start():
     """Each entry's ``at_ms`` is from the practice's start; a page's time maps back."""
     log = PracticeLog(started_us=5_000_000)
     log.heard(PlayedNote(pitch=60, t_us=5_250_400, velocity=80))
+    log.heard(PlayedNote(pitch=62, t_us=5_500_000, dur_us=750_000))
     log.graded(0, "hit")
-    assert log == [{"heard": {"pitch": 60, "at_ms": 250}}, {"graded": {"note": 0, "result": "hit"}}]
+    assert log == [
+        {"heard": {"pitch": 60, "at_ms": 250, "dur_ms": None}},
+        {"heard": {"pitch": 62, "at_ms": 500, "dur_ms": 750}},
+        {"graded": {"note": 0, "result": "hit"}},
+    ]
     assert log.hub_us(250.4) == 5_250_400
 
 

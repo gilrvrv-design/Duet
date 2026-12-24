@@ -304,6 +304,8 @@ def test_the_virtual_pianist_plays_its_part_on_time_in_every_mode(mode):
     report = grade(perf.expected_pianist(), perf.played, strictness(mode, perf.beat_us))
     assert [g.result for g in report.grades] == ["hit", "hit"]
     assert report.extras == [] and perf.waited_us == 0
+    # each key is held as long as its note is planned
+    assert [n.dur_us for n in perf.played] == [p.dur_us for _, p in perf.pianist()]
 
 
 def test_wait_mode_keeps_waiting_through_a_wrong_key():

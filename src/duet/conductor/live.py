@@ -595,9 +595,14 @@ class PracticeLog(list[dict]):
         self.append({"rig": {**report, "at_ms": self.since_start_ms(now_us), "done_ms": done_ms}})
 
     def heard(self, note: PlayedNote) -> None:
-        """``{"heard": {"pitch", "at_ms"}}``: a key the pianist played, as the Hub heard it
-        (``at_ms``: when it was played)."""
-        self.append({"heard": {"pitch": note.pitch, "at_ms": self.since_start_ms(note.t_us)}})
+        """``{"heard": {"pitch", "at_ms", "dur_ms"}}``: a key the pianist played, as the Hub
+        heard it (``at_ms``: when it was played; ``dur_ms``: how long it is held, known of
+        the pianist the Hub plays, null of a person)."""
+        self.append({"heard": {
+            "pitch": note.pitch,
+            "at_ms": self.since_start_ms(note.t_us),
+            "dur_ms": None if note.dur_us is None else note.dur_us / 1000,
+        }})  # fmt: skip
 
     def listening(self, mic: Listening) -> None:
         """``{"listening": {"board", "device_id", "link", "heard_on", "at_ms"}}``, once the

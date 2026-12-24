@@ -11,7 +11,7 @@ from __future__ import annotations
 import queue
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import ClassVar, Protocol
 
 from duet.clock import Clock
@@ -282,7 +282,8 @@ class TempoPianist(ScriptedPianist):
                 factor *= 1 + self.accelerate
             clock += round((e.t_us - last) * factor)
             last = e.t_us
-            self.schedule.append(PlayedNote(clock, e.pitch))
+            held = None if e.dur_us is None else round(e.dur_us * factor)
+            self.schedule.append(PlayedNote(clock, e.pitch, dur_us=held))
 
 
 @dataclass
@@ -293,8 +294,9 @@ class VirtualPianist(TempoPianist):
     def wait_for(self, pitches, since_us, clock) -> int:
         now = clock.now_us()
         for pitch in sorted(pitches):
-            self.schedule.remove(next(n for n in self.schedule if n.pitch == pitch))
-            self.played.append(PlayedNote(now, pitch))
+            note = next(n for n in self.schedule if n.pitch == pitch)
+            self.schedule.remove(note)
+            self.played.append(replace(note, t_us=now))
         return now
 
 

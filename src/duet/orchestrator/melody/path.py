@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from duet.orchestrator.melody.notes import TOGETHER, Notes, highest_by
+from duet.orchestrator.melody.notes import OVERLAP, TOGETHER, Notes, highest_by
 
 LEAN = 0.5  # added to each note's evidence: rather a note too many than too few
 NOTES_A_BAR = 1  # a line with fewer, over the bars with notes, is no tune
@@ -38,7 +38,7 @@ def _line(notes: Notes, evidence: np.ndarray, first: int, stop: int) -> list[int
     best, before = evidence.copy(), np.full(len(notes), -1)
     for i in range(first, stop):
         near = np.arange(max(first, np.searchsorted(start, start[i] - REST_BEATS)), i)
-        over = end[near] <= start[i] + np.maximum(0.12, 0.5 * notes.dur[near])
+        over = end[near] <= start[i] + np.maximum(OVERLAP, 0.5 * notes.dur[near])
         near = near[(start[near] < start[i] - TOGETHER) & over]
         if len(near):
             leap = np.maximum(np.abs(pitch[near] - pitch[i]) - STEP, 0)

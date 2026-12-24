@@ -176,7 +176,7 @@ an entry is identified by its kind and its id):
 | Job (`job`) | id, type, state, progress events, result or error | Built |
 | Instrument | id, notes (name, measured Hz), sound, bot section (mechanism, positions, kinematics, striker), human section (guide), calibration (version, date, source) | Built, as YAML files (§7.2), not in the store |
 | Firmware test (`firmware_test`) | id, the firmware lab's report, its animated view (HTML) | Built |
-| Performance record | `duet-record/2` JSON: title, mode, the pianist's notes when each was due (by mode; in wait mode also from when a key was the note's, `from_us`), played notes, the beat, commands sent, time waited, final tempo rate | Built, as a file or a request body; not kept in the store |
+| Performance record | `duet-record/2` JSON: title, mode, the pianist's notes when each was due (by mode; in wait mode also from when a key was the note's, `from_us`) and how long it is held, played notes, the beat, commands sent, time waited, final tempo rate | Built, as a file or a request body; not kept in the store |
 
 Not built yet: `User` (display name, role, locale, consent flags for minors), `Rig`
 (owner, devices, instruments, calibration version, status), `Device` (firmware version,
@@ -647,7 +647,8 @@ Not built yet:
   each the rig answers (`{"reply": {message, at_ms}}`) and what its hardware does
   (`{"rig": {kind, ..., at_ms, done_ms}}`, as a simulated rig reports it; `done_ms`: when
   it did it, the rig's clock read on the Hub's); each key the pianist plays, as the Hub
-  hears it (`{"heard": {pitch, at_ms}}`; once, before the first, which board's microphone
+  hears it (`{"heard": {pitch, at_ms, dur_ms}}`, `dur_ms` how long the
+  virtual pianist holds it, null for a person; once, before the first, which board's microphone
   hears them, `{"listening": {board, device_id, link, heard_on, at_ms}}`, `heard_on` "rig",
   "hub", "hub-typical" or "basic-pitch"), and each of the pianist's notes graded as soon as
   its grade can no longer change (`{"graded": {note, result}}`: `note` its index in the

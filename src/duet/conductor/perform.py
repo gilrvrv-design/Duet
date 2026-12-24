@@ -130,7 +130,7 @@ class Performance:
 
     def as_written(self) -> list[Expected]:
         """The pianist's notes at their planned times (score time, for the follower)."""
-        return [Expected(p.t_us, p.pitch, p.bar) for _, p in self.pianist()]
+        return [Expected(p.t_us, p.pitch, p.bar, dur_us=p.dur_us) for _, p in self.pianist()]
 
     def expected_notes(self) -> dict[Expected, int]:
         """The pianist's notes whose due times are known, at those times (for the teacher),
@@ -138,7 +138,7 @@ class Performance:
         due = dict(self.due_us)  # a copy: the performance may add to it meanwhile
         since = dict(self.keys_from_us)
         notes = ((i, self.planned[i]) for i in sorted(due))
-        return {Expected(due[i], p.pitch, p.bar, since.get(i)): i for i, p in notes}
+        return {Expected(due[i], p.pitch, p.bar, since.get(i), p.dur_us): i for i, p in notes}
 
     def expected_pianist(self) -> list[Expected]:
         return list(self.expected_notes())

@@ -108,7 +108,10 @@ def transcription(result: dict, duration_s: float, model: str) -> Transcription:
     heard = [(n.pitch, n.end_s - n.start_s) for n in notes]
     beats = [Beat(float(t), int(at), int(of), int(unit)) for t, at, of, unit in labs["beat"]]
     meter = _meter(beats)
-    counted, bar_line = _counted(beats, meter)
+    count = _numbered(beats, meter[1])
+    line = _bar_line(beats, count, meter[0])
+    origin = 0.0 if line is None else count[line]
+    counted = [(b.time_s, at - origin) for b, at in zip(beats, count, strict=True)]
     return Transcription(
         notes=notes,
         tempo_bpm=_tempo(counted),
@@ -117,7 +120,7 @@ def transcription(result: dict, duration_s: float, model: str) -> Transcription:
         model=model,
         warnings=([] if notes else [SILENT]) + result["warnings"],
         meter=meter,
-        downbeat_s=bar_line,
+        downbeat_s=None if line is None else beats[line].time_s,
         beats=counted,
     )
 
@@ -139,23 +142,16 @@ def _meter(beats: list[Beat]) -> tuple[int, int]:
     return heard.most_common(1)[0][0] if heard else COMMON_TIME
 
 
-def _counted(
-    beats: list[Beat], meter: tuple[int, int]
-) -> tuple[list[tuple[float, float]], float | None]:
-    """Each beat heard as (when, which), counted in the beats of ``meter`` from a bar line,
-    and when that bar line is. A song has one metre: where a bar is heard in another (a
-    pickup as a bar of 3/8), the bar lines after it no longer fit those before, and the
-    count is from the first of those that the most agree on."""
-    count = _numbered(beats, meter[1])
+def _bar_line(beats: list[Beat], count: list[float], bar: int) -> int | None:
+    """The beat the song's bars of ``bar`` beats are counted from (None: no bar line was
+    heard). A song has one metre: where a bar is heard in another (a pickup as a bar of
+    3/8), the bar lines after it no longer fit those before, and it is the first of those
+    that the most agree on."""
     lines = [i for i, b in enumerate(beats) if b.in_bar == 1]
     if not lines:
-        return [(b.time_s, at) for b, at in zip(beats, count, strict=False)], None
-    agreed = Counter(count[i] % meter[0] for i in lines).most_common(1)[0][0]
-    line = next(i for i in lines if count[i] % meter[0] == agreed)
-    return (
-        [(b.time_s, at - count[line]) for b, at in zip(beats, count, strict=True)],
-        beats[line].time_s,
-    )
+        return None
+    agreed = Counter(count[i] % bar for i in lines).most_common(1)[0][0]
+    return next(i for i in lines if count[i] % bar == agreed)
 
 
 def _numbered(beats: list[Beat], unit: int) -> list[float]:
@@ -164,7 +160,7 @@ def _numbered(beats: list[Beat], unit: int) -> list[float]:
     is one more, whatever its number: a bar may be cut short."""
     # seconds a beat of ``unit``, between each two
     pace = [(b.time_s - a.time_s) * a.unit / unit for a, b in pairwise(beats)]
-    count = [0.0]
+    count = [0.0] if beats else []
     for i, (a, b) in enumerate(pairwise(beats)):
         steps = (b.in_bar - a.in_bar) % a.beats
         passed = round(pace[i] / median(pace[max(0, i - NEARBY) : i + NEARBY + 1]))

@@ -42,7 +42,7 @@ def test_the_conductor_records_times_from_the_start():
     perf.due_us[0] = 1_500_000  # the pianist's note is due as planned
     perf.played.append(PlayedNote(1_510_000, 60))
     record = perf.record("Rain", "wait")
-    assert record.expected == [Expected(500_000, 60, 1)]  # the pianist's notes only
+    assert record.expected == [Expected(500_000, 60, 1, dur_us=500_000)]  # the pianist's notes only
     assert record.played == [PlayedNote(510_000, 60)]
     assert (record.sent, record.waited_us) == (3, 200)
 
