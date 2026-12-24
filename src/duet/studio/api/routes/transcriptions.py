@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import io
+import base64
 from pathlib import Path
 from typing import Annotated
 
@@ -13,11 +13,11 @@ from pydantic import BaseModel, Field
 
 from duet.music.song import Level
 from duet.progress import Progress
-from duet.repertoire.songs import add_song
+from duet.repertoire.songs import add_song, with_original
 from duet.repertoire.storage import Entry
 from duet.songwriter.arrange_midi import PIANIST_LEVEL
 from duet.songwriter.audio.pipeline import Transcription, transcription_to_midi
-from duet.songwriter.midi_io import arrange_midi_file
+from duet.songwriter.midi_io import arrange_midi_file, midi_bytes
 from duet.studio.api.context import WRITES, AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.limits import AUDIO_BYTES, read_upload
@@ -74,7 +74,8 @@ async def try_recording(
     """A recording transcribed, its MIDI made into the duet as ``POST /v1/songs/try``
     makes a file's (``split``: by the rules, by ChatGPT, as written, or for the piano
     alone), and tried on the server's rig; answered as it goes (duet.studio.api.streams),
-    and nothing stored: a page plays it by sending it with the practice. As nothing is
+    and nothing stored: a page plays it by sending it with the practice, and keeps the
+    MIDI heard (``midi``) to make the song another way from. As nothing is
     kept, no rights confirmation is asked for (FR-A11 is about recordings kept)."""
     data = await read_upload(file, AUDIO_BYTES)
     title = Path(file.filename or "recording").stem
@@ -82,8 +83,10 @@ async def try_recording(
     def work(progress: Progress) -> dict:
         transcription = arrangeable(transcribed(ctx.transcriber, data, file.filename, progress))
         progress("arranging", 0.95)
-        trial = tried(ctx, transcription_to_midi(transcription), title, split, difficulty)
-        return {**trial, "heard": heard_view(transcription)}
+        midi = midi_bytes(transcription_to_midi(transcription))
+        trial = tried(ctx, midi, title, split, difficulty)
+        heard = {"heard": heard_view(transcription), "midi": base64.b64encode(midi).decode()}
+        return {**trial, **heard}
 
     return progress_stream(work)
 
@@ -95,11 +98,8 @@ def get_transcription(ctx: Ctx, tid: str):
 
 @router.get("/v1/transcriptions/{tid}/midi")
 def transcription_midi(ctx: Ctx, tid: str, quantize: Annotated[float, Query(ge=0, le=1)] = 1.0):
-    buffer = io.BytesIO()
-    transcription_to_midi(ctx.store.get("transcription", tid).data, strength=quantize).save(
-        file=buffer
-    )
-    return Response(buffer.getvalue(), media_type="audio/midi")
+    midi = transcription_to_midi(ctx.store.get("transcription", tid).data, strength=quantize)
+    return Response(midi_bytes(midi), media_type="audio/midi")
 
 
 def arrangeable(heard: Transcription) -> Transcription:
@@ -123,9 +123,8 @@ def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = 
     options = options or ArrangementOptions()
     record = heard(ctx, tid)
     title = options.title or Path(record.meta.get("filename") or "Transcribed duet").stem
-    arrangement, warnings = arrange_midi_file(
-        transcription_to_midi(record.data), title=title, level=options.difficulty
-    )
+    midi = midi_bytes(transcription_to_midi(record.data))
+    arrangement, warnings = arrange_midi_file(midi, title=title, level=options.difficulty)
     duet = add_song(
         ctx.store,
         arrangement.song,
@@ -133,5 +132,6 @@ def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = 
         transcription=tid,
         warnings=warnings,
         **arrangement.record(),
+        **with_original(midi),
     )
     return song_view(duet, ctx.guard)

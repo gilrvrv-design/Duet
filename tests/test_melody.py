@@ -55,6 +55,12 @@ def test_a_tune_passed_between_the_players_is_followed():
     assert len(found & set(bass)) <= 0.1 * len(tune)
 
 
+def test_music_of_one_note_at_a_time_is_all_tune():
+    """A recording's transcription: even notes no tune would have, as nothing else is there."""
+    odd = [60, 84, 61, 30, 90, 45, 60, 61] * 4
+    assert pitches([notes(odd)]) == odd
+
+
 def test_a_player_without_notes_is_no_player():
     assert pitches([[], notes(TWINKLE), notes(BASS, 2.0)]) == TWINKLE
     assert tune_notes([[], notes(TWINKLE)], (4, 4))[0] == (1, 0)

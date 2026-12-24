@@ -123,7 +123,14 @@ async def import_midi(
         )
         arranged = arrangement.record() if arrangement else {}
         song = arrangement.song if arrangement else score
-        record = repertoire.add_song(ctx.store, song, source="midi", warnings=warnings, **arranged)
+        record = repertoire.add_song(
+            ctx.store,
+            song,
+            source="midi",
+            warnings=warnings,
+            **arranged,
+            **repertoire.with_original(data),
+        )
         return song_view(record, ctx.guard)
 
     return await run_in_threadpool(work)  # parsing must not block other requests
@@ -182,10 +189,15 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
 
 @router.post("/v1/songs/{song_id}/piano")
 def song_for_the_piano(ctx: Ctx, song_id: str, body: PianoIn):
-    """The stored song made for the piano alone
-    (duet.songwriter.arrange_midi.song_for_piano), tried as ``POST /v1/songs/try`` tries a
-    file, and not stored: a page plays it by sending it with the practice."""
-    score = song_for_piano(ctx.store.get(SONG, song_id).data, body.split, body.difficulty)
+    """The stored song made for the piano alone, from the MIDI file it was arranged from
+    where it has one (its tune whole, as it was before it was shared out in a duet), else
+    from the duet (duet.songwriter.arrange_midi.song_for_piano); tried as
+    ``POST /v1/songs/try`` tries a file, and not stored: a page plays it by sending it with
+    the practice."""
+    song = ctx.store.get(SONG, song_id)
+    if original := repertoire.original(song):
+        return tried(ctx, original, song.data.meta.title, body.split, body.difficulty)
+    score = song_for_piano(song.data, body.split, body.difficulty)
     return trial_view(try_on_the_rig(score, own_carriage(ctx), ctx.guard), [])
 
 
@@ -204,9 +216,11 @@ def _plan(score: Song, robot: RobotProfile, described: BoardName | DescribedBoar
 
 @router.post("/v1/songs/{song_id}/repair", status_code=201, dependencies=WRITES)
 def repair_song(ctx: Ctx, song_id: str):
-    score = ctx.store.get(SONG, song_id).data
-    result = repair_bots(score)
-    record = repertoire.add_version(ctx.store, song_id, result.song, source="repair")
+    song = ctx.store.get(SONG, song_id)
+    result = repair_bots(song.data)
+    record = repertoire.add_version(
+        ctx.store, song_id, result.song, source="repair", **repertoire.same_original(song)
+    )
     return {**song_view(record, ctx.guard), "changes": result.summary().splitlines()}
 
 
@@ -259,6 +273,12 @@ def publish_song(ctx: Ctx, song_id: str, body: PublishIn | None = None):
 
 @router.post("/v1/songs/{song_id}/fork", status_code=201, dependencies=WRITES)
 def fork_song(ctx: Ctx, song_id: str):
-    original = ctx.store.get(SONG, song_id)
-    record = repertoire.add_song(ctx.store, original.data, source="fork", forked_from=song_id)
+    song = ctx.store.get(SONG, song_id)
+    record = repertoire.add_song(
+        ctx.store,
+        song.data,
+        source="fork",
+        forked_from=song_id,
+        **repertoire.same_original(song),
+    )
     return song_view(record, ctx.guard)

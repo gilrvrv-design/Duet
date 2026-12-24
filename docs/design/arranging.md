@@ -28,8 +28,9 @@ labels say. The Play page's Parts menu offers "Duet"
 chosen; the level menu is for an added duet and both hands, shut for the tune and for a
 site's duet, which keeps its own piano part. A site's song
 is made for the piano from the stored song (`POST /v1/songs/{song_id}/piano`,
-`arrange_midi.song_for_piano`), not its MIDI file: for both hands its tune is the part
-whose role is `melody`, which in most of the examples is the pianist's (Mary's bottles accompany), so
+`arrange_midi.song_for_piano`), unless it was arranged from a MIDI file, which is kept
+with it and is then what the piano's song is made from: for both hands its tune is the
+part whose role is `melody`, which in most of the examples is the pianist's (Mary's bottles accompany), so
 the tune is not taken from the track named after the bottles' part. For both hands, a
 MIDI file a person adds keeps the file's rule.
 

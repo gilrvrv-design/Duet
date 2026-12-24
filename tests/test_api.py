@@ -689,6 +689,30 @@ def test_a_stored_song_is_made_for_the_piano_from_its_melody_part():
     assert client.post("/v1/songs/nope/piano", json={}).status_code == 404
 
 
+def test_a_stored_song_is_made_for_the_piano_from_the_file_it_came_from():
+    """An imported file is kept with its duet, and with a fork or a repair of it: the piano
+    alone is made from it, as POST /v1/songs/try makes it. A variation is other music: from
+    itself. The file is not in what the API answers about the song."""
+    from duet.music.song import load_song
+
+    client = TestClient(create_app(store=new_store()))
+    file = midi_file(load_song(ROOT / "examples" / "the-entertainer.json"))
+    imported = client.post("/v1/songs/import", files=file, data={"split": "line"}).json()
+    assert "original" not in imported
+    of_file = client.post("/v1/songs/try", files=file, data={"split": "tune"}).json()["song"]
+    assert [e["part"] for e in of_file["events"]]
+    fork = client.post(f"/v1/songs/{imported['id']}/fork").json()
+    repaired = client.post(f"/v1/songs/{imported['id']}/repair").json()
+    for song in (imported, fork, repaired):
+        made = client.post(f"/v1/songs/{song['id']}/piano", json={"split": "tune"}).json()["song"]
+        assert made["events"] == of_file["events"]
+    slower = client.post(
+        f"/v1/songs/{imported['id']}/variations", json={"instruction": "slower"}
+    ).json()
+    made = client.post(f"/v1/songs/{slower['id']}/piano", json={"split": "tune"}).json()["song"]
+    assert made["meta"]["tempo_bpm"] == slower["song"]["meta"]["tempo_bpm"]
+
+
 def test_a_slower_song_says_so():
     client = TestClient(create_app(store=new_store()))
     jumps = make_song(robot=[(1, 1 + i / 2, 0.5, "C5" if i % 2 else "C6") for i in range(8)],

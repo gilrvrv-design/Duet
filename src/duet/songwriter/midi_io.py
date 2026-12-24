@@ -103,10 +103,14 @@ def song_to_midi(score: Song) -> mido.MidiFile:
     return midi
 
 
-def song_to_midi_bytes(score: Song) -> bytes:
+def midi_bytes(midi: mido.MidiFile) -> bytes:
     buffer = io.BytesIO()
-    song_to_midi(score).save(file=buffer)
+    midi.save(file=buffer)
     return buffer.getvalue()
+
+
+def song_to_midi_bytes(score: Song) -> bytes:
+    return midi_bytes(song_to_midi(score))
 
 
 def save_midi(score: Song, path: str | Path) -> None:

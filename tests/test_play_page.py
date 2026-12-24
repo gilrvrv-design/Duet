@@ -1049,8 +1049,12 @@ def test_without_a_key_describing_a_song_says_what_the_site_needs(hub, phone, mo
 
 
 def test_an_added_song_is_made_again_another_way(hub, phone):
-    """A file added, then asked for another way, is made again from it; one kept from an
-    earlier visit, whose file this page no longer has, says to choose the file again."""
+    """A file added, then asked for another way, is made again from its original, kept in
+    this browser with the song: on a later visit too. A song kept without one (from before
+    originals were kept) says to choose the file again; forgotten, a song's original goes
+    with it."""
+    import httpx
+
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
     upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
@@ -1060,7 +1064,8 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
     way(phone, parts="Piano: both hands")
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano, both hands: the tune in the right hand, its chords in the left."
+        "Piano, both hands: the tune in the right hand, its chords in the left. "
+        "Made from the original MIDI."
     )
     expect(phone.locator("#song option:checked")).to_have_text(
         re.compile(r"^Held · piano level \d · kept on this computer$")
@@ -1069,11 +1074,55 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     held_one = phone.locator("#song option", has_text="Held").inner_text()
     phone.select_option("#song", label=held_one)
+    with phone.expect_response("**/v1/songs/try") as made:
+        way(phone, parts="Piano: tune")
+    of_file = httpx.post(  # the file as it came, not a duet
+        f"{hub}/v1/songs/try",
+        files={"file": ("Held.mid", held.getvalue(), "audio/midi")},
+        data={"split": "tune"},
+    )
+    assert made.value.json() == of_file.json()
+    expect(phone.locator("#try-note")).to_have_text(
+        "Piano: the tune alone, in the right hand. Made from the original MIDI."
+    )
+    phone.evaluate("localStorage.removeItem('play.originals')")  # as kept before originals were
+    phone.reload()
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.select_option("#song", label=held_one)
     way(phone, level="1")
     expect(phone.locator("#try-note")).to_contain_text(
         "To make “Held” this way, choose its file again"
     )
     expect(phone.locator("#level")).to_have_value("4")  # as it was made
+    phone.set_input_files("#song-file", files=[upload])  # its original is kept from now on
+    expect(phone.locator("#try-note")).to_contain_text("Made before on this computer: ")
+    originals = (
+        "Object.values(JSON.parse(localStorage.getItem('play.originals'))).map((o) => o.name)"
+    )
+    assert phone.evaluate(originals) == ["Held.mid"]
+    while phone.locator("#song option", has_text="Held").count():
+        held_one = phone.locator("#song option", has_text="Held").first.inner_text()
+        phone.select_option("#song", label=held_one)
+        phone.get_by_role("button", name="Forget song").click()
+    assert phone.evaluate(originals) == []
+
+
+def test_a_song_for_the_piano_kept_from_before_it_was_made_better_is_made_again(hub, phone):
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    ode = phone.locator("#song option", has_text="Ode to Joy").inner_text()
+    phone.select_option("#song", label=ode)
+    way(phone, parts="Piano: tune")
+    phone.evaluate("""() => {
+        const songs = JSON.parse(localStorage.getItem("play.songs"));
+        localStorage.setItem("play.songs", JSON.stringify(songs.map(({ revision, ...s }) => s)));
+    }""")
+    phone.reload()
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.select_option("#song", label=ode)
+    with phone.expect_response("**/v1/songs/*/piano"):
+        way(phone, parts="Piano: tune")
+    expect(phone.locator("#song option", has_text="Ode to Joy")).to_have_count(2)  # and the site's
 
 
 def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
@@ -1090,7 +1139,8 @@ def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
     phone.set_input_files("#song-file", files=[
         {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}])  # fmt: skip
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano, both hands: the tune in the right hand, its chords in the left."
+        "Piano, both hands: the tune in the right hand, its chords in the left. "
+        "Made from the original MIDI."
     )
     expect(phone.locator("#song option:checked")).to_contain_text("Held · piano level")
     for board in ("rig", "piano"):
@@ -1250,15 +1300,27 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         )
         expect(phone.locator("#song-note")).to_contain_text("120 bpm")
         expect(phone.locator("#song-file")).to_be_enabled()
+        # another way, from what was heard: not transcribed again
+        with phone.expect_response("**/v1/songs/try") as made:
+            way(phone, parts="Piano: tune")
+        song = made.value.json()["song"]
+        assert song["meta"]["title"] == "Morning song"
+        assert [e["pitch"] for e in song["events"]] == ["C4", "E4", "G4", "C5", "G4", "E4", "C4"]
+        expect(phone.locator("#song option:checked")).to_have_text(
+            re.compile(r"^Morning song · piano level \d · kept on this computer$")
+        )
 
         junk = {"name": "noise.mp3", "mimeType": "audio/mpeg", "buffer": b"not audio"}
         phone.set_input_files("#song-file", files=[junk])
         expect(phone.locator("#try-note")).to_contain_text("“noise.mp3”: cannot decode")
         expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
         assert httpx.get(f"{hub.url}/v1/songs?limit=100").json() == stored
-        phone.reload()  # the rules made it in ChatGPT's place: for that visit only
+        phone.reload()  # the duet, made by the rules in ChatGPT's place, was for that visit
         expect(phone.locator("#status")).to_contain_text("bottles-v1")
-        expect(phone.locator("#song option", has_text="Morning song")).to_have_count(0)
+        kept_one = phone.locator("#song option", has_text="Morning song")
+        expect(kept_one).to_have_text(re.compile(r"· kept on this computer$"))
+        phone.select_option("#song", label=kept_one.inner_text())
+        expect(phone.locator("#parts")).to_have_value("tune")
     finally:
         go_on.set()
         hub.stop()

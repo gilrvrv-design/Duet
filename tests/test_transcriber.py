@@ -1,6 +1,7 @@
 """The transcription service (duet.studio.api.transcriber), its client, and the Hub using
 it: a recording tried as a duet, answered as it goes, and nothing stored."""
 
+import base64
 import io
 import json
 import threading
@@ -245,6 +246,7 @@ def test_a_recording_is_tried_as_its_midi_file_is(tmp_path, split):
         assert tried["problem"] == as_midi.json()
         return
     assert tried["result"].pop("heard")["notes"] == 7
+    assert base64.b64decode(tried["result"].pop("midi")) == buffer.getvalue()
     assert tried["result"] == as_midi.json()
 
 

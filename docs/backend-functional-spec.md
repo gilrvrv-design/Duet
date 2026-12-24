@@ -473,16 +473,20 @@ octaves into `TUNE_RANGE`, over a left hand at the chosen level in `LEFT_HAND` (
 (`duet.music.pitch`, the keys a microphone names), the tune above it to its top, so
 every note is heard and graded. Nothing is transposed or repaired: no bottles play. A
 stored song made for the piano alone (`POST /v1/songs/{song_id}/piano`, `song_for_piano`)
-takes its tune from its parts whose role is `melody`, whoever plays them, and the rest as
-its harmony: from the song itself, not from its MIDI file, whose tracks say who plays, not
-which is the tune.
+is made from its original where it has one: the MIDI file it was arranged from (a
+recording's: what the transcriber heard), kept with it as it came, because a duet shares
+the tune out and changes notes. A fork or a repair keeps the original; a variation is
+other music and does not. A song with none (composed, or an example) is made from the song
+itself: for both hands its tune is its parts whose role is `melody`, whoever plays them,
+and the rest its harmony. The Play page, whose added songs no site stores, keeps their
+originals in the browser with them, and makes each other way of a song from its original.
 
 With `split=tune` (`tune_for_piano`) the right hand plays the tune alone, and the tune is
 found note by note in all the parts of a stored song, or all the tracks of a file but the
 drums (`duet.songwriter.melody`): no role, name or height of a track is taken for it, as
 players often share a tune. Where it passes to a player in another octave, it is brought
 to the nearest one. A file of more than `MOST_NOTES` notes, or of drums alone, is
-`MIDI_INVALID`.
+`MIDI_INVALID`. Music of one note at a time, as a transcription is, is all tune.
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|
@@ -553,7 +557,7 @@ Built:
 | `GET /v1/songs/{song_id}` · `DELETE` | A song, with each part's problems, its difficulty and copyright status |
 | `GET /v1/songs/{song_id}/midi` | MIDI download |
 | `POST /v1/songs/plan` | A song that is not stored (`{song, profile, board}`, the song as `POST /v1/songs/try` gives it; `profile` the rig's carriage instrument, by default the server's rig's) as a plan file, as `duet plan` writes it, for `board`: `"rig"` (the default) or `"piano"` (the piano's own board, the SP805E), as the firmware builds them, or `{channels, strip}` as a board describes itself (`POST /v1/live/board`), the pianist's part fitted onto its piano's keys as a practice fits it; stored nowhere. Open with `DUET_READ_ONLY=1` |
-| `POST /v1/songs/{song_id}/piano` | The stored song made for the piano alone, not stored: `{split, difficulty}`, `split` `piano` (both hands, the left at `difficulty`, the default) or `tune` (the tune alone); for both hands its tune is its parts whose role is `melody`; for `tune` it is found in all of them (§5.14.3). Answered and refused as `POST /v1/songs/try` (`SONG_UNPLAYABLE`, `SONG_TOO_LONG`, `COPYRIGHT_MATCH`). Open with `DUET_READ_ONLY=1` |
+| `POST /v1/songs/{song_id}/piano` | The stored song made for the piano alone, not stored: `{split, difficulty}`, `split` `piano` (both hands, the left at `difficulty`, the default) or `tune` (the tune alone); from the MIDI file it was arranged from where it has one, else from the duet (§5.14.3). Answered and refused as `POST /v1/songs/try` (`SONG_UNPLAYABLE`, `SONG_TOO_LONG`, `COPYRIGHT_MATCH`). Open with `DUET_READ_ONLY=1` |
 | `POST /v1/songs/{song_id}/plan` | The song as a plan file for a rig: `{profile, channels, strip}`, as the rig's `/api/info` says (`channels` kind → number; `strip` its LED strip channel's `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`, optional); only the parts it has a channel for, the light cues on its strip as it is set up. A strip no board can have is `PLAN_INVALID` |
 | `POST /v1/songs/{song_id}/repair` | Repair; a new version with the changes |
 | `POST /v1/songs/{song_id}/variations` | A variation: `{instruction}`; `?background=true` |
@@ -561,7 +565,7 @@ Built:
 | `POST /v1/songs/{song_id}/publish` | Make public: `{own_work}` |
 | `POST /v1/songs/{song_id}/fork` | Fork |
 | `POST /v1/transcriptions` | Transcribe an upload: multipart `file`, `rights_confirmed`; `?background=true` |
-| `POST /v1/transcriptions/try` | A recording made into a duet without storing anything (multipart `file`, `split` as `POST /v1/songs/try` takes it, `line` unless given, and the pianist's `difficulty`): transcribed, its MIDI made into the duet as `POST /v1/songs/try` makes a file's, and tried as that route tries it. The answer is a stream of JSON lines (`application/x-ndjson`, `duet.studio.api.streams`): each stage as it begins (`{"stage", "progress"}`, said again every 10 s while it lasts), then `{"result"}`, what `POST /v1/songs/try` answers and `heard` (`{model, tempo_bpm, key, duration_s, notes, warnings}`), or `{"problem"}` (`AUDIO_INVALID`, `TRANSCRIBER_UNAVAILABLE`, `TRANSCRIPTION_FAILED`, and that route's). Open with `DUET_READ_ONLY=1` |
+| `POST /v1/transcriptions/try` | A recording made into a duet without storing anything (multipart `file`, `split` as `POST /v1/songs/try` takes it, `line` unless given, and the pianist's `difficulty`): transcribed, its MIDI made into the duet as `POST /v1/songs/try` makes a file's, and tried as that route tries it. The answer is a stream of JSON lines (`application/x-ndjson`, `duet.studio.api.streams`): each stage as it begins (`{"stage", "progress"}`, said again every 10 s while it lasts), then `{"result"}`, what `POST /v1/songs/try` answers `heard` (`{model, tempo_bpm, key, duration_s, notes, warnings}`) and `midi` (the MIDI heard, base64, for the page to keep and make the song another way from), or `{"problem"}` (`AUDIO_INVALID`, `TRANSCRIBER_UNAVAILABLE`, `TRANSCRIPTION_FAILED`, and that route's). Open with `DUET_READ_ONLY=1` |
 | `GET /v1/transcriptions/{tid}` | The transcription report |
 | `GET /v1/transcriptions/{tid}/midi?quantize=` | MIDI download, quantised at a strength 0–1 |
 | `POST /v1/transcriptions/{tid}/arrangements` | Arrange a duet from the transcription's MIDI, as `POST /v1/songs/import` with `split=line` would: `{difficulty, title}`. A transcription with no notes is `SONG_UNPLAYABLE` |

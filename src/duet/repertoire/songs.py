@@ -5,6 +5,7 @@ Plain functions over a store, so the rules can be used and tested without the AP
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 
 from duet.music.song import Song, examples
@@ -12,12 +13,30 @@ from duet.orchestrator.performers import human_difficulty
 from duet.repertoire.storage import Entry, Store, new_id
 
 KIND = "song"
+ORIGINAL = "original"  # in a song's meta: the MIDI file it was arranged from, as base64
 
 
 def add_song(store: Store, score: Song, **meta) -> Entry:
     """A new duet starts its own line (root) at version 1."""
     song_id = new_id(KIND)
     return store.put(KIND, song_id, score, root=song_id, version=1, **meta)
+
+
+def with_original(midi: bytes) -> dict:
+    """The meta that keeps ``midi``, the file a song was made from, with the song."""
+    return {ORIGINAL: base64.b64encode(midi).decode()}
+
+
+def original(song: Entry) -> bytes | None:
+    """The MIDI file ``song`` was made from, as it came; None for a song made of none."""
+    kept = song.meta.get(ORIGINAL)
+    return base64.b64decode(kept) if kept else None
+
+
+def same_original(song: Entry) -> dict:
+    """The meta that gives another song ``song``'s original, if it has one: for one with
+    the same music (a fork, a repair), not one changed (a variation)."""
+    return {ORIGINAL: song.meta[ORIGINAL]} if ORIGINAL in song.meta else {}
 
 
 def add_version(store: Store, parent_id: str, score: Song, **meta) -> Entry:

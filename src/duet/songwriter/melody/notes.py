@@ -65,6 +65,12 @@ class Notes:
     def end(self) -> np.ndarray:
         return self.start + self.dur
 
+    @property
+    def one_at_a_time(self) -> bool:
+        """Whether no note starts with another, or while one is held (players overlap
+        notes a little)."""
+        return bool(np.all(self.end[:-1] - self.start[1:] <= np.minimum(0.12, self.dur[:-1] / 2)))
+
     @cached_property
     def slot(self) -> np.ndarray:
         """Each note's start on the grid of SLOTS a beat."""
