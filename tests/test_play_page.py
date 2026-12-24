@@ -1143,6 +1143,9 @@ def test_a_song_without_its_original_is_played_on_the_piano_from_its_notes(hub, 
 
 
 def test_a_song_that_arrives_late_does_not_replace_the_one_chosen_since(hub, phone):
+    from duet.music.song import load_song
+
+    mary = f"{load_song(ROOT / 'examples' / 'mary-had-a-little-lamb.json').bar_count} bars"
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     late, chosen = (
@@ -1153,12 +1156,12 @@ def test_a_song_that_arrives_late_does_not_replace_the_one_chosen_since(hub, pho
     phone.route(f"**/v1/songs/{late}", lambda route: held.append(route))
     phone.select_option("#song", late)
     phone.select_option("#song", chosen)
-    expect(phone.locator("#song-note")).to_contain_text("9 bars")
+    expect(phone.locator("#song-note")).to_contain_text(mary)
     with phone.expect_response(f"**/v1/songs/{late}") as arrived:
         held[0].continue_()
     arrived.value.finished()
     phone.wait_for_timeout(200)  # for the page to have done with it
-    expect(phone.locator("#song-note")).to_contain_text("9 bars")  # Mary's, not the Ode's 16
+    expect(phone.locator("#song-note")).to_contain_text(mary)  # Mary's, not the Ode's 16
 
 
 def test_the_piano_versions_a_browser_kept_before_go_and_the_files_added_stay(hub, phone):
@@ -1298,8 +1301,12 @@ def test_the_score_says_how_the_part_was_fitted_onto_a_smaller_piano(hub, phone,
         phone.select_option("#song", brahms)
     assert asked.value.post_data_json["board"]["strip"]["high"] == 72
     expect(phone.locator("#score-fit")).to_have_text("Moved down an octave to fit C3–C5.")
-    twinkle = phone.locator("#song option", has_text="Twinkle").get_attribute("value")
-    phone.select_option("#song", twinkle)
+    # C4 to G4, on the keys as it is
+    fits = phone.locator("#song option", has_text="Rain on the Bottles").get_attribute("value")
+    with phone.expect_response(lambda r: r.url.endswith("/v1/live/planned")) as planned:
+        phone.select_option("#song", fits)
+    planned.value.finished()
+    phone.wait_for_timeout(200)  # for the page to have done with it
     expect(phone.locator("#score-fit")).to_be_empty()
 
 
