@@ -1596,6 +1596,29 @@ def test_the_virtual_pianist_holds_each_note_as_long_as_it_is_written(hub, phone
     assert held == pytest.approx([beat / 2, beat / 2, beat * 1.5, beat / 2, beat], abs=beat / 5)
 
 
+def test_stop_lifts_the_virtual_pianist_s_keys(hub, phone):
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    lullaby = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
+    phone.select_option("#song", lullaby)
+    way(phone, parts="Piano: tune")
+    phone.locator("#tempo").fill("30")  # its third note is held for 3.75 s
+    choice(phone, "Piano", "Virtual").click()
+    phone.evaluate("""() => {
+      window.pressed = 0;
+      window.down = new Set();
+      piano.press = () => {
+        const key = ++pressed;
+        down.add(key);
+        return () => down.delete(key);
+      };
+    }""")
+    phone.get_by_role("button", name="Start").click()
+    phone.wait_for_function("pressed === 3", timeout=20_000)
+    phone.get_by_role("button", name="Stop").click()
+    phone.wait_for_function("down.size === 0", timeout=2_000)
+
+
 def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone):
     phone.goto(f"{hub}/#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k")
     expect(phone.locator("#status")).to_contain_text("with tcp://127.0.0.1:9")

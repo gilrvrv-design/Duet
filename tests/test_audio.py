@@ -225,6 +225,42 @@ def test_a_tune_played_slower_and_slower_stays_on_the_beat():
     ]
 
 
+@pytest.mark.parametrize(
+    "change", ["missed", "missed bar line", "twice", "short bar", "one-beat bar", "held"]
+)
+def test_a_beat_heard_wrong_moves_no_other(change):
+    """16 bars at 120 bpm, a note on each beat: a beat missed or heard twice in bar 5 leaves
+    the notes where they are, and a beat held long is still one beat."""
+    beats = [(0.5 * i, i % 4 + 1, 4, 4) for i in range(64)]
+    at = [0.5 * i for i in range(64)]
+    want = [float(i) for i in range(64)]
+    if change == "missed":
+        del beats[18]
+    elif change == "missed bar line":
+        del beats[16]
+    elif change == "twice":
+        beats.insert(19, (9.25, 3, 4, 4))
+    elif change == "one-beat bar":  # the first, as SheetSage2 often hears a song begin
+        beats = [(0.5 * i, (i - 1) % 4 + 1 if i else 1, 4, 4) for i in range(64)]
+        want = [i + 3.0 for i in range(64)]
+    elif change == "short bar":  # of three beats, the fifth: the bar lines of the many after it
+        beats = [(0.5 * i, (i if i < 19 else i + 1) % 4 + 1, 4, 4) for i in range(64)]
+        want = [i + 1.0 for i in range(64)]
+    else:
+        beats = [(t + (i > 18) * 0.5, *rest) for i, (t, *rest) in enumerate(beats)]
+        at = [t for t, *_ in beats]
+    heard = sheetsage.transcription(labs([(t, t + 0.2, 60) for t in at], beats), 33.0, "x")
+    assert [start for start, _, _ in quantize(heard)] == want
+    assert heard.tempo_bpm == 120
+
+
+def test_with_beats_but_no_bar_line_a_song_starts_with_its_first_note():
+    beats = [(0.0, 2, 4, 4), (0.5, 3, 4, 4), (1.0, 4, 4, 4)]
+    heard = sheetsage.transcription(labs([(1.0, 1.4, 60), (1.5, 1.9, 62)], beats), 2.0, "x")
+    assert heard.downbeat_s is None
+    assert [start for start, _, _ in quantize(heard)] == [0.0, 1.0]
+
+
 def test_past_the_beats_heard_the_tempo_goes_on():
     notes = [(0.5, 1.0, 60), (1.0, 1.5, 62), (3.0, 3.5, 64)]
     heard = sheetsage.transcription(

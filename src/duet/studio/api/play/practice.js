@@ -231,6 +231,7 @@ class Practice {
     this.socket = null;
     this.heard = 0;  // the entries of its stream heard, over every time it was opened
     this.over = false;  // whether its stream said it ended
+    this.cut = false;  // whether it ended before the song did
     this.zero = Infinity;
     this.playout = mode === "wait" ? 0 : PLAYOUT_MS;
     this.timings = [];  // {at_ms, score_ms, rate}: from a moment on its clock, a score time and a rate
@@ -293,9 +294,12 @@ function told(p, data) {  // one entry of a practice's stream, to each view, at 
   const at = (data.sent || data.reply || data.rig || data.heard || data.timing)?.at_ms;
   if (at !== undefined) p.later(p.msTo(at), () => wentThrough(data));
   if (data.rig) setTimeout(() => heard(data.rig), p.msTo(data.rig.at_ms));
-  if (data.heard && pianist === "virtual") p.later(p.msTo(data.heard.at_ms), () => sounded(data.heard.pitch));
+  if (data.heard && pianist === "virtual") p.later(p.msTo(data.heard.at_ms), () => { if (!p.cut) sounded(data.heard.pitch); });
   if (data.sent || data.reply || data.rig) logWire(data);
-  if (data.practice) showPractice(data.practice);
+  if (!data.practice) return;
+  showPractice(data.practice);
+  p.cut = ["stopped", "failed"].includes(data.practice.state);
+  if (p.cut) liftPianist();
 }
 function lost() {
   $("play-note").className = "note bad";

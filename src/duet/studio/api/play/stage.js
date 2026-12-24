@@ -5,6 +5,7 @@ let stage = null;  // the rig and the piano, as the site describes them (GET /v1
 const SHOWN_KEYS = [60, 84];  // the piano keys shown for a song with no piano part: C4 to C6
 let [lo, hi] = SHOWN_KEYS;  // the piano keys shown
 let leds = [], youDown = new Map(), botDown = new Map(), rings = [];  // pitch -> its release
+const pianistDown = new Set();  // the release of each key the virtual pianist holds
 let carriage = { at: 0, move: null };  // move: {from, to, speed, accel, t0}
 let shelf = [];  // the rig's bottles along its rail (shelved)
 // The stage is drawn when something on it may have changed (wake), then each frame while
@@ -66,12 +67,19 @@ function heard(event) {  // one thing the rig's hardware did
 function sounded(pitch) {  // a key the virtual pianist played: its next note there, held as long as written
   const note = score.piano.find((n) => n.pitch === pitch && !n.sounded);
   note.sounded = true;
-  setTimeout(piano.press(pitch), note.dur_ms);
+  const lift = piano.press(pitch);
+  pianistDown.add(lift);
+  setTimeout(() => { if (pianistDown.delete(lift)) lift(); }, note.dur_ms);
+}
+function liftPianist() {  // the virtual pianist's keys still down, up
+  for (const lift of pianistDown) lift();
+  pianistDown.clear();
 }
 function resetStage() {  // a new practice: no lights, and no notes left sounding by the last
   leds = [];
   for (const release of botDown.values()) release();
   botDown.clear();
+  liftPianist();
   wake();
 }
 

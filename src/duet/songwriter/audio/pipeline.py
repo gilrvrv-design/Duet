@@ -96,12 +96,13 @@ def quantize(
 
     ``strength`` 0 keeps each note as far from the beat as it was played, 1 snaps fully
     (spec FR-A6 quantise strength). Beat 0 is the last bar line at or before the first
-    note, so a tune that starts before its first strong beat (a pickup) ends an opening bar.
+    note, so a tune that starts before its first strong beat (a pickup) ends an opening bar;
+    or the first note, when no bar line was heard.
     """
     if not t.notes:
         return []
     first = round(beat_at(t, min(n.start_s for n in t.notes)) / grid_beats) * grid_beats
-    origin = first // t.meter[0] * t.meter[0]
+    origin = first if t.downbeat_s is None else first // t.meter[0] * t.meter[0]
     result = []
     for n in sorted(t.notes, key=lambda n: (n.start_s, n.pitch)):
         start, end = (beat_at(t, at) - origin for at in (n.start_s, n.end_s))
