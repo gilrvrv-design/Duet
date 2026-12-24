@@ -10,6 +10,7 @@ import os
 import signal
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -17,13 +18,20 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from duet import __version__
 from duet.conductor.link.dialed import RigKeys, parse_keys
-from duet.conductor.live import KeyInputs, Practices, machine_inputs
+from duet.conductor.live import (
+    SIMULATED,
+    SIMULATED_AT_ONCE,
+    KeyInputs,
+    Practices,
+    machine_inputs,
+)
 from duet.conductor.perform import Performance
 from duet.instruments.instrument import CARRIAGE_SPEED, plan_carriages
 from duet.music.song import DUO, LineUpError
 from duet.record import Mode, PlayedNote
 from duet.repertoire.songs import seed_featured
 from duet.repertoire.storage import NotFound, Store
+from duet.rig_sim.program import simulated_rig
 from duet.songwriter.audio.pipeline import Transcriber
 from duet.songwriter.compose.chatgpt import KEY as CHATGPT_KEY
 from duet.songwriter.compose.chatgpt import ChatGPTComposer
@@ -96,8 +104,20 @@ def _graded_live(perf: Performance, played: list[PlayedNote], mode: Mode, now_us
 
 
 def _rig_from_env() -> ServerRig | None:
-    link = os.environ.get("DUET_RIG_LINK")
-    return ServerRig(link, os.environ.get("DUET_RIG_PROFILE", DUO.bot_instrument)) if link else None
+    """The rig the site plays on: the one at ``DUET_RIG_LINK``, or for each practice one of
+    its own, simulated by ``DUET_RIG_PROGRAM``, at most ``DUET_RIGS`` at once."""
+    profile = os.environ.get("DUET_RIG_PROFILE", DUO.bot_instrument)
+    if link := os.environ.get("DUET_RIG_LINK"):
+        return ServerRig(link, profile)
+    if program := os.environ.get("DUET_RIG_PROGRAM"):
+        return simulated_rigs(Path(program), profile)
+    return None
+
+
+def simulated_rigs(program: Path, profile: str = DUO.bot_instrument) -> ServerRig:
+    """A simulated rig for each practice, the firmware as a PC program (``program``)."""
+    at_once = int(os.environ.get("DUET_RIGS", SIMULATED_AT_ONCE))
+    return ServerRig(SIMULATED, profile, partial(simulated_rig, program), at_once)
 
 
 def create_app(
@@ -176,7 +196,8 @@ def context_from_env(
     ``read_only``: no route stores what it is sent (default: ``DUET_READ_ONLY=1``); songs
     are still read and practised.
     ``rig``: a rig the site plays on, which its pages offer (default: ``DUET_RIG_LINK``,
-    with its carriage instrument in ``DUET_RIG_PROFILE``, the duo's bot's if unset).
+    or a simulated one for each practice, ``DUET_RIG_PROGRAM``, with its carriage instrument
+    in ``DUET_RIG_PROFILE``, the duo's bot's if unset).
     ``transcriber``: turns recordings into MIDI (default: the
     transcription service at ``DUET_TRANSCRIBER_URL``, else SheetSage2 on this machine;
     duet.studio.api.transcriber). ``arranger``: arranges MIDI files when asked (default:
@@ -193,6 +214,8 @@ def context_from_env(
     examples = Path(examples_dir) if examples_dir else None
     seed_featured(store, examples)
     arranger = arranger or chatgpt_arranger(examples)
+    rig = rig or _rig_from_env()
+    simulated = {"simulator": rig.simulator, "simulated_at_once": rig.at_once} if rig else {}
     return AppContext(
         store=store,
         jobs=JobRunner(store),
@@ -203,6 +226,7 @@ def context_from_env(
             machine_inputs() if live_inputs is None else live_inputs,
             grader=_graded_live,
             keyboards=StoredKeyboards(store),
+            **simulated,
         ),
         transcriber=transcriber or transcriber_from_env(),
         arranger=arranger,
@@ -211,7 +235,7 @@ def context_from_env(
         if firmware_lab is None
         else firmware_lab,
         read_only=os.environ.get("DUET_READ_ONLY") == "1" if read_only is None else read_only,
-        rig=rig or _rig_from_env(),
+        rig=rig,
         rig_keys=rig_keys or RigKeys(parse_keys(os.environ.get("DUET_RIG_KEYS", ""))),
     )
 

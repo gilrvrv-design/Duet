@@ -525,11 +525,13 @@ def ways_to_hear(link: str) -> list[Hearing]:
 # drives the rig over its link and listens to the pianist through an input on its own
 # machine (a MIDI keyboard), the rig's microphone, or the keys of a web page.
 
-BROWSER = "Browser"  # a web page's keys (Practices.browser): asked for by the page that has them
+BROWSER = "Browser"  # a web page's keys (Practice.browser): asked for by the page that has them
 RIG_MIC = "Rig microphone"  # the microphone on the rig, heard where DUET_HEARING says
 PAGE_MIC = "Page microphone"  # the microphone of the device a page is open on
 VIRTUAL = "Virtual pianist"  # the Hub plays the pianist's part, heard like a person's keys
 PAGE = "page"  # in a link's place: the microphone of the device the page is open on
+SIMULATED = "simulated"  # in a link's place: a simulated rig started for this practice alone
+SIMULATED_AT_ONCE = 4  # simulated rigs playing at once, at most, unless the server says
 LISTENING = "Listening"  # the title of a practice that only listens (Practices.listen)
 LEARNING = "Learning"  # the title of one that learns a key (Practices.learn), and the key
 RECORDING = "Recording keys"  # the title of one that records the script (Practices.record)
@@ -543,6 +545,10 @@ Grader = Callable[[Performance, list[PlayedNote], Mode, int], tuple[dict[int, st
 
 # name -> opens it; it closes when the practice ends
 KeyInputs = Mapping[str, Callable[[RobotProfile], AbstractContextManager[KeyInput]]]
+
+# Starts a simulated rig, which stops when the practice ends: its link. The rig is the
+# studio's to give (duet.rig_sim.program): the conductor plays on any.
+Simulator = Callable[[], AbstractContextManager[str]]
 
 
 def machine_inputs() -> KeyInputs:
@@ -714,7 +720,7 @@ class Practice:
     id: str
     title: str
     mode: Mode | None  # None: nothing is played, the pianist is only listened to
-    link: str  # the rig's link, ws://... or tcp://...
+    link: str  # the rig's link, ws://... or tcp://..., or SIMULATED
     input: str | None = None  # how the pianist is heard (None: not listened to)
     lights: str | None = None  # the piano's own board, which shows the pianist's lights
     show_next: bool = False  # the lights show the pianist's next keys too
@@ -731,6 +737,7 @@ class Practice:
 
     def __post_init__(self) -> None:
         self.log = PracticeLog(self.clock.now_us())
+        self.browser = BrowserKeyboard(self.clock)  # the keys of the page that follows it
         self._overhearing: threading.Thread | None = None  # while the pianist is listened to
         self._all_heard = threading.Event()
         self._perf: Performance | None = None  # once planned
@@ -816,7 +823,13 @@ class Practice:
         else the bottle rig. None: the bottle rig."""
         if link is not None and link == self.lights:
             return f"the piano rig at {link}"
-        return f"the bottle rig at {self.link}"
+        return "the simulated rig" if self.link == SIMULATED else f"the bottle rig at {self.link}"
+
+    @property
+    def boards(self) -> set[str]:
+        """The boards it holds while it plays, by link: each takes one Hub at a time. A
+        simulated rig is the practice's own, so it is none."""
+        return {self.link, self.lights} - {None, SIMULATED}
 
     @property
     def rig(self) -> list[dict]:
@@ -833,7 +846,9 @@ class Practice:
 
 
 class Practices:
-    """The server's practices: one at a time, as a rig takes one Hub at a time."""
+    """The server's practices: one at a time on each board, as a board takes one Hub at a
+    time. On the simulator each has a rig of its own (SIMULATED), as many as
+    ``simulated_at_once``."""
 
     def __init__(
         self,
@@ -841,20 +856,23 @@ class Practices:
         hearing: Hearing | None = None,
         grader: Grader | None = None,
         keyboards: Keyboards | None = None,
+        simulator: Simulator | None = None,
+        simulated_at_once: int = SIMULATED_AT_ONCE,
     ) -> None:
+        self.simulator = simulator  # starts the rigs of practices on SIMULATED
+        self.simulated_at_once = simulated_at_once
         self.inputs = inputs  # this machine's: offered to every page, with RIG_MIC
         self.grader = grader  # grades the pianist as they play (None: not graded live)
         # the pianos' own sound, as learned (Practices.learn), which the Hub hears them by
         self.keyboards = MemoryKeyboards() if keyboards is None else keyboards
         self.learn_s = LEARN_S  # how long a key to learn is listened for
         self.hearing = hearing_setting() if hearing is None else hearing  # where RIG_MIC is heard
-        self.browser = BrowserKeyboard(RealClock())  # one, as there is one practice at a time
         self._lock = threading.Lock()  # held only briefly: never while the rig is asked
         self._all: dict[str, Practice] = {}
         # A rig takes one Hub at a time: one greeting at a time, and a practice connects
         # once the greeting asked before it began has ended.
-        self._one_greeting = threading.Lock()
-        self._greeting = False
+        self._greeting: set[str] = set()  # the links being asked
+        self._simulated: tuple[Hello, Board] | None = None  # who a simulated rig said it is
         self._greeted = threading.Condition(self._lock)
         self._threads: dict[str, threading.Thread] = {}  # by practice id
 
@@ -874,10 +892,18 @@ class Practices:
     def busy(self) -> bool:
         """A practice is playing."""
         with self._lock:
-            return self._playing() is not None
+            return bool(self._playing())
 
-    def _playing(self) -> Practice | None:
-        return next((p for p in self._all.values() if not p.over), None)
+    def busy_on(self, link: str) -> bool:
+        """A practice is playing on the board at ``link`` (on SIMULATED: never, as the next
+        has its own)."""
+        with self._lock:
+            return bool(self._playing({link}))
+
+    def _playing(self, boards: set[str] | None = None) -> list[Practice]:
+        """The practices that play, on any of ``boards`` (None: on any at all)."""
+        playing = [p for p in self._all.values() if not p.over]
+        return playing if boards is None else [p for p in playing if p.boards & boards]
 
     def start(
         self,
@@ -892,10 +918,10 @@ class Practices:
         show_next: bool = False,
         hearing: Hearing | None = None,
     ) -> Practice:
-        """Start a practice; refused while another plays, unless ``take_over``: then that
-        one is stopped first, and this one starts once it has ended. ``show_next``: the
-        lights show the pianist's next keys too; ``hearing``: how the rig's microphone is
-        heard, instead of the server's own way."""
+        """Start a practice; refused while another plays on its boards, unless
+        ``take_over``: then that one is stopped first, and this one starts once it has
+        ended. ``show_next``: the lights show the pianist's next keys too; ``hearing``: how
+        the rig's microphone is heard, instead of the server's own way."""
         offered = ", ".join(self.offered)
         if input_name is not None and input_name not in self.offered:
             raise Problem("LIVE_INVALID", f"no input {input_name!r} here (offered: {offered})")
@@ -970,18 +996,23 @@ class Practices:
         # the page's virtual bottles are the script's, whatever the rig's carriage
         practice.take = Take(with_bottles, robot_profile().id)
         begun = self._begin(practice, False, self._record, robot)
-        for other in self._all.values():  # a recording's sound is large: one is kept
+        with self._lock:
+            others = list(self._all.values())
+        for other in others:  # a recording's sound is large: one is kept
             if other.take is not None and other is not begun:
                 other.take.tape = None
         return begun
 
     def _begin(self, practice: Practice, take_over: bool, run: Callable, *args) -> Practice:
         """Run ``practice`` (``run(practice, *args)``, on its own thread); refused while
-        another plays, unless ``take_over``: then that one is stopped first."""
+        another plays on its boards, unless ``take_over``: then that one is stopped first;
+        and past the simulated rigs there may be at once."""
         if take_over:
-            self._stop_playing()
+            self._stop_playing(practice.boards)
         with self._lock:
-            self._refuse_while_playing()
+            self._refuse_while_playing(practice.boards)
+            if practice.link == SIMULATED:
+                self._refuse_past_the_simulated()
             self._all[practice.id] = practice
         thread = threading.Thread(
             target=run, args=(practice, *args), name=f"practice-{practice.id}", daemon=True
@@ -990,59 +1021,81 @@ class Practices:
         thread.start()
         return practice
 
-    def _stop_playing(self) -> None:
-        """Stop the practice that plays, and wait for it to end (up to TAKE_OVER_S)."""
+    def _stop_playing(self, boards: set[str]) -> None:
+        """Stop what plays on ``boards``, and wait for it to end (up to TAKE_OVER_S)."""
         with self._lock:
-            playing = self._playing()
-        if playing is not None:
-            self.stop(playing.id)
-            self._threads[playing.id].join(TAKE_OVER_S)
+            playing = self._playing(boards)
+        for practice in playing:
+            self.stop(practice.id)
+        for practice in playing:
+            self._threads[practice.id].join(TAKE_OVER_S)
 
-    def _refuse_while_playing(self) -> None:
-        busy = self._playing()
-        if busy is not None:
+    def _refuse_while_playing(self, boards: set[str]) -> None:
+        for busy in self._playing(boards):
             raise Problem("PRACTICE_BUSY", f"practice {busy.title!r} is running on {busy.link}")
+
+    def _refuse_past_the_simulated(self) -> None:
+        playing = sum(p.link == SIMULATED for p in self._playing())
+        if playing >= self.simulated_at_once:
+            raise Problem(
+                "PRACTICE_BUSY",
+                f"{playing} people play here now, the most at once: try again in a few minutes",
+            )
+
+    def rig_at(self, link: str) -> AbstractContextManager[str]:
+        """The rig at ``link``, while this is open: the link it answers at. SIMULATED: one
+        started for this, and stopped after."""
+        return self.simulator() if link == SIMULATED else nullcontext(link)
 
     def greet(self, link: str, robot: RobotProfile | None) -> tuple[Hello, Board]:
         """Who the rig at ``link`` says it is (``robot``: its carriage; None for a board
-        without one), and the board it describes, asked only while no practice plays. A
-        practice started meanwhile starts at once, and connects once the rig has answered."""
-        with self._one_greeting:
+        without one), and the board it describes, asked only while no practice plays on it.
+        A practice started meanwhile starts at once, and connects once the rig has answered.
+        A simulated rig is started to be asked, once: every one is the same program."""
+        if link == SIMULATED:
+            self._simulated = self._simulated or self._asked(link, robot)
+            return self._simulated
+        with self._lock:
+            self._greeted.wait_for(lambda: link not in self._greeting)
+            self._refuse_while_playing({link})
+            self._greeting.add(link)
+        try:
+            return self._asked(link, robot)
+        finally:
             with self._lock:
-                self._refuse_while_playing()
-                self._greeting = True
-            try:
-                with DeviceGateway(
-                    link, GREET_TIMEOUT_S, resync_every_s=None, profile=robot
-                ) as rig:
-                    return rig.hello, rig.board
-            finally:
-                with self._lock:
-                    self._greeting = False
-                    self._greeted.notify_all()
+                self._greeting.discard(link)
+                self._greeted.notify_all()
 
-    def _opened(self, input_name: str, robot: RobotProfile) -> AbstractContextManager[KeyInput]:
-        """The input ``input_name``, to open."""
+    def _asked(self, link: str, robot: RobotProfile | None) -> tuple[Hello, Board]:
+        with (
+            self.rig_at(link) as at,
+            DeviceGateway(at, GREET_TIMEOUT_S, resync_every_s=None, profile=robot) as rig,
+        ):
+            return rig.hello, rig.board
+
+    def _opened(self, practice: Practice, robot: RobotProfile) -> AbstractContextManager[KeyInput]:
+        """The input ``practice`` hears the pianist with, to open."""
+        input_name = practice.input
         if input_name == BROWSER:
-            return self.browser.keys()
+            return practice.browser.keys()
         if input_name == VIRTUAL:
             return nullcontext(VirtualPianist())
         return self.inputs[input_name](robot)
 
-    def _after_greeting(self) -> None:
-        """Once the greeting asked before the practice began has ended."""
+    def _after_greeting(self, practice: Practice) -> None:
+        """Once the greetings its boards were asked before the practice began have ended."""
         with self._lock:
-            self._greeted.wait_for(lambda: not self._greeting)
+            self._greeted.wait_for(lambda: not self._greeting & practice.boards)
 
     def _run(self, practice, score, robot, instruments, input_name, hearing) -> None:
         """Open the input (if the pianist is heard) and overhear it, play, and close the
         input again."""
-        self._after_greeting()
+        self._after_greeting(practice)
         with ExitStack() as stack:
             keys = None
             if input_name not in (None, RIG_MIC):  # the microphone opens on the rig
                 try:
-                    keys = stack.enter_context(self._opened(input_name, robot))
+                    keys = stack.enter_context(self._opened(practice, robot))
                 except Exception as exc:  # MIDI and audio backends raise their own kinds
                     practice.state = "failed"
                     practice.detail = f"could not open {input_name}: {exc}"
@@ -1052,9 +1105,9 @@ class Practices:
             self._perform(practice, score, robot, instruments, keys, mic)
 
     def _perform(self, practice, score, robot, instruments, keys, hearing) -> None:
-        def play(connected) -> None:
+        def play(connected, link) -> None:
             perf = play_live(
-                score, practice.link, robot, instruments,
+                score, link, robot, instruments,
                 mode=practice.mode, keys=keys, clock=practice.clock, hearing=hearing,
                 lights_url=practice.lights, show_next=practice.show_next,
                 keyboards=self.keyboards,
@@ -1066,19 +1119,19 @@ class Practices:
         self._on_the_boards(practice, play)
 
     def _listen(self, practice: Practice, robot: RobotProfile, hearing: Hearing) -> None:
-        def listen(connected) -> None:
+        def listen(connected, link) -> None:
             listen_live(
-                practice.link, robot, clock=practice.clock, hearing=hearing,
+                link, robot, clock=practice.clock, hearing=hearing,
                 lights_url=practice.lights, keyboards=self.keyboards,
                 on_connect=connected, on_listening=practice.listened,
                 bottles=practice.bottles,
             )  # fmt: skip
 
-        self._after_greeting()
+        self._after_greeting(practice)
         self._on_the_boards(practice, listen)
 
     def _listen_page(self, practice: Practice, robot: RobotProfile, hearing: Hearing) -> None:
-        def listen(_) -> None:
+        def listen(*_) -> None:
             practice.state = "playing"
             listen_page(
                 practice.sound, robot, clock=practice.clock, hearing=hearing,
@@ -1088,9 +1141,9 @@ class Practices:
         self._on_the_boards(practice, listen)
 
     def _learn(self, practice: Practice, robot: RobotProfile, pitch: int) -> None:
-        def learn(connected) -> None:
+        def learn(connected, link) -> None:
             device_id, key = learn_live(
-                practice.link, robot, pitch, clock=practice.clock,
+                link, robot, pitch, clock=practice.clock,
                 lights_url=practice.lights, listen_s=self.learn_s,
                 on_connect=connected, on_listening=practice.log.listening,
             )  # fmt: skip
@@ -1098,24 +1151,24 @@ class Practices:
                 self.keyboards.learned(device_id, pitch, key)
             practice.log.learned(pitch, device_id, key)
 
-        self._after_greeting()
+        self._after_greeting(practice)
         self._on_the_boards(practice, learn)
 
     def _record(self, practice: Practice, robot: RobotProfile) -> None:
-        def record(connected) -> None:
+        def record(connected, link) -> None:
             take = practice.take
             take.device_id, take.tape = record_live(
-                practice.link, robot, take.marks, clock=practice.clock,
+                link, robot, take.marks, clock=practice.clock,
                 lights_url=practice.lights,
                 on_connect=connected, on_listening=practice.log.listening,
             )  # fmt: skip
 
-        self._after_greeting()
+        self._after_greeting(practice)
         self._on_the_boards(practice, record)
 
-    def _on_the_boards(self, practice: Practice, run: Callable[[Callable], None]) -> None:
-        """``run(connected)`` on the practice's boards, ``connected`` told of each as it
-        connects, and the practice's state set as it ends."""
+    def _on_the_boards(self, practice: Practice, run: Callable[[Callable, str], None]) -> None:
+        """``run(connected, link)`` on the practice's boards, ``connected`` told of each as it
+        connects, ``link`` its rig's, and the practice's state set as it ends."""
 
         def connected(gateway) -> None:
             gateway.on_console(lambda line: practice.reported(line, gateway.sync.to_hub))
@@ -1127,14 +1180,15 @@ class Practices:
             practice.state = "playing"
 
         try:
-            run(connected)
+            with self.rig_at(practice.link) as link:
+                run(connected, link)
         except (Stopped, Interrupted):
             ending = "stopped", "stopped before the end"
         except DeviceFault as exc:  # the rig, or the piano's board, said no
             ending = "failed", f"{practice.board(exc.link)}: {exc}"
         except (OSError, ConnectionError, TimeoutError, DeviceMismatch) as exc:
             # The rig is the outside world: it may be off, busy with another Hub, or say no.
-            ending = "failed", f"the rig at {practice.link}: {exc}"
+            ending = "failed", f"{practice.board(practice.link)}: {exc}"
         except BaseException as exc:  # a bug: say so, and still free the server for the next
             practice.overheard()
             practice.state, practice.detail = "failed", f"internal error: {exc!r}"
@@ -1156,7 +1210,9 @@ class Practices:
         return practice
 
     def shutdown(self) -> None:
-        for practice_id in self._all:
+        with self._lock:
+            started = list(self._all)
+        for practice_id in started:
             self.stop(practice_id)
         for thread in self._threads.values():
             thread.join(timeout=10)

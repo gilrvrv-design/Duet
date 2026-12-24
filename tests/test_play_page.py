@@ -679,6 +679,44 @@ def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):
     touch.close()
 
 
+def test_a_page_opened_again_stops_the_practice_it_left_when_it_starts_another(phone):
+    """With a simulated rig for each practice, the one a page left playing as it was
+    reloaded would keep a rig someone else could have."""
+    import httpx
+
+    import native_device
+    from duet.studio.api.app import simulated_rigs
+
+    native_device.build()
+    server = LibraryServer(rig=simulated_rigs(native_device.BINARY))
+    state = lambda i: httpx.get(f"{server.url}/v1/live/{i}").json()["state"]  # noqa: E731
+
+    def started() -> str:
+        with phone.expect_response(
+            lambda r: r.url.endswith("/v1/live") and r.request.method == "POST"
+        ) as answer:
+            phone.get_by_role("button", name="Start").click()
+        return answer.value.json()["id"]
+
+    try:
+        phone.goto(server.url)
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        choice(phone, "Piano", "Virtual").click()
+        left = started()
+        expect(phone.locator("#play-note")).to_contain_text("Playing", timeout=30_000)
+        phone.reload()
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        assert state(left) == "playing"
+        choice(phone, "Piano", "Virtual").click()
+        again = started()
+        assert eventually(lambda: state(left) == "stopped", 10)
+        assert state(again) in ("connecting", "playing")
+        phone.get_by_role("button", name="Stop").click()
+        assert eventually(lambda: state(again) == "stopped", 10)
+    finally:
+        server.stop()
+
+
 def test_start_takes_the_rig_over_from_a_practice_left_playing(hub, phone):
     """One practice at a time, by design (docs/design/components.md): Start stops the one
     that plays (a tab left open, a pianist who left a wait) and plays."""
@@ -1517,7 +1555,7 @@ def test_without_a_rig_the_page_says_so(browser):
         server.stop()
 
 
-def test_one_command_starts_the_hub_with_its_rig(tmp_path):
+def test_one_command_starts_the_hub_with_its_rigs(tmp_path):
     """tools/serve_with_rig.py, as the container and Codespaces run it."""
     import subprocess
     import sys
@@ -1549,8 +1587,8 @@ def test_one_command_starts_the_hub_with_its_rig(tmp_path):
         assert server.wait(timeout=30) == 0  # asked to stop: a clean stop
 
 
-def test_if_the_rig_stops_so_does_the_server_and_it_says_so(tmp_path):
-    """So that whatever runs them (a restart policy) starts both again."""
+def test_if_the_hub_stops_by_itself_so_does_the_script_and_it_says_so(tmp_path):
+    """So that whatever runs it (a restart policy) starts it again."""
     import signal
     import subprocess
     import sys
@@ -1576,17 +1614,17 @@ def test_if_the_rig_stops_so_does_the_server_and_it_says_so(tmp_path):
                 return None
 
         assert eventually(rig_link, 120, every_s=0.5)
-        children = subprocess.run(["pgrep", "-P", str(server.pid), "-f", "duet_device"],
+        children = subprocess.run(["pgrep", "-P", str(server.pid), "-f", "uvicorn"],
                                   capture_output=True, text=True).stdout.split()  # fmt: skip
-        (rig,) = children  # the script's own rig
-        os.kill(int(rig), signal.SIGKILL)
+        (running,) = children  # the Hub
+        os.kill(int(running), signal.SIGKILL)
         assert server.wait(timeout=30) == 1
-        assert "the rig stopped by itself" in server.stdout.read()
+        assert "the Hub stopped by itself" in server.stdout.read()
     finally:
         server.kill()
 
 
-def test_when_nobody_uses_it_the_server_stops_well_and_takes_its_rig(tmp_path):
+def test_when_nobody_uses_it_the_server_stops_well(tmp_path):
     """DUET_IDLE_STOP_S, as on Fly.io: a clean end (0), so that the host does not
     restart it but starts it on the next visit."""
     import subprocess
@@ -1607,7 +1645,7 @@ def test_when_nobody_uses_it_the_server_stops_well_and_takes_its_rig(tmp_path):
         assert server.wait(timeout=150) == 0
         assert "nobody uses it" in server.stdout.read()
         orphans = subprocess.run(["pgrep", "-P", str(server.pid)], capture_output=True)
-        assert orphans.stdout == b""  # the rig went with it
+        assert orphans.stdout == b""
     finally:
         server.kill()
 

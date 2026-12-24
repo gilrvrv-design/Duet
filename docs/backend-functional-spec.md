@@ -757,6 +757,7 @@ the Orchestrator and the Conductor stay the same.
 | `DUET_EXAMPLES` | A folder of songs added once to the Repertoire as featured (FR-B4); `make serve` sets `examples` |
 | `DUET_PROTECTED_MELODIES` | A file of protected melodies for the copyright guard (FR-C5) |
 | `DUET_RIG_LINK`, `DUET_RIG_PROFILE` | A rig this server plays on, which its pages offer, and its carriage instrument (`bottles-v1` if unset) |
+| `DUET_RIG_PROGRAM`, `DUET_RIGS` | Without a link: the simulated rig as a program, started for each practice, and how many play at once at most (4 if unset) |
 | `DUET_DEVICE_ORIGINS` | A regular expression for the origins of rigs' pages allowed to call the server (CORS); by default `.local` names and local-network addresses, on any port |
 | `DUET_FIRMWARE_LAB` | `1` lets the server build and run uploaded firmware code (§9.6), in its sandbox: on a machine with bubblewrap and user namespaces, else the lab stays off |
 | `DUET_READ_ONLY` | `1` makes the server read-only: every route that stores what it is sent (adding, importing, composing, arranging, variations, repairs, publishing, forking and deleting songs; transcriptions, lessons and their attempts; a user's performances) answers `READ_ONLY`, before it reads an upload; reading songs, trying a MIDI file, a recording (`POST /v1/transcriptions/try`) or a description (`POST /v1/compositions/try`), grading a record, practising and the system check (which keeps the server's own runs) stay open |

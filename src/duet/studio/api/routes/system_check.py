@@ -73,7 +73,7 @@ def start_check(ctx: Ctx, asked: CheckIn | None = None):
     song = _song(ctx)
     if song is None:
         raise Problem("NOT_FOUND", f"no song {REFERENCE_SONG!r} stored here (DUET_EXAMPLES)")
-    if ctx.live.busy:
+    if ctx.live.busy_on(link):
         raise Problem("PRACTICE_BUSY", "the rig is playing someone's practice: try again after it")
     running = [
         j.id
@@ -85,7 +85,8 @@ def start_check(ctx: Ctx, asked: CheckIn | None = None):
 
     def work(progress) -> dict:
         started = datetime.now(UTC).isoformat(timespec="seconds")
-        results = run_check(ctx.live, link, robot, song.data, scenarios, progress)
+        with ctx.live.rig_at(link) as at:  # one rig for them all: a second practice is refused
+            results = run_check(ctx.live, at, robot, song.data, scenarios, progress)
         run = {"started": started, "version": __version__, "commit": commit(), "results": results}
         return _view(ctx.store.add(KIND, run))
 

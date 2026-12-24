@@ -469,8 +469,8 @@ def _hear_sound(practice: Practice, frame: bytes) -> None:
         practice.sound.put(pcm, practice.hub_us(at_ms))
 
 
-async def _hear_keys(websocket: WebSocket, practice, ctx: AppContext, gone) -> None:
-    """Hear the keys the page presses on the app's browser keyboard, or while it records
+async def _hear_keys(websocket: WebSocket, practice: Practice, ctx: AppContext, gone) -> None:
+    """Hear the keys the page presses on its browser keyboard, or while it records
     the script what it does, or while it only listens the bottles it strikes,
     while the practice is followed on this stream, and notice
     when it goes away (``gone``)."""
@@ -502,4 +502,4 @@ async def _hear_keys(websocket: WebSocket, practice, ctx: AppContext, gone) -> N
             practice.bottles.put((at_us, said.bottle))
         else:
             at_us = None if said.at_ms is None else practice.hub_us(said.at_ms)
-            ctx.live.browser.press(said.press, said.velocity, at_us)
+            practice.browser.press(said.press, said.velocity, at_us)

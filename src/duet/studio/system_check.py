@@ -515,7 +515,7 @@ def _drive(
             except Problem as exc:
                 run.refused = exc
         if scenario.pianist:
-            _play_piano(run, live)
+            _play_piano(run)
         if scenario.fault == "stop":
             _until(lambda: len(run.reports("strike")) >= STOP_AFTER_STRIKES, practice)
             live.stop(practice.id)
@@ -559,9 +559,9 @@ def _until(done: Callable[[], bool], practice: Practice) -> None:
 # The scripted pianist ------------------------------------------------------------------
 
 
-def _play_piano(run: Run, live: Practices) -> None:
+def _play_piano(run: Run) -> None:
     """Count in from the rig's lights, then press each key at its time, as the page's
-    WebSocket hands a person's keys to the conductor (``live.browser``)."""
+    WebSocket hands a person's keys to the conductor (``Practice.browser``)."""
     practice, pianist, mode = run.practice, run.scenario.pianist, run.scenario.mode
     count_in = next(m.t_us for m in run.plan.messages if getattr(m, "rgb", None) == COUNT_IN)
     flash = None
@@ -590,21 +590,21 @@ def _play_piano(run: Run, live: Practices) -> None:
             when = cue + pianist.offset_ms * 1000
         try:
             if i == pianist.wrong_at:
-                _press(run, live, [min(keys) + 1], cue, right=False)
+                _press(run, [min(keys) + 1], cue, right=False)
                 when = cue + WRONG_FIX_MS * 1000
-            _press(run, live, keys, when, right=True)
+            _press(run, keys, when, right=True)
         except Stopped:
             return
         if mode == "wait":
             delay += max(0, when - cue)
 
 
-def _press(run: Run, live: Practices, keys: list[int], at_us: int, right: bool) -> None:
+def _press(run: Run, keys: list[int], at_us: int, right: bool) -> None:
     run.practice.clock.sleep_until(at_us)
     if run.practice.over:
         raise Stopped
     for key in keys:
-        live.browser.press(key, 80)
+        run.practice.browser.press(key, 80)
         run.presses.append((run.practice.clock.now_us(), key, right))
 
 

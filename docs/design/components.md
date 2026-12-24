@@ -52,10 +52,13 @@ share (pitch, time, the song model, instruments) in `music` and `instruments`
 - **No compatibility shims.** When the code was refactored into these components,
   names changed outright, with no aliases for the old ones: old names would only add
   code to delete later.
-- **One practice at a time, on one rig.** The server runs one practice at a time; another
-  asked for meanwhile is refused (PRACTICE_BUSY) until it ends, for the simulated rig too
-  ([why](../architecture.md#where-it-runs)). Serving many at once is not built until it
-  is needed.
+- **One practice at a time on each rig, and a simulated rig for each practice.** A real
+  board plays one practice at a time; another asked for meanwhile is refused
+  (PRACTICE_BUSY) or takes it over ([why](../architecture.md#where-it-runs)). Until
+  2026-12-24 the simulated rig was one too, and one visitor's Start stopped another's
+  song, and the check after a deploy. A simulated rig costs little to start (about 10 ms
+  and 16 MB) but keeps a tenth of a processor busy even when it plays nothing, so there is
+  one per practice, not per visitor, and none while nobody plays.
 - **The Orchestrator keeps two profiles.** Lite lets a rig plan a MIDI file alone. A
   shared kernel was tried, to write the planning rules once: build the C++ core as a
   Python extension and let Orchestrator Full call it for what Lite covers. A pybind11

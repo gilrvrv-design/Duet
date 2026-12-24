@@ -224,6 +224,13 @@ async function previewScore() {
 const PLAYOUT_MS = 150;  // what the rig did is heard this much after it could first arrive
 const FOLLOW_AGAIN_MS = 1000;
 let practice = null;  // the practice shown
+// The last practice this tab started: a page opened again no longer shows it, and it plays
+// on where nobody hears it, on a rig someone else could have, until this tab starts another.
+const LEFT = "play.practice";
+async function stopLeft() {
+  const id = sessionStorage.getItem(LEFT);
+  if (id) await fetch(`/v1/live/${id}/stop`, { method: "POST" });  // over, or forgotten by a Hub that restarted: nothing to stop
+}
 class Practice {
   constructor(mode) {
     this.mode = mode;
@@ -239,8 +246,10 @@ class Practice {
   }
   get shown() { return this === practice; }
   async start(asked) {  // the site plays it, or a problem is thrown
+    await stopLeft();
     const body = JSON.stringify({ ...asked, mode: this.mode });
     this.id = (await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" }, body })).id;
+    sessionStorage.setItem(LEFT, this.id);
   }
   stop() { return api(`/v1/live/${this.id}/stop`, { method: "POST" }); }
   now() { return performance.now() - this.zero; }  // its clock
