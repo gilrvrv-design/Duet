@@ -17,6 +17,7 @@ from duet.music.timing import timed_events
 from duet.orchestrator.performers import Instruments, human_difficulty, off_the_keyboard
 from duet.orchestrator.plan import Plan, build_plan
 from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
+from duet.progress import Progress, no_progress
 from duet.songwriter.arrange_midi import Arrangement
 from duet.songwriter.compose.service import ComposerError, CompositionError
 from duet.songwriter.copyright import MATCH, CopyrightGuard
@@ -41,7 +42,12 @@ Making = Split | Literal["chatgpt"]  # how a MIDI file becomes the duet
 
 
 def duet_from_midi(
-    data: Source, title: str, making: Making, difficulty: Level, arranger: Arranger
+    data: Source,
+    title: str,
+    making: Making,
+    difficulty: Level,
+    arranger: Arranger,
+    progress: Progress = no_progress,
 ) -> tuple[Song, Arrangement | None, list[str], str | None]:
     """The duet a MIDI file makes (duet.songwriter.midi_io): as written ("top"),
     arranged by the rules with the pianist's part at ``difficulty`` ("line"; the song is
@@ -58,7 +64,7 @@ def duet_from_midi(
             score, warnings = piano_midi_file(data, title, level=difficulty, split=making)
             return score, None, warnings, None
         if making == "chatgpt":
-            return arranged_by_chatgpt(data, title, difficulty, arranger)
+            return arranged_by_chatgpt(data, title, difficulty, arranger, progress)
         arrangement, warnings = arrange_midi_file(data, title=title, level=difficulty)
         return arrangement.written, arrangement, warnings, None
 
@@ -77,14 +83,14 @@ def midi_problems() -> Iterator[None]:
 
 
 def arranged_by_chatgpt(
-    data: Source, title: str, difficulty: Level, arranger: Arranger
+    data: Source, title: str, difficulty: Level, arranger: Arranger, progress: Progress
 ) -> tuple[Song, Arrangement | None, list[str], str]:
     """The duet ChatGPT arranges from the file as written; when it cannot (unavailable,
     past this server's budget, or no playable duet), the rules' ("line"), saying why;
     and who arranged it ("ChatGPT (1 round)", "the rules: why"), a warning too."""
     written, warnings = read_with_tune(data, title=title)
     try:
-        result = arranger.arrange(written, difficulty)
+        result = arranger.arrange(written, difficulty, progress=progress)
     except (ComposerError, CompositionError) as exc:
         arrangement, read = arrange_midi_file(data, title=title, level=difficulty)
         by = f"the rules: {exc}"
@@ -95,10 +101,18 @@ def arranged_by_chatgpt(
     return result.song, None, [*warnings, *result.warnings, f"arranged by {by}"], by
 
 
-def tried(ctx: AppContext, midi: Source, title: str, making: Making, difficulty: Level) -> dict:
+def tried(
+    ctx: AppContext,
+    midi: Source,
+    title: str,
+    making: Making,
+    difficulty: Level,
+    progress: Progress = no_progress,
+) -> dict:
     """The duet ``midi`` makes (``duet_from_midi``), tried on the site's rig (its own,
-    or one whose carriage plays the duo's bot's instrument), as ``trial_view`` says it."""
-    score, _, warnings, by = duet_from_midi(midi, title, making, difficulty, ctx.arranger)
+    or one whose carriage plays the duo's bot's instrument), as ``trial_view`` says it;
+    ``progress`` is told of each of ChatGPT's tries."""
+    score, _, warnings, by = duet_from_midi(midi, title, making, difficulty, ctx.arranger, progress)
     return trial_view(try_on_the_rig(score, own_carriage(ctx), ctx.guard), warnings, by)
 
 

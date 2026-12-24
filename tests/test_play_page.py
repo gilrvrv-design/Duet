@@ -1045,17 +1045,23 @@ def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, 
 
 def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, phone):
     """As a described song is: a phone locked while ChatGPT arranges a file loses nothing,
-    and a page opened again adds its song, arranged once, with its original."""
+    and a page opened again adds its song, each try made once, with its original."""
     import threading
 
     from duet.songwriter.midi_io import song_to_midi_bytes
     from duet.studio.api.arranger import Arranger
     from helpers import GOOD, ScriptedComposer
-    from test_chatgpt_arranger import WRITTEN
+    from test_chatgpt_arranger import OFF_THE_TUNE, WRITTEN
 
-    composer, writing = ScriptedComposer(GOOD), threading.Event()
+    composer = ScriptedComposer(OFF_THE_TUNE, GOOD)  # the first does not pass the check
+    first, writing = threading.Event(), threading.Event()
     write = composer.write
-    composer.write = lambda system, messages: (writing.wait(30), write(system, messages))[1]
+
+    def slowly(system, messages):
+        (writing if composer.calls else first).wait(30)
+        return write(system, messages)
+
+    composer.write = slowly
     server = LibraryServer(
         rig=ServerRig(device.serial_url, "bottles-v1"),
         arranger=Arranger(lambda _effort: composer),
@@ -1063,30 +1069,34 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
     )
     midi = song_to_midi_bytes(WRITTEN)  # GOOD, as written
     upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": midi}
+    again = "“Held.mid”: Writing it again, as the last try did not pass the check (try 2)… "
     note = phone.locator("#try-note")
     try:
         phone.goto(server.url)
         expect(phone.locator("#song-note")).to_contain_text("bars")
         phone.set_input_files("#song-file", files=[upload])
-        expect(note).to_contain_text("Arranging “Held.mid”")
+        expect(note).to_contain_text("“Held.mid”: Writing the duet… ")
+        first.set()
+        expect(note).to_contain_text(again)
         phone.wait_for_function("localStorage.getItem('play.adding')?.includes('job')")
         phone.context.set_offline(True)  # the Hub out of reach, as from a locked phone
         phone.wait_for_timeout(2500)
-        expect(note).to_contain_text("Arranging “Held.mid”")
+        expect(note).to_contain_text(again)
         phone.context.set_offline(False)
         phone.reload()  # the page opened again, the file still being arranged
-        expect(note).to_contain_text("Arranging “Held.mid”")
+        expect(note).to_contain_text(again)
         expect(phone.locator("#song-file")).to_be_disabled()
         writing.set()
-        expect(note).to_contain_text("Arranged by ChatGPT (1 round).")
+        expect(note).to_contain_text("Arranged by ChatGPT (2 rounds).")
         expect(phone.locator("#song option:checked")).to_contain_text("kept on this computer")
-        assert len(composer.calls) == 1
+        assert len(composer.calls) == 2
         assert "Held.mid" in phone.evaluate("localStorage.getItem('play.originals')")
         phone.reload()  # nothing left to follow
         expect(phone.locator("#song-note")).to_contain_text("bars")
         expect(note).to_be_empty()
         expect(phone.locator("#song-file")).to_be_enabled()
     finally:
+        first.set()
         writing.set()
         server.stop()
 
@@ -1415,7 +1425,7 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         upload = {"name": recording[0], "mimeType": recording[2], "buffer": recording[1]}
         phone.set_input_files("#song-file", files=[upload])
         expect(phone.locator("#try-note")).to_contain_text("“Morning song.wav”: Listening…")
-        expect(phone.locator("#try-note")).to_contain_text("about a minute")
+        expect(phone.locator("#try-note")).to_contain_text(re.compile(r"… \d+ s\."))
         expect(phone.locator("#song-file")).to_be_disabled()
         go_on.set()
         expect(phone.locator("#song option:checked")).to_have_text(

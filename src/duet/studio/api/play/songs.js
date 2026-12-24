@@ -301,15 +301,14 @@ const HEARING = {
   listening: "Listening", transcribing: "Writing down its melody", ready: "Transcribed",
   arranging: "Arranging the duet",
 };
-const MADE_FROM = {  // where each kind of file is made a song, and what is said meanwhile
-  midi: { route: "/v1/songs/try", words: (name) => `Arranging “${name}” and checking it for the rig…`, takes: "A duet takes two or three minutes." },
-  recording: { route: "/v1/transcriptions/try", words: (name, stage) => `“${name}”: ${HEARING[stage] || stage}…`,
-    takes: "It takes about a minute, more when the transcriber has to start; then a duet, two or three." },
-};
+const TRY_ROUTE = { midi: "/v1/songs/try", recording: "/v1/transcriptions/try" };  // where each kind of file is made a song
+// The step a file is at: heard, if a recording, then written by ChatGPT and checked, over
+// again if it does not pass, as a described song is (compose.js).
+const addingWords = (stage) => HEARING[stage] || composingWords(stage);
 function addFile(kind, file, from) {
   const since = Date.now();
   return added(async () => {
-    const { id } = await api(`${MADE_FROM[kind].route}?background=true`, { method: "POST", body: formFor(file) });
+    const { id } = await api(`${TRY_ROUTE[kind]}?background=true`, { method: "POST", body: formFor(file) });
     const asked = { job: id, kind, name: file.name, from, original: originals.get(from.fp), since };
     kept.set(KEPT_ADDING, asked);
     return asked;
@@ -318,9 +317,8 @@ function addFile(kind, file, from) {
 // The song the job asked for (``asking()``, since ``since``) makes of the file ``name``: kept
 // and chosen, or why not said.
 async function added(asking, kind, name, since) {
-  const { words, takes } = MADE_FROM[kind];
   let stage = "started";
-  const say = () => tryNote("note", `${words(name, stage)} ${Math.round((Date.now() - since) / 1000)} s. ${takes}`);
+  const say = () => tryNote("note", `“${name}”: ${addingWords(stage)}… ${Math.round((Date.now() - since) / 1000)} s.${/^(drafting|revising)/.test(stage) ? " Each try takes two or three minutes." : ""}`);
   say();
   const ticking = setInterval(say, 1000);
   try {

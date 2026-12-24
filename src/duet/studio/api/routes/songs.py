@@ -160,7 +160,7 @@ async def try_midi(
 
     def work(progress: Progress) -> dict:
         progress("arranging", 0.0)
-        return tried(ctx, data, _title(file), split, difficulty)
+        return tried(ctx, data, _title(file), split, difficulty, progress)
 
     return await run_in_threadpool(ctx.run_or_submit, "arrangement", work, background, kept=False)
 

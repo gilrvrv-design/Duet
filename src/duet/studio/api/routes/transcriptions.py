@@ -86,7 +86,7 @@ async def try_recording(
         transcription = arrangeable(transcribed(ctx.transcriber, data, file.filename, progress))
         progress("arranging", 0.95)
         midi = midi_bytes(transcription_to_midi(transcription))
-        trial = tried(ctx, midi, title, split, difficulty)
+        trial = tried(ctx, midi, title, split, difficulty, lambda stage, _: progress(stage, 0.95))
         heard = {"heard": heard_view(transcription), "midi": base64.b64encode(midi).decode()}
         return {**trial, **heard}
 

@@ -13,7 +13,7 @@ const COMPOSING = {
 const KEPT_COMPOSING = "play.composing";  // the song being composed: {job, prompt, difficulty, since}
 const composingWords = (stage) => {  // "revising:2": the composer's second try
   const [name, round] = stage.split(":");
-  return name === "revising" ? `Writing it again (try ${round})` : COMPOSING[stage] || stage;
+  return name === "revising" ? `Writing it again, as the last try did not pass the check (try ${round})` : COMPOSING[stage] || stage;
 };
 $("describe-level").innerHTML = $("level").innerHTML;
 $("describe").ontoggle = () => { if ($("describe").open && !beingMade) $("describe-level").value = $("level").value; };
