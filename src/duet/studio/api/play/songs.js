@@ -302,9 +302,9 @@ const HEARING = {
   arranging: "Arranging the duet",
 };
 const MADE_FROM = {  // where each kind of file is made a song, and what is said meanwhile
-  midi: { route: "/v1/songs/try", words: (name) => `Arranging “${name}” and checking it for the rig…`, takes: "It can take two minutes." },
+  midi: { route: "/v1/songs/try", words: (name) => `Arranging “${name}” and checking it for the rig…`, takes: "A duet takes two or three minutes." },
   recording: { route: "/v1/transcriptions/try", words: (name, stage) => `“${name}”: ${HEARING[stage] || stage}…`,
-    takes: "A song takes about a minute, more when the transcriber has to start." },
+    takes: "It takes about a minute, more when the transcriber has to start; then a duet, two or three." },
 };
 function addFile(kind, file, from) {
   const since = Date.now();
