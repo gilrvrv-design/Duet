@@ -1,4 +1,6 @@
 import io
+import itertools
+import json
 import subprocess
 import threading
 
@@ -157,9 +159,10 @@ def test_without_the_extra_sheetsage2_says_how_to_install_it(not_installed, tmp_
 
 def test_quantize_strength():
     notes = [NoteEvent(1.0, 1.5, 60), NoteEvent(1.55, 2.0, 62)]
-    full = quantize(notes, 120, grid_beats=0.25, strength=1.0)
+    heard = Transcription(notes, 120, "C major", 2, "t")
+    full = quantize(heard, grid_beats=0.25, strength=1.0)
     assert [(s, d) for s, d, _ in full] == [(0.0, 1.0), (1.0, 1.0)]
-    none = quantize(notes, 120, grid_beats=0.25, strength=0.0)
+    none = quantize(heard, grid_beats=0.25, strength=0.0)
     assert none[1][0] == pytest.approx(1.1)
 
 
@@ -190,6 +193,54 @@ def test_a_tune_that_starts_before_its_first_bar_line_keeps_its_bar_lines():
     song, _ = read_midi(_bytes(transcription_to_midi(heard)))
     assert song.meta.time_signature == (3, 4)
     assert [(e.bar, e.beat) for e in song.events] == [(1, 3.0), (1, 3.5), (2, 1.0)]
+
+
+def labs(notes, beats):
+    """SheetSage2's answer: notes as (start, end, pitch), beats as (time, in bar, beats, unit)."""
+    rows = lambda rows: "".join("\t".join(map(str, r)) + "\n" for r in rows)  # noqa: E731
+    melody = rows([(*n, 0) for n in notes])
+    return {
+        "labs": {"melody_full": melody, "key": "0\t9\tC:major\n", "beat": rows(beats)},
+        "warnings": [],
+    }
+
+
+def test_a_tune_played_slower_and_slower_stays_on_the_beat():
+    """No player keeps to one tempo. Each note is where it was among the beats heard, not
+    where a clock at the usual tempo would have it, 5 beats out by the end."""
+    times = [0.0]
+    for i in range(32):
+        times.append(round(times[-1] + 0.5 + 0.01 * i, 3))
+    notes = [
+        n
+        for a, b in itertools.pairwise(times)
+        for n in ((a, (a + b) / 2, 60), ((a + b) / 2, b, 62))
+    ]
+    beats = [(at, i % 4 + 1, 4, 4) for i, at in enumerate(times)]
+    heard = sheetsage.transcription(labs(notes, beats), times[-1], "SheetSage2")
+    placed = [(start, dur) for start, dur, _ in quantize(heard)]
+    assert placed == [(i / 2, 0.5) for i in range(64)]
+    assert quantize(Transcription.from_dict(json.loads(json.dumps(heard.to_dict())))) == [
+        (*at, n) for at, n in zip(placed, heard.notes, strict=True)
+    ]
+
+
+def test_past_the_beats_heard_the_tempo_goes_on():
+    notes = [(0.5, 1.0, 60), (1.0, 1.5, 62), (3.0, 3.5, 64)]
+    heard = sheetsage.transcription(
+        labs(notes, [(1.0, 1, 4, 4), (1.5, 2, 4, 4), (2.0, 3, 4, 4)]), 4.0, "SheetSage2"
+    )
+    assert [start for start, _, _ in quantize(heard)] == [3.0, 4.0, 8.0]
+
+
+def test_a_pickup_heard_as_a_bar_of_its_own_moves_no_bar_line():
+    """The Lullaby's: a short bar of 3/8, then bars of 3/4. The bar lines are those of the
+    many, and an eighth counts as half a beat."""
+    beats = [(0.0, 1, 3, 8), (0.25, 2, 3, 8), (0.5, 3, 3, 8)]
+    beats += [(0.75 + 0.5 * i, i % 3 + 1, 3, 4) for i in range(9)]
+    heard = sheetsage.transcription(labs([(0.5, 0.75, 64), (0.75, 1.25, 67)], beats), 6.0, "x")
+    assert heard.meter == (3, 4) and heard.downbeat_s == 0.75 and heard.tempo_bpm == 120
+    assert [start for start, _, _ in quantize(heard)] == [2.5, 3.0]
 
 
 def test_bars_heard_before_the_tune_are_left_out():

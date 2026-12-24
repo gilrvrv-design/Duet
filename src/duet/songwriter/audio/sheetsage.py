@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from pathlib import Path
 from statistics import median
 
@@ -106,15 +106,18 @@ def transcription(result: dict, duration_s: float, model: str) -> Transcription:
         heard_for[label] += float(end) - float(start)
     heard = [(n.pitch, n.end_s - n.start_s) for n in notes]
     beats = [Beat(float(t), int(at), int(of), int(unit)) for t, at, of, unit in labs["beat"]]
+    meter = _meter(beats)
+    counted, bar_line = _counted(beats, meter)
     return Transcription(
         notes=notes,
-        tempo_bpm=_tempo([b.time_s for b in beats]),
+        tempo_bpm=_tempo(counted),
         key=heard_for.most_common(1)[0][0].replace(":", " ") if heard_for else key_of(heard)[0],
         duration_s=round(duration_s, 3),
         model=model,
         warnings=([] if notes else [SILENT]) + result["warnings"],
-        meter=_meter(beats),
-        downbeat_s=next((b.time_s for b in beats if b.in_bar == 1), None),
+        meter=meter,
+        downbeat_s=bar_line,
+        beats=counted,
     )
 
 
@@ -135,8 +138,27 @@ def _meter(beats: list[Beat]) -> tuple[int, int]:
     return heard.most_common(1)[0][0] if heard else COMMON_TIME
 
 
-def _tempo(beats: list[float]) -> float:
+def _counted(
+    beats: list[Beat], meter: tuple[int, int]
+) -> tuple[list[tuple[float, float]], float | None]:
+    """Each beat heard as (when, which), counted in the beats of ``meter`` from a bar line,
+    and when that bar line is. A song has one metre: where a bar is heard in another (a
+    pickup as a bar of 3/8), the bar lines after it no longer fit those before, and the
+    count is from the first of those that the most agree on."""
+    count = list(accumulate((meter[1] / b.unit for b in beats[:-1]), initial=0.0))
+    lines = [i for i, b in enumerate(beats) if b.in_bar == 1]
+    if not lines:
+        return [(b.time_s, at) for b, at in zip(beats, count, strict=False)], None
+    agreed = Counter(count[i] % meter[0] for i in lines).most_common(1)[0][0]
+    line = next(i for i in lines if count[i] % meter[0] == agreed)
+    return (
+        [(b.time_s, at - count[line]) for b, at in zip(beats, count, strict=True)],
+        beats[line].time_s,
+    )
+
+
+def _tempo(beats: list[tuple[float, float]]) -> float:
     """Beats per minute: the most common time between the beats heard."""
     if len(beats) < 2:
         return NO_BEATS_BPM
-    return round(60 / median(b - a for a, b in pairwise(beats)), 1)
+    return round(60 / median((b - a) / (n - m) for (a, m), (b, n) in pairwise(beats)), 1)
