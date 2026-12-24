@@ -61,9 +61,12 @@ $("forget-song").onclick = () => {  // the kept song chosen, out of the list and
   clearScore();
   showChosen();
 };
+let wanted = null;  // the song last asked to be shown
 async function showSong(id = $("song").value) {
+  wanted = id;
   if (!id) { $("song-note").textContent = "No songs on the site yet."; return; }
   const view = tried.get(id) || await api(`/v1/songs/${id}`), song = view.song;
+  if (id !== wanted) return;  // another was asked for while this one was on its way
   shown = song;
   $("save-plan").hidden = false;
   $("forget-song").hidden = !tried.has(id);

@@ -1107,6 +1107,25 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     assert phone.evaluate(originals) == []
 
 
+def test_a_song_that_arrives_late_does_not_replace_the_one_chosen_since(hub, phone):
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    late, chosen = (
+        phone.locator("#song option", has_text=title).get_attribute("value")
+        for title in ("Ode to Joy", "Mary Had a Little Lamb")
+    )
+    held = []
+    phone.route(f"**/v1/songs/{late}", lambda route: held.append(route))
+    phone.select_option("#song", late)
+    phone.select_option("#song", chosen)
+    expect(phone.locator("#song-note")).to_contain_text("8 bars")
+    with phone.expect_response(f"**/v1/songs/{late}") as arrived:
+        held[0].continue_()
+    arrived.value.finished()
+    phone.wait_for_timeout(200)  # for the page to have done with it
+    expect(phone.locator("#song-note")).to_contain_text("8 bars")  # Mary's, not the Ode's 16
+
+
 def test_a_song_for_the_piano_kept_from_before_it_was_made_better_is_made_again(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
