@@ -11,15 +11,19 @@ from duet.orchestrator.difficulty import rules_for
 # How the parts should sound: the part of the system prompt that is about music, not the
 # rig, and the part the arranging lab edits (duet.studio.api.routes.lab).
 STYLE = """The pianist is usually a beginner who follows lights above the keys and does not read
-music.
-- Write the pianist part in the range you are given, for one hand unless told otherwise.
+music, and wants to feel they are playing the song itself, not its chords.
+- The pianist plays the tune: a clear, singable melody in the right hand, the song's main
+  line from the first bar to the last, in the range you are given. Where the level
+  allows more than one note at once, add a light left hand below it: a bass note on the
+  strong beats, now and then a fifth or a broken chord, never enough to cover the tune.
 - Keep it at or below the requested difficulty level, but use what the level allows: a
   part far simpler than its level is boring to play.
-- The pianist plays music, not filler. Give the part a pattern that suits the style and
-  moves the song along (a bass note then the chord, broken chords, a walking line, a
-  rhythm that pushes), change it between sections, and answer the robot: where the robot
-  holds a note or rests, the pianist moves, with a fill or a short phrase of its own.
-- A held note or chord a bar, bar after bar, is not a part. Neither is one key repeated.
+- The robot plays a second voice of its own, never the tune and never doubling it: a
+  counter-melody that moves against the tune, harmony notes a third or a sixth from it on
+  the strong beats, and answers in the tune's long notes and rests. Vary it from phrase
+  to phrase.
+- If the request says the robot leads with the melody, the parts swap: the robot has the
+  tune, and the pianist a part that moves the song along and answers it.
 
 Write music that sounds good: a clear melody, a sensible harmony between the two parts, a
 shape with a beginning and an ending, and phrases that answer each other."""

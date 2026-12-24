@@ -3,19 +3,22 @@ the one way a duet is arranged, from a MIDI file or from a recording's transcrip
 
 import mido
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from duet.instruments.instrument import instrument
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.pitch import best_transpose, coverage, fold_into
 from duet.music.song import load_song
-from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
+from duet.orchestrator.difficulty import check_pianist
 from duet.orchestrator.feasibility import check_robot
 from duet.orchestrator.for_piano import song_for_piano
 from duet.orchestrator.performers import fitted_to_keys
 from duet.songwriter.arrange_midi import suggest_retuning
 from duet.songwriter.audio.pipeline import NoteEvent, Transcription, transcription_to_midi
+from duet.songwriter.compose.service import clashes
 from duet.songwriter.midi_io import arrange_midi_file, piano_midi_file
-from helpers import ROOT, timed_midi
+from helpers import ROOT, bottles_on_a_carriage, timed_midi
 
 BOTTLES = robot_profile()
 PIANO = keyboard_profile()
@@ -54,27 +57,48 @@ def test_transpose_finds_the_bottle_key():
     assert coverage([], BOTTLES.pitches) == 1.0
 
 
-def test_arrangement_is_playable_and_easy():
-    result = arrange_midi_file(tune(TWINKLE_G))[0]
-    assert result.coverage_before < 0.5
-    assert result.coverage_after == 1.0
-    assert result.transpose == 17  # G major down here becomes C major on the bottles
-    assert check_robot(result.song, BOTTLES, part="robot").ok
+def tune_and_bottles(result):
+    """The arranged duet's pianist notes as (beat, pitch), and its bottle notes."""
+    song = result.written
+    at = lambda e: (e.bar - 1) * song.meta.beats_per_bar + e.beat - 1  # noqa: E731
+    piano = {(at(e), e.pitch) for e in song.part_events("pianist")}
+    return piano, [(at(e), e.pitch) for e in song.part_events("robot")]
+
+
+def test_the_pianist_plays_the_tune_and_the_bottles_a_second_voice():
+    twinkle_d = [p + 7 for p in TWINKLE_G]  # its F#s are on no bottle
+    result = arrange_midi_file(tune(twinkle_d))[0]
+    assert result.transpose == -2  # D major becomes C major, the bottles' key
+    assert result.coverage_before < result.coverage_after == 1.0
+    piano, bottles = tune_and_bottles(result)
+    moved = [(i, p - 2) for i, p in enumerate(twinkle_d)]
+    assert set(moved) <= piano  # every tune note, at its time, in the piano part
+    assert result.written.parts["pianist"].role == "melody"
+    assert result.written.parts["pianist"].hand == "both"
+    assert bottles and all(p in BOTTLES.pitches for _, p in bottles)
+    tune_at = dict(moved)
+    assert all((p - tune_at[b]) % 12 != 0 for b, p in bottles if b in tune_at)  # not the tune
+    assert check_robot(result.written, BOTTLES, part="robot").ok  # no repair needed
+    assert result.repairs == []
     assert check_pianist(result.song, PIANO, part="pianist") == []
-    assert pianist_difficulty(result.song, part="pianist") == 1
+    assert clashes(result.song) == []
     assert len(result.chords) == result.song.bar_count
 
 
+def test_the_bottles_answer_where_the_tune_holds_a_note():
+    """A tune note held for a bar: the bottles play on each beat it holds."""
+    held = timed_midi((0, 4, 72), (4, 1, 74), (5, 1, 76), (6, 1, 77), (7, 1, 79))
+    _, bottles = tune_and_bottles(arrange_midi_file(held)[0])
+    assert [b for b, _ in bottles] == [0, 1, 2, 3, 4, 6]  # bar 1 all through; bar 2 strong
+
+
 @pytest.mark.parametrize("level", [1, 2, 4])
-def test_pianist_part_follows_level(level):
+def test_the_level_is_the_left_hand_s(level):
     result = arrange_midi_file(tune(TWINKLE_G), level=level)[0]
-    assert result.song.meta.difficulty_target == level
-    assert pianist_difficulty(result.song, part="pianist") <= max(level, 2)
-    pianist = result.song.part_events("pianist")
-    if level >= 4:
-        assert any(
-            sum(1 for o in pianist if (o.bar, o.beat) == (e.bar, e.beat)) == 3 for e in pianist
-        )
+    left = [e for e in result.song.part_events("pianist") if e.pitch < min(TWINKLE_G)]
+    at_once = max(sum((o.bar, o.beat) == (e.bar, e.beat) for o in left) for e in left)
+    assert at_once == (3 if level >= 4 else 1)
+    assert result.song.meta.difficulty_target is None  # the tune sets the piano's level
 
 
 def test_chords_follow_the_melody():
@@ -84,41 +108,58 @@ def test_chords_follow_the_melody():
 
 
 def test_retuning_suggestion():
-    # A melody that keeps using F#5, which the bottles do not have.
+    # Pitches that keep using F#5, which the bottles do not have.
     pitches = [72, 74, 76, 78, 79, 78, 76, 74, 72, 78]
     (tip,) = suggest_retuning(pitches, BOTTLES)[:1]
     assert (tip.bottle, tip.to) == ("F5", "F#5")
     assert tip.cents == 100 and tip.coverage_after == 1.0
     assert "pour water out of" in tip.advice()
 
-    # The C major scale up an octave with F#5 too: no key puts it all on the bottles.
-    result = arrange_midi_file(tune([72, 74, 76, 77, 78, 79, 81, 83, 84, 78]))[0]
-    assert (result.transpose, result.coverage_after) == (0, 0.8)
-    assert result.record()["retuning"] == [
-        "retune bottle F5 to F#5 (+100 cents: pour water out of it); melody coverage becomes 90%"
-    ]
+    # A minor tune's E major bar has G#, which no key gives the bottles with the others.
+    result = arrange_midi_file(tune([69, 72, 76, 72, 68, 71, 76, 71] * 2))[0]
+    assert result.transpose == 0 and result.coverage_after < 1.0
+    assert any("to G#5" in tip and "chord coverage" in tip for tip in result.record()["retuning"])
 
 
 def test_what_the_bottles_cannot_play_is_repaired_and_said():
-    """A run faster than the carriage: repair changes the arranged song, and says how."""
-    run = [72, 84, 72, 84, 72, 84, 72, 84]
-    fast = timed_midi(*((i / 4, 0.25, p) for i, p in enumerate(run)))
-    result = arrange_midi_file(fast)[0]
-    assert not check_robot(result.written, BOTTLES, part="robot").ok
-    assert check_robot(result.song, BOTTLES, part="robot").ok
+    """Bottles' notes faster than a slow carriage moves: repair changes the arranged
+    song, and says how."""
+    slow = bottles_on_a_carriage(40, 200)
+    held = [(i * 4, 4, 60 + 2 * (i % 2)) for i in range(4)]  # the bottles answer each beat
+    result = arrange_midi_file(tracks(240, tune=held), robot=slow)[0]
+    assert not check_robot(result.written, slow, part="robot").ok
+    assert check_robot(result.song, slow, part="robot").ok
     assert result.repairs and result.record()["repairs"] == [str(c) for c in result.repairs]
 
 
-def test_the_tune_is_the_bot_s_track_and_the_others_are_harmony():
-    """Of several tracks, the one named after the bot's part, else the highest, is the
-    tune; the others only shape the chords."""
+def test_the_tune_is_found_whoever_plays_it_and_the_rest_is_harmony():
+    """Of several tracks, the tune is the piano's right hand; a bass track only shapes
+    the chords."""
     sung = [(i, 0.9, p) for i, p in enumerate([72, 76, 79, 76, 79, 83, 86, 83])]
     bass = [(0, 3.9, 48), (4, 3.9, 43)]
     result = arrange_midi_file(tracks(120, vocals=sung, bass=bass))[0]
-    assert [e.pitch for e in result.written.part_events("robot")] == [p for _, _, p in sung]
+    piano, bottles = tune_and_bottles(result)
+    assert {(s, p) for s, _, p in sung} <= piano
     assert result.chords[:2] == ["C", "G"]
-    named = arrange_midi_file(tracks(120, high=[(0, 1, 84)], robot=[(0, 1, 72)]))[0]
-    assert [e.pitch for e in named.song.part_events("robot")] == [72]
+
+
+@settings(max_examples=40, deadline=None)
+@given(
+    st.lists(st.sampled_from([60, 62, 64, 65, 67, 69, 71, 72]), min_size=4, max_size=24),
+    st.lists(st.sampled_from([0.5, 1, 2]), min_size=24, max_size=24),
+)
+def test_any_tune_is_the_piano_s_and_the_bottles_play_another_line(pitches, lengths):
+    """Property: a tune of a MIDI file, in a duet, is every note in the piano part; the
+    bottles play a line of chord tones the rig can play, none of them the tune's note."""
+    starts = [sum(lengths[:i]) for i in range(len(pitches))]
+    notes = [(s, d * 0.9, p) for s, d, p in zip(starts, lengths, pitches, strict=False)]
+    result = arrange_midi_file(timed_midi(*notes))[0]
+    piano, bottles = tune_and_bottles(result)
+    assert {(s, p + result.transpose) for s, _, p in notes} <= piano
+    assert check_robot(result.song, BOTTLES, part="robot").ok
+    assert clashes(result.written) == []
+    sounding = {s + k / 2: p + result.transpose for s, d, p in notes for k in range(int(d * 2) + 1)}
+    assert all((p - sounding[b]) % 12 for b, p in bottles if b in sounding)
 
 
 # The piano alone (split=piano): the tune and its chords, both the person's ---------------
@@ -222,7 +263,7 @@ def test_a_transcription_makes_the_duet_its_notes_make_as_a_midi_file():
     from_file = arrange_midi_file(tracks(120, melody=sung), "Song", level=2)
     assert from_audio[0].song == from_file[0].song
     assert from_audio[0].record() == from_file[0].record()
-    assert from_audio[1] == from_file[1] == ["moved +3 semitones to fit the bottles"]
+    assert from_audio[1] == from_file[1] == ["moved -2 semitones to fit the bottles"]
 
 
 def test_end_to_end_from_audio(tmp_path):
@@ -234,5 +275,5 @@ def test_end_to_end_from_audio(tmp_path):
     soundfile.write(tmp_path / "hum.wav", synth(tune), 22050)
     heard = hearing(tune).transcribe(tmp_path / "hum.wav", lambda *_: None)
     result = arrange_midi_file(transcription_to_midi(heard))[0]
-    assert result.coverage_after == 1.0
+    assert result.song.part_events("robot")
     assert check_robot(result.song, BOTTLES, part="robot").ok

@@ -339,7 +339,7 @@ def test_cli_transcribe(tmp_path, capsys, cli_hears):
     assert "transcribing…" in said.err
     duet = tmp_path / "hum.json"
     assert main(["transcribe", str(tune_file(tmp_path)), str(out), "--duet", str(duet)]) == 0
-    assert "melody on bottles 100% -> 100%" in capsys.readouterr().out
+    assert "chords on bottles 100% -> 100%" in capsys.readouterr().out
     assert main(["play", str(duet), "--sim"]) == 0
 
 

@@ -4,8 +4,9 @@ orchestrator's to adapt, and stored nowhere. By rules only.
 The tune is found note by note, whoever plays it (duet.orchestrator.melody), and is the
 person's right hand, whole, in the octave it was written in: alone ("tune"), or over a left
 hand written from the chords of every note at a level, in an octave below it ("piano").
-One part, no bottles, no repair. What keys there are, and which a microphone hears, is
-not known here: a practice fits the part to them
+One part, no bottles, no repair. A duet's piano part is the same both hands
+(``both_hands``), the bottles beside it (duet.songwriter.arrange_midi). What keys there
+are, and which a microphone hears, is not known here: a practice fits the part to them
 (duet.orchestrator.performers.fitted_to_keys).
 """
 
@@ -13,13 +14,14 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass
 from itertools import pairwise
 from typing import Literal
 
 from duet.music.song import DUO, Duo, PartInfo, Song
 from duet.music.timing import beat_index
 from duet.music.track import TrackNote, events
-from duet.orchestrator.accompaniment import PIANIST_LEVEL, harmony, pianist_part
+from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony, pianist_part
 from duet.orchestrator.melody import tune_notes
 
 PianoSplit = Literal["piano", "tune"]  # both hands, or the tune alone
@@ -31,6 +33,30 @@ LEFT_HANDS = (48, 36, 24)  # C3, C2, C1
 NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
 
 
+@dataclass(frozen=True)
+class Read:
+    """What ``players`` play, read for the piano: the song's key, the chord of each bar
+    (None: a bar with no notes), and its tune as one line, as written."""
+
+    key: str
+    chords: list[Chord | None]
+    tune: list[TrackNote]
+
+
+def read(players: Players, meta: dict) -> Read:
+    """The key, chords and tune of what the ``players`` play; ``meta`` is the song's."""
+    key, chords = harmony([n for notes in players for n in notes], meta["time_signature"][0])
+    return Read(key, chords, _tune_of(players, meta))
+
+
+def both_hands(played: Read, part: str, level: int, beats_per_bar: int) -> list[dict]:
+    """The events of ``part`` playing ``played`` with both hands: its tune in the right,
+    over a left hand at ``level`` from its chords, in an octave below the tune."""
+    right = events(part, played.tune, beats_per_bar)
+    low, high = _left_hand(played.tune)
+    return right + pianist_part(part, played.chords, level, low, high, beats_per_bar)
+
+
 def for_piano(
     players: Players, meta: dict, split: PianoSplit, level: int = PIANIST_LEVEL, duo: Duo = DUO
 ) -> Song:
@@ -38,15 +64,15 @@ def for_piano(
     ``meta`` is the song's (its time signature and tempo, and its title if it has one);
     ``level`` is the left hand's: the tune is whole."""
     beats_per_bar = meta["time_signature"][0]
-    key, chords = harmony([n for notes in players for n in notes], beats_per_bar)
-    tune = _tune_of(players, meta)
-    notes = events(duo.human, tune, beats_per_bar)
+    played = read(players, meta)
     if split == "piano":
-        notes += pianist_part(duo.human, chords, level, *_left_hand(tune), beats_per_bar)
+        notes = both_hands(played, duo.human, level, beats_per_bar)
+    else:
+        notes = events(duo.human, played.tune, beats_per_bar)
     hand = "both" if split == "piano" else "right"
     part = PartInfo(instrument=duo.human_instrument, performer="human", hand=hand)
     return Song.model_validate(
-        {"meta": {**meta, "key": key}, "parts": {duo.human: part}, "events": notes}
+        {"meta": {**meta, "key": played.key}, "parts": {duo.human: part}, "events": notes}
     )
 
 

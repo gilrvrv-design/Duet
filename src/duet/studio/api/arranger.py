@@ -15,6 +15,7 @@ from duet.music.song import Level, Song, load_song
 from duet.progress import Progress, no_progress
 from duet.songwriter.compose.chatgpt import ChatGPTComposer, Effort
 from duet.songwriter.compose.service import (
+    ARRANGED_LEVEL,
     AS_WRITTEN_HERE,
     ArrangingPrompts,
     Composer,
@@ -48,12 +49,13 @@ class Arranger:
     def arrange(
         self,
         written: Song,
-        difficulty: Level,
+        difficulty: Level = ARRANGED_LEVEL,
         prompts: ArrangingPrompts = AS_WRITTEN_HERE,
         progress: Progress = no_progress,
         effort: Effort | None = None,
     ) -> CompositionResult:
-        """``written`` arranged as the duet, the person's part at ``difficulty``, asked
+        """``written`` arranged as the duet, the person's part at ``difficulty`` (by
+        default, whatever its tune takes), asked
         for in ``prompts``, ChatGPT thinking with ``effort`` (its own, by default)."""
         self._budget.spend()
         return arrange(
