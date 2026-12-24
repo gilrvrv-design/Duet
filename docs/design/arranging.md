@@ -23,11 +23,12 @@ for playing a song alone on a small keyboard. Since 2026-12-24 both find the tun
 by note, whichever part or track has it (`duet.orchestrator.melody`; how it was learned and
 measured: [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
-labels say. The Play page's Parts menu offers "Duet"
-(`chatgpt`), "Piano: tune" (`tune`) and "Piano: both hands" (`piano`): since 2026-12-24
-the last two are ways to play the song chosen, adapted by the orchestrator
-(`orchestrator/for_piano.py`) when chosen, and no longer make another song; the level menu is for an added duet and both hands, shut for the tune and for a
-site's duet, which keeps its own piano part. A site's song
+labels say. The Play page's "Who plays" buttons offer "With the
+bottles" (`chatgpt`), "Piano: melody" (`tune`) and "Piano: both hands" (`piano`): since
+2026-12-24 the last two are ways to play the song chosen, adapted by the orchestrator
+(`orchestrator/for_piano.py`) when chosen, and no longer make another song. Its "Left
+hand" buttons, Easy, Medium and Hard (levels 1, 2 and 4), are for an added duet and both
+hands, and hidden for the melody and for a site's duet, which keeps its own piano part. A site's song
 is adapted from the stored song (`POST /v1/songs/{song_id}/piano`), unless it was
 arranged from a MIDI file, which is kept with it and is then what the piano plays.
 
