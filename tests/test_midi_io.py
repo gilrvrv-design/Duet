@@ -114,8 +114,8 @@ def test_the_line_split_gives_the_bottles_the_tune_not_what_starts_under_it():
 
 def test_the_line_split_writes_a_beginner_s_piano_part_below_the_bottles():
     from duet.music.pitch import name_to_midi
+    from duet.orchestrator.accompaniment import PIANIST_RANGE
     from duet.orchestrator.difficulty import pianist_difficulty
-    from duet.songwriter.accompaniment import PIANIST_RANGE
 
     line = arrange_midi_file(HELD)[0].written
     piano = line.part_events("pianist")

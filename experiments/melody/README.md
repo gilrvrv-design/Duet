@@ -1,7 +1,7 @@
 # Melody extraction: an experiment
 
 Finds the tune in a MIDI file or a duet, note by note, whoever plays it. What it learned
-is in `duet.songwriter.melody`, which "Piano: tune" uses: the method written again in
+is in `duet.orchestrator.melody`, which "Piano: tune" uses: the method written again in
 numpy, with the trees of the last version (`keep_trees.py` writes them there). `make`
 does not check this folder: these are the scripts as they were run, kept so the results
 can be made again.
@@ -78,7 +78,7 @@ Then, in `nb/`: `folk.py`, `synth.py ../cmu/x 1200 synth.pkl`; in `sh/`:
 The last version also did better than the rules it replaced on what it was not meant for:
 bands (20 of CMU's 22 test songs, bars with the right instrument: 81%, highest track 27%)
 and files with everything in one track (40 POP909 songs: 82%, the rules' line 75%), so
-the band method above is not used. `sh/e2e.py` scores `duet.songwriter.melody` itself.
+the band method above is not used. `sh/e2e.py` scores `duet.orchestrator.melody` itself.
 
 The terms of the folk tune collection (music21's corpus) are to be checked before any of
 this ships.

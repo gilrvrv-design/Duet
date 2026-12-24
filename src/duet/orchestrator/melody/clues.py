@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-from duet.songwriter.melody.notes import SLOTS, TOGETHER, Notes, by_group
+from duet.orchestrator.melody.notes import SLOTS, TOGETHER, Notes, by_group
 
 ABOUT_LINE = 25  # the numbers ``_about`` gives
 RECENT_BEATS = 8  # how far back a sounding note is looked for

@@ -8,8 +8,8 @@ from dataclasses import replace
 
 import numpy as np
 
-from duet.songwriter.melody.clues import BARS_AWAY
-from duet.songwriter.melody.notes import Notes, by_group, highest_by
+from duet.orchestrator.melody.clues import BARS_AWAY
+from duet.orchestrator.melody.notes import Notes, by_group, highest_by
 
 BARS_WIDE = (0.7, 2, 6)  # how far around a note is looked, and then the whole piece
 OUT_OF_SIGHT = 5  # widths away, where a note no longer counts

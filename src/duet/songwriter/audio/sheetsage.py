@@ -21,8 +21,8 @@ from pathlib import Path
 from statistics import median
 
 from duet.music.song import COMMON_TIME
+from duet.orchestrator.accompaniment import key_of
 from duet.progress import Progress
-from duet.songwriter.accompaniment import key_of
 from duet.songwriter.audio.io import load_audio
 from duet.songwriter.audio.pipeline import NoteEvent, TranscriberUnavailable, Transcription
 

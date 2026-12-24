@@ -1,6 +1,7 @@
 """A pianist's part written from a song's harmony (spec §5.14.3 FR-A22): the key, a
-chord per bar, and a simple accompaniment at a level. Used by audio import and MIDI
-import alike.
+chord per bar, and a simple accompaniment at a level. Used for a duet
+arranged by rules (duet.songwriter.arrange_midi) and for a song on the piano alone
+(duet.orchestrator.for_piano).
 
 A note here is (start, duration, pitch), times in beats from the song's start.
 """
@@ -12,10 +13,12 @@ from collections.abc import Sequence
 import numpy as np
 
 from duet.music.pitch import PITCH_CLASSES
+from duet.music.track import TrackNote
 
 Note = tuple[float, float, int]
 Chord = tuple[str, tuple[int, ...]]  # name, pitch classes (root first)
 
+PIANIST_LEVEL = 1  # the part a beginner starts with
 PIANIST_RANGE = ("C3", "C5")  # below the bottles: the two parts stay apart
 # Diatonic triads used for simple accompaniment: (root offset from tonic, is minor).
 MAJOR_TRIADS = ((0, False), (5, False), (7, False), (9, True), (2, True))  # I IV V vi ii
@@ -73,6 +76,14 @@ def bar_chords(
             max(options, key=lambda o: sum(weight[pc] for pc in o[1])) if any(weight) else None
         )
     return chords
+
+
+def harmony(notes: Sequence[TrackNote], beats_per_bar: int) -> tuple[str, list[Chord | None]]:
+    """The key of ``notes`` and the chord of each bar (None: a bar with no notes)."""
+    key, tonic, mode = key_of([(n.pitch, n.dur) for n in notes])
+    bars = int(max(n.beat for n in notes) // beats_per_bar) + 1
+    sounding = [(n.beat, n.dur, n.pitch) for n in notes]
+    return key, bar_chords(sounding, tonic, mode, bars, beats_per_bar)
 
 
 def nearest(pitch_classes, near: int, low: int, high: int) -> int:

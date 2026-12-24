@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from duet.songwriter.melody.notes import TOGETHER, Notes, highest_by
+from duet.orchestrator.melody.notes import TOGETHER, Notes, highest_by
 
 LEAN = 0.5  # added to each note's evidence: rather a note too many than too few
 NOTES_A_BAR = 1  # a line with fewer, over the bars with notes, is no tune

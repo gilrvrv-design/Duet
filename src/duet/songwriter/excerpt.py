@@ -13,7 +13,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from duet.music.song import Event, Song
-from duet.songwriter.accompaniment import key_of
+from duet.orchestrator.accompaniment import key_of
 
 SHORTEST = 0.5  # an excerpt has at least this share of the bars allowed
 OCTAVE = 12  # semitones: a tune is at least this far over its bass

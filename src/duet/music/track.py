@@ -6,6 +6,8 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass
 
+from duet.music.timing import position
+
 
 @dataclass(frozen=True)
 class TrackNote:
@@ -13,6 +15,15 @@ class TrackNote:
     dur: float
     pitch: int
     vel: int
+
+
+def events(part: str, notes: Sequence[TrackNote], beats_per_bar: int) -> list[dict]:
+    """``notes`` as a song's events of ``part``."""
+    return [
+        {"part": part, **position(n.beat, beats_per_bar), "dur": n.dur, "pitch": n.pitch,
+         "vel": n.vel}
+        for n in notes
+    ]  # fmt: skip
 
 
 def skyline[N](

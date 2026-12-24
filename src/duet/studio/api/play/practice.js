@@ -314,8 +314,7 @@ function reset() {  // a new practice, shown: each view shows nothing of the las
   return practice;
 }
 function asked() {  // what a practice is asked to play, as chosen: the song, on which boards, how fast, heard how
-  const song = tried.has($("song").value) ? { song: tried.get($("song").value).song } : { song_id: $("song").value };
-  return { ...song, ...practisedWith(), tempo: $("tempo").value / 100, input: heardBy() };
+  return { ...songToPlay(), ...practisedWith(), tempo: $("tempo").value / 100, input: heardBy() };
 }
 async function request(p) {  // whether the site plays it, saying why not
   try {  // Start always plays: one rig, so it stops what plays

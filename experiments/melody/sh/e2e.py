@@ -1,8 +1,9 @@
 from clas import *
 
 sys.path.insert(0, os.environ["DUET_REPO"] + "/src")
-from duet.songwriter.melody import tune_notes
-from duet.songwriter import arrange_midi as am
+from duet.orchestrator.melody import tune_notes
+from duet.music.track import TrackNote
+from duet.orchestrator.for_piano import _joined
 from truth import ours
 import time, resource
 
@@ -15,8 +16,8 @@ def run(N, y, ts):
     G = np.array([pl[i][j] for i, j in f])
     K = lambda M: {(round(a[0] * 8), int(a[2]) % 12) for a in M}
     A, B = K(N[y]), K(G)
-    L = [(i, am.Placed(*P[i][j])) for i, j in f]
-    J = am._joined(L)
+    L = [(i, TrackNote(*P[i][j])) for i, j in f]
+    J = _joined(L)
     T = {(round(a[0] * 8)): int(a[2]) for a in N[y]}
     ok = [
         (o.pitch, j.pitch)

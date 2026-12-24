@@ -10,8 +10,9 @@ from duet.music.pitch import best_transpose, coverage, fold_into
 from duet.music.song import load_song
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
+from duet.orchestrator.for_piano import song_for_piano
 from duet.orchestrator.performers import fitted_to_keys
-from duet.songwriter.arrange_midi import song_for_piano, suggest_retuning
+from duet.songwriter.arrange_midi import suggest_retuning
 from duet.songwriter.audio.pipeline import NoteEvent, Transcription, transcription_to_midi
 from duet.songwriter.midi_io import arrange_midi_file, piano_midi_file
 from helpers import ROOT, timed_midi

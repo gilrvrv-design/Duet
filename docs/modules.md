@@ -19,8 +19,8 @@ flowchart TB
     end
 
     listener["listener<br/>listening · mic"]
-    orchestrator["orchestrator<br/>performers · ensemble · feasibility · difficulty<br/>repair · timelines · plan · planfile · midi_bot"]
-    songwriter["songwriter<br/>compose/ · audio/ · midi_io · arrange_midi · melody/ · accompaniment<br/>variations · copyright · evaluation · respond"]
+    orchestrator["orchestrator<br/>for_piano · melody/ · accompaniment<br/>performers · ensemble · feasibility · difficulty<br/>repair · timelines · plan · planfile · midi_bot"]
+    songwriter["songwriter<br/>compose/ · audio/ · midi_io · arrange_midi<br/>variations · copyright · evaluation · respond"]
     repertoire["repertoire<br/>storage · songs"]
     conductor["conductor<br/>perform · follow · session · live · link/"]
     teacher["teacher<br/>grading · pedagogy · learning"]
@@ -69,9 +69,9 @@ Every package may import the shared modules at the top. Every component may impo
 | `duet` (top) | `protocol`, `record`, `clock`, `errors`, `progress` | The Conductor ↔ Player contract, the performance record, the Hub clock, the problems a request can have, progress reports |
 | `duet.music` | `pitch`, `timing`, `song`, `track` | The vocabulary: notes and the pianist's range, time, the song model, a note on a source's track before casting |
 | `duet.instruments` | `instrument`, `profile`, `kinematics`, `calibration`, `profiles/` | What each instrument is and can do: its YAML description, motion physics, calibration from a recording |
-| `duet.songwriter` | `compose/`, `audio/`, `midi_io`, `arrange_midi`, `melody/`, `accompaniment`, `variations`, `copyright`, `evaluation`, `respond` | Every way of getting a song: Claude, MIDI (as written, or arranged into a duet: `arrange_midi`, with the piano part from `accompaniment`; its tune alone, found by `melody/`), a recording (`audio/` transcribes it to MIDI only; MIDI import makes the duet), a variation, a quick answer for call and response; the melody guard; measuring the composer |
+| `duet.songwriter` | `compose/`, `audio/`, `midi_io`, `arrange_midi`, `variations`, `copyright`, `evaluation`, `respond` | Every way of getting a song: Claude, MIDI (as written, or arranged into a duet: `arrange_midi`, with the piano part from the orchestrator's `accompaniment`), a recording (`audio/` transcribes it to MIDI only; MIDI import makes the duet), a variation, a quick answer for call and response; the melody guard; measuring the composer |
 | `duet.repertoire` | `storage`, `songs` | The store (entries by kind and id), and songs with versions, forks and search, as plain functions over it |
-| `duet.orchestrator` | `performers`, `ensemble`, `feasibility`, `difficulty`, `repair`, `timelines`, `plan`, `planfile`, `midi_bot` | Cast the parts, check and repair them, write the timelines, build the protocol commands (`Plan`), save them as a plan file (`PlanFile`, `plan_file`) |
+| `duet.orchestrator` | `performers`, `ensemble`, `feasibility`, `difficulty`, `repair`, `for_piano`, `melody/`, `accompaniment`, `timelines`, `plan`, `planfile`, `midi_bot` | Adapt a song to the piano alone (`for_piano`: its tune, found by `melody/`, over a left hand from `accompaniment`), cast the parts, check and repair them, write the timelines, build the protocol commands (`Plan`), save them as a plan file (`PlanFile`, `plan_file`) |
 | `duet.conductor` | `perform`, `follow`, `session`, `live`, `link/` (`gateway`, `lines`, `clock`, `limits`, `features`) | Run a plan in real time (play, wait, follow), call and response, practices run from the server, the link to the rigs |
 | `duet.listener` | `listening`, `mic`, `expected`, `keyboard`, `rig_ears`, `basic_pitch`, `recording`, `hearing_check` | Key input: MIDI keys, a microphone (naming any note, or hearing the notes waited for), a keyboard's own sound as learned, the rig's microphone, simulated pianists; the Microphone page's recording script, and scoring the listeners on its recordings |
 | `duet.teacher` | `grading`, `pedagogy`, `learning` | Grade a record, the skill model, lessons |

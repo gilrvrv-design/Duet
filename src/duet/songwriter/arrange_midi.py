@@ -12,18 +12,13 @@ which the bottles' line is taken, and the rest (duet.songwriter.midi_io chooses 
 2. The whole song moves to the key that puts the most of that line on the bottles
    (FR-A21).
 3. The pianist's part is written anew from the chords of every note, at a level, below
-   the bottles (FR-A22, duet.songwriter.accompaniment).
+   the bottles (FR-A22, duet.orchestrator.accompaniment).
 4. Repair folds, shifts and drops what the bottles still cannot play, as for any song.
 5. Retuning a bottle is suggested when it would put more of the line on the bottles
    (FR-A24).
 
-For the piano alone the tune is found note by note instead, whoever plays it
-(duet.songwriter.melody), and is the right hand's, in the octave it was written in: alone
-(``tune_for_piano``), or over a left hand written from the same chords at the level, in an
-octave below it (``arrange_for_piano``): one part, no bottles, no repair. What keys there are,
-and which a microphone hears, is not known here: a practice fits the part to them
-(duet.orchestrator.performers.fitted_to_keys). A stored song is made for it from all its
-parts' notes (``song_for_piano``).
+A song for the piano alone is no duet and is not made here: it is a way to play a song, the
+orchestrator's to adapt (duet.orchestrator.for_piano).
 
 Measured on POP909 songs merged into one track (their MELODY track as the answer), songs
 1-30 to choose the rules and 31-60 to check them: the line finds 86% and 93% of the
@@ -36,11 +31,9 @@ the line's (songs 31-60: 68% of the melody found).
 from __future__ import annotations
 
 import statistics
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import pairwise
-from typing import Literal
 
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import (
@@ -51,38 +44,23 @@ from duet.music.pitch import (
     midi_to_name,
     name_to_midi,
 )
-from duet.music.song import Duo, PartInfo, Song
-from duet.music.timing import beat_index, position
-from duet.orchestrator.repair import Change, RepairResult, repair_robot
-from duet.songwriter.accompaniment import (
+from duet.music.song import Duo, Song
+from duet.music.track import TrackNote, events
+from duet.orchestrator.accompaniment import (
+    PIANIST_LEVEL,
     PIANIST_RANGE,
     Chord,
-    bar_chords,
-    key_of,
+    harmony,
     pianist_part,
 )
-from duet.songwriter.melody import tune_notes
+from duet.orchestrator.repair import Change, RepairResult, repair_robot
 
-PIANIST_LEVEL = 1  # the part a beginner starts with
 LEGATO_BEATS = 1 / 8  # a line note this close to its end has ended (players overlap notes)
 RECENT_NOTES = 8  # the line's register: the median of this many of its latest notes
 BELOW_SEMITONES = 12  # a note further below it is accompaniment
 SILENT_BEATS = 8  # after this long without a note, the line takes any register
 RETUNE_CENTS = 200  # a bottle is retuned by at most this much
 RETUNINGS = 2  # suggested at most
-# The octaves of keys, by their lowest, C to B, that the left hand's chords are written in
-# for the piano alone, the highest under the tune (every chord tone is in an octave, and
-# so is a level-4 triad, up to a fifth above its root)
-LEFT_HANDS = (48, 36, 24)  # C3, C2, C1
-NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
-
-
-@dataclass(frozen=True)
-class Placed:
-    start: float  # beats from the start
-    dur: float
-    pitch: int
-    vel: int
 
 
 @dataclass(frozen=True)
@@ -131,8 +109,8 @@ class Arrangement:
 
 
 def arrange(
-    tune: Sequence[Placed],
-    rest: Sequence[Placed],
+    tune: Sequence[TrackNote],
+    rest: Sequence[TrackNote],
     meta: dict,
     duo: Duo,
     robot: RobotProfile,
@@ -159,7 +137,7 @@ def arrange(
 
 
 def _written(
-    line: Sequence[Placed],
+    line: Sequence[TrackNote],
     key: str,
     chords: list[Chord | None],
     meta: dict,
@@ -170,153 +148,32 @@ def _written(
     ``level`` from ``chords``, in ``key``."""
     beats_per_bar = meta["time_signature"][0]
     low, high = (name_to_midi(p) for p in PIANIST_RANGE)
-    events = _events(duo.bot, line, beats_per_bar)
-    events += pianist_part(duo.human, chords, level, low, high, beats_per_bar)
+    written = events(duo.bot, line, beats_per_bar)
+    written += pianist_part(duo.human, chords, level, low, high, beats_per_bar)
     return Song.model_validate(
         {
             "meta": {**meta, "key": key, "difficulty_target": level},
             "parts": duo.parts(human_range=PIANIST_RANGE, hand="left"),
-            "events": events,
+            "events": written,
         }
     )
 
 
-PianoSplit = Literal["piano", "tune"]  # the piano alone: both hands, or the tune alone
+def _shifted(notes: Sequence[TrackNote], semitones: int) -> list[TrackNote]:
+    return [TrackNote(n.beat, n.dur, n.pitch + semitones, n.vel) for n in notes]
 
 
-Players = Sequence[Sequence[Placed]]  # each player's notes, whoever has the tune
-
-
-def arrange_for_piano(players: Players, meta: dict, duo: Duo, level: int = PIANIST_LEVEL) -> Song:
-    """The song for the piano alone, the person's part of ``duo`` and no other: the tune
-    of all the ``players`` (``_tune_of``) in the right hand, over a left hand at ``level``
-    from the chords of every note (``_left_hand``). The level is the left hand's: the tune
-    is whole."""
-    beats_per_bar = meta["time_signature"][0]
-    key, chords = harmony([n for notes in players for n in notes], beats_per_bar)
-    line = _tune_of(players, meta)
-    events = _events(duo.human, line, beats_per_bar)
-    events += pianist_part(duo.human, chords, level, *_left_hand(line), beats_per_bar)
-    return _piano_song(meta, key, duo, events, "both")
-
-
-def tune_for_piano(players: Players, meta: dict, duo: Duo) -> Song:
-    """The song for the piano alone with the tune alone: the tune of all the ``players``
-    (``_tune_of``) in the person's right hand, in the key of every note, and no left
-    hand."""
-    key = key_of([(n.pitch, n.dur) for notes in players for n in notes])[0]
-    events = _events(duo.human, _tune_of(players, meta), meta["time_signature"][0])
-    return _piano_song(meta, key, duo, events, "right")
-
-
-def _tune_of(players: Players, meta: dict) -> list[Placed]:
-    """The tune of all the ``players``, as written, whoever has it: duet.songwriter.melody
-    finds it."""
-    found = tune_notes(
-        [[(n.start, n.dur, n.pitch, n.vel) for n in notes] for notes in players],
-        meta["time_signature"],
-    )
-    return _joined([(player, players[player][i]) for player, i in found])
-
-
-def _joined(line: Sequence[tuple[int, Placed]]) -> list[Placed]:
-    """The notes of ``line``, each with its player, as one tune. Players may play it octaves
-    apart: each one's notes move, all alike, by the octaves that bring them nearest to the
-    others' where the tune passes between them (``_nearest_octaves``). The
-    player with the most of it stays where they are."""
-    first, *others = [player for player, _ in Counter(player for player, _ in line).most_common()]
-    octaves = {first: 0}
-    for player in others:
-        leaps = [  # from the player's note to the other's, already in place
-            other.pitch + 12 * octaves[who] - own.pitch
-            for a, b in pairwise(line)
-            for (at, own), (who, other) in ((a, b), (b, a))
-            if at == player and who in octaves
-        ]
-        octaves[player] = _nearest_octaves(leaps) if leaps else 0
-    return [Placed(n.start, n.dur, n.pitch + 12 * octaves[p], n.vel) for p, n in line]
-
-
-def _nearest_octaves(leaps: Sequence[int]) -> int:
-    """The octaves up that make ``leaps`` (semitones up to other notes) least in all, if
-    much less (NEARER) than they are; else none."""
-
-    def left(octaves: int) -> int:
-        return sum(abs(leap - 12 * octaves) for leap in leaps)
-
-    best = min(range(min(leaps) // 12, max(leaps) // 12 + 2), key=left)
-    return best if left(best) <= NEARER * left(0) else 0
-
-
-def _left_hand(line: Sequence[Placed]) -> tuple[int, int]:
-    """The lowest and highest keys of the left hand under the tune ``line``: the highest
-    of LEFT_HANDS wholly below its lowest note, else the lowest."""
-    lowest = min(n.pitch for n in line)
-    start = next((low for low in LEFT_HANDS if low + 12 <= lowest), LEFT_HANDS[-1])
-    return start, start + 11
-
-
-def _piano_song(meta: dict, key: str, duo: Duo, events: list[dict], hand: str) -> Song:
-    """The song of ``events``, one part, the person's of ``duo``, played with ``hand``."""
-    part = PartInfo(instrument=duo.human_instrument, performer="human", hand=hand)
-    return Song.model_validate(
-        {"meta": {**meta, "key": key}, "parts": {duo.human: part}, "events": events}
-    )
-
-
-def song_for_piano(score: Song, split: PianoSplit, level: int = PIANIST_LEVEL) -> Song:
-    """A stored song made for the piano alone as ``split`` asks, for its person's part: the
-    tune alone (``tune_for_piano``), or both hands at ``level`` (``arrange_for_piano``),
-    the tune found in all its parts."""
-    beats_per_bar = score.meta.beats_per_bar
-    players: dict[str, list[Placed]] = {part: [] for part in score.parts}
-    for e in score.events:
-        start = beat_index(e.bar, e.beat, beats_per_bar)
-        players[e.part].append(Placed(start, e.dur, e.pitch, e.vel))
-    human = score.part_played_by("human")
-    duo = Duo(human=human, human_instrument=score.parts[human].instrument)
-    meta = {
-        "title": score.meta.title,
-        "tempo_bpm": score.meta.tempo_bpm,
-        "time_signature": score.meta.time_signature,
-    }
-    if split == "tune":
-        return tune_for_piano(list(players.values()), meta, duo)
-    return arrange_for_piano(list(players.values()), meta, duo, level)
-
-
-def harmony(notes: Sequence[Placed], beats_per_bar: int) -> tuple[str, list[Chord | None]]:
-    """The key of ``notes`` and the chord of each bar (None: a bar with no notes)."""
-    key, tonic, mode = key_of([(n.pitch, n.dur) for n in notes])
-    bars = int(max(n.start for n in notes) // beats_per_bar) + 1
-    sounding = [(n.start, n.dur, n.pitch) for n in notes]
-    return key, bar_chords(sounding, tonic, mode, bars, beats_per_bar)
-
-
-def _events(part: str, notes: Sequence[Placed], beats_per_bar: int) -> list[dict]:
-    """``notes`` as the song's events of ``part``."""
-    return [
-        {"part": part, **position(n.start, beats_per_bar), "dur": n.dur, "pitch": n.pitch,
-         "vel": n.vel}
-        for n in notes
-    ]  # fmt: skip
-
-
-def _shifted(notes: Sequence[Placed], semitones: int) -> list[Placed]:
-    return [Placed(n.start, n.dur, n.pitch + semitones, n.vel) for n in notes]
-
-
-def melody_line(notes: Sequence[Placed]) -> list[int]:
+def melody_line(notes: Sequence[TrackNote]) -> list[int]:
     """The indices of the melody's notes, in time order: at most one per onset."""
     onsets: dict[float, list[int]] = defaultdict(list)
     for i, n in enumerate(notes):
-        onsets[n.start].append(i)
+        onsets[n.beat].append(i)
     line: list[int] = []
     for start in sorted(onsets):
         candidates = onsets[start]
         if line:
             last = notes[line[-1]]
-            if start < last.start + last.dur - LEGATO_BEATS:  # under the held note: hidden
+            if start < last.beat + last.dur - LEGATO_BEATS:  # under the held note: hidden
                 candidates = [i for i in candidates if notes[i].pitch > last.pitch]
         if candidates:
             top = max(candidates, key=lambda i: notes[i].pitch)
@@ -325,14 +182,14 @@ def melody_line(notes: Sequence[Placed]) -> list[int]:
     return line
 
 
-def _below_the_line(notes: Sequence[Placed], line: list[int], note: Placed) -> bool:
+def _below_the_line(notes: Sequence[TrackNote], line: list[int], note: TrackNote) -> bool:
     """Whether ``note`` is more than BELOW_SEMITONES below the line's register: the median
     of its latest RECENT_NOTES notes since it was last silent SILENT_BEATS (until it has
     that many, any note is in it)."""
     recent: list[int] = []
     after = note
     for i in reversed(line):
-        if after.start - (notes[i].start + notes[i].dur) > SILENT_BEATS:
+        if after.beat - (notes[i].beat + notes[i].dur) > SILENT_BEATS:
             break
         recent.append(notes[i].pitch)
         if len(recent) == RECENT_NOTES:

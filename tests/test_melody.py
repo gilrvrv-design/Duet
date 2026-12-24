@@ -1,4 +1,4 @@
-"""The tune found note by note, whoever plays it (duet.songwriter.melody)."""
+"""The tune found note by note, whoever plays it (duet.orchestrator.melody)."""
 
 import itertools
 
@@ -8,9 +8,10 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from duet.music.song import load_song
-from duet.songwriter.arrange_midi import Placed, _joined, song_for_piano
-from duet.songwriter.melody import tune_notes
-from duet.songwriter.melody.notes import cheapest
+from duet.music.track import TrackNote
+from duet.orchestrator.for_piano import _joined, song_for_piano
+from duet.orchestrator.melody import tune_notes
+from duet.orchestrator.melody.notes import cheapest
 from duet.songwriter.midi_io import MOST_NOTES, piano_midi_file, song_to_midi
 from helpers import ROOT, timed_midi
 
@@ -137,8 +138,8 @@ def test_a_tune_passed_to_and_fro_does_not_drift_from_its_octave():
     for _ in range(40):
         for player, run in enumerate((up, down)):
             for p in run:
-                line.append((player, Placed(t, 1, p, 80)))
+                line.append((player, TrackNote(t, 1, p, 80)))
                 t += 1
     assert _joined(line) == [n for _, n in line]
-    apart = [(player, Placed(n.start, 1, n.pitch + 24 * player, 80)) for player, n in line]
+    apart = [(player, TrackNote(n.beat, 1, n.pitch + 24 * player, 80)) for player, n in line]
     assert _joined(apart) == [n for _, n in line]

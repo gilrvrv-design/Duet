@@ -624,8 +624,21 @@ def test_a_midi_file_can_be_arranged_instead_of_split_as_written():
     assert client.post("/v1/songs/try", files=sunrise, data={"split": "x"}).status_code == 422
 
 
+def test_a_song_sent_is_played_on_the_piano_as_a_stored_one_is():
+    from duet.music.song import load_song
+
+    client = TestClient(create_app(store=new_store()))
+    sunrise = load_song(ROOT / "examples" / "sunrise.json")
+    stored = client.post("/v1/songs", json=sunrise.to_dict()).json()
+    way = {"split": "piano", "difficulty": 2}
+    sent = client.post("/v1/songs/piano", json={"song": sunrise.to_dict(), **way})
+    assert sent.status_code == 200, sent.text
+    assert list(sent.json()["song"]["parts"]) == ["pianist"]
+    assert sent.json() == client.post(f"/v1/songs/{stored['id']}/piano", json=way).json()
+
+
 def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
-    """split=piano (songwriter.arrange_midi.arrange_for_piano): one part, the person's, the
+    """split=piano (orchestrator.for_piano): one part, the person's, the
     tune over a left hand at the level; nothing for the bottles to repair, and a plan file
     of light cues for either board."""
     from duet.music.pitch import HEARD_RANGE, midi_to_name

@@ -17,19 +17,19 @@ no other was found with weights (ByteDance's ISMIR 2022 model publishes code onl
 The choices on MIDI import and on a recording (`split`): `top` (as written), `line`
 (step 1, by the rules), `chatgpt` (step 2, falling back to `line`), and `piano` (built
 2026-12-21): no duet, the piano alone, the tune in the right hand over a
-left hand from the same chords at the level (`arrange_midi.arrange_for_piano`), and
-`tune` (2026-12-23): the right hand alone, no left hand (`arrange_midi.tune_for_piano`),
+left hand from the same chords at the level, and
+`tune` (2026-12-23): the right hand alone, no left hand,
 for playing a song alone on a small keyboard. Since 2026-12-24 both find the tune note
-by note, whichever part or track has it (`duet.songwriter.melody`; how it was learned and
+by note, whichever part or track has it (`duet.orchestrator.melody`; how it was learned and
 measured: [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
 labels say. The Play page's Parts menu offers "Duet"
-(`chatgpt`), "Piano: tune" (`tune`) and "Piano: both hands" (`piano`), for the song
-chosen; the level menu is for an added duet and both hands, shut for the tune and for a
+(`chatgpt`), "Piano: tune" (`tune`) and "Piano: both hands" (`piano`): since 2026-12-24
+the last two are ways to play the song chosen, adapted by the orchestrator
+(`orchestrator/for_piano.py`) when chosen, and no longer make another song; the level menu is for an added duet and both hands, shut for the tune and for a
 site's duet, which keeps its own piano part. A site's song
-is made for the piano from the stored song (`POST /v1/songs/{song_id}/piano`,
-`arrange_midi.song_for_piano`), unless it was arranged from a MIDI file, which is kept
-with it and is then what the piano's song is made from.
+is adapted from the stored song (`POST /v1/songs/{song_id}/piano`), unless it was
+arranged from a MIDI file, which is kept with it and is then what the piano plays.
 
 ## The problem
 
@@ -75,7 +75,7 @@ where judgment is needed. In both, the code keeps the last word on what the rig 
 A new `songwriter/arrange_midi.py`, run by MIDI import before repair:
 
 - **Analysis**: per bar, the melody (the existing track choice or skyline), the bass,
-  the chord (`songwriter/accompaniment.bar_chords`, reused), and phrase boundaries
+  the chord (`orchestrator/accompaniment.bar_chords`, reused), and phrase boundaries
   (rests, long notes, repeated bars; a `Section` where the file marks one).
 - **Key**: transpose the whole song to the key that puts most melody notes on the bottles
   (`music.pitch.best_transpose`).
@@ -153,7 +153,7 @@ problems back and repairs at the end):
    (`studio/api/arranger.py`). Past that, without the key, or when no playable duet comes
    back, the rules arrange and the warnings say why.
    Since 2026-12-24 ChatGPT is given the tune the melody finder finds
-   (`midi_io.read_with_tune`, `duet.songwriter.melody`), not the top line, and the tune
+   (`midi_io.read_with_tune`, `duet.orchestrator.melody`), not the top line, and the tune
    kept is measured against it: on Brahms' Lullaby the finder has 51 of the tune's 53
    notes and 3 others, the top line 42 and 15 others. Of a piece over 64 bars, its
    opening is arranged, at most 32 bars, to where the music comes home

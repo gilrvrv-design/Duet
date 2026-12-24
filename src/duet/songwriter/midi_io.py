@@ -11,9 +11,8 @@ track is all of it. "top", as written (``read_midi``): the bot's track goes to t
 and the rest to the human; a single track is split by taking the top note of each onset
 for the bot (a "skyline" split). "line", arranged (``arrange_midi_file``): the bot's
 track is the tune, and duet.songwriter.arrange_midi makes the duet from it and the rest.
-"piano" and "tune" (``piano_midi_file``): no duet, the person's part alone: the tune,
-found in all the tracks note by note (duet.songwriter.melody), in the right hand, over a
-left hand from the chords ("piano") or alone ("tune").
+"piano" and "tune" (``piano_midi_file``): no duet, the person's part alone, as
+duet.orchestrator.for_piano adapts the file's notes.
 """
 
 from __future__ import annotations
@@ -32,13 +31,15 @@ from duet.instruments.profile import RobotProfile, robot_profile
 from duet.music.song import COMMON_TIME, DUO, Duo, PartName, Song, clamp_tempo
 from duet.music.timing import beat_index, position
 from duet.music.track import TrackNote, skyline
+from duet.orchestrator.accompaniment import PIANIST_LEVEL
+from duet.orchestrator.for_piano import PianoSplit, for_piano
+from duet.orchestrator.melody import tune_notes
 from duet.songwriter import arrange_midi
-from duet.songwriter.melody import tune_notes
 
 TICKS_PER_QUARTER = 480
 # as written (read_midi), arranged (arrange_midi_file), or for the piano alone
 # (piano_midi_file: both hands, or the tune alone)
-Split = Literal["top", "line"] | arrange_midi.PianoSplit
+Split = Literal["top", "line"] | PianoSplit
 MOST_NOTES = 20_000  # a tune is looked for among no more: longer than any song
 DRUMS = 9  # General MIDI's percussion channel: never a part's
 
@@ -217,7 +218,7 @@ class _Read:
     """A MIDI file's notes, in beats, sorted by start then pitch, and its song meta."""
 
     notes: list[_Note]
-    placed: list[arrange_midi.Placed]  # each of ``notes`` in beats
+    placed: list[TrackNote]  # each of ``notes`` in beats
     names: dict[int, str]
     meta: dict
     warnings: list[str]  # what a Song cannot hold, ignored or changed
@@ -248,7 +249,7 @@ def _read(source: Source, title: str | None, quantize_beats: float | None = None
     for n in notes:
         start = to_beats(n.start)
         dur = max(to_beats(n.end) - start, quantize_beats or 1 / 64)
-        placed.append(arrange_midi.Placed(start, round(dur, 6), n.pitch, n.vel))
+        placed.append(TrackNote(start, round(dur, 6), n.pitch, n.vel))
     meta: dict = {"tempo_bpm": tempo_bpm, "time_signature": (beats, unit)}
     if title:
         meta["title"] = title
@@ -268,7 +269,7 @@ def read_midi(
     part_of = [by_track[n.track] for n in read.notes] if by_track else _skyline(read.notes, duo)
     beats = read.meta["time_signature"][0]
     events = [
-        {"part": part, **position(p.start, beats), "dur": p.dur, "pitch": p.pitch, "vel": p.vel}
+        {"part": part, **position(p.beat, beats), "dur": p.dur, "pitch": p.pitch, "vel": p.vel}
         for part, p in zip(part_of, read.placed, strict=True)
     ]
     score = Song.model_validate({"meta": read.meta, "parts": duo.parts(), "events": events})
@@ -278,7 +279,7 @@ def read_midi(
 def read_with_tune(
     source: Source, title: str | None = None, duo: Duo = DUO
 ) -> tuple[Song, list[str]]:
-    """The piece as written, its tune (duet.songwriter.melody) the bot's part, whoever plays
+    """The piece as written, its tune (duet.orchestrator.melody) the bot's part, whoever plays
     it, and every other note but the drums' the person's: what a composer is given to
     arrange; and what the import had to ignore or change."""
     read = _read(source, title)
@@ -286,7 +287,7 @@ def read_with_tune(
     tune = {players[player][i] for player, i in _tune(read, players)}
     beats = read.meta["time_signature"][0]
     events = [
-        {"part": duo.bot if i in tune else duo.human, **position(p.start, beats),
+        {"part": duo.bot if i in tune else duo.human, **position(p.beat, beats),
          "dur": p.dur, "pitch": p.pitch, "vel": p.vel}
         for i, p in ((i, read.placed[i]) for i in sorted(itertools.chain(*players)))
     ]  # fmt: skip
@@ -300,7 +301,7 @@ def arrange_midi_file(
     title: str | None = None,
     duo: Duo = DUO,
     robot: RobotProfile | None = None,
-    level: int = arrange_midi.PIANIST_LEVEL,
+    level: int = PIANIST_LEVEL,
 ) -> tuple[arrange_midi.Arrangement, list[str]]:
     """The duet arranged by rules (duet.songwriter.arrange_midi) for ``duo``, whose bot is
     ``robot`` (by default its built-in profile), with the person's part at ``level``; and
@@ -320,24 +321,21 @@ def piano_midi_file(
     source: Source,
     title: str | None = None,
     duo: Duo = DUO,
-    level: int = arrange_midi.PIANIST_LEVEL,
-    split: arrange_midi.PianoSplit = "piano",
+    level: int = PIANIST_LEVEL,
+    split: PianoSplit = "piano",
 ) -> tuple[Song, list[str]]:
-    """The song for the piano alone (duet.songwriter.arrange_midi) as ``split`` asks: the
-    tune, whichever tracks have it, in the person's right hand, over a left hand at
-    ``level`` from the chords ("piano") or alone ("tune"); and what the import had to ignore
-    or change."""
+    """The file's song for the piano alone, as the orchestrator adapts it
+    (duet.orchestrator.for_piano), from the notes of every track but the drums'; and what
+    the import had to ignore or change."""
     read = _read(source, title)
     players = [[read.placed[i] for i in notes] for notes in _players(read)]
-    if split == "tune":
-        return arrange_midi.tune_for_piano(players, read.meta, duo), read.warnings
-    return arrange_midi.arrange_for_piano(players, read.meta, duo, level), read.warnings
+    return for_piano(players, read.meta, split, level, duo), read.warnings
 
 
 def _tune(read: _Read, players: list[list[int]]) -> list[tuple[int, int]]:
     """The tune's notes, as (player, index in that player's notes)."""
     placed = [[read.placed[i] for i in notes] for notes in players]
-    notes = [[(p.start, p.dur, p.pitch, p.vel) for p in played] for played in placed]
+    notes = [[(p.beat, p.dur, p.pitch, p.vel) for p in played] for played in placed]
     return tune_notes(notes, read.meta["time_signature"])
 
 
@@ -354,9 +352,7 @@ def _players(read: _Read) -> list[list[int]]:
     return list(players.values())
 
 
-def _tune_and_rest(
-    read: _Read, duo: Duo
-) -> tuple[list[arrange_midi.Placed], list[arrange_midi.Placed]]:
+def _tune_and_rest(read: _Read, duo: Duo) -> tuple[list[TrackNote], list[TrackNote]]:
     """The notes of the tune (the track the bot would get as written, or every note of
     a single track) and the others."""
     by_track = _assign_parts(read.notes, read.names, duo)

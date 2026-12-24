@@ -15,9 +15,9 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from duet.music.song import Level, Song
+from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.progress import Progress
 from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
-from duet.songwriter.arrange_midi import PIANIST_LEVEL
 from duet.songwriter.audio.pipeline import transcription_to_midi
 from duet.songwriter.compose.chatgpt import Effort
 from duet.songwriter.compose.service import (

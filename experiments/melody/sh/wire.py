@@ -2,7 +2,8 @@ from base import *
 from fit import ctx2, P1
 
 sys.path.insert(0, os.environ["DUET_REPO"] + "/src")
-from duet.songwriter.arrange_midi import melody_line, Placed
+from duet.music.track import TrackNote
+from duet.songwriter.arrange_midi import melody_line
 from exam2 import lab, load, X as CX
 import resource
 
@@ -14,7 +15,7 @@ def new(N, b):
 
 
 def rule(N):
-    return melody_line([Placed(round(n[0] * 24) / 24, n[1], int(n[2]), int(n[3])) for n in N])
+    return melody_line([TrackNote(round(n[0] * 24) / 24, n[1], int(n[2]), int(n[3])) for n in N])
 
 
 def merged(q):
