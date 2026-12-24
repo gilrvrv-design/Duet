@@ -1176,6 +1176,8 @@ def test_the_piano_versions_a_browser_kept_before_go_and_the_files_added_stay(hu
          "asked": {"split": "piano", "difficulty": "4"}},
     ]  # fmt: skip
     phone.goto(hub)
+    # once the page has listed, and kept again, what it found kept
+    expect(phone.locator("#song option", has_text="Ode to Joy")).to_have_count(1)
     phone.evaluate(
         """([songs, originals]) => { localStorage.setItem("play.songs", songs);
         localStorage.setItem("play.originals", originals); }""",

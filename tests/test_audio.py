@@ -257,6 +257,8 @@ def test_with_beats_but_no_bar_line_a_song_starts_with_its_first_note():
     heard = sheetsage.transcription(labs([(1.0, 1.4, 60), (1.5, 1.9, 62)], beats), 2.0, "x")
     assert heard.downbeat_s is None
     assert [start for start, _, _ in quantize(heard)] == [0.0, 1.0]
+    offbeat = sheetsage.transcription(labs([(0.75, 0.9, 60), (1.0, 1.4, 62)], beats), 2.0, "x")
+    assert [start for start, _, _ in quantize(offbeat)] == [0.5, 1.0]
 
 
 def test_past_the_beats_heard_the_tempo_goes_on():
