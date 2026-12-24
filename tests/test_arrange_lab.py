@@ -94,6 +94,21 @@ def test_the_lab_spends_a_budget_of_its_own(monkeypatch):
     assert importing.arrange(WRITTEN, 1).song  # MIDI import's one an hour, still unspent
 
 
+def test_a_long_piece_is_scored_against_the_opening_that_was_arranged(monkeypatch):
+    """Of a piece over MAX_BARS, only its opening is sent, so only it is scored."""
+    monkeypatch.setattr("duet.songwriter.compose.service.MAX_BARS", 1)
+    monkeypatch.setattr("duet.songwriter.compose.service.EXCERPT_BARS", 1)
+    scored = []
+    monkeypatch.setattr(
+        "duet.studio.api.routes.lab.arrangement_scores",
+        lambda piece, duet: scored.append(piece) or arrangement_scores(piece, duet),
+    )
+    lab(lambda _: ScriptedComposer(GOOD)).post(
+        "/v1/arrange-lab/tries", json={"piece": WRITTEN.to_dict()}
+    )
+    assert WRITTEN.bar_count > 1 and [p.bar_count for p in scored] == [1]
+
+
 def test_a_file_that_is_not_midi_is_refused():
     read = lab(lambda _: ScriptedComposer()).post(
         "/v1/arrange-lab/pieces/midi", files={"file": ("x.mid", b"not midi", "audio/midi")}

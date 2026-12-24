@@ -253,6 +253,24 @@ def test_the_page_s_piano_is_heard_by_the_device_s_own_microphone(hub, phone, wa
     assert phone.evaluate("Object.values(asked)") == [False, False, False]  # nothing cleaned up
 
 
+def test_the_device_s_microphone_listens_again_after_a_stop(hub, phone):
+    """The sound's "take" is added once: a second registerProcessor of one name is
+    refused (by some browsers, by failing addModule)."""
+    phone.goto(f"{hub}/v1/mic")
+    phone.evaluate(ROOM)
+    phone.evaluate("""() => { sound.start(); window.added = 0;
+        const worklet = sound.ctx.audioWorklet, add = worklet.addModule.bind(worklet);
+        worklet.addModule = (url) => { window.added += 1; return add(url); }; }""")
+    who_plays(phone)[1].click()
+    phone.get_by_label("Standard: any piano").check()
+    for _ in range(2):
+        phone.get_by_role("button", name="Start listening").click()
+        expect(phone.locator("#board")).to_contain_text("Listening: this device's microphone")
+        phone.get_by_role("button", name="Stop", exact=True).click()
+        expect(phone.get_by_role("button", name="Start listening")).to_be_enabled()
+    assert phone.evaluate("added") == 1
+
+
 def test_a_note_missed_or_not_played_is_marked(hub, phone):
     """What the Hub names is held against the keys tapped: one it does not hear is missed,
     one nobody tapped is wrong; a key still waited for at Stop is not counted."""

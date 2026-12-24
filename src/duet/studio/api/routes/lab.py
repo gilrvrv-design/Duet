@@ -24,6 +24,7 @@ from duet.songwriter.compose.service import (
     ARRANGING,
     ARRANGING_STYLE,
     ArrangingPrompts,
+    arranged_part,
     arrangement_scores,
 )
 from duet.songwriter.midi_io import Source, read_with_tune
@@ -118,7 +119,7 @@ async def try_words(ctx: Ctx, attempt: Try):
         repaired, _ = repaired_for_the_rig(result.song, robot)
         return {
             "song": repaired.song.to_dict(),
-            "scores": arrangement_scores(attempt.piece, result.song),
+            "scores": arrangement_scores(arranged_part(attempt.piece), result.song),
             "rounds": result.rounds,
             "feedback": result.feedback,
             "repairs": len(result.repairs) + len(repaired.changes),
