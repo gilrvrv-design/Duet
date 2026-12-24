@@ -56,6 +56,22 @@ In Ode to Joy, Brahms' Lullaby, Für Elise and The Entertainer the tune passes b
 players, so the `role` labels in `examples/` do not say where it is; `nb/truth.py` and
 `nb/ours.py` hold the tunes they are scored against.
 
+### Lines that play alone (2026-12-24)
+
+Since then `tune_notes` keeps whole every stretch of a bar or more that one player plays
+alone, one note at a time: before, only a piece that was so throughout was all tune, and a
+stray second note in a recording's transcription, or a bar the piano answers in, lost notes.
+
+| Test | Before | After |
+|---|---|---|
+| Jingle Bells, of the 301 notes of its transcription | 288 | 299 |
+| Sunrise / Rain, bottles' line and the piano's bars alone | 68 of 72 / 65 of 73 | all / all |
+| 40 of the unseen POP909 songs, bars with a labelled tune | 99.7% | 99.7% |
+| 36 of the unseen rags and classical pieces, bars with a labelled tune | 95.2% | 95.2% |
+| The same, all bars: POP909 / classical | 98.5 / 95.0% | 98.3 / 94.4% |
+
+The last line counts as wrong what is played alone where the labels have no tune.
+
 ## Running it
 
 `MELODY_WORK` is a folder holding a copy of this one and the data (none of it is kept

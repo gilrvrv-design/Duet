@@ -10,7 +10,8 @@ a MIDI file, need be the tune. Each note is judged on its own, in three steps:
 3. The line through the notes, one at a time, that has the most evidence for it
    (duet.orchestrator.melody.path).
 
-Music of one note at a time (a recording's transcription) is all tune, as it is.
+Where one line plays alone for a bar or more, whoever plays it, it is all tune, as it is; so
+is music that is one line throughout (a recording's transcription).
 
 The trees (``trees.npz``) were learned from other people's music, never from Duet's
 songs; how, and how well it does, is in experiments/melody/README.md.
@@ -44,9 +45,10 @@ def tune_notes(
     """The tune's notes, in time order, as (player, index in that player's notes). Each
     note is (start, duration, pitch, velocity), its times in beats of ``time_signature``."""
     notes = Notes.of(players, time_signature)
-    if notes.one_at_a_time:
+    if notes.alone.all():
         return notes.source
     first, second = _trees()
     chance = first.chance(np.nan_to_num(note_clues(notes), nan=MISSING))
     chance = second.chance(chances_around(notes, chance))
-    return [notes.source[i] for i in best_line(notes, chance)]
+    tune = {*best_line(notes, chance), *np.flatnonzero(notes.alone).tolist()}
+    return [notes.source[i] for i in sorted(tune)]

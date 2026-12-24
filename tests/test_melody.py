@@ -62,6 +62,34 @@ def test_music_of_one_note_at_a_time_is_all_tune():
     assert pitches([notes(odd)]) == odd
 
 
+def test_a_line_that_plays_alone_for_a_bar_is_all_tune():
+    """The low player answers the tune alone, twice; in between it is a bass, and is not."""
+    answer = [45, 52, 47, 50]
+    high = notes(TWINKLE[:8], start=4.0) + notes(TWINKLE[:8], start=16.0)
+    low = notes(answer) + notes(BASS[:4], 2.0, 4.0) + notes(answer, start=12.0)
+    low += notes(BASS[:4], 2.0, 16.0)
+    assert pitches([low, high]) == answer + TWINKLE[:8] + answer + TWINKLE[:8]
+
+
+def test_a_bass_note_before_a_line_alone_is_no_part_of_it():
+    """The low player's last note leads into the high player's bar alone, as in Für Elise."""
+    high = notes(TWINKLE[:8]) + notes(TWINKLE[8:12], start=9.0)
+    low = [*notes(BASS[:4], 2.0), (8.0, 0.9, 40, 80)]
+    assert pitches([high, low]) == TWINKLE[:12]
+
+
+def test_the_songs_written_for_duet_keep_the_bars_the_piano_plays_alone():
+    song = song_for_piano(load_song(ROOT / "examples" / "rain.json"), "tune")
+    assert {e.bar for e in song.events} == set(range(1, 15))
+
+
+def test_one_doubled_note_does_not_hide_a_line():
+    """A transcription's stray second note leaves the bars around it the tune's."""
+    line = notes([60, 84, 61, 30, 90, 45, 60, 61] * 4)
+    found = pitches([[*line, (17.0, 0.9, 33, 80)]])
+    assert found[:16] == [n[2] for n in line[:16]] and found[-14:] == [n[2] for n in line[-14:]]
+
+
 def test_a_player_without_notes_is_no_player():
     assert pitches([[], notes(TWINKLE), notes(BASS, 2.0)]) == TWINKLE
     assert tune_notes([[], notes(TWINKLE)], (4, 4))[0] == (1, 0)

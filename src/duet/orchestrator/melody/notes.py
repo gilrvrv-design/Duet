@@ -9,6 +9,7 @@ from functools import cached_property
 import numpy as np
 
 TOGETHER = 0.03  # notes this close, in beats, start together
+OVERLAP = 0.12  # beats a player may hold a note into the next one of a line
 SLOTS = 12  # places in a beat that a start is rounded to: halves, thirds and quarters
 BAR_BEATS = (2, 6)  # a bar is counted in this many beats, however it is written
 # Joining a note to a voice costs a semitone's worth for each semitone of the step and
@@ -65,11 +66,21 @@ class Notes:
     def end(self) -> np.ndarray:
         return self.start + self.dur
 
-    @property
-    def one_at_a_time(self) -> bool:
-        """Whether no note starts with another, or while one is held (players overlap
-        notes a little)."""
-        return bool(np.all(self.end[:-1] - self.start[1:] <= np.minimum(0.12, self.dur[:-1] / 2)))
+    @cached_property
+    def alone(self) -> np.ndarray:
+        """Whether each note is in a stretch where one line plays alone: no note starts with
+        another, or while one is held (players overlap notes a little), for a bar or more of
+        one player's, or for as long as the piece is."""
+        held = np.maximum.accumulate(self.end - np.minimum(OVERLAP, self.dur / 2))
+        clash = held[:-1] > self.start[1:]  # between each note and the next
+        single = ~(np.append(False, clash) | np.append(clash, False))
+        if single.all():
+            return single
+        changes = np.diff(single) | (np.diff(self.player) != 0)
+        for run in by_group(np.append(0, np.cumsum(changes))):
+            if self.end[run[-1]] - self.start[run[0]] < self.bar - OVERLAP:
+                single[run] = False
+        return single
 
     @cached_property
     def slot(self) -> np.ndarray:
