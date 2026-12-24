@@ -32,6 +32,7 @@ STATUS = {
     "FIRMWARE_FILES_INVALID": 422,  # not the core's files, or too many or too large
     "COMPOSITION_FAILED": 502,
     "LLM_ERROR": 502,
+    "COMPOSER_NOT_SET_UP": 503,  # no API key for a composer on this server
     "TRANSCRIBER_UNAVAILABLE": 503,  # SheetSage2 is not installed, or its service is not reached
     "TRANSCRIPTION_FAILED": 502,  # the transcription service did not answer with one
     "INTERNAL": 500,

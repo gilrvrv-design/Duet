@@ -19,19 +19,19 @@ STREAM_LIMIT_S = 3600.0  # no job runs longer; a stream that outlives it is aban
 
 @router.get("/v1/jobs/{job_id}")
 def get_job(ctx: Ctx, job_id: str):
-    return job_view(ctx.store.get("job", job_id))
+    return job_view(ctx.jobs.get(job_id))
 
 
 @router.websocket("/v1/jobs/{job_id}/stream")
 async def stream_job(websocket: WebSocket, job_id: str):
-    store = websocket.app.state.ctx.store
+    jobs = websocket.app.state.ctx.jobs
     await websocket.accept()
     sent = 0
     deadline = time.monotonic() + STREAM_LIMIT_S
     try:
         while True:
             try:
-                job = store.get("job", job_id)
+                job = jobs.get(job_id)
             except NotFound:
                 await websocket.send_json({"error": {"code": "NOT_FOUND", "detail": job_id}})
                 break

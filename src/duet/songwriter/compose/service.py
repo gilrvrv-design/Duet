@@ -1,8 +1,8 @@
 """Compose a duet: ask the composer, check, give feedback, repeat, then repair (spec FR-C4).
 
 The composer is anything with a ``write(system, messages) -> str`` method, so tests use
-a scripted fake and production uses Claude (:mod:`duet.songwriter.compose.claude`) to
-write songs and ChatGPT (:mod:`duet.songwriter.compose.chatgpt`) to arrange MIDI files.
+a scripted fake and production uses ChatGPT (:mod:`duet.songwriter.compose.chatgpt`)
+or Claude (:mod:`duet.songwriter.compose.claude`), whichever the server has a key for.
 """
 
 from __future__ import annotations

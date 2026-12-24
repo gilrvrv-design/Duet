@@ -36,10 +36,12 @@ rig as it reports what its hardware does, and the Teacher says how it went.
 
 - **GitHub Codespaces** (nothing to install): on the repository's page, press Code,
   Codespaces, Create codespace. It builds everything and opens the page (port 8000).
-  To write new songs, add an `ANTHROPIC_API_KEY` Codespaces secret first.
+  To write new songs, add a `CHATGPT_Midi_Converter` (OpenAI) or `ANTHROPIC_API_KEY`
+  Codespaces secret first.
 - **Fly.io** (https://duet-p8mykg.fly.dev, `fly.toml`; it sleeps when nobody uses it).
   Each push to `main` deploys (the app's GitHub connection on fly.io). To write new
-  songs, add the app secret `ANTHROPIC_API_KEY` (the app's Secrets page on fly.io).
+  songs ("Describe a song"), add the app secret `CHATGPT_Midi_Converter` (OpenAI), or
+  `ANTHROPIC_API_KEY` (the app's Secrets page on fly.io).
   Recordings are transcribed by a second app, started only for them
   ([the transcription service on Fly](docs/cli.md#the-transcription-service-on-fly)).
 - **Docker** (any other host that runs a container):

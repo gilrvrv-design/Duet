@@ -2,7 +2,9 @@
 
 A job is a store entry of kind "job". Its meta holds the state, the progress events
 and, at the end, the result or the error. Anyone can follow a job by reading the store,
-so the same mechanism works with one process or many.
+so the same mechanism works with one process or many. A job kept by nobody (the work of
+a visitor to a read-only site) is an entry of the runner's own store in memory instead,
+followed the same way for FORGET_S after it ends, then forgotten.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from typing import Any
 
 from duet.errors import Problem
 from duet.progress import Progress
-from duet.repertoire.storage import Entry, Store
+from duet.repertoire.storage import Entry, NotFound, Store
 from duet.rig_sim import sandbox
 
 
@@ -35,6 +37,11 @@ TERMINAL = frozenset({JobState.SUCCEEDED, JobState.FAILED})
 Work = Callable[[Progress], dict]
 LIMIT_S = 3600  # a job's time, from when it was asked for, unless it says otherwise
 MAX_OPEN = 8  # jobs queued or running at once; more are refused (JOBS_BUSY)
+FORGET_S = 3600  # a job kept by nobody: followed for this long after it ends
+
+
+def _same(value):
+    return value
 
 
 class Busy(Exception):
@@ -54,23 +61,33 @@ class JobRunner:
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="duet-job")
         self._lock = threading.RLock()
         self._open: dict[str, str] = {}  # unfinished jobs: id -> type
+        self._passing = Store(":memory:", {"job": (_same, _same)})  # jobs kept by nobody
         for job in store.list("job"):
             if job.meta["state"] not in TERMINAL:
                 self._open[job.id] = job.meta["type"]
                 self._fail(job.id, "JOB_INTERRUPTED", "the site stopped before it ended")
 
     def submit(
-        self, job_type: str, work: Work, *, limit_s: float = LIMIT_S, alone: bool = False
+        self,
+        job_type: str,
+        work: Work,
+        *,
+        limit_s: float = LIMIT_S,
+        alone: bool = False,
+        kept: bool = True,
     ) -> Entry:
         """Start ``work(progress) -> result dict`` in the background; returns the job record.
         It fails if it has not ended ``limit_s`` after this. ``alone``: raises ``Busy`` if a
-        job of ``job_type`` is queued or running already; and JOBS_BUSY if MAX_OPEN are."""
+        job of ``job_type`` is queued or running already; and JOBS_BUSY if MAX_OPEN are.
+        ``kept=False``: the job is kept by nobody, in memory (above), not in the store."""
         with self._lock:
             if alone and job_type in self._open.values():
                 raise Busy(job_type)
             if len(self._open) >= MAX_OPEN:
                 raise Problem("JOBS_BUSY", f"{MAX_OPEN} jobs are queued or running: try later")
-            record = self.store.add(
+            self._forget_ended()
+            home = self.store if kept else self._passing
+            record = home.add(
                 "job", {"type": job_type}, type=job_type, state=JobState.QUEUED, events=[]
             )
             self._open[record.id] = job_type
@@ -80,7 +97,25 @@ class JobRunner:
         timer.daemon = True
         timer.start()
         self._pool.submit(self._run, record.id, work, processes, timer)
-        return self.store.get("job", record.id)
+        return self.get(record.id)
+
+    def get(self, job_id: str) -> Entry:
+        """The job ``job_id``, kept or not; NotFound if there is none (or it was forgotten)."""
+        return self._home(job_id).get("job", job_id)
+
+    def _home(self, job_id: str) -> Store:
+        try:
+            self._passing.get("job", job_id)
+        except NotFound:
+            return self.store
+        return self._passing
+
+    def _forget_ended(self) -> None:
+        """Forget the jobs kept by nobody that ended more than FORGET_S ago."""
+        before = time.time() - FORGET_S
+        for job in self._passing.list("job"):
+            if job.meta["state"] in TERMINAL and job.meta["events"][-1]["t"] < before:
+                self._passing.delete("job", job.id)
 
     def _record(
         self, job_id: str, stage: str, fraction: float | None, end: bool = False, **fields: Any
@@ -109,7 +144,7 @@ class JobRunner:
             event = {"seq": len(events), "stage": stage, "progress": fraction, "t": time.time()}
             return replace(job, meta={**job.meta, **fields, "events": [*events, event]})
 
-        self.store.update("job", job_id, append)  # one step: no event is ever lost
+        self._home(job_id).update("job", job_id, append)  # one step: no event is ever lost
 
     @property
     def busy(self) -> bool:
@@ -142,7 +177,7 @@ class JobRunner:
         """Block until a job ends (for tests and the CLI)."""
         deadline = time.monotonic() + timeout_s
         while True:
-            job = self.store.get("job", job_id)
+            job = self.get(job_id)
             if job.meta["state"] in TERMINAL:
                 return job
             if time.monotonic() > deadline:

@@ -21,7 +21,8 @@ from duet.songwriter.compose.service import (
     tune_kept,
 )
 from duet.studio.api.app import create_app
-from duet.studio.api.arranger import GUIDES, HOUR_S, Arranger, guides
+from duet.studio.api.arranger import GUIDES, Arranger, guides
+from duet.studio.api.budget import HOUR_S
 from duet.studio.api.codecs import new_store
 from helpers import GOOD, ROOT, ScriptedComposer, draft, make_song
 from test_api import midi_file

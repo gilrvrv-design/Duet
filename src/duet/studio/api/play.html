@@ -187,14 +187,25 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .note.bad{color:var(--fault)}
 .note.good{color:var(--you)}
 .note button{font-size:12px;min-height:28px;padding:0 10px;margin-left:6px}
-.save{display:flex;gap:6px;align-items:center;margin-top:8px}
-.save button{font-size:12px;min-height:28px;padding:0 10px}
-.save select{width:auto;font-size:12px;padding:4px 30px 4px 8px;border-radius:8px}
-#made-as{margin:0 0 4px;gap:6px;flex-wrap:nowrap}
-@media(min-width:900px){#made-as{margin:0}#made-as select{padding-block:2px}}
-.song-head{display:flex;justify-content:space-between;align-items:flex-end;gap:6px}
-#made-as select{width:auto;font-size:12px;padding:4px 30px 4px 8px;border-radius:8px}
-.save[hidden],.save select[hidden]{display:none}
+/* What to play: the song menu, its details, how it is played (two equal menus), then the
+   actions; every control in the card one height, one radius, one type size */
+.what{--ctl:40px;--gap:6px}
+.what label[for=song]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}  /* the card's heading names it */
+.what select,.what .acts button,.what .add>summary,.what .describe input{height:var(--ctl);min-height:0;padding:0 34px 0 12px;border-radius:10px;font:500 14px/1 system-ui,sans-serif}
+.what .acts button,.what .add>summary{padding:0 12px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-top:10px}
+.pair select{text-overflow:ellipsis}
+/* the actions wrap as whole lines: a control stretches to fill its line, and the plan
+   file's button and its rig stay together */
+.acts{display:flex;flex-wrap:wrap;gap:var(--gap);margin-top:var(--gap)}
+.acts>*,.save>*{flex:1 1 auto}
+.save{display:flex;flex-wrap:wrap;gap:var(--gap)}
+.acts select{width:auto}
+.add[open]{flex-basis:100%}
+/* a song described in words (compose.js): the words, then its piano part and Compose */
+.describe{display:grid;gap:var(--gap);margin-top:10px}
+.describe .pair{margin-top:0}
+.what .describe input{min-width:0;padding:0 12px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
 h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px}
 h2.step span{font-size:12px;color:var(--muted)}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -202,8 +213,8 @@ h2.step span{font-size:12px;color:var(--muted)}
 .modes.ears button{overflow:hidden;text-overflow:ellipsis}
 aside .modes{margin-top:0}
 .who-next{margin-top:14px}
-.add{margin-top:8px}
-.add summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600;min-height:32px;display:flex;align-items:center}
+.add>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.add>summary::-webkit-details-marker{display:none}
 .add small{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
 .add small a{color:inherit}
 .summary{margin:0;font-size:13px;color:var(--muted)}
@@ -233,15 +244,12 @@ aside .modes{margin-top:0}
   aside .card:not(.log){padding:10px 14px}
   h2.step{margin-bottom:2px}
   label,.label{margin-bottom:4px}
-  label[for=song]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   select{padding-block:7px}
-  .save button{min-height:26px}
   .note{font-size:13px;line-height:1.35;margin-top:4px}
   aside .modes button{min-height:36px}
   .who-next{margin-top:10px}
-  .save{margin-top:3px}
-  .add{margin-top:0}
-  .add summary{min-height:26px}
+  .what{--ctl:28px;--gap:4px}
+  .pair{margin-top:var(--gap)}
   .tempo{margin-top:6px}
   .dock .summary{display:none}
   .dock .row{margin-top:0}
@@ -310,38 +318,50 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       </div>
     </div>
     <aside>
-      <section class="card" aria-labelledby="what-h">
+      <section class="card what" aria-labelledby="what-h">
         <h2 class="step" id="what-h"><span>1</span>What to play</h2>
-        <div class="song-head">
-          <label for="song">Song</label>
-          <div class="try" id="made-as" title="How the song chosen is played, and how an added file is made">
-            <select id="parts" aria-label="Who plays the song">
-              <option value="duet" selected>Duet</option>
-              <option value="tune">Piano: tune</option>
-              <option value="piano">Piano: both hands</option>
-            </select>
-            <select id="level" aria-label="The piano part">
-              <option value="1">One note a bar</option>
-              <option value="2">Two notes a bar</option>
-              <option value="4" selected>Chords</option>
-            </select>
-          </div>
-        </div>
+        <label for="song">Song</label>
         <select id="song"></select>
         <p class="note" id="song-note"></p>
-        <div class="save" id="save-plan" hidden>
-          <button id="save-plan-file">Save plan file</button>
-          <select id="plan-for" aria-label="Plan file for"><option value="rig">for the bottle rig</option><option value="piano">for the piano rig</option></select>
-          <button id="forget-song" hidden title="Kept in this browser only: forgetting it here removes it">Forget song</button>
+        <div class="pair" id="made-as" title="How the song chosen is played, and how an added file is made">
+          <select id="parts" aria-label="Who plays the song">
+            <option value="duet" selected>Duet</option>
+            <option value="tune">Piano: tune</option>
+            <option value="piano">Piano: both hands</option>
+          </select>
+          <select id="level" aria-label="The piano part">
+            <option value="1">One note a bar</option>
+            <option value="2">Two notes a bar</option>
+            <option value="4" selected>Chords</option>
+          </select>
         </div>
-        <details class="add" id="add">
-          <summary>+ Add a song (MIDI or MP3)</summary>
-          <div class="try" title="Checked for the rig and kept in this browser only: not added to the site's songs">
-            <label class="pick" for="song-file">Choose a file</label>
-            <input id="song-file" type="file" accept=".mid,.midi,audio/midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
+        <div class="acts">
+          <details class="add" id="add">
+            <summary>+ Add a song</summary>
+            <div class="try" title="Checked for the rig and kept in this browser only: not added to the site's songs">
+              <label class="pick" for="song-file">Choose a file</label>
+              <input id="song-file" type="file" accept=".mid,.midi,audio/midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
+            </div>
+            <small>MIDI: about a minute. MP3, WAV or M4A: two or three. Kept on this computer; the same file again is not made again.</small>
+          </details>
+          <details class="add" id="describe">
+            <summary>+ Describe a song</summary>
+            <form class="describe" id="describe-form">
+              <input id="description" type="text" maxlength="300" required placeholder="A cheerful pop tune" aria-label="The song, in a few words">
+              <div class="pair">
+                <select id="describe-level" aria-label="Its piano part"></select>
+                <button id="compose">Compose</button>
+                <button id="cancel-compose" type="button" hidden>Cancel</button>
+              </div>
+            </form>
+            <small>A new duet for the bottles and the piano, in under a minute. Kept on this computer.</small>
+          </details>
+          <div class="save" id="save-plan" hidden>
+            <button id="save-plan-file">Save plan file</button>
+            <select id="plan-for" aria-label="Plan file for"><option value="rig">for the bottle rig</option><option value="piano">for the piano rig</option></select>
+            <button id="forget-song" hidden title="Kept in this browser only: forgetting it here removes it">Forget song</button>
           </div>
-          <small>MIDI: about a minute. MP3, WAV or M4A: two or three. Kept on this computer; the same file again is not made again.</small>
-        </details>
+        </div>
         <p class="note" id="try-note" role="status"></p>
       </section>
       <section class="card" aria-labelledby="who-h">
@@ -414,6 +434,7 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 /*DUET_PLAY_KEYS*/
 /*DUET_PLAY_MIDI*/
 /*DUET_PLAY_SONGS*/
+/*DUET_PLAY_COMPOSE*/
 /*DUET_PLAY_PRACTICE*/
 
 // The stage drawn (asked for by wake), and again next frame while it may change: a practice
@@ -456,7 +477,7 @@ Promise.all([askRig(realBottles), micInputs(board), songs]).then(async ([, named
   inputs = named;
   showChoices();  // how the site can hear a microphone is known
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
-  else await listSongs(listed);
+  else { await listSongs(listed); composeAgain(); }
 }).catch((err) => { $("status").className = "status off"; $("status").textContent = `No rig: ${err.message}`; $("start").disabled = true; });
 wake();
 }

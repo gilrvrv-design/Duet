@@ -1,6 +1,8 @@
 import pytest
 
 from duet.errors import Problem
+from duet.repertoire.storage import NotFound
+from duet.studio import jobs
 from duet.studio.api.codecs import new_store
 from duet.studio.jobs import JobRunner, job_view
 
@@ -29,6 +31,16 @@ def test_job_reports_progress_and_result(runner):
         "done",
     ]
     assert view["progress"] == 1.0
+
+
+def test_a_job_kept_by_nobody_is_followed_as_any_and_forgotten_a_while_after(runner, monkeypatch):
+    passing = runner.wait(runner.submit("test", lambda progress: {"answer": 42}, kept=False).id)
+    assert job_view(passing)["result"] == {"answer": 42}
+    assert runner.store.list("job") == []  # not in the store
+    monkeypatch.setattr(jobs, "FORGET_S", 0.0)
+    runner.wait(runner.submit("test", lambda progress: {}).id)
+    with pytest.raises(NotFound):
+        runner.get(passing.id)
 
 
 def test_job_failures_are_recorded(runner, capsys):

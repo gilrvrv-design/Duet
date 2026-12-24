@@ -4,7 +4,8 @@
 #
 #   docker build -t duet . && docker run -p 8000:8000 -e ANTHROPIC_API_KEY duet
 #
-# ANTHROPIC_API_KEY is only needed to write new songs with the Songwriter.
+# ANTHROPIC_API_KEY (or the OpenAI key CHATGPT_Midi_Converter) is only needed to write new
+# songs with the Songwriter.
 #
 # The Hub and the rig run as the user duet, never root (tools/docker_entrypoint.sh). The
 # firmware lab (DUET_FIRMWARE_LAB=1) builds and runs uploaded code in a sandbox

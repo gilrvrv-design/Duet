@@ -1,7 +1,7 @@
 // The Hub's API from its pages: an answer's JSON, or its problem thrown as an Error with
 // the problem's code; long work answered as it goes (duet.studio.api.streams), a JSON
-// line a stage, the last its result or what stopped it; a practice's or a job's stream;
-// and a count, a problem and a practice's state in words. Shared by the pages that call
+// line a stage, the last its result or what stopped it; a background job's result, asked
+// for until it ends; a practice's or a job's stream; and a count, a problem and a practice's state in words. Shared by the pages that call
 // it (duet.studio.api.routes.play.calls_js).
 async function api(path, options = {}) { return answered(await fetch(path, options)); }
 async function answered(reply) {  // a reply's JSON body, or its problem thrown
@@ -29,6 +29,29 @@ async function streamed(path, options, stage) {  // the result; stage(name, frac
       stage(line.stage, line.progress);
     }
   }
+}
+// A background job's result once it ends (GET /v1/jobs/{id}, asked every second), its
+// problem thrown if it failed; stage(name, fraction) as it goes. The job runs on without
+// the page: an ask that cannot reach the site (a phone locked, the network gone) is asked
+// again once the page is shown. ``signal`` stops waiting.
+const JOB_ASKED_MS = 1000;
+async function jobResult(id, stage, signal) {
+  for (;;) {
+    let job;
+    try { job = await api(`/v1/jobs/${id}`, { signal }); } catch (err) {
+      if (err.code || signal.aborted) throw err;  // the site's answer, or stopped
+      await pageShown();
+      continue;
+    }
+    if (job.state === "succeeded") return job.result;
+    if (job.state === "failed") throw Object.assign(new Error(job.error.detail), { code: job.error.code });
+    stage(job.stage, job.progress);
+    await new Promise((r) => setTimeout(r, JOB_ASKED_MS));
+  }
+}
+function pageShown() {  // once the page is shown, and a moment more
+  if (!document.hidden) return new Promise((r) => setTimeout(r, JOB_ASKED_MS));
+  return new Promise((r) => document.addEventListener("visibilitychange", r, { once: true }));
 }
 function stream(path) {  // the site's WebSocket at ``path``: a practice's or a job's stream
   return new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`);

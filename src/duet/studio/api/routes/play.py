@@ -24,7 +24,7 @@ KEPT_PLACEHOLDER = "/*DUET_KEPT*/"
 HEARING_PLACEHOLDER = "/*DUET_HEARING*/"
 # The page's own script, by concern, each a file in play/ put in at its placeholder
 # (/*DUET_PLAY_STAGE*/, ...), in this order: each uses what the ones before it declare.
-PLAY_SCRIPTS = ("stage", "score", "wire", "way", "keys", "midi", "songs", "practice")
+PLAY_SCRIPTS = ("stage", "score", "wire", "way", "keys", "midi", "songs", "compose", "practice")
 # The parts a note goes through, which part each of the rig's faults is about, and how
 # late a part may be.
 WAY = {

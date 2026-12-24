@@ -25,7 +25,8 @@ measured: [experiments/melody](../../experiments/melody/README.md)), because in 
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
 labels say. The Play page's Parts menu offers "Duet"
 (`chatgpt`), "Piano: tune" (`tune`) and "Piano: both hands" (`piano`), for the song
-chosen; the level menu is for the duet and both hands, shut for the tune. A site's song
+chosen; the level menu is for an added duet and both hands, shut for the tune and for a
+site's duet, which keeps its own piano part. A site's song
 is made for the piano from the stored song (`POST /v1/songs/{song_id}/piano`,
 `arrange_midi.song_for_piano`), not its MIDI file: for both hands its tune is the part
 whose role is `melody`, which in most of the examples is the pianist's (Mary's bottles accompany), so

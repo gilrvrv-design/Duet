@@ -62,8 +62,12 @@ classDiagram
   same notes make the same duet.
 - Pitches are stored as MIDI numbers and written as names (`"E5"`), so JSON stays readable.
 - `duet.music.timing` is the only module that turns bars and beats into seconds.
-- Claude never writes a song directly. It writes a smaller, strict **draft** JSON
-  (`songwriter/compose/draft.py`), and code converts it. That lets the API enforce the draft's shape.
+- The composer (ChatGPT or Claude, whichever the server has a key for:
+  `studio/api/app.py`, `composer_from_env`) never writes a song directly. It writes a
+  smaller, strict **draft** JSON (`songwriter/compose/draft.py`), and code converts it.
+  That lets the API enforce the draft's shape. Each composition is paid for, so a server
+  composes at most `DUET_COMPOSE_PER_HOUR` an hour (`studio/api/budget.py`), as ChatGPT
+  arranges within a budget of its own.
 
 ## Check, repair, plan
 
@@ -258,11 +262,15 @@ sequenceDiagram
     API-->>App: { job: succeeded, result }
 ```
 
-Jobs live in the store, so they work the same with the in-memory store and SQLite.
+Jobs live in the store, so they work the same with the in-memory store and SQLite. A
+job kept by nobody, a song described on the Play page (`POST /v1/compositions/try`, open
+on a read-only server), lives in the runner's own memory instead, followed the same way
+until an hour after it ends: the page keeps its id in the browser and asks
+`GET /v1/jobs/{id}` every second, again once it is shown after losing the site (a phone
+locked), or opened again, so the song is composed once and not lost.
 
 Work whose result must not be kept, a visitor's recording tried as a duet
-(`POST /v1/transcriptions/try`, open on a read-only server), is not a job: its answer is
-the progress itself, a stream of JSON lines (`studio/api/streams.py`), each stage as it
+(`POST /v1/transcriptions/try`, open on a read-only server), is not a job: its answer is the progress itself, a stream of JSON lines (`studio/api/streams.py`), each stage as it
 begins and said again every 10 s (no proxy on the way takes the connection for idle),
 then the result or the problem. The transcription service answers the same way, and the
 Hub relays its stages (`studio/api/transcriber.py`).

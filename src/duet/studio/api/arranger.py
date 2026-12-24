@@ -6,9 +6,7 @@ rules instead and says why (duet.studio.api.trial)."""
 from __future__ import annotations
 
 import os
-import threading
 import time
-from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,16 +18,15 @@ from duet.songwriter.compose.service import (
     AS_WRITTEN_HERE,
     ArrangingPrompts,
     Composer,
-    ComposerUnavailable,
     CompositionResult,
     arrange,
 )
+from duet.studio.api.budget import Budget
 
 PER_HOUR = 100  # DUET_CHATGPT_PER_HOUR: arrangements an hour, at most
 # DUET_LAB_PER_HOUR: the arrange lab's tries an hour, a budget of their own, so tries
 # (anyone's words, on the public site) never use up what MIDI import arranges with
 LAB_PER_HOUR = 20
-HOUR_S = 3600
 ROUNDS = 2  # of feedback, then repair: each round is another paid call
 # The example duets shown to ChatGPT as the result wanted (as in the test it passed):
 GUIDES = ("sunrise", "rain", "night-walk", "rain-on-the-bottles")
@@ -42,8 +39,11 @@ class Arranger:
     per_hour: int = PER_HOUR
     now_s: Callable[[], float] = time.monotonic
     guides: tuple[Song, ...] = ()  # finished duets, the result wanted
-    _started: deque[float] = field(default_factory=deque)  # this hour's arrangements
-    _lock: threading.Lock = field(default_factory=threading.Lock)
+    _budget: Budget = field(init=False)
+
+    def __post_init__(self) -> None:
+        refusal = f"ChatGPT arranged {self.per_hour} files in the last hour, the most allowed"
+        self._budget = Budget(self.per_hour, refusal, self.now_s)
 
     def arrange(
         self,
@@ -55,7 +55,7 @@ class Arranger:
     ) -> CompositionResult:
         """``written`` arranged as the duet, the person's part at ``difficulty``, asked
         for in ``prompts``, ChatGPT thinking with ``effort`` (its own, by default)."""
-        self._spend()
+        self._budget.spend()
         return arrange(
             written,
             self.composer(effort),
@@ -69,17 +69,6 @@ class Arranger:
     def with_budget(self, per_hour: int) -> Arranger:
         """The same arranger, with a budget of its own of ``per_hour`` an hour."""
         return Arranger(self.composer, per_hour, self.now_s, self.guides)
-
-    def _spend(self) -> None:
-        with self._lock:
-            now = self.now_s()
-            while self._started and now - self._started[0] >= HOUR_S:
-                self._started.popleft()
-            if len(self._started) >= self.per_hour:
-                raise ComposerUnavailable(
-                    f"ChatGPT arranged {self.per_hour} files in the last hour, the most allowed"
-                )
-            self._started.append(now)
 
 
 def chatgpt_arranger(examples_dir: Path | None) -> Arranger:

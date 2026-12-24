@@ -1,4 +1,5 @@
-"""ChatGPT as the arranger of MIDI files (docs/design/arranging.md, step 2).
+"""ChatGPT as the arranger of MIDI files (docs/design/arranging.md, step 2), and the
+composer of described songs.
 
 The OpenAI Responses API with a strict JSON schema, so the answer always matches the
 draft. Its key is the secret ``CHATGPT_Midi_Converter``; its model ``DUET_CHATGPT_MODEL``.
