@@ -424,11 +424,17 @@ const TAKE_SOUND = `registerProcessor("take", class extends AudioWorkletProcesso
     return true;
   }
 });`;
-async function openMicrophone() {  // -> its end
-  const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  const ctx = sound.ctx, module = URL.createObjectURL(new Blob([TAKE_SOUND], { type: "text/javascript" }));
+const takeAdded = new WeakMap();  // per sound: "take" can be registered only once in each
+async function addTake(ctx) {
+  const module = URL.createObjectURL(new Blob([TAKE_SOUND], { type: "text/javascript" }));
   await ctx.audioWorklet.addModule(module);
   URL.revokeObjectURL(module);
+}
+async function openMicrophone() {  // -> its end
+  const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const ctx = sound.ctx;
+  if (!takeAdded.has(ctx)) takeAdded.set(ctx, addTake(ctx));
+  await takeAdded.get(ctx);
   const heard = ctx.createMediaStreamSource(mic), take = new AudioWorkletNode(ctx, "take", { numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
   const low = Array.from({ length: 2 }, () => Object.assign(ctx.createBiquadFilter(), { type: "lowpass" }));
   for (const f of low) f.frequency.value = KEYS.rate * 0.4;  // what the Hub's rate cannot hold

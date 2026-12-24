@@ -223,9 +223,7 @@ def arrange(
     composer the result wanted, and ``prompts`` are the words it is asked in.
     Checked as a composition is, for how much of the piece's tune it keeps, and for the
     robot's notes that clash with the piano."""
-    whole = source
-    if whole.bar_count > MAX_BARS:
-        source = opening(whole, EXCERPT_BARS)
+    whole, source = source, arranged_part(source)
     robot, keyboard = robot or robot_profile(), keyboard or keyboard_profile()
     request = CompositionRequest(
         prompt=f"an arrangement of {source.meta.title}",
@@ -250,6 +248,12 @@ def arrange(
     if source is not whole:
         result.opening_of = whole.bar_count
     return result
+
+
+def arranged_part(piece: Song) -> Song:
+    """The part of ``piece`` that ``arrange`` sends the composer: all of it, or of one
+    longer than MAX_BARS, its ``opening``."""
+    return opening(piece, EXCERPT_BARS) if piece.bar_count > MAX_BARS else piece
 
 
 def _guides_text(guides: Sequence[Song]) -> str:
