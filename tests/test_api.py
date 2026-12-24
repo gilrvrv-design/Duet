@@ -609,6 +609,26 @@ def test_a_midi_file_is_tried_for_the_rig_and_not_stored(read_only):
     assert client.get("/v1/songs?limit=100").json() == stored  # nothing was stored
 
 
+def test_a_midi_file_tried_in_the_background_is_a_job_kept_by_nobody():
+    """The same answer, or the same problem, found later at the job; nothing stored."""
+    from duet.music.song import load_song
+
+    store = new_store()
+    client = TestClient(create_app(store=store, read_only=True))
+
+    def ended(files):
+        job = client.post("/v1/songs/try?background=true", files=files)
+        assert job.status_code == 202, job.text
+        client.app.state.ctx.jobs.wait(job.json()["id"])
+        return client.get(job.json()["links"]["self"]).json()
+
+    file = midi_file(load_song(ROOT / "examples" / "sunrise.json"))
+    assert ended(file)["result"] == client.post("/v1/songs/try", files=file).json()
+    junk = {"file": ("x.mid", b"not a song at all", "audio/midi")}
+    assert ended(junk)["error"]["code"] == "MIDI_INVALID"
+    assert store.list("job") == []
+
+
 def test_a_midi_file_can_be_arranged_instead_of_split_as_written():
     """split=line (songwriter.arrange_midi): the melody line to the bottles, and a new
     beginner's piano part below them; any other split is refused."""

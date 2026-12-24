@@ -1043,6 +1043,65 @@ def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, 
         server.stop()
 
 
+def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, phone):
+    """As a described song is: a phone locked while ChatGPT arranges a file loses nothing,
+    and a page opened again adds its song, arranged once, with its original."""
+    import threading
+
+    from duet.songwriter.midi_io import song_to_midi_bytes
+    from duet.studio.api.arranger import Arranger
+    from helpers import GOOD, ScriptedComposer
+    from test_chatgpt_arranger import WRITTEN
+
+    composer, writing = ScriptedComposer(GOOD), threading.Event()
+    write = composer.write
+    composer.write = lambda system, messages: (writing.wait(30), write(system, messages))[1]
+    server = LibraryServer(
+        rig=ServerRig(device.serial_url, "bottles-v1"),
+        arranger=Arranger(lambda _effort: composer),
+        read_only=True,
+    )
+    midi = song_to_midi_bytes(WRITTEN)  # GOOD, as written
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": midi}
+    note = phone.locator("#try-note")
+    try:
+        phone.goto(server.url)
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        phone.set_input_files("#song-file", files=[upload])
+        expect(note).to_contain_text("Arranging “Held.mid”")
+        phone.wait_for_function("localStorage.getItem('play.adding')?.includes('job')")
+        phone.context.set_offline(True)  # the Hub out of reach, as from a locked phone
+        phone.wait_for_timeout(2500)
+        expect(note).to_contain_text("Arranging “Held.mid”")
+        phone.context.set_offline(False)
+        phone.reload()  # the page opened again, the file still being arranged
+        expect(note).to_contain_text("Arranging “Held.mid”")
+        expect(phone.locator("#song-file")).to_be_disabled()
+        writing.set()
+        expect(note).to_contain_text("Arranged by ChatGPT (1 round).")
+        expect(phone.locator("#song option:checked")).to_contain_text("kept on this computer")
+        assert len(composer.calls) == 1
+        assert "Held.mid" in phone.evaluate("localStorage.getItem('play.originals')")
+        phone.reload()  # nothing left to follow
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        expect(note).to_be_empty()
+        expect(phone.locator("#song-file")).to_be_enabled()
+    finally:
+        writing.set()
+        server.stop()
+
+
+def test_a_file_the_hub_could_not_be_sent_says_so(hub, phone):
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.context.set_offline(True)
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": b"MThd"}
+    phone.set_input_files("#song-file", files=[upload])
+    expect(phone.locator("#try-note")).to_have_text(
+        "“Held.mid”: the Hub could not be reached. Add it again."
+    )
+
+
 def test_without_a_key_describing_a_song_says_what_the_site_needs(hub, phone, monkeypatch):
     monkeypatch.delenv("CHATGPT_Midi_Converter", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)

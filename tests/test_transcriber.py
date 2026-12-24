@@ -250,6 +250,16 @@ def test_a_recording_is_tried_as_its_midi_file_is(tmp_path, split):
     assert tried["result"] == as_midi.json()
 
 
+def test_a_recording_is_tried_in_the_background_as_a_job_kept_by_nobody():
+    client, store = read_only_hub(hearing(TUNE))
+    streamed = lines(client.post("/v1/transcriptions/try", files=wav(TUNE)))[-1]["result"]
+    job = client.post("/v1/transcriptions/try?background=true", files=wav(TUNE))
+    assert job.status_code == 202, job.text
+    client.app.state.ctx.jobs.wait(job.json()["id"])
+    assert client.get(job.json()["links"]["self"]).json()["result"] == streamed
+    assert store.list("job") == []
+
+
 def test_what_stops_a_recording_from_becoming_a_duet_is_said():
     client, _ = read_only_hub(hearing([]))
     data = {}  # nothing kept: no rights confirmation asked for

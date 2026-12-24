@@ -342,7 +342,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
               <label class="pick" for="song-file">Choose a MIDI file or a recording</label>
               <input id="song-file" type="file" accept=".mid,.midi,audio/midi,audio/mid,audio/x-midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
             </div>
-            <small>MIDI (.mid, .midi): about a minute. A recording (.mp3, .wav, .m4a): two or three. Kept on this computer; the same file again is not made again.</small>
+            <small>MIDI (.mid, .midi): a minute or two. A recording (.mp3, .wav, .m4a): two or three. Kept on this computer; the same file again is not made again.</small>
           </details>
           <details class="add" id="describe">
             <summary>+ Describe a song</summary>
@@ -477,7 +477,7 @@ Promise.all([askRig(realBottles), micInputs(board), songs]).then(async ([, named
   inputs = named;
   showChoices();  // how the site can hear a microphone is known
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
-  else { await listSongs(listed); composeAgain(); }
+  else { await listSongs(listed); composeAgain(); addAgain(); }
 }).catch((err) => { $("status").className = "status off"; $("status").textContent = `No rig: ${err.message}`; $("start").disabled = true; });
 wake();
 }

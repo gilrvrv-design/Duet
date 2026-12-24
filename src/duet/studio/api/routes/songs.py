@@ -17,6 +17,7 @@ from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.orchestrator.for_piano import PianoSplit, song_for_piano
 from duet.orchestrator.performers import performers, repair_bots
 from duet.orchestrator.planfile import BOARDS, BoardName, PlanError, plan_file
+from duet.progress import Progress
 from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.compose.service import revise
@@ -149,12 +150,19 @@ async def try_midi(
     file: Annotated[UploadFile, File()],
     split: Annotated[Making, Form()] = "top",
     difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
+    background: bool = False,
 ):
     """The duet a MIDI file makes, tried as a practice on the server's rig would play it
     (duet.studio.api.trial), and not stored: a page plays it by sending it with the
-    practice."""
+    practice. ``background``: as a job kept by nobody (``JobRunner.submit``), so a page
+    that lost its connection while ChatGPT wrote (a phone locked) follows it again."""
     data = await read_upload(file, MIDI_BYTES)
-    return await run_in_threadpool(tried, ctx, data, _title(file), split, difficulty)
+
+    def work(progress: Progress) -> dict:
+        progress("arranging", 0.0)
+        return tried(ctx, data, _title(file), split, difficulty)
+
+    return await run_in_threadpool(ctx.run_or_submit, "arrangement", work, background, kept=False)
 
 
 @router.post("/v1/songs/plan")

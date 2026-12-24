@@ -39,7 +39,7 @@ async function jobResult(id, stage, signal) {
   for (;;) {
     let job;
     try { job = await api(`/v1/jobs/${id}`, { signal }); } catch (err) {
-      if (err.code || signal.aborted) throw err;  // the site's answer, or stopped
+      if (err.code || signal?.aborted) throw err;  // the site's answer, or stopped
       await pageShown();
       continue;
     }
