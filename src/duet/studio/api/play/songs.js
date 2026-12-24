@@ -325,10 +325,13 @@ async function added(asking, kind, name, since) {
     const { job, from } = await asking();
     const { midi, ...view } = await jobResult(job, (s) => { stage = s; say(); });
     if (kind === "recording") originals.set(from.fp, { name: midiName({ name }), midi });
+    kept.set(KEPT_ADDING, null);  // before its song is kept, at once: a page opened again never adds it twice
     await addTried(view, kind === "recording" ? heardAs(view, from.asked) : madeAs(view, from), from);
-  } catch (err) { tryNote("note bad", `“${name}”: ${notMade(err)}`); }
+  } catch (err) {
+    kept.set(KEPT_ADDING, null);
+    tryNote("note bad", `“${name}”: ${notMade(err)}`);
+  }
   clearInterval(ticking);
-  kept.set(KEPT_ADDING, null);
 }
 const madeAs = (view, from) => onThePiano(from.asked) ? pianoNote(from, from.asked) : arranged(view, from.asked);
 const heardAs = (view, asked) => `${arranged(view, asked)} SheetSage2 heard ${count(view.heard.notes, "note")} in ${view.heard.key}, ${Math.round(view.heard.tempo_bpm)} bpm.`;

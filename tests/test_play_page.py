@@ -751,6 +751,7 @@ def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(h
     for _ in range(2):  # ChatGPT is not set up here: the rules make it, each time
         phone.set_input_files("#song-file", files=[upload])
         expect(phone.locator("#try-note")).to_contain_text(NOT_BY_CHATGPT)
+        expect(phone.locator("#song-file")).to_be_enabled()  # done with, so the next may be
     expect(phone.locator("#song option", has_text="Two notes")).to_have_count(1)
     assert len(tries) == 2
     phone.get_by_text("+ Add a song").click()
