@@ -5,7 +5,6 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from duet.music.song import Level
 from duet.progress import Progress
 from duet.repertoire.songs import add_song
 from duet.songwriter.compose import CompositionRequest, compose
@@ -18,15 +17,18 @@ from duet.studio.api.views import song_view
 
 router = APIRouter()
 DESCRIBED_BARS = 16  # a described song: long enough to practise, quick to write
+# A described song's piano part is its tune over a light left hand (prompts.STYLE): two
+# notes at once at most, at a beginner's pace, on the keys from C3 to C6.
+DESCRIBED_LEVEL = 3
+DESCRIBED_RANGE = ("C3", "C6")
 
 
 class Description(BaseModel):
-    """A song described in a few words, and the pianist's level."""
+    """A song described in a few words."""
 
     model_config = ConfigDict(extra="forbid")
 
     prompt: str = Field(min_length=1, max_length=300)
-    difficulty: Level = 2
 
 
 def run_composition(ctx: AppContext, request: CompositionRequest, progress: Progress) -> dict:
@@ -59,7 +61,10 @@ def try_description(ctx: Ctx, description: Description):
     with composer_problems():
         composer = ctx.composer()  # before the stream: no key, or no budget, is the answer
     request = CompositionRequest(
-        prompt=description.prompt, difficulty=description.difficulty, bars=DESCRIBED_BARS
+        prompt=description.prompt,
+        difficulty=DESCRIBED_LEVEL,
+        bars=DESCRIBED_BARS,
+        pianist_range=DESCRIBED_RANGE,
     )
 
     def work(progress: Progress) -> dict:

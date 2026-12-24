@@ -179,9 +179,9 @@ def teach_song(
     robot: RobotProfile | None = None,
 ) -> LessonPath:
     """ "Teach me this song" (FR-A26): the duets MIDI import arranges from ``midi`` (a
-    recording's transcription, or any MIDI file), from the easiest part slowly to the
-    target level at full speed. Each level is first played at 70% tempo, then at full
-    tempo."""
+    recording's transcription, or any MIDI file), the tune always the pianist's, from the
+    easiest left hand slowly to the target level's at full speed. Each level is first
+    played at 70% tempo, then at full tempo."""
     path = LessonPath(title)
     for level in range(1, target_level + 1):
         score = arrange_midi_file(midi, title, duo, robot, level)[0].song

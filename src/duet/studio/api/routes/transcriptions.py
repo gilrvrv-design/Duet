@@ -30,7 +30,6 @@ router = APIRouter()
 
 
 class ArrangementOptions(BaseModel):
-    difficulty: Level = 1
     title: str | None = Field(None, max_length=200)
 
 
@@ -128,7 +127,7 @@ def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = 
     record = heard(ctx, tid)
     title = options.title or Path(record.meta.get("filename") or "Transcribed duet").stem
     midi = midi_bytes(transcription_to_midi(record.data))
-    arrangement, warnings = arrange_midi_file(midi, title=title, level=options.difficulty)
+    arrangement, warnings = arrange_midi_file(midi, title=title)
     duet = add_song(
         ctx.store,
         arrangement.song,

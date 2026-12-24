@@ -15,6 +15,9 @@ _STEPS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 _ACCIDENTALS = {"": 0, "#": 1, "##": 2, "b": -1, "bb": -2}
 # Pitch-class names, as the project spells them everywhere: notes, keys and chords.
 PITCH_CLASSES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+# Intervals (semitones, in any octave) that clash when two notes sound together: a
+# semitone, a tritone, a major seventh.
+CLASHING = frozenset({1, 6, 11})
 _NAME_RE = re.compile(r"^([A-Ga-g])(##|#|bb|b)?(-?\d+)$")
 
 

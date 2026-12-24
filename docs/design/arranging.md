@@ -1,15 +1,16 @@
 # Arranging a MIDI file for the duet
 
 Status: step 1 built in part (2026-12-03); step 2 built for MIDI import with ChatGPT (2026-12-20, `split=chatgpt`, `compose.service.arrange`); its command is not built; recordings are arranged the same way (2026-12-20). Step 1 is offered as a choice on MIDI import (`split=line`,
-`songwriter/arrange_midi.py`): the melody line (a skyline that hides notes under a held
-one and notes an octave below its register, where the tune rests), one transposition for
-the song, and a new piano part from the chords (level 1 unless another is asked for),
-then repair. It is also how a recording becomes a duet: its transcription is MIDI, and
-that MIDI is arranged the same way. Measured against the melody track of POP909 songs
-1-30 (used to choose the rules) and 31-60 (to check them), after repair, with today's
-split in brackets: 88% and 95% of the melody notes found (97%, 99%); 55% and 61% of the
-bottles' notes are melody (37%, 38%); 4% and 3% dropped (13%, 8%); no song slowed (3 of
-30 in each). Closest-pitch, and leaving out softer notes, did worse. Octave per phrase,
+`songwriter/arrange_midi.py`): one transposition for the song, to the bottles' key; the
+pianist plays the song, its tune (found note by note, `duet.orchestrator.melody`) in the
+right hand over a light left hand from the chords (level 1), the same both hands as on
+the piano alone; and the bottles a second voice from the chords (`second_voice`: a chord
+tone a third or a sixth from the tune on the strong beats, answers where the tune holds a
+note or rests, never the tune itself), then repair. It is also how a recording becomes a
+duet: its transcription is MIDI, and that MIDI is arranged the same way. Until
+2026-12-24 the bottles took the tune's melody line (a skyline, measured on POP909: 88%
+and 95% of the melody notes found) and the piano the chords at a level; a pianist who
+asked to play the song felt they played its chords. Octave per phrase,
 simplifying, handing phrases over and step 2 are not built. A model that finds the
 melody (MidiBERT) was the third option: its released weights are no longer online, and
 no other was found with weights (ByteDance's ISMIR 2022 model publishes code only).
@@ -27,8 +28,9 @@ labels say. The Play page's "Who plays" buttons offer "With the
 bottles" (`chatgpt`), "Piano: melody" (`tune`) and "Piano: both hands" (`piano`): since
 2026-12-24 the last two are ways to play the song chosen, adapted by the orchestrator
 (`orchestrator/for_piano.py`) when chosen, and no longer make another song. Its "Left
-hand" buttons, Easy, Medium and Hard (levels 1, 2 and 4), are for an added duet and both
-hands, and hidden for the melody and for a site's duet, which keeps its own piano part. A site's song
+hand" buttons, Easy, Medium and Hard (levels 1, 2 and 4), are for both hands alone, and
+shown only for it: since 2026-12-24 a duet, a site's or one made from an added file or a
+description, has one piano part, the tune with a light left hand, and no level to choose. A site's song
 is adapted from the stored song (`POST /v1/songs/{song_id}/piano`), unless it was
 arranged from a MIDI file, which is kept with it and is then what the piano plays.
 
@@ -148,14 +150,15 @@ problems back and repairs at the end):
    Built (2026-12-20): `split=chatgpt` on `POST /v1/songs/try`, `/v1/songs/import` and
    `/v1/transcriptions/try`. The Play page offers no choice: every MIDI file and recording
    loaded there is arranged by ChatGPT, the rules only its fallback, and the page says
-   which arranged it and why. ChatGPT gives the pianist the lead (the tune, at their
-   level, over enough bass and chords to stand alone) and the bottles a part that
-   accompanies it without doubling it, as the chat test that ChatGPT passed asked (its
-   prompt is the model): the pianist plays with both hands from C2 to C7, ChatGPT is
-   shown four example duets (Sunrise, Rain, Night walk, Rain on the Bottles) as the
-   result wanted, the bottles play in every bar, and a bottle note a semitone, a tritone
+   which arranged it and why. ChatGPT gives the pianist the whole tune, as written, over
+   a light left hand, and the bottles a second voice that never plays the tune (a
+   counter-melody, harmony notes a third or a sixth from it, answers in its gaps), as the
+   chat test that ChatGPT passed asked (its prompt is the model): the pianist plays with both hands from C2 to C7, ChatGPT is
+   shown four example duets (Sunrise, Rain, Night walk, Rain on the Bottles) for how the
+   parts sound on the rig (all four give the bottles the tune, so the words say that
+   here the piano plays it), the bottles play in every bar, and a bottle note a semitone, a tritone
    or a major seventh from the piano notes sounding with it is a clash: more than 5% of
-   them sends the draft back. The rules still give the bottles the tune. ChatGPT (the OpenAI Responses API with the
+   them sends the draft back. The rules, too, give the pianist the tune (step 1). ChatGPT (the OpenAI Responses API with the
    draft's JSON schema, `compose/chatgpt.py`) is the composer, with the key
    `CHATGPT_Midi_Converter`; at most `DUET_CHATGPT_PER_HOUR` arrangements an hour
    (`studio/api/arranger.py`). Past that, without the key, or when no playable duet comes
@@ -165,11 +168,12 @@ problems back and repairs at the end):
    kept is measured against it: on Brahms' Lullaby the finder has 51 of the tune's 53
    notes and 3 others, the top line 42 and 15 others. Of a piece over 64 bars, its
    opening is arranged, at most 32 bars, to where the music comes home
-   (`duet.songwriter.excerpt`); the piece itself is kept whole. The words say what goes
-   under the tune at each level: at levels 1 and 2, one key at a time, there can be no
-   chords, so the bottles have the harmony. Ode to Joy, Brahms' Lullaby (level 2), Für
-   Elise and The Entertainer (level 5) then kept 100% of their tunes, with 1 clash in 225
-   bottle notes. Jumps are measured in each hand (`difficulty.by_hand`): measured from the
+   (`duet.songwriter.excerpt`); the piece itself is kept whole. Until 2026-12-24 the
+   words said what goes under the tune at each level (at levels 1 and 2 the bottles had
+   the harmony); Ode to Joy, Brahms' Lullaby (level 2), Für Elise and The Entertainer
+   (level 5) then kept 100% of their tunes, with 1 clash in 225 bottle notes. Since then
+   a duet is asked for at no level (`service.ARRANGED_LEVEL`): the tune is played as
+   written, so it sets how hard the part is, and the words ask for a light left hand. Jumps are measured in each hand (`difficulty.by_hand`): measured from the
    tune down to a left-hand note struck alone, they left level 3 with no left hand.
 5. **Tests**: recorded Claude replies, so no test calls the API. The benchmark runs by
    hand (`make arrange-benchmark`), because each run costs API calls.

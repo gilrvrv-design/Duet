@@ -745,7 +745,7 @@ def cmd_transcribe(args) -> int:
         )[0]
         write_song(arrangement.song, args.duet)
         print(
-            f"duet: transposed {arrangement.transpose:+d}, melody on bottles "
+            f"duet: transposed {arrangement.transpose:+d}, chords on bottles "
             f"{arrangement.coverage_before:.0%} -> {arrangement.coverage_after:.0%}, "
             f"chords {' '.join(arrangement.chords)}, {len(arrangement.repairs)} repair(s)"
         )
@@ -846,7 +846,7 @@ def _add_compose(p: argparse.ArgumentParser) -> None:
     p.add_argument("out", help="output .json or .mid")
     p.add_argument("--difficulty", type=int, default=2)
     p.add_argument("--bars", type=int, default=8)
-    p.add_argument("--lead", choices=["bot", "human"], default="bot", help="who has the melody")
+    p.add_argument("--lead", choices=["bot", "human"], default="human", help="who has the melody")
     p.set_defaults(func=cmd_compose)
 
 
@@ -856,7 +856,9 @@ def _add_transcribe(p: argparse.ArgumentParser) -> None:
     p.add_argument("out", help="output .mid")
     p.add_argument("--quantize", type=float, default=1.0, help="0 = as played, 1 = on the grid")
     p.add_argument("--duet", help="also arrange a playable duet into this .json or .mid file")
-    p.add_argument("--difficulty", type=int, default=1, help="pianist level for --duet")
+    p.add_argument(
+        "--difficulty", type=int, default=1, help="the pianist's left-hand level for --duet"
+    )
     p.set_defaults(func=cmd_transcribe)
 
 
