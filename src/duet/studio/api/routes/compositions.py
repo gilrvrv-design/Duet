@@ -13,7 +13,6 @@ from duet.studio.api.arranger import ROUNDS
 from duet.studio.api.context import WRITES, AppContext, Ctx
 from duet.studio.api.errors import composer_problems
 from duet.studio.api.rig import own_carriage
-from duet.studio.api.streams import progress_stream
 from duet.studio.api.trial import trial_view, try_on_the_rig
 from duet.studio.api.views import song_view
 
@@ -50,12 +49,13 @@ def create_composition(ctx: Ctx, request: CompositionRequest, background: bool =
     return ctx.run_or_submit("composition", lambda p: run_composition(ctx, request, p), background)
 
 
-@router.post("/v1/compositions/try")
-async def try_description(ctx: Ctx, description: Description):
+@router.post("/v1/compositions/try", status_code=202)
+def try_description(ctx: Ctx, description: Description):
     """The duet a description makes, composed and tried on the server's rig as
     ``POST /v1/songs/try`` tries a file, and not stored: a page plays it by sending it with
-    the practice. Answered as it goes (duet.studio.api.streams), with as few rounds as
-    ChatGPT arranges in: each is paid for."""
+    the practice. A job kept by nobody (``JobRunner.submit``), so a page that lost its
+    connection (a phone locked) follows it again, and the song is composed once; with as
+    few rounds as ChatGPT arranges in: each is paid for."""
     with composer_problems():
         composer = ctx.composer()  # before the stream: no key, or no budget, is the answer
     request = CompositionRequest(
@@ -71,4 +71,4 @@ async def try_description(ctx: Ctx, description: Description):
         composed = {"rounds": result.rounds, "explanation": result.explanation}
         return {**trial_view(trial, result.warnings), "composed": composed}
 
-    return progress_stream(work)
+    return ctx.run_or_submit("composition", work, background=True, kept=False)

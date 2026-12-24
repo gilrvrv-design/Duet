@@ -985,6 +985,53 @@ def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
         server.stop()
 
 
+def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, phone):
+    """A phone locked while a song is composed drops the page's connection; the page
+    opened again follows the same job: the song is kept and chosen, composed once."""
+    import threading
+
+    from helpers import GOOD, ScriptedComposer
+
+    composer, writing = ScriptedComposer(GOOD), threading.Event()
+    write = composer.write
+    composer.write = lambda system, messages: (writing.wait(30), write(system, messages))[1]
+    server = LibraryServer(
+        rig=ServerRig(device.serial_url, "bottles-v1"),
+        composer_factory=lambda: composer,
+        read_only=True,
+    )
+    try:
+        phone.goto(server.url)
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        phone.get_by_text("+ Describe a song").click()
+        phone.locator("#description").fill("a cheerful pop tune")
+        phone.get_by_role("button", name="Compose").click()
+        expect(phone.locator("#try-note")).to_contain_text("Writing the duet")
+        phone.context.set_offline(True)  # the site out of reach, as from a locked phone
+        phone.wait_for_timeout(2500)
+        expect(phone.locator("#try-note")).to_contain_text("Writing the duet")
+        phone.context.set_offline(False)
+        phone.reload()  # the page opened again, the song still being written
+        expect(phone.locator("#try-note")).to_contain_text("Writing the duet")
+        expect(phone.locator("#description")).to_have_value("a cheerful pop tune")
+        writing.set()
+        expect(phone.locator("#song option:checked")).to_have_text(
+            "Test · piano level 1 · kept on this computer"
+        )
+        expect(phone.locator("#try-note")).to_have_text(
+            "Composed (1 round). Plays on the rig as written."
+        )
+        expect(phone.locator("#describe")).not_to_have_attribute("open", "")
+        assert len(composer.calls) == 1
+        phone.reload()  # nothing left to follow
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        expect(phone.locator("#describe")).not_to_have_attribute("open", "")
+        expect(phone.locator("#try-note")).to_be_empty()
+    finally:
+        writing.set()
+        server.stop()
+
+
 def test_without_a_key_describing_a_song_says_what_the_site_needs(hub, phone, monkeypatch):
     monkeypatch.delenv("CHATGPT_Midi_Converter", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)

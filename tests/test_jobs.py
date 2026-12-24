@@ -33,9 +33,7 @@ def test_job_reports_progress_and_result(runner):
     assert view["progress"] == 1.0
 
 
-def test_a_job_kept_by_nobody_is_followed_as_any_and_forgotten_a_while_after(
-    runner, monkeypatch
-):
+def test_a_job_kept_by_nobody_is_followed_as_any_and_forgotten_a_while_after(runner, monkeypatch):
     passing = runner.wait(runner.submit("test", lambda progress: {"answer": 42}, kept=False).id)
     assert job_view(passing)["result"] == {"answer": 42}
     assert runner.store.list("job") == []  # not in the store

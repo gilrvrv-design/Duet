@@ -477,7 +477,7 @@ Promise.all([askRig(realBottles), micInputs(board), songs]).then(async ([, named
   inputs = named;
   showChoices();  // how the site can hear a microphone is known
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
-  else await listSongs(listed);
+  else { await listSongs(listed); composeAgain(); }
 }).catch((err) => { $("status").className = "status off"; $("status").textContent = `No rig: ${err.message}`; $("start").disabled = true; });
 wake();
 }
