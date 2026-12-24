@@ -24,7 +24,7 @@ for playing a song alone on a small keyboard. Since 2026-12-24 both find the tun
 by note, whichever part or track has it (`duet.orchestrator.melody`; how it was learned and
 measured: [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
-labels say. The Play page's "Who plays" buttons offer "With the
+labels say. The Play page's "Arrangement" buttons offer "With the
 bottles" (`chatgpt`), "Piano: melody" (`tune`) and "Piano: both hands" (`piano`): since
 2026-12-24 the last two are ways to play the song chosen, adapted by the orchestrator
 (`orchestrator/for_piano.py`) when chosen, and no longer make another song. Its "Left
