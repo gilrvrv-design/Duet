@@ -63,9 +63,10 @@ function heard(event) {  // one thing the rig's hardware did
   wake();
 }
 
-function sounded(pitch) {  // a key the virtual pianist played, held for a beat
-  const P = score.planned;
-  setTimeout(piano.press(pitch), P.bar_ms / P.beats_per_bar);
+function sounded(pitch) {  // a key the virtual pianist played: its next note there, held as long as written
+  const note = score.piano.find((n) => n.pitch === pitch && !n.sounded);
+  note.sounded = true;
+  setTimeout(piano.press(pitch), note.dur_ms);
 }
 function resetStage() {  // a new practice: no lights, and no notes left sounding by the last
   leds = [];
