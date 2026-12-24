@@ -148,6 +148,7 @@ def revise(
 
 
 TUNE_KEPT = 0.8  # the share of a piece's tune an arrangement must keep
+RESTS_LOST = 0.2  # the share of the bars where a piece's tune rests that one may lose
 ARRANGED_RANGE = ("C2", "C7")  # the pianist's, both hands, in an arrangement
 CLASHING = {1, 6, 11}  # semitones (in any octave): a semitone, a tritone, a major seventh
 CLASHES_ALLOWED = 0.05  # the share of the robot's notes that may clash with the piano
@@ -175,6 +176,11 @@ the tune, how busy each part is, the registers, and how the parts answer each ot
   for the harmony and the style: keep their chords, not every note.
 - The piano carries the tune most of the time, an octave up if that lifts it clear of
   what is under it.
+- Where the tune rests and the piece plays on (an introduction, a break, an ending), play
+  what the piece plays there, in the same bars: the piano has its clearest line or figure,
+  simplified to the level, and both parts keep to its chords, beat by beat. Never put the
+  tune there, and never start it early.
+- Write each note's real length: a sung note is held, not tapped.
 - Hand a phrase of the tune to the robot now and then (call and response), and take it
   back. When the robot has the tune, the piano only accompanies, below it.
 - What the piano plays under the tune depends on the level:
@@ -223,9 +229,9 @@ def arrange(
     by the composer (docs/design/arranging.md, step 2), the person leading with its tune,
     with both hands, their part at ``difficulty``; ``guides``, finished duets, show the
     composer the result wanted, and ``prompts`` are the words it is asked in.
-    Checked as a composition is, for how much of the piece's tune it keeps, and for the
-    robot's notes that clash with the piano; then the tune's notes are held as written
-    (``with_tune_held``)."""
+    Checked as a composition is, for how much of the piece's tune it keeps, for what it
+    plays where the tune rests (``rests_lost``), and for the robot's notes that clash with
+    the piano; then the piece's notes are held as written (``held_as_written``)."""
     whole, source = source, arranged_part(source)
     robot, keyboard = robot or robot_profile(), keyboard or keyboard_profile()
     request = CompositionRequest(
@@ -248,7 +254,7 @@ def arrange(
         request, composer, robot, keyboard, None, progress, max_rounds, source, prompts.style
     )
     result = talk.run(text)
-    result.song = with_tune_held(source, result.song, difficulty)
+    result.song = held_as_written(source, result.song, difficulty)
     if source is not whole:
         result.opening_of = whole.bar_count
     return result
@@ -291,19 +297,21 @@ def tune_kept(source: Song, duet: Song) -> float:
     """The share of ``source``'s tune (its bot's part) that ``duet`` sounds at its time, in
     either part, in any octave, under the one transposition that keeps the most."""
     tune = _tune(source)
-    return len(_tune_heard(tune, duet)) / len(tune) if tune else 1.0
+    if not tune:
+        return 1.0
+    shift, sounded = _transposed(source, duet), {_note_heard(e) for e in duet.events}
+    return sum(_note_heard(e, shift) in sounded for e in tune) / len(tune)
 
 
 def _tune(source: Song) -> list[Event]:
     return source.part_events(source.part_played_by("bot"))
 
 
-def _tune_heard(tune: list[Event], duet: Song) -> dict[tuple[tuple[int, float], int], float]:
-    """The notes of ``tune`` that ``duet`` sounds, as ``tune_kept`` counts them: when each
-    starts and its pitch class in the duet -> how long it is written, in beats."""
-    sounded = {_note_heard(e) for e in duet.events}
-    moved = ({_note_heard(e, shift): e.dur for e in tune} for shift in range(12))
-    return max(({n: d for n, d in m.items() if n in sounded} for m in moved), key=len)
+def _transposed(source: Song, duet: Song) -> int:
+    """How far up ``duet`` moves ``source`` (0-11 semitones, octaves aside): as keeps the
+    most of its tune."""
+    tune, sounded = _tune(source), {_note_heard(e) for e in duet.events}
+    return max(range(12), key=lambda shift: sum(_note_heard(e, shift) in sounded for e in tune))
 
 
 def _note_heard(event: Event, shift: int = 0) -> tuple[tuple[int, float], int]:
@@ -311,13 +319,13 @@ def _note_heard(event: Event, shift: int = 0) -> tuple[tuple[int, float], int]:
 
 
 LEFT_HAND_BELOW = 60  # C4: a piano note under it is the left hand's
-CUT_SHORT = 0.5  # a tune note held for less of its length than this was not meant so
+CUT_SHORT = 0.5  # a note held for less of its written length than this was not meant so
 
 
-def with_tune_held(source: Song, duet: Song, level: Level) -> Song:
-    """``duet``, an arrangement of ``source``, with the tune notes the piano cuts short
-    (CUT_SHORT) held as long as in ``source``: composers get a tune's keys and times right
-    and its lengths wrong. Held only until the piano needs the key again, or would hold
+def held_as_written(source: Song, duet: Song, level: Level) -> Song:
+    """``duet``, an arrangement of ``source``, with the piece's notes that the piano cuts
+    short (CUT_SHORT) held as long as in ``source``: composers get a piece's keys and
+    times right and its lengths wrong. Held only until the piano needs the key again, or would hold
     more keys at once than ``level`` allows, or a robot's note would clash with it; no note
     is moved, added, taken out or made shorter."""
     human, beats = duet.part_played_by("human"), duet.meta.beats_per_bar
@@ -326,7 +334,7 @@ def with_tune_held(source: Song, duet: Song, level: Level) -> Song:
     piano = [i for i, e in enumerate(events) if e.part == human]
     robot = [n for n, e in zip(notes, events, strict=True) if e.part != human]
     for i, length in sorted(
-        _tune_on_the_piano(source, duet).items(), key=lambda at: notes[at[0]].start
+        _written_lengths(source, duet).items(), key=lambda at: notes[at[0]].start
     ):
         note, dur = notes[i], events[i].dur
         if dur < CUT_SHORT * length:
@@ -342,16 +350,30 @@ def _in_beats(event: Event, beats_per_bar: int) -> Note:
     return Note(start, start + event.dur, event.pitch)
 
 
-def _tune_on_the_piano(source: Song, duet: Song) -> dict[int, float]:
-    """Where in ``duet``'s events the piano has a note of ``source``'s tune -> how long it
-    is written: the highest key it starts then, and the right hand's. A lower one is the
-    accompaniment, though it may be the tune's note in another octave."""
-    human, written = duet.part_played_by("human"), _tune_heard(_tune(source), duet)
-    top: dict[tuple[int, float], int] = {}
+def _written_lengths(source: Song, duet: Song) -> dict[int, float]:
+    """Where in ``duet``'s events the piano has a note of ``source`` -> how long it is
+    written. The tune's: the highest key the piano starts then, and the right hand's. Any
+    other is the accompaniment's, though it may be the tune's note in another octave: its
+    shortest then."""
+    shift, tune = _transposed(source, duet), _tune(source)
+    of_the_tune = {_note_heard(e, shift): e.dur for e in tune}
+    others: dict[tuple[tuple[int, float], int], float] = {}
+    for e in source.part_events(source.part_played_by("human")):
+        n = _note_heard(e, shift)
+        others[n] = min(e.dur, others.get(n, e.dur))
+    human, lengths = duet.part_played_by("human"), {}
+    top: dict[tuple[int, float], int] = {}  # the highest pitch the piano starts then
+    for e in duet.part_events(human):
+        top[_onset(e)] = max(e.pitch, top.get(_onset(e), 0))
     for i, e in enumerate(duet.events):
-        if e.part == human and e.pitch >= LEFT_HAND_BELOW:
-            top[_onset(e)] = max(top.get(_onset(e), i), i, key=lambda k: duet.events[k].pitch)
-    return {i: written[n] for i in top.values() if (n := _note_heard(duet.events[i])) in written}
+        if e.part != human:
+            continue
+        leads = e.pitch == top[_onset(e)] and e.pitch >= LEFT_HAND_BELOW
+        n = _note_heard(e)
+        length = (of_the_tune.get(n) if leads else None) or others.get(n)
+        if length is not None:
+            lengths[i] = length
+    return lengths
 
 
 def _free_until(note: Note, piano: list[Note], robot: list[Note], keys: int) -> float:
@@ -366,6 +388,45 @@ def _free_until(note: Note, piano: list[Note], robot: list[Note], keys: int) -> 
     return min((end for end in ends if end > note.start), default=math.inf)
 
 
+FITS = 0.8  # the share of a bar's notes that must be on the piece's chords, to keep it
+
+
+def rests_lost(source: Song, duet: Song) -> list[int]:
+    """The bars of ``source`` where its tune rests and other parts play (an introduction, a
+    break, an ending) that ``duet`` does not keep: its piano is silent there, or too few of
+    its notes (FITS) are ones ``source`` sounds in the same beat, in any octave."""
+    beats, shift = source.meta.beats_per_bar, _transposed(source, duet)
+    sounding: dict[int, set[int]] = {}  # beat of the piece -> the pitch classes in it
+    for e in source.events:
+        note = _in_beats(e, beats)
+        for beat in range(int(note.start), math.ceil(note.end)):
+            sounding.setdefault(beat, set()).add((e.pitch + shift) % 12)
+    human, played = duet.part_played_by("human"), dict[int, list[Event]]()
+    for e in duet.events:
+        played.setdefault(e.bar, []).append(e)
+    lost = []
+    for bar in _tune_rests(source):
+        notes = played.get(bar, [])
+        fit = [e.pitch % 12 in sounding.get(int(_in_beats(e, beats).start), ()) for e in notes]
+        if all(e.part != human for e in notes) or sum(fit) < FITS * len(fit):
+            lost.append(bar)
+    return lost
+
+
+def _tune_rests(source: Song) -> list[int]:
+    """The bars where ``source``'s other parts start notes and its tune neither starts one
+    nor holds one past the middle."""
+    beats = source.meta.beats_per_bar
+    tune = [_in_beats(e, beats) for e in _tune(source)]
+    others = {e.bar for e in source.part_events(source.part_played_by("human"))}
+    return [
+        bar
+        for bar in sorted(others)
+        if not any(n.start < bar * beats and n.end > (bar - 0.5) * beats for n in tune)
+        and not any((bar - 1) * beats <= n.start < bar * beats for n in tune)
+    ]
+
+
 def arrangement_scores(source: Song, duet: Song) -> dict:
     """How an arrangement of ``source`` came out, in numbers: the tune it keeps, the
     robot's clashes with the piano and how busy each part is, how often the left hand
@@ -376,6 +437,7 @@ def arrangement_scores(source: Song, duet: Song) -> dict:
     playing_s = max((t.end_s for t in timed_events(duet)), default=0.0) or 1.0
     return {
         "tune_kept": round(tune_kept(source, duet), 3),
+        "rests_lost": len(rests_lost(source, duet)),
         "clashes": len(clashes(duet)),
         "robot_notes": len(robot),
         "robot_notes_per_bar": round(len(robot) / bars, 2),
@@ -466,13 +528,20 @@ class _Conversation:
 
 
 def _arrangement_problems(source: Song, duet: Song) -> list[str]:
-    """What an arrangement of ``source`` must still fix: the tune it drops, and the robot's
-    notes that clash with the piano."""
+    """What an arrangement of ``source`` must still fix: the tune it drops, the bars it does
+    not keep where the tune rests, and the robot's notes that clash with the piano."""
     problems = []
     if (kept := tune_kept(source, duet)) < TUNE_KEPT:
         problems.append(
             f"the duet keeps {kept:.0%} of the piece's tune; keep at least {TUNE_KEPT:.0%} "
             "(at its times, in either part, in any octave)"
+        )
+    lost, rests = rests_lost(source, duet), _tune_rests(source)
+    if len(lost) > RESTS_LOST * len(rests):
+        problems.append(
+            f"in bar{'s' if len(lost) > 1 else ''} {', '.join(map(str, lost))} the tune rests "
+            "and the piece plays on: the piano plays what the piece plays there (its "
+            "introduction or break), and the notes of both parts are ones it sounds in that beat"
         )
     bot_notes = len(duet.part_events(duet.part_played_by("bot")))
     if (clashing := clashes(duet)) and len(clashing) > CLASHES_ALLOWED * bot_notes:
