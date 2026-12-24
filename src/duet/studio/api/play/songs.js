@@ -151,7 +151,7 @@ function chosen() {  // another song, or another way to play it
   return showChosen();
 }
 $("song").onchange = chosen;
-// How the song chosen is played, as the buttons "Who plays" and "Left hand" have it: who
+// How the song chosen is played, as the buttons "Arrangement" and "Left hand" have it: who
 // plays it (duet: with the bottles; tune; piano: both hands) and, on the piano with both
 // hands, the left hand's level. A duet has no level to choose: its piano part is the tune
 // over a light left hand, however it was made.

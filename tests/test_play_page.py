@@ -797,14 +797,14 @@ def test_a_song_the_browser_cannot_keep_is_said_to_be_for_this_visit(hub, phone)
 
 
 def chosen(phone, group: str):
-    """The button pressed in the group "Who plays" (parts) or "Left hand" (level)."""
+    """The button pressed in the group "Arrangement" (parts) or "Left hand" (level)."""
     return phone.locator(f"#{group} [aria-pressed=true]")
 
 
 def way(phone, parts: str | None = None, level: str | None = None):
     """Chooses who plays the song chosen and its left hand (the buttons' names), and waits
     for it to be made so."""
-    for group, name in (("Who plays", parts), ("Left hand", level)):
+    for group, name in (("Arrangement", parts), ("Left hand", level)):
         if name:
             button = phone.get_by_role("group", name=group).get_by_role("button", name=name)
             button.click()
@@ -858,7 +858,7 @@ def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
     """ "Piano: melody" on Mary, whose duet shares the tune out: the tune alone is its
     original's, whole, moved by whole octaves only (POST /v1/songs/{id}/piano with
     split=tune), no left hand; the left hand's choices are hidden, as for the site's duet,
-    and shown for both hands. "Who plays" offers the melody first after the duet."""
+    and shown for both hands. "Arrangement" offers the melody first after the duet."""
     from duet.music.pitch import name_to_midi
     from duet.songwriter.midi_io import read_midi
 
@@ -867,7 +867,7 @@ def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
     melody = [e.pitch for e in original.events]
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
-    expect(phone.get_by_role("group", name="Who plays").get_by_role("button")).to_have_text(
+    expect(phone.get_by_role("group", name="Arrangement").get_by_role("button")).to_have_text(
         ["With the bottles", "Piano: melody", "Piano: both hands"]
     )
     phone.select_option("#song", label=phone.locator("#song option", has_text=title).inner_text())
@@ -914,7 +914,7 @@ def test_a_duet_has_no_left_hand_to_choose(hub, phone):
 @pytest.mark.parametrize("width", [360, 390, 1280])
 def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     """The card "What to play": the song menu first, its details under it, then the groups
-    "Who plays" and "Left hand", as wide as each other, then the actions; every menu and
+    "Arrangement" and "Left hand", as wide as each other, then the actions; every menu and
     action one height, radius and type size, every choice the height of the page's other
     choices, none cut short or past the card, at a phone's widths and a laptop's."""
     opened = browser.new_page(viewport={"width": width, "height": 800})
