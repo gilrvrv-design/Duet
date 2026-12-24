@@ -143,8 +143,8 @@ const PIANO = {
   piano: "Piano, both hands: the tune in the right hand, its chords in the left.",
 };
 // Raised when songs for the piano alone are made better, so that one kept from before is
-// made again when it is asked for (2: the tune found note by note, from the original).
-const PIANO_REVISION = 2;
+// made again when it is asked for (2: the tune found note by note, from the original; 3: for both hands too).
+const PIANO_REVISION = 3;
 const outdated = (t) => t.asked.split in PIANO && t.revision !== PIANO_REVISION;
 function making() {
   const parts = $("parts").value;

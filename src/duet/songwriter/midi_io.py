@@ -11,9 +11,9 @@ track is all of it. "top", as written (``read_midi``): the bot's track goes to t
 and the rest to the human; a single track is split by taking the top note of each onset
 for the bot (a "skyline" split). "line", arranged (``arrange_midi_file``): the bot's
 track is the tune, and duet.songwriter.arrange_midi makes the duet from it and the rest.
-"piano" and "tune" (``piano_midi_file``): no duet, the person's part alone: the same
-tune in the right hand, over a left hand from the chords ("piano"), or the tune alone,
-found in all the tracks note by note ("tune", duet.songwriter.melody).
+"piano" and "tune" (``piano_midi_file``): no duet, the person's part alone: the tune,
+found in all the tracks note by note (duet.songwriter.melody), in the right hand, over a
+left hand from the chords ("piano") or alone ("tune").
 """
 
 from __future__ import annotations
@@ -324,15 +324,14 @@ def piano_midi_file(
     split: arrange_midi.PianoSplit = "piano",
 ) -> tuple[Song, list[str]]:
     """The song for the piano alone (duet.songwriter.arrange_midi) as ``split`` asks: the
-    tune ``arrange_midi_file`` gives the bot in the person's right hand, over a left hand
-    at ``level`` from the chords ("piano"), or the tune alone, whichever tracks have it
-    ("tune"); and what the import had to ignore or change."""
+    tune, whichever tracks have it, in the person's right hand, over a left hand at
+    ``level`` from the chords ("piano") or alone ("tune"); and what the import had to ignore
+    or change."""
     read = _read(source, title)
+    players = [[read.placed[i] for i in notes] for notes in _players(read)]
     if split == "tune":
-        players = [[read.placed[i] for i in notes] for notes in _players(read)]
         return arrange_midi.tune_for_piano(players, read.meta, duo), read.warnings
-    tune, rest = _tune_and_rest(read, duo)
-    return arrange_midi.arrange_for_piano(tune, rest, read.meta, duo, level), read.warnings
+    return arrange_midi.arrange_for_piano(players, read.meta, duo, level), read.warnings
 
 
 def _tune(read: _Read, players: list[list[int]]) -> list[tuple[int, int]]:

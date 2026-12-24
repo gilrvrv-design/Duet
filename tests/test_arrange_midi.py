@@ -146,7 +146,16 @@ def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
     assert check_pianist(song, PIANO, part=name) == []  # on the keys, in its range
 
 
-def test_for_the_piano_alone_the_tune_is_the_track_a_duet_s_bottles_take():
+@pytest.mark.parametrize("name", ["brahms-lullaby", "fur-elise", "the-entertainer"])
+def test_both_hands_have_the_tune_the_tune_alone_is(name):
+    """The right hand's tune is the same one with a left hand under it as without."""
+    file = ROOT / "examples" / "originals" / f"{name}.mid"
+    alone, both = (piano_midi_file(file, split=split)[0] for split in ("tune", "piano"))
+    tune, notes = ({(e.bar, e.beat, e.pitch, e.dur) for e in song.events} for song in (alone, both))
+    assert tune < notes
+
+
+def test_for_the_piano_alone_the_tune_is_over_its_accompaniment():
     sung = [(i, 0.9, p) for i, p in enumerate([72, 76, 79, 76, 79, 83, 86, 83])]
     bass = [(0, 3.9, 48), (4, 3.9, 43)]
     song = piano_midi_file(tracks(120, vocals=sung, bass=bass))[0]

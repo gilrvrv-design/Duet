@@ -16,10 +16,10 @@ no other was found with weights (ByteDance's ISMIR 2022 model publishes code onl
 
 The choices on MIDI import and on a recording (`split`): `top` (as written), `line`
 (step 1, by the rules), `chatgpt` (step 2, falling back to `line`), and `piano` (built
-2026-12-21): no duet, the piano alone, the melody line of step 1 in the right hand over a
+2026-12-21): no duet, the piano alone, the tune in the right hand over a
 left hand from the same chords at the level (`arrange_midi.arrange_for_piano`), and
 `tune` (2026-12-23): the right hand alone, no left hand (`arrange_midi.tune_for_piano`),
-for playing a song alone on a small keyboard. Since 2026-12-24 `tune` finds the tune note
+for playing a song alone on a small keyboard. Since 2026-12-24 both find the tune note
 by note, whichever part or track has it (`duet.songwriter.melody`; how it was learned and
 measured: [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
@@ -29,10 +29,7 @@ chosen; the level menu is for an added duet and both hands, shut for the tune an
 site's duet, which keeps its own piano part. A site's song
 is made for the piano from the stored song (`POST /v1/songs/{song_id}/piano`,
 `arrange_midi.song_for_piano`), unless it was arranged from a MIDI file, which is kept
-with it and is then what the piano's song is made from: for both hands its tune is the
-part whose role is `melody`, which in most of the examples is the pianist's (Mary's bottles accompany), so
-the tune is not taken from the track named after the bottles' part. For both hands, a
-MIDI file a person adds keeps the file's rule.
+with it and is then what the piano's song is made from.
 
 ## The problem
 

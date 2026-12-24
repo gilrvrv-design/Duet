@@ -466,8 +466,8 @@ Code: `arrange_midi_file` in `duet.songwriter.midi_io`, the rules in
 `POST /v1/transcriptions/{tid}/arrangements`, `POST /v1/transcriptions/try`, and
 `POST /v1/songs/import` and `POST /v1/songs/try` with `split=line`.
 
-For the piano alone (`split=piano`, `piano_midi_file`, `arrange_for_piano`) the same tune
-and chords make one part, the pianist's: the melody line in the right hand, in the
+For the piano alone (`split=piano`, `piano_midi_file`, `arrange_for_piano`) the tune
+and the chords make one part, the pianist's: the tune in the right hand, in the
 octave it was written in, over a left hand at the chosen level in an octave below it
 (`LEFT_HANDS` in `duet.songwriter.arrange_midi`). Nothing is transposed or repaired: no
 bottles play. The song knows no keyboard and no microphone: a practice fits it to them
@@ -478,11 +478,10 @@ recording's: what the transcriber heard), kept with it as it came, because a due
 the tune out and changes notes. A fork or a repair keeps the original; a variation is
 other music and does not. The examples arranged
 from a MIDI file have theirs in `examples/originals` (Mutopia Project, public domain),
-whole. A song with none (composed) is made from the song itself: for both hands its tune is its parts whose role is `melody`, whoever plays them,
-and the rest its harmony. The Play page, whose added songs no site stores, keeps their
+whole. A song with none (composed) is made from the song itself, all its parts. The Play page, whose added songs no site stores, keeps their
 originals in the browser with them, and makes each other way of a song from its original.
 
-With `split=tune` (`tune_for_piano`) the right hand plays the tune alone, and the tune is
+With `split=tune` (`tune_for_piano`) the right hand plays the tune alone. For both, the tune is
 found note by note in all the parts of a stored song, or all the tracks of a file but the
 drums (`duet.songwriter.melody`): no role, name or height of a track is taken for it, as
 players often share a tune. A player who mostly takes it over octaves away has all their
