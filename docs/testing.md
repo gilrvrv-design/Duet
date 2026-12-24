@@ -48,6 +48,13 @@ that holds what every test needs (`--all --needs`), so no run's mix finds it sho
 firmware built for the tests is kept too (the firmware while its sources are the same). The full
 check runs beside the staging deploy; main takes only a commit that passed it.
 
+**Songs as they are played.** `tests/test_songs_played.py` plays every song the Hub comes
+with, as a duet and on the piano alone, in every mode, with the virtual pianist on a clock
+that never waits (seconds for all), and holds each note against the song: played once, on
+time, as long as written, and heard of by the Hub as it is played. What the page then does
+with them is checked in real time on one short passage (`tests/test_play_page.py`, marked
+`timing`).
+
 **Pinned outputs.** Some functions' whole output on real inputs is kept, so that a change
 meant to keep their behaviour (a refactoring) is seen to keep it: the command line's
 parser, the system check's hardware checks on recorded runs

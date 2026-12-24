@@ -11,6 +11,8 @@ import httpx
 import pytest
 from playwright.sync_api import expect
 
+from duet.music.timing import timed_events
+from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.context import ServerRig
 from helpers import HELD_TUNE, ROOT, TWO_NOTES, eventually, timed_midi
 from test_web_servers import LibraryServer, fastest
@@ -1576,26 +1578,40 @@ def test_without_a_board_a_person_plays_on_screen_with_the_virtual_xylophone(hub
     assert phone.evaluate(f"({colour})('--played')") != phone.evaluate(f"({colour})('--hit')")
 
 
-def test_the_virtual_pianist_holds_each_note_as_long_as_it_is_written(hub, phone):
+@pytest.mark.timing
+def test_the_page_plays_each_of_the_virtual_pianist_s_notes_once_on_time_and_as_long(hub, phone):
+    """Its piano's keys, as pressed and lifted in Play along: the
+    Lullaby's first bars, which have short and long notes. Every song is played, without
+    the page, in test_songs_played.py."""
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     lullaby = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
     phone.select_option("#song", lullaby)
     way(phone, parts="Piano: tune")
     choice(phone, "Piano", "Virtual").click()
+    phone.get_by_role("group", name="Mode").get_by_role("button", name="Play along").click()
     phone.evaluate("""() => {
-      window.held = [];
+      window.keys = [];
       const press = piano.press.bind(piano);
       piano.press = (pitch, vel) => {
-        const from = performance.now(), release = press(pitch, vel);
-        return () => { held.push([from, performance.now() - from]); release(); };
+        const key = { pitch, from: performance.now(), held: null }, release = press(pitch, vel);
+        keys.push(key);
+        return () => { key.held = performance.now() - key.from; release(); };
       };
     }""")
     phone.get_by_role("button", name="Start").click()
-    phone.wait_for_function("held.length >= 6", timeout=20_000)
-    held = [ms for _, ms in sorted(phone.evaluate("held"))][:5]
-    beat = 60_000 / 80
-    assert held == pytest.approx([beat / 2, beat / 2, beat * 1.5, beat / 2, beat], abs=beat / 5)
+    phone.wait_for_function(
+        "keys.length > 10 && keys.slice(0, 10).every((k) => k.held)", timeout=30_000
+    )
+    keys = phone.evaluate("keys.slice(0, 10)")
+    midi = ROOT / "examples" / "originals" / "brahms-lullaby.mid"
+    song, _ = piano_midi_file(midi.read_bytes(), split="tune")
+    written = timed_events(song)[:10]
+    assert [k["pitch"] for k in keys] == [t.event.pitch for t in written]
+    due = [(t.start_s - written[0].start_s) * 1000 for t in written]
+    assert [k["from"] - keys[0]["from"] for k in keys] == pytest.approx(due, abs=100)
+    long = [(t.end_s - t.start_s) * 1000 for t in written]
+    assert [k["held"] for k in keys] == pytest.approx(long, abs=100)
 
 
 def test_stop_lifts_the_virtual_pianist_s_keys(hub, phone):
