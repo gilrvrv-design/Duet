@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from duet.music.song import MAX_LEVEL
 from duet.songwriter.compose.chatgpt import KEY, ChatGPTComposer
 from duet.songwriter.compose.draft import DRAFT_SCHEMA, song_to_draft
 from duet.songwriter.compose.service import (
@@ -158,7 +159,8 @@ def test_an_arrangement_is_asked_for_both_hands_and_shown_the_guides():
     shown = guides(ROOT / "examples")
     arrange(WRITTEN, composer, difficulty=1, guides=shown)
     asked = composer.calls[0][1][0]["content"]
-    assert "Pianist range: C2 to C7." in asked and "the left hand plays in every bar" in asked
+    assert "Pianist range: C2 to C7." in asked and "a light left hand" in asked
+    assert "The piano plays the whole tune" in asked and "The robot never plays the tune" in asked
     assert "Who leads with the melody" not in asked  # the instructions say who has the tune
     assert ARRANGING in asked and ARRANGING_STYLE in composer.calls[0][0]
     assert all(g.meta.title in asked for g in shown) and len(shown) == len(GUIDES)
@@ -222,4 +224,12 @@ def test_without_chatgpt_a_midi_file_is_arranged_by_the_rules():
     view = tried_by(unavailable)
     assert "arranged by the rules: ChatGPT is not set up here" in view["report"]["warnings"]
     assert view["report"]["arranger"] == "the rules: ChatGPT is not set up here"
-    assert view["difficulty"] == 1  # the rules' beginner's part
+    assert view["song"]["parts"]["pianist"]["role"] == "melody"  # the rules' duet: the tune
+
+
+def test_a_duet_for_play_is_asked_for_at_no_level_the_tune_sets_it():
+    composer = ScriptedComposer(GOOD)
+    Arranger(lambda _: composer).arrange(WRITTEN)
+    assert (
+        f"Pianist difficulty level {MAX_LEVEL} of {MAX_LEVEL}" in composer.calls[0][1][0]["content"]
+    )

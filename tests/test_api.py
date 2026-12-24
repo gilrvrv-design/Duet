@@ -102,7 +102,7 @@ def test_transcription_and_arrangement(client):
     midi = client.get(f"/v1/transcriptions/{t['id']}/midi")
     assert midi.status_code == 200 and midi.content.startswith(b"MThd")
 
-    duet = client.post(f"/v1/transcriptions/{t['id']}/arrangements", json={"difficulty": 2}).json()
+    duet = client.post(f"/v1/transcriptions/{t['id']}/arrangements").json()
     assert duet["playable"] and duet["coverage_after"] == 1.0
     assert duet["song"]["meta"]["title"] == "hum"
 
@@ -119,16 +119,15 @@ def test_a_recording_arranges_as_its_midi_file_does(client):
         "/v1/transcriptions", files=hum(client, [55, 59, 62, 66, 62, 59, 55]), data=data
     )
     tid = t.json()["id"]
-    heard = client.post(f"/v1/transcriptions/{tid}/arrangements", json={"difficulty": 3}).json()
+    heard = client.post(f"/v1/transcriptions/{tid}/arrangements").json()
     midi = {"file": ("hum.mid", client.get(f"/v1/transcriptions/{tid}/midi").content)}
-    imported = client.post(
-        "/v1/songs/import", files=midi, data={"split": "line", "difficulty": "3"}
-    ).json()
-    assert imported["song"] == heard["song"] and heard["song"]["meta"]["difficulty_target"] == 3
+    imported = client.post("/v1/songs/import", files=midi, data={"split": "line"}).json()
+    assert imported["song"] == heard["song"]
     said = ("transpose", "coverage_before", "coverage_after", "chords", "repairs", "retuning",
             "warnings", "playable")  # fmt: skip
     assert {k: imported[k] for k in said} == {k: heard[k] for k in said}
-    assert heard["warnings"] == ["moved +17 semitones to fit the bottles"]  # G3 to C5
+    # G B D F# down a tone: on the bottles' pitch classes
+    assert heard["warnings"] == ["moved -2 semitones to fit the bottles"]
 
 
 def test_a_silent_recording_has_nothing_to_arrange(client):
@@ -630,17 +629,21 @@ def test_a_midi_file_tried_in_the_background_is_a_job_kept_by_nobody():
 
 
 def test_a_midi_file_can_be_arranged_instead_of_split_as_written():
-    """split=line (songwriter.arrange_midi): the melody line to the bottles, and a new
-    beginner's piano part below them; any other split is refused."""
+    """split=line (songwriter.arrange_midi): the tune to the piano, over a light left
+    hand, and a second voice for the bottles; any other split is refused."""
     from duet.music.pitch import name_to_midi
     from duet.music.song import load_song
 
     client = TestClient(create_app(store=new_store()))
-    sunrise = midi_file(load_song(ROOT / "examples" / "sunrise.json"))
-    view = client.post("/v1/songs/try", files=sunrise, data={"split": "line"}).json()
-    assert view["difficulty"] == 1
-    low, high = (name_to_midi(p) for p in view["pianist_range"])
-    assert name_to_midi("C3") <= low <= high <= name_to_midi("C5")
+    song = load_song(ROOT / "examples" / "sunrise.json")
+    view = client.post("/v1/songs/try", files=midi_file(song), data={"split": "line"}).json()
+    parts = view["song"]["parts"]
+    assert parts["pianist"]["role"] == "melody" and parts["robot"]["role"] == "accompaniment"
+    tune = {(e.bar, e.beat, e.pitch) for e in song.part_events("robot")}  # Sunrise's tune
+    piano = {(e["bar"], e["beat"], name_to_midi(e["pitch"])) for e in view["song"]["events"]
+             if e["part"] == "pianist"}  # fmt: skip
+    assert len(tune & piano) >= 0.8 * len(tune)
+    sunrise = midi_file(song)
     assert client.post("/v1/songs/try", files=sunrise, data={"split": "x"}).status_code == 422
 
 

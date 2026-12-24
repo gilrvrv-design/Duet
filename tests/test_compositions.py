@@ -14,11 +14,12 @@ from duet.songwriter.compose.claude import ClaudeComposer
 from duet.songwriter.compose.service import compose
 from duet.studio.api.app import CLAUDE_KEY, composer_from_env, create_app
 from duet.studio.api.codecs import new_store
+from duet.studio.api.routes.compositions import DESCRIBED_LEVEL
 from helpers import GOOD, REQUEST, TOO_FAST, ScriptedComposer
 from test_chatgpt_arranger import response, text
 
 TRY = "/v1/compositions/try"
-ASKED = {"prompt": "a cheerful pop tune", "difficulty": 1}
+ASKED = {"prompt": "a cheerful pop tune"}
 
 
 def client_with(composer_factory=None, **options):
@@ -92,7 +93,9 @@ def test_chatgpt_writes_in_the_compose_loop_s_conversation():
 # A described song, tried and kept by nobody ---------------------------------------------
 
 
-def test_a_described_song_is_composed_at_its_level_and_tried_for_the_rig():
+def test_a_described_song_is_composed_with_the_tune_on_the_piano_and_tried_for_the_rig():
+    """A described song has no level to choose: the pianist plays its tune, over a light
+    left hand (DESCRIBED_LEVEL), and the bottles a second voice."""
     composer = ScriptedComposer(GOOD)
     client, store = client_with(lambda: composer, read_only=True)  # as on the public site
     job = ended(client, client.post(TRY, json=ASKED))
@@ -101,8 +104,12 @@ def test_a_described_song_is_composed_at_its_level_and_tried_for_the_rig():
     assert view["difficulty"] == 1 and view["song"]["meta"]["prompt"] == ASKED["prompt"]
     assert view["composed"] == {"rounds": 1, "explanation": "The robot sings, you hold the bass."}
     assert view["report"]["changes"] == []
-    _, messages = composer.calls[0]
+    system, messages = composer.calls[0]
     assert "a cheerful pop tune" in messages[0]["content"]
+    assert "Who leads with the melody: the pianist." in messages[0]["content"]
+    assert f"Pianist difficulty level {DESCRIBED_LEVEL} of" in messages[0]["content"]
+    assert "Pianist range: C3 to C6." in messages[0]["content"]
+    assert "The pianist plays the tune" in system and "never the tune" in system
     assert store.list("song") == [] and store.list("job") == []  # nothing kept
 
 

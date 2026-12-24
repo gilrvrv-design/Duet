@@ -14,8 +14,8 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
-from duet.music.pitch import midi_to_name
-from duet.music.song import Duo, Event, Level, PerformerKind, Song, Tempo
+from duet.music.pitch import CLASHING, midi_to_name
+from duet.music.song import MAX_LEVEL, Duo, Event, Level, PerformerKind, Song, Tempo
 from duet.music.timing import timed_events
 from duet.orchestrator.difficulty import level_problems
 from duet.orchestrator.performers import human_difficulty, in_use, repair_bots, song_problems
@@ -48,7 +48,7 @@ class CompositionRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=2000)
     difficulty: Level = 2
     bars: int = Field(8, ge=1, le=MAX_BARS)
-    lead: PerformerKind | None = "bot"  # who has the melody; None: the words say
+    lead: PerformerKind | None = "human"  # who has the melody; None: the words say
     pianist_range: tuple[str, str] = ("C4", "C5")
     tempo_bpm: Tempo | None = None
     time_signature: tuple[int, int] | None = None
@@ -146,51 +146,46 @@ def revise(
 
 
 TUNE_KEPT = 0.8  # the share of a piece's tune an arrangement must keep
+# The piano part of an arrangement is the piece's tune as written, so the tune sets how hard
+# it is: no level holds it back.
+ARRANGED_LEVEL = MAX_LEVEL
 ARRANGED_RANGE = ("C2", "C7")  # the pianist's, both hands, in an arrangement
-CLASHING = {1, 6, 11}  # semitones (in any octave): a semitone, a tritone, a major seventh
 CLASHES_ALLOWED = 0.05  # the share of the robot's notes that may clash with the piano
 CLASHES_SHOWN = 5
 # How an arrangement is asked for, after the request's numbers and the guides: the part
 # the arranging lab edits (duet.studio.api.routes.lab).
 # How an arrangement's parts should sound (its system prompt's style; what the robot can
 # play, the prompt says from its profile). Words found in the arrange lab.
-ARRANGING_STYLE = """The person at the piano leads, and the robot follows them. The duet must
-sound like music: a clear tune, a sensible harmony between the two parts, and phrases
-that answer each other.
+ARRANGING_STYLE = """The person at the piano plays the song itself, and the robot plays beside
+them. The duet must sound like music: a clear tune, a sensible harmony between the two
+parts, and phrases that answer each other.
 
 The piano (a person): never more notes at once, faster, or with bigger jumps than their
 level allows.
 
-The robot: avoid clashes with the piano notes sounding at the same moment, and play at
-least one note in every bar."""
+The robot: a second voice of its own, never the tune; avoid clashes with the piano notes
+sounding at the same moment, and play at least one note in every bar."""
 
-ARRANGING = """Write a duet like the finished duets above: study them first, who carries
-the tune, how busy each part is, the registers, and how the parts answer each other.
-- The listener must recognise the song from the first bar. The tune is always the
-  highest, clearest line: keep its notes and rhythm exactly as written, and play it
-  louder than everything around it. The tune is the notes labelled as the robot's part
-  in the piece below, wherever they lie; the other notes are its accompaniment, there
-  for the harmony and the style: keep their chords, not every note.
-- The piano carries the tune most of the time, an octave up if that lifts it clear of
-  what is under it.
-- Hand a phrase of the tune to the robot now and then (call and response), and take it
-  back. When the robot has the tune, the piano only accompanies, below it.
-- What the piano plays under the tune depends on the level:
-  - One note at a time: the piano is a single line, with no chords and nothing held under
-    another note. The robot fills in the harmony, two to four notes in most bars. The
-    level's notes per second are an average over the piece, and its largest jump is for
-    every step of the line: where the tune is faster or leaps further, the robot plays
-    those notes or that phrase, and the piano has fewer, slower notes near by.
-  - More than one: the left hand plays in every bar, below C4 and below the tune, also
-    while the robot has the tune: a bass note, then a light chord or a broken one. The
-    piano alone should sound like the song.
-- While the piano has the tune, the robot never plays against its notes: it answers in
-  the tune's long notes and rests, echoes its last few notes, or rings a chord tone on a
-  strong beat.
+ARRANGING = """Write a duet like the finished duets above: study them first, how busy each
+part is, the registers, and how the parts answer each other.
+- The listener must recognise the song from the first bar, and the pianist must feel
+  they are playing the song itself, not its chords. The piano plays the whole tune, in
+  the right hand, from the first bar to the last: keep its notes and rhythm exactly as
+  written, an octave up if that lifts it clear of what is under it, louder than
+  everything around it. The tune is the notes labelled as the robot's part in the piece
+  below, wherever they lie; the other notes are its accompaniment, there for the harmony
+  and the style: keep their chords, not every note.
+- Under the tune, a light left hand where it fits, below C4 and below the tune: a bass
+  note on the strong beats, now and then a fifth or a broken chord. Never so much that it
+  covers the tune or makes the part hard to play.
+- The robot never plays the tune, not even doubled in another octave. It plays a second
+  voice, varied from phrase to phrase: a counter-melody that moves against the tune,
+  harmony notes a third or a sixth from it on the strong beats, and answers in the tune's
+  long notes and rests (an echo of its last few notes, a short run, a ringing chord tone).
 - No robot note may clash with a piano note sounding at the same moment: a semitone, a
   tritone or a major seventh apart, in any octave.
 - You may move the whole piece to another key or octave to fit the robot. Say when you
-  do, and say who carries the tune and where it moves."""
+  do."""
 
 
 @dataclass(frozen=True)
@@ -210,7 +205,7 @@ def arrange(
     composer: Composer,
     robot: RobotProfile | None = None,
     keyboard: KeyboardProfile | None = None,
-    difficulty: Level = 2,
+    difficulty: Level = ARRANGED_LEVEL,
     progress: Progress = no_progress,
     max_rounds: int = MAX_FEEDBACK_ROUNDS,
     guides: Sequence[Song] = (),
@@ -218,8 +213,9 @@ def arrange(
 ) -> CompositionResult:
     """A piece written for other players (``source``, as written: its tune the bot's, the
     rest the person's; of one longer than MAX_BARS, its ``opening``) arranged as the duet
-    by the composer (docs/design/arranging.md, step 2), the person leading with its tune,
-    with both hands, their part at ``difficulty``; ``guides``, finished duets, show the
+    by the composer (docs/design/arranging.md, step 2): the person plays its tune with a
+    light left hand, their part at ``difficulty`` (by default, whatever the tune takes),
+    and the bot a second voice; ``guides``, finished duets, show the
     composer the result wanted, and ``prompts`` are the words it is asked in.
     Checked as a composition is, for how much of the piece's tune it keeps, and for the
     robot's notes that clash with the piano."""
@@ -262,9 +258,9 @@ def _guides_text(guides: Sequence[Song]) -> str:
         return ""
     duets = "\n".join(song_to_draft(g) for g in guides)
     return (
-        "These finished duets sound right on the rig. They show the result wanted: study "
-        "them first, who carries the tune, how busy each part is, the registers, and how "
-        f"the parts answer each other.\n{duets}\n\n"
+        "These finished duets sound right on the rig. Study them first: how busy each "
+        "part is, the registers, and how the parts answer each other. Some give the robot "
+        f"the tune; in this duet the piano plays it.\n{duets}\n\n"
     )
 
 

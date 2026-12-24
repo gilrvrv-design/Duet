@@ -700,23 +700,19 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#split")).to_have_count(0)  # ChatGPT arranges every song
-    expect(chosen(phone, "level")).to_have_attribute("data-level", "4")  # chords, unless chosen
     # Without ChatGPT (not set up here), the rules arrange it, and the page says so: the
-    # bottles take the tune, moved up, over chords, or at level 1 a held note a bar.
+    # pianist plays the tune, E4 then F4, over a held note a bar; the bottles beside it.
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
+    assert phone.evaluate("making()") == {"split": "chatgpt"}  # a duet's piano part: no level
     phone.set_input_files("#song-file", files=[midi("Held.mid", held.getvalue())])
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
-    expect(phone.locator("#song option:checked")).to_contain_text("piano level 4")
-    expect(phone.locator("#song-note")).not_to_contain_text("pianist's notes C4–C4")
-    way(phone, level="Easy")
-    phone.set_input_files("#song-file", files=[midi("Held.mid", held.getvalue())])
     expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
-    expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
+    expect(phone.locator("#song-note")).to_contain_text("–F4")
     phone.set_input_files("#song-file", files=[midi("Two notes.mid", two_notes)])
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
     expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
-    expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
+    expect(phone.locator("#song-note")).to_contain_text("pianist's notes C3–D5")  # its tune, C5 D5
     phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
@@ -895,9 +891,9 @@ def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
     )
 
 
-def test_a_site_duet_keeps_its_own_piano_part(hub, phone):
-    """A site's duet chosen, the left hand's choices are hidden; an added song, made at a
-    level, shows them."""
+def test_a_duet_has_no_left_hand_to_choose(hub, phone):
+    """With the bottles, the left hand's choices are hidden: a site's duet keeps its own
+    piano part, and one made from a file added gives the pianist its tune."""
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#song-note")).to_contain_text("bars")
@@ -910,6 +906,8 @@ def test_a_site_duet_keeps_its_own_piano_part(hub, phone):
         files=[{"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}],
     )
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
+    expect(phone.locator("#hand")).to_be_hidden()
+    way(phone, parts="Piano: both hands")
     expect(phone.get_by_role("group", name="Left hand")).to_be_visible()
 
 
@@ -955,7 +953,7 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
         "compose",
         "save-plan-file",
     }
-    assert set(groups) == {"parts", "level", "describe-level"}
+    assert set(groups) == {"parts", "level"}
     assert len({c["height"] for c in controls.values()}) == 1
     assert len({tuple(c["look"]) for c in controls.values()}) == 1
     assert {c["height"] for c in looks["choices"]} == set(looks["others"])  # one height
@@ -967,14 +965,14 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     assert song["top"] < parts["top"] < level["top"] < add["top"] <= describe["top"]
     assert parts["right"] - parts["left"] == level["right"] - level["left"]
     words, compose = controls["description"], controls["compose"]
-    assert describe["top"] < words["top"] < groups["describe-level"]["top"] < compose["top"]
+    assert describe["top"] < words["top"] < compose["top"]
     assert controls["save-plan-file"]["top"] >= describe["top"]
 
 
 def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
-    """ "Describe a song": the words and the piano part, composed by the site's composer
-    (scripted here) and tried for the rig (POST /v1/compositions/try), on a site that keeps
-    nothing; the duet is kept in this browser, chosen, and plays at once."""
+    """ "Describe a song": the words alone, composed by the site's composer (scripted here),
+    the pianist playing its tune, and tried for the rig (POST /v1/compositions/try), on a
+    site that keeps nothing; the duet is kept in this browser, chosen, and plays at once."""
     from helpers import GOOD, ScriptedComposer
 
     server = LibraryServer(
@@ -990,8 +988,10 @@ def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
             "placeholder", "A cheerful pop tune"
         )
         phone.locator("#description").fill("a cheerful pop tune")
-        phone.locator("#describe").get_by_role("button", name="Easy").click()
-        phone.get_by_role("button", name="Compose").click()
+        expect(phone.locator("#describe [data-level]")).to_have_count(0)  # no level to choose
+        with phone.expect_request("**/v1/compositions/try") as asked:
+            phone.get_by_role("button", name="Compose").click()
+        assert asked.value.post_data_json == {"prompt": "a cheerful pop tune"}
         expect(phone.locator("#song option:checked")).to_have_text(
             "Test · piano level 1 · kept on this computer"
         )
@@ -999,7 +999,7 @@ def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
             "Composed (1 round). Plays on the rig as written."
         )
         expect(phone.locator("#describe")).not_to_have_attribute("open", "")
-        expect(chosen(phone, "level")).to_have_attribute("data-level", "1")
+        expect(phone.locator("#hand")).to_be_hidden()
         phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
         phone.get_by_role("button", name="Start").click()
         expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
@@ -1160,7 +1160,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
         "Piano, both hands: the tune in the right hand, its chords in the left. "
         "Made from the original MIDI."
     )
-    expect(phone.locator("#song option:checked")).to_contain_text("Held · piano level 4")
+    expect(phone.locator("#song option:checked")).to_contain_text("Held · piano level 3")
     phone.reload()  # the rules' duet was for that visit; the file is kept once added for the piano
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     way(phone, parts="Piano: both hands")
@@ -1186,7 +1186,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     )
     way(phone, parts="With the bottles")  # none is written yet: it is made now, from the original
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
-    expect(phone.locator("#song option:checked")).to_contain_text("Held · piano level 4")
+    expect(phone.locator("#song option:checked")).to_contain_text("Held · piano level 3")
     originals = (
         "Object.values(JSON.parse(localStorage.getItem('play.originals'))).map((o) => o.name)"
     )
@@ -1199,8 +1199,9 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
 
 
 def test_a_song_without_its_original_is_played_on_the_piano_from_its_notes(hub, phone):
-    """A composed duet, or one kept from before originals were: adapted from the song (POST
-    /v1/songs/piano); to make its duet another way needs its file."""
+    """A composed duet, or one kept from before originals were (and from before a duet had no
+    level: the level it was asked at is ignored): adapted from the song (POST
+    /v1/songs/piano)."""
     from duet.music.song import load_song
 
     view = {"song": load_song(TWO_NOTES).to_dict(), "title": "Old one"}
@@ -1219,11 +1220,7 @@ def test_a_song_without_its_original_is_played_on_the_piano_from_its_notes(hub, 
     expect(phone.locator("#try-note")).to_have_text("Piano: the tune alone, in the right hand.")
     way(phone, parts="With the bottles")
     expect(phone.locator("#try-note")).to_have_text("As it was.")
-    way(phone, level="Medium")
-    expect(phone.locator("#try-note")).to_contain_text(
-        "To make “Old one” this way, choose its file again"
-    )
-    expect(chosen(phone, "level")).to_have_attribute("data-level", "1")  # as it was made
+    expect(phone.locator("#hand")).to_be_hidden()
 
 
 def test_a_song_that_arrives_late_does_not_replace_the_one_chosen_since(hub, phone):

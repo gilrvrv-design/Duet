@@ -152,7 +152,9 @@ function chosen() {  // another song, or another way to play it
 }
 $("song").onchange = chosen;
 // How the song chosen is played, as the buttons "Who plays" and "Left hand" have it: who
-// plays it (duet: with the bottles; tune; piano: both hands) and the left hand's level.
+// plays it (duet: with the bottles; tune; piano: both hands) and, on the piano with both
+// hands, the left hand's level. A duet has no level to choose: its piano part is the tune
+// over a light left hand, however it was made.
 const choice = { parts: "duet", level: "4" };
 function showMadeAs(change) {  // ``change`` made, and shown
   Object.assign(choice, change);
@@ -160,18 +162,13 @@ function showMadeAs(change) {  // ``change`` made, and shown
   pressed("#level [data-level]", (b) => b.dataset.level === choice.level);
   $("hand").hidden = !handPlays();
 }
-// Whether the left hand's level makes something: not for the tune alone, which has no left
-// hand, nor for a site's duet, which keeps its own piano part (a file added is made at the
-// level shown, and can be made again at another).
-const handPlays = () => choice.parts === "piano" || (choice.parts === "duet" && tried.has($("song").value));
+// Whether the left hand's level makes something: only with both hands on the piano.
+const handPlays = () => choice.parts === "piano";
 // The choices for the song chosen: the way to play it stays as it was chosen, but a file
-// with no duet is played on the piano; and an added duet's level is the one it was made at
-// (a described one's too).
+// with no duet is played on the piano.
 function showMaking() {
   const t = tried.get($("song").value);
-  const parts = t && !isDuet(t) && choice.parts === "duet" ? t.asked.split : choice.parts;
-  const made = parts === "duet" && t?.asked?.difficulty;  // the level an added duet was made at
-  showMadeAs(made ? { parts, level: String(made) } : { parts });
+  showMadeAs({ parts: t && !isDuet(t) && choice.parts === "duet" ? t.asked.split : choice.parts });
   menus();
 }
 for (const b of document.querySelectorAll("[data-parts]")) b.onclick = () => {
@@ -183,8 +180,7 @@ for (const b of document.querySelectorAll("[data-parts]")) b.onclick = () => {
 for (const b of document.querySelectorAll("#level [data-level]")) b.onclick = () => {
   if (b.dataset.level === choice.level) return;
   showMadeAs({ level: b.dataset.level });
-  const t = tried.get($("song").value);
-  return choice.parts === "duet" ? makeAgain(t) : playedThisWay(t);
+  return playedThisWay(tried.get($("song").value));
 };
 showMadeAs({});
 function playedThisWay(t) {
@@ -200,10 +196,11 @@ function makeAgain(t) {
   showMaking();
 }
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
-// Every duet loaded is arranged by ChatGPT; the server falls back to its rules when
-// ChatGPT cannot (not set up, past its budget, or no playable duet), and says so. On the
-// piano alone, by the rules, and no bottles: the tune, or the tune and its chords, the
-// level the left hand's.
+// Every duet loaded is arranged by ChatGPT, the pianist playing its tune; the server falls
+// back to its rules when ChatGPT cannot (not set up, past its budget, or no playable
+// duet), and says so. On the piano alone, by the rules, and no bottles: the tune, or the
+// tune and its chords, the level the left hand's. Songs kept before 2026-12-24 may have
+// been asked for a duet at a level: it is ignored.
 const ARRANGER = "chatgpt";
 const PIANO = {
   tune: "Piano: the tune alone, in the right hand.",
@@ -212,8 +209,8 @@ const PIANO = {
 const isDuet = (t) => !(t.asked?.split in PIANO);
 function making() {
   const { parts, level } = choice;
-  if (parts === "tune") return { split: parts };  // one hand: no level
-  return { split: parts === "piano" ? parts : ARRANGER, difficulty: level };
+  if (parts === "piano") return { split: parts, difficulty: level };
+  return { split: parts === "tune" ? parts : ARRANGER };  // one hand, or a duet: no level
 }
 function formFor(file, asked = making()) {  // the form that makes ``file`` into a song, as ``asked``
   const form = new FormData();

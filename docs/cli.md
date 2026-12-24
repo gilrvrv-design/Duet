@@ -139,9 +139,10 @@ duet convert examples/rain-on-the-bottles.json rain.mid
 Turn a recording (humming, singing, a single instrument, or a whole song) into MIDI and a
 playable duet, with SheetSage2 ([below](#sheetsage2-audio-to-midi)). The MIDI is the
 melody that was heard, with its tempo and key; `--duet` arranges that MIDI as MIDI
-import does with `split=line` (the tune to the bottles, moved to their key, a new piano
-part at `--difficulty`, repaired), and prints the transposition, the melody's share on
-the bottles, the chords, the repairs and any retuning tip:
+import does with `split=line` (the song moved to the bottles' key, the tune in the piano's
+right hand over a left hand at `--difficulty`, a second voice for the bottles, repaired),
+and prints the transposition, the chords' share on the bottles, the chords, the repairs
+and any retuning tip:
 
 ```bash
 duet transcribe hum.m4a hum.mid --duet hum-duet.json --difficulty 1

@@ -210,12 +210,12 @@ def test_a_read_only_hub_tries_a_recording_as_a_duet_and_keeps_nothing(transcrip
     answer = client.post(
         "/v1/transcriptions/try",
         files=wav(TUNE, "Morning song.mp3"),
-        data={"difficulty": "2"},
     )
     said = lines(answer)
     assert stages_of(said) == ["started", "connecting", *STAGES[1:], "arranging"]
     tried = said[-1]["result"]
-    assert tried["title"] == "Morning song" and tried["song"]["meta"]["difficulty_target"] == 2
+    assert tried["title"] == "Morning song"
+    assert tried["song"]["parts"]["pianist"]["role"] == "melody"  # the pianist has the tune
     assert tried["heard"] == {
         "model": "SheetSage2",
         "tempo_bpm": 120.0,
@@ -224,7 +224,7 @@ def test_a_read_only_hub_tries_a_recording_as_a_duet_and_keeps_nothing(transcrip
         "notes": 7,
         "warnings": [],
     }
-    assert tried["report"]["warnings"] == ["moved +12 semitones to fit the bottles"]
+    assert tried["report"]["warnings"] == []  # in C major already: the bottles' key
     assert client.get("/v1/songs").json() == songs
     assert store.list("transcription") == [] and store.list("job") == []
 

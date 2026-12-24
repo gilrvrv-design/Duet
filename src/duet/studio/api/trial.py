@@ -50,11 +50,11 @@ def duet_from_midi(
     progress: Progress = no_progress,
 ) -> tuple[Song, Arrangement | None, list[str], str | None]:
     """The duet a MIDI file makes (duet.songwriter.midi_io): as written ("top"),
-    arranged by the rules with the pianist's part at ``difficulty`` ("line"; the song is
-    as arranged, before repair, and the arrangement is given too), or by ChatGPT
-    (``arranged_by_chatgpt``, which also says who arranged it); or, for the piano alone,
-    the tune and a left hand at ``difficulty`` ("piano") or the tune alone ("tune"); and
-    what reading it had to ignore or change. A file that cannot be read is a MIDI_INVALID problem
+    arranged by the rules ("line"; the song is as arranged, before repair, and the
+    arrangement is given too), or by ChatGPT (``arranged_by_chatgpt``, which also says who
+    arranged it), the pianist playing the tune in both; or, for the piano alone, the tune
+    and a left hand at ``difficulty`` ("piano") or the tune alone ("tune"); and what
+    reading it had to ignore or change. A file that cannot be read is a MIDI_INVALID problem
     (``midi_problems``)."""
     with midi_problems():
         if making == "top":
@@ -64,8 +64,8 @@ def duet_from_midi(
             score, warnings = piano_midi_file(data, title, level=difficulty, split=making)
             return score, None, warnings, None
         if making == "chatgpt":
-            return arranged_by_chatgpt(data, title, difficulty, arranger, progress)
-        arrangement, warnings = arrange_midi_file(data, title=title, level=difficulty)
+            return arranged_by_chatgpt(data, title, arranger, progress)
+        arrangement, warnings = arrange_midi_file(data, title=title)
         return arrangement.written, arrangement, warnings, None
 
 
@@ -83,16 +83,16 @@ def midi_problems() -> Iterator[None]:
 
 
 def arranged_by_chatgpt(
-    data: Source, title: str, difficulty: Level, arranger: Arranger, progress: Progress
+    data: Source, title: str, arranger: Arranger, progress: Progress
 ) -> tuple[Song, Arrangement | None, list[str], str]:
     """The duet ChatGPT arranges from the file as written; when it cannot (unavailable,
     past this server's budget, or no playable duet), the rules' ("line"), saying why;
     and who arranged it ("ChatGPT (1 round)", "the rules: why"), a warning too."""
     written, warnings = read_with_tune(data, title=title)
     try:
-        result = arranger.arrange(written, difficulty, progress=progress)
+        result = arranger.arrange(written, progress=progress)
     except (ComposerError, CompositionError) as exc:
-        arrangement, read = arrange_midi_file(data, title=title, level=difficulty)
+        arrangement, read = arrange_midi_file(data, title=title)
         by = f"the rules: {exc}"
         return arrangement.written, arrangement, [*read, f"arranged by {by}"], by
     by = f"ChatGPT ({result.rounds} round{'s' if result.rounds > 1 else ''})"

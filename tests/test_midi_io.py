@@ -96,53 +96,26 @@ def test_quantize_and_running_status_note_on_zero():
     assert (event.beat, event.dur, event.vel) == (1.0, 1.0, 90)
 
 
-# A melody note held for a bar over a broken chord below it, then a step up: the tune
-# is two notes, an octave below the bottles.
+# A melody note held for a bar over a broken chord below it, then a step up.
 HELD = timed_midi(
     (0, 4, 64), (0, 1, 48), (1, 1, 55), (2, 1, 52), (3, 1, 55), (4, 4, 65), (4, 4, 53)
 )
 
 
-def test_the_line_split_gives_the_bottles_the_tune_not_what_starts_under_it():
+def test_the_line_split_gives_the_pianist_the_tune_and_the_bottles_another_line():
     top = read_midi(HELD)[0]
     assert [e.pitch for e in top.part_events("robot")] == [64, 55, 52, 55, 65]
     arranged, warnings = arrange_midi_file(HELD)
     line = arranged.written
-    assert [e.pitch for e in line.part_events("robot")] == [76, 77]  # E5 F5: up an octave
-    assert "moved +12 semitones to fit the bottles" in warnings
-
-
-def test_the_line_split_writes_a_beginner_s_piano_part_below_the_bottles():
-    from duet.music.pitch import name_to_midi
-    from duet.orchestrator.accompaniment import PIANIST_RANGE
-    from duet.orchestrator.difficulty import pianist_difficulty
-
-    line = arrange_midi_file(HELD)[0].written
-    piano = line.part_events("pianist")
-    assert [(e.bar, e.beat, e.dur) for e in piano] == [(1, 1, 4), (2, 1, 4)]  # one per bar
-    low, high = (name_to_midi(p) for p in PIANIST_RANGE)
-    assert all(low <= e.pitch <= high for e in piano)
-    assert pianist_difficulty(line, part="pianist") == line.meta.difficulty_target == 1
-    assert line.parts["pianist"].hand == "left"
-
-
-def test_the_line_split_takes_a_higher_note_that_starts_under_a_held_one():
-    rising = timed_midi((0, 2, 72), (1, 1, 76), (1, 1, 60))
-    assert [e.pitch for e in arrange_midi_file(rising)[0].written.part_events("robot")] == [72, 76]
+    right = [e.pitch for e in line.part_events("pianist") if e.pitch >= 64]
+    assert right == [64, 65]  # E4 F4, as written: C major already
+    assert warnings == []
+    bottles = line.part_events("robot")
+    assert bottles and all(e.pitch % 12 not in (4, 5) for e in bottles if e.beat == 1)
 
 
 def test_the_piano_rests_in_a_bar_with_no_notes():
     gap = timed_midi((0, 2, 72), (8, 2, 79))  # bars 1 and 3
-    piano = arrange_midi_file(gap)[0].written.part_events("pianist")
-    assert [e.bar for e in piano] == [1, 3]
-
-
-def test_where_the_tune_rests_the_line_leaves_the_accompaniment_below_it():
-    """Eight tune notes in the bottles' octave, then a rest the chords go on through two
-    octaves down: the bottles rest too. After two silent bars a low tune is the line."""
-    tune = [(i, 1, 72 + i % 5) for i in range(8)]
-    rest = [(8 + i, 1, 48) for i in range(4)]
-    low_tune = [(22 + i, 1, 55) for i in range(2)]  # 10 beats after the tune's last note
-    line = arrange_midi_file(timed_midi(*tune, *rest, *low_tune))[0].written
-    starts = [(e.bar - 1) * 4 + e.beat - 1 for e in line.part_events("robot")]
-    assert starts == list(range(8)) + [22, 23]
+    duet = arrange_midi_file(gap)[0].written
+    assert {e.bar for e in duet.part_events("pianist")} == {1, 3}
+    assert {e.bar for e in duet.part_events("robot")} == {1, 3}

@@ -121,14 +121,19 @@ class Duo:
     human_instrument: str = "piano-88"
 
     def parts(
-        self, human_range: tuple[int | str, int | str] | None = None, hand: str = "right"
+        self,
+        human_range: tuple[int | str, int | str] | None = None,
+        hand: str = "right",
+        lead: PerformerKind = "bot",
     ) -> dict[str, PartInfo]:
+        """The two parts, the one played by ``lead`` with the melody."""
+        role = {kind: "melody" if kind == lead else "accompaniment" for kind in ("bot", "human")}
         return {
-            self.bot: PartInfo(instrument=self.bot_instrument, performer="bot", role="melody"),
+            self.bot: PartInfo(instrument=self.bot_instrument, performer="bot", role=role["bot"]),
             self.human: PartInfo(
                 instrument=self.human_instrument,
                 performer="human",
-                role="accompaniment",
+                role=role["human"],
                 hand=hand,
                 range=human_range,
             ),
