@@ -107,7 +107,7 @@ never need the network, a GPU or hardware.
 
 | Interface | Where | Real implementations | Test stand-in |
 |---|---|---|---|
-| `Composer.write(system, messages)` | `songwriter/compose/service.py` | `ClaudeComposer` | `ScriptedComposer` |
+| `Composer.write(system, messages)` | `songwriter/compose/composer.py` | `ChatGPTComposer`, `ClaudeComposer` | `ScriptedComposer` |
 | `Transcriber.transcribe(path, progress)` | `songwriter/audio/pipeline.py` | `SheetSage2`, `RemoteTranscriber` (the transcription service, `studio/api/transcriber.py`) | `SheetSage2` with a `FakeSheetSage2` model (`tests/helpers.py`) |
 | `Player.send(msg)` | `conductor/perform.py` | `DeviceGateway` | `SimulatedRig` |
 | `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys` (`midi_keys`), `MicKeys` (`microphone_keys`) | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |

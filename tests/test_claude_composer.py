@@ -5,8 +5,8 @@ import pytest
 
 from duet.songwriter.compose import CompositionRequest, compose
 from duet.songwriter.compose.claude import DEFAULT_MODEL, ClaudeComposer, ComposerRefused
+from duet.songwriter.compose.composer import ComposerError
 from duet.songwriter.compose.draft import DRAFT_SCHEMA
-from duet.songwriter.compose.service import ComposerError
 
 
 class FakeStream:

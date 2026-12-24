@@ -114,4 +114,4 @@ The Pragmatic Programmer, applied:
   docs/design/arranging.md step 6). The target is the duet ChatGPT wrote in the chat
   test, which sounds best: piano carries the tune over both hands across the keyboard,
   bottles a varied second voice. Words that win go into `prompts.STYLE` and
-  `service.ARRANGING`, then through staging to main.
+  `arranging.ARRANGING`, then through staging to main.

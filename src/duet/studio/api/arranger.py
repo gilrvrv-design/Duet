@@ -1,4 +1,4 @@
-"""ChatGPT arranging this server's MIDI files (duet.songwriter.compose.service.arrange),
+"""ChatGPT arranging this server's MIDI files (duet.songwriter.compose.arranging.arrange),
 within a budget an hour: each arrangement is paid for, and the public site lets anyone
 try a file. Past the budget, or when ChatGPT is unavailable, MIDI import arranges by the
 rules instead and says why (duet.studio.api.trial)."""
@@ -13,15 +13,15 @@ from pathlib import Path
 
 from duet.music.song import Level, Song, load_song
 from duet.progress import Progress, no_progress
-from duet.songwriter.compose.chatgpt import ChatGPTComposer, Effort
-from duet.songwriter.compose.service import (
+from duet.songwriter.compose.arranging import (
     ARRANGED_LEVEL,
     AS_WRITTEN_HERE,
     ArrangingPrompts,
-    Composer,
-    CompositionResult,
     arrange,
 )
+from duet.songwriter.compose.chatgpt import ChatGPTComposer, Effort
+from duet.songwriter.compose.composer import Composer
+from duet.songwriter.compose.conversation import CompositionResult
 from duet.studio.api.budget import Budget
 
 PER_HOUR = 100  # DUET_CHATGPT_PER_HOUR: arrangements an hour, at most

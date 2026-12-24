@@ -10,7 +10,8 @@ from contextlib import contextmanager
 from fastapi.responses import JSONResponse
 
 from duet.errors import STATUS, Problem
-from duet.songwriter.compose.service import ComposerError, CompositionError
+from duet.songwriter.compose.composer import ComposerError
+from duet.songwriter.compose.conversation import CompositionError
 
 __all__ = ["STATUS", "Problem", "composer_problems", "problem_body", "problem_response"]
 

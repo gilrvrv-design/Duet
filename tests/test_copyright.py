@@ -3,7 +3,7 @@ import json
 import pytest
 
 from duet.songwriter.compose import CompositionRequest, compose
-from duet.songwriter.compose.service import CompositionError
+from duet.songwriter.compose.conversation import CompositionError
 from duet.songwriter.copyright import CopyrightGuard, longest_run, melody_line
 from helpers import ScriptedComposer, draft, make_song
 

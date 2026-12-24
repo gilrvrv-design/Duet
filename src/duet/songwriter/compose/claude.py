@@ -10,8 +10,8 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from duet.songwriter.compose.composer import ComposerError, ComposerRefused, ComposerUnavailable
 from duet.songwriter.compose.draft import DRAFT_SCHEMA
-from duet.songwriter.compose.service import ComposerError, ComposerRefused, ComposerUnavailable
 
 DEFAULT_MODEL = "claude-opus-5-5"
 EFFORT = "medium"

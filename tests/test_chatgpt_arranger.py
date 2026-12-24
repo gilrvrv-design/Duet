@@ -1,5 +1,5 @@
 """ChatGPT arranging MIDI files: the composer (duet.songwriter.compose.chatgpt), the
-conversation that keeps the piece's tune (service.arrange), the hourly budget
+conversation that keeps the piece's tune (arranging.arrange), the hourly budget
 (duet.studio.api.arranger) and MIDI import choosing it (POST /v1/songs/try)."""
 
 from types import SimpleNamespace
@@ -8,22 +8,18 @@ import pytest
 from fastapi.testclient import TestClient
 
 from duet.music.song import MAX_LEVEL
-from duet.songwriter.compose.chatgpt import KEY, ChatGPTComposer
-from duet.songwriter.compose.draft import DRAFT_SCHEMA, song_to_draft
-from duet.songwriter.compose.service import (
+from duet.songwriter.compose.arranging import (
     ARRANGING,
     ARRANGING_STYLE,
     EXCERPT_BARS,
-    ComposerError,
-    ComposerRefused,
-    ComposerUnavailable,
     arrange,
     arranged_part,
-    clashes,
-    held_as_written,
-    rests_lost,
-    tune_kept,
 )
+from duet.songwriter.compose.chatgpt import KEY, ChatGPTComposer
+from duet.songwriter.compose.composer import ComposerError, ComposerRefused, ComposerUnavailable
+from duet.songwriter.compose.draft import DRAFT_SCHEMA, song_to_draft
+from duet.songwriter.compose.faithful import clashes, rests_lost, tune_kept
+from duet.songwriter.compose.lengths import held_as_written
 from duet.songwriter.excerpt import opening
 from duet.songwriter.midi_io import read_with_tune
 from duet.studio.api.app import create_app

@@ -19,7 +19,8 @@ from duet.orchestrator.plan import Plan, build_plan
 from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
 from duet.progress import Progress, no_progress
 from duet.songwriter.arrange_midi import Arrangement
-from duet.songwriter.compose.service import ComposerError, CompositionError
+from duet.songwriter.compose.composer import ComposerError
+from duet.songwriter.compose.conversation import CompositionError
 from duet.songwriter.copyright import MATCH, CopyrightGuard
 from duet.songwriter.midi_io import (
     Source,

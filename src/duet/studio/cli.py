@@ -50,7 +50,8 @@ from duet.rig_sim.play import DEFAULT_SOURCE, SOURCES, piano_part, play
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.audio.io import AudioError
 from duet.songwriter.audio.pipeline import TranscriberUnavailable, TranscriptionFailed
-from duet.songwriter.compose.service import ComposerError, CompositionError
+from duet.songwriter.compose.composer import ComposerError
+from duet.songwriter.compose.conversation import CompositionError
 from duet.songwriter.copyright import CopyrightGuard
 from duet.songwriter.midi_io import arrange_midi_file, read_midi, save_midi
 from duet.songwriter.variations import VariationError

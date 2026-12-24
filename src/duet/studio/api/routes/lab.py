@@ -19,14 +19,14 @@ from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.progress import Progress
 from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.songwriter.audio.pipeline import transcription_to_midi
-from duet.songwriter.compose.chatgpt import Effort
-from duet.songwriter.compose.service import (
+from duet.songwriter.compose.arranging import (
     ARRANGING,
     ARRANGING_STYLE,
     ArrangingPrompts,
     arranged_part,
-    arrangement_scores,
 )
+from duet.songwriter.compose.chatgpt import Effort
+from duet.songwriter.compose.faithful import arrangement_scores
 from duet.songwriter.midi_io import Source, read_with_tune
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import composer_problems

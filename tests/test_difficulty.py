@@ -4,10 +4,12 @@ from duet.instruments.profile import keyboard_profile
 from duet.music.song import load_song
 from duet.orchestrator.difficulty import (
     check_pianist,
+    held_until,
     level_problems,
     pianist_difficulty,
     pianist_stats,
 )
+from duet.orchestrator.passages import Note
 from helpers import make_song
 
 PIANO = keyboard_profile()
@@ -92,3 +94,14 @@ def test_a_jump_too_big_for_the_level_is_said_with_its_place():
     assert "jumps too big for level 2 lead to bar 2 beat 1" in level_problems(
         line, part="pianist", level=2
     )
+
+
+def test_a_key_is_held_until_the_level_or_another_note_ends_it():
+    """Until the same key is needed again, one key more than the level allows is pressed,
+    or a robot's note that would clash with it starts; else with no end."""
+    c4 = Note(0, 1, 60)
+    assert held_until(c4, [], [Note(1, 2, 64)], level=1) == float("inf")  # a third: no clash
+    assert held_until(c4, [Note(2, 3, 64)], [], level=1) == 2  # one key at a time
+    assert held_until(c4, [Note(2, 3, 64)], [], level=5) == float("inf")
+    assert held_until(c4, [Note(2, 3, 64), Note(3, 4, 60)], [], level=5) == 3
+    assert held_until(c4, [], [Note(1.5, 2, 73)], level=5) == 1.5  # a semitone, octaves aside

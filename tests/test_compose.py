@@ -7,9 +7,9 @@ from duet.instruments.profile import robot_profile
 from duet.music.song import Duo
 from duet.orchestrator.feasibility import check_robot
 from duet.songwriter.compose import compose
+from duet.songwriter.compose.conversation import CompositionError
 from duet.songwriter.compose.draft import DRAFT_SCHEMA, DraftError, draft_to_song, song_to_draft
 from duet.songwriter.compose.prompts import difficulty_rules, system_prompt
-from duet.songwriter.compose.service import CompositionError
 from helpers import GOOD, REQUEST, TOO_FAST, ScriptedComposer, draft
 
 

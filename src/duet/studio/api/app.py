@@ -27,7 +27,7 @@ from duet.repertoire.storage import NotFound, Store
 from duet.songwriter.audio.pipeline import Transcriber
 from duet.songwriter.compose.chatgpt import KEY as CHATGPT_KEY
 from duet.songwriter.compose.chatgpt import ChatGPTComposer
-from duet.songwriter.compose.service import Composer
+from duet.songwriter.compose.composer import Composer
 from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.arranger import Arranger, chatgpt_arranger, lab_arranger
 from duet.studio.api.budget import Budget

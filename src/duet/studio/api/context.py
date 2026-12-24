@@ -16,7 +16,7 @@ from duet.conductor.live import Practices
 from duet.progress import no_progress
 from duet.repertoire.storage import Store
 from duet.songwriter.audio.pipeline import Transcriber
-from duet.songwriter.compose.service import Composer
+from duet.songwriter.compose.composer import Composer
 from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.arranger import Arranger
 from duet.studio.api.budget import Budget

@@ -6,12 +6,13 @@ meets, so the score is easy to explain ("level 3 because it has a 6-note jump").
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from itertools import pairwise
 from statistics import median
 
 from duet.instruments.profile import KeyboardProfile
-from duet.music.pitch import is_black_key, midi_to_name
+from duet.music.pitch import CLASHING, is_black_key, midi_to_name
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Event, Song
 from duet.music.timing import (
     EPSILON,
@@ -179,3 +180,17 @@ def _too_far(score: Song, part: str, semitones: int) -> list[Event]:
     if not timed:
         return []
     return [e for hand in by_hand(score, timed) for far, e in _jumps(hand) if far > semitones]
+
+
+def held_until(note: Note, piano: list[Note], robot: list[Note], level: int) -> float:
+    """The beat until which a piano ``note`` may be held, over the ``piano``'s other notes
+    and the ``robot``'s: until its key is needed again, more keys would be held at once than
+    ``level`` allows, or a robot's note would clash with it."""
+    keys = rules_for(level).max_polyphony
+
+    def full(start: float) -> bool:
+        return sum(n.start <= start < n.end for n in piano) >= keys
+
+    ends = [n.start for n in piano if n.pitch == note.pitch or full(n.start)]
+    ends += [n.start for n in robot if abs(n.pitch - note.pitch) % 12 in CLASHING]
+    return min((end for end in ends if end > note.start), default=math.inf)
