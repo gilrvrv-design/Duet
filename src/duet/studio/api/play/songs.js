@@ -295,9 +295,11 @@ async function add(file, fp) {  // the song ``file`` makes: made before as asked
   return addFile("recording", file, from);
 }
 let beingMade = false;  // whether a song is being made
-// The controls that make a song: shut while one is made or a practice plays.
+// The controls that make a song: shut while one is made or a practice plays. So is, while one
+// plays, the one that forgets it: another song's score would take its grades.
 function menus() {
   const shut = beingMade || practising;
+  $("forget-song").disabled = practising;
   for (const id of ["song-file", "description", "compose"]) $(id).disabled = shut;
   for (const b of document.querySelectorAll("[data-parts], [data-level]")) b.disabled = shut;
 }

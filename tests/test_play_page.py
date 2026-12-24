@@ -426,6 +426,31 @@ def test_a_practice_the_server_no_longer_has_is_said_to_be_lost(hub, phone):
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
 
 
+def test_a_song_is_not_forgotten_while_it_plays(hub, phone):
+    """Forgetting a song shows another, which would take the score from under the
+    practice's grades: shut while a practice plays, open again once it is over."""
+    from duet.music.song import load_song
+    from duet.songwriter.midi_io import song_to_midi_bytes
+
+    midi = song_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.set_input_files(
+        "#song-file", files=[{"name": "Rain.mid", "mimeType": "audio/midi", "buffer": midi}]
+    )
+    expect(phone.locator("#song option:checked")).to_contain_text("Rain")
+    expect(phone.locator("#song-file")).to_be_enabled()
+    forget = phone.get_by_role("button", name="Forget song")
+    expect(forget).to_be_enabled()
+    choice(phone, "Piano", "Virtual").click()
+    fastest(phone)
+    phone.get_by_role("button", name="Start").click()
+    expect(forget).to_be_disabled()
+    expect(phone.locator("#result-card")).to_be_visible(timeout=60_000)
+    expect(phone.locator("#score-legend [data-grade=come] b")).to_have_text("0")  # graded
+    expect(forget).to_be_enabled()
+
+
 def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, browser):
     """The playhead stops while the rig waits for the pianist's note; the lit key, pressed
     over a beat after the rig began to wait, colours that note late, as the server grades
