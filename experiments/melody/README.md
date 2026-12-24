@@ -28,8 +28,27 @@ Scores are F1 over notes, by time and note name in any octave, unless said other
 | 49 unseen art songs: one player / by phrase / by bar (`sh/lied.py`) | 95% / 93% / 94% |
 | The Hub's songs, without Night walk (looked at while developing) | 94% |
 
-The two-part tests share the tune artificially, by swapping the players. Weak: ragtime (The
-Entertainer, 74%) and classical piano (Für Elise, 85%).
+The two-part tests share the tune artificially, by swapping the players.
+
+### With ragtime and classical piano added to the practice (2026-12-24)
+
+`sh/build2.py` adds 7 Joplin rags and 122 classical pieces from the Mutopia Project (never
+The Entertainer or Für Elise), as duets that share the tune; `sh/fit2.py` learns from all
+of it. There the tune is taken to be the right hand's top line, a convention, not a
+musician's marking.
+
+| Test (shared tune) | Before | After |
+|---|---|---|
+| 6 unseen rags (`sh/sealc.py`) | 80% | 99% (highest note: 89%) |
+| 30 unseen classical pieces (`sh/sealc.py`) | 76% | 96% (highest note: 83%) |
+| 49 art songs, swapped by phrase / by bar, bars the voice sings in (seen once before) | 96% / 97% | **91% / 91%** |
+| 50 POP909 songs, swapped by bar, hints removed (seen once before) | 99% | 98% |
+| The Hub's songs, without Night walk | 94% | 96% |
+| Of these, The Entertainer / Für Elise / Brahms' Lullaby | 74 / 85 / 86% | 84 / 89 / 88% |
+
+The art songs got worse: there the piano often plays above the singer, which the new
+practice teaches against. In The Entertainer 12 of the 25 wrong notes are not in the
+original score at all (`sh/mp3.py`); its tune is all but whole, 97 of 99 notes.
 
 In Ode to Joy, Brahms' Lullaby, Für Elise and The Entertainer the tune passes between the
 players, so the `role` labels in `examples/` do not say where it is; `nb/truth.py` and
@@ -50,7 +69,9 @@ It needs numpy, scipy, scikit-learn, mido and music21.
   [Mutopia Project](https://www.mutopiaproject.org), public domain.
 
 Then, in `nb/`: `folk.py`, `synth.py ../cmu/x 1200 synth.pkl`; in `sh/`:
-`build.py ../cmu/x`, `fit.py`, `sealed.py 100`, `lied.py`.
+`build.py ../cmu/x`, `fit.py`, `sealed.py 100`, `lied.py`; then, with the piano pieces in
+`clas/m/` as `Composer__name.mid` and the first model kept as `m_before.pkl`,
+`build2.py ../cmu/x`, `fit2.py`, `cmp.py`, `sealc.py ../cmu/x`, `mp3.py`.
 
 The terms of the folk tune collection (music21's corpus) are to be checked before any of
 this ships.
