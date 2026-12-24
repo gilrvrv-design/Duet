@@ -8,7 +8,7 @@ from __future__ import annotations
 import base64
 from pathlib import Path
 
-from duet.music.song import Song, examples
+from duet.music.song import Song, load_song
 from duet.orchestrator.performers import human_difficulty
 from duet.repertoire.storage import Entry, Store, new_id
 
@@ -59,14 +59,20 @@ def versions(store: Store, song_id: str) -> list[Entry]:
 
 
 def seed_featured(store: Store, examples_dir: Path | None) -> None:
-    """Add each example duet once (by title), marked as featured: a store kept from an
-    earlier version gets the examples added since."""
+    """Add each example duet once (by title), marked as featured, with its original (the
+    MIDI file of its name in ``originals``) if it was arranged from one: a store kept from
+    an earlier version gets the examples and originals added since."""
     if examples_dir is None or not Path(examples_dir).is_dir():
         return
-    featured = {r.data.meta.title for r in store.list(KIND) if r.meta.get("featured")}
-    for score in examples(examples_dir):
-        if score.meta.title not in featured:
-            add_song(store, score, source="example", featured=True)
+    featured = {r.data.meta.title: r for r in store.list(KIND) if r.meta.get("featured")}
+    for path in sorted(Path(examples_dir).glob("*.json")):
+        score, midi = load_song(path), path.parent / "originals" / f"{path.stem}.mid"
+        kept = with_original(midi.read_bytes()) if midi.exists() else {}
+        song = featured.get(score.meta.title)
+        if song is None:
+            add_song(store, score, source="example", featured=True, **kept)
+        elif not kept.items() <= same_original(song).items():
+            store.put(KIND, song.id, song.data, **{**song.meta, **kept})
 
 
 def search(

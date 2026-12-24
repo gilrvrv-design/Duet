@@ -5,8 +5,9 @@ import pytest
 
 from duet.repertoire.storage import NotFound
 from duet.songwriter.audio.pipeline import NoteEvent, Transcription
+from duet.songwriter.midi_io import read_midi
 from duet.studio.api.codecs import new_store, store_from_env
-from helpers import make_song
+from helpers import ROOT, make_song
 
 
 @pytest.fixture
@@ -114,3 +115,23 @@ def test_examples_added_since_join_a_kept_store(store, tmp_path):
     seed_featured(store, examples)
     seed_featured(store, examples)
     assert sorted(r.data.meta.title for r in store.list(KIND)) == ["A", "B"]
+
+
+def test_an_example_has_its_original_also_in_a_store_that_had_it_without(store, tmp_path):
+    from duet.repertoire.songs import KIND, original, seed_featured
+
+    (tmp_path / "a.json").write_text(make_song(robot=[(1, 1, 1, "C5")], title="A").to_json())
+    seed_featured(store, tmp_path)
+    (tmp_path / "originals").mkdir()
+    (tmp_path / "originals" / "a.mid").write_bytes(b"as it came")
+    seed_featured(store, tmp_path)
+    [song] = store.list(KIND)
+    assert original(song) == b"as it came" and song.meta["featured"]
+
+
+@pytest.mark.parametrize(
+    "name, bars",
+    [("ode-to-joy", 16), ("brahms-lullaby", 16), ("fur-elise", 105), ("the-entertainer", 152)],
+)
+def test_the_examples_arranged_from_a_midi_file_keep_it_whole(name, bars):
+    assert read_midi(ROOT / "examples" / "originals" / f"{name}.mid")[0].bar_count == bars

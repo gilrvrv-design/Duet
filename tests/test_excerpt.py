@@ -5,6 +5,8 @@ from collections.abc import Collection
 from duet.songwriter.excerpt import opening
 from helpers import make_song
 
+BROKEN = ("E5", "C5", "G5", "E5")
+
 
 def phrases(bars: int, home: Collection[int]):
     """A piece of ``bars`` bars in C: the tune on E over G, but home, on C over C, in the
@@ -36,6 +38,15 @@ def test_of_two_endings_as_good_the_later_is_taken():
     assert opening(phrases(40, home=(9, 15)), 16).bar_count == 15
 
 
-def test_one_line_alone_has_no_landing_and_is_cut_at_the_most_bars():
-    line = make_song(pianist=[(bar, 1, 4, "C4") for bar in range(1, 41)])
-    assert opening(line, 16).bar_count == 16
+def test_a_tune_alone_ends_where_it_reaches_home_and_rests():
+    moving = [(bar, beat, 1, p) for bar in range(1, 41) for beat, p in enumerate(BROKEN, 1)]
+    line = [n for n in moving if n[0] != 13]
+    line += [(13, 1, 3, "C5"), (13, 4, 1, "G4"), (41, 1, 4, "C5")]
+    cut = opening(make_song(robot=line), 16)
+    assert cut.bar_count == 13
+    assert [e.pitch for e in cut.events if e.bar == 13] == [72]  # not G4, which leads on
+
+
+def test_a_note_held_past_the_end_stops_there():
+    held = [(bar, 1, 12, "E5") for bar in range(1, 41, 3)]
+    assert opening(make_song(robot=held), 16).bar_count <= 16

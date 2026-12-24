@@ -476,8 +476,9 @@ stored song made for the piano alone (`POST /v1/songs/{song_id}/piano`, `song_fo
 is made from its original where it has one: the MIDI file it was arranged from (a
 recording's: what the transcriber heard), kept with it as it came, because a duet shares
 the tune out and changes notes. A fork or a repair keeps the original; a variation is
-other music and does not. A song with none (composed, or an example) is made from the song
-itself: for both hands its tune is its parts whose role is `melody`, whoever plays them,
+other music and does not. The examples arranged
+from a MIDI file have theirs in `examples/originals` (Mutopia Project, public domain),
+whole. A song with none (composed) is made from the song itself: for both hands its tune is its parts whose role is `melody`, whoever plays them,
 and the rest its harmony. The Play page, whose added songs no site stores, keeps their
 originals in the browser with them, and makes each other way of a song from its original.
 
