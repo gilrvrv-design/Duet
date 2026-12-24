@@ -193,3 +193,15 @@ problems back and repairs at the end):
 - The benchmark's files and their licences: Bach and Mozart from the music21 corpus; Greensleeves,
   Für Elise and The Entertainer from the Mutopia Project, whose files are public domain
   or CC BY-SA, checked one by one before any goes in the repository.
+
+## Ideas to evaluate later
+
+Not decided, and nothing here is built.
+
+- **A left hand that keeps the pulse.** Duets can feel slow at the right tempo. In two pop
+  songs arranged by ChatGPT, a new sound started 1.4 and 2.7 times a second, against 3.7
+  and 7.4 in their files: the strumming, the drums and the rolling piano under the voice
+  were gone. The idea: where a song has a steady accompaniment, the pianist's left hand
+  keeps it moving, within the piano's level. To evaluate: the same songs arranged with and
+  without it, compared by ear and by new sounds a second, with the tune kept, the clashes
+  and the piano's level no worse.
