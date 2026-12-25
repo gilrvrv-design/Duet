@@ -20,7 +20,9 @@ from test_web_servers import LibraryServer, fastest
 
 
 def open_song_card(page):
-    """Opens the song card, if it is folded to one line."""
+    """Opens the song card, if it is folded to one line: once the songs are listed, as the
+    card folds on the one last chosen then."""
+    expect(page.locator("#song option").first).to_be_attached()
     if page.locator("#song-card.folded").count():
         page.get_by_role("button", name="Change").click()
 
@@ -68,7 +70,7 @@ def test_the_songs_are_listed_easiest_first(hub, phone):
     its piano part is played at."""
     songs = {s["title"]: s["difficulty"] for s in httpx.get(f"{hub}/v1/songs").json()}
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#song option")).to_have_count(len(songs))  # listed after the status
     titles = phone.locator("#song option").all_text_contents()
     assert set(titles) == set(songs)
     levels = [songs[t] for t in titles]
