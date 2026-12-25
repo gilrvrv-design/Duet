@@ -169,13 +169,13 @@ function detectionWords() {  // what finds the notes in the microphone's sound, 
 // saved meanwhile on the Microphone page: in another tab, or before coming back to this one
 addEventListener("storage", showChoices);
 addEventListener("pageshow", (e) => e.persisted && showChoices());
-const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
 const BOTTLES = { robot: "bottle rig", virtual: "bottles on screen", off: "piano solo" };
-function showSummary() {  // the choices in one line, over Start
-  const song = songTitle();
-  $("summary").textContent = song
-    ? [song, PLAYS[pianist], BOTTLES[choice.bottles], MODES[mode].label.toLowerCase(), $("tempo-out").textContent].join(" · ")
-    : "";
+// The choices, as chips over Start: the song, the level (its button's word), the mode, the
+// tempo and the bottles; none until there is a song.
+function showSummary() {
+  const level = document.querySelector("[data-hand][aria-pressed=true]").firstChild.textContent;
+  const chips = [songTitle(), level, MODES[mode].label, $("tempo-out").textContent, BOTTLES[choice.bottles]];
+  $("summary").innerHTML = songTitle() ? chips.filter(Boolean).map((c) => `<span>${esc(c)}</span>`).join("") : "";
 }
 if (pianist === "real") askMidi();
 if (!listened()) mode = "play";

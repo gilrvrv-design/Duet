@@ -240,8 +240,10 @@ aside .modes{margin-top:0}
 .add>summary::-webkit-details-marker{display:none}
 .add small{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
 .add small a{color:inherit}
-.summary{margin:0;font-size:13px;color:var(--muted)}
-.summary:empty{display:none}
+/* the choices made, as chips over Start (practice.js) */
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:0}
+.chips:empty{display:none}
+.chips span{font-size:12.5px;line-height:1.5;padding:2px 10px;border-radius:999px;background:var(--soft);color:color-mix(in srgb,var(--fg) 85%,var(--muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #song-note{font-variant-numeric:tabular-nums}
 /* a MIDI file or a recording tried for the rig (POST /v1/songs/try, POST
    /v1/transcriptions/try): kept by this page only */
@@ -260,7 +262,7 @@ aside .modes{margin-top:0}
 #result{font-size:15px;white-space:pre-wrap}
 #result-card{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 /* a laptop: the controls, Start under them, fit a 1280 × 800 screen under the page's head,
-   tighter than a phone's; the choices are beside Start, so their summary is not repeated */
+   tighter than a phone's */
 @media(min-width:900px){
   header{margin-bottom:8px}
   aside{gap:4px}
@@ -276,13 +278,14 @@ aside .modes{margin-top:0}
   .ctls{--ctl:28px;--gap:4px}
   .acts{margin-top:var(--gap)}
   .tempo{margin-top:6px}
-  .dock .summary{display:none}
-  .dock .row{margin-top:0}
+  .dock .row{margin-top:6px}
   .dock .row button{min-height:40px}}
 /* phone: the controls pinned under the thumb, so the stage above fills the screen */
 @media(max-width:899px){
   .dock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-  .dock .summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dock .row{margin-top:6px}.dock .row button{min-height:42px}
+  .dock .row{margin-top:6px}.dock .row button{min-height:42px}
+  /* its card holds nothing else until a practice says how it goes: no empty card */
+  #start-card{display:contents}
   header{margin-bottom:8px}
   .score{padding:8px 12px}.score-head{margin-bottom:4px}
   .score-legend{gap:2px 10px;margin-top:6px;font-size:11px}.score-legend i{width:9px}
@@ -396,7 +399,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       </section>
       <section class="card" id="start-card">
         <div class="dock" id="dock">
-          <p class="summary" id="summary"></p>
+          <p class="chips" id="summary" aria-label="Chosen"></p>
           <div class="row"><button class="go" id="start" disabled>Start</button><button id="stop" disabled>Stop</button></div>
         </div>
         <p class="note" id="play-note"></p>

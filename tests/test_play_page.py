@@ -118,10 +118,16 @@ def test_on_a_phone_the_stage_fits_above_the_controls(hub, phone):
     practice's controls pinned under them (as KeyGlow's page has its own)."""
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#summary span")).to_have_count(5)  # the chips over Start
     piano = phone.locator("#piano-fig").bounding_box()
     dock = phone.locator("#dock").bounding_box()
     assert piano["y"] + piano["height"] <= dock["y"] <= 800 - dock["height"]
     expect(phone.get_by_role("button", name="Start")).to_be_in_viewport()
+    # Start's card, its Start pinned, holds nothing until a practice says how it went: no
+    # empty card under the choices
+    assert phone.locator("#start-card").evaluate("(c) => getComputedStyle(c).display") == (
+        "contents"
+    )
 
 
 def test_on_a_laptop_the_song_stays_in_view_while_it_plays(hub, browser):
@@ -1850,9 +1856,10 @@ def choice(page, instrument: str, which: str):
     return page.get_by_role("group", name=instrument).get_by_role("button", name=which)
 
 
-def test_without_a_board_a_person_plays_on_screen_with_the_virtual_xylophone(hub, phone):
+def test_without_a_board_a_person_plays_on_screen_with_the_bottles_on_screen(hub, phone):
     """The virtual pianist plays the piano part on the server, in the mode chosen, heard
-    and graded as a person would be."""
+    and graded as a person would be. Over Start, chips say what is chosen: the song, the
+    level, the mode, the tempo in bpm and the bottles."""
     phone.goto(hub)
     expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
     expect(choice(phone, "Bottles", "Bottle rig")).to_be_disabled()
@@ -1860,12 +1867,18 @@ def test_without_a_board_a_person_plays_on_screen_with_the_virtual_xylophone(hub
     expect(choice(phone, "Piano", "Real")).to_be_disabled()
     expect(choice(phone, "Piano", "On screen")).to_have_attribute("aria-pressed", "true")
     expect(phone.locator("#piano-status")).to_be_empty()
-    summary = phone.locator("#summary")
-    expect(summary).to_contain_text("pianist on screen · bottles on screen · wait · 80 bpm")
+    summary = phone.locator("#summary span")
+    chips = ["Brahms' Lullaby", "Melody", "Wait", "80 bpm", "bottles on screen"]
+    expect(summary).to_have_text(chips)
     choice(phone, "Piano", "Virtual").click()
     expect(choice(phone, "Piano", "On screen")).to_have_attribute("aria-pressed", "false")
     expect(phone.get_by_role("group", name="Mode")).to_be_visible()
-    expect(summary).to_contain_text("virtual pianist · bottles on screen · wait")
+    choice(phone, "Difficulty", "Hard").click()
+    choice(phone, "Mode", "Follow").click()
+    phone.get_by_label("Tempo").fill("50")
+    chips = ["Brahms' Lullaby", "Hard", "Follow", "40 bpm", "bottles on screen"]
+    expect(summary).to_have_text(chips)
+    choice(phone, "Mode", "Wait").click()
     start = phone.get_by_role("button", name="Start").click
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
     sent = asked_to_practise(phone, start)
@@ -1971,7 +1984,7 @@ def test_the_xylophone_off_plays_the_piano_alone(hub, phone):
     duet = asked_to_practise(phone, start)
     way(phone, bottles="Off")
     expect(phone.locator("#bottles-status")).to_be_empty()
-    expect(phone.locator("#summary")).to_contain_text("· piano solo ·")
+    expect(phone.locator("#summary span").last).to_have_text("piano solo")
     expect(phone.locator("#status")).not_to_contain_text("with")
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
     expect(phone.locator("#start")).to_be_enabled()
