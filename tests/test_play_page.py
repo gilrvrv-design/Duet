@@ -243,7 +243,7 @@ def test_on_a_laptop_each_difficulty_says_what_it_adds(hub, browser):
 
 def test_the_song_card_folds_to_one_line_once_a_song_is_chosen(hub, phone):
     """On a first visit, with nothing chosen yet, the song card is open; a song chosen, it
-    folds to one line (✓ Song · its title · Change), so the next choice is on the screen,
+    folds to one line (1 Song · its title · Change), so the next choice is on the screen,
     and a later visit opens on that song, folded. Change opens it again."""
     title = "Mary Had a Little Lamb"
     card, menu = phone.locator("#song-card"), phone.locator("#song")

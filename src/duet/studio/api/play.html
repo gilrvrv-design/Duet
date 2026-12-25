@@ -209,9 +209,7 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 /* once a song is chosen, the card in one line: the song, and Change (songs.js) */
 .song-head{display:flex;align-items:baseline;gap:8px}
 .song-head h2.step{margin-bottom:12px}
-.song-head .done,.song-sum,#change{display:none}
-.folded .song-head .done{display:inline;color:var(--you)}
-.folded .song-head .n{display:none}
+.song-sum,#change{display:none}
 .folded .song-head h2.step{margin:0}
 .folded .song-sum{display:block;margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .folded #change{display:block;flex:none;min-height:0;padding:0 2px;border:0;font:600 14px system-ui,sans-serif;color:var(--accent)}
@@ -380,7 +378,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
     </div>
     <aside>
       <section class="card what" id="song-card" aria-labelledby="what-h">
-        <div class="song-head"><h2 class="step" id="what-h"><span class="n">1</span><span class="done">✓</span>Song</h2><span class="song-sum" id="song-sum"></span><button id="change">Change</button></div>
+        <div class="song-head"><h2 class="step" id="what-h"><span>1</span>Song</h2><span class="song-sum" id="song-sum"></span><button id="change">Change</button></div>
         <div class="ctls" id="song-body">
           <label for="song">Song</label>
           <select id="song"></select>
