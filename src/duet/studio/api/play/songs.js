@@ -59,14 +59,14 @@ async function base64(file) {
 const midiName = (file) => `${file.name.replace(/\.[^.]*$/, "")}.mid`;  // its stem is the song's title
 const triedId = (made) => `tried-${made}`;
 const lasting = (t) => !/^the rules/.test(t.report?.arranger || "");  // made as it was asked
-function listTried(t, where) {  // an added song in the list, in place of one made before
+function listTried(t, where) {  // an added song in the list, where one made before was
   const id = triedId(t.made);
   tried.set(id, t);
-  unlist(id);
-  const words = [t.title, where].join(" · ");
-  $("song").insertAdjacentHTML("beforeend", `<option value="${esc(id)}">${esc(words)}</option>`);
+  const option = optionOf(id) ?? $("song").appendChild(new Option("", id));
+  option.text = [t.title, where].join(" · ");
 }
-function unlist(id) { [...$("song").options].find((o) => o.value === id)?.remove(); }
+const optionOf = (id) => [...$("song").options].find((o) => o.value === id);
+function unlist(id) { optionOf(id)?.remove(); }
 // The songs this browser keeps, listed. Until 2026-12-24 each way a song was played on the
 // piano alone was kept as a song of its own: a site song's go, and an added file's become
 // the file, once, unless its duet is listed (one whose original was not kept stays as it is).
@@ -320,19 +320,34 @@ function adjusted(report) {  // what repair changed for the rig, in one line
 // A song made on the page, kept in this browser if it can be, and listed; the panel says
 // what it is, and its Use it chooses it. One made for the song chosen (``from.chosen``) is
 // chosen at once: else the song still chosen, with no duet, would turn the bottles off.
+// Until it is chosen the song shown stays, though it be the same song made before: the file
+// kept for the piano alone (before 2026-12-25), whose duet this is, goes then.
 function addTried(view, note, from) {
   const id = triedId(from.made), t = { ...view, adjusted: note, ...from };
   tried.set(id, t);  // before it is kept, with the others
-  const piano = triedId(fileMade(from.fp));  // the file kept for the piano alone, before 2026-12-25
-  if (from.fp && lasting(t) && piano !== id) { tried.delete(piano); unlist(piano); }  // the same song: one entry
+  forgetViews(id, $("song").value);
+  const piano = triedId(fileMade(from.fp));  // the file kept for the piano alone: the same song, one entry
+  const file = from.fp && lasting(t) && piano !== id ? piano : null;
+  if (file && file !== $("song").value) dropTried(file);
   const why = !lasting(t) ? "ChatGPT did not arrange it, so it is asked again when the file is added again"
     : !keepTried() ? "this browser's storage is full" : null;
   if (!why && !keepOriginals()) note += " Its original is kept for this visit only: this browser's storage is full.";
   listTried(t, why ? THIS_VISIT : KEPT);
   const where = why ? `Kept for this visit only: ${why}.` : "Kept in this browser.";
-  const used = () => chooseTried(from.made, why ? `${note} ${where}` : note);  // played as now chosen
+  const used = () => {  // played as now chosen
+    forgetViews(id);
+    if (file) dropTried(file);
+    return chooseTried(from.made, why ? `${note} ${where}` : note);
+  };
   if (from.chosen) { closePanel(); return used(); }  // the way the song chosen is now played
   madePanel(t.title, [facts(view), note, where], used);
+}
+function dropTried(id) { tried.delete(id); unlist(id); }
+// The song ``id`` was made again: how the one before was adapted is forgotten, but for the
+// way it is shown now, if it is the one ``shown``.
+function forgetViews(id, shown = null) {
+  const now = shown === id ? adaptedKey(id, played()) : null;
+  for (const key of adapted.keys()) if (key !== now && JSON.parse(key)[0] === id) adapted.delete(key);
 }
 function chooseTried(made, note) {
   chooseSong(triedId(made));
@@ -388,11 +403,11 @@ const TRY_ROUTE = { midi: "/v1/songs/try", recording: "/v1/transcriptions/try" }
 function addFile(kind, file, from, source) {
   const since = Date.now();
   return added(async (signal) => {
-    const { id } = await api(`${TRY_ROUTE[kind]}?background=true`, { method: "POST", body: formFor(file), signal });
+    const { id } = await api(`${TRY_ROUTE[kind]}?background=true`, { method: "POST", body: formFor(file, from.asked), signal });
     const asked = { job: id, kind, name: file.name, from, original: originals.get(from.fp), since };
     kept.set(KEPT_ADDING, asked);
     return asked;
-  }, kind, file.name, since, () => make(source, from.fp));
+  }, kind, file.name, since, () => make(source, from.fp, from.chosen));
 }
 // The song the job asked for (``asking(signal)``, since ``since``) makes of the file
 // ``name``, followed in the panel until it is made: kept and listed, or why not said.
@@ -426,7 +441,7 @@ async function addAgain() {
   if (!asked) return;
   if (asked.original) originals.set(asked.from.fp, asked.original);
   adding(true);
-  const again = asked.original ? () => make(() => originalFile(asked.from.fp), asked.from.fp) : null;
+  const again = asked.original ? () => make(() => originalFile(asked.from.fp), asked.from.fp, asked.from.asked) : null;
   await added(async () => asked, asked.kind, asked.name, asked.since, again);
   adding(false);
   showMaking();

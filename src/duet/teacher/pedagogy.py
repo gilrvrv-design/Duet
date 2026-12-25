@@ -181,10 +181,15 @@ def teach_song(
     """ "Teach me this song" (FR-A26): the duets MIDI import arranges from ``midi`` (a
     recording's transcription, or any MIDI file), the tune always the pianist's, from the
     easiest left hand slowly to the target level's at full speed. Each level is first
-    played at 70% tempo, then at full tempo."""
+    played at 70% tempo, then at full tempo. A level that adds nothing is no step: a tune
+    that comes alone, as a recording's does, has one level."""
     path = LessonPath(title)
+    before: Song | None = None
     for level in range(1, target_level + 1):
         score = arrange_midi_file(midi, title, duo, robot, level)[0].song
+        if before and score.events == before.events:
+            continue
+        before = score
         for factor in (0.7, 1.0):
             tempo = round(score.meta.tempo_bpm * factor, 1)
             label = "slowly" if factor < 1 else "at full speed"

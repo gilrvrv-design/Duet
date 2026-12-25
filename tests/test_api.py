@@ -237,9 +237,7 @@ def test_lessons_from_a_transcription(client):
     assert [s["title"] for s in lesson["steps"]] == [
         "Level 1 slowly",
         "Level 1 at full speed",
-        "Level 2 slowly",
-        "Level 2 at full speed",
-    ]
+    ]  # a tune alone has no harder left hand
     assert lesson["current_step"] == 0
     step = client.get(f"/v1/songs/{lesson['steps'][0]['song_id']}").json()
     bad = client.post(

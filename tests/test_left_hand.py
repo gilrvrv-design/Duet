@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 
 from duet.music.song import Song
 from duet.music.track import TrackNote
-from duet.orchestrator.for_piano import read, with_the_bottles
+from duet.orchestrator.for_piano import Read, both_hands, read, with_the_bottles
 from duet.orchestrator.left_hand import HANDS, left_hand, without_doubles
 
 KEYS = range(48, 60)  # the octave the hand is given here: C3 to B3
@@ -72,6 +72,19 @@ def test_a_fast_piece_is_struck_less_often():
         {at for at, _, _ in chosen(eighths, HIGH, 4, tempo_bpm=bpm)} for bpm in (100, 200)
     )
     assert len(slow) == 16 and len(fast) == 8
+
+
+@pytest.mark.parametrize("tempo_bpm", [40, 60, 100, 180, 280])
+@pytest.mark.parametrize("beats_per_bar", [2, 3, 4])
+def test_easy_holds_the_bass_and_medium_strikes_twice_a_bar_at_any_tempo(beats_per_bar, tempo_bpm):
+    """As their buttons say, however slow or fast the piece."""
+    beats = notes(*((i, 1, 55 if i % beats_per_bar else 48) for i in range(2 * beats_per_bar)))
+    tune = notes((0, 2 * beats_per_bar, 76))
+    easy, medium = (
+        [int(at // beats_per_bar) for at, _, _ in chosen(beats, tune, level, beats_per_bar, bpm)]
+        for level, bpm in ((1, tempo_bpm), (2, tempo_bpm))
+    )
+    assert len(easy) <= 4 and medium == [0, 0, 1, 1]
 
 
 def test_a_player_who_doubles_the_tune_is_not_its_accompaniment():
@@ -187,3 +200,48 @@ def test_a_duet_with_no_original_or_another_piece_s_has_its_own_left_hand():
     for original in (None, read([other, STRIDE], META)):
         left = left_of(with_the_bottles(duet(0), "piano", 1, original))
         assert {p % 12 for _, _, p in left} == {41 % 12}
+
+
+def test_a_note_the_tune_repeats_fast_is_played_each_time():
+    """Three in half a beat, closer than the ear places them: each once."""
+    fast = notes(*((bar * 4 + i / 6, 1 / 6, 72) for bar in range(2) for i in range(3)))
+    song = duet(0)
+    own = [
+        song.events[0].model_copy(
+            update={"part": "pianist", "bar": int(n.beat // 4) + 1, "beat": n.beat % 4 + 1}
+            | {"pitch": 72, "dur": n.dur}
+        )
+        for n in fast
+    ]
+    bass = notes((0, 4, 48), (4, 4, 48))
+    made = with_the_bottles(
+        song.with_events([*own, *song.part_events("robot")]), "tune", 1, read([fast, bass], META)
+    )
+    beats = [(e.bar - 1) * 4 + e.beat - 1 for e in made.part_events("pianist")]
+    assert beats == pytest.approx([n.beat for n in fast], abs=1e-5)
+
+
+def test_a_section_and_a_turn_past_the_notes_left_go():
+    """The held bass is not in the tune alone, which ends a bar sooner."""
+    song = duet(0)
+    held = song.events[0].model_copy(update={"bar": 2, "beat": 1, "pitch": 41, "dur": 8})
+    spans = [{"name": "A", "bars": (1, 2)}, {"name": "B", "bars": (1, 3)}]
+    turns = [{"bars": (1, 3), "lead": "pianist"}]
+    longer = Song.model_validate(
+        song.with_events([*song.events, held]).to_dict() | {"sections": spans, "turns": turns}
+    )
+    assert longer.bar_count == 3
+    made = with_the_bottles(longer, "tune", 1, read([SUNG, STRIDE], META))
+    assert made.bar_count == 2
+    assert [s.name for s in made.sections] == ["A"] and not made.turns
+
+
+def test_under_a_tune_at_the_piano_s_lowest_keys_the_left_hand_is_on_the_piano():
+    low = notes(*((i, 1, p) for i, p in enumerate([28, 31, 33, 28, 76, 79, 77, 74])))
+    hand = both_hands(Read("C major", [], low, STRIDE), 1, META)[len(low) :]
+    assert hand and all(21 <= n.pitch < 33 for n in hand)
+    assert not any(
+        n.pitch == t.pitch and t.beat < n.beat + n.dur and n.beat < t.beat + t.dur
+        for n in hand
+        for t in low
+    )
