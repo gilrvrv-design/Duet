@@ -226,6 +226,31 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .describe{display:grid;gap:var(--gap);margin-top:10px}
 h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px}
 h2.step span{font-size:12px;color:var(--muted)}
+/* a song being made (making.js), in the actions' place: its steps, then the song made
+   (good) or why none was (bad) */
+.making{margin-top:10px;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));background:color-mix(in srgb,var(--accent) 5%,var(--panel))}
+.making:not([hidden])+.acts{display:none}
+.making p{margin:0}
+.made-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.made-head b{font-weight:650;overflow-wrap:anywhere}
+#making-time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.steps{display:flex;gap:6px;list-style:none;margin:12px 0 8px;padding:0}
+.steps li{flex:1;font-size:12px;text-align:center;color:var(--muted)}
+.steps li::before{content:"";display:block;height:4px;border-radius:2px;margin-bottom:6px;background:var(--soft)}
+.steps li.done::before{background:var(--you)}
+.steps li.now{color:var(--fg);font-weight:600}
+.steps li.now::before{background:linear-gradient(90deg,var(--accent) 50%,var(--soft) 50%)}
+.making-now{font-size:13px;color:color-mix(in srgb,var(--fg) 85%,var(--muted))}
+.making-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px!important;font-size:12.5px;color:var(--muted)}
+.ctls #making-cancel{height:auto;padding:0;border:0;background:none;font-weight:600;color:var(--accent)}
+.making.good{border-color:color-mix(in srgb,var(--you) 30%,var(--line));background:color-mix(in srgb,var(--you) 6%,var(--panel))}
+.making.good ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:color-mix(in srgb,var(--fg) 85%,var(--muted))}
+.making.bad{border-color:color-mix(in srgb,var(--fault) 35%,var(--line));background:color-mix(in srgb,var(--fault) 6%,var(--panel))}
+.making.bad .made-head b{color:color-mix(in srgb,var(--fault) 55%,var(--fg))}
+.made-why{margin-top:6px!important;font-size:13px}
+.made-why::first-letter{text-transform:uppercase}
+.making .row{margin-top:10px}
+.ctls .making .another{border-style:dashed;background:none;color:var(--muted)}
 /* More: what few need (the plan file, the system, the wire), folded under one row */
 .more{display:flex;flex-direction:column;gap:14px}
 .more>summary{display:flex;justify-content:space-between;gap:12px;padding:10px 4px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
@@ -352,6 +377,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <label for="song">Song</label>
           <select id="song"></select>
           <p class="note" id="song-note"></p>
+          <div class="making" id="making" hidden role="status"></div>
           <div class="acts">
             <details class="add" id="add">
               <summary>+ Add a song</summary>
@@ -366,7 +392,6 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
               <form class="describe" id="describe-form">
                 <input id="description" type="text" maxlength="300" required placeholder="A cheerful pop tune" aria-label="The song, in a few words">
                 <button id="compose">Compose</button>
-                <button id="cancel-compose" type="button" hidden>Cancel</button>
               </form>
               <small>A new duet for the bottles and the piano, in under a minute. Kept on this computer.</small>
             </details>
@@ -447,13 +472,14 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 // The page's script, by concern, each its own file (duet.studio.api.routes.play): the
 // stage (the rig and the piano, drawn), the score, the wire (the Hub's messages to the rig
 // and back), the way (the system as a note goes through it), the computer keys, a MIDI
-// keyboard, the songs, and the practice.
+// keyboard, a song being made, the songs, and the practice.
 /*DUET_PLAY_STAGE*/
 /*DUET_PLAY_SCORE*/
 /*DUET_PLAY_WIRE*/
 /*DUET_PLAY_WAY*/
 /*DUET_PLAY_KEYS*/
 /*DUET_PLAY_MIDI*/
+/*DUET_PLAY_MAKING*/
 /*DUET_PLAY_SONGS*/
 /*DUET_PLAY_COMPOSE*/
 /*DUET_PLAY_PRACTICE*/

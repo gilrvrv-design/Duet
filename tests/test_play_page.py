@@ -503,7 +503,8 @@ def test_a_song_is_not_forgotten_while_it_plays(hub, phone):
     phone.set_input_files(
         "#song-file", files=[{"name": "Rain.mid", "mimeType": "audio/midi", "buffer": midi}]
     )
-    expect(phone.locator("#song option:checked")).to_contain_text("Rain")
+    use_it(phone)
+    expect(phone.locator("#song option:checked")).to_contain_text("Rain · ")
     expect(phone.locator("#song-file")).to_be_enabled()
     open_song_card(phone)
     forget = phone.get_by_role("button", name="Forget song")
@@ -871,6 +872,18 @@ NOT_BY_CHATGPT = (
 )
 
 
+def use_it(page, timeout=60_000):
+    """Waits for the song being made, and chooses it: the panel's Use it."""
+    page.get_by_role("button", name="Use it").click(timeout=timeout)
+    expect(page.locator("#making")).to_be_hidden()
+
+
+def failed(page, name: str, why: str):
+    """The panel says no song was made of ``name``, and why."""
+    expect(page.locator("#making.bad .made-head")).to_have_text(f"✕ {name} wasn't added")
+    expect(page.locator("#making .made-why")).to_have_text(why)
+
+
 def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     """A MIDI file loaded on the page is checked for the rig (POST /v1/songs/try), kept in
     this browser alone and sent with the practice; one that cannot be played says why."""
@@ -891,10 +904,12 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     timed_midi(*HELD_TUNE).save(file=held)
     assert phone.evaluate("making()") == {"split": "chatgpt"}  # a duet's piano part: no level
     phone.set_input_files("#song-file", files=[midi("Held.mid", held.getvalue())])
+    use_it(phone)
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
     expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("–F4")
     phone.set_input_files("#song-file", files=[midi("Two notes.mid", two_notes)])
+    use_it(phone)
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
     expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C5–D5")  # its tune alone
@@ -902,11 +917,11 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
 
+    open_song_card(phone)
     phone.set_input_files("#song-file", files=[midi("notes.mid", b"not a song at all")])
-    expect(phone.locator("#try-note")).to_have_text(
-        "“notes.mid”: cannot read the MIDI file: MThd not found. Probably not a MIDI file"
+    failed(
+        phone, "notes.mid", "cannot read the MIDI file: MThd not found. Probably not a MIDI file"
     )
-    expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
     assert httpx.get(f"{hub}/v1/songs?limit=100").json() == stored
     phone.reload()  # duets the rules made in ChatGPT's place: for that visit only
@@ -931,6 +946,7 @@ def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(h
     expect(phone.locator("#forget-song")).to_be_hidden()  # a site song: nothing to forget
     for _ in range(2):  # ChatGPT is not set up here: the rules make it, each time
         phone.set_input_files("#song-file", files=[upload])
+        use_it(phone)
         expect(phone.locator("#try-note")).to_contain_text(NOT_BY_CHATGPT)
         expect(phone.locator("#song-file")).to_be_enabled()  # done with, so the next may be
     expect(phone.locator("#song option", has_text="Two notes")).to_have_count(1)
@@ -939,6 +955,7 @@ def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(h
     phone.get_by_text("+ Add a song").click()
     way(phone, bottles="Off", hand="Hard")
     phone.set_input_files("#song-file", files=[upload])  # the file itself: kept
+    use_it(phone)
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_KEPT)
     phone.reload()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
@@ -982,6 +999,10 @@ def test_a_song_the_browser_cannot_keep_is_said_to_be_for_this_visit(hub, phone)
     way(phone, bottles="Off", hand="Hard")
     phone.set_input_files("#song-file", files=[
         {"name": "Two notes.mid", "mimeType": "audio/midi", "buffer": two_notes}])  # fmt: skip
+    expect(phone.locator("#making li").last).to_have_text(
+        "Kept for this visit only: this browser's storage is full."
+    )
+    use_it(phone)
     expect(phone.locator("#try-note")).to_contain_text(
         "Kept for this visit only: this browser's storage is full."
     )
@@ -1115,11 +1136,12 @@ def test_a_duet_s_piano_part_is_chosen_and_its_bottles_stay_as_written(hub, phon
     expect(phone.locator("#try-note")).to_be_empty()  # the site's duet: nothing to say
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
+    phone.set_input_files(
+        "#song-file",
+        files=[{"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}],
+    )
     with phone.expect_response("**/v1/songs/piano") as made:
-        phone.set_input_files(
-            "#song-file",
-            files=[{"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}],
-        )
+        use_it(phone)
     assert made.value.request.post_data_json["bottles"] is True
     assert made.value.request.post_data_json["difficulty"] == "1"
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
@@ -1212,6 +1234,8 @@ def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
         with phone.expect_request("**/v1/compositions/try") as asked:
             phone.get_by_role("button", name="Compose").click()
         assert asked.value.post_data_json == {"prompt": "a cheerful pop tune"}
+        expect(phone.locator("#making .made-head")).to_have_text("✓ Test is ready")
+        use_it(phone)
         expect(phone.locator("#song option:checked")).to_have_text("Test · kept on this computer")
         expect(phone.locator("#try-note")).to_have_text(
             "Composed (1 round). Plays on the rig as written."
@@ -1248,15 +1272,18 @@ def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, 
         phone.get_by_text("+ Describe a song").click()
         phone.locator("#description").fill("a cheerful pop tune")
         phone.get_by_role("button", name="Compose").click()
-        expect(phone.locator("#try-note")).to_contain_text("Writing the duet")
+        now = phone.locator("#making-now")
+        expect(now).to_have_text("Writing the duet · try 1")
         phone.context.set_offline(True)  # the site out of reach, as from a locked phone
         phone.wait_for_timeout(2500)
-        expect(phone.locator("#try-note")).to_contain_text("Writing the duet")
+        expect(now).to_have_text("Writing the duet · try 1")
         phone.context.set_offline(False)
         phone.reload()  # the page opened again, the song still being written
-        expect(phone.locator("#try-note")).to_contain_text("Writing the duet")
+        expect(now).to_have_text("Writing the duet · try 1")
+        expect(phone.locator("#making .made-head b")).to_have_text("“a cheerful pop tune”")
         expect(phone.locator("#description")).to_have_value("a cheerful pop tune")
         writing.set()
+        use_it(phone)
         expect(phone.locator("#song option:checked")).to_have_text("Test · kept on this computer")
         expect(phone.locator("#try-note")).to_have_text(
             "Composed (1 round). Plays on the rig as written."
@@ -1298,24 +1325,26 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
     )
     midi = song_to_midi_bytes(WRITTEN)  # GOOD, as written
     upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": midi}
-    again = "“Held.mid”: Writing it again, as the last try did not pass the check (try 2)… "
-    note = phone.locator("#try-note")
+    again = "Writing it again: the last try did not pass the check · try 2"
+    note, now = phone.locator("#try-note"), phone.locator("#making-now")
     try:
         phone.goto(server.url)
         expect(phone.locator("#song-note")).to_contain_text("bars")
         phone.set_input_files("#song-file", files=[upload])
-        expect(note).to_contain_text("“Held.mid”: Writing the duet… ")
+        expect(now).to_have_text("Writing the duet · try 1")
         first.set()
-        expect(note).to_contain_text(again)
+        expect(now).to_have_text(again)
         phone.wait_for_function("localStorage.getItem('play.adding')?.includes('job')")
         phone.context.set_offline(True)  # the Hub out of reach, as from a locked phone
         phone.wait_for_timeout(2500)
-        expect(note).to_contain_text(again)
+        expect(now).to_have_text(again)
         phone.context.set_offline(False)
         phone.reload()  # the page opened again, the file still being arranged
-        expect(note).to_contain_text(again)
+        expect(now).to_have_text(again)
+        expect(phone.locator("#making .made-head b")).to_have_text("Held.mid")
         expect(phone.locator("#song-file")).to_be_disabled()
         writing.set()
+        use_it(phone)
         expect(note).to_contain_text("Arranged by ChatGPT (2 rounds).")
         expect(phone.locator("#song option:checked")).to_contain_text("kept on this computer")
         assert len(composer.calls) == 2
@@ -1330,15 +1359,106 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
         server.stop()
 
 
-def test_a_file_the_hub_could_not_be_sent_says_so(hub, phone):
+def test_a_file_the_hub_could_not_be_sent_says_so_and_is_tried_again(hub, phone):
+    """The panel says why no song was made; Try again adds the same file again, and once
+    it is made, says what it is: its facts, what repair changed, and where it is kept. Use
+    it chooses it; Choose another asks for another file."""
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
     phone.context.set_offline(True)
-    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": b"MThd"}
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
     phone.set_input_files("#song-file", files=[upload])
-    expect(phone.locator("#try-note")).to_have_text(
-        "“Held.mid”: the Hub could not be reached. Add it again."
+    failed(phone, "Held.mid", "The Hub could not be reached.")
+    expect(phone.locator(".acts")).to_be_hidden()  # the panel in their place
+    with phone.expect_file_chooser():
+        phone.get_by_role("button", name="Choose another").click()
+    expect(phone.locator("#making")).to_be_hidden()
+    expect(phone.locator(".acts")).to_be_visible()
+    phone.set_input_files("#song-file", files=[upload])
+    failed(phone, "Held.mid", "The Hub could not be reached.")
+    phone.context.set_offline(False)
+    phone.get_by_role("button", name="Try again").click()
+    expect(phone.locator("#making.good .made-head")).to_have_text("✓ Held is ready")
+    lines = phone.locator("#making li")
+    expect(lines).to_have_text([
+        re.compile(r"^\d+ bars · 120 bpm · pianist's notes C3–F4$"),
+        re.compile(r"^Arranged by the rules: .*Plays on the rig as written\.$"),
+        NOT_BY_CHATGPT,
+    ])  # fmt: skip
+    expect(phone.get_by_role("button", name="Hear a preview")).to_have_count(0)
+    expect(phone.locator("#song option:checked")).not_to_contain_text("Held")  # until Use it
+    use_it(phone)
+    expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
+    expect(phone.locator("#song-card")).to_have_class(re.compile(r"\bfolded\b"))
+
+
+def test_a_file_being_made_shows_its_steps_and_cancel_stops_following_it(device, phone):
+    """The panel in the actions' place: the file, the time so far, its three steps (Read,
+    Arrange, Fit to bottles) as the job's stages go, the step in words and ChatGPT's try.
+    Cancel stops following it: the panel goes, and the page adds nothing of it."""
+    import threading
+
+    from duet.songwriter.midi_io import song_to_midi_bytes
+    from duet.studio.api.arranger import Arranger
+    from helpers import GOOD, ScriptedComposer
+    from test_chatgpt_arranger import OFF_THE_TUNE, WRITTEN
+
+    composer, first = ScriptedComposer(OFF_THE_TUNE, GOOD), threading.Event()
+    write = composer.write
+    composer.write = lambda system, messages: (first.wait(30), write(system, messages))[1]
+    server = LibraryServer(
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
+        arranger=Arranger(lambda _effort: composer),
+        read_only=True,
     )
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": song_to_midi_bytes(WRITTEN)}
+    steps = phone.locator("#making-steps li")
+    try:
+        phone.goto(server.url)
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        songs = phone.locator("#song option").count()
+        phone.set_input_files("#song-file", files=[upload])
+        expect(phone.locator("#making .made-head b")).to_have_text("Held.mid")
+        expect(phone.locator("#making-time")).to_have_text(re.compile(r"^0:\d\d$"))
+        expect(steps).to_have_text(["Read", "Arrange", "Fit to bottles"])
+        expect(phone.locator("#making-now")).to_have_text("Writing the duet · try 1")
+        expect(steps).to_have_class(["done", "now", ""])
+        expect(phone.locator(".making-foot")).to_contain_text(
+            "Usually 2–3 min. The page can be closed."
+        )
+        expect(phone.locator(".acts")).to_be_hidden()
+        phone.get_by_role("button", name="Cancel").click()
+        expect(phone.locator("#making")).to_be_hidden()
+        expect(phone.locator(".acts")).to_be_visible()
+        expect(phone.locator("#try-note")).to_have_text("Stopped waiting for the song.")
+        expect(phone.locator("#song-file")).to_be_enabled()
+        assert phone.evaluate("localStorage.getItem('play.adding')") == "null"
+        first.set()
+        phone.wait_for_timeout(1500)
+        expect(phone.locator("#song option")).to_have_count(songs)
+        phone.reload()  # nothing followed again
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        expect(phone.locator("#making")).to_be_hidden()
+    finally:
+        first.set()
+        server.stop()
+
+
+def test_a_job_s_stages_are_its_steps():
+    """Every stage a job says it is at (the transcriber's, the arranger's, the composer's)
+    is in one of the panel's steps."""
+    stages = (ROOT / "src/duet/studio/api/play/making.js").read_text(encoding="utf-8")
+    table = stages[
+        stages.index("const STAGES = {") : stages.index("};", stages.index("const STAGES"))
+    ]
+    from duet.songwriter.audio.sheetsage import STAGES
+
+    said = {s for s, _ in STAGES.values()} | {"decoding", "loading", "connecting", "arranging"}
+    said |= {"drafting", "revising", "checking", "repairing"}
+    for stage in said:
+        assert re.search(rf"\b{stage}: \[\"[^\"]+\", [012]\]", table), stage
 
 
 def test_without_a_key_describing_a_song_says_what_the_site_needs(hub, phone, monkeypatch):
@@ -1350,11 +1470,13 @@ def test_without_a_key_describing_a_song_says_what_the_site_needs(hub, phone, mo
     phone.get_by_text("+ Describe a song").click()
     phone.locator("#description").fill("a cheerful pop tune")
     phone.locator("#description").press("Enter")
-    expect(phone.locator("#try-note")).to_have_text(
-        "Not composed: Composing needs an API key on the site "
-        "(CHATGPT_Midi_Converter or ANTHROPIC_API_KEY)"
+    failed(
+        phone,
+        "“a cheerful pop tune”",
+        "Composing needs an API key on the site (CHATGPT_Midi_Converter or ANTHROPIC_API_KEY)",
     )
-    expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
+    phone.get_by_role("button", name="Choose another").click()  # other words
+    expect(phone.locator("#description")).to_be_focused()
     expect(phone.get_by_role("button", name="Compose")).to_be_enabled()
 
 
@@ -1371,6 +1493,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.set_input_files("#song-file", files=[upload])
+    use_it(phone)
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
     way(phone, bottles="Off", hand="Hard")
     expect(phone.locator("#try-note")).to_have_text(
@@ -1382,6 +1505,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     way(phone, bottles="Off", hand="Hard")
     phone.set_input_files("#song-file", files=[upload])
+    use_it(phone)
     held_one = "Held · kept on this computer"
     expect(phone.locator("#song option:checked")).to_have_text(held_one)
     phone.reload()
@@ -1403,6 +1527,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
         "Piano: the tune alone, in the right hand. Made from the original MIDI."
     )
     way(phone, bottles="On screen")  # none is written yet: it is made now, from the original
+    use_it(phone)
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
     expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
     originals = (
@@ -1506,6 +1631,7 @@ def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
     way(phone, bottles="Off", hand="Easy")
     phone.set_input_files("#song-file", files=[
         {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}])  # fmt: skip
+    use_it(phone)
     expect(phone.locator("#try-note")).to_have_text(
         "Piano, both hands: the tune in the right hand, its chords in the left. "
         "Made from the original MIDI."
@@ -1537,6 +1663,7 @@ def test_the_song_shown_is_saved_as_a_plan_file(hub, phone):
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     upload = {"name": "Two notes.mid", "mimeType": "audio/midi", "buffer": two_notes}
     phone.set_input_files("#song-file", files=[upload])
+    use_it(phone)
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
     asking = phone.expect_request(lambda r: r.url.endswith("/v1/songs/plan"))
     more(phone)
@@ -1660,10 +1787,12 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         recording = wav(tune, "Morning song.wav")["file"]
         upload = {"name": recording[0], "mimeType": recording[2], "buffer": recording[1]}
         phone.set_input_files("#song-file", files=[upload])
-        expect(phone.locator("#try-note")).to_contain_text("“Morning song.wav”: Listening…")
-        expect(phone.locator("#try-note")).to_contain_text(re.compile(r"… \d+ s\."))
+        expect(phone.locator("#making .made-head b")).to_have_text("Morning song.wav")
+        expect(phone.locator("#making-now")).to_have_text("Listening")  # SheetSage2 hears it
+        expect(phone.locator("#making-steps li")).to_have_class(["now", "", ""])
         expect(phone.locator("#song-file")).to_be_disabled()
         go_on.set()
+        use_it(phone)
         expect(phone.locator("#song option:checked")).to_have_text("Morning song · this visit")
         expect(phone.locator("#try-note")).to_have_text(
             re.compile(
@@ -1685,11 +1814,13 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
 
         junk = {"name": "noise.mp3", "mimeType": "audio/mpeg", "buffer": b"not audio"}
         phone.set_input_files("#song-file", files=[junk])
-        expect(phone.locator("#try-note")).to_contain_text("“noise.mp3”: cannot decode")
-        expect(phone.locator("#try-note")).to_have_class(re.compile(r"\bbad\b"))
+        expect(phone.locator("#making.bad .made-head")).to_have_text("✕ noise.mp3 wasn't added")
+        expect(phone.locator("#making .made-why")).to_contain_text("cannot decode")
+        phone.get_by_role("button", name="Choose another").click(no_wait_after=True)
         assert httpx.get(f"{hub.url}/v1/songs?limit=100").json() == stored
         # added again for the piano alone, from what was heard: kept as it was heard
         phone.set_input_files("#song-file", files=[upload])
+        use_it(phone)
         expect(phone.locator("#song option:checked")).to_have_text(
             "Morning song · kept on this computer"
         )

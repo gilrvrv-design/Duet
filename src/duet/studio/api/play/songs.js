@@ -106,7 +106,7 @@ async function showSong(id = $("song").value, way = played()) {
   $("forget-song").hidden = !tried.has(id);
   const piano = Object.entries(song.parts).filter(([, p]) => p.instrument.startsWith("piano")).map(([name]) => name);
   const pitches = song.events.filter((e) => piano.includes(e.part)).flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
-  const yours = song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
+  const yours = pianists(song);
   [lo, hi] = pitches.length ? [Math.min(...pitches) - 2, Math.max(...pitches) + 2] : SHOWN_KEYS;
   while (hi - lo < 19) { lo -= 1; hi += 1; }
   if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
@@ -115,7 +115,13 @@ async function showSong(id = $("song").value, way = played()) {
   nameKeys();
   showTempo();
   $("start").disabled = false;  // a song to practise: until now, Start had none to send
-  $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
+  $("song-note").textContent = facts(view);
+}
+const pianists = (song) => song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
+function facts(view) {  // "16 bars · 80 bpm · pianist's notes G4–C6"
+  const yours = pianists(view.song);
+  const range = yours.length ? `${nameOf(Math.min(...yours))}–${nameOf(Math.max(...yours))}` : "none";
+  return `${view.bars} bars · ${Math.round(view.song.meta.tempo_bpm)} bpm · pianist's notes ${range}`;
 }
 // The piano part chosen is a way to play the song, as the tempo is, with the bottles or on
 // the piano alone: the song stays the one chosen, and the Hub adapts it
@@ -285,7 +291,9 @@ function adjusted(report) {  // what repair changed for the rig, in one line
   ].filter(Boolean);
   return changes.length ? `Adjusted for the rig: ${changes.join(", ")}.` : "Plays on the rig as written.";
 }
-function addTried(view, note, from) {  // a song tried for the rig, kept in this browser if it can be
+// A song made on the page, kept in this browser if it can be, and listed; the panel says
+// what it is, and its Use it chooses it.
+function addTried(view, note, from) {
   const id = triedId(from.made), duet = isDuet(from);
   if (!duet) adapted.set(adaptedKey(id, { ...from.asked, bottles: false }), view);
   const t = duet ? { ...view, adjusted: note, ...from } : { title: view.title, ...from };
@@ -295,8 +303,12 @@ function addTried(view, note, from) {  // a song tried for the rig, kept in this
     : !keepTried() || !duet && !keepOriginals() ? "this browser's storage is full" : null;
   if (!why && !keepOriginals()) note += " Its original is kept for this visit only: this browser's storage is full.";
   listTried(t, why ? THIS_VISIT : KEPT);
-  showMadeAs(duet ? (alone() ? { bottles: ADDRESS_BOTTLES } : {}) : aloneAs(from.asked));
-  return chooseTried(from.made, why ? `${note} Kept for this visit only: ${why}.` : note);
+  const where = why ? `Kept for this visit only: ${why}.` : "Kept in this browser.";
+  madePanel(t.title, [facts(view), note, where], () => use(from, why ? `${note} ${where}` : note));
+}
+function use(from, note) {  // a song made on the page, chosen, and played as it was made
+  showMadeAs(isDuet(from) ? (alone() ? { bottles: ADDRESS_BOTTLES } : {}) : aloneAs(from.asked));
+  return chooseTried(from.made, note);
 }
 function chooseTried(made, note) {
   chooseSong(triedId(made));
@@ -317,10 +329,10 @@ $("song-file").onchange = async () => {
 // is its original.
 async function make(source, fp = null) {
   adding(true);
-  try { await add(await source(), fp); } catch (err) { tryNote("note bad", err.message); } finally { adding(false); showMaking(); }
+  try { await add(source, fp); } catch (err) { tryNote("note bad", err.message); } finally { adding(false); showMaking(); }
 }
-async function add(file, fp) {  // the song ``file`` makes: made before as asked, or made now
-  tryNote("note", `Reading “${file.name}”…`);
+async function add(source, fp) {  // the song the file makes: made before as asked, or made now
+  const file = await source();
   const from = madeOf(fp || await fingerprint(file));
   if (!RECORDING.test(file.name)) originals.set(from.fp, { name: midiName(file), midi: await base64(file) });
   const piano = onThePiano(from.asked);  // any song made of the file plays that way
@@ -329,8 +341,8 @@ async function add(file, fp) {  // the song ``file`` makes: made before as asked
     keepOriginals();  // a song kept before originals were has its own from now on
     return chooseTried(before.made, piano ? pianoNote(before, from.asked) : `Made before on this computer: ${before.adjusted}`);
   }
-  if (originals.has(from.fp)) return addFile("midi", originalFile(from.fp), from);  // a recording heard before, too
-  return addFile("recording", file, from);
+  if (originals.has(from.fp)) return addFile("midi", originalFile(from.fp), from, source);  // a recording heard before, too
+  return addFile("recording", file, from, source);
 }
 let beingMade = false;  // whether a song is being made
 // The controls that make a song: shut while one is made or a practice plays (the choices
@@ -348,58 +360,49 @@ function adding(on) { beingMade = on; menus(); }
 // that lost the Hub (a phone locked) or was opened again follows it again, and it is made
 // once. A recording is transcribed by SheetSage2 first, and the MIDI heard is its original.
 const KEPT_ADDING = "play.adding";  // the file being made: {job, name, from, original (a MIDI file's), kind, since}
-const HEARING = {
-  queued: "Sending it", started: "Sending it", connecting: "Starting the transcriber", decoding: "Reading it",
-  waiting: "Waiting for the recording before it", loading: "Loading SheetSage2",
-  listening: "Listening", transcribing: "Writing down its melody", ready: "Transcribed",
-  arranging: "Arranging the duet",
-};
 const TRY_ROUTE = { midi: "/v1/songs/try", recording: "/v1/transcriptions/try" };  // where each kind of file is made a song
-// The step a file is at: heard, if a recording, then written by ChatGPT and checked, over
-// again if it does not pass, as a described song is (compose.js).
-const addingWords = (stage) => HEARING[stage] || composingWords(stage);
-function addFile(kind, file, from) {
+function addFile(kind, file, from, source) {
   const since = Date.now();
-  return added(async () => {
-    const { id } = await api(`${TRY_ROUTE[kind]}?background=true`, { method: "POST", body: formFor(file) });
+  return added(async (signal) => {
+    const { id } = await api(`${TRY_ROUTE[kind]}?background=true`, { method: "POST", body: formFor(file), signal });
     const asked = { job: id, kind, name: file.name, from, original: originals.get(from.fp), since };
     kept.set(KEPT_ADDING, asked);
     return asked;
-  }, kind, file.name, since);
+  }, kind, file.name, since, () => make(source, from.fp));
 }
-// The song the job asked for (``asking()``, since ``since``) makes of the file ``name``: kept
-// and chosen, or why not said.
-async function added(asking, kind, name, since) {
-  let stage = "started";
-  const say = () => tryNote("note", `“${name}”: ${addingWords(stage)}… ${Math.round((Date.now() - since) / 1000)} s.${/^(drafting|revising)/.test(stage) ? " Each try takes two or three minutes." : ""}`);
-  say();
-  const ticking = setInterval(say, 1000);
+// The song the job asked for (``asking(signal)``, since ``since``) makes of the file
+// ``name``, followed in the panel until it is made: kept and listed, or why not said.
+// ``again``: the file made again, if the page has it.
+async function added(asking, kind, name, since, again) {
+  const signal = makingPanel(name, since, "file", "Usually 2–3 min.");
   try {
-    const { job, from } = await asking();
-    const { midi, ...view } = await jobResult(job, (s) => { stage = s; say(); });
+    const { job, from } = await asking(signal);
+    const { midi, ...view } = await jobResult(job, madeAt, signal);
     if (kind === "recording") originals.set(from.fp, { name: midiName({ name }), midi });
     kept.set(KEPT_ADDING, null);  // before its song is kept, at once: a page opened again never adds it twice
-    await addTried(view, kind === "recording" ? heardAs(view, from.asked) : madeAs(view, from), from);
+    addTried(view, kind === "recording" ? heardAs(view, from.asked) : madeAs(view, from), from);
   } catch (err) {
     kept.set(KEPT_ADDING, null);
-    tryNote("note bad", `“${name}”: ${notMade(err)}`);
+    if (signal.aborted) stopped();
+    else failedPanel(name, notMade(err), again, () => $("song-file").click());
   }
-  clearInterval(ticking);
 }
+function stopped() { closePanel(); tryNote("note", "Stopped waiting for the song."); }
 const madeAs = (view, from) => onThePiano(from.asked) ? pianoNote(from, from.asked) : arranged(view, from.asked);
 const heardAs = (view, asked) => `${arranged(view, asked)} SheetSage2 heard ${count(view.heard.notes, "note")} in ${view.heard.key}, ${Math.round(view.heard.tempo_bpm)} bpm.`;
-function notMade(err) {  // why a file made no song, in words
-  if (err.code === "NOT_FOUND") return "the Hub restarted while it was being made. Add it again.";
-  return err instanceof TypeError ? "the Hub could not be reached. Add it again." : err.message;
+function notMade(err) {  // why no song was made, in words (a draft's problems: the first)
+  if (err.code === "NOT_FOUND") return "The Hub restarted while it was being made. Nothing was lost.";
+  return err instanceof TypeError ? "The Hub could not be reached." : err.message.split("\n")[0];
 }
 // The file being made when the page was last open, followed again (once the songs are
-// listed: its song is added to them).
+// listed: its song is added to them), and made again from its original if it fails.
 async function addAgain() {
   const asked = kept.get(KEPT_ADDING, null);
   if (!asked) return;
   if (asked.original) originals.set(asked.from.fp, asked.original);
   adding(true);
-  await added(async () => asked, asked.kind, asked.name, asked.since);
+  const again = asked.original ? () => make(() => originalFile(asked.from.fp), asked.from.fp) : null;
+  await added(async () => asked, asked.kind, asked.name, asked.since, again);
   adding(false);
   showMaking();
 }
