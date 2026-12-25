@@ -195,6 +195,7 @@ function playing(on) {
   practising = on;
   $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; menus();
   foldPanels();
+  if (!on && toShow) { toShow = false; showSong(); }
 }
 
 // More, and in it the engineering panels (the system as a note goes through it, the wire

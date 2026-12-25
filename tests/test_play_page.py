@@ -1523,22 +1523,31 @@ def test_try_again_asks_for_the_duet_that_failed(hub, phone):
     expect(phone.locator('[data-bottles="virtual"]')).to_have_attribute("aria-pressed", "true")
 
 
-def test_a_song_made_again_leaves_the_one_shown_until_use_it(hub, phone):
-    """Start plays the song the page shows, also while the same song, made again, waits."""
+def test_a_song_made_again_takes_the_place_of_the_one_chosen(hub, phone):
+    """The menu, the page and Start have one song: the same duet, made again, is chosen and
+    shown at once, once in the list."""
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
+    chosen = phone.locator("#song option:checked")
     upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
-    for again in (False, True):  # the rules' duet is made again each time the file is added
+    phone.set_input_files("#song-file", files=[upload])
+    use_it(phone)
+    expect(chosen).to_have_text("Held · this visit")
+    expect(phone.locator("#song-note")).to_contain_text("120 bpm")
+    with phone.expect_response("**/v1/songs/piano"):  # the new one's, shown
         phone.set_input_files("#song-file", files=[upload])
-        expect(phone.locator("#making.good")).to_be_visible(timeout=60_000)
-        if again:  # the first time, a site song is chosen
-            expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
-        use_it(phone)
-        expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
-        expect(phone.locator("#song-note")).to_contain_text("120 bpm")
+    expect(phone.locator("#making.good")).to_be_visible()
+    expect(chosen).to_have_text("Held · this visit")
     assert phone.locator("#song option", has_text="Held").count() == 1
+    expect(phone.locator("#song-note")).to_contain_text("120 bpm")
+    expect(phone.locator("#start")).to_be_enabled()
+    with phone.expect_request(
+        lambda r: r.method == "POST" and '"take_over"' in (r.post_data or "")
+    ) as asked:
+        phone.locator("#start").click()
+    assert asked.value.post_data_json["song"]["meta"]["title"] == "Held"
 
 
 def test_a_file_the_hub_could_not_be_sent_says_so_and_is_tried_again(hub, phone):

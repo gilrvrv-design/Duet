@@ -245,3 +245,25 @@ def test_under_a_tune_at_the_piano_s_lowest_keys_the_left_hand_is_on_the_piano()
         for n in hand
         for t in low
     )
+
+
+def test_a_bass_held_on_a_key_the_tune_takes_later_sounds_until_then():
+    low = notes((0, 1, 45), (1, 1, 47), (2, 1, 48), (3, 1, 28))
+    hand = both_hands(Read("C major", [], low, notes((0, 4, 52))), 1, META)[len(low) :]
+    assert [(n.beat, n.dur, n.pitch) for n in hand] == [(0, 3, 28)]
+
+
+def test_a_syncopation_the_duet_straightened_is_the_piece_s():
+    """No note of the piece's is moved onto its next."""
+    line = notes((0, 0.75, 72), (0.75, 0.25, 76), (1, 1, 79), (2, 1, 76), (3, 1, 74))
+    song = duet(0)
+    own = [
+        song.events[0].model_copy(update={"bar": 1, "beat": at, "pitch": p, "dur": 1})
+        for at, p in ((1, 72), (2, 76), (3, 76), (4, 74))
+    ]
+    made = with_the_bottles(
+        song.with_events([*own, *song.part_events("robot")]), "tune", 1, read([line], META)
+    )
+    assert [(e.beat, e.pitch) for e in made.part_events("pianist")] == [
+        (n.beat + 1, n.pitch) for n in line
+    ]
