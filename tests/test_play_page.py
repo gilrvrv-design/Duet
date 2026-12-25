@@ -201,7 +201,7 @@ def test_a_practice_plays_at_the_tempo_chosen(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.get_by_label("Tempo").fill("50")
-    expect(phone.locator("#tempo-out")).to_have_text("50%")
+    expect(phone.locator("#tempo-out")).to_have_text("40 bpm")  # the Lullaby's 80, at half
     phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
     with phone.expect_request(lambda r: r.url.endswith("/v1/live") and r.method == "POST") as asked:
         phone.get_by_role("button", name="Start").click()
@@ -232,7 +232,7 @@ def test_the_next_key_shows_in_blue_once_asked(hub, phone):
     toggle = phone.get_by_role("button", name="Next key")
     expect(toggle).to_have_attribute("aria-pressed", "false")
     toggle.click()
-    phone.get_by_role("button", name="Wait", exact=True).click()
+    choice(phone, "Mode", "Wait").click()
     with phone.expect_request(lambda r: r.url.endswith("/v1/live") and r.method == "POST") as asked:
         phone.get_by_role("button", name="Start").click()
     assert asked.value.post_data_json["show_next"] is True
@@ -257,7 +257,7 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.select_option("#song", song["id"])
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
-    phone.get_by_role("button", name="Wait", exact=True).click()
+    choice(phone, "Mode", "Wait").click()
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#play-note")).to_contain_text("Playing")
 
@@ -294,7 +294,7 @@ def test_the_computer_keyboard_lights_with_the_piano_and_plays_it(hub, browser):
     expect(desk.locator("#keymap")).to_be_visible()
     key = lambda k: desk.locator(f"#kb [data-key={k}]")  # noqa: E731
     expect(key("a")).to_contain_text("C4")
-    desk.get_by_role("button", name="Wait", exact=True).click()
+    choice(desk, "Mode", "Wait").click()
     desk.get_by_role("button", name="Start").click()
     expect(desk.locator(".kk.lit")).to_have_count(1, timeout=60_000)  # after the LED test
     expect(key("a")).to_have_class(re.compile(r"\blit\b"))  # C4, as the piano's C4
@@ -473,7 +473,7 @@ def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, b
     desk.goto(hub)
     expect(desk.locator("#status")).to_contain_text("bottles-v1")
     desk.select_option("#song", song["id"])
-    desk.get_by_role("button", name="Wait", exact=True).click()
+    choice(desk, "Mode", "Wait").click()
     desk.get_by_role("button", name="Start").click()
     grade = lambda g: desk.locator(f"#score-legend [data-grade={g}] b")  # noqa: E731
     expect(grade("come")).to_have_text("1", timeout=60_000)
@@ -548,7 +548,7 @@ def test_the_system_lights_each_part_as_a_note_goes_through_it(hub, browser, mon
     expect(box("piano")).to_have_attribute("data-state", "waiting")
     expect(box("piano")).to_contain_text("a key the pianist plays, heard by the Hub")
     desk.select_option("#song", song["id"])
-    desk.get_by_role("button", name="Wait", exact=True).click()
+    choice(desk, "Mode", "Wait").click()
     desk.get_by_role("button", name="Start").click()
     expect(box("carriage")).to_contain_text("homes", timeout=10_000)
     expect(box("conductor")).to_contain_text("waits for the pianist", timeout=60_000)
@@ -885,7 +885,7 @@ def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(h
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     kept_one = phone.locator("#song option", has_text="Two notes").inner_text()
     phone.select_option("#song", label=kept_one)
-    expect(chosen(phone, "Xylophone")).to_have_attribute("data-bottles", "off")  # as it was played
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "off")  # as it was played
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "4")
     expect(phone.locator("#song-note")).to_contain_text("bars")
     phone.get_by_text("+ Add a song").click()
@@ -927,14 +927,14 @@ def test_a_song_the_browser_cannot_keep_is_said_to_be_for_this_visit(hub, phone)
 
 
 def chosen(phone, group: str):
-    """The button pressed in the group "Xylophone" (data-bottles) or "Difficulty" (data-hand)."""
+    """The button pressed in the group "Bottles" (data-bottles) or "Difficulty" (data-hand)."""
     return phone.get_by_role("group", name=group).locator("[aria-pressed=true]")
 
 
 def way(phone, bottles: str | None = None, hand: str | None = None):
-    """Chooses who plays the xylophone and the piano's part (the buttons' first words), and
+    """Chooses who plays the bottles and the piano's part (the buttons' first words), and
     waits for the song to be made so."""
-    for group, name in (("Xylophone", bottles), ("Difficulty", hand)):
+    for group, name in (("Bottles", bottles), ("Difficulty", hand)):
         if name:
             phone.get_by_role("group", name=group).get_by_role("button", name=name).click()
             expect(phone.locator("#song-file")).to_be_enabled(timeout=30_000)
@@ -951,21 +951,21 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
     )  # short
     first = phone.locator("#song option:checked").inner_text()
     songs = phone.locator("#song option").count()
-    expect(chosen(phone, "Xylophone")).to_have_attribute("data-bottles", "virtual")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
     way(phone, bottles="Off", hand="Easy")
     expect(phone.locator("#try-note")).to_have_text(
         "Piano, both hands: the tune in the right hand, its chords in the left."
     )
     expect(phone.locator("#song option:checked")).to_have_text(first)
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "1")
-    way(phone, bottles="Virtual")
+    way(phone, bottles="On screen")
     expect(phone.locator("#try-note")).to_be_empty()
     with phone.expect_response("**/v1/songs/*/piano") as made:
         way(phone, bottles="Off", hand="Medium")
         ode = phone.locator("#song option", has_text="Ode to Joy").get_attribute("value")
         phone.select_option("#song", ode)
     assert made.value.ok
-    expect(chosen(phone, "Xylophone")).to_have_attribute("data-bottles", "off")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "off")
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "2")
     expect(phone.locator("#song-note")).to_contain_text("100 bpm")
     phone.select_option("#song", label=first)
@@ -996,8 +996,8 @@ def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
     melody = [e.pitch for e in original.events]
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
-    expect(phone.get_by_role("group", name="Xylophone").get_by_role("button")).to_have_text(
-        ["Bottle rig", "Virtual", "Off"]
+    expect(phone.get_by_role("group", name="Bottles").get_by_role("button")).to_have_text(
+        ["Bottle rig", "On screen", "Offpiano solo"]
     )
     mary = phone.locator("#song option", has_text=title).get_attribute("value")
     phone.select_option("#song", mary)
@@ -1009,10 +1009,10 @@ def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
     expect(phone.locator("#song option:checked")).to_contain_text(title)
     expect(phone.get_by_role("group", name="Difficulty").get_by_role("button")).to_have_text(
         [
-            "Melodyright hand only",
-            "Easy+ one left-hand note",
-            "Medium+ two left-hand notes",
-            "Hard+ left-hand chords",
+            "Melodyright hand",
+            "Easy+ 1 bass note",
+            "Medium+ 2 bass notes",
+            "Hard+ chords",
         ]
     )
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
@@ -1037,7 +1037,7 @@ def test_a_duet_s_piano_part_is_chosen_and_its_bottles_stay_as_written(hub, phon
     robot = [e for e in written["events"] if e["part"] == "robot"]
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
-    expect(chosen(phone, "Xylophone")).to_have_attribute("data-bottles", "virtual")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
     mary = phone.locator("#song option", has_text=title).get_attribute("value")
     # Mary's own: the song chosen as the page opened is made too, and may answer later
@@ -1072,12 +1072,13 @@ def test_a_duet_s_piano_part_is_chosen_and_its_bottles_stay_as_written(hub, phon
 def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     """The card "What to play": the song menu first, its details under it, then the
     actions; every menu and action one height, radius and type size, none cut short or past
-    the card. "Difficulty": two rows of two (a laptop's one), every choice the height of
-    the page's other choices, none cut short or past its card; at a phone's widths and a
-    laptop's."""
+    the card. Every choice, its word and its line, one height, none cut short or past its
+    card; "Difficulty": two rows of two (a laptop's one). At a phone's widths and a
+    laptop's, in a wide font."""
     opened = browser.new_page(viewport={"width": width, "height": 800})
     opened.goto(hub)
     expect(opened.locator("#song-note")).to_contain_text("bars")
+    opened.add_style_tag(content="*{font-family:'DejaVu Sans'!important}")  # wide, as CI's
     opened.locator("#forget-song").evaluate("b => b.hidden = false")  # the most the card holds
     opened.locator("#describe>summary").click()
     looks = opened.evaluate("""() => {
@@ -1090,9 +1091,9 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
         ".add>summary", ".what input[type=text]"].join();
       return { card: box(document.querySelector(".what")),
         groups: shown(".what .modes").length,
-        who: box(document.querySelector("#piano-part").closest(".card")),
-        choices: shown("#piano-part button").map((e) => ({ ...box(e), cut: cut(e) })),
-        others: shown(".modes:not(#piano-part) button").map((e) => box(e).height),
+        choices: shown("#piano-part button").map((e) => box(e)),
+        every: shown(".modes button").map((e) => ({ ...box(e), cut: cut(e),
+          card: box(e.closest(".card")), name: e.textContent })),
         controls: shown(controls).map((e) => {
           const s = getComputedStyle(e);
           return { id: e.id || e.parentElement.id + ">summary", ...box(e),
@@ -1100,7 +1101,7 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
         }) };
     }""")
     opened.close()
-    card, who = looks["card"], looks["who"]
+    card = looks["card"]
     controls = {c["id"]: c for c in looks["controls"]}
     assert set(controls) >= {
         "song",
@@ -1113,10 +1114,10 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     assert looks["groups"] == 0
     assert len({c["height"] for c in controls.values()}) == 1
     assert len({tuple(c["look"]) for c in controls.values()}) == 1
-    assert {c["height"] for c in looks["choices"]} == set(looks["others"])  # one height
+    assert len({c["height"] for c in looks["every"]}) == 1  # every choice one height
     for c, within in [
         *((c, card) for c in controls.values()),
-        *((c, who) for c in looks["choices"]),
+        *((c, c["card"]) for c in looks["every"]),
     ]:
         assert not c["cut"], c
         assert within["left"] < c["left"] and c["right"] < within["right"], c
@@ -1329,7 +1330,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     phone.reload()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.select_option("#song", label=held_one)
-    expect(chosen(phone, "Xylophone")).to_have_attribute("data-bottles", "off")  # as last played
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "off")  # as last played
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "4")
     expect(phone.locator("#try-note")).to_contain_text("Piano, both hands: ")
     expect(phone.locator("#start")).to_be_enabled()
@@ -1344,7 +1345,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     expect(phone.locator("#try-note")).to_have_text(
         "Piano: the tune alone, in the right hand. Made from the original MIDI."
     )
-    way(phone, bottles="Virtual")  # none is written yet: it is made now, from the original
+    way(phone, bottles="On screen")  # none is written yet: it is made now, from the original
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
     expect(phone.locator("#song option:checked")).to_contain_text("Held · piano level 3")
     originals = (
@@ -1379,7 +1380,7 @@ def test_a_song_without_its_original_is_played_on_the_piano_from_its_notes(hub, 
         way(phone, bottles="Off")
     assert list(made.value.json()["song"]["parts"]) == ["pianist"]
     expect(phone.locator("#try-note")).to_have_text("Piano: the tune alone, in the right hand.")
-    way(phone, bottles="Virtual")
+    way(phone, bottles="On screen")
     expect(phone.locator("#try-note")).to_have_text("As it was.")
 
 
@@ -1442,7 +1443,7 @@ def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.get_by_text("+ Add a song").click()
-    expect(chosen(phone, "Xylophone")).to_have_attribute("data-bottles", "virtual")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
     way(phone, bottles="Off", hand="Easy")
     phone.set_input_files("#song-file", files=[
         {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}])  # fmt: skip
@@ -1633,7 +1634,7 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         phone.reload()  # the duet, made by the rules in ChatGPT's place, was for that visit
         expect(phone.locator("#status")).to_contain_text("bottles-v1")
         phone.select_option("#song", label="Morning song · kept on this computer")
-        expect(chosen(phone, "Xylophone")).to_have_attribute("data-bottles", "off")
+        expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "off")
         expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
         expect(phone.locator("#song-note")).to_contain_text("120 bpm")
     finally:
@@ -1789,7 +1790,7 @@ def asked_to_practise(page, start) -> dict:
 
 
 def choice(page, instrument: str, which: str):
-    """One of the buttons saying who plays the piano or the xylophone."""
+    """One of the buttons saying who plays the piano or the bottles."""
     return page.get_by_role("group", name=instrument).get_by_role("button", name=which)
 
 
@@ -1797,20 +1798,18 @@ def test_without_a_board_a_person_plays_on_screen_with_the_virtual_xylophone(hub
     """The virtual pianist plays the piano part on the server, in the mode chosen, heard
     and graded as a person would be."""
     phone.goto(hub)
-    expect(choice(phone, "Xylophone", "Virtual")).to_have_attribute("aria-pressed", "true")
-    expect(choice(phone, "Xylophone", "Bottle rig")).to_be_disabled()
-    xylophone = phone.locator("#xylophone-status")
-    expect(xylophone).to_have_text("No bottle rig: the bottles play on screen.")
+    expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
+    expect(choice(phone, "Bottles", "Bottle rig")).to_be_disabled()
+    expect(phone.locator("#bottles-status")).to_be_empty()  # no help under the choices
     expect(choice(phone, "Piano", "Real")).to_be_disabled()
     expect(choice(phone, "Piano", "On screen")).to_have_attribute("aria-pressed", "true")
-    expect(phone.locator("#piano-status")).to_have_text("Tap the keys or use the keyboard.")
+    expect(phone.locator("#piano-status")).to_be_empty()
     summary = phone.locator("#summary")
-    expect(summary).to_contain_text("pianist on screen · virtual xylophone · wait · 100%")
+    expect(summary).to_contain_text("pianist on screen · bottles on screen · wait · 80 bpm")
     choice(phone, "Piano", "Virtual").click()
     expect(choice(phone, "Piano", "On screen")).to_have_attribute("aria-pressed", "false")
     expect(phone.get_by_role("group", name="Mode")).to_be_visible()
-    expect(phone.locator("#piano-status")).to_have_text("")
-    expect(summary).to_contain_text("virtual pianist · virtual xylophone · wait")
+    expect(summary).to_contain_text("virtual pianist · bottles on screen · wait")
     start = phone.get_by_role("button", name="Start").click
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
     sent = asked_to_practise(phone, start)
@@ -1886,7 +1885,7 @@ def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone)
     sent = asked_to_practise(phone, start)
     assert (sent["mode"], sent["lights"], sent["lights_key"]) == ("play", "tcp://127.0.0.1:9", "k")
     expect(phone.locator("#piano-status")).to_contain_text("Piano rig: not found")
-    expect(phone.get_by_role("button", name="Wait", exact=True)).to_be_disabled()  # no microphone
+    expect(choice(phone, "Mode", "Wait")).to_be_disabled()  # no microphone
     choice(phone, "Piano", "Virtual").click()  # the piano part plays itself
     sent = asked_to_practise(phone, start)
     assert (sent["mode"], sent["input"]) == ("play", "Virtual pianist") and "lights" not in sent
@@ -1895,13 +1894,13 @@ def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone)
 def test_the_robot_may_give_way_to_the_virtual_xylophone(hub, phone):
     phone.goto(f"{hub}/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1")
     expect(phone.locator("#status")).to_contain_text("with tcp://127.0.0.1:9")
-    expect(choice(phone, "Xylophone", "Bottle rig")).to_have_attribute("aria-pressed", "true")
+    expect(choice(phone, "Bottles", "Bottle rig")).to_have_attribute("aria-pressed", "true")
     start = phone.get_by_role("button", name="Start").click
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
     assert asked_to_practise(phone, start)["link"] == "tcp://127.0.0.1:9"
-    choice(phone, "Xylophone", "Virtual").click()
-    expect(choice(phone, "Xylophone", "Virtual")).to_have_attribute("aria-pressed", "true")
-    expect(phone.locator("#xylophone-status")).to_have_text("The bottles play on screen.")
+    choice(phone, "Bottles", "On screen").click()
+    expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
+    expect(phone.locator("#bottles-status")).to_be_empty()
     expect(phone.locator("#status")).not_to_contain_text("with")
     assert "link" not in asked_to_practise(phone, start)
 
@@ -1915,8 +1914,8 @@ def test_the_xylophone_off_plays_the_piano_alone(hub, phone):
     start = phone.get_by_role("button", name="Start").click
     duet = asked_to_practise(phone, start)
     way(phone, bottles="Off")
-    expect(phone.locator("#xylophone-status")).to_have_text("No bottles: the piano plays alone.")
-    expect(phone.locator("#summary")).to_contain_text("· no bottles ·")
+    expect(phone.locator("#bottles-status")).to_be_empty()
+    expect(phone.locator("#summary")).to_contain_text("· piano solo ·")
     expect(phone.locator("#status")).not_to_contain_text("with")
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
     expect(phone.locator("#start")).to_be_enabled()
@@ -1946,19 +1945,46 @@ def test_the_choice_made_is_filled_apart_from_the_others(hub, phone):
 
 
 def test_a_choice_without_its_board_is_off_and_says_why(hub, phone):
+    """On the button itself, in a tag (data-why, its line's place), and all of it in its
+    title."""
     phone.goto(hub)
-    for instrument, which in (("Piano", "Real"), ("Xylophone", "Bottle rig")):
+    for instrument, which in (("Piano", "Real"), ("Bottles", "Bottle rig")):
         off = choice(phone, instrument, which)
         expect(off).to_be_disabled()
+        expect(off).to_have_attribute("data-why", "not linked")
         expect(off).to_have_attribute("title", re.compile("No .+ linked"))
-    expect(choice(phone, "Piano", "Virtual")).not_to_have_attribute("title", re.compile("."))
+        tag = off.evaluate("(b) => getComputedStyle(b, '::before').content")
+        assert tag == '"not linked"'
+    on = choice(phone, "Piano", "Virtual")
+    expect(on).not_to_have_attribute("title", re.compile("."))
+    expect(on).not_to_have_attribute("data-why", re.compile(""))
+
+
+def test_a_choice_held_while_a_song_is_made_says_so(hub, phone):
+    """While a file is made, the piano's part and the bottles off (which would make it
+    another way) are held, each tagged; a practice holds every choice, with no tag."""
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.evaluate("adding(true)")
+    for group, which in (("Difficulty", "Easy"), ("Bottles", "Off")):
+        held = choice(phone, group, which)
+        expect(held).to_be_disabled()
+        expect(held).to_have_attribute("data-why", "held")
+        expect(held).to_have_attribute("title", "Held while the song is made.")
+    expect(choice(phone, "Bottles", "On screen")).to_be_enabled()  # as it is: no change
+    phone.evaluate("adding(false); playing(true)")
+    held = choice(phone, "Difficulty", "Easy")
+    expect(held).to_be_disabled()
+    expect(held).not_to_have_attribute("data-why", re.compile(""))
+    expect(held).to_have_attribute("title", re.compile("held while the practice plays"))
 
 
 def test_a_mode_unheard_is_off_until_the_pianist_is_heard(hub, phone):
     """A real piano lit by its board, with no microphone, is not heard: only Play along."""
     phone.goto(f"{hub}/#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k")
-    wait = phone.get_by_role("button", name="Wait", exact=True)
+    wait = choice(phone, "Mode", "Wait")
     expect(wait).to_be_disabled()
+    expect(wait).to_have_attribute("data-why", "not heard")
     expect(wait).to_have_attribute("title", re.compile("microphone"))
     choice(phone, "Piano", "On screen").click()
     expect(wait).to_be_enabled()
@@ -2077,7 +2103,7 @@ def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(hub, p
     phone.goto(f"{hub}/#lights={piano_device.serial_url}")
     expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
     phone.select_option("#song", song["id"])
-    phone.get_by_role("button", name="Wait", exact=True).click()
+    choice(phone, "Mode", "Wait").click()
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#piano")).to_have_attribute("data-awaits", "60", timeout=60_000)
     phone.evaluate(f"midi({NOTE_ON}, 60, 100); midi({NOTE_OFF}, 60, 0)")

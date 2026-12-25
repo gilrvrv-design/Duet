@@ -1,11 +1,11 @@
 // the practice -------------------------------------------------------------------------
 // What is chosen (the song, who plays, the mode, the tempo), and the practice it starts.
 const MODES = {  // how to practise: each mode's button, and what it does
-  play: { label: "Play along", note: "The bottles keep the tempo." },
-  wait: { label: "Wait", note: "The bottles wait for each of the pianist's notes." },
-  follow: { label: "Follow", note: "The bottles follow the pianist's tempo." },
+  play: { label: "Play along", line: "steady tempo" },
+  wait: { label: "Wait", line: "for each note" },
+  follow: { label: "Follow", line: "my tempo" },
 };
-$("modes").innerHTML = Object.entries(MODES).map(([key, m]) => `<button data-mode="${key}">${m.label}</button>`).join("");
+$("modes").innerHTML = Object.entries(MODES).map(([key, m]) => `<button data-mode="${key}">${m.label}<small>${m.line}</small></button>`).join("");
 let mode = "wait";  // as chosen
 let inputs = null;  // how the site names what hears the pianist (GET /v1/live/inputs)
 // a board that opened this page to practise with it. The address says it: with the
@@ -18,12 +18,12 @@ $("mic-test-link").href = `/v1/mic${location.hash}`;
 // board in the address, lights the keys; a board's microphone hears them), a person on the
 // screen's keys, or the virtual pianist (the site plays the part as a person's keys).
 // Each is heard, and graded, in every mode; a real piano only by a board's microphone, or
-// by its own MIDI (midi.js), which the site hears as the page's keys. The xylophone
-// (choice.bottles, songs.js): the robot in the address, the virtual xylophone (the site's
+// by its own MIDI (midi.js), which the site hears as the page's keys. The bottles
+// (choice.bottles, songs.js): the robot in the address, the bottles on screen (the site's
 // own rig), or off: the piano plays alone, a song with no bottles.
 const BOARD_PIANO = board.lights !== undefined, ROBOT = board.link !== undefined;
 const REAL_PIANO = BOARD_PIANO || boardMic;  // a real piano is lit or heard by a board
-const ADDRESS_BOTTLES = ROBOT ? "robot" : "virtual";  // the xylophone a duet starts with
+const ADDRESS_BOTTLES = ROBOT ? "robot" : "virtual";  // the bottles a duet starts with
 let pianist = REAL_PIANO ? "real" : "screen";
 choice.bottles = ADDRESS_BOTTLES;
 const found = { lights: null, link: null };  // what each board said when asked (POST /v1/live/board)
@@ -85,35 +85,47 @@ function showChoices() {
   $("ears").hidden = pianist !== "real" || keyboards.size === 0;  // nothing new without a keyboard
   $("keys-toggle").hidden = pianist !== "screen";  // the computer keys play for a pianist on screen only
   showKeymap(keysWanted);
-  $("mode-note").textContent = MODES[mode].note;
   $("heard-by").textContent = heardWords();
   $("detection").hidden = pianist !== "real";
   $("detection").replaceChildren("Pitch detection: ", Object.assign(document.createElement("b"), { textContent: detectionWords() }));
   showStatus();
   showSummary();
 }
+// Why a choice cannot be made: a tag on its button, and all of it in its title. A practice
+// holds every choice, so its tag would say the same on each: it has none.
+const WHY = {
+  playing: { tag: "", title: "Chosen before Start: held while the practice plays." },
+  noPiano: { tag: "not linked", title: "No piano rig linked to this page." },
+  noRig: { tag: "not linked", title: "No bottle rig linked to this page." },
+  making: { tag: "held", title: "Held while the song is made." },
+  unheard: { tag: "not heard", title: "The real piano is heard only by a rig's microphone or a MIDI keyboard, and neither is here." },
+};
 // What may be chosen: a real instrument only with its board in the address, and the
-// xylophone on or off only while no song is made (it makes the duet, or the piano's song).
+// bottles on or off and the piano's part only while no song is made (they make the duet,
+// or the piano's song).
 function choosable(on) {
-  const held = on ? "" : "Chosen before Start: held while the practice plays.";
+  const held = on ? null : WHY.playing;
   for (const b of document.querySelectorAll("[data-pianist]")) {
-    unavailable(b, held || (b.dataset.pianist === "real" && !REAL_PIANO ? "No piano rig linked to this page." : ""));
+    unavailable(b, held || (b.dataset.pianist === "real" && !REAL_PIANO ? WHY.noPiano : null));
   }
   for (const b of document.querySelectorAll("[data-bottles]")) {
-    unavailable(b, held || (b.dataset.bottles === "robot" && !ROBOT ? "No bottle rig linked to this page."
-      : beingMade && (b.dataset.bottles === "off") !== alone() ? "Held while the song is made." : ""));
+    unavailable(b, held || (b.dataset.bottles === "robot" && !ROBOT ? WHY.noRig
+      : beingMade && (b.dataset.bottles === "off") !== alone() ? WHY.making : null));
   }
+  for (const b of document.querySelectorAll("[data-hand]")) unavailable(b, held || (beingMade ? WHY.making : null));
   for (const b of document.querySelectorAll("[data-mode]")) {
-    unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? "The real piano is heard only by a rig's microphone or a MIDI keyboard, and neither is here." : ""));
+    unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? WHY.unheard : null));
   }
   for (const b of document.querySelectorAll("[data-ear]")) unavailable(b, held);
 }
-function unavailable(button, why) {  // a choice off, with why in its title ("": on)
-  button.disabled = why !== "";
-  button.title = why;
+function unavailable(button, why) {  // a choice off, saying why (null: on)
+  button.disabled = why !== null;
+  button.title = why?.title ?? "";
+  if (why?.tag) button.dataset.why = why.tag;
+  else delete button.dataset.why;
 }
 
-// one line under each instrument: what plays it, and whether its board answers
+// one line under each instrument played on a board: whether the board answers
 function foundWords(name, answer) {
   if (answer === null) return `${name}: checking…`;
   if (answer.error) return `${name}: ${answer.error}`;
@@ -129,10 +141,9 @@ function statusLine(id, text, answer) {
 function showStatus() {
   if (pianist === "real" && !BOARD_PIANO) statusLine("piano-status", "No piano rig connected.");
   else if (pianist === "real") statusLine("piano-status", foundWords("Piano rig", found.lights), found.lights ?? undefined);
-  else statusLine("piano-status", pianist === "virtual" ? "" : "Tap the keys or use the keyboard.");
-  if (realBottles()) statusLine("xylophone-status", foundWords("Bottle rig", found.link), found.link ?? undefined);
-  else if (alone()) statusLine("xylophone-status", "No bottles: the piano plays alone.");
-  else statusLine("xylophone-status", ROBOT ? "The bottles play on screen." : "No bottle rig: the bottles play on screen.");
+  else statusLine("piano-status", "");
+  if (realBottles()) statusLine("bottles-status", foundWords("Bottle rig", found.link), found.link ?? undefined);
+  else statusLine("bottles-status", "");
 }
 async function checkBoards() {
   const ask = { lights: BOARD_PIANO && boardAsk(board, "lights"), link: ROBOT && boardAsk(board, "link") };
@@ -159,11 +170,11 @@ function detectionWords() {  // what finds the notes in the microphone's sound, 
 addEventListener("storage", showChoices);
 addEventListener("pageshow", (e) => e.persisted && showChoices());
 const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
-const XYLOPHONES = { robot: "bottle rig", virtual: "virtual xylophone", off: "no bottles" };
+const BOTTLES = { robot: "bottle rig", virtual: "bottles on screen", off: "piano solo" };
 function showSummary() {  // the choices in one line, over Start
   const song = $("song").selectedOptions[0]?.text.split(" · ")[0];
   $("summary").textContent = song
-    ? [song, PLAYS[pianist], XYLOPHONES[choice.bottles], MODES[mode].label.toLowerCase(), `${$("tempo").value}%`].join(" · ")
+    ? [song, PLAYS[pianist], BOTTLES[choice.bottles], MODES[mode].label.toLowerCase(), $("tempo-out").textContent].join(" · ")
     : "";
 }
 if (pianist === "real") askMidi();
@@ -171,7 +182,11 @@ if (!listened()) mode = "play";
 choosable(true);
 showChoices();
 
-$("tempo").oninput = () => { $("tempo-out").textContent = `${$("tempo").value}%`; showSummary(); };
+// The tempo chosen, in beats a minute: the song's, at the share of it chosen (none until a
+// song is shown).
+const bpm = () => Math.round(shown.meta.tempo_bpm * $("tempo").value / 100);
+function showTempo() { $("tempo-out").textContent = shown ? `${bpm()} bpm` : ""; showSummary(); }
+$("tempo").oninput = showTempo;
 $("tempo").onchange = () => previewScore();  // once let go: the score at that tempo
 let practising = false;  // whether a practice this page started plays
 function playing(on) {

@@ -94,7 +94,7 @@ async function showSong(id = $("song").value, way = played()) {
   wake();  // the keys shown
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
   nameKeys();
-  showSummary();
+  showTempo();
   $("start").disabled = false;  // a song to practise: until now, Start had none to send
   $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
 }
@@ -148,10 +148,10 @@ function chosen() {  // another song, or another way to play it
   return showChosen();
 }
 $("song").onchange = chosen;
-// How the song chosen is played, as "Xylophone" (Who plays) and "Difficulty" have it: with
-// the bottles (the bottle rig's or the virtual ones) a duet, with the xylophone off the
-// piano alone; either way the pianist plays a tune (a duet's: its piano part's), by itself
-// (hand "none": Melody) or over a left hand from its chords at a level. Its first xylophone is the
+// How the song chosen is played, as "Bottles" (Who plays) and "Difficulty" have it: with
+// the bottles (the bottle rig's or those on screen) a duet, with the bottles off the piano
+// alone; either way the pianist plays a tune (a duet's: its piano part's), by itself (hand
+// "none": Melody) or over a left hand from its chords at a level. Its first bottles are the
 // address's (practice.js).
 const choice = { bottles: null, hand: "none" };
 const alone = () => choice.bottles === "off";  // the piano plays alone
@@ -185,7 +185,7 @@ function showMaking() {
   if (t && !isDuet(t) && !alone()) showMadeAs(aloneAs(t.asked));
   menus();
 }
-// The xylophone chosen: the song played with it, alone on the piano, or as the duet again.
+// The bottles chosen: the song played with them, alone on the piano, or as the duet again.
 async function chooseBottles(bottles) {
   const was = alone();
   if (bottles === choice.bottles || !await showMadeAs({ bottles })) return;
@@ -314,14 +314,13 @@ async function add(file, fp) {  // the song ``file`` makes: made before as asked
   return addFile("recording", file, from);
 }
 let beingMade = false;  // whether a song is being made
-// The controls that make a song: shut while one is made or a practice plays (the
-// xylophone's: choosable). So is, while one plays, the one that forgets it: another song's
-// score would take its grades.
+// The controls that make a song: shut while one is made or a practice plays (the choices
+// of the bottles and the piano's part: choosable). So is, while one plays, the one that
+// forgets it: another song's score would take its grades.
 function menus() {
   const shut = beingMade || practising;
   $("forget-song").disabled = practising;
   for (const id of ["song-file", "description", "compose"]) $(id).disabled = shut;
-  for (const b of document.querySelectorAll("[data-hand]")) b.disabled = shut;
   choosable(!practising);
 }
 function adding(on) { beingMade = on; menus(); }

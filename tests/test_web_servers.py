@@ -237,7 +237,7 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     play.goto(board_link(page, device, repertoire))
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
     assert play.url.startswith(f"{repertoire}/#")  # the address says it practises with the board
-    expect(play.locator("#xylophone-status")).to_contain_text("Bottle rig: found (")
+    expect(play.locator("#bottles-status")).to_contain_text("Bottle rig: found (")
     expect(play.locator("#heard-by")).to_have_text("Heard by the bottle rig’s microphone.")
     play.reload()
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
@@ -256,16 +256,16 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     play.close()
 
 
-def test_a_server_without_a_rig_of_its_own_has_no_virtual_xylophone(
+def test_a_server_without_a_rig_of_its_own_has_no_bottles_on_screen(
     page, browser, device, repertoire
 ):
     expect_info = device.api("GET", "/api/info")[1]
     play = browser.new_page(viewport={"width": 390, "height": 800})
     play.goto(board_link(page, device, repertoire))
-    xylophone = play.get_by_role("group", name="Xylophone")
-    xylophone.get_by_role("button", name="Virtual").click()
+    bottles = play.get_by_role("group", name="Bottles")
+    bottles.get_by_role("button", name="On screen").click()
     expect(play.locator("#play-note")).to_contain_text("no rig of its own")
-    expect(xylophone.get_by_role("button", name="Bottle rig")).to_have_attribute(
+    expect(bottles.get_by_role("button", name="Bottle rig")).to_have_attribute(
         "aria-pressed", "true"
     )
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
@@ -283,7 +283,7 @@ def test_a_choice_made_while_the_rig_loads_keeps_the_status_true(page, browser, 
     play.goto(board_link(page, device, repertoire))
     while not held:
         play.wait_for_timeout(20)
-    play.get_by_role("group", name="Xylophone").get_by_role("button", name="Virtual").click()
+    play.get_by_role("group", name="Bottles").get_by_role("button", name="On screen").click()
     while len(held) < 2:
         play.wait_for_timeout(20)
     first, virtual = held

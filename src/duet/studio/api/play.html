@@ -166,14 +166,24 @@ aside{display:flex;flex-direction:column;gap:14px}
 label,.label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 select{width:100%;font:16px system-ui,sans-serif;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
 select{appearance:none;-webkit-appearance:none;padding-right:38px;font-weight:500;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 19px) 52%,calc(100% - 14px) 52%;background-size:5px 5px;background-repeat:no-repeat}
-.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--soft);border:1px solid var(--line);border-radius:14px;margin-top:14px}
-.modes button{position:relative;border:0;background:transparent;font-size:14px;font-weight:500;min-height:40px;border-radius:11px;padding:0 6px;white-space:nowrap;color:color-mix(in srgb,var(--fg) 75%,var(--muted))}
+/* every choice a word, and under it a small line (what it does, or why it cannot be made),
+   each one height: --choice, the tallest (a word, its line and the difficulty's dots) */
+.modes{--choice:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--soft);border:1px solid var(--line);border-radius:14px;margin-top:14px}
+.modes button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;font-size:14px;font-weight:500;line-height:1.1;min-height:0;height:var(--choice);border-radius:11px;padding:0 4px;white-space:nowrap;color:color-mix(in srgb,var(--fg) 75%,var(--muted))}
+.modes small{font-size:11px;font-weight:500;color:var(--muted)}
+/* the difficulty's hands: a dot for each part of it, pink the right hand, blue the left */
+.dots{order:2;display:flex;gap:3px;margin-top:2px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.dots i.l{background:var(--next)}
 /* the choice made: a raised segment with a pink mark, never a pink fill, which is for
    actions (Start): a choice that is on must not read as a button to press */
 .modes button[aria-pressed=true]{background:var(--raised);color:var(--fg);font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.06) inset}
-.modes button[aria-pressed=true]::after{content:"";position:absolute;left:50%;bottom:5px;width:18px;height:2px;margin-left:-9px;border-radius:1px;background:var(--accent)}
-/* a choice that cannot be made: faint, its reason in its title */
-.modes button:disabled{opacity:.35;cursor:not-allowed}
+.modes button[aria-pressed=true]::after{content:"";position:absolute;left:50%;bottom:3px;width:18px;height:2px;margin-left:-9px;border-radius:1px;background:var(--accent)}
+/* a choice that cannot be made: faint, why in a tag in its line's place (data-why), all of
+   it in its title */
+.modes button:disabled{opacity:.45;cursor:not-allowed}
+.modes button[data-why]::before{content:attr(data-why);order:1;font:600 10px/1.3 system-ui,sans-serif;color:var(--near);border:1px solid color-mix(in srgb,var(--near) 35%,transparent);border-radius:6px;padding:0 5px}
+.modes button[data-why] small{display:none}
 /* the choice made stays readable while a practice holds every choice */
 .modes button[aria-pressed=true]:disabled{opacity:.7}
 button{font:600 15px system-ui,sans-serif;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;transition:background .15s,box-shadow .15s}
@@ -193,11 +203,6 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .what label[for=song]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}  /* the card's heading names it */
 .what select,.what .acts button:not(.modes>button),.what .add>summary,.what .describe input{height:var(--ctl);min-height:0;padding:0 34px 0 12px;border-radius:10px;font:500 14px/1 system-ui,sans-serif}
 .what .acts button:not(.modes>button),.what .add>summary{padding:0 12px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
-/* choices in two lines, the piano part and its notes; set tight, so the pink mark stays
-   clear of them */
-.modes.lines button{line-height:1.05;padding:0 2px}  /* two lines each, set by the markup: never a third */
-.modes.lines span{display:block;font-size:11px;font-weight:500;color:var(--muted)}
-.modes.lines button[aria-pressed=true]::after{bottom:2px}
 /* the actions wrap as whole lines: a control stretches to fill its line, and the plan
    file's button and its rig stay together */
 .acts{display:flex;flex-wrap:wrap;gap:var(--gap);margin-top:10px}
@@ -212,7 +217,7 @@ h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px
 h2.step span{font-size:12px;color:var(--muted)}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .modes.ears{grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:6px}
-.modes.ears button{overflow:hidden;text-overflow:ellipsis}
+.modes.ears button{display:block;line-height:var(--choice);overflow:hidden;text-overflow:ellipsis}
 aside .modes{margin-top:0}
 .who-next{margin-top:14px}
 .add>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;white-space:nowrap}
@@ -248,10 +253,9 @@ aside .modes{margin-top:0}
   label,.label{margin-bottom:2px}
   select{padding-block:7px}
   .note{font-size:13px;line-height:1.35;margin-top:4px}
-  aside .modes{padding:2px}aside .modes button{min-height:34px}
-  /* the difficulty in one row, its words alone, so Start stays on the screen */
-  .difficulty .note{display:none}
-  #piano-part{grid-template-columns:repeat(4,minmax(0,1fr))}#piano-part span{display:none}
+  aside .modes{padding:2px;--choice:38px}
+  /* the difficulty in one row, its words and dots alone, so Start stays on the screen */
+  #piano-part{grid-template-columns:repeat(4,minmax(0,1fr))}#piano-part small{display:none}
   .who-next{margin-top:6px}.what .who-next{margin-top:4px}
   .what{--ctl:28px;--gap:4px}
   .acts{margin-top:var(--gap)}
@@ -357,25 +361,23 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       <section class="card" aria-labelledby="who-h">
         <h2 class="step" id="who-h"><span>2</span>Who plays</h2>
         <span class="label" id="piano-is">Piano</span>
-        <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual pianist</button></div>
+        <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual<small>pianist</small></button></div>
         <div class="modes ears" role="group" aria-label="Heard by" id="ears" hidden></div>
         <p class="note" id="piano-status"></p>
         <p class="note" id="mic-test" hidden><a id="mic-test-link" href="/v1/mic">Test the microphone</a>, and save how it listens.</p>
         <p class="note" id="detection"></p>
-        <span class="label who-next" id="xylophone-is">Xylophone</span>
-        <div class="modes" role="group" aria-labelledby="xylophone-is"><button data-bottles="robot">Bottle rig</button><button data-bottles="virtual">Virtual</button><button data-bottles="off">Off</button></div>
-        <p class="note" id="xylophone-status"></p>
+        <span class="label who-next" id="bottles-is">Bottles</span>
+        <div class="modes" role="group" aria-labelledby="bottles-is"><button data-bottles="robot">Bottle rig</button><button data-bottles="virtual">On screen</button><button data-bottles="off">Off<small>piano solo</small></button></div>
+        <p class="note" id="bottles-status"></p>
       </section>
       <section class="card difficulty" aria-labelledby="difficulty-h">
         <h2 class="step" id="difficulty-h"><span>3</span>Difficulty</h2>
-        <div class="modes lines two" role="group" aria-label="Difficulty" id="piano-part"><button data-hand="none">Melody<span>right hand only</span></button><button data-hand="1">Easy<span>+ one left-hand note</span></button><button data-hand="2">Medium<span>+ two left-hand notes</span></button><button data-hand="4">Hard<span>+ left-hand chords</span></button></div>
-        <p class="note">Every level plays the tune with the right hand; higher levels add more for the left.</p>
+        <div class="modes two" role="group" aria-label="Difficulty" id="piano-part"><button data-hand="none">Melody<small>right hand</small><b class="dots"><i></i><i></i><i></i></b></button><button data-hand="1">Easy<small>+ 1 bass note</small><b class="dots"><i></i><i></i><i class="l"></i></b></button><button data-hand="2">Medium<small>+ 2 bass notes</small><b class="dots"><i></i><i class="l"></i><i class="l"></i></b></button><button data-hand="4">Hard<small>+ chords</small><b class="dots"><i class="l"></i><i class="l"></i><i class="l"></i></b></button></div>
       </section>
       <section class="card" aria-labelledby="how-h">
-        <h2 class="step" id="how-h"><span>4</span>How to practise</h2>
+        <h2 class="step" id="how-h"><span>4</span>Practice</h2>
         <div class="modes" role="group" aria-label="Mode" id="modes"></div>
-        <p class="note" id="mode-note"></p>
-        <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo">100%</output></div>
+        <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo"></output></div>
         <p class="note" id="heard-by"></p>
       </section>
       <section class="card" id="start-card">
