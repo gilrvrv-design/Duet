@@ -199,12 +199,12 @@ function tryNote(kind, text) { $("try-note").className = kind; $("try-note").tex
 // Every duet loaded is arranged by ChatGPT, the pianist playing its tune; the server falls
 // back to its rules when ChatGPT cannot (not set up, past its budget, or no playable
 // duet), and says so. On the piano alone, by the rules, and no bottles: the tune, or the
-// tune and its chords, the level the left hand's. Songs kept before 2026-12-24 may have
+// tune and its accompaniment, the level the left hand's. Songs kept before 2026-12-24 may have
 // been asked for a duet at a level: it is ignored.
 const ARRANGER = "chatgpt";
 const PIANO = {
   tune: "Piano: the tune alone, in the right hand.",
-  piano: "Piano, both hands: the tune in the right hand, its chords in the left.",
+  piano: "Piano, both hands: the tune in the right hand, its accompaniment in the left.",
 };
 const isDuet = (t) => !(t.asked?.split in PIANO);
 function making() {

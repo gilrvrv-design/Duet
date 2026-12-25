@@ -3,7 +3,9 @@ orchestrator's to adapt, and stored nowhere. By rules only.
 
 The tune is found note by note, whoever plays it (duet.orchestrator.melody), and is the
 person's right hand, whole, in the octave it was written in: alone ("tune"), or over a left
-hand written from the chords of every note at a level, in an octave below it ("piano").
+hand at a level ("piano"), chosen from the piece's other notes (duet.orchestrator.left_hand).
+A tune that comes alone, as a recording's does, has none: its left hand is written from the
+chords the tune suggests, in an octave below it (duet.orchestrator.accompaniment).
 One part, no bottles, no repair. A duet's piano part is the same both hands
 (``both_hands``), the bottles beside it (duet.songwriter.arrange_midi). What keys there
 are, and which a microphone hears, is not known here: a practice fits the part to them
@@ -22,13 +24,14 @@ from duet.music.song import DUO, Duo, PartInfo, Song
 from duet.music.timing import beat_index
 from duet.music.track import TrackNote, events
 from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony, pianist_part
+from duet.orchestrator.left_hand import left_hand, without_doubles
 from duet.orchestrator.melody import tune_notes
 
 PianoSplit = Literal["piano", "tune"]  # both hands, or the tune alone
 Players = Sequence[Sequence[TrackNote]]  # each player's notes, whoever has the tune
-# The octaves of keys, by their lowest, C to B, that the left hand's chords are written in,
-# the highest under the tune (every chord tone is in an octave, and so is a level-4 triad,
-# up to a fifth above its root)
+# The octaves of keys, by their lowest, C to B, that a left hand of chords alone is written
+# in, the highest under the tune (every chord tone is in an octave, and so is a level-4
+# triad, up to a fifth above its root)
 LEFT_HANDS = (48, 36, 24)  # C3, C2, C1
 NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
 
@@ -36,25 +39,37 @@ NEARER = 0.5  # a player's notes change octave if that leaves at most this much 
 @dataclass(frozen=True)
 class Read:
     """What ``players`` play, read for the piano: the song's key, the chord of each bar
-    (None: a bar with no notes), and its tune as one line, as written."""
+    (None: a bar with no notes), its tune as one line, as written, and its accompaniment:
+    the other notes, but for those that only double the tune."""
 
     key: str
     chords: list[Chord | None]
     tune: list[TrackNote]
+    accompaniment: list[TrackNote]
 
 
 def read(players: Players, meta: dict) -> Read:
-    """The key, chords and tune of what the ``players`` play; ``meta`` is the song's."""
+    """The key, chords, tune and accompaniment of what the ``players`` play; ``meta`` is the
+    song's."""
     key, chords = harmony([n for notes in players for n in notes], meta["time_signature"][0])
-    return Read(key, chords, _tune_of(players, meta))
+    found = tune_notes(
+        [[(n.beat, n.dur, n.pitch, n.vel) for n in notes] for notes in players],
+        meta["time_signature"],
+    )
+    tune = _joined([(player, players[player][i]) for player, i in found])
+    return Read(key, chords, tune, without_doubles(players, found))
 
 
-def both_hands(played: Read, part: str, level: int, beats_per_bar: int) -> list[dict]:
-    """The events of ``part`` playing ``played`` with both hands: its tune in the right,
-    over a left hand at ``level`` from its chords, in an octave below the tune."""
-    right = events(part, played.tune, beats_per_bar)
-    low, high = _left_hand(played.tune)
-    return right + pianist_part(part, played.chords, level, low, high, beats_per_bar)
+def both_hands(played: Read, level: int, meta: dict) -> list[TrackNote]:
+    """``played`` with both hands: its tune in the right, over a left hand at ``level``
+    chosen from its accompaniment, or, for a tune alone, written from its chords."""
+    beats_per_bar = meta["time_signature"][0]
+    if played.accompaniment:
+        left = left_hand(played.accompaniment, played.tune, level, beats_per_bar, meta["tempo_bpm"])
+    else:
+        low, high = _octave_under(played.tune)
+        left = pianist_part(played.chords, level, low, high, beats_per_bar)
+    return played.tune + left
 
 
 def for_piano(
@@ -65,14 +80,15 @@ def for_piano(
     ``level`` is the left hand's: the tune is whole."""
     beats_per_bar = meta["time_signature"][0]
     played = read(players, meta)
-    if split == "piano":
-        notes = both_hands(played, duo.human, level, beats_per_bar)
-    else:
-        notes = events(duo.human, played.tune, beats_per_bar)
+    notes = both_hands(played, level, meta) if split == "piano" else played.tune
     hand = "both" if split == "piano" else "right"
     part = PartInfo(instrument=duo.human_instrument, performer="human", hand=hand)
     return Song.model_validate(
-        {"meta": {**meta, "key": played.key}, "parts": {duo.human: part}, "events": notes}
+        {
+            "meta": {**meta, "key": played.key},
+            "parts": {duo.human: part},
+            "events": events(duo.human, notes, beats_per_bar),
+        }
     )
 
 
@@ -92,16 +108,6 @@ def song_for_piano(score: Song, split: PianoSplit, level: int = PIANIST_LEVEL) -
     }
     duo = Duo(human=human, human_instrument=score.parts[human].instrument)
     return for_piano(list(players.values()), meta, split, level, duo)
-
-
-def _tune_of(players: Players, meta: dict) -> list[TrackNote]:
-    """The tune of all the ``players``, as written, whoever has it: duet.orchestrator.melody
-    finds it."""
-    found = tune_notes(
-        [[(n.beat, n.dur, n.pitch, n.vel) for n in notes] for notes in players],
-        meta["time_signature"],
-    )
-    return _joined([(player, players[player][i]) for player, i in found])
 
 
 def _joined(line: Sequence[tuple[int, TrackNote]]) -> list[TrackNote]:
@@ -133,7 +139,7 @@ def _nearest_octaves(leaps: Sequence[int]) -> int:
     return best if left(best) <= NEARER * left(0) else 0
 
 
-def _left_hand(line: Sequence[TrackNote]) -> tuple[int, int]:
+def _octave_under(line: Sequence[TrackNote]) -> tuple[int, int]:
     """The lowest and highest keys of the left hand under the tune ``line``: the highest
     of LEFT_HANDS wholly below its lowest note, else the lowest."""
     lowest = min(n.pitch for n in line)

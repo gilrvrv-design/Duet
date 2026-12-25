@@ -943,7 +943,7 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
     expect(chosen(phone, "parts")).to_have_attribute("data-parts", "duet")
     way(phone, parts="Piano: both hands", level="Easy")
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano, both hands: the tune in the right hand, its chords in the left."
+        "Piano, both hands: the tune in the right hand, its accompaniment in the left."
     )
     expect(phone.locator("#song option:checked")).to_have_text(first)
     expect(chosen(phone, "level")).to_have_attribute("data-level", "1")
@@ -1005,7 +1005,7 @@ def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
     way(phone, parts="Piano: both hands")
     expect(phone.get_by_role("group", name="Left hand")).to_be_visible()
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano, both hands: the tune in the right hand, its chords in the left."
+        "Piano, both hands: the tune in the right hand, its accompaniment in the left."
     )
 
 
@@ -1275,7 +1275,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
     way(phone, parts="Piano: both hands")
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano, both hands: the tune in the right hand, its chords in the left. "
+        "Piano, both hands: the tune in the right hand, its accompaniment in the left. "
         "Made from the original MIDI."
     )
     expect(phone.locator("#song option:checked")).to_contain_text("Held · piano level 3")
@@ -1404,7 +1404,7 @@ def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
     phone.set_input_files("#song-file", files=[
         {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}])  # fmt: skip
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano, both hands: the tune in the right hand, its chords in the left. "
+        "Piano, both hands: the tune in the right hand, its accompaniment in the left. "
         "Made from the original MIDI."
     )
     expect(phone.locator("#song option:checked")).to_have_text("Held · kept on this computer")
