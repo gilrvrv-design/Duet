@@ -22,8 +22,9 @@ COUNT_IN_BARS = 1  # the lights count everyone in for this many bars
 EARLY_LIGHT_BEATS = 1.0
 
 # A key's light goes dark this long before its "play now" light, if lit just before (by the
-# note before on it, or its "next key" light), so each press shows as a fresh flash.
-DARK_GAP_S = 0.09
+# note before on it, held to its end, or its "next key" light), so each press shows as a
+# fresh flash: long enough to see it go out, taken from the light before, never from the next.
+DARK_GAP_S = 0.12
 FINISH_S = 1.5  # how long the whole strip glows once the song has ended
 
 Color = tuple[int, int, int]
@@ -196,10 +197,10 @@ class LedCue:
     count: int
     color: Color
     kind: str  # "count_in", "next", "pre", "now", "finish"
-    # In wait mode, the note (its start) as whose playing the light comes on, and goes out;
-    # None: on time.
+    # In wait mode, the note (its start) as whose playing the light comes on; None: on
+    # time. Every light goes out on time (shifted as the performance has waited): a held
+    # note's light stays on until its key is to be let go.
     on_with: float | None = None
-    off_with: float | None = None
 
 
 def led_plan(
@@ -214,7 +215,7 @@ def led_plan(
     stored: bool = False,
 ) -> list[LedCue]:
     """The light cues guiding a human through ``part`` on a keyboard, after a count-in:
-    each note's "play now" light, white, as long as the note; with ``show_next``, before
+    each note's "play now" light, white, as long as the note is held; with ``show_next``, before
     it, the "next key" light from when the note two before it is played (as the Play
     page's "Show next key" marks them); with ``finish``, the whole strip glows once the
     song has ended. ``stored``: as the rig's own planner lights a stored plan, each note's
@@ -303,7 +304,7 @@ def _stored_note(t: TimedEvent, span: tuple[int, int], early_s: float | None) ->
     """A note's lights in a stored plan, as the rig's own planner makes them: a dim grey
     from ``early_s`` to its start, then "play now" to its end, whatever its key shows."""
     first, count = span
-    now = LedCue(t.start_s, t.end_s, first, count, PLAY_NOW, "now", off_with=t.start_s)
+    now = LedCue(t.start_s, t.end_s, first, count, PLAY_NOW, "now")
     if early_s is None:
         return [now]
     return [LedCue(early_s, t.start_s, first, count, STORED_PRE_CUE, "pre"), now]
@@ -328,4 +329,4 @@ def _light_note(
         last = lights[-1]
         dark_from = max(start - DARK_GAP_S, (last.on_s + start) / 2)
         lights[-1] = replace(last, off_s=min(last.off_s, dark_from))
-    lights.append(LedCue(start, t.end_s, first, count, PLAY_NOW, "now", off_with=start))
+    lights.append(LedCue(start, t.end_s, first, count, PLAY_NOW, "now"))

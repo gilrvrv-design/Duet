@@ -404,9 +404,11 @@ class _WaitGates:
     """Wait mode (FR-P2): nothing at or after the next human note is sent until that
     note is played, because its time is not known until then; everything after shifts
     by how long the pianist took. The lights due with the note are the exception: they
-    show the pianist what to play, so they are on while the performance waits, and they go
-    out as soon as the note is played. A bot's note due with the pianist's waits too, and
-    sounds as soon as its strike can after the key: the wait counts that strike's lead.
+    show the pianist what to play, so they are on while the performance waits; each goes
+    out at its note's end, shifted as the rest, so a held key stays lit while it is held,
+    and a key to press again goes dark just before. A bot's note due with the pianist's
+    waits too, and sounds as soon as its strike can after the key: the wait counts that
+    strike's lead.
 
     A key is the note's from its early light (the plan's ``keys_from``), once the rig no
     longer waits for the note before, after the key that answered it: pressed on that
@@ -419,7 +421,7 @@ class _WaitGates:
         self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan, watcher: Watcher
     ) -> None:
         self.perf, self.clock, self.keys, self.watcher = perf, clock, keys, watcher
-        self.lit_since = plan.lit_since  # a light sent as a note is played -> its start
+        self.lit_since = plan.lit_since  # a light lit as a note is played -> its start
         self.keys_from = plan.keys_from  # a gate's time -> its early light
         # a gate's time -> when the note before on its key ends, for a microphone
         self.keys_free = plan.keys_free if keys.hears_ringing else {}
@@ -442,9 +444,8 @@ class _WaitGates:
 
     def heard_at(self, msg: Message) -> int:
         """When a message is heard or seen: a strike fires its latency before its bottle
-        sounds, and waits with the note it sounds, not with the time it fires; a note's
-        "play now" light goes out just after the note is played, not when it ends, and the
-        "next key" lights change then too."""
+        sounds, and waits with the note it sounds, not with the time it fires; a "next key"
+        light comes on just after the note it waits for is played."""
         if msg.seq in self.lit_since:
             return self.lit_since[msg.seq] + 1
         return self.sounds.get(msg.seq, message_time_us(msg))
