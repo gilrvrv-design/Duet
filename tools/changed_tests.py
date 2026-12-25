@@ -245,7 +245,8 @@ def asked_for(script: Path) -> tuple[str, ...]:
     (``own_scripts("play", ...)``); none for another kind of file."""
     if script.suffix != ".js":
         return ()
-    return f'"{script.stem}"', f'own_scripts("{script.parent.name}"'
+    shared = script.parent.name == "api"
+    return (f'"{script.stem}"' if shared else f'own_scripts("{script.parent.name}"',)
 
 
 def reading(sources: dict[str, Path], words: tuple[str, ...]) -> set[str]:
