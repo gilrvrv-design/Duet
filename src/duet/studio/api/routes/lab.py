@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from duet.music.song import Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
+from duet.orchestrator.fitting import for_the_rig
 from duet.progress import Progress
 from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.songwriter.audio.pipeline import transcription_to_midi
@@ -32,7 +33,7 @@ from duet.studio.api.context import Ctx
 from duet.studio.api.errors import composer_problems
 from duet.studio.api.limits import MIDI_BYTES, read_upload
 from duet.studio.api.pages import page, shared_scripts
-from duet.studio.api.rig import own_carriage, repaired_for_the_rig
+from duet.studio.api.rig import own_carriage
 from duet.studio.api.routes.transcriptions import arrangeable, recording
 from duet.studio.api.streams import progress_stream
 from duet.studio.api.transcriber import transcribed
@@ -106,7 +107,7 @@ async def try_words(ctx: Ctx, attempt: Try):
             result = ctx.lab_arranger.arrange(
                 attempt.piece, attempt.difficulty, prompts, progress, attempt.effort
             )
-        repaired, _ = repaired_for_the_rig(result.song, robot)
+        repaired, _ = for_the_rig(result.song, robot)
         return {
             "song": repaired.song.to_dict(),
             "scores": arrangement_scores(arranged_part(attempt.piece), result.song),

@@ -10,7 +10,8 @@ from duet.clock import Clock
 from duet.conductor.perform import Performance, VirtualClock, one_rig, perform
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.song import Duo, Song
-from duet.orchestrator.performers import in_use, repair_bots
+from duet.orchestrator.fitting import for_the_rig
+from duet.orchestrator.performers import in_use
 from duet.orchestrator.plan import build_plan
 from duet.orchestrator.planfile import RIG, PlanFile, plan_file
 from duet.orchestrator.timelines import HOME_STEPS, led_count
@@ -117,7 +118,7 @@ def play(
         return Played(rig, perf, score, [*inputs, (PRESSED_US, "press")])
     midi = song_to_midi_bytes(score)
     heard = read_midi(midi, title=score.meta.title, duo=Duo(bot_instrument=robot.id))[0]
-    playable = repair_bots(heard, in_use(robot, keyboard)).song  # as the rig's planner does
+    playable = for_the_rig(heard, robot, keyboard)[0].song  # as the rig's planner does
     plan = plan_file(playable, robot, keyboard, RIG)
     rig, perf = from_memory(playable, plan, robot, keyboard, carriage)
     return Played(rig, perf, playable, [(PRESSED_US, "press")], midi)

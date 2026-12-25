@@ -14,6 +14,7 @@ from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Level, Song
 from duet.music.timing import timed_events
+from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.performers import Instruments, human_difficulty, off_the_keyboard
 from duet.orchestrator.plan import Plan, build_plan
 from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
@@ -33,7 +34,7 @@ from duet.songwriter.midi_io import (
 from duet.studio.api.arranger import Arranger
 from duet.studio.api.context import AppContext
 from duet.studio.api.errors import Problem
-from duet.studio.api.rig import own_carriage, repaired_for_the_rig
+from duet.studio.api.rig import own_carriage
 
 MAX_NOTES = 20_000  # a song sent with a practice is no bigger
 MAX_PLAYING_S = 15 * 60
@@ -139,7 +140,7 @@ def try_on_the_rig(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> T
     not_too_long(score)
     _has_its_parts(score, robot)
     _not_protected(score, guard)
-    repaired, playing = repaired_for_the_rig(score, robot)
+    repaired, playing = for_the_rig(score, robot)
     _keeps_its_notes(score, repaired)
     _fits_the_time(repaired.song)
     _on_the_lit_keys(repaired.song, playing)

@@ -14,6 +14,7 @@ from pydantic import Base64Bytes, BaseModel, Field, ValidationError
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
+from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.for_piano import PianoSplit, song_for_piano, with_the_bottles
 from duet.orchestrator.performers import performers, repair_bots
 from duet.orchestrator.planfile import BOARDS, BoardName, PlanError, plan_file
@@ -29,7 +30,6 @@ from duet.studio.api.limits import MIDI_BYTES, read_upload
 from duet.studio.api.rig import (
     DescribedBoard,
     carriage_instrument,
-    for_the_rig,
     own_carriage,
 )
 from duet.studio.api.trial import (
@@ -252,8 +252,8 @@ def _plan(score: Song, robot: RobotProfile, described: BoardName | DescribedBoar
     PLAN_INVALID."""
     board = BOARDS[described] if isinstance(described, str) else described.board("PLAN_INVALID")
     try:
-        playable, _ = for_the_rig(score, robot)
-        plan = plan_file(playable, robot, keyboard_profile(), board)
+        repaired, _ = for_the_rig(score, robot)
+        plan = plan_file(repaired.song, robot, keyboard_profile(), board)
     except PlanError as exc:
         raise Problem("PLAN_INVALID", str(exc)) from exc
     return Response(plan.text(), media_type=PLAN_FILE)
