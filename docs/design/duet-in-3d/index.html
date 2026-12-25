@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Duet in 3D</title>
+<meta name="claude:search" content="A 3D view of a duet between a piano and a robot playing glass bottles, in three panels: the bottle rig filmed by a slow camera that glides in time with the music, a score whose notes flow past a playhead, and the lit piano keys seen from one fixed angle. One button starts the music.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f3f1ec;--muted:#a9a6b6;--pink:#ff3d9a;--blue:#3fb6ff;--line:#262633}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05060a;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+main{position:fixed;inset:0;display:grid;grid-template-rows:auto 2fr 0.9fr 1fr;gap:10px;max-width:1180px;margin:0 auto;
+  padding:max(12px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+header{display:flex;align-items:baseline;gap:12px}
+header h1{margin:0;font:600 26px/1 'Space Grotesk',Inter,sans-serif}
+header h1 i{font-style:normal;color:var(--pink)}
+header span{color:var(--muted);font-size:14px}
+header small{margin-left:auto;color:#6f6c7c;font-size:12px;white-space:nowrap}
+@media(max-width:560px){header span{display:none}}
+.panel{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:0}
+.tag{position:absolute;left:14px;top:10px;font:600 12px Inter,sans-serif;color:var(--muted);letter-spacing:.3px}
+.tracks{position:absolute;left:14px;top:30px;bottom:10px;display:flex;flex-direction:column;justify-content:space-around}
+.tracks b{font:600 12px Inter,sans-serif;padding:2px 8px;border-radius:6px;background:rgba(5,6,10,.7)}
+.tracks .bo{color:#7fd8ff}.tracks .pi{color:var(--pink)}
+.legend{position:absolute;right:14px;bottom:8px;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:flex-end;font-size:12px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:5px}.legend i{width:12px;height:4px;border-radius:2px;display:inline-block}
+.legend b{color:var(--ink);font-weight:600}
+.lower{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 14px;background:linear-gradient(transparent,rgba(5,6,10,.85));opacity:0;transform:translateY(6px);transition:opacity 1.2s,transform 1.2s}
+.lower.on{opacity:1;transform:none}
+.lower b{display:block;font:600 clamp(14px,1.8vw,18px)/1.25 'Space Grotesk',Inter,sans-serif}
+.lower span{display:block;color:var(--muted);font-size:clamp(12px,1.4vw,14px);margin-top:2px}
+.lower::before{content:"";display:block;width:28px;height:3px;border-radius:2px;background:var(--pink);margin-bottom:8px}
+.start{position:fixed;z-index:4;inset:0;display:grid;place-content:center;gap:16px;text-align:center;background:rgba(5,6,10,.6);transition:opacity .8s}
+.start.gone{opacity:0;pointer-events:none}
+.start p{margin:0;color:var(--muted)}
+button{justify-self:center;font:600 17px Inter,sans-serif;color:#fff;background:var(--pink);border:0;border-radius:999px;padding:14px 30px;min-height:48px;cursor:pointer;box-shadow:0 8px 30px rgba(255,61,154,.4)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.prog{position:fixed;z-index:3;left:0;bottom:0;height:3px;background:var(--pink);width:0}
+</style></head><body>
+<main>
+  <header><h1>Du<i>et</i></h1><span>Ode to Joy · Beethoven</span><small>Demo · design concept</small></header>
+  <div class="panel" id="p-rig"><span class="tag">Bottle rig</span><div class="lower" id="lower"><b id="lt"></b><span id="ls"></span></div></div>
+  <div class="panel" id="p-score"><div class="tracks"><b class="bo">Bottles</b><b class="pi">Piano</b></div>
+    <div class="legend"><span><i style="background:#3fb6ff"></i>Bottles</span><span><i style="background:#8a7dff"></i>to come <b id="n-come">0</b></span><span><i style="background:#2fd27a"></i>hit <b id="n-hit">0</b></span><span><i style="background:#ffb547"></i>early / late <b id="n-late">0</b></span><span><i style="background:#ff5a5a"></i>missed <b id="n-miss">0</b></span></div></div>
+  <div class="panel" id="p-keys"><span class="tag">Piano · C4–C6</span></div>
+</main>
+<div class="start" id="start"><p>A piano and eight glass bottles</p><button id="go" type="button">Play</button></div>
+<div class="prog" id="prog"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+// ---------- the music: Ode to Joy, the tune on the piano, a second voice on the bottles ----------
+const B = 0.6, INTRO = 4, PASSES = 2, END = PASSES * 32 + 6;
+const TUNE = [[64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[64,1.5],[62,.5],[62,2],
+              [64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[62,1.5],[60,.5],[60,2]];
+const ONCE = [[79,76],[83,74],[84,79],[83,79],[76,84],[74,83],[79,76],[74,72]];
+const TWICE = [[72,76,79,84],[79,83,74,79],[84,79,76,72],[74,79,83,79],[72,76,79,84],[83,79,74,83],[84,79,76,79],[74,79,84]];
+const piano = [], bottles = [];
+for (let p = 0; p < PASSES; p++) {
+  let b = p * 32;
+  for (const [m, d] of TUNE) { piano.push({ m, s: b, d }); b += d; }
+  (p ? TWICE : ONCE).forEach((bar, i) => bar.forEach((m, j) =>
+    bottles.push({ m, s: p * 32 + i * 4 + j * (p ? 1 : 2), d: p && i === 7 && j === bar.length - 1 ? 3 : p ? 1 : 2 })));
+}
+const BOTTLE_NOTES = [72,74,76,77,79,81,83,84];
+const WATER = 0x2a86c8;   // one water in every bottle
+const BOTTLE = 0x3fb6ff;   // the bottles' notes on the score, as on the Play page
+const GRADES = { come: 0x8a7dff, hit: 0x2fd27a, late: 0xffb547, miss: 0xff5a5a };
+const gradeOf = (k) => k % 13 === 6 ? "miss" : k % 5 === 3 ? "late" : "hit";   // a sample pianist: mostly in time
+
+// ---------- one renderer, three views ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setScissorTest(true);
+renderer.autoClear = false;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x07080d, 0.06);
+const BG = new THREE.Color(0x0b0c12);
+scene.add(new THREE.HemisphereLight(0x8aa0ff, 0x120a08, 0.4));
+const key = new THREE.SpotLight(0xffe2c4, 2.2, 30, 0.6, 0.6, 1.4);
+key.position.set(-4, 7, 3); key.target.position.set(0, 0, -1.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004;
+scene.add(key, key.target);
+const rim = new THREE.DirectionalLight(0x5fa8ff, 1.0); rim.position.set(5, 3, -7); scene.add(rim);
+const flash = new THREE.PointLight(0x7fd0ff, 0, 2.4, 2); scene.add(flash);
+const wood = new THREE.MeshStandardMaterial({ color: 0x3a2417, roughness: 0.55 });
+const table = new THREE.Mesh(new THREE.BoxGeometry(14, 0.2, 9), new THREE.MeshStandardMaterial({ color: 0x1a120d, roughness: 0.7 }));
+table.position.set(0, -0.2, -1); table.receiveShadow = true; scene.add(table);
+
+// ---------- the piano: C4–C6, with its strip of lights ----------
+const W = 0.23, LOW = 60, HIGH = 84;
+const isBlack = (m) => [1, 3, 6, 8, 10].includes(m % 12);
+const whiteIndex = (m) => { let n = 0; for (let k = LOW; k < m; k++) if (!isBlack(k)) n++; return n; };
+const WHITES = whiteIndex(HIGH) + 1;
+const keyX = (m) => isBlack(m) ? (whiteIndex(m) - WHITES / 2) * W + W : (whiteIndex(m) - WHITES / 2 + 0.5) * W;
+const body = new THREE.Mesh(new THREE.BoxGeometry(WHITES * W + 0.5, 0.18, 1.35), new THREE.MeshStandardMaterial({ color: 0x15151b, roughness: 0.35, metalness: 0.4 }));
+body.position.set(0, -0.02, 0.72); body.castShadow = body.receiveShadow = true; scene.add(body);
+const strip = new THREE.Mesh(new THREE.BoxGeometry(WHITES * W + 0.1, 0.025, 0.08), new THREE.MeshStandardMaterial({ color: 0x0c0c10 }));
+strip.position.set(0, 0.18, 0.22); scene.add(strip);
+const keys = {};
+for (let m = LOW; m <= HIGH; m++) {
+  const black = isBlack(m);
+  const k = new THREE.Mesh(new THREE.BoxGeometry(black ? W * 0.56 : W * 0.93, black ? 0.12 : 0.1, black ? 0.56 : 0.92),
+    new THREE.MeshStandardMaterial({ color: black ? 0x111114 : 0xd8d3c8, roughness: black ? 0.3 : 0.4, emissive: 0xff3d9a, emissiveIntensity: 0 }));
+  k.position.set(keyX(m), black ? 0.15 : 0.11, black ? 0.6 : 0.78); k.userData.y = k.position.y;
+  k.castShadow = k.receiveShadow = true; scene.add(k);
+  const led = new THREE.Mesh(new THREE.BoxGeometry(black ? W * 0.4 : W * 0.6, 0.02, 0.04), new THREE.MeshStandardMaterial({ color: 0x1a0a12, emissive: 0xff3d9a, emissiveIntensity: 0 }));
+  led.position.set(keyX(m), 0.2, 0.22); scene.add(led);
+  keys[m] = { k, led };
+}
+
+// ---------- the bottle rig ----------
+const RIG_Z = -2.9, GAP = 0.42;
+const bottleX = (i) => (i - 3.5) * GAP;
+const shelf = new THREE.Mesh(new THREE.BoxGeometry(8 * GAP + 0.6, 0.08, 0.6), wood);
+shelf.position.set(0, 0.36, RIG_Z); shelf.castShadow = shelf.receiveShadow = true; scene.add(shelf);
+[-1, 1].forEach((s) => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.4, 0.5), wood); leg.position.set(s * (4 * GAP + 0.2), 0.14, RIG_Z); scene.add(leg); });
+const profile = [[0, 0], [0.14, 0], [0.155, 0.02], [0.16, 0.42], [0.14, 0.56], [0.07, 0.66], [0.05, 0.7], [0.05, 0.86], [0.058, 0.88], [0.058, 0.9], [0, 0.9]].map(([r, y]) => new THREE.Vector2(r, y));
+const glassGeo = new THREE.LatheGeometry(profile, 48);
+const bottleMeshes = BOTTLE_NOTES.map((m, i) => {
+  const g = new THREE.Group(); g.position.set(bottleX(i), 0.4, RIG_Z);
+  const glass = new THREE.Mesh(glassGeo, new THREE.MeshPhysicalMaterial({ color: 0x6f93ab, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.1, clearcoat: 1, depthWrite: false, emissive: 0x3fb6ff, emissiveIntensity: 0 }));
+  const level = 0.42 - i * 0.042;
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.147, 0.135, level, 48), new THREE.MeshPhysicalMaterial({ color: WATER, transparent: true, opacity: 0.78, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, reflectivity: 0.5, emissive: WATER, emissiveIntensity: 0.12, depthWrite: false }));
+  water.position.y = level / 2 + 0.015;
+  const surf = new THREE.Mesh(new THREE.RingGeometry(0.0005, 0.146, 48, 12), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(WATER).lerp(new THREE.Color(0xffffff), 0.2), roughness: 0.0, metalness: 0.2, clearcoat: 1, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+  surf.rotation.x = -Math.PI / 2; surf.position.y = level + 0.016;
+  g.add(surf);
+  glass.castShadow = true; g.add(glass, water); scene.add(g);
+  return { g, glass, water, surf, flat: surf.geometry.attributes.position.array.slice(), tilt: 0, spin: 0, slosh: 0, sloshV: 0, rings: [] };
+});
+const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 8 * GAP + 0.7, 16), new THREE.MeshStandardMaterial({ color: 0x9aa0aa, metalness: 0.9, roughness: 0.25 }));
+rail.rotation.z = Math.PI / 2; rail.position.set(0, 1.52, RIG_Z + 0.32); scene.add(rail);
+const carriage = new THREE.Group(); carriage.position.set(bottleX(0), 1.52, RIG_Z + 0.32); scene.add(carriage);
+const block = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.16), new THREE.MeshStandardMaterial({ color: 0x2a2a33, metalness: 0.6, roughness: 0.3 }));
+const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffb547 }));
+lamp.position.set(0.07, 0.05, 0.085);
+const arm = new THREE.Group(); arm.position.y = -0.06;
+const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0xc9b07a, metalness: 0.7, roughness: 0.3 }));
+rod.position.y = -0.25;
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 20, 20), new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.5 }));
+head.position.y = -0.5;
+block.castShadow = rod.castShadow = head.castShadow = true;
+arm.add(rod, head); carriage.add(block, lamp, arm);
+
+// ---------- the score: two glass tracks, off to the side, notes flowing past a playhead ----------
+const SX = 30, SPEED = 0.55, SPAN = 40;   // where it sits; units a beat; tracks' length
+let HEAD = -2.2;                           // the playhead: a fifth of the way in, set by the panel's width
+const score = new THREE.Group(); score.position.set(SX, 0, 0); scene.add(score);
+const track = (y, color) => { const t = new THREE.Mesh(new THREE.BoxGeometry(SPAN, 0.42, 0.04), new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.2 })); t.position.set(0, y, -0.05); score.add(t); };
+track(0.32, 0x121826); track(-0.32, 0x1a1220);
+const head3 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.4, 0.06), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+score.add(head3);
+const bars = Array.from({ length: 40 }, () => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.008, 1.3, 0.01), new THREE.MeshBasicMaterial({ color: 0x343447 })); score.add(l); return l; });
+const SPARKS = 500, spark = { pos: new Float32Array(SPARKS * 3), col: new Float32Array(SPARKS * 3), vel: new Float32Array(SPARKS * 3), life: new Float32Array(SPARKS), rgb: new Float32Array(SPARKS * 3), next: 0 };
+const dot = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,.55)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const sparkGeo = new THREE.BufferGeometry();
+sparkGeo.setAttribute("position", new THREE.BufferAttribute(spark.pos, 3)); sparkGeo.setAttribute("color", new THREE.BufferAttribute(spark.col, 3));
+score.add(new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.09, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+function burst(y, color, n) {  // sparks thrown off where a note meets the playhead
+  const c = new THREE.Color(color);
+  for (let k = 0; k < n; k++) { const i = spark.next++ % SPARKS, a = Math.random() * Math.PI * 2, v = 0.6 + Math.random() * 1.4;
+    spark.pos.set([HEAD, y, 0.05], i * 3); spark.vel.set([Math.cos(a) * v * 0.7 + 0.3, Math.sin(a) * v, (Math.random() - 0.5) * 0.4], i * 3);
+    spark.rgb.set([c.r, c.g, c.b], i * 3); spark.life[i] = 0.6 + Math.random() * 0.5; }
+}
+function sparksStep(dt) {
+  for (let i = 0; i < SPARKS; i++) {
+    const l = spark.life[i] = Math.max(0, spark.life[i] - dt);
+    spark.vel[i * 3 + 1] -= 2.2 * dt;
+    for (let a = 0; a < 3; a++) { spark.pos[i * 3 + a] += spark.vel[i * 3 + a] * dt; spark.col[i * 3 + a] = spark.rgb[i * 3 + a] * Math.min(1, l * 1.6); }
+  }
+  sparkGeo.attributes.position.needsUpdate = sparkGeo.attributes.color.needsUpdate = true;
+}
+let pulse = 0, pulseColor = new THREE.Color(0xffffff);
+const scoreNote = (n, y, color) => {
+  n.bar = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.06, n.d * SPEED - 0.05), 0.07, 0.06), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25, roughness: 0.35, toneMapped: false }));
+  n.bar.userData.y = y; score.add(n.bar);
+};
+piano.forEach((n, k) => { n.grade = gradeOf(k); scoreNote(n, -0.5 + (n.m - 60) * 0.045, GRADES.come); });
+bottles.forEach((n) => scoreNote(n, 0.14 + (n.m - 72) * 0.03, BOTTLE));
+
+// ---------- the sound ----------
+let ctx = null, t0 = null, wallT0 = null;   // the sound's start, in its clock and the page's
+function reverb(c) {
+  const len = c.sampleRate * 2.6, buf = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
+  const conv = c.createConvolver(); conv.buffer = buf; return conv;
+}
+const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+function voice(out, at, m, dur, glass) {
+  const g = ctx.createGain(); g.connect(out);
+  const parts = glass ? [[1, 0.5, 'sine'], [2.76, 0.12, 'sine'], [5.4, 0.04, 'sine']] : [[1, 0.42, 'triangle'], [2, 0.12, 'sine'], [3, 0.04, 'sine']];
+  const decay = glass ? 2.6 : 1.1 + dur * B * 0.6;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(1, at + (glass ? 0.003 : 0.008));
+  g.gain.exponentialRampToValueAtTime(0.0008, at + decay);
+  parts.forEach(([mul, amp, type]) => {
+    const o = ctx.createOscillator(), a = ctx.createGain();
+    o.type = type; o.frequency.value = hz(m) * mul; a.gain.value = amp * (glass ? 0.55 : 0.5);
+    o.connect(a).connect(g); o.start(at); o.stop(at + decay + 0.1);
+  });
+}
+function startSound() {
+  wallT0 = performance.now() / 1000 + 0.3 + INTRO * B;
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); }
+  catch { ctx = null; t0 = 0; return; }   // no sound here: the film plays on the page's clock
+  const master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
+  const wet = ctx.createGain(); wet.gain.value = 0.32; const rv = reverb(ctx); rv.connect(wet).connect(master);
+  const dry = ctx.createGain(); dry.connect(master); dry.connect(rv);
+  t0 = ctx.currentTime + 0.3 + INTRO * B;
+  piano.forEach((n) => voice(dry, t0 + n.s * B, n.m, n.d, false));
+  bottles.forEach((n) => voice(dry, t0 + n.s * B, n.m, n.d, true));
+}
+
+// ---------- the cameras ----------
+// The rig: one unbroken glide through these marks, leaning gently toward the carriage.
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const MARKS = [
+  { b: -INTRO, pos: V(-3.2, 2.2, RIG_Z + 3.6), look: V(0, 0.9, RIG_Z), cap: ["Eight bottles, C5 to C6", "The water in each one sets its note: the fuller the bottle, the lower it sounds."] },
+  { b: 12, pos: V(-1.2, 1.15, RIG_Z + 1.9), look: V(0, 0.95, RIG_Z), cap: ["One carriage, one striker", "It travels the rail and reaches each bottle a moment before its note."] },
+  { b: 28, pos: V(1.4, 1.7, RIG_Z + 1.6), look: V(0, 0.9, RIG_Z) },
+  { b: 40, pos: V(2.8, 1.1, RIG_Z + 2.4), look: V(0, 0.85, RIG_Z), cap: ["Second time through", "The bottles play on every beat, around the same tune."] },
+  { b: 56, pos: V(0.4, 2.6, RIG_Z + 3.4), look: V(0, 0.8, RIG_Z) },
+  { b: END, pos: V(-2.6, 3.0, RIG_Z + 4.2), look: V(0, 0.8, RIG_Z) },
+];
+const posCurve = new THREE.CatmullRomCurve3(MARKS.map((m) => m.pos), false, "centripetal");
+const lookCurve = new THREE.CatmullRomCurve3(MARKS.map((m) => m.look), false, "centripetal");
+function markAt(beat) {  // how far along the glide, 0..1, the marks spaced by their beats
+  let i = 0; while (i + 1 < MARKS.length - 1 && MARKS[i + 1].b <= beat) i++;
+  const a = MARKS[i].b, b = MARKS[i + 1].b, u = Math.min(1, Math.max(0, (beat - a) / (b - a)));
+  return { t: (i + u) / (MARKS.length - 1), i };
+}
+const rigCam = new THREE.PerspectiveCamera(36, 1, 0.05, 60);
+const rigLook = new THREE.Vector3();
+const keysCam = new THREE.PerspectiveCamera(40, 1, 0.05, 60);   // fixed: a pianist's three-quarter view
+const KEYS_AT = V(0, 0.05, 0.55), KEYS_FROM = V(0, 1.05, 1.2).normalize();  // from the bench, over the keys
+function fit(cam) {  // a fixed view, as close as lets the keyboard or the score fill its panel's width
+  const across = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
+  if (cam === keysCam) cam.position.copy(KEYS_AT).addScaledVector(KEYS_FROM, Math.max(0.75 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), 2.1 / Math.tan(across))), cam.lookAt(KEYS_AT);
+  if (cam === scoreCam) HEAD = -Math.tan(across) * SCORE_D * 0.6;
+}
+const scoreCam = new THREE.PerspectiveCamera(24, 1, 0.05, 60);  // fixed: slightly from below and the left
+const SCORE_D = 4.2;
+scoreCam.position.set(SX, -0.25, SCORE_D); scoreCam.lookAt(SX, 0, 0);
+
+// ---------- motion ----------
+const ease = (u) => u * u * (3 - 2 * u);
+const xOf = (n) => bottleX(BOTTLE_NOTES.indexOf(n.m));
+function carriageAt(beat) {
+  const k = bottles.findIndex((n) => n.s > beat);
+  if (k === -1) return xOf(bottles[bottles.length - 1]);
+  const next = bottles[k], prev = bottles[k - 1];
+  if (!prev) return xOf(next);
+  const a = prev.s + 0.12, b = next.s - 0.12, u = b > a ? Math.min(1, Math.max(0, (beat - a) / (b - a))) : 1;
+  return xOf(prev) + (xOf(next) - xOf(prev)) * ease(u);
+}
+function strikeAngle(beat) {  // wind up, hit, return
+  let best = 9;
+  for (const n of bottles) { const s = beat - n.s; if (s > -0.25 && s < 0.7 && Math.abs(s) < Math.abs(best)) best = s; }
+  if (best === 9) return 0;
+  if (best < -0.05) return -0.55 * (best + 0.25) / 0.2;
+  if (best < 0) return -0.55 + 0.85 * (best + 0.05) / 0.05;
+  return 0.32 * Math.exp(-7 * best) * Math.cos(22 * best);  // the rebound, dying away
+}
+
+const lower = document.getElementById("lower"), prog = document.getElementById("prog");
+const tally = { hit: 0, late: 0, miss: 0 };
+function showTally() {
+  const played = tally.hit + tally.late + tally.miss;
+  [["n-come", piano.length - played], ["n-hit", tally.hit], ["n-late", tally.late], ["n-miss", tally.miss]].forEach(([id, v]) => { document.getElementById(id).textContent = v; });
+}
+function resetScore() {
+  Object.keys(tally).forEach((k) => { tally[k] = 0; });
+  piano.forEach((n) => { n.bar.material.color.setHex(GRADES.come); n.bar.material.emissive.setHex(GRADES.come); });
+  showTally();
+}
+let capShown = -1, lastBeat = -INTRO, carriageV = 0, swing = 0, swingV = 0;
+function struck(n, b) {  // a bottle note's moment: the bottle rocks, the water rings, the score sparks
+  b.spin -= 0.9; b.rings.push(0);
+  burst(n.bar.userData.y, BOTTLE, 18); pulse = 1; pulseColor.setHex(BOTTLE);
+}
+function physics(dt) {
+  bottleMeshes.forEach((b) => {
+    b.spin += (-420 * b.tilt - 7 * b.spin) * dt; b.tilt += b.spin * dt; b.g.rotation.x = b.tilt;        // rocks on its base
+    b.sloshV += (-150 * (b.slosh + 3 * b.tilt) - 2.2 * b.sloshV) * dt; b.slosh += b.sloshV * dt;         // the water lags the glass
+    b.rings = b.rings.map((a) => a + dt).filter((a) => a < 2.5);
+    const p = b.surf.geometry.attributes.position.array;
+    for (let v = 0; v < p.length; v += 3) {
+      const x = b.flat[v], y = b.flat[v + 1], r = Math.hypot(x, y);
+      let h = b.slosh * y * 0.9 + 0.006 * (r / 0.146) ** 10;   // the meniscus where it meets the glass
+      for (const a of b.rings) h += 0.007 * Math.exp(-2.4 * a) * Math.sin(48 * a - 110 * r) * Math.min(1, a * 6);
+      p[v + 2] = h;
+    }
+    b.surf.geometry.attributes.position.needsUpdate = true; b.surf.geometry.computeVertexNormals();
+  });
+  sparksStep(dt);
+  pulse *= Math.exp(-7 * dt);
+}
+function update(beat, playing, dt) {
+  const was = carriage.position.x;
+  carriage.position.x = playing ? carriageAt(Math.max(0, beat)) : bottleX(0);
+  arm.rotation.x = playing ? strikeAngle(beat) : 0;
+  const v = (carriage.position.x - was) / Math.max(dt, 1e-3), acc = (v - carriageV) / Math.max(dt, 1e-3); carriageV = v;
+  swingV += (-160 * swing - 5 * swingV - acc * 0.12) * dt; swing += swingV * dt; arm.rotation.z = swing;   // the arm lags the carriage
+  if (playing) for (const n of bottles) if (n.s > lastBeat && n.s <= beat) struck(n, bottleMeshes[BOTTLE_NOTES.indexOf(n.m)]);
+  if (playing) for (const n of piano) if (n.s > lastBeat && n.s <= beat) {
+    n.bar.material.color.setHex(GRADES[n.grade]); n.bar.material.emissive.setHex(GRADES[n.grade]); tally[n.grade]++;
+    if (n.grade !== "miss") { burst(n.bar.userData.y, GRADES[n.grade], 14); pulse = 1; pulseColor.setHex(GRADES[n.grade]); }
+    showTally();
+  }
+  lastBeat = beat;
+  physics(dt);
+  let hit = null;
+  bottleMeshes.forEach((b) => { b.glass.material.emissiveIntensity = 0; b.water.material.emissiveIntensity = 0.05; });
+  for (let m = LOW; m <= HIGH; m++) { keys[m].led.material.emissiveIntensity = 0; keys[m].k.material.emissiveIntensity = 0; keys[m].k.position.y = keys[m].k.userData.y; }
+  const place = (n, s) => {  // a note's bar on the score: it lights while it sounds
+    const x = HEAD + (n.s - beat) * SPEED + (n.d * SPEED) / 2;
+    n.bar.visible = x > HEAD - 3 && x < HEAD + 16;
+    n.bar.position.set(x, n.bar.userData.y, 0.02);
+    const on = s >= 0 && s < n.d;
+    n.bar.material.emissiveIntensity = on ? 1.8 : 0.65;   // played notes keep their colour behind the playhead
+    n.bar.scale.y = n.bar.scale.z = on ? 1 + 1.2 * Math.exp(-6 * s) : 1;
+  };
+  for (const n of bottles) {
+    const s = beat - n.s, b = bottleMeshes[BOTTLE_NOTES.indexOf(n.m)];
+    if (playing && s >= 0 && s < 2) { const e = Math.exp(-s * 3);
+      b.glass.material.emissiveIntensity = Math.max(b.glass.material.emissiveIntensity, e * 0.25);
+      b.water.material.emissiveIntensity = 0.05 + e * 0.3; hit = { n, e }; }
+    place(n, playing ? s : -1);
+  }
+  if (hit) { flash.position.set(xOf(hit.n), 0.75, RIG_Z + 0.2); flash.intensity = hit.e * 1.2; } else flash.intensity = 0;
+  for (const n of piano) {
+    const s = beat - n.s, kk = keys[n.m];
+    if (playing && s > -1 && s < n.d) kk.led.material.emissiveIntensity = Math.max(kk.led.material.emissiveIntensity, s < 0 ? 0.6 + s * 0.4 : 2.6);
+    if (playing && s >= 0 && s < n.d * 0.92) { kk.k.position.y = kk.k.userData.y - 0.025; kk.k.material.emissiveIntensity = 0.45; kk.k.material.emissive.setHex(GRADES[n.grade]); }
+    place(n, playing ? s : -1);
+  }
+  head3.position.set(HEAD, 0, 0.02); head3.scale.x = 1 + 4 * pulse; head3.material.color.setRGB(1, 1, 1).lerp(pulseColor, pulse);
+  bars.forEach((l, i) => { const b = Math.floor(beat) - 6 + i; l.position.set(HEAD + (b - beat) * SPEED, 0, 0); l.material.color.setHex(b % 4 === 0 ? 0x55556e : 0x26263a); l.visible = b >= 0; });
+
+  const { t, i } = markAt(beat);
+  posCurve.getPointAt(t, rigCam.position);
+  lookCurve.getPointAt(t, rigLook);
+  rigLook.x += (carriage.position.x - rigLook.x) * 0.35;
+  rigCam.lookAt(rigLook);
+  if (playing && i !== capShown) {
+    capShown = i; lower.classList.remove("on");
+    if (MARKS[i].cap) setTimeout(() => { document.getElementById("lt").textContent = MARKS[i].cap[0]; document.getElementById("ls").textContent = MARKS[i].cap[1]; lower.classList.add("on"); }, 900);
+  }
+}
+
+// ---------- each panel's camera drawn into its box ----------
+const panels = [["p-rig", rigCam], ["p-score", scoreCam], ["p-keys", keysCam]].map(([id, cam]) => ({ el: document.getElementById(id), cam }));
+function draw() {
+  renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight);
+  renderer.setClearColor(0x05060a); renderer.clear();
+  for (const { el, cam } of panels) {
+    const r = el.getBoundingClientRect(), x = r.left + 1, y = innerHeight - r.bottom + 1, w = r.width - 2, h = r.height - 2;
+    renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
+    renderer.setClearColor(BG); renderer.clear();
+    if (cam.aspect !== w / h) { cam.aspect = w / h; cam.updateProjectionMatrix(); fit(cam); }
+    renderer.render(scene, cam);
+  }
+}
+let then = 0;
+// Seconds into the song: by the sound's own clock once it runs (Safari may hold it paused),
+// else by the page's, so the film never waits on the sound.
+const songTime = (now) => ctx && ctx.state === "running" ? ctx.currentTime - t0 : now / 1000 - wallT0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - then) / 1000 || 0.016); then = now;
+  const playing = t0 !== null;
+  const beat = playing ? songTime(now) / B : -INTRO + ((now / 1000) % 20) / 20 * 6;
+  update(beat, playing, dt);
+  if (playing) { prog.style.width = Math.min(100, (beat + INTRO) / (END + INTRO) * 100) + "%"; if (beat > END) finish(); }
+  draw();
+  requestAnimationFrame(frame);
+}
+function size() { renderer.setSize(innerWidth, innerHeight); }
+addEventListener("resize", size); size();
+const start = document.getElementById("start"), go = document.getElementById("go");
+function finish() { t0 = null; capShown = -1; ctx?.close(); lower.classList.remove("on"); start.classList.remove("gone"); go.textContent = "Play again"; prog.style.width = "0"; }
+go.addEventListener("click", () => { start.classList.add("gone"); startSound(); lastBeat = -INTRO; resetScore(); });
+showTally();
+requestAnimationFrame(frame);
+}
+</script>
+</body></html>
