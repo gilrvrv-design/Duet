@@ -260,7 +260,7 @@ function playedThisWay(t) {
 // An added song's duet, made as now asked from its original; a described song is described
 // again.
 function makeAgain(t) {
-  if (originals.has(t.fp)) return make(() => originalFile(t.fp), t.fp);
+  if (originals.has(t.fp)) return make(() => originalFile(t.fp), t.fp, true);
   if (t.asked?.prompt) tryNote("note", `To make “${t.title}” another way, describe it again.`);
   else tryNote("note", `To make “${t.title}” this way, choose its file again: this browser does not have its original.`);
   showMaking();
@@ -319,7 +319,8 @@ function adjusted(report) {  // what repair changed for the rig, in one line
   return changes.length ? `Adjusted for the rig: ${changes.join(", ")}.` : "Plays on the rig as written.";
 }
 // A song made on the page, kept in this browser if it can be, and listed; the panel says
-// what it is, and its Use it chooses it.
+// what it is, and its Use it chooses it. One made for the song chosen (``from.chosen``) is
+// chosen at once: else the song still chosen, with no duet, would turn the bottles off.
 function addTried(view, note, from) {
   const id = triedId(from.made), duet = isDuet(from);
   if (!duet) adapted.set(adaptedKey(id, { ...from.asked, bottles: false }), view);
@@ -331,7 +332,9 @@ function addTried(view, note, from) {
   if (!why && !keepOriginals()) note += " Its original is kept for this visit only: this browser's storage is full.";
   listTried(t, why ? THIS_VISIT : KEPT);
   const where = why ? `Kept for this visit only: ${why}.` : "Kept in this browser.";
-  madePanel(t.title, [facts(view), note, where], () => use(from, why ? `${note} ${where}` : note));
+  const used = () => use(from, why ? `${note} ${where}` : note);
+  if (from.chosen) { closePanel(); return used(); }  // the way the song chosen is now played
+  madePanel(t.title, [facts(view), note, where], used);
 }
 function use(from, note) {  // a song made on the page, chosen, and played as it was made
   showMadeAs(isDuet(from) ? (alone() ? { bottles: ADDRESS_BOTTLES } : {}) : aloneAs(from.asked));
@@ -354,13 +357,14 @@ $("song-file").onchange = async () => {
 // One song made at a time, from getting its file (``source``) to the song; the menus then
 // say how the song chosen was made. ``fp``: the added file's fingerprint, where the source
 // is its original.
-async function make(source, fp = null) {
+// ``chosen``: made for the song chosen, as now asked, so played as soon as it is made.
+async function make(source, fp = null, chosen = false) {
   adding(true);
-  try { await add(source, fp); } catch (err) { tryNote("note bad", err.message); } finally { adding(false); showMaking(); }
+  try { await add(source, fp, chosen); } catch (err) { tryNote("note bad", err.message); } finally { adding(false); showMaking(); }
 }
-async function add(source, fp) {  // the song the file makes: made before as asked, or made now
+async function add(source, fp, chosen) {  // the song the file makes: made before as asked, or made now
   const file = await source();
-  const from = madeOf(fp || await fingerprint(file));
+  const from = { ...madeOf(fp || await fingerprint(file)), chosen };
   if (!RECORDING.test(file.name)) originals.set(from.fp, { name: midiName(file), midi: await base64(file) });
   const piano = onThePiano(from.asked);  // any song made of the file plays that way
   const before = [...tried.values()].find((t) => lasting(t) && (piano ? t.fp === from.fp : t.made === from.made));

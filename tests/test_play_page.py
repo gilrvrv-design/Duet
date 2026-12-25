@@ -1576,6 +1576,28 @@ def test_without_a_key_describing_a_song_says_what_the_site_needs(hub, phone, mo
     expect(phone.get_by_role("button", name="Compose")).to_be_enabled()
 
 
+def test_a_file_added_for_the_piano_is_played_with_the_bottles_once_they_are_chosen(hub, phone):
+    """A file added with the bottles off, then the bottles on screen chosen: its duet is made
+    from its original and played at once, the bottles left on screen, with no Use it to
+    press (it is the song already chosen, played as now asked)."""
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    way(phone, bottles="Off")
+    phone.set_input_files(
+        "#song-file",
+        files=[{"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}],
+    )
+    use_it(phone)
+    expect(phone.locator("#try-note")).to_contain_text("Piano: the tune alone")
+    phone.get_by_role("group", name="Bottles").get_by_role("button", name="On screen").click()
+    expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ", timeout=60_000)
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
+    expect(phone.locator("#making")).to_be_hidden()
+    expect(phone.locator("#start")).to_be_enabled()
+
+
 def test_an_added_song_is_made_again_another_way(hub, phone):
     """A file added, then asked for another way, is made again from its original, kept in
     this browser with the song: on a later visit too. A song kept without one (from before
@@ -1623,8 +1645,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
         "Piano: the tune alone, in the right hand. Made from the original MIDI."
     )
     way(phone, bottles="On screen")  # none is written yet: it is made now, from the original
-    use_it(phone)
-    expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
+    expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ", timeout=60_000)
     expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
     originals = (
         "Object.values(JSON.parse(localStorage.getItem('play.originals'))).map((o) => o.name)"
