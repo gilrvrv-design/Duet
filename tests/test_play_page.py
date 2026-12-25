@@ -1523,6 +1523,66 @@ def test_try_again_asks_for_the_duet_that_failed(hub, phone):
     expect(phone.locator('[data-bottles="virtual"]')).to_have_attribute("aria-pressed", "true")
 
 
+def open_on_a_piano_song(hub, phone):
+    """The page, opened on a file this browser keeps for the piano alone, with no duet."""
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    original = {"name": "Held.mid", "midi": base64.b64encode(held.getvalue()).decode()}
+    song = {"title": "Held", "made": "h-piano", "fp": "h", "asked": {"split": "tune"}}
+    phone.goto(hub)
+    phone.evaluate(
+        """([songs, originals]) => { localStorage.setItem("play.songs", songs);
+        localStorage.setItem("play.originals", originals);
+        localStorage.setItem("play.song", '"tried-h-piano"'); }""",
+        [json.dumps([song]), json.dumps({"h": original})],
+    )
+    phone.reload()
+
+
+@pytest.mark.parametrize("reopened", [False, True], ids=["at once", "after a reload"])
+def test_the_duet_of_a_piano_song_is_tried_again_with_the_bottles_asked_for(hub, phone, reopened):
+    """A file kept for the piano alone (before 2026-12-25), its duet asked for by turning the
+    bottles on: once it fails they are off, and Try again has them on again."""
+    open_on_a_piano_song(hub, phone)
+    expect(phone.locator("#song option:checked")).to_contain_text("Held")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "off")
+    lost = "**/v1/jobs/*" if reopened else "**/v1/songs/try?background=true"
+    if reopened:
+        phone.route(lost, lambda route: None)  # still being made as the page is left
+        with phone.expect_request(lost):
+            phone.locator('[data-bottles="virtual"]').click()
+        phone.unroute(lost)
+        gone = {"code": "NOT_FOUND", "title": "Not found", "detail": "no such job", "status": 404}
+        phone.route(lost, lambda route: route.fulfill(status=404, json=gone))
+        phone.reload()
+        failed(phone, "Held.mid", "The Hub restarted while it was being made. Nothing was lost.")
+    else:
+        phone.route(lost, lambda route: route.abort())
+        phone.locator('[data-bottles="virtual"]').click()
+        failed(phone, "Held.mid", "The Hub could not be reached.")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "off")
+    phone.unroute(lost)
+    phone.get_by_role("button", name="Try again").click()
+    expect(phone.locator("#song option:checked")).to_have_text("Held · this visit", timeout=30_000)
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
+    expect(phone.locator("#making")).to_be_hidden()
+
+
+def test_a_duet_made_after_another_song_is_chosen_waits_for_use_it(hub, phone):
+    """It does not take the place of the song chosen meanwhile."""
+    open_on_a_piano_song(hub, phone)
+    expect(phone.locator("#song option:checked")).to_contain_text("Held")
+    asks = []  # for the job, the first held back until the song is chosen
+    phone.route("**/v1/jobs/*", lambda r: r.continue_() if asks else asks.append(r))
+    with phone.expect_request("**/v1/jobs/*"):
+        phone.locator('[data-bottles="virtual"]').click()
+    select_song(phone, label="Sunrise")
+    asks[0].continue_()
+    open_song_card(phone)  # folded once a song is chosen; the panel is in it
+    expect(phone.locator("#making.good")).to_be_visible(timeout=30_000)
+    expect(phone.locator("#song option:checked")).to_have_text("Sunrise")
+
+
 def test_a_song_made_again_takes_the_place_of_the_one_chosen(hub, phone):
     """The menu, the page and Start have one song: the same duet, made again, is chosen and
     shown at once, once in the list."""

@@ -261,7 +261,7 @@ function playedThisWay(t) {
 // An added song's duet, made as now asked from its original; a described song is described
 // again.
 function makeAgain(t) {
-  if (originals.has(t.fp)) return make(() => originalFile(t.fp), t.fp, true);
+  if (originals.has(t.fp)) return make(() => originalFile(t.fp), t.fp, choice.bottles);
   if (t.asked?.prompt) tryNote("note", `To make “${t.title}” another way, describe it again.`);
   else tryNote("note", `To make “${t.title}” this way, choose its file again: this browser does not have its original.`);
   showMaking();
@@ -320,7 +320,8 @@ function adjusted(report) {  // what repair changed for the rig, in one line
 }
 // A song made on the page, kept in this browser if it can be, and listed; the panel says
 // what it is, and its Use it chooses it. One made for the song chosen (``from.chosen``) is
-// chosen at once: else the song still chosen, with no duet, would turn the bottles off.
+// chosen at once, if that song still is and none plays: else the song still chosen, with
+// no duet, would turn the bottles off.
 // Where the song chosen is the same one, made before (or the file kept for the piano alone
 // before 2026-12-25, whose duet this is), the new one takes its place at once.
 function addTried(view, note, from) {
@@ -329,7 +330,7 @@ function addTried(view, note, from) {
   forgetViews(id);
   const piano = triedId(fileMade(from.fp));  // the file kept for the piano alone: the same song, one entry
   const file = from.fp && lasting(t) && piano !== id ? piano : null;
-  const replaced = [id, file].includes($("song").value);
+  const replaced = [id, file].includes($("song").value), stillChosen = [id, piano].includes($("song").value);
   if (file) { tried.delete(file); unlist(file); }
   const why = !lasting(t) ? "ChatGPT did not arrange it, so it is asked again when the file is added again"
     : !keepTried() ? "this browser's storage is full" : null;
@@ -337,10 +338,13 @@ function addTried(view, note, from) {
   listTried(t, why ? THIS_VISIT : KEPT);
   const where = why ? `Kept for this visit only: ${why}.` : "Kept in this browser.";
   const used = () => chooseTried(from.made, why ? `${note} ${where}` : note);  // played as now chosen
-  if (from.chosen) { closePanel(); return used(); }  // the way the song chosen is now played
-  madePanel(t.title, [facts(view), note, where], used);
+  if (from.chosen && stillChosen && !practising && !starting) { closePanel(); return used(); }  // the way the song chosen is now played
+  madePanel(t.title, [facts(view), note, where], async () => { await bottlesFor(from); return used(); });
   if (replaced) return replaceChosen(id);
 }
+// The bottles a duet was asked for with (``from.chosen``), on again where the song it is of
+// turned them off, having none.
+async function bottlesFor(from) { if (from.chosen && alone()) await showMadeAs({ bottles: from.chosen }); }
 function forgetViews(id) {  // how the song ``id`` was adapted, now that it is made again
   for (const key of adapted.keys()) if (JSON.parse(key)[0] === id) adapted.delete(key);
 }
@@ -375,8 +379,9 @@ $("song-file").onchange = async () => {
 // One song made at a time, from getting its file (``source``) to the song; the menus then
 // say how the song chosen was made. ``fp``: the added file's fingerprint, where the source
 // is its original.
-// ``chosen``: made for the song chosen, as now asked, so played as soon as it is made.
-async function make(source, fp = null, chosen = false) {
+// ``chosen``: the bottles chosen, where it is made for the song chosen, to play it with them
+// as soon as it is made.
+async function make(source, fp = null, chosen = null) {
   adding(true);
   try { await add(source, fp, chosen); } catch (err) { tryNote("note bad", err.message); } finally { adding(false); showMaking(); }
 }
@@ -416,7 +421,11 @@ function addFile(kind, file, from, source) {
     const asked = { job: id, kind, name: file.name, from, original: originals.get(from.fp), since };
     kept.set(KEPT_ADDING, asked);
     return asked;
-  }, kind, file.name, since, () => make(source, from.fp, from.chosen));
+  }, kind, file.name, since, () => madeAgain(source, from));
+}
+async function madeAgain(source, from) {  // tried again, as it was asked for
+  await bottlesFor(from);
+  return make(source, from.fp, from.chosen);
 }
 // The song the job asked for (``asking(signal)``, since ``since``) makes of the file
 // ``name``, followed in the panel until it is made: kept and listed, or why not said.
@@ -450,7 +459,8 @@ async function addAgain() {
   if (!asked) return;
   if (asked.original) originals.set(asked.from.fp, asked.original);
   adding(true);
-  const again = asked.original ? () => make(() => originalFile(asked.from.fp), asked.from.fp, asked.from.asked) : null;
+  const again = asked.original ? () => madeAgain(() => originalFile(asked.from.fp), asked.from) : null;
+  await bottlesFor(asked.from);
   await added(async () => asked, asked.kind, asked.name, asked.since, again);
   adding(false);
   showMaking();
