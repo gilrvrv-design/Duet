@@ -130,6 +130,10 @@ class LedStrip(FrozenModel):
     # LEDs on the strip; None: as many as reach the highest key. Keys it does not reach
     # stay dark.
     leds: int | None = Field(None, ge=1)
+    # How many LEDs a white key and a black key light, the middle ones of those over it,
+    # so every key looks the same; the highest key lights all over it. None: all over it.
+    white_key_leds: int | None = Field(None, ge=1)
+    black_key_leds: int | None = Field(None, ge=1)
 
 
 Guide = Annotated[LedStrip, Field(discriminator="guide")]
