@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.song import Duo, Level, PerformerKind, Song, Tempo
 from duet.orchestrator.difficulty import level_problems
-from duet.orchestrator.performers import in_use, repair_bots, song_problems
+from duet.orchestrator.performers import in_use, written_for, written_problems
 from duet.orchestrator.repair import Change
 from duet.progress import Progress
 from duet.songwriter.compose.composer import Composer
@@ -115,8 +115,8 @@ class Conversation:
 
     def _check(self, text: str) -> tuple[tuple[Song, str] | None, list[str], list[str]]:
         """The draft read from the composer's answer (None if it is not one), and its
-        problems: the protected melodies it copies, and the others (what the performers
-        cannot play, and what else it must fix, ``problems_of``)."""
+        problems: the protected melodies it copies, and the others (what it asks that the
+        instruments do not have, and what else it must fix, ``problems_of``)."""
         try:
             score, explanation = draft_to_song(
                 text,
@@ -127,7 +127,7 @@ class Conversation:
             )
         except DraftError as exc:
             return None, [], [str(exc)]
-        found = song_problems(score, in_use(self.robot, self.keyboard)).values()
+        found = written_problems(score, in_use(self.robot, self.keyboard)).values()
         unplayable = [p for part_problems in found for p in part_problems]
         copied = [] if self.guard is None else self.guard.check(score).problems()
         return (score, explanation), copied, unplayable + self.problems_of(score)
@@ -140,7 +140,7 @@ class Conversation:
         self.progress("repairing", None)
         result = _finish(best, self.robot, self.keyboard, self.max_rounds + 1, history)
         if self.guard is not None and self.guard.check(result.song).status == "protected":
-            # Repair fixes physics, not authorship: never hand back a copied melody.
+            # Repair fixes notes, not authorship: never hand back a copied melody.
             raise CompositionError("the composer kept copying a protected melody")
         self.progress("ready", 1.0)
         return result
@@ -152,10 +152,11 @@ def _duo(robot: RobotProfile, keyboard: KeyboardProfile) -> Duo:
 
 
 def _finish(best, robot, keyboard, rounds: int, history) -> CompositionResult:
-    """Deterministic last resort: repair the bot's part, drop the person's notes that are
-    off the keyboard or out of their range."""
+    """Deterministic last resort: the bot's part as its instrument can play it, the person's
+    notes that are off the keyboard or out of their range dropped. The rig that plays it
+    fits it to itself."""
     score, explanation = best
-    repaired = repair_bots(score, in_use(robot, keyboard))
+    repaired = written_for(score, in_use(robot, keyboard))
     score = repaired.song
     human = score.part_played_by("human")
     low, high = score.parts[human].range or (keyboard.low, keyboard.high)

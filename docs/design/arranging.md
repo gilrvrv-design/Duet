@@ -146,8 +146,10 @@ problems back and repairs at the end):
 2. **One more check** in the loop: how much of the source's tune the duet keeps (the
    top note of each onset, heard at its time in either part, any octave, under one
    transposition). Under a set share (80% to start), it goes back as a problem, like the
-   copyright guard's. The other checks are the existing ones: the bot's part (the
-   bottles, one at a time, the travel times, the duty limit) and the person's level.
+   copyright guard's. The other checks are the existing ones: the bot's part as written
+   for the bottles (only their notes, one at a time; since 2026-12-25 not the travel
+   times or the duty limit, which are the rig's: it fits the duet to itself,
+   `orchestrator.fitting`) and the person's level.
    The bars where the tune rests and the piece plays on (an introduction, a break) must
    be the piece's too (`faithful.rests_lost`): some piano, and both parts on its chords.
    The composer is given the tune as a line, each note over as the next starts. What comes
@@ -155,8 +157,8 @@ problems back and repairs at the end):
    piano holds for less than half its written length gets that length back, until the
    piano needs the key again, or would hold more keys at once than the level allows, or a
    bottle would clash with it. ChatGPT once wrote a whole piece in notes of 0.1 beat.
-3. **Last word with the code**: after up to two rounds of feedback, `repair_bots` and the
-   level rules, as for any composition. With no API key, or when Claude fails, step 1's
+3. **Last word with the code**: after up to two rounds of feedback, `written_for` (the
+   bottles' part folded onto their notes, one at a time) and the level rules, as for any composition. With no API key, or when Claude fails, step 1's
    arrangement is used, and the result says which arranger made it.
 4. **Where it runs**:
    - on the command line, a new command, `arrange <midi> <out>` (planned, not built), with `--arranger rules|claude`

@@ -15,7 +15,7 @@ from duet.songwriter.compose.service import compose
 from duet.studio.api.app import CLAUDE_KEY, composer_from_env, create_app
 from duet.studio.api.codecs import new_store
 from duet.studio.api.routes.compositions import DESCRIBED_LEVEL
-from helpers import GOOD, REQUEST, TOO_FAST, ScriptedComposer
+from helpers import GOOD, REQUEST, TWO_AT_ONCE, ScriptedComposer
 from test_chatgpt_arranger import response, text
 
 TRY = "/v1/compositions/try"
@@ -79,9 +79,9 @@ class ScriptedOpenAI:
 
 def test_chatgpt_writes_in_the_compose_loop_s_conversation():
     """The loop's system prompt and messages, as written for any composer, go to ChatGPT
-    as its instructions and input: a draft the rig cannot play is fed back, and the next
-    is the duet."""
-    client = ScriptedOpenAI(TOO_FAST, GOOD)
+    as its instructions and input: a draft the bottles cannot play is fed back, and the
+    next is the duet."""
+    client = ScriptedOpenAI(TWO_AT_ONCE, GOOD)
     result = compose(REQUEST, ChatGPTComposer(client, model="m"))
     assert result.rounds == 2 and result.song.meta.difficulty_target == 1
     first, second = client.sent
