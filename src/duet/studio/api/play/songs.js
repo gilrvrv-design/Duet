@@ -352,10 +352,10 @@ function replaceChosen(id) {
   toShow = true;
   if (!practising && !starting) return showWaiting();
 }
-function showWaiting() {
+function showWaiting(show = showChosen) {
   if (!toShow) return;
   toShow = false;
-  return showChosen();
+  return show();
 }
 function use(from, note) {  // a song made on the page, chosen, and played as it was made
   showMadeAs(isDuet(from) ? (alone() ? { bottles: bottlesOn ?? ADDRESS_BOTTLES } : {}) : aloneAs(from.asked));

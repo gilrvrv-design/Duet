@@ -196,7 +196,7 @@ function playing(on) {
   practising = on;
   $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; menus();
   foldPanels();
-  if (!on) showWaiting();
+  if (!on) showWaiting(() => showSong());  // the score keeps the grades of the practice over
 }
 
 // More, and in it the engineering panels (the system as a note goes through it, the wire
@@ -379,9 +379,9 @@ const toTheStage = () => scrollTo({ top: scrollY + document.querySelector(".grid
 $("start").onclick = async () => {
   toTheStage();
   const p = reset();
-  starting = true;
+  starting = $("start").disabled = true;
   const plays = await request(p);
-  starting = false;
+  starting = $("start").disabled = false;
   if (plays) begin(p); else showWaiting();
 };
 $("stop").onclick = () => practice.stop();

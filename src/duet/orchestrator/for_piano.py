@@ -40,7 +40,7 @@ SAME_TUNE = 0.5  # of an original's tune, the share its duet has at the same tim
 EASED = 0.05  # beats: a note this little over a bar line does not sound in the next bar
 NEAR = 0.125  # beats: a duet's note at most this far from the piece's is that note, played
 MOVED = 0.25  # beats: the tune's note, moved at most this far, is no other note beside it
-SHORTEST = 0.25  # beats: what is left of a note cut shorter than this is not struck
+SHORTEST = 0.25  # beats: a note cut shorter than this, and by more than half, is not struck
 LOWEST_KEY = to_midi("A0")  # a piano's
 NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
 
@@ -135,7 +135,7 @@ def both_hands(played: Read, level: int, meta: dict) -> list[TrackNote]:
 
 
 def _until(note: TrackNote, tune: Sequence[TrackNote]) -> TrackNote | None:
-    """``note`` until ``tune`` plays its key; None where that leaves less than SHORTEST."""
+    """``note`` until ``tune`` plays its key; None where that leaves too little (SHORTEST)."""
     ends = note.beat + note.dur
     taken = [
         max(t.beat, note.beat)
@@ -145,7 +145,7 @@ def _until(note: TrackNote, tune: Sequence[TrackNote]) -> TrackNote | None:
     if not taken:
         return note
     left = min(taken) - note.beat
-    return replace(note, dur=left) if left >= SHORTEST else None
+    return replace(note, dur=left) if left >= min(SHORTEST, note.dur / 2) else None
 
 
 def for_piano(
@@ -260,7 +260,8 @@ def _whole_tune(own: Read, piece: Read, beats_per_bar: int) -> Read:
     ]
     sung = {bar for n in tune for bar in _bars_of(n, beats_per_bar)}
     tune += [n for n in own.tune if sung.isdisjoint(_bars_of(n, beats_per_bar))]
-    others = [n for n in own.tune if not _in(n, tune)]
+    moved = [n for i, n in _same_notes(tune, own.tune, MOVED).items() if n.pitch == tune[i].pitch]
+    others = [n for n in own.tune if n not in moved]
     return replace(
         own,
         tune=sorted(tune, key=lambda n: n.beat),
@@ -268,14 +269,11 @@ def _whole_tune(own: Read, piece: Read, beats_per_bar: int) -> Read:
     )
 
 
-def _in(note: TrackNote, tune: Sequence[TrackNote]) -> bool:
-    """Whether ``note`` is one of ``tune``'s, as a duet that moved it a little has it."""
-    return any(n.pitch == note.pitch and abs(n.beat - note.beat) <= MOVED for n in tune)
-
-
-def _same_notes(tune: Sequence[TrackNote], other: Sequence[TrackNote]) -> dict[int, TrackNote]:
+def _same_notes(
+    tune: Sequence[TrackNote], other: Sequence[TrackNote], within: float = NEAR
+) -> dict[int, TrackNote]:
     """The note of ``other`` that each note of ``tune`` (by its place) is, in any octave:
-    those struck within NEAR of each other, the nearest first, each once."""
+    those struck ``within`` beats of each other, the nearest first, each once."""
     by_class: dict[int, list[int]] = {}
     for j, n in enumerate(other):
         by_class.setdefault(n.pitch % OCTAVE, []).append(j)
@@ -283,7 +281,7 @@ def _same_notes(tune: Sequence[TrackNote], other: Sequence[TrackNote]) -> dict[i
         (apart, i, j)
         for i, n in enumerate(tune)
         for j in by_class.get(n.pitch % OCTAVE, [])
-        if (apart := abs(other[j].beat - n.beat)) <= NEAR
+        if (apart := abs(other[j].beat - n.beat)) <= within
     )
     same: dict[int, TrackNote] = {}
     taken: set[int] = set()

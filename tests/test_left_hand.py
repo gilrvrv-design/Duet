@@ -253,6 +253,36 @@ def test_a_bass_held_on_a_key_the_tune_takes_later_sounds_until_then():
     assert [(n.beat, n.dur, n.pitch) for n in hand] == [(0, 3, 28)]
 
 
+def test_a_short_note_the_tune_cuts_a_little_is_still_struck():
+    low = notes((0.25, 4, 28))
+    hand = both_hands(
+        Read("C major", [], low, notes((0.02, 0.25, 52))), 4, META | {"tempo_bpm": 40}
+    )[len(low) :]
+    assert [(n.beat, round(n.dur, 2)) for n in hand] == [(0.02, 0.23)]
+
+
+def test_a_note_repeated_beside_the_tune_s_is_the_left_hand_s():
+    """The piece holds one note where the pianist's part repeats it: the others are kept."""
+    song = duet(0)
+    line = notes((0, 1, 72), (1, 1, 76), (2, 1, 79), (3, 1, 74))
+    played = [*notes(*((i / 4, 0.25, 72) for i in range(4))), *line[1:]]
+    own = [
+        song.events[0].model_copy(
+            update={"bar": 1, "beat": n.beat + 1, "pitch": n.pitch, "dur": n.dur}
+        )
+        for n in played
+    ]
+    made = with_the_bottles(
+        song.with_events([*own, *song.part_events("robot")]), "piano", 5, read([line], META)
+    )
+    assert [e.beat for e in made.part_events("pianist") if e.pitch % 12 == 0] == [
+        1,
+        1.25,
+        1.5,
+        1.75,
+    ]
+
+
 def test_a_bass_whose_key_the_tune_takes_at_once_is_not_struck():
     low = notes((0.02, 4, 28))
     assert both_hands(Read("C major", [], low, notes((0, 4, 52))), 1, META) == low
