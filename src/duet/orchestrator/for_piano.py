@@ -39,6 +39,8 @@ Players = Sequence[Sequence[TrackNote]]  # each player's notes, whoever has the 
 SAME_TUNE = 0.5  # of an original's tune, the share its duet has at the same times, at least
 EASED = 0.05  # beats: a note this little over a bar line does not sound in the next bar
 NEAR = 0.125  # beats: a duet's note at most this far from the piece's is that note, played
+MOVED = 0.25  # beats: the tune's note, moved at most this far, is no other note beside it
+SHORTEST = 0.25  # beats: what is left of a note cut shorter than this is not struck
 LOWEST_KEY = to_midi("A0")  # a piano's
 NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
 
@@ -129,19 +131,21 @@ def both_hands(played: Read, level: int, meta: dict) -> list[TrackNote]:
         beats_per_bar,
         meta["tempo_bpm"],
     )
-    given_up = (_until(n, played.tune) for n in left)
-    return played.tune + [n for n in given_up if n.dur > 0]
+    return played.tune + [kept for n in left if (kept := _until(n, played.tune))]
 
 
-def _until(note: TrackNote, tune: Sequence[TrackNote]) -> TrackNote:
-    """``note`` until ``tune`` plays its key; of no length where the tune has it already."""
+def _until(note: TrackNote, tune: Sequence[TrackNote]) -> TrackNote | None:
+    """``note`` until ``tune`` plays its key; None where that leaves less than SHORTEST."""
     ends = note.beat + note.dur
     taken = [
         max(t.beat, note.beat)
         for t in tune
         if t.pitch == note.pitch and t.beat < ends and note.beat < t.beat + t.dur
     ]
-    return replace(note, dur=min(taken) - note.beat) if taken else note
+    if not taken:
+        return note
+    left = min(taken) - note.beat
+    return replace(note, dur=left) if left >= SHORTEST else None
 
 
 def for_piano(
@@ -256,12 +260,17 @@ def _whole_tune(own: Read, piece: Read, beats_per_bar: int) -> Read:
     ]
     sung = {bar for n in tune for bar in _bars_of(n, beats_per_bar)}
     tune += [n for n in own.tune if sung.isdisjoint(_bars_of(n, beats_per_bar))]
-    others = [n for n in own.tune if n not in tune]
+    others = [n for n in own.tune if not _in(n, tune)]
     return replace(
         own,
         tune=sorted(tune, key=lambda n: n.beat),
         accompaniment=[*own.accompaniment, *others],
     )
+
+
+def _in(note: TrackNote, tune: Sequence[TrackNote]) -> bool:
+    """Whether ``note`` is one of ``tune``'s, as a duet that moved it a little has it."""
+    return any(n.pitch == note.pitch and abs(n.beat - note.beat) <= MOVED for n in tune)
 
 
 def _same_notes(tune: Sequence[TrackNote], other: Sequence[TrackNote]) -> dict[int, TrackNote]:

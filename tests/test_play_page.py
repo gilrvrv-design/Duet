@@ -1527,6 +1527,36 @@ def test_a_song_made_again_takes_the_place_of_the_one_chosen(hub, phone):
     assert asked.value.post_data_json["song"]["meta"]["title"] == "Held"
 
 
+def test_the_way_the_old_song_was_adapted_does_not_come_back(hub, phone):
+    """A view of the duet asked for before it was made again, answered after: not kept."""
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
+    phone.set_input_files("#song-file", files=[upload])
+    use_it(phone)
+    expect(phone.locator("#song-note")).to_contain_text("120 bpm")
+    asked = []  # the Hub's views, held back
+    phone.route("**/v1/songs/piano", lambda route: asked.append(route))
+    with phone.expect_request("**/v1/songs/piano"):
+        phone.locator('[data-hand="1"]').click()  # of the song about to be made again
+    with phone.expect_request("**/v1/songs/piano"):
+        phone.set_input_files("#song-file", files=[upload])
+    expect(phone.locator("#making.good")).to_be_visible()  # by then both are held
+    old, new = asked
+    new.continue_()
+    expect(phone.locator("#start")).to_be_enabled()
+    body = old.fetch().json()
+    body["bars"] = 99
+    with phone.expect_response("**/v1/songs/piano"):
+        old.fulfill(json=body)
+    phone.locator('[data-hand="none"]').click()
+    phone.unroute("**/v1/songs/piano")
+    phone.locator('[data-hand="1"]').click()
+    expect(phone.locator("#song-note")).to_contain_text("2 bars")
+
+
 def test_a_file_the_hub_could_not_be_sent_says_so_and_is_tried_again(hub, phone):
     """The panel says why no song was made; Try again adds the same file again, and once
     it is made, says what it is: its facts, what repair changed, and where it is kept. Use
