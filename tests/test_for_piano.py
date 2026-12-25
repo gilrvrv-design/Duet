@@ -111,3 +111,12 @@ def test_every_offered_level_keeps_the_tune_and_fits_the_keys(path, bottles):
         assert tune <= {(e.bar, e.beat, e.pitch) for e in song.part_events(human)}, level
         fitted, _ = fitted_to_keys(song, TWO_OCTAVES)
         assert all(48 <= p <= 72 for p in pianist(fitted))
+
+
+@pytest.mark.parametrize("root", range(12))
+def test_a_medium_left_hand_plays_each_chords_root_then_its_fifth(root):
+    for minor in (False, True):
+        triad = _triad(root, minor)
+        notes = pianist_part([("x", triad), ("x", triad)], 2, 47, 58, 4)
+        assert [n.pitch % 12 for n in notes] == [triad[0], triad[2]] * 2
+        assert [n.beat for n in notes] == [0, 2, 4, 6]  # each half bar

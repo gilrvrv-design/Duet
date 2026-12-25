@@ -110,10 +110,11 @@ def pianist_part(
     """Simple accompaniment with smooth voice leading (each note is the chord tone nearest
     the previous one); a bar without a chord is a rest.
 
-    Level 1: one chord tone held for the bar. Level 2-3: two chord tones, each for half the
-    bar. Level 4-5: the full triad on each half bar, its root nearest the previous note and
-    the others the nearest above it, or below where the keys end (an inversion): every
-    chord tone is in an octave of keys.
+    Level 1: one chord tone held for the bar. Level 2-3: the chord's root for the first half
+    of the bar and its fifth for the second, as a bass line walks. Level 4-5: the full triad
+    on each half bar, its root nearest the previous note and the others the nearest above
+    it, or below where the keys end (an inversion): every chord tone is in an octave of
+    keys.
     """
     half = (beats_per_bar + 1) // 2  # 3/4: beats 1 and 3
     halves = [(0, half), (half, beats_per_bar - half)] if beats_per_bar > 1 else [(0, 1)]
@@ -128,9 +129,10 @@ def pianist_part(
         if difficulty <= 1:
             notes = [(0, beats_per_bar, [first])]
         elif difficulty <= 3:
-            second = nearest(set(triad) - {first % 12}, first, low, high)
+            root = nearest({triad[0]}, previous, low, high)
+            fifth = nearest({triad[2]}, root, low, high)
             notes = [
-                (beat, dur, [p]) for (beat, dur), p in zip(halves, (first, second), strict=False)
+                (beat, dur, [p]) for (beat, dur), p in zip(halves, (root, fifth), strict=False)
             ]
         else:
             root = nearest({triad[0]}, previous, low, high)
