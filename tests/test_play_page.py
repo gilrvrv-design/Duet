@@ -1523,13 +1523,17 @@ def test_try_again_asks_for_the_duet_that_failed(hub, phone):
     expect(phone.locator('[data-bottles="virtual"]')).to_have_attribute("aria-pressed", "true")
 
 
-def open_on_a_piano_song(hub, phone):
+RIG_LINKED = "/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1"  # in the address
+
+
+def open_on_a_piano_song(hub, phone, address=""):
     """The page, opened on a file this browser keeps for the piano alone, with no duet."""
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
     original = {"name": "Held.mid", "midi": base64.b64encode(held.getvalue()).decode()}
     song = {"title": "Held", "made": "h-piano", "fp": "h", "asked": {"split": "tune"}}
-    phone.goto(hub)
+    phone.goto(hub + address)
+    expect(phone.locator("#song-note")).to_contain_text("bars")  # its own songs kept by now
     phone.evaluate(
         """([songs, originals]) => { localStorage.setItem("play.songs", songs);
         localStorage.setItem("play.originals", originals);
@@ -1537,6 +1541,8 @@ def open_on_a_piano_song(hub, phone):
         [json.dumps([song]), json.dumps({"h": original})],
     )
     phone.reload()
+    expect(phone.locator("#song option:checked")).to_contain_text("Held")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "off")
 
 
 @pytest.mark.parametrize("reopened", [False, True], ids=["at once", "after a reload"])
@@ -1544,16 +1550,13 @@ def test_the_duet_of_a_piano_song_is_tried_again_with_the_bottles_asked_for(hub,
     """A file kept for the piano alone (before 2026-12-25), its duet asked for by turning the
     bottles on: once it fails they are off, and Try again has them on again."""
     open_on_a_piano_song(hub, phone)
-    expect(phone.locator("#song option:checked")).to_contain_text("Held")
-    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "off")
     lost = "**/v1/jobs/*" if reopened else "**/v1/songs/try?background=true"
     if reopened:
-        phone.route(lost, lambda route: None)  # still being made as the page is left
+        gone = {"code": "NOT_FOUND", "title": "Not found", "detail": "no such job", "status": 404}
+        asks = []  # for the job, the first held: it is still being made as the page is left
+        phone.route(lost, lambda r: r.fulfill(status=404, json=gone) if asks else asks.append(r))
         with phone.expect_request(lost):
             phone.locator('[data-bottles="virtual"]').click()
-        phone.unroute(lost)
-        gone = {"code": "NOT_FOUND", "title": "Not found", "detail": "no such job", "status": 404}
-        phone.route(lost, lambda route: route.fulfill(status=404, json=gone))
         phone.reload()
         failed(phone, "Held.mid", "The Hub restarted while it was being made. Nothing was lost.")
     else:
@@ -1568,15 +1571,36 @@ def test_the_duet_of_a_piano_song_is_tried_again_with_the_bottles_asked_for(hub,
     expect(phone.locator("#making")).to_be_hidden()
 
 
+@pytest.mark.parametrize("asked", ["On screen", "Bottle rig"])
+def test_a_duet_followed_after_a_reload_has_the_bottles_asked_for(hub, phone, asked):
+    """On a page with a bottle rig too: never the rig where those on screen were asked for."""
+    open_on_a_piano_song(hub, phone, RIG_LINKED)
+    asks = []  # for the job, the first never answered: the page is left
+    phone.route("**/v1/jobs/*", lambda r: r.continue_() if asks else asks.append(r))
+    first = {"On screen": "Bottle rig", "Bottle rig": "On screen"}[asked]
+    with phone.expect_request("**/v1/jobs/*"):
+        choice(phone, "Bottles", first).click()
+    choice(phone, "Bottles", asked).click()  # changed while it is made
+    expect(choice(phone, "Bottles", asked)).to_have_attribute("aria-pressed", "true")
+    phone.reload()
+    expect(phone.locator("#song option:checked")).to_have_text("Held · this visit", timeout=30_000)
+    expect(choice(phone, "Bottles", asked)).to_have_attribute("aria-pressed", "true")
+    expect(phone.get_by_role("button", name="Start")).to_be_enabled()
+
+
 def test_a_duet_made_after_another_song_is_chosen_waits_for_use_it(hub, phone):
     """It does not take the place of the song chosen meanwhile."""
     open_on_a_piano_song(hub, phone)
-    expect(phone.locator("#song option:checked")).to_contain_text("Held")
     asks = []  # for the job, the first held back until the song is chosen
     phone.route("**/v1/jobs/*", lambda r: r.continue_() if asks else asks.append(r))
+    phone.route("**/v1/songs/try?background=true", lambda route: route.abort(), times=1)
+    phone.locator('[data-bottles="virtual"]').click()
+    failed(phone, "Held.mid", "The Hub could not be reached.")  # and the bottles off again
     with phone.expect_request("**/v1/jobs/*"):
-        phone.locator('[data-bottles="virtual"]').click()
+        phone.get_by_role("button", name="Try again").click()
     select_song(phone, label="Sunrise")
+    choice(phone, "Bottles", "On screen").click()  # it has a duet, to play meanwhile
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
     asks[0].continue_()
     expect(phone.locator("#making.good")).to_be_visible(timeout=30_000)
     expect(phone.locator("#song option:checked")).to_have_text("Sunrise")
@@ -2389,7 +2413,7 @@ def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone)
 
 
 def test_the_robot_may_give_way_to_the_bottles_on_screen(hub, phone):
-    phone.goto(f"{hub}/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1")
+    phone.goto(hub + RIG_LINKED)
     expect(phone.locator("#status")).to_contain_text("with tcp://127.0.0.1:9")
     expect(choice(phone, "Bottles", "Bottle rig")).to_have_attribute("aria-pressed", "true")
     start = phone.get_by_role("button", name="Start").click
@@ -2405,7 +2429,7 @@ def test_the_robot_may_give_way_to_the_bottles_on_screen(hub, phone):
 def test_the_bottles_off_play_the_piano_alone(hub, phone):
     """Off: no bottles, on no rig; the song chosen is played on the piano, the tune alone
     (Melody, at first), and the bottle rig chosen again plays the duet."""
-    phone.goto(f"{hub}/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1")
+    phone.goto(hub + RIG_LINKED)
     expect(phone.locator("#status")).to_contain_text("with tcp://127.0.0.1:9")
     expect(phone.locator("#song-note")).to_contain_text("bars")
     start = phone.get_by_role("button", name="Start").click

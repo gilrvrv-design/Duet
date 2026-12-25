@@ -101,16 +101,17 @@ const WHY = {
   unheard: { tag: "not heard", title: "The real piano is heard only by a rig's microphone or a MIDI keyboard, and neither is here." },
 };
 // What may be chosen: a real instrument only with its board in the address, and the
-// bottles on or off and the piano's part only while no song is made (they make the duet,
-// or the piano's song).
+// bottles off and the piano's part only while no song is made; nor are the bottles turned on
+// then for a song with no duet, as that makes it.
 function choosable(on) {
+  const song = tried.get($("song").value), noDuet = song && !isDuet(song);
   const held = on ? null : WHY.playing;
   for (const b of document.querySelectorAll("[data-pianist]")) {
     unavailable(b, held || (b.dataset.pianist === "real" && !REAL_PIANO ? WHY.noPiano : null));
   }
   for (const b of document.querySelectorAll("[data-bottles]")) {
     unavailable(b, held || (b.dataset.bottles === "robot" && !ROBOT ? WHY.noRig
-      : beingMade && (b.dataset.bottles === "off") !== alone() ? WHY.making : null));
+      : beingMade && (b.dataset.bottles === "off" ? !alone() : alone() && noDuet) ? WHY.making : null));
   }
   for (const b of document.querySelectorAll("[data-hand]")) unavailable(b, held || (beingMade ? WHY.making : null));
   for (const b of document.querySelectorAll("[data-mode]")) {

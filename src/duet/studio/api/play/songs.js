@@ -239,11 +239,13 @@ function showMaking() {
   menus();
 }
 // The bottles chosen: the song played with them, alone on the piano, or as the duet again.
-let bottlesOn = null;  // those last chosen on this page, if any were
+const KEPT_BOTTLES = "play.bottles";  // those last turned on: a duet asked for so is played with them
+// Never the bottle rig where those on screen were chosen, nor where this page has no rig.
+const bottlesOn = () => kept.get(KEPT_BOTTLES, null) === "virtual" ? "virtual" : ADDRESS_BOTTLES;
 async function chooseBottles(bottles) {
   const was = alone();
   if (bottles === choice.bottles || !await showMadeAs({ bottles })) return;
-  if (!alone()) bottlesOn = bottles;
+  if (!alone()) kept.set(KEPT_BOTTLES, bottles);
   if (alone() !== was) {
     const t = tried.get($("song").value);
     return !alone() && t && !isDuet(t) ? makeAgain(t) : playedThisWay(t);
@@ -340,7 +342,11 @@ function addTried(view, note, from) {
   listTried(t, why ? THIS_VISIT : KEPT);
   const where = why ? `Kept for this visit only: ${why}.` : "Kept in this browser.";
   const used = async () => {  // played as now chosen; one asked for by turning the bottles on, with them
-    if (from.chosen && alone()) await showMadeAs({ bottles: bottlesOn ?? ADDRESS_BOTTLES });
+    if (from.chosen && alone()) {
+      chooseSong(id);  // first: the song chosen till now may have no duet, and turns them off
+      $("start").disabled = true;  // until it is shown
+      await showMadeAs({ bottles: bottlesOn() });
+    }
     return chooseTried(from.made, why ? `${note} ${where}` : note);
   };
   if (from.chosen && stillChosen && !practising && !starting) { closePanel(); return used(); }  // the way the song chosen is now played
