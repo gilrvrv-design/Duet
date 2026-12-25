@@ -25,7 +25,7 @@ from duet.listener.recording import script_view
 from duet.listener.rig_ears import PageSound
 from duet.music.pitch import HEARD_RANGE
 from duet.rig_sim.audio import SCRIPTED_PIANIST
-from duet.rig_sim.view import stage
+from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js, stage
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import own_scripts, page, shared_scripts
@@ -82,7 +82,8 @@ def mic_html() -> str:
     parts = {
         # the sound: the bottles a recording with bottles sounds; the piano: the one on the
         # page, and its keys' names
-        **shared_scripts("sound", "piano", "calls", "kept", "hearing"),
+        SOUND_PLACEHOLDER: sound_js(),
+        **shared_scripts("piano", "calls", "kept", "hearing"),
         **own_scripts("mic", MIC_SCRIPTS),
         KEYS_PLACEHOLDER: json.dumps(keys()),
         SCRIPT_PLACEHOLDER: json.dumps(script()),

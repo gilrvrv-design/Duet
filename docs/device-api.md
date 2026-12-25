@@ -229,7 +229,7 @@ below), with its carriage instrument (`profile`); the Play page draws that rig
 (`GET /v1/live/rig?profile=…`). The server connects to the board over that link and plays
 (`duet.conductor.practices`); the Play page follows it and at the end shows how it went. Stop
 ends it and the rig goes quiet: the protocol's `stop` clears what the Hub has queued. A
-server runs one practice at a time, as a rig takes one Hub at a time.
+server runs one practice at a time on each board, as a rig takes one Hub at a time.
 
 With a board whose microphone is wired (`mic` in the fragment), the Play page links to
 the microphone test (`/v1/mic`, with the same fragment): the server listens through the

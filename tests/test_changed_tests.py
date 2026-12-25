@@ -140,6 +140,14 @@ def test_a_doc_selects_the_tests_whose_code_names_it():
     assert "tests/test_web_servers.py" not in image  # a route pattern "*" is not a path
 
 
+def test_a_page_s_script_selects_the_page_s_browser_tests():
+    api = "src/duet/studio/api"
+    assert "tests/test_play_page.py" in changed_tests.tests_for({f"{api}/play/keys.js"})
+    assert "tests/test_mic_page.py" in changed_tests.tests_for({f"{api}/mic/listening.js"})
+    shared = changed_tests.tests_for({f"{api}/calls.js"})
+    assert {"tests/test_play_page.py", "tests/test_mic_page.py"} <= set(shared)
+
+
 def test_a_data_file_selects_the_tests_that_read_it_or_a_helper_s_name_that_does():
     song = changed_tests.tests_for({"examples/new-song.json"})
     assert "tests/test_repair.py" in song  # every (ROOT / "examples").glob("*.json")

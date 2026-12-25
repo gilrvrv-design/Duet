@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from duet.music.song import Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.progress import Progress
+from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.songwriter.audio.pipeline import transcription_to_midi
 from duet.songwriter.compose.arranging import (
     ARRANGING,
@@ -62,7 +63,8 @@ def lab_page():
         "arrange_lab.html",
         PATH,
         {
-            **shared_scripts("sound", "piano", "calls", "kept"),
+            SOUND_PLACEHOLDER: sound_js(),
+            **shared_scripts("piano", "calls", "kept"),
             PROMPTS_PLACEHOLDER: json.dumps(words).replace("</", "<\\/"),
         },
     )

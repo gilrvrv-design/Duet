@@ -11,6 +11,7 @@ from importlib import resources
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, Response
 
+from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import own_scripts, page, shared_scripts
 from duet.studio.architecture import FAULT_PART, LATE_US, NOTE_PARTS
@@ -41,7 +42,8 @@ def play_html() -> str:
         "play.html",
         "/",
         {
-            **shared_scripts("sound", "piano", "calls", "kept", "hearing"),
+            SOUND_PLACEHOLDER: sound_js(),
+            **shared_scripts("piano", "calls", "kept", "hearing"),
             **own_scripts("play", PLAY_SCRIPTS),
             WAY_PLACEHOLDER: json.dumps(WAY),  # in way.js: put in after it
         },

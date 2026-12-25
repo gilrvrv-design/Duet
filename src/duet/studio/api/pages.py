@@ -15,7 +15,6 @@ from importlib import resources
 from typing import Literal
 
 import duet
-from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 
 PAGES = (  # (path, name): the nav bar, in order
     ("/", "Play"),
@@ -61,14 +60,12 @@ def with_status_bar(html: str) -> str:
 # names), ``calls`` (the calls to the Hub, a problem and a practice's state in words, and
 # the board a page was given), ``kept`` (what a page keeps in the browser between visits)
 # and ``hearing`` (the ways a microphone hears the piano, in words, and the one chosen).
-Shared = Literal["sound", "piano", "calls", "kept", "hearing"]
+Shared = Literal["piano", "calls", "kept", "hearing"]
 
 
 def shared_scripts(*names: Shared) -> dict[str, str]:
-    """Those scripts, each by its placeholder (``/*DUET_CALLS*/``); ``sound``: the rig's
-    (duet.rig_sim.view)."""
-    files = {f"/*DUET_{name.upper()}*/": _text(f"{name}.js") for name in names if name != "sound"}
-    return ({SOUND_PLACEHOLDER: sound_js()} if "sound" in names else {}) | files
+    """Those scripts, each by its placeholder (``/*DUET_CALLS*/``)."""
+    return {f"/*DUET_{name.upper()}*/": _text(f"{name}.js") for name in names}
 
 
 def own_scripts(of: str, concerns: Iterable[str]) -> dict[str, str]:
