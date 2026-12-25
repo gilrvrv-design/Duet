@@ -353,10 +353,10 @@ function replaceChosen(id) {
   toShow = true;
   if (!practising && !starting) return showWaiting();
 }
-function showWaiting() {
+function showWaiting(show = showChosen) {
   if (!toShow) return;
   toShow = false;
-  return showChosen();
+  return show();
 }
 function chooseTried(made, note) {
   chooseSong(triedId(made));
