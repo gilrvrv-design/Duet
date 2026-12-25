@@ -224,12 +224,27 @@ async function previewScore() {
 const PLAYOUT_MS = 150;  // what the rig did is heard this much after it could first arrive
 const FOLLOW_AGAIN_MS = 1000;
 let practice = null;  // the practice shown
-// The last practice this tab started: a page opened again no longer shows it, and it plays
-// on where nobody hears it, on a rig someone else could have, until this tab starts another.
+// The practice that played as this tab's page was left: the page opened again no longer
+// shows it, and it plays on where nobody hears it, on a rig someone else could have, until
+// this tab starts another. Kept only from one page to the next: a tab duplicated while a
+// song plays has nothing of it. (Without the browser's storage, it plays to its end.)
 const LEFT = "play.practice";
+function takeLeft() {
+  try {
+    const id = sessionStorage.getItem(LEFT);
+    sessionStorage.removeItem(LEFT);
+    return id;
+  } catch { return null; }
+}
+let left = takeLeft();
+addEventListener("pagehide", () => {
+  if (!practising || !practice.id) return;
+  try { sessionStorage.setItem(LEFT, practice.id); } catch { /* the browser keeps nothing */ }
+});
+addEventListener("pageshow", takeLeft);  // back as it was, its practice still shown
 async function stopLeft() {
-  const id = sessionStorage.getItem(LEFT);
-  if (id) await fetch(`/v1/live/${id}/stop`, { method: "POST" });  // over, or forgotten by a Hub that restarted: nothing to stop
+  if (left) await fetch(`/v1/live/${left}/stop`, { method: "POST" });  // over, or forgotten by a Hub that restarted: nothing to stop
+  left = null;
 }
 class Practice {
   constructor(mode) {
@@ -249,7 +264,6 @@ class Practice {
     await stopLeft();
     const body = JSON.stringify({ ...asked, mode: this.mode });
     this.id = (await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" }, body })).id;
-    sessionStorage.setItem(LEFT, this.id);
   }
   stop() { return api(`/v1/live/${this.id}/stop`, { method: "POST" }); }
   now() { return performance.now() - this.zero; }  // its clock

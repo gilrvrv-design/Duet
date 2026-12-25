@@ -705,6 +705,7 @@ def test_a_page_opened_again_stops_the_practice_it_left_when_it_starts_another(p
         choice(phone, "Piano", "Virtual").click()
         left = started()
         expect(phone.locator("#play-note")).to_contain_text("Playing", timeout=30_000)
+        assert phone.evaluate("sessionStorage.length") == 0  # a duplicated tab copies it
         phone.reload()
         expect(phone.locator("#song-note")).to_contain_text("bars")
         assert state(left) == "playing"
@@ -716,6 +717,23 @@ def test_a_page_opened_again_stops_the_practice_it_left_when_it_starts_another(p
         assert eventually(lambda: state(again) == "stopped", 10)
     finally:
         server.stop()
+
+
+def test_start_plays_in_a_browser_that_keeps_nothing(hub, phone):
+    """With site data blocked, reading the storage throws."""
+    phone.add_init_script(
+        """for (const kept of ["localStorage", "sessionStorage"])
+          Object.defineProperty(window, kept, {
+            get() { throw new DOMException("", "SecurityError"); }
+          });"""
+    )
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    choice(phone, "Piano", "Virtual").click()
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#play-note")).to_contain_text("Playing", timeout=30_000)
+    phone.get_by_role("button", name="Stop").click()
+    expect(phone.get_by_role("button", name="Start")).to_be_enabled(timeout=15_000)
 
 
 def test_start_takes_the_rig_over_from_a_practice_left_playing(hub, phone):

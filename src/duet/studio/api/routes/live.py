@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import math
 import struct
+from collections.abc import Callable
 
 from fastapi import APIRouter, Query, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
@@ -217,7 +218,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         show_next=practice.show_next,
         hearing=practice.hearing,
     )
-    return _view(started)
+    return _begun(ctx, started)
 
 
 @router.post("/v1/live/planned")
@@ -255,9 +256,9 @@ def start_listening(ctx: Ctx, boards: ListenIn):
     microphone (``PAGE``), the page sends its sound on the practice's stream
     (``_hear_sound``)."""
     if boards.link == PAGE:
-        return _view(ctx.live.listen_page(robot_profile(), boards.hearing))
+        return _begun(ctx, ctx.live.listen_page(robot_profile(), boards.hearing))
     rig, robot = _rig(ctx, boards)
-    return _view(ctx.live.listen(rig, robot, boards.lights, boards.hearing))
+    return _begun(ctx, ctx.live.listen(rig, robot, boards.lights, boards.hearing))
 
 
 @router.post("/v1/live/learn", status_code=201)
@@ -270,7 +271,7 @@ def start_learning(ctx: Ctx, key: LearnIn):
     if ctx.read_only and (heard_by is None or not is_dialed(heard_by)):
         raise Problem("READ_ONLY", "this site learns only the keyboard of a rig that dialed in")
     rig, robot = _rig(ctx, key)
-    return _view(ctx.live.learn(rig, robot, key.pitch, key.lights))
+    return _begun(ctx, ctx.live.learn(rig, robot, key.pitch, key.lights))
 
 
 @router.post("/v1/live/record", status_code=201)
@@ -281,7 +282,7 @@ def start_recording(ctx: Ctx, asked: RecordIn):
     a practice is. Kept in memory only, the last recording's: ``GET
     /v1/live/{id}/recording`` gives it."""
     rig, robot = _rig(ctx, asked)
-    return _view(ctx.live.record(rig, robot, asked.with_bottles, asked.lights))
+    return _begun(ctx, ctx.live.record(rig, robot, asked.with_bottles, asked.lights))
 
 
 @router.get("/v1/live/{practice_id}/recording")
@@ -305,6 +306,29 @@ def recording(ctx: Ctx, practice_id: str):
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
+
+
+def _needs_a_page(practice: Practice) -> bool:
+    """Whether it goes on only while a page follows it: the page plays the piano part, or
+    is what the listening is for."""
+    return practice.input == BROWSER or practice.mode is None
+
+
+def _stop_unfollowed(ctx: AppContext, practice: Practice) -> Callable[[], None]:
+    """Stops ``practice``, as no page follows it: nobody will press its keys, nor hears."""
+
+    def stop() -> None:
+        if not practice.over:
+            ctx.live.stop(practice.id)
+
+    return stop
+
+
+def _begun(ctx: Ctx, practice: Practice) -> dict:
+    """A practice just started, as the page that asked sees it, and is to follow it."""
+    if _needs_a_page(practice):
+        ctx.followers.expect(practice.id, _stop_unfollowed(ctx, practice))
+    return _view(practice)
 
 
 def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[Rig, RobotProfile]:
@@ -411,15 +435,10 @@ async def stream_practice(
         await websocket.close()
         return
 
-    def stop() -> None:  # nobody followed it again: if the page played the piano part,
-        # nobody will; if it only listened, nobody hears
-        if not practice.over:
-            ctx.live.stop(practice_id)
-
     def gone() -> None:
-        ctx.followers.left(practice_id, websocket, stop)
+        ctx.followers.left(practice_id, websocket, _stop_unfollowed(ctx, practice))
 
-    if (practice.input == BROWSER or practice.mode is None) and not watch:
+    if _needs_a_page(practice) and not watch:
         ctx.followers.follow(practice_id, websocket)  # its keys are heard; leaving stops it
     keys = asyncio.create_task(_hear_keys(websocket, practice, ctx, gone))
     sent, state = from_, None

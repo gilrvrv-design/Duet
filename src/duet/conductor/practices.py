@@ -316,7 +316,10 @@ class Practices:
             self._threads[practice.id].join(TAKE_OVER_S)
 
     def _refuse_past(self, place: Place) -> None:
-        refusal = place.refusal([p.title for p in self._playing(place)])
+        """Refuses a practice more where ``place`` takes none. One told to stop still holds a
+        board until it ends; of rigs started for each, its own closes and is not counted."""
+        playing = [p for p in self._playing(place) if place.exclusive or not p.clock.stopped]
+        refusal = place.refusal([p.title for p in playing])
         if refusal is not None:
             raise Problem("PRACTICE_BUSY", refusal)
 

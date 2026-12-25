@@ -25,6 +25,7 @@ from duet.studio.api.streams import progress_stream
 from duet.studio.api.transcriber import transcribed
 from duet.studio.api.trial import Making, tried
 from duet.studio.api.views import heard_view, song_view, transcription_view
+from duet.studio.jobs import Lane
 
 router = APIRouter()
 
@@ -90,7 +91,7 @@ async def try_recording(
         return {**trial, **heard}
 
     if background:
-        return ctx.run_or_submit("transcription", work, background, kept=False)
+        return ctx.run_or_submit("transcription", work, background, kept=False, lane=Lane.ADDING)
     return progress_stream(work)
 
 

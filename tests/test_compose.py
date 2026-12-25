@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,6 +11,7 @@ from duet.songwriter.compose import compose
 from duet.songwriter.compose.conversation import CompositionError
 from duet.songwriter.compose.draft import DRAFT_SCHEMA, DraftError, draft_to_song, song_to_draft
 from duet.songwriter.compose.prompts import difficulty_rules, system_prompt
+from duet.songwriter.compose.service import revise
 from helpers import GOOD, REQUEST, TOO_FAST, ScriptedComposer, draft
 
 
@@ -47,6 +49,35 @@ def test_falls_back_to_deterministic_repair():
     assert result.rounds == 4 and len(composer.calls) == 4
     assert result.repairs
     assert check_robot(result.song, robot_profile(), part="robot").ok
+
+
+def test_the_draft_kept_is_one_a_repair_can_finish():
+    """An original draft the rig cannot play yet is kept over a playable copy: repair
+    fixes what the rig cannot play, not whose melody it is."""
+
+    class CopiesFirst:
+        """A guard to whom the playable draft is a copy."""
+
+        def check(self, song):
+            copied = len(song.part_events("robot")) == len(json.loads(GOOD)["robot"])
+            problems = ["a protected melody"] if copied else []
+            return SimpleNamespace(
+                status="protected" if copied else "original", problems=lambda: problems
+            )
+
+    leaps = [(1, 1 + i / 4, 0.25, "C5" if i % 2 else "C6") for i in range(6)]
+    original = draft(leaps, [(1, 1, 1, "C4")])
+    result = compose(REQUEST, ScriptedComposer(GOOD, original), guard=CopiesFirst(), max_rounds=1)
+    assert result.feedback[0] == ["a protected melody"] and len(result.feedback[1]) > 1
+    assert result.repairs  # made playable
+
+
+def test_a_change_asked_for_does_not_say_who_leads():
+    """The duet as it is has whoever leads it: the request must not move the melody."""
+    composer = ScriptedComposer(GOOD)
+    revise(compose(REQUEST, ScriptedComposer(GOOD)).song, "end more slowly", composer)
+    asked = composer.calls[0][1][0]["content"]
+    assert "Change it: end more slowly" in asked and "Who leads" not in asked
 
 
 def test_out_of_range_pianist_notes_dropped_at_the_end():

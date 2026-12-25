@@ -41,6 +41,7 @@ from duet.studio.api.trial import (
     try_on_the_rig,
 )
 from duet.studio.api.views import song_view, summary_view
+from duet.studio.jobs import Lane
 
 router = APIRouter()
 MIDI = "audio/midi"
@@ -162,7 +163,9 @@ async def try_midi(
         progress("arranging", 0.0)
         return tried(ctx, data, _title(file), split, difficulty, progress)
 
-    return await run_in_threadpool(ctx.run_or_submit, "arrangement", work, background, kept=False)
+    return await run_in_threadpool(
+        ctx.run_or_submit, "arrangement", work, background, kept=False, lane=Lane.ADDING
+    )
 
 
 @router.post("/v1/songs/plan")

@@ -3,11 +3,18 @@ same time on one server, none stopping another, up to a limit."""
 
 import os
 import subprocess
+import threading
+from contextlib import nullcontext
 
 import pytest
 from fastapi.testclient import TestClient
 
 import native_device
+from duet.conductor.practice import Practice
+from duet.conductor.practices import Practices
+from duet.conductor.rigs import SimulatedRigs
+from duet.errors import Problem
+from duet.instruments.profile import robot_profile
 from duet.rig_sim.program import simulated_rig
 from duet.studio.api.app import create_app, simulated_rigs
 from duet.studio.api.codecs import new_store
@@ -84,6 +91,28 @@ def test_each_hears_only_its_own_page(client):
         assert state(ids[1]) == "playing"  # it still waits: no key was pressed on its page
         client.post(f"/v1/live/{ids[1]}/stop")
         assert until_over(client, ids[1])["state"] == "stopped"
+
+
+def test_a_practice_no_page_ever_follows_gives_its_rig_back(client):
+    """A page closed before its stream opened: nobody will press the keys it waits for."""
+    client.app.state.ctx.followers.first_s = 1.0
+    song = two_notes(client)
+    ids = [play(client, song, mode="wait", input="Browser").json()["id"] for _ in range(2)]
+    assert [until_over(client, i)["state"] for i in ids] == ["stopped", "stopped"]
+
+
+def test_a_practice_told_to_stop_is_not_counted_among_those_playing():
+    """Its rig still closes as the next starts: a page's own last practice does not make
+    the site full for it."""
+    practices, let_go = Practices({}), threading.Event()
+    rig, robot = SimulatedRigs(lambda: nullcontext("tcp://rig:1"), at_once=1), robot_profile()
+    first, following = (Practice(name, name, "play", rig) for name in ("first", "next"))
+    practices._begin(first, robot, lambda _: let_go.wait())
+    with pytest.raises(Problem, match="the most at once"):
+        practices._begin(following, robot, lambda _: None)
+    first.stop()
+    assert practices._begin(following, robot, lambda _: None) is following
+    let_go.set()
 
 
 def test_the_site_says_its_simulated_rig_answers_and_keeps_none_running(client):

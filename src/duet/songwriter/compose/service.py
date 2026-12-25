@@ -56,6 +56,7 @@ def revise(
         prompt=score.meta.prompt or score.meta.title,
         difficulty=difficulty or score.meta.difficulty_target or human_difficulty(score),
         bars=max(1, score.bar_count),
+        lead=None,  # whoever has the melody in the duet as it is
         pianist_range=tuple(midi_to_name(p) for p in pianist_range),
         tempo_bpm=score.meta.tempo_bpm,
         time_signature=score.meta.time_signature,
