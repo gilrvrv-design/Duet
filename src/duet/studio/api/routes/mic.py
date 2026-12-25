@@ -25,23 +25,17 @@ from duet.listener.recording import script_view
 from duet.listener.rig_ears import PageSound
 from duet.music.pitch import HEARD_RANGE
 from duet.rig_sim.audio import SCRIPTED_PIANIST
-from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js, stage
+from duet.rig_sim.view import stage
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
-from duet.studio.api.pages import page
-from duet.studio.api.routes.play import (
-    CALLS_PLACEHOLDER,
-    HEARING_PLACEHOLDER,
-    KEPT_PLACEHOLDER,
-    PIANO_PLACEHOLDER,
-    calls_js,
-    hearing_js,
-    kept_js,
-    piano_js,
-)
+from duet.studio.api.pages import own_scripts, page, shared_scripts
 
 router = APIRouter()
 PATH = "/v1/mic"
+# The page's own script, by concern (mic/): the last begins it.
+MIC_SCRIPTS = (
+    "keyboard", "ways", "judging", "microphone", "listening", "learning", "recording", "pianists",
+)  # fmt: skip
 KEYS_PLACEHOLDER = "/*DUET_MIC_KEYS*/"
 SCRIPT_PLACEHOLDER = "/*DUET_MIC_SCRIPT*/"
 KEYBOARD = "/v1/mic/keyboards/{device_id}"
@@ -86,12 +80,10 @@ def mic_html() -> str:
     """The microphone test's page, put together once: none of its parts changes while the
     server runs."""
     parts = {
-        # its keys' names; no key is played: the microphone would hear it
-        PIANO_PLACEHOLDER: piano_js(),
-        CALLS_PLACEHOLDER: calls_js(),
-        KEPT_PLACEHOLDER: kept_js(),
-        HEARING_PLACEHOLDER: hearing_js(),
-        SOUND_PLACEHOLDER: sound_js(),  # the bottles a recording with bottles sounds
+        # the sound: the bottles a recording with bottles sounds; the piano: the one on the
+        # page, and its keys' names
+        **shared_scripts("sound", "piano", "calls", "kept", "hearing"),
+        **own_scripts("mic", MIC_SCRIPTS),
         KEYS_PLACEHOLDER: json.dumps(keys()),
         SCRIPT_PLACEHOLDER: json.dumps(script()),
     }

@@ -17,7 +17,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from duet.music.song import Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.progress import Progress
-from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.songwriter.audio.pipeline import transcription_to_midi
 from duet.songwriter.compose.arranging import (
     ARRANGING,
@@ -31,16 +30,8 @@ from duet.songwriter.midi_io import Source, read_with_tune
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import composer_problems
 from duet.studio.api.limits import MIDI_BYTES, read_upload
-from duet.studio.api.pages import page
+from duet.studio.api.pages import page, shared_scripts
 from duet.studio.api.rig import own_carriage, repaired_for_the_rig
-from duet.studio.api.routes.play import (
-    CALLS_PLACEHOLDER,
-    KEPT_PLACEHOLDER,
-    PIANO_PLACEHOLDER,
-    calls_js,
-    kept_js,
-    piano_js,
-)
 from duet.studio.api.routes.transcriptions import arrangeable, recording
 from duet.studio.api.streams import progress_stream
 from duet.studio.api.transcriber import transcribed
@@ -71,10 +62,7 @@ def lab_page():
         "arrange_lab.html",
         PATH,
         {
-            SOUND_PLACEHOLDER: sound_js(),
-            PIANO_PLACEHOLDER: piano_js(),
-            CALLS_PLACEHOLDER: calls_js(),
-            KEPT_PLACEHOLDER: kept_js(),
+            **shared_scripts("sound", "piano", "calls", "kept"),
             PROMPTS_PLACEHOLDER: json.dumps(words).replace("</", "<\\/"),
         },
     )

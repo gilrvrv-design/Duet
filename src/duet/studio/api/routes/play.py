@@ -11,19 +11,14 @@ from importlib import resources
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, Response
 
-from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.studio.api.errors import Problem
-from duet.studio.api.pages import page
+from duet.studio.api.pages import own_scripts, page, shared_scripts
 from duet.studio.architecture import FAULT_PART, LATE_US, NOTE_PARTS
 
 router = APIRouter()
 WAY_PLACEHOLDER = "/*DUET_WAY*/"
-PIANO_PLACEHOLDER = "/*DUET_PIANO*/"
-CALLS_PLACEHOLDER = "/*DUET_CALLS*/"
-KEPT_PLACEHOLDER = "/*DUET_KEPT*/"
-HEARING_PLACEHOLDER = "/*DUET_HEARING*/"
-# The page's own script, by concern, each a file in play/ put in at its placeholder
-# (/*DUET_PLAY_STAGE*/, ...), in this order: each uses what the ones before it declare.
+# The page's own script, by concern (play/), in this order: each uses what the ones before
+# it declare.
 PLAY_SCRIPTS = ("stage", "score", "wire", "way", "keys", "midi", "songs", "compose", "practice")
 # The parts a note goes through, which part each of the rig's faults is about, and how
 # late a part may be.
@@ -46,47 +41,14 @@ def play_html() -> str:
         "play.html",
         "/",
         {
-            SOUND_PLACEHOLDER: sound_js(),
-            PIANO_PLACEHOLDER: piano_js(),
-            CALLS_PLACEHOLDER: calls_js(),
-            KEPT_PLACEHOLDER: kept_js(),
-            HEARING_PLACEHOLDER: hearing_js(),
-            **{f"/*DUET_PLAY_{name.upper()}*/": play_js(name) for name in PLAY_SCRIPTS},
+            **shared_scripts("sound", "piano", "calls", "kept", "hearing"),
+            **own_scripts("play", PLAY_SCRIPTS),
             WAY_PLACEHOLDER: json.dumps(WAY),  # in way.js: put in after it
         },
     )
 
 
 PIANO = resources.files("duet.studio.api") / "piano"  # Salamander Grand: see its README
-
-
-def calls_js() -> str:
-    """The pages' calls to the Hub: ``api``, ``answered``, ``streamed`` and ``stream``, a
-    problem and a practice's state in words, and the board a page was given."""
-    return (resources.files("duet.studio.api") / "calls.js").read_text(encoding="utf-8")
-
-
-def play_js(name: str) -> str:
-    """One part of the Play page's script (``PLAY_SCRIPTS``)."""
-    return (resources.files("duet.studio.api") / "play" / f"{name}.js").read_text(encoding="utf-8")
-
-
-def kept_js() -> str:
-    """What the pages keep in the browser between visits: ``kept.get`` and ``kept.set``."""
-    return (resources.files("duet.studio.api") / "kept.js").read_text(encoding="utf-8")
-
-
-def hearing_js() -> str:
-    """The ways a microphone hears the piano, in words, and the one kept as chosen:
-    ``HEARINGS``, ``HEARING_KEPT``, ``micInputs`` and ``defaultHearing``."""
-    return (resources.files("duet.studio.api") / "hearing.js").read_text(encoding="utf-8")
-
-
-def piano_js() -> str:
-    """The pages' piano, ``piano.load()`` and ``piano.press(pitch, vel)``: the recordings
-    below, played through the rig's sound (``sound_js``); and its keys' names
-    (``nameOf``, ``midiOf``, ``black``)."""
-    return (resources.files("duet.studio.api") / "piano.js").read_text(encoding="utf-8")
 
 
 @router.get("/piano/{name}.mp3")

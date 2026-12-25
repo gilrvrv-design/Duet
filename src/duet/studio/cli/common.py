@@ -1,0 +1,144 @@
+"""What the commands share: how one is registered, the options several take, and the song,
+the rig and the piano they name."""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+from duet.instruments.instrument import Instrument
+from duet.instruments.profile import (
+    KeyboardProfile,
+    RobotProfile,
+    keyboard_profile,
+    load_profile_file,
+    robot_profile,
+)
+from duet.listener.listening import midi_keys
+from duet.listener.rig_ears import HEARING
+from duet.music.song import Duo, Song, load_song
+from duet.orchestrator.performers import (
+    in_use,
+    repair_bots,
+)
+from duet.rig_sim.play import SOURCES
+from duet.songwriter.midi_io import read_midi, save_midi
+
+Adds = Callable[[argparse.ArgumentParser], None]  # a command's own arguments, and its func
+
+
+class Commands(list[tuple[str, str, tuple[str, ...], Adds]]):
+    """Some commands, in the order ``--help`` lists them: each its name, its help, the shared
+    options it takes (shared_options), and what adds its own arguments."""
+
+    def command(self, name: str, help: str, *shared: str) -> Callable[[Adds], Adds]:
+        """Adds the function it decorates as the command ``name``, taking the ``shared``
+        options as well as its own."""
+
+        def add(own: Adds) -> Adds:
+            self.append((name, help, shared, own))
+            return own
+
+        return add
+
+
+def robot_asked(args) -> RobotProfile:
+    """``--robot`` is a built-in profile id or a calibrated profile file (.yaml)."""
+    if str(args.robot).endswith((".yaml", ".yml")):
+        profile = load_profile_file(args.robot)
+        if not isinstance(profile, RobotProfile):
+            raise SystemExit(f"{args.robot} is not a robot profile")
+        return profile
+    return robot_profile(args.robot)
+
+
+def keyboard_asked(args) -> KeyboardProfile:
+    return keyboard_profile(args.piano)
+
+
+def duo_asked(args, robot: RobotProfile) -> Duo:
+    """The duet's line-up: ``robot`` (from ``--robot``) and the ``--piano``."""
+    return Duo(bot_instrument=robot.id, human_instrument=keyboard_asked(args).id)
+
+
+def instruments_asked(args) -> dict[str, Instrument]:
+    """The instruments this command plays, by id: ``--robot`` may be a calibrated file."""
+    return in_use(robot_asked(args), keyboard_asked(args))
+
+
+def read_song(path: str) -> Song:
+    if Path(path).suffix.lower() in (".mid", ".midi"):
+        score, warnings = read_midi(path, title=Path(path).stem)
+        for warning in warnings:  # what the import had to ignore or change
+            print(f"warning: {warning}", file=sys.stderr)
+        return score
+    return load_song(Path(path))
+
+
+def write_song(score: Song, path: str) -> None:
+    if Path(path).suffix.lower() in (".mid", ".midi"):
+        save_midi(score, path)
+    else:
+        Path(path).write_text(score.to_json(), encoding="utf-8")
+
+
+def song_asked(args, robot: RobotProfile) -> Song:
+    """The song a command plays: read, cut to ``--only`` if given, and its bot parts made
+    playable (saying so when something changed)."""
+    score = read_song(args.song)
+    if args.only:
+        score = score.only(args.only)
+    result = repair_bots(score, in_use(robot, keyboard_asked(args)))
+    if result.changes:
+        print(f"repaired {len(result.changes)} problem(s) so the bots can play it")
+    return result.song
+
+
+def shared_options() -> dict[str, argparse.ArgumentParser]:
+    """Options several commands share, each defined once (argparse parents)."""
+
+    def group() -> argparse.ArgumentParser:
+        return argparse.ArgumentParser(add_help=False)
+
+    source = group()  # a score to play or store, whole or one part of it
+    source.add_argument("song", help="a song: song JSON or a MIDI file")
+    source.add_argument(
+        "--only", metavar="PART", help="one part alone, e.g. robot (the bottles) or pianist"
+    )
+    pianist = group()  # how a real pianist is heard; without either, none or a simulated one
+    pianist.add_argument("--midi-in", help="MIDI keyboard port (default: a simulated pianist)")
+    pianist.add_argument(
+        "--mic", action="store_true",
+        help="listen to an acoustic piano through the rig's microphone (with --device)",
+    )  # fmt: skip
+    pianist.add_argument(
+        "--hearing", choices=HEARING, default=None,
+        help="where the pianist is heard in the microphone's sound: on the rig, or on the "
+        "Hub when the rig is too slow (default: DUET_HEARING, else rig)",
+    )  # fmt: skip
+    model = group()
+    model.add_argument("--model", default=None, help="Claude model id (default: DUET_MODEL)")
+    return {"source": source, "pianist": pianist, "model": model}
+
+
+def live_keys(args) -> contextlib.AbstractContextManager:
+    """A real pianist on a MIDI keyboard, where one was asked for (--midi-in), else None;
+    the keyboard closes when done with. (--mic opens on the rig, once connected.)"""
+    if args.midi_in:
+        return midi_keys(args.midi_in)
+    return contextlib.nullcontext()
+
+
+def describe(hello) -> str:
+    """One line about a device: who it is, its board and what the board can do."""
+    features = ", ".join(hello.features) or "no extras"
+    return f"{hello.device_id} ({hello.board}: {features})"
+
+
+SOURCE_NAMES = list(SOURCES)
+
+
+SOURCE_HELP = "; ".join(f"{name}: {what}" for name, what in SOURCES.items())

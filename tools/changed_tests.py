@@ -111,7 +111,7 @@ def definitions(source: str) -> dict[str, ast.stmt]:
 def changed_names(old: str, new: str) -> set[str] | None:
     """The top-level names whose definitions differ between two versions of a module, with
     the names defined from them; None when more than names changed: its imports, or a
-    decorated definition (a decorator can register it elsewhere, as cli.py's commands)."""
+    decorated definition (a decorator can register it elsewhere, as the CLI's commands)."""
     before, after = definitions(old), definitions(new)
     dump = lambda d, n: ast.dump(d[n]) if n in d else None  # noqa: E731
     if dump(before, "") != dump(after, ""):

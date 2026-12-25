@@ -17,9 +17,8 @@ from duet.repertoire.songs import KIND as SONG
 from duet.repertoire.storage import Entry
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
-from duet.studio.api.pages import page
+from duet.studio.api.pages import page, shared_scripts
 from duet.studio.api.rig import own_carriage, own_rig
-from duet.studio.api.routes.play import CALLS_PLACEHOLDER, calls_js
 from duet.studio.architecture import COMPONENTS
 from duet.studio.jobs import TERMINAL
 from duet.studio.release import commit
@@ -41,7 +40,7 @@ class CheckIn(BaseModel):
 
 @router.get("/v1/system-check", response_class=HTMLResponse)
 def check_page():
-    return page("system_check.html", "/v1/system-check", {CALLS_PLACEHOLDER: calls_js()})
+    return page("system_check.html", "/v1/system-check", shared_scripts("calls"))
 
 
 @router.get("/v1/system-check/scenarios")
