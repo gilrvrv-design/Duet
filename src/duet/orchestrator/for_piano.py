@@ -22,6 +22,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
+from statistics import median
 from typing import Literal
 
 from duet.music.song import DUO, Duo, PartInfo, Song
@@ -34,7 +35,8 @@ from duet.orchestrator.passages import OCTAVE
 
 PianoSplit = Literal["piano", "tune"]  # both hands, or the tune alone
 Players = Sequence[Sequence[TrackNote]]  # each player's notes, whoever has the tune
-SAME_TUNE = 0.5  # of a duet's tune, the share its original has at the same times, at least
+SAME_TUNE = 0.5  # of an original's tune, the share its duet has at the same times, at least
+EASED = 0.05  # beats: a note this little over a bar line does not sound in the next bar
 NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
 
 
@@ -164,17 +166,22 @@ def with_the_bottles(
     score: Song, split: PianoSplit, level: int = PIANIST_LEVEL, original: Read | None = None
 ) -> Song:
     """``score``, a duet, its bots' parts as written and its person's played as ``split``
-    asks: the tune of the person's own part (found note by note: as written, where it is
-    one line), alone or over a left hand at ``level``, chosen from what the
-    ``original`` it was arranged from has under it (``_under_the_duet``), or, where that
-    is nothing, from the person's own other notes, as its songwriter (ChatGPT, say) wrote
-    them; the tune alone where there are none."""
+    asks: the tune, alone or over a left hand at ``level``. The tune is that of the
+    ``original`` it was arranged from, all the way through, also where a bot has it
+    (``_whole_tune``), or, with no original of the same tune, that of the person's own part
+    (found note by note: as written, where it is one line). The left hand is chosen from
+    what the original has under its tune (``_in_the_duet``), or, where that is nothing,
+    from the person's own other notes, as its songwriter (ChatGPT, say) wrote them; the
+    tune alone where there are none."""
     players, meta, human = _players(score), _meta(score), score.part_played_by("human")
     key, chords = harmony(
         [n for notes in players.values() for n in notes], score.meta.beats_per_bar
     )
     own = read([players[human]], meta)
-    under = _under_the_duet(original, own.tune, score) if original else []
+    piece = _in_the_duet(original, score) if original else None
+    if piece:
+        own = _whole_tune(own, piece, score.meta.beats_per_bar)
+    under = piece.accompaniment if piece else []
     played = Read(key, chords, own.tune, under or own.accompaniment)
     notes = events(human, _hands(played, split, level, meta), score.meta.beats_per_bar)
     offered = levels(played, score.meta.beats_per_bar)
@@ -185,20 +192,62 @@ def with_the_bottles(
     return score.revised({"parts": {**score.parts, human: part}, "events": (*notes, *bots)})
 
 
-def _under_the_duet(original: Read, tune: Sequence[TrackNote], duet: Song) -> list[TrackNote]:
-    """The accompaniment of the ``original`` that ``duet`` was arranged from, in the duet's
-    key and for its bars (it may be the piece's opening); none where the duet's ``tune`` is
-    not the original's at the same times (SAME_TUNE), so its bars are others."""
-    sung = {heard(n) for n in tune}
+def _in_the_duet(original: Read, duet: Song) -> Read | None:
+    """The ``original`` that ``duet`` was arranged from, in the duet's key and for its bars
+    (it may be the piece's opening); None where the duet's players have less than SAME_TUNE
+    of its tune at the same times, so its bars are others."""
+    end = duet.bar_count * duet.meta.beats_per_bar
+    tune = [n for n in original.tune if n.beat < end]
+    played = {heard(n) for notes in _players(duet).values() for n in notes}
 
     def kept(shift: int) -> int:
-        return len(sung & {heard(replace(n, pitch=n.pitch + shift)) for n in original.tune})
+        return sum(heard(n) in played for n in _moved(tune, shift))
 
     shift = max(range(-OCTAVE // 2, OCTAVE // 2), key=lambda s: (kept(s), -abs(s)))
-    if kept(shift) < SAME_TUNE * len(sung):
-        return []
-    end = duet.bar_count * duet.meta.beats_per_bar
-    return [replace(n, pitch=n.pitch + shift) for n in original.accompaniment if n.beat < end]
+    if not tune or kept(shift) < SAME_TUNE * len(tune):
+        return None
+    under = [n for n in original.accompaniment if n.beat < end]
+    return replace(original, tune=_moved(tune, shift), accompaniment=_moved(under, shift))
+
+
+def _whole_tune(own: Read, piece: Read, beats_per_bar: int) -> Read:
+    """``own``, the person's part of a duet, with the tune of the ``piece`` all the way
+    through: duets share a tune out, and what the person has while another player plays it
+    is accompaniment, though it was read as a tune. Each note is as the person plays it, or
+    the piece's own where they have none, or have it far from the rest of their tune: a
+    bass note of the same name. In the bars where the piece's tune is silent, theirs stays."""
+    theirs = {heard(n): n for n in own.tune}
+    middle = median(n.pitch for n in own.tune)
+    whole = _moved(piece.tune, OCTAVE * _octaves_apart(own.tune, piece.tune))
+    tune = [
+        min(theirs.get(heard(n), n), n, key=lambda either: abs(either.pitch - middle))
+        for n in whole
+    ]
+    sung = {bar for n in tune for bar in _bars_of(n, beats_per_bar)}
+    tune += [n for n in own.tune if sung.isdisjoint(_bars_of(n, beats_per_bar))]
+    others = [n for n in own.tune if n not in tune]
+    return replace(
+        own,
+        tune=sorted(tune, key=lambda n: n.beat),
+        accompaniment=[*own.accompaniment, *others],
+    )
+
+
+def _bars_of(note: TrackNote, beats_per_bar: int) -> range:
+    """The bars ``note`` sounds in, counted from 0."""
+    last = max(note.beat, note.beat + note.dur - EASED)
+    return range(int(note.beat // beats_per_bar), int(last // beats_per_bar) + 1)
+
+
+def _octaves_apart(tune: Sequence[TrackNote], other: Sequence[TrackNote]) -> int:
+    """How many octaves ``tune`` is above ``other``, by most of the notes both have."""
+    pitches = {heard(n): n.pitch for n in tune}
+    apart = Counter((pitches[heard(n)] - n.pitch) // OCTAVE for n in other if heard(n) in pitches)
+    return apart.most_common(1)[0][0] if apart else 0
+
+
+def _moved(notes: Sequence[TrackNote], semitones: int) -> list[TrackNote]:
+    return [replace(n, pitch=n.pitch + semitones) for n in notes]
 
 
 def _hands(played: Read, split: PianoSplit, level: int, meta: dict) -> list[TrackNote]:
