@@ -217,10 +217,10 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 /* the actions wrap as whole lines: a control stretches to fill its line, and the plan
    file's button and its rig stay together */
 .acts{display:flex;flex-wrap:wrap;gap:var(--gap);margin-top:10px}
-.acts>*,.save>*{flex:1 1 auto}
+.acts>*{flex:1 1 100%}  /* one under the other, full width: opened, neither moves */
+.save>*{flex:1 1 auto}
 .save{display:flex;flex-wrap:wrap;gap:var(--gap)}
 .save select{width:auto}
-.add[open]{flex-basis:100%}
 /* a song described in words (compose.js): the words, then Compose */
 .describe{display:grid;gap:var(--gap);margin-top:10px}
 h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px}
@@ -306,7 +306,11 @@ aside .modes{margin-top:0}
   #piano-part[data-levels="3"]{grid-template-columns:repeat(2,minmax(0,1fr))}  /* the dots need the room */
   .who-next{margin-top:6px}.what .who-next{margin-top:4px}
   .ctls{--ctl:28px;--gap:4px}
-  .acts{margin-top:var(--gap)}
+  /* the two side by side, as wide as each other, an opened one's box dropped over what is
+     under them: neither moves, and Start stays on the screen */
+  .acts{margin-top:var(--gap);position:relative}
+  .acts>.add{flex:1 1 0}.acts>:not(.add){flex-basis:100%}
+  .add[open]::details-content{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
   .tempo{margin-top:6px}
   .dock .row{margin-top:6px}
   .dock .row button{min-height:40px}}
@@ -387,11 +391,11 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <div class="acts">
             <details class="add" id="add">
               <summary>+ Load a song</summary>
-              <div class="try" title="Checked for the rig and kept in this browser only: not added to the site's songs">
-                <label class="pick" for="song-file">Choose a MIDI file or a recording</label>
+              <div class="try">
+                <label class="pick" for="song-file">Choose a file</label>
                 <input id="song-file" type="file" accept=".mid,.midi,audio/midi,audio/mid,audio/x-midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
               </div>
-              <small>MIDI (.mid, .midi): two or three minutes. A recording (.mp3, .wav, .m4a): a minute more. Kept on this computer; the same file again is not made again.</small>
+              <small>A MIDI file or a recording (.mp3, .wav, .m4a). Ready in 2–3 min; a recording, a minute more.</small>
             </details>
             <details class="add" id="describe">
               <summary>+ Compose a song</summary>
@@ -399,7 +403,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
                 <input id="description" type="text" maxlength="300" required placeholder="A cheerful pop tune" aria-label="The song, in a few words">
                 <button id="compose">Compose</button>
               </form>
-              <small>A new duet for the bottles and the piano, in under a minute. Kept on this computer.</small>
+              <small>Ready in under a minute.</small>
             </details>
             <button id="forget-song" hidden title="Kept in this browser only: forgetting it here removes it">Forget song</button>
           </div>
