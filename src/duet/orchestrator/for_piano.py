@@ -168,7 +168,8 @@ def with_the_bottles(
     """``score``, a duet, its bots' parts as written and its person's played as ``split``
     asks: the tune, alone or over a left hand at ``level``. The tune is that of the
     ``original`` it was arranged from, all the way through, also where a bot has it
-    (``_whole_tune``), or, with no original of the same tune, that of the person's own part
+    (``_whole_tune``), but for the bars the duet leaves the person silent
+    (``_silent_with``), or, with no original of the same tune, that of the person's own part
     (found note by note: as written, where it is one line). The left hand is chosen from
     what the original has under its tune (``_in_the_duet``), or, where that is nothing,
     from the person's own other notes, as its songwriter (ChatGPT, say) wrote them; the
@@ -180,6 +181,7 @@ def with_the_bottles(
     own = read([players[human]], meta)
     piece = _in_the_duet(original, score) if original else None
     if piece:
+        piece = _silent_with(piece, players[human], score.meta.beats_per_bar)
         own = _whole_tune(own, piece, score.meta.beats_per_bar)
     under = piece.accompaniment if piece else []
     played = Read(key, chords, own.tune, under or own.accompaniment)
@@ -208,6 +210,14 @@ def _in_the_duet(original: Read, duet: Song) -> Read | None:
         return None
     under = [n for n in original.accompaniment if n.beat < end]
     return replace(original, tune=_moved(tune, shift), accompaniment=_moved(under, shift))
+
+
+def _silent_with(piece: Read, notes: Sequence[TrackNote], beats_per_bar: int) -> Read:
+    """``piece``, its tune silent in the bars where the person's ``notes`` are: a duet that
+    leaves them a bar with nothing, as a bot answers them, means it. Its accompaniment
+    stays, for the left hand."""
+    theirs = {bar for n in notes for bar in _bars_of(n, beats_per_bar)}
+    return replace(piece, tune=[n for n in piece.tune if n.beat // beats_per_bar in theirs])
 
 
 def _whole_tune(own: Read, piece: Read, beats_per_bar: int) -> Read:

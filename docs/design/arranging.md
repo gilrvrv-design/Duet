@@ -31,7 +31,8 @@ buttons, section 3 ("Melody": the right hand alone, `tune`; Easy, Medium and Har
 left hand added, `piano` at levels 1, 2 and 4) are for both: since 2026-12-25 a duet
 too, a site's or one made from an added file or a description, is played with its piano
 part made so, the tune of the original MIDI file all the way through, also in the bars
-where the duet gives it to the bottles (with no original, the tune of its own piano part,
+where the duet gives it to the bottles, but for the bars it leaves the pianist
+silent, where only the left hand may play (with no original, the tune of its own piano part,
 found note by note), the left hand from the original MIDI file, and the bottles as written
 (`orchestrator.for_piano.with_the_bottles`), so the
 pianist chooses how much they play. A site duet with no original whose bottles carry the tune (Sunrise,
