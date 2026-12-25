@@ -238,12 +238,11 @@ function shows(id) {
 }
 let left = tabHas();
 async function stopLeft() {
-  const id = left;
-  left = null;
-  if (!id) return;
+  if (!left) return;
   const { held } = await navigator.locks?.query() ?? { held: [] };  // none over plain http
-  if (held.some((lock) => lock.name === lockOf(id))) return;
-  await fetch(`/v1/live/${id}/stop`, { method: "POST" });  // over, or forgotten by a Hub that restarted: nothing to stop
+  if (!held.some((lock) => lock.name === lockOf(left)))
+    await fetch(`/v1/live/${left}/stop`, { method: "POST" });  // over, or forgotten by a Hub that restarted: nothing to stop
+  left = null;  // once answered: else the next Start asks again
 }
 class Practice {
   constructor(mode) {
