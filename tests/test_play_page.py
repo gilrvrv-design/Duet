@@ -1366,6 +1366,29 @@ def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, 
         server.stop()
 
 
+def test_a_file_added_while_the_page_opens_is_made_once(hub, phone):
+    """The page, still waiting for its first song's score, does not take a file added
+    meanwhile for one left from the last visit: that would add it twice."""
+    scores, jobs = [], []  # the Hub's answers, held back
+    phone.route("**/v1/songs/*/piano", lambda route: scores.append(route))
+    phone.route("**/v1/jobs/*", lambda route: jobs.append(route))
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
+    with phone.expect_request("**/v1/jobs/*"):
+        phone.set_input_files("#song-file", files=[upload])
+    with phone.expect_response("**/v1/songs/*/piano"):
+        scores[0].continue_()
+    expect(phone.locator("#song-note")).to_contain_text("bars")  # the first song's, shown
+    assert len(jobs) == 1  # followed once
+    phone.unroute("**/v1/jobs/*")
+    jobs[0].continue_()
+    use_it(phone)
+    expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
+
+
 def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, phone):
     """As a described song is: a phone locked while ChatGPT arranges a file loses nothing,
     and a page opened again adds its song, each try made once, with its original."""

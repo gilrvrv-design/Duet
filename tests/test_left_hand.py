@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 
 from duet.music.song import Song
 from duet.music.track import TrackNote
-from duet.orchestrator.for_piano import with_the_bottles
+from duet.orchestrator.for_piano import read, with_the_bottles
 from duet.orchestrator.left_hand import HANDS, left_hand, without_doubles
 
 KEYS = range(48, 60)  # the octave the hand is given here: C3 to B3
@@ -119,6 +119,7 @@ def test_a_harder_level_never_plays_less(level):
 
 # In a duet arranged from a piece ----------------------------------------------------------
 
+META = {"tempo_bpm": 100, "time_signature": (4, 4)}
 SUNG = notes(*((i, 1, p) for i, p in enumerate([76, 74, 72, 74, 76, 79, 77, 74])))
 
 
@@ -147,13 +148,13 @@ def left_of(song):
 def test_a_duet_s_left_hand_is_chosen_from_the_piece_it_was_arranged_from():
     """In the duet's key, two semitones up, and for its bars; its bottles as written."""
     longer = [*STRIDE, *notes((8, 1, 48))]
-    made = with_the_bottles(duet(2), "piano", 1, [SUNG, longer])
+    made = with_the_bottles(duet(2), "piano", 1, read([SUNG, longer], META))
     assert left_of(made) == [(1, 1, 62), (2, 1, 64)]
     assert made.part_events("robot") == duet(2).part_events("robot")
 
 
 def test_a_duet_with_no_original_or_another_piece_s_has_its_own_left_hand():
     other = notes(*((i, 1, p) for i, p in enumerate([60, 61, 66, 71, 70, 63, 61, 68])))
-    for original in (None, [other, STRIDE]):
+    for original in (None, read([other, STRIDE], META)):
         left = left_of(with_the_bottles(duet(0), "piano", 1, original))
         assert {p % 12 for _, _, p in left} == {41 % 12}

@@ -140,7 +140,8 @@ function facts(view) {  // "16 bars · 80 bpm · pianist's notes G4–C6"
 // the piano alone: the song stays the one chosen, and the Hub adapts it
 // (duet.orchestrator.for_piano): a site's (POST /v1/songs/{id}/piano), or one added, from
 // its original on the piano alone (POST /v1/songs/try), else from the song (POST
-// /v1/songs/piano), a duet's left hand from its original too. What it gives is remembered while the page is open, and kept nowhere.
+// /v1/songs/piano), a duet's left hand from its original too. What it gives is remembered
+// while the page is open, and kept nowhere.
 const adapted = new Map();  // adaptedKey -> the view
 const adaptedKey = (id, way) => JSON.stringify([id, way]);
 const onThePiano = (asked) => asked.split in PIANO;  // a song asked to be made for the piano alone
@@ -421,9 +422,11 @@ function notMade(err) {  // why no song was made, in words (a draft's problems: 
   return err instanceof TypeError ? "The Hub could not be reached." : err.message.split("\n")[0];
 }
 // The file being made when the page was last open, followed again (once the songs are
-// listed: its song is added to them), and made again from its original if it fails.
+// listed: its song is added to them), and made again from its original if it fails. Read as
+// the page opens: a file added while the songs are being listed is followed already.
+const leftAdding = kept.get(KEPT_ADDING, null);
 async function addAgain() {
-  const asked = kept.get(KEPT_ADDING, null);
+  const asked = leftAdding;
   if (!asked) return;
   if (asked.original) originals.set(asked.from.fp, asked.original);
   adding(true);

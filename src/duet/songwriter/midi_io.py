@@ -22,6 +22,7 @@ import io
 import itertools
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -33,7 +34,7 @@ from duet.music.song import COMMON_TIME, DUO, Duo, PartName, Song, clamp_tempo
 from duet.music.timing import beat_index, position
 from duet.music.track import TrackNote, skyline
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
-from duet.orchestrator.for_piano import PianoSplit, for_piano
+from duet.orchestrator.for_piano import PianoSplit, Read, for_piano, read
 from duet.orchestrator.melody import tune_notes
 from duet.songwriter import arrange_midi
 
@@ -332,9 +333,13 @@ def piano_midi_file(
     return for_piano(players, read.meta, split, level, duo), read.warnings
 
 
-def players_of(source: Source) -> list[list[TrackNote]]:
-    """What each player of the file has but the drums, in beats, as written."""
-    return _played(_read(source, title=None))
+@lru_cache(maxsize=16)
+def read_piece(midi: bytes) -> Read:
+    """The file's key, chords, tune and accompaniment, as written, for the duets arranged
+    from it. Finding a long piece's tune takes a second or so, and a duet is asked for at
+    each level: the last few files' are remembered."""
+    piece = _read(midi, title=None)
+    return read(_played(piece), piece.meta)
 
 
 def _played(read: _Read) -> list[list[TrackNote]]:

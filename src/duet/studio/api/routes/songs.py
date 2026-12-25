@@ -21,7 +21,7 @@ from duet.progress import Progress
 from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.compose.service import revise
-from duet.songwriter.midi_io import players_of, song_to_midi_bytes
+from duet.songwriter.midi_io import read_piece, song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import WRITES, AppContext, Ctx
 from duet.studio.api.errors import Problem, composer_problems
@@ -239,8 +239,8 @@ def song_for_the_piano(ctx: Ctx, song_id: str, body: PianoIn):
 def _for_the_piano(ctx: AppContext, song: Song, body: PianoIn, original: bytes | None) -> dict:
     if body.bottles:
         with midi_problems():
-            players = players_of(original) if original else None
-        score = with_the_bottles(song, body.split, body.difficulty, players)
+            piece = read_piece(original) if original else None
+        score = with_the_bottles(song, body.split, body.difficulty, piece)
     else:
         score = song_for_piano(song, body.split, body.difficulty)
     return trial_view(try_on_the_rig(score, own_carriage(ctx), ctx.guard), [])
