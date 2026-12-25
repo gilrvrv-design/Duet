@@ -76,7 +76,7 @@ a plan file"), with no Hub or server running:
 duet plan examples/rain-on-the-bottles.json -o rain.plan
 ```
 
-The Play page's "Save plan file" writes the same file for the song it shows, planned for
+The Play page's "Save plan file" (under "More") writes the same file for the song it shows, planned for
 one board (`POST /v1/songs/plan`): the board that opened the page, as it describes itself,
 else the one chosen beside the button, the bottle rig or the piano rig (the
 SP805E), as the firmware builds it. A file made for another board is refused by the board's
@@ -317,8 +317,8 @@ From then on the workflow deploys it on each push to main that changes what its 
 holds (`.github/workflows/transcriber.yml`).
 
 The Hub's `DUET_TRANSCRIBER_URL` is in `fly.toml` (`http://duet-p8mykg-transcriber.flycast`).
-To check that it works, load a short recording on the live site's Play page ("Load a
-recording"): the first one waits a few seconds for the machine to start.
+To check that it works, add a short recording on the live site's Play page ("Add a
+song"): the first one waits a few seconds for the machine to start.
 
 The same from a terminal, with `flyctl` signed in to that organisation:
 
@@ -334,8 +334,8 @@ and a check that the Hub reaches the service (it starts it):
 fly ssh console -a duet-p8mykg -C "/app/.venv/bin/python -c \"import httpx; print(httpx.get('http://duet-p8mykg-transcriber.flycast/v1/health', timeout=60).text)\""
 ```
 
-Until the service is set up, the Play page's "Load a recording" says that the
-transcription service cannot be reached.
+Until the service is set up, a recording added on the Play page ("Add a song") is not
+added, and the page says that the transcription service cannot be reached.
 
 The service runs anywhere Docker does:
 

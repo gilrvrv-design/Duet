@@ -108,11 +108,11 @@ def without_doubles(
     """The accompaniment: the notes of ``players`` that are not the ``tune``'s (each as its
     player and place in their notes), but for a player who doubles it, in any octave."""
     in_tune = set(tune)
-    sung = {_heard(players[player][i]) for player, i in tune}
+    sung = {heard(players[player][i]) for player, i in tune}
     kept: list[TrackNote] = []
     for player, notes in enumerate(players):
         others = [n for i, n in enumerate(notes) if (player, i) not in in_tune]
-        if sum(_heard(n) in sung for n in others) < DOUBLES * len(others):
+        if sum(heard(n) in sung for n in others) < DOUBLES * len(others):
             kept += others
     return kept
 
@@ -144,7 +144,7 @@ class _Struck:
         return self.written[0].beat
 
 
-def _heard(note: TrackNote) -> tuple[int, int]:
+def heard(note: TrackNote) -> tuple[int, int]:
     """A note as the ear places it: when, to a quarter of a beat, and its pitch class."""
     return round(note.beat * 4), note.pitch % OCTAVE
 

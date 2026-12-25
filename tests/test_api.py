@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 
@@ -658,6 +659,47 @@ def test_a_song_sent_is_played_on_the_piano_as_a_stored_one_is():
     assert sent.status_code == 200, sent.text
     assert list(sent.json()["song"]["parts"]) == ["pianist"]
     assert sent.json() == client.post(f"/v1/songs/{stored['id']}/piano", json=way).json()
+
+
+def test_a_duet_is_played_with_its_piano_part_made_at_a_level():
+    """bottles=true (orchestrator.for_piano.with_the_bottles): the duet's bottles as
+    written, its pianist its own part's tune alone or over a left hand at the level; a
+    song sent is made alike."""
+    from duet.music.song import load_song
+
+    client = TestClient(create_app(store=new_store()))
+    mary = load_song(ROOT / "examples" / "mary-had-a-little-lamb.json")
+    stored = client.post("/v1/songs", json=mary.to_dict()).json()
+    robot = [e for e in mary.to_dict()["events"] if e["part"] == "robot"]
+    sizes = []
+    for way in ({"split": "tune"}, {"split": "piano", "difficulty": 1},
+                {"split": "piano", "difficulty": 4}):  # fmt: skip
+        made = client.post(f"/v1/songs/{stored['id']}/piano", json={**way, "bottles": True})
+        assert made.status_code == 200, made.text
+        song = made.json()["song"]
+        assert [e for e in song["events"] if e["part"] == "robot"] == robot
+        hand = song["parts"]["pianist"]["hand"]
+        assert hand == ("right" if way["split"] == "tune" else "both")
+        sizes.append(sum(e["part"] == "pianist" for e in song["events"]))
+        sent = client.post("/v1/songs/piano", json={"song": mary.to_dict(), **way, "bottles": True})
+        assert sent.json() == made.json()
+    assert sizes == sorted(sizes) and len(set(sizes)) == 3  # more left hand at each level
+
+
+def test_a_duet_sent_with_its_original_has_its_left_hand_from_it():
+    """``original``, the MIDI file a duet was arranged from, as a stored song's is kept."""
+    client = TestClient(create_app(store=new_store()))
+    midi = (ROOT / "examples" / "originals" / "the-entertainer.mid").read_bytes()
+    song = json.loads((ROOT / "examples" / "the-entertainer.json").read_text())
+    way = {"song": song, "split": "piano", "difficulty": 4, "bottles": True}
+    alone = client.post("/v1/songs/piano", json=way).json()["song"]["events"]
+    original = base64.b64encode(midi).decode()
+    under = client.post("/v1/songs/piano", json={**way, "original": original})
+    assert under.status_code == 200, under.text
+    assert len(under.json()["song"]["events"]) > len(alone)
+    junk = base64.b64encode(b"not a song at all").decode()
+    refused = client.post("/v1/songs/piano", json={**way, "original": junk})
+    assert refused.json()["code"] == "MIDI_INVALID"
 
 
 def test_a_midi_file_can_be_made_a_song_for_the_piano_only():

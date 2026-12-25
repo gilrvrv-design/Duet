@@ -21,6 +21,7 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 | [Firmware README](firmware/README.md) | build the firmware and its native tests, or try your own firmware code in the firmware lab |
 | [QEMU](firmware/QEMU.md) | run the real ESP32 image on an emulator, driven by the Hub |
 | [Wokwi](firmware/WOKWI.md) | run the real firmware on a virtual board |
+| [KeyGlow Dock](hardware/keyglow-dock/README.md) | print and assemble the casing under the portable keyboard that holds the piano rig's electronics |
 | [ESP32 first](docs/design/esp-first.md) | see why the ESP32 is the product, with instruments as data and many boards |
 | [Basic Pitch](docs/design/basic-pitch.md) | see how a note model compares with the present listeners (a trial) |
 | [Testing](docs/testing.md) | see how it is tested, and run everything without the rig: simulators, emulators, stand-ins |

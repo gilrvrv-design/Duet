@@ -6,7 +6,9 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from duet.music.song import Song
 from duet.music.track import TrackNote
+from duet.orchestrator.for_piano import with_the_bottles
 from duet.orchestrator.left_hand import HANDS, left_hand, without_doubles
 
 LEVELS = range(1, len(HANDS) + 1)
@@ -120,3 +122,45 @@ def test_any_left_hand_is_the_piece_s_notes_under_the_tune_within_its_level(
 def test_a_harder_level_never_plays_less(level):
     if level > 1:
         assert len(chosen(STRIDE, HIGH, level)) >= len(chosen(STRIDE, HIGH, level - 1))
+
+
+# In a duet arranged from a piece ----------------------------------------------------------
+
+SUNG = notes(*((i, 1, p) for i, p in enumerate([76, 74, 72, 74, 76, 79, 77, 74])))
+
+
+def duet(shift):
+    """A duet of SUNG ``shift`` semitones up, its pianist's own left hand one held note."""
+    piano = [("pianist", n.beat, n.dur, n.pitch + shift) for n in SUNG]
+    return Song.model_validate(
+        {
+            "meta": {"title": "Sung", "tempo_bpm": 100, "time_signature": (4, 4)},
+            "parts": {
+                "pianist": {"instrument": "piano-88", "performer": "human"},
+                "robot": {"instrument": "bottles-v1", "performer": "bot"},
+            },
+            "events": [
+                {"part": part, "bar": int(at // 4) + 1, "beat": at % 4 + 1, "dur": dur, "pitch": p}
+                for part, at, dur, p in [*piano, ("pianist", 0, 8, 41), ("robot", 0, 1, 72)]
+            ],
+        }
+    )
+
+
+def left_of(song):
+    return [(e.bar, e.beat, e.pitch) for e in song.part_events("pianist") if e.pitch < 60]
+
+
+def test_a_duet_s_left_hand_is_chosen_from_the_piece_it_was_arranged_from():
+    """In the duet's key, two semitones up, and for its bars; its bottles as written."""
+    longer = [*STRIDE, *notes((8, 1, 48))]
+    made = with_the_bottles(duet(2), "piano", 1, [SUNG, longer])
+    assert left_of(made) == [(1, 1, 50), (2, 1, 49)]
+    assert made.part_events("robot") == duet(2).part_events("robot")
+
+
+def test_a_duet_with_no_original_or_another_piece_s_has_its_own_left_hand():
+    other = notes(*((i, 1, p) for i, p in enumerate([60, 61, 66, 71, 70, 63, 61, 68])))
+    for original in (None, [other, STRIDE]):
+        left = left_of(with_the_bottles(duet(0), "piano", 1, original))
+        assert {p % 12 for _, _, p in left} == {41 % 12}

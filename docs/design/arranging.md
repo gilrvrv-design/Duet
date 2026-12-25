@@ -24,24 +24,32 @@ for playing a song alone on a small keyboard. Since 2026-12-24 both find the tun
 by note, whichever part or track has it (`duet.orchestrator.melody`; how it was learned and
 measured: [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
-labels say. The Play page's "Arrangement" buttons offer "With the
-bottles" (`chatgpt`), "Piano: melody" (`tune`) and "Piano: both hands" (`piano`): since
-2026-12-24 the last two are ways to play the song chosen, adapted by the orchestrator
-(`orchestrator/for_piano.py`) when chosen, and no longer make another song. Its "Left
-hand" buttons, Easy, Medium and Hard (levels 1, 2 and 4), are for both hands alone, and
-shown only for it: since 2026-12-24 a duet, a site's or one made from an added file or a
-description, has one piano part, the tune with a light left hand, and no level to choose. A site's song
-is adapted from the stored song (`POST /v1/songs/{song_id}/piano`), unless it was
-arranged from a MIDI file, which is kept with it and is then what the piano plays.
+labels say. On the Play page the bottles choose: with them ("Bottle rig" or
+"On screen" under "Bottles" in "Who plays") the song is the duet (`chatgpt`); "Off" (piano
+solo; since 2026-12-25, in place of the "Arrangement" buttons) plays it on the piano alone. The "Difficulty"
+buttons, section 3 ("Melody": the right hand alone, `tune`; Easy, Medium and Hard: a
+left hand added, `piano` at levels 1, 2 and 4) are for both: since 2026-12-25 a duet
+too, a site's or one made from an added file or a description, is played with its piano
+part made so, the tune of its own piano part found note by note (as written where it is
+one line), the left hand from the original MIDI file, and the bottles as written
+(`orchestrator.for_piano.with_the_bottles`), so the
+pianist chooses how much they play. A site duet whose bottles carry the tune (Sunrise,
+Rain) gives the pianist its own line, not the tune. Either is a way to
+play the song chosen, adapted by the orchestrator (`orchestrator/for_piano.py`) when
+chosen, that makes no other song: a duet is still made at no level, and a level chosen
+asks ChatGPT for nothing. A site's song
+is adapted from the stored song (`POST /v1/songs/{song_id}/piano`; with the bottles,
+`bottles=true`), unless it is played on the piano alone and was arranged from a MIDI
+file, which is kept with it and is then what the piano plays.
 
-Since 2026-12-25 the left hand, in "Piano: both hands" and in the rules' duets, is
-the orchestrator's choice from the MIDI file's own notes that are not the tune's
+Since 2026-12-25 the left hand under the tune, on the piano alone, in the rules' duets
+and in any duet played at a level, ChatGPT's too, is the orchestrator's choice from the MIDI file's own notes that are not the tune's
 (`orchestrator/left_hand.py`); chords read from the notes, one a bar, wrote it before.
 On 76 pop songs in 4/4 of POP909-CL (every twelfth), against the chords people marked in
 them, at levels 1, 2 and 4: the lowest note on beat 1 was the marked bass in 94% of bars
 (before: 32%, 30%, 24%), and 97%, 94% and 91% of its notes were in the marked chord
 (before: 74%, 77%, 66%). A recording has only its melody, so its left hand is still
-written from chords; ChatGPT's duets still have the left hand ChatGPT writes.
+written from chords, or, in a duet, chosen from the piano part the duet came with.
 
 ## The problem
 
@@ -159,7 +167,8 @@ problems back and repairs at the end):
    Built (2026-12-20): `split=chatgpt` on `POST /v1/songs/try`, `/v1/songs/import` and
    `/v1/transcriptions/try`. The Play page offers no choice: every MIDI file and recording
    loaded there is arranged by ChatGPT, the rules only its fallback, and the page says
-   which arranged it and why. ChatGPT gives the pianist the whole tune, as written, over
+   which arranged it and why: its panel follows the job's steps (Read, Arrange with
+   ChatGPT's try, Fit to bottles), then lists how the song was made. ChatGPT gives the pianist the whole tune, as written, over
    a light left hand, and the bottles a second voice that never plays the tune (a
    counter-melody, harmony notes a third or a sixth from it, answers in its gaps), as the
    chat test that ChatGPT passed asked (its prompt is the model): the pianist plays with both hands from C2 to C7, ChatGPT is

@@ -309,7 +309,7 @@ def arrange_midi_file(
     drums': the person plays the tune over a left hand at ``level``, the bot a second
     voice; and what the import had to ignore or change."""
     read = _read(source, title)
-    players = [[read.placed[i] for i in notes] for notes in _players(read)]
+    players = _played(read)
     arrangement = arrange_midi.arrange(
         players, read.meta, duo, robot or robot_profile(duo.bot_instrument), level
     )
@@ -328,8 +328,17 @@ def piano_midi_file(
     (duet.orchestrator.for_piano), from the notes of every track but the drums'; and what
     the import had to ignore or change."""
     read = _read(source, title)
-    players = [[read.placed[i] for i in notes] for notes in _players(read)]
+    players = _played(read)
     return for_piano(players, read.meta, split, level, duo), read.warnings
+
+
+def players_of(source: Source) -> list[list[TrackNote]]:
+    """What each player of the file has but the drums, in beats, as written."""
+    return _played(_read(source, title=None))
+
+
+def _played(read: _Read) -> list[list[TrackNote]]:
+    return [[read.placed[i] for i in notes] for notes in _players(read)]
 
 
 def _tune(read: _Read, players: list[list[int]]) -> list[tuple[int, int]]:
