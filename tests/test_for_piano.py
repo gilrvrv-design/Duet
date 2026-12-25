@@ -78,3 +78,36 @@ def test_a_hard_left_hand_plays_every_triad_whole_in_an_octave(root):
         pitches = [e["pitch"] for e in notes[:3]]
         assert sorted(p % 12 for p in pitches) == sorted(triad)
         assert all(47 <= p <= 58 for p in pitches)
+
+
+def offered(path, bottles: bool) -> tuple[int, ...]:
+    song = made(path, bottles, *MELODY)
+    return song.parts[song.part_played_by("human")].levels
+
+
+def test_a_level_is_offered_only_where_the_song_has_it():
+    """Für Elise's original has a bass note under the tune most bars, but neither one in
+    each half bar nor chords: Easy alone besides Melody. The Entertainer's written left hand
+    has all three; the tune alone (Twinkle's original) has none."""
+    examples = ROOT / "examples"
+    assert offered(examples / "fur-elise.json", False) == (1,)
+    assert offered(examples / "the-entertainer.json", False) == (1, 2, 4)
+    assert offered(examples / "twinkle-twinkle.json", False) == ()
+
+
+@pytest.mark.parametrize("bottles", [False, True], ids=["alone", "with-bottles"])
+@pytest.mark.parametrize("path", SONGS, ids=lambda p: p.stem)
+def test_every_offered_level_keeps_the_tune_and_fits_the_keys(path, bottles):
+    """At each level offered, the part has the tune as Melody plays it, whole, and fits a
+    two-octave piano; a level is offered the same whichever is asked."""
+    melody = made(path, bottles, *MELODY)
+    tune = {
+        (e.bar, e.beat, e.pitch) for e in melody.events if e.part == melody.part_played_by("human")
+    }
+    for level in offered(path, bottles):
+        song = made(path, bottles, "piano", level)
+        human = song.part_played_by("human")
+        assert song.parts[human].levels == offered(path, bottles)
+        assert tune <= {(e.bar, e.beat, e.pitch) for e in song.part_events(human)}, level
+        fitted, _ = fitted_to_keys(song, TWO_OCTAVES)
+        assert all(48 <= p <= 72 for p in pianist(fitted))
