@@ -200,7 +200,8 @@ def test_on_a_laptop_each_difficulty_says_what_it_adds(hub, browser):
     desk.goto(hub)
     expect(desk.locator("#song-note")).to_contain_text("bars")
     select_song(desk, label="The Entertainer")  # alone, all four levels: its written left hand
-    way(desk, bottles="Off")
+    with desk.expect_response("**/v1/songs/*/piano"):  # its levels come with its piano part
+        way(desk, bottles="Off")
     expect(desk.locator("#piano-part [data-hand]:not([hidden])")).to_have_count(4)
     desk.add_style_tag(content="*{font-family:'DejaVu Sans'!important}")
     for small in desk.locator("#piano-part small").all():
@@ -1220,7 +1221,8 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     opened.goto(hub)
     expect(opened.locator("#song-note")).to_contain_text("bars")
     select_song(opened, label="The Entertainer")  # alone, all four levels
-    way(opened, bottles="Off")
+    with opened.expect_response("**/v1/songs/*/piano"):  # its levels come with its piano part
+        way(opened, bottles="Off")
     expect(opened.locator("#piano-part [data-hand]:not([hidden])")).to_have_count(4)
     open_song_card(opened)
     opened.add_style_tag(content="*{font-family:'DejaVu Sans'!important}")  # wide, as CI's
