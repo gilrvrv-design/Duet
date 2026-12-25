@@ -26,14 +26,20 @@ measured: [experiments/melody](../../experiments/melody/README.md)), because in 
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
 labels say. On the Play page the xylophone chooses: with the bottles ("Bottle rig" or
 "Virtual" in "Who plays") the song is the duet (`chatgpt`); "Off" (since 2026-12-25, in
-place of the "Arrangement" buttons) plays it on the piano alone, a way to play the song
-chosen, adapted by the orchestrator (`orchestrator/for_piano.py`) when chosen, that makes
-no other song. Its "Left hand" buttons, shown only with the xylophone off, are "None"
-(`tune`) and Easy, Medium and Hard (`piano` at levels 1, 2 and 4): since 2026-12-24 a
-duet, a site's or one made from an added file or a description, has one piano part, the
-tune with a light left hand, and no level to choose. A site's song
-is adapted from the stored song (`POST /v1/songs/{song_id}/piano`), unless it was
-arranged from a MIDI file, which is kept with it and is then what the piano plays.
+place of the "Arrangement" buttons) plays it on the piano alone. The "Difficulty"
+buttons, section 3 ("Melody": the right hand alone, `tune`; Easy, Medium and Hard: a
+left hand added, `piano` at levels 1, 2 and 4) are for both: since 2026-12-25 a duet
+too, a site's or one made from an added file or a description, is played with its piano
+part made so, the tune of its own piano part found note by note (as written where it is
+one line) and the bottles as written (`orchestrator.for_piano.with_the_bottles`), so the
+pianist chooses how much they play. A site duet whose bottles carry the tune (Sunrise,
+Rain) gives the pianist its own line, not the tune. Either is a way to
+play the song chosen, adapted by the orchestrator (`orchestrator/for_piano.py`) when
+chosen, that makes no other song: a duet is still made at no level, and a level chosen
+asks ChatGPT for nothing. A site's song
+is adapted from the stored song (`POST /v1/songs/{song_id}/piano`; with the bottles,
+`bottles=true`), unless it is played on the piano alone and was arranged from a MIDI
+file, which is kept with it and is then what the piano plays.
 
 ## The problem
 
