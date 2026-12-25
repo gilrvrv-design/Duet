@@ -137,6 +137,10 @@ Guide = Annotated[LedStrip, Field(discriminator="guide")]
 
 class HumanPlay(FrozenModel):
     guide: Guide
+    # How many keys side by side a person's part is made on, both hands: the piano parts
+    # made from a tune fit on them (duet.orchestrator.for_piano), and the Play page shows
+    # them. At least an octave and a key, so a left hand has an octave under a tune note.
+    part_keys: int = Field(ge=13)
 
 
 # The instrument ---------------------------------------------------------------------

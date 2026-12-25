@@ -167,7 +167,8 @@ def test_any_tune_is_the_piano_s_and_the_bottles_play_another_line(pitches, leng
 
 @pytest.mark.parametrize("level", [1, 2, 4])
 def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
-    """The tune in the octave it was written in, the left hand in the octave under it."""
+    """The tune in the octave it was written in, the left hand in the octave under it, on
+    the part's two octaves of keys."""
     song, warnings = piano_midi_file(tune(TWINKLE_G), title="Twinkle", level=level)
     assert warnings == []
     (name,) = song.parts
@@ -181,7 +182,8 @@ def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
     right = [e for e in song.part_events(name) if e.pitch >= min(TWINKLE_G)]
     left = [e for e in song.part_events(name) if e.pitch < min(TWINKLE_G)]
     assert [e.pitch for e in right] == TWINKLE_G  # whole, as written
-    assert all(36 <= e.pitch < 48 for e in left)  # C2-B2: C3-B3 has some of the tune
+    assert all(min(TWINKLE_G) - 12 <= e.pitch for e in left)  # the octave under the tune
+    assert info.range == (40, 64)  # E2-E4: two octaves, the lowest that hold the tune
     assert song.meta.key == "G major" and song.meta.difficulty_target is None
     at_once = max(sum((o.bar, o.beat) == (e.bar, e.beat) for o in left) for e in left)
     assert at_once == (3 if level >= 4 else 1)  # the level is the left hand's
@@ -201,7 +203,8 @@ def test_for_the_piano_alone_the_tune_is_over_its_accompaniment():
     sung = [(i, 0.9, p) for i, p in enumerate([72, 76, 79, 76, 79, 83, 86, 83])]
     bass = [(0, 3.9, 48), (4, 3.9, 43)]
     song = piano_midi_file(tracks(120, vocals=sung, bass=bass))[0]
-    assert [e.pitch for e in song.events if e.pitch >= 60] == [p for _, _, p in sung]
+    tune = min(p for _, _, p in sung)
+    assert [e.pitch for e in song.events if e.pitch >= tune] == [p for _, _, p in sung]
 
 
 def test_for_the_piano_alone_the_tune_alone_is_the_right_hand_and_no_left():

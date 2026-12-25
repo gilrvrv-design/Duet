@@ -42,7 +42,7 @@ function planScore(planned, practised) {
     return [low, high];
   };
   [score.low, score.high] = span("bottles", stage.rig.bottles.map((b) => b.midi));
-  [score.keysLow, score.keysHigh] = span("piano", []);
+  [score.keysLow, score.keysHigh] = span("piano", [lo, hi]);  // at least the keys shown
   const listened = score.piano.length > 0;
   for (const el of $("score-legend").querySelectorAll("[data-grade]")) el.hidden = (el.dataset.grade === "rig") === listened;
   $("score-fit").textContent = fitWords(planned.fit);

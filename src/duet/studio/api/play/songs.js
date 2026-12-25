@@ -104,12 +104,9 @@ async function showSong(id = $("song").value, way = played()) {
   shown = song;
   $("save-plan").hidden = false;
   $("forget-song").hidden = !tried.has(id);
-  const piano = Object.entries(song.parts).filter(([, p]) => p.instrument.startsWith("piano")).map(([name]) => name);
-  const pitches = song.events.filter((e) => piano.includes(e.part)).flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
   const yours = pianists(song);
-  [lo, hi] = pitches.length ? [Math.min(...pitches) - 2, Math.max(...pitches) + 2] : SHOWN_KEYS;
-  while (hi - lo < 19) { lo -= 1; hi += 1; }
-  if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
+  // the keys the pianist's part is made on, whatever the level (duet.orchestrator.for_piano)
+  [lo, hi] = Object.values(song.parts).find((p) => p.performer === "human").range.map(midiOf);
   wake();  // the keys shown
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
   nameKeys();

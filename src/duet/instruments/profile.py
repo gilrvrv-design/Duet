@@ -140,6 +140,11 @@ class KeyboardProfile:
         return self.instrument.range[1]
 
     @property
+    def part_keys(self) -> int:
+        """How many keys side by side a person's part is made on, both hands."""
+        return self.instrument.human.part_keys
+
+    @property
     def led(self) -> LedStrip:
         return self.instrument.human.guide
 

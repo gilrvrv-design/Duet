@@ -2,13 +2,16 @@
 orchestrator's to adapt, and stored nowhere. By rules only.
 
 The tune is found note by note, whoever plays it (duet.orchestrator.melody), and is the
-person's right hand, whole, in the octave it was written in: alone ("tune"), or over a left
-hand written from the chords of every note at a level, in an octave below it ("piano").
-One part, no bottles, no repair. A duet's piano part is the same both hands
-(``both_hands``), the bottles beside it (duet.songwriter.arrange_midi), and a duet may be
-played with its piano part made so from the tune of its own, at any level, its bottles as
-written (``with_the_bottles``). What keys there
-are, and which a microphone hears, is not known here: a practice fits the part to them
+person's right hand: alone ("tune"), or over a left hand written from the chords of every
+note at a level, under it ("piano"). Both hands are made on the keys a person's part is
+made on (the keyboard profile's ``part_keys``, two octaves): those that hold the most of
+the tune as written (``keys_for``), its passages off them moved on by octaves, the left
+hand in the octave below it there, else in their lowest octave. The part's ``range`` is
+those keys, whatever the level. One part, no bottles, no repair. A duet's piano part is
+the same both hands (``both_hands``), the bottles beside it (duet.songwriter.arrange_midi),
+and a duet may be played with its piano part made so from the tune of its own, at any
+level, its bottles as written (``with_the_bottles``). What keys a board's piano has, and
+which a microphone hears, is not known here: a practice fits the part to them
 (duet.orchestrator.performers.fitted_to_keys).
 """
 
@@ -16,22 +19,21 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Literal
 
+from duet.instruments.profile import KeyboardProfile, keyboard_profile
+from duet.music.pitch import is_black_key
 from duet.music.song import DUO, Duo, PartInfo, Song
 from duet.music.timing import beat_index
 from duet.music.track import TrackNote, events
 from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony, pianist_part
 from duet.orchestrator.melody import tune_notes
+from duet.orchestrator.passages import OCTAVE, Note, onto_keys
 
 PianoSplit = Literal["piano", "tune"]  # both hands, or the tune alone
 Players = Sequence[Sequence[TrackNote]]  # each player's notes, whoever has the tune
-# The octaves of keys, by their lowest, C to B, that the left hand's chords are written in,
-# the highest under the tune (every chord tone is in an octave, and so is a level-4 triad,
-# up to a fifth above its root)
-LEFT_HANDS = (48, 36, 24)  # C3, C2, C1
 NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
 
 
@@ -51,12 +53,62 @@ def read(players: Players, meta: dict) -> Read:
     return Read(key, chords, _tune_of(players, meta))
 
 
-def both_hands(played: Read, part: str, level: int, beats_per_bar: int) -> list[dict]:
-    """The events of ``part`` playing ``played`` with both hands: its tune in the right,
-    over a left hand at ``level`` from its chords, in an octave below the tune."""
-    right = events(part, played.tune, beats_per_bar)
-    low, high = _left_hand(played.tune)
-    return right + pianist_part(part, played.chords, level, low, high, beats_per_bar)
+def keys_for(tune: Sequence[TrackNote], keyboard: KeyboardProfile) -> range:
+    """The keys a part with ``tune`` is made on: ``keyboard.part_keys`` of them side by
+    side, from a white key to a white key, those that hold the most of the tune's notes;
+    of those, the lowest, so the left hand has room under it."""
+    n = keyboard.part_keys
+    starts = [k for k in range(keyboard.low, keyboard.high - n + 2) if not is_black_key(k)]
+
+    def holds(low: int) -> int:
+        return sum(low <= note.pitch < low + n for note in tune)
+
+    low = max(starts, key=lambda k: (holds(k), -k))
+    return range(low, low + n)
+
+
+def tune_on(tune: Sequence[TrackNote], keys: range) -> list[TrackNote]:
+    """``tune`` on ``keys``: its passages off them moved on by octaves, every interval in
+    one kept (``passages.onto_keys``)."""
+    notes = [Note(n.beat, n.beat + n.dur, n.pitch) for n in tune]
+    pitches = onto_keys(notes, keys, "right")
+    return [replace(n, pitch=p) for n, p in zip(tune, pitches, strict=True) if p is not None]
+
+
+def both_hands(
+    played: Read, part: str, level: int, beats_per_bar: int, keyboard: KeyboardProfile
+) -> list[dict]:
+    """The events of ``part`` playing ``played`` with both hands, on the keys of
+    ``keyboard`` a part is made on (``keys_for``), as ``_both_hands`` plays it."""
+    keys = keys_for(played.tune, keyboard)
+    return _both_hands(played, part, level, beats_per_bar, keys)
+
+
+def _both_hands(played: Read, part: str, level: int, beats_per_bar: int, keys: range) -> list[dict]:
+    """The events of ``part`` playing ``played`` with both hands on ``keys``: its tune in
+    the right (``tune_on``), over a left hand at ``level`` from its chords, in the octave
+    below the tune's lowest note, else in the keys' lowest octave (``_beside``)."""
+    tune = tune_on(played.tune, keys)
+    low = max(keys[0], min(n.pitch for n in tune) - OCTAVE)
+    left = pianist_part(part, played.chords, level, low, low + OCTAVE - 1, beats_per_bar)
+    return events(part, tune, beats_per_bar) + _beside(left, tune, keys, beats_per_bar)
+
+
+def _beside(
+    left: list[dict], tune: Sequence[TrackNote], keys: range, beats_per_bar: int
+) -> list[dict]:
+    """The events ``left``, each under the notes of ``tune`` sounding with it: as written,
+    or moved down by octaves, so the harmony stays, to the nearest key of ``keys`` under
+    them; left out where none is (the keys' lowest are the tune's then)."""
+    beside = []
+    for e in left:
+        start = beat_index(e["bar"], e["beat"], beats_per_bar)
+        sounding = [n.pitch for n in tune if n.beat < start + e["dur"] and start < n.beat + n.dur]
+        under = min(sounding, default=keys.stop)
+        pitch = e["pitch"] - OCTAVE * max(0, -(-(e["pitch"] - under + 1) // OCTAVE))
+        if pitch >= keys[0]:
+            beside.append({**e, "pitch": pitch})
+    return beside
 
 
 def for_piano(
@@ -66,8 +118,14 @@ def for_piano(
     ``meta`` is the song's (its time signature and tempo, and its title if it has one);
     ``level`` is the left hand's: the tune is whole."""
     played = read(players, meta)
-    notes = _hands(played, split, level, duo.human, meta["time_signature"][0])
-    part = PartInfo(instrument=duo.human_instrument, performer="human", hand=_hand(split))
+    keys = keys_for(played.tune, keyboard_profile(duo.human_instrument))
+    notes = _hands(played, split, level, duo.human, meta["time_signature"][0], keys)
+    part = PartInfo(
+        instrument=duo.human_instrument,
+        performer="human",
+        hand=_hand(split),
+        range=(keys[0], keys[-1]),
+    )
     return Song.model_validate(
         {
             "meta": {**meta, "key": played.key},
@@ -102,17 +160,20 @@ def with_the_bottles(score: Song, split: PianoSplit, level: int = PIANIST_LEVEL)
         [n for notes in players.values() for n in notes], score.meta.beats_per_bar
     )
     played = Read(key, chords, _tune_of([players[human]], meta))
-    notes = _hands(played, split, level, human, score.meta.beats_per_bar)
-    part = score.parts[human].revised({"hand": _hand(split), "range": None})
+    keys = keys_for(played.tune, keyboard_profile(score.parts[human].instrument))
+    notes = _hands(played, split, level, human, score.meta.beats_per_bar, keys)
+    part = score.parts[human].revised({"hand": _hand(split), "range": (keys[0], keys[-1])})
     bots = [e for e in score.events if e.part != human]
     return score.revised({"parts": {**score.parts, human: part}, "events": (*notes, *bots)})
 
 
-def _hands(played: Read, split: PianoSplit, level: int, part: str, beats_per_bar: int) -> list:
-    """The events of ``part`` playing ``played`` as ``split`` asks."""
+def _hands(
+    played: Read, split: PianoSplit, level: int, part: str, beats_per_bar: int, keys: range
+) -> list:
+    """The events of ``part`` playing ``played`` on ``keys`` as ``split`` asks."""
     if split == "piano":
-        return both_hands(played, part, level, beats_per_bar)
-    return events(part, played.tune, beats_per_bar)
+        return _both_hands(played, part, level, beats_per_bar, keys)
+    return events(part, tune_on(played.tune, keys), beats_per_bar)
 
 
 def _hand(split: PianoSplit) -> str:
@@ -174,11 +235,3 @@ def _nearest_octaves(leaps: Sequence[int]) -> int:
 
     best = min(range(min(leaps) // 12, max(leaps) // 12 + 2), key=left)
     return best if left(best) <= NEARER * left(0) else 0
-
-
-def _left_hand(line: Sequence[TrackNote]) -> tuple[int, int]:
-    """The lowest and highest keys of the left hand under the tune ``line``: the highest
-    of LEFT_HANDS wholly below its lowest note, else the lowest."""
-    lowest = min(n.pitch for n in line)
-    start = next((low for low in LEFT_HANDS if low + 12 <= lowest), LEFT_HANDS[-1])
-    return start, start + 11

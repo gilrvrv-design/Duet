@@ -2,8 +2,7 @@
 // The rig (its bottles, its carriage on its rail) and the piano (its LED strip, its keys),
 // drawn as the rig's hardware reports what it did, and the piano played on the page.
 let stage = null;  // the rig and the piano, as the site describes them (GET /v1/live/rig)
-const SHOWN_KEYS = [60, 84];  // the piano keys shown for a song with no piano part: C4 to C6
-let [lo, hi] = SHOWN_KEYS;  // the piano keys shown
+let [lo, hi] = [60, 84];  // the piano keys shown: C4 to C6 until a song is (its part's range)
 let leds = [], youDown = new Map(), botDown = new Map(), rings = [];  // pitch -> its release
 const pianistDown = new Set();  // the release of each key the virtual pianist holds
 let carriage = { at: 0, move: null };  // move: {from, to, speed, accel, t0}
