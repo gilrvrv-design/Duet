@@ -25,25 +25,25 @@ def chosen(accompaniment, tune, level, beats_per_bar=4, tempo_bpm=100):
 
 
 HIGH = notes((0, 4, 76), (4, 4, 74))
-# C, then G over B: a bass on beats 1 and 3, the rest of the chord on 2 and 4
+# C, then G over D: a bass on beats 1 and 3, the rest of the chord on 2 and 4
 STRIDE = notes(
     *((beat, 1, p) for beat in (0, 2) for p in (48,)),
     *((beat, 1, p) for beat in (1, 3) for p in (55, 60, 64)),
-    *((beat, 1, p) for beat in (4, 6) for p in (47,)),
+    *((beat, 1, p) for beat in (4, 6) for p in (50,)),
     *((beat, 1, p) for beat in (5, 7) for p in (55, 59, 62)),
 )
 
 
 def test_at_the_first_level_it_is_the_piece_s_bass_held():
-    """The bass as written, B under G too, not the chord's root; a key struck again in the
+    """The bass as written, D under G too, not the chord's root; a key struck again in the
     bar is held."""
-    assert chosen(STRIDE, HIGH, 1) == [(0, 4, 48), (4, 4, 47)]
+    assert chosen(STRIDE, HIGH, 1) == [(0, 4, 48), (4, 4, 50)]
 
 
 def test_at_the_second_level_the_bass_and_the_chord_take_turns():
     hand = chosen(STRIDE, HIGH, 2)
     assert [(at, p) for at, _, p in hand] == [
-        (0, 48), (1, 55), (2, 48), (3, 55), (4, 47), (5, 55), (6, 47), (7, 55),
+        (0, 48), (1, 55), (2, 48), (3, 55), (4, 50), (5, 55), (6, 50), (7, 55),
     ]  # fmt: skip
 
 
@@ -155,7 +155,7 @@ def test_a_duet_s_left_hand_is_chosen_from_the_piece_it_was_arranged_from():
     """In the duet's key, two semitones up, and for its bars; its bottles as written."""
     longer = [*STRIDE, *notes((8, 1, 48))]
     made = with_the_bottles(duet(2), "piano", 1, [SUNG, longer])
-    assert left_of(made) == [(1, 1, 50), (2, 1, 49)]
+    assert left_of(made) == [(1, 1, 50), (2, 1, 52)]
     assert made.part_events("robot") == duet(2).part_events("robot")
 
 

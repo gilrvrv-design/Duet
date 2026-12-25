@@ -699,6 +699,7 @@ def test_a_duet_sent_with_its_original_has_its_left_hand_from_it():
     assert len(under.json()["song"]["events"]) > len(alone)
     junk = base64.b64encode(b"not a song at all").decode()
     refused = client.post("/v1/songs/piano", json={**way, "original": junk})
+    assert refused.status_code == 422, refused.text
     assert refused.json()["code"] == "MIDI_INVALID"
 
 

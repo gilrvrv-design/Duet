@@ -26,16 +26,12 @@ from duet.music.song import DUO, Duo, PartInfo, Song
 from duet.music.timing import beat_index
 from duet.music.track import TrackNote, events
 from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony, pianist_part
-from duet.orchestrator.left_hand import heard, left_hand, without_doubles
+from duet.orchestrator.left_hand import PLACES, heard, left_hand, without_doubles
 from duet.orchestrator.melody import tune_notes
 from duet.orchestrator.passages import OCTAVE
 
 PianoSplit = Literal["piano", "tune"]  # both hands, or the tune alone
 Players = Sequence[Sequence[TrackNote]]  # each player's notes, whoever has the tune
-# The octaves of keys, by their lowest, C to B, that a left hand of chords alone is written
-# in, the highest under the tune (every chord tone is in an octave, and so is a level-4
-# triad, up to a fifth above its root)
-LEFT_HANDS = (48, 36, 24)  # C3, C2, C1
 SAME_TUNE = 0.5  # of a duet's tune, the share its original has at the same times, at least
 NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
 
@@ -208,7 +204,7 @@ def _nearest_octaves(leaps: Sequence[int]) -> int:
 
 def _octave_under(line: Sequence[TrackNote]) -> tuple[int, int]:
     """The lowest and highest keys of the left hand under the tune ``line``: the highest
-    of LEFT_HANDS wholly below its lowest note, else the lowest."""
+    of PLACES wholly below its lowest note, else the lowest."""
     lowest = min(n.pitch for n in line)
-    start = next((low for low in LEFT_HANDS if low + 12 <= lowest), LEFT_HANDS[-1])
+    start = next((low for low in PLACES if low + 12 <= lowest), PLACES[-1])
     return start, start + 11

@@ -482,7 +482,7 @@ tune's, none made up: it strikes where they do and rests where they rest, as oft
 with as many notes at once as the level allows (`HANDS`); the bass first, on the strong
 beats, then the notes above it; all under the tune. A tune that comes alone, as a
 recording's does, has none to choose from: its left hand is written from the chords the
-tune suggests, in an octave below it (`LEFT_HANDS`). Nothing is transposed or repaired: no
+tune suggests, in an octave below it (`PLACES`). Nothing is transposed or repaired: no
 bottles play. The song knows no keyboard and no microphone: a practice fits it to them
 ([internals](internals.md#fitting-the-pianists-part-onto-the-keys)). A
 stored song made for the piano alone (`POST /v1/songs/{song_id}/piano`, `song_for_piano`)

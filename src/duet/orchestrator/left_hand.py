@@ -34,9 +34,8 @@ from duet.orchestrator.passages import OCTAVE, folded_onto
 EARLY = 0.1  # beats: a note struck this little before a step is the step's (players rush)
 DOUBLES = 0.8  # a player with this share of their notes the tune's, in any octave, doubles it
 # The octaves of keys, by their lowest, that a left hand is placed in: the highest under
-# (nearly all of) the tune. C3, C2, C1.
+# (nearly all of) the tune. C3, C2, C1; from C3 up a microphone hears it (HEARD_RANGE).
 PLACES = (48, 36, 24)
-BASS_BELOW = 5  # semitones the bass's octave starts under the place: from the G below it
 
 
 @dataclass(frozen=True)
@@ -72,7 +71,7 @@ def left_hand(
     steps = _steps(hand, beats_per_bar, tempo_bpm)
     strong = {0, strong_beat(beats_per_bar)}
     place = _place(tune)
-    basses = range(place - BASS_BELOW - OCTAVE * (hand.octaves - 1), place - BASS_BELOW + OCTAVE)
+    basses = range(place - OCTAVE * (hand.octaves - 1), place + OCTAVE)
     struck: list[_Struck] = []
     bass: _Bass | None = None
     for (bar, step), notes in groupby(
