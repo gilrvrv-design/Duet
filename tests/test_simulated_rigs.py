@@ -118,7 +118,9 @@ def test_the_next_practice_waits_for_one_told_to_stop_to_give_its_rig_back():
 
     rig, robot = SimulatedRigs(started, at_once=1), robot_profile()
     first, following = (Practice(name, name, "play", rig) for name in ("first", "next"))
-    practices._begin(first, robot, lambda _: first.clock.sleep_until(2**62))
+    practices._begin(
+        first, robot, lambda _: first.clock.sleep_until(first.clock.now_us() + 60_000_000)
+    )
     with pytest.raises(Problem, match="the most at once"):
         practices._begin(following, robot, lambda _: None)
     first.stop()
