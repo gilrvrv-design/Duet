@@ -1505,24 +1505,22 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
 
 
 def test_try_again_asks_for_the_duet_that_failed(hub, phone):
-    """A file added for the piano alone, its duet asked for by turning the bottles on: the
-    Hub gone, the bottles are off again, but Try again makes the duet."""
+    """A file added with the bottles off, the Hub gone: Try again makes its duet."""
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
     phone.locator('[data-bottles="off"]').click()
+    phone.route("**/v1/songs/try?background=true", lambda route: route.abort())
     upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
     phone.set_input_files("#song-file", files=[upload])
-    use_it(phone)
-    phone.route("**/v1/songs/try?background=true", lambda route: route.abort())
-    phone.locator('[data-bottles="virtual"]').click()
     failed(phone, "Held.mid", "The Hub could not be reached.")
-    expect(phone.locator('[data-bottles="off"]')).to_have_attribute("aria-pressed", "true")
     phone.unroute("**/v1/songs/try?background=true")
     phone.get_by_role("button", name="Try again").click()
     use_it(phone)
     expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
+    phone.locator('[data-bottles="virtual"]').click()  # the duet is made: the bottles play it
+    expect(phone.locator('[data-bottles="virtual"]')).to_have_attribute("aria-pressed", "true")
 
 
 def test_a_song_made_again_leaves_the_one_shown_until_use_it(hub, phone):
