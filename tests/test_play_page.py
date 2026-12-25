@@ -1191,8 +1191,8 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     """The card "What to play": the song menu first, its details under it, then the
     actions; every menu and action one height, radius and type size, none cut short or past
     the card. Every choice, its word and its line, one height, none cut short or past its
-    card; "Difficulty": two rows of two (a laptop's one). At a phone's widths and a
-    laptop's, in a wide font."""
+    card; "Difficulty": two rows of two, each with its small line. At a phone's widths and
+    a laptop's, in a wide font."""
     opened = browser.new_page(viewport={"width": width, "height": 800})
     opened.goto(hub)
     expect(opened.locator("#song-note")).to_contain_text("bars")
@@ -1238,8 +1238,7 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     ]:
         assert not c["cut"], c
         assert within["left"] < c["left"] and c["right"] < within["right"], c
-    rows = 2 if width < 900 else 1  # a laptop's, the words alone
-    assert len({c["top"] for c in looks["choices"]}) == rows
+    assert len({c["top"] for c in looks["choices"]}) == 2
     song, add, describe = controls["song"], controls["add>summary"], controls["describe>summary"]
     assert song["top"] < add["top"] <= describe["top"]
     words, compose = controls["description"], controls["compose"]
@@ -1419,7 +1418,7 @@ def test_a_file_the_hub_could_not_be_sent_says_so_and_is_tried_again(hub, phone)
     expect(phone.locator("#making.good .made-head")).to_have_text("✓ Held is ready")
     lines = phone.locator("#making li")
     expect(lines).to_have_text([
-        re.compile(r"^\d+ bars · 120 bpm · pianist's notes C3–F4$"),
+        re.compile(r"^\d+ bars · 120 bpm · pianist's notes C4–F4$"),  # the left hand under E4
         re.compile(r"^Arranged by the rules: .*Plays on the rig as written\.$"),
         NOT_BY_CHATGPT,
     ])  # fmt: skip
