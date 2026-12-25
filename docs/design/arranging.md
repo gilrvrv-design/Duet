@@ -6,7 +6,8 @@ pianist plays the song, its tune (found note by note, `duet.orchestrator.melody`
 right hand over a light left hand from the piece's other notes (level 1), the same both hands as on
 the piano alone; and the bottles a second voice from the chords (`second_voice`: a chord
 tone a third or a sixth from the tune on the strong beats, answers where the tune holds a
-note or rests, never the tune itself), then repair. It is also how a recording becomes a
+note or rests, never the tune itself); since 2026-12-25 the rig that plays it repairs it
+(`orchestrator.fitting`), not the arranger. It is also how a recording becomes a
 duet: its transcription is MIDI, and that MIDI is arranged the same way. Until
 2026-12-24 the bottles took the tune's melody line (a skyline, measured on POP909: 88%
 and 95% of the melody notes found) and the piano the chords at a level; a pianist who

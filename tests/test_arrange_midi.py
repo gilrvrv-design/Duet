@@ -59,7 +59,7 @@ def test_transpose_finds_the_bottle_key():
 
 def tune_and_bottles(result):
     """The arranged duet's pianist notes as (beat, pitch), and its bottle notes."""
-    song = result.written
+    song = result.song
     at = lambda e: (e.bar - 1) * song.meta.beats_per_bar + e.beat - 1  # noqa: E731
     piano = {(at(e), e.pitch) for e in song.part_events("pianist")}
     return piano, [(at(e), e.pitch) for e in song.part_events("robot")]
@@ -73,13 +73,12 @@ def test_the_pianist_plays_the_tune_and_the_bottles_a_second_voice():
     piano, bottles = tune_and_bottles(result)
     moved = [(i, p - 2) for i, p in enumerate(twinkle_d)]
     assert set(moved) <= piano  # every tune note, at its time, in the piano part
-    assert result.written.parts["pianist"].role == "melody"
-    assert result.written.parts["pianist"].hand == "both"
+    assert result.song.parts["pianist"].role == "melody"
+    assert result.song.parts["pianist"].hand == "both"
     assert bottles and all(p in BOTTLES.pitches for _, p in bottles)
     tune_at = dict(moved)
     assert all((p - tune_at[b]) % 12 != 0 for b, p in bottles if b in tune_at)  # not the tune
-    assert check_robot(result.written, BOTTLES, part="robot").ok  # no repair needed
-    assert result.repairs == []
+    assert check_robot(result.song, BOTTLES, part="robot").ok  # no repair needed
     assert check_pianist(result.song, PIANO, part="pianist") == []
     assert clashes(result.song) == []
     assert len(result.chords) == result.song.bar_count
@@ -121,15 +120,18 @@ def test_retuning_suggestion():
     assert any("to G#5" in tip and "chord coverage" in tip for tip in result.record()["retuning"])
 
 
-def test_what_the_bottles_cannot_play_is_repaired_and_said():
-    """Bottles' notes faster than a slow carriage moves: repair changes the arranged
-    song, and says how."""
+def test_the_duet_is_written_for_the_instruments_and_fitted_by_the_rig_that_plays_it():
+    """Bottles' notes faster than a slow carriage moves: the arranger writes them as
+    arranged, for the bottles; the orchestrator repairs them for that carriage."""
+    from duet.orchestrator.fitting import for_the_rig
+
     slow = bottles_on_a_carriage(40, 200)
     held = [(i * 4, 4, 60 + 2 * (i % 2)) for i in range(4)]  # the bottles answer each beat
     result = arrange_midi_file(tracks(240, tune=held), robot=slow)[0]
-    assert not check_robot(result.written, slow, part="robot").ok
-    assert check_robot(result.song, slow, part="robot").ok
-    assert result.repairs and result.record()["repairs"] == [str(c) for c in result.repairs]
+    assert not check_robot(result.song, slow, part="robot").ok
+    assert "repairs" not in result.record()
+    repaired, _ = for_the_rig(result.song, slow)
+    assert repaired.changes and check_robot(repaired.song, slow, part="robot").ok
 
 
 def test_the_tune_is_found_whoever_plays_it_and_the_rest_is_harmony():
@@ -157,7 +159,7 @@ def test_any_tune_is_the_piano_s_and_the_bottles_play_another_line(pitches, leng
     piano, bottles = tune_and_bottles(result)
     assert {(s, p + result.transpose) for s, _, p in notes} <= piano
     assert check_robot(result.song, BOTTLES, part="robot").ok
-    assert clashes(result.written) == []
+    assert clashes(result.song) == []
     sounding = {s + k / 2: p + result.transpose for s, d, p in notes for k in range(int(d * 2) + 1)}
     assert all((p - sounding[b]) % 12 for b, p in bottles if b in sounding)
 

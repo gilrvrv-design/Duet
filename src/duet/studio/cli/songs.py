@@ -110,7 +110,7 @@ def cmd_transcribe(args) -> int:
         print(
             f"duet: transposed {arrangement.transpose:+d}, chords on bottles "
             f"{arrangement.coverage_before:.0%} -> {arrangement.coverage_after:.0%}, "
-            f"chords {' '.join(arrangement.chords)}, {len(arrangement.repairs)} repair(s)"
+            f"chords {' '.join(arrangement.chords)}"
         )
         for tip in arrangement.retuning:
             print("tip: " + tip.advice())

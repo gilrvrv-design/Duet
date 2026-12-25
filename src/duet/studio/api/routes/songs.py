@@ -128,8 +128,8 @@ async def import_midi(
     split: Annotated[Making, Form()] = "top",
     difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
 ):
-    """A MIDI file as a stored duet: as written, or arranged (then repaired, with what
-    arranging it found)."""
+    """A MIDI file as a stored duet: as written, or arranged, with what arranging it found;
+    the rig that plays it fits it."""
     data = await read_upload(file, MIDI_BYTES)
 
     def work():

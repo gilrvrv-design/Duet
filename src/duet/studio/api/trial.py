@@ -68,7 +68,7 @@ def duet_from_midi(
         if making == "chatgpt":
             return arranged_by_chatgpt(data, title, arranger, progress)
         arrangement, warnings = arrange_midi_file(data, title=title)
-        return arrangement.written, arrangement, warnings, None
+        return arrangement.song, arrangement, warnings, None
 
 
 @contextmanager
@@ -96,7 +96,7 @@ def arranged_by_chatgpt(
     except (ComposerError, CompositionError) as exc:
         arrangement, read = arrange_midi_file(data, title=title)
         by = f"the rules: {exc}"
-        return arrangement.written, arrangement, [*read, f"arranged by {by}"], by
+        return arrangement.song, arrangement, [*read, f"arranged by {by}"], by
     by = f"ChatGPT ({result.rounds} round{'s' if result.rounds > 1 else ''})"
     if result.opening_of is not None:
         by += f", only the opening: {result.song.bar_count} of its {result.opening_of} bars"
