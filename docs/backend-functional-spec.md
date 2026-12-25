@@ -492,7 +492,8 @@ songs no site stores, keeps their originals in the browser with them: a file add
 the piano alone is kept as its original only, and its duet is written when it is asked
 for.
 
-With `split=tune` the right hand plays the tune alone. For both, the tune is
+With `split=tune` the right hand plays the tune alone. The piano's song opens at the bar
+of its first note: whole bars before it, where it has nothing, are left out. For both, the tune is
 found note by note in all the parts of a stored song, or all the tracks of a file but the
 drums (`duet.orchestrator.melody`): no role, name or height of a track is taken for it, as
 players often share a tune. A player who mostly takes it over octaves away has all their

@@ -69,8 +69,20 @@ def for_piano(
     notes = _hands(played, split, level, duo.human, meta["time_signature"][0])
     part = PartInfo(instrument=duo.human_instrument, performer="human", hand=_hand(split))
     return Song.model_validate(
-        {"meta": {**meta, "key": played.key}, "parts": {duo.human: part}, "events": notes}
+        {
+            "meta": {**meta, "key": played.key},
+            "parts": {duo.human: part},
+            "events": _from_their_first_bar(notes),
+        }
     )
+
+
+def _from_their_first_bar(notes: Sequence[dict]) -> list[dict]:
+    """The events ``notes`` without the whole bars before the first of them: the piano
+    alone opens with no silence where others had an introduction. A pickup keeps its place
+    in its bar."""
+    before = min((e["bar"] for e in notes), default=1) - 1
+    return [{**e, "bar": e["bar"] - before} for e in notes]
 
 
 def song_for_piano(score: Song, split: PianoSplit, level: int = PIANIST_LEVEL) -> Song:
