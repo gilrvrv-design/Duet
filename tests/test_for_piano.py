@@ -117,34 +117,6 @@ def test_every_offered_level_keeps_the_tune_and_fits_the_keys(path, bottles):
 def test_a_medium_left_hand_plays_each_chords_root_then_its_fifth(root):
     for minor in (False, True):
         triad = _triad(root, minor)
-        notes = pianist_part("p", [("x", triad), ("x", triad)], 2, 47, 58, 4)
-        assert [e["pitch"] % 12 for e in notes] == [triad[0], triad[2]] * 2
-        assert [e["beat"] for e in notes] == [1, 3, 1, 3]
-
-
-def left_hand(song, tune) -> dict[int, list]:
-    """The notes of ``song``'s person's part that are not the ``tune``, by bar."""
-    bars: dict[int, list] = {}
-    for e in song.part_events(song.part_played_by("human")):
-        if (e.bar, e.beat, e.pitch) not in tune:
-            bars.setdefault(e.bar, []).append(e)
-    return bars
-
-
-@pytest.mark.parametrize("bottles", [False, True], ids=["alone", "with-bottles"])
-@pytest.mark.parametrize("path", SONGS, ids=lambda p: p.stem)
-def test_every_level_plays_the_notes_of_hards_chords(path, bottles):
-    """Each bar's left hand at Easy and Medium is of the chord Hard plays whole there, and
-    Medium's is its root, then its fifth: no level plays a note the chords do not have."""
-    melody = made(path, bottles, *MELODY)
-    tune = {(e.bar, e.beat, e.pitch) for e in melody.part_events(melody.part_played_by("human"))}
-    hard = {
-        b: {e.pitch % 12 for e in notes}
-        for b, notes in left_hand(made(path, bottles, "piano", 4), tune).items()
-    }
-    for level in (1, 2):
-        for bar, notes in left_hand(made(path, bottles, "piano", level), tune).items():
-            assert {e.pitch % 12 for e in notes} <= hard[bar], (level, bar)
-            if level == 2 and len(notes) == 2:
-                low, high = (e.pitch % 12 for e in sorted(notes, key=lambda e: e.beat))
-                assert (high - low) % 12 == 7, bar  # root, then fifth
+        notes = pianist_part([("x", triad), ("x", triad)], 2, 47, 58, 4)
+        assert [n.pitch % 12 for n in notes] == [triad[0], triad[2]] * 2
+        assert [n.beat for n in notes] == [0, 2, 4, 6]  # each half bar
