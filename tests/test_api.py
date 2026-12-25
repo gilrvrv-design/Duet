@@ -701,6 +701,24 @@ def test_a_duet_sent_with_its_original_has_its_left_hand_from_it():
     assert refused.json()["code"] == "MIDI_INVALID"
 
 
+def test_a_duet_sent_for_the_piano_is_refused_whole_before_it_is_read():
+    """An ``original`` over the MIDI files' limit is FILE_TOO_LARGE, unread; a duet whose
+    piano part has no notes is SONG_UNPLAYABLE, not an error of the site."""
+    from duet.studio.api.limits import MIDI_BYTES
+
+    client = TestClient(create_app(store=new_store()))
+    song = json.loads((ROOT / "examples" / "the-entertainer.json").read_text())
+    way = {"split": "piano", "difficulty": 1, "bottles": True}
+    huge = base64.b64encode(b"\0" * (MIDI_BYTES + 1)).decode()
+    refused = client.post("/v1/songs/piano", json={"song": song, **way, "original": huge})
+    assert refused.status_code == 413, refused.text
+    assert refused.json()["code"] == "FILE_TOO_LARGE"
+    silent = {**song, "events": [e for e in song["events"] if e["part"] != "pianist"]}
+    refused = client.post("/v1/songs/piano", json={"song": silent, **way})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "SONG_UNPLAYABLE"
+
+
 def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
     """split=piano (orchestrator.for_piano): one part, the person's, the
     tune over a left hand at the level; nothing for the bottles to repair, and a plan file

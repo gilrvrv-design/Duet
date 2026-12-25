@@ -138,7 +138,7 @@ def try_on_the_rig(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> T
     done once; the first thing that would stop it is a problem (SONG_TOO_LONG,
     COPYRIGHT_MATCH, SONG_UNPLAYABLE)."""
     not_too_long(score)
-    _has_its_parts(score, robot)
+    has_its_parts(score, robot)
     _not_protected(score, guard)
     repaired, playing = for_the_rig(score, robot)
     _keeps_its_notes(score, repaired)
@@ -156,7 +156,7 @@ def plannable(score: Song, playing: Instruments) -> Plan:
         raise Problem("SONG_UNPLAYABLE", f"the plan for the rig cannot be built: {exc}") from exc
 
 
-def _has_its_parts(score: Song, robot: RobotProfile) -> None:
+def has_its_parts(score: Song, robot: RobotProfile) -> None:
     """A part for the person, and, unless the song is for the piano alone, one for the
     rig's carriage; notes in each."""
     bots = score.parts_played_by("bot")

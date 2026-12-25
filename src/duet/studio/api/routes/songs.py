@@ -26,7 +26,7 @@ from duet.songwriter.midi_io import read_piece, song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import WRITES, AppContext, Ctx
 from duet.studio.api.errors import Problem, composer_problems
-from duet.studio.api.limits import MIDI_BYTES, read_upload
+from duet.studio.api.limits import MIDI_BYTES, read_upload, within
 from duet.studio.api.rig import (
     DescribedBoard,
     carriage_instrument,
@@ -35,6 +35,7 @@ from duet.studio.api.rig import (
 from duet.studio.api.trial import (
     Making,
     duet_from_midi,
+    has_its_parts,
     midi_problems,
     not_too_long,
     trial_view,
@@ -193,7 +194,8 @@ def sent_for_the_piano(ctx: Ctx, body: PianoSongIn):
     stored one's from the song: for a song whose original its page does not have (a
     composed one), or a duet."""
     not_too_long(body.song)
-    return _for_the_piano(ctx, body.song, body, body.original)
+    original = within(body.original, MIDI_BYTES, "MIDI files") if body.original else None
+    return _for_the_piano(ctx, body.song, body, original)
 
 
 @router.get("/v1/songs/{song_id}")
@@ -237,6 +239,7 @@ def song_for_the_piano(ctx: Ctx, song_id: str, body: PianoIn):
 
 
 def _for_the_piano(ctx: AppContext, song: Song, body: PianoIn, original: bytes | None) -> dict:
+    has_its_parts(song, own_carriage(ctx))  # before its parts are read: each has notes
     if body.bottles:
         with midi_problems():
             piece = read_piece(original) if original else None
