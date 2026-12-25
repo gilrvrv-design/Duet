@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>How the pegs work</title>
+<meta name="claude:search" content="Interactive 3D model of a small electronics dock that shows what its seven push-in pegs do. A labeled map marks which hole each peg goes in. Drag to turn it, and use the steps or slider to push the pegs into the lid, lower the lid and see each peg press on the battery, ESP32 or USB hub. Pink page with a charcoal 3D box. Also: assembly viewer, exploded view.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f8cdd7,#2a1a20);--ink:light-dark(#231a1e,#fbe9ee);--panel:light-dark(#fff,#3a262d);--line:light-dark(#d9a3b1,#6b4853);--on:light-dark(#231a1e,#f8cdd7);--onink:light-dark(#fff,#231a1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Poppins,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:auto;padding:20px 16px 40px}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:0 0 6px;font-weight:700}
+p{margin:0;max-width:62ch}
+button{font:600 16px Poppins,system-ui,sans-serif;min-height:46px;border-radius:12px;border:2px solid var(--on);background:transparent;color:var(--ink);padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--on);color:var(--onink)}
+:focus-visible{outline:3px solid #1f5bff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1>Which peg goes where</h1>
+<p>The seven pegs fill the gap under the lid and hold the electronics still. Drag to turn, pinch to zoom.</p>
+<style>
+#view{position:relative;height:min(56vh,560px);min-height:300px;margin:10px -16px 0;overflow:hidden}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+#labels span{position:absolute;left:0;top:0;padding:2px 9px;border-radius:9px;font-size:13px;font-weight:600;white-space:nowrap;background:#231a1e;color:#fff;pointer-events:none}
+#labels .h{width:26px;height:26px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;border:2px solid #fff}#labels .n{background:#5b5054;font-weight:500;padding:0 7px}#labels .x{width:15px;height:15px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:13px;line-height:1;background:#5b5054}
+#wait{position:absolute;inset:0;display:grid;place-items:center;font-weight:600}
+</style>
+<div id="view" role="img" aria-label="3D model of the box, the lid above it and seven pegs"><div id="wait">Loading the 3D model</div><div id="labels"></div></div>
+<style>
+#say{min-height:6em;font-size:17px;font-weight:500;margin:12px 0}
+#steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#row{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+#row label{flex:1 1 220px;font-weight:600}
+input[type=range]{width:100%;height:44px;accent-color:#1f5bff;display:block}
+@media(max-width:620px){#view{height:43vh}#steps{grid-template-columns:repeat(2,minmax(0,1fr))}#st0{grid-column:1/-1}}
+</style>
+<p id="say" aria-live="polite"></p>
+<div id="steps"></div>
+<div id="row"><label for="s">Lower the lid by hand<input id="s" type="range" min="0" max="1000" value="0"></label><button id="box" aria-pressed="false">Hide the box</button></div>
+<style>
+#pegs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:30px}
+#pegs h2{font-size:21px;margin:8px 0 2px;line-height:1.2}
+#pegs i{display:block;width:44px;border-radius:7px;margin-top:auto}
+#pegs div{display:flex;flex-direction:column}
+@media(max-width:620px){#pegs{gap:14px}#pegs h2{font-size:17px}#pegs p{font-size:14px}}
+</style>
+<section id="pegs">
+<div><i style="height:15px;background:#ffc21a"></i><h2>3 short</h2><p>Holes marked S: all three tongues of the left lid. Press on the battery.</p></div>
+<div><i style="height:46px;background:#1f5bff"></i><h2>2 medium</h2><p>Holes marked M: the two tongues of the right lid nearest the ESP32. Press on the ESP32.</p></div>
+<div><i style="height:70px;background:#ff5a1f"></i><h2>2 long</h2><p>Holes marked L: the two tongues near the seam of the right lid. Press on the USB hub.</p></div>
+</section>
+<p style="margin-top:26px;font-size:14px">Built from the real print files. The colors are only for this model: your pegs and lid are gray.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="meshes.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),T=THREE,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const view=$('view'),scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,10,4000);cam.up.set(0,0,1);
+const gl=new T.WebGLRenderer({antialias:true,alpha:true});gl.setPixelRatio(Math.min(devicePixelRatio,2));gl.localClippingEnabled=true;gl.outputEncoding=T.sRGBEncoding;view.prepend(gl.domElement);
+const orb=new T.OrbitControls(cam,gl.domElement);orb.enablePan=false;orb.minDistance=150;orb.maxDistance=1500;
+scene.add(new T.HemisphereLight(0xffffff,0x8a7078,.8));
+for(const [x,y,z,i] of [[-200,-300,500,.75],[400,-100,-200,.4]]){const l=new T.DirectionalLight(0xffffff,i);l.position.set(x,y,z);scene.add(l)}
+// parts ---------------------------------------------------------------
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
+const cut=new T.Plane(new T.Vector3(0,1,0),1e4);           // hides what is in front of the pegs in the side view
+const COL={boxL:0x3b3e45,boxR:0x3b3e45,deckL:0xc3c7cb,deckR:0xb4b8bd,bat:0x6b7fa8,esp:0xf4f4f1,hub:0x8d949c};
+const PC=[0xffc21a,0xffc21a,0xffc21a,0x1f5bff,0x1f5bff,0xff5a1f,0xff5a1f];
+// each springy tongue: tip x, tip y, axis, direction of its root
+const SPR=[[60,35,0,1],[86,60,0,1],[30,60,0,1],[232,72,0,1],[248,33,0,-1],[155,97,1,1],[155,163,1,-1]];
+const M={};
+for(const k in MESH){
+  const v=new Float32Array(new Int16Array(bytes(MESH[k][0]))).map(a=>a/50),f=new Uint16Array(bytes(MESH[k][1])),g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(v,3));g.setIndex(new T.BufferAttribute(f,1));
+  const clip=/box|deck/.test(k)?[cut]:[],m=new T.Mesh(g,new T.MeshStandardMaterial({color:new T.Color(COL[k]??PC[+k[1]]).convertSRGBToLinear(),roughness:.7,flatShading:true,side:T.DoubleSide,clippingPlanes:clip}));
+  const e=new T.LineSegments(new T.EdgesGeometry(g,28),new T.LineBasicMaterial({color:0x17181b,transparent:true,opacity:.4,clippingPlanes:clip}));
+  m.add(e);scene.add(m);M[k]=m;
+}
+// vertices of the tongues, so they can bend by the real 1.2 mm
+const bends=[];
+for(const k of ['deckL','deckR'])for(const geo of [M[k].geometry,M[k].children[0].geometry]){
+  const a=geo.attributes.position,z0=a.array.slice(),w=new Float32Array(a.count);
+  for(let i=0;i<a.count;i++)for(const [x,y,ax,d] of SPR){
+    const u=((ax?a.getY(i)-y:a.getX(i)-x))*d,l=ax?a.getX(i)-x:a.getY(i)-y;
+    if(Math.abs(l)<=8.05&&u>=-8.05&&u<29.9){const q=Math.min(1,1-u/30);w[i]=q*q*(3-q)/2}
+  }
+  bends.push([a,z0,w]);
+}
+// motion: 0-300 pegs go in, 300-930 lid comes down, 930-1000 the last 1.2 mm
+const UP=95,ease=t=>t*t*(3-2*t),cl=t=>Math.max(0,Math.min(1,t));
+let p=0;
+function pose(){
+  const a=ease(cl(p/300)),b=ease(cl((p-300)/630)),c=cl((p-930)/70),lift=1.2+(UP-1.2)*(1-b)-1.2*c;
+  M.deckL.position.z=M.deckR.position.z=lift;
+  for(let i=0;i<7;i++)M['p'+i].position.z=lift+1.2*c-38*(1-a);
+  for(const [t,z0,w] of bends){for(let i=0;i<w.length;i++)if(w[i])t.array[i*3+2]=z0[i*3+2]+1.2*c*w[i];t.needsUpdate=true}
+}
+// labels ----------------------------------------------------------------
+const FEET=[[17.8,20.5],[21.7,161.2],[301.2,20.5],[297.3,161.2]],FINGER=[[70.0, 135.0], [250.1, 130.0]],SCREW=[[26.2,88],[116,88],[207.1,88],[302.4,88],[207.2,49.8],[302.6,49.8],[34,106],[120,117.5],[130,117.5],[215,130],[300,142],[160,6],[290,7]];
+const LB=[['Battery',[30,8,33],'bat'],['ESP32',[262,24,23],'esp'],['USB hub',[155,130,15],'hub'],['Left lid',[14,150,41],'deckL'],['Right lid',[300,120,41],'deckR'],['Short peg',[30,60,28],'p2','#ffc21a','#231a1e'],['Medium peg',[248,33,17],'p4','#1f5bff'],['Long peg',[155,97,9],'p5','#ff5a1f','#231a1e']];
+$('labels').innerHTML=LB.map(l=>`<span style="${l[3]?`background:${l[3]};color:${l[4]||'#fff'}`:''}">${l[0]}</span>`).join('');
+const HL=[...SPR.map(([x,y],i)=>['h',x,y,i<3?'S':i<5?'M':'L',['#ffc21a','#1f5bff','#ff5a1f'][i<3?0:i<5?1:2],i>2&&i<5?'#fff':'#231a1e']),
+ ...FEET.map(q=>['n',...q,'Foot']),...FINGER.map(q=>['n',...q,'Finger']),['n',160,-13,'Front edge'],['n',62,192,'Left lid'],['n',222,192,'Right lid'],...SCREW.map(q=>['x',...q,'×'])];
+$('labels').innerHTML+=HL.map(l=>`<span class="${l[0]}" style="${l[4]?`background:${l[4]};color:${l[5]}`:''}">${l[3]}</span>`).join('');
+const all=[...$('labels').children],hol=all.slice(LB.length),tags=all.slice(0,LB.length),V=new T.Vector3();
+function draw(){
+  gl.render(scene,cam);const W=view.clientWidth,H=view.clientHeight,used=[];
+  LB.map((l,i)=>[l,tags[i]]).reverse().forEach(([l,t])=>{
+    V.set(...l[1]);V.z+=M[l[2]].position.z;V.project(cam);
+    const w=t.offsetWidth,h=t.offsetHeight,x=Math.max(4,Math.min(W-w-4,(V.x+1)/2*W-w/2)),y=Math.max(4,Math.min(H-h-4,(1-V.y)/2*H-h/2+(l[3]?(under?-1:1)*Math.min(34,H*.07):0)));
+    const hit=used.some(u=>x<u[0]+u[2]+3&&x+w+3>u[0]&&y<u[1]+u[3]+2&&y+h+2>u[1])||(side&&/ESP|hub|Long|Medium|Right/.test(l[0]))||!M[l[2]].visible;
+    t.style.transform=`translate(${x}px,${y}px)`;t.style.opacity=hit||map?0:1;if(!hit)used.push([x,y,w,h]);
+  });
+  HL.forEach((l,i)=>{const t=hol[i];t.style.display=map?'':'none';if(!map)return;V.set(l[1],l[2],38+M.deckL.position.z).project(cam);t.style.transform=`translate(${(V.x+1)/2*W-t.offsetWidth/2}px,${(1-V.y)/2*H-t.offsetHeight/2}px)`});
+}
+let side=false,under=false,map=false,top=false,hid=false,ask=0;const show=()=>{for(let i=0;i<7;i++)M['p'+i].visible=!map;$('box').textContent=map?'Turn the lid over':hid?'Show the box':'Hide the box';$('box').setAttribute('aria-pressed',!map&&hid);$('row').querySelector('label').style.display=map?'none':'';M.boxL.visible=M.boxR.visible=!hid&&!under&&!map;M.bat.visible=M.esp.visible=M.hub.visible=!under&&!map};const need=()=>{if(!ask)ask=requestAnimationFrame(()=>{ask=0;draw()})};
+orb.addEventListener('change',need);
+// steps -------------------------------------------------------------------
+const fit=()=>Math.max(.92,1.12/cam.aspect);
+const C={low:[[60,-300,-330],[160,92,128]],high:[[290,-430,390],[160,85,62]],near:[[62,-150,62],[60,60,34]]};
+const STEPS=[
+ ['Which peg goes where',0,'map',''],
+ ['Pegs apart',0,'high','Seven pegs, three lengths. The lid is lifted up so you can see underneath.'],
+ ['Pegs go in',300,'low','Seen from underneath: push each peg up into the small hole in a springy tongue of the lid. Short pegs go left, medium and long go right.'],
+ ['Lid goes down',930,'high','The pegs come down with the lid. Each one just touches the top of its part.'],
+ ['Pressed down',1000,'near','Side view, front of the box cut away. In the last 1.2 mm the lid clicks in and the tongues bend up a little. That gentle push keeps the battery from moving.']];
+$('steps').innerHTML=STEPS.map((s,i)=>`<button id="st${i}">${s[0]}</button>`).join('');
+let run=0;
+function mark(i){STEPS.forEach((s,j)=>$('st'+j).setAttribute('aria-pressed',j===i));if(i>=0)$('say').textContent=STEPS[i][3]}
+function go(i,quick){
+  const [,to,cn]=STEPS[i];map=cn==='map';if(map){const d=Math.max(640/cam.aspect,410);C.map=[[161,90-.02*d,133+(top?d:-d)],[161,90,133]]}const k=map?1:cn==='near'?Math.max(.8,.95/cam.aspect):fit(),q=C[cn],tg=new T.Vector3(...q[1]),ps=new T.Vector3(...q[0]).sub(tg).multiplyScalar(k).add(tg);
+  const p0=p,c0=cam.position.clone(),t0=orb.target.clone(),n=++run,start=performance.now(),dur=quick||calm?0:1500;
+  mark(i);if(map)$('say').textContent=top?'The lid from above, as it sits on the box. S = short, M = medium, L = long. The pegs hang underneath.':'The lid turned over, front edge away from you: this is the side you push the pegs into. S = short, M = medium, L = long. Peg holes are the ones at the end of a tongue with a slit around it. Leave the holes marked × empty.';side=cn==='near';under=cn==='low';show();if(!side)cut.constant=1e4;
+  const f=now=>{if(n!==run)return;const u=dur?cl((now-start)/dur):1,e=ease(u);p=p0+(to-p0)*e;cam.position.lerpVectors(c0,ps,e);orb.target.lerpVectors(t0,tg,e);if(side&&u>.55)cut.constant=-54;$('s').value=p;pose();orb.update();draw();if(u<1)requestAnimationFrame(f)};
+  f(start);
+}
+STEPS.forEach((s,i)=>$('st'+i).onclick=()=>go(i));
+$('s').oninput=e=>{run++;p=+e.target.value;under=map=false;show();if(side){side=false;cut.constant=1e4}pose();need();const i=p<150?1:p<=310?2:p<=940?3:4;mark(i);if(i===4)$('say').textContent='The lid has clicked in. Tap Pressed down for a close side view.'};
+$('box').onclick=()=>{if(map){top=!top;go(0)}else{hid=!hid;show();need()}};
+let first=true;
+const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;cam.aspect=w/h;cam.updateProjectionMatrix();gl.setSize(w,h,false);if(first){first=false;$('wait').remove();go(0,true)}else if(map)go(0,true);else need()});ro.observe(view);
+}
+</script></body></html>

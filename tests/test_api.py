@@ -660,6 +660,31 @@ def test_a_song_sent_is_played_on_the_piano_as_a_stored_one_is():
     assert sent.json() == client.post(f"/v1/songs/{stored['id']}/piano", json=way).json()
 
 
+def test_a_duet_is_played_with_its_piano_part_made_at_a_level():
+    """bottles=true (orchestrator.for_piano.with_the_bottles): the duet's bottles as
+    written, its pianist its own part's tune alone or over a left hand at the level; a
+    song sent is made alike."""
+    from duet.music.song import load_song
+
+    client = TestClient(create_app(store=new_store()))
+    mary = load_song(ROOT / "examples" / "mary-had-a-little-lamb.json")
+    stored = client.post("/v1/songs", json=mary.to_dict()).json()
+    robot = [e for e in mary.to_dict()["events"] if e["part"] == "robot"]
+    sizes = []
+    for way in ({"split": "tune"}, {"split": "piano", "difficulty": 1},
+                {"split": "piano", "difficulty": 4}):  # fmt: skip
+        made = client.post(f"/v1/songs/{stored['id']}/piano", json={**way, "bottles": True})
+        assert made.status_code == 200, made.text
+        song = made.json()["song"]
+        assert [e for e in song["events"] if e["part"] == "robot"] == robot
+        hand = song["parts"]["pianist"]["hand"]
+        assert hand == ("right" if way["split"] == "tune" else "both")
+        sizes.append(sum(e["part"] == "pianist" for e in song["events"]))
+        sent = client.post("/v1/songs/piano", json={"song": mary.to_dict(), **way, "bottles": True})
+        assert sent.json() == made.json()
+    assert sizes == sorted(sizes) and len(set(sizes)) == 3  # more left hand at each level
+
+
 def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
     """split=piano (orchestrator.for_piano): one part, the person's, the
     tune over a left hand at the level; nothing for the bottles to repair, and a plan file

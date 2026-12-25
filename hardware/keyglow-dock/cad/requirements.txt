@@ -1,0 +1,11 @@
+bpy
+numpy
+trimesh
+manifold3d
+shapely
+matplotlib
+opencv-python-headless
+reportlab
+pillow
+mapbox_earcut
+networkx

@@ -5,7 +5,9 @@ The tune is found note by note, whoever plays it (duet.orchestrator.melody), and
 person's right hand, whole, in the octave it was written in: alone ("tune"), or over a left
 hand written from the chords of every note at a level, in an octave below it ("piano").
 One part, no bottles, no repair. A duet's piano part is the same both hands
-(``both_hands``), the bottles beside it (duet.songwriter.arrange_midi). What keys there
+(``both_hands``), the bottles beside it (duet.songwriter.arrange_midi), and a duet may be
+played with its piano part made so from the tune of its own, at any level, its bottles as
+written (``with_the_bottles``). What keys there
 are, and which a microphone hears, is not known here: a practice fits the part to them
 (duet.orchestrator.performers.fitted_to_keys).
 """
@@ -63,14 +65,9 @@ def for_piano(
     """What the ``players`` play, for the person's part of ``duo`` alone, as ``split`` asks.
     ``meta`` is the song's (its time signature and tempo, and its title if it has one);
     ``level`` is the left hand's: the tune is whole."""
-    beats_per_bar = meta["time_signature"][0]
     played = read(players, meta)
-    if split == "piano":
-        notes = both_hands(played, duo.human, level, beats_per_bar)
-    else:
-        notes = events(duo.human, played.tune, beats_per_bar)
-    hand = "both" if split == "piano" else "right"
-    part = PartInfo(instrument=duo.human_instrument, performer="human", hand=hand)
+    notes = _hands(played, split, level, duo.human, meta["time_signature"][0])
+    part = PartInfo(instrument=duo.human_instrument, performer="human", hand=_hand(split))
     return Song.model_validate(
         {
             "meta": {**meta, "key": played.key},
@@ -91,19 +88,53 @@ def _from_their_first_bar(notes: Sequence[dict]) -> list[dict]:
 def song_for_piano(score: Song, split: PianoSplit, level: int = PIANIST_LEVEL) -> Song:
     """``score`` for its person's part alone, as ``split`` asks (``for_piano``), the tune
     found in all its parts."""
-    beats_per_bar = score.meta.beats_per_bar
+    human = score.part_played_by("human")
+    duo = Duo(human=human, human_instrument=score.parts[human].instrument)
+    return for_piano(list(_players(score).values()), _meta(score), split, level, duo)
+
+
+def with_the_bottles(score: Song, split: PianoSplit, level: int = PIANIST_LEVEL) -> Song:
+    """``score``, a duet, its bots' parts as written and its person's played as ``split``
+    asks: the tune of the person's own part (found note by note: as written, where it is
+    one line), alone or over a left hand at ``level`` from the chords of all the parts."""
+    players, meta, human = _players(score), _meta(score), score.part_played_by("human")
+    key, chords = harmony(
+        [n for notes in players.values() for n in notes], score.meta.beats_per_bar
+    )
+    played = Read(key, chords, _tune_of([players[human]], meta))
+    notes = _hands(played, split, level, human, score.meta.beats_per_bar)
+    part = score.parts[human].revised({"hand": _hand(split), "range": None})
+    bots = [e for e in score.events if e.part != human]
+    return score.revised({"parts": {**score.parts, human: part}, "events": (*notes, *bots)})
+
+
+def _hands(played: Read, split: PianoSplit, level: int, part: str, beats_per_bar: int) -> list:
+    """The events of ``part`` playing ``played`` as ``split`` asks."""
+    if split == "piano":
+        return both_hands(played, part, level, beats_per_bar)
+    return events(part, played.tune, beats_per_bar)
+
+
+def _hand(split: PianoSplit) -> str:
+    return "both" if split == "piano" else "right"
+
+
+def _players(score: Song) -> dict[str, list[TrackNote]]:
+    """Each part's notes, as one player's."""
     players: dict[str, list[TrackNote]] = {part: [] for part in score.parts}
     for e in score.events:
-        start = beat_index(e.bar, e.beat, beats_per_bar)
+        start = beat_index(e.bar, e.beat, score.meta.beats_per_bar)
         players[e.part].append(TrackNote(start, e.dur, e.pitch, e.vel))
-    human = score.part_played_by("human")
-    meta = {
+    return players
+
+
+def _meta(score: Song) -> dict:
+    """What ``for_piano`` reads of ``score``'s meta."""
+    return {
         "title": score.meta.title,
         "tempo_bpm": score.meta.tempo_bpm,
         "time_signature": score.meta.time_signature,
     }
-    duo = Duo(human=human, human_instrument=score.parts[human].instrument)
-    return for_piano(list(players.values()), meta, split, level, duo)
 
 
 def _tune_of(players: Players, meta: dict) -> list[TrackNote]:
