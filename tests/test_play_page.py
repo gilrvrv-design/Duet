@@ -1578,7 +1578,6 @@ def test_a_duet_made_after_another_song_is_chosen_waits_for_use_it(hub, phone):
         phone.locator('[data-bottles="virtual"]').click()
     select_song(phone, label="Sunrise")
     asks[0].continue_()
-    open_song_card(phone)  # folded once a song is chosen; the panel is in it
     expect(phone.locator("#making.good")).to_be_visible(timeout=30_000)
     expect(phone.locator("#song option:checked")).to_have_text("Sunrise")
 
