@@ -1043,7 +1043,7 @@ def way(phone, bottles: str | None = None, hand: str | None = None):
 
 
 def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
-    """The xylophone off is a way to play the site's song: the same song stays chosen,
+    """The bottles off are a way to play the site's song: the same song stays chosen,
     adapted by the Hub (POST /v1/songs/{id}/piano), with no bottles, and no song is added or
     kept. Another song chosen is played that way too; back to the duet, the site's again."""
     phone.goto(hub)
@@ -1085,7 +1085,7 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
 
 
 def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
-    """The xylophone off and no left hand on Mary, whose duet shares the tune out: the tune
+    """The bottles off and no left hand on Mary, whose duet shares the tune out: the tune
     alone is its original's, whole, moved by whole octaves only (POST /v1/songs/{id}/piano
     with split=tune), and a left hand chosen goes under it."""
     from duet.music.pitch import name_to_midi
@@ -1636,7 +1636,7 @@ def test_the_piano_versions_a_browser_kept_before_go_and_the_files_added_stay(hu
 
 
 def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
-    """The xylophone off, a left hand chosen: the tune and its chords both on the piano, no
+    """The bottles off, a left hand chosen: the tune and its chords both on the piano, no
     bottles (split=piano),
     at the level chosen for the left hand; it plays with nothing struck, and its plan file
     lights the keys on either board."""
@@ -2110,7 +2110,7 @@ def test_the_piano_s_board_lights_the_keys_while_a_person_plays_them(hub, phone)
     assert (sent["mode"], sent["input"]) == ("play", "Virtual pianist") and "lights" not in sent
 
 
-def test_the_robot_may_give_way_to_the_virtual_xylophone(hub, phone):
+def test_the_robot_may_give_way_to_the_bottles_on_screen(hub, phone):
     phone.goto(f"{hub}/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1")
     expect(phone.locator("#status")).to_contain_text("with tcp://127.0.0.1:9")
     expect(choice(phone, "Bottles", "Bottle rig")).to_have_attribute("aria-pressed", "true")
@@ -2124,7 +2124,7 @@ def test_the_robot_may_give_way_to_the_virtual_xylophone(hub, phone):
     assert "link" not in asked_to_practise(phone, start)
 
 
-def test_the_xylophone_off_plays_the_piano_alone(hub, phone):
+def test_the_bottles_off_play_the_piano_alone(hub, phone):
     """Off: no bottles, on no rig; the song chosen is played on the piano, the tune alone
     (Melody, at first), and the bottle rig chosen again plays the duet."""
     phone.goto(f"{hub}/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1")
