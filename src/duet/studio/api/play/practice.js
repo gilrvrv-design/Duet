@@ -185,10 +185,9 @@ if (!listened()) mode = "play";
 choosable(true);
 showChoices();
 
-// The tempo chosen, in beats a minute: the song's, at the share of it chosen (none until a
-// song is shown).
-const bpm = () => Math.round(shown.meta.tempo_bpm * $("tempo").value / 100);
-function showTempo() { $("tempo-out").textContent = shown ? `${bpm()} bpm` : ""; showSummary(); }
+// The tempo chosen, as a share of the song's (100%: as written), not in beats a minute,
+// which mean nothing to many.
+function showTempo() { $("tempo-out").textContent = `${$("tempo").value}%`; showSummary(); }
 $("tempo").oninput = showTempo;
 $("tempo").onchange = () => previewScore();  // once let go: the score at that tempo
 let practising = false;  // whether a practice this page started plays

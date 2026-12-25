@@ -291,7 +291,7 @@ def test_a_practice_plays_at_the_tempo_chosen(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.get_by_label("Tempo").fill("50")
-    expect(phone.locator("#tempo-out")).to_have_text("40 bpm")  # the Lullaby's 80, at half
+    expect(phone.locator("#tempo-out")).to_have_text("50%")  # of the song's tempo
     phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
     with phone.expect_request(lambda r: r.url.endswith("/v1/live") and r.method == "POST") as asked:
         phone.get_by_role("button", name="Start").click()
@@ -2049,7 +2049,7 @@ def choice(page, instrument: str, which: str):
 def test_without_a_board_a_person_plays_on_screen_with_the_bottles_on_screen(hub, phone):
     """The virtual pianist plays the piano part on the server, in the mode chosen, heard
     and graded as a person would be. Over Start, chips say what is chosen: the song, the
-    level, the mode, the tempo in bpm and the bottles."""
+    level, the mode, the tempo as a share of the song's and the bottles."""
     phone.goto(hub)
     expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
     expect(choice(phone, "Bottles", "Bottle rig")).to_be_disabled()
@@ -2058,7 +2058,7 @@ def test_without_a_board_a_person_plays_on_screen_with_the_bottles_on_screen(hub
     expect(choice(phone, "Piano", "On screen")).to_have_attribute("aria-pressed", "true")
     expect(phone.locator("#piano-status")).to_be_empty()
     summary = phone.locator("#summary span")
-    chips = ["Brahms' Lullaby", "Melody", "Wait", "80 bpm", "bottles on screen"]
+    chips = ["Brahms' Lullaby", "Melody", "Wait", "100%", "bottles on screen"]
     expect(summary).to_have_text(chips)
     choice(phone, "Piano", "Virtual").click()
     expect(choice(phone, "Piano", "On screen")).to_have_attribute("aria-pressed", "false")
@@ -2066,7 +2066,7 @@ def test_without_a_board_a_person_plays_on_screen_with_the_bottles_on_screen(hub
     choice(phone, "Difficulty", "Hard").click()
     choice(phone, "Mode", "Follow").click()
     phone.get_by_label("Tempo").fill("50")
-    chips = ["Brahms' Lullaby", "Hard", "Follow", "40 bpm", "bottles on screen"]
+    chips = ["Brahms' Lullaby", "Hard", "Follow", "50%", "bottles on screen"]
     expect(summary).to_have_text(chips)
     choice(phone, "Mode", "Wait").click()
     start = phone.get_by_role("button", name="Start").click
