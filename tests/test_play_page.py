@@ -999,9 +999,10 @@ def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
     expect(phone.get_by_role("group", name="Xylophone").get_by_role("button")).to_have_text(
         ["Bottle rig", "Virtual", "Off"]
     )
-    phone.select_option("#song", label=phone.locator("#song option", has_text=title).inner_text())
+    mary = phone.locator("#song option", has_text=title).get_attribute("value")
+    phone.select_option("#song", mary)
     expect(phone.locator("#start")).to_be_enabled()  # the duet's, made
-    with phone.expect_response("**/v1/songs/*/piano") as made:
+    with phone.expect_response(f"**/v1/songs/{mary}/piano") as made:  # not the first song's
         way(phone, bottles="Off")
     assert made.value.request.post_data_json == {"split": "tune", "bottles": False}
     expect(phone.locator("#try-note")).to_have_text("Piano: the tune alone, in the right hand.")
@@ -1038,12 +1039,13 @@ def test_a_duet_s_piano_part_is_chosen_and_its_bottles_stay_as_written(hub, phon
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(chosen(phone, "Xylophone")).to_have_attribute("data-bottles", "virtual")
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
-    option = phone.locator("#song option", has_text=title)
-    with phone.expect_response("**/v1/songs/*/piano") as made:
-        phone.select_option("#song", option.get_attribute("value"))
+    mary = phone.locator("#song option", has_text=title).get_attribute("value")
+    # Mary's own: the song chosen as the page opened is made too, and may answer later
+    with phone.expect_response(f"**/v1/songs/{mary}/piano") as made:
+        phone.select_option("#song", mary)
     assert made.value.request.post_data_json == {"split": "tune", "bottles": True}
     assert made.value.json()["song"]["parts"]["pianist"]["hand"] == "right"
-    with phone.expect_response("**/v1/songs/*/piano") as made:
+    with phone.expect_response(f"**/v1/songs/{mary}/piano") as made:
         way(phone, hand="Easy")
     asked = made.value.request.post_data_json
     assert asked == {"split": "piano", "difficulty": "1", "bottles": True}
