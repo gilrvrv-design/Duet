@@ -915,7 +915,10 @@ def use_it(page, timeout=60_000):
 
 
 def failed(page, name: str, why: str):
-    """The panel says no song was made of ``name``, and why."""
+    """The panel, shown, says no song was made of ``name``, and why. Shown: a panel closed
+    keeps what it last said, hidden, until the next song begins to be made, which on a slow
+    machine is after the file is chosen again."""
+    expect(page.locator("#making.bad")).to_be_visible()
     expect(page.locator("#making.bad .made-head")).to_have_text(f"✕ {name} wasn't added")
     expect(page.locator("#making .made-why")).to_have_text(why)
 
