@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 from duet.music.song import load_song
 from duet.music.track import TrackNote
-from duet.orchestrator.for_piano import _joined, song_for_piano
+from duet.orchestrator.for_piano import _joined, for_piano, song_for_piano
 from duet.orchestrator.melody import tune_notes
 from duet.orchestrator.melody.notes import cheapest
 from duet.songwriter.midi_io import MOST_NOTES, piano_midi_file, song_to_midi
@@ -93,6 +93,27 @@ def test_two_long_notes_alone_are_a_line():
 def test_the_songs_written_for_duet_keep_the_bars_the_piano_plays_alone():
     song = song_for_piano(load_song(ROOT / "examples" / "rain.json"), "tune")
     assert {e.bar for e in song.events} == set(range(1, 15))
+
+
+META = {"title": "A song", "tempo_bpm": 100, "time_signature": (4, 4)}
+
+
+def after_two_silent_bars(pickup=0.0):
+    """The song "Twinkle" over a bass from the third bar, the tune ``pickup`` beats early."""
+    tune = [TrackNote(*n) for n in notes(TWINKLE, start=8.0 - pickup)]
+    return [tune, [TrackNote(*n) for n in notes(BASS, 2.0, start=8.0)]]
+
+
+@pytest.mark.parametrize("split", ["tune", "piano"])
+def test_the_piano_alone_opens_at_the_bar_of_its_first_note(split):
+    song = for_piano(after_two_silent_bars(), META, split)
+    assert min((e.bar, e.beat) for e in song.events) == (1, 1)
+    assert [e.pitch for e in song.events if e.pitch >= 60] == TWINKLE
+
+
+def test_a_pickup_keeps_its_place_in_its_bar():
+    song = for_piano(after_two_silent_bars(pickup=1.0), META, "tune")
+    assert (song.events[0].bar, song.events[0].beat) == (1, 4)
 
 
 def test_one_doubled_note_does_not_hide_a_line():
