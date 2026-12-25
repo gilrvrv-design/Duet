@@ -16,6 +16,7 @@ from typing import Protocol
 from duet.clock import Clock, hub_now_us
 from duet.conductor.follow import Follower
 from duet.conductor.link.limits import HOMING_TIMEOUT_US
+from duet.conductor.watcher import NOBODY, Watcher
 from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import Song
 from duet.music.timing import seconds_per_beat
@@ -102,8 +103,18 @@ class Timing:
     rate: float
 
 
-def _unheard(_: object) -> None:
-    """Nobody follows the performance as it goes."""
+@dataclass(frozen=True)
+class BackToBack:
+    """How a piece goes on from the one before it (call and response): with no homing, no
+    count-in and no glow at its end; where each bot's carriage is now, when it is to start
+    (or as soon after as it can), and how long before that its first message is ready."""
+
+    start_steps: Mapping[str, int]  # bot part -> steps
+    start_us: int
+    buffer_s: float
+
+
+BUFFER_S = 0.3  # from when a piece is planned to its start, besides the count-in
 
 
 @dataclass
@@ -244,57 +255,39 @@ def perform(
     clock: Clock,
     *,
     instruments: Instruments = NO_OVERRIDES,
-    buffer_s: float = 0.3,
     keys: KeyInput | None = None,
     mode: Mode = "wait",
-    home: bool = True,
-    count_in: bool = True,
-    finish: bool = True,
     show_next: bool = False,
-    start_steps: Mapping[str, int] | None = None,
-    start_at_us: int | None = None,
-    on_planned: Callable[[Performance], None] = _unheard,
-    on_timing: Callable[[Timing], None] = _unheard,
+    after: BackToBack | None = None,
+    watcher: Watcher = NOBODY,
 ) -> Performance:
     """Play a score: home, count in, then stream every part's messages to its devices
-    (``routes``) ahead of time. ``instruments``: the ones in use, before
-    the built-in ones (say, a calibrated rig).
-
-    Followed as it goes: ``on_planned`` once its start and its planned notes are known
-    (``Performance.start_us``, ``Performance.planned``), before the count-in;
-    ``on_timing`` with each change of where it is in the score (``Timing``), from the
-    start: in wait mode as it waits for the pianist and goes on, in follow mode as it
-    follows them.
+    (``routes``) ahead of time; the strip glows once the song has ended. ``instruments``:
+    the ones in use, before the built-in ones (say, a calibrated rig). ``watcher`` is told
+    when it is ``planned``, and each time it is ``timed``. ``after``: it follows another
+    piece at once (``BackToBack``).
 
     With ``keys``: in "wait" mode the performance pauses at every note of the human
     parts until it is played, and everything after shifts by the wait; in "follow" mode
     the bots follow the humans' tempo. With ``show_next``, the lights show the pianist's
-    next keys too; with ``finish``, the strip glows once the song has ended.
-
-    For back-to-back pieces (call and response), pass ``home=False``, ``count_in=False``,
-    ``finish=False``, where each bot's carriage is (``start_steps``), and when to start.
-    """
+    next keys too."""
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {', '.join(MODES)}")
-    if home:
-        start_steps = None
     perf = Performance()
-    plan = _prepared(
-        perf, score, routes, clock, instruments, home, count_in, start_steps, buffer_s,
-        start_at_us, show_next=show_next, finish=finish,
-    )  # fmt: skip
+    plan = _prepared(perf, score, routes, clock, instruments, after, show_next)
     if keys is not None and mode == "play":  # due as planned, never waited for
         perf.due_us = {i: p.t_us for i, p in perf.pianist()}
     if keys is not None:
         keys.begin(perf.as_written())  # a simulated pianist needs to know when to play
-    on_planned(perf)
-    on_timing(Timing(perf.start_us, 0, 1.0))
+    watcher.planned(perf)
+    watcher.timed(Timing(perf.start_us, 0, 1.0))
     _enter(perf, State.COUNT_IN)
-    sender = _Sender(routes, plan, keys, perf, score, instruments, start_steps or {})
+    start_steps = after.start_steps if after else {}
+    sender = _Sender(routes, plan, keys, perf, score, instruments, start_steps)
     if keys is not None and mode == "follow":
-        return _follow(perf, plan, score, instruments, sender, clock, keys, on_timing)
+        return _follow(perf, plan, score, instruments, sender, clock, keys, watcher)
     gates = (
-        _WaitGates(perf, clock, keys, plan, on_timing)
+        _WaitGates(perf, clock, keys, plan, watcher)
         if keys is not None and mode == "wait"
         else None
     )
@@ -304,22 +297,21 @@ def perform(
 
 def _prepared(
     perf: Performance, score: Song, routes: Routes, clock: Clock, instruments: Instruments,
-    home: bool, count_in: bool, start_steps: Mapping[str, int] | None, buffer_s: float,
-    start_at_us: int | None, *, show_next: bool, finish: bool,
+    after: BackToBack | None, show_next: bool,
 ) -> Plan:  # fmt: skip
-    """The plan, its routes and channels checked, the carriages homed (with ``home``) and
-    its messages at the times the performance plays them; ``perf`` told when it starts,
-    its notes, and its beat."""
+    """The plan, its routes and channels checked, the carriages homed (unless it comes
+    ``after`` another piece) and its messages at the times the performance plays them;
+    ``perf`` told when it starts, its notes, and its beat."""
     _check_routes(score, routes, instruments)
     _enter(perf, State.PREPARING)
     plan = build_plan(
-        score, instruments=instruments, start_steps=start_steps, count_in=count_in,
-        show_next=show_next, finish=finish,
+        score, instruments=instruments, start_steps=after.start_steps if after else None,
+        count_in=after is None, show_next=show_next, finish=after is None,
     )  # fmt: skip
     _check_channels(plan, routes)  # before anything moves
-    if home:
+    if after is None:
         _home_carriages(score, routes, instruments, HOMING_TIMEOUT_S)
-    plan = _schedule(plan, score, perf, clock, start_steps, count_in, buffer_s, start_at_us)
+    plan = _schedule(plan, score, perf, clock, after)
     perf.beat_us = round(seconds_per_beat(score.meta.tempo_bpm) * 1_000_000)
     return plan
 
@@ -386,22 +378,23 @@ def _home_carriages(score, routes: Routes, instruments: Instruments, timeout_s: 
 
 
 def _schedule(
-    plan: Plan, score, perf: Performance, clock: Clock, start_steps, count_in, buffer_s,
-    start_at_us,
-) -> Plan:  # fmt: skip
+    plan: Plan, score: Song, perf: Performance, clock: Clock, after: BackToBack | None
+) -> Plan:
     """When the performance starts (after the count-in, and the carriages' way to their
     first notes), the ``plan``'s messages at that time, and where each carriage ends up."""
-    count_in_beats = score.meta.beats_per_bar * COUNT_IN_BARS if count_in else 0
+    count_in_beats = 0 if after else score.meta.beats_per_bar * COUNT_IN_BARS
+    buffer_s = after.buffer_s if after else BUFFER_S
     count_in_s = count_in_beats * seconds_per_beat(score.meta.tempo_bpm)
     preroll_s = max((t.preroll_s for t in plan.timelines.values()), default=0.0)
     earliest = clock.now_us() + round((buffer_s + max(count_in_s, preroll_s)) * 1_000_000)
-    perf.start_us = earliest if start_at_us is None else max(start_at_us, earliest)
+    perf.start_us = max(after.start_us, earliest) if after else earliest
+    start_steps = after.start_steps if after else {}
     plan = plan.at(perf.start_us)
     perf.planned = plan.planned
     perf.end_steps = {
         part: timeline.commands[-1].target_steps
         if timeline.commands
-        else (start_steps or {}).get(part, HOME_STEPS)
+        else start_steps.get(part, HOME_STEPS)
         for part, timeline in plan.timelines.items()
     }
     return plan
@@ -423,9 +416,9 @@ class _WaitGates:
     listened for from then (``KeyInput.listen_for``), one note at a time."""
 
     def __init__(
-        self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan, on_timing
+        self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan, watcher: Watcher
     ) -> None:
-        self.perf, self.clock, self.keys, self.on_timing = perf, clock, keys, on_timing
+        self.perf, self.clock, self.keys, self.watcher = perf, clock, keys, watcher
         self.lit_since = plan.lit_since  # a light sent as a note is played -> its start
         self.keys_from = plan.keys_from  # a gate's time -> its early light
         # a gate's time -> when the note before on its key ends, for a microphone
@@ -466,7 +459,7 @@ class _WaitGates:
             gate_t, pitches = self.pending.pop(0)
             cue, since = gate_t + self.delay, self._since(gate_t)
             score_us = gate_t - self.perf.start_us
-            self.on_timing(Timing(cue, score_us, 0.0))  # the score holds at the note
+            self.watcher.timed(Timing(cue, score_us, 0.0))  # the score holds at the note
             self.perf.due_us |= dict.fromkeys(self.at_gate[gate_t], cue)  # due as it waits
             self.perf.keys_from_us |= dict.fromkeys(self.at_gate[gate_t], since)
             self.clock.sleep_until(cue)
@@ -475,7 +468,7 @@ class _WaitGates:
             self.played_at[gate_t] = self.answered = max(pressed, cue)  # never before its cue
             self.delay += max(0, pressed + self.leads.get(gate_t, 0) - cue)
             self.shifts.append((gate_t, self.delay))
-            self.on_timing(Timing(gate_t + self.delay, score_us, 1.0))  # and goes on
+            self.watcher.timed(Timing(gate_t + self.delay, score_us, 1.0))  # and goes on
             _enter(self.perf, State.PLAYING)
             self._listen()
 
@@ -567,7 +560,7 @@ class _Carriage:
     latency_us: int
 
 
-def _follow(perf, plan, score, instruments, sender, clock, keys, on_timing) -> Performance:
+def _follow(perf, plan, score, instruments, sender, clock, keys, watcher) -> Performance:
     """Follow mode: every command is timed through the follower's current tempo map."""
     follower = _follower(perf, score, instruments, keys)
     timing = _FollowTiming(plan, follower, clock)
@@ -578,7 +571,7 @@ def _follow(perf, plan, score, instruments, sender, clock, keys, on_timing) -> P
             for note in listen_until(keys, clock, target):
                 if follower.hear(note):
                     _follow_due(perf, follower, follower.position)
-                    on_timing(
+                    watcher.timed(
                         Timing(
                             follower.anchor_clock_us,
                             follower.anchor_score_us - perf.start_us,

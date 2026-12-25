@@ -27,6 +27,17 @@ class PhraseNote:
     pitch: int
 
 
+@dataclass(frozen=True)
+class Answer:
+    """The robot's answer to a phrase: which variation it is, its notes, and the song that
+    plays them (None: nothing was played, so nothing is answered)."""
+
+    phrase: list[PhraseNote]
+    kind: str
+    reply: list[PhraseNote]
+    song: Song | None
+
+
 def capture(
     played: list[PlayedNote], start_us: int, tempo_bpm: float, beats: float
 ) -> list[PhraseNote]:
@@ -118,6 +129,29 @@ class Responder:
         tonic = self.robot.notes[0].midi % 12
         homes = [i for i, b in enumerate(self.robot.notes) if b.midi % 12 == tonic] or [0]
         return min(homes, key=lambda i: abs(i - index))
+
+
+@dataclass
+class PhraseAnswers:
+    """Answers each phrase of ``beats`` at ``tempo_bpm``, in turn, on the bottles of
+    ``robot``: what a call-and-response session is handed (duet.conductor.session)."""
+
+    robot: RobotProfile
+    tempo_bpm: float
+    beats: int
+    beats_per_bar: int = COMMON_TIME[0]
+
+    def __post_init__(self) -> None:
+        self.responder = Responder(self.robot)
+
+    def predict_first(self, heard: list[int]) -> int | None:
+        return self.responder.predict_first(heard)
+
+    def answer(self, played: list[PlayedNote], start_us: int) -> Answer:
+        phrase = capture(played, start_us, self.tempo_bpm, self.beats)
+        kind, notes = self.responder.respond(phrase)
+        song = reply_song(notes, self.tempo_bpm, self.robot, self.beats_per_bar) if notes else None
+        return Answer(phrase, kind, notes, song)
 
 
 def reply_song(

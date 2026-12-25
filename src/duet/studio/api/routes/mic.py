@@ -17,7 +17,8 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from duet.conductor.live import PAGE, key_view
+from duet.conductor.microphone import PAGE
+from duet.conductor.practice_log import key_view
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.keyboard import KeyboardSound
 from duet.listener.recording import script_view

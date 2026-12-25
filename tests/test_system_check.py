@@ -15,6 +15,7 @@ from websockets.sync.client import connect
 
 import native_device
 from duet import __version__
+from duet.conductor.rigs import LinkedRig
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.plan import PlannedNote
 from duet.orchestrator.timelines import led_span
@@ -45,7 +46,7 @@ KEYS = [c.key for c in COMPONENTS]
 @pytest.fixture(scope="module")
 def hub():
     rig = native_device.start()
-    server = LibraryServer(rig=ServerRig(rig.serial_url, "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(rig.serial_url), "bottles-v1"))
     yield server.url
     server.stop()
     rig.stop()

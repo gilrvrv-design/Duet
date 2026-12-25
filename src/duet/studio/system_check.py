@@ -26,7 +26,10 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
-from duet.conductor.live import BROWSER, Practice, Practices, Stopped
+from duet.conductor.practice import Practice
+from duet.conductor.practices import BROWSER, Practices
+from duet.conductor.rigs import Rig
+from duet.conductor.stopping import Stopped
 from duet.errors import Problem
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile
 from duet.music.song import Song
@@ -444,7 +447,7 @@ def scenarios_named(names: Sequence[str] | None) -> list[Scenario]:
 
 def run_check(
     live: Practices,
-    link: str,
+    rig: Rig,
     robot: RobotProfile,
     score: Song,
     scenarios: Sequence[Scenario] = SCENARIOS,
@@ -454,7 +457,7 @@ def run_check(
     someone else's practice, that scenario says so and the rest are not run."""
     results = []
     for i, scenario in enumerate(scenarios):
-        result = run_scenario(live, link, robot, score, scenario, progress)
+        result = run_scenario(live, rig, robot, score, scenario, progress)
         results.append(result)
         progress(f"{scenario.name} · {result['verdict']}", (i + 1) / len(scenarios))
         if result["verdict"] == "busy":
@@ -464,7 +467,7 @@ def run_check(
 
 def run_scenario(
     live: Practices,
-    link: str,
+    rig: Rig,
     robot: RobotProfile,
     score: Song,
     scenario: Scenario,
@@ -481,10 +484,10 @@ def run_scenario(
     heard = BROWSER if scenario.pianist else None
     result = {"name": scenario.name, "title": scenario.title, "expect": scenario.expect}
     components.tell("conductor", NOW, "starting the practice")
-    components.tell("link", NOW, f"connecting · {link.split(':', 1)[0].upper()}")
+    components.tell("link", NOW, f"connecting · {rig.link.split(':', 1)[0].upper()}")
 
     def started() -> Practice:
-        return live.start(playable, link, robot, instruments, scenario.mode, heard)
+        return live.start(playable, rig, robot, instruments, scenario.mode, heard)
 
     try:
         practice = started()

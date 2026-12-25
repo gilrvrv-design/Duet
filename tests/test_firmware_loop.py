@@ -424,14 +424,16 @@ def midi_out(gateway: DeviceGateway) -> list[tuple[int, tuple[int, int, int]]]:
 
 
 def test_the_rig_waits_for_the_pianist(device_url):
-    from duet.conductor.live import StoppableClock, play_live
+    from duet.conductor.boards import BoardLinks
+    from duet.conductor.live import play_live
+    from duet.conductor.stopping import StoppableClock
     from duet.listener.listening import SimulatedPianist
     from duet.teacher.grading import summary
 
     keys = SimulatedPianist(reaction_s=0.4)
     perf = play_live(
-        load_song(SHORT), device_url, robot_profile(), in_use(robot_profile(), keyboard_profile()),
-        mode="wait", keys=keys, clock=StoppableClock(),
+        load_song(SHORT), BoardLinks(device_url, robot_profile()),
+        in_use(robot_profile(), keyboard_profile()), mode="wait", ears=keys, clock=StoppableClock(),
     )  # fmt: skip
     assert perf.waited_us > 0  # it waited for each of the pianist's two notes
     assert [n.pitch for n in keys.played] == [60, 60]
@@ -477,8 +479,11 @@ def test_a_live_performance_stops_and_the_rig_goes_quiet():
     """Stopped mid-piece: the rig clears what the Hub queued, and no strike follows. A
     light queued after the stop, for later than any strike the Hub had queued, marks the
     time by which every one of them would have been reported."""
-    from duet.conductor.live import StoppableClock, Stopped, play_live
+    from duet.conductor.boards import BoardLinks
+    from duet.conductor.live import play_live
     from duet.conductor.perform import LOOKAHEAD_US, send_to
+    from duet.conductor.stopping import StoppableClock, Stopped
+    from duet.conductor.watcher import Watcher
     from duet.protocol import LedFrameAt
 
     device = native_device.start()
@@ -507,19 +512,20 @@ def test_a_live_performance_stops_and_the_rig_goes_quiet():
     clock = StoppableClock()
     stopped_at: list[float] = []
 
-    def stop_soon(gateway) -> None:
-        def stop() -> None:  # after the second strike: mid-piece
-            assert eventually(lambda: len(heard) >= 2, 30)
-            stopped_at.append(time.monotonic())
-            clock.stop()
+    def stop() -> None:  # after the second strike: mid-piece
+        assert eventually(lambda: len(heard) >= 2, 30)
+        stopped_at.append(time.monotonic())
+        clock.stop()
 
-        threading.Thread(target=stop, daemon=True).start()
+    class StopsSoon(Watcher):
+        def connected(self, gateway) -> None:
+            threading.Thread(target=stop, daemon=True).start()
 
     try:
         with pytest.raises(Stopped):
             play_live(
-                long, device.serial_url, robot_profile(), in_use(robot_profile()),
-                mode="play", keys=None, clock=clock, on_connect=stop_soon,
+                long, BoardLinks(device.serial_url, robot_profile()), in_use(robot_profile()),
+                mode="play", ears=None, clock=clock, watcher=StopsSoon(),
             )  # fmt: skip
         with DeviceGateway(device.serial_url) as gateway:
             send_to(gateway, LedFrameAt(hub_now_us() + 2 * LOOKAHEAD_US, 0, 1, marker))

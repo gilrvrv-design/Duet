@@ -12,18 +12,12 @@ from fastapi import APIRouter, Query, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from duet.conductor.link.dialed import is_dialed, rig_id
-from duet.conductor.live import (
-    BROWSER,
-    PAGE,
-    RIG_MIC,
-    VIRTUAL,
-    Mark,
-    Practice,
-    heard_in,
-    heard_where,
-    planned_score,
-    ways_to_hear,
-)
+from duet.conductor.microphone import PAGE, heard_in, heard_where, ways_to_hear
+from duet.conductor.practice import Practice
+from duet.conductor.practice_log import planned_score
+from duet.conductor.practices import BROWSER, RIG_MIC, VIRTUAL
+from duet.conductor.recording import Mark
+from duet.conductor.rigs import LinkedRig, Rig
 from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.listener.recording import SCRIPT
 from duet.listener.rig_ears import Hearing
@@ -183,7 +177,7 @@ def server_rig(ctx: Ctx, profile: str | None = None):
     instrument is ``profile`` (a board that opened the page to practise with it)."""
     if profile is None:
         rig = own_rig(ctx)
-        link, profile, robot = rig.link, rig.profile, own_carriage(ctx)
+        link, profile, robot = rig.rig.link, rig.profile, own_carriage(ctx)
     else:
         link, robot = None, carriage_instrument(profile, "LIVE_INVALID")
     return {"link": link, "profile": profile, **stage(robot, keyboard_profile())}
@@ -209,11 +203,11 @@ def live_inputs(ctx: Ctx, board: str = ""):
 
 @router.post("/v1/live", status_code=201)
 def start_practice(ctx: Ctx, practice: PracticeIn):
-    link, robot = _rig(ctx, practice)
+    rig, robot = _rig(ctx, practice)
     playable, playing = _practised(ctx, practice, robot)
     started = ctx.live.start(
         playable,
-        link,
+        rig,
         robot,
         playing,
         practice.mode,
@@ -262,8 +256,8 @@ def start_listening(ctx: Ctx, boards: ListenIn):
     (``_hear_sound``)."""
     if boards.link == PAGE:
         return _view(ctx.live.listen_page(robot_profile(), boards.hearing))
-    link, robot = _rig(ctx, boards)
-    return _view(ctx.live.listen(link, robot, boards.lights, boards.hearing))
+    rig, robot = _rig(ctx, boards)
+    return _view(ctx.live.listen(rig, robot, boards.lights, boards.hearing))
 
 
 @router.post("/v1/live/learn", status_code=201)
@@ -275,8 +269,8 @@ def start_learning(ctx: Ctx, key: LearnIn):
     heard_by = key.lights or key.link  # the board whose microphone hears; None: the site's
     if ctx.read_only and (heard_by is None or not is_dialed(heard_by)):
         raise Problem("READ_ONLY", "this site learns only the keyboard of a rig that dialed in")
-    link, robot = _rig(ctx, key)
-    return _view(ctx.live.learn(link, robot, key.pitch, key.lights))
+    rig, robot = _rig(ctx, key)
+    return _view(ctx.live.learn(rig, robot, key.pitch, key.lights))
 
 
 @router.post("/v1/live/record", status_code=201)
@@ -286,8 +280,8 @@ def start_recording(ctx: Ctx, asked: RecordIn):
     page tells it on the practice's stream (``MarkIn``); followed, stopped and refused as
     a practice is. Kept in memory only, the last recording's: ``GET
     /v1/live/{id}/recording`` gives it."""
-    link, robot = _rig(ctx, asked)
-    return _view(ctx.live.record(link, robot, asked.with_bottles, asked.lights))
+    rig, robot = _rig(ctx, asked)
+    return _view(ctx.live.record(rig, robot, asked.with_bottles, asked.lights))
 
 
 @router.get("/v1/live/{practice_id}/recording")
@@ -313,16 +307,16 @@ def recording(ctx: Ctx, practice_id: str):
     )
 
 
-def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[str, RobotProfile]:
-    """The rig's link and carriage instrument: the boards', or the site's own rig;
+def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[Rig, RobotProfile]:
+    """The rig and its carriage instrument: the boards', or the site's own rig;
     refused for a board the site may not play."""
     if boards.link is not None:
         _may_play(ctx, boards.link, boards.rig_key)
     if boards.lights is not None:
         _may_play(ctx, boards.lights, boards.lights_key)
     if boards.link is None:
-        return own_rig(ctx).link, own_carriage(ctx)
-    return boards.link, _carriage(ctx, boards)
+        return own_rig(ctx).rig, own_carriage(ctx)
+    return LinkedRig(boards.link), _carriage(ctx, boards)
 
 
 def _carriage(ctx: Ctx, boards: BoardsIn) -> RobotProfile:
@@ -341,7 +335,7 @@ def board_answers(ctx: Ctx, board: BoardIn):
     practice plays on it."""
     _may_play(ctx, board.link, board.key)
     robot = None if board.profile is None else carriage_instrument(board.profile, "LIVE_INVALID")
-    return greeting(ctx.live, board.link, robot)
+    return greeting(ctx.live, LinkedRig(board.link), robot)
 
 
 def _may_play(ctx: Ctx, link: str, key: str | None) -> None:
@@ -350,7 +344,7 @@ def _may_play(ctx: Ctx, link: str, key: str | None) -> None:
     if is_dialed(link):
         if not ctx.rig_keys.admits(rig_id(link), key):
             raise Problem("RIG_KEY_INVALID", f"{link} is played only with its key")
-    elif ctx.read_only and (ctx.rig is None or link != ctx.rig.link):
+    elif ctx.read_only and (ctx.rig is None or link != ctx.rig.rig.link):
         # a public server: it does not connect wherever a visitor says
         raise Problem("READ_ONLY", "this site plays only on its own rig")
 

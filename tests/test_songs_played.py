@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from duet.conductor.live import PracticeLog
 from duet.conductor.perform import VirtualClock, one_rig, perform
+from duet.conductor.practice_log import PracticeLog
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import VirtualPianist
 from duet.music.song import load_song

@@ -1,4 +1,4 @@
-"""A simulated rig for each practice (duet.rig_sim.program, SIMULATED): people play at the
+"""A simulated rig for each practice (duet.rig_sim.program, SimulatedRigs): people play at the
 same time on one server, none stopping another, up to a limit."""
 
 import os
@@ -8,7 +8,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 import native_device
-from duet.conductor.live import SIMULATED
 from duet.rig_sim.program import simulated_rig
 from duet.studio.api.app import create_app, simulated_rigs
 from duet.studio.api.codecs import new_store
@@ -45,7 +44,7 @@ def test_two_people_play_at_once_and_neither_stops_the_other(client):
     first = play(client, song, take_over=True)  # as the Play page's Start asks
     second = play(client, song, take_over=True)
     assert (first.status_code, second.status_code) == (201, 201)
-    assert first.json()["link"] == second.json()["link"] == SIMULATED
+    assert first.json()["link"] == second.json()["link"] == "simulated"
     ended = [until_over(client, p.json()["id"]) for p in (first, second)]
     assert [p["state"] for p in ended] == ["done", "done"], ended
     assert eventually(lambda: rigs_running() == 0, 10)  # each stopped with its practice
@@ -89,7 +88,7 @@ def test_each_hears_only_its_own_page(client):
 
 def test_the_site_says_its_simulated_rig_answers_and_keeps_none_running(client):
     rig = client.get("/v1/deployed").json()["rig"]
-    assert rig["answers"] and rig["simulated"] and rig["link"] == SIMULATED
+    assert rig["answers"] and rig["simulated"] and rig["link"] == "simulated"
     assert rigs_running() == 0
     song = play(client, rain(client)).json()["id"]
     assert client.get("/v1/deployed").json()["rig"]["answers"]  # while someone plays, too

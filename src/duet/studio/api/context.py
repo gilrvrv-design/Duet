@@ -12,7 +12,8 @@ from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
 from duet.conductor.link.dialed import RigKeys
-from duet.conductor.live import SIMULATED_AT_ONCE, Practices, Simulator
+from duet.conductor.practices import Practices
+from duet.conductor.rigs import Rig
 from duet.progress import no_progress
 from duet.repertoire.storage import Store
 from duet.songwriter.audio.pipeline import Transcriber
@@ -30,10 +31,8 @@ from duet.teacher.learning import USER_PATTERN
 class ServerRig:
     """A rig the server plays on, which its pages offer."""
 
-    link: str  # tcp://host:port or ws://host:port; SIMULATED: one for each practice
+    rig: Rig  # a linked board, or a simulated one for each practice
     profile: str  # its carriage instrument
-    simulator: Simulator | None = None  # starts each practice's, where SIMULATED
-    at_once: int = SIMULATED_AT_ONCE  # of those, at most
 
 
 @dataclass

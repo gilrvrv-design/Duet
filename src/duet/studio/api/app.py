@@ -18,14 +18,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from duet import __version__
 from duet.conductor.link.dialed import RigKeys, parse_keys
-from duet.conductor.live import (
-    SIMULATED,
-    SIMULATED_AT_ONCE,
-    KeyInputs,
-    Practices,
-    machine_inputs,
-)
 from duet.conductor.perform import Performance
+from duet.conductor.practices import KeyInputs, Practices, machine_inputs
+from duet.conductor.rigs import SIMULATED_AT_ONCE, LinkedRig, SimulatedRigs
 from duet.instruments.instrument import CARRIAGE_SPEED, plan_carriages
 from duet.music.song import DUO, LineUpError
 from duet.record import Mode, PlayedNote
@@ -108,7 +103,7 @@ def _rig_from_env() -> ServerRig | None:
     its own, simulated by ``DUET_RIG_PROGRAM``, at most ``DUET_RIGS`` at once."""
     profile = os.environ.get("DUET_RIG_PROFILE", DUO.bot_instrument)
     if link := os.environ.get("DUET_RIG_LINK"):
-        return ServerRig(link, profile)
+        return ServerRig(LinkedRig(link), profile)
     if program := os.environ.get("DUET_RIG_PROGRAM"):
         return simulated_rigs(Path(program), profile)
     return None
@@ -117,7 +112,7 @@ def _rig_from_env() -> ServerRig | None:
 def simulated_rigs(program: Path, profile: str = DUO.bot_instrument) -> ServerRig:
     """A simulated rig for each practice, the firmware as a PC program (``program``)."""
     at_once = int(os.environ.get("DUET_RIGS", SIMULATED_AT_ONCE))
-    return ServerRig(SIMULATED, profile, partial(simulated_rig, program), at_once)
+    return ServerRig(SimulatedRigs(partial(simulated_rig, program), at_once), profile)
 
 
 def create_app(
@@ -214,8 +209,6 @@ def context_from_env(
     examples = Path(examples_dir) if examples_dir else None
     seed_featured(store, examples)
     arranger = arranger or chatgpt_arranger(examples)
-    rig = rig or _rig_from_env()
-    simulated = {"simulator": rig.simulator, "simulated_at_once": rig.at_once} if rig else {}
     return AppContext(
         store=store,
         jobs=JobRunner(store),
@@ -226,7 +219,6 @@ def context_from_env(
             machine_inputs() if live_inputs is None else live_inputs,
             grader=_graded_live,
             keyboards=StoredKeyboards(store),
-            **simulated,
         ),
         transcriber=transcriber or transcriber_from_env(),
         arranger=arranger,
@@ -235,7 +227,7 @@ def context_from_env(
         if firmware_lab is None
         else firmware_lab,
         read_only=os.environ.get("DUET_READ_ONLY") == "1" if read_only is None else read_only,
-        rig=rig,
+        rig=rig or _rig_from_env(),
         rig_keys=rig_keys or RigKeys(parse_keys(os.environ.get("DUET_RIG_KEYS", ""))),
     )
 

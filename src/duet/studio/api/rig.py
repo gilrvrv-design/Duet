@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field
 
 from duet.conductor.link.gateway import DeviceFault, DeviceMismatch, OtherProtocol
 from duet.conductor.link.limits import strip_problem
-from duet.conductor.live import Practices
+from duet.conductor.practices import Practices
+from duet.conductor.rigs import Rig
 from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.music.song import DUO, Song
 from duet.orchestrator.performers import Instruments, in_use, repair_bots
@@ -55,14 +56,14 @@ def for_the_rig(score: Song, robot: RobotProfile) -> tuple[Song, Instruments]:
     return repaired.song, playing
 
 
-def greeting(live: Practices, link: str, robot: RobotProfile | None) -> dict:
-    """Whether the board at ``link`` answers, and who it says it is: its firmware's board,
+def greeting(live: Practices, rig: Rig, robot: RobotProfile | None) -> dict:
+    """Whether the board ``rig`` answers, and who it says it is: its firmware's board,
     device id (``device_id``) and protocol, and the board it describes (``board_view``).
     While a practice plays, it is not asked: a board takes one Hub at a time (``answers``
     None: busy). A board on firmware of another protocol gives where the site says how
     to update it (``update``)."""
     try:
-        hello, board = live.greet(link, robot)
+        hello, board = live.greet(rig, robot)
     except Problem as exc:  # PRACTICE_BUSY
         return {"answers": None, "detail": f"busy: {exc.detail}"}
     except OtherProtocol as exc:

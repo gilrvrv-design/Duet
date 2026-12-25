@@ -13,9 +13,13 @@ from pathlib import Path
 import mido
 
 from duet.clock import hub_now_us
+from duet.conductor.boards import BoardLinks
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
-from duet.conductor.live import StoppableClock, Stopped, play_live
+from duet.conductor.live import play_live
+from duet.conductor.microphone import Microphone
 from duet.conductor.perform import RealClock, VirtualClock, perform
+from duet.conductor.stopping import StoppableClock, Stopped
+from duet.conductor.watcher import Watcher
 from duet.instruments.calibration import SWEEP_INTERVAL_S
 from duet.instruments.instrument import CARRIAGE_SPEED, Instrument, plan_carriages
 from duet.instruments.profile import (
@@ -370,8 +374,9 @@ def cmd_teach(args) -> int:
 
 def cmd_jam(args) -> int:
     """Call and response: you play a phrase, the robot answers."""
-    from duet.conductor.session import call_and_response
+    from duet.conductor.session import TurnLength, call_and_response
     from duet.listener.listening import PhrasePianist
+    from duet.songwriter.respond import PhraseAnswers
 
     if args.mic or args.hearing:
         print("jam plays on the simulated rig, which has no microphone: use --midi-in",
@@ -382,14 +387,15 @@ def cmd_jam(args) -> int:
         keys = live if live is not None else PhrasePianist(DEMO_PHRASES, args.tempo)
         clock = RealClock() if live is not None else VirtualClock(hub_now_us())
         rig = SimulatedRig(robot, clock=clock)
+        length = TurnLength(args.tempo, args.bars)
         session = call_and_response(
             robot,
             keyboard_profile(args.piano),
             [rig],
             clock,
             keys,
-            tempo_bpm=args.tempo,
-            bars_per_turn=args.bars,
+            PhraseAnswers(robot, length.tempo_bpm, length.beats, length.beats_per_bar),
+            length,
             turns=args.turns,
         )
     rig.run()
@@ -504,20 +510,25 @@ def cmd_calibrate_lights(args) -> int:
     return 0
 
 
-def _play_on_device(score, robot, instruments, args, mode: str, keys) -> int:
-    """A live performance on a rig (duet.conductor.live), in play, wait or follow mode;
-    the pianist's lights on a board of their own with ``--lights``."""
+class _Said(Watcher):
+    """Says which board it is connected to, and how well their clocks agree."""
 
-    def connected(gateway) -> None:
+    def connected(self, gateway) -> None:
         sync = gateway.sync
         print(f"connected to {describe(gateway.hello)}")
         print(f"clock offset {sync.offset_us} us (+/- {sync.error_bound_us:.0f} us)")
 
+
+def _play_on_device(score, robot, instruments, args, mode: str, keys) -> int:
+    """A live performance on a rig (duet.conductor.live), in play, wait or follow mode;
+    the pianist's lights on a board of their own with ``--lights``."""
+
+    if args.mic:
+        keys = Microphone(args.hearing or hearing_setting())
     try:
         perf = play_live(
-            score, args.device, robot, instruments, mode=mode, keys=keys, clock=StoppableClock(),
-            hearing=(args.hearing or hearing_setting()) if args.mic else None,
-            on_connect=connected, lights_url=args.lights,
+            score, BoardLinks(args.device, robot, args.lights), instruments, mode=mode,
+            ears=keys, clock=StoppableClock(), watcher=_Said(),
         )  # fmt: skip
     except (Stopped, KeyboardInterrupt):
         print("stopped; the rig is quiet")

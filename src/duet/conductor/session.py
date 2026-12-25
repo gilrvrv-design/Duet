@@ -1,39 +1,91 @@
 """A call-and-response session (spec §5.5 FR-P2 "call & response", §5.7).
 
-Turns alternate: the pianist plays a phrase while the light strip glows "your turn";
+TurnLength alternate: the pianist plays a phrase while the light strip glows "your turn";
 the robot answers right after with a variation of it. Repeat.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from duet.clock import Clock
-from duet.conductor.perform import Player, home_all, one_rig, perform, send_to
+from duet.conductor.perform import BackToBack, Player, home_all, one_rig, perform, send_to
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.listening import KeyInput, listen_until
-from duet.music.song import COMMON_TIME
+from duet.music.song import COMMON_TIME, Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.timelines import HOME_STEPS, OFF, led_count
 from duet.protocol import LedFrameAt, MoveAt
 from duet.record import PlayedNote
-from duet.songwriter.respond import PhraseNote, Responder, capture, reply_song
 
 YOUR_TURN = (0, 40, 90)  # a soft blue over the whole strip
 REPOSITION_LEAD_US = 20_000  # a move is sent this far ahead of when it should start
 REPLY_BUFFER_S = 0.05  # the answer starts this soon after the pianist's turn ends
 
 
+class Note(Protocol):
+    """A note of a phrase or its answer."""
+
+    pitch: int
+
+
+class Answer(Protocol):
+    """What the robot answers a phrase with."""
+
+    phrase: Sequence[Note]  # the pianist's, as it was taken
+    kind: str  # how it is answered, in a word
+    reply: Sequence[Note]
+    song: Song | None  # the reply, to play; None: nothing to answer
+
+
+class Responder(Protocol):
+    """Answers the pianist's phrases (the songwriter's, given by the studio: the conductor
+    writes no music)."""
+
+    def predict_first(self, heard: list[int]) -> int | None:
+        """The bottle the answer will probably start on, from the pitches heard so far."""
+
+    def answer(self, played: list[PlayedNote], start_us: int) -> Answer:
+        """The answer to what was ``played`` in the turn that began at ``start_us``."""
+
+
 @dataclass
 class Turn:
-    phrase: list[PhraseNote]
+    phrase: Sequence[Note]
     kind: str
-    reply: list[PhraseNote]
+    reply: Sequence[Note]
     pianist_start_us: int
     pianist_end_us: int
     reply_start_us: int
+
+
+@dataclass(frozen=True)
+class TurnLength:
+    """How long a turn is: ``bars`` of ``beats_per_bar`` at ``tempo_bpm``."""
+
+    tempo_bpm: float = 90
+    bars: int = 2
+    beats_per_bar: int = COMMON_TIME[0]
+
+    @property
+    def beats(self) -> int:
+        return self.bars * self.beats_per_bar
+
+    @property
+    def bar_us(self) -> int:
+        return self.beats_per_bar * self._beat_us
+
+    @property
+    def turn_us(self) -> int:
+        return self.beats * self._beat_us
+
+    @property
+    def _beat_us(self) -> int:
+        return round(seconds_per_beat(self.tempo_bpm) * 1_000_000)
 
 
 @dataclass
@@ -48,26 +100,25 @@ def call_and_response(
     devices: list[Player],
     clock: Clock,
     keys: KeyInput,
-    tempo_bpm: float = 90,
-    bars_per_turn: int = 2,
+    responder: Responder,
+    length: TurnLength,
     turns: int = 4,
-    beats_per_bar: int = COMMON_TIME[0],
 ) -> Session:
+    """``turns`` phrases of the pianist, each answered by ``responder`` at once."""
     home_all(devices)
-    duet = _Turns(robot, keyboard, devices, clock, keys, tempo_bpm, bars_per_turn * beats_per_bar,
-                  beats_per_bar)  # fmt: skip
+    duet = _Duet(robot, keyboard, devices, clock, keys, responder, length)
     session = Session()
-    start = clock.now_us() + beats_per_bar * duet.beat_us  # one bar to get ready
+    start = clock.now_us() + length.bar_us  # one bar to get ready
     for number in range(turns):
         turn = duet.play(number, start)
         session.turns.append(turn)
-        start = turn.reply_start_us + duet.turn_us  # the pianist's next turn follows the answer
+        start = turn.reply_start_us + length.turn_us  # the pianist's next turn follows the answer
     session.played = list(keys.played)
     return session
 
 
 @dataclass
-class _Turns:
+class _Duet:
     """What every turn shares, and where the robot's carriage is between turns."""
 
     robot: RobotProfile
@@ -75,27 +126,14 @@ class _Turns:
     devices: list[Player]
     clock: Clock
     keys: KeyInput
-    tempo_bpm: float
-    turn_beats: int
-    beats_per_bar: int
+    responder: Responder
+    length: TurnLength
     position: int = HOME_STEPS
-    responder: Responder = field(init=False)
-
-    def __post_init__(self) -> None:
-        self.responder = Responder(self.robot)
-
-    @property
-    def beat_us(self) -> int:
-        return round(seconds_per_beat(self.tempo_bpm) * 1_000_000)
-
-    @property
-    def turn_us(self) -> int:
-        return self.turn_beats * self.beat_us
 
     def play(self, number: int, start: int) -> Turn:
         """One turn: light the strip and listen to the pianist's phrase (moving the
         carriage to where the answer will probably start), then answer it."""
-        end = start + self.turn_us
+        end = start + self.length.turn_us
         for device in self.devices:
             send_to(device, LedFrameAt(start, 0, led_count(self.keyboard), YOUR_TURN))
             send_to(device, LedFrameAt(end, 0, led_count(self.keyboard), OFF))
@@ -104,26 +142,19 @@ class _Turns:
             self.keys, self.clock, start, end, self.responder, self.robot, self.devices,
             self.position,
         )  # fmt: skip
-        phrase = capture(self.keys.played, start, self.tempo_bpm, self.turn_beats)
-        kind, notes = self.responder.respond(phrase)
-        reply_at = self._answer(notes, end) if notes else end
-        return Turn(phrase, kind, notes, start, end, reply_at)
+        answer = self.responder.answer(self.keys.played, start)
+        reply_at = end if answer.song is None else self._play(answer.song, end)
+        return Turn(answer.phrase, answer.kind, answer.reply, start, end, reply_at)
 
-    def _answer(self, notes: list[PhraseNote], end: int) -> int:
+    def _play(self, answer: Song, end: int) -> int:
         """Play the robot's answer right after the turn ends; when it starts."""
-        answer = reply_song(notes, self.tempo_bpm, self.robot, self.beats_per_bar)
         bot = answer.part_played_by("bot")
         perf = perform(
             answer,
             one_rig(answer, self.devices),
             self.clock,
             instruments=in_use(self.robot, self.keyboard),
-            home=False,
-            count_in=False,
-            finish=False,
-            start_steps={bot: self.position},
-            start_at_us=end,
-            buffer_s=REPLY_BUFFER_S,
+            after=BackToBack({bot: self.position}, end, REPLY_BUFFER_S),
         )
         self.position = perf.end_steps[bot]
         return perf.start_us

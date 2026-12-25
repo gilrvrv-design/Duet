@@ -11,6 +11,7 @@ import httpx
 import pytest
 from playwright.sync_api import expect
 
+from duet.conductor.rigs import LinkedRig
 from duet.music.timing import timed_events
 from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.context import ServerRig
@@ -20,7 +21,7 @@ from test_web_servers import LibraryServer, fastest
 
 @pytest.fixture
 def hub(device):
-    server = LibraryServer(rig=ServerRig(device.serial_url, "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
     yield server.url
     server.stop()
 
@@ -507,7 +508,7 @@ def test_the_system_lights_each_part_as_a_note_goes_through_it(hub, browser, mon
     reports (here, one made up) marks the part it is about."""
     import httpx
 
-    from duet.conductor import live
+    from duet.conductor import practice as practice_module
     from duet.protocol import Fault
 
     strikes = []
@@ -526,9 +527,9 @@ def test_the_system_lights_each_part_as_a_note_goes_through_it(hub, browser, mon
             fault = Fault(code="NOT_ARRIVED", detail="strike before the carriage arrived")
             practice.answered(fault, practice.clock.now_us())
 
-    rig_report, real_reported = live.rig_report, live.Practice.reported
-    monkeypatch.setattr(live, "rig_report", report)
-    monkeypatch.setattr(live.Practice, "reported", reported)
+    rig_report, real_reported = practice_module.rig_report, practice_module.Practice.reported
+    monkeypatch.setattr(practice_module, "rig_report", report)
+    monkeypatch.setattr(practice_module.Practice, "reported", reported)
     two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
@@ -566,10 +567,10 @@ def test_a_strike_the_rig_refused_is_never_paired_with_the_next(hub, browser, mo
     them; a move no command was logged for (here, the first) is drawn, and not judged."""
     import httpx
 
-    from duet.conductor import live
+    from duet.conductor import practice as practice_module
     from duet.protocol import Ack
 
-    told, reported = live.Practice.told, live.Practice.reported
+    told, reported = practice_module.Practice.told, practice_module.Practice.reported
     dropped = []
 
     def tell(practice, msg, hub_us):
@@ -587,8 +588,8 @@ def test_a_strike_the_rig_refused_is_never_paired_with_the_next(hub, browser, mo
         else:
             reported(practice, line, to_hub)
 
-    monkeypatch.setattr(live.Practice, "told", tell)
-    monkeypatch.setattr(live.Practice, "reported", report)
+    monkeypatch.setattr(practice_module.Practice, "told", tell)
+    monkeypatch.setattr(practice_module.Practice, "reported", report)
     two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
@@ -1039,7 +1040,7 @@ def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
     from helpers import GOOD, ScriptedComposer
 
     server = LibraryServer(
-        rig=ServerRig(device.serial_url, "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
         composer_factory=lambda: ScriptedComposer(GOOD),
         read_only=True,
     )
@@ -1083,7 +1084,7 @@ def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, 
     write = composer.write
     composer.write = lambda system, messages: (writing.wait(30), write(system, messages))[1]
     server = LibraryServer(
-        rig=ServerRig(device.serial_url, "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
         composer_factory=lambda: composer,
         read_only=True,
     )
@@ -1139,7 +1140,7 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
 
     composer.write = slowly
     server = LibraryServer(
-        rig=ServerRig(device.serial_url, "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
         arranger=Arranger(lambda _effort: composer),
         read_only=True,
     )
@@ -1480,7 +1481,7 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
     tune = [(p, 0.5 + i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67, 64, 60])]
     transcriber = Served(create_service(SheetSage2(loader=lambda: Held(tune, key="C:major"))))
     hub = LibraryServer(
-        rig=ServerRig(device.serial_url, "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
         read_only=True,
         transcriber=RemoteTranscriber(transcriber.url),
     )

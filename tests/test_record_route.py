@@ -10,7 +10,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from duet.conductor.live import RECORD_MAX_S
+from duet.conductor.recording import RECORD_MAX_S
 from duet.instruments.profile import keyboard_profile
 from duet.listener.hearing_check import check
 from duet.listener.recording import CHORD_MS, GAP_MS, KEY_MS, SCRIPT, SILENCE_MS, Recording
@@ -128,7 +128,7 @@ def test_the_whole_script_fits_in_a_recording():
 def test_a_page_sending_more_marks_than_the_script_makes_is_not_heard_past_them():
     """The marks are capped at what the script makes, so a page that floods them keeps
     neither the Hub's memory nor the rig's strip busy."""
-    from duet.conductor.live import MOST_MARKS, Mark, Marks
+    from duet.conductor.recording import MOST_MARKS, Mark, Marks
 
     marks = Marks()
     for _ in range(MOST_MARKS + 50):
