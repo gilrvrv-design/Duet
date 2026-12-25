@@ -200,7 +200,7 @@ def test_on_a_laptop_each_difficulty_says_what_it_adds(hub, browser):
     desk.goto(hub)
     expect(desk.locator("#song-note")).to_contain_text("bars")
     select_song(desk, label="The Entertainer")  # alone, all four levels: its written left hand
-    with desk.expect_response("**/v1/songs/*/piano"):  # its levels come with its piano part
+    with desk.expect_response(alone_made):  # its levels come with its piano part
         way(desk, bottles="Off")
     expect(desk.locator("#piano-part [data-hand]:not([hidden])")).to_have_count(4)
     desk.add_style_tag(content="*{font-family:'DejaVu Sans'!important}")
@@ -1058,6 +1058,12 @@ def chosen(phone, group: str):
     return phone.get_by_role("group", name=group).locator("[aria-pressed=true]")
 
 
+def alone_made(response) -> bool:
+    """Whether ``response`` brings a song made for the piano alone (POST .../piano, no
+    bottles): not the duet asked for as the song was chosen, which may come first."""
+    return "/piano" in response.url and response.request.post_data_json.get("bottles") is False
+
+
 def way(phone, bottles: str | None = None, hand: str | None = None):
     """Chooses who plays the bottles and the piano's part (the buttons' first words), and
     waits for the song to be made so."""
@@ -1221,7 +1227,7 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     opened.goto(hub)
     expect(opened.locator("#song-note")).to_contain_text("bars")
     select_song(opened, label="The Entertainer")  # alone, all four levels
-    with opened.expect_response("**/v1/songs/*/piano"):  # its levels come with its piano part
+    with opened.expect_response(alone_made):  # its levels come with its piano part
         way(opened, bottles="Off")
     expect(opened.locator("#piano-part [data-hand]:not([hidden])")).to_have_count(4)
     open_song_card(opened)
