@@ -172,7 +172,7 @@ addEventListener("pageshow", (e) => e.persisted && showChoices());
 const PLAYS = { real: "pianist at the piano", screen: "pianist on screen", virtual: "virtual pianist" };
 const BOTTLES = { robot: "bottle rig", virtual: "bottles on screen", off: "piano solo" };
 function showSummary() {  // the choices in one line, over Start
-  const song = $("song").selectedOptions[0]?.text.split(" · ")[0];
+  const song = songTitle();
   $("summary").textContent = song
     ? [song, PLAYS[pianist], BOTTLES[choice.bottles], MODES[mode].label.toLowerCase(), $("tempo-out").textContent].join(" · ")
     : "";
@@ -195,11 +195,15 @@ function playing(on) {
   foldPanels();
 }
 
-// The engineering panels (the system as a note goes through it, the wire to the rig),
-// folded to their headings while a practice plays, so the song keeps the screen; each
-// open or folded as this viewer last had it, playing or not (kept): by default the system
-// open and the wire open on a wide screen.
-const PANELS = { "way-card": ["duet.play.way", true], "log-card": ["duet.play.wire", matchMedia("(min-width: 900px)").matches] };
+// More, and in it the engineering panels (the system as a note goes through it, the wire
+// to the rig), folded to their headings while a practice plays, so the song keeps the
+// screen; each open or folded as this viewer last had it, playing or not (kept): by
+// default More folded, and in it the system open and the wire open on a wide screen.
+const PANELS = {
+  more: ["duet.play.more", false],
+  "way-card": ["duet.play.way", true],
+  "log-card": ["duet.play.wire", matchMedia("(min-width: 900px)").matches],
+};
 const panelKey = (id) => PANELS[id][0] + (practising ? ".playing" : "");
 function foldPanels() {
   for (const [id, [, open]] of Object.entries(PANELS)) $(id).open = kept.get(panelKey(id), open && !practising);

@@ -197,24 +197,40 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .note.bad{color:var(--fault)}
 .note.good{color:var(--you)}
 .note button{font-size:12px;min-height:28px;padding:0 10px;margin-left:6px}
-/* What to play: the song menu, its details, then the actions; every control in the card
-   one height, one radius, one type size */
-.what{--ctl:40px;--gap:6px}
+/* a set of controls in one look: one height, one radius, one type size (the song's and
+   the plan file's) */
+.ctls{--ctl:40px;--gap:6px}
+.ctls select,.ctls button,.ctls .add>summary,.ctls input[type=text]{height:var(--ctl);min-height:0;padding:0 34px 0 12px;border-radius:10px;font:500 14px/1 system-ui,sans-serif}
+.ctls button,.ctls .add>summary,.ctls input[type=text]{padding:0 12px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
+.ctls button.go{background:var(--accent);border-color:var(--accent);color:#fff}
+/* Song: the song menu, its details, then the actions */
 .what label[for=song]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}  /* the card's heading names it */
-.what select,.what .acts button:not(.modes>button),.what .add>summary,.what .describe input{height:var(--ctl);min-height:0;padding:0 34px 0 12px;border-radius:10px;font:500 14px/1 system-ui,sans-serif}
-.what .acts button:not(.modes>button),.what .add>summary{padding:0 12px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
+/* once a song is chosen, the card in one line: the song, and Change (songs.js) */
+.song-head{display:flex;align-items:baseline;gap:8px}
+.song-head h2.step{margin-bottom:12px}
+.song-head .done,.song-sum,#change{display:none}
+.folded .song-head .done{display:inline;color:var(--you)}
+.folded .song-head .n{display:none}
+.folded .song-head h2.step{margin:0}
+.folded .song-sum{display:block;margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folded #change{display:block;flex:none;min-height:0;padding:0 2px;border:0;font:600 14px system-ui,sans-serif;color:var(--accent)}
+.folded #song-body{display:none}
 /* the actions wrap as whole lines: a control stretches to fill its line, and the plan
    file's button and its rig stay together */
 .acts{display:flex;flex-wrap:wrap;gap:var(--gap);margin-top:10px}
 .acts>*,.save>*{flex:1 1 auto}
 .save{display:flex;flex-wrap:wrap;gap:var(--gap)}
-.acts select{width:auto}
+.save select{width:auto}
 .add[open]{flex-basis:100%}
 /* a song described in words (compose.js): the words, then Compose */
 .describe{display:grid;gap:var(--gap);margin-top:10px}
-.what .describe input{min-width:0;padding:0 12px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
 h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px}
 h2.step span{font-size:12px;color:var(--muted)}
+/* More: what few need (the plan file, the system, the wire), folded under one row */
+.more{display:flex;flex-direction:column;gap:14px}
+.more>summary{display:flex;justify-content:space-between;gap:12px;padding:10px 4px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.more>summary b{font-weight:600;color:var(--fg)}
+@media(min-width:900px){.more{gap:4px}}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .modes.ears{grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:6px}
 .modes.ears button{display:block;line-height:var(--choice);overflow:hidden;text-overflow:ellipsis}
@@ -257,7 +273,7 @@ aside .modes{margin-top:0}
   /* the difficulty in one row, its words and dots alone, so Start stays on the screen */
   #piano-part{grid-template-columns:repeat(4,minmax(0,1fr))}#piano-part small{display:none}
   .who-next{margin-top:6px}.what .who-next{margin-top:4px}
-  .what{--ctl:28px;--gap:4px}
+  .ctls{--ctl:28px;--gap:4px}
   .acts{margin-top:var(--gap)}
   .tempo{margin-top:6px}
   .dock .summary{display:none}
@@ -327,32 +343,30 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       </div>
     </div>
     <aside>
-      <section class="card what" aria-labelledby="what-h">
-        <h2 class="step" id="what-h"><span>1</span>What to play</h2>
-        <label for="song">Song</label>
-        <select id="song"></select>
-        <p class="note" id="song-note"></p>
-        <div class="acts">
-          <details class="add" id="add">
-            <summary>+ Add a song</summary>
-            <div class="try" title="Checked for the rig and kept in this browser only: not added to the site's songs">
-              <label class="pick" for="song-file">Choose a MIDI file or a recording</label>
-              <input id="song-file" type="file" accept=".mid,.midi,audio/midi,audio/mid,audio/x-midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
-            </div>
-            <small>MIDI (.mid, .midi): two or three minutes. A recording (.mp3, .wav, .m4a): a minute more. Kept on this computer; the same file again is not made again.</small>
-          </details>
-          <details class="add" id="describe">
-            <summary>+ Describe a song</summary>
-            <form class="describe" id="describe-form">
-              <input id="description" type="text" maxlength="300" required placeholder="A cheerful pop tune" aria-label="The song, in a few words">
-              <button id="compose">Compose</button>
-              <button id="cancel-compose" type="button" hidden>Cancel</button>
-            </form>
-            <small>A new duet for the bottles and the piano, in under a minute. Kept on this computer.</small>
-          </details>
-          <div class="save" id="save-plan" hidden>
-            <button id="save-plan-file">Save plan file</button>
-            <select id="plan-for" aria-label="Plan file for"><option value="rig">for the bottle rig</option><option value="piano">for the piano rig</option></select>
+      <section class="card what" id="song-card" aria-labelledby="what-h">
+        <div class="song-head"><h2 class="step" id="what-h"><span class="n">1</span><span class="done">✓</span>Song</h2><span class="song-sum" id="song-sum"></span><button id="change">Change</button></div>
+        <div class="ctls" id="song-body">
+          <label for="song">Song</label>
+          <select id="song"></select>
+          <p class="note" id="song-note"></p>
+          <div class="acts">
+            <details class="add" id="add">
+              <summary>+ Add a song</summary>
+              <div class="try" title="Checked for the rig and kept in this browser only: not added to the site's songs">
+                <label class="pick" for="song-file">Choose a MIDI file or a recording</label>
+                <input id="song-file" type="file" accept=".mid,.midi,audio/midi,audio/mid,audio/x-midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
+              </div>
+              <small>MIDI (.mid, .midi): two or three minutes. A recording (.mp3, .wav, .m4a): a minute more. Kept on this computer; the same file again is not made again.</small>
+            </details>
+            <details class="add" id="describe">
+              <summary>+ Describe a song</summary>
+              <form class="describe" id="describe-form">
+                <input id="description" type="text" maxlength="300" required placeholder="A cheerful pop tune" aria-label="The song, in a few words">
+                <button id="compose">Compose</button>
+                <button id="cancel-compose" type="button" hidden>Cancel</button>
+              </form>
+              <small>A new duet for the bottles and the piano, in under a minute. Kept on this computer.</small>
+            </details>
             <button id="forget-song" hidden title="Kept in this browser only: forgetting it here removes it">Forget song</button>
           </div>
         </div>
@@ -391,20 +405,27 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <div id="result"></div>
         </div>
       </section>
-      <details class="card way fold" id="way-card" open>
-        <summary class="label" id="way-caption">The system, as a note goes through it</summary>
-        <ol class="boxes" id="way"></ol>
-        <p class="map-legend"><span><i class="now"></i>working</span><span><i class="passed"></i>on time</span><span><i class="late"></i>late</span><span><i class="failed"></i>fault</span><span><i class="waiting"></i>not yet</span><a href="/v1/architecture#system">System diagram →</a></p>
-      </details>
-      <details class="card log fold" id="log-card" aria-label="The messages between the Hub and the rig" open>
-        <summary class="log-head">
-          <span class="log-title">Hub ⇄ rig</span>
-          <span class="log-count" id="log-count"></span>
-        </summary>
-        <div class="log-body" id="log-body">
-          <ol class="log-lines" id="log"></ol>
-          <button class="log-more" id="log-more" hidden></button>
+      <details class="more fold" id="more">
+        <summary id="more-row"><span><b>More</b> · System diagram · Hub ⇄ rig · Save plan file</span></summary>
+        <div class="save ctls" id="save-plan" hidden>
+          <button id="save-plan-file">Save plan file</button>
+          <select id="plan-for" aria-label="Plan file for"><option value="rig">for the bottle rig</option><option value="piano">for the piano rig</option></select>
         </div>
+        <details class="card way fold" id="way-card" open>
+          <summary class="label" id="way-caption">The system, as a note goes through it</summary>
+          <ol class="boxes" id="way"></ol>
+          <p class="map-legend"><span><i class="now"></i>working</span><span><i class="passed"></i>on time</span><span><i class="late"></i>late</span><span><i class="failed"></i>fault</span><span><i class="waiting"></i>not yet</span><a href="/v1/architecture#system">System diagram →</a></p>
+        </details>
+        <details class="card log fold" id="log-card" aria-label="The messages between the Hub and the rig" open>
+          <summary class="log-head">
+            <span class="log-title">Hub ⇄ rig</span>
+            <span class="log-count" id="log-count"></span>
+          </summary>
+          <div class="log-body" id="log-body">
+            <ol class="log-lines" id="log"></ol>
+            <button class="log-more" id="log-more" hidden></button>
+          </div>
+        </details>
       </details>
     </aside>
   </div>

@@ -1,12 +1,31 @@
 // songs --------------------------------------------------------------------------------
-const level = (n) => `piano level ${n}`;  // the pianist's part: 1 easiest, 5 hardest
-async function listSongs(songs) {  // the site's songs (GET /v1/songs), the first shown
-  songs.sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));  // easiest first
-  $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)} · ${level(s.difficulty)}</option>`).join("");
+// The site's songs (GET /v1/songs), easiest first, and those this browser keeps: the one
+// last chosen shown, else the first. Each is named by its title alone: "Difficulty" is the
+// level its piano part is played at.
+async function listSongs(songs) {
+  songs.sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));
+  $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join("");
   listKept();
+  const last = kept.get(KEPT_CHOSEN, null);
+  if ([...$("song").options].some((o) => o.value === last)) { $("song").value = last; fold(true); }
   showMaking();
   await showChosen();
 }
+// The song card, folded to one line once a song is chosen (✓ Song · its title · Change), so
+// the next choice is on the screen; Change opens it again. The song chosen is kept: a later
+// visit opens on it, folded.
+const KEPT_CHOSEN = "play.song";
+const songTitle = () => tried.get($("song").value)?.title ?? $("song").selectedOptions[0]?.text;
+function fold(on) {
+  $("song-card").classList.toggle("folded", on);
+  $("song-sum").textContent = songTitle();
+}
+function chooseSong(id) {  // a song the person chose: kept, and the card folded
+  $("song").value = id;
+  kept.set(KEPT_CHOSEN, id);
+  fold(true);
+}
+$("change").onclick = () => { fold(false); $("song").focus(); };
 async function showChosen() {  // the song chosen, and its score as a practice would plan it
   await showSong();
   previewScore();
@@ -43,7 +62,7 @@ function listTried(t, where) {  // an added song in the list, in place of one ma
   const id = triedId(t.made);
   tried.set(id, t);
   unlist(id);
-  const words = [t.title, isDuet(t) && level(t.difficulty), where].filter(Boolean).join(" · ");
+  const words = [t.title, where].join(" · ");
   $("song").insertAdjacentHTML("beforeend", `<option value="${esc(id)}">${esc(words)}</option>`);
 }
 function unlist(id) { [...$("song").options].find((o) => o.value === id)?.remove(); }
@@ -147,7 +166,7 @@ function chosen() {  // another song, or another way to play it
   clearScore();
   return showChosen();
 }
-$("song").onchange = chosen;
+$("song").onchange = () => { chooseSong($("song").value); return chosen(); };
 // How the song chosen is played, as "Bottles" (Who plays) and "Difficulty" have it: with
 // the bottles (the bottle rig's or those on screen) a duet, with the bottles off the piano
 // alone; either way the pianist plays a tune (a duet's: its piano part's), by itself (hand
@@ -280,7 +299,7 @@ function addTried(view, note, from) {  // a song tried for the rig, kept in this
   return chooseTried(from.made, why ? `${note} Kept for this visit only: ${why}.` : note);
 }
 function chooseTried(made, note) {
-  $("song").value = triedId(made);
+  chooseSong(triedId(made));
   tryNote("note", note);
   $("try-note").title = (tried.get(triedId(made)).report?.warnings || []).join("\n");
   return showChosen();
