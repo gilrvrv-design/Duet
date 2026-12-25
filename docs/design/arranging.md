@@ -51,7 +51,9 @@ them, at levels 1, 2 and 4: the lowest note on beat 1 was the marked bass in 94%
 (before: 74%, 77%, 77%). A piece with no accompaniment, as every recording's
 melody, has no left hand at any level: the rules never make up chords for a piece that has none.
 ChatGPT is a songwriter, so the left hand it writes, in a duet of such a piece or in a song
-of its own, stays, and the levels are chosen from it.
+of its own, stays, and the levels are chosen from it. Easy is offered where a song has any
+left hand, its other bars left blank; Medium and Hard where at least half its bars have what
+they add (`for_piano.levels`).
 
 ## The problem
 

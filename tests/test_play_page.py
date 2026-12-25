@@ -1175,6 +1175,15 @@ def test_only_the_levels_a_song_has_are_offered(hub, phone):
     assert len(set(tops)) == 1  # one row
 
 
+def test_a_song_with_a_left_hand_in_a_few_bars_offers_easy(hub, phone):
+    """Night Walk's duet: its pianist has notes under the tune in 7 of 16 bars."""
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    select_song(phone, label="Night walk")
+    expect(phone.locator("[data-hand='1']")).to_be_visible()
+    expect(phone.locator("[data-hand]:not([hidden])")).to_have_count(2)  # Melody, Easy
+
+
 def test_with_the_bottles_too_no_left_hand_is_offered_where_there_is_none(hub, phone):
     """Mary's piece is a tune alone, and its duet's pianist has no other notes: Melody is the
     one difficulty shown, and one chosen on another song falls to it."""

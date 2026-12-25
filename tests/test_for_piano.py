@@ -84,6 +84,18 @@ def test_a_level_is_offered_only_where_the_song_has_it():
     assert offered(examples / "twinkle-twinkle.json", False) == ()
 
 
+def test_easy_is_offered_for_any_left_hand_and_the_other_bars_stay_blank():
+    """Night Walk's pianist has notes under the tune in 7 of 16 bars: Easy alone, playing in
+    those bars and resting in the others."""
+    path = ROOT / "examples" / "night-walk.json"
+    assert offered(path, True) == (1,)
+    melody, easy = (made(path, True, *way) for way in (MELODY, ("piano", 1)))
+    tune = {(e.bar, e.beat, e.pitch) for e in melody.part_events("pianist")}
+    left = [e for e in easy.part_events("pianist") if (e.bar, e.beat, e.pitch) not in tune]
+    assert {e.bar for e in left} == {5, 6, 7, 8, 13, 14, 16}
+    assert all(e.beat + e.dur <= 5 for e in left)  # none held into the next bar
+
+
 @pytest.mark.parametrize("bottles", [False, True], ids=["alone", "with-bottles"])
 @pytest.mark.parametrize("path", SONGS, ids=lambda p: p.stem)
 def test_every_offered_level_keeps_the_tune_and_fits_the_keys(path, bottles):

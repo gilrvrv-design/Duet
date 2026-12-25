@@ -62,17 +62,17 @@ def read(players: Players, meta: dict) -> Read:
     return Read(key, chords, tune, without_doubles(players, found))
 
 
-# A level is offered where the song's own notes beside the tune do what it adds, in at
-# least this share of the bars that have a chord.
+# A level above the first is offered where the song's own notes beside the tune do what it
+# adds, in at least this share of the bars that have a chord.
 SUPPORTED = 0.5
 LEVELS = (1, 2, 4)  # the left hand's: a note a bar, a note each half bar, a chord each half bar
 
 
 def levels(played: Read, beats_per_bar: int) -> tuple[int, ...]:
     """The levels of the left hand the song's own music has, besides its tune: 1 where
-    something sounds under the tune in a bar, 2 where it strikes in both halves of the bar,
-    4 where three pitch classes sound together (a chord), each in at least SUPPORTED of the
-    bars with a chord."""
+    it has any (the bars with nothing under the tune stay blank); 2 where it strikes in
+    both halves of the bar and 4 where three pitch classes sound together (a chord), each in
+    at least SUPPORTED of the bars with a chord."""
     tune = {(n.beat, n.pitch % 12) for n in played.tune}
     beside = [n for n in played.accompaniment if (n.beat, n.pitch % 12) not in tune]
     bars = [b for b, chord in enumerate(played.chords) if chord]
@@ -87,7 +87,8 @@ def levels(played: Read, beats_per_bar: int) -> tuple[int, ...]:
     return tuple(
         level
         for level in LEVELS
-        if sum(has[level](by_bar[b], b * beats_per_bar) for b in bars) >= SUPPORTED * len(bars)
+        if sum(has[level](by_bar[b], b * beats_per_bar) for b in bars)
+        >= (1 if level == 1 else SUPPORTED * len(bars))
     )
 
 
