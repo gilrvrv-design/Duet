@@ -47,8 +47,8 @@ and in any duet played at a level, ChatGPT's too, is the orchestrator's choice f
 (`orchestrator/left_hand.py`); chords read from the notes, one a bar, wrote it before.
 On 76 pop songs in 4/4 of POP909-CL (every twelfth), against the chords people marked in
 them, at levels 1, 2 and 4: the lowest note on beat 1 was the marked bass in 94% of bars
-(before: 32%, 30%, 24%), and 97%, 94% and 91% of its notes were in the marked chord
-(before: 74%, 77%, 66%). A recording has only its melody, so its left hand is still
+(before: 32%, 30%, 27%), and 97%, 94% and 92% of its notes were in the marked chord
+(before: 74%, 77%, 77%). A recording has only its melody, so its left hand is still
 written from chords, or, in a duet, chosen from the piano part the duet came with.
 
 ## The problem

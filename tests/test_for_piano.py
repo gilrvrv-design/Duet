@@ -74,8 +74,8 @@ def test_the_left_hand_is_in_the_octave_under_the_tune():
 def test_a_hard_left_hand_plays_every_triad_whole_in_an_octave(root):
     for minor in (False, True):
         triad = _triad(root, minor)
-        notes = pianist_part("p", [("x", triad)], 4, 47, 58, 4)
-        pitches = [e["pitch"] for e in notes[:3]]
+        notes = pianist_part([("x", triad)], 4, 47, 58, 4)
+        pitches = [n.pitch for n in notes[:3]]
         assert sorted(p % 12 for p in pitches) == sorted(triad)
         assert all(47 <= p <= 58 for p in pitches)
 

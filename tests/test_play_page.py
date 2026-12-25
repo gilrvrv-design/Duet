@@ -1450,7 +1450,7 @@ def test_a_file_the_hub_could_not_be_sent_says_so_and_is_tried_again(hub, phone)
     expect(phone.locator("#making.good .made-head")).to_have_text("✓ Held is ready")
     lines = phone.locator("#making li")
     expect(lines).to_have_text([
-        re.compile(r"^\d+ bars · 120 bpm · pianist's notes C4–F4$"),  # the left hand under E4
+        re.compile(r"^\d+ bars · 120 bpm · pianist's notes E3–F4$"),  # the left hand's E3 under E4
         re.compile(r"^Arranged by the rules: .*Plays on the rig as written\.$"),
         NOT_BY_CHATGPT,
     ])  # fmt: skip
