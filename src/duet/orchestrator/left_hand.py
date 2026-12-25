@@ -5,8 +5,9 @@ left is the accompaniment, for as many players as the piece has. A hand cannot p
 so notes are chosen from it, none made up:
 
 - when: where the accompaniment strikes, at most once in each step of the bar; the step is
-  as short as the level's hand is fast (``Hand``), so the piece's own rhythm shows more
-  at each level, and where the accompaniment rests, the hand does;
+  as short as the level's hand is fast (``Hand``), at the easy levels no shorter than
+  half the bar, so the piece's own rhythm shows more at each level, and where the
+  accompaniment rests, the hand does;
 - which: the bass first, on the strong beats and wherever the piece goes below it; then
   the notes above it, before others those the tune does not have already;
 - where: on the octave of keys the hand is given, so it stays in place; the bass is the
@@ -41,11 +42,17 @@ class Hand:
     together: int  # notes struck at once, at most
     # Between the strong beats, the notes above the bass alone: bass, chord, bass, chord
     alternates: bool
+    # Strikes a bar: one is enough in a fast piece (else each half has its own), and no more
+    # than one in each half however slow it is
+    once_will_do: bool = False
+    halves_at_most: bool = False
 
 
 HANDS = (
-    Hand(1.25, 1, alternates=False),  # the bass, held
-    Hand(1.25, 1, alternates=True),  # the bass, then a note of its chord: two a bar
+    # the bass, held, struck again in the bar's second half where it changes
+    Hand(1.25, 1, alternates=False, once_will_do=True, halves_at_most=True),
+    # the bass, then a note of its chord: two a bar
+    Hand(1.25, 1, alternates=True, halves_at_most=True),
     Hand(2.5, 2, alternates=True),
     Hand(5.0, 3, alternates=False),
     Hand(10.0, 4, alternates=False),
@@ -146,11 +153,13 @@ def heard(note: TrackNote) -> tuple[int, int]:
 
 def _steps(hand: Hand, beats_per_bar: int, tempo_bpm: float) -> list[tuple[float, float]]:
     """The bar in steps (start, end), in beats: the shortest that ``hand`` is fast enough
-    for, of quarters, halves and whole beats, half bars and bars."""
+    for, of quarters, halves and whole beats, half bars and bars, that its strikes a bar
+    allow."""
     middle = strong_beat(beats_per_bar)
     halves = [0, middle, beats_per_bar] if middle else [0, beats_per_bar]
     ways = [[i / n for i in range(beats_per_bar * n + 1)] for n in (4, 2, 1)]
-    ways += [halves, [0, beats_per_bar]]
+    ways = [*([] if hand.halves_at_most else ways), halves]
+    ways += [[0, beats_per_bar]] if hand.once_will_do else []
     shortest = 1 / hand.strikes_per_s / seconds_per_beat(tempo_bpm)
     fits = [w for w in ways if min(b - a for a, b in pairwise(w)) >= shortest]
     return list(pairwise(fits[0] if fits else ways[-1]))

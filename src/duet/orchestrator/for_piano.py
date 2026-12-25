@@ -25,6 +25,7 @@ from itertools import pairwise
 from statistics import median
 from typing import Literal
 
+from duet.music.pitch import to_midi
 from duet.music.song import DUO, Duo, PartInfo, Song
 from duet.music.timing import beat_index
 from duet.music.track import TrackNote, events
@@ -37,6 +38,8 @@ PianoSplit = Literal["piano", "tune"]  # both hands, or the tune alone
 Players = Sequence[Sequence[TrackNote]]  # each player's notes, whoever has the tune
 SAME_TUNE = 0.5  # of an original's tune, the share its duet has at the same times, at least
 EASED = 0.05  # beats: a note this little over a bar line does not sound in the next bar
+NEAR = 0.25  # beats: a duet's note at most this far from the piece's is that note, played
+LOWEST_KEY = to_midi("A0")  # a piano's
 NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
 
 
@@ -113,14 +116,26 @@ def _a_chord(notes: Sequence[TrackNote]) -> bool:
 
 def both_hands(played: Read, level: int, meta: dict) -> list[TrackNote]:
     """``played`` with both hands: its tune in the right, over a left hand at ``level``
-    chosen from its accompaniment, in the octave under the tune's lowest note; the right
-    hand alone where it has none."""
+    chosen from its accompaniment, in the octave under the tune's lowest note, or the
+    piano's lowest where the tune goes that low, but for the keys the tune is playing; the
+    right hand alone where it has none."""
     beats_per_bar = meta["time_signature"][0]
-    lowest = min(n.pitch for n in played.tune)
-    keys = range(lowest - OCTAVE, lowest)
-    return played.tune + left_hand(
-        played.accompaniment, played.tune, level, keys, beats_per_bar, meta["tempo_bpm"]
+    low = max(LOWEST_KEY, min(n.pitch for n in played.tune) - OCTAVE)
+    left = left_hand(
+        played.accompaniment,
+        played.tune,
+        level,
+        range(low, low + OCTAVE),
+        beats_per_bar,
+        meta["tempo_bpm"],
     )
+    return played.tune + [n for n in left if not _on_a_key_of(n, played.tune)]
+
+
+def _on_a_key_of(note: TrackNote, tune: Sequence[TrackNote]) -> bool:
+    """Whether ``tune`` plays the key of ``note`` while it sounds."""
+    ends = note.beat + note.dur
+    return any(t.pitch == note.pitch and t.beat < ends and note.beat < t.beat + t.dur for t in tune)
 
 
 def for_piano(
@@ -191,7 +206,7 @@ def with_the_bottles(
         {"hand": hand(split, played), "range": None, "levels": offered}
     )
     bots = [e for e in score.events if e.part != human]
-    return score.revised({"parts": {**score.parts, human: part}, "events": (*notes, *bots)})
+    return score.rewritten([*notes, *bots], {**score.parts, human: part})
 
 
 def _in_the_duet(original: Read, duet: Song) -> Read | None:
@@ -226,12 +241,12 @@ def _whole_tune(own: Read, piece: Read, beats_per_bar: int) -> Read:
     is accompaniment, though it was read as a tune. Each note is as the person plays it, or
     the piece's own where they have none, or have it far from the rest of their tune: a
     bass note of the same name. In the bars where the piece's tune is silent, theirs stays."""
-    theirs = {heard(n): n for n in own.tune}
     middle = median(n.pitch for n in own.tune)
     whole = _moved(piece.tune, OCTAVE * _octaves_apart(own.tune, piece.tune))
+    theirs = _same_notes(whole, own.tune)
     tune = [
-        min(theirs.get(heard(n), n), n, key=lambda either: abs(either.pitch - middle))
-        for n in whole
+        min(theirs.get(i, n), n, key=lambda either: abs(either.pitch - middle))
+        for i, n in enumerate(whole)
     ]
     sung = {bar for n in tune for bar in _bars_of(n, beats_per_bar)}
     tune += [n for n in own.tune if sung.isdisjoint(_bars_of(n, beats_per_bar))]
@@ -241,6 +256,27 @@ def _whole_tune(own: Read, piece: Read, beats_per_bar: int) -> Read:
         tune=sorted(tune, key=lambda n: n.beat),
         accompaniment=[*own.accompaniment, *others],
     )
+
+
+def _same_notes(tune: Sequence[TrackNote], other: Sequence[TrackNote]) -> dict[int, TrackNote]:
+    """The note of ``other`` that each note of ``tune`` (by its place) is, in any octave:
+    those struck within a beat's quarter of each other, the nearest first, each once."""
+    by_class: dict[int, list[int]] = {}
+    for j, n in enumerate(other):
+        by_class.setdefault(n.pitch % OCTAVE, []).append(j)
+    near = sorted(
+        (apart, i, j)
+        for i, n in enumerate(tune)
+        for j in by_class.get(n.pitch % OCTAVE, [])
+        if (apart := abs(other[j].beat - n.beat)) <= NEAR
+    )
+    same: dict[int, TrackNote] = {}
+    taken: set[int] = set()
+    for _, i, j in near:
+        if i not in same and j not in taken:
+            same[i] = other[j]
+            taken.add(j)
+    return same
 
 
 def _bars_of(note: TrackNote, beats_per_bar: int) -> range:

@@ -1479,6 +1479,45 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
         server.stop()
 
 
+def test_try_again_asks_for_the_duet_that_failed(hub, phone):
+    """A file added for the piano alone, its duet asked for by turning the bottles on: the
+    Hub gone, the bottles are off again, but Try again makes the duet."""
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.locator('[data-bottles="off"]').click()
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
+    phone.set_input_files("#song-file", files=[upload])
+    use_it(phone)
+    phone.route("**/v1/songs/try?background=true", lambda route: route.abort())
+    phone.locator('[data-bottles="virtual"]').click()
+    failed(phone, "Held.mid", "The Hub could not be reached.")
+    expect(phone.locator('[data-bottles="off"]')).to_have_attribute("aria-pressed", "true")
+    phone.unroute("**/v1/songs/try?background=true")
+    phone.get_by_role("button", name="Try again").click()
+    use_it(phone)
+    expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
+
+
+def test_a_song_made_again_leaves_the_one_shown_until_use_it(hub, phone):
+    """Start plays the song the page shows, also while the same song, made again, waits."""
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
+    for again in (False, True):  # the rules' duet is made again each time the file is added
+        phone.set_input_files("#song-file", files=[upload])
+        expect(phone.locator("#making.good")).to_be_visible(timeout=60_000)
+        if again:  # the first time, a site song is chosen
+            expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
+        use_it(phone)
+        expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
+        expect(phone.locator("#song-note")).to_contain_text("120 bpm")
+    assert phone.locator("#song option", has_text="Held").count() == 1
+
+
 def test_a_file_the_hub_could_not_be_sent_says_so_and_is_tried_again(hub, phone):
     """The panel says why no song was made; Try again adds the same file again, and once
     it is made, says what it is: its facts, what repair changed, and where it is kept. Use

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from duet.record import Expected
@@ -104,17 +106,21 @@ def test_teach_me_this_song():
         "test",
     )
     path = teach_song(transcription_to_midi(t), target_level=2, title="Twinkle")
-    assert [(s.difficulty, s.tempo_factor) for s in path.steps] == [
-        (1, 0.7),
-        (1, 1.0),
-        (2, 0.7),
-        (2, 1.0),
-    ]
+    # a tune alone: no left hand to make harder, so no second level
+    assert [(s.difficulty, s.tempo_factor) for s in path.steps] == [(1, 0.7), (1, 1.0)]
     assert path.steps[0].song.meta.tempo_bpm == 70 and path.steps[1].song.meta.tempo_bpm == 100
     notes = len(path.steps[0].song.part_events("pianist"))
     assert not step_passes(report(path.steps[0].song, ["missed"] * notes))
     assert step_passes(report(path.steps[0].song, ["hit"] * notes))
     assert current_step([True, False]) == 1 and current_step([True, True]) is None
+
+
+def test_a_song_with_a_left_hand_is_taught_a_level_at_a_time():
+    midi = Path(__file__).parents[1] / "examples" / "originals" / "brahms-lullaby.mid"
+    path = teach_song(midi, target_level=2, title="Lullaby")
+    assert [s.difficulty for s in path.steps] == [1, 1, 2, 2]
+    easy, medium = (len(path.steps[i].song.part_events("pianist")) for i in (0, 2))
+    assert easy < medium
 
 
 def test_cli_teach(tmp_path, monkeypatch):
@@ -132,8 +138,6 @@ def test_cli_teach(tmp_path, monkeypatch):
     assert files == [
         "01-level1-70pct.json",
         "02-level1-100pct.json",
-        "03-level2-70pct.json",
-        "04-level2-100pct.json",
     ]
 
 
