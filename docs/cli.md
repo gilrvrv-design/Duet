@@ -334,7 +334,7 @@ and a check that the Hub reaches the service (it starts it):
 fly ssh console -a duet-p8mykg -C "/app/.venv/bin/python -c \"import httpx; print(httpx.get('http://duet-p8mykg-transcriber.flycast/v1/health', timeout=60).text)\""
 ```
 
-Until the service is set up, a recording added on the Play page ("Add a song") is not
+Until the service is set up, a recording added on the Play page ("Load a song") is not
 added, and the page says that the transcription service cannot be reached.
 
 The service runs anywhere Docker does:

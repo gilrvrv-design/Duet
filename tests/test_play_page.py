@@ -1043,7 +1043,7 @@ def test_a_kept_song_added_again_is_not_made_again_and_can_be_forgotten(arrangin
     expect(phone.locator("#song-note")).to_contain_text("bars")
     made = len(tries)
     open_song_card(phone)
-    phone.get_by_text("+ Add a song").click()
+    phone.get_by_text("+ Load a song").click()
     phone.set_input_files("#song-file", files=[{**written_midi(), "name": "renamed.mid"}])
     expect(phone.locator("#song option:checked")).to_have_text(kept)
     expect(phone.locator("#song-file")).to_be_enabled()
@@ -1067,7 +1067,7 @@ def test_a_song_the_browser_cannot_keep_is_said_to_be_for_this_visit(arranging_h
         }
     }""")
     open_song_card(phone)
-    phone.get_by_text("+ Add a song").click()
+    phone.get_by_text("+ Load a song").click()
     phone.set_input_files("#song-file", files=[written_midi()])
     expect(phone.locator("#making li").last).to_have_text(
         "Kept for this visit only: this browser's storage is full."
@@ -1309,7 +1309,7 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
 
 
 def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
-    """ "Describe a song": the words alone, composed by the site's composer (scripted here),
+    """ "Compose a song": the words alone, composed by the site's composer (scripted here),
     the pianist playing its tune, and tried for the rig (POST /v1/compositions/try), on a
     site that keeps nothing; the duet is kept in this browser, chosen, and plays at once."""
     from helpers import GOOD, ScriptedComposer
@@ -1323,7 +1323,7 @@ def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
         phone.goto(server.url)
         expect(phone.locator("#song-note")).to_contain_text("bars")
         open_song_card(phone)
-        phone.get_by_text("+ Describe a song").click()
+        phone.get_by_text("+ Compose a song").click()
         expect(phone.locator("#description")).to_have_attribute(
             "placeholder", "A cheerful pop tune"
         )
@@ -1367,7 +1367,7 @@ def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, 
         phone.goto(server.url)
         expect(phone.locator("#song-note")).to_contain_text("bars")
         open_song_card(phone)
-        phone.get_by_text("+ Describe a song").click()
+        phone.get_by_text("+ Compose a song").click()
         phone.locator("#description").fill("a cheerful pop tune")
         phone.get_by_role("button", name="Compose").click()
         now = phone.locator("#making-now")
@@ -1588,7 +1588,7 @@ def test_without_a_key_describing_a_song_says_what_the_site_needs(hub, phone, mo
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
     open_song_card(phone)
-    phone.get_by_text("+ Describe a song").click()
+    phone.get_by_text("+ Compose a song").click()
     phone.locator("#description").fill("a cheerful pop tune")
     phone.locator("#description").press("Enter")
     failed(
@@ -1750,7 +1750,7 @@ def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     open_song_card(phone)
-    phone.get_by_text("+ Add a song").click()
+    phone.get_by_text("+ Load a song").click()
     expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
     way(phone, bottles="Off", hand="Easy")
     phone.set_input_files("#song-file", files=[
@@ -1924,7 +1924,7 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         phone.goto(hub.url)
         expect(phone.locator("#status")).to_contain_text("bottles-v1")
         open_song_card(phone)
-        phone.get_by_text("+ Add a song").click()
+        phone.get_by_text("+ Load a song").click()
         expect(phone.get_by_label("Choose a MIDI file or a recording")).to_be_enabled()
         expect(phone.get_by_role("link", name="SheetSage2")).to_have_attribute(
             "href", "https://huggingface.co/m-a-p/SheetSage2"
