@@ -165,11 +165,12 @@ def test_in_wait_mode_the_pianist_sees_each_note_s_light_only_when_it_is_to_be_p
 def test_in_wait_mode_the_next_keys_change_as_the_pianist_plays_and_the_song_ends_lit():
     """With show_next, the strip shows the key after the one to play in its own colour,
     until it is to be played, however late the one before is; once the song has ended, every key
-    is lit a moment, then none."""
+    flashes white three times, then none."""
     from duet.listener.listening import SimulatedPianist
     from duet.orchestrator.timelines import (
         FINISH,
-        FINISH_S,
+        FINISH_FLASH_S,
+        FINISH_FLASHES,
         NEXT_KEY,
         PLAY_NOW,
         led_count,
@@ -195,9 +196,13 @@ def test_in_wait_mode_the_next_keys_change_as_the_pianist_plays_and_the_song_end
     assert colour(67, c4.t_us + 10_000) == NEXT_KEY  # C4 played: G4 is
     assert colour(64, c4.t_us + 10_000) == NEXT_KEY  # E4: next until its time
     assert colour(64, e4.t_us - 1) == PLAY_NOW
-    end = rig.strip_at(g4.t_us + 2_000_000, leds)
-    assert end == [FINISH] * leds  # G4 has ended (a bar in all, at 120 bpm: 1 s)
-    assert rig.strip_at(g4.t_us + round((1 + FINISH_S) * 1e6) + 10_000, leds) == [(0, 0, 0)] * leds
+    end_us = g4.t_us + 1_000_000  # G4 has ended (two beats, at 120 bpm: 1 s)
+    flash_us = round(FINISH_FLASH_S * 1e6)
+    for i in range(FINISH_FLASHES):  # the whole strip white, then dark, each half a flash in
+        on_us = end_us + 2 * flash_us * i
+        assert rig.strip_at(on_us + flash_us // 2, leds) == [FINISH] * leds
+        assert rig.strip_at(on_us + flash_us * 3 // 2, leds) == [(0, 0, 0)] * leds
+    assert rig.strip_at(end_us + 10 * flash_us, leds) == [(0, 0, 0)] * leds
 
 
 def test_in_wait_mode_a_note_s_light_goes_out_once_it_is_played():

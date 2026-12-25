@@ -24,7 +24,13 @@ from duet.conductor.perform import (
 from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
-from duet.orchestrator.timelines import COUNT_IN_BARS, DARK_GAP_S, EARLY_LIGHT_BEATS, FINISH_S
+from duet.orchestrator.timelines import (
+    COUNT_IN_BARS,
+    DARK_GAP_S,
+    EARLY_LIGHT_BEATS,
+    FINISH_FLASH_S,
+    FINISH_FLASHES,
+)
 from duet.rig_sim.view import lab_about
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
@@ -84,7 +90,7 @@ def _numbers(robot: RobotProfile) -> dict[str, str]:
         "follow_lookahead": _s(FOLLOW_LOOKAHEAD_US / 1e6),
         "early_light": "a beat" if EARLY_LIGHT_BEATS == 1 else f"{EARLY_LIGHT_BEATS:g} beats",
         "dark_gap": _ms(DARK_GAP_S * 1000),
-        "finish": _s(FINISH_S),
+        "finish": f"{FINISH_FLASHES} times, {_ms(FINISH_FLASH_S * 1000)} on and as long off",
         "latency": _ms(striker.latency_ms),
         "hit": _ms(HIT_MS),
         "window": _ms(WINDOW_MS),

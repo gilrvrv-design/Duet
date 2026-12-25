@@ -276,7 +276,7 @@ Code: `led_plan` and `led_span` in `duet.orchestrator.timelines`; the guide in
 | Get ready (pre-cue) | none: a key lights only when it is to be played (a stored plan, planned by the rig's own planner, still has a dim grey one) | Removed |
 | Play now | bright white, at the onset; the key goes dark for `DARK_GAP_S` before it if lit just before, so a repeated key flashes afresh | Built |
 | Next key (`show_next`) | dim azure, on each key from when the note two before it is played until it is to be played | Built |
-| Finish | the whole strip glows soft green for `FINISH_S` once a song has ended (not after a stop) | Built |
+| Finish | the whole strip flashes white `FINISH_FLASHES` times, `FINISH_FLASH_S` on and as long off, once a song has ended (not after a stop), as KeyGlow's does | Built |
 | Hold | stays lit for the duration, fading toward the end | Partly built: stays lit, no fade |
 | Count-in | the whole strip flashes on each beat | Built |
 | Your turn (call and response) | the whole strip glows soft blue | Built |
