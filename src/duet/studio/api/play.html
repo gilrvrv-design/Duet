@@ -166,14 +166,24 @@ aside{display:flex;flex-direction:column;gap:14px}
 label,.label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 select{width:100%;font:16px system-ui,sans-serif;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
 select{appearance:none;-webkit-appearance:none;padding-right:38px;font-weight:500;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 19px) 52%,calc(100% - 14px) 52%;background-size:5px 5px;background-repeat:no-repeat}
-.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--soft);border:1px solid var(--line);border-radius:14px;margin-top:14px}
-.modes button{position:relative;border:0;background:transparent;font-size:14px;font-weight:500;min-height:40px;border-radius:11px;padding:0 6px;white-space:nowrap;color:color-mix(in srgb,var(--fg) 75%,var(--muted))}
+/* every choice a word, and under it a small line (what it does, or why it cannot be made),
+   each one height: --choice, the tallest (a word, its line and the difficulty's dots) */
+.modes{--choice:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--soft);border:1px solid var(--line);border-radius:14px;margin-top:14px}
+.modes button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;font-size:14px;font-weight:500;line-height:1.1;min-height:0;height:var(--choice);border-radius:11px;padding:0 4px;white-space:nowrap;color:color-mix(in srgb,var(--fg) 75%,var(--muted))}
+.modes small{font-size:11px;font-weight:500;color:var(--muted)}
+/* the difficulty's hands: a dot for each part of it, pink the right hand, blue the left */
+.dots{order:2;display:flex;gap:3px;margin-top:2px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.dots i.l{background:var(--next)}
 /* the choice made: a raised segment with a pink mark, never a pink fill, which is for
    actions (Start): a choice that is on must not read as a button to press */
 .modes button[aria-pressed=true]{background:var(--raised);color:var(--fg);font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.06) inset}
-.modes button[aria-pressed=true]::after{content:"";position:absolute;left:50%;bottom:5px;width:18px;height:2px;margin-left:-9px;border-radius:1px;background:var(--accent)}
-/* a choice that cannot be made: faint, its reason in its title */
-.modes button:disabled{opacity:.35;cursor:not-allowed}
+.modes button[aria-pressed=true]::after{content:"";position:absolute;left:50%;bottom:3px;width:18px;height:2px;margin-left:-9px;border-radius:1px;background:var(--accent)}
+/* a choice that cannot be made: faint, why in a tag in its line's place (data-why), all of
+   it in its title */
+.modes button:disabled{opacity:.45;cursor:not-allowed}
+.modes button[data-why]::before{content:attr(data-why);order:1;font:600 10px/1.3 system-ui,sans-serif;color:var(--near);border:1px solid color-mix(in srgb,var(--near) 35%,transparent);border-radius:6px;padding:0 5px}
+.modes button[data-why] small{display:none}
 /* the choice made stays readable while a practice holds every choice */
 .modes button[aria-pressed=true]:disabled{opacity:.7}
 button{font:600 15px system-ui,sans-serif;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;transition:background .15s,box-shadow .15s}
@@ -187,40 +197,78 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .note.bad{color:var(--fault)}
 .note.good{color:var(--you)}
 .note button{font-size:12px;min-height:28px;padding:0 10px;margin-left:6px}
-/* What to play: the song menu, its details, then the actions; every control in the card
-   one height, one radius, one type size */
-.what{--ctl:40px;--gap:6px}
+/* a set of controls in one look: one height, one radius, one type size (the song's and
+   the plan file's) */
+.ctls{--ctl:40px;--gap:6px}
+.ctls select,.ctls button,.ctls .add>summary,.ctls input[type=text]{height:var(--ctl);min-height:0;padding:0 34px 0 12px;border-radius:10px;font:500 14px/1 system-ui,sans-serif}
+.ctls button,.ctls .add>summary,.ctls input[type=text]{padding:0 12px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
+.ctls button.go{background:var(--accent);border-color:var(--accent);color:#fff}
+/* Song: the song menu, its details, then the actions */
 .what label[for=song]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}  /* the card's heading names it */
-.what select,.what .acts button:not(.modes>button),.what .add>summary,.what .describe input{height:var(--ctl);min-height:0;padding:0 34px 0 12px;border-radius:10px;font:500 14px/1 system-ui,sans-serif}
-.what .acts button:not(.modes>button),.what .add>summary{padding:0 12px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
-/* choices in two lines, the piano part and its notes; set tight, so the pink mark stays
-   clear of them */
-.modes.lines button{line-height:1.05;padding:0 2px}  /* two lines each, set by the markup: never a third */
-.modes.lines span{display:block;font-size:11px;font-weight:500;color:var(--muted)}
-.modes.lines button[aria-pressed=true]::after{bottom:2px}
+/* once a song is chosen, the card in one line: the song, and Change (songs.js) */
+.song-head{display:flex;align-items:baseline;gap:8px}
+.song-head h2.step{margin-bottom:12px}
+.song-head .done,.song-sum,#change{display:none}
+.folded .song-head .done{display:inline;color:var(--you)}
+.folded .song-head .n{display:none}
+.folded .song-head h2.step{margin:0}
+.folded .song-sum{display:block;margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folded #change{display:block;flex:none;min-height:0;padding:0 2px;border:0;font:600 14px system-ui,sans-serif;color:var(--accent)}
+.folded #song-body{display:none}
 /* the actions wrap as whole lines: a control stretches to fill its line, and the plan
    file's button and its rig stay together */
 .acts{display:flex;flex-wrap:wrap;gap:var(--gap);margin-top:10px}
 .acts>*,.save>*{flex:1 1 auto}
 .save{display:flex;flex-wrap:wrap;gap:var(--gap)}
-.acts select{width:auto}
+.save select{width:auto}
 .add[open]{flex-basis:100%}
 /* a song described in words (compose.js): the words, then Compose */
 .describe{display:grid;gap:var(--gap);margin-top:10px}
-.what .describe input{min-width:0;padding:0 12px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
 h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px}
 h2.step span{font-size:12px;color:var(--muted)}
+/* a song being made (making.js), in the actions' place: its steps, then the song made
+   (good) or why none was (bad) */
+.making{margin-top:10px;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));background:color-mix(in srgb,var(--accent) 5%,var(--panel))}
+.making:not([hidden])+.acts{display:none}
+.making p{margin:0}
+.made-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.made-head b{font-weight:650;overflow-wrap:anywhere}
+#making-time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.steps{display:flex;gap:6px;list-style:none;margin:12px 0 8px;padding:0}
+.steps li{flex:1;font-size:12px;text-align:center;color:var(--muted)}
+.steps li::before{content:"";display:block;height:4px;border-radius:2px;margin-bottom:6px;background:var(--soft)}
+.steps li.done::before{background:var(--you)}
+.steps li.now{color:var(--fg);font-weight:600}
+.steps li.now::before{background:linear-gradient(90deg,var(--accent) 50%,var(--soft) 50%)}
+.making-now{font-size:13px;color:color-mix(in srgb,var(--fg) 85%,var(--muted))}
+.making-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px!important;font-size:12.5px;color:var(--muted)}
+.ctls #making-cancel{height:auto;padding:0;border:0;background:none;font-weight:600;color:var(--accent)}
+.making.good{border-color:color-mix(in srgb,var(--you) 30%,var(--line));background:color-mix(in srgb,var(--you) 6%,var(--panel))}
+.making.good ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:color-mix(in srgb,var(--fg) 85%,var(--muted))}
+.making.bad{border-color:color-mix(in srgb,var(--fault) 35%,var(--line));background:color-mix(in srgb,var(--fault) 6%,var(--panel))}
+.making.bad .made-head b{color:color-mix(in srgb,var(--fault) 55%,var(--fg))}
+.made-why{margin-top:6px!important;font-size:13px}
+.made-why::first-letter{text-transform:uppercase}
+.making .row{margin-top:10px}
+.ctls .making .another{border-style:dashed;background:none;color:var(--muted)}
+/* More: what few need (the plan file, the system, the wire), folded under one row */
+.more{display:flex;flex-direction:column;gap:14px}
+.more>summary{display:flex;justify-content:space-between;gap:12px;padding:10px 4px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.more>summary b{font-weight:600;color:var(--fg)}
+@media(min-width:900px){.more{gap:4px}}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .modes.ears{grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:6px}
-.modes.ears button{overflow:hidden;text-overflow:ellipsis}
+.modes.ears button{display:block;line-height:var(--choice);overflow:hidden;text-overflow:ellipsis}
 aside .modes{margin-top:0}
 .who-next{margin-top:14px}
 .add>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;white-space:nowrap}
 .add>summary::-webkit-details-marker{display:none}
 .add small{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
 .add small a{color:inherit}
-.summary{margin:0;font-size:13px;color:var(--muted)}
-.summary:empty{display:none}
+/* the choices made, as chips over Start (practice.js) */
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:0}
+.chips:empty{display:none}
+.chips span{font-size:12.5px;line-height:1.5;padding:2px 10px;border-radius:999px;background:var(--soft);color:color-mix(in srgb,var(--fg) 85%,var(--muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #song-note{font-variant-numeric:tabular-nums}
 /* a MIDI file or a recording tried for the rig (POST /v1/songs/try, POST
    /v1/transcriptions/try): kept by this page only */
@@ -239,7 +287,7 @@ aside .modes{margin-top:0}
 #result{font-size:15px;white-space:pre-wrap}
 #result-card{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 /* a laptop: the controls, Start under them, fit a 1280 × 800 screen under the page's head,
-   tighter than a phone's; the choices are beside Start, so their summary is not repeated */
+   tighter than a phone's */
 @media(min-width:900px){
   header{margin-bottom:8px}
   aside{gap:4px}
@@ -248,25 +296,26 @@ aside .modes{margin-top:0}
   label,.label{margin-bottom:2px}
   select{padding-block:7px}
   .note{font-size:13px;line-height:1.35;margin-top:4px}
-  aside .modes{padding:2px}aside .modes button{min-height:34px}
-  /* the difficulty in one row, its words alone, so Start stays on the screen */
-  .difficulty .note{display:none}
-  #piano-part{grid-template-columns:repeat(4,minmax(0,1fr))}#piano-part span{display:none}
+  aside .modes{padding:2px;--choice:38px}
+  /* the difficulty in one row, its words and dots alone, so Start stays on the screen */
+  #piano-part{grid-template-columns:repeat(4,minmax(0,1fr))}#piano-part small{display:none}
   .who-next{margin-top:6px}.what .who-next{margin-top:4px}
-  .what{--ctl:28px;--gap:4px}
+  .ctls{--ctl:28px;--gap:4px}
   .acts{margin-top:var(--gap)}
   .tempo{margin-top:6px}
-  .dock .summary{display:none}
-  .dock .row{margin-top:0}
+  .dock .row{margin-top:6px}
   .dock .row button{min-height:40px}}
 /* phone: the controls pinned under the thumb, so the stage above fills the screen */
 @media(max-width:899px){
   .dock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-  .dock .summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dock .row{margin-top:6px}.dock .row button{min-height:42px}
+  .dock .row{margin-top:6px}.dock .row button{min-height:42px}
+  /* its card holds nothing else until a practice says how it goes: no empty card */
+  #start-card{display:contents}
   header{margin-bottom:8px}
   .score{padding:8px 12px}.score-head{margin-bottom:4px}
   .score-legend{gap:2px 10px;margin-top:6px;font-size:11px}.score-legend i{width:9px}
-  .wrap{padding-bottom:150px}
+  /* room at the foot for the Start bar over it, as tall as it is (--dock: practice.js) */
+  .wrap{padding-bottom:calc(var(--dock) + 16px)}
   .watching .dock{display:none}}
 footer{margin-top:22px;font-size:12px;color:var(--muted)}
 /* watching another page's practice (?watch=<practice>&song=<song>, the system check's):
@@ -323,32 +372,30 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       </div>
     </div>
     <aside>
-      <section class="card what" aria-labelledby="what-h">
-        <h2 class="step" id="what-h"><span>1</span>What to play</h2>
-        <label for="song">Song</label>
-        <select id="song"></select>
-        <p class="note" id="song-note"></p>
-        <div class="acts">
-          <details class="add" id="add">
-            <summary>+ Add a song</summary>
-            <div class="try" title="Checked for the rig and kept in this browser only: not added to the site's songs">
-              <label class="pick" for="song-file">Choose a MIDI file or a recording</label>
-              <input id="song-file" type="file" accept=".mid,.midi,audio/midi,audio/mid,audio/x-midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
-            </div>
-            <small>MIDI (.mid, .midi): two or three minutes. A recording (.mp3, .wav, .m4a): a minute more. Kept on this computer; the same file again is not made again.</small>
-          </details>
-          <details class="add" id="describe">
-            <summary>+ Describe a song</summary>
-            <form class="describe" id="describe-form">
-              <input id="description" type="text" maxlength="300" required placeholder="A cheerful pop tune" aria-label="The song, in a few words">
-              <button id="compose">Compose</button>
-              <button id="cancel-compose" type="button" hidden>Cancel</button>
-            </form>
-            <small>A new duet for the bottles and the piano, in under a minute. Kept on this computer.</small>
-          </details>
-          <div class="save" id="save-plan" hidden>
-            <button id="save-plan-file">Save plan file</button>
-            <select id="plan-for" aria-label="Plan file for"><option value="rig">for the bottle rig</option><option value="piano">for the piano rig</option></select>
+      <section class="card what" id="song-card" aria-labelledby="what-h">
+        <div class="song-head"><h2 class="step" id="what-h"><span class="n">1</span><span class="done">✓</span>Song</h2><span class="song-sum" id="song-sum"></span><button id="change">Change</button></div>
+        <div class="ctls" id="song-body">
+          <label for="song">Song</label>
+          <select id="song"></select>
+          <p class="note" id="song-note"></p>
+          <div class="making" id="making" hidden role="status"></div>
+          <div class="acts">
+            <details class="add" id="add">
+              <summary>+ Add a song</summary>
+              <div class="try" title="Checked for the rig and kept in this browser only: not added to the site's songs">
+                <label class="pick" for="song-file">Choose a MIDI file or a recording</label>
+                <input id="song-file" type="file" accept=".mid,.midi,audio/midi,audio/mid,audio/x-midi,.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a">
+              </div>
+              <small>MIDI (.mid, .midi): two or three minutes. A recording (.mp3, .wav, .m4a): a minute more. Kept on this computer; the same file again is not made again.</small>
+            </details>
+            <details class="add" id="describe">
+              <summary>+ Describe a song</summary>
+              <form class="describe" id="describe-form">
+                <input id="description" type="text" maxlength="300" required placeholder="A cheerful pop tune" aria-label="The song, in a few words">
+                <button id="compose">Compose</button>
+              </form>
+              <small>A new duet for the bottles and the piano, in under a minute. Kept on this computer.</small>
+            </details>
             <button id="forget-song" hidden title="Kept in this browser only: forgetting it here removes it">Forget song</button>
           </div>
         </div>
@@ -357,30 +404,28 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       <section class="card" aria-labelledby="who-h">
         <h2 class="step" id="who-h"><span>2</span>Who plays</h2>
         <span class="label" id="piano-is">Piano</span>
-        <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual pianist</button></div>
+        <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual<small>pianist</small></button></div>
         <div class="modes ears" role="group" aria-label="Heard by" id="ears" hidden></div>
         <p class="note" id="piano-status"></p>
         <p class="note" id="mic-test" hidden><a id="mic-test-link" href="/v1/mic">Test the microphone</a>, and save how it listens.</p>
         <p class="note" id="detection"></p>
-        <span class="label who-next" id="xylophone-is">Xylophone</span>
-        <div class="modes" role="group" aria-labelledby="xylophone-is"><button data-bottles="robot">Bottle rig</button><button data-bottles="virtual">Virtual</button><button data-bottles="off">Off</button></div>
-        <p class="note" id="xylophone-status"></p>
+        <span class="label who-next" id="bottles-is">Bottles</span>
+        <div class="modes" role="group" aria-labelledby="bottles-is"><button data-bottles="robot">Bottle rig</button><button data-bottles="virtual">On screen</button><button data-bottles="off">Off<small>piano solo</small></button></div>
+        <p class="note" id="bottles-status"></p>
       </section>
       <section class="card difficulty" aria-labelledby="difficulty-h">
         <h2 class="step" id="difficulty-h"><span>3</span>Difficulty</h2>
-        <div class="modes lines two" role="group" aria-label="Difficulty" id="piano-part"><button data-hand="none">Melody<span>right hand only</span></button><button data-hand="1">Easy<span>+ one left-hand note</span></button><button data-hand="2">Medium<span>+ two left-hand notes</span></button><button data-hand="4">Hard<span>+ left-hand chords</span></button></div>
-        <p class="note">Every level plays the tune with the right hand; higher levels add more for the left.</p>
+        <div class="modes two" role="group" aria-label="Difficulty" id="piano-part"><button data-hand="none">Melody<small>right hand</small><b class="dots"><i></i><i></i><i></i></b></button><button data-hand="1">Easy<small>+ 1 bass note</small><b class="dots"><i></i><i></i><i class="l"></i></b></button><button data-hand="2">Medium<small>+ 2 bass notes</small><b class="dots"><i></i><i class="l"></i><i class="l"></i></b></button><button data-hand="4">Hard<small>+ chords</small><b class="dots"><i class="l"></i><i class="l"></i><i class="l"></i></b></button></div>
       </section>
       <section class="card" aria-labelledby="how-h">
-        <h2 class="step" id="how-h"><span>4</span>How to practise</h2>
+        <h2 class="step" id="how-h"><span>4</span>Practice</h2>
         <div class="modes" role="group" aria-label="Mode" id="modes"></div>
-        <p class="note" id="mode-note"></p>
-        <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo">100%</output></div>
+        <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo"></output></div>
         <p class="note" id="heard-by"></p>
       </section>
       <section class="card" id="start-card">
         <div class="dock" id="dock">
-          <p class="summary" id="summary"></p>
+          <p class="chips" id="summary" aria-label="Chosen"></p>
           <div class="row"><button class="go" id="start" disabled>Start</button><button id="stop" disabled>Stop</button></div>
         </div>
         <p class="note" id="play-note"></p>
@@ -389,20 +434,27 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <div id="result"></div>
         </div>
       </section>
-      <details class="card way fold" id="way-card" open>
-        <summary class="label" id="way-caption">The system, as a note goes through it</summary>
-        <ol class="boxes" id="way"></ol>
-        <p class="map-legend"><span><i class="now"></i>working</span><span><i class="passed"></i>on time</span><span><i class="late"></i>late</span><span><i class="failed"></i>fault</span><span><i class="waiting"></i>not yet</span><a href="/v1/architecture#system">System diagram →</a></p>
-      </details>
-      <details class="card log fold" id="log-card" aria-label="The messages between the Hub and the rig" open>
-        <summary class="log-head">
-          <span class="log-title">Hub ⇄ rig</span>
-          <span class="log-count" id="log-count"></span>
-        </summary>
-        <div class="log-body" id="log-body">
-          <ol class="log-lines" id="log"></ol>
-          <button class="log-more" id="log-more" hidden></button>
+      <details class="more fold" id="more">
+        <summary id="more-row"><span><b>More</b> · System diagram · Hub ⇄ rig · Save plan file</span></summary>
+        <div class="save ctls" id="save-plan" hidden>
+          <button id="save-plan-file">Save plan file</button>
+          <select id="plan-for" aria-label="Plan file for"><option value="rig">for the bottle rig</option><option value="piano">for the piano rig</option></select>
         </div>
+        <details class="card way fold" id="way-card" open>
+          <summary class="label" id="way-caption">The system, as a note goes through it</summary>
+          <ol class="boxes" id="way"></ol>
+          <p class="map-legend"><span><i class="now"></i>working</span><span><i class="passed"></i>on time</span><span><i class="late"></i>late</span><span><i class="failed"></i>fault</span><span><i class="waiting"></i>not yet</span><a href="/v1/architecture#system">System diagram →</a></p>
+        </details>
+        <details class="card log fold" id="log-card" aria-label="The messages between the Hub and the rig" open>
+          <summary class="log-head">
+            <span class="log-title">Hub ⇄ rig</span>
+            <span class="log-count" id="log-count"></span>
+          </summary>
+          <div class="log-body" id="log-body">
+            <ol class="log-lines" id="log"></ol>
+            <button class="log-more" id="log-more" hidden></button>
+          </div>
+        </details>
       </details>
     </aside>
   </div>
@@ -421,13 +473,14 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 // The page's script, by concern, each its own file (duet.studio.api.routes.play): the
 // stage (the rig and the piano, drawn), the score, the wire (the Hub's messages to the rig
 // and back), the way (the system as a note goes through it), the computer keys, a MIDI
-// keyboard, the songs, and the practice.
+// keyboard, a song being made, the songs, and the practice.
 /*DUET_PLAY_STAGE*/
 /*DUET_PLAY_SCORE*/
 /*DUET_PLAY_WIRE*/
 /*DUET_PLAY_WAY*/
 /*DUET_PLAY_KEYS*/
 /*DUET_PLAY_MIDI*/
+/*DUET_PLAY_MAKING*/
 /*DUET_PLAY_SONGS*/
 /*DUET_PLAY_COMPOSE*/
 /*DUET_PLAY_PRACTICE*/

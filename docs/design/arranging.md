@@ -24,9 +24,9 @@ for playing a song alone on a small keyboard. Since 2026-12-24 both find the tun
 by note, whichever part or track has it (`duet.orchestrator.melody`; how it was learned and
 measured: [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
-labels say. On the Play page the xylophone chooses: with the bottles ("Bottle rig" or
-"Virtual" in "Who plays") the song is the duet (`chatgpt`); "Off" (since 2026-12-25, in
-place of the "Arrangement" buttons) plays it on the piano alone. The "Difficulty"
+labels say. On the Play page the bottles choose: with them ("Bottle rig" or
+"On screen" under "Bottles" in "Who plays") the song is the duet (`chatgpt`); "Off" (piano
+solo; since 2026-12-25, in place of the "Arrangement" buttons) plays it on the piano alone. The "Difficulty"
 buttons, section 3 ("Melody": the right hand alone, `tune`; Easy, Medium and Hard: a
 left hand added, `piano` at levels 1, 2 and 4) are for both: since 2026-12-25 a duet
 too, a site's or one made from an added file or a description, is played with its piano
@@ -157,7 +157,8 @@ problems back and repairs at the end):
    Built (2026-12-20): `split=chatgpt` on `POST /v1/songs/try`, `/v1/songs/import` and
    `/v1/transcriptions/try`. The Play page offers no choice: every MIDI file and recording
    loaded there is arranged by ChatGPT, the rules only its fallback, and the page says
-   which arranged it and why. ChatGPT gives the pianist the whole tune, as written, over
+   which arranged it and why: its panel follows the job's steps (Read, Arrange with
+   ChatGPT's try, Fit to bottles), then lists how the song was made. ChatGPT gives the pianist the whole tune, as written, over
    a light left hand, and the bottles a second voice that never plays the tune (a
    counter-melody, harmony notes a third or a sixth from it, answers in its gaps), as the
    chat test that ChatGPT passed asked (its prompt is the model): the pianist plays with both hands from C2 to C7, ChatGPT is
