@@ -193,6 +193,21 @@ def test_on_a_laptop_the_song_stays_in_view_while_it_plays(hub, browser):
     desk.close()
 
 
+def test_on_a_laptop_each_difficulty_says_what_it_adds(hub, browser):
+    """At 1280 × 800, in a wide font (DejaVu Sans): each Difficulty button shows its small
+    line (right hand, + 1 bass note, ...), as card 4's do, whole and as tall as the others."""
+    desk = browser.new_page(viewport={"width": 1280, "height": 800})
+    desk.goto(hub)
+    desk.add_style_tag(content="*{font-family:'DejaVu Sans'!important}")
+    for small in desk.locator("#piano-part small").all():
+        expect(small).to_be_visible()
+    buttons = desk.locator("#piano-part button").evaluate_all(
+        "(bs) => bs.map((b) => [b.scrollWidth <= b.clientWidth, b.getBoundingClientRect().height])"
+    )
+    assert all(whole for whole, _ in buttons) and len({h for _, h in buttons}) == 1
+    desk.close()
+
+
 def test_the_song_card_folds_to_one_line_once_a_song_is_chosen(hub, phone):
     """On a first visit, with nothing chosen yet, the song card is open; a song chosen, it
     folds to one line (✓ Song · its title · Change), so the next choice is on the screen,
