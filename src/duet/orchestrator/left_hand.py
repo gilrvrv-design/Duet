@@ -45,7 +45,7 @@ class Hand:
 
 HANDS = (
     Hand(1.25, 1, alternates=False),  # the bass, held
-    Hand(2.5, 1, alternates=True),
+    Hand(1.25, 1, alternates=True),  # the bass, then a note of its chord: two a bar
     Hand(2.5, 2, alternates=True),
     Hand(5.0, 3, alternates=False),
     Hand(10.0, 4, alternates=False),
@@ -65,7 +65,7 @@ def left_hand(
     ``keys``, an octave of them."""
     hand = HANDS[level - MIN_LEVEL]
     steps = _steps(hand, beats_per_bar, tempo_bpm)
-    strong = {0, strong_beat(beats_per_bar)}
+    strong = {0} if hand.alternates else {0, strong_beat(beats_per_bar)}  # where the bass is struck
     struck: list[_Struck] = []
     bass: _Bass | None = None
     for (bar, step), notes in groupby(
@@ -74,11 +74,14 @@ def left_hand(
     ):
         start, end = steps[step]
         ends = bar * beats_per_bar + end
-        first = _first_struck(list(notes))
-        over = [t for t in tune if t.beat < ends and first[0].beat < t.beat + t.dur]
+        notes = list(notes)
+        first = _first_struck(notes)
         lowest = first[0].pitch
         on_strong = any(start <= beat < end for beat in strong)
         below = bass is None or (lowest < bass.written and not hand.alternates)
+        if hand.alternates and not (on_strong or below):
+            first = _first_struck(_off_the_bass(notes, bass) or notes)
+        over = [t for t in tune if t.beat < ends and first[0].beat < t.beat + t.dur]
         pitches = set()
         if on_strong or below:
             bass = _Bass(lowest, folded_onto(lowest, keys))
@@ -164,6 +167,12 @@ def _first_struck(notes: list[TrackNote]) -> list[TrackNote]:
     return sorted(
         (n for n in notes if n.beat <= notes[0].beat + EARLY), key=lambda n: (n.pitch, n.beat)
     )
+
+
+def _off_the_bass(notes: list[TrackNote], bass: _Bass) -> list[TrackNote]:
+    """The ``notes`` that are not the ``bass``'s note in any octave: what an alternating hand
+    strikes between the basses, the first of them where the step has several."""
+    return [n for n in notes if (n.pitch - bass.key) % OCTAVE]
 
 
 def _chord(

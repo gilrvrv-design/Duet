@@ -42,10 +42,10 @@ def test_at_the_first_level_it_is_the_piece_s_bass_held():
 
 
 def test_at_the_second_level_the_bass_and_the_chord_take_turns():
+    """Two a bar, as Medium's caption says: the bass on the bar's first beat, then the first
+    note of its chord struck in the second half, whatever the tempo lets a faster hand do."""
     hand = chosen(STRIDE, HIGH, 2)
-    assert [(at, p) for at, _, p in hand] == [
-        (0, 48), (1, 55), (2, 48), (3, 55), (4, 50), (5, 55), (6, 50), (7, 55),
-    ]  # fmt: skip
+    assert [(at, p) for at, _, p in hand] == [(0, 48), (3, 55), (4, 50), (7, 55)]
 
 
 def test_at_a_hard_level_the_chords_are_whole():
