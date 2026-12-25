@@ -130,6 +130,25 @@ def test_on_a_phone_the_stage_fits_above_the_controls(hub, phone):
     )
 
 
+@pytest.mark.parametrize("width", [360, 390])
+def test_on_a_phone_the_start_bar_covers_none_of_the_cards(hub, browser, width):
+    """The cards under the stage, More and the footer last: scrolled to the foot of the
+    page, the last of them ends over the Start bar pinned there, however many lines its
+    chips take (a wide font, as CI's)."""
+    phone = browser.new_page(viewport={"width": width, "height": 740})
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.add_style_tag(content="*{font-family:'DejaVu Sans'!important}")
+    more(phone)  # the most the page holds
+    phone.wait_for_timeout(100)  # the bar measured again
+    phone.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
+    dock = phone.locator("#dock").bounding_box()
+    for last in ("#log-card", "footer"):
+        box = phone.locator(last).bounding_box()
+        assert box["y"] + box["height"] <= dock["y"], last
+    phone.close()
+
+
 def test_on_a_laptop_the_song_stays_in_view_while_it_plays(hub, browser):
     """At 1280 × 800: before Start, the controls and Start on the screen under the page's
     head, nothing over them; during a practice, the bottles, the score and the keys on the

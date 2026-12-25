@@ -177,6 +177,9 @@ function showSummary() {
   const chips = [songTitle(), level, MODES[mode].label, $("tempo-out").textContent, BOTTLES[choice.bottles]];
   $("summary").innerHTML = songTitle() ? chips.filter(Boolean).map((c) => `<span>${esc(c)}</span>`).join("") : "";
 }
+// How tall the Start bar is (its chips wrap): a phone pins it over the page's foot, which
+// leaves room for it.
+new ResizeObserver(([bar]) => document.documentElement.style.setProperty("--dock", `${bar.borderBoxSize[0].blockSize}px`)).observe($("dock"));
 if (pianist === "real") askMidi();
 if (!listened()) mode = "play";
 choosable(true);

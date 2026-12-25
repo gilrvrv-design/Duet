@@ -314,7 +314,8 @@ aside .modes{margin-top:0}
   header{margin-bottom:8px}
   .score{padding:8px 12px}.score-head{margin-bottom:4px}
   .score-legend{gap:2px 10px;margin-top:6px;font-size:11px}.score-legend i{width:9px}
-  .wrap{padding-bottom:150px}
+  /* room at the foot for the Start bar over it, as tall as it is (--dock: practice.js) */
+  .wrap{padding-bottom:calc(var(--dock) + 16px)}
   .watching .dock{display:none}}
 footer{margin-top:22px;font-size:12px;color:var(--muted)}
 /* watching another page's practice (?watch=<practice>&song=<song>, the system check's):
