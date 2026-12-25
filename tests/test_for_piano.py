@@ -7,7 +7,6 @@ import pytest
 
 from duet.instruments.profile import KeyboardProfile, keyboard_profile
 from duet.music.song import load_song
-from duet.orchestrator.accompaniment import _triad, pianist_part
 from duet.orchestrator.for_piano import song_for_piano, with_the_bottles
 from duet.orchestrator.performers import fitted_to_keys, in_use
 from duet.songwriter.midi_io import piano_midi_file
@@ -70,16 +69,6 @@ def test_the_left_hand_is_in_the_octave_under_the_tune():
         assert left and all(60 <= e.pitch < 72 for e in left)
 
 
-@pytest.mark.parametrize("root", range(12))
-def test_a_hard_left_hand_plays_every_triad_whole_in_an_octave(root):
-    for minor in (False, True):
-        triad = _triad(root, minor)
-        notes = pianist_part([("x", triad)], 4, 47, 58, 4)
-        pitches = [n.pitch for n in notes[:3]]
-        assert sorted(p % 12 for p in pitches) == sorted(triad)
-        assert all(47 <= p <= 58 for p in pitches)
-
-
 def offered(path, bottles: bool) -> tuple[int, ...]:
     song = made(path, bottles, *MELODY)
     return song.parts[song.part_played_by("human")].levels
@@ -111,12 +100,3 @@ def test_every_offered_level_keeps_the_tune_and_fits_the_keys(path, bottles):
         assert tune <= {(e.bar, e.beat, e.pitch) for e in song.part_events(human)}, level
         fitted, _ = fitted_to_keys(song, TWO_OCTAVES)
         assert all(48 <= p <= 72 for p in pianist(fitted))
-
-
-@pytest.mark.parametrize("root", range(12))
-def test_a_medium_left_hand_plays_each_chords_root_then_its_fifth(root):
-    for minor in (False, True):
-        triad = _triad(root, minor)
-        notes = pianist_part([("x", triad), ("x", triad)], 2, 47, 58, 4)
-        assert [n.pitch % 12 for n in notes] == [triad[0], triad[2]] * 2
-        assert [n.beat for n in notes] == [0, 2, 4, 6]  # each half bar

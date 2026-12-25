@@ -209,6 +209,6 @@ def _played(struck: list[_Struck]) -> list[TrackNote]:
             pitch,
             LEFT_VEL,
         )
-        for s, following in zip(struck, nexts, strict=True)
+        for s, following in zip(struck, nexts, strict=False)  # none struck: none
         for pitch in s.pitches
     ]

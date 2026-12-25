@@ -1,7 +1,6 @@
-"""A song's harmony (spec §5.14.3 FR-A22): the key, a chord per bar, and a simple
-accompaniment written from them at a level, for a tune that comes with none (a recording's
-melody). Where a piece has an accompaniment, the left hand is chosen from it instead
-(duet.orchestrator.left_hand).
+"""A song's harmony (spec §5.14.3 FR-A21): the key and a chord per bar, read from its notes,
+for the bottles' second voice. No piano part is written from them: a left hand is only ever
+chosen from a piece's own accompaniment (duet.orchestrator.left_hand).
 
 A note here is (start, duration, pitch), times in beats from the song's start.
 """
@@ -20,8 +19,7 @@ Chord = tuple[str, tuple[int, ...]]  # name, pitch classes (root first)
 
 LEFT_VEL = 70  # the left hand's loudness, softer than the tune
 PIANIST_LEVEL = 1  # the part a beginner starts with
-PIANIST_RANGE = ("C3", "C5")  # below the bottles: the two parts stay apart
-# Diatonic triads used for simple accompaniment: (root offset from tonic, is minor).
+# The diatonic triads a bar is read as: (root offset from tonic, is minor).
 MAJOR_TRIADS = ((0, False), (5, False), (7, False), (9, True), (2, True))  # I IV V vi ii
 MINOR_TRIADS = (
     (0, True),
@@ -85,60 +83,3 @@ def harmony(notes: Sequence[TrackNote], beats_per_bar: int) -> tuple[str, list[C
     bars = int(max(n.beat for n in notes) // beats_per_bar) + 1
     sounding = [(n.beat, n.dur, n.pitch) for n in notes]
     return key, bar_chords(sounding, tonic, mode, bars, beats_per_bar)
-
-
-def nearest(pitch_classes, near: int, low: int, high: int) -> int:
-    """The pitch in [low, high] with one of the pitch classes, closest to ``near``."""
-    candidates = [p for p in range(low, high + 1) if p % 12 in pitch_classes]
-    return min(candidates, key=lambda p: (abs(p - near), p)) if candidates else low
-
-
-def _above(pitch_class: int, root: int, low: int, high: int) -> int:
-    """The pitch of ``pitch_class`` nearest above ``root`` within an octave, else, past
-    ``high``, the nearest below it, on [low, high]."""
-    up = root + (pitch_class - root) % 12
-    return up if up <= high else nearest({pitch_class}, root, low, high)
-
-
-def pianist_part(
-    chords: Sequence[Chord | None],
-    difficulty: int,
-    low: int,
-    high: int,
-    beats_per_bar: int,
-) -> list[TrackNote]:
-    """Simple accompaniment with smooth voice leading (each note is the chord tone nearest
-    the previous one); a bar without a chord is a rest.
-
-    Level 1: one chord tone held for the bar. Level 2-3: the chord's root for the first half
-    of the bar and its fifth for the second, as a bass line walks. Level 4-5: the full triad
-    on each half bar, its root nearest the previous note and the others the nearest above
-    it, or below where the keys end (an inversion): every chord tone is in an octave of
-    keys.
-    """
-    half = (beats_per_bar + 1) // 2  # 3/4: beats 1 and 3
-    halves = [(0, half), (half, beats_per_bar - half)] if beats_per_bar > 1 else [(0, 1)]
-    first_chord = next((c for c in chords if c), None)
-    previous = nearest({first_chord[1][0]}, (low + high) // 2, low, high) if first_chord else low
-    written = []
-    for bar, chord in enumerate(chords):
-        if chord is None:
-            continue
-        triad = chord[1]
-        first = nearest(set(triad), previous, low, high)
-        if difficulty <= 1:
-            notes = [(0, beats_per_bar, [first])]
-        elif difficulty <= 3:
-            root = nearest({triad[0]}, previous, low, high)
-            fifth = nearest({triad[2]}, root, low, high)
-            notes = [
-                (beat, dur, [p]) for (beat, dur), p in zip(halves, (root, fifth), strict=False)
-            ]
-        else:
-            root = nearest({triad[0]}, previous, low, high)
-            voicing = sorted({root, *(_above(pc, root, low, high) for pc in triad[1:])})
-            notes = [(beat, dur, voicing) for beat, dur in halves]
-        previous = notes[-1][2][0]
-        for beat, dur, pitches in notes:
-            written += [TrackNote(bar * beats_per_bar + beat, dur, p, LEFT_VEL) for p in pitches]
-    return written

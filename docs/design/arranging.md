@@ -48,8 +48,10 @@ and in any duet played at a level, ChatGPT's too, is the orchestrator's choice f
 On 76 pop songs in 4/4 of POP909-CL (every twelfth), against the chords people marked in
 them, at levels 1, 2 and 4: the lowest note on beat 1 was the marked bass in 94% of bars
 (before: 32%, 30%, 27%), and 97%, 94% and 92% of its notes were in the marked chord
-(before: 74%, 77%, 77%). A recording has only its melody, so its left hand is still
-written from chords, or, in a duet, chosen from the piano part the duet came with.
+(before: 74%, 77%, 77%). A piece with no accompaniment, as every recording's
+melody, has no left hand at any level: the rules never make up chords for a piece that has none.
+ChatGPT is a songwriter, so the left hand it writes, in a duet of such a piece or in a song
+of its own, stays, and the levels are chosen from it.
 
 ## The problem
 
@@ -106,8 +108,8 @@ A new `songwriter/arrange_midi.py`, run by MIDI import before repair:
   never the first or last note of the phrase.
 - **Hand over**: a phrase that keeps under a set share of its notes (say 70%) goes to the
   piano whole; the bottles rest or take its long notes.
-- **Piano by level**: the piano part is rebuilt from the chords at the song's difficulty
-  (`accompaniment.pianist_part`, reused), plus the melody phrases handed over, kept an
+- **Piano by level**: the piano part is chosen from the piece's accompaniment at the
+  song's difficulty (`orchestrator/left_hand.py`), plus the melody phrases handed over, kept an
   octave or more below the bottles while they play.
 - Repair then runs as now; it should find little left to fix. Its changes are reported
   as today.

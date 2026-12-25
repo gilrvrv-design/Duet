@@ -153,6 +153,19 @@ def test_a_duet_s_left_hand_is_chosen_from_the_piece_it_was_arranged_from():
     assert made.part_events("robot") == duet(2).part_events("robot")
 
 
+def test_a_duet_of_a_tune_alone_keeps_the_left_hand_its_songwriter_wrote():
+    made = with_the_bottles(duet(0), "piano", 1, read([SUNG], META))
+    assert {p % 12 for _, _, p in left_of(made)} == {41 % 12}
+
+
+def test_a_duet_with_no_left_hand_written_or_in_its_piece_is_given_none():
+    whole = duet(0)
+    bare = whole.with_events([e for e in whole.events if e.pitch != 41])
+    made = with_the_bottles(bare, "piano", 4, read([SUNG], META))
+    assert [e.pitch for e in made.part_events("pianist")] == [n.pitch for n in SUNG]
+    assert (made.parts["pianist"].hand, made.parts["pianist"].levels) == ("right", ())
+
+
 def test_a_duet_with_no_original_or_another_piece_s_has_its_own_left_hand():
     other = notes(*((i, 1, p) for i, p in enumerate([60, 61, 66, 71, 70, 63, 61, 68])))
     for original in (None, read([other, STRIDE], META)):

@@ -190,8 +190,8 @@ $("song").onchange = () => { chooseSong($("song").value); return chosen(); };
 // How the song chosen is played, as "Bottles" (Who plays) and "Difficulty" have it: with
 // the bottles (the bottle rig's or those on screen) a duet, with the bottles off the piano
 // alone; either way the pianist plays a tune (a duet's: its piano part's), by itself (hand
-// "none": Melody) or over a left hand from its chords at a level. Its first bottles are the
-// address's (practice.js).
+// "none": Melody) or over a left hand from its accompaniment, where it has one,
+// at a level. Its first bottles are the address's (practice.js).
 const choice = { bottles: null, hand: "none" };
 const alone = () => choice.bottles === "off";  // the piano plays alone
 const realBottles = () => choice.bottles === "robot";

@@ -458,7 +458,8 @@ One step makes a duet of notes, whatever brought them: an imported MIDI file (FR
 split `line`) or a transcription's MIDI (stage 3). The pianist plays the song: the whole
 song moves to the key that puts the most of its notes on the bottles' pitch classes, the
 tune (found note by note, as for the piano alone, below) is the pianist's right hand over
-a light left hand the orchestrator chooses from the piece's other notes (level 1 unless the CLI or a lesson asks for another),
+a light left hand the orchestrator chooses from the piece's other notes, where it has any
+(level 1 unless the CLI or a lesson asks for another),
 the same both hands as `split=piano` makes. The robot plays a second voice from each
 bar's chord (`second_voice`): a chord tone a third or a sixth from the tune on the strong
 beats, and an answer on each beat the tune holds a note or rests; never the tune note's
@@ -480,8 +481,9 @@ octave it was written in, over a left hand at the chosen level. The orchestrator
 the left hand (`duet.orchestrator.left_hand`) from the piece's own notes that are not the
 tune's, none made up: it strikes where they do and rests where they rest, as often and
 with as many notes at once as the level allows (`HANDS`); the bass first, on the strong
-beats, then the notes above it. A tune that comes alone, as a recording's does, has none
-to choose from: its left hand is written from the chords the tune suggests. Either is in
+beats, then the notes above it. A tune that comes alone, as a recording's does, has no
+left hand at any level, and its part offers none: the rules never make up chords for a
+piece that has none (a left hand ChatGPT wrote in a duet is kept, and chosen from). The left hand is in
 the octave under the tune's lowest note, so a level adds that octave at most to the keys
 the part needs. Nothing is transposed or repaired: no
 bottles play. The song knows no keyboard and no microphone: a practice fits it to them
@@ -510,7 +512,7 @@ notes brought to the others' octave. A file of more than `MOST_NOTES` notes, or 
 |---|---|---|---|
 | FR-A20 Part assignment | Choose which material goes to the robot and which to the pianist. Default: the pianist plays the song itself (the tune, with a light left hand), the robot a second voice. The user can swap. | all (swap with `duet vary ... swap`, or the `swap` variation) | — |
 | FR-A21 Fit to the bottles | Transpose the song to the key that puts the most of its notes on the bottles' pitch classes, so the robot's second voice has its chords. Notes that still don't fit go through the full check (FR-S3) and repair (FR-S4). | all | — |
-| FR-A22 Fit to the pianist | The pianist part is the tune as written over a left hand chosen from the piece's other notes: its bass, held, at level 1, more of its notes and rhythm at higher levels; for a tune alone, written from its chords. Use the skill model (FR-E2) when the pianist is known. | the left hand at level 1, or as `duet transcribe --duet --difficulty` and a lesson (FR-A26) ask | taking the level from a known pianist's skill model in the arrangement request |
+| FR-A22 Fit to the pianist | The pianist part is the tune as written over a left hand chosen from the piece's other notes: its bass, held, at level 1, more of its notes and rhythm at higher levels; none for a tune alone. Use the skill model (FR-E2) when the pianist is known. | the left hand at level 1, or as `duet transcribe --duet --difficulty` and a lesson (FR-A26) ask | taking the level from a known pianist's skill model in the arrangement request |
 | FR-A23 LLM arrangement | For a richer result, give the LLM the transcription summary (key, chords, melody contour, structure) and ask for a song that keeps the original recognisable while fitting both players. The output runs through the same validate–repair loop as text requests (FR-C4). | — | all |
 | FR-A24 Retuning suggestions | Compare the song's chords with the bottles' current tuning. If retuning one or two bottles would raise the chords' coverage meaningfully, suggest it with the change in cents and an estimate of the water to add or remove. After retuning, calibration verifies it (FR-K2). | suggestions with the target note, the change in cents and whether to add or pour out water | an estimate of how much water |
 | FR-A25 Play along with the original | Optionally keep the separated stems and play them through the Hub speaker during the performance, with the transcribed parts muted. The Conductor syncs stem playback to its clock; in follow mode, stems are time-stretched to the pianist's tempo. | — | all |
