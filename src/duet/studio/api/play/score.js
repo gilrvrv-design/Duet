@@ -32,6 +32,7 @@ function keyGrade(m) {  // the colour token of key m's grade while it shows, or 
 }
 function planScore(planned, practised) {
   const lane = (part) => (planned.parts[part].instrument.startsWith("piano") ? "piano" : "bottles");
+  showKeys();  // the boards that answered may have changed the piano's
   Object.assign(score, { planned, practised });
   score.notes = planned.notes.map((n) => ({ ...n, lane: lane(n.part), grade: planned.parts[n.part].performer === "human" ? "come" : null }));
   score.piano = score.notes.filter((n) => n.grade).sort((a, b) => a.at_ms - b.at_ms || a.pitch - b.pitch);
@@ -42,7 +43,7 @@ function planScore(planned, practised) {
     return [low, high];
   };
   [score.low, score.high] = span("bottles", stage.rig.bottles.map((b) => b.midi));
-  [score.keysLow, score.keysHigh] = span("piano", []);
+  [score.keysLow, score.keysHigh] = span("piano", [lo, hi]);  // at least the keys shown
   const listened = score.piano.length > 0;
   for (const el of $("score-legend").querySelectorAll("[data-grade]")) el.hidden = (el.dataset.grade === "rig") === listened;
   $("score-fit").textContent = fitWords(planned.fit);

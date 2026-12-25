@@ -257,6 +257,9 @@ h2.step span{font-size:12px;color:var(--muted)}
 .more>summary b{font-weight:600;color:var(--fg)}
 @media(min-width:900px){.more{gap:4px}}
 .modes.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Difficulty: the levels the song has, Melody alone across, two or three in one row */
+#piano-part[data-levels="1"]{grid-template-columns:minmax(0,1fr)}
+#piano-part[data-levels="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 .modes.ears{grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:6px}
 .modes.ears button{display:block;line-height:var(--choice);overflow:hidden;text-overflow:ellipsis}
 aside .modes{margin-top:0}
@@ -291,14 +294,17 @@ aside .modes{margin-top:0}
 @media(min-width:900px){
   header{margin-bottom:8px}
   aside{gap:4px}
-  aside .card:not(.log){padding:8px 14px}
+  aside .card:not(.log){padding:6px 14px}
   h2.step{margin-bottom:0}
   label,.label{margin-bottom:2px}
   select{padding-block:7px}
   .note{font-size:13px;line-height:1.35;margin-top:4px}
-  aside .modes{padding:2px;--choice:38px}
-  /* the difficulty in one row, its words and dots alone, so Start stays on the screen */
-  #piano-part{grid-template-columns:repeat(4,minmax(0,1fr))}#piano-part small{display:none}
+  aside .modes{padding:2px;--choice:35px}
+  /* the difficulty's dots in its buttons' corner, so its words and small lines fit as
+     card 4's do, and Start stays on the screen */
+  #piano-part .dots{position:absolute;top:5px;right:7px;margin:0;gap:2px}
+  #piano-part .dots i{width:5px;height:5px}
+  #piano-part[data-levels="3"]{grid-template-columns:repeat(2,minmax(0,1fr))}  /* the dots need the room */
   .who-next{margin-top:6px}.what .who-next{margin-top:4px}
   .ctls{--ctl:28px;--gap:4px}
   .acts{margin-top:var(--gap)}

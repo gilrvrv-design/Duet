@@ -100,6 +100,9 @@ class PartInfo(_Model):
     role: str = "melody"
     hand: Literal["left", "right", "both"] | None = None
     range: tuple[Pitch, Pitch] | None = None
+    # the levels a person's left hand may be made at, as the song's own music has them
+    # (duet.orchestrator.for_piano.levels); None: not known
+    levels: tuple[Level, ...] | None = None
 
     @field_validator("range")
     @classmethod

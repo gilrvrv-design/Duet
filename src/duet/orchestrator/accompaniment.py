@@ -93,6 +93,13 @@ def nearest(pitch_classes, near: int, low: int, high: int) -> int:
     return min(candidates, key=lambda p: (abs(p - near), p)) if candidates else low
 
 
+def _above(pitch_class: int, root: int, low: int, high: int) -> int:
+    """The pitch of ``pitch_class`` nearest above ``root`` within an octave, else, past
+    ``high``, the nearest below it, on [low, high]."""
+    up = root + (pitch_class - root) % 12
+    return up if up <= high else nearest({pitch_class}, root, low, high)
+
+
 def pianist_part(
     chords: Sequence[Chord | None],
     difficulty: int,
@@ -104,7 +111,9 @@ def pianist_part(
     the previous one); a bar without a chord is a rest.
 
     Level 1: one chord tone held for the bar. Level 2-3: two chord tones, each for half the
-    bar. Level 4-5: the full triad on each half bar.
+    bar. Level 4-5: the full triad on each half bar, its root nearest the previous note and
+    the others the nearest above it, or below where the keys end (an inversion): every
+    chord tone is in an octave of keys.
     """
     half = (beats_per_bar + 1) // 2  # 3/4: beats 1 and 3
     halves = [(0, half), (half, beats_per_bar - half)] if beats_per_bar > 1 else [(0, 1)]
@@ -124,10 +133,8 @@ def pianist_part(
                 (beat, dur, [p]) for (beat, dur), p in zip(halves, (first, second), strict=False)
             ]
         else:
-            root = nearest({triad[0]}, previous, low, high - 7)
-            voicing = sorted(
-                {root, *(nearest({pc}, root + 4, root, root + 11) for pc in triad[1:])}
-            )
+            root = nearest({triad[0]}, previous, low, high)
+            voicing = sorted({root, *(_above(pc, root, low, high) for pc in triad[1:])})
             notes = [(beat, dur, voicing) for beat, dur in halves]
         previous = notes[-1][2][0]
         for beat, dur, pitches in notes:

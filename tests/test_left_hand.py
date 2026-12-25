@@ -11,6 +11,7 @@ from duet.music.track import TrackNote
 from duet.orchestrator.for_piano import with_the_bottles
 from duet.orchestrator.left_hand import HANDS, left_hand, without_doubles
 
+KEYS = range(48, 60)  # the octave the hand is given here: C3 to B3
 LEVELS = range(1, len(HANDS) + 1)
 
 
@@ -20,7 +21,7 @@ def notes(*played):
 
 
 def chosen(accompaniment, tune, level, beats_per_bar=4, tempo_bpm=100):
-    hand = left_hand(accompaniment, tune, level, beats_per_bar, tempo_bpm)
+    hand = left_hand(accompaniment, tune, level, KEYS, beats_per_bar, tempo_bpm)
     return [(n.beat, n.dur, n.pitch) for n in hand]
 
 
@@ -48,13 +49,15 @@ def test_at_the_second_level_the_bass_and_the_chord_take_turns():
 
 
 def test_at_a_hard_level_the_chords_are_whole():
-    assert [p for at, _, p in chosen(STRIDE, HIGH, 4) if at == 1] == [52, 55, 60]
+    assert [p for at, _, p in chosen(STRIDE, HIGH, 4) if at == 1] == [48, 52, 55]
     assert [p for at, _, p in chosen(STRIDE, HIGH, 3) if at == 1] == [52, 55]  # C is the bass's
 
 
-def test_a_bass_that_walks_goes_down_as_written():
-    walking = notes(*((i, 1, p) for i, p in enumerate([48, 47, 45, 43])))
-    assert [p for _, _, p in chosen(walking, HIGH, 4)] == [48, 47, 45, 43]
+def test_the_bass_is_the_lowest_note_struck_with_it():
+    """Over A, C and E would lie under it on these keys: left out."""
+    chord = notes((0, 1, 45), (0, 1, 60), (0, 1, 64), (1, 1, 60), (1, 1, 64), (1, 1, 69))
+    hand = chosen(chord, notes((0, 4, 83)), 4)
+    assert [(at, p) for at, _, p in hand] == [(0, 57), (1, 48), (1, 52), (1, 57)]
 
 
 def test_it_rests_where_the_accompaniment_does():
@@ -69,15 +72,6 @@ def test_a_fast_piece_is_struck_less_often():
         {at for at, _, _ in chosen(eighths, HIGH, 4, tempo_bpm=bpm)} for bpm in (100, 200)
     )
     assert len(slow) == 16 and len(fast) == 8
-
-
-def test_a_low_tune_moves_the_hand_down_only_under_it():
-    tune = notes(
-        *((i, 1, 72) for i in range(16)), (16, 1, 50), *((i, 1, 72) for i in range(17, 32))
-    )
-    hand = chosen(notes(*((i, 4, 48) for i in range(0, 32, 4)), (16, 4, 52)), tune, 1)
-    assert {p for at, _, p in hand if at != 16} == {48}
-    assert all(p < 50 for at, _, p in hand if at == 16)
 
 
 def test_a_player_who_doubles_the_tune_is_not_its_accompaniment():
@@ -100,18 +94,17 @@ def test_a_player_who_doubles_the_tune_is_not_its_accompaniment():
     st.sampled_from([2, 3, 4, 6]),
     st.sampled_from([50, 100, 180]),
 )
-def test_any_left_hand_is_the_piece_s_notes_under_the_tune_within_its_level(
+def test_any_left_hand_is_the_piece_s_notes_on_the_keys_within_its_level(
     under, tune, level, beats_per_bar, tempo_bpm
 ):
-    """Property: every note is one the piece strikes then, in some octave; under the tune
-    as it is struck; no more at once than the level's, and none struck while held."""
+    """Property: every note is one the piece strikes then, in some octave; on the keys
+    given; no more at once than the level's, and none struck while held."""
     accompaniment = notes(*((s / 4, d / 4, p) for s, d, p in under))
     line = notes(*((i, 1, p) for i, p in enumerate(tune)))
-    hand = left_hand(accompaniment, line, level, beats_per_bar, tempo_bpm)
+    hand = left_hand(accompaniment, line, level, KEYS, beats_per_bar, tempo_bpm)
     written = {(n.beat, n.pitch % 12) for n in accompaniment}
     assert hand and {(n.beat, n.pitch % 12) for n in hand} <= written
-    for n in hand:
-        assert all(n.pitch < t.pitch for t in line if t.beat <= n.beat < t.beat + t.dur)
+    assert all(n.pitch in KEYS for n in hand)
     strikes = [list(group) for _, group in groupby(hand, key=lambda n: n.beat)]
     assert max(len(s) for s in strikes) <= HANDS[level - 1].together
     for before, after in zip(strikes, strikes[1:], strict=False):
@@ -148,14 +141,14 @@ def duet(shift):
 
 
 def left_of(song):
-    return [(e.bar, e.beat, e.pitch) for e in song.part_events("pianist") if e.pitch < 60]
+    return [(e.bar, e.beat, e.pitch) for e in song.part_events("pianist") if e.pitch < 72]
 
 
 def test_a_duet_s_left_hand_is_chosen_from_the_piece_it_was_arranged_from():
     """In the duet's key, two semitones up, and for its bars; its bottles as written."""
     longer = [*STRIDE, *notes((8, 1, 48))]
     made = with_the_bottles(duet(2), "piano", 1, [SUNG, longer])
-    assert left_of(made) == [(1, 1, 50), (2, 1, 52)]
+    assert left_of(made) == [(1, 1, 62), (2, 1, 64)]
     assert made.part_events("robot") == duet(2).part_events("robot")
 
 

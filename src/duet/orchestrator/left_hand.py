@@ -9,9 +9,8 @@ so notes are chosen from it, none made up:
   at each level, and where the accompaniment rests, the hand does;
 - which: the bass first, on the strong beats and wherever the piece goes below it; then
   the notes above it, before others those the tune does not have already;
-- where: the bass in one octave, so the hand stays in place (two at the harder levels,
-  nearer to where it was written), and the others in the octave above it, all under the
-  tune.
+- where: on the octave of keys the hand is given, so it stays in place; the bass is the
+  lowest, and what would lie under it, struck with it, is left out.
 
 What to keep first, the bass, and to choose under a limit on the hand, not to rewrite, is
 after Nakamura and Yoshii, "Statistical piano reduction controlling performance
@@ -23,7 +22,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import groupby, pairwise
-from statistics import quantiles
 
 from duet.music.song import MAX_LEVEL, MIN_LEVEL
 from duet.music.timing import seconds_per_beat
@@ -33,9 +31,6 @@ from duet.orchestrator.passages import OCTAVE, folded_onto
 
 EARLY = 0.1  # beats: a note struck this little before a step is the step's (players rush)
 DOUBLES = 0.8  # a player with this share of their notes the tune's, in any octave, doubles it
-# The octaves of keys, by their lowest, that a left hand is placed in: the highest under
-# (nearly all of) the tune. C3, C2, C1; from C3 up a microphone hears it (HEARD_RANGE).
-PLACES = (48, 36, 24)
 
 
 @dataclass(frozen=True)
@@ -46,15 +41,14 @@ class Hand:
     together: int  # notes struck at once, at most
     # Between the strong beats, the notes above the bass alone: bass, chord, bass, chord
     alternates: bool
-    octaves: int  # the bass's: in one, the hand stays in place; in two, it goes lower
 
 
 HANDS = (
-    Hand(1.25, 1, alternates=False, octaves=1),  # the bass, held
-    Hand(2.5, 1, alternates=True, octaves=1),
-    Hand(2.5, 2, alternates=True, octaves=1),
-    Hand(5.0, 3, alternates=False, octaves=2),
-    Hand(10.0, 4, alternates=False, octaves=2),
+    Hand(1.25, 1, alternates=False),  # the bass, held
+    Hand(2.5, 1, alternates=True),
+    Hand(2.5, 2, alternates=True),
+    Hand(5.0, 3, alternates=False),
+    Hand(10.0, 4, alternates=False),
 )
 assert len(HANDS) == MAX_LEVEL - MIN_LEVEL + 1
 
@@ -63,15 +57,15 @@ def left_hand(
     accompaniment: Sequence[TrackNote],
     tune: Sequence[TrackNote],
     level: int,
+    keys: range,
     beats_per_bar: int,
     tempo_bpm: float,
 ) -> list[TrackNote]:
-    """The left hand under ``tune`` at ``level``, chosen from the ``accompaniment``."""
+    """The left hand under ``tune`` at ``level``, chosen from the ``accompaniment``, on
+    ``keys``, an octave of them."""
     hand = HANDS[level - MIN_LEVEL]
     steps = _steps(hand, beats_per_bar, tempo_bpm)
     strong = {0, strong_beat(beats_per_bar)}
-    place = _place(tune)
-    basses = range(place - OCTAVE * (hand.octaves - 1), place + OCTAVE)
     struck: list[_Struck] = []
     bass: _Bass | None = None
     for (bar, step), notes in groupby(
@@ -82,20 +76,19 @@ def left_hand(
         ends = bar * beats_per_bar + end
         first = _first_struck(list(notes))
         over = [t for t in tune if t.beat < ends and first[0].beat < t.beat + t.dur]
-        ceiling = min((t.pitch for t in over), default=place + 2 * OCTAVE)
         lowest = first[0].pitch
         on_strong = any(start <= beat < end for beat in strong)
         below = bass is None or (lowest < bass.written and not hand.alternates)
         pitches = set()
         if on_strong or below:
-            bass = _Bass(lowest, _under(lowest, basses, ceiling))
+            bass = _Bass(lowest, folded_onto(lowest, keys))
             pitches = {bass.key}
-        above = range(bass.key + 1, bass.key + 1 + OCTAVE)
         for note in _chord(first, over, bass, whole=not (pitches or hand.alternates)):
-            if len(pitches) < hand.together:
-                pitches.add(_under(note.pitch, above, ceiling))
-        keys = pitches or {_under(lowest, basses, ceiling)}
-        struck.append(_Struck(first, ends, tuple(sorted(keys))))
+            key = folded_onto(note.pitch, keys)
+            if len(pitches) < hand.together and not (bass.key in pitches and key < bass.key):
+                pitches.add(key)
+        pitches = pitches or {folded_onto(lowest, keys)}
+        struck.append(_Struck(first, ends, tuple(sorted(pitches))))
     if hand.together == 1 and not hand.alternates:
         struck = _held_over(struck, beats_per_bar)
     return _played(struck)
@@ -173,27 +166,10 @@ def _first_struck(notes: list[TrackNote]) -> list[TrackNote]:
     )
 
 
-def _place(tune: Sequence[TrackNote]) -> int:
-    """The highest of PLACES an octave under nearly all of ``tune`` (a few low notes do not
-    send the hand down for the whole piece: under them it moves, ``_under``)."""
-    pitches = [n.pitch for n in tune]
-    lowest = quantiles(pitches, n=10)[0] if len(pitches) > 1 else pitches[0]
-    return next((low for low in PLACES if low + OCTAVE <= lowest), PLACES[-1])
-
-
-def _under(pitch: int, keys: range, ceiling: int) -> int:
-    """``pitch`` in the octave of ``keys`` nearest its own, or as far under it as brings it
-    below ``ceiling``."""
-    placed = folded_onto(pitch, keys)
-    while placed >= ceiling:
-        placed -= OCTAVE
-    return placed
-
-
 def _chord(
     first: list[TrackNote], over: Sequence[TrackNote], bass: _Bass, whole: bool
 ) -> list[TrackNote]:
-    """The notes struck to play above the ``bass``: all of them (``whole``), or those that
+    """The notes struck to play with, or after, the ``bass``: all of them (``whole``), or those that
     are not its note in another octave; those the tune ``over`` them has too come last."""
     sung = {t.pitch % OCTAVE for t in over}
     notes = first if whole else [n for n in first if (n.pitch - bass.key) % OCTAVE]
