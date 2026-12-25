@@ -99,7 +99,8 @@ def plan_file(
     channel for (``on_the_board``), its light cues on its strip as it is set up (as the
     rig's own planner lights them), each person's part fitted onto its piano's keys (as a
     practice fits it, ``fitted_to_keys``). A song lives on one device, which has one
-    carriage: at most one bot part, and it must already be playable."""
+    carriage: at most one bot part, and it must already be fitted to the rig
+    (``fitting.for_the_rig``)."""
     playing = in_use(robot, keyboard)
     score = on_the_board(score, playing, board.channels)
     _one_carriage(score, playing)

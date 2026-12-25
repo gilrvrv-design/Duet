@@ -34,8 +34,9 @@ async function showChosen() {  // the song chosen, and its score as a practice w
 // compose.js), by their option's value: stored by no site, so a practice is sent the song
 // itself. Kept in this browser with what made them (``made``: the file's fingerprint ``fp``
 // and how it was asked to be made, ``asked``, a described song's with its words), so the
-// same file asked for the same way is not arranged again. A file added for the piano alone
-// has no duet yet: it is its original, and none is written until one is asked for. A duet
+// same file asked for the same way is not arranged again. Every file added is made into its
+// duet; one kept for the piano alone before 2026-12-25 is its original, and its duet is
+// made when the bottles are chosen for it. A duet
 // the rules made because ChatGPT could not is for this visit only: added again, ChatGPT is
 // asked again.
 const KEPT_SONGS = "play.songs";
@@ -322,7 +323,8 @@ function adjusted(report) {  // what repair changed for the rig, in one line
 function addTried(view, note, from) {
   const id = triedId(from.made), t = { ...view, adjusted: note, ...from };
   tried.set(id, t);  // before it is kept, with the others
-  if (from.fp && lasting(t)) { tried.delete(triedId(fileMade(from.fp))); unlist(triedId(fileMade(from.fp))); }  // the same song: one entry
+  const piano = triedId(fileMade(from.fp));  // the file kept for the piano alone, before 2026-12-25
+  if (from.fp && lasting(t) && piano !== id) { tried.delete(piano); unlist(piano); }  // the same song: one entry
   const why = !lasting(t) ? "ChatGPT did not arrange it, so it is asked again when the file is added again"
     : !keepTried() ? "this browser's storage is full" : null;
   if (!why && !keepOriginals()) note += " Its original is kept for this visit only: this browser's storage is full.";

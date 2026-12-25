@@ -245,7 +245,7 @@ def vary(
         target = clamp_level(human_difficulty(score) + 1)
         instruction = f"make the human part a little harder (level {target})"
     result = edit(score, instruction, robot=robot, keyboard=keyboard, difficulty=target)
-    unplayable = [b.part for b in bots if b.problems(result.song)]
+    unplayable = [b.part for b in bots if b.written_problems(result.song)]
     if unplayable:
         raise VariationError(f"the edited duet is not playable by the bot: {unplayable}")
     return result.song, result.explanation or instruction
