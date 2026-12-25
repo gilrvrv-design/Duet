@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, ValidationError
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
-from duet.orchestrator.for_piano import PianoSplit, song_for_piano
+from duet.orchestrator.for_piano import PianoSplit, song_for_piano, with_the_bottles
 from duet.orchestrator.performers import performers, repair_bots
 from duet.orchestrator.planfile import BOARDS, BoardName, PlanError, plan_file
 from duet.progress import Progress
@@ -69,15 +69,17 @@ class PlanIn(BaseModel):
 
 
 class PianoIn(BaseModel):
-    """How a stored song is made for the piano alone: both hands, the left at
-    ``difficulty`` ("piano"), or the tune alone ("tune")."""
+    """How a song's piano part is played: both hands, the left at ``difficulty``
+    ("piano"), or the tune alone ("tune"); on the piano alone, or with ``bottles`` as
+    written."""
 
     split: PianoSplit = "piano"
     difficulty: Level = PIANIST_LEVEL
+    bottles: bool = False
 
 
 class PianoSongIn(PianoIn):
-    """A song sent to be adapted for the piano alone (as POST /v1/songs/try gives it)."""
+    """A song sent to have its piano part made so (as POST /v1/songs/try gives it)."""
 
     song: Song
 
@@ -179,8 +181,9 @@ def plan_sent(ctx: Ctx, body: PlanIn):
 
 @router.post("/v1/songs/piano")
 def sent_for_the_piano(ctx: Ctx, body: PianoSongIn):
-    """A song that is not stored, for the piano alone, as ``song_for_the_piano`` gives a
-    stored one's: for a song whose original its page does not have (a composed one)."""
+    """A song that is not stored, its piano part made as ``song_for_the_piano`` makes a
+    stored one's from the song: for a song whose original its page does not have (a
+    composed one), or a duet."""
     not_too_long(body.song)
     return _for_the_piano(ctx, body.song, body)
 
@@ -212,19 +215,20 @@ def song_plan(ctx: Ctx, song_id: str, rig: RigIn):
 
 @router.post("/v1/songs/{song_id}/piano")
 def song_for_the_piano(ctx: Ctx, song_id: str, body: PianoIn):
-    """The stored song made for the piano alone, from the MIDI file it was arranged from
-    where it has one (its tune whole, as it was before it was shared out in a duet), else
-    from the duet (duet.orchestrator.for_piano); tried as
-    ``POST /v1/songs/try`` tries a file, and not stored: a page plays it by sending it with
-    the practice."""
+    """The stored song with its piano part made as asked: with the bottles, from the duet
+    (duet.orchestrator.for_piano.with_the_bottles); for the piano alone, from the MIDI file
+    it was arranged from where it has one (its tune whole, as it was before it was shared
+    out in a duet), else from the duet; tried as ``POST /v1/songs/try`` tries a file, and
+    not stored: a page plays it by sending it with the practice."""
     song = ctx.store.get(SONG, song_id)
-    if original := repertoire.original(song):
+    if not body.bottles and (original := repertoire.original(song)):
         return tried(ctx, original, song.data.meta.title, body.split, body.difficulty)
     return _for_the_piano(ctx, song.data, body)
 
 
 def _for_the_piano(ctx: AppContext, song: Song, body: PianoIn) -> dict:
-    score = song_for_piano(song, body.split, body.difficulty)
+    made = with_the_bottles if body.bottles else song_for_piano
+    score = made(song, body.split, body.difficulty)
     return trial_view(try_on_the_rig(score, own_carriage(ctx), ctx.guard), [])
 
 

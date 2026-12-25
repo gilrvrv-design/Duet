@@ -30,6 +30,7 @@ function clearWay(mode) {  // a new practice: what the last one left to do is no
   // the times each move and strike sent was due, in order, until the rig does it
   Object.assign(way, { parts: {}, due: { move_at: [], strike_at: [] } });
   if (mode === "play") part("piano").idle = "Listen: nobody is listened to";
+  if (mode && alone()) for (const key of ["carriage", "solenoid", "bottle"]) part(key).idle = "off: the piano plays alone";
   showWay();
 }
 // The command a report of the rig's is of: the last of its kind sent, due by when it was
