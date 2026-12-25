@@ -1099,6 +1099,34 @@ def way(phone, bottles: str | None = None, hand: str | None = None):
             expect(phone.locator("#song-file")).to_be_enabled(timeout=30_000)
 
 
+CHOICES = {  # each choice that asks for the song's score again, made
+    "pianist": lambda page: page.locator('[data-pianist="virtual"]').click(),
+    "mode": lambda page: page.get_by_role("button", name="Play along").click(),
+    "tempo": lambda page: page.locator("#tempo").fill("80"),
+}
+
+
+@pytest.mark.parametrize("choice", CHOICES)
+def test_a_choice_made_while_the_song_is_adapted_asks_for_its_score_once_it_is(hub, phone, choice):
+    """A choice made while the Hub adapts the song for the piano alone: no score is
+    asked for while there is no song to plan (it would be refused), and once there is, the
+    score of the piano's song."""
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    held, planned = [], []
+    phone.route("**/v1/songs/*/piano", lambda route: held.append(route))  # held until let go
+    phone.on("response", lambda r: r.url.endswith("/v1/live/planned") and planned.append(r))
+    phone.get_by_role("group", name="Bottles").get_by_role("button", name="Off").click()
+    expect(phone.locator("#try-note")).to_contain_text("Adapting it for the piano")
+    CHOICES[choice](phone)
+    phone.wait_for_timeout(500)
+    assert held and planned == []  # nothing to plan yet
+    with phone.expect_response(lambda r: r.url.endswith("/v1/live/planned")):
+        held[0].continue_()
+    assert all(r.ok for r in planned)
+    assert all(r.request.post_data_json["song"] for r in planned)  # the piano's song
+
+
 def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
     """The bottles off are a way to play the site's song: the same song stays chosen,
     adapted by the Hub (POST /v1/songs/{id}/piano), with no bottles, and no song is added or

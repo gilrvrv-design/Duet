@@ -229,6 +229,7 @@ function lighting() {
 let previews = 0;
 async function previewScore() {
   const ask = ++previews;
+  if (!songToPlay().song) return;  // being adapted: its score is asked for once it is (showChosen)
   try {
     const planned = await api("/v1/live/planned", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...asked(), mode, ...lighting() }) });
     if (ask === previews && !practising) planScore(planned, false);
