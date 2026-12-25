@@ -237,7 +237,7 @@ def test_a_stored_song_on_the_piano_puts_its_melody_part_in_the_right_hand():
     song = song_for_piano(MARY, "piano", level=1)
     right = [e.pitch for e in song.part_events("pianist") if e.pitch >= 60]
     left = [e for e in song.part_events("pianist") if e.pitch < 60]
-    assert right == melody and left  # over a left hand from the chords
+    assert right == melody and left  # over a left hand from the bottles' notes
     assert song.meta.title == MARY.meta.title and song.meta.difficulty_target is None
 
 

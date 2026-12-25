@@ -140,7 +140,7 @@ function facts(view) {  // "16 bars · 80 bpm · pianist's notes G4–C6"
 // the piano alone: the song stays the one chosen, and the Hub adapts it
 // (duet.orchestrator.for_piano): a site's (POST /v1/songs/{id}/piano), or one added, from
 // its original on the piano alone (POST /v1/songs/try), else from the song (POST
-// /v1/songs/piano). What it gives is remembered while the page is open, and kept nowhere.
+// /v1/songs/piano), a duet's left hand from its original too. What it gives is remembered while the page is open, and kept nowhere.
 const adapted = new Map();  // adaptedKey -> the view
 const adaptedKey = (id, way) => JSON.stringify([id, way]);
 const onThePiano = (asked) => asked.split in PIANO;  // a song asked to be made for the piano alone
@@ -154,7 +154,7 @@ async function adaptedFor(id, way, still) {  // the view, or none: why is said, 
   try {
     const view = !t ? await sent(`/v1/songs/${id}/piano`, way)
       : !bottles && originals.has(t.fp) ? await api("/v1/songs/try", { method: "POST", body: formFor(originalFile(t.fp), part) })
-      : await sent("/v1/songs/piano", { song: t.song, ...way });
+      : await sent("/v1/songs/piano", { song: t.song, original: originals.get(t.fp)?.midi, ...way });
     adapted.set(key, view);
     if (still() && !bottles) tryNote("note", pianoNote(t, way));
     return view;
@@ -268,13 +268,13 @@ function tryNote(kind, text) { $("try-note").className = kind; $("try-note").tex
 // Every duet loaded is arranged by ChatGPT, the pianist playing its tune; the server falls
 // back to its rules when ChatGPT cannot (not set up, past its budget, or no playable
 // duet), and says so. On the piano alone, by the rules, and no bottles: the tune, or the
-// tune and its chords, the level the left hand's. A duet is made at no level: its piano
+// tune and its accompaniment, the level the left hand's. A duet is made at no level: its piano
 // part is played at the one chosen (played), so songs kept before 2026-12-24 asked for a
 // duet at a level are the same duet.
 const ARRANGER = "chatgpt";
 const PIANO = {
   tune: "Piano: the tune alone, in the right hand.",
-  piano: "Piano, both hands: the tune in the right hand, its chords in the left.",
+  piano: "Piano, both hands: the tune in the right hand, its accompaniment in the left.",
 };
 const isDuet = (t) => !(t.asked?.split in PIANO);
 // The piano part chosen, the song played as chosen, and how a file is made: a duet, or for

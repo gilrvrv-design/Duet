@@ -3,7 +3,7 @@
 Status: step 1 built in part (2026-12-03); step 2 built for MIDI import with ChatGPT (2026-12-20, `split=chatgpt`, `compose.arranging.arrange`); its command is not built; recordings are arranged the same way (2026-12-20). Step 1 is offered as a choice on MIDI import (`split=line`,
 `songwriter/arrange_midi.py`): one transposition for the song, to the bottles' key; the
 pianist plays the song, its tune (found note by note, `duet.orchestrator.melody`) in the
-right hand over a light left hand from the chords (level 1), the same both hands as on
+right hand over a light left hand from the piece's other notes (level 1), the same both hands as on
 the piano alone; and the bottles a second voice from the chords (`second_voice`: a chord
 tone a third or a sixth from the tune on the strong beats, answers where the tune holds a
 note or rests, never the tune itself), then repair. It is also how a recording becomes a
@@ -18,7 +18,7 @@ no other was found with weights (ByteDance's ISMIR 2022 model publishes code onl
 The choices on MIDI import and on a recording (`split`): `top` (as written), `line`
 (step 1, by the rules), `chatgpt` (step 2, falling back to `line`), and `piano` (built
 2026-12-21): no duet, the piano alone, the tune in the right hand over a
-left hand from the same chords at the level, and
+left hand from its other notes at the level, and
 `tune` (2026-12-23): the right hand alone, no left hand,
 for playing a song alone on a small keyboard. Since 2026-12-24 both find the tune note
 by note, whichever part or track has it (`duet.orchestrator.melody`; how it was learned and
@@ -31,7 +31,8 @@ buttons, section 3 ("Melody": the right hand alone, `tune`; Easy, Medium and Har
 left hand added, `piano` at levels 1, 2 and 4) are for both: since 2026-12-25 a duet
 too, a site's or one made from an added file or a description, is played with its piano
 part made so, the tune of its own piano part found note by note (as written where it is
-one line) and the bottles as written (`orchestrator.for_piano.with_the_bottles`), so the
+one line), the left hand from the original MIDI file, and the bottles as written
+(`orchestrator.for_piano.with_the_bottles`), so the
 pianist chooses how much they play. A site duet whose bottles carry the tune (Sunrise,
 Rain) gives the pianist its own line, not the tune. Either is a way to
 play the song chosen, adapted by the orchestrator (`orchestrator/for_piano.py`) when
@@ -40,6 +41,15 @@ asks ChatGPT for nothing. A site's song
 is adapted from the stored song (`POST /v1/songs/{song_id}/piano`; with the bottles,
 `bottles=true`), unless it is played on the piano alone and was arranged from a MIDI
 file, which is kept with it and is then what the piano plays.
+
+Since 2026-12-25 the left hand under the tune, on the piano alone, in the rules' duets
+and in any duet played at a level, ChatGPT's too, is the orchestrator's choice from the MIDI file's own notes that are not the tune's
+(`orchestrator/left_hand.py`); chords read from the notes, one a bar, wrote it before.
+On 76 pop songs in 4/4 of POP909-CL (every twelfth), against the chords people marked in
+them, at levels 1, 2 and 4: the lowest note on beat 1 was the marked bass in 94% of bars
+(before: 32%, 30%, 27%), and 97%, 94% and 92% of its notes were in the marked chord
+(before: 74%, 77%, 77%). A recording has only its melody, so its left hand is still
+written from chords, or, in a duet, chosen from the piano part the duet came with.
 
 ## The problem
 

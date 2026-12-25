@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 
@@ -683,6 +684,23 @@ def test_a_duet_is_played_with_its_piano_part_made_at_a_level():
         sent = client.post("/v1/songs/piano", json={"song": mary.to_dict(), **way, "bottles": True})
         assert sent.json() == made.json()
     assert sizes == sorted(sizes) and len(set(sizes)) == 3  # more left hand at each level
+
+
+def test_a_duet_sent_with_its_original_has_its_left_hand_from_it():
+    """``original``, the MIDI file a duet was arranged from, as a stored song's is kept."""
+    client = TestClient(create_app(store=new_store()))
+    midi = (ROOT / "examples" / "originals" / "the-entertainer.mid").read_bytes()
+    song = json.loads((ROOT / "examples" / "the-entertainer.json").read_text())
+    way = {"song": song, "split": "piano", "difficulty": 4, "bottles": True}
+    alone = client.post("/v1/songs/piano", json=way).json()["song"]["events"]
+    original = base64.b64encode(midi).decode()
+    under = client.post("/v1/songs/piano", json={**way, "original": original})
+    assert under.status_code == 200, under.text
+    assert len(under.json()["song"]["events"]) > len(alone)
+    junk = base64.b64encode(b"not a song at all").decode()
+    refused = client.post("/v1/songs/piano", json={**way, "original": junk})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "MIDI_INVALID"
 
 
 def test_a_midi_file_can_be_made_a_song_for_the_piano_only():

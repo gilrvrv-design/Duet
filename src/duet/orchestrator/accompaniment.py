@@ -1,7 +1,7 @@
-"""A pianist's part written from a song's harmony (spec §5.14.3 FR-A22): the key, a
-chord per bar, and a simple accompaniment at a level. Used for a duet
-arranged by rules (duet.songwriter.arrange_midi) and for a song on the piano alone
-(duet.orchestrator.for_piano).
+"""A song's harmony (spec §5.14.3 FR-A22): the key, a chord per bar, and a simple
+accompaniment written from them at a level, for a tune that comes with none (a recording's
+melody). Where a piece has an accompaniment, the left hand is chosen from it instead
+(duet.orchestrator.left_hand).
 
 A note here is (start, duration, pitch), times in beats from the song's start.
 """
@@ -18,6 +18,7 @@ from duet.music.track import TrackNote
 Note = tuple[float, float, int]
 Chord = tuple[str, tuple[int, ...]]  # name, pitch classes (root first)
 
+LEFT_VEL = 70  # the left hand's loudness, softer than the tune
 PIANIST_LEVEL = 1  # the part a beginner starts with
 PIANIST_RANGE = ("C3", "C5")  # below the bottles: the two parts stay apart
 # Diatonic triads used for simple accompaniment: (root offset from tonic, is minor).
@@ -100,13 +101,12 @@ def _above(pitch_class: int, root: int, low: int, high: int) -> int:
 
 
 def pianist_part(
-    part: str,
     chords: Sequence[Chord | None],
     difficulty: int,
     low: int,
     high: int,
     beats_per_bar: int,
-) -> list[dict]:
+) -> list[TrackNote]:
     """Simple accompaniment with smooth voice leading (each note is the chord tone nearest
     the previous one); a bar without a chord is a rest.
 
@@ -117,17 +117,17 @@ def pianist_part(
     keys.
     """
     half = (beats_per_bar + 1) // 2  # 3/4: beats 1 and 3
-    halves = [(1, half), (1 + half, beats_per_bar - half)] if beats_per_bar > 1 else [(1, 1)]
+    halves = [(0, half), (half, beats_per_bar - half)] if beats_per_bar > 1 else [(0, 1)]
     first_chord = next((c for c in chords if c), None)
     previous = nearest({first_chord[1][0]}, (low + high) // 2, low, high) if first_chord else low
-    events = []
-    for bar, chord in enumerate(chords, start=1):
+    written = []
+    for bar, chord in enumerate(chords):
         if chord is None:
             continue
         triad = chord[1]
         first = nearest(set(triad), previous, low, high)
         if difficulty <= 1:
-            notes = [(1, beats_per_bar, [first])]
+            notes = [(0, beats_per_bar, [first])]
         elif difficulty <= 3:
             root = nearest({triad[0]}, previous, low, high)
             fifth = nearest({triad[2]}, root, low, high)
@@ -140,8 +140,5 @@ def pianist_part(
             notes = [(beat, dur, voicing) for beat, dur in halves]
         previous = notes[-1][2][0]
         for beat, dur, pitches in notes:
-            events += [
-                {"part": part, "bar": bar, "beat": beat, "dur": dur, "pitch": p, "vel": 70}
-                for p in pitches
-            ]
-    return events
+            written += [TrackNote(bar * beats_per_bar + beat, dur, p, LEFT_VEL) for p in pitches]
+    return written

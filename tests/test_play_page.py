@@ -2,6 +2,7 @@
 plays the piano part on the page while the rig, the firmware as a PC program, plays the
 bottles. The browser, the Hub and the firmware, end to end."""
 
+import base64
 import io
 import json
 import os
@@ -1085,7 +1086,7 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
     expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
     way(phone, bottles="Off", hand="Easy")
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano, both hands: the tune in the right hand, its chords in the left."
+        "Piano, both hands: the tune in the right hand, its accompaniment in the left."
     )
     expect(phone.locator("#song option:checked")).to_have_text(first)
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "1")
@@ -1210,6 +1211,8 @@ def test_a_duet_s_piano_part_is_chosen_and_its_bottles_stay_as_written(hub, phon
         use_it(phone)
     assert made.value.request.post_data_json["bottles"] is True
     assert made.value.request.post_data_json["difficulty"] == "1"
+    original = made.value.request.post_data_json["original"]  # its left hand is from it
+    assert base64.b64decode(original) == held.getvalue()
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
     choice(phone, "Piano", "Virtual").click()
     sent = asked_to_practise(phone, phone.get_by_role("button", name="Start").click)
@@ -1453,7 +1456,7 @@ def test_a_file_the_hub_could_not_be_sent_says_so_and_is_tried_again(hub, phone)
     expect(phone.locator("#making.good .made-head")).to_have_text("✓ Held is ready")
     lines = phone.locator("#making li")
     expect(lines).to_have_text([
-        re.compile(r"^\d+ bars · 120 bpm · pianist's notes C4–F4$"),  # the left hand under E4
+        re.compile(r"^\d+ bars · 120 bpm · pianist's notes E3–F4$"),  # the left hand's E3 under E4
         re.compile(r"^Arranged by the rules: .*Plays on the rig as written\.$"),
         NOT_BY_CHATGPT,
     ])  # fmt: skip
@@ -1567,7 +1570,7 @@ def test_an_added_song_is_made_again_another_way(hub, phone):
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
     way(phone, bottles="Off", hand="Medium")  # Held's bass: Easy and Medium, no chords
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano, both hands: the tune in the right hand, its chords in the left. "
+        "Piano, both hands: the tune in the right hand, its accompaniment in the left. "
         "Made from the original MIDI."
     )
     expect(phone.locator("#song option:checked")).to_have_text("Held · this visit")
@@ -1703,7 +1706,7 @@ def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
         {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}])  # fmt: skip
     use_it(phone)
     expect(phone.locator("#try-note")).to_have_text(
-        "Piano, both hands: the tune in the right hand, its chords in the left. "
+        "Piano, both hands: the tune in the right hand, its accompaniment in the left. "
         "Made from the original MIDI."
     )
     expect(phone.locator("#song option:checked")).to_have_text("Held · kept on this computer")
