@@ -445,8 +445,8 @@ average) across the solenoid, stripe to +12 V.
 - Colours (`timelines.py`): bright white on a key when it is to be played (in wait mode
   a key pressed up to a beat early counts, graded early), after a short dark gap if it
   was lit just before, so a key played twice in a row flashes twice; with "Show next
-  key", dim azure on the next key until it turns white; blue for the count-in; soft green over the whole strip once a
-  song has ended; soft blue over the whole strip for "your turn" in a jam.
+  key", dim azure on the next key until it turns white; blue for the count-in; the whole strip flashing white three times
+  once a song has ended (as KeyGlow's does); soft blue over the whole strip for "your turn" in a jam.
 
 ## Mechanical setup
 

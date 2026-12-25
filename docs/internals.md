@@ -162,8 +162,9 @@ on the beat.
 The conductor (`duet.conductor.perform`) takes the plan (`build_plan` in
 `duet.orchestrator.plan`) and streams its messages to the players ahead of time. Every
 part is played: each bot part's moves and strikes, each human part's light cues (the
-first human part's lights also count everyone in, and the last one's glow over the whole
-strip once the song has ended, `FINISH`; never after a stop, which clears the boards).
+first human part's lights also count everyone in, and the last one's flash the whole
+strip white three times once the song has ended, `FINISH`, as KeyGlow's does; never after
+a stop, which clears the boards).
 A key lights white (`PLAY_NOW`) only when it is to be played, for as long as the note
 is held (`timelines.led_plan`; in wait mode too, its end shifted as the performance
 waited); it shows one light at a time, and a key lit just before goes dark for

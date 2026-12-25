@@ -9,7 +9,8 @@ from duet.orchestrator.timelines import (
     COUNT_IN,
     DARK_GAP_S,
     FINISH,
-    FINISH_S,
+    FINISH_FLASH_S,
+    FINISH_FLASHES,
     NEXT_KEY,
     PLAY_NOW,
     InfeasibleSongError,
@@ -122,15 +123,16 @@ def _on(cues, kind, first_led):
     return [c for c in cues if c.kind == kind and c.first_led == first_led]
 
 
-def test_the_song_ends_with_the_whole_strip_glowing():
+def test_the_song_ends_with_the_whole_strip_flashing_white_as_keyglow_s():
     """Once the last note of the song has ended (the bot's here, after the pianist's),
-    every key is lit for FINISH_S, then off."""
+    the whole strip flashes white three times, 150 ms on and 150 ms off, as KeyGlow's
+    finishSong does."""
     score = make_song(pianist=[(1, 1, 1, "C4")], robot=[(1, 2, 2, "C5")], tempo=120)
-    (finish,) = [
-        c for c in led_plan(score, PIANO, part="pianist", finish=True) if c.kind == "finish"
-    ]
-    assert (finish.on_s, finish.off_s) == (1.5, 1.5 + FINISH_S)
-    assert (finish.first_led, finish.count, finish.color) == (0, led_count(PIANO), FINISH)
+    flashes = [c for c in led_plan(score, PIANO, part="pianist", finish=True) if c.kind == "finish"]
+    assert (FINISH_FLASHES, FINISH_FLASH_S, FINISH) == (3, 0.15, (255, 255, 255))
+    ons = [1.5 + 2 * FINISH_FLASH_S * i for i in range(FINISH_FLASHES)]
+    assert [(c.on_s, c.off_s) for c in flashes] == [(on, on + FINISH_FLASH_S) for on in ons]
+    assert {(c.first_led, c.count, c.color) for c in flashes} == {(0, led_count(PIANO), FINISH)}
 
 
 def test_a_key_played_twice_in_a_row_goes_dark_before_its_second_play_now_light():
@@ -203,8 +205,9 @@ def test_the_next_keys_light_only_when_asked_for():
 
 
 def test_each_cue_has_a_colour_of_its_own():
-    """Play now is bright white; the next keys a dim colour apart from it."""
-    colours = [PLAY_NOW, NEXT_KEY, COUNT_IN, FINISH]
+    """Play now is bright white; the next keys a dim colour apart from it. The finish is
+    white too, but over the whole strip, flashing."""
+    colours = [PLAY_NOW, NEXT_KEY, COUNT_IN]
     assert len(set(colours)) == len(colours)
     assert max(NEXT_KEY) < max(PLAY_NOW)
 

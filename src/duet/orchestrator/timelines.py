@@ -25,18 +25,22 @@ EARLY_LIGHT_BEATS = 1.0
 # note before on it, held to its end, or its "next key" light), so each press shows as a
 # fresh flash: long enough to see it go out, taken from the light before, never from the next.
 DARK_GAP_S = 0.12
-FINISH_S = 1.5  # how long the whole strip glows once the song has ended
+# Once the song has ended the whole strip flashes white, as KeyGlow's finishSong does: this
+# many times, each flash on this long, then dark as long.
+FINISH_FLASHES = 3
+FINISH_FLASH_S = 0.15
 
 Color = tuple[int, int, int]
 # A key lights white only when it is to be played; the rest of the strip's lights are the
-# count-in, the next keys ("Show next key") and the finish, each a colour of its own.
+# count-in and the next keys ("Show next key"), each a colour of its own, and the finish,
+# white over the whole strip, flashing.
 PLAY_NOW: Color = (255, 255, 255)  # play now: bright white
 NEXT_KEY: Color = (0, 30, 80)  # the next keys ("Show next key"): a dim azure, as the page's
 COUNT_IN: Color = (0, 80, 255)
 # A stored plan's dim early light: the rig's own planner (Orchestrator Lite,
 # duet_plan.cpp) plans a stored plan as the Hub does, bit for bit, with its own colours.
 STORED_PRE_CUE: Color = (40, 40, 40)
-FINISH: Color = (40, 160, 60)  # the song has ended: a soft green over the whole strip
+FINISH: Color = (255, 255, 255)  # the song has ended: the whole strip flashes white
 OFF: Color = (0, 0, 0)
 
 
@@ -217,9 +221,10 @@ def led_plan(
     """The light cues guiding a human through ``part`` on a keyboard, after a count-in:
     each note's "play now" light, white, as long as the note is held; with ``show_next``, before
     it, the "next key" light from when the note two before it is played (as the Play
-    page's "Show next key" marks them); with ``finish``, the whole strip glows once the
-    song has ended. ``stored``: as the rig's own planner lights a stored plan, each note's
-    dim early light, then its "play now" light, as they fall (``_stored_note``).
+    page's "Show next key" marks them); with ``finish``, the whole strip flashes white
+    once the song has ended (``_finish``). ``stored``: as the rig's own planner lights a
+    stored plan, each note's dim early light, then its "play now" light, as they fall
+    (``_stored_note``).
 
     The count-in flashes the whole strip, so a "next key" light waits for the last flash
     to end: lit sooner, that flash's "off" would put it out. A key shows one light at a
@@ -241,8 +246,7 @@ def led_plan(
         _light_note(lights, t, span, after.get(t.start_s))
     cues += [c for lights in keys.values() for c in lights]
     if finish:
-        end = max(t.end_s for t in timed_events(score))
-        cues.append(LedCue(end, end + FINISH_S, 0, total, FINISH, "finish"))
+        cues += _finish(max(t.end_s for t in timed_events(score)), total)
     return sorted(cues, key=lambda c: (c.on_s, c.first_led))
 
 
@@ -273,6 +277,13 @@ def _count_in(score: Song, total: int, count_in_bars: int) -> list[LedCue]:
     beats = score.meta.beats_per_bar * count_in_bars
     ons = [(i - beats) * spb for i in range(beats)]
     return [LedCue(on, on + spb / 2, 0, total, COUNT_IN, "count_in") for on in ons]
+
+
+def _finish(end_s: float, total: int) -> list[LedCue]:
+    """The finish from ``end_s``: the whole strip flashes white ``FINISH_FLASHES`` times,
+    each ``FINISH_FLASH_S`` on, then as long dark."""
+    ons = [end_s + 2 * FINISH_FLASH_S * i for i in range(FINISH_FLASHES)]
+    return [LedCue(on, on + FINISH_FLASH_S, 0, total, FINISH, "finish") for on in ons]
 
 
 def _counted_in_s(score: Song, count_in_bars: int) -> float:

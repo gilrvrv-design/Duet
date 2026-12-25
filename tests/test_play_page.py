@@ -368,6 +368,33 @@ def test_the_next_key_shows_in_blue_once_asked(hub, phone):
     expect(phone.get_by_role("button", name="Next key")).to_have_attribute("aria-pressed", "true")
 
 
+STRIP = """
+window.strip = [];  // the strip as the page drew it, each time it changed
+new MutationObserver(() => window.strip.push(document.getElementById("piano").dataset.lit))
+  .observe(document, { subtree: true, attributeFilter: ["data-lit"] });
+"""
+
+
+def test_the_strip_flashes_white_three_times_once_the_song_has_ended(hub, phone):
+    """As KeyGlow's does: once the pianist's song has ended, the whole strip over the
+    keys flashes white three times, then goes dark."""
+    from duet.instruments.profile import keyboard_profile
+    from duet.orchestrator.timelines import FINISH, FINISH_FLASHES, led_count
+
+    phone.add_init_script(STRIP)
+    song = httpx.post(f"{hub}/v1/songs", json=json.loads(TWO_NOTES.read_text())).json()
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.select_option("#song", song["id"])
+    phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
+    fastest(phone)
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+    white = f"{led_count(keyboard_profile())}x{','.join(map(str, FINISH))}"
+    flashes = [white, ""] * FINISH_FLASHES
+    assert eventually(lambda: phone.evaluate("window.strip")[-len(flashes) :] == flashes, 5)
+
+
 def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     import httpx
 
