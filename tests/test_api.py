@@ -717,6 +717,9 @@ def test_a_duet_sent_for_the_piano_is_refused_whole_before_it_is_read():
     refused = client.post("/v1/songs/piano", json={"song": silent, **way})
     assert refused.status_code == 422, refused.text
     assert refused.json()["code"] == "SONG_UNPLAYABLE"
+    silent = {**song, "events": [e for e in song["events"] if e["part"] == "pianist"]}
+    alone = client.post("/v1/songs/piano", json={"song": silent, **way, "bottles": False})
+    assert alone.status_code == 200, alone.text  # its bots' parts are not played
 
 
 def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
