@@ -1111,7 +1111,8 @@ def test_a_choice_made_while_the_song_is_adapted_asks_for_its_score_once_it_is(h
     """A choice made while the Hub adapts the song for the piano alone: no score is
     asked for while there is no song to plan (it would be refused), and once there is, the
     score of the piano's song."""
-    phone.goto(hub)
+    with phone.expect_response(lambda r: r.url.endswith("/v1/live/planned")):
+        phone.goto(hub)  # and the first song's score, asked for once it is shown
     expect(phone.locator("#song-note")).to_contain_text("bars")
     held, planned = [], []
     phone.route("**/v1/songs/*/piano", lambda route: held.append(route))  # held until let go
@@ -1608,8 +1609,17 @@ def test_a_duet_followed_after_a_reload_has_the_bottles_asked_for(hub, phone, as
     first = {"On screen": "Bottle rig", "Bottle rig": "On screen"}[asked]
     with phone.expect_request("**/v1/jobs/*"):
         choice(phone, "Bottles", first).click()
-    choice(phone, "Bottles", asked).click()  # changed while it is made
+    rig = "**/v1/live/rig*"
+    if asked == "On screen":
+        phone.route(rig, lambda route: None)  # the page is left before the site answers
+        choice(phone, "Bottles", asked).click()  # changed while it is made
+    else:
+        with phone.expect_response(rig):
+            choice(phone, "Bottles", asked).click()
+        expect(phone.locator("#status")).to_contain_text("with tcp://127.0.0.1:9")
     expect(choice(phone, "Bottles", asked)).to_have_attribute("aria-pressed", "true")
+    if asked == "On screen":
+        phone.unroute(rig)
     phone.reload()
     expect(phone.locator("#song option:checked")).to_have_text("Held · this visit", timeout=30_000)
     expect(choice(phone, "Bottles", asked)).to_have_attribute("aria-pressed", "true")

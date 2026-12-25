@@ -244,8 +244,11 @@ const KEPT_BOTTLES = "play.bottles";  // those last turned on: a duet asked for 
 const bottlesOn = () => kept.get(KEPT_BOTTLES, null) === "virtual" ? "virtual" : ADDRESS_BOTTLES;
 async function chooseBottles(bottles) {
   const was = alone();
-  if (bottles === choice.bottles || !await showMadeAs({ bottles })) return;
-  if (!alone()) kept.set(KEPT_BOTTLES, bottles);
+  if (bottles === choice.bottles) return;
+  // Those on screen kept at once, the rig once it answers: a page left meanwhile, on screen
+  if (bottles === "virtual") kept.set(KEPT_BOTTLES, bottles);
+  if (!await showMadeAs({ bottles })) return;
+  if (bottles === "robot") kept.set(KEPT_BOTTLES, bottles);
   if (alone() !== was) {
     const t = tried.get($("song").value);
     return !alone() && t && !isDuet(t) ? makeAgain(t) : playedThisWay(t);
