@@ -191,11 +191,12 @@ function showTempo() { $("tempo-out").textContent = `${$("tempo").value}%`; show
 $("tempo").oninput = showTempo;
 $("tempo").onchange = () => previewScore();  // once let go: the score at that tempo
 let practising = false;  // whether a practice this page started plays
+let starting = false;  // whether one is asked for, and the site has not answered yet
 function playing(on) {
   practising = on;
   $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; menus();
   foldPanels();
-  if (!on && toShow) { toShow = false; showSong(); }
+  if (!on) showWaiting();
 }
 
 // More, and in it the engineering panels (the system as a note goes through it, the wire
@@ -378,7 +379,10 @@ const toTheStage = () => scrollTo({ top: scrollY + document.querySelector(".grid
 $("start").onclick = async () => {
   toTheStage();
   const p = reset();
-  if (await request(p)) begin(p);
+  starting = true;
+  const plays = await request(p);
+  starting = false;
+  if (plays) begin(p); else showWaiting();
 };
 $("stop").onclick = () => practice.stop();
 function showPractice(p) {

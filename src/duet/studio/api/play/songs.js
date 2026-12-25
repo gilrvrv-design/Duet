@@ -156,6 +156,7 @@ async function adaptedFor(id, way, still) {  // the view, or none: why is said, 
     const view = !t ? await sent(`/v1/songs/${id}/piano`, way)
       : !bottles && originals.has(t.fp) ? await api("/v1/songs/try", { method: "POST", body: formFor(originalFile(t.fp), part) })
       : await sent("/v1/songs/piano", { song: t.song, original: originals.get(t.fp)?.midi, ...way });
+    if (tried.get(id) !== t) return;  // made again meanwhile: the new one is asked for
     adapted.set(key, view);
     if (still() && !bottles) tryNote("note", pianoNote(t, way));
     return view;
@@ -343,14 +344,19 @@ function addTried(view, note, from) {
 function forgetViews(id) {  // how the song ``id`` was adapted, now that it is made again
   for (const key of adapted.keys()) if (JSON.parse(key)[0] === id) adapted.delete(key);
 }
-// The song chosen, made again as ``id``: chosen and shown, but the score of a practice under
-// way stays, and the song is shown when that ends (playing).
+// The song chosen, made again as ``id``: chosen and shown; while a practice plays, or is
+// asked for, once that ends (showWaiting).
 let toShow = false;
 function replaceChosen(id) {
   $("song").value = id;
   kept.set(KEPT_CHOSEN, id);
-  toShow = practising;
-  if (!practising) return showChosen();
+  toShow = true;
+  if (!practising && !starting) return showWaiting();
+}
+function showWaiting() {
+  if (!toShow) return;
+  toShow = false;
+  return showChosen();
 }
 function chooseTried(made, note) {
   chooseSong(triedId(made));

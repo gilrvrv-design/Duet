@@ -253,6 +253,11 @@ def test_a_bass_held_on_a_key_the_tune_takes_later_sounds_until_then():
     assert [(n.beat, n.dur, n.pitch) for n in hand] == [(0, 3, 28)]
 
 
+def test_a_bass_whose_key_the_tune_takes_at_once_is_not_struck():
+    low = notes((0.02, 4, 28))
+    assert both_hands(Read("C major", [], low, notes((0, 4, 52))), 1, META) == low
+
+
 def test_a_syncopation_the_duet_straightened_is_the_piece_s():
     """No note of the piece's is moved onto its next."""
     line = notes((0, 0.75, 72), (0.75, 0.25, 76), (1, 1, 79), (2, 1, 76), (3, 1, 74))
@@ -261,9 +266,9 @@ def test_a_syncopation_the_duet_straightened_is_the_piece_s():
         song.events[0].model_copy(update={"bar": 1, "beat": at, "pitch": p, "dur": 1})
         for at, p in ((1, 72), (2, 76), (3, 76), (4, 74))
     ]
-    made = with_the_bottles(
-        song.with_events([*own, *song.part_events("robot")]), "tune", 1, read([line], META)
-    )
-    assert [(e.beat, e.pitch) for e in made.part_events("pianist")] == [
-        (n.beat + 1, n.pitch) for n in line
-    ]
+    shared = song.with_events([*own, *song.part_events("robot")])
+    for split in ("tune", "piano"):  # nor is the note moved a left hand
+        made = with_the_bottles(shared, split, 1, read([line], META))
+        assert [(e.beat, e.pitch) for e in made.part_events("pianist")] == [
+            (n.beat + 1, n.pitch) for n in line
+        ]
