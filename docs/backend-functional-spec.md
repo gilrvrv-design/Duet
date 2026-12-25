@@ -476,8 +476,9 @@ A song on the piano alone is a way to play it, so the orchestrator's to adapt
 (`duet.orchestrator.for_piano`, by rules only), not another song: nothing stores it, and
 the Play page keeps none. With `split=piano` the tune
 and the chords make one part, the pianist's: the tune in the right hand, in the
-octave it was written in, over a left hand at the chosen level in an octave below it
-(`LEFT_HANDS`). Nothing is transposed or repaired: no
+octave it was written in, over a left hand at the chosen level in the octave under the
+tune's lowest note (a level-4 triad whole in it, as an inversion), so a level adds that
+octave at most to the keys the part needs. Nothing is transposed or repaired: no
 bottles play. The song knows no keyboard and no microphone: a practice fits it to them
 ([internals](internals.md#fitting-the-pianists-part-onto-the-keys)). A
 stored song made for the piano alone (`POST /v1/songs/{song_id}/piano`, `song_for_piano`)
