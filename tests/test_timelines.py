@@ -201,16 +201,12 @@ def test_a_short_strip_lights_only_the_keys_it_reaches():
     """KeyGlow's bench strip: 60 LEDs at 60/m, its first over C2: a metre, C2 to C8. The
     keys below C2 stay dark, and are left out of the lights; so would keys past its end."""
     guide = PIANO.led.revised({"leds_per_m": 60, "first_led_mm": 9 * 23.5, "leds": 60})
-    bench = KeyboardProfile(
-        PIANO.instrument.revised({"human": PIANO.instrument.human.revised({"guide": guide})})
-    )
+    bench = KeyboardProfile(PIANO.instrument.revised({"human": {"guide": guide}}))
     assert led_count(bench) == 60
     assert led_span(35, bench) is None and led_span(36, bench) == (0, 1)  # B1, C2
     assert led_span(108, bench) == (59, 1)  # C8, the strip's last LED
     shorter = KeyboardProfile(
-        bench.instrument.revised(
-            {"human": bench.instrument.human.revised({"guide": guide.revised({"leds": 50})})}
-        )
+        bench.instrument.revised({"human": {"guide": {**guide.model_dump(), "leds": 50}}})
     )
     assert led_span(108, shorter) is None
     song = make_song(pianist=[(1, 1, 1, "B1"), (1, 2, 1, "C2"), (1, 3, 1, "C8")])

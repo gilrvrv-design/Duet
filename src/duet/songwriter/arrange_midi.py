@@ -25,7 +25,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.instruments.profile import RobotProfile
 from duet.music.pitch import (
     CLASHING,
     best_transpose,
@@ -128,8 +128,7 @@ def _written(played: Read, meta: dict, duo: Duo, robot: RobotProfile, level: int
     the bot's second voice beside it."""
     beats_per_bar = meta["time_signature"][0]
     bottles = second_voice(played.tune, played.chords, beats_per_bar, robot.pitches)
-    keyboard = keyboard_profile(duo.human_instrument)
-    written = both_hands(played, duo.human, level, beats_per_bar, keyboard)
+    written = both_hands(played, duo.human, level, beats_per_bar)
     written += events(duo.bot, bottles, beats_per_bar)
     return Song.model_validate(
         {

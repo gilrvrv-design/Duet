@@ -9,7 +9,6 @@ bot:  # a digital piano, played over MIDI by the board's MIDI out
   mechanism: midi_out
   midi_channel: 0
 human:
-  part_keys: 25  # a person's part, both hands, is made on two octaves of keys, C to C
   guide:
     guide: led_strip
     leds_per_m: 144

@@ -698,8 +698,8 @@ def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
     assert tried.status_code == 200, tried.text
     view = tried.json()
     assert list(view["song"]["parts"]) == ["pianist"]
-    assert view["pianist_range"] == ["C4", "C6"]  # two octaves, all heard
-    assert all(HEARD_RANGE[0] <= name_to_midi(p) <= HEARD_RANGE[1] for p in view["pianist_range"])
+    assert view["pianist_range"] == ["C4", "C6"]  # the left hand in the octave under the tune
+    assert HEARD_RANGE[0] <= name_to_midi("C4") and name_to_midi("C6") <= HEARD_RANGE[1]
     report = view["report"]
     assert (report["shifted"], report["dropped"], report["folded"], report["tempo"]) == (
         0, 0, 0, None)  # fmt: skip

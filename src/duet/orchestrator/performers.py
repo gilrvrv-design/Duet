@@ -275,10 +275,7 @@ def strip_over(keyboard: Instrument, strip: Channel) -> Instrument:
         "leds": strip.count,
     }
     return keyboard.revised(
-        {
-            "range": [strip.low, strip.high],
-            "human": keyboard.human.revised({"guide": guide.revised(led)}),
-        }
+        {"range": [strip.low, strip.high], "human": {"guide": guide.revised(led)}}
     )
 
 

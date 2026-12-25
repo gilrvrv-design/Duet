@@ -1766,6 +1766,27 @@ def test_the_score_says_how_the_part_was_fitted_onto_a_smaller_piano(hub, phone,
     expect(phone.locator("#score-fit")).to_be_empty()
 
 
+def test_a_real_piano_shows_its_board_s_keys_at_every_level(hub, phone, piano_device):
+    """Opened from a piano board over a 25-key keyboard (C3-C5): the piano on the page is
+    its keys at every difficulty, and the orchestrator fits each level's part onto them
+    (POST /v1/live/planned)."""
+    assert (
+        piano_device.api("POST", "/api/piano", {"low": 48, "high": 72, "strip_key": 48})[0] == 200
+    )
+    phone.goto(f"{hub}/#lights={piano_device.serial_url}")
+    phone.reload()  # the address's fragment alone does not load the page again
+    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    jingle = phone.locator("#song option", has_text="Jingle Bells").get_attribute("value")
+    select_song(phone, jingle)
+    for hand in ("4", "2", "1", "none"):
+        planned_ok = lambda r: r.url.endswith("/v1/live/planned") and r.ok  # noqa: E731
+        with phone.expect_response(planned_ok) as planned:  # once the level's part is made
+            phone.locator(f"[data-hand='{hand}']").click()
+        notes = planned.value.json()["notes"]
+        assert all(48 <= n["pitch"] <= 72 for n in notes if n["part"] == "pianist"), hand
+        expect(phone.locator("#piano")).to_have_attribute("data-keys", "48 72")
+
+
 def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
     """A recording loaded on the page is transcribed by
     the server's transcription service (here with a fake SheetSage2 that waits to be

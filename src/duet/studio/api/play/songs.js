@@ -105,14 +105,29 @@ async function showSong(id = $("song").value, way = played()) {
   $("save-plan").hidden = false;
   $("forget-song").hidden = !tried.has(id);
   const yours = pianists(song);
-  // the keys the pianist's part is made on, whatever the level (duet.orchestrator.for_piano)
-  [lo, hi] = Object.values(song.parts).find((p) => p.performer === "human").range.map(midiOf);
-  wake();  // the keys shown
+  showKeys();
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
   nameKeys();
   showTempo();
   $("start").disabled = false;  // a song to practise: until now, Start had none to send
   $("song-note").textContent = facts(view);
+}
+// The piano keys shown: those of the piano chosen in "Who plays". A real piano's are its
+// board's, as the board describes itself (its strip's lowest and highest keys, as set up on
+// it), whatever the song and level: the orchestrator fits the part onto them
+// (POST /v1/live/planned). The site's piano, on screen or the virtual pianist's, has the
+// keyboard profile's 88: of them, those around the pianist's notes of the song shown.
+function showKeys() {
+  const strip = pianist === "real" ? found.lights?.board?.strip : null;
+  if (strip) [lo, hi] = [strip.low, strip.high];
+  else {
+    const pitches = shown ? pianists(shown) : [];
+    [lo, hi] = pitches.length ? [Math.min(...pitches) - 2, Math.max(...pitches) + 2] : SHOWN_KEYS;
+    while (hi - lo < 19) { lo -= 1; hi += 1; }
+    if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
+  }
+  $("piano").dataset.keys = `${lo} ${hi}`;
+  wake();
 }
 const pianists = (song) => song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
 function facts(view) {  // "16 bars · 80 bpm · pianist's notes G4–C6"
