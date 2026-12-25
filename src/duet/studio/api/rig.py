@@ -11,11 +11,9 @@ from duet.conductor.link.gateway import DeviceFault, DeviceMismatch, OtherProtoc
 from duet.conductor.link.limits import strip_problem
 from duet.conductor.practices import Practices
 from duet.conductor.rigs import Rig
-from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
-from duet.music.song import DUO, Song
-from duet.orchestrator.performers import Instruments, in_use, repair_bots
+from duet.instruments.profile import RobotProfile, robot_profile
+from duet.music.song import DUO
 from duet.orchestrator.planfile import Board
-from duet.orchestrator.repair import RepairResult
 from duet.protocol import LED_STRIP, SIMULATED_BOARDS, Channel
 from duet.studio.api import firmware_update
 from duet.studio.api.context import AppContext, ServerRig
@@ -41,19 +39,6 @@ def own_carriage(ctx: AppContext) -> RobotProfile:
     """The carriage instrument the site plans for: its own rig's (DUET_RIG_PROFILE), else
     the duo's bot's; NOT_FOUND if it is no carriage instrument."""
     return carriage_instrument(ctx.rig.profile if ctx.rig else DUO.bot_instrument, "NOT_FOUND")
-
-
-def repaired_for_the_rig(score: Song, robot: RobotProfile) -> tuple[RepairResult, Instruments]:
-    """The song with its bots' parts repaired for the rig, the carriage on ``robot`` and
-    the person at the piano, with what repair changed. Also what plays each part."""
-    playing = in_use(robot, keyboard_profile())
-    return repair_bots(score, playing), playing
-
-
-def for_the_rig(score: Song, robot: RobotProfile) -> tuple[Song, Instruments]:
-    """The song with its bots' parts repaired for the rig, and what plays each part."""
-    repaired, playing = repaired_for_the_rig(score, robot)
-    return repaired.song, playing
 
 
 def greeting(live: Practices, rig: Rig, robot: RobotProfile | None) -> dict:

@@ -20,9 +20,9 @@ from duet.music.song import MIN_LEVEL, Event, LineUpError, Song
 from duet.music.timing import timed_events
 from duet.orchestrator import midi_bot
 from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
-from duet.orchestrator.feasibility import check_robot
+from duet.orchestrator.feasibility import check_robot, check_written
 from duet.orchestrator.passages import OCTAVE, SHIFTS, Note, onto_keys
-from duet.orchestrator.repair import RepairResult, repair_robot
+from duet.orchestrator.repair import RepairResult, for_the_bottles, repair_robot
 from duet.orchestrator.timelines import white_keys
 from duet.protocol import Channel
 
@@ -56,6 +56,18 @@ class Bot:
             return check_robot(score, self.profile, part=self.part).feedback().splitlines()
         return midi_bot.problems(score, self.part, self.instrument)
 
+    def written_problems(self, score: Song) -> list[str]:
+        """What ``part`` asks that the instrument does not have, whatever rig plays it."""
+        if self.moves:
+            return check_written(score, self.profile, part=self.part).feedback().splitlines()
+        return midi_bot.problems(score, self.part, self.instrument)
+
+    def written(self, score: Song) -> RepairResult:
+        """``part`` as the instrument can play it on any rig (``written_problems`` gone)."""
+        if self.moves:
+            return for_the_bottles(score, self.profile, part=self.part)
+        return midi_bot.repair(score, self.part, self.instrument)
+
     def repair(self, score: Song, keep_tempo: bool = False) -> RepairResult:
         if self.moves:
             return repair_robot(score, self.profile, part=self.part, keep_tempo=keep_tempo)
@@ -74,6 +86,8 @@ class Human:
 
     def problems(self, score: Song) -> list[str]:
         return check_pianist(score, self.profile, part=self.part, target_level=self.level)
+
+    written_problems = problems  # the piano's keys and the level: no rig in them
 
     def difficulty(self, score: Song) -> int:
         return pianist_difficulty(score, part=self.part)
@@ -289,6 +303,22 @@ def played_by_bots(score: Song) -> Song:
 def song_problems(score: Song, instruments: Instruments = NO_OVERRIDES) -> dict[str, list[str]]:
     """What each part's performer cannot play; empty lists when the score is playable."""
     return {p.part: p.problems(score) for p in performers(score, instruments)}
+
+
+def written_problems(score: Song, instruments: Instruments = NO_OVERRIDES) -> dict[str, list[str]]:
+    """What each part asks that its instrument does not have, whatever rig plays it (the
+    songwriter's check; ``song_problems`` adds what a rig cannot play)."""
+    return {p.part: p.written_problems(score) for p in performers(score, instruments)}
+
+
+def written_for(score: Song, instruments: Instruments = NO_OVERRIDES) -> RepairResult:
+    """Every bot part as its instrument can play it on any rig; humans' parts as written
+    (the songwriter's last resort; ``repair_bots`` fits a rig)."""
+    changes = []
+    for bot in (p for p in performers(score, instruments) if isinstance(p, Bot)):
+        result = bot.written(score)
+        score, changes = result.song, changes + result.changes
+    return RepairResult(score, changes)
 
 
 def human_difficulty(score: Song) -> int:

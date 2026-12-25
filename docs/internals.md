@@ -61,8 +61,8 @@ classDiagram
   `orchestrator/melody`) over a light left hand the orchestrator chooses from the
   piece's other notes (`orchestrator/left_hand.py`, as on the piano alone; a tune
   with no accompaniment, as a recording's, gets no left hand), writes the
-  bot a second voice from the chords, repairs the bot's part and
-  suggests a bottle retuning. A recording and a MIDI file with the
+  bot a second voice from the chords and suggests a bottle retuning; the rig that plays
+  it repairs the bot's part (`orchestrator/fitting.py`). A recording and a MIDI file with the
   same notes make the same duet.
 - Pitches are stored as MIDI numbers and written as names (`"E5"`), so JSON stays readable.
 - `duet.music.timing` is the only module that turns bars and beats into seconds.
@@ -92,8 +92,9 @@ flowchart LR
 ```
 
 The robot rules come from the **reachability matrix**: the minimum time between strikes
-on any two bottles, from the trapezoid motion model in `duet/instruments/kinematics.py`. The same table is
-put in Claude's prompt, so drafts are usually playable before any repair.
+on any two bottles, from the trapezoid motion model in `duet/instruments/kinematics.py`. It is
+the rig's, not the composer's: a duet is written for the instruments, and the rig that
+plays it repairs it (`orchestrator/fitting.py`).
 
 <details>
 <summary>Reachability matrix for <code>bottles-v1</code> (ms between consecutive strikes)</summary>

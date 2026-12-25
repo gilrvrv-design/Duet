@@ -15,14 +15,13 @@ from typing import Literal
 
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.song import Song
+from duet.orchestrator.fitting import on_the_keys
 from duet.orchestrator.performers import (
     Human,
     Instruments,
     Performer,
     carriage_bots,
-    fitted_to_keys,
     in_use,
-    keyboards_set_up,
     performers,
 )
 from duet.orchestrator.plan import build_plan
@@ -100,11 +99,12 @@ def plan_file(
     channel for (``on_the_board``), its light cues on its strip as it is set up (as the
     rig's own planner lights them), each person's part fitted onto its piano's keys (as a
     practice fits it, ``fitted_to_keys``). A song lives on one device, which has one
-    carriage: at most one bot part, and it must already be playable."""
-    playing = keyboards_set_up(score, in_use(robot, keyboard), board.strip)
+    carriage: at most one bot part, and it must already be fitted to the rig
+    (``fitting.for_the_rig``)."""
+    playing = in_use(robot, keyboard)
     score = on_the_board(score, playing, board.channels)
     _one_carriage(score, playing)
-    score, _ = fitted_to_keys(score, playing)
+    score, playing, _ = on_the_keys(score, playing, board.strip)
     # lit as the rig's own planner lights a song it is sent (Orchestrator Lite): no finish
     plan = build_plan(score, instruments=playing, count_in=count_in, finish=False, stored=True)
     messages = plan.messages

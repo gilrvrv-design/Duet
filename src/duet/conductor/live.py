@@ -33,7 +33,8 @@ from duet.listener.listening import KeyInput
 from duet.listener.mic import POLL_US
 from duet.listener.rig_ears import Hearing, PageSound, keys_in, rig_sound
 from duet.music.song import Song
-from duet.orchestrator.performers import Instruments, fitted_to_keys, keyboards_set_up
+from duet.orchestrator.fitting import on_the_keys
+from duet.orchestrator.performers import Instruments
 from duet.record import Mode
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
@@ -67,10 +68,9 @@ def play_live(
     with ExitStack() as devices:
         played = links.connected(devices, watcher)
         routes = played.routes(score, instruments)
-        instruments = keyboards_set_up(score, instruments, played.lighting.strip)
         # the board's piano may be smaller than the song, and what a microphone hears is
         heard = heard_in(mode) if by_microphone else None
-        score, fit = fitted_to_keys(score, instruments, heard)
+        score, instruments, fit = on_the_keys(score, instruments, played.lighting.strip, heard)
         watcher.fitted(score, fit)
         keys = _opened(devices, ears, played, links.robot, watcher) if by_microphone else ears
         try:

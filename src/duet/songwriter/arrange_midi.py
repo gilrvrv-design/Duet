@@ -38,7 +38,6 @@ from duet.music.song import Duo, Song
 from duet.music.track import TrackNote, events
 from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony
 from duet.orchestrator.for_piano import Players, Read, both_hands, hand, read
-from duet.orchestrator.repair import Change, RepairResult, repair_robot
 
 KEY_SHIFTS = 6  # the song moves at most this many semitones, up or down, to a key
 THIRDS_AND_SIXTHS = frozenset({3, 4, 8, 9})  # semitones, in any octave: the sweetest beside a tune
@@ -64,21 +63,12 @@ class Retuning:
 
 @dataclass(frozen=True)
 class Arrangement:
-    written: Song  # as arranged, before repair
-    repaired: RepairResult  # ``written`` made playable by the bot
+    song: Song  # as arranged for the instruments; the rig that plays it fits it (fitting)
     transpose: int  # semitones the whole song moved
     coverage_before: float  # share of the chords' notes on the bottles, before moving
     coverage_after: float  # and after
     chords: list[str]  # one per bar ("rest" for a bar without notes)
     retuning: list[Retuning]
-
-    @property
-    def song(self) -> Song:
-        return self.repaired.song
-
-    @property
-    def repairs(self) -> list[Change]:
-        return self.repaired.changes
 
     def record(self) -> dict:
         """What a stored duet says about how it was arranged."""
@@ -87,7 +77,6 @@ class Arrangement:
             "coverage_before": self.coverage_before,
             "coverage_after": self.coverage_after,
             "chords": self.chords,
-            "repairs": [str(c) for c in self.repairs],
             "retuning": [r.advice() for r in self.retuning],
         }
 
@@ -113,8 +102,7 @@ def arrange(
     written = _written(played, meta, duo, robot, level)
     on_bottles = chord_pitches(played.chords, robot)
     return Arrangement(
-        written=written,
-        repaired=repair_robot(written, robot, part=duo.bot),
+        song=written,
         transpose=shift,
         coverage_before=round(coverage(chord_pitches(before, robot), robot.pitches), 3),
         coverage_after=round(coverage(on_bottles, robot.pitches), 3),

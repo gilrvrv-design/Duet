@@ -31,11 +31,15 @@ def test_slower_and_faster():
     assert fast.meta.tempo_bpm > 84 and check_robot(fast, ROBOT, part="robot").ok
 
 
-def test_faster_never_breaks_the_robot():
+def test_faster_is_as_asked_and_a_rig_too_slow_for_it_slows_it():
+    """The variation writes the tempo asked for; the rig that plays it fits it."""
+    from duet.orchestrator.fitting import for_the_rig
+
     tight = make_song(robot=[(1, 1, 1, "C5"), (1, 2, 1, "C6")], tempo=109)  # no slack
     fast, _ = vary(tight, "faster", robot=SLOW_BOTTLES)
-    assert check_robot(fast, SLOW_BOTTLES, part="robot").ok
-    assert fast.meta.tempo_bpm == pytest.approx(109, abs=1)
+    assert fast.meta.tempo_bpm == pytest.approx(109 * 1.15, abs=0.1)
+    played = for_the_rig(fast, SLOW_BOTTLES)[0].song
+    assert check_robot(played, SLOW_BOTTLES, part="robot").ok
 
 
 def test_easier_steps_down_until_it_fits():

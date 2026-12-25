@@ -6,13 +6,13 @@ import pytest
 from duet.instruments.kinematics import reachability
 from duet.instruments.profile import robot_profile
 from duet.music.song import Duo
-from duet.orchestrator.feasibility import check_robot
+from duet.orchestrator.feasibility import check_robot, check_written
 from duet.songwriter.compose import compose
 from duet.songwriter.compose.conversation import CompositionError
 from duet.songwriter.compose.draft import DRAFT_SCHEMA, DraftError, draft_to_song, song_to_draft
 from duet.songwriter.compose.prompts import difficulty_rules, system_prompt
 from duet.songwriter.compose.service import revise
-from helpers import GOOD, REQUEST, TOO_FAST, ScriptedComposer, draft
+from helpers import GOOD, REQUEST, TOO_FAST, TWO_AT_ONCE, ScriptedComposer, draft
 
 
 def test_good_first_draft():
@@ -27,10 +27,10 @@ def test_good_first_draft():
 
 
 def test_feedback_round_fixes_problem():
-    composer = ScriptedComposer(TOO_FAST, GOOD)
+    composer = ScriptedComposer(TWO_AT_ONCE, GOOD)
     result = compose(REQUEST, composer)
     assert result.rounds == 2
-    assert "needs" in result.feedback[0][0]
+    assert "one note at a time" in result.feedback[0][0]
     _, messages = composer.calls[1]
     assert messages[-1]["role"] == "user" and "Fix only these problems" in messages[-1]["content"]
     assert messages[-2]["role"] == "assistant"
@@ -44,16 +44,28 @@ def test_invalid_json_is_fed_back():
 
 
 def test_falls_back_to_deterministic_repair():
-    composer = ScriptedComposer(TOO_FAST, TOO_FAST, TOO_FAST, TOO_FAST)
+    composer = ScriptedComposer(TWO_AT_ONCE, TWO_AT_ONCE, TWO_AT_ONCE, TWO_AT_ONCE)
     result = compose(REQUEST, composer)
     assert result.rounds == 4 and len(composer.calls) == 4
     assert result.repairs
-    assert check_robot(result.song, robot_profile(), part="robot").ok
+    assert check_written(result.song, robot_profile(), part="robot").ok
+
+
+def test_the_composer_is_not_asked_to_fit_the_rig():
+    """A draft too fast for a carriage is the duet, as written: the rig that plays it fits
+    it to itself (orchestrator.fitting)."""
+    from duet.orchestrator.fitting import for_the_rig
+
+    result = compose(REQUEST, ScriptedComposer(TOO_FAST))
+    assert result.rounds == 1 and result.repairs == []
+    assert not check_robot(result.song, robot_profile(), part="robot").ok
+    played = for_the_rig(result.song, robot_profile())[0].song
+    assert check_robot(played, robot_profile(), part="robot").ok
 
 
 def test_the_draft_kept_is_one_a_repair_can_finish():
-    """An original draft the rig cannot play yet is kept over a playable copy: repair
-    fixes what the rig cannot play, not whose melody it is."""
+    """An original draft the bottles cannot play as written is kept over a playable copy:
+    repair fixes notes, not whose melody it is."""
 
     class CopiesFirst:
         """A guard to whom the playable draft is a copy."""
@@ -65,8 +77,8 @@ def test_the_draft_kept_is_one_a_repair_can_finish():
                 status="protected" if copied else "original", problems=lambda: problems
             )
 
-    leaps = [(1, 1 + i / 4, 0.25, "C5" if i % 2 else "C6") for i in range(6)]
-    original = draft(leaps, [(1, 1, 1, "C4")])
+    together = [(1, 1 + i // 2, 1, "C5" if i % 2 else "E5") for i in range(8)]  # pairs at once
+    original = draft(together, [(1, 1, 1, "C4")])
     result = compose(REQUEST, ScriptedComposer(GOOD, original), guard=CopiesFirst(), max_rounds=1)
     assert result.feedback[0] == ["a protected melody"] and len(result.feedback[1]) > 1
     assert result.repairs  # made playable
@@ -140,8 +152,9 @@ def test_schema_is_strict_friendly():
 
 
 def test_prompts_mention_rules():
-    bottles = robot_profile()  # the composer writes for the rig as its profile describes it
-    assert reachability(bottles).as_table() in system_prompt(bottles)
+    bottles = robot_profile()  # the composer writes for the bottles, not for a rig
+    assert "one note at a time" in system_prompt(bottles)
+    assert reachability(bottles).as_table() not in system_prompt(bottles)
     assert "white keys only" in difficulty_rules(1)
     assert "any speed" in difficulty_rules(5)
 

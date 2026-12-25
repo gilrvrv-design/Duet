@@ -35,6 +35,7 @@ from pathlib import Path
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.listener.listening import SimulatedPianist
 from duet.music.song import REFERENCE_SONG, Song, example
+from duet.orchestrator.fitting import for_the_rig
 from duet.rig_sim import sandbox
 from duet.rig_sim.firmware import FirmwareFailed, contained, replay
 from duet.rig_sim.play import DEFAULT_SOURCE, SOURCE_LABELS, Played, Source, play
@@ -176,7 +177,8 @@ class Trial:
     keyboard: KeyboardProfile = field(default_factory=keyboard_profile)
 
     def the_song(self) -> Song:
-        return self.song or reference_song()
+        """The song played, fitted to the rig as every way of playing one fits it."""
+        return for_the_rig(self.song or reference_song(), self.robot, self.keyboard)[0].song
 
 
 def try_firmware(

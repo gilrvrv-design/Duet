@@ -27,8 +27,9 @@ def song_view(record: Entry, guard: CopyrightGuard) -> dict:
         "song": score.to_dict(),
         "bars": score.bar_count,
         "difficulty": human_difficulty(score),
-        # Playable: every bot can play its part. People can try anything; their
-        # problems say what is too hard or off the instrument.
+        # Playable: every bot can play its part as written, on the default rig (a practice
+        # or a plan fits it to its rig; repair stores it fitted). People can try anything;
+        # their problems say what is too hard or off the instrument.
         "playable": not any(problems[name] for name in bots),
         "parts": {
             name: {

@@ -6,7 +6,6 @@ goes to the composer as an edit of the current duet (``duet.songwriter.compose.s
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -15,7 +14,6 @@ from duet.music.pitch import COMFORTABLE_RANGE, best_transpose, is_black_key
 from duet.music.song import Event, Song, clamp_tempo
 from duet.music.timing import EPSILON, beat_index, timed_events
 from duet.orchestrator.difficulty import LevelRules, by_hand, clamp_level, pianist_stats, rules_for
-from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import Bot, human_difficulty, in_use, performer, performers
 
 if TYPE_CHECKING:
@@ -35,15 +33,10 @@ def is_built_in(instruction: str) -> bool:
     return instruction.strip().lower() in BUILT_IN
 
 
-def change_tempo(score: Song, factor: float, bots: list[Bot]) -> Song:
-    """Scale the tempo; when speeding up, never beyond what every moving bot can play."""
-    if factor > 1:
-        for bot in (b for b in bots if b.moves):
-            factor = min(factor, max_speed_up(score, bot.profile, part=bot.part))
-        tempo = math.floor(score.meta.tempo_bpm * factor * 10) / 10  # round toward safe
-    else:
-        tempo = round(score.meta.tempo_bpm * factor, 1)
-    return score.with_tempo(clamp_tempo(tempo))
+def change_tempo(score: Song, factor: float) -> Song:
+    """The tempo scaled by ``factor``, as asked: a rig too slow for it plays it slower
+    (orchestrator.fitting)."""
+    return score.with_tempo(clamp_tempo(round(score.meta.tempo_bpm * factor, 1)))
 
 
 def simplify_part(score: Song, part: str, target_level: int) -> Song:
@@ -226,10 +219,10 @@ def vary(
     bots = [p for p in performers(score, playing) if isinstance(p, Bot)]
     word = instruction.strip().lower()  # see is_built_in
     if word == "slower":
-        new = change_tempo(score, SLOWER, bots)
+        new = change_tempo(score, SLOWER)
         return new, f"tempo {score.meta.tempo_bpm:g} -> {new.meta.tempo_bpm:g} bpm"
     if word == "faster":
-        new = change_tempo(score, FASTER, bots)
+        new = change_tempo(score, FASTER)
         return new, f"tempo {score.meta.tempo_bpm:g} -> {new.meta.tempo_bpm:g} bpm"
     if word == "easier":
         before = human_difficulty(score)
@@ -252,7 +245,7 @@ def vary(
         target = clamp_level(human_difficulty(score) + 1)
         instruction = f"make the human part a little harder (level {target})"
     result = edit(score, instruction, robot=robot, keyboard=keyboard, difficulty=target)
-    unplayable = [b.part for b in bots if b.problems(result.song)]
+    unplayable = [b.part for b in bots if b.written_problems(result.song)]
     if unplayable:
         raise VariationError(f"the edited duet is not playable by the bot: {unplayable}")
     return result.song, result.explanation or instruction

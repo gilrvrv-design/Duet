@@ -20,9 +20,9 @@ from duet.instruments.profile import (
 from duet.listener.listening import midi_keys
 from duet.listener.rig_ears import HEARING
 from duet.music.song import Duo, Song, load_song
+from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.performers import (
     in_use,
-    repair_bots,
 )
 from duet.rig_sim.play import SOURCES
 from duet.songwriter.midi_io import read_midi, save_midi
@@ -94,7 +94,7 @@ def song_asked(args, robot: RobotProfile) -> Song:
     score = read_song(args.song)
     if args.only:
         score = score.only(args.only)
-    result = repair_bots(score, in_use(robot, keyboard_asked(args)))
+    result, _ = for_the_rig(score, robot, keyboard_asked(args))
     if result.changes:
         print(f"repaired {len(result.changes)} problem(s) so the bots can play it")
     return result.song

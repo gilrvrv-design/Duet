@@ -124,7 +124,7 @@ def test_a_recording_arranges_as_its_midi_file_does(client):
     midi = {"file": ("hum.mid", client.get(f"/v1/transcriptions/{tid}/midi").content)}
     imported = client.post("/v1/songs/import", files=midi, data={"split": "line"}).json()
     assert imported["song"] == heard["song"]
-    said = ("transpose", "coverage_before", "coverage_after", "chords", "repairs", "retuning",
+    said = ("transpose", "coverage_before", "coverage_after", "chords", "retuning",
             "warnings", "playable")  # fmt: skip
     assert {k: imported[k] for k in said} == {k: heard[k] for k in said}
     # G B D F# down a tone: on the bottles' pitch classes
