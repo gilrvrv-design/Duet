@@ -165,8 +165,10 @@ part is played: each bot part's moves and strikes, each human part's light cues 
 first human part's lights also count everyone in, and the last one's glow over the whole
 strip once the song has ended, `FINISH`; never after a stop, which clears the boards).
 A key lights white (`PLAY_NOW`) only when it is to be played, for as long as the note
-(`timelines.led_plan`); it shows one light at a time, and a key lit just before goes
-dark for `DARK_GAP_S` first, so a key played twice in a row flashes twice. With
+is held (`timelines.led_plan`; in wait mode too, its end shifted as the performance
+waited); it shows one light at a time, and a key lit just before goes dark for
+`DARK_GAP_S` first, so a key held and then pressed again, or played twice in a row,
+goes out and flashes afresh. With
 `show_next` (`POST /v1/live`, the Play page's "Show next key"), each key lights dim
 (`NEXT_KEY`) from when the note two before it is played (in wait mode, just after) until
 it turns white. `routes` say which devices play

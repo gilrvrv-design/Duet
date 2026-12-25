@@ -143,6 +143,29 @@ def test_a_key_played_twice_in_a_row_goes_dark_before_its_second_play_now_light(
     assert first.off_s == pytest.approx(second.on_s - DARK_GAP_S)
 
 
+def test_a_held_note_s_key_stays_lit_until_it_is_let_go_then_flashes_for_its_next_press():
+    """A left hand's C2 held a whole bar, again at once for a beat, then a beat's rest:
+    its light is on for the whole bar, goes dark DARK_GAP_S before the second press (the
+    second's light on time), and goes out as the second note ends."""
+    score = make_song(pianist=[(1, 1, 4, "C2"), (2, 1, 1, "C2"), (2, 3, 1, "C2")], tempo=120)
+    cues = led_plan(score, PIANO, count_in_bars=0, part="pianist")
+    held, again, last = _on(cues, "now", led_span(36, PIANO)[0])
+    assert (held.on_s, held.off_s) == (0.0, pytest.approx(2.0 - DARK_GAP_S))
+    assert (again.on_s, again.off_s) == (2.0, 2.5)
+    assert (last.on_s, last.off_s) == (3.0, 3.5)  # after a rest: dark already, no gap
+    assert {c.color for c in (held, again, last)} == {PLAY_NOW}
+
+
+def test_the_dark_gap_is_long_enough_to_see_and_never_more_than_half_a_light():
+    """A tenth of a second or more; a short note's light keeps at least its first half."""
+    assert 0.1 <= DARK_GAP_S <= 0.15
+    score = make_song(pianist=[(1, 1, 0.25, "C4"), (1, 1.25, 0.25, "C4")], tempo=120)
+    first, second = _on(led_plan(score, PIANO, count_in_bars=0, part="pianist"), "now",
+                        led_span(60, PIANO)[0])  # fmt: skip
+    assert first.off_s == pytest.approx(max(second.on_s - DARK_GAP_S, second.on_s / 2))
+    assert second.on_s == 0.125
+
+
 def test_a_key_is_dark_between_its_notes():
     """C4 for half a beat, then again a beat later: lit for each, dark between."""
     score = make_song(pianist=[(1, 1, 0.5, "C4"), (1, 2, 1, "C4")], tempo=120)
@@ -169,9 +192,9 @@ def test_the_next_keys_light_only_when_asked_for():
     assert not [c for c in led_plan(score, PIANO, part="pianist") if c.kind == "next"]
     cues = led_plan(score, PIANO, part="pianist", show_next=True)
     nexts = [c for c in cues if c.kind == "next"]
-    assert [(c.first_led, c.on_s, c.off_s, c.on_with, c.off_with) for c in nexts] == [
-        (led_span(64, PIANO)[0], -0.25, pytest.approx(1.0 - DARK_GAP_S), None, None),
-        (led_span(67, PIANO)[0], 0.0, pytest.approx(2.0 - DARK_GAP_S), 0.0, None),
+    assert [(c.first_led, c.on_s, c.off_s, c.on_with) for c in nexts] == [
+        (led_span(64, PIANO)[0], -0.25, pytest.approx(1.0 - DARK_GAP_S), None),
+        (led_span(67, PIANO)[0], 0.0, pytest.approx(2.0 - DARK_GAP_S), 0.0),
     ]
     assert {c.color for c in nexts} == {NEXT_KEY}
     # the rest as without them
