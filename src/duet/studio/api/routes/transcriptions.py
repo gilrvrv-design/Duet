@@ -91,7 +91,7 @@ async def try_recording(
         return {**trial, **heard}
 
     if background:
-        return ctx.run_or_submit("transcription", work, background, kept=False, lane=Lane.ADDING)
+        return ctx.run_or_submit("transcription", work, background, kept=False, lane=Lane.HEARD)
     return progress_stream(work)
 
 

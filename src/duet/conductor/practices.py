@@ -293,8 +293,7 @@ class Practices:
             self._after_greeting(practice)
             practice.to_its_end(on_its_boards)
 
-        if take_over:
-            self._stop_playing(practice.places)
+        self._make_room(practice.places, take_over)
         thread = threading.Thread(target=run, name=f"practice-{practice.id}", daemon=True)
         with self._lock:
             for place in practice.places:
@@ -304,24 +303,31 @@ class Practices:
             thread.start()
         return practice
 
-    def _stop_playing(self, places: list[Place]) -> None:
-        """Stop what plays on those of ``places`` that take one practice, and wait for it to
-        end (up to TAKE_OVER_S)."""
+    def _make_room(self, places: list[Place], take_over: bool) -> None:
+        """Wait where ``places`` take no practice more for those told to stop to end, each
+        up to TAKE_OVER_S; with ``take_over``, what plays on a board is told to first."""
         with self._lock:
-            on = [p for at in places if at.exclusive for p in self._playing(at)]
-            playing = {p.id: p for p in on}.values()  # each once, on however many of them
-        for practice in playing:
+            on = [
+                p
+                for at in places
+                if self._refusal(at) is not None
+                for p in self._playing(at)
+                if p.clock.stopped or (take_over and at.exclusive)
+            ]
+            ending = {p.id: p for p in on}.values()  # each once, on however many of them
+        for practice in ending:
             practice.stop()
-        for practice in playing:
+        for practice in ending:
             self._threads[practice.id].join(TAKE_OVER_S)
 
     def _refuse_past(self, place: Place) -> None:
-        """Refuses a practice more where ``place`` takes none. One told to stop still holds a
-        board until it ends; of rigs started for each, its own closes and is not counted."""
-        playing = [p for p in self._playing(place) if place.exclusive or not p.clock.stopped]
-        refusal = place.refusal([p.title for p in playing])
+        """Refuses a practice more where ``place`` takes none."""
+        refusal = self._refusal(place)
         if refusal is not None:
             raise Problem("PRACTICE_BUSY", refusal)
+
+    def _refusal(self, place: Place) -> str | None:
+        return place.refusal([p.title for p in self._playing(place)])
 
     def greet(self, rig: Rig, robot: RobotProfile | None) -> Greeting:
         """Who ``rig`` says it is (``Rig.greeting``). A board is asked only while no practice

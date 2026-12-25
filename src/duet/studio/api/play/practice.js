@@ -224,27 +224,26 @@ async function previewScore() {
 const PLAYOUT_MS = 150;  // what the rig did is heard this much after it could first arrive
 const FOLLOW_AGAIN_MS = 1000;
 let practice = null;  // the practice shown
-// The practice that played as this tab's page was left: the page opened again no longer
-// shows it, and it plays on where nobody hears it, on a rig someone else could have, until
-// this tab starts another. Kept only from one page to the next: a tab duplicated while a
-// song plays has nothing of it. (Without the browser's storage, it plays to its end.)
+// The last practice this tab started: a page opened again no longer shows it, and it plays
+// on where nobody hears it, on a rig someone else could have, until this tab starts another.
+// A tab duplicated copies its id: the page that shows a practice holds a lock in its name
+// while it is open, and what is shown is not left. (A browser that keeps nothing leaves
+// one to its end.)
 const LEFT = "play.practice";
-function takeLeft() {
-  try {
-    const id = sessionStorage.getItem(LEFT);
-    sessionStorage.removeItem(LEFT);
-    return id;
-  } catch { return null; }
+const lockOf = (id) => `${LEFT}.${id}`;
+function tabHas() { try { return sessionStorage.getItem(LEFT); } catch { return null; } }
+function shows(id) {
+  try { sessionStorage.setItem(LEFT, id); } catch { /* it keeps nothing */ }
+  navigator.locks?.request(lockOf(id), () => new Promise(() => {}));  // until the page goes
 }
-let left = takeLeft();
-addEventListener("pagehide", () => {
-  if (!practising || !practice.id) return;
-  try { sessionStorage.setItem(LEFT, practice.id); } catch { /* the browser keeps nothing */ }
-});
-addEventListener("pageshow", takeLeft);  // back as it was, its practice still shown
+let left = tabHas();
 async function stopLeft() {
-  if (left) await fetch(`/v1/live/${left}/stop`, { method: "POST" });  // over, or forgotten by a Hub that restarted: nothing to stop
+  const id = left;
   left = null;
+  if (!id) return;
+  const { held } = await navigator.locks?.query() ?? { held: [] };  // none over plain http
+  if (held.some((lock) => lock.name === lockOf(id))) return;
+  await fetch(`/v1/live/${id}/stop`, { method: "POST" });  // over, or forgotten by a Hub that restarted: nothing to stop
 }
 class Practice {
   constructor(mode) {
@@ -264,6 +263,7 @@ class Practice {
     await stopLeft();
     const body = JSON.stringify({ ...asked, mode: this.mode });
     this.id = (await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" }, body })).id;
+    shows(this.id);
   }
   stop() { return api(`/v1/live/${this.id}/stop`, { method: "POST" }); }
   now() { return performance.now() - this.zero; }  // its clock

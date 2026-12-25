@@ -705,8 +705,8 @@ def test_a_page_opened_again_stops_the_practice_it_left_when_it_starts_another(p
         choice(phone, "Piano", "Virtual").click()
         left = started()
         expect(phone.locator("#play-note")).to_contain_text("Playing", timeout=30_000)
-        assert phone.evaluate("sessionStorage.length") == 0  # a duplicated tab copies it
         phone.reload()
+        phone.reload()  # twice: still the one it left
         expect(phone.locator("#song-note")).to_contain_text("bars")
         assert state(left) == "playing"
         choice(phone, "Piano", "Virtual").click()
@@ -715,6 +715,42 @@ def test_a_page_opened_again_stops_the_practice_it_left_when_it_starts_another(p
         assert state(again) in ("connecting", "playing")
         phone.get_by_role("button", name="Stop").click()
         assert eventually(lambda: state(again) == "stopped", 10)
+    finally:
+        server.stop()
+
+
+def test_a_duplicated_tab_does_not_stop_the_first_one_s_practice(phone):
+    """A browser copies a tab's session storage into its duplicate."""
+    import httpx
+
+    import native_device
+    from duet.studio.api.app import simulated_rigs
+
+    native_device.build()
+    server = LibraryServer(rig=simulated_rigs(native_device.BINARY))
+
+    def start(page) -> str:
+        choice(page, "Piano", "Virtual").click()
+        with page.expect_response(
+            lambda r: r.url.endswith("/v1/live") and r.request.method == "POST"
+        ) as answer:
+            page.get_by_role("button", name="Start").click()
+        return answer.value.json()["id"]
+
+    try:
+        phone.goto(server.url)
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        first = start(phone)
+        with phone.expect_popup() as opened:
+            phone.evaluate("void window.open(location.href)")  # copied into, as a duplicate is
+        twin = opened.value
+        assert twin.evaluate("sessionStorage.getItem('play.practice')") == first
+        expect(twin.locator("#song-note")).to_contain_text("bars")
+        second = start(twin)
+        for practice in (first, second):
+            state = httpx.get(f"{server.url}/v1/live/{practice}").json()["state"]
+            assert state in ("connecting", "playing")
+            httpx.post(f"{server.url}/v1/live/{practice}/stop")
     finally:
         server.stop()
 

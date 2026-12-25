@@ -98,7 +98,7 @@ def test_a_file_added_does_not_wait_for_songs_being_written():
     try:
         for _ in range(MAX_OPEN):
             runner.submit("composition", lambda progress: release.wait(20) and {})
-        added = runner.submit("arrangement", lambda progress: {}, kept=False, lane=Lane.ADDING)
+        added = runner.submit("arrangement", lambda progress: {}, kept=False, lane=Lane.QUICK)
         assert runner.wait(added.id, 5).meta["state"] == "succeeded"
     finally:
         release.set()

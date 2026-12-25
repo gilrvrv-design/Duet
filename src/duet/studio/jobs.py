@@ -40,13 +40,13 @@ MAX_OPEN = 8  # jobs of a lane queued or running at once; more are refused (JOBS
 
 
 class Lane(StrEnum):
-    """Jobs wait only for those of their own lane."""
+    """Jobs wait only for those of their own lane, each with a few workers."""
 
     LONG = "long"  # songs written, checks and builds: minutes each
-    ADDING = "adding"  # a file a visitor adds: made at once, as a request would be
+    QUICK = "quick"  # a MIDI file made a song by the rules: seconds
+    HEARD = "heard"  # recordings, as many at once as the transcription service takes
 
 
-ADDED_AT_ONCE = 8  # files added at once, each mostly waiting for ChatGPT or the transcriber
 FORGET_S = 3600  # a job kept by nobody: followed for this long after it ends
 
 
@@ -69,8 +69,8 @@ class JobRunner:
     def __init__(self, store: Store, workers: int = 2) -> None:
         self.store = store
         self._pools = {
-            lane: ThreadPoolExecutor(max_workers=most, thread_name_prefix=f"duet-{lane}")
-            for lane, most in ((Lane.LONG, workers), (Lane.ADDING, ADDED_AT_ONCE))
+            lane: ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"duet-{lane}")
+            for lane in Lane
         }
         self._lock = threading.RLock()
         self._open: dict[str, str] = {}  # unfinished jobs: id -> type

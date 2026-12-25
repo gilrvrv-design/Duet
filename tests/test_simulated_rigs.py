@@ -3,8 +3,8 @@ same time on one server, none stopping another, up to a limit."""
 
 import os
 import subprocess
-import threading
-from contextlib import nullcontext
+import time
+from contextlib import contextmanager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -101,18 +101,30 @@ def test_a_practice_no_page_ever_follows_gives_its_rig_back(client):
     assert [until_over(client, i)["state"] for i in ids] == ["stopped", "stopped"]
 
 
-def test_a_practice_told_to_stop_is_not_counted_among_those_playing():
-    """Its rig still closes as the next starts: a page's own last practice does not make
-    the site full for it."""
-    practices, let_go = Practices({}), threading.Event()
-    rig, robot = SimulatedRigs(lambda: nullcontext("tcp://rig:1"), at_once=1), robot_profile()
+def test_the_next_practice_waits_for_one_told_to_stop_to_give_its_rig_back():
+    """A page's own last practice, still closing its rig, does not make the site full for
+    it; and never are more rigs open than the most at once."""
+    practices, open_now, most = Practices({}), [], []
+
+    @contextmanager
+    def started():
+        open_now.append(1)
+        most.append(len(open_now))
+        try:
+            yield "tcp://rig:1"
+        finally:
+            time.sleep(0.3)  # as it closes
+            open_now.pop()
+
+    rig, robot = SimulatedRigs(started, at_once=1), robot_profile()
     first, following = (Practice(name, name, "play", rig) for name in ("first", "next"))
-    practices._begin(first, robot, lambda _: let_go.wait())
+    practices._begin(first, robot, lambda _: first.clock.sleep_until(2**62))
     with pytest.raises(Problem, match="the most at once"):
         practices._begin(following, robot, lambda _: None)
     first.stop()
-    assert practices._begin(following, robot, lambda _: None) is following
-    let_go.set()
+    practices._begin(following, robot, lambda _: None)
+    assert eventually(lambda: following.over, 5)
+    assert (first.state, following.state, max(most)) == ("stopped", "done", 1)
 
 
 def test_the_site_says_its_simulated_rig_answers_and_keeps_none_running(client):

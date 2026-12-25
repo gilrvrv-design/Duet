@@ -163,8 +163,9 @@ async def try_midi(
         progress("arranging", 0.0)
         return tried(ctx, data, _title(file), split, difficulty, progress)
 
+    lane = Lane.LONG if split == "chatgpt" else Lane.QUICK
     return await run_in_threadpool(
-        ctx.run_or_submit, "arrangement", work, background, kept=False, lane=Lane.ADDING
+        ctx.run_or_submit, "arrangement", work, background, kept=False, lane=lane
     )
 
 

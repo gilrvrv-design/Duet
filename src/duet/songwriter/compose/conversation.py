@@ -75,7 +75,7 @@ def no_problems(duet: Song) -> list[str]:
 class Conversation:
     """Ask the composer, check its draft, feed the problems back, repeat; then, if it
     never gets there, repair its best draft deterministically: the latest with the fewest
-    problems a repair does not fix, then the fewest it does."""
+    problems, one that copies a melody (which no repair changes) after any that does not."""
 
     request: CompositionRequest
     composer: Composer
@@ -90,7 +90,7 @@ class Conversation:
     def run(self, first_message: str) -> CompositionResult:
         messages: list[dict] = [{"role": "user", "content": first_message}]
         best: tuple[Song, str] | None = None
-        fewest = (math.inf, math.inf)  # the best's problems: not repairable, repairable
+        fewest = (math.inf, math.inf)  # the best's problems: copied melodies, all
         history: list[list[str]] = []
         total = self.max_rounds + 1  # the first draft, then the feedback rounds
         for round_no in range(1, total + 1):
@@ -99,10 +99,10 @@ class Conversation:
             text = self.composer.write(system_prompt(self.robot, self.style), messages)
             self.progress("checking", (round_no - 0.5) / total)
             messages.append({"role": "assistant", "content": text})
-            draft, lasting, repairable = self._check(text)
-            problems = repairable + lasting
+            draft, copied, others = self._check(text)
+            problems = copied + others
             if draft is not None:
-                if (found := (len(lasting), len(repairable))) <= fewest:
+                if (found := (len(copied), len(problems))) <= fewest:
                     best, fewest = draft, found
                 if not problems:
                     self.progress("ready", 1.0)
@@ -115,8 +115,8 @@ class Conversation:
 
     def _check(self, text: str) -> tuple[tuple[Song, str] | None, list[str], list[str]]:
         """The draft read from the composer's answer (None if it is not one), and its
-        problems: those a repair does not fix (protected melodies, and what else it must
-        fix, ``problems_of``), and those it does (what the performers cannot play)."""
+        problems: the protected melodies it copies, and the others (what the performers
+        cannot play, and what else it must fix, ``problems_of``)."""
         try:
             score, explanation = draft_to_song(
                 text,
@@ -126,11 +126,11 @@ class Conversation:
                 duo=_duo(self.robot, self.keyboard),
             )
         except DraftError as exc:
-            return None, [str(exc)], []
+            return None, [], [str(exc)]
         found = song_problems(score, in_use(self.robot, self.keyboard)).values()
-        repairable = [p for part_problems in found for p in part_problems]
+        unplayable = [p for part_problems in found for p in part_problems]
         copied = [] if self.guard is None else self.guard.check(score).problems()
-        return (score, explanation), copied + self.problems_of(score), repairable
+        return (score, explanation), copied, unplayable + self.problems_of(score)
 
     def _last_resort(self, best, history: list[list[str]]) -> CompositionResult:
         if best is None:
