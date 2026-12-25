@@ -105,6 +105,7 @@ async function showSong(id = $("song").value, way = played()) {
   $("save-plan").hidden = false;
   $("forget-song").hidden = !tried.has(id);
   const yours = pianists(song);
+  if (!offerLevels(song)) return playedThisWay(tried.get(id));  // at a level it has
   showKeys();
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
   nameKeys();
@@ -210,6 +211,19 @@ async function showMadeAs(change) {
     $("play-note").className = "note bad"; $("play-note").textContent = err.message;
     return false;
   }
+}
+// The levels the song's own music has (its pianist's part's ``levels``,
+// duet.orchestrator.for_piano.levels) offered, beside Melody; the others hidden. A level
+// chosen that the song has not falls to the highest it has below it: whether the level
+// chosen was offered.
+function offerLevels(song) {
+  const offered = Object.values(song.parts).find((p) => p.performer === "human").levels.map(String);
+  const shown = (hand) => hand === "none" || offered.includes(hand);
+  for (const b of document.querySelectorAll("[data-hand]")) b.hidden = !shown(b.dataset.hand);
+  $("piano-part").dataset.levels = offered.length + 1;
+  if (shown(choice.hand)) return true;
+  showMadeAs({ hand: offered.filter((l) => Number(l) < Number(choice.hand)).pop() ?? "none" });
+  return false;
 }
 function showHand() { pressed("[data-hand]", (b) => b.dataset.hand === choice.hand); }
 // The choice that plays a song on the piano as it was ``asked`` (kept before 2026-12-25 at

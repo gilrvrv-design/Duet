@@ -37,6 +37,7 @@ classDiagram
         instrument: "bottles-v1"
         performer: bot | human
         range: (low, high)
+        levels: the left hand's levels its song has (for the piano)
     }
     Song --> Meta
     Song --> "many" Event
