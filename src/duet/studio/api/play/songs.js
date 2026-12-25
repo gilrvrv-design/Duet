@@ -151,38 +151,62 @@ function chosen() {  // another song, or another way to play it
   return showChosen();
 }
 $("song").onchange = chosen;
-// How the song chosen is played, as the buttons "Arrangement" and "Left hand" have it: who
-// plays it (duet: with the bottles; tune; piano: both hands) and, on the piano with both
-// hands, the left hand's level. A duet has no level to choose: its piano part is the tune
-// over a light left hand, however it was made.
-const choice = { parts: "duet", level: "4" };
-function showMadeAs(change) {  // ``change`` made, and shown
+// How the song chosen is played, as "Xylophone" (Who plays) and "Left hand" have it: with
+// the bottles (the bottle rig's or the virtual ones) a duet, whose piano part is the tune
+// over a light left hand however it was made, so it has no level to choose; with the
+// xylophone off the piano alone, the tune by itself (hand "none") or over its chords at the
+// left hand's level. Its first xylophone is the address's (practice.js).
+const choice = { bottles: null, hand: "none" };
+const alone = () => choice.bottles === "off";  // the piano plays alone
+const realBottles = () => choice.bottles === "robot";
+// The choice changed, and shown; the rig shown again when the bottle rig is chosen or left
+// (the robot's, else the site's own). A rig that cannot be had leaves the choice as it was,
+// and says why: whether it was had.
+async function showMadeAs(change) {
+  const was = { ...choice };
   Object.assign(choice, change);
-  pressed("[data-parts]", (b) => b.dataset.parts === choice.parts);
-  pressed("#level [data-level]", (b) => b.dataset.level === choice.level);
-  $("hand").hidden = !handPlays();
+  showChoices();
+  if (realBottles() === (was.bottles === "robot")) return true;
+  try {
+    await askRig(realBottles());
+    return true;
+  } catch (err) {
+    Object.assign(choice, was);
+    showChoices();
+    $("play-note").className = "note bad"; $("play-note").textContent = err.message;
+    return false;
+  }
 }
-// Whether the left hand's level makes something: only with both hands on the piano.
-const handPlays = () => choice.parts === "piano";
+function showHand() {  // the left hand's choices, shown with the piano alone
+  pressed("#level [data-hand]", (b) => b.dataset.hand === choice.hand);
+  $("hand").hidden = !alone();
+}
+// The choice that plays a song on the piano as it was ``asked`` (kept before 2026-12-25 at
+// any level: as kept).
+const aloneAs = (asked) => ({ bottles: "off", hand: asked.split === "piano" ? String(asked.difficulty) : "none" });
 // The choices for the song chosen: the way to play it stays as it was chosen, but a file
 // with no duet is played on the piano.
 function showMaking() {
   const t = tried.get($("song").value);
-  showMadeAs({ parts: t && !isDuet(t) && choice.parts === "duet" ? t.asked.split : choice.parts });
+  if (t && !isDuet(t) && !alone()) showMadeAs(aloneAs(t.asked));
   menus();
 }
-for (const b of document.querySelectorAll("[data-parts]")) b.onclick = () => {
-  if (b.dataset.parts === choice.parts) return;  // chosen already: nothing to make
-  showMadeAs({ parts: b.dataset.parts });
-  const t = tried.get($("song").value);
-  return choice.parts === "duet" && t && !isDuet(t) ? makeAgain(t) : playedThisWay(t);
-};
-for (const b of document.querySelectorAll("#level [data-level]")) b.onclick = () => {
-  if (b.dataset.level === choice.level) return;
-  showMadeAs({ level: b.dataset.level });
+// The xylophone chosen: the song played with it, alone on the piano, or as the duet again.
+async function chooseBottles(bottles) {
+  const was = alone();
+  if (bottles === choice.bottles || !await showMadeAs({ bottles })) return;
+  if (alone() !== was) {
+    const t = tried.get($("song").value);
+    return !alone() && t && !isDuet(t) ? makeAgain(t) : playedThisWay(t);
+  }
+  previewScore();  // the same duet, on another rig
+}
+for (const b of document.querySelectorAll("[data-bottles]")) b.onclick = () => chooseBottles(b.dataset.bottles);
+for (const b of document.querySelectorAll("#level [data-hand]")) b.onclick = () => {
+  if (b.dataset.hand === choice.hand) return;
+  showMadeAs({ hand: b.dataset.hand });
   return playedThisWay(tried.get($("song").value));
 };
-showMadeAs({});
 function playedThisWay(t) {
   if (t && !isDuet(t)) { t.asked = making(); keepTried(); }  // how it is played next time
   return chosen();
@@ -208,9 +232,8 @@ const PIANO = {
 };
 const isDuet = (t) => !(t.asked?.split in PIANO);
 function making() {
-  const { parts, level } = choice;
-  if (parts === "piano") return { split: parts, difficulty: level };
-  return { split: parts === "tune" ? parts : ARRANGER };  // one hand, or a duet: no level
+  if (!alone()) return { split: ARRANGER };  // a duet: no level
+  return choice.hand === "none" ? { split: "tune" } : { split: "piano", difficulty: choice.hand };
 }
 function formFor(file, asked = making()) {  // the form that makes ``file`` into a song, as ``asked``
   const form = new FormData();
@@ -257,7 +280,7 @@ function addTried(view, note, from) {  // a song tried for the rig, kept in this
     : !keepTried() || !duet && !keepOriginals() ? "this browser's storage is full" : null;
   if (!why && !keepOriginals()) note += " Its original is kept for this visit only: this browser's storage is full.";
   listTried(t, why ? THIS_VISIT : KEPT);
-  showMadeAs({ parts: duet ? "duet" : from.asked.split });
+  showMadeAs(duet ? (alone() ? { bottles: ADDRESS_BOTTLES } : {}) : aloneAs(from.asked));
   return chooseTried(from.made, why ? `${note} Kept for this visit only: ${why}.` : note);
 }
 function chooseTried(made, note) {
@@ -295,11 +318,13 @@ async function add(file, fp) {  // the song ``file`` makes: made before as asked
   return addFile("recording", file, from);
 }
 let beingMade = false;  // whether a song is being made
-// The controls that make a song: shut while one is made or a practice plays.
+// The controls that make a song: shut while one is made or a practice plays (the
+// xylophone's: choosable).
 function menus() {
   const shut = beingMade || practising;
   for (const id of ["song-file", "description", "compose"]) $(id).disabled = shut;
-  for (const b of document.querySelectorAll("[data-parts], [data-level]")) b.disabled = shut;
+  for (const b of document.querySelectorAll("[data-hand]")) b.disabled = shut;
+  choosable(!practising);
 }
 function adding(on) { beingMade = on; menus(); }
 // What a file makes is a job on the Hub (its try route, ``background``), followed until it

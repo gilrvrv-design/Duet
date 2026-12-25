@@ -24,13 +24,14 @@ for playing a song alone on a small keyboard. Since 2026-12-24 both find the tun
 by note, whichever part or track has it (`duet.orchestrator.melody`; how it was learned and
 measured: [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
-labels say. The Play page's "Arrangement" buttons offer "With the
-bottles" (`chatgpt`), "Piano: melody" (`tune`) and "Piano: both hands" (`piano`): since
-2026-12-24 the last two are ways to play the song chosen, adapted by the orchestrator
-(`orchestrator/for_piano.py`) when chosen, and no longer make another song. Its "Left
-hand" buttons, Easy, Medium and Hard (levels 1, 2 and 4), are for both hands alone, and
-shown only for it: since 2026-12-24 a duet, a site's or one made from an added file or a
-description, has one piano part, the tune with a light left hand, and no level to choose. A site's song
+labels say. On the Play page the xylophone chooses: with the bottles ("Bottle rig" or
+"Virtual" in "Who plays") the song is the duet (`chatgpt`); "Off" (since 2026-12-25, in
+place of the "Arrangement" buttons) plays it on the piano alone, a way to play the song
+chosen, adapted by the orchestrator (`orchestrator/for_piano.py`) when chosen, that makes
+no other song. Its "Left hand" buttons, shown only with the xylophone off, are "None"
+(`tune`) and Easy, Medium and Hard (`piano` at levels 1, 2 and 4): since 2026-12-24 a
+duet, a site's or one made from an added file or a description, has one piano part, the
+tune with a light left hand, and no level to choose. A site's song
 is adapted from the stored song (`POST /v1/songs/{song_id}/piano`), unless it was
 arranged from a MIDI file, which is kept with it and is then what the piano plays.
 

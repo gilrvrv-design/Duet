@@ -187,15 +187,15 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .note.bad{color:var(--fault)}
 .note.good{color:var(--you)}
 .note button{font-size:12px;min-height:28px;padding:0 10px;margin-left:6px}
-/* What to play: the song menu, its details, how it is played (two groups of choices, the
-   left hand's shown only for both hands on the piano), then the actions; every control in
-   the card one height, one radius, one type size */
+/* What to play: the song menu, its details, the left hand's choices (shown only with the
+   xylophone off: the piano alone), then the actions; every control in the card one height,
+   one radius, one type size */
 .what{--ctl:40px;--gap:6px}
 .what label[for=song]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}  /* the card's heading names it */
 .what select,.what .acts button:not(.modes>button),.what .add>summary,.what .describe input{height:var(--ctl);min-height:0;padding:0 34px 0 12px;border-radius:10px;font:500 14px/1 system-ui,sans-serif}
 .what .acts button:not(.modes>button),.what .add>summary{padding:0 12px;border:1px solid var(--line);background:var(--soft);color:var(--fg)}
-/* choices in two lines: a name too long for one ("Piano: / both hands"), or a level and
-   its notes; set tight, so the pink mark stays clear of them */
+/* choices in two lines, a level and its notes; set tight, so the pink mark stays clear of
+   them */
 .modes.lines button{line-height:1.05;padding:0 2px}  /* two lines each, set by the markup: never a third */
 .modes.lines span{display:block;font-size:11px;font-weight:500;color:var(--muted)}
 .modes.lines button[aria-pressed=true]::after{bottom:2px}
@@ -327,11 +327,9 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <label for="song">Song</label>
         <select id="song"></select>
         <p class="note" id="song-note"></p>
-        <span class="label who-next" id="parts-is">Arrangement</span>
-        <div class="modes lines" role="group" aria-labelledby="parts-is" id="parts"><button data-parts="duet">With the <br>bottles</button><button data-parts="tune">Piano: <br>melody</button><button data-parts="piano">Piano: <br>both hands</button></div>
         <div id="hand">
           <span class="label who-next" id="level-is">Left hand</span>
-          <div class="modes lines" role="group" aria-labelledby="level-is" id="level"><button type="button" data-level="1">Easy<span>one note a bar</span></button><button type="button" data-level="2">Medium<span>two notes a bar</span></button><button type="button" data-level="4">Hard<span>chords</span></button></div>
+          <div class="modes lines two" role="group" aria-labelledby="level-is" id="level"><button type="button" data-hand="none">None<span>tune only</span></button><button type="button" data-hand="1">Easy<span>one note a bar</span></button><button type="button" data-hand="2">Medium<span>two notes a bar</span></button><button type="button" data-hand="4">Hard<span>chords</span></button></div>
         </div>
         <div class="acts">
           <details class="add" id="add">
@@ -368,7 +366,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <p class="note" id="mic-test" hidden><a id="mic-test-link" href="/v1/mic">Test the microphone</a>, and save how it listens.</p>
         <p class="note" id="detection"></p>
         <span class="label who-next" id="xylophone-is">Xylophone</span>
-        <div class="modes two" role="group" aria-labelledby="xylophone-is"><button data-bottles="robot">Bottle rig</button><button data-bottles="virtual">Virtual</button></div>
+        <div class="modes" role="group" aria-labelledby="xylophone-is"><button data-bottles="robot">Bottle rig</button><button data-bottles="virtual">Virtual</button><button data-bottles="off">Off</button></div>
         <p class="note" id="xylophone-status"></p>
       </section>
       <section class="card" aria-labelledby="how-h">
@@ -468,7 +466,7 @@ function showRig(rig, real) {
 checkBoards();
 // the rig, the inputs and the songs (a watcher lists none), asked together
 const songs = watching.has("watch") ? null : api("/v1/songs?limit=100");
-Promise.all([askRig(realBottles), micInputs(board), songs]).then(async ([, named, listed]) => {
+Promise.all([askRig(realBottles()), micInputs(board), songs]).then(async ([, named, listed]) => {
   inputs = named;
   showChoices();  // how the site can hear a microphone is known
   if (watching.has("watch")) watch(watching.get("watch"), watching.get("song"));
