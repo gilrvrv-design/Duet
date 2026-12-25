@@ -1,4 +1,3 @@
-// This device's own microphone, for the Microphone page.
 // This device's microphone, as the browser gives it untouched (what cleans up speech would
 // take the speaker's sound out, and cut a piano's long notes), sent to the Hub in frames
 // (duet.studio.api.routes.live, _hear_sound): when the first sample was heard, then 16-bit

@@ -34,6 +34,10 @@ class ServerRig:
     rig: Rig  # a linked board, or a simulated one for each practice
     profile: str  # its carriage instrument
 
+    @property
+    def link(self) -> str:
+        return self.rig.link
+
 
 @dataclass
 class AppContext:

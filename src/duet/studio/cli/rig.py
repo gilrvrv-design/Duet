@@ -35,11 +35,9 @@ from duet.studio.cli.common import (
 )
 
 LINK_HELP = "ws://host:port, serial:///dev/<port> or tcp://host:port"  # a rig's link
+EXAMPLE_NAMES = list(EXAMPLES)
 
 commands = Commands()
-
-
-EXAMPLE_NAMES = list(EXAMPLES)
 
 
 def cmd_plan(args) -> int:

@@ -161,8 +161,11 @@ def test_the_quick_look_is_the_changed_tests_and_those_named_after_a_change_but_
     chosen = changed_tests.named_tests(
         {"src/duet/conductor/live.py", "src/duet/songwriter/audio/io.py", "tests/test_song.py"}
     )
-    assert chosen == ["tests/test_live_api.py", "tests/test_midi_io.py", "tests/test_song.py"]
-    assert "tests/test_audio.py" not in chosen  # "io" only inside a word
+    named = ["test_audio", "test_live_api", "test_midi_io", "test_song"]  # audio/: its folder
+    assert chosen == [f"tests/{name}.py" for name in named]
+    assert "tests/test_cli.py" in changed_tests.named_tests({"src/duet/studio/cli/rig.py"})
+    importing = changed_tests.named_tests({"src/duet/conductor/boards.py"})  # none has its name
+    assert "tests/test_device_link.py" in importing
     assert changed_tests.named_tests({"tests/test_play_page.py"}) == []  # drives a browser
 
 

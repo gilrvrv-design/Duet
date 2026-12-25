@@ -1,8 +1,9 @@
 // The Hub's API from its pages: an answer's JSON, or its problem thrown as an Error with
 // the problem's code; long work answered as it goes (duet.studio.api.streams), a JSON
 // line a stage, the last its result or what stopped it; a background job's result, asked
-// for until it ends; a practice's or a job's stream; and a count, a problem and a practice's state in words. Shared by the pages that call
-// it (duet.studio.api.pages.shared_scripts).
+// for until it ends; a practice's or a job's stream; and a count, a
+// problem and a practice's state in words. Shared by the pages that call it
+// (duet.studio.api.pages.shared_scripts).
 async function api(path, options = {}) { return answered(await fetch(path, options)); }
 async function answered(reply) {  // a reply's JSON body, or its problem thrown
   const body = reply.status === 204 ? null : await reply.json();

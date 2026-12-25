@@ -32,7 +32,7 @@ def deployed(ctx: Ctx):
     rig = None
     if ctx.rig is not None:
         answers = greeting(ctx.live, ctx.rig.rig, own_carriage(ctx))
-        rig = {"link": ctx.rig.rig.link, "profile": ctx.rig.profile, **answers}
+        rig = {"link": ctx.rig.link, "profile": ctx.rig.profile, **answers}
     return {
         "version": __version__,
         "commit": commit(),

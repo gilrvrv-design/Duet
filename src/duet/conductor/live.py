@@ -10,7 +10,6 @@ stop, which clears what it has queued (protocol 5).
 
 from __future__ import annotations
 
-import queue
 from contextlib import ExitStack
 from typing import NoReturn
 
@@ -20,6 +19,7 @@ from duet.conductor.microphone import (
     PAGE,
     Listening,
     Microphone,
+    Strikes,
     heard_in,
     heard_where,
     needs_ears,
@@ -38,9 +38,6 @@ from duet.record import Mode
 
 RING_OUT_US = 1_000_000  # after the last command is sent, the last notes still sound
 LEARN_S = 6.0  # how long a key to learn is listened for, from when it lights
-
-# Virtual bottles as a page strikes them: when the Hub heard of each, and its pitch.
-Strikes = queue.SimpleQueue[tuple[int, int]]
 
 
 def play_live(
@@ -65,6 +62,8 @@ def play_live(
             f"{mode} mode listens to the pianist: a key input, or the rig's microphone"
         )
     by_microphone = isinstance(ears, Microphone)
+    if ears is not None and not by_microphone:
+        watcher.hearing(ears)  # from now, while the boards connect too
     with ExitStack() as devices:
         played = links.connected(devices, watcher)
         routes = played.routes(score, instruments)

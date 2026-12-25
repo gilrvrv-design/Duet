@@ -27,6 +27,9 @@ from duet.orchestrator.performers import (
 from duet.rig_sim.play import SOURCES
 from duet.songwriter.midi_io import read_midi, save_midi
 
+SOURCE_NAMES = list(SOURCES)
+SOURCE_HELP = "; ".join(f"{name}: {what}" for name, what in SOURCES.items())
+
 Adds = Callable[[argparse.ArgumentParser], None]  # a command's own arguments, and its func
 
 
@@ -136,9 +139,3 @@ def describe(hello) -> str:
     """One line about a device: who it is, its board and what the board can do."""
     features = ", ".join(hello.features) or "no extras"
     return f"{hello.device_id} ({hello.board}: {features})"
-
-
-SOURCE_NAMES = list(SOURCES)
-
-
-SOURCE_HELP = "; ".join(f"{name}: {what}" for name, what in SOURCES.items())

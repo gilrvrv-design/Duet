@@ -344,7 +344,7 @@ def _may_play(ctx: Ctx, link: str, key: str | None) -> None:
     if is_dialed(link):
         if not ctx.rig_keys.admits(rig_id(link), key):
             raise Problem("RIG_KEY_INVALID", f"{link} is played only with its key")
-    elif ctx.read_only and (ctx.rig is None or link != ctx.rig.rig.link):
+    elif ctx.read_only and (ctx.rig is None or link != ctx.rig.link):
         # a public server: it does not connect wherever a visitor says
         raise Problem("READ_ONLY", "this site plays only on its own rig")
 

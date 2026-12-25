@@ -75,7 +75,7 @@ Every package may import the shared modules at the top. Every component may impo
 | `duet.listener` | `listening`, `mic`, `expected`, `keyboard`, `rig_ears`, `basic_pitch`, `recording`, `hearing_check` | Key input: MIDI keys, a microphone (naming any note, or hearing the notes waited for), a keyboard's own sound as learned, the rig's microphone, simulated pianists; the Microphone page's recording script, and scoring the listeners on its recordings |
 | `duet.teacher` | `grading`, `pedagogy`, `learning` | Grade a record, the skill model, lessons |
 | `duet.rig_sim` | `rig`, `server`, `audio`, `view`, `firmware`, `firmware_ears`, `firmware_lab`, `play` | A simulated player and instruments, for tests and `duet device-sim`, what they sound like (`duet play --sim --audio`) and an animated page of them playing (`duet play --sim --view`), also replayed on the firmware's own core to compare (`--firmware`), and a recording heard by its ears (`duet hearing-check --rig-ears`); changed core files built, tested and played (`duet firmware-test`, the Studio's firmware lab) |
-| `duet.studio` | `api/`, `cli`, `jobs`, `system_check`, `architecture` | The outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area; `api/transcriber.py` is also the transcription service, an app of its own), the system check, and the description of the system's components and the firmware's objects that the diagrams and the pages share |
+| `duet.studio` | `api/`, `cli/` (commands about `songs`, `playing`, the `rig`), `jobs`, `system_check`, `architecture` | The outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area; `api/transcriber.py` is also the transcription service, an app of its own), the system check, and the description of the system's components and the firmware's objects that the diagrams and the pages share |
 
 ### Firmware (`firmware/lib/duet_core/src/`)
 
@@ -110,7 +110,7 @@ never need the network, a GPU or hardware.
 | `Transcriber.transcribe(path, progress)` | `songwriter/audio/pipeline.py` | `SheetSage2`, `RemoteTranscriber` (the transcription service, `studio/api/transcriber.py`) | `SheetSage2` with a `FakeSheetSage2` model (`tests/helpers.py`) |
 | `Rig` (opened, greeting, refusal) | `conductor/rigs.py` | `LinkedRig`, `SimulatedRigs` | `LinkedRig` to the firmware as a PC program |
 | `Watcher` (planned, timed, …) | `conductor/watcher.py` | `Practice` | a subclass that stops it |
-| `Responder` (predict_first, answer) | `conductor/session.py` | `PhraseAnswers` (`songwriter/respond.py`) | the same |
+| `Answers` (predict_first, answer) | `conductor/session.py` | `PhraseAnswers` (`songwriter/respond.py`) | the same |
 | `Player.send(msg)` | `conductor/perform.py` | `DeviceGateway` | `SimulatedRig` |
 | `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys` (`midi_keys`), `MicKeys` (`Microphone.keys`) | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
 | `Instrument` (C++): `refuses`, `run`, `poll`, `check`, `busy`, `at_rest`, `quiet`, `cancel`, `distrust` | `firmware/lib/duet_core/src/duet_instrument.hpp` | `CarriageStriker`, `LedStrip`, `MidiOut` | the same classes, on `SimHal` |

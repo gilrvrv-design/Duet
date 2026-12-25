@@ -3,6 +3,7 @@ sound (duet.listener.rig_ears: on the board, or on the Hub in one of its ways)."
 
 from __future__ import annotations
 
+import queue
 from contextlib import ExitStack
 from dataclasses import dataclass
 
@@ -18,6 +19,9 @@ from duet.protocol import SIMULATED_BOARDS
 from duet.record import Mode
 
 PAGE = "page"  # in a board's link's place: the microphone of the device the page is open on
+
+# Virtual bottles as a page strikes them: when the Hub heard of each, and its pitch.
+Strikes = queue.SimpleQueue[tuple[int, int]]
 
 
 @dataclass(frozen=True)

@@ -8,8 +8,7 @@ from dataclasses import dataclass, field
 
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch, Interrupted
 from duet.conductor.link.reports import rig_report
-from duet.conductor.live import Strikes
-from duet.conductor.microphone import Listening
+from duet.conductor.microphone import Listening, Strikes
 from duet.conductor.perform import Performance, Timing
 from duet.conductor.practice_log import PracticeLog
 from duet.conductor.recording import Take
@@ -47,7 +46,7 @@ class Practice(Watcher):
     id: str
     title: str
     mode: Mode | None  # None: nothing is played, the pianist is only listened to
-    place: Place  # the rig it is on
+    place: Place  # where it plays: a rig, or the device a page is open on
     input: str | None = None  # how the pianist is heard (None: not listened to)
     lights: str | None = None  # the piano's own board, which shows the pianist's lights
     state: str = "connecting"  # then "playing"; at the end "done", "stopped" or "failed"

@@ -27,7 +27,8 @@ class Watcher:
         """The pianist is heard through ``keys``, until the performance ends."""
 
     def fitted(self, score: Song, fit: list[KeysFit]) -> None:
-        """The song as it is played, and how it was fitted onto the piano's keys."""
+        """The song as it is played, and how it was fitted onto the piano's keys:
+        before it is planned."""
 
     def planned(self, perf: Performance) -> None:
         """When it starts and its planned notes are known (``Performance.start_us``,

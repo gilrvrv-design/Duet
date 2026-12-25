@@ -140,7 +140,7 @@ class Practices:
                     score, links, instruments, mode=mode, ears=ears, clock=practice.clock,
                     show_next=show_next, watcher=practice,
                 )  # fmt: skip
-            practice.record = perf.record(practice.title, mode)
+                practice.record = perf.record(practice.title, mode)
 
         return self._begin(practice, robot, play, take_over)
 
@@ -166,8 +166,8 @@ class Practices:
     def _ears(
         self, practice: Practice, robot: RobotProfile, microphone: Microphone
     ) -> Iterator[KeyInput | Microphone | None]:
-        """What ``practice`` hears the pianist with, while this is open: its input, open and
-        overheard, or the ``microphone`` (which opens on the rig); None: nothing."""
+        """What ``practice`` hears the pianist with, while this is open: its input, open,
+        or the ``microphone`` (which opens on the rig); None: nothing."""
         if practice.input is None:
             yield None
         elif practice.input == RIG_MIC:
@@ -178,7 +178,6 @@ class Practices:
                     keys = opened.enter_context(self._input(practice, robot))
                 except Exception as exc:  # MIDI and audio backends raise their own kinds
                     raise InputFailed(f"could not open {practice.input}: {exc}") from exc
-                practice.hearing(keys)
                 yield keys
 
     def _input(self, practice: Practice, robot: RobotProfile) -> AbstractContextManager[KeyInput]:
@@ -309,7 +308,8 @@ class Practices:
         """Stop what plays on those of ``places`` that take one practice, and wait for it to
         end (up to TAKE_OVER_S)."""
         with self._lock:
-            playing = [p for at in places if at.exclusive for p in self._playing(at)]
+            on = [p for at in places if at.exclusive for p in self._playing(at)]
+            playing = {p.id: p for p in on}.values()  # each once, on however many of them
         for practice in playing:
             practice.stop()
         for practice in playing:

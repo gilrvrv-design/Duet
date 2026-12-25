@@ -1,7 +1,7 @@
 // How a board's microphone hears the piano: each way in words, in the order a page offers
 // them (the site says which it has for a board, GET /v1/live/inputs), and the one saved on
 // the Microphone page, kept in this browser (kept.js), which practices then use. Shared by
-// that page and the Play page (duet.studio.api.routes.play.hearing_js).
+// that page and the Play page (duet.studio.api.pages.shared_scripts).
 const HEARINGS = {
   "hub-typical": { label: "Standard: any piano", what: "Duet's own method. Expects each key to sound like a typical piano's." },
   hub: { label: "Standard: this piano's profile", what: "The same method, using how each key of this piano sounds." },

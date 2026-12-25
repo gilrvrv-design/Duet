@@ -399,12 +399,15 @@ def shard(tests: list[str], index: int, count: int, builds: bool = True) -> list
 
 def named_tests(changed: set[str]) -> list[str]:
     """A quick look before staging, not what a change can affect: the changed test files,
-    and those named after a changed Hub file (src/duet/conductor/live.py: test_live_api.py),
-    but those that drive a browser."""
+    those named after a changed Hub file or its folder (src/duet/conductor/live.py:
+    test_live_api.py; studio/cli/rig.py: test_cli.py too), or, if there is none, those that
+    import it, but those that drive a browser."""
     tests = list(TESTS.rglob("test_*.py"))
-    stems = {Path(f).stem for f in changed if f.startswith("src/")}
     chosen = {t for t in tests if str(t.relative_to(ROOT)) in changed}
-    chosen |= {t for t in tests for s in stems if f"_{s}_" in f"{t.stem}_"}
+    for file in (ROOT / f for f in changed if f.startswith("src/")):
+        names = {file.stem, file.parent.name}
+        named = {t for t in tests for name in names if f"_{name}_" in f"{t.stem}_"}
+        chosen |= named or {t for t in tests if module_of(file) in imports(t)}
     return sorted(str(t.relative_to(ROOT)) for t in chosen - mentioning(chosen, ("playwright",)))
 
 

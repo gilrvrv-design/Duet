@@ -1,6 +1,6 @@
 """A call-and-response session (spec §5.5 FR-P2 "call & response", §5.7).
 
-TurnLength alternate: the pianist plays a phrase while the light strip glows "your turn";
+Turns alternate: the pianist plays a phrase while the light strip glows "your turn";
 the robot answers right after with a variation of it. Repeat.
 """
 
@@ -42,7 +42,7 @@ class Answer(Protocol):
     song: Song | None  # the reply, to play; None: nothing to answer
 
 
-class Responder(Protocol):
+class Answers(Protocol):
     """Answers the pianist's phrases (the songwriter's, given by the studio: the conductor
     writes no music)."""
 
@@ -100,13 +100,13 @@ def call_and_response(
     devices: list[Player],
     clock: Clock,
     keys: KeyInput,
-    responder: Responder,
+    answers: Answers,
     length: TurnLength,
     turns: int = 4,
 ) -> Session:
-    """``turns`` phrases of the pianist, each answered by ``responder`` at once."""
+    """``turns`` phrases of the pianist, each answered by ``answers`` at once."""
     home_all(devices)
-    duet = _Duet(robot, keyboard, devices, clock, keys, responder, length)
+    duet = _Duet(robot, keyboard, devices, clock, keys, answers, length)
     session = Session()
     start = clock.now_us() + length.bar_us  # one bar to get ready
     for number in range(turns):
@@ -126,7 +126,7 @@ class _Duet:
     devices: list[Player]
     clock: Clock
     keys: KeyInput
-    responder: Responder
+    answers: Answers
     length: TurnLength
     position: int = HOME_STEPS
 
@@ -139,10 +139,10 @@ class _Duet:
             send_to(device, LedFrameAt(end, 0, led_count(self.keyboard), OFF))
         self.keys.start_turn(number, start)  # a scripted pianist's cue
         self.position = _listen_and_preposition(
-            self.keys, self.clock, start, end, self.responder, self.robot, self.devices,
+            self.keys, self.clock, start, end, self.answers, self.robot, self.devices,
             self.position,
         )  # fmt: skip
-        answer = self.responder.answer(self.keys.played, start)
+        answer = self.answers.answer(self.keys.played, start)
         reply_at = end if answer.song is None else self._play(answer.song, end)
         return Turn(answer.phrase, answer.kind, answer.reply, start, end, reply_at)
 
@@ -160,7 +160,7 @@ class _Duet:
         return perf.start_us
 
 
-def _listen_and_preposition(keys, clock, start, end, responder, robot, devices, position) -> int:
+def _listen_and_preposition(keys, clock, start, end, answers, robot, devices, position) -> int:
     """Listen until the turn ends. Meanwhile move the carriage to where the answer will
     probably start, so the robot can answer within a beat (FR-G1). Returns its position."""
     kin = robot.kinematics
@@ -169,7 +169,7 @@ def _listen_and_preposition(keys, clock, start, end, responder, robot, devices, 
     def reposition() -> None:
         nonlocal position, busy_until
         heard = [p.pitch for p in keys.played if p.t_us >= start]
-        guess = responder.predict_first(heard)
+        guess = answers.predict_first(heard)
         now = clock.now_us()
         if guess is None or now < busy_until:
             return

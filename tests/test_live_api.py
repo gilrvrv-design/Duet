@@ -4,6 +4,7 @@ simulated pianist (/v1/live)."""
 
 import json
 import struct
+import threading
 import time
 from contextlib import ExitStack, contextmanager, nullcontext
 from math import nan
@@ -15,8 +16,12 @@ from fastapi.testclient import TestClient
 from duet.conductor import live, microphone
 from duet.conductor.microphone import heard_where, needs_ears
 from duet.conductor.perform import LOOKAHEAD_US
+from duet.conductor.practice import Practice
 from duet.conductor.practice_log import PracticeLog
-from duet.conductor.practices import BROWSER, RIG_MIC, VIRTUAL
+from duet.conductor.practices import BROWSER, RIG_MIC, VIRTUAL, Practices
+from duet.conductor.rigs import LinkedRig
+from duet.errors import Problem
+from duet.instruments.profile import robot_profile
 from duet.listener.listening import SimulatedPianist
 from duet.listener.mic import MicKeys, MicListener
 from duet.listener.rig_ears import HEARING, PageSound
@@ -129,6 +134,22 @@ def test_one_practice_at_a_time_and_stop(client, device):
     second = practise(client, device, mode="play")  # the server and the rig are free again
     client.post(f"/v1/live/{second['id']}/stop")
     assert until_over(client, second["id"])["state"] == "stopped"
+
+
+def test_a_stuck_practice_on_both_boards_is_waited_for_once(monkeypatch):
+    """Taking over the two boards it holds waits ``TAKE_OVER_S`` for it, not that for each."""
+    monkeypatch.setattr("duet.conductor.practices.TAKE_OVER_S", 0.5)
+    practices, let_go = Practices({}), threading.Event()
+    rig, robot = LinkedRig("tcp://rig:1"), robot_profile()
+    stuck, following = (
+        Practice(name, name, "play", rig, lights="tcp://piano:1") for name in ("stuck", "next")
+    )
+    practices._begin(stuck, robot, lambda _: let_go.wait())
+    asked = time.monotonic()
+    with pytest.raises(Problem, match="stuck"):
+        practices._begin(following, robot, lambda _: None, take_over=True)
+    assert 0.5 <= time.monotonic() - asked < 0.9
+    let_go.set()
 
 
 def test_a_practice_can_take_over_the_rig(client, device):
@@ -266,7 +287,6 @@ def test_a_page_follows_the_rig_and_plays_the_piano_part(client, device):
 
 
 def test_the_server_offers_the_rig_it_plays_on(device):
-    from duet.conductor.rigs import LinkedRig
     from duet.studio.api.context import ServerRig
 
     plain = TestClient(app_with({}))
@@ -608,8 +628,6 @@ def test_a_key_heard_at_the_very_end_is_in_the_log_before_the_practice_ends():
     input heard is logged: a page following it stops at the end, and must not miss one."""
     from types import SimpleNamespace
 
-    from duet.conductor.practice import Practice
-    from duet.conductor.rigs import LinkedRig
     from duet.record import PlayedNote
 
     practice = Practice("p", "Two notes", "wait", LinkedRig("tcp://rig:1"))
@@ -689,7 +707,6 @@ def test_without_show_next_no_key_is_lit_as_next(client, device):
 def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device):
     """The page sends no link: the server's rig gets a new port each time the server
     starts, and a page left open from before would send the old one."""
-    from duet.conductor.rigs import LinkedRig
     from duet.studio.api.context import ServerRig
 
     app = app_with({})
@@ -781,7 +798,6 @@ def test_a_practice_starts_at_once_while_the_status_bar_asks_the_rig():
 
 def test_a_read_only_server_plays_only_on_its_own_rig(device):
     """On the public site a practice cannot make the server connect anywhere else."""
-    from duet.conductor.rigs import LinkedRig
     from duet.studio.api.context import ServerRig
 
     rig = ServerRig(LinkedRig(device.serial_url), "bottles-v1")
@@ -957,7 +973,6 @@ def test_a_song_for_the_piano_alone_is_practised_with_no_bottles(device, mode, h
     """No bot part: the rig homes and lights the keys (or, with nobody heard, plays them
     through its MIDI out), and strikes nothing, on the xylophone's board as on the
     server's own rig."""
-    from duet.conductor.rigs import LinkedRig
     from duet.studio.api.context import ServerRig
 
     app = app_with({})
