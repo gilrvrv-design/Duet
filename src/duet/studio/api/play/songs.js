@@ -238,9 +238,11 @@ function showMaking() {
   menus();
 }
 // The bottles chosen: the song played with them, alone on the piano, or as the duet again.
+let bottlesOn = null;  // those last chosen here, for a duet asked for from the piano alone
 async function chooseBottles(bottles) {
   const was = alone();
   if (bottles === choice.bottles || !await showMadeAs({ bottles })) return;
+  if (!alone()) bottlesOn = bottles;
   if (alone() !== was) {
     const t = tried.get($("song").value);
     return !alone() && t && !isDuet(t) ? makeAgain(t) : playedThisWay(t);
@@ -318,36 +320,39 @@ function adjusted(report) {  // what repair changed for the rig, in one line
   return changes.length ? `Adjusted for the rig: ${changes.join(", ")}.` : "Plays on the rig as written.";
 }
 // A song made on the page, kept in this browser if it can be, and listed; the panel says
-// what it is, and its Use it chooses it. Until then the song chosen stays the one shown and
-// played, though it be the same song made before: the file, whose duet this is, goes then.
+// what it is, and its Use it chooses it. Where the song chosen is the same one, made before (or the
+// file, whose duet this is), the new one takes its place at once.
 function addTried(view, note, from) {
   const id = triedId(from.made), duet = isDuet(from);
   if (!duet) adapted.set(adaptedKey(id, { ...from.asked, bottles: false }), view);
   const t = duet ? { ...view, adjusted: note, ...from } : { title: view.title, ...from };
   tried.set(id, t);  // before it is kept, with the others
-  if (duet) forgetViews(id, $("song").value);
+  if (duet) forgetViews(id);
   const file = duet && from.fp && lasting(t) ? triedId(fileMade(from.fp)) : null;  // the same song: one entry
-  if (file && file !== $("song").value) dropTried(file);
+  const replaced = [id, file].includes($("song").value);
+  if (file) { tried.delete(file); unlist(file); }
   const why = !lasting(t) ? "ChatGPT did not arrange it, so it is asked again when the file is added again"
     : !keepTried() || !duet && !keepOriginals() ? "this browser's storage is full" : null;
   if (!why && !keepOriginals()) note += " Its original is kept for this visit only: this browser's storage is full.";
   listTried(t, why ? THIS_VISIT : KEPT);
   const where = why ? `Kept for this visit only: ${why}.` : "Kept in this browser.";
-  madePanel(t.title, [facts(view), note, where], () => {
-    if (duet) forgetViews(id);
-    if (file) dropTried(file);
-    return use(from, why ? `${note} ${where}` : note);
-  });
+  madePanel(t.title, [facts(view), note, where], () => use(from, why ? `${note} ${where}` : note));
+  if (replaced) return replaceChosen(id);
 }
-function dropTried(id) { tried.delete(id); unlist(id); }
-// The song ``id`` was made again: how the one before was adapted is forgotten, but for the
-// way it is shown now, if it is the one ``shown``.
-function forgetViews(id, shown = null) {
-  const now = shown === id ? adaptedKey(id, played()) : null;
-  for (const key of adapted.keys()) if (key !== now && JSON.parse(key)[0] === id) adapted.delete(key);
+function forgetViews(id) {  // how the song ``id`` was adapted, now that it is made again
+  for (const key of adapted.keys()) if (JSON.parse(key)[0] === id) adapted.delete(key);
+}
+// The song chosen, made again as ``id``: chosen and shown, but the score of a practice under
+// way stays, and the song is shown when that ends (playing).
+let toShow = false;
+function replaceChosen(id) {
+  $("song").value = id;
+  kept.set(KEPT_CHOSEN, id);
+  toShow = practising;
+  if (!practising) return showChosen();
 }
 function use(from, note) {  // a song made on the page, chosen, and played as it was made
-  showMadeAs(isDuet(from) ? (alone() ? { bottles: ADDRESS_BOTTLES } : {}) : aloneAs(from.asked));
+  showMadeAs(isDuet(from) ? (alone() ? { bottles: bottlesOn ?? ADDRESS_BOTTLES } : {}) : aloneAs(from.asked));
   return chooseTried(from.made, note);
 }
 function chooseTried(made, note) {

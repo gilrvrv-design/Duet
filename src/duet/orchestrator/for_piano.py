@@ -38,7 +38,7 @@ PianoSplit = Literal["piano", "tune"]  # both hands, or the tune alone
 Players = Sequence[Sequence[TrackNote]]  # each player's notes, whoever has the tune
 SAME_TUNE = 0.5  # of an original's tune, the share its duet has at the same times, at least
 EASED = 0.05  # beats: a note this little over a bar line does not sound in the next bar
-NEAR = 0.25  # beats: a duet's note at most this far from the piece's is that note, played
+NEAR = 0.125  # beats: a duet's note at most this far from the piece's is that note, played
 LOWEST_KEY = to_midi("A0")  # a piano's
 NEARER = 0.5  # a player's notes change octave if that leaves at most this much of the leaps
 
@@ -117,8 +117,8 @@ def _a_chord(notes: Sequence[TrackNote]) -> bool:
 def both_hands(played: Read, level: int, meta: dict) -> list[TrackNote]:
     """``played`` with both hands: its tune in the right, over a left hand at ``level``
     chosen from its accompaniment, in the octave under the tune's lowest note, or the
-    piano's lowest where the tune goes that low, but for the keys the tune is playing; the
-    right hand alone where it has none."""
+    piano's lowest where the tune goes that low, its keys given up to the tune where it
+    plays them; the right hand alone where it has none."""
     beats_per_bar = meta["time_signature"][0]
     low = max(LOWEST_KEY, min(n.pitch for n in played.tune) - OCTAVE)
     left = left_hand(
@@ -129,13 +129,19 @@ def both_hands(played: Read, level: int, meta: dict) -> list[TrackNote]:
         beats_per_bar,
         meta["tempo_bpm"],
     )
-    return played.tune + [n for n in left if not _on_a_key_of(n, played.tune)]
+    given_up = (_until(n, played.tune) for n in left)
+    return played.tune + [n for n in given_up if n.dur > 0]
 
 
-def _on_a_key_of(note: TrackNote, tune: Sequence[TrackNote]) -> bool:
-    """Whether ``tune`` plays the key of ``note`` while it sounds."""
+def _until(note: TrackNote, tune: Sequence[TrackNote]) -> TrackNote:
+    """``note`` until ``tune`` plays its key; of no length where the tune has it already."""
     ends = note.beat + note.dur
-    return any(t.pitch == note.pitch and t.beat < ends and note.beat < t.beat + t.dur for t in tune)
+    taken = [
+        max(t.beat, note.beat)
+        for t in tune
+        if t.pitch == note.pitch and t.beat < ends and note.beat < t.beat + t.dur
+    ]
+    return replace(note, dur=min(taken) - note.beat) if taken else note
 
 
 def for_piano(
@@ -260,7 +266,7 @@ def _whole_tune(own: Read, piece: Read, beats_per_bar: int) -> Read:
 
 def _same_notes(tune: Sequence[TrackNote], other: Sequence[TrackNote]) -> dict[int, TrackNote]:
     """The note of ``other`` that each note of ``tune`` (by its place) is, in any octave:
-    those struck within a beat's quarter of each other, the nearest first, each once."""
+    those struck within NEAR of each other, the nearest first, each once."""
     by_class: dict[int, list[int]] = {}
     for j, n in enumerate(other):
         by_class.setdefault(n.pitch % OCTAVE, []).append(j)
