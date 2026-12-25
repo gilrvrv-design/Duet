@@ -668,9 +668,9 @@ def test_a_duet_is_played_with_its_piano_part_made_at_a_level():
     from duet.music.song import load_song
 
     client = TestClient(create_app(store=new_store()))
-    mary = load_song(ROOT / "examples" / "mary-had-a-little-lamb.json")
-    stored = client.post("/v1/songs", json=mary.to_dict()).json()
-    robot = [e for e in mary.to_dict()["events"] if e["part"] == "robot"]
+    duet = load_song(ROOT / "examples" / "the-entertainer.json")
+    stored = client.post("/v1/songs", json=duet.to_dict()).json()
+    robot = [e for e in duet.to_dict()["events"] if e["part"] == "robot"]
     sizes = []
     for way in ({"split": "tune"}, {"split": "piano", "difficulty": 1},
                 {"split": "piano", "difficulty": 4}):  # fmt: skip
@@ -681,7 +681,7 @@ def test_a_duet_is_played_with_its_piano_part_made_at_a_level():
         hand = song["parts"]["pianist"]["hand"]
         assert hand == ("right" if way["split"] == "tune" else "both")
         sizes.append(sum(e["part"] == "pianist" for e in song["events"]))
-        sent = client.post("/v1/songs/piano", json={"song": mary.to_dict(), **way, "bottles": True})
+        sent = client.post("/v1/songs/piano", json={"song": duet.to_dict(), **way, "bottles": True})
         assert sent.json() == made.json()
     assert sizes == sorted(sizes) and len(set(sizes)) == 3  # more left hand at each level
 

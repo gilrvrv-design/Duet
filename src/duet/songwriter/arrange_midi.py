@@ -7,8 +7,8 @@ is first transcribed to MIDI, duet.songwriter.audio). The notes come as each pla
    pitch classes (FR-A21), so its chords are the bottles' too.
 2. The pianist plays the song (FR-A20, FR-A22): its tune in the right hand, found note
    by note whoever plays it (duet.orchestrator.melody), over a light left hand the
-   orchestrator chooses from the piece's other notes (duet.orchestrator.for_piano.both_hands,
-   the same both hands as on the piano alone).
+   orchestrator chooses from the piece's other notes, where it has any
+   (duet.orchestrator.for_piano.both_hands, the same both hands as on the piano alone).
 3. The bottles play a second voice from the harmony (``second_voice``): chord tones a
    third or a sixth from the tune on the strong beats, and answers where the tune holds
    a note or rests; never the tune itself, nor a note that clashes with the left hand.
@@ -37,7 +37,7 @@ from duet.music.pitch import (
 from duet.music.song import Duo, Song
 from duet.music.track import TrackNote, events
 from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony
-from duet.orchestrator.for_piano import Players, Read, both_hands, read
+from duet.orchestrator.for_piano import Players, Read, both_hands, hand, read
 
 KEY_SHIFTS = 6  # the song moves at most this many semitones, up or down, to a key
 THIRDS_AND_SIXTHS = frozenset({3, 4, 8, 9})  # semitones, in any octave: the sweetest beside a tune
@@ -121,7 +121,7 @@ def _written(played: Read, meta: dict, duo: Duo, robot: RobotProfile, level: int
     return Song.model_validate(
         {
             "meta": {**meta, "key": played.key},
-            "parts": duo.parts(hand="both", lead="human"),
+            "parts": duo.parts(hand=hand("piano", played), lead="human"),
             "events": written,
         }
     )

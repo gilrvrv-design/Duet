@@ -51,6 +51,12 @@ def tracks(bpm, **named):
     return midi
 
 
+def with_chords(pitches):
+    """``tune``, over a chord of G held for each half bar."""
+    chords = [(at, 1.9, p) for at in range(0, len(pitches), 2) for p in (43, 47, 50)]
+    return tracks(120, sung=[(i, 0.9, p) for i, p in enumerate(pitches)], chords=chords)
+
+
 def test_transpose_finds_the_bottle_key():
     assert best_transpose([60, 64, 67], BOTTLES.pitches) == 12
     assert best_transpose([72, 76, 79], BOTTLES.pitches) == 0
@@ -72,9 +78,9 @@ def test_the_pianist_plays_the_tune_and_the_bottles_a_second_voice():
     assert result.coverage_before < result.coverage_after == 1.0
     piano, bottles = tune_and_bottles(result)
     moved = [(i, p - 2) for i, p in enumerate(twinkle_d)]
-    assert set(moved) <= piano  # every tune note, at its time, in the piano part
     assert result.song.parts["pianist"].role == "melody"
-    assert result.song.parts["pianist"].hand == "both"
+    assert piano == set(moved)  # and nothing else: a tune alone is given no left hand
+    assert result.song.parts["pianist"].hand == "right"
     assert bottles and all(p in BOTTLES.pitches for _, p in bottles)
     tune_at = dict(moved)
     assert all((p - tune_at[b]) % 12 != 0 for b, p in bottles if b in tune_at)  # not the tune
@@ -93,8 +99,10 @@ def test_the_bottles_answer_where_the_tune_holds_a_note():
 
 @pytest.mark.parametrize("level", [1, 2, 4])
 def test_the_level_is_the_left_hand_s(level):
-    result = arrange_midi_file(tune(TWINKLE_G), level=level)[0]
-    left = [e for e in result.song.part_events("pianist") if e.pitch < min(TWINKLE_G)]
+    result = arrange_midi_file(with_chords(TWINKLE_G), level=level)[0]
+    sung = min(TWINKLE_G) + result.transpose
+    left = [e for e in result.song.part_events("pianist") if e.pitch < sung]
+    assert result.song.parts["pianist"].hand == "both"
     at_once = max(sum((o.bar, o.beat) == (e.bar, e.beat) for o in left) for e in left)
     assert at_once == (3 if level >= 4 else 1)
     assert result.song.meta.difficulty_target is None  # the tune sets the piano's level
@@ -164,13 +172,13 @@ def test_any_tune_is_the_piano_s_and_the_bottles_play_another_line(pitches, leng
     assert all((p - sounding[b]) % 12 for b, p in bottles if b in sounding)
 
 
-# The piano alone (split=piano): the tune and its chords, both the person's ---------------
+# The piano alone (split=piano): the tune and its accompaniment, both the person's ---------------
 
 
 @pytest.mark.parametrize("level", [1, 2, 4])
-def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
+def test_for_the_piano_alone_the_tune_is_over_its_chords_in_one_part(level):
     """The tune in the octave it was written in, the left hand in the octave under it."""
-    song, warnings = piano_midi_file(tune(TWINKLE_G), title="Twinkle", level=level)
+    song, warnings = piano_midi_file(with_chords(TWINKLE_G), title="Twinkle", level=level)
     assert warnings == []
     (name,) = song.parts
     info = song.parts[name]
@@ -207,11 +215,13 @@ def test_for_the_piano_alone_the_tune_is_over_its_accompaniment():
     assert [e.pitch for e in song.events if e.pitch >= tune] == [p for _, _, p in sung]
 
 
-def test_for_the_piano_alone_the_tune_alone_is_the_right_hand_and_no_left():
-    song, warnings = piano_midi_file(tune(TWINKLE_G), title="Twinkle", split="tune")
+@pytest.mark.parametrize("asked", [{"split": "tune"}, {"split": "piano", "level": 4}])
+def test_for_the_piano_alone_a_tune_alone_is_the_right_hand_and_no_left(asked):
+    """Whatever is asked: a left hand the piece does not have is never made up."""
+    song, warnings = piano_midi_file(tune(TWINKLE_G), title="Twinkle", **asked)
     assert warnings == []
     (name,) = song.parts
-    assert song.parts[name].hand == "right"
+    assert song.parts[name].hand == "right" and song.parts[name].levels == ()
     assert [e.pitch for e in song.part_events(name)] == TWINKLE_G
     assert song.meta.key == "G major"
     assert check_pianist(song, PIANO, part=name) == []

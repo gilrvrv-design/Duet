@@ -31,10 +31,12 @@ solo; since 2026-12-25, in place of the "Arrangement" buttons) plays it on the p
 buttons, section 3 ("Melody": the right hand alone, `tune`; Easy, Medium and Hard: a
 left hand added, `piano` at levels 1, 2 and 4) are for both: since 2026-12-25 a duet
 too, a site's or one made from an added file or a description, is played with its piano
-part made so, the tune of its own piano part found note by note (as written where it is
-one line), the left hand from the original MIDI file, and the bottles as written
+part made so, the tune of the original MIDI file all the way through, also in the bars
+where the duet gives it to the bottles, but for the bars it leaves the pianist
+silent, where only the left hand may play (with no original, the tune of its own piano part,
+found note by note), the left hand from the original MIDI file, and the bottles as written
 (`orchestrator.for_piano.with_the_bottles`), so the
-pianist chooses how much they play. A site duet whose bottles carry the tune (Sunrise,
+pianist chooses how much they play. A site duet with no original whose bottles carry the tune (Sunrise,
 Rain) gives the pianist its own line, not the tune. Either is a way to
 play the song chosen, adapted by the orchestrator (`orchestrator/for_piano.py`) when
 chosen, that makes no other song: a duet is still made at no level, and a level chosen
@@ -49,8 +51,12 @@ and in any duet played at a level, ChatGPT's too, is the orchestrator's choice f
 On 76 pop songs in 4/4 of POP909-CL (every twelfth), against the chords people marked in
 them, at levels 1, 2 and 4: the lowest note on beat 1 was the marked bass in 94% of bars
 (before: 32%, 30%, 27%), and 97%, 94% and 92% of its notes were in the marked chord
-(before: 74%, 77%, 77%). A recording has only its melody, so its left hand is still
-written from chords, or, in a duet, chosen from the piano part the duet came with.
+(before: 74%, 77%, 77%). A piece with no accompaniment, as every recording's
+melody, has no left hand at any level: the rules never make up chords for a piece that has none.
+ChatGPT is a songwriter, so the left hand it writes, in a duet of such a piece or in a song
+of its own, stays, and the levels are chosen from it. Easy is offered where a song has any
+left hand, its other bars left blank; Medium and Hard where at least half its bars have what
+they add (`for_piano.levels`).
 
 ## The problem
 
@@ -107,8 +113,8 @@ A new `songwriter/arrange_midi.py`, run by MIDI import before repair:
   never the first or last note of the phrase.
 - **Hand over**: a phrase that keeps under a set share of its notes (say 70%) goes to the
   piano whole; the bottles rest or take its long notes.
-- **Piano by level**: the piano part is rebuilt from the chords at the song's difficulty
-  (`accompaniment.pianist_part`, reused), plus the melody phrases handed over, kept an
+- **Piano by level**: the piano part is chosen from the piece's accompaniment at the
+  song's difficulty (`orchestrator/left_hand.py`), plus the melody phrases handed over, kept an
   octave or more below the bottles while they play.
 - Repair then runs as now; it should find little left to fix. Its changes are reported
   as today.

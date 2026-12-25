@@ -153,6 +153,35 @@ def test_a_duet_s_left_hand_is_chosen_from_the_piece_it_was_arranged_from():
     assert made.part_events("robot") == duet(2).part_events("robot")
 
 
+def test_a_bar_the_duet_leaves_the_pianist_silent_has_no_tune_only_a_left_hand():
+    """The bottles have the tune. In bar 1 the pianist has only a bass, and gets the tune; in
+    bar 2 nothing, so no tune, and at a level the left hand the piece has there."""
+    whole = duet(0)
+    bass = whole.events[0].model_copy(update={"pitch": 48, "dur": 2})
+    sung = [e.model_copy(update={"part": "robot"}) for e in whole.part_events("pianist")]
+    shared = whole.with_events([bass, *(e for e in sung if e.pitch != 41)])
+    piece = read([SUNG, STRIDE], META)
+    melody, easy = (with_the_bottles(shared, split, 1, piece) for split in ("tune", "piano"))
+    assert [e.pitch % 12 for e in melody.part_events("pianist")] == [n.pitch % 12 for n in SUNG[:4]]
+    assert {e.bar for e in melody.part_events("pianist")} == {1}
+    tune = {(e.bar, e.beat, e.pitch) for e in melody.part_events("pianist")}
+    left = {(e.bar, e.beat, e.pitch) for e in easy.part_events("pianist")} - tune
+    assert {bar for bar, _, _ in left} == {1, 2}
+
+
+def test_a_duet_of_a_tune_alone_keeps_the_left_hand_its_songwriter_wrote():
+    made = with_the_bottles(duet(0), "piano", 1, read([SUNG], META))
+    assert {p % 12 for _, _, p in left_of(made)} == {41 % 12}
+
+
+def test_a_duet_with_no_left_hand_written_or_in_its_piece_is_given_none():
+    whole = duet(0)
+    bare = whole.with_events([e for e in whole.events if e.pitch != 41])
+    made = with_the_bottles(bare, "piano", 4, read([SUNG], META))
+    assert [e.pitch for e in made.part_events("pianist")] == [n.pitch for n in SUNG]
+    assert (made.parts["pianist"].hand, made.parts["pianist"].levels) == ("right", ())
+
+
 def test_a_duet_with_no_original_or_another_piece_s_has_its_own_left_hand():
     other = notes(*((i, 1, p) for i, p in enumerate([60, 61, 66, 71, 70, 63, 61, 68])))
     for original in (None, read([other, STRIDE], META)):

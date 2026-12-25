@@ -1200,25 +1200,49 @@ def test_only_the_levels_a_song_has_are_offered(hub, phone):
     assert len(set(tops)) == 1  # one row
 
 
+def test_a_song_with_a_left_hand_in_a_few_bars_offers_easy(hub, phone):
+    """Night Walk's duet: its pianist has notes under the tune in 7 of 16 bars."""
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    select_song(phone, label="Night walk")
+    expect(phone.locator("[data-hand='1']")).to_be_visible()
+    expect(phone.locator("[data-hand]:not([hidden])")).to_have_count(2)  # Melody, Easy
+
+
+def test_with_the_bottles_too_no_left_hand_is_offered_where_there_is_none(hub, phone):
+    """Mary's piece is a tune alone, and its duet's pianist has no other notes: Melody is the
+    one difficulty shown, and one chosen on another song falls to it."""
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    select_song(phone, label="The Entertainer")
+    way(phone, hand="Easy")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
+    select_song(phone, label="Mary Had a Little Lamb")
+    expect(phone.get_by_role("group", name="Difficulty").get_by_role("button")).to_have_text(
+        ["Melodyright hand"]
+    )
+    expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
+
+
 def test_a_duet_s_piano_part_is_chosen_and_its_bottles_stay_as_written(hub, phone):
     """With the bottles too, the pianist plays the song's tune, alone (Melody, at first) or
     over a left hand at the level chosen (POST /v1/songs/{id}/piano with bottles=true),
     and the bottles as written; a duet made from a file added alike (POST
     /v1/songs/piano)."""
-    title = "Mary Had a Little Lamb"
-    written = as_played("mary-had-a-little-lamb")
+    title = "The Entertainer"
+    written = as_played("the-entertainer")
     robot = [e for e in written["events"] if e["part"] == "robot"]
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
-    mary = phone.locator("#song option", has_text=title).get_attribute("value")
-    # Mary's own: the song chosen as the page opened is made too, and may answer later
-    with phone.expect_response(f"**/v1/songs/{mary}/piano") as made:
-        select_song(phone, mary)
+    song_id = phone.locator("#song option", has_text=title).get_attribute("value")
+    # This song's own: the song chosen as the page opened is made too, and may answer later
+    with phone.expect_response(f"**/v1/songs/{song_id}/piano") as made:
+        select_song(phone, song_id)
     assert made.value.request.post_data_json == {"split": "tune", "bottles": True}
     assert made.value.json()["song"]["parts"]["pianist"]["hand"] == "right"
-    with phone.expect_response(f"**/v1/songs/{mary}/piano") as made:
+    with phone.expect_response(f"**/v1/songs/{song_id}/piano") as made:
         way(phone, hand="Easy")
     asked = made.value.request.post_data_json
     assert asked == {"split": "piano", "difficulty": "1", "bottles": True}
@@ -1879,9 +1903,8 @@ def test_a_real_piano_shows_its_board_s_keys_at_every_level(hub, phone, piano_de
     phone.goto(f"{hub}/#lights={piano_device.serial_url}")
     phone.reload()  # the address's fragment alone does not load the page again
     expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
-    night = phone.locator("#song option", has_text="Night walk").get_attribute("value")
-    select_song(phone, night)
-    expect(phone.locator("[data-hand='2']")).to_be_visible()  # its duet has Easy and Medium
+    select_song(phone, label="The Entertainer")
+    expect(phone.locator("[data-hand='2']")).to_be_visible()  # its duet has every level
     for hand in ("2", "1", "none"):
         planned_ok = lambda r: r.url.endswith("/v1/live/planned") and r.ok  # noqa: E731
         with phone.expect_response(planned_ok) as planned:  # once the level's part is made

@@ -59,8 +59,8 @@ classDiagram
   in `songwriter/arrange_midi.py`) is the only code that makes a duet of notes: it moves
   the song to the bottles' key, gives the pianist the tune (found note by note,
   `orchestrator/melody`) over a light left hand the orchestrator chooses from the
-  piece's other notes (`orchestrator/left_hand.py`, as on the piano alone; for a tune
-  with none, as a recording's, it is written from the chords the tune suggests), writes the
+  piece's other notes (`orchestrator/left_hand.py`, as on the piano alone; a tune
+  with no accompaniment, as a recording's, gets no left hand), writes the
   bot a second voice from the chords and suggests a bottle retuning; the rig that plays
   it repairs the bot's part (`orchestrator/fitting.py`). A recording and a MIDI file with the
   same notes make the same duet.
@@ -122,7 +122,7 @@ the board (on its own page, else `DUET_PIANO` in its firmware), and `keyboards_s
 the person's keyboard those keys; a board over a 25-key keyboard has two octaves. The
 site's piano, on screen or the virtual pianist's, is the keyboard profile's (`piano-88`,
 A0 to C8). A piano part made from a tune at any level is the tune over a left hand in the
-octave under it (`for_piano.both_hands`), and every level is fitted onto the keys alike.
+octave under it, where its piece has an accompaniment (`for_piano.both_hands`), and every level is fitted onto the keys alike.
 The Play page draws a real piano's own keys at every level; the site's piano, the keys
 around the pianist's notes. A practice (`duet.conductor.live.play_live`), its score before Start
 (`POST /v1/live/planned`, given the board as it describes itself) and a plan file for
