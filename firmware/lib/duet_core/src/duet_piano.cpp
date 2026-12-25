@@ -49,7 +49,9 @@ KeyboardInstrument piano_keyboard(const PianoSetup& p) {
           full.black_key_mm * w / full.white_key_mm,
           full.key_gap_mm * w / full.white_key_mm,
           whites * w + p.nudge_mm,
-          p.leds};
+          p.leds,
+          full.white_key_leds,
+          full.black_key_leds};
 }
 
 int32_t strip_index(const PianoSetup& p, int32_t first, int32_t count) {

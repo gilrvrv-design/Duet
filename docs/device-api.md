@@ -99,8 +99,9 @@ the keys' lights scale with it), the white key whose
 left edge the strip's first LED starts at (`strip_key`), the strip's LEDs (`leds`, 1-600)
 and LEDs a metre (`leds_per_m`, 10-400: any density, the common ones offered), which end its first LED is at (`reversed`: the
 right), how bright it shines (`brightness`, 1-255) and how far right of `strip_key` it
-really starts (`nudge_mm`, at most the strip's length either way). Each key lights the LEDs over it; a key
-the strip does not reach stays dark. The board tells the Hub where the strip lies in its
+really starts (`nudge_mm`, at most the strip's length either way). Each key lights the LEDs over it, at most
+as many as the piano profile gives a white or a black key (`white_key_leds`,
+`black_key_leds`: the middle ones; the highest key all of them); a key the strip does not reach stays dark. The board tells the Hub where the strip lies in its
 LED strip's channel ([protocol](device-protocol.md)), so a practice lights the keys as
 the board's calibration does. Until a setup is saved, the board's own holds (the SP805E:
 60 LEDs at 60 a metre from C2, brightness 50; other boards 176 at 144 a metre from A0).

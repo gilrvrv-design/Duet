@@ -106,6 +106,27 @@ def test_a_sparse_strip_still_lights_one_led_per_key():
     assert all(led_span(m, sparse)[1] == 1 for m in range(21, 109))
 
 
+def test_every_key_lights_as_many_leds_as_the_others_of_its_colour():
+    """On a dense strip (a 25-key board, C3-C5, 332 LEDs a metre) each white key lights 3
+    LEDs and each black key 2, the middle ones of those over it; the highest key, C5, with
+    no black key beside it, lights all those over it, as before the counts."""
+    mini = Channel(
+        kind=LED_STRIP, count=101, strip_key=48, leds_per_m=332, white_key_mm=19.5, low=48, high=72
+    )
+    keyboard = KeyboardProfile(strip_over(PIANO.instrument, mini))
+    assert (keyboard.led.white_key_leds, keyboard.led.black_key_leds) == (3, 2)
+    spans = {m: led_span(m, keyboard) for m in range(48, 73)}
+    assert all(spans[m][1] == (2 if is_black_key(m) else 3) for m in range(48, 72))
+    uncounted = keyboard.led.revised({"white_key_leds": None, "black_key_leds": None})
+    whole = KeyboardProfile(keyboard.instrument.revised({"human": {"guide": uncounted}}))
+    assert spans[72] == led_span(72, whole) == (91, 6)  # C5: as it was
+    for m in range(48, 72):  # within the LEDs over the key, nearest its middle
+        (first, count), (a, n) = spans[m], led_span(m, whole)
+        assert a <= first and first + count <= a + n and abs(2 * first + count - 2 * a - n) <= 1
+    lit = sorted(spans.values())
+    assert all(f + c <= g for (f, c), (g, _) in zip(lit, lit[1:], strict=False))  # no LED shared
+
+
 def test_led_plan_cues():
     score = make_song(pianist=[(1, 1, 1, "C4"), (1, 3, 2, "E4")], tempo=120)
     cues = led_plan(score, PIANO, part="pianist")

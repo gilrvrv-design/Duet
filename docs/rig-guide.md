@@ -434,8 +434,11 @@ average) across the solenoid, stripe to +12 V.
 - Each key lights the LEDs over the part of it you can see at the back of the keyboard,
   as KeyGlow does: a white key between its black neighbours, a black key where it really
   sits (black keys split C–E into 5 equal parts and F–B into 7, so they are off-centre),
-  with a small dark gap between keys, so no LED lights two keys. About two LEDs per key
-  at 144 LED/m. The mapping is `timelines.led_span()` (and the same in the rig's own
+  with a small dark gap between keys, so no LED lights two keys. So that every key looks
+  the same, a white key lights at most 3 of those LEDs and a black key at most 2, the
+  middle ones (`white_key_leds`, `black_key_leds` in the piano profile); the highest key
+  (C8, or C5 on a 25-key board), with no black key beside it, lights all those over it.
+  A sparser strip has fewer over a key: about two LEDs per key at 144 LED/m. The mapping is `timelines.led_span()` (and the same in the rig's own
   planner); the picture above is drawn from it. The key sizes are in the piano profile:
   `white_key_mm`, `black_key_mm`, `key_gap_mm`.
 - To line the strip up: `duet calibrate-lights --device <link>` lights every C red and

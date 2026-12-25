@@ -145,12 +145,23 @@ def key_span_mm(midi: int, keyboard: KeyboardProfile) -> tuple[float, float]:
     return a - origin + led.key_gap_mm / 2, b - origin - led.key_gap_mm / 2
 
 
+def key_leds(midi: int, keyboard: KeyboardProfile) -> int | None:
+    """How many LEDs a key lights (the profile's ``white_key_leds``, ``black_key_leds``);
+    None: all those over it, as the highest key does, for it has no black key beside it
+    to share its width with."""
+    if midi == keyboard.high:
+        return None
+    led = keyboard.led
+    return led.black_key_leds if is_black_key(midi) else led.white_key_leds
+
+
 def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int] | None:
     """(first LED, count) of the LEDs above a key: those whose centres are over its lit
-    part (key_span_mm); on a sparse strip where none is, the LED nearest its middle.
-    None for a key the strip does not reach: it stays dark (as KeyGlow has it).
-    LED i's centre is (i + 0.5) LED pitches past the strip's start, which is
-    ``first_led_mm`` past the lowest key's left edge (as led_count and the views have it)."""
+    part (key_span_mm), at most ``key_leds`` of them, the ones nearest its middle; on a
+    sparse strip where none is, the LED nearest its middle. None for a key the strip does
+    not reach: it stays dark (as KeyGlow has it). LED i's centre is (i + 0.5) LED pitches
+    past the strip's start, which is ``first_led_mm`` past the lowest key's left edge (as
+    led_count and the views have it)."""
     if not keyboard.contains(midi):
         raise ValueError(f"key {midi} is not on the keyboard")
     a, b = key_span_mm(midi, keyboard)
@@ -159,6 +170,10 @@ def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int] | None:
     first, last = math.ceil(a / pitch_mm - 0.5), math.floor(b / pitch_mm - 0.5)
     if first > last:
         first = last = math.floor((a + b) / 2 / pitch_mm)
+    n = key_leds(midi, keyboard)
+    if n is not None and last - first + 1 > n:  # the n whose centres are nearest its middle
+        first = min(max(math.floor((a + b) / 2 / pitch_mm - n / 2 + 0.5), first), last - n + 1)
+        last = first + n - 1
     first, last = max(first, 0), min(last, led_count(keyboard) - 1)
     return (first, last - first + 1) if first <= last else None
 

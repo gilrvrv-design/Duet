@@ -1,7 +1,8 @@
 // The keyboard and the LED strip over it (duet.orchestrator.timelines.key_span_mm,
 // led_span, led_count): each key lights the LEDs over its visible part, a black key where
-// it sits; a key the strip does not reach stays dark. Orchestrator Lite plans the lights
-// by it, and the board's calibration lights the C keys by it.
+// it sits, at most the profile's number of them for a white or black key (the middle
+// ones; the highest key all); a key the strip does not reach stays dark. Orchestrator
+// Lite plans the lights by it, and the board's calibration lights the C keys by it.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -38,6 +39,12 @@ class Keys {
       auto first = static_cast<int64_t>(std::ceil(a / pitch_mm - 0.5));
       auto last = static_cast<int64_t>(std::floor(b / pitch_mm - 0.5));
       if (first > last) first = last = static_cast<int64_t>(std::floor((a + b) / 2 / pitch_mm));
+      int64_t n = key_leds(midi);
+      if (n && last - first + 1 > n) {  // the n whose centres are nearest its middle
+        auto middle = static_cast<int64_t>(std::floor((a + b) / 2 / pitch_mm - n / 2.0 + 0.5));
+        first = std::min(std::max(middle, first), last - n + 1);
+        last = first + n - 1;
+      }
       first = std::max<int64_t>(first, 0);
       last = std::min<int64_t>(last, total_ - 1);
       spans_[midi - kb.low] = {static_cast<int32_t>(first),
@@ -51,6 +58,11 @@ class Keys {
   int32_t total() const { return total_; }
 
  private:
+  // How many LEDs a key lights; 0: all over it, as the highest key does.
+  int64_t key_leds(int midi) const {
+    if (midi == kb_.high) return 0;
+    return is_black_key(midi) ? kb_.black_key_leds : kb_.white_key_leds;
+  }
   // From the left edge of MIDI 0's octave: black keys split C-E into 5 and F-B into 7.
   double white_left(int midi) const {
     static constexpr int kWhitesBelow[12] = {0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6};
