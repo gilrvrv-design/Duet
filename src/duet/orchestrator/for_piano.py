@@ -165,12 +165,12 @@ def song_for_piano(score: Song, split: PianoSplit, level: int = PIANIST_LEVEL) -
 
 
 def with_the_bottles(
-    score: Song, split: PianoSplit, level: int = PIANIST_LEVEL, original: Players | None = None
+    score: Song, split: PianoSplit, level: int = PIANIST_LEVEL, original: Read | None = None
 ) -> Song:
     """``score``, a duet, its bots' parts as written and its person's played as ``split``
     asks: the tune of the person's own part (found note by note: as written, where it is
-    one line), alone or over a left hand at ``level``, chosen from what the players of the
-    ``original`` it was arranged from play under it (``_under_the_duet``), or, where there
+    one line), alone or over a left hand at ``level``, chosen from what the
+    ``original`` it was arranged from has under it (``_under_the_duet``), or, where there
     is none, from the person's own other notes; for a tune with neither, written from the
     chords of all the parts."""
     players, meta, human = _players(score), _meta(score), score.part_played_by("human")
@@ -178,7 +178,7 @@ def with_the_bottles(
         [n for notes in players.values() for n in notes], score.meta.beats_per_bar
     )
     own = read([players[human]], meta)
-    under = _under_the_duet(read(original, meta), own.tune, score) if original else []
+    under = _under_the_duet(original, own.tune, score) if original else []
     played = Read(key, chords, own.tune, under or own.accompaniment)
     notes = events(human, _hands(played, split, level, meta), score.meta.beats_per_bar)
     beside = [under] if under else list(players.values())

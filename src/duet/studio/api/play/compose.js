@@ -42,10 +42,11 @@ async function composed(asking, prompt, since) {
   }
 }
 function describeAnother() { $("describe").open = true; $("description").select(); }
-// The song being composed when the page was last open, followed again (once the songs
-// are listed: it is added to them).
+// The song being composed when the page was last open (read as the page opens, as
+// leftAdding is), followed again (once the songs are listed: it is added to them).
+const leftComposing = kept.get(KEPT_COMPOSING, null);
 function composeAgain() {
-  const asked = kept.get(KEPT_COMPOSING, null);
+  const asked = leftComposing;
   if (!asked) return;
   $("describe").open = true;
   $("description").value = asked.prompt;
