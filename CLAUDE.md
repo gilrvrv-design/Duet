@@ -55,6 +55,7 @@ Read before changing a part:
 | How it is tested, and the stand-ins for hardware | docs/testing.md |
 | Arranging: rules and ChatGPT | docs/design/arranging.md |
 | The firmware, its boards, QEMU | firmware/README.md, firmware/QEMU.md |
+| The KeyGlow Dock: the printed casing under the piano rig's keyboard (CAD scripts, print files) | hardware/keyglow-dock/README.md |
 
 Packages in `src/duet/`: `music` and `instruments` (the shared vocabulary: pitches,
 songs, instrument profiles); `orchestrator` (feasibility, difficulty, repair, plans);
