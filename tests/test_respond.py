@@ -1,11 +1,11 @@
 from duet.conductor.perform import VirtualClock
-from duet.conductor.session import call_and_response
+from duet.conductor.session import TurnLength, call_and_response
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import PhrasePianist
 from duet.orchestrator.feasibility import check_robot
 from duet.record import PlayedNote
 from duet.rig_sim.rig import SimulatedRig
-from duet.songwriter.respond import PhraseNote, Responder, capture, reply_song
+from duet.songwriter.respond import PhraseAnswers, PhraseNote, Responder, capture, reply_song
 
 ROBOT, PIANO = robot_profile(), keyboard_profile()
 RISING = [PhraseNote(b, 1, p) for b, p in [(0, 60), (1, 62), (2, 64), (3, 65)]]  # C4 D4 E4 F4
@@ -59,7 +59,9 @@ def test_session_alternates_and_the_robot_answers_within_a_beat():
     rig = SimulatedRig(ROBOT)
     pianist = PhrasePianist(PHRASES, tempo_bpm=90)
     clock = VirtualClock(2_000_000)
-    session = call_and_response(ROBOT, PIANO, [rig], clock, pianist, tempo_bpm=90, turns=4)
+    length = TurnLength(tempo_bpm=90)
+    answers = PhraseAnswers(ROBOT, length.tempo_bpm, length.beats, length.beats_per_bar)
+    session = call_and_response(ROBOT, PIANO, [rig], clock, pianist, answers, length, turns=4)
     rig.run()
     assert rig.faults == []
     beat_us = 60 / 90 * 1e6

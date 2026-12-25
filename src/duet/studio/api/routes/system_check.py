@@ -11,14 +11,14 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from duet import __version__
+from duet.conductor.rigs import LinkedRig
 from duet.music.song import REFERENCE_SONG
 from duet.repertoire.songs import KIND as SONG
 from duet.repertoire.storage import Entry
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
-from duet.studio.api.pages import page
+from duet.studio.api.pages import page, shared_scripts
 from duet.studio.api.rig import own_carriage, own_rig
-from duet.studio.api.routes.play import CALLS_PLACEHOLDER, calls_js
 from duet.studio.architecture import COMPONENTS
 from duet.studio.jobs import TERMINAL
 from duet.studio.release import commit
@@ -40,7 +40,7 @@ class CheckIn(BaseModel):
 
 @router.get("/v1/system-check", response_class=HTMLResponse)
 def check_page():
-    return page("system_check.html", "/v1/system-check", {CALLS_PLACEHOLDER: calls_js()})
+    return page("system_check.html", "/v1/system-check", shared_scripts("calls"))
 
 
 @router.get("/v1/system-check/scenarios")
@@ -67,13 +67,13 @@ def start_check(ctx: Ctx, asked: CheckIn | None = None):
     """Run the scenarios (``scenarios``: some of them, by name) on the server's rig: a job,
     whose result is the run. Refused while someone plays (``PRACTICE_BUSY``), or while
     another check runs."""
-    link = own_rig(ctx).link
+    rig = own_rig(ctx).rig
     scenarios = scenarios_named(asked.scenarios if asked else None)
     robot = own_carriage(ctx)
     song = _song(ctx)
     if song is None:
         raise Problem("NOT_FOUND", f"no song {REFERENCE_SONG!r} stored here (DUET_EXAMPLES)")
-    if ctx.live.busy:
+    if ctx.live.busy_on(rig):
         raise Problem("PRACTICE_BUSY", "the rig is playing someone's practice: try again after it")
     running = [
         j.id
@@ -85,7 +85,8 @@ def start_check(ctx: Ctx, asked: CheckIn | None = None):
 
     def work(progress) -> dict:
         started = datetime.now(UTC).isoformat(timespec="seconds")
-        results = run_check(ctx.live, link, robot, song.data, scenarios, progress)
+        with rig.opened() as at:  # one rig for them all: a second practice is refused
+            results = run_check(ctx.live, LinkedRig(at), robot, song.data, scenarios, progress)
         run = {"started": started, "version": __version__, "commit": commit(), "results": results}
         return _view(ctx.store.add(KIND, run))
 

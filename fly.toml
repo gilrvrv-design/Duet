@@ -1,8 +1,9 @@
-# Duet on Fly.io: the Hub and a simulated rig in one machine (the Dockerfile). The server
+# Duet on Fly.io: the Hub and its simulated rigs in one machine (the Dockerfile). The server
 # stops itself after 10 minutes with nobody using it (DUET_IDLE_STOP_S: no visitor, no
 # firmware build, no practice), and Fly starts it on the next visit, in a few seconds.
 # Fly's own auto-stop is off: it sees only connections, and stopped firmware builds.
-# One machine, one rig: one person plays at a time (docs/design/components.md).
+# Each practice has a simulated rig of its own, at most DUET_RIGS at once
+# (docs/design/components.md).
 # Deployed on each push to main by .github/workflows/production.yml, after the full check,
 # and only a commit that passed staging. The same app runs as the staging server,
 # duet-p8mykg-staging, on each push to the branch staging (.github/workflows/staging.yml)

@@ -315,9 +315,11 @@ async function add(file, fp) {  // the song ``file`` makes: made before as asked
 }
 let beingMade = false;  // whether a song is being made
 // The controls that make a song: shut while one is made or a practice plays (the
-// xylophone's: choosable).
+// xylophone's: choosable). So is, while one plays, the one that forgets it: another song's
+// score would take its grades.
 function menus() {
   const shut = beingMade || practising;
+  $("forget-song").disabled = practising;
   for (const id of ["song-file", "description", "compose"]) $(id).disabled = shut;
   for (const b of document.querySelectorAll("[data-hand]")) b.disabled = shut;
   choosable(!practising);

@@ -7,8 +7,9 @@ G4 from when it starts (duet_sim_hal.hpp's ScriptedPianist)."""
 import pytest
 from fastapi.testclient import TestClient
 
-import duet.conductor.live as live
+from duet.conductor import boards, microphone
 from duet.conductor.link.dialed import RigKeys
+from duet.conductor.rigs import LinkedRig
 from duet.instruments.profile import keyboard_profile
 from duet.listener.expected import Ratios
 from duet.listener.keyboard import KeySound
@@ -85,8 +86,8 @@ def test_practices_hear_the_board_s_piano_by_what_was_learned(client, device, mo
         opened.append(keyboard)
         return real(*args, keyboard=keyboard, **kwargs)
 
-    real = live.rig_keys
-    monkeypatch.setattr(live, "rig_keys", rig_keys)
+    real = microphone.rig_keys
+    monkeypatch.setattr(microphone, "rig_keys", rig_keys)
     started = client.post("/v1/live/listen", json=on(device) | {"hearing": hearing}).json()
     with client.websocket_connect(f"/v1/live/{started['id']}/stream") as page:
         while "heard" not in page.receive_json():
@@ -111,7 +112,7 @@ def test_a_keyboard_is_forgotten(client):
 
 
 def test_a_site_that_keeps_nothing_learns_and_forgets_only_a_dialed_rig_s(device):
-    own = ServerRig(device.serial_url, "bottles-v1")
+    own = ServerRig(LinkedRig(device.serial_url), "bottles-v1")
     with TestClient(app(read_only=True, rig=own, rig_keys=RigKeys({"piano-1": KEY}))) as client:
         refused = client.post("/v1/live/learn", json={"pitch": C4})  # the site's own rig
         assert refused.status_code == 403 and refused.json()["code"] == "READ_ONLY"
@@ -139,7 +140,7 @@ def test_a_board_with_no_strip_learns_with_its_key_dark():
     and the key is still learned."""
     from types import SimpleNamespace
 
-    live.light_key(SimpleNamespace(strip=None), C4, clock=None)  # a send would fail here
+    boards.light_key(SimpleNamespace(strip=None), C4, clock=None)  # a send would fail here
 
 
 def test_a_dialed_rig_s_keyboard_is_forgotten_only_with_its_key():

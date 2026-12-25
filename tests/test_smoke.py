@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 import native_device
+from duet.conductor.rigs import LinkedRig
 from duet.studio.api.context import ServerRig
 from helpers import ROOT
 from test_web_servers import LibraryServer
@@ -21,7 +22,7 @@ import smoke  # noqa: E402
 @pytest.fixture(scope="module")
 def site():
     rig = native_device.start()
-    server = LibraryServer(rig=ServerRig(rig.serial_url, "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(rig.serial_url), "bottles-v1"))
     yield server.url
     server.stop()
     rig.stop()

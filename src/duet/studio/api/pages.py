@@ -8,10 +8,11 @@ sound, what the firmware lab does)."""
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from functools import cache
 from html import escape
 from importlib import resources
+from typing import Literal
 
 import duet
 
@@ -52,6 +53,25 @@ def with_status_bar(html: str) -> str:
     bar = _text("status_bar.html")
     html = STATUS_BAR_AT.sub(lambda at: at.group(0) + bar, html, count=1)
     return html.replace(duet.REPO_PLACEHOLDER, duet.REPO_URL)
+
+
+# The scripts pages share, each a file of its name: ``piano`` (``piano.load()`` and
+# ``piano.press(pitch, vel)``: recordings played through the rig's sound; and its keys'
+# names), ``calls`` (the calls to the Hub, a problem and a practice's state in words, and
+# the board a page was given), ``kept`` (what a page keeps in the browser between visits)
+# and ``hearing`` (the ways a microphone hears the piano, in words, and the one chosen).
+Shared = Literal["piano", "calls", "kept", "hearing"]
+
+
+def shared_scripts(*names: Shared) -> dict[str, str]:
+    """Those scripts, each by its placeholder (``/*DUET_CALLS*/``)."""
+    return {f"/*DUET_{name.upper()}*/": _text(f"{name}.js") for name in names}
+
+
+def own_scripts(of: str, concerns: Iterable[str]) -> dict[str, str]:
+    """A page's own script, by concern: each a file in the folder ``of``, by its placeholder
+    (``/*DUET_PLAY_STAGE*/``: play/stage.js)."""
+    return {f"/*DUET_{of.upper()}_{c.upper()}*/": _text(f"{of}/{c}.js") for c in concerns}
 
 
 def page(file: str, path: str, parts: Mapping[str, str] | None = None) -> str:

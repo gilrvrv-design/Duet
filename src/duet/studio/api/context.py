@@ -12,11 +12,12 @@ from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
 from duet.conductor.link.dialed import RigKeys
-from duet.conductor.live import Practices
+from duet.conductor.practices import Practices
+from duet.conductor.rigs import Rig
 from duet.progress import no_progress
 from duet.repertoire.storage import Store
 from duet.songwriter.audio.pipeline import Transcriber
-from duet.songwriter.compose.service import Composer
+from duet.songwriter.compose.composer import Composer
 from duet.songwriter.copyright import CopyrightGuard
 from duet.studio.api.arranger import Arranger
 from duet.studio.api.budget import Budget
@@ -30,8 +31,12 @@ from duet.teacher.learning import USER_PATTERN
 class ServerRig:
     """A rig the server plays on, which its pages offer."""
 
-    link: str  # tcp://host:port or ws://host:port
+    rig: Rig  # a linked board, or a simulated one for each practice
     profile: str  # its carriage instrument
+
+    @property
+    def link(self) -> str:
+        return self.rig.link
 
 
 @dataclass
@@ -46,7 +51,7 @@ class AppContext:
     arranger: Arranger  # MIDI files to duets by ChatGPT, within a budget
     lab_arranger: Arranger  # the arrange lab's tries, within a budget of their own
     firmware_lab: bool = False  # firmware code may be uploaded, built and run here
-    rig: ServerRig | None = None  # a rig this server plays on, offered to its pages
+    rig: ServerRig | None = None  # the rig this server plays on, offered to its pages
     rig_keys: RigKeys = field(default_factory=RigKeys)  # the rigs that may dial in (rig://)
     read_only: bool = False  # no route stores what it is sent
     followers: Followers = field(default_factory=Followers)  # the streams practices follow

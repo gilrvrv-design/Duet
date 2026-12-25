@@ -202,13 +202,13 @@ the page live (`/v1/live/{id}/stream`). The page lights each part a note goes th
 it works (the piano heard, the Conductor, the carriage, the solenoid, the bottle) and
 marks one that is late or that the rig reports a fault about.
 
-**One person at a time (a design decision).** A rig takes one Hub at a time, a Hub drives
-one rig per performance, and the server runs one practice at a time (another is refused
-with `PRACTICE_BUSY`). The simulated rig is a rig like the real one, so a server that lets
-people try Duet (`tools/serve_with_rig.py`) serves one person at a time; the next is told
-the rig is busy until the practice ends. Serving many at once would mean a
-simulated rig per person, started on demand and stopped when they leave, under a limit:
-a change to how the server keeps its rigs, not to the components
+**One practice at a time on each rig (a design decision).** A
+board takes one Hub at a time, and a Hub drives one rig per performance, so the server
+runs one practice at a time on each board: another is refused with `PRACTICE_BUSY`, or
+takes it over when asked to (the Play page's Start). Practices on different boards play at
+the same time. A server that lets people try Duet without hardware
+(`tools/serve_with_rig.py`) has a simulated rig for each practice: started with it and
+stopped after it, at most `DUET_RIGS` at once, so nobody stops anybody else's song
 ([decisions](design/components.md#decisions-taken-here-and-why)).
 
 ## Read next

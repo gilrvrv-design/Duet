@@ -9,7 +9,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from duet.songwriter.compose.service import ComposerUnavailable
+from duet.songwriter.compose.composer import ComposerUnavailable
 
 HOUR_S = 3600
 

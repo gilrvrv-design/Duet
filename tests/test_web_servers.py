@@ -12,7 +12,7 @@ import pytest
 from playwright.sync_api import expect
 
 from duet.conductor.link.dialed import DIALED, RigKeys
-from duet.conductor.live import RIG_MIC
+from duet.conductor.practices import RIG_MIC
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from helpers import KEY, ROOT, TWO_NOTES, Dialing, Served, eventually, free_port, unfold

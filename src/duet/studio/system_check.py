@@ -26,7 +26,10 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
-from duet.conductor.live import BROWSER, Practice, Practices, Stopped
+from duet.conductor.practice import Practice
+from duet.conductor.practices import BROWSER, Practices
+from duet.conductor.rigs import Rig
+from duet.conductor.stopping import Stopped
 from duet.errors import Problem
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile
 from duet.music.song import Song
@@ -444,7 +447,7 @@ def scenarios_named(names: Sequence[str] | None) -> list[Scenario]:
 
 def run_check(
     live: Practices,
-    link: str,
+    rig: Rig,
     robot: RobotProfile,
     score: Song,
     scenarios: Sequence[Scenario] = SCENARIOS,
@@ -454,7 +457,7 @@ def run_check(
     someone else's practice, that scenario says so and the rest are not run."""
     results = []
     for i, scenario in enumerate(scenarios):
-        result = run_scenario(live, link, robot, score, scenario, progress)
+        result = run_scenario(live, rig, robot, score, scenario, progress)
         results.append(result)
         progress(f"{scenario.name} · {result['verdict']}", (i + 1) / len(scenarios))
         if result["verdict"] == "busy":
@@ -464,7 +467,7 @@ def run_check(
 
 def run_scenario(
     live: Practices,
-    link: str,
+    rig: Rig,
     robot: RobotProfile,
     score: Song,
     scenario: Scenario,
@@ -481,10 +484,10 @@ def run_scenario(
     heard = BROWSER if scenario.pianist else None
     result = {"name": scenario.name, "title": scenario.title, "expect": scenario.expect}
     components.tell("conductor", NOW, "starting the practice")
-    components.tell("link", NOW, f"connecting · {link.split(':', 1)[0].upper()}")
+    components.tell("link", NOW, f"connecting · {rig.link.split(':', 1)[0].upper()}")
 
     def started() -> Practice:
-        return live.start(playable, link, robot, instruments, scenario.mode, heard)
+        return live.start(playable, rig, robot, instruments, scenario.mode, heard)
 
     try:
         practice = started()
@@ -515,7 +518,7 @@ def _drive(
             except Problem as exc:
                 run.refused = exc
         if scenario.pianist:
-            _play_piano(run, live)
+            _play_piano(run)
         if scenario.fault == "stop":
             _until(lambda: len(run.reports("strike")) >= STOP_AFTER_STRIKES, practice)
             live.stop(practice.id)
@@ -559,9 +562,9 @@ def _until(done: Callable[[], bool], practice: Practice) -> None:
 # The scripted pianist ------------------------------------------------------------------
 
 
-def _play_piano(run: Run, live: Practices) -> None:
+def _play_piano(run: Run) -> None:
     """Count in from the rig's lights, then press each key at its time, as the page's
-    WebSocket hands a person's keys to the conductor (``live.browser``)."""
+    WebSocket hands a person's keys to the conductor (``Practice.browser``)."""
     practice, pianist, mode = run.practice, run.scenario.pianist, run.scenario.mode
     count_in = next(m.t_us for m in run.plan.messages if getattr(m, "rgb", None) == COUNT_IN)
     flash = None
@@ -590,21 +593,21 @@ def _play_piano(run: Run, live: Practices) -> None:
             when = cue + pianist.offset_ms * 1000
         try:
             if i == pianist.wrong_at:
-                _press(run, live, [min(keys) + 1], cue, right=False)
+                _press(run, [min(keys) + 1], cue, right=False)
                 when = cue + WRONG_FIX_MS * 1000
-            _press(run, live, keys, when, right=True)
+            _press(run, keys, when, right=True)
         except Stopped:
             return
         if mode == "wait":
             delay += max(0, when - cue)
 
 
-def _press(run: Run, live: Practices, keys: list[int], at_us: int, right: bool) -> None:
+def _press(run: Run, keys: list[int], at_us: int, right: bool) -> None:
     run.practice.clock.sleep_until(at_us)
     if run.practice.over:
         raise Stopped
     for key in keys:
-        live.browser.press(key, 80)
+        run.practice.browser.press(key, 80)
         run.presses.append((run.practice.clock.now_us(), key, right))
 
 

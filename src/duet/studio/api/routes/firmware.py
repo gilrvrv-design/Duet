@@ -42,9 +42,8 @@ from duet.rig_sim.view import (
 )
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
-from duet.studio.api.pages import nav, page, with_status_bar
+from duet.studio.api.pages import nav, page, shared_scripts, with_status_bar
 from duet.studio.api.rig import for_the_rig
-from duet.studio.api.routes.play import CALLS_PLACEHOLDER, calls_js
 from duet.studio.jobs import Busy
 
 router = APIRouter()
@@ -57,7 +56,7 @@ def lab_page():
     parts = {
         LAB_ABOUT_PLACEHOLDER: lab_about(),
         CODE_EDITOR_PLACEHOLDER: code_editor(),
-        CALLS_PLACEHOLDER: calls_js(),
+        **shared_scripts("calls"),
     }
     return page("firmware_lab.html", "/v1/firmware-lab", parts)
 

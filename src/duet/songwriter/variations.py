@@ -19,7 +19,7 @@ from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import Bot, human_difficulty, in_use, performer, performers
 
 if TYPE_CHECKING:
-    from duet.songwriter.compose.service import CompositionResult
+    from duet.songwriter.compose.conversation import CompositionResult
 
 Edit = Callable[..., "CompositionResult"]  # see vary
 SLOWER, FASTER = 0.85, 1.15  # tempo factors of one "slower" or "faster" step

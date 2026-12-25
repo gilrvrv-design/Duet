@@ -109,7 +109,7 @@ function showDeployed(d) {
     ["Hub", `Duet ${d.version}`],
     ["Commit", d.commit ? d.commit.slice(0, 7) : "not known"],
     ["Protocol", String(d.protocol)],
-    ["Rig", rig ? `${rig.profile} at ${rig.link}` : "none (DUET_RIG_LINK unset)"],
+    ["Rig", rig ? `${rig.profile}, ${rig.link === "simulated" ? "simulated: one for each practice" : `at ${rig.link}`}` : "none (DUET_RIG_LINK unset)"],
   ];
   if (rig) facts.push(["Rig answers", rig.detail, rig.answers === true ? "ok" : rig.answers === false ? "bad" : ""]);
   $("deployed").replaceChildren(...facts.map(([k, v, cls]) => {

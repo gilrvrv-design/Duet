@@ -1,6 +1,6 @@
 # Arranging a MIDI file for the duet
 
-Status: step 1 built in part (2026-12-03); step 2 built for MIDI import with ChatGPT (2026-12-20, `split=chatgpt`, `compose.service.arrange`); its command is not built; recordings are arranged the same way (2026-12-20). Step 1 is offered as a choice on MIDI import (`split=line`,
+Status: step 1 built in part (2026-12-03); step 2 built for MIDI import with ChatGPT (2026-12-20, `split=chatgpt`, `compose.arranging.arrange`); its command is not built; recordings are arranged the same way (2026-12-20). Step 1 is offered as a choice on MIDI import (`split=line`,
 `songwriter/arrange_midi.py`): one transposition for the song, to the bottles' key; the
 pianist plays the song, its tune (found note by note, `duet.orchestrator.melody`) in the
 right hand over a light left hand from the chords (level 1), the same both hands as on
@@ -137,6 +137,13 @@ problems back and repairs at the end):
    transposition). Under a set share (80% to start), it goes back as a problem, like the
    copyright guard's. The other checks are the existing ones: the bot's part (the
    bottles, one at a time, the travel times, the duty limit) and the person's level.
+   The bars where the tune rests and the piece plays on (an introduction, a break) must
+   be the piece's too (`faithful.rests_lost`): some piano, and both parts on its chords.
+   The composer is given the tune as a line, each note over as the next starts. What comes
+   back has its short notes held (`lengths.held_as_written`): a note of the piece that the
+   piano holds for less than half its written length gets that length back, until the
+   piano needs the key again, or would hold more keys at once than the level allows, or a
+   bottle would clash with it. ChatGPT once wrote a whole piece in notes of 0.1 beat.
 3. **Last word with the code**: after up to two rounds of feedback, `repair_bots` and the
    level rules, as for any composition. With no API key, or when Claude fails, step 1's
    arrangement is used, and the result says which arranger made it.
@@ -172,16 +179,16 @@ problems back and repairs at the end):
    words said what goes under the tune at each level (at levels 1 and 2 the bottles had
    the harmony); Ode to Joy, Brahms' Lullaby (level 2), Für Elise and The Entertainer
    (level 5) then kept 100% of their tunes, with 1 clash in 225 bottle notes. Since then
-   a duet is asked for at no level (`service.ARRANGED_LEVEL`): the tune is played as
+   a duet is asked for at no level (`arranging.ARRANGED_LEVEL`): the tune is played as
    written, so it sets how hard the part is, and the words ask for a light left hand. Jumps are measured in each hand (`difficulty.by_hand`): measured from the
    tune down to a left-hand note struck alone, they left level 3 with no left hand.
 5. **Tests**: recorded Claude replies, so no test calls the API. The benchmark runs by
    hand (`make arrange-benchmark`), because each run costs API calls.
 6. **Finding the words**: the arranging lab (`/v1/arrange-lab`) tries other words on the
    live site, with its key and in a minute, without a deploy for each: the style
-   (`prompts.STYLE`) and the instructions (`service.ARRANGING`) are edited on the page,
+   (`prompts.STYLE`) and the instructions (`arranging.ARRANGING`) are edited on the page,
    a piece is read once (a MIDI file, or a recording's tune as Play gives it), and each
-   try is scored (`service.arrangement_scores`: the tune kept, the clashes, the bottles in
+   try is scored (`faithful.arrangement_scores`: the tune kept, the clashes, the bottles in
    every bar, the left hand, the piano's level) and heard, piano, bottles or both. Words
    that do better go into the code, and so to Play, with the next deploy.
 
@@ -205,3 +212,15 @@ problems back and repairs at the end):
 - The benchmark's files and their licences: Bach and Mozart from the music21 corpus; Greensleeves,
   Für Elise and The Entertainer from the Mutopia Project, whose files are public domain
   or CC BY-SA, checked one by one before any goes in the repository.
+
+## Ideas to evaluate later
+
+Not decided, and nothing here is built.
+
+- **A left hand that keeps the pulse.** Duets can feel slow at the right tempo. In two pop
+  songs arranged by ChatGPT, a new sound started 1.4 and 2.7 times a second, against 3.7
+  and 7.4 in their files: the strumming, the drums and the rolling piano under the voice
+  were gone. The idea: where a song has a steady accompaniment, the pianist's left hand
+  keeps it moving, within the piano's level. To evaluate: the same songs arranged with and
+  without it, compared by ear and by new sounds a second, with the tune kept, the clashes
+  and the piano's level no worse.

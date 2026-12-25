@@ -71,8 +71,8 @@ The Pragmatic Programmer, applied:
 - **DRY: each piece of knowledge in one place.** Numbers come from the instrument
   profiles and the code that uses them (the prompts, the How-it-works page and the docs
   read them, never copy them). Shared page code is one file (`piano.js`, `calls.js`,
-  `kept.js`, `sound.js`, `lab_style.html`) put in by placeholders; the Play page's script
-  is split by concern in `studio/api/play/`.
+  `kept.js`, `sound.js`, `lab_style.html`) put in by placeholders; the Play and
+  Microphone pages' scripts are split by concern in `studio/api/play/` and `mic/`.
 - **One function does one thing**, named for what it gives (`tune_kept`, `clashes`,
   `rig_robot`). Long functions are split.
 - **Good abstractions over shortcuts**: a composer is anything with `write(system,
@@ -115,4 +115,4 @@ The Pragmatic Programmer, applied:
   docs/design/arranging.md step 6). The target is the duet ChatGPT wrote in the chat
   test, which sounds best: piano carries the tune over both hands across the keyboard,
   bottles a varied second voice. Words that win go into `prompts.STYLE` and
-  `service.ARRANGING`, then through staging to main.
+  `arranging.ARRANGING`, then through staging to main.

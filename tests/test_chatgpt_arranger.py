@@ -1,5 +1,5 @@
 """ChatGPT arranging MIDI files: the composer (duet.songwriter.compose.chatgpt), the
-conversation that keeps the piece's tune (service.arrange), the hourly budget
+conversation that keeps the piece's tune (arranging.arrange), the hourly budget
 (duet.studio.api.arranger) and MIDI import choosing it (POST /v1/songs/try)."""
 
 from types import SimpleNamespace
@@ -8,19 +8,18 @@ import pytest
 from fastapi.testclient import TestClient
 
 from duet.music.song import MAX_LEVEL
-from duet.songwriter.compose.chatgpt import KEY, ChatGPTComposer
-from duet.songwriter.compose.draft import DRAFT_SCHEMA, song_to_draft
-from duet.songwriter.compose.service import (
+from duet.songwriter.compose.arranging import (
     ARRANGING,
     ARRANGING_STYLE,
     EXCERPT_BARS,
-    ComposerError,
-    ComposerRefused,
-    ComposerUnavailable,
     arrange,
-    clashes,
-    tune_kept,
+    arranged_part,
 )
+from duet.songwriter.compose.chatgpt import KEY, ChatGPTComposer
+from duet.songwriter.compose.composer import ComposerError, ComposerRefused, ComposerUnavailable
+from duet.songwriter.compose.draft import DRAFT_SCHEMA, song_to_draft
+from duet.songwriter.compose.faithful import clashes, rests_lost, tune_kept
+from duet.songwriter.compose.lengths import held_as_written
 from duet.songwriter.excerpt import opening
 from duet.songwriter.midi_io import read_with_tune
 from duet.studio.api.app import create_app
@@ -152,6 +151,114 @@ def test_an_arrangement_whose_robot_clashes_with_the_piano_is_sent_back():
         and "bar 1 beat 1, bar 2 beat 1" in problem
         for problem in result.feedback[0]
     )
+
+
+# The piano's tune, over WRITTEN's: E5 for two beats, G5 for two, C6 for four.
+CLICKED = [(1, 1, 0.1, "E5"), (1, 3, 0.1, "G5"), (2, 1, 0.1, "C6")]
+
+
+def held(pianist, robot=((1, 1, 1, "C5"),), level=2):
+    """How many beats each piano note lasts, in order, with the tune held as WRITTEN's."""
+    duet = make_song(robot=list(robot), pianist=pianist)
+    after = held_as_written(WRITTEN, duet, level)
+    assert [(e.part, e.bar, e.beat, e.pitch) for e in after.events] == [
+        (e.part, e.bar, e.beat, e.pitch) for e in duet.events
+    ]
+    return [e.dur for e in after.part_events("pianist")]
+
+
+def test_tune_notes_the_composer_cuts_short_are_held_as_written():
+    assert held(CLICKED) == [2, 2, 4]
+    up_a_tone = [(1, 1, 0.1, "F#4"), (1, 3, 0.1, "A4"), (2, 1, 0.1, "D5")]
+    assert held(up_a_tone) == [2, 2, 4]
+
+
+def test_a_note_long_enough_or_not_the_tune_s_keeps_its_length():
+    assert held([(1, 1, 1, "E5"), (1, 2, 0.1, "D5"), *CLICKED[1:]]) == [1, 0.1, 2, 4]
+
+
+def test_the_accompaniment_is_not_the_tune_though_it_is_its_note_in_another_octave():
+    under = [(1, 1, 2, "E5"), (1, 1, 0.5, "E4"), (1, 3, 0.5, "G2")]  # the robot has the G5
+    assert sorted(held(under, robot=[(1, 3, 2, "G5")], level=5)) == [0.5, 0.5, 2]
+
+
+def test_a_tune_note_is_held_until_the_piano_needs_the_key_or_the_hand():
+    again = [*CLICKED, (2, 2, 0.5, "C6")]
+    assert held(again, level=5) == [2, 2, 1, 0.5]
+    fill = [*CLICKED, (2, 3, 0.5, "E5")]
+    assert held(fill) == [2, 2, 2, 0.5]  # one note at a time at level 2
+    assert held(fill, level=3) == [2, 2, 4, 0.5]  # two at once
+
+
+def test_a_tune_note_is_held_until_a_bottle_clashes_with_it():
+    assert held(CLICKED, robot=[(2, 1, 1, "E5"), (2, 4, 1, "B5")]) == [2, 2, 3]
+
+
+def test_a_note_held_to_the_robot_s_does_not_clash_with_it():
+    """At 79 bpm its end, in seconds, comes out a hair after the robot's start."""
+    source = make_song(robot=[(22, 4.5, 2, "B5")], pianist=PIANIST, tempo=79.0)
+    duet = make_song(robot=[(23, 1, 0.5, "F5")], pianist=[(22, 4.5, 0.1, "B5")], tempo=79.0)
+    after = held_as_written(source, duet, 2)
+    assert [e.dur for e in after.part_events("pianist")] == [0.5]
+    assert not clashes(after)
+
+
+def test_the_composer_is_given_the_tune_as_a_line_and_the_piece_stays_as_written():
+    sung = make_song(robot=[(1, 1, 2.05, "E5"), (1, 3, 2, "G5"), (2, 1, 4, "C6")], pianist=PIANIST)
+    part = arranged_part(sung)
+    assert [e.dur for e in part.part_events("robot")] == [2, 2, 4]
+    assert part.part_events("pianist") == sung.part_events("pianist")
+    assert sung.part_events("robot")[0].dur == 2.05
+
+
+# Two bars before the tune: C and E, then F and A, under a song that starts in bar 3.
+INTRO = [(1, 1, 2, "C3"), (1, 3, 2, "E3"), (2, 1, 2, "F3"), (2, 3, 2, "A3"), (3, 1, 4, "C3")]
+SONG = make_song(robot=[(3, 1, 2, "E5"), (3, 3, 2, "G5")], pianist=INTRO, title="Test")
+SUNG = [(3, 1, 2, "E5"), (3, 3, 2, "G5")]
+
+
+def lost(pianist, robot=((3, 1, 1, "C5"),)):
+    return rests_lost(SONG, make_song(robot=list(robot), pianist=[*pianist, *SUNG]))
+
+
+def test_what_the_piece_plays_where_its_tune_rests_is_kept_in_any_octave():
+    assert lost([(1, 1, 2, "C4"), (1, 3, 2, "E4"), (2, 1, 2, "F5")]) == []
+
+
+def test_other_notes_or_none_where_the_tune_rests_are_not_the_piece():
+    assert lost([(1, 1, 2, "E4"), (1, 3, 2, "G4")]) == [1, 2]  # the tune early, then nothing
+    kept = [(1, 1, 2, "C4"), (2, 1, 2, "F4")]
+    assert lost(kept, robot=[(1, 1, 1, "D5"), (2, 1, 1, "C5")]) == [1, 2]  # the bottles' too
+
+
+def test_an_arrangement_that_makes_up_the_introduction_is_sent_back():
+    robot = [(1, 1, 1, "C5"), (2, 1, 1, "F5"), (3, 1, 1, "C5")]
+    early = draft(robot, [(1, 1, 2, "E4"), (1, 3, 2, "G4"), (2, 1, 2, "E4"), *SUNG])
+    kept = draft(robot, [(1, 1, 2, "C4"), (1, 3, 2, "E4"), (2, 1, 2, "F4"), *SUNG])
+    result = arrange(SONG, ScriptedComposer(early, kept), difficulty=5)
+    assert result.rounds == 2
+    assert any("in bars 1, 2 the tune rests" in problem for problem in result.feedback[0])
+
+
+def test_of_drafts_that_never_pass_the_one_with_the_fewest_problems_is_played():
+    nearly = draft([(1, 1, 1, "C5"), (3, 1, 1, "C5")], SUNG)  # no introduction
+    worse = draft([(1, 1, 1, "D5"), (3, 1, 1, "F5")], [(1, 1, 2, "D4"), SUNG[0]])  # nor its tune
+    result = arrange(SONG, ScriptedComposer(nearly, worse), difficulty=5, max_rounds=1)
+    assert [len(problems) for problems in result.feedback] == [1, 3]
+    assert len(result.song.part_events("pianist")) == len(SUNG)
+
+
+def test_the_accompaniment_is_held_as_written_too():
+    clicked = [(1, 1, 0.1, "C3"), (1, 3, 0.1, "E3"), (2, 1, 0.1, "D3")]
+    duet = make_song(robot=[(3, 1, 1, "C5")], pianist=[*clicked, *SUNG])
+    after = held_as_written(SONG, duet, 5)
+    assert [e.dur for e in after.part_events("pianist")] == [2, 2, 0.1, 2, 2]  # D3: not the piece's
+
+
+def test_an_arrangement_has_its_tune_held():
+    clicked = draft([(1, 1, 1, "C5"), (2, 1, 1, "C5")], CLICKED)
+    result = arrange(WRITTEN, ScriptedComposer(clicked), difficulty=3)
+    assert [e.dur for e in result.song.part_events("pianist")] == [2, 2, 4]
 
 
 def test_an_arrangement_is_asked_for_both_hands_and_shown_the_guides():

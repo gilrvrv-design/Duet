@@ -6,10 +6,13 @@ import time
 import pytest
 
 from duet.clock import hub_now_us
+from duet.conductor.boards import BoardLinks
 from duet.conductor.link.clock import SyncSample, best_sync
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
-from duet.conductor.live import StoppableClock, Stopped, play_live
+from duet.conductor.live import play_live
 from duet.conductor.perform import VirtualClock, one_rig, perform
+from duet.conductor.stopping import StoppableClock, Stopped
+from duet.conductor.watcher import Watcher
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
@@ -343,11 +346,15 @@ def test_a_practice_stops_on_the_simulator_too(sim_device):
     _, url = sim_device
     clock = StoppableClock()
     rain = load_song(EXAMPLE)
+
+    class StopsSoon(Watcher):
+        def connected(self, gateway) -> None:
+            threading.Timer(0.5, clock.stop).start()
+
     with pytest.raises(Stopped):  # stopped, not failed: the simulator takes the stop
         play_live(
-            rain, url, robot_profile(), in_use(robot_profile(), keyboard_profile()),
-            mode="play", keys=None, clock=clock,
-            on_connect=lambda _gateway: threading.Timer(0.5, clock.stop).start(),
+            rain, BoardLinks(url, robot_profile()), in_use(robot_profile(), keyboard_profile()),
+            mode="play", ears=None, clock=clock, watcher=StopsSoon(),
         )  # fmt: skip
 
 

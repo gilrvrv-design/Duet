@@ -347,7 +347,7 @@ class FailingComposer:
 )
 def test_composer_failures_are_problems_not_crashes(error, code):
     from duet.songwriter.compose.claude import ComposerRefused
-    from duet.songwriter.compose.service import ComposerError
+    from duet.songwriter.compose.composer import ComposerError
 
     if error == "bad drafts":
         factory = lambda: ScriptedComposer(*["not json"] * 10)  # noqa: E731

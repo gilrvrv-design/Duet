@@ -22,7 +22,7 @@ flowchart TB
     orchestrator["orchestrator<br/>for_piano · melody/ · accompaniment<br/>performers · ensemble · feasibility · difficulty<br/>repair · timelines · plan · planfile · midi_bot"]
     songwriter["songwriter<br/>compose/ · audio/ · midi_io · arrange_midi<br/>variations · copyright · evaluation · respond"]
     repertoire["repertoire<br/>storage · songs"]
-    conductor["conductor<br/>perform · follow · session · live · link/"]
+    conductor["conductor<br/>perform · follow · session · live<br/>practices · rigs · boards · link/"]
     teacher["teacher<br/>grading · pedagogy · learning"]
     rig_sim["rig_sim<br/>rig · server · audio · view · firmware · firmware_lab · play"]
     studio["studio<br/>api/ · cli · jobs<br/>system_check · architecture"]
@@ -32,7 +32,6 @@ flowchart TB
     repertoire --> orchestrator
     conductor --> orchestrator
     conductor --> listener
-    conductor --> songwriter
     teacher --> orchestrator
     teacher --> repertoire
     teacher --> songwriter
@@ -59,7 +58,7 @@ Every package may import the shared modules at the top. Every component may impo
 | `orchestrator` | `music`, `instruments` |
 | `songwriter` | `music`, `instruments`, `orchestrator` |
 | `repertoire` | `music`, `orchestrator` |
-| `conductor` | `music`, `instruments`, `listener`, `orchestrator`, `songwriter` |
+| `conductor` | `music`, `instruments`, `listener`, `orchestrator` |
 | `teacher` | `music`, `instruments`, `orchestrator`, `repertoire`, `songwriter` |
 | `rig_sim` | `music`, `instruments`, `listener`, `orchestrator`, `conductor`, `songwriter` |
 | `studio` | anything |
@@ -72,11 +71,11 @@ Every package may import the shared modules at the top. Every component may impo
 | `duet.songwriter` | `compose/`, `audio/`, `midi_io`, `arrange_midi`, `variations`, `copyright`, `evaluation`, `respond` | Every way of getting a song: Claude, MIDI (as written, or arranged into a duet: `arrange_midi`, with the piano part from the orchestrator's `accompaniment`), a recording (`audio/` transcribes it to MIDI only; MIDI import makes the duet), a variation, a quick answer for call and response; the melody guard; measuring the composer |
 | `duet.repertoire` | `storage`, `songs` | The store (entries by kind and id), and songs with versions, forks and search, as plain functions over it |
 | `duet.orchestrator` | `performers`, `ensemble`, `feasibility`, `difficulty`, `repair`, `for_piano`, `melody/`, `accompaniment`, `timelines`, `plan`, `planfile`, `midi_bot` | Adapt a song to the piano alone (`for_piano`: its tune, found by `melody/`, over a left hand from `accompaniment`), cast the parts, check and repair them, write the timelines, build the protocol commands (`Plan`), save them as a plan file (`PlanFile`, `plan_file`) |
-| `duet.conductor` | `perform`, `follow`, `session`, `live`, `link/` (`gateway`, `lines`, `clock`, `limits`, `features`) | Run a plan in real time (play, wait, follow), call and response, practices run from the server, the link to the rigs |
+| `duet.conductor` | `perform`, `follow`, `watcher`, `stopping`, `session`, `live`, `boards`, `microphone`, `recording`, `practices`, `practice`, `practice_log`, `rigs`, `link/` (`gateway`, `lines`, `clock`, `limits`, `features`) | Run a plan in real time (play, wait, follow), telling whoever follows it (`Watcher`); call and response; the same on real boards (`live`, on `boards`, heard by their `microphone`), and recording the script; the practices a server runs (`practices`), each with its log and how it ended (`practice`), on a rig at a link or a simulated one of its own (`rigs`); the link to the rigs |
 | `duet.listener` | `listening`, `mic`, `expected`, `keyboard`, `rig_ears`, `basic_pitch`, `recording`, `hearing_check` | Key input: MIDI keys, a microphone (naming any note, or hearing the notes waited for), a keyboard's own sound as learned, the rig's microphone, simulated pianists; the Microphone page's recording script, and scoring the listeners on its recordings |
 | `duet.teacher` | `grading`, `pedagogy`, `learning` | Grade a record, the skill model, lessons |
 | `duet.rig_sim` | `rig`, `server`, `audio`, `view`, `firmware`, `firmware_ears`, `firmware_lab`, `play` | A simulated player and instruments, for tests and `duet device-sim`, what they sound like (`duet play --sim --audio`) and an animated page of them playing (`duet play --sim --view`), also replayed on the firmware's own core to compare (`--firmware`), and a recording heard by its ears (`duet hearing-check --rig-ears`); changed core files built, tested and played (`duet firmware-test`, the Studio's firmware lab) |
-| `duet.studio` | `api/`, `cli`, `jobs`, `system_check`, `architecture` | The outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area; `api/transcriber.py` is also the transcription service, an app of its own), the system check, and the description of the system's components and the firmware's objects that the diagrams and the pages share |
+| `duet.studio` | `api/`, `cli/` (commands about `songs`, `playing`, the `rig`), `jobs`, `system_check`, `architecture` | The outside interfaces (`api/app.py` only wires; routes live in `api/routes/`, one module per area; `api/transcriber.py` is also the transcription service, an app of its own), the system check, and the description of the system's components and the firmware's objects that the diagrams and the pages share |
 
 ### Firmware (`firmware/lib/duet_core/src/`)
 
@@ -107,9 +106,12 @@ never need the network, a GPU or hardware.
 
 | Interface | Where | Real implementations | Test stand-in |
 |---|---|---|---|
-| `Composer.write(system, messages)` | `songwriter/compose/service.py` | `ClaudeComposer` | `ScriptedComposer` |
+| `Composer.write(system, messages)` | `songwriter/compose/composer.py` | `ChatGPTComposer`, `ClaudeComposer` | `ScriptedComposer` |
 | `Transcriber.transcribe(path, progress)` | `songwriter/audio/pipeline.py` | `SheetSage2`, `RemoteTranscriber` (the transcription service, `studio/api/transcriber.py`) | `SheetSage2` with a `FakeSheetSage2` model (`tests/helpers.py`) |
+| `Rig` (opened, greeting, refusal) | `conductor/rigs.py` | `LinkedRig`, `SimulatedRigs` | `LinkedRig` to the firmware as a PC program |
+| `Watcher` (planned, timed, …) | `conductor/watcher.py` | `Practice` | a subclass that stops it |
+| `Answers` (predict_first, answer) | `conductor/session.py` | `PhraseAnswers` (`songwriter/respond.py`) | the same |
 | `Player.send(msg)` | `conductor/perform.py` | `DeviceGateway` | `SimulatedRig` |
-| `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys` (`midi_keys`), `MicKeys` (`microphone_keys`) | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
+| `KeyInput` (poll, wait_for) | `listener/listening.py` | `MidiKeys` (`midi_keys`), `MicKeys` (`Microphone.keys`) | `SimulatedPianist`, `TempoPianist`, `PhrasePianist` |
 | `Instrument` (C++): `refuses`, `run`, `poll`, `check`, `busy`, `at_rest`, `quiet`, `cancel`, `distrust` | `firmware/lib/duet_core/src/duet_instrument.hpp` | `CarriageStriker`, `LedStrip`, `MidiOut` | the same classes, on `SimHal` |
 | `CarriageHal`, `LedStripHal`, `MidiOutHal` (C++), together `Hal` | `firmware/lib/duet_core/src/duet_hal.hpp` | `Esp32Hal` | `SimHal`, `ReportingHal` |

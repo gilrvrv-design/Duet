@@ -6,13 +6,14 @@ meets, so the score is easy to explain ("level 3 because it has a 6-note jump").
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from itertools import pairwise
 from statistics import median
 
 from duet.instruments.profile import KeyboardProfile
-from duet.music.pitch import is_black_key, midi_to_name
-from duet.music.song import MAX_LEVEL, MIN_LEVEL, Song
+from duet.music.pitch import CLASHING, is_black_key, midi_to_name
+from duet.music.song import MAX_LEVEL, MIN_LEVEL, Event, Song
 from duet.music.timing import (
     EPSILON,
     TimedEvent,
@@ -34,6 +35,7 @@ class LevelRules:
     black_keys: bool
 
 
+PLACES_SHOWN = 8  # of the jumps too big for a level
 HANDS_APART = 12  # semitones: what lies nearer than an octave, one hand can play
 
 LEVELS = (
@@ -85,10 +87,14 @@ def by_hand(score: Song, timed: list[TimedEvent]) -> list[list[TimedEvent]]:
     return [[timed[i] for i in sorted(hand)] for hand in played]
 
 
+def _jumps(hand: list[TimedEvent]) -> list[tuple[int, Event]]:
+    """How far one hand moves between its onsets, by their top notes, and to which note."""
+    tops = [max((t.event for t in g), key=lambda e: e.pitch) for g in onset_groups(hand)]
+    return [(abs(b.pitch - a.pitch), b) for a, b in pairwise(tops)]
+
+
 def _largest_jump(hand: list[TimedEvent]) -> int:
-    """The furthest one hand moves between two onsets, by their top notes."""
-    tops = [max(t.event.pitch for t in group) for group in onset_groups(hand)]
-    return max((abs(b - a) for a, b in pairwise(tops)), default=0)
+    return max((semitones for semitones, _ in _jumps(hand)), default=0)
 
 
 def pianist_stats(score: Song, *, part: str) -> PartStats:
@@ -157,5 +163,34 @@ def check_pianist(
 
 def level_problems(score: Song, *, part: str, level: int) -> list[str]:
     """What makes a human's ``part`` harder than ``level``."""
-    broken = broken_rules(pianist_stats(score, part=part), rules_for(level))
-    return [f"too hard for level {level}: {p}" for p in broken]
+    rules = rules_for(level)
+    problems = [
+        f"too hard for level {level}: {p}"
+        for p in broken_rules(pianist_stats(score, part=part), rules)
+    ]
+    if far := _too_far(score, part, rules.max_jump):
+        shown = ", ".join(f"bar {e.bar} beat {e.beat:g}" for e in far[:PLACES_SHOWN])
+        problems.append(f"jumps too big for level {level} lead to {shown}")
+    return problems
+
+
+def _too_far(score: Song, part: str, semitones: int) -> list[Event]:
+    """The notes of a human's ``part`` that a hand jumps more than ``semitones`` to."""
+    timed = timed_events(score, part)
+    if not timed:
+        return []
+    return [e for hand in by_hand(score, timed) for far, e in _jumps(hand) if far > semitones]
+
+
+def held_until(note: Note, piano: list[Note], robot: list[Note], level: int) -> float:
+    """The beat until which a piano ``note`` may be held, over the ``piano``'s other notes
+    and the ``robot``'s: until its key is needed again, more keys would be held at once than
+    ``level`` allows, or a robot's note would clash with it."""
+    keys = rules_for(level).max_polyphony
+
+    def full(start: float) -> bool:
+        return sum(n.start <= start < n.end for n in piano) >= keys
+
+    ends = [n.start for n in piano if n.pitch == note.pitch or full(n.start)]
+    ends += [n.start for n in robot if abs(n.pitch - note.pitch) % 12 in CLASHING]
+    return min((end for end in ends if end > note.start), default=math.inf)

@@ -89,6 +89,22 @@ def test_a_job_a_stopped_server_left_running_fails_when_the_next_starts(tmp_path
         runner.shutdown()
 
 
+def test_a_file_added_does_not_wait_for_songs_being_written():
+    import threading
+
+    from duet.studio.jobs import MAX_OPEN, Lane
+
+    release, runner = threading.Event(), JobRunner(new_store(), workers=1)
+    try:
+        for _ in range(MAX_OPEN):
+            runner.submit("composition", lambda progress: release.wait(20) and {})
+        added = runner.submit("arrangement", lambda progress: {}, kept=False, lane=Lane.QUICK)
+        assert runner.wait(added.id, 5).meta["state"] == "succeeded"
+    finally:
+        release.set()
+        runner.shutdown()
+
+
 def test_jobs_past_the_cap_are_refused_until_one_ends():
     import threading
 

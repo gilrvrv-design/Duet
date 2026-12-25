@@ -11,6 +11,7 @@ import httpx
 import pytest
 from playwright.sync_api import expect
 
+from duet.conductor.rigs import LinkedRig
 from duet.music.timing import timed_events
 from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.context import ServerRig
@@ -29,7 +30,7 @@ def as_played(name: str) -> dict:
 
 @pytest.fixture
 def hub(device):
-    server = LibraryServer(rig=ServerRig(device.serial_url, "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
     yield server.url
     server.stop()
 
@@ -435,6 +436,31 @@ def test_a_practice_the_server_no_longer_has_is_said_to_be_lost(hub, phone):
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
 
 
+def test_a_song_is_not_forgotten_while_it_plays(hub, phone):
+    """Forgetting a song shows another, which would take the score from under the
+    practice's grades: shut while a practice plays, open again once it is over."""
+    from duet.music.song import load_song
+    from duet.songwriter.midi_io import song_to_midi_bytes
+
+    midi = song_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.set_input_files(
+        "#song-file", files=[{"name": "Rain.mid", "mimeType": "audio/midi", "buffer": midi}]
+    )
+    expect(phone.locator("#song option:checked")).to_contain_text("Rain")
+    expect(phone.locator("#song-file")).to_be_enabled()
+    forget = phone.get_by_role("button", name="Forget song")
+    expect(forget).to_be_enabled()
+    choice(phone, "Piano", "Virtual").click()
+    fastest(phone)
+    phone.get_by_role("button", name="Start").click()
+    expect(forget).to_be_disabled()
+    expect(phone.locator("#result-card")).to_be_visible(timeout=60_000)
+    expect(phone.locator("#score-legend [data-grade=come] b")).to_have_text("0")  # graded
+    expect(forget).to_be_enabled()
+
+
 def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, browser):
     """The playhead stops while the rig waits for the pianist's note; the lit key, pressed
     over a beat after the rig began to wait, colours that note late, as the server grades
@@ -491,7 +517,7 @@ def test_the_system_lights_each_part_as_a_note_goes_through_it(hub, browser, mon
     reports (here, one made up) marks the part it is about."""
     import httpx
 
-    from duet.conductor import live
+    from duet.conductor import practice as practice_module
     from duet.protocol import Fault
 
     strikes = []
@@ -510,9 +536,9 @@ def test_the_system_lights_each_part_as_a_note_goes_through_it(hub, browser, mon
             fault = Fault(code="NOT_ARRIVED", detail="strike before the carriage arrived")
             practice.answered(fault, practice.clock.now_us())
 
-    rig_report, real_reported = live.rig_report, live.Practice.reported
-    monkeypatch.setattr(live, "rig_report", report)
-    monkeypatch.setattr(live.Practice, "reported", reported)
+    rig_report, real_reported = practice_module.rig_report, practice_module.Practice.reported
+    monkeypatch.setattr(practice_module, "rig_report", report)
+    monkeypatch.setattr(practice_module.Practice, "reported", reported)
     two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
@@ -550,10 +576,10 @@ def test_a_strike_the_rig_refused_is_never_paired_with_the_next(hub, browser, mo
     them; a move no command was logged for (here, the first) is drawn, and not judged."""
     import httpx
 
-    from duet.conductor import live
+    from duet.conductor import practice as practice_module
     from duet.protocol import Ack
 
-    told, reported = live.Practice.told, live.Practice.reported
+    told, reported = practice_module.Practice.told, practice_module.Practice.reported
     dropped = []
 
     def tell(practice, msg, hub_us):
@@ -571,8 +597,8 @@ def test_a_strike_the_rig_refused_is_never_paired_with_the_next(hub, browser, mo
         else:
             reported(practice, line, to_hub)
 
-    monkeypatch.setattr(live.Practice, "told", tell)
-    monkeypatch.setattr(live.Practice, "reported", report)
+    monkeypatch.setattr(practice_module.Practice, "told", tell)
+    monkeypatch.setattr(practice_module.Practice, "reported", report)
     two_notes = json.loads(TWO_NOTES.read_text())
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
@@ -661,6 +687,98 @@ def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):
     expect(phone.locator("#keymap")).to_be_hidden()  # for a pianist on screen only
     expect(phone.get_by_role("button", name="Computer keys")).to_be_hidden()
     touch.close()
+
+
+def test_a_page_opened_again_stops_the_practice_it_left_when_it_starts_another(phone):
+    """With a simulated rig for each practice, the one a page left playing as it was
+    reloaded would keep a rig someone else could have."""
+    import httpx
+
+    import native_device
+    from duet.studio.api.app import simulated_rigs
+
+    native_device.build()
+    server = LibraryServer(rig=simulated_rigs(native_device.BINARY))
+    state = lambda i: httpx.get(f"{server.url}/v1/live/{i}").json()["state"]  # noqa: E731
+
+    def started() -> str:
+        with phone.expect_response(
+            lambda r: r.url.endswith("/v1/live") and r.request.method == "POST"
+        ) as answer:
+            phone.get_by_role("button", name="Start").click()
+        return answer.value.json()["id"]
+
+    try:
+        phone.goto(server.url)
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        choice(phone, "Piano", "Virtual").click()
+        left = started()
+        expect(phone.locator("#play-note")).to_contain_text("Playing", timeout=30_000)
+        phone.reload()
+        phone.reload()  # twice: still the one it left
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        assert state(left) == "playing"
+        choice(phone, "Piano", "Virtual").click()
+        again = started()
+        assert eventually(lambda: state(left) == "stopped", 10)
+        assert state(again) in ("connecting", "playing")
+        phone.get_by_role("button", name="Stop").click()
+        assert eventually(lambda: state(again) == "stopped", 10)
+    finally:
+        server.stop()
+
+
+def test_a_duplicated_tab_does_not_stop_the_first_one_s_practice(phone):
+    """A browser copies a tab's session storage into its duplicate."""
+    import httpx
+
+    import native_device
+    from duet.studio.api.app import simulated_rigs
+
+    native_device.build()
+    server = LibraryServer(rig=simulated_rigs(native_device.BINARY))
+
+    def start(page) -> str:
+        choice(page, "Piano", "Virtual").click()
+        with page.expect_response(
+            lambda r: r.url.endswith("/v1/live") and r.request.method == "POST"
+        ) as answer:
+            page.get_by_role("button", name="Start").click()
+        return answer.value.json()["id"]
+
+    try:
+        phone.goto(server.url)
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        first = start(phone)
+        with phone.expect_popup() as opened:
+            phone.evaluate("void window.open(location.href)")  # copied into, as a duplicate is
+        twin = opened.value
+        assert twin.evaluate("sessionStorage.getItem('play.practice')") == first
+        expect(twin.locator("#song-note")).to_contain_text("bars")
+        second = start(twin)
+        for practice in (first, second):
+            state = httpx.get(f"{server.url}/v1/live/{practice}").json()["state"]
+            assert state in ("connecting", "playing")
+            httpx.post(f"{server.url}/v1/live/{practice}/stop")
+    finally:
+        server.stop()
+
+
+def test_start_plays_in_a_browser_that_keeps_nothing(hub, phone):
+    """With site data blocked, reading the storage throws."""
+    phone.add_init_script(
+        """for (const kept of ["localStorage", "sessionStorage"])
+          Object.defineProperty(window, kept, {
+            get() { throw new DOMException("", "SecurityError"); }
+          });"""
+    )
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    choice(phone, "Piano", "Virtual").click()
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#play-note")).to_contain_text("Playing", timeout=30_000)
+    phone.get_by_role("button", name="Stop").click()
+    expect(phone.get_by_role("button", name="Start")).to_be_enabled(timeout=15_000)
 
 
 def test_start_takes_the_rig_over_from_a_practice_left_playing(hub, phone):
@@ -1016,7 +1134,7 @@ def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
     from helpers import GOOD, ScriptedComposer
 
     server = LibraryServer(
-        rig=ServerRig(device.serial_url, "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
         composer_factory=lambda: ScriptedComposer(GOOD),
         read_only=True,
     )
@@ -1059,7 +1177,7 @@ def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, 
     write = composer.write
     composer.write = lambda system, messages: (writing.wait(30), write(system, messages))[1]
     server = LibraryServer(
-        rig=ServerRig(device.serial_url, "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
         composer_factory=lambda: composer,
         read_only=True,
     )
@@ -1115,7 +1233,7 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
 
     composer.write = slowly
     server = LibraryServer(
-        rig=ServerRig(device.serial_url, "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
         arranger=Arranger(lambda _effort: composer),
         read_only=True,
     )
@@ -1458,7 +1576,7 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
     tune = [(p, 0.5 + i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67, 64, 60])]
     transcriber = Served(create_service(SheetSage2(loader=lambda: Held(tune, key="C:major"))))
     hub = LibraryServer(
-        rig=ServerRig(device.serial_url, "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
         read_only=True,
         transcriber=RemoteTranscriber(transcriber.url),
     )
@@ -1534,7 +1652,7 @@ def test_without_a_rig_the_page_says_so(browser):
         server.stop()
 
 
-def test_one_command_starts_the_hub_with_its_rig(tmp_path):
+def test_one_command_starts_the_hub_with_its_rigs(tmp_path):
     """tools/serve_with_rig.py, as the container and Codespaces run it."""
     import subprocess
     import sys
@@ -1566,8 +1684,8 @@ def test_one_command_starts_the_hub_with_its_rig(tmp_path):
         assert server.wait(timeout=30) == 0  # asked to stop: a clean stop
 
 
-def test_if_the_rig_stops_so_does_the_server_and_it_says_so(tmp_path):
-    """So that whatever runs them (a restart policy) starts both again."""
+def test_if_the_hub_stops_by_itself_so_does_the_script_and_it_says_so(tmp_path):
+    """So that whatever runs it (a restart policy) starts it again."""
     import signal
     import subprocess
     import sys
@@ -1593,17 +1711,17 @@ def test_if_the_rig_stops_so_does_the_server_and_it_says_so(tmp_path):
                 return None
 
         assert eventually(rig_link, 120, every_s=0.5)
-        children = subprocess.run(["pgrep", "-P", str(server.pid), "-f", "duet_device"],
+        children = subprocess.run(["pgrep", "-P", str(server.pid), "-f", "uvicorn"],
                                   capture_output=True, text=True).stdout.split()  # fmt: skip
-        (rig,) = children  # the script's own rig
-        os.kill(int(rig), signal.SIGKILL)
+        (running,) = children  # the Hub
+        os.kill(int(running), signal.SIGKILL)
         assert server.wait(timeout=30) == 1
-        assert "the rig stopped by itself" in server.stdout.read()
+        assert "the Hub stopped by itself" in server.stdout.read()
     finally:
         server.kill()
 
 
-def test_when_nobody_uses_it_the_server_stops_well_and_takes_its_rig(tmp_path):
+def test_when_nobody_uses_it_the_server_stops_well(tmp_path):
     """DUET_IDLE_STOP_S, as on Fly.io: a clean end (0), so that the host does not
     restart it but starts it on the next visit."""
     import subprocess
@@ -1624,7 +1742,7 @@ def test_when_nobody_uses_it_the_server_stops_well_and_takes_its_rig(tmp_path):
         assert server.wait(timeout=150) == 0
         assert "nobody uses it" in server.stdout.read()
         orphans = subprocess.run(["pgrep", "-P", str(server.pid)], capture_output=True)
-        assert orphans.stdout == b""  # the rig went with it
+        assert orphans.stdout == b""
     finally:
         server.kill()
 

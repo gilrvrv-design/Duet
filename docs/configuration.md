@@ -19,6 +19,8 @@ Environment variables. Unset means the default.
 | `DUET_IDLE_STOP_S` | never | Seconds with no request, job or practice after which the server stops (the live site: `600`). |
 | `DUET_DEVICE_ORIGINS` | `.local` names, `localhost` and private addresses | A regular expression for the origins of rigs' own pages allowed to call the API (CORS). |
 | `DUET_RIG_LINK` | none | A rig this server plays on, which its pages offer: `tcp://host:port` or `ws://host:port`. |
+| `DUET_RIG_PROGRAM` | none | Without `DUET_RIG_LINK`: the simulated rig as a PC program (`firmware/build/duet_device`), which the server starts for each practice and stops after it. `tools/serve_with_rig.py` sets it. |
+| `DUET_RIGS` | 4 | How many of those play at once, at most; past it a practice is refused (`PRACTICE_BUSY`). |
 | `DUET_RIG_PROFILE` | the duo's bot | That rig's carriage instrument. |
 | `DUET_RIG_KEYS` | none | The rigs that may dial this server, and their keys: `<device id>=<key>`, comma-separated (docs/device-api.md, "Dialing a server"). A rig that dialed in is played as `rig://<device id>`, with its key. |
 | `DUET_CARRIAGE_SPEED` | `limited` | `unlimited`: songs are planned as if the carriage moved between bottles in no time, so no song is slowed or thinned for the motor; the real carriage then arrives late on fast leaps. The striker's limits still hold. Read once, as the site or a `duet` command starts. The live site sets it for now. |

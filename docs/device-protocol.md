@@ -223,7 +223,7 @@ sequenceDiagram
 |---|---|---|
 | Lookahead (fixed, wait, jam, ensemble) | 500 ms | `duet.conductor.perform.LOOKAHEAD_US` |
 | Lookahead (follow mode) | 150 ms | `duet.conductor.perform.FOLLOW_LOOKAHEAD_US` |
-| Start buffer before the count-in | 300 ms | `perform(buffer_s=0.3)` |
+| Start buffer before the count-in | 300 ms | `duet.conductor.perform.BUFFER_S` |
 | Heartbeat | every 250 ms | `HEARTBEAT_EVERY_S` in `duet.conductor.link.gateway` |
 | Watchdog | 1 s of silence while moving | `Config::watchdog_us` |
 | Clock sync at connect | 16 pings | `SYNC_SAMPLES` in `duet.conductor.link.gateway` |

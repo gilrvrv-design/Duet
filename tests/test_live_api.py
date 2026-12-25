@@ -1,8 +1,10 @@
-"""Practice from the rig's page, on the server's side (duet.conductor.live, /v1/live): the server
-plays a duet from the repertoire on the native device while it listens to a simulated pianist."""
+"""Practice from the rig's page, on the server's side (duet.conductor.practices): the
+server plays a duet from the repertoire on the native device while it listens to a
+simulated pianist (/v1/live)."""
 
 import json
 import struct
+import threading
 import time
 from contextlib import ExitStack, contextmanager, nullcontext
 from math import nan
@@ -11,9 +13,15 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from duet.conductor import live
-from duet.conductor.live import BROWSER, RIG_MIC, VIRTUAL, PracticeLog, heard_where, needs_ears
+from duet.conductor import live, microphone
+from duet.conductor.microphone import heard_where, needs_ears
 from duet.conductor.perform import LOOKAHEAD_US
+from duet.conductor.practice import Practice
+from duet.conductor.practice_log import PracticeLog
+from duet.conductor.practices import BROWSER, RIG_MIC, VIRTUAL, Practices
+from duet.conductor.rigs import LinkedRig
+from duet.errors import Problem
+from duet.instruments.profile import robot_profile
 from duet.listener.listening import SimulatedPianist
 from duet.listener.mic import MicKeys, MicListener
 from duet.listener.rig_ears import HEARING, PageSound
@@ -126,6 +134,22 @@ def test_one_practice_at_a_time_and_stop(client, device):
     second = practise(client, device, mode="play")  # the server and the rig are free again
     client.post(f"/v1/live/{second['id']}/stop")
     assert until_over(client, second["id"])["state"] == "stopped"
+
+
+def test_a_stuck_practice_on_both_boards_is_waited_for_once(monkeypatch):
+    """Taking over the two boards it holds waits ``TAKE_OVER_S`` for it, not that for each."""
+    monkeypatch.setattr("duet.conductor.practices.TAKE_OVER_S", 0.5)
+    practices, let_go = Practices({}), threading.Event()
+    rig, robot = LinkedRig("tcp://rig:1"), robot_profile()
+    stuck, following = (
+        Practice(name, name, "play", rig, lights="tcp://piano:1") for name in ("stuck", "next")
+    )
+    practices._begin(stuck, robot, lambda _: let_go.wait())
+    asked = time.monotonic()
+    with pytest.raises(Problem, match="stuck"):
+        practices._begin(following, robot, lambda _: None, take_over=True)
+    assert 0.5 <= time.monotonic() - asked < 0.9
+    let_go.set()
 
 
 def test_a_practice_can_take_over_the_rig(client, device):
@@ -267,7 +291,7 @@ def test_the_server_offers_the_rig_it_plays_on(device):
 
     plain = TestClient(app_with({}))
     assert plain.get("/v1/live/rig").status_code == 404
-    rig = ServerRig(device.serial_url, "bottles-v1")
+    rig = ServerRig(LinkedRig(device.serial_url), "bottles-v1")
     app = create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={}, rig=rig)
     offered = TestClient(app).get("/v1/live/rig").json()
     assert offered["link"] == device.serial_url and offered["profile"] == "bottles-v1"
@@ -604,12 +628,11 @@ def test_a_key_heard_at_the_very_end_is_in_the_log_before_the_practice_ends():
     input heard is logged: a page following it stops at the end, and must not miss one."""
     from types import SimpleNamespace
 
-    from duet.conductor.live import Practice
     from duet.record import PlayedNote
 
-    practice = Practice("p", "Two notes", "wait", "tcp://rig:1")
+    practice = Practice("p", "Two notes", "wait", LinkedRig("tcp://rig:1"))
     keys = SimpleNamespace(played=[])
-    practice.overhear(keys)
+    practice.hearing(keys)
     keys.played.append(PlayedNote(practice.clock.now_us(), 60))  # in its last moment
     practice.overheard()
     assert [e["heard"]["pitch"] for e in practice.log] == [60]
@@ -669,7 +692,6 @@ def test_show_next_lights_the_next_keys_on_the_strip_and_the_end_lights_it_all(c
     started = practise(client, device, mode="wait", input=VIRTUAL, show_next=True)  # many keys
     assert until_over(client, started["id"])["state"] == "done"
     practice = client.app.state.ctx.live.get(started["id"])
-    assert practice.show_next
     shown = [tuple(r["rgb"]) for r in practice.rig if r["kind"] == "led"]
     assert NEXT_KEY in shown
     assert shown[-2:] == [FINISH, (0, 0, 0)]  # the finish, then off: the last lights
@@ -689,7 +711,9 @@ def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device
 
     app = app_with({})
     with TestClient(app) as client:
-        app.state.ctx.rig = ServerRig(device.serial_url, "bottles-v1")  # after the page loaded
+        app.state.ctx.rig = ServerRig(
+            LinkedRig(device.serial_url), "bottles-v1"
+        )  # after the page loaded
         asked = {"song_id": two_notes(client), "mode": "play", "tempo": FASTEST}
         reply = client.post("/v1/live", json=asked)
         assert reply.status_code == 201, reply.text
@@ -737,7 +761,7 @@ def test_a_practice_starts_at_once_while_the_status_bar_asks_the_rig():
     import socket
     import threading
 
-    from duet.conductor.live import GREET_TIMEOUT_S
+    from duet.conductor.rigs import GREET_TIMEOUT_S, LinkedRig
     from duet.studio.api.context import ServerRig
 
     server = socket.create_server(("127.0.0.1", 0))
@@ -756,7 +780,7 @@ def test_a_practice_starts_at_once_while_the_status_bar_asks_the_rig():
             threading.Thread(target=drain, args=(conn, n), daemon=True).start()
 
     threading.Thread(target=serve, daemon=True).start()
-    rig = ServerRig(f"tcp://127.0.0.1:{server.getsockname()[1]}", "bottles-v1")
+    rig = ServerRig(LinkedRig(f"tcp://127.0.0.1:{server.getsockname()[1]}"), "bottles-v1")
     app = create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={}, rig=rig)
     with TestClient(app) as client, server:
         asking = threading.Thread(target=client.get, args=("/v1/deployed",))
@@ -776,7 +800,7 @@ def test_a_read_only_server_plays_only_on_its_own_rig(device):
     """On the public site a practice cannot make the server connect anywhere else."""
     from duet.studio.api.context import ServerRig
 
-    rig = ServerRig(device.serial_url, "bottles-v1")
+    rig = ServerRig(LinkedRig(device.serial_url), "bottles-v1")
     app = create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={},
                      rig=rig, read_only=True)  # fmt: skip
     client = TestClient(app)
@@ -831,7 +855,7 @@ def test_the_microphone_is_told_of_the_bottles_the_page_strikes(
     practice tells it of the rig's: when each was struck, and its pitch. What is no bottle
     is not."""
     opened, told = [], []
-    real = live.rig_keys
+    real = microphone.rig_keys
 
     @contextmanager
     def rig_keys(*args, **kwargs):
@@ -844,7 +868,7 @@ def test_the_microphone_is_told_of_the_bottles_the_page_strikes(
             )
             yield keys
 
-    monkeypatch.setattr(live, "rig_keys", rig_keys)
+    monkeypatch.setattr(microphone, "rig_keys", rig_keys)
     board = {"link": device.serial_url, "profile": "bottles-v1", "hearing": hearing}
     started = client.post("/v1/live/listen", json=board).json()
     practice = client.app.state.ctx.live.get(started["id"])
@@ -953,7 +977,7 @@ def test_a_song_for_the_piano_alone_is_practised_with_no_bottles(device, mode, h
 
     app = app_with({})
     with TestClient(app) as client:
-        app.state.ctx.rig = ServerRig(device.serial_url, "bottles-v1")
+        app.state.ctx.rig = ServerRig(LinkedRig(device.serial_url), "bottles-v1")
         body = {"song": piano_only(), "mode": mode, "input": heard, "tempo": FASTEST}
         if bottles == "robot":
             body |= {"link": device.serial_url, "profile": "bottles-v1"}

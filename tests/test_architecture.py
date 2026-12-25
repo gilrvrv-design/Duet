@@ -21,7 +21,7 @@ ALLOWED = {
     "orchestrator": {"music", "instruments"},
     "songwriter": {"music", "instruments", "orchestrator"},
     "repertoire": {"music", "orchestrator"},
-    "conductor": {"music", "instruments", "listener", "orchestrator", "songwriter"},
+    "conductor": {"music", "instruments", "listener", "orchestrator"},
     "teacher": {"music", "instruments", "orchestrator", "repertoire", "songwriter"},
     # The simulated rig plays a MIDI file as the rig's own planner does (songwriter's MIDI
     # reader), and waits for a simulated pianist (listener).

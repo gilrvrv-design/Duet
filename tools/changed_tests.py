@@ -111,7 +111,7 @@ def definitions(source: str) -> dict[str, ast.stmt]:
 def changed_names(old: str, new: str) -> set[str] | None:
     """The top-level names whose definitions differ between two versions of a module, with
     the names defined from them; None when more than names changed: its imports, or a
-    decorated definition (a decorator can register it elsewhere, as cli.py's commands)."""
+    decorated definition (a decorator can register it elsewhere, as the CLI's commands)."""
     before, after = definitions(old), definitions(new)
     dump = lambda d, n: ast.dump(d[n]) if n in d else None  # noqa: E731
     if dump(before, "") != dump(after, ""):
@@ -239,6 +239,16 @@ def reads(path: str, named: set[str]) -> bool:
     )
 
 
+def asked_for(script: Path) -> tuple[str, ...]:
+    """How a page's module asks for ``script`` (duet.studio.api.pages): one pages share by
+    its name (``shared_scripts("calls")``), a page's own by its folder
+    (``own_scripts("play", ...)``); none for another kind of file."""
+    if script.suffix != ".js":
+        return ()
+    shared = script.parent.name == "api"
+    return (f'"{script.stem}"' if shared else f'own_scripts("{script.parent.name}"',)
+
+
 def reading(sources: dict[str, Path], words: tuple[str, ...]) -> set[str]:
     """The modules whose text names any of ``words``."""
     return {m for m, p in sources.items() if any(w in p.read_text() for w in words)}
@@ -295,11 +305,11 @@ def tests_for(changed: set[str], names: dict[str, set[str]] | None = None) -> li
     graph = {m: imports(p) for m, p in sources.items()}
     tests = list(TESTS.rglob("test_*.py"))
     touched = {module_of(ROOT / f) for f in changed if f.startswith("src/") and f.endswith(".py")}
-    # a page or data file: the modules that read it, by its name, or a script in a folder
-    # of its own (play/*.js) by the path that reads it (/ "play" /); else those that read
-    # files from its package (an instrument profile: resources.files("duet.instruments.profiles"))
+    # a page or data file: the modules that read it, by its name, or a page's script
+    # (asked_for); else those that read files from its package (an instrument profile:
+    # resources.files("duet.instruments.profiles"))
     for f in (Path(f) for f in changed if f.startswith("src/") and not f.endswith(".py")):
-        readers = reading(sources, (f.name, f'"{f.parent.name}" /'))
+        readers = reading(sources, (f.name, *asked_for(f)))
         touched |= readers or reading(sources, (f'"{module_of(ROOT / f.parent / "__init__.py")}"',))
     # a module changed only in names: the modules and tests that import those names
     touched -= names.keys()
@@ -399,12 +409,15 @@ def shard(tests: list[str], index: int, count: int, builds: bool = True) -> list
 
 def named_tests(changed: set[str]) -> list[str]:
     """A quick look before staging, not what a change can affect: the changed test files,
-    and those named after a changed Hub file (src/duet/conductor/live.py: test_live_api.py),
-    but those that drive a browser."""
+    those named after a changed Hub file or its folder (src/duet/conductor/live.py:
+    test_live_api.py; studio/cli/rig.py: test_cli.py too), or, if there is none, those that
+    import it, but those that drive a browser."""
     tests = list(TESTS.rglob("test_*.py"))
-    stems = {Path(f).stem for f in changed if f.startswith("src/")}
     chosen = {t for t in tests if str(t.relative_to(ROOT)) in changed}
-    chosen |= {t for t in tests for s in stems if f"_{s}_" in f"{t.stem}_"}
+    for file in (ROOT / f for f in changed if f.startswith("src/")):
+        named = {t for t in tests if f"_{file.stem}_" in f"{t.stem}_"}
+        named |= {t for t in tests if t.stem == f"test_{file.parent.name}"}
+        chosen |= named or {t for t in tests if module_of(file) in imports(t)}
     return sorted(str(t.relative_to(ROOT)) for t in chosen - mentioning(chosen, ("playwright",)))
 
 

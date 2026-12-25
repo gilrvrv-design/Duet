@@ -7,23 +7,18 @@ from __future__ import annotations
 import asyncio
 import math
 import struct
+from collections.abc import Callable
 
 from fastapi import APIRouter, Query, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from duet.conductor.link.dialed import is_dialed, rig_id
-from duet.conductor.live import (
-    BROWSER,
-    PAGE,
-    RIG_MIC,
-    VIRTUAL,
-    Mark,
-    Practice,
-    heard_in,
-    heard_where,
-    planned_score,
-    ways_to_hear,
-)
+from duet.conductor.microphone import PAGE, heard_in, heard_where, ways_to_hear
+from duet.conductor.practice import Practice
+from duet.conductor.practice_log import planned_score
+from duet.conductor.practices import BROWSER, RIG_MIC, VIRTUAL
+from duet.conductor.recording import Mark
+from duet.conductor.rigs import LinkedRig, Rig
 from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.listener.recording import SCRIPT
 from duet.listener.rig_ears import Hearing
@@ -183,7 +178,7 @@ def server_rig(ctx: Ctx, profile: str | None = None):
     instrument is ``profile`` (a board that opened the page to practise with it)."""
     if profile is None:
         rig = own_rig(ctx)
-        link, profile, robot = rig.link, rig.profile, own_carriage(ctx)
+        link, profile, robot = rig.rig.link, rig.profile, own_carriage(ctx)
     else:
         link, robot = None, carriage_instrument(profile, "LIVE_INVALID")
     return {"link": link, "profile": profile, **stage(robot, keyboard_profile())}
@@ -209,11 +204,11 @@ def live_inputs(ctx: Ctx, board: str = ""):
 
 @router.post("/v1/live", status_code=201)
 def start_practice(ctx: Ctx, practice: PracticeIn):
-    link, robot = _rig(ctx, practice)
+    rig, robot = _rig(ctx, practice)
     playable, playing = _practised(ctx, practice, robot)
     started = ctx.live.start(
         playable,
-        link,
+        rig,
         robot,
         playing,
         practice.mode,
@@ -223,7 +218,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         show_next=practice.show_next,
         hearing=practice.hearing,
     )
-    return _view(started)
+    return _begun(ctx, started)
 
 
 @router.post("/v1/live/planned")
@@ -261,9 +256,9 @@ def start_listening(ctx: Ctx, boards: ListenIn):
     microphone (``PAGE``), the page sends its sound on the practice's stream
     (``_hear_sound``)."""
     if boards.link == PAGE:
-        return _view(ctx.live.listen_page(robot_profile(), boards.hearing))
-    link, robot = _rig(ctx, boards)
-    return _view(ctx.live.listen(link, robot, boards.lights, boards.hearing))
+        return _begun(ctx, ctx.live.listen_page(robot_profile(), boards.hearing))
+    rig, robot = _rig(ctx, boards)
+    return _begun(ctx, ctx.live.listen(rig, robot, boards.lights, boards.hearing))
 
 
 @router.post("/v1/live/learn", status_code=201)
@@ -275,8 +270,8 @@ def start_learning(ctx: Ctx, key: LearnIn):
     heard_by = key.lights or key.link  # the board whose microphone hears; None: the site's
     if ctx.read_only and (heard_by is None or not is_dialed(heard_by)):
         raise Problem("READ_ONLY", "this site learns only the keyboard of a rig that dialed in")
-    link, robot = _rig(ctx, key)
-    return _view(ctx.live.learn(link, robot, key.pitch, key.lights))
+    rig, robot = _rig(ctx, key)
+    return _begun(ctx, ctx.live.learn(rig, robot, key.pitch, key.lights))
 
 
 @router.post("/v1/live/record", status_code=201)
@@ -286,8 +281,8 @@ def start_recording(ctx: Ctx, asked: RecordIn):
     page tells it on the practice's stream (``MarkIn``); followed, stopped and refused as
     a practice is. Kept in memory only, the last recording's: ``GET
     /v1/live/{id}/recording`` gives it."""
-    link, robot = _rig(ctx, asked)
-    return _view(ctx.live.record(link, robot, asked.with_bottles, asked.lights))
+    rig, robot = _rig(ctx, asked)
+    return _begun(ctx, ctx.live.record(rig, robot, asked.with_bottles, asked.lights))
 
 
 @router.get("/v1/live/{practice_id}/recording")
@@ -313,16 +308,39 @@ def recording(ctx: Ctx, practice_id: str):
     )
 
 
-def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[str, RobotProfile]:
-    """The rig's link and carriage instrument: the boards', or the site's own rig;
+def _needs_a_page(practice: Practice) -> bool:
+    """Whether it goes on only while a page follows it: the page plays the piano part, or
+    is what the listening is for."""
+    return practice.input == BROWSER or practice.mode is None
+
+
+def _stop_unfollowed(ctx: AppContext, practice: Practice) -> Callable[[], None]:
+    """Stops ``practice``, as no page follows it: nobody will press its keys, nor hears."""
+
+    def stop() -> None:
+        if not practice.over:
+            ctx.live.stop(practice.id)
+
+    return stop
+
+
+def _begun(ctx: Ctx, practice: Practice) -> dict:
+    """A practice just started, as the page that asked sees it, and is to follow it."""
+    if _needs_a_page(practice):
+        ctx.followers.expect(practice.id, _stop_unfollowed(ctx, practice))
+    return _view(practice)
+
+
+def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[Rig, RobotProfile]:
+    """The rig and its carriage instrument: the boards', or the site's own rig;
     refused for a board the site may not play."""
     if boards.link is not None:
         _may_play(ctx, boards.link, boards.rig_key)
     if boards.lights is not None:
         _may_play(ctx, boards.lights, boards.lights_key)
     if boards.link is None:
-        return own_rig(ctx).link, own_carriage(ctx)
-    return boards.link, _carriage(ctx, boards)
+        return own_rig(ctx).rig, own_carriage(ctx)
+    return LinkedRig(boards.link), _carriage(ctx, boards)
 
 
 def _carriage(ctx: Ctx, boards: BoardsIn) -> RobotProfile:
@@ -341,7 +359,7 @@ def board_answers(ctx: Ctx, board: BoardIn):
     practice plays on it."""
     _may_play(ctx, board.link, board.key)
     robot = None if board.profile is None else carriage_instrument(board.profile, "LIVE_INVALID")
-    return greeting(ctx.live, board.link, robot)
+    return greeting(ctx.live, LinkedRig(board.link), robot)
 
 
 def _may_play(ctx: Ctx, link: str, key: str | None) -> None:
@@ -417,15 +435,10 @@ async def stream_practice(
         await websocket.close()
         return
 
-    def stop() -> None:  # nobody followed it again: if the page played the piano part,
-        # nobody will; if it only listened, nobody hears
-        if not practice.over:
-            ctx.live.stop(practice_id)
-
     def gone() -> None:
-        ctx.followers.left(practice_id, websocket, stop)
+        ctx.followers.left(practice_id, websocket, _stop_unfollowed(ctx, practice))
 
-    if (practice.input == BROWSER or practice.mode is None) and not watch:
+    if _needs_a_page(practice) and not watch:
         ctx.followers.follow(practice_id, websocket)  # its keys are heard; leaving stops it
     keys = asyncio.create_task(_hear_keys(websocket, practice, ctx, gone))
     sent, state = from_, None
@@ -469,8 +482,8 @@ def _hear_sound(practice: Practice, frame: bytes) -> None:
         practice.sound.put(pcm, practice.hub_us(at_ms))
 
 
-async def _hear_keys(websocket: WebSocket, practice, ctx: AppContext, gone) -> None:
-    """Hear the keys the page presses on the app's browser keyboard, or while it records
+async def _hear_keys(websocket: WebSocket, practice: Practice, ctx: AppContext, gone) -> None:
+    """Hear the keys the page presses on its browser keyboard, or while it records
     the script what it does, or while it only listens the bottles it strikes,
     while the practice is followed on this stream, and notice
     when it goes away (``gone``)."""
@@ -502,4 +515,4 @@ async def _hear_keys(websocket: WebSocket, practice, ctx: AppContext, gone) -> N
             practice.bottles.put((at_us, said.bottle))
         else:
             at_us = None if said.at_ms is None else practice.hub_us(said.at_ms)
-            ctx.live.browser.press(said.press, said.velocity, at_us)
+            practice.browser.press(said.press, said.velocity, at_us)

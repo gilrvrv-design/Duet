@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+from duet.conductor.rigs import LinkedRig
 from duet.protocol import PROTOCOL
 from duet.studio import release
 from duet.studio.api.context import ServerRig
@@ -82,7 +83,7 @@ def test_the_image_build_is_given_the_git_metadata_and_reads_it():
 
 @pytest.fixture
 def hub(device):
-    server = LibraryServer(rig=ServerRig(device.serial_url, "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
     yield server.url
     server.stop()
 

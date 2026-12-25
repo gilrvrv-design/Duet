@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+from duet.conductor.rigs import LinkedRig
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.recording import SCRIPT, Recording
 from duet.music.pitch import HEARD_RANGE, is_black_key
@@ -22,7 +23,7 @@ from test_web_servers import LibraryServer
 
 @pytest.fixture
 def hub(device):
-    server = LibraryServer(rig=ServerRig(device.serial_url, "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
     yield server.url
     server.stop()
 
@@ -374,7 +375,7 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
     monkeypatch.setenv("DUET_HEARING", "hub")
     c4_to_c5 = {"low": 60, "high": 72, "strip_key": 60}
     assert piano_device.api("POST", "/api/piano", c4_to_c5)[0] == 200
-    server = LibraryServer(rig=ServerRig(device.serial_url, "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
     try:
         lights = piano_device.serial_url.replace(":", "%3A").replace("/", "%2F")
         phone.goto(f"{server.url}/v1/mic#lights={lights}&mic=1")
@@ -422,7 +423,7 @@ def test_the_script_is_recorded_and_downloaded(device, piano_device, browser, bo
     assert (
         piano_device.api("POST", "/api/piano", {"low": 48, "high": 72, "strip_key": 48})[0] == 200
     )
-    server = LibraryServer(rig=ServerRig(device.serial_url, "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
     phone = browser.new_page(viewport={"width": 390, "height": 800})
     errors = []
     phone.on("pageerror", lambda e: errors.append(str(e)))

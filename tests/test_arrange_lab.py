@@ -8,7 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 from playwright.sync_api import expect
 
-from duet.songwriter.compose.service import ARRANGING, ARRANGING_STYLE, arrangement_scores
+from duet.songwriter.compose.arranging import ARRANGING, ARRANGING_STYLE
+from duet.songwriter.compose.faithful import arrangement_scores
 from duet.studio.api.app import create_app
 from duet.studio.api.arranger import ROUNDS, Arranger
 from duet.studio.api.codecs import new_store
@@ -96,8 +97,8 @@ def test_the_lab_spends_a_budget_of_its_own(monkeypatch):
 
 def test_a_long_piece_is_scored_against_the_opening_that_was_arranged(monkeypatch):
     """Of a piece over MAX_BARS, only its opening is sent, so only it is scored."""
-    monkeypatch.setattr("duet.songwriter.compose.service.MAX_BARS", 1)
-    monkeypatch.setattr("duet.songwriter.compose.service.EXCERPT_BARS", 1)
+    monkeypatch.setattr("duet.songwriter.compose.arranging.MAX_BARS", 1)
+    monkeypatch.setattr("duet.songwriter.compose.arranging.EXCERPT_BARS", 1)
     scored = []
     monkeypatch.setattr(
         "duet.studio.api.routes.lab.arrangement_scores",

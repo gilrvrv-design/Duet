@@ -31,7 +31,7 @@ def deployed(ctx: Ctx):
     page shows it, and the system check."""
     rig = None
     if ctx.rig is not None:
-        answers = greeting(ctx.live, ctx.rig.link, own_carriage(ctx))
+        answers = greeting(ctx.live, ctx.rig.rig, own_carriage(ctx))
         rig = {"link": ctx.rig.link, "profile": ctx.rig.profile, **answers}
     return {
         "version": __version__,

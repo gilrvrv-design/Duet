@@ -36,7 +36,17 @@ TERMINAL = frozenset({JobState.SUCCEEDED, JobState.FAILED})
 
 Work = Callable[[Progress], dict]
 LIMIT_S = 3600  # a job's time, from when it was asked for, unless it says otherwise
-MAX_OPEN = 8  # jobs queued or running at once; more are refused (JOBS_BUSY)
+MAX_OPEN = 8  # jobs of a lane queued or running at once; more are refused (JOBS_BUSY)
+
+
+class Lane(StrEnum):
+    """Jobs wait only for those of their own lane, each with a few workers."""
+
+    LONG = "long"  # songs written, checks and builds: minutes each
+    QUICK = "quick"  # a MIDI file made a song by the rules: seconds
+    HEARD = "heard"  # recordings, as many at once as the transcription service takes
+
+
 FORGET_S = 3600  # a job kept by nobody: followed for this long after it ends
 
 
@@ -58,9 +68,13 @@ class JobRunner:
 
     def __init__(self, store: Store, workers: int = 2) -> None:
         self.store = store
-        self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="duet-job")
+        self._pools = {
+            lane: ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"duet-{lane}")
+            for lane in Lane
+        }
         self._lock = threading.RLock()
         self._open: dict[str, str] = {}  # unfinished jobs: id -> type
+        self._lanes: dict[str, Lane] = {}  # theirs: id -> lane
         self._passing = Store(":memory:", {"job": (_same, _same)})  # jobs kept by nobody
         for job in store.list("job"):
             if job.meta["state"] not in TERMINAL:
@@ -75,15 +89,17 @@ class JobRunner:
         limit_s: float = LIMIT_S,
         alone: bool = False,
         kept: bool = True,
+        lane: Lane = Lane.LONG,
     ) -> Entry:
         """Start ``work(progress) -> result dict`` in the background; returns the job record.
         It fails if it has not ended ``limit_s`` after this. ``alone``: raises ``Busy`` if a
-        job of ``job_type`` is queued or running already; and JOBS_BUSY if MAX_OPEN are.
+        job of ``job_type`` is queued or running already; and JOBS_BUSY if MAX_OPEN
+        of its ``lane`` are.
         ``kept=False``: the job is kept by nobody, in memory (above), not in the store."""
         with self._lock:
             if alone and job_type in self._open.values():
                 raise Busy(job_type)
-            if len(self._open) >= MAX_OPEN:
+            if list(self._lanes.values()).count(lane) >= MAX_OPEN:
                 raise Problem("JOBS_BUSY", f"{MAX_OPEN} jobs are queued or running: try later")
             self._forget_ended()
             home = self.store if kept else self._passing
@@ -91,12 +107,13 @@ class JobRunner:
                 "job", {"type": job_type}, type=job_type, state=JobState.QUEUED, events=[]
             )
             self._open[record.id] = job_type
+            self._lanes[record.id] = lane
         self._add_event(record.id, "queued", 0.0)
         processes = sandbox.Processes()
         timer = threading.Timer(limit_s, self._expire, (record.id, limit_s, processes))
         timer.daemon = True
         timer.start()
-        self._pool.submit(self._run, record.id, work, processes, timer)
+        self._pools[lane].submit(self._run, record.id, work, processes, timer)
         return self.get(record.id)
 
     def get(self, job_id: str) -> Entry:
@@ -127,6 +144,7 @@ class JobRunner:
                 return False
             if end:
                 del self._open[job_id]
+                self._lanes.pop(job_id, None)  # none for one a stopped server left
             self._add_event(job_id, stage, fraction, **fields)
             return True
 
@@ -185,7 +203,8 @@ class JobRunner:
             time.sleep(0.01)
 
     def shutdown(self) -> None:
-        self._pool.shutdown(wait=True)
+        for pool in self._pools.values():
+            pool.shutdown(wait=True)
 
 
 def job_view(job: Entry) -> dict:
