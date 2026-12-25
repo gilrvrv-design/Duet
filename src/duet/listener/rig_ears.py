@@ -11,7 +11,7 @@ heard in its sound is a setting (``Hearing``, ``DUET_HEARING``):
   the rig's are a port of: where the rig has too little time or memory to spare. Each
   key is heard by its own sound, where learned (duet.listener.keyboard).
 - "hub-typical": as "hub", but every key heard as a typical piano's, whatever was learned.
-- "basic-pitch": as "hub", but heard by Basic Pitch (``BasicPitchKeys``), on trial: needs
+- "basic-pitch": as "hub", but heard by Basic Pitch (``BasicPitchKeys``): needs
   the optional extra "pitch" (``hearings`` says whether it is there).
 """
 

@@ -527,7 +527,7 @@ notes brought to the others' octave. A file of more than `MOST_NOTES` notes, or 
 | librosa | ISC | Resampling | Yes |
 | mido | MIT | MIDI reading and writing | Yes |
 | SheetSage2 (Junyan Jiang, Ruibin Yuan et al., m-a-p; arXiv:2610.05336) and the MERT-v2-FullSong model it is built on | Code: see the model card. Weights: **CC BY-NC 4.0, non-commercial only** | Transcription (§5.14.1), credited on the Play page, in `docs/cli.md` and in `Dockerfile.transcriber` | Yes (optional extra `sheetsage`; the transcription service) |
-| Basic Pitch (Spotify), ONNX Runtime | Apache 2.0, MIT | A listener on trial ([Basic Pitch](design/basic-pitch.md)) | When chosen (optional extra `pitch`) |
+| Basic Pitch (Spotify), ONNX Runtime | Apache 2.0, MIT | A listener ([Basic Pitch](design/basic-pitch.md)) | When chosen (optional extra `pitch`) |
 | The tune finder's trees (`duet.orchestrator.melody`), learned from CMU's melody labels (Z. Jiang and R. B. Dannenberg, SMC 2019), POP909, folk tunes in music21's corpus and Mutopia Project piano pieces | Labels CC BY 4.0; POP909 MIT; Mutopia: public domain, CC BY or CC BY-SA by piece; **the folk tunes' terms are not checked yet** | `split=tune` (§5.14.3): only the learned numbers are kept, none of the music | Yes |
 | PyTorch, transformers | BSD-style, Apache 2.0 | Run SheetSage2 | Yes (optional extra `sheetsage`) |
 

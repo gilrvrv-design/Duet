@@ -1,4 +1,4 @@
-"""Basic Pitch (Spotify's note model) as a listener: on trial beside ``MicListener`` and
+"""Basic Pitch (Spotify's note model) as a listener beside ``MicListener`` and
 ``ExpectedNotes`` (docs/design/basic-pitch.md), for a practice that asks for it
 (``BasicPitchKeys``).
 

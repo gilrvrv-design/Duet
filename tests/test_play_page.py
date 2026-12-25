@@ -2586,7 +2586,7 @@ def test_a_microphone_hears_the_way_saved_on_the_microphone_page(hub, phone):
     phone.get_by_label("Basic Pitch").check()
     phone.get_by_role("button", name="Save for the Play page").click()
     phone.goto(f"{hub}/{board}")
-    expect(detection).to_have_text("Pitch detection: Basic Pitch (trial)")
+    expect(detection).to_have_text("Pitch detection: Basic Pitch")
     expect(start).to_be_enabled()
     assert asked_to_practise(phone, start.click)["hearing"] == "basic-pitch"
     expect(phone.locator("#play-note")).to_have_text("Rig busy: a test")
