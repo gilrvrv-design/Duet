@@ -111,6 +111,11 @@ The Pragmatic Programmer, applied:
 - Fly's own GitHub connection for `duet-p8mykg` should be off (Fly dashboard → the app →
   its GitHub deploys): `main` holds only checked code, but Fly's own deploy skips the
   check that the site then runs it. Not yet confirmed by the user.
+- Firmware, for later: the bottle rig's own numbers (`describe`, docs/device-protocol.md)
+  are in the code but on no board. To do: build the ESP32 images (bottle rig and SP805E),
+  flash the bottle rig and check it on hardware, then measure its carriage and store the
+  measured numbers on the rig in place of the compiled-in ones. Until then the Hub uses
+  the profile file's numbers. The piano board needs no update.
 - ChatGPT's arranging words are being tuned in the arrange lab (`/v1/arrange-lab`,
   docs/design/arranging.md step 6). The target is the duet ChatGPT wrote in the chat
   test, which sounds best: piano carries the tune over both hands across the keyboard,
