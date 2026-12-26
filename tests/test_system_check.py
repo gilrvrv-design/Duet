@@ -46,7 +46,7 @@ KEYS = [c.key for c in COMPONENTS]
 @pytest.fixture(scope="module")
 def hub():
     rig = native_device.start()
-    server = LibraryServer(rig=ServerRig(LinkedRig(rig.serial_url), "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(rig.serial_url), "bottles-virtual"))
     yield server.url
     server.stop()
     rig.stop()

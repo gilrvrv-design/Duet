@@ -244,7 +244,7 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     with play.expect_request("**/v1/live") as asked:
         play.get_by_role("button", name="Start").click()  # wait for the pianist
     sent = asked.value.post_data_json
-    assert (sent["link"], sent["profile"]) == (expect_info["link"], "bottles-v1")
+    assert (sent["link"], sent["profile"]) == (expect_info["link"], "bottles-virtual")
     assert sent["mode"] == "wait" and sent["input"] == RIG_MIC
     expect(play.locator("#play-note")).to_contain_text("Playing")
     play.get_by_role("button", name="Stop").click()

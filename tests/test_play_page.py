@@ -65,7 +65,7 @@ def as_played(name: str) -> dict:
 
 @pytest.fixture
 def hub(device):
-    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"))
     yield server.url
     server.stop()
 
@@ -82,7 +82,7 @@ def arranging_hub(device):
             return GOOD
 
     server = LibraryServer(
-        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"),
         arranger=Arranger(lambda _effort: Writes()),
     )
     yield server.url
@@ -161,7 +161,7 @@ def test_on_a_phone_the_stage_fits_above_the_controls(hub, phone):
     """The bottles, the score and the piano in one screen, with no scrolling, the
     practice's controls pinned under them (as KeyGlow's page has its own)."""
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(phone.locator("#summary span")).to_have_count(5)  # the chips over Start
     piano = phone.locator("#piano-fig").bounding_box()
     dock = phone.locator("#dock").bounding_box()
@@ -200,7 +200,7 @@ def test_on_a_laptop_the_song_stays_in_view_while_it_plays(hub, browser):
     scrolled."""
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
     desk.goto(hub)
-    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    expect(desk.locator("#status")).to_contain_text("bottles-virtual")
     box = lambda selector: desk.locator(selector).bounding_box()  # noqa: E731
 
     def in_view(selector):
@@ -286,7 +286,7 @@ def test_the_score_shows_before_start_as_the_practice_will_plan_it(hub, phone):
     song = as_played("rain-on-the-bottles")
     bottles = sum(e["part"] == "robot" for e in song["events"])
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(phone.locator("#score-bar")).to_contain_text("bars")  # the first song's, at once
     option = phone.locator("#song option", has_text=song["meta"]["title"])
     with phone.expect_request("**/v1/live/planned") as asked:
@@ -307,7 +307,7 @@ def test_the_engineering_panels_fold_while_a_practice_plays(hub, browser):
     again after it; one opened while playing is kept open while playing."""
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
     desk.goto(hub)
-    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    expect(desk.locator("#status")).to_contain_text("bottles-virtual")
     way, wire = desk.locator("#way"), desk.locator("#log")
     expect(way).to_be_hidden()  # under More, folded at first
     more(desk)
@@ -324,7 +324,7 @@ def test_the_engineering_panels_fold_while_a_practice_plays(hub, browser):
     expect(desk.locator("#play-note")).to_have_text("Stopped.", timeout=10_000)
     expect(wire).to_be_visible()
     desk.reload()
-    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    expect(desk.locator("#status")).to_contain_text("bottles-virtual")
     choice(desk, "Piano", "Virtual").click()
     desk.get_by_role("button", name="Start").click()
     expect(wire).to_be_hidden()
@@ -337,7 +337,7 @@ def test_a_practice_plays_at_the_tempo_chosen(hub, phone):
     """The tempo slider, as KeyGlow's: the practice is asked for at that share of the
     song's tempo, and the score drawn from the plan the server sends at it."""
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     phone.get_by_label("Tempo").fill("50")
     expect(phone.locator("#tempo-out")).to_have_text("50%")  # of the song's tempo
     phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
@@ -365,7 +365,7 @@ def test_the_next_key_shows_in_blue_once_asked(hub, phone):
     two_notes["meta"]["title"] = "C then E"
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     select_song(phone, song["id"])
     toggle = phone.get_by_role("button", name="Next key")
     expect(toggle).to_have_attribute("aria-pressed", "false")
@@ -399,7 +399,7 @@ def test_the_strip_flashes_white_three_times_once_the_song_has_ended(hub, phone)
     phone.add_init_script(STRIP)
     song = httpx.post(f"{hub}/v1/songs", json=json.loads(TWO_NOTES.read_text())).json()
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     phone.select_option("#song", song["id"])
     phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
     fastest(phone)
@@ -419,7 +419,7 @@ def test_a_person_plays_the_piano_part_while_the_rig_waits_for_them(hub, phone):
     phone.on("response", lambda r: "/piano/" in r.url and samples.append(r.status))
     phone.on("websocket", lambda ws: ws.on("framesent", lambda f: keys.append(json.loads(f))))
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     select_song(phone, song["id"])
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C4–C4")
     choice(phone, "Mode", "Wait").click()
@@ -454,7 +454,7 @@ def test_the_computer_keyboard_lights_with_the_piano_and_plays_it(hub, browser):
     song = httpx.post(f"{hub}/v1/songs", json=score.model_dump(mode="json")).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})  # a computer keyboard
     desk.goto(hub)
-    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    expect(desk.locator("#status")).to_contain_text("bottles-virtual")
     select_song(desk, song["id"])
     expect(desk.locator("#keymap")).to_be_visible()
     key = lambda k: desk.locator(f"#kb [data-key={k}]")  # noqa: E731
@@ -487,7 +487,7 @@ def test_the_page_shows_the_messages_the_hub_sends_the_rig_as_it_plays(hub, brow
     written, each due ahead and ticked once the rig acknowledged it."""
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
     desk.goto(hub)
-    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    expect(desk.locator("#status")).to_contain_text("bottles-virtual")
     more(desk)
     expect(desk.locator("#log")).to_be_visible()  # shown on a wide screen, under More
     sunrise = desk.locator("#song option", has_text="Sunrise").get_attribute("value")
@@ -516,7 +516,7 @@ def test_the_score_shows_both_parts_and_its_playhead_follows_the_practice(hub, p
     song = as_played("rain-on-the-bottles")
     bottles = sum(e["part"] == "robot" for e in song["events"])
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     option = phone.locator("#song option", has_text=song["meta"]["title"])  # title · its level
     select_song(phone, option.get_attribute("value"))
     top = lambda selector: phone.locator(selector).bounding_box()["y"]  # noqa: E731
@@ -570,7 +570,7 @@ def test_a_stream_that_drops_is_followed_again_to_the_practice_s_end(hub, phone,
     piano_notes = sum(e["part"] == "pianist" for e in song["events"])
     streams = Streams(phone)
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     option = phone.locator("#song option", has_text=song["meta"]["title"])
     select_song(phone, option.get_attribute("value"))
     choice(phone, "Piano", pianist).click()
@@ -591,7 +591,7 @@ def test_a_practice_the_server_no_longer_has_is_said_to_be_lost(hub, phone):
     """A server that restarted (a deploy) has forgotten the practice: the page says so."""
     streams = Streams(phone, forgotten=True)
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     choice(phone, "Piano", "Virtual").click()
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#play-note")).to_contain_text("Playing", timeout=60_000)
@@ -610,7 +610,7 @@ def test_a_song_is_not_forgotten_while_it_plays(hub, phone):
 
     midi = song_to_midi_bytes(load_song(ROOT / "examples" / "rain-on-the-bottles.json"))
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     phone.set_input_files(
         "#song-file", files=[{"name": "Rain.mid", "mimeType": "audio/midi", "buffer": midi}]
     )
@@ -639,7 +639,7 @@ def test_in_wait_mode_the_score_holds_for_the_pianist_and_grades_the_keys(hub, b
     song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
     desk = browser.new_page(viewport={"width": 1280, "height": 800})
     desk.goto(hub)
-    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    expect(desk.locator("#status")).to_contain_text("bottles-virtual")
     select_song(desk, song["id"])
     choice(desk, "Mode", "Wait").click()
     desk.get_by_role("button", name="Start").click()
@@ -802,7 +802,7 @@ def test_a_practice_started_again_shows_nothing_of_the_last(hub, browser):
     desk.add_init_script(SEEN)
     desk.goto(hub)
     box = lambda key: desk.locator(f'#way li[data-part="{key}"]')  # noqa: E731
-    expect(desk.locator("#status")).to_contain_text("bottles-v1")
+    expect(desk.locator("#status")).to_contain_text("bottles-virtual")
     select_song(desk, song["id"])
     desk.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
     desk.evaluate("""() => new MutationObserver((changes, watching) => {
@@ -841,7 +841,7 @@ def test_a_phone_shows_the_computer_keyboard_only_when_asked(hub, browser):
                                 is_mobile=True)  # fmt: skip
     phone = touch.new_page()
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(phone.locator("#keymap")).to_be_hidden()
     expect(phone.locator("#log")).to_be_hidden()  # the messages, folded until asked for
     more(phone)
@@ -963,7 +963,7 @@ def test_start_takes_the_rig_over_from_a_practice_left_playing(hub, phone):
     playing = httpx.post(f"{hub}/v1/live", json=first).json()
     try:
         phone.goto(hub)
-        expect(phone.locator("#status")).to_contain_text("bottles-v1")
+        expect(phone.locator("#status")).to_contain_text("bottles-virtual")
         phone.get_by_role("button", name="Start").click()
         state = lambda: httpx.get(f"{hub}/v1/live/{playing['id']}").json()["state"]  # noqa: E731
         assert eventually(lambda: state() == "stopped", 15)
@@ -1010,7 +1010,7 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     two_notes = song_to_midi_bytes(load_song(TWO_NOTES))
     midi = lambda name, data: {"name": name, "mimeType": "audio/midi", "buffer": data}  # noqa: E731
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(phone.locator("#split")).to_have_count(0)  # ChatGPT arranges every song
     # Without ChatGPT (not set up here), the rules arrange it, and the page says so: the
     # pianist plays the tune, E4 then F4, over a held note a bar; the bottles beside it.
@@ -1038,7 +1038,7 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
     assert httpx.get(f"{hub}/v1/songs?limit=100").json() == stored
     phone.reload()  # duets the rules made in ChatGPT's place: for that visit only
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(phone.locator("#song option", has_text="this visit")).to_have_count(0)
     expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
 
@@ -1055,7 +1055,7 @@ def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(h
     tries = []
     phone.on("request", lambda r: tries.append(r.url) if "/v1/songs/try" in r.url else None)
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(phone.locator("#forget-song")).to_be_hidden()  # a site song: nothing to forget
     for _ in range(2):  # ChatGPT is not set up here: the rules make it, each time
         phone.set_input_files("#song-file", files=[upload])
@@ -1074,13 +1074,13 @@ def test_a_kept_song_added_again_is_not_made_again_and_can_be_forgotten(arrangin
     phone.on("request", lambda r: tries.append(r.url) if "/v1/songs/try" in r.url else None)
     kept = "Test · kept on this computer"
     phone.goto(arranging_hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     way(phone, bottles="Off")  # whoever plays it, the file is made into its duet
     phone.set_input_files("#song-file", files=[written_midi()])
     use_it(phone)
     expect(phone.locator("#song option:checked")).to_have_text(kept)
     phone.reload()
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     select_song(phone, label=kept)
     expect(phone.locator("#song-note")).to_contain_text("bars")
     made = len(tries)
@@ -1094,7 +1094,7 @@ def test_a_kept_song_added_again_is_not_made_again_and_can_be_forgotten(arrangin
     phone.get_by_role("button", name="Forget song").click()
     expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
     phone.reload()
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
 
 
@@ -1102,7 +1102,7 @@ def test_a_song_the_browser_cannot_keep_is_said_to_be_for_this_visit(arranging_h
     """With this browser's storage full, an added song is listed for this visit only, and
     the page says why."""
     phone.goto(arranging_hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     phone.evaluate("""() => {  // fill the storage, halving what is left until nothing fits
         for (let n = 1 << 24, i = 0; n >= 1; ) {
             try { localStorage.setItem(`filler-${i++}`, "x".repeat(n)); } catch { n >>= 1; }
@@ -1180,7 +1180,7 @@ def test_a_site_song_is_played_on_the_piano_only_and_back_as_a_duet(hub, phone):
     adapted by the Hub (POST /v1/songs/{id}/piano), with no bottles, and no song is added or
     kept. Another song chosen is played that way too; back to the duet, the site's again."""
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     select_song(phone, label="Rain on the Bottles")  # short
     first = phone.locator("#song option:checked").inner_text()
     songs = phone.locator("#song option").count()
@@ -1228,7 +1228,7 @@ def test_a_site_song_s_tune_alone_on_the_piano_is_its_melody(hub, phone):
     original = read_midi(ROOT / "examples" / "originals" / "mary-had-a-little-lamb.mid")[0]
     melody = [e.pitch for e in original.events]
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(phone.get_by_role("group", name="Bottles").get_by_role("button")).to_have_text(
         ["Bottle rig", "On screen", "Offpiano solo"]
     )
@@ -1456,7 +1456,7 @@ def test_a_duet_s_piano_part_is_chosen_and_its_bottles_stay_as_written(hub, phon
     written = as_played("the-entertainer")
     robot = [e for e in written["events"] if e["part"] == "robot"]
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
     song_id = phone.locator("#song option", has_text=title).get_attribute("value")
@@ -1563,7 +1563,7 @@ def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
     from helpers import GOOD, ScriptedComposer
 
     server = LibraryServer(
-        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"),
         composer_factory=lambda: ScriptedComposer(GOOD),
         read_only=True,
     )
@@ -1607,7 +1607,7 @@ def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, 
     write = composer.write
     composer.write = lambda system, messages: (writing.wait(30), write(system, messages))[1]
     server = LibraryServer(
-        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"),
         composer_factory=lambda: composer,
         read_only=True,
     )
@@ -1652,7 +1652,7 @@ def test_a_file_added_while_the_page_opens_is_made_once(hub, phone):
     phone.route("**/v1/songs/*/piano", lambda route: scores.append(route))
     phone.route("**/v1/jobs/*", lambda route: jobs.append(route))
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
     upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
@@ -1688,7 +1688,7 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
 
     composer.write = slowly
     server = LibraryServer(
-        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"),
         arranger=Arranger(lambda _effort: composer),
         read_only=True,
     )
@@ -1747,7 +1747,7 @@ def test_try_again_asks_for_the_duet_that_failed(hub, phone):
     expect(phone.locator('[data-bottles="virtual"]')).to_have_attribute("aria-pressed", "true")
 
 
-RIG_LINKED = "/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1"  # in the address
+RIG_LINKED = "/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-virtual"  # in the address
 
 
 def open_on_a_piano_song(hub, phone, address=""):
@@ -1957,7 +1957,7 @@ def test_a_file_being_made_shows_its_steps_and_cancel_stops_following_it(device,
     write = composer.write
     composer.write = lambda system, messages: (first.wait(30), write(system, messages))[1]
     server = LibraryServer(
-        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"),
         arranger=Arranger(lambda _effort: composer),
         read_only=True,
     )
@@ -2034,7 +2034,7 @@ def test_a_file_added_for_the_piano_is_played_with_the_bottles_once_they_are_cho
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     way(phone, bottles="Off")
     phone.set_input_files(
         "#song-file",
@@ -2057,7 +2057,7 @@ def test_an_added_songs_piano_part_is_made_from_its_original(arranging_hub, phon
 
     kept = "Test · kept on this computer"
     phone.goto(arranging_hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     phone.set_input_files("#song-file", files=[written_midi()])
     use_it(phone)
     expect(phone.locator("#try-note")).to_contain_text("Arranged by ChatGPT (1 round).")
@@ -2067,7 +2067,7 @@ def test_an_added_songs_piano_part_is_made_from_its_original(arranging_hub, phon
         "Piano: the tune alone, in the right hand. Made from the original MIDI."
     )
     phone.reload()
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     select_song(phone, label=kept)
     with phone.expect_response("**/v1/songs/try") as made:
         way(phone, bottles="Off", hand="Melody")
@@ -2108,7 +2108,7 @@ def test_a_song_without_its_original_is_played_on_the_piano_from_its_notes(hub, 
     phone.goto(hub)
     phone.evaluate("s => localStorage.setItem('play.songs', s)", json.dumps(kept))
     phone.reload()
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     select_song(phone, label="Old one · kept on this computer")
     expect(phone.locator("#try-note")).to_have_text("As it was.")
     expect(phone.locator("#start")).to_be_enabled()  # the duet's, made
@@ -2125,7 +2125,7 @@ def test_a_song_that_arrives_late_does_not_replace_the_one_chosen_since(hub, pho
 
     mary = f"{load_song(ROOT / 'examples' / 'mary-had-a-little-lamb.json').bar_count} bars"
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     late, chosen = (
         phone.locator("#song option", has_text=title).get_attribute("value")
         for title in ("Ode to Joy", "Mary Had a Little Lamb")
@@ -2162,7 +2162,7 @@ def test_the_piano_versions_a_browser_kept_before_go_and_the_files_added_stay(hu
         [json.dumps(kept), json.dumps({"m": {"name": "Mine.mid", "midi": ""}})],
     )
     phone.reload()
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(phone.locator("#song option", has_text="Ode to Joy")).to_have_count(1)  # the site's
     expect(phone.locator("#song option", has_text="kept on this computer")).to_have_text(
         ["Mine · kept on this computer"]
@@ -2177,7 +2177,7 @@ def test_a_midi_file_may_be_made_a_song_for_the_piano_only(hub, phone):
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     open_song_card(phone)
     phone.get_by_text("+ Load a song").click()
     expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
@@ -2217,7 +2217,7 @@ def test_the_song_shown_is_saved_as_a_plan_file(hub, phone):
 
     two_notes = song_to_midi_bytes(load_song(TWO_NOTES))
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     upload = {"name": "Two notes.mid", "mimeType": "audio/midi", "buffer": two_notes}
     phone.set_input_files("#song-file", files=[upload])
     use_it(phone)
@@ -2227,7 +2227,7 @@ def test_the_song_shown_is_saved_as_a_plan_file(hub, phone):
     with asking as asked, phone.expect_download() as saved:
         phone.get_by_role("button", name="Save plan file").click()
     sent = asked.value.post_data_json
-    assert sent["profile"] == "bottles-v1" and sent["song"]["meta"]["title"] == "Two notes"
+    assert sent["profile"] == "bottles-virtual" and sent["song"]["meta"]["title"] == "Two notes"
     assert saved.value.suggested_filename == "Two notes.plan"
     text = saved.value.path().read_text(encoding="utf-8")
     assert json.loads(text.splitlines()[0]) == {"title": "Two notes"}
@@ -2336,7 +2336,7 @@ def test_the_site_s_piano_is_chosen_at_a_size_and_the_part_fitted_onto_it(hub, p
     (all of them); the line under the keys names those shown; kept in the browser, and
     shown over Start."""
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     sizes = phone.get_by_role("radiogroup", name="Keys shown")
     expect(sizes.get_by_role("radio")).to_have_text(["Fit", "25", "88"])
     expect(sizes.get_by_role("radio", name="Fit")).to_be_checked()
@@ -2386,7 +2386,7 @@ def test_on_a_size_chosen_the_computer_keys_start_in_the_fitted_part_s_octave(hu
     computer keys start in the octave of its lowest note as fitted, C3, not in the one of
     G4, as written (C4); at Fit, as written."""
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     select_song(phone, label="Jingle Bells")
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes G4")
     written = phone.locator("#kb-range").text_content()
@@ -2434,7 +2434,7 @@ def test_the_virtual_pianist_plays_a_song_on_the_25_keys(hub, phone):
     song = as_played("rain-on-the-bottles")
     piano_notes = sum(e["part"] == "pianist" for e in song["events"])
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     select_song(phone, label=song["meta"]["title"])
     choice(phone, "Piano", "Virtual").click()
     phone.get_by_role("radio", name="25 keys").click()
@@ -2488,14 +2488,14 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
     tune = [(p, 0.5 + i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 67, 64, 60])]
     transcriber = Served(create_service(SheetSage2(loader=lambda: Held(tune, key="C:major"))))
     hub = LibraryServer(
-        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"),
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"),
         read_only=True,
         transcriber=RemoteTranscriber(transcriber.url),
     )
     try:
         stored = httpx.get(f"{hub.url}/v1/songs?limit=100").json()
         phone.goto(hub.url)
-        expect(phone.locator("#status")).to_contain_text("bottles-v1")
+        expect(phone.locator("#status")).to_contain_text("bottles-virtual")
         open_song_card(phone)
         phone.get_by_text("+ Load a song").click()
         expect(phone.get_by_label("Choose a file")).to_be_enabled()
@@ -2736,7 +2736,7 @@ def test_the_page_plays_each_of_the_virtual_pianist_s_notes_once_on_time_and_as_
     Lullaby's first bars, which have short and long notes. Every song is played, without
     the page, in test_songs_played.py."""
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     lullaby = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
     select_song(phone, lullaby)
     way(phone, bottles="Off")
@@ -2768,7 +2768,7 @@ def test_the_page_plays_each_of_the_virtual_pianist_s_notes_once_on_time_and_as_
 
 def test_stop_lifts_the_virtual_pianist_s_keys(hub, phone):
     phone.goto(hub)
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     lullaby = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
     select_song(phone, lullaby)
     way(phone, bottles="Off")
@@ -2993,7 +2993,7 @@ def test_without_web_midi_nothing_new_is_offered(hub, phone):
 def test_a_midi_note_on_at_velocity_0_is_a_release(hub, phone):
     phone.add_init_script(MIDI_KEYBOARD)
     phone.goto(f"{hub}/#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k")
-    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#status")).to_contain_text("bottles-virtual")
     expect(phone.locator("#heard-by")).to_contain_text("Akai")  # no microphone: the keyboard
     keys = phone.locator("#piano")
     phone.evaluate(f"midi({NOTE_ON}, 60, 100); midi({NOTE_ON}, 64, 90)")

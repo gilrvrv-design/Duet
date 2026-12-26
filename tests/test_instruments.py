@@ -7,7 +7,16 @@ from duet.instruments.instrument import (
     load_instrument_file,
     save_instrument_file,
 )
-from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
+from duet.instruments.profile import (
+    VIRTUAL_XYLOPHONE,
+    KeyboardProfile,
+    RobotProfile,
+    keyboard_profile,
+    robot_profile,
+)
+from duet.music.song import load_song
+from duet.orchestrator.fitting import for_the_rig
+from helpers import ROOT
 
 BOTTLES = instrument("bottles-v1")
 
@@ -69,7 +78,7 @@ def test_a_bot_needs_a_position_for_every_note():
 
 
 def test_files_round_trip(tmp_path):
-    for name in ("bottles-v1", "glock-v1", "piano-88"):
+    for name in ("bottles-v1", "bottles-virtual", "glock-v1", "piano-88"):
         path = tmp_path / f"{name}.yaml"
         save_instrument_file(instrument(name), path)
         assert load_instrument_file(path) == instrument(name)
@@ -95,3 +104,18 @@ def test_a_keyboard_under_a_strip_of_another_density():
     sparse = piano.with_leds_per_m(30)
     assert sparse.led.leds_per_m == 30 and sparse.led.white_key_mm == piano.led.white_key_mm
     assert (sparse.id, sparse.low, sparse.high) == (piano.id, piano.low, piano.high)
+
+
+def test_the_virtual_xylophone_plays_the_physical_rig_s_songs_on_its_own_carriage():
+    """A song names the physical rig's instrument; the virtual one plays it by its own
+    limits, and a duet made for the virtual one is the physical rig's to play too."""
+    virtual, physical = robot_profile(VIRTUAL_XYLOPHONE), robot_profile()
+    assert virtual.id != physical.id and virtual.pitches == physical.pitches
+    slow = virtual.kinematics.revised({"v_max_mm_s": 100})
+    bot = virtual.instrument.bot.revised({"kinematics": slow})
+    slowed = RobotProfile(virtual.instrument.revised({"bot": bot}))
+    song = load_song(ROOT / "examples/ode-to-joy.json")
+    assert song.parts["robot"].instrument == physical.id
+    tempo = lambda robot: for_the_rig(song, robot)[0].song.meta.tempo_bpm  # noqa: E731
+    assert tempo(slowed) < tempo(virtual) == tempo(physical)
+    assert virtual.instrument.named_in_songs == physical.instrument.named_in_songs == physical.id

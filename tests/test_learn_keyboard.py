@@ -45,7 +45,7 @@ def learn(client, pitch: int, **boards) -> list[dict]:
 
 
 def on(device) -> dict:
-    return {"link": device.serial_url, "profile": "bottles-v1"}
+    return {"link": device.serial_url, "profile": "bottles-virtual"}
 
 
 def test_a_key_lights_is_heard_and_kept_for_the_board(client, device):
@@ -112,7 +112,7 @@ def test_a_keyboard_is_forgotten(client):
 
 
 def test_a_site_that_keeps_nothing_learns_and_forgets_only_a_dialed_rig_s(device):
-    own = ServerRig(LinkedRig(device.serial_url), "bottles-v1")
+    own = ServerRig(LinkedRig(device.serial_url), "bottles-virtual")
     with TestClient(app(read_only=True, rig=own, rig_keys=RigKeys({"piano-1": KEY}))) as client:
         refused = client.post("/v1/live/learn", json={"pitch": C4})  # the site's own rig
         assert refused.status_code == 403 and refused.json()["code"] == "READ_ONLY"

@@ -33,7 +33,7 @@ def client():
 
 
 def on(device, **asked) -> dict:
-    return {"link": device.serial_url, "profile": "bottles-v1", **asked}
+    return {"link": device.serial_url, "profile": "bottles-virtual", **asked}
 
 
 def record(client, device, marks, **asked) -> tuple[str, list[dict]]:
@@ -74,7 +74,11 @@ def test_the_script_s_steps_lit_and_bottles_sounded_are_kept_on_the_sound_s_time
     assert reply.headers["content-type"] == "application/zip"
     assert "duet-hearing-keys-with-bottles-" in reply.headers["content-disposition"]
     kept = Recording.from_zip(reply.content)
-    assert (kept.rate, kept.device_id, kept.robot) == (22050, listening["device_id"], "bottles-v1")
+    assert (kept.rate, kept.device_id, kept.robot) == (
+        22050,
+        listening["device_id"],
+        "bottles-virtual",
+    )
     assert kept.with_bottles and kept.keyboard is None
     (played,) = kept.played
     assert played.step == key_step(G4) and played.pitches == (G4,)

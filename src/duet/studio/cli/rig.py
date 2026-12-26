@@ -161,7 +161,7 @@ def cmd_sweep(args) -> int:
 
     robot = robot_asked(args)
     beat = 1.0  # one strike per second at 60 bpm
-    duo = Duo(bot_instrument=robot.id)
+    duo = Duo(bot_instrument=robot.instrument.named_in_songs)
     events = [
         {
             "part": duo.bot,

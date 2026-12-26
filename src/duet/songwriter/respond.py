@@ -160,7 +160,7 @@ def reply_song(
     beats_per_bar: int = COMMON_TIME[0],
 ) -> Song:
     """A bot-only score for the answer, as written: the rig that plays it fits it."""
-    duo = Duo(bot_instrument=robot.id)
+    duo = Duo(bot_instrument=robot.instrument.named_in_songs)
     events = [
         {
             "part": duo.bot,

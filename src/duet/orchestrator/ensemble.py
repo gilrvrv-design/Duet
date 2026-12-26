@@ -135,7 +135,7 @@ def build_song(
 
 def _part_info(member: Member, keyboard: str) -> PartInfo:
     if member.is_robot:
-        return PartInfo(instrument=member.robot.id, performer="bot")
+        return PartInfo(instrument=member.robot.instrument.named_in_songs, performer="bot")
     return PartInfo(
         instrument=keyboard,
         performer="human",

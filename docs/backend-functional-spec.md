@@ -736,9 +736,15 @@ yet: few-shot examples per style.
 ### 7.2 Instrument file (`duet-instrument/1`)
 
 Instruments are data: YAML files in `src/duet/instruments/profiles/` (`bottles-v1`,
-`glock-v1`, `piano-88`). A file says what the instrument is (notes, as measured, and its
+`bottles-virtual`, `glock-v1`, `piano-25`, `piano-88`). A file says what the instrument is (notes, as measured, and its
 sound) and how it can be played: by a bot (`bot:`, a mechanism and its limits) and by a
 human (`human:`, how the notes are shown). `duet calibrate` writes a calibrated copy.
+
+The physical bottle rig and the virtual xylophone (the emulated rig the site plays) have
+a file each, so measuring one does not change the other. Songs name `bottles-v1`;
+`bottles-virtual` says it `stands_in_for: bottles-v1` and plays the same songs, fitted to
+its own limits. A piano needs no second file: its board describes itself (its keys and
+LED strip) when it connects.
 
 ```yaml
 schema: duet-instrument/1
@@ -753,7 +759,7 @@ midi_program: 13  # General MIDI xylophone
 bot:
   mechanism: carriage_striker
   positions: [1200, 3440, 5680, 7920, 10160, 12400, 14640, 16880]  # carriage steps
-  kinematics: { steps_per_mm: 80, v_max_mm_s: 500, a_max_mm_s2: 5000, settle_ms: 15, travel_steps: 18288 }
+  kinematics: { steps_per_mm: 80, v_max_mm_s: 2000, a_max_mm_s2: 40000, settle_ms: 15, travel_steps: 18288 }
   striker: { pulse_us: [15000, 30000], recovery_ms: 60, latency_ms: 12, duty_limit: 0.2 }
 ```
 
@@ -771,7 +777,7 @@ the Orchestrator and the Conductor stay the same.
 | `DUET_DB` | An SQLite file for the store; without it, data is kept in memory |
 | `DUET_EXAMPLES` | A folder of songs added once to the Repertoire as featured (FR-B4); `make serve` sets `examples` |
 | `DUET_PROTECTED_MELODIES` | A file of protected melodies for the copyright guard (FR-C5) |
-| `DUET_RIG_LINK`, `DUET_RIG_PROFILE` | A rig this server plays on, which its pages offer, and its carriage instrument (`bottles-v1` if unset) |
+| `DUET_RIG_LINK`, `DUET_RIG_PROFILE` | A rig this server plays on, which its pages offer, and its carriage instrument (`bottles-v1` if unset; `bottles-virtual` for the emulator) |
 | `DUET_RIG_PROGRAM`, `DUET_RIGS` | Without a link: the simulated rig as a program, started for each practice, and how many play at once at most (4 if unset) |
 | `DUET_DEVICE_ORIGINS` | A regular expression for the origins of rigs' pages allowed to call the server (CORS); by default `.local` names and local-network addresses, on any port |
 | `DUET_FIRMWARE_LAB` | `1` lets the server build and run uploaded firmware code (§9.6), in its sandbox: on a machine with bubblewrap and user namespaces, else the lab stays off |

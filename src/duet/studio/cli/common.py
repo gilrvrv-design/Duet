@@ -64,7 +64,9 @@ def keyboard_asked(args) -> KeyboardProfile:
 
 def duo_asked(args, robot: RobotProfile) -> Duo:
     """The duet's line-up: ``robot`` (from ``--robot``) and the ``--piano``."""
-    return Duo(bot_instrument=robot.id, human_instrument=keyboard_asked(args).id)
+    return Duo(
+        bot_instrument=robot.instrument.named_in_songs, human_instrument=keyboard_asked(args).id
+    )
 
 
 def instruments_asked(args) -> dict[str, Instrument]:

@@ -13,7 +13,12 @@
 #define DUET_DEVICE_ID "duet-rig-1"
 #endif
 constexpr const char* DEVICE_ID = DUET_DEVICE_ID;
-constexpr const char* PROFILE_ID = "bottles-v1";  // the instrument its carriage plays
+// The instrument its carriage plays: the physical rig's, unless the board names another
+// (DUET_PROFILE_ID in board.h).
+#ifndef DUET_PROFILE_ID
+#define DUET_PROFILE_ID "bottles-v1"
+#endif
+constexpr const char* PROFILE_ID = DUET_PROFILE_ID;
 constexpr const char* KEYBOARD_ID = "piano-88";   // the keyboard under its LED strip
 constexpr uint16_t WS_PORT = 8765;   // the Hub's link
 constexpr uint16_t HTTP_PORT = 80;  // the web app and device API

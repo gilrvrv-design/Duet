@@ -9,6 +9,7 @@
 #ifdef DUET_NO_CARRIAGE  // built as the piano's own board (duet_device_piano): its strip
 #include "../sp805e/piano.h"
 #endif
+#define DUET_PROFILE_ID "bottles-virtual"  // the virtual xylophone
 #include "rig.h"
 
 constexpr const char* BOARD = "native";

@@ -117,7 +117,9 @@ def play(
         rig, perf = from_memory(score, plan, robot, keyboard, carriage)
         return Played(rig, perf, score, [*inputs, (PRESSED_US, "press")])
     midi = song_to_midi_bytes(score)
-    heard = read_midi(midi, title=score.meta.title, duo=Duo(bot_instrument=robot.id))[0]
+    heard = read_midi(
+        midi, title=score.meta.title, duo=Duo(bot_instrument=robot.instrument.named_in_songs)
+    )[0]
     playable = for_the_rig(heard, robot, keyboard)[0].song  # as the rig's planner does
     plan = plan_file(playable, robot, keyboard, RIG)
     rig, perf = from_memory(playable, plan, robot, keyboard, carriage)

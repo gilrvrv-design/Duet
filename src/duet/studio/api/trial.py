@@ -174,7 +174,7 @@ def has_its_parts(score: Song, robot: RobotProfile) -> None:
     """A part for the person, and, unless the song is for the piano alone, one for the
     rig's carriage; notes in each."""
     bots = score.parts_played_by("bot")
-    if bots and not any(score.parts[b].instrument == robot.id for b in bots):
+    if bots and not any(score.parts[b].instrument == robot.instrument.named_in_songs for b in bots):
         raise Problem(
             "SONG_UNPLAYABLE", f"no part is for the rig's {robot.instrument.name} ({robot.id})"
         )

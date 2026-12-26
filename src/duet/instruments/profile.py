@@ -29,6 +29,7 @@ from duet.music.pitch import cents_between, midi_to_hz
 from duet.music.song import DUO
 
 __all__ = [
+    "VIRTUAL_XYLOPHONE",
     "Bottle",
     "CalibrationInfo",
     "KeyboardProfile",
@@ -42,6 +43,9 @@ __all__ = [
     "robot_profile",
     "save_profile_file",
 ]
+
+
+VIRTUAL_XYLOPHONE = "bottles-virtual"  # what the emulated rig (firmware/boards/native) plays
 
 
 @dataclass(frozen=True)

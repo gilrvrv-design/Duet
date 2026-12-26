@@ -82,7 +82,7 @@ FASTEST = 2.0
 
 
 def practise(client, device, **request) -> dict:
-    body = {"song_id": rain(client), "link": device.serial_url, "profile": "bottles-v1",
+    body = {"song_id": rain(client), "link": device.serial_url, "profile": "bottles-virtual",
             "tempo": FASTEST}  # fmt: skip
     reply = client.post("/v1/live", json=body | request)
     assert reply.status_code == 201, reply.text
@@ -123,7 +123,7 @@ def test_one_practice_at_a_time_and_stop(client, device):
     first = practise(client, device, mode="play")
     busy = client.post(
         "/v1/live",
-        json={"song_id": rain(client), "link": device.serial_url, "profile": "bottles-v1",
+        json={"song_id": rain(client), "link": device.serial_url, "profile": "bottles-virtual",
               "mode": "play"},
     )  # fmt: skip
     assert busy.status_code == 409 and busy.json()["code"] == "PRACTICE_BUSY"
@@ -165,7 +165,7 @@ def test_a_practice_can_take_over_the_rig(client, device):
 
 def test_what_cannot_start_says_why(client, device):
     duet = rain(client)
-    base = {"song_id": duet, "link": device.serial_url, "profile": "bottles-v1"}
+    base = {"song_id": duet, "link": device.serial_url, "profile": "bottles-virtual"}
     no_input = client.post("/v1/live", json=base | {"mode": "follow"})
     assert no_input.status_code == 422 and no_input.json()["code"] == "LIVE_INVALID"
     assert SIMULATED_PIANIST in no_input.json()["detail"]  # it says what it offers
@@ -181,7 +181,7 @@ def test_what_cannot_start_says_why(client, device):
 def test_a_rig_that_does_not_answer(client):
     started = client.post(
         "/v1/live",
-        json={"song_id": rain(client), "link": "tcp://127.0.0.1:9", "profile": "bottles-v1",
+        json={"song_id": rain(client), "link": "tcp://127.0.0.1:9", "profile": "bottles-virtual",
               "mode": "play"},
     ).json()  # fmt: skip
     failed = until_over(client, started["id"])
@@ -291,10 +291,10 @@ def test_the_server_offers_the_rig_it_plays_on(device):
 
     plain = TestClient(app_with({}))
     assert plain.get("/v1/live/rig").status_code == 404
-    rig = ServerRig(LinkedRig(device.serial_url), "bottles-v1")
+    rig = ServerRig(LinkedRig(device.serial_url), "bottles-virtual")
     app = create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={}, rig=rig)
     offered = TestClient(app).get("/v1/live/rig").json()
-    assert offered["link"] == device.serial_url and offered["profile"] == "bottles-v1"
+    assert offered["link"] == device.serial_url and offered["profile"] == "bottles-virtual"
     assert offered["rig"]["bottles"] and offered["piano"]["leds"] > 0  # enough to draw it
     keys = offered["piano"]["keys"]  # each key's lit part and its LEDs, low to high
     assert len(keys) == 88 and keys[0]["leds"] == [0, 3] and keys[-1]["leds"] == [173, 3]
@@ -500,7 +500,7 @@ def test_the_stream_carries_the_song_as_played_and_when(client, device):
 def test_the_song_planned_before_a_practice_is_the_one_it_plays(client, device):
     """For the page's score before Start (POST /v1/live/planned): the stream's
     ``planned``, at the tempo asked, without when it starts; nothing connects."""
-    asked = {"song_id": two_notes(client), "profile": "bottles-v1", "tempo": FASTEST,
+    asked = {"song_id": two_notes(client), "profile": "bottles-virtual", "tempo": FASTEST,
              "input": SIMULATED_PIANIST}  # fmt: skip
     ahead = client.post("/v1/live/planned", json=asked)
     assert ahead.status_code == 200, ahead.text
@@ -554,7 +554,7 @@ def test_a_practice_on_a_smaller_piano_fits_the_part_onto_its_keys(client, devic
     high = json.loads(TWO_NOTES.read_text())
     high["events"][2]["pitch"] = "G5"  # the pianist's key, above the board's C5
     song_id = client.post("/v1/songs", json=high).json()["id"]
-    asked = {"song_id": song_id, "link": device.serial_url, "profile": "bottles-v1",
+    asked = {"song_id": song_id, "link": device.serial_url, "profile": "bottles-virtual",
              "tempo": FASTEST, "lights": lights}  # fmt: skip
     ahead = client.post("/v1/live/planned", json=asked | {"board": board}).json()
     messages = follow(client, practise(client, device, **asked, mode="play"))
@@ -599,7 +599,7 @@ def test_the_song_planned_for_the_site_s_piano_of_a_size_is_on_its_keys(client):
     ]
     assert {n["pitch"] for n in small["notes"] if n["part"] == "pianist"} <= set(range(48, 73))
     assert client.post("/v1/live/planned", json=asked | {"piano": "piano-88"}).json() == full
-    refused = client.post("/v1/live/planned", json=asked | {"piano": "bottles-v1"})
+    refused = client.post("/v1/live/planned", json=asked | {"piano": "bottles-virtual"})
     assert refused.status_code == 422
 
 
@@ -762,7 +762,7 @@ def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device
     app = app_with({})
     with TestClient(app) as client:
         app.state.ctx.rig = ServerRig(
-            LinkedRig(device.serial_url), "bottles-v1"
+            LinkedRig(device.serial_url), "bottles-virtual"
         )  # after the page loaded
         asked = {"song_id": two_notes(client), "mode": "play", "tempo": FASTEST}
         reply = client.post("/v1/live", json=asked)
@@ -778,7 +778,12 @@ def test_a_song_that_is_not_stored_plays_and_stays_unstored(client, device):
     stored one is, and the repertoire is as it was."""
     two_notes = json.loads(TWO_NOTES.read_text())
     stored = client.get("/v1/songs?limit=100").json()
-    body = {"song": two_notes, "link": device.serial_url, "profile": "bottles-v1", "mode": "play"}
+    body = {
+        "song": two_notes,
+        "link": device.serial_url,
+        "profile": "bottles-virtual",
+        "mode": "play",
+    }
     started = client.post("/v1/live", json=body)
     assert started.status_code == 201, started.text
     assert started.json()["title"] == "Two notes"
@@ -788,7 +793,7 @@ def test_a_song_that_is_not_stored_plays_and_stays_unstored(client, device):
 
 def test_a_practice_plays_one_song_and_one_it_can(client, device):
     two_notes = json.loads(TWO_NOTES.read_text())
-    base = {"link": device.serial_url, "profile": "bottles-v1", "mode": "play"}
+    base = {"link": device.serial_url, "profile": "bottles-virtual", "mode": "play"}
     for songs in ({}, {"song_id": rain(client), "song": two_notes}):
         answer = client.post("/v1/live", json=base | songs)
         assert answer.status_code == 422
@@ -830,7 +835,7 @@ def test_a_practice_starts_at_once_while_the_status_bar_asks_the_rig():
             threading.Thread(target=drain, args=(conn, n), daemon=True).start()
 
     threading.Thread(target=serve, daemon=True).start()
-    rig = ServerRig(LinkedRig(f"tcp://127.0.0.1:{server.getsockname()[1]}"), "bottles-v1")
+    rig = ServerRig(LinkedRig(f"tcp://127.0.0.1:{server.getsockname()[1]}"), "bottles-virtual")
     app = create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={}, rig=rig)
     with TestClient(app) as client, server:
         asking = threading.Thread(target=client.get, args=("/v1/deployed",))
@@ -850,13 +855,13 @@ def test_a_read_only_server_plays_only_on_its_own_rig(device):
     """On the public site a practice cannot make the server connect anywhere else."""
     from duet.studio.api.context import ServerRig
 
-    rig = ServerRig(LinkedRig(device.serial_url), "bottles-v1")
+    rig = ServerRig(LinkedRig(device.serial_url), "bottles-virtual")
     app = create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={},
                      rig=rig, read_only=True)  # fmt: skip
     client = TestClient(app)
     song_id = client.get("/v1/songs?limit=1").json()[0]["id"]
     elsewhere = {"song_id": song_id, "mode": "play", "link": "tcp://10.0.0.1:80",
-                 "profile": "bottles-v1"}  # fmt: skip
+                 "profile": "bottles-virtual"}  # fmt: skip
     refused = client.post("/v1/live", json=elsewhere)
     assert refused.status_code == 403 and refused.json()["code"] == "READ_ONLY"
     own = client.post("/v1/live", json={**elsewhere, "link": device.serial_url})
@@ -874,7 +879,7 @@ def test_the_microphone_test_hears_the_pianist_as_a_practice_would(device, monke
     streams as a practice's keys do. While it listens no practice starts, and a page that
     leaves stops it."""
     monkeypatch.setenv("DUET_HEARING", hearing)
-    board = {"link": device.serial_url, "profile": "bottles-v1"}
+    board = {"link": device.serial_url, "profile": "bottles-virtual"}
     with TestClient(app_with({})) as client:
         client.app.state.ctx.followers.grace_s = 0.2
         reply = client.post("/v1/live/listen", json=board)
@@ -919,7 +924,7 @@ def test_the_microphone_is_told_of_the_bottles_the_page_strikes(
             yield keys
 
     monkeypatch.setattr(microphone, "rig_keys", rig_keys)
-    board = {"link": device.serial_url, "profile": "bottles-v1", "hearing": hearing}
+    board = {"link": device.serial_url, "profile": "bottles-virtual", "hearing": hearing}
     started = client.post("/v1/live/listen", json=board).json()
     practice = client.app.state.ctx.live.get(started["id"])
     clock = practice.clock
@@ -983,7 +988,7 @@ def test_a_practice_says_how_the_microphone_is_heard(client, device, monkeypatch
     until_over(client, started["id"])
     (listening,) = [entry["listening"] for entry in log if "listening" in entry]
     assert listening["heard_on"] == "basic-pitch"
-    test = {"link": device.serial_url, "profile": "bottles-v1", "hearing": "basic-pitch"}
+    test = {"link": device.serial_url, "profile": "bottles-virtual", "hearing": "basic-pitch"}
     assert client.post("/v1/live/listen", json=test).status_code == 201  # the test too
     client.app.state.ctx.live.shutdown()
 
@@ -991,7 +996,7 @@ def test_a_practice_says_how_the_microphone_is_heard(client, device, monkeypatch
     assert "basic-pitch" not in client.get("/v1/live/inputs").json()["hearings"]
     refused = client.post("/v1/live", json={
         "song_id": rain(client), "mode": "play", "input": RIG_MIC, "hearing": "basic-pitch",
-        "link": device.serial_url, "profile": "bottles-v1"})  # fmt: skip
+        "link": device.serial_url, "profile": "bottles-virtual"})  # fmt: skip
     assert refused.json()["code"] == "LIVE_INVALID" and "not installed" in refused.json()["detail"]
     refused = client.post("/v1/live/listen", json=test).json()
     assert refused["code"] == "LIVE_INVALID" and "not installed" in refused["detail"]
@@ -1027,10 +1032,10 @@ def test_a_song_for_the_piano_alone_is_practised_with_no_bottles(device, mode, h
 
     app = app_with({})
     with TestClient(app) as client:
-        app.state.ctx.rig = ServerRig(LinkedRig(device.serial_url), "bottles-v1")
+        app.state.ctx.rig = ServerRig(LinkedRig(device.serial_url), "bottles-virtual")
         body = {"song": piano_only(), "mode": mode, "input": heard, "tempo": FASTEST}
         if bottles == "robot":
-            body |= {"link": device.serial_url, "profile": "bottles-v1"}
+            body |= {"link": device.serial_url, "profile": "bottles-virtual"}
         reply = client.post("/v1/live", json=body)
         assert reply.status_code == 201, reply.text
         messages = follow(client, reply.json())

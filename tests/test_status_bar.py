@@ -83,7 +83,7 @@ def test_the_image_build_is_given_the_git_metadata_and_reads_it():
 
 @pytest.fixture
 def hub(device):
-    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"))
     yield server.url
     server.stop()
 

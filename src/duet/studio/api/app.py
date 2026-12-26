@@ -22,6 +22,7 @@ from duet.conductor.perform import Performance
 from duet.conductor.practices import KeyInputs, Practices, machine_inputs
 from duet.conductor.rigs import SIMULATED_AT_ONCE, LinkedRig, SimulatedRigs
 from duet.instruments.instrument import CARRIAGE_SPEED, plan_carriages
+from duet.instruments.profile import VIRTUAL_XYLOPHONE
 from duet.music.song import DUO, LineUpError
 from duet.record import Mode, PlayedNote
 from duet.repertoire.songs import seed_featured
@@ -93,20 +94,20 @@ def _graded_live(perf: Performance, played: list[PlayedNote], mode: Mode, now_us
 
 
 def _rig_from_env() -> ServerRig | None:
-    """The rig the site plays on: the one at ``DUET_RIG_LINK``, or for each practice one of
-    its own, simulated by ``DUET_RIG_PROGRAM``, at most ``DUET_RIGS`` at once."""
-    profile = os.environ.get("DUET_RIG_PROFILE", DUO.bot_instrument)
+    """The rig the site plays on: the one at ``DUET_RIG_LINK``, whose carriage instrument is
+    ``DUET_RIG_PROFILE``, or for each practice one of its own, simulated by
+    ``DUET_RIG_PROGRAM``, at most ``DUET_RIGS`` at once."""
     if link := os.environ.get("DUET_RIG_LINK"):
-        return ServerRig(LinkedRig(link), profile)
+        return ServerRig(LinkedRig(link), os.environ.get("DUET_RIG_PROFILE", DUO.bot_instrument))
     if program := os.environ.get("DUET_RIG_PROGRAM"):
-        return simulated_rigs(Path(program), profile)
+        return simulated_rigs(Path(program))
     return None
 
 
-def simulated_rigs(program: Path, profile: str = DUO.bot_instrument) -> ServerRig:
-    """A simulated rig for each practice, the firmware as a PC program (``program``)."""
+def simulated_rigs(program: Path) -> ServerRig:
+    """A virtual xylophone for each practice, the firmware as a PC program (``program``)."""
     at_once = int(os.environ.get("DUET_RIGS", SIMULATED_AT_ONCE))
-    return ServerRig(SimulatedRigs(partial(simulated_rig, program), at_once), profile)
+    return ServerRig(SimulatedRigs(partial(simulated_rig, program), at_once), VIRTUAL_XYLOPHONE)
 
 
 def create_app(
@@ -185,8 +186,8 @@ def context_from_env(
     ``read_only``: no route stores what it is sent (default: ``DUET_READ_ONLY=1``); songs
     are still read and practised.
     ``rig``: a rig the site plays on, which its pages offer (default: ``DUET_RIG_LINK``,
-    or a simulated one for each practice, ``DUET_RIG_PROGRAM``, with its carriage instrument
-    in ``DUET_RIG_PROFILE``, the duo's bot's if unset).
+    with its carriage instrument in ``DUET_RIG_PROFILE``, the duo's bot's if unset; or a
+    virtual xylophone for each practice, ``DUET_RIG_PROGRAM``).
     ``transcriber``: turns recordings into MIDI (default: the
     transcription service at ``DUET_TRANSCRIBER_URL``, else SheetSage2 on this machine;
     duet.studio.api.transcriber). ``arranger``: arranges MIDI files when asked (default:

@@ -1,6 +1,7 @@
-# A bottle xylophone: eight tuned glass bottles, one diatonic octave (spec A1), struck
-# by a solenoid on a belt-driven carriage. Pitches and positions are placeholders until the calibration
-# wizard measures the real rig.
+# The physical bottle xylophone, on the bench: eight tuned glass bottles, one diatonic octave
+# (spec A1), struck by a solenoid on a belt-driven carriage. Pitches and positions are
+# placeholders until the calibration wizard measures the real rig. The emulated one has a
+# profile of its own: bottles-virtual.yaml.
 schema: duet-instrument/1
 id: bottles-v1
 name: Bottle xylophone

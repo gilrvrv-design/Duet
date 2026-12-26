@@ -100,8 +100,9 @@ Instruments = Mapping[str, Instrument]  # by id: the ones in use, e.g. a calibra
 
 
 def in_use(*profiles: RobotProfile | KeyboardProfile) -> dict[str, Instrument]:
-    """The instruments a command plays, by id (say, a calibrated rig from a file)."""
-    return {p.id: p.instrument for p in profiles}
+    """The instruments a command plays, by the id songs name them by (say, a calibrated
+    rig from a file, or the virtual xylophone for the physical one)."""
+    return {p.instrument.named_in_songs: p.instrument for p in profiles}
 
 
 def performer(score: Song, part: str, instruments: Instruments = NO_OVERRIDES) -> Performer:

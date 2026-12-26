@@ -148,7 +148,7 @@ class Conversation:
 
 def _duo(robot: RobotProfile, keyboard: KeyboardProfile) -> Duo:
     """The line-up a composition is for: the rig's two parts, on these instruments."""
-    return Duo(bot_instrument=robot.id, human_instrument=keyboard.id)
+    return Duo(bot_instrument=robot.instrument.named_in_songs, human_instrument=keyboard.id)
 
 
 def _finish(best, robot, keyboard, rounds: int, history) -> CompositionResult:

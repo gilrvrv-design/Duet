@@ -152,6 +152,9 @@ class HumanPlay(FrozenModel):
 class Instrument(FrozenModel):
     schema_id: Literal["duet-instrument/1"] = Field(SCHEMA, alias="schema")
     id: str
+    # The instrument whose songs it plays, where it is another rig of it (the virtual
+    # xylophone); None: its own.
+    stands_in_for: str | None = None
     name: str
     # Either the notes one by one (tuned bottles, bars), or every semitone in a range.
     notes: tuple[Note, ...] = ()
@@ -188,6 +191,11 @@ class Instrument(FrozenModel):
         if isinstance(self.bot, CarriageStriker) and len(self.bot.positions) != len(self.notes):
             raise ValueError("the bot needs one position per note")
         return self
+
+    @property
+    def named_in_songs(self) -> str:
+        """The id a song's part gives for what this instrument plays."""
+        return self.stands_in_for or self.id
 
     @property
     def pitches(self) -> list[int]:

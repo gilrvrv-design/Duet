@@ -23,7 +23,7 @@ from test_web_servers import LibraryServer
 
 @pytest.fixture
 def hub(device):
-    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"))
     yield server.url
     server.stop()
 
@@ -40,7 +40,7 @@ def phone(browser):
 
 def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
     link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
-    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
+    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-virtual&mic=1")
     expect(phone.locator("#board")).to_contain_text(f"Rig: {device.serial_url} (")
     assert phone.locator("#piano .key").count() == 88
     assert_black_keys_sit_where_the_site_has_them(phone)
@@ -61,7 +61,7 @@ def test_how_it_listens_is_tried_then_saved_for_the_play_page(hub, device, phone
     """The way chosen listens at once, here only; saved, the Play page uses it, and this page
     starts with it."""
     link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
-    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
+    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-virtual&mic=1")
     standard, profile, basic, board = (
         phone.locator(f'#ways [value="{way}"]')
         for way in ("hub-typical", "hub", "basic-pitch", "rig")
@@ -89,9 +89,9 @@ def test_how_it_listens_is_tried_then_saved_for_the_play_page(hub, device, phone
     expect(save).to_be_disabled()
     standard.check()  # tried only
     expect(saved).to_have_text("The Play page uses: Basic Pitch.")
-    phone.goto(f"{hub}/#link={link}&profile=bottles-v1&mic=1")
+    phone.goto(f"{hub}/#link={link}&profile=bottles-virtual&mic=1")
     expect(phone.locator("#detection")).to_have_text("Pitch detection: Basic Pitch")
-    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
+    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-virtual&mic=1")
     expect(basic).to_be_checked()
 
 
@@ -158,7 +158,7 @@ def test_without_a_board_the_virtual_pianist_is_listened_to(hub, phone):
 
 def test_the_real_piano_or_the_virtual_pianist_is_chosen(hub, device, phone):
     link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
-    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
+    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-virtual&mic=1")
     real, _, virtual = who_plays(phone)
     expect(real).to_have_attribute("aria-pressed", "true")  # the one in the address first
     expect(phone.locator("#record")).to_be_enabled()
@@ -177,7 +177,7 @@ def test_the_xylophone_plays_in_the_background(hub, device, phone):
     link = device.serial_url.replace(":", "%3A").replace("/", "%2F")
     said = []
     phone.on("websocket", lambda ws: ws.on("framesent", lambda sent: said.append(json.loads(sent))))
-    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
+    phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-virtual&mic=1")
     phone.evaluate(
         "() => { window.rung = []; sound.note = (pitch, voice) => rung.push([pitch, voice]); }"
     )
@@ -375,7 +375,7 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
     monkeypatch.setenv("DUET_HEARING", "hub")
     c4_to_c5 = {"low": 60, "high": 72, "strip_key": 60}
     assert piano_device.api("POST", "/api/piano", c4_to_c5)[0] == 200
-    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"))
     try:
         lights = piano_device.serial_url.replace(":", "%3A").replace("/", "%2F")
         phone.goto(f"{server.url}/v1/mic#lights={lights}&mic=1")
@@ -423,7 +423,7 @@ def test_the_script_is_recorded_and_downloaded(device, piano_device, browser, bo
     assert (
         piano_device.api("POST", "/api/piano", {"low": 48, "high": 72, "strip_key": 48})[0] == 200
     )
-    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-virtual"))
     phone = browser.new_page(viewport={"width": 390, "height": 800})
     errors = []
     phone.on("pageerror", lambda e: errors.append(str(e)))
