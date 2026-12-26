@@ -31,7 +31,7 @@ from duet.clock import hub_now_us
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway
 from duet.conductor.link.lines import GREET_RETRY_S
 from duet.conductor.perform import RealClock, VirtualClock, one_rig, perform
-from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.instruments.profile import VIRTUAL_XYLOPHONE, keyboard_profile, robot_profile
 from duet.listener.basic_pitch import FRAME, RATE
 from duet.listener.rig_ears import HEARING, rig_keys
 from duet.music.song import load_song
@@ -56,6 +56,9 @@ BOOT_TIMEOUT_S = 30  # QEMU boots in a second or two; slow machines need more
 ONSET_TOLERANCE_US = 5000  # the firmware's own "late" threshold (Config::late_tolerance_us)
 STRIKE = re.compile(r"^# strike t_us=(-?\d+) position=(-?\d+)")
 LED = re.compile(r"^# led t_us=(-?\d+) first=(\d+) count=(\d+) rgb=(\d+,\d+,\d+)")
+
+
+VIRTUAL = robot_profile(VIRTUAL_XYLOPHONE)  # what every emulated board plays
 
 
 def start_qemu(tmp_path):
@@ -128,7 +131,7 @@ def device_url(request, tmp_path):
 
 
 def connect(url: str) -> DeviceGateway:
-    return DeviceGateway(url, timeout_s=BOOT_TIMEOUT_S, profile=robot_profile()).connect()
+    return DeviceGateway(url, timeout_s=BOOT_TIMEOUT_S, profile=VIRTUAL).connect()
 
 
 def steady_clock(gateway: DeviceGateway) -> bool:
@@ -145,7 +148,7 @@ def strikes(gateway: DeviceGateway) -> list[tuple[int, int]]:
 
 
 def test_the_firmware_plays_a_score_on_time(device_url):
-    robot = robot_profile()
+    robot = VIRTUAL
     score = load_song(EXAMPLE)
     gateway = connect(device_url)
     try:
@@ -295,7 +298,7 @@ SHORT = {
 
 
 def short_plan():
-    return plan_file(load_song(SHORT), robot_profile(), keyboard_profile(), RIG)
+    return plan_file(load_song(SHORT), VIRTUAL, keyboard_profile(), RIG)
 
 
 def planned_strikes(plan) -> int:
@@ -341,7 +344,7 @@ def test_a_hub_that_comes_back_at_once_is_answered(device):
         device.process.send_signal(signal.SIGSTOP)
         try:
             gone.close()
-            back = DeviceGateway(device.serial_url, timeout_s=5, profile=robot_profile())
+            back = DeviceGateway(device.serial_url, timeout_s=5, profile=VIRTUAL)
             threading.Timer(0.2, device.process.send_signal, (signal.SIGCONT,)).start()
             back.connect()
         finally:
@@ -372,11 +375,11 @@ def test_the_play_button_plays_without_the_hub(device):
 def test_cli_upload_and_play(capsys, device):
     from duet.studio.cli import main
 
-    url = device.serial_url
-    assert main(["upload", str(EXAMPLE), "--device", url, "--slot", "2", "--play"]) == 0
+    upload = ["--robot", VIRTUAL_XYLOPHONE, "upload", str(EXAMPLE), "--device", device.serial_url]
+    assert main([*upload, "--slot", "2", "--play"]) == 0
     out = capsys.readouterr().out
     assert "stored 'Rain on the Bottles' in slot 2" in out and "playing from memory" in out
-    assert main(["upload", str(EXAMPLE), "--device", url, "--slot", "9"]) == 2
+    assert main([*upload, "--slot", "9"]) == 2
     assert "slot 9 is outside 0..7" in capsys.readouterr().err
 
 
@@ -432,8 +435,8 @@ def test_the_rig_waits_for_the_pianist(device_url):
 
     keys = SimulatedPianist(reaction_s=0.4)
     perf = play_live(
-        load_song(SHORT), BoardLinks(device_url, robot_profile()),
-        in_use(robot_profile(), keyboard_profile()), mode="wait", ears=keys, clock=StoppableClock(),
+        load_song(SHORT), BoardLinks(device_url, VIRTUAL),
+        in_use(VIRTUAL, keyboard_profile()), mode="wait", ears=keys, clock=StoppableClock(),
     )  # fmt: skip
     assert perf.waited_us > 0  # it waited for each of the pianist's two notes
     assert [n.pitch for n in keys.played] == [60, 60]
@@ -448,7 +451,7 @@ def test_the_rig_s_microphone_hears_the_pianist(device_url, hearing):
     sends. Wait mode waits for the E, and every note is named at its attack."""
     gateway = connect(device_url)
     try:
-        with rig_keys(gateway, robot_profile(), hearing, strikes_itself=True) as ears:
+        with rig_keys(gateway, VIRTUAL, hearing, strikes_itself=True) as ears:
             clock = RealClock()
             waited = ears.wait_for(frozenset({64}), clock.now_us(), clock)
 
@@ -524,7 +527,7 @@ def test_a_live_performance_stops_and_the_rig_goes_quiet():
     try:
         with pytest.raises(Stopped):
             play_live(
-                long, BoardLinks(device.serial_url, robot_profile()), in_use(robot_profile()),
+                long, BoardLinks(device.serial_url, VIRTUAL), in_use(VIRTUAL),
                 mode="play", ears=None, clock=clock, watcher=StopsSoon(),
             )  # fmt: skip
         with DeviceGateway(device.serial_url) as gateway:

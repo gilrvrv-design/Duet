@@ -5,6 +5,7 @@
 
 #include "duet_channels.hpp"
 #include "duet_features.hpp"
+#define DUET_PROFILE_ID "bottles-virtual"  // the virtual xylophone
 #include "rig.h"
 
 constexpr const char* BOARD = "qemu";

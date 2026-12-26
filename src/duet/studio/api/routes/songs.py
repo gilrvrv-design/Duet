@@ -11,6 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import Base64Bytes, BaseModel, Field, Json, ValidationError
 
+from duet.conductor.link.limits import as_it_says
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
@@ -266,6 +267,10 @@ def _plan(score: Song, robot: RobotProfile, described: BoardName | DescribedBoar
     board ``described`` (by name, or as it describes itself); what stops it is the problem
     PLAN_INVALID."""
     board = BOARDS[described] if isinstance(described, str) else described.board("PLAN_INVALID")
+    try:
+        robot = as_it_says(robot, board.carriage)
+    except ValueError as exc:
+        raise Problem("PLAN_INVALID", f"the rig's carriage: {exc}") from exc
     try:
         repaired, _ = for_the_rig(score, robot)
         plan = plan_file(repaired.song, robot, keyboard_profile(), board)

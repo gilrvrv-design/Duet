@@ -8,6 +8,7 @@ Its clock is offset from the Hub on purpose, so clock sync is really exercised.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -16,7 +17,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.asyncio.server import ServerConnection, serve
 
 from duet.clock import hub_now_us
-from duet.conductor.link.limits import HOMING_TIMEOUT_US, DeviceLimits
+from duet.conductor.link.limits import HOMING_TIMEOUT_US, DeviceLimits, carriage_said
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile, robot_profile
 from duet.orchestrator.timelines import HOME_STEPS
@@ -30,7 +31,9 @@ from duet.protocol import (
     TIMED,
     Ack,
     Bottle,
+    Carriage,
     Channel,
+    Describe,
     Estop,
     Expect,
     Fault,
@@ -64,6 +67,8 @@ class SimulatedDevice:
     drift_ppm: float = 0.0  # a real crystal is off by tens of ppm
     device_id: str = "sim-1"
     protocol: int = PROTOCOL  # another value plays a device on an older firmware
+    describes: bool = True  # False: an older firmware, which says nothing of its carriage
+    carriage: Carriage | None = field(init=False)  # what it says of it, when asked
     rig: SimulatedRig = field(init=False)
     commands: int = 0
     heartbeats: int = 0
@@ -76,6 +81,9 @@ class SimulatedDevice:
     answered: dict[int, Ack] = field(default_factory=dict)  # this connection's acks, by seq
 
     def __post_init__(self) -> None:
+        self.carriage = (
+            carriage_said(self.profile, RIG_CHANNELS[CARRIAGE_STRIKER]) if self.describes else None
+        )
         self.rig = SimulatedRig(
             self.profile,
             home_sensor=self.home_sensor,
@@ -125,6 +133,10 @@ class SimulatedDevice:
         """As the firmware: the greeting again, no ack."""
         self.answered.clear()  # a Hub starts a conversation: its seqs start again
         return [(0.0, m) for m in self.greeting()]
+
+    def _describe(self, msg: Describe) -> list[tuple[float, Message]]:
+        """As the firmware: the carriage's own numbers, no ack."""
+        return [(0.0, self.carriage)] if self.carriage else []
 
     def _stop(self, msg: Stop) -> list[tuple[float, Message]]:
         """As the firmware (protocol 5): a stop drops what is queued."""
@@ -189,8 +201,9 @@ class SimulatedDevice:
             profile=self.profile.id,
             channels=len(RIG_CHANNELS),
         )
-        carriage = DeviceLimits.from_profile(self.profile).to_channel(
-            RIG_CHANNELS[CARRIAGE_STRIKER]
+        carriage = dataclasses.replace(
+            DeviceLimits.from_profile(self.profile).to_channel(RIG_CHANNELS[CARRIAGE_STRIKER]),
+            count=len(self.carriage.positions) if self.carriage else 0,
         )
         strip = Channel(ch=RIG_CHANNELS[LED_STRIP], kind=LED_STRIP, count=self.rig.leds)
         midi = Channel(ch=RIG_CHANNELS[MIDI_OUT], kind=MIDI_OUT)
@@ -255,6 +268,7 @@ REPLIES: dict[type[Message], Callable[[SimulatedDevice, Message], list[tuple[flo
     TimePing: SimulatedDevice._pong,
     Heartbeat: SimulatedDevice._heartbeat,
     Greet: SimulatedDevice._greet,
+    Describe: SimulatedDevice._describe,
     Stop: SimulatedDevice._stop,
     Estop: SimulatedDevice._estop,
     PlanUpload: SimulatedDevice._upload,

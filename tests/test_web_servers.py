@@ -339,7 +339,7 @@ def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(
     once it has dialed; here a simulated rig dials in its place), sends the server's Play
     page rig://<device id> with the rig's key: the server plays it over the dialed link."""
     server = LibraryServer(rig_keys=RigKeys({"sim-1": KEY}))
-    rig = Dialing(server, "sim-1")
+    rig = Dialing(server, "sim-1", robot="bottles-virtual")
     assert eventually(lambda: "sim-1" in DIALED.connected(), 5)
     dial = {"state": "connected", "server": server.url, "link": "rig://sim-1", "key": KEY}
 

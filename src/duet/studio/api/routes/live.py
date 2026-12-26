@@ -367,12 +367,14 @@ def _rig(ctx: Ctx, boards: BoardsIn) -> tuple[Rig, RobotProfile]:
 
 def _carriage(ctx: Ctx, boards: BoardsIn) -> RobotProfile:
     """The carriage instrument a practice on ``boards`` plays on: the site's own rig's
-    without a link (its profile is the rig's, whatever is asked), else ``profile``."""
+    without a link (its profile is the rig's, whatever is asked), else ``profile``, with
+    the numbers the rig gives for itself."""
     if boards.link is None:
         return own_carriage(ctx)
     if boards.profile is None:
         raise Problem("LIVE_INVALID", "a rig's link needs its carriage instrument (profile)")
-    return carriage_instrument(boards.profile, "LIVE_INVALID")
+    robot = carriage_instrument(boards.profile, "LIVE_INVALID")
+    return ctx.live.carriage_on(LinkedRig(boards.link), robot)
 
 
 @router.post("/v1/live/board")

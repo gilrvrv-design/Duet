@@ -30,6 +30,7 @@ from duet.studio.cli.common import (
     keyboard_asked,
     read_song,
     robot_asked,
+    robot_on_device,
     song_asked,
     write_song,
 )
@@ -55,7 +56,7 @@ def cmd_plan(args) -> int:
 
 def cmd_upload(args) -> int:
     """Store a plan in the device's setlist, to play without the Hub (its play button)."""
-    robot = robot_asked(args)
+    robot = robot_on_device(args)
     score = song_asked(args, robot)
     slot = check_slot(args.slot)
     with DeviceGateway(args.device, profile=robot) as gateway:

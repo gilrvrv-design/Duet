@@ -77,7 +77,7 @@ def test_the_script_s_steps_lit_and_bottles_sounded_are_kept_on_the_sound_s_time
     assert (kept.rate, kept.device_id, kept.robot) == (
         22050,
         listening["device_id"],
-        "bottles-virtual",
+        "bottles-v1",
     )
     assert kept.with_bottles and kept.keyboard is None
     (played,) = kept.played

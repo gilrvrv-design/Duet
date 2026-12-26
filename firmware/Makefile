@@ -72,7 +72,7 @@ device: build/duet_device build/duet_device_basic build/duet_device_piano
 
 # Two builds, as a board can be built with or without the optional Orchestrator Lite, and
 # one as the piano's own board (the SP805E's channels and strip: no carriage).
-DEVICE_DEPS := Makefile host/duet_device.cpp host/http_server.hpp build/gen/web_assets.h boards/native/board.h boards/sp805e/piano.h src/rig.h src/identity.h src/rig_instrument.h src/rig_orchestrator.h $(SRCS) $(wildcard $(CORE)/*.hpp)
+DEVICE_DEPS := Makefile host/duet_device.cpp host/http_server.hpp build/gen/web_assets.h boards/native/board.h boards/sp805e/piano.h src/rig.h src/identity.h src/rig_orchestrator.h $(SRCS) $(wildcard $(CORE)/*.hpp)
 build/duet_device: $(DEVICE_DEPS)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $(INC) -Iboards/native -Isrc -Ibuild/gen -DDUET_MICROPHONE -DDUET_ORCHESTRATOR_LITE -o $@ host/duet_device.cpp $(SRCS)

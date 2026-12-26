@@ -128,10 +128,12 @@ class Hello(Message):
 @dataclass(frozen=True)
 class Channel(Message):
     """One thing the device drives. A carriage-striker channel carries the safety limits
-    the firmware enforces; an LED strip its number of LEDs and where it lies over the
-    keys, as the board is set up: the white key its first LED starts at, nudged so many
-    mm right, its LEDs a metre, how wide the piano's white keys are, and its lowest and
-    highest keys (MIDI). Sent as the firmware sends it: only its kind's fields."""
+    the firmware enforces, and the count of notes whose positions it gives when asked
+    (``Describe``; 0: an older firmware, which gives none); an LED strip its number of
+    LEDs and where it lies over the keys, as the board is set up: the white key its first
+    LED starts at, nudged so many mm right, its LEDs a metre, how wide the piano's white
+    keys are, and its lowest and highest keys (MIDI). Sent as the firmware sends it: only
+    its kind's fields."""
 
     type: ClassVar[str] = "channel"
     ch: int = 0
@@ -159,6 +161,7 @@ class Channel(Message):
 _ALWAYS = ("type", "seq", "ch", "kind")
 _CHANNEL_FIELDS = {
     CARRIAGE_STRIKER: (
+        "count",
         "steps_per_mm",
         "travel_steps",
         "duty_limit",
@@ -306,6 +309,30 @@ class Greet(Message):
 
 
 @dataclass(frozen=True)
+class Describe(Message):
+    """Ask a device for its ``Carriage``: one whose carriage channel counts the positions it
+    gives. An older firmware counts none, and is not asked."""
+
+    type: ClassVar[str] = "describe"
+
+
+@dataclass(frozen=True)
+class Carriage(Message):
+    """The rig's own numbers for the carriage on channel ``ch``, which songs are fitted to
+    in place of its profile's: how fast it moves, how long it settles, how soon the striker
+    strikes again, how long a strike takes to sound, and where each note is, in steps."""
+
+    type: ClassVar[str] = "carriage"
+    ch: int = 0
+    v_max_mm_s: float = 0.0
+    a_max_mm_s2: float = 0.0
+    settle_ms: float = 0.0
+    recovery_ms: float = 0.0
+    latency_ms: float = 0.0
+    positions: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
 class Fault(Message):
     type: ClassVar[str] = "fault"
     code: str = ""
@@ -334,7 +361,12 @@ def parse_message(data: dict | str) -> Message:
     cls = MESSAGE_TYPES.get(fields.pop("type", None))
     if cls is None:
         raise ValueError(f"unknown message type: {data.get('type')!r}")
-    for name in ("rgb", "features", "pitches"):  # JSON arrays are tuples in frozen messages
+    for name in (
+        "rgb",
+        "features",
+        "pitches",
+        "positions",
+    ):  # JSON arrays are tuples in frozen messages
         if name in fields:
             fields[name] = tuple(fields[name])
     return cls(**fields)

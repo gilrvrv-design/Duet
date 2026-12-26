@@ -14,7 +14,7 @@ from duet.conductor.rigs import Rig
 from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.music.song import DUO
 from duet.orchestrator.planfile import Board
-from duet.protocol import LED_STRIP, SIMULATED_BOARDS, Channel
+from duet.protocol import LED_STRIP, SIMULATED_BOARDS, Carriage, Channel
 from duet.studio.api import firmware_update
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem
@@ -47,9 +47,12 @@ def own_rig(ctx: AppContext) -> ServerRig:
 
 
 def own_carriage(ctx: AppContext) -> RobotProfile:
-    """The carriage instrument the site plans for: its own rig's (DUET_RIG_PROFILE), else
-    the duo's bot's; NOT_FOUND if it is no carriage instrument."""
-    return carriage_instrument(ctx.rig.profile if ctx.rig else DUO.bot_instrument, "NOT_FOUND")
+    """The carriage instrument the site plans for: its own rig's (DUET_RIG_PROFILE), with
+    the numbers the rig gives for itself, else the duo's bot's; NOT_FOUND if it is no
+    carriage instrument."""
+    if ctx.rig is None:
+        return carriage_instrument(DUO.bot_instrument, "NOT_FOUND")
+    return ctx.live.carriage_on(ctx.rig.rig, carriage_instrument(ctx.rig.profile, "NOT_FOUND"))
 
 
 def greeting(live: Practices, rig: Rig, robot: RobotProfile | None) -> dict:
@@ -87,22 +90,35 @@ class StripSetup(BaseModel):
     high: int
 
 
+class CarriageSetup(BaseModel):
+    """A rig's own numbers for its carriage: its ``Carriage`` message's."""
+
+    v_max_mm_s: float
+    a_max_mm_s2: float
+    settle_ms: float
+    recovery_ms: float
+    latency_ms: float
+    positions: tuple[int, ...]
+
+
 class DescribedBoard(BaseModel):
     """A board as its /api/info describes it: its channel of each kind, and its LED
     strip's setup (none: the keyboard profile's strip)."""
 
     channels: dict[str, Annotated[int, Field(ge=0, le=255)]]
     strip: StripSetup | None = None
+    carriage: CarriageSetup | None = None  # its own numbers; none: its profile's
 
     def board(self, code: str) -> Board:
         """The board as it describes itself; a strip it cannot have is the problem
         ``code``."""
+        carriage = Carriage(**self.carriage.model_dump()) if self.carriage else None
         if self.strip is None:
-            return Board(self.channels)
+            return Board(self.channels, carriage=carriage)
         strip = Channel(kind=LED_STRIP, **self.strip.model_dump())
         if problem := strip_problem(strip):
             raise Problem(code, problem)
-        return Board(self.channels, strip)
+        return Board(self.channels, strip, carriage)
 
 
 def board_view(board: Board) -> dict:
@@ -112,4 +128,7 @@ def board_view(board: Board) -> dict:
     setup = None
     if board.strip is not None:
         setup = {k: getattr(board.strip, k) for k in StripSetup.model_fields}
-    return {"channels": dict(board.channels), "strip": setup}
+    carriage = None
+    if board.carriage is not None:
+        carriage = {k: getattr(board.carriage, k) for k in CarriageSetup.model_fields}
+    return {"channels": dict(board.channels), "strip": setup, "carriage": carriage}

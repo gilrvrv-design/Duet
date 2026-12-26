@@ -1,7 +1,9 @@
+import argparse
 import asyncio
 import dataclasses
 import threading
 import time
+from contextlib import ExitStack
 
 import pytest
 
@@ -9,12 +11,16 @@ from duet.clock import hub_now_us
 from duet.conductor.boards import BoardLinks
 from duet.conductor.link.clock import SyncSample, best_sync
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
+from duet.conductor.link.limits import as_it_says, carriage_said
 from duet.conductor.live import play_live
 from duet.conductor.perform import VirtualClock, one_rig, perform
+from duet.conductor.practices import Practices
+from duet.conductor.rigs import LinkedRig
 from duet.conductor.stopping import StoppableClock, Stopped
 from duet.conductor.watcher import Watcher
-from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.music.song import load_song
+from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.performers import in_use
 from duet.protocol import (
     PROTOCOL,
@@ -41,7 +47,8 @@ from duet.protocol import (
     parse_message,
 )
 from duet.rig_sim.server import SimulatedDevice
-from helpers import EXAMPLE, TWO_NOTES, eventually
+from duet.studio.cli.common import robot_on_device
+from helpers import EXAMPLE, ROOT, TWO_NOTES, eventually
 from pinned import pinned
 
 
@@ -271,6 +278,73 @@ def test_a_lost_connection_is_raised_not_hung_on(sim_device):
 def test_a_device_with_other_limits_is_refused_at_connect(sim_device):
     _, url = sim_device
     with pytest.raises(DeviceMismatch, match="profile: device glock-v1"):
+        DeviceGateway(url, profile=robot_profile()).connect()
+
+
+def slowed(robot: RobotProfile) -> RobotProfile:
+    """``robot`` with a slow carriage and a late striker, its bottles 40 steps further on."""
+    said = dataclasses.replace(
+        carriage_said(robot, 0), v_max_mm_s=100, a_max_mm_s2=1000, latency_ms=9,
+        positions=tuple(note.steps + 40 for note in robot.notes),
+    )  # fmt: skip
+    return as_it_says(robot, said)
+
+
+SLOW = slowed(robot_profile())
+
+
+@pytest.mark.parametrize("sim_device", [{"profile": SLOW}], indirect=True)
+def test_songs_are_fitted_to_the_numbers_a_rig_gives_for_itself(sim_device):
+    """Before it is greeted, its profile's numbers; after, its own. A song fitted to
+    others is not started on it, unless they were measured."""
+    _, url = sim_device
+    practices, rig, profile = Practices({}), LinkedRig(url), robot_profile()
+    assert practices.carriage_on(rig, profile) == profile
+    practices.greet(rig, profile)
+    assert practices.carriage_on(rig, profile) == SLOW
+    song = load_song(EXAMPLE)
+    assert for_the_rig(song, SLOW)[0].song != for_the_rig(song, profile)[0].song
+    with ExitStack() as devices, pytest.raises(DeviceMismatch, match="load the page again"):
+        BoardLinks(url, profile).connected(devices, Watcher())
+    for links in (BoardLinks(url, SLOW), BoardLinks(url, profile, measured=True)):
+        with ExitStack() as devices:
+            links.connected(devices, Watcher())
+
+
+@pytest.mark.parametrize("sim_device", [{"profile": SLOW}], indirect=True)
+def test_the_command_line_plays_by_the_rig_s_own_numbers(sim_device):
+    """A calibrated file's numbers stand: a person measured them."""
+    _, url = sim_device
+    asked = argparse.Namespace(robot="bottles-v1", device=url)
+    assert robot_on_device(asked) == SLOW
+    asked.robot = str(ROOT / "src/duet/instruments/profiles/bottles-v1.yaml")
+    assert robot_on_device(asked) == robot_profile()
+
+
+@pytest.mark.parametrize("sim_device", [{"describes": False}], indirect=True)
+def test_a_rig_on_an_older_firmware_is_played_by_its_profile(sim_device):
+    """It gives no numbers, so it is not asked for them, and nothing changes."""
+    _, url = sim_device
+    practices, rig, profile = Practices({}), LinkedRig(url), robot_profile()
+    _, board = practices.greet(rig, profile)
+    assert board.carriage is None and practices.carriage_on(rig, profile) == profile
+    with ExitStack() as devices:
+        BoardLinks(url, profile).connected(devices, Watcher())
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"v_max_mm_s": 0},
+        {"positions": (1200,)},
+        {"positions": (*(note.steps for note in robot_profile().notes[:-1]), 99_999)},
+    ],
+    ids=["no speed", "one bottle", "a bottle past the rail"],
+)
+def test_numbers_no_carriage_can_have_are_refused_at_connect(sim_device, wrong):
+    sim, url = sim_device
+    sim.carriage = dataclasses.replace(sim.carriage, **wrong)
+    with pytest.raises(DeviceMismatch, match="its carriage's numbers"):
         DeviceGateway(url, profile=robot_profile()).connect()
 
 

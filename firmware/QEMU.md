@@ -19,7 +19,7 @@ Run the native device by hand and play to it:
 ```bash
 make -C firmware device
 firmware/build/duet_device --port 5555 &
-duet play examples/rain-on-the-bottles.json --device tcp://127.0.0.1:5555
+duet --robot bottles-virtual play examples/rain-on-the-bottles.json --device tcp://127.0.0.1:5555
 ```
 
 ## The QEMU device
@@ -100,7 +100,7 @@ qemu-system-xtensa -machine esp32 -display none -monitor none \
 ```
 
 ```bash
-duet play examples/rain-on-the-bottles.json --device tcp://127.0.0.1:5555
+duet --robot bottles-virtual play examples/rain-on-the-bottles.json --device tcp://127.0.0.1:5555
 ```
 
 `tcp://` works for any serial port exposed over TCP, including a real board through

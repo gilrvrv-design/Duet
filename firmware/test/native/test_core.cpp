@@ -332,6 +332,7 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     CHECK(out.sent[1].find(R"({"type":"channel","seq":0,"ch":0,"kind":"carriage_striker")") == 0);
     CHECK(out.sent[1].find(R"("travel_steps":18288)") != std::string::npos);
     CHECK(out.sent[1].find(R"("duty_limit":0.200)") != std::string::npos);
+    CHECK(out.sent[1].find(R"("count":8,)") != std::string::npos);  // bottles it can place
     CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144,"white_key_mm":23.5,"low":21,"high":108})");
     CHECK(out.sent[3] == R"({"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0})");
     // Built without a microphone wired: its channel says so, with no samples a second.
@@ -339,6 +340,16 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     // On a serial link the Hub asks for the greeting, and hears the same again.
     player.on_message(R"({"type":"greet","seq":0})", 0);
     CHECK(out.sent.size() == 10 && out.sent[5] == out.sent[0] && out.sent[9] == out.sent[4]);
+    // Asked, it gives its carriage's own numbers.
+    player.on_message(R"({"type":"describe","seq":0})", 0);
+    CHECK(out.sent.size() == 11);
+    CHECK(out.sent[10].find(R"({"type":"carriage","seq":0,"ch":0,"v_max_mm_s":)") == 0);
+    CHECK(out.sent[10].find(R"("positions":[1200,3440,)") != std::string::npos);
+  }
+  // Every compiled-in instrument's numbers fit one message.
+  for (const CarriageInstrument& plays : kCarriageInstruments) {
+    char text[kMaxMessage + 1];
+    CHECK(static_cast<size_t>(write_carriage(text, sizeof text, 0, plays)) <= kMaxMessage);
   }
   // The longest hello possible (every feature, long names) still fits one message.
   char buf[kMaxMessage + 1];

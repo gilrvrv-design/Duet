@@ -4,7 +4,7 @@
 #pragma once
 #include "duet_instrument_data.hpp"
 #include "duet_orchestrator_lite.hpp"
-#include "rig_instrument.h"
+#include "rig.h"
 
 // `keyboard`: the piano as set up on the board (duet::piano_keyboard), kept as long as
 // the Orchestrator Lite.

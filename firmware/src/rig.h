@@ -5,6 +5,7 @@
 #include "duet_channels.hpp"
 #include "duet_config.hpp"
 #include "duet_hearing.hpp"
+#include "duet_instrument_data.hpp"
 #include "xylophone_rig.h"
 
 // Its name on the network (<id>.local) and to the Hub; a second board, such as the piano's
@@ -19,6 +20,12 @@ constexpr const char* DEVICE_ID = DUET_DEVICE_ID;
 #define DUET_PROFILE_ID "bottles-v1"
 #endif
 constexpr const char* PROFILE_ID = DUET_PROFILE_ID;
+// That instrument, compiled in from the Hub's instrument files: what the rig says of its
+// carriage, and for the Orchestrator Lite and the rig's ears. A rig whose instrument is not
+// compiled in does not build.
+constexpr int kRigRobot = duet::instrument_index(duet::kCarriageInstruments, PROFILE_ID);
+static_assert(kRigRobot >= 0, "the rig's carriage instrument is not compiled in");
+constexpr const duet::CarriageInstrument& RIG_INSTRUMENT = duet::kCarriageInstruments[kRigRobot];
 constexpr const char* KEYBOARD_ID = "piano-88";   // the keyboard under its LED strip
 constexpr uint16_t WS_PORT = 8765;   // the Hub's link
 constexpr uint16_t HTTP_PORT = 80;  // the web app and device API
@@ -43,7 +50,7 @@ constexpr int32_t MIC_RATE = 0;
 // (DUET_NO_CARRIAGE), the LED strip over the keys, MIDI out, the microphone by the piano.
 constexpr duet::Channel RIG_CHANNELS[] = {
 #ifndef DUET_NO_CARRIAGE
-    {duet::ChannelKind::CarriageStriker, 0},
+    {duet::ChannelKind::CarriageStriker, 0, &RIG_INSTRUMENT},
 #endif
     {duet::ChannelKind::LedStrip, 0},  // its LEDs: the piano setup's (Config::piano)
     {duet::ChannelKind::MidiOut, 0},

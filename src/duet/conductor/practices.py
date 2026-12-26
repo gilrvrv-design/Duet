@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
 
 from duet.conductor.boards import BoardLinks
+from duet.conductor.link.limits import as_it_says
 from duet.conductor.live import LEARN_S, learn_live, listen_live, listen_page, play_live
 from duet.conductor.microphone import Microphone, needs_ears
 from duet.conductor.practice import Grader, InputFailed, Practice
@@ -24,6 +25,7 @@ from duet.listener.rig_ears import Hearing, PageSound, hearing_setting, hearings
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
+from duet.protocol import Carriage
 from duet.record import Mode
 
 TAKE_OVER_S = 10.0  # a stopped practice ends within this; if not, the next is refused
@@ -79,6 +81,8 @@ class Practices:
         # once the greeting asked before it began has ended.
         self._greeting: set[str] = set()  # the links being asked
         self._greeted = threading.Condition(self._lock)
+        # what each rig said of its carriage when it was last greeted, by link
+        self._carriages: dict[str, Carriage | None] = {}
 
     @property
     def for_rigs(self) -> list[str]:
@@ -334,7 +338,18 @@ class Practices:
     def greet(self, rig: Rig, robot: RobotProfile | None) -> Greeting:
         """Who ``rig`` says it is (``Rig.greeting``). A board is asked only while no practice
         plays on it: one started meanwhile starts at once, and connects once the board has
-        answered."""
+        answered. What it says of its carriage is kept (``carriage_on``)."""
+        greeting = self._greeting_of(rig, robot)
+        if robot is not None:
+            self._carriages[rig.link] = greeting[1].carriage
+        return greeting
+
+    def carriage_on(self, rig: Rig, robot: RobotProfile) -> RobotProfile:
+        """``robot`` with the numbers ``rig`` gave for its carriage when it was last greeted;
+        as its profile has them for a rig that gave none, or was not greeted yet."""
+        return as_it_says(robot, self._carriages.get(rig.link))
+
+    def _greeting_of(self, rig: Rig, robot: RobotProfile | None) -> Greeting:
         if not rig.exclusive:
             return rig.greeting(robot)
         with self._lock:

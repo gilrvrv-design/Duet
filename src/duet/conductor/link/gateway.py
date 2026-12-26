@@ -28,7 +28,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from duet.clock import hub_now_us
 from duet.conductor.link.clock import ClockSync, SyncSample, best_sync
 from duet.conductor.link.dialed import DIALED, DialedLink, DialedRigs, is_dialed
-from duet.conductor.link.limits import DeviceLimits, mismatches, strip_problem
+from duet.conductor.link.limits import DeviceLimits, as_it_says, mismatches, strip_problem
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile
 from duet.orchestrator.planfile import Board, PlanFile
@@ -40,7 +40,9 @@ from duet.protocol import (
     TIMED_FROM_DEVICE,
     TIMED_TO_DEVICE,
     Ack,
+    Carriage,
     Channel,
+    Describe,
     Fault,
     Greet,
     Heartbeat,
@@ -115,6 +117,7 @@ class DeviceGateway:
         self.channels: dict[str, int] = {}  # kind -> channel number, from the greeting
         self.leds = 0  # on its LED strip, from the greeting
         self.strip: Channel | None = None  # its LED strip, as the board is set up; or none
+        self.carriage: Carriage | None = None  # its own numbers, if it gives them
         self.mic_rate = 0  # its microphone's samples a second, from the greeting; 0: none
         self.limits: DeviceLimits | None = None  # its carriage's, if it has one
         self.sync: ClockSync | None = None
@@ -228,6 +231,8 @@ class DeviceGateway:
         self.mic_rate = sum(c.count for c in described if c.kind == MICROPHONE)
         carriages = [c for c in described if c.kind == CARRIAGE_STRIKER]
         self.limits = DeviceLimits.from_channel(carriages[0]) if carriages else None
+        if carriages and carriages[0].count:
+            self.carriage = await asyncio.wait_for(self._described(), self.timeout_s)
         self._check_profile()
         self._spawn(self._reader(), "reader")
 
@@ -252,6 +257,15 @@ class DeviceGateway:
         """Ask the device for its greeting."""
         await self._write(Greet())
 
+    async def _described(self) -> Carriage:
+        """The device's own numbers for its carriage. What it sends of itself before them
+        (telemetry, a fault) is passed over, as before its hello."""
+        await self._write(Describe())
+        msg = parse_message(await self._ws.recv())
+        while not isinstance(msg, Carriage):
+            msg = parse_message(await self._ws.recv())
+        return msg
+
     async def _expect(self, kind: type[Message]) -> Message:
         """The next message of the greeting, which must be ``kind``."""
         return self._greeting(await self._ws.recv(), kind)
@@ -273,6 +287,10 @@ class DeviceGateway:
             problems.append("the device has no carriage to play this robot")
         else:
             problems += mismatches(self.limits, self.profile)
+            try:
+                as_it_says(self.profile, self.carriage)
+            except ValueError as exc:
+                problems.append(f"its carriage's numbers: {exc}")
         if problems:
             raise DeviceMismatch("device and profile disagree: " + "; ".join(problems))
 
@@ -331,7 +349,7 @@ class DeviceGateway:
     @property
     def board(self) -> Board:
         """The board as its greeting describes it, for a plan file to be made for."""
-        return Board(self.channels, self.strip)
+        return Board(self.channels, self.strip, self.carriage)
 
     @property
     def console(self) -> list[str]:

@@ -37,11 +37,13 @@ from duet.studio.cli.common import (
     SOURCE_NAMES,
     Commands,
     describe,
+    from_file,
     instruments_asked,
     keyboard_asked,
     live_keys,
     read_song,
     robot_asked,
+    robot_on_device,
     song_asked,
 )
 from duet.teacher.grading import summary
@@ -72,7 +74,7 @@ def cmd_play(args) -> int:
     if problem := _flag_problem(args):
         print(problem, file=sys.stderr)
         return 2
-    robot, instruments = robot_asked(args), instruments_asked(args)
+    robot = robot_on_device(args) if args.device else robot_asked(args)
     score = song_asked(args, robot)
     if args.only:
         print(f"playing the {args.only} part only ({len(score.events)} notes)")
@@ -81,7 +83,7 @@ def cmd_play(args) -> int:
         listens = keys is not None or args.mic
         mode = "follow" if args.follow else "wait" if listens else "play"
         if args.device:
-            return _play_on_device(score, robot, instruments, args, mode, keys)
+            return _play_on_device(score, robot, args, mode, keys)
         if args.source != "hub" and keys is not None:
             print(f"--source {args.source} plays with no server: nobody listens for the "
                   "pianist, so no --wait or --follow", file=sys.stderr)  # fmt: skip
@@ -187,7 +189,7 @@ class _Said(Watcher):
         print(f"clock offset {sync.offset_us} us (+/- {sync.error_bound_us:.0f} us)")
 
 
-def _play_on_device(score, robot, instruments, args, mode: str, keys) -> int:
+def _play_on_device(score, robot, args, mode: str, keys) -> int:
     """A live performance on a rig (duet.conductor.live), in play, wait or follow mode;
     the pianist's lights on a board of their own with ``--lights``."""
 
@@ -195,8 +197,9 @@ def _play_on_device(score, robot, instruments, args, mode: str, keys) -> int:
         keys = Microphone(args.hearing or hearing_setting())
     try:
         perf = play_live(
-            score, BoardLinks(args.device, robot, args.lights), instruments, mode=mode,
-            ears=keys, clock=StoppableClock(), watcher=_Said(),
+            score, BoardLinks(args.device, robot, args.lights, measured=from_file(args)),
+            in_use(robot, keyboard_asked(args)), mode=mode, ears=keys,
+            clock=StoppableClock(), watcher=_Said(),
         )  # fmt: skip
     except (Stopped, KeyboardInterrupt):
         print("stopped; the rig is quiet")

@@ -9,6 +9,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from duet.conductor.link.limits import as_it_says
+from duet.conductor.rigs import greeted
 from duet.instruments.instrument import Instrument
 from duet.instruments.profile import (
     KeyboardProfile,
@@ -48,14 +50,29 @@ class Commands(list[tuple[str, str, tuple[str, ...], Adds]]):
         return add
 
 
+def from_file(args) -> bool:
+    """Whether ``--robot`` is a calibrated profile file: a person's own measurements."""
+    return str(args.robot).endswith((".yaml", ".yml"))
+
+
 def robot_asked(args) -> RobotProfile:
     """``--robot`` is a built-in profile id or a calibrated profile file (.yaml)."""
-    if str(args.robot).endswith((".yaml", ".yml")):
+    if from_file(args):
         profile = load_profile_file(args.robot)
         if not isinstance(profile, RobotProfile):
             raise SystemExit(f"{args.robot} is not a robot profile")
         return profile
     return robot_profile(args.robot)
+
+
+def robot_on_device(args) -> RobotProfile:
+    """``--robot`` as the rig at ``--device`` plays it: with the numbers the rig gives for
+    itself, unless they were measured (a calibrated file), or it gives none."""
+    robot = robot_asked(args)
+    if from_file(args):
+        return robot
+    _, board = greeted(args.device, robot)
+    return as_it_says(robot, board.carriage)
 
 
 def keyboard_asked(args) -> KeyboardProfile:

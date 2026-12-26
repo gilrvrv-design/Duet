@@ -259,12 +259,13 @@ KEY = "a-long-secret"  # a dialing rig's key, as the server's DUET_RIG_KEYS has 
 
 
 class Dialing:
-    """A simulated rig dialing ``server`` from a thread of its own, until ``hang_up``."""
+    """A simulated rig dialing ``server`` from a thread of its own, until ``hang_up``;
+    ``robot``: the profile of its carriage."""
 
-    def __init__(self, server: Served, device_id: str, key: str = KEY) -> None:
+    def __init__(self, server: Served, device_id: str, key: str = KEY, robot="bottles-v1") -> None:
         from duet.rig_sim.server import SimulatedDevice
 
-        self.device = SimulatedDevice(device_id=device_id)
+        self.device = SimulatedDevice(robot_profile(robot), device_id=device_id)
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, daemon=True).start()
         url = server.url.replace("http://", "ws://") + "/v1/rigs/link"

@@ -10,7 +10,6 @@
 #include "board.h"  // boards/qemu
 #include "identity.h"
 #include "rig.h"
-#include "rig_instrument.h"
 #include "duet_player.hpp"
 #include "duet_instruments.hpp"
 #include "duet_report_hal.hpp"

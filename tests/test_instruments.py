@@ -116,6 +116,6 @@ def test_the_virtual_xylophone_plays_the_physical_rig_s_songs_on_its_own_carriag
     slowed = RobotProfile(virtual.instrument.revised({"bot": bot}))
     song = load_song(ROOT / "examples/ode-to-joy.json")
     assert song.parts["robot"].instrument == physical.id
-    tempo = lambda robot: for_the_rig(song, robot)[0].song.meta.tempo_bpm  # noqa: E731
-    assert tempo(slowed) < tempo(virtual) == tempo(physical)
+    changes = lambda robot: for_the_rig(song, robot)[0].changes  # noqa: E731
+    assert changes(slowed) and not changes(virtual) and not changes(physical)
     assert virtual.instrument.named_in_songs == physical.instrument.named_in_songs == physical.id

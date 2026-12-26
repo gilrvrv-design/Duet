@@ -32,6 +32,7 @@ from duet.protocol import (
     PIANO_STRIP,
     RIG_CHANNELS,
     TITLE_BYTES,
+    Carriage,
     Channel,
     LedFrameAt,
     Message,
@@ -49,10 +50,12 @@ MAX_PLAN_US = 3_600_000_000  # firmware kMaxPlanUs: nothing later than an hour
 class Board:
     """A board a plan file is for, as it describes itself (its greeting's channels, as its
     /api/info gives them): its channel of each kind, and its LED strip as it is set up
-    (None: the keyboard profile's strip)."""
+    (None: the keyboard profile's strip), and its carriage's own numbers (None: the
+    profile's)."""
 
     channels: Mapping[str, int]
     strip: Channel | None = None
+    carriage: Carriage | None = None
 
 
 RIG = Board(RIG_CHANNELS)  # the bottle rig: its strip is the keyboard profile's

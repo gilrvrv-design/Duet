@@ -64,6 +64,9 @@ class Player {
   // What a new Hub hears first: hello (who the device is), then its channels. Sent when
   // a WebSocket connects, and on a serial link when the Hub asks ({"type":"greet"}).
   void greet();
+  // The carriage's own numbers, when the Hub asks ({"type":"describe"}): a board that has
+  // them says so in its carriage's channel (its `count`, the positions it gives).
+  void describe();
   void on_message(const char* json, int64_t now_us);
   void on_oversize(int64_t now_us);
   void poll(int64_t now_us);  // call every loop iteration, instead of instruments.poll

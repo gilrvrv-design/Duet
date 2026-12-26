@@ -13,7 +13,7 @@ import math
 from dataclasses import dataclass
 
 from duet.instruments.profile import RobotProfile
-from duet.protocol import CARRIAGE_STRIKER, Channel
+from duet.protocol import CARRIAGE_STRIKER, Carriage, Channel
 
 # The firmware's per-pulse cap (Config::max_pulse_us). It is a device safety limit, not
 # a musical fact, so it is not in the profile; the conformance test keeps this in step.
@@ -79,6 +79,38 @@ def mismatches(device: DeviceLimits, profile: RobotProfile) -> list[str]:
         if abs(got - want) > 1e-6 * max(1.0, abs(want)):
             problems.append(f"{name}: device {got:g}, profile {profile.id} {want:g}")
     return problems
+
+
+def carriage_said(robot: RobotProfile, ch: int) -> Carriage:
+    """What a rig whose carriage is ``robot``, on channel ``ch``, says of it."""
+    return Carriage(
+        ch=ch,
+        v_max_mm_s=robot.kinematics.v_max_mm_s,
+        a_max_mm_s2=robot.kinematics.a_max_mm_s2,
+        settle_ms=robot.kinematics.settle_ms,
+        recovery_ms=robot.striker.recovery_ms,
+        latency_ms=robot.striker.latency_ms,
+        positions=tuple(note.steps for note in robot.notes),
+    )
+
+
+def as_it_says(robot: RobotProfile, said: Carriage | None) -> RobotProfile:
+    """``robot`` with the numbers its rig gives for its carriage; as its profile has them
+    for a rig that gives none (an older firmware). ValueError for numbers no carriage can
+    have."""
+    if said is None:
+        return robot
+    inst, bot = robot.instrument, robot.instrument.bot
+    kinematics = bot.kinematics.revised(
+        {
+            "v_max_mm_s": said.v_max_mm_s,
+            "a_max_mm_s2": said.a_max_mm_s2,
+            "settle_ms": said.settle_ms,
+        }
+    )
+    striker = bot.striker.revised({"recovery_ms": said.recovery_ms, "latency_ms": said.latency_ms})
+    moved = {"positions": said.positions, "kinematics": kinematics, "striker": striker}
+    return RobotProfile(inst.revised({"bot": bot.revised(moved)}))
 
 
 def strip_problem(strip: Channel) -> str | None:

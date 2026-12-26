@@ -34,7 +34,6 @@
 #include "board.h"  // boards/native
 #include "identity.h"
 #include "rig.h"
-#include "rig_instrument.h"
 #include "duet_panel.hpp"
 #include "duet_player.hpp"
 #include "duet_instruments.hpp"

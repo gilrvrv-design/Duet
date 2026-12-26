@@ -40,6 +40,7 @@ enum class Type : uint8_t {
   Play,       // play the plan stored in `slot` from memory
   Stop,       // stop playing from memory
   Greet,      // say hello again: how a Hub starts a conversation on a serial link
+  Describe,   // tell the Hub the carriage's speeds and positions
   Listen,     // tell the Hub the notes the microphone on channel `ch` hears (`on`), or stop
   Expect,     // wait mode: listen for `pitches`, pressed at `t_us` or later
   Bottle,     // a bottle another board strikes sounds `pitch` at `t_us`: not the pianist
@@ -91,6 +92,8 @@ bool parse(const char* json, Command& out);
 // the Hub checks against the instrument it plans with.
 int write_hello(char* buf, size_t n, const Identity& id);
 int write_channel(char* buf, size_t n, int ch, const Channel& channel, const Config& cfg);
+// The carriage's own numbers, which the Hub fits songs to: the answer to describe.
+int write_carriage(char* buf, size_t n, int ch, const CarriageInstrument& plays);
 
 // The greeting a device sends when a Hub connects: hello, then each of its channels.
 // ``emit(json, ch)`` gets each message in turn; ``ch`` is -1 for hello.

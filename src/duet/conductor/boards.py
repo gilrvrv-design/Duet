@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from duet.clock import Clock
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
+from duet.conductor.link.limits import as_it_says
 from duet.conductor.perform import LOOKAHEAD_US, Routes, lights_apart, one_rig, send_to
 from duet.conductor.watcher import Watcher
 from duet.instruments.kinematics import move_time_s
@@ -29,11 +30,17 @@ class BoardLinks:
     rig: str
     robot: RobotProfile
     lights: str | None = None
+    measured: bool = False  # robot's numbers were measured: they stand whatever the rig says
 
     def connected(self, devices: ExitStack, watcher: Watcher) -> Boards:
         """The boards, connected until ``devices`` closes; ``watcher`` is told of each as
         it connects."""
         rig = devices.enter_context(DeviceGateway(self.rig, profile=self.robot))
+        if not self.measured and as_it_says(self.robot, rig.carriage) != self.robot:
+            raise DeviceMismatch(
+                "the rig's carriage has other numbers than the song was fitted to: "
+                "load the page again, then start"
+            )
         watcher.connected(rig)
         if not self.lights:
             return Boards(rig)
