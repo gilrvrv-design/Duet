@@ -6,6 +6,8 @@ const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];  // the letters, as a QWERT
 const held = new Map();  // computer key -> the pitch it pressed (Z, X: none), whatever the octave since
 const MIDDLE_C = 60;  // where the computer keys start for a song with no part for the pianist
 let octave = MIDDLE_C;  // where the computer keys start
+// the octave they start in for the pianist's ``pitches``: that of the lowest, middle C's for none
+const octaveOf = (pitches) => 12 * Math.floor((pitches.length ? Math.min(...pitches) : MIDDLE_C) / 12);
 function keyDown(k) {
   if (!stage) return;  // no piano until the rig answers
   if (k === "z" || k === "x") {

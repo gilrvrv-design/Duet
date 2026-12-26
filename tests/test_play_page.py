@@ -2222,6 +2222,29 @@ def test_the_site_s_piano_is_chosen_at_a_size_and_the_part_fitted_onto_it(hub, p
     expect(phone.locator("#score-fit")).to_be_empty()
 
 
+def test_on_a_size_chosen_the_computer_keys_start_in_the_fitted_part_s_octave(hub, phone):
+    """Jingle Bells on the 25 keys (C3-C5) is played an octave down, from G4 to G3: the
+    computer keys start in the octave of its lowest note as fitted, C3, not in the one of
+    G4, as written (C4); at Fit, as written."""
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    select_song(phone, label="Jingle Bells")
+    expect(phone.locator("#song-note")).to_contain_text("pianist's notes G4")
+    written = phone.locator("#kb-range").text_content()
+    on_25 = lambda r: (  # noqa: E731
+        r.url.endswith("/v1/live/planned") and r.ok
+        and r.request.post_data_json.get("piano") == "piano-25"
+    )  # fmt: skip
+    with phone.expect_response(on_25) as planned:
+        phone.get_by_role("radio", name="25 keys").click()
+    lowest = min(n["pitch"] for n in planned.value.json()["notes"] if n["part"] == "pianist")
+    assert lowest // 12 * 12 == 48
+    expect(phone.locator("#kb-range")).to_have_text("keys C3–C4")
+    assert written == "keys C4–C5"
+    phone.get_by_role("radio", name="Fit").click()
+    expect(phone.locator("#kb-range")).to_have_text(written)
+
+
 def test_the_piano_s_size_is_a_radio_group_over_its_keys(hub, phone):
     """The switch of the piano's size sits over the drawn keys' right corner (its foot on
     the empty edge above the strip, 10 px), each size tall enough to tap on a phone; the
@@ -2857,6 +2880,21 @@ def test_a_watcher_is_shown_the_song_as_it_is_stored(hub, phone):
     assert not [url for url in adapted if "/piano" in url]
 
 
+def test_a_watcher_s_piano_is_drawn_at_fit_whatever_size_it_keeps(hub, phone):
+    """The practice watched plays the song as written, and the watcher has no switch of
+    size: the keys are those around the pianist's notes, as at Fit, not the size kept."""
+    song = httpx.get(f"{hub}/v1/songs").json()[0]["id"]
+    watched = f"{hub}/?watch=nothing&song={song}"
+    phone.goto(watched)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    fit = phone.locator("#piano").get_attribute("data-keys")
+    phone.evaluate("kept.set('play.piano-size', 'piano-25')")
+    phone.goto(watched)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    expect(phone.locator("#piano")).to_have_attribute("data-keys", fit)
+    assert fit != "48 72"
+
+
 def test_a_rig_that_cannot_be_had_leaves_the_hand_as_chosen_meanwhile(hub, phone):
     """The site's own rig is asked for and refused: the bottles are as they were, and the
     level stays Melody (for now the one offered), the others held."""
@@ -2871,6 +2909,23 @@ def test_a_rig_that_cannot_be_had_leaves_the_hand_as_chosen_meanwhile(hub, phone
     expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "robot")
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
     expect(phone.locator("[data-hand]:not([hidden]):disabled")).not_to_have_count(0)
+
+
+def test_a_bottle_rig_that_cannot_be_had_from_the_piano_alone_is_not_kept(hub, phone):
+    """Off, then the bottle rig asked for and refused: the piano still plays alone, and
+    the bottles kept for the next visit are still those on screen, last turned on."""
+    phone.goto(hub + RIG_LINKED)
+    expect(phone.locator("#start")).to_be_enabled()
+    way(phone, bottles="On screen")
+    way(phone, bottles="Off")
+    assert phone.evaluate("kept.get('play.bottles')") == "virtual"
+    phone.route("**/v1/live/rig*", lambda route: route.fulfill(
+        status=503, json={"code": "RIG_UNREACHABLE", "detail": "a test"}))  # fmt: skip
+    with phone.expect_response("**/v1/live/rig*"):
+        choice(phone, "Bottles", "Bottle rig").click()
+    expect(phone.locator("#play-note")).to_have_text("a test")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "off")
+    assert phone.evaluate("kept.get('play.bottles')") == "virtual"
 
 
 DEJAVU_ON_CANVAS = """

@@ -36,6 +36,9 @@ function keyGrade(m) {  // the colour token of key m's grade while it shows, or 
 }
 function planScore(planned, practised) {
   const lane = (part) => (planned.parts[part].instrument.startsWith("piano") ? "piano" : "bottles");
+  // before Start, the computer keys in the octave of the part as it is fitted onto the keys
+  const theirs = planned.notes.filter((n) => planned.parts[n.part].performer === "human").map((n) => n.pitch);
+  if (!practised && theirs.length) octave = octaveOf(theirs);
   showKeys();  // the boards that answered may have changed the piano's
   Object.assign(score, { planned, practised });
   score.notes = planned.notes.map((n) => ({ ...n, lane: lane(n.part), grade: planned.parts[n.part].performer === "human" ? "come" : null }));

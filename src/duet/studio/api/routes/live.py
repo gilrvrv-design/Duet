@@ -99,7 +99,8 @@ class SongIn(BoardsIn):
     tempo: float = Field(default=1.0, ge=0.3, le=2.0)
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
     # the site's piano the pianist plays, of a size (SITE_PIANOS); none: the keyboard the
-    # song is written for. A board that lights the keys has its own piano's.
+    # song is written for. A board that lights the keys (``lights``) has its own piano's:
+    # with one, a size is LIVE_INVALID.
     piano: SitePiano | None = None
 
     @model_validator(mode="after")
@@ -206,6 +207,7 @@ def live_inputs(ctx: Ctx, board: str = ""):
 
 @router.post("/v1/live", status_code=201)
 def start_practice(ctx: Ctx, practice: PracticeIn):
+    piano = _site_piano(practice)
     rig, robot = _rig(ctx, practice)
     playable, playing = _practised(ctx, practice, robot)
     started = ctx.live.start(
@@ -219,7 +221,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         lights=practice.lights,
         show_next=practice.show_next,
         hearing=practice.hearing,
-        piano=_site_piano(practice),
+        piano=piano,
     )
     return _begun(ctx, started)
 
@@ -230,17 +232,28 @@ def planned(ctx: Ctx, asked: PlannedIn):
     ``{"planned"}`` gives it, without ``start_ms``, fitted onto the keys of ``board`` as
     the practice fits it. Nothing connects: only the carriage instrument the practice
     would play on is needed (as ``_rig`` chooses it)."""
+    piano = _site_piano(asked)
     score, playing = _practised(ctx, asked, _carriage(ctx, asked))
     strip = asked.board.board("LIVE_INVALID").strip if asked.board is not None else None
     heard = heard_in(asked.mode) if asked.input == RIG_MIC else None
-    score, playing, fit = on_the_keys(score, playing, strip, heard, _site_piano(asked))
+    score, playing, fit = on_the_keys(score, playing, strip, heard, piano)
     return planned_score(score, plannable(score, playing).planned, fit)
 
 
 def _site_piano(asked: SongIn) -> KeyboardProfile | None:
     """The site's piano of the size asked for, on whose keys the pianist plays; None:
-    the keys of the piano under the board, or the keyboard the song is written for."""
-    return None if asked.piano is None else keyboard_profile(asked.piano)
+    the keys of the piano under the board, or the keyboard the song is written for. With
+    the piano's own board (``lights``) the pianist plays its keys, and a size asked for is
+    LIVE_INVALID."""
+    if asked.piano is None:
+        return None
+    if asked.lights is not None:
+        raise Problem(
+            "LIVE_INVALID",
+            f"the pianist plays the piano the board at {asked.lights} lights, "
+            f"not the site's {asked.piano}",
+        )
+    return keyboard_profile(asked.piano)
 
 
 def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Instruments]:

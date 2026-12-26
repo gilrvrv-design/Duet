@@ -108,7 +108,7 @@ async function showSong(id = $("song").value, way = played()) {
   const yours = pianists(song);
   // at a level it has; a watcher chooses none
   if (way !== AS_WRITTEN && !offerLevels(song)) return playedThisWay(tried.get(id));
-  octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
+  octave = octaveOf(yours);  // as written, until the part as planned is known (planScore)
   showKeys();
   showTempo();
   $("start").disabled = false;  // a song to practise: until now, Start had none to send
@@ -130,7 +130,7 @@ function showKeys() {
     if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
   }
   $("piano").dataset.keys = `${lo} ${hi}`;
-  // on a size chosen, the computer keys' octave on its keys (they are the part's, fitted)
+  // on a size chosen, the computer keys' octave on its keys (until the part fitted onto them is known)
   if (sitePiano()) octave = Math.max(Math.min(octave, 12 * Math.floor((hi - 12) / 12)), 12 * Math.ceil(lo / 12));
   $("keys-range").textContent = rangeWords();
   nameKeys();
@@ -228,10 +228,11 @@ async function showMadeAs(change) {
     await askRig(realBottles());
     return true;
   } catch (err) {
-    if (!alone()) choice.bottles = was;
+    const stays = alone();  // the piano alone needs no rig; other bottles are put back, also to Off
+    if (!stays) choice.bottles = was;
     showChoices();
     $("play-note").className = "note bad"; $("play-note").textContent = err.message;
-    return alone();
+    return stays;
   }
 }
 // The levels the song's own music has (its pianist's part's ``levels``,

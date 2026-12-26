@@ -603,6 +603,26 @@ def test_the_song_planned_for_the_site_s_piano_of_a_size_is_on_its_keys(client):
     assert refused.status_code == 422
 
 
+def test_the_site_s_piano_of_a_size_is_refused_with_a_board_that_lights_the_keys(client):
+    """With the piano's own board (``lights``) the keys are its piano's: ``piano``, the
+    site's, is LIVE_INVALID, also where none of its keys are the board's (a board over
+    A0-A2, the 25 keys C3-C5), before a practice connects to anything."""
+    strip = {"count": 101, "strip_key": 21, "nudge_mm": 0, "leds_per_m": 332,
+             "white_key_mm": 19.5, "low": 21, "high": 45}  # fmt: skip
+    board = {"channels": {"led_strip": 0, "midi_out": 1, "microphone": 2}, "strip": strip}
+    asked = {"song_id": brahms(client), "input": SIMULATED_PIANIST,
+             "lights": "tcp://127.0.0.1:9"}  # fmt: skip
+    own = client.post("/v1/live/planned", json=asked | {"board": board})
+    assert own.status_code == 200, own.text
+    assert own.json()["fit"][0]["keys"] == ["A0", "A2"]
+    sized = asked | {"piano": "piano-25"}
+    for refused in (
+        client.post("/v1/live/planned", json=sized | {"board": board}),
+        client.post("/v1/live", json=sized | {"mode": "play"}),
+    ):
+        assert (refused.status_code, refused.json()["code"]) == (422, "LIVE_INVALID")
+
+
 def test_a_practice_on_the_site_s_25_keys_plays_the_part_on_them(client, device):
     """A practice with ``piano`` "piano-25" plays the part fitted onto C3-C5 to the end,
     as POST /v1/live/planned planned it."""

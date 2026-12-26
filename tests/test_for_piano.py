@@ -161,3 +161,22 @@ def test_a_tune_is_played_where_a_tune_lies_on_the_piano():
     assert [n.pitch for n in placed(at(72, 86), keys)] == [72, 86]
     assert [n.pitch for n in placed(at(55, 60, 72, 84, 96), keys)] == [55, 60, 72, 84, 96]
     assert [n.pitch for n in placed(at(84, 91), None)] == [84, 91]
+
+
+@pytest.mark.parametrize("level", [1, 2, 4])
+def test_a_duet_s_left_hand_ends_where_the_duet_does(level):
+    """An original that goes on under the duet's last note (Twinkle's, a chord a beat
+    after it) gives the left hand nothing after it: the tune and the bottles have ended."""
+    from dataclasses import replace
+
+    from duet.music.timing import beat_index
+    from duet.music.track import TrackNote
+
+    song = load_song(ROOT / "examples" / "twinkle-twinkle.json")
+    piece = read_piece((ROOT / "examples" / "originals" / "twinkle-twinkle.mid").read_bytes())
+    bar = song.meta.beats_per_bar
+    last = max(beat_index(e.bar, e.beat, bar) for e in song.events)
+    on = [TrackNote(last + 1, 1, p, 80) for p in (48, 52, 55)]  # still in the duet's bars
+    piece = replace(piece, accompaniment=[*piece.accompaniment, *on])
+    duet = with_the_bottles(song, "piano", level, piece)
+    assert max(beat_index(e.bar, e.beat, bar) for e in duet.part_events("pianist")) <= last

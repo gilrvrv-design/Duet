@@ -701,6 +701,20 @@ def test_a_duet_sent_with_its_original_has_its_left_hand_from_it():
     assert refused.json()["code"] == "MIDI_INVALID"
 
 
+@pytest.mark.parametrize("bottles", [False, True], ids=["alone", "with-bottles"])
+@pytest.mark.parametrize("instrument", ["kazoo", "bottles-v1"])
+def test_a_song_sent_for_the_piano_whose_pianist_has_no_piano_is_refused(instrument, bottles):
+    """A pianist's part on an instrument there is none of, or one no person plays, is
+    LINE_UP_INVALID, as it is when stored, not an error of the site."""
+    client = TestClient(create_app(store=new_store()), raise_server_exceptions=False)
+    song = json.loads((ROOT / "examples" / "the-entertainer.json").read_text())
+    song["parts"]["pianist"] = {"instrument": instrument, "performer": "human"}
+    way = {"split": "piano", "difficulty": 1, "bottles": bottles}
+    refused = client.post("/v1/songs/piano", json={"song": song, **way})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "LINE_UP_INVALID"
+
+
 def test_a_duet_sent_for_the_piano_is_refused_whole_before_it_is_read():
     """An ``original`` over the MIDI files' limit is FILE_TOO_LARGE, unread; a duet whose
     piano part has no notes is SONG_UNPLAYABLE, not an error of the site."""

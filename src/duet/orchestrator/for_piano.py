@@ -36,6 +36,7 @@ from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony
 from duet.orchestrator.left_hand import heard, left_hand, without_doubles
 from duet.orchestrator.melody import tune_notes
 from duet.orchestrator.passages import OCTAVE
+from duet.orchestrator.performers import performer
 
 PianoSplit = Literal["piano", "tune"]  # both hands, or the tune alone
 Players = Sequence[Sequence[TrackNote]]  # each player's notes, whoever has the tune
@@ -186,7 +187,7 @@ def song_for_piano(score: Song, split: PianoSplit, level: int = PIANIST_LEVEL) -
     """``score`` for its person's part alone, as ``split`` asks (``for_piano``), the tune
     found in all its parts."""
     human = score.part_played_by("human")
-    duo = Duo(human=human, human_instrument=score.parts[human].instrument)
+    duo = Duo(human=human, human_instrument=_piano(score, human))
     return for_piano(list(_players(score).values()), _meta(score), split, level, duo)
 
 
@@ -214,7 +215,7 @@ def with_the_bottles(
         own = _whole_tune(own, piece, bots, score.meta.beats_per_bar)
     under = piece.accompaniment if piece else []
     played = Read(key, chords, own.tune, under or own.accompaniment)
-    piano = score.parts[human].instrument
+    piano = _piano(score, human)
     notes = events(human, _hands(played, split, level, meta, piano), score.meta.beats_per_bar)
     offered = levels(played, score.meta.beats_per_bar)
     part = score.parts[human].revised(
@@ -224,12 +225,18 @@ def with_the_bottles(
     return score.rewritten([*notes, *bots], {**score.parts, human: part})
 
 
+def _piano(score: Song, part: str) -> str:
+    """The id of the piano ``part`` of ``score`` is played on; an instrument there is
+    none of, or one no person plays, is a LineUpError (``performer``)."""
+    return performer(score, part).instrument.id
+
+
 def _in_the_duet(original: Read, duet: Song) -> Read | None:
     """The ``original`` that ``duet`` was arranged from, in the duet's key and for its bars
-    (it may be the piece's opening), its tune until the duet's last note: a duet that ends
-    on a note the piece goes on from ends its tune there. None where the duet's players
+    (it may be the piece's opening), until the duet's last note: a duet that ends on a
+    note the piece goes on from ends its tune there, and its accompaniment, so the left
+    hand plays on no more than the tune and the bots do. None where the duet's players
     have less than SAME_TUNE of its tune at the same times, so its bars are others."""
-    end = duet.bar_count * duet.meta.beats_per_bar
     struck = [n for notes in _players(duet).values() for n in notes]
     last = max(n.beat for n in struck)
     tune = [n for n in original.tune if n.beat <= last + NEAR]
@@ -241,7 +248,7 @@ def _in_the_duet(original: Read, duet: Song) -> Read | None:
     shift = max(range(-OCTAVE // 2, OCTAVE // 2), key=lambda s: (kept(s), -abs(s)))
     if not tune or kept(shift) < SAME_TUNE * len(tune):
         return None
-    under = [n for n in original.accompaniment if n.beat < end]
+    under = [n for n in original.accompaniment if n.beat <= last + NEAR]
     return replace(original, tune=_moved(tune, shift), accompaniment=_moved(under, shift))
 
 
