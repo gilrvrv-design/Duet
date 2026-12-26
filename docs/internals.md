@@ -128,7 +128,8 @@ around the pianist's notes. It draws them, the bottle rig and the score, in 3D w
 browser has WebGL and 3D is chosen (`play/view3d.js`, `play/score3d.js`, three.js served
 by the Hub), from the same state as the flat drawing it falls back to (`play/stage.js`:
 the rig's reports, the strip's LEDs, each key's look by `keyLook`; `play/score.js`: each
-note's place and look by `noteBox` and `noteLook`), every size from the rig and keyboard
+note's place and look by `noteBox` and `noteLook`, the count-in, sections and bars by
+`sectionsAcross` and `barsAcross`), every size from the rig and keyboard
 profiles and the song as planned. A practice (`duet.conductor.live.play_live`), its score before Start
 (`POST /v1/live/planned`, given the board as it describes itself) and a plan file for
 the board (`plan_file`) then fit each person's part onto them with one function,

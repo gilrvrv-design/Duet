@@ -173,29 +173,54 @@ function noteLook(n, at) {
     sounding: !ahead && at < n.at_ms + n.dur_ms,
   };
 }
-function drawSections({ ctx, X, band, bottom }, P) {  // the count-in bar, then each section named over its bars
-  ctx.fillStyle = css.line; ctx.globalAlpha = 0.45; ctx.fillRect(X(-P.bar_ms), band, X(0) - X(-P.bar_ms), bottom - band); ctx.globalAlpha = 1;
-  ctx.font = "500 10px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = css.muted;
-  ctx.fillText("count-in", X(0) - 5, band + 11);
-  ctx.textAlign = "left";
-  P.sections.forEach((s, i) => {
-    const x0 = X((s.bars[0] - 1) * P.bar_ms) + 1, x1 = X(s.bars[1] * P.bar_ms) - 1;
-    ctx.fillStyle = [css.line, css.bot, css.line, css.you][i % 4]; ctx.globalAlpha = i % 2 ? 0.2 : 0.7;
-    ctx.beginPath(); ctx.roundRect(x0, 4, x1 - x0, 16, 4); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.fillStyle = css.fg; ctx.font = "500 10.5px system-ui, sans-serif";
-    ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0 - 4, band); ctx.clip(); ctx.fillText(s.name, x0 + 6, 15.5); ctx.restore();
-  });
+// The count-in bar (px across, from x0 to x1) and each section over its bars: its name,
+// its pill from x0 to x1, its colour token and how strongly it shows (0 to 1)
+function sectionsAcross({ X }, P) {
+  return {
+    countIn: { x0: X(-P.bar_ms), x1: X(0), name: "count-in" },
+    sections: P.sections.map((s, i) => ({
+      name: s.name, x0: X((s.bars[0] - 1) * P.bar_ms) + 1, x1: X(s.bars[1] * P.bar_ms) - 1,
+      token: ["line", "bot", "line", "you"][i % 4], amount: i % 2 ? 0.2 : 0.7,
+    })),
+  };
 }
-function drawBars({ ctx, W, X, band, bottom, split }, P) {  // each bar's line and number, its beats faintly; the lanes' divide
+const SECTION = { top: 4, high: 16 };  // a section's pill: its top and height (px)
+// Each bar's line in view (px across) and its number (none for the line closing the
+// last bar), and each of its beats after the first, a fainter line from BEAT_FROM under
+// the band down
+const BEAT_FROM = 14;
+function barsAcross({ W, X }, P) {
+  const bars = [], beats = [];
   for (let b = 0; b <= P.bars; b++) {
     const x = Math.round(X(b * P.bar_ms)) + 0.5;
     if (x < -40 || x > W + 40) continue;
-    ctx.fillStyle = css.line; ctx.fillRect(x - 0.5, band, 1, bottom - band);
-    for (let beat = 1; beat < P.beats_per_bar && b < P.bars; beat++) {
-      ctx.globalAlpha = 0.4; ctx.fillRect(Math.round(X((b + beat / P.beats_per_bar) * P.bar_ms)), band + 14, 1, bottom - band - 14); ctx.globalAlpha = 1;
-    }
-    if (b < P.bars) { ctx.fillStyle = css.muted; ctx.font = "500 10px system-ui, sans-serif"; ctx.fillText(b + 1, x + 4, band + 11); }
+    bars.push({ x, number: b < P.bars ? b + 1 : null });
+    for (let beat = 1; beat < P.beats_per_bar && b < P.bars; beat++) beats.push(Math.round(X((b + beat / P.beats_per_bar) * P.bar_ms)));
   }
+  return { bars, beats };
+}
+function drawSections(view, P) {  // the count-in bar, then each section named over its bars
+  const { ctx, band, bottom } = view, { countIn, sections } = sectionsAcross(view, P);
+  ctx.fillStyle = css.line; ctx.globalAlpha = 0.45; ctx.fillRect(countIn.x0, band, countIn.x1 - countIn.x0, bottom - band); ctx.globalAlpha = 1;
+  ctx.font = "500 10px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = css.muted;
+  ctx.fillText(countIn.name, countIn.x1 - 5, band + 11);
+  ctx.textAlign = "left";
+  for (const { name, x0, x1, token, amount } of sections) {
+    ctx.fillStyle = css[token]; ctx.globalAlpha = amount;
+    ctx.beginPath(); ctx.roundRect(x0, SECTION.top, x1 - x0, SECTION.high, 4); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = css.fg; ctx.font = "500 10.5px system-ui, sans-serif";
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0 - 4, band); ctx.clip(); ctx.fillText(name, x0 + 6, 15.5); ctx.restore();
+  }
+}
+function drawBars(view, P) {  // each bar's line and number, its beats faintly; the lanes' divide
+  const { ctx, W, band, bottom, split } = view, { bars, beats } = barsAcross(view, P);
+  ctx.fillStyle = css.line;
+  for (const { x } of bars) ctx.fillRect(x - 0.5, band, 1, bottom - band);
+  ctx.globalAlpha = 0.4;
+  for (const x of beats) ctx.fillRect(x, band + BEAT_FROM, 1, bottom - band - BEAT_FROM);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = css.muted; ctx.font = "500 10px system-ui, sans-serif";
+  for (const { x, number } of bars) if (number) ctx.fillText(number, x + 4, band + 11);
   ctx.fillStyle = css.line; ctx.fillRect(0, Math.round(split), W, 1);
 }
 function drawNotes(view, at) {  // the bottles' sounding as they ring, the pianist's in their grades
@@ -222,11 +247,13 @@ function drawLaneNames({ ctx, band, split }) {  // each lane's name, at its left
     ctx.fillStyle = css[token]; ctx.fillText(name, 12, y + 11.5);
   }
 }
-function drawPlayhead({ ctx, X, band, bottom }, at) {  // the pianist's green while the rig waits for them
-  const x = Math.round(X(at));
-  ctx.fillStyle = score.shown.startsWith("waits") ? css.you : css.fg;
+const playheadToken = () => (score.shown.startsWith("waits") ? "you" : "fg");  // the pianist's green while the rig waits for them
+const PLAYHEAD_TIP = 6;  // the playhead's pointer over the band: as tall, and twice as wide (px)
+function drawPlayhead({ ctx, X, band, bottom }, at) {
+  const x = Math.round(X(at)), tip = PLAYHEAD_TIP;
+  ctx.fillStyle = css[playheadToken()];
   ctx.fillRect(x - 1, band - 2, 2, bottom - band + 2);
-  ctx.beginPath(); ctx.moveTo(x - 5, band - 6); ctx.lineTo(x + 5, band - 6); ctx.lineTo(x, band); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - tip + 1, band - tip); ctx.lineTo(x + tip - 1, band - tip); ctx.lineTo(x, band); ctx.fill();
 }
 for (const type of ["wheel", "pointerdown", "touchstart"])  // read by hand: it stops following the playhead a while
   $("score-scroll").addEventListener(type, () => { score.heldUntil = performance.now() + 4000; }, { passive: true });

@@ -2851,3 +2851,15 @@ def test_three_js_is_fetched_only_once_3d_is_chosen(hub, phone):
     with phone.expect_response(re.compile(r"/vendor/three-r\d+\.min\.js$")):
         phone.get_by_role("group", name="View").get_by_role("button", name="3D").click()
     expect(phone.locator("#rig-fig")).to_have_attribute("data-view", "3d")
+
+
+def test_the_score_in_3d_shows_the_count_in_and_the_sections_named(hub, phone):
+    """As the flat score does: the count-in bar, and each section named over its bars."""
+    two_notes = json.loads(TWO_NOTES.read_text())
+    two_notes["sections"] = [{"name": "Verse", "bars": [1, 1]}]
+    song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
+    phone.goto(hub)
+    expect(phone.locator(".score-view")).to_have_attribute("data-view", "3d")
+    select_song(phone, song["id"])
+    expect(phone.locator("#score3d")).to_have_attribute("data-sections", "Verse")
+    expect(phone.locator("#score3d")).to_have_attribute("data-count-in", "true")
