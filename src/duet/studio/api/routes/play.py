@@ -12,6 +12,7 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, Response
 
 from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
+from duet.studio.api.context import Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import own_scripts, page, shared_scripts
 from duet.studio.api.rig import site_pianos
@@ -20,6 +21,7 @@ from duet.studio.architecture import FAULT_PART, LATE_US, NOTE_PARTS
 router = APIRouter()
 WAY_PLACEHOLDER = "/*DUET_WAY*/"
 PIANOS_PLACEHOLDER = "/*DUET_PIANOS*/"
+MELODY_ONLY_PLACEHOLDER = "/*DUET_MELODY_ONLY*/"
 # The page's own script, by concern (play/), in this order: each uses what the ones before
 # it declare.
 PLAY_SCRIPTS = (
@@ -35,13 +37,14 @@ WAY = {
 
 
 @router.get("/", response_class=HTMLResponse)
-def play_page():
-    return play_html()
+def play_page(ctx: Ctx):
+    return play_html(ctx.melody_only)
 
 
 @cache
-def play_html() -> str:
-    """The Play page, put together once: none of its parts changes while the server runs."""
+def play_html(melody_only: bool) -> str:
+    """The Play page, put together once: none of its parts changes while the server runs.
+    ``melody_only``: it offers no Difficulty but Melody."""
     return page(
         "play.html",
         "/",
@@ -51,6 +54,7 @@ def play_html() -> str:
             **own_scripts("play", PLAY_SCRIPTS),
             WAY_PLACEHOLDER: json.dumps(WAY),  # in way.js: put in after it
             PIANOS_PLACEHOLDER: json.dumps(site_pianos()),  # in practice.js: likewise
+            MELODY_ONLY_PLACEHOLDER: json.dumps(melody_only),  # in songs.js: likewise
         },
     )
 

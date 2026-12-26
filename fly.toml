@@ -33,6 +33,8 @@ primary_region = "iad"  # where the machine and its volume are
   # For now the songs are planned as if the carriage moved in no time, so none is slowed
   # for the motor (docs/configuration.md); the bench rig then arrives late on fast leaps.
   DUET_CARRIAGE_SPEED = "unlimited"
+  # For now the Play page plays the melody only: no other Difficulty can be chosen.
+  DUET_MELODY_ONLY = "1"
 
 [[mounts]]
   source = "duet_data"

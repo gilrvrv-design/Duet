@@ -1390,6 +1390,29 @@ def test_an_added_song_s_melody_is_kept_with_it_and_goes_when_it_is_forgotten(ar
     assert not any(key in left for key in melody)
 
 
+def test_a_server_may_offer_the_melody_only(device, phone):
+    """DUET_MELODY_ONLY: Difficulty is one line, Melody, with nothing to change it, for every
+    song, one with chords too, on the piano alone too."""
+    server = LibraryServer(
+        rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"), melody_only=True
+    )
+    try:
+        phone.goto(server.url)
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        for title in ("The Entertainer", "Ode to Joy"):
+            select_made(phone, title)
+            expect(phone.locator("#level-sum")).to_have_text("Melody · right hand")
+            expect(phone.locator("#change-level")).to_be_hidden()
+            expect(phone.locator("#piano-part")).to_be_hidden()
+        with phone.expect_response("**/v1/songs/*/piano") as made:
+            way(phone, bottles="Off")
+        assert made.value.request.post_data_json["split"] == "tune"
+        expect(phone.locator("#start")).to_be_enabled()
+        expect(phone.locator("#change-level")).to_be_hidden()
+    finally:
+        server.stop()
+
+
 def test_a_level_that_could_not_be_made_is_asked_for_again(hub, phone):
     """The Hub lost as Easy is chosen: Start waits; Easy chosen again asks again."""
     phone.goto(hub)
