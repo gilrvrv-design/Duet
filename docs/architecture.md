@@ -31,7 +31,7 @@ strip over the keys and the microphone). Either one alone is "the rig".
 ## The big picture
 
 A **songwriter** writes a **song** (song JSON, `duet-song/3`). The **repertoire** keeps
-it, on the site or, for a song added on the Play page, in the browser. The **orchestrator** plans it for the instruments: it checks each part against its
+it, on the server or, for a song added on the Play page, on the client (the browser). The **orchestrator** plans it for the instruments: it checks each part against its
 instrument and the pianist's level, repairs it if needed, and writes each instrument's
 timeline as a **plan** (protocol commands). The **conductor** runs the plan with the
 rig's **player** and **instruments**, while the **listener** hears the pianist. The
@@ -51,8 +51,8 @@ flowchart LR
 
     songwriter["Songwriter<br/>transcribe → import → arrange (ChatGPT)<br/>or compose (ChatGPT)"]
     subgraph repertoire["Repertoire"]
-        onsite[("On the site<br/>its songs and their versions")]
-        inbrowser[("In the browser<br/>songs a person adds")]
+        server[("Server<br/>its songs and their versions")]
+        client[("Client (browser)<br/>songs a person adds")]
     end
 
     subgraph orch["Orchestrator"]
@@ -76,10 +76,10 @@ flowchart LR
     midi --> songwriter
     json --> songwriter
     phrase --> songwriter
-    songwriter -->|"song"| onsite
-    songwriter -->|"song added on the Play page"| inbrowser
-    onsite -->|"song"| check
-    inbrowser -->|"song, sent with the practice"| check
+    songwriter -->|"song"| server
+    songwriter -->|"song added on the Play page"| client
+    server -->|"song"| check
+    client -->|"song, sent with the practice"| check
     check -->|"problems"| repair
     repair --> check
     check -->|"playable"| plans
@@ -99,7 +99,7 @@ flowchart LR
 | Component | Job | Code |
 |---|---|---|
 | **Songwriter** | Get a song both players can play, from a request, a recording or a score file | `duet.songwriter` |
-| **Repertoire** | Keep every song: on the site, with versions, forks and search; in the browser, the songs a person adds on the Play page, which the live site does not store | `duet.repertoire`; `src/duet/studio/api/play/songs.js` |
+| **Repertoire** | Keep every song: on the server, with versions, forks and search; on the client (the browser), the songs a person adds on the Play page, which the live site does not store | `duet.repertoire`; `src/duet/studio/api/play/songs.js` |
 | **Orchestrator Full** | Cast the parts, check and repair each for its instrument, write the plan | `duet.orchestrator` |
 | **Orchestrator Lite** (optional) | Plan a two-part MIDI file on the rig, with no server | `duet_plan`, `duet_orchestrator_lite` and `duet_midi` in `firmware/lib/duet_core/src/` |
 | **Setlist** | Keep the plans a rig can play now (8 slots) | `duet_setlist.hpp`, `firmware/src/flash_setlist.h` |
@@ -113,7 +113,7 @@ flowchart LR
 
 | From → to | What | Format |
 |---|---|---|
-| Songwriter → Repertoire → Orchestrator | song: every one goes through a repertoire, the site's or the browser's, and the browser sends its song with the practice | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
+| Songwriter → Repertoire → Orchestrator | song: every one goes through a repertoire, the server's or the client's, and the client sends its song with the practice | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
 | instruments' descriptions | profile | YAML (`duet-instrument/1`, in `src/duet/instruments/profiles/`) |
 | Orchestrator → Setlist, Conductor | plan (the Conductor is given the song and has the Orchestrator plan it as it starts) | protocol commands; a plan file is JSON Lines: a title line, then one command per line |
 | Conductor ↔ Player | commands, state | [protocol 9](device-protocol.md) over a WebSocket or a serial link, with clock sync |
@@ -152,7 +152,7 @@ flowchart TB
 
     subgraph hub["Duet Hub: laptop, Raspberry Pi or the cloud (Fly)"]
         studio["Studio<br/>duet CLI · REST API + jobs"]
-        db[("Repertoire<br/>on the site (SQLite store)")]
+        db[("Repertoire: server<br/>SQLite store")]
         sw["Songwriter"]
         orchfull["Orchestrator Full"]
         cond["Conductor<br/>link: gateway · clock sync"]
@@ -174,7 +174,7 @@ flowchart TB
         ears["Ears<br/>hearing on the board"]
     end
 
-    app["Phone / web app<br/>or the Hub's play page"] --- kept[("Repertoire<br/>in the browser")]
+    app["Phone / web app<br/>or the Hub's play page"] --- kept[("Repertoire: client<br/>in the browser")]
     app -->|"HTTPS"| studio
     browser["Browser on the LAN"] -->|"HTTP"| panel
     studio --- db

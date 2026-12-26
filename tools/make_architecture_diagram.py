@@ -176,9 +176,9 @@ def system_architecture() -> str:
     box(792, 336, 166, 34, "Compose", "a new song: ChatGPT")
     arrow([(875, 231), (875, 243)])
     arrow([(875, 279), (875, 291)])
-    # Two repertoires: the site's own songs, and in the browser those a person adds.
-    box(545, 172, 190, 66, "Repertoire: site", COMPONENT["repertoire"].what, cyl=True)
-    box(545, 262, 190, 66, "Repertoire: browser", "songs added, on the device", EXT, cyl=True)
+    # Two repertoires: the server's songs, and on the client (the browser) those a person adds.
+    box(545, 172, 190, 66, "Repertoire: server", COMPONENT["repertoire"].what, cyl=True)
+    box(545, 262, 190, 66, "Repertoire: client", "songs added, in the browser", EXT, cyl=True)
     component(310, 229, "orchestrator")
     component(310, 392, "listener")
     component(545, 392, "conductor")
