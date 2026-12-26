@@ -179,3 +179,41 @@ def test_a_duet_s_left_hand_ends_where_the_duet_does(level):
     piece = replace(piece, accompaniment=[*piece.accompaniment, *on])
     duet = with_the_bottles(song, "piano", level, piece)
     assert max(beat_index(e.bar, e.beat, bar) for e in duet.part_events("pianist")) <= last
+
+
+def test_a_duet_begins_where_its_original_s_tune_does():
+    """Twinkle after a two-bar introduction, the bottles alone in it as an arranger leaves
+    them: the duet played is Twinkle from its first note, the introduction left out. An
+    introduction the person has a left hand in is played."""
+    from dataclasses import replace
+
+    from duet.music.track import TrackNote
+
+    song = load_song(ROOT / "examples" / "twinkle-twinkle.json")
+    piece = read_piece((ROOT / "examples" / "originals" / "twinkle-twinkle.mid").read_bytes())
+    bar = song.meta.beats_per_bar
+    late = lambda notes: [replace(n, beat=n.beat + 2 * bar) for n in notes]  # noqa: E731
+    introduced = replace(piece, tune=late(piece.tune), accompaniment=late(piece.accompaniment))
+    bottles = song.part_played_by("bot")
+    alone = [{"part": bottles, "bar": b, "beat": 1, "dur": 1, "pitch": 72} for b in (1, 2)]
+    later = [e.revised({"bar": e.bar + 2}) for e in song.events]
+    duet = song.rewritten([*later, *alone], song.parts)
+    for way in (MELODY, ("piano", 2)):
+        assert with_the_bottles(duet, *way, introduced) == with_the_bottles(song, *way, piece)
+    under = [TrackNote(beat, 2, 48, 80) for beat in range(0, song.bar_count * bar + 2 * bar, 2)]
+    accompanied = replace(introduced, accompaniment=under)
+    assert with_the_bottles(duet, *MELODY, accompanied).bar_count == song.bar_count
+    assert with_the_bottles(duet, "piano", 2, accompanied).bar_count == song.bar_count + 2
+
+
+def test_a_song_from_a_bar_on():
+    """Its notes, sections and turns from that bar, counted from 1 again; what starts
+    before it is gone."""
+    song = load_song(ROOT / "examples" / "twinkle-twinkle.json")
+    cut = song.from_bar(3)
+    assert [(e.bar + 2, e.beat, e.pitch) for e in cut.events] == [
+        (e.bar, e.beat, e.pitch) for e in song.events if e.bar >= 3
+    ]
+    assert cut.bar_count == song.bar_count - 2
+    assert all(s.bars[0] >= 1 for s in (*cut.sections, *cut.turns))
+    assert song.from_bar(1) == song

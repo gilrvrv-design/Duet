@@ -223,13 +223,16 @@ def with_the_bottles(
     (found note by note: as written, where it is one line). The left hand is chosen from
     what the original has under its tune (``_in_the_duet``), or, where that is nothing,
     from the person's own other notes, as its songwriter (ChatGPT, say) wrote them; the
-    tune alone where there are none."""
+    tune alone where there are none. The duet begins in the bar the person or the
+    original's tune does, whichever is first (``_first_bar``): an introduction the person
+    has nothing to play in, and nobody the tune of, is left out."""
     players, meta, human = _players(score), _meta(score), score.part_played_by("human")
     key, chords = harmony(
         [n for notes in players.values() for n in notes], score.meta.beats_per_bar
     )
     own = read([players[human]], meta, find)
     piece = _in_the_duet(original, score) if original else None
+    begins = _first_bar(piece.tune, score.meta.beats_per_bar) if piece else 1
     if piece:
         piece = _silent_with(piece, players[human], score.meta.beats_per_bar)
         bots = [n for part, notes in players.items() if part != human for n in notes]
@@ -237,13 +240,22 @@ def with_the_bottles(
     under = piece.accompaniment if piece else []
     played = Read(key, chords, own.tune, under or own.accompaniment)
     piano = _piano(score, human)
-    notes = events(human, _hands(played, split, level, meta, piano), score.meta.beats_per_bar)
+    hands = _hands(played, split, level, meta, piano)
+    first = min(begins, _first_bar(hands, score.meta.beats_per_bar))
+    notes = events(human, hands, score.meta.beats_per_bar)
     offered = levels(played, score.meta.beats_per_bar)
     part = score.parts[human].revised(
         {"hand": hand(split, played), "range": None, "levels": offered}
     )
     bots = [e for e in score.events if e.part != human]
-    return score.rewritten([*notes, *bots], {**score.parts, human: part})
+    return score.rewritten([*notes, *bots], {**score.parts, human: part}).from_bar(first)
+
+
+def _first_bar(tune: Sequence[TrackNote], beats_per_bar: int) -> int:
+    """The bar (1-based) the notes ``tune`` begin in. What a piece plays before its tune,
+    an introduction, is an accompaniment with nothing over it: where the person has the
+    tune alone, they are silent in it, and the bots strike a note or two a bar."""
+    return int(min(n.beat for n in tune) // beats_per_bar) + 1
 
 
 def find_tunes(score: Song, find: Find, alone: bool) -> None:
