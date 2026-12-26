@@ -18,7 +18,7 @@ from duet.music.song import Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.orchestrator.fitting import for_the_rig
 from duet.progress import Progress
-from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
+from duet.rig_sim.view import rig_scripts
 from duet.songwriter.audio.pipeline import transcription_to_midi
 from duet.songwriter.compose.arranging import (
     ARRANGING,
@@ -65,7 +65,7 @@ def lab_page():
         "arrange_lab.html",
         PATH,
         {
-            SOUND_PLACEHOLDER: sound_js(),
+            **rig_scripts(),
             **shared_scripts("piano", "calls", "kept"),
             PROMPTS_PLACEHOLDER: json.dumps(words).replace("</", "<\\/"),
             LIMITS_PLACEHOLDER: json.dumps(LIMITS),

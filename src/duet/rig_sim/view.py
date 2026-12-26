@@ -34,6 +34,7 @@ TAIL_US = 1_000_000  # shown after the last event
 PLACEHOLDER = "/*DUET_VIEW_DATA*/null"
 EDITOR_PLACEHOLDER = "/*DUET_EDITOR*/false"
 SOUND_PLACEHOLDER = "/*DUET_SOUND*/"
+KEYS_PLACEHOLDER = "/*DUET_KEYS*/"
 LAB_ABOUT_PLACEHOLDER = "<!--DUET_LAB_ABOUT-->"
 CODE_EDITOR_PLACEHOLDER = "<!--DUET_CODE_EDITOR-->"
 
@@ -230,10 +231,19 @@ def page(views: list[dict], editor: bool = False) -> str:
     # The page's own parts first: the data, put in last, may hold any text. "</" in it
     # would end the script element it sits in.
     html = template.replace(EDITOR_PLACEHOLDER, json.dumps(editor))
-    html = html.replace(SOUND_PLACEHOLDER, sound_js())
+    for placeholder, script in rig_scripts().items():
+        html = html.replace(placeholder, script)
     html = html.replace(LAB_ABOUT_PLACEHOLDER, lab_about() if editor else "")
     html = html.replace(CODE_EDITOR_PLACEHOLDER, code_editor() if editor else "")
     return html.replace(PLACEHOLDER, json.dumps(views).replace("</", "<\\/"))
+
+
+def rig_scripts() -> dict[str, str]:
+    """The scripts the rig's view shares with the site's pages, each by its placeholder:
+    the rig's sound (``sound_js``), and the piano's keys (keys.js: ``nameOf``,
+    ``keysAcross``)."""
+    keys = (resources.files("duet.rig_sim") / "keys.js").read_text(encoding="utf-8")
+    return {SOUND_PLACEHOLDER: sound_js(), KEYS_PLACEHOLDER: keys}
 
 
 def sound_js() -> str:

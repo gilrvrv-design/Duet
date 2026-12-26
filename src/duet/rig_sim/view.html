@@ -213,59 +213,62 @@
 
 <script>
 const VIEWS = /*DUET_VIEW_DATA*/null;  // one performance per way of playing
-let generation = 0;
 
 /*DUET_SOUND*/
+/*DUET_KEYS*/
 
-function mount(D, keep = {}) {  // show one of them, carrying on from where `keep` was
-  const gen = ++generation;
-  const $ = (id) => document.getElementById(id);
-  const css = {};
-  function readTokens() {
-    const s = getComputedStyle(document.documentElement);
-    for (const k of ["bg", "panel", "fg", "muted", "line", "rail", "rail-dark", "belt", "motor", "brass",
-      "brass-light", "glass", "glass-edge", "water", "shelf", "bot", "human", "ok", "fault", "key-white",
-      "key-black", "strip", "led-off", "pressed", "playhead"]) css[k] = s.getPropertyValue("--" + k).trim();
-  }
-  readTokens();
-  const retheme = () => { if (gen === generation) { readTokens(); dirty = true; } };
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
-  new MutationObserver(retheme)
-    .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+{
+const $ = (id) => document.getElementById(id);
+const fmtS = (us) => (us / 1e6).toFixed(2) + " s";
 
-  const R = D.rig, P = D.piano;
-  const bottles = [...R.bottles].sort((a, b) => a.steps - b.steps);
-  const byPitch = [...R.bottles].sort((a, b) => a.midi - b.midi);
-  const mmPerStep = 1 / R.steps_per_mm;
-  const fmtS = (us) => (us / 1e6).toFixed(2) + " s";
+// the page's colours, read again when its theme changes; what is drawn is then drawn again
+const css = {};
+let redraw = () => {};  // the view shown's
+function readTokens() {
+  const s = getComputedStyle(document.documentElement);
+  for (const k of ["bg", "panel", "fg", "muted", "line", "rail", "rail-dark", "belt", "motor", "brass",
+    "brass-light", "glass", "glass-edge", "water", "shelf", "bot", "human", "ok", "fault", "key-white",
+    "key-black", "strip", "led-off", "pressed", "playhead"]) css[k] = s.getPropertyValue("--" + k).trim();
+}
+readTokens();
+const retheme = () => { readTokens(); redraw(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
+new MutationObserver(retheme)
+  .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
+// the page's words about a performance D -----------------------------------------------
+function showHeading(D) {
+  const R = D.rig, modes = { play: "Listen mode", wait: "Wait mode", follow: "Follow mode" };
   $("title").textContent = D.title;
-  const modes = { play: "Listen mode", wait: "Wait mode", follow: "Follow mode" };
   $("sub").textContent = `${D.source_text[0].toUpperCase()}${D.source_text.slice(1)}. `
     + `${D.tempo_bpm} bpm · ${modes[D.mode] || D.mode} · ${R.bottles.length} bottles over `
-    + `${Math.round(R.travel_steps * mmPerStep)} mm of rail`;
+    + `${Math.round(R.travel_steps / R.steps_per_mm)} mm of rail`;
   $("wire-title").textContent = D.source === "hub" ? "What the Hub sent the rig"
     : "What the rig's player took from its memory";
-  $("rig-scale").textContent = `${R.travel_steps.toLocaleString()} steps · ${R.steps_per_mm} steps/mm`;
-  $("roll-scale").textContent = fmtS(D.end_us);
-  $("rig-scale").textContent += ` · strike to sound ${R.latency_us / 1000} ms · ${D.rig_name}`
+  $("rig-scale").textContent = `${R.travel_steps.toLocaleString()} steps · ${R.steps_per_mm} steps/mm`
+    + ` · strike to sound ${R.latency_us / 1000} ms · ${D.rig_name}`
     + (D.reference ? ` · faint: ${D.reference.name}` : "");
+  $("roll-scale").textContent = fmtS(D.end_us);
+}
+// a line of a list: its mark, then each of ``texts`` in an element of its own
+function marked(ok, mark, ...texts) {
+  const li = document.createElement("li"); li.className = ok ? "" : "bad";
+  for (const [tag, text] of [["i", mark], ...texts]) {
+    li.append(Object.assign(document.createElement(tag), { textContent: text }));
+  }
+  return li;
+}
+const checkLine = (c, mark) => marked(c.ok, mark, ["b", c.what], ["span", c.detail]);
+function showChecks(D) {  // the firmware core against the Hub's model
   $("checks-card").hidden = !D.checks.length;
-  $("checks").replaceChildren(...D.checks.map((c) => {
-    const li = document.createElement("li"); li.className = c.ok ? "" : "bad";
-    li.innerHTML = "<i></i><b></b><span></span>";
-    li.children[0].textContent = c.ok ? "✓" : "✗"; li.children[1].textContent = c.what;
-    li.children[2].textContent = c.detail;
-    return li;
-  }));
-  const steps = D.steps || [];
+  $("checks").replaceChildren(...D.checks.map((c) => checkLine(c, c.ok ? "✓" : "✗")));
+  $("checks-sum").textContent = `${D.checks.filter((c) => c.ok).length} of ${D.checks.length} agree`;
+}
+function showSteps(steps) {  // building and testing an edited firmware
   $("steps").hidden = !steps.length;
   $("checks-title").textContent = steps.length ? "Edited firmware: built, tested, and compared with the Hub's model" : "Firmware core and the Hub's model";
   $("steps").replaceChildren(...steps.map((s) => {
-    const li = document.createElement("li"); li.className = s.ok ? "" : "bad";
-    li.innerHTML = "<i></i><span></span><small></small>";
-    li.children[0].textContent = s.ok ? "✓" : "✗"; li.children[1].textContent = s.name;
-    li.children[2].textContent = `${s.seconds.toFixed(1)} s`;
+    const li = marked(s.ok, s.ok ? "✓" : "✗", ["span", s.name], ["small", `${s.seconds.toFixed(1)} s`]);
     if (!s.ok && s.output) {
       const d = document.createElement("details"); d.open = true;
       d.innerHTML = "<summary>What it printed</summary><pre></pre>"; d.lastChild.textContent = s.output;
@@ -273,25 +276,349 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
     }
     return li;
   }));
-  const agree = D.checks.filter((c) => c.ok).length;
-  $("checks-sum").textContent = `${agree} of ${D.checks.length} agree`;
-  const changed = D.changes ? D.changes.items.filter((c) => !c.ok) : [];
-  $("changes-box").hidden = !D.changes;
-  if (D.changes) {
-    $("changes-title").textContent = changed.length
-      ? `What the change changed, against ${D.changes.against} (the faint carriage)`
-      : `Nothing changed against ${D.changes.against}: it plays exactly as before`;
-    $("changes").replaceChildren(...changed.map((c) => {
-      const li = document.createElement("li"); li.className = "bad";
-      li.innerHTML = "<i></i><b></b><span></span>";
-      li.children[0].textContent = "≠"; li.children[1].textContent = c.what; li.children[2].textContent = c.detail;
-      return li;
-    }));
-  }
+}
+function showChanges(changes) {  // what an edit changed in how the firmware plays
+  $("changes-box").hidden = !changes;
+  if (!changes) return;
+  const changed = changes.items.filter((c) => !c.ok);
+  $("changes-title").textContent = changed.length
+    ? `What the change changed, against ${changes.against} (the faint carriage)`
+    : `Nothing changed against ${changes.against}: it plays exactly as before`;
+  $("changes").replaceChildren(...changed.map((c) => checkLine(c, "≠")));
+}
 
-  // ---- time ----
+// what the rig was doing at a time (µs) -------------------------------------------------
+const PULSE_SHOWN_US = 70000;  // a 15–30 ms pulse is a frame or two: hold it long enough to see
+const PRESS_US = 260000;
+const lastBefore = (list, us) => {  // index of the last item at or before us
+  let lo = 0, hi = list.length - 1, at = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (list[mid].t <= us) { at = mid; lo = mid + 1; } else hi = mid - 1; }
+  return at;
+};
+function sampled(S, us) {  // a carriage's position (steps), between its 10 ms samples
+  const f = us / S.every_us, i = Math.floor(f), n = S.steps.length - 1;
+  if (i >= n) return S.steps[n];
+  if (i < 0) return S.steps[0];
+  return S.steps[i] + (S.steps[i + 1] - S.steps[i]) * (f - i);
+}
+class Performance {  // D, a view's data, asked what was happening ``us`` into it
+  constructor(D) {
+    this.D = D;
+    this.frames = [...D.led_frames].sort((a, b) => a.t - b.t);
+    const played = D.notes.played.length ? D.notes.played : this.awaited();
+    this.pianoNotes = [...played, ...D.notes.midi_out];
+    this.sounds = [
+      ...D.strikes.filter((s) => s.midi != null)
+        .map((s) => ({ t: s.sounds, midi: s.midi, voice: "bottle", decay_s: D.rig.decay_us / 1e6 })),
+      ...this.pianoNotes.map((n) => ({ t: n.t, midi: n.pitch, voice: "piano", decay_s: 0.9 })),
+    ].sort((a, b) => a.t - b.t);
+  }
+  awaited() { return this.D.notes.planned.filter((n) => n.who === "human"); }  // the pianist's notes, as planned
+  carriage(us) { return sampled(this.D.carriage, us); }
+  leds(us) {
+    const { leds: count } = this.D.piano, leds = new Array(count).fill(null);
+    for (let i = 0; i < this.frames.length && this.frames[i].t <= us; i++) {
+      const f = this.frames[i], on = f.rgb.some((c) => c > 0) ? f.rgb : null;
+      for (let j = f.first; j < f.first + f.count && j < count; j++) leds[j] = on;
+    }
+    return leds;
+  }
+  solenoid(us) {
+    const s = this.D.strikes[lastBefore(this.D.strikes, us)];
+    if (!s) return null;
+    const dt = us - s.t;
+    return dt < Math.max(s.pulse, PULSE_SHOWN_US) ? { ...s, dt, firing: dt < s.pulse } : null;
+  }
+  ringing(us) {  // midi -> how loud (0..1), from each sound's start over its decay
+    const out = new Map(), { decay_us } = this.D.rig;
+    for (const s of this.D.strikes) {
+      if (s.midi === null) continue;  // struck away from any bottle
+      const dt = us - s.sounds;
+      if (dt >= 0 && dt < decay_us) out.set(s.midi, Math.max(out.get(s.midi) || 0, Math.exp(-6.9 * dt / decay_us)));
+    }
+    return out;
+  }
+  homing(us) { return this.D.homings.find((h) => us >= h.start && us < h.end) || null; }
+  homeNeverTripped(us) { return this.D.homings.some((h) => !h.found && us >= h.reached); }
+  phase(us) { const i = lastBefore(this.D.phases, us); return i < 0 ? "Ready" : this.D.phases[i].label; }
+  pressed(us) { return new Set(this.pianoNotes.filter((n) => us >= n.t && us < n.t + PRESS_US).map((n) => n.pitch)); }
+}
+
+// drawing -------------------------------------------------------------------------------
+const MONO = '"IBM Plex Mono", monospace';
+function fit(canvas) {
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [ctx, r.width, r.height];
+}
+const rr = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+
+// the rig, seen from the front: where its parts are on a canvas W × H
+function rigLayout(R, W, H) {
+  const pad = 14, motorW = Math.max(38, W * 0.05), idler = 12;
+  const x0 = pad + motorW + 18, x1 = W - pad - idler * 2 - 6;
+  const xOf = (steps) => x0 + (x1 - x0) * steps / R.travel_steps;
+  const bottles = [...R.bottles].sort((a, b) => a.steps - b.steps), shelfY = H - 40;
+  const spacing = (xOf(bottles.at(-1).steps) - xOf(bottles[0].steps)) / Math.max(1, bottles.length - 1);
+  const bw = Math.min(Math.max(18, spacing * 0.55), 48), bh = Math.min(H * 0.42, bw * 3.2);
+  return { W, pad, motorW, idler, x0, xOf, bottles, shelfY, bw, bh, neckTop: shelfY - bh,
+    railY: Math.max(40, H * 0.16), pulleyX: pad + motorW / 2, idlerX: W - pad - idler };
+}
+function drawRig(perf, us) {
+  const { rig: R, reference } = perf.D, [ctx, W, H] = fit($("rig"));
+  ctx.clearRect(0, 0, W, H);
+  const at = rigLayout(R, W, H), steps = perf.carriage(us), homing = perf.homing(us);
+  const goingHome = homing && us < homing.reached;
+  drawDrive(ctx, at, steps / R.steps_per_mm);
+  drawHomeSensor(ctx, at, steps <= 1 && !goingHome, perf.homeNeverTripped(us));
+  drawBottles(ctx, at, perf.ringing(us), us);
+  if (reference) {  // the Hub's model, or the firmware before the change: a faint carriage
+    const gx = at.xOf(sampled(reference, us));
+    ctx.save(); ctx.globalAlpha = 0.35; ctx.setLineDash([4, 3]); ctx.strokeStyle = css.fg; ctx.lineWidth = 1.5;
+    rr(ctx, gx - 20, at.railY - 14, 40, 36, 5); ctx.stroke(); ctx.restore();
+  }
+  drawCarriage(ctx, at, at.xOf(steps), perf.solenoid(us), goingHome);
+  drawRailScale(ctx, at, R);
+  return steps;
+}
+function drawDrive(ctx, { x0, railY, pad, motorW, idler, pulleyX, idlerX }, mm) {  // belt, rail, motor, idler
+  ctx.strokeStyle = css.belt; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(pulleyX, railY - 11); ctx.lineTo(idlerX, railY - idler + 1);
+  ctx.moveTo(pulleyX, railY + 11); ctx.lineTo(idlerX, railY + idler - 1); ctx.stroke();
+  ctx.fillStyle = css.rail; rr(ctx, x0 - 10, railY + 14, idlerX - x0 + 10, 7, 2); ctx.fill();
+  ctx.fillStyle = css["rail-dark"]; ctx.fillRect(x0 - 10, railY + 19, idlerX - x0 + 10, 2);
+  ctx.fillStyle = css.motor; rr(ctx, pad, railY - motorW / 2, motorW, motorW, 6); ctx.fill();
+  const angle = mm / 6;  // the belt turns a 12 mm pulley
+  for (const [x, r] of [[pulleyX, 11], [idlerX, idler - 1]]) {
+    ctx.fillStyle = css.rail; ctx.beginPath(); ctx.arc(x, railY, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = css.belt; ctx.lineWidth = 1.5;
+    for (let k = 0; k < 3; k++) {
+      const a = angle + k * 2.094;
+      ctx.beginPath(); ctx.moveTo(x, railY); ctx.lineTo(x + Math.cos(a) * r, railY + Math.sin(a) * r); ctx.stroke();
+    }
+  }
+  ctx.fillStyle = css.muted; ctx.font = `500 10px ${MONO}`; ctx.textAlign = "center";
+  ctx.fillText("STEPPER", pulleyX, railY + motorW / 2 + 13);
+}
+function drawHomeSensor(ctx, { x0, railY }, tripped, failed) {  // trips when the carriage reaches the motor end
+  const sx = x0 - 8, sy = railY - 26;
+  ctx.fillStyle = css.motor; rr(ctx, sx - 7, sy, 14, 12, 3); ctx.fill();
+  ctx.fillStyle = failed ? css.fault : tripped ? css.ok : css["led-off"];
+  ctx.beginPath(); ctx.arc(sx, sy + 6, 3.2, 0, 7); ctx.fill();
+  if (tripped && !failed) { ctx.fillStyle = css.ok; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(sx, sy + 6, 8, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.fillStyle = css.muted; ctx.fillText("HOME", sx, sy - 5);
+}
+function drawBottles(ctx, at, ring, us) {  // on their shelf
+  const { x0, xOf, idlerX, shelfY, bottles } = at, byPitch = [...bottles].sort((a, b) => a.midi - b.midi);
+  ctx.fillStyle = css.shelf; ctx.fillRect(x0 - 10, shelfY, idlerX - x0 + 10, 5);
+  for (const b of bottles) {
+    const fill = 0.78 - 0.56 * byPitch.indexOf(b) / Math.max(1, bottles.length - 1);  // more water, lower note
+    const x = xOf(b.steps), loud = ring.get(b.midi) || 0;
+    drawBottle(ctx, at, x, fill, loud, us);
+    ctx.fillStyle = loud > 0.02 ? css.bot : css.fg; ctx.font = '600 12px "IBM Plex Sans", sans-serif';
+    ctx.fillText(b.name, x, shelfY + 19);
+    ctx.fillStyle = css.muted; ctx.font = `400 10px ${MONO}`;
+    if (at.bw >= 30) ctx.fillText(Math.round(b.hz) + " Hz", x, shelfY + 32);
+  }
+}
+function bottleOutline({ bw, bh, neckTop, shelfY }, x) {
+  const neckW = bw * 0.36, bodyTop = shelfY - bh * 0.68, path = new Path2D();
+  path.moveTo(x - neckW / 2, neckTop); path.lineTo(x - neckW / 2, bodyTop - bh * 0.12);
+  path.quadraticCurveTo(x - bw / 2, bodyTop - bh * 0.06, x - bw / 2, bodyTop + bh * 0.06);
+  path.lineTo(x - bw / 2, shelfY - 3); path.quadraticCurveTo(x - bw / 2, shelfY, x - bw / 2 + 3, shelfY);
+  path.lineTo(x + bw / 2 - 3, shelfY); path.quadraticCurveTo(x + bw / 2, shelfY, x + bw / 2, shelfY - 3);
+  path.lineTo(x + bw / 2, bodyTop + bh * 0.06); path.quadraticCurveTo(x + bw / 2, bodyTop - bh * 0.06, x + neckW / 2, bodyTop - bh * 0.12);
+  path.lineTo(x + neckW / 2, neckTop); path.closePath();
+  return path;
+}
+function drawBottle(ctx, at, x, fill, loud, us) {  // filled that much, sounding that loud
+  const { bw, bh, shelfY } = at, body = bh * 0.68, path = bottleOutline(at, x);
+  ctx.fillStyle = css.glass; ctx.fill(path);
+  ctx.save(); ctx.clip(path);
+  const waterY = shelfY - body * fill;
+  ctx.fillStyle = css.water; ctx.globalAlpha = 0.55 + 0.35 * loud;
+  ctx.beginPath(); ctx.moveTo(x - bw, shelfY);
+  for (let k = -bw; k <= bw; k += 2) ctx.lineTo(x + k, waterY + Math.sin(k * 0.5 + us / 30000) * 2.2 * loud);
+  ctx.lineTo(x + bw, shelfY); ctx.fill(); ctx.globalAlpha = 1;
+  if (loud > 0) { ctx.fillStyle = css.bot; ctx.globalAlpha = 0.28 * loud; ctx.fill(path); ctx.globalAlpha = 1; }
+  ctx.restore();
+  ctx.strokeStyle = loud > 0.02 ? css.bot : css["glass-edge"]; ctx.lineWidth = 1.4 + 1.2 * loud; ctx.stroke(path);
+  if (loud <= 0.02) return;
+  for (let k = 0; k < 2; k++) {  // the sound spreading out
+    const age = 1 - loud, r = bw * (0.7 + age * 1.6 + k * 0.35);
+    ctx.strokeStyle = css.bot; ctx.globalAlpha = 0.35 * loud * (1 - k * 0.4); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(x, shelfY - body * 0.65, r, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+// with its solenoid; the plunger reaches the bottle's neck when it fires
+function drawCarriage(ctx, { railY, neckTop }, cx, sol, goingHome) {
+  const solTop = railY + 22, solH = Math.max(26, (neckTop - solTop) * 0.55);
+  const reach = neckTop - 3 - (solTop + solH), out = sol ? (sol.firing ? 1 : 1 - (sol.dt - sol.pulse) / (PULSE_SHOWN_US - sol.pulse + 1)) : 0;
+  ctx.fillStyle = css.motor; rr(ctx, cx - 20, railY - 14, 40, 36, 5); ctx.fill();
+  ctx.fillStyle = css.rail; ctx.beginPath(); ctx.arc(cx - 11, railY + 17, 3, 0, 7); ctx.arc(cx + 11, railY + 17, 3, 0, 7); ctx.fill();
+  ctx.strokeStyle = css["brass-light"]; ctx.lineWidth = 3; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(cx, solTop + solH - 4); ctx.lineTo(cx, solTop + solH + 6 + reach * Math.max(0, out)); ctx.stroke();
+  ctx.lineCap = "butt";
+  ctx.fillStyle = sol && sol.firing ? css["brass-light"] : css.brass; rr(ctx, cx - 9, solTop, 18, solH, 4); ctx.fill();
+  ctx.strokeStyle = css.motor; ctx.lineWidth = 1;
+  for (let y = solTop + 5; y < solTop + solH - 4; y += 4) { ctx.beginPath(); ctx.moveTo(cx - 9, y); ctx.lineTo(cx + 9, y); ctx.stroke(); }
+  if (goingHome) {  // an arrow toward the motor
+    ctx.fillStyle = css.brass; ctx.beginPath(); ctx.moveTo(cx - 30, railY + 4); ctx.lineTo(cx - 24, railY - 1); ctx.lineTo(cx - 24, railY + 9); ctx.fill();
+  }
+}
+function drawRailScale(ctx, { W, railY, xOf }, R) {  // in mm from home
+  const mm = R.travel_steps / R.steps_per_mm, every = mm > 400 ? 100 : 50;
+  ctx.strokeStyle = css.line; ctx.fillStyle = css.muted; ctx.font = `400 9px ${MONO}`; ctx.lineWidth = 1;
+  for (let v = 0; v <= mm + 0.1; v += every / 2) {
+    const x = xOf(v * R.steps_per_mm), major = Math.abs(v % every) < 0.1;
+    ctx.beginPath(); ctx.moveTo(x, railY + 24); ctx.lineTo(x, railY + (major ? 31 : 28)); ctx.stroke();
+    if (major && W > 520) ctx.fillText(v + "", x, railY + 41);
+  }
+}
+
+// the piano: the keys a performance uses, and some around them, under the LED strip
+function keysShown(perf) {
+  const P = perf.D.piano, used = [...perf.awaited(), ...perf.pianoNotes].map((n) => n.pitch);
+  let lo = used.length ? Math.min(...used) - 5 : P.low, hi = used.length ? Math.max(...used) + 5 : P.high;
+  while (hi - lo < 24) { lo -= 1; hi += 1; }
+  lo = Math.max(P.low, lo); hi = Math.min(P.high, hi);
+  if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
+  return [lo, hi];
+}
+function showPianoScale({ piano: P }, [lo, hi]) {
+  $("piano-scale").textContent = `${nameOf(lo)}–${nameOf(hi)} of ${P.high - P.low + 1} keys · ${P.leds} LEDs at ${P.leds_per_m}/m`;
+}
+function drawPiano(perf, [lo, hi], us) {
+  const P = perf.D.piano, [ctx, W, H] = fit($("piano")), pad = 16;
+  ctx.clearRect(0, 0, W, H);
+  const across = keysAcross(P, lo, hi, W - pad * 2), stripY = 8, stripH = 14;
+  const leds = perf.leds(us);
+  ctx.fillStyle = css.strip; rr(ctx, pad - 4, stripY, W - pad * 2 + 8, stripH, 4); ctx.fill();
+  drawLeds(ctx, P, leds, { from: pad, to: W - pad, y: stripY + stripH / 2, scale: across.scale, X: (mm) => pad + across.X(mm) });
+  const keyY = stripY + stripH + 6;
+  drawKeys(ctx, across.keys.map((k) => ({ ...k, x: pad + k.x })), perf.pressed(us), keyY, H - keyY - 8);
+  return leds;
+}
+function drawLeds(ctx, P, leds, { from, to, y, scale, X }) {
+  const pitch = 1000 / P.leds_per_m, dot = Math.max(1.2, Math.min(3.2, pitch * scale * 0.34));
+  leds.forEach((c, i) => {
+    const x = X(P.first_led_mm + (i + 0.5) * pitch);  // the LED's centre
+    if (x < from - 2 || x > to + 2) return;
+    ctx.fillStyle = css["led-off"];
+    if (c) {
+      ctx.fillStyle = `rgb(${c.map((v) => Math.round(70 + 185 * v / 255)).join(",")})`;  // dim stays dim
+      ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(x, y, dot * 2.4, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.beginPath(); ctx.arc(x, y, dot, 0, 7); ctx.fill();
+  });
+}
+function drawKeys(ctx, keys, pressed, y, h) {
+  for (const { m, x, w } of keys.filter((k) => !k.black)) {
+    ctx.fillStyle = pressed.has(m) ? css.pressed : css["key-white"];
+    rr(ctx, x + 0.5, y, w - 1, h, [0, 0, 3, 3]); ctx.fill();
+    ctx.strokeStyle = css.line; ctx.lineWidth = 1; ctx.stroke();
+    if (m % 12 === 0 && w > 9) {
+      ctx.fillStyle = css.muted; ctx.font = `400 9px ${MONO}`; ctx.textAlign = "center";
+      ctx.fillText(nameOf(m), x + w / 2, y + h - 6);
+    }
+  }
+  for (const { m, x, w } of keys.filter((k) => k.black)) {
+    ctx.fillStyle = pressed.has(m) ? css.human : css["key-black"];
+    rr(ctx, x, y, w, h * 0.62, [0, 0, 2, 2]); ctx.fill();
+  }
+}
+
+// the timeline
+const ROLL_PAD = 16;
+function drawRoll(perf, us) {
+  const { D } = perf, [ctx, W, H] = fit($("roll"));
+  ctx.clearRect(0, 0, W, H);
+  const pitches = [...D.notes.planned, ...perf.pianoNotes].map((n) => n.pitch);
+  const low = Math.min(...pitches) - 1, high = Math.max(...pitches) + 1;
+  const top = 8, bandH = 18, bottom = H - bandH - 8;
+  const X = (t) => ROLL_PAD + (W - ROLL_PAD * 2) * t / D.end_us;
+  const Y = (p) => bottom - (bottom - top) * (p - low) / Math.max(1, high - low);
+  drawPhases(ctx, D, X, H, bandH);
+  ctx.strokeStyle = css.line; ctx.lineWidth = 1;
+  for (let s = 0; s * 1e6 <= D.end_us; s++) { const x = X(s * 1e6); ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom + 4); ctx.stroke(); }
+  const r = Math.max(3.5, Math.min(5, (bottom - top) / (high - low + 1) / 2));
+  for (const n of perf.awaited()) {
+    ctx.strokeStyle = css.human; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(n.t), Y(n.pitch), r + 1, 0, 7); ctx.stroke();
+  }
+  for (const n of D.notes.played) { ctx.fillStyle = css.human; ctx.beginPath(); ctx.arc(X(n.t), Y(n.pitch), r, 0, 7); ctx.fill(); }
+  for (const s of D.strikes.filter((s) => s.midi !== null)) { ctx.fillStyle = css.bot; rr(ctx, X(s.sounds) - r, Y(s.midi) - r, r * 2, r * 2, 2); ctx.fill(); }
+  for (const f of D.faults) { ctx.fillStyle = css.fault; ctx.fillRect(X(f.t) - 1, top, 2, bottom - top); }
+  ctx.strokeStyle = css.playhead; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(X(us), top - 2); ctx.lineTo(X(us), H - 4); ctx.stroke();
+}
+function drawPhases(ctx, D, X, H, bandH) {  // homing, counting in, playing: a band under the notes
+  const colour = { Homing: css.brass, "Counting in": css.human, Playing: css.ok, Done: css.muted };
+  D.phases.forEach((ph, i) => {
+    const end = i + 1 < D.phases.length ? D.phases[i + 1].t : D.end_us;
+    ctx.fillStyle = colour[ph.label] || css.muted; ctx.globalAlpha = 0.18;
+    ctx.fillRect(X(ph.t), H - bandH - 4, Math.max(1, X(end) - X(ph.t)), bandH); ctx.globalAlpha = 1;
+    if (X(end) - X(ph.t) > 64) {
+      ctx.fillStyle = css.fg; ctx.font = `500 10px ${MONO}`; ctx.textAlign = "left";
+      ctx.fillText(ph.label.toUpperCase(), X(ph.t) + 6, H - bandH / 2);
+    }
+  });
+}
+
+// the messages, as they arrived: draws those until a time
+function messages(D) {
+  const wire = $("wire");
+  const line = (t, text, cls = "") => {
+    const li = document.createElement("li"); li.className = cls;
+    li.innerHTML = `<span>${(t / 1e6).toFixed(3)}</span><code></code>`;
+    li.lastChild.textContent = text;
+    return { t, li };
+  };
+  const entries = [...D.wire.map((m) => line(m.t, m.text)),
+    ...D.faults.map((f) => line(f.t, `fault ${f.code}: ${f.detail}`, "fault"))].sort((a, b) => a.t - b.t);
+  let shown = -2;
+  wire.replaceChildren();
+  return (us) => {
+    const n = lastBefore(entries, us);
+    if (n === shown) return;
+    if (n < shown) wire.replaceChildren();
+    for (let i = Math.max(0, shown + 1); i <= n; i++) wire.append(entries[i].li);
+    if (shown >= 0 && entries[shown]) entries[shown].li.classList.remove("new");
+    if (n >= 0) { entries[n].li.classList.add("new"); wire.scrollTop = wire.scrollHeight; }
+    shown = n;
+    $("wire-count").textContent = `${D.wire.filter((m) => m.t <= us).length} of ${D.wire.length} messages`;
+  };
+}
+function readouts(perf, us, steps, leds) {
+  const { D } = perf, h = perf.homing(us), sol = perf.solenoid(us);
+  const v = Math.abs(perf.carriage(us + 5000) - perf.carriage(us - 5000)) * 100;  // steps/s
+  $("r-carriage").textContent = `${(steps / D.rig.steps_per_mm).toFixed(1)} mm · ${Math.round(steps)} steps`;
+  $("r-speed").textContent = v < 1 ? "holding" : `${Math.round(v).toLocaleString()} steps/s`;
+  $("r-home").textContent = perf.homeNeverTripped(us) ? "never tripped" : h && us < h.reached ? "seeking home" : steps <= 1 ? "tripped (home)" : "clear";
+  $("r-solenoid").textContent = sol && sol.firing ? `firing ${sol.pulse / 1000} ms` : "at rest";
+  const lit = leds.filter(Boolean).length;
+  $("r-leds").textContent = lit ? `${lit} lit` : "dark";
+  const phase = perf.phase(us), pill = $("phase");
+  if (pill.dataset.phase !== phase) { pill.dataset.phase = phase; pill.lastChild.textContent = phase; }
+  $("time").textContent = `${fmtS(us)} / ${fmtS(D.end_us)}`;
+}
+
+// showing a performance: its clock, and what the page draws at each moment ---------------
+let generation = 0;
+function mount(D, keep = {}) {  // show one of them, carrying on from where `keep` was
+  const gen = ++generation, perf = new Performance(D), keys = keysShown(perf), drawWire = messages(D);
+  showHeading(D);
+  showChecks(D);
+  showSteps(D.steps || []);
+  showChanges(D.changes);
+  showPianoScale(D, keys);
+
   let t = keep.t ?? 0, playing = false, speed = keep.speed ?? 1;
   let last = 0, dirty = true, heard = t;  // heard: sounds before this have been played
+  redraw = window.onresize = () => { dirty = true; };
   function setPlaying(on) {
     playing = on && t < D.end_us;
     $("play").textContent = playing ? "Pause" : t >= D.end_us ? "Replay" : "Play";
@@ -307,342 +634,25 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
     if (!playing && t >= D.end_us) seek(0);
     setPlaying(!playing);
   };
-  $("sound").onclick = (e) => {
-    sound.on = !sound.on;
-    sound.start();
-    e.target.textContent = sound.on ? "Sound on" : "Sound off";
-    e.target.setAttribute("aria-pressed", sound.on);
-  };
   $("speed").onchange = (e) => { speed = +e.target.value; setPlaying(playing); };
-  document.onkeydown = (e) => {
-    if (e.code === "Space" && e.target === document.body) { e.preventDefault(); $("play").click(); }
-  };
-
-  // ---- what the rig was doing at time t ----
-  const C = D.carriage;
-  function sampled(S, us) {  // a carriage's position (steps), between its 10 ms samples
-    const f = us / S.every_us, i = Math.floor(f), n = S.steps.length - 1;
-    if (i >= n) return S.steps[n];
-    if (i < 0) return S.steps[0];
-    return S.steps[i] + (S.steps[i + 1] - S.steps[i]) * (f - i);
-  }
-  const carriageAt = (us) => sampled(C, us);
-  const lastBefore = (list, us, key = "t") => {  // index of the last item with item[key] <= us
-    let lo = 0, hi = list.length - 1, at = -1;
-    while (lo <= hi) { const mid = (lo + hi) >> 1; if (list[mid][key] <= us) { at = mid; lo = mid + 1; } else hi = mid - 1; }
-    return at;
-  };
-  const frames = [...D.led_frames].sort((a, b) => a.t - b.t);
-  function ledsAt(us) {
-    const leds = new Array(P.leds).fill(null);
-    for (let i = 0; i < frames.length && frames[i].t <= us; i++) {
-      const f = frames[i], on = f.rgb.some((c) => c > 0) ? f.rgb : null;
-      for (let j = f.first; j < f.first + f.count && j < P.leds; j++) leds[j] = on;
-    }
-    return leds;
-  }
-  const PULSE_SHOWN_US = 70000;  // a 15–30 ms pulse is a frame or two: hold it long enough to see
-  function solenoidAt(us) {
-    const s = D.strikes[lastBefore(D.strikes, us)];
-    if (!s) return null;
-    const dt = us - s.t;
-    return dt < Math.max(s.pulse, PULSE_SHOWN_US) ? { ...s, dt, firing: dt < s.pulse } : null;
-  }
-  function ringing(us) {  // midi -> how loud (0..1), from each sound's start over its decay
-    const out = new Map();
-    for (const s of D.strikes) {
-      if (s.midi === null) continue;  // struck away from any bottle
-      const dt = us - s.sounds;
-      if (dt >= 0 && dt < R.decay_us) out.set(s.midi, Math.max(out.get(s.midi) || 0, Math.exp(-6.9 * dt / R.decay_us)));
-    }
-    return out;
-  }
-  function homingAt(us) { return D.homings.find((h) => us >= h.start && us < h.end) || null; }
-  const phaseAt = (us) => { const i = lastBefore(D.phases, us); return i < 0 ? "Ready" : D.phases[i].label; };
-  const played = D.notes.played.length ? D.notes.played
-    : D.notes.planned.filter((n) => n.who === "human");
-  const pianoNotes = [...played, ...D.notes.midi_out];
-  const sounds = [
-    ...D.strikes.filter((s) => s.midi != null)
-      .map((s) => ({ t: s.sounds, midi: s.midi, voice: "bottle", decay_s: D.rig.decay_us / 1e6 })),
-    ...pianoNotes.map((n) => ({ t: n.t, midi: n.pitch, voice: "piano", decay_s: 0.9 })),
-  ].sort((a, b) => a.t - b.t);
-  function listen(from, to) {  // play the sounds that start in (from, to]
-    for (const s of sounds) if (s.t > from && s.t <= to) sound.note(s.midi, s.voice, s.decay_s);
-  }
-  const PRESS_US = 260000;
-  const pressedAt = (us) => new Set(pianoNotes.filter((n) => us >= n.t && us < n.t + PRESS_US).map((n) => n.pitch));
-
-  // ---- canvases ----
-  function fit(canvas) {
-    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return [ctx, r.width, r.height];
-  }
-  window.onresize = () => { dirty = true; };
-  const rr = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
-
-  function drawRig(us) {
-    const [ctx, W, H] = fit($("rig"));
-    ctx.clearRect(0, 0, W, H);
-    const pad = 14, motorW = Math.max(38, W * 0.05), idler = 12;
-    const x0 = pad + motorW + 18, x1 = W - pad - idler * 2 - 6;
-    const xOf = (steps) => x0 + (x1 - x0) * steps / R.travel_steps;
-    const railY = Math.max(40, H * 0.16), shelfY = H - 40;
-    const steps = carriageAt(us), cx = xOf(steps);
-    const homing = homingAt(us);
-
-    // belt, rail, motor, idler
-    const pulleyX = pad + motorW / 2, idlerX = W - pad - idler;
-    ctx.strokeStyle = css.belt; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(pulleyX, railY - 11); ctx.lineTo(idlerX, railY - idler + 1);
-    ctx.moveTo(pulleyX, railY + 11); ctx.lineTo(idlerX, railY + idler - 1); ctx.stroke();
-    ctx.fillStyle = css.rail; rr(ctx, x0 - 10, railY + 14, idlerX - x0 + 10, 7, 2); ctx.fill();
-    ctx.fillStyle = css["rail-dark"]; ctx.fillRect(x0 - 10, railY + 19, idlerX - x0 + 10, 2);
-    ctx.fillStyle = css.motor; rr(ctx, pad, railY - motorW / 2, motorW, motorW, 6); ctx.fill();
-    const angle = steps * mmPerStep / 6;  // the belt turns a 12 mm pulley
-    for (const [x, r] of [[pulleyX, 11], [idlerX, idler - 1]]) {
-      ctx.fillStyle = css.rail; ctx.beginPath(); ctx.arc(x, railY, r, 0, 7); ctx.fill();
-      ctx.strokeStyle = css.belt; ctx.lineWidth = 1.5;
-      for (let k = 0; k < 3; k++) {
-        const a = angle + k * 2.094;
-        ctx.beginPath(); ctx.moveTo(x, railY); ctx.lineTo(x + Math.cos(a) * r, railY + Math.sin(a) * r); ctx.stroke();
-      }
-    }
-    ctx.fillStyle = css.muted; ctx.font = '500 10px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
-    ctx.fillText("STEPPER", pulleyX, railY + motorW / 2 + 13);
-
-    // home sensor: trips when the carriage reaches the motor end
-    const atHome = steps <= 1 && !(homing && us < homing.reached);
-    const failed = D.homings.some((h) => !h.found && us >= h.reached);
-    const sx = x0 - 8, sy = railY - 26;
-    ctx.fillStyle = css.motor; rr(ctx, sx - 7, sy, 14, 12, 3); ctx.fill();
-    ctx.fillStyle = failed ? css.fault : atHome ? css.ok : css["led-off"];
-    ctx.beginPath(); ctx.arc(sx, sy + 6, 3.2, 0, 7); ctx.fill();
-    if (atHome && !failed) { ctx.fillStyle = css.ok; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(sx, sy + 6, 8, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
-    ctx.fillStyle = css.muted; ctx.fillText("HOME", sx, sy - 5);
-
-    // bottles on the shelf
-    const spacing = (xOf(bottles.at(-1).steps) - xOf(bottles[0].steps)) / Math.max(1, bottles.length - 1);
-    const bw = Math.min(Math.max(18, spacing * 0.55), 48), bh = Math.min(H * 0.42, bw * 3.2);
-    const neckTop = shelfY - bh;
-    const ring = ringing(us);
-    ctx.fillStyle = css.shelf; ctx.fillRect(x0 - 10, shelfY, idlerX - x0 + 10, 5);
-    for (const b of bottles) {
-      const x = xOf(b.steps), rank = byPitch.indexOf(b), n = byPitch.length;
-      const fill = 0.78 - 0.56 * rank / Math.max(1, n - 1);  // more water, lower note
-      const loud = ring.get(b.midi) || 0;
-      const body = bh * 0.68, neckW = bw * 0.36, bodyTop = shelfY - body;
-      const path = new Path2D();
-      path.moveTo(x - neckW / 2, neckTop); path.lineTo(x - neckW / 2, bodyTop - bh * 0.12);
-      path.quadraticCurveTo(x - bw / 2, bodyTop - bh * 0.06, x - bw / 2, bodyTop + bh * 0.06);
-      path.lineTo(x - bw / 2, shelfY - 3); path.quadraticCurveTo(x - bw / 2, shelfY, x - bw / 2 + 3, shelfY);
-      path.lineTo(x + bw / 2 - 3, shelfY); path.quadraticCurveTo(x + bw / 2, shelfY, x + bw / 2, shelfY - 3);
-      path.lineTo(x + bw / 2, bodyTop + bh * 0.06); path.quadraticCurveTo(x + bw / 2, bodyTop - bh * 0.06, x + neckW / 2, bodyTop - bh * 0.12);
-      path.lineTo(x + neckW / 2, neckTop); path.closePath();
-      ctx.fillStyle = css.glass; ctx.fill(path);
-      ctx.save(); ctx.clip(path);
-      const waterY = shelfY - body * fill;
-      ctx.fillStyle = css.water; ctx.globalAlpha = 0.55 + 0.35 * loud;
-      ctx.beginPath(); ctx.moveTo(x - bw, shelfY);
-      for (let k = -bw; k <= bw; k += 2) ctx.lineTo(x + k, waterY + Math.sin(k * 0.5 + us / 30000) * 2.2 * loud);
-      ctx.lineTo(x + bw, shelfY); ctx.fill(); ctx.globalAlpha = 1;
-      if (loud > 0) { ctx.fillStyle = css.bot; ctx.globalAlpha = 0.28 * loud; ctx.fill(path); ctx.globalAlpha = 1; }
-      ctx.restore();
-      ctx.strokeStyle = loud > 0.02 ? css.bot : css["glass-edge"]; ctx.lineWidth = 1.4 + 1.2 * loud; ctx.stroke(path);
-      if (loud > 0.02) {  // the sound spreading out
-        for (let k = 0; k < 2; k++) {
-          const age = 1 - loud, r = bw * (0.7 + age * 1.6 + k * 0.35);
-          ctx.strokeStyle = css.bot; ctx.globalAlpha = 0.35 * loud * (1 - k * 0.4); ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.arc(x, bodyTop + body * 0.35, r, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-      }
-      ctx.fillStyle = loud > 0.02 ? css.bot : css.fg; ctx.font = '600 12px "IBM Plex Sans", sans-serif';
-      ctx.fillText(b.name, x, shelfY + 19);
-      ctx.fillStyle = css.muted; ctx.font = '400 10px "IBM Plex Mono", monospace';
-      if (bw >= 30) ctx.fillText(Math.round(b.hz) + " Hz", x, shelfY + 32);
-    }
-
-    // the reference (the Hub's model, or the firmware before the change): a faint carriage
-    if (D.reference) {
-      const gx = xOf(sampled(D.reference, us));
-      ctx.save(); ctx.globalAlpha = 0.35; ctx.setLineDash([4, 3]); ctx.strokeStyle = css.fg; ctx.lineWidth = 1.5;
-      rr(ctx, gx - 20, railY - 14, 40, 36, 5); ctx.stroke(); ctx.restore();
-    }
-    // carriage with its solenoid; the plunger reaches the bottle's neck when it fires
-    const sol = solenoidAt(us), solTop = railY + 22, solH = Math.max(26, (neckTop - solTop) * 0.55);
-    const reach = neckTop - 3 - (solTop + solH), out = sol ? (sol.firing ? 1 : 1 - (sol.dt - sol.pulse) / (PULSE_SHOWN_US - sol.pulse + 1)) : 0;
-    ctx.fillStyle = css.motor; rr(ctx, cx - 20, railY - 14, 40, 36, 5); ctx.fill();
-    ctx.fillStyle = css.rail; ctx.beginPath(); ctx.arc(cx - 11, railY + 17, 3, 0, 7); ctx.arc(cx + 11, railY + 17, 3, 0, 7); ctx.fill();
-    ctx.strokeStyle = css["brass-light"]; ctx.lineWidth = 3; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(cx, solTop + solH - 4); ctx.lineTo(cx, solTop + solH + 6 + reach * Math.max(0, out)); ctx.stroke();
-    ctx.lineCap = "butt";
-    ctx.fillStyle = sol && sol.firing ? css["brass-light"] : css.brass; rr(ctx, cx - 9, solTop, 18, solH, 4); ctx.fill();
-    ctx.strokeStyle = css.motor; ctx.lineWidth = 1;
-    for (let y = solTop + 5; y < solTop + solH - 4; y += 4) { ctx.beginPath(); ctx.moveTo(cx - 9, y); ctx.lineTo(cx + 9, y); ctx.stroke(); }
-    if (homing && us < homing.reached) {  // travelling home: an arrow toward the motor
-      ctx.fillStyle = css.brass; ctx.beginPath(); ctx.moveTo(cx - 30, railY + 4); ctx.lineTo(cx - 24, railY - 1); ctx.lineTo(cx - 24, railY + 9); ctx.fill();
-    }
-
-    // the rail's scale, in mm from home
-    const mm = R.travel_steps * mmPerStep, every = mm > 400 ? 100 : 50;
-    ctx.strokeStyle = css.line; ctx.fillStyle = css.muted; ctx.font = '400 9px "IBM Plex Mono", monospace'; ctx.lineWidth = 1;
-    for (let v = 0; v <= mm + 0.1; v += every / 2) {
-      const x = xOf(v * R.steps_per_mm), major = Math.abs(v % every) < 0.1;
-      ctx.beginPath(); ctx.moveTo(x, railY + 24); ctx.lineTo(x, railY + (major ? 31 : 28)); ctx.stroke();
-      if (major && W > 520) ctx.fillText(v + "", x, railY + 41);
-    }
-    return { steps, cx, xOf };
-  }
-
-  // piano keys: which slice of the keyboard to show
-  const black = (m) => [1, 3, 6, 8, 10].includes(m % 12);
-  const whitesBelow = (m) => { let n = 0; for (let k = P.low; k < m; k++) if (!black(k)) n++; return n; };
-  const used = [...D.notes.planned.filter((n) => n.who === "human"), ...pianoNotes].map((n) => n.pitch);
-  let lo = used.length ? Math.min(...used) - 5 : P.low, hi = used.length ? Math.max(...used) + 5 : P.high;
-  while (hi - lo < 24) { lo -= 1; hi += 1; }
-  lo = Math.max(P.low, lo); hi = Math.min(P.high, hi);
-  if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
-  const names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
-  const nameOf = (m) => names[m % 12] + (Math.floor(m / 12) - 1);
-  $("piano-scale").textContent = `${nameOf(lo)}–${nameOf(hi)} of ${P.high - P.low + 1} keys · ${P.leds} LEDs at ${P.leds_per_m}/m`
-;
-
-  function drawPiano(us) {
-    const [ctx, W, H] = fit($("piano"));
-    ctx.clearRect(0, 0, W, H);
-    const w = P.white_key_mm, mm0 = whitesBelow(lo) * w, mm1 = (whitesBelow(hi) + 1) * w;
-    const pad = 16, scale = (W - pad * 2) / (mm1 - mm0), X = (mm) => pad + (mm - mm0) * scale;
-    const stripY = 8, stripH = 14, keyY = stripY + stripH + 6, keyH = H - keyY - 8;
-    const leds = ledsAt(us), pressed = pressedAt(us), pitch = 1000 / P.leds_per_m;
-    ctx.fillStyle = css.strip; rr(ctx, pad - 4, stripY, W - pad * 2 + 8, stripH, 4); ctx.fill();
-    const dot = Math.max(1.2, Math.min(3.2, pitch * scale * 0.34));
-    for (let i = 0; i < P.leds; i++) {
-      const x = X(P.first_led_mm + (i + 0.5) * pitch);  // the LED's centre
-      if (x < pad - 2 || x > W - pad + 2) continue;
-      const c = leds[i];
-      if (c) {
-        const col = `rgb(${c.map((v) => Math.round(70 + 185 * v / 255)).join(",")})`;  // dim stays dim
-        ctx.fillStyle = col; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(x, stripY + stripH / 2, dot * 2.4, 0, 7); ctx.fill();
-        ctx.globalAlpha = 1; ctx.fillStyle = col;
-      } else ctx.fillStyle = css["led-off"];
-      ctx.beginPath(); ctx.arc(x, stripY + stripH / 2, dot, 0, 7); ctx.fill();
-    }
-    for (let m = lo; m <= hi; m++) {
-      if (black(m)) continue;
-      const x = X(whitesBelow(m) * w), kw = w * scale;
-      ctx.fillStyle = pressed.has(m) ? css.pressed : css["key-white"];
-      rr(ctx, x + 0.5, keyY, kw - 1, keyH, [0, 0, 3, 3]); ctx.fill();
-      ctx.strokeStyle = css.line; ctx.lineWidth = 1; ctx.stroke();
-      if (m % 12 === 0 && kw > 9) {
-        ctx.fillStyle = css.muted; ctx.font = '400 9px "IBM Plex Mono", monospace'; ctx.textAlign = "center";
-        ctx.fillText(nameOf(m), x + kw / 2, keyY + keyH - 6);
-      }
-    }
-    for (let m = lo; m <= hi; m++) {
-      if (!black(m)) continue;
-      const [ka, kb] = P.keys[m - P.low].mm, cxm = X((ka + kb) / 2), kw = P.black_key_mm * scale;  // where it sits
-      ctx.fillStyle = pressed.has(m) ? css.human : css["key-black"];
-      rr(ctx, cxm - kw / 2, keyY, kw, keyH * 0.62, [0, 0, 2, 2]); ctx.fill();
-    }
-    return leds;
-  }
-
-  // the timeline
-  const allPitches = [...D.notes.planned.map((n) => n.pitch), ...pianoNotes.map((n) => n.pitch)];
-  const pLo = Math.min(...allPitches) - 1, pHi = Math.max(...allPitches) + 1;
-  function drawRoll(us) {
-    const [ctx, W, H] = fit($("roll"));
-    ctx.clearRect(0, 0, W, H);
-    const pad = 16, top = 8, bandH = 18, bottom = H - bandH - 8;
-    const X = (t) => pad + (W - pad * 2) * t / D.end_us;
-    const Y = (p) => bottom - (bottom - top) * (p - pLo) / Math.max(1, pHi - pLo);
-    const phaseColor = { Homing: css.brass, "Counting in": css.human, Playing: css.ok, Done: css.muted };
-    D.phases.forEach((ph, i) => {
-      const end = i + 1 < D.phases.length ? D.phases[i + 1].t : D.end_us;
-      ctx.fillStyle = phaseColor[ph.label] || css.muted; ctx.globalAlpha = 0.18;
-      ctx.fillRect(X(ph.t), H - bandH - 4, Math.max(1, X(end) - X(ph.t)), bandH); ctx.globalAlpha = 1;
-      if (X(end) - X(ph.t) > 64) {
-        ctx.fillStyle = css.fg; ctx.font = '500 10px "IBM Plex Mono", monospace'; ctx.textAlign = "left";
-        ctx.fillText(ph.label.toUpperCase(), X(ph.t) + 6, H - bandH / 2);
-      }
-    });
-    ctx.strokeStyle = css.line; ctx.lineWidth = 1;
-    for (let s = 0; s * 1e6 <= D.end_us; s++) { const x = X(s * 1e6); ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom + 4); ctx.stroke(); }
-    const r = Math.max(3.5, Math.min(5, (bottom - top) / (pHi - pLo + 1) / 2));
-    for (const n of D.notes.planned.filter((n) => n.who === "human")) {
-      ctx.strokeStyle = css.human; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(n.t), Y(n.pitch), r + 1, 0, 7); ctx.stroke();
-    }
-    for (const n of D.notes.played) { ctx.fillStyle = css.human; ctx.beginPath(); ctx.arc(X(n.t), Y(n.pitch), r, 0, 7); ctx.fill(); }
-    for (const s of D.strikes.filter((s) => s.midi !== null)) { ctx.fillStyle = css.bot; rr(ctx, X(s.sounds) - r, Y(s.midi) - r, r * 2, r * 2, 2); ctx.fill(); }
-    for (const f of D.faults) { ctx.fillStyle = css.fault; ctx.fillRect(X(f.t) - 1, top, 2, bottom - top); }
-    ctx.strokeStyle = css.playhead; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(X(us), top - 2); ctx.lineTo(X(us), H - 4); ctx.stroke();
-    return X;
-  }
   const roll = $("roll");
   function scrub(e) {
     const r = roll.getBoundingClientRect();
-    seek((e.clientX - r.left - 16) / (r.width - 32) * D.end_us);
+    seek((e.clientX - r.left - ROLL_PAD) / (r.width - ROLL_PAD * 2) * D.end_us);
   }
   roll.onpointerdown = (e) => { roll.setPointerCapture(e.pointerId); scrub(e); };
   roll.onpointermove = (e) => { if (e.buttons) scrub(e); };
 
-  // the messages, as they arrived
-  const wire = $("wire");
-  wire.replaceChildren();
-  const faultAt = new Set(D.faults.map((f) => f.t));
-  const rows = D.wire.map((m) => {
-    const li = document.createElement("li");
-    li.innerHTML = `<span>${(m.t / 1e6).toFixed(3)}</span><code></code>`;
-    li.lastChild.textContent = m.text;
-    return li;
-  });
-  const faultRows = D.faults.map((f) => {
-    const li = document.createElement("li"); li.className = "fault";
-    li.innerHTML = `<span>${(f.t / 1e6).toFixed(3)}</span><code></code>`;
-    li.lastChild.textContent = `fault ${f.code}: ${f.detail}`;
-    return { t: f.t, li };
-  });
-  const entries = [...D.wire.map((m, i) => ({ t: m.t, li: rows[i] })), ...faultRows].sort((a, b) => a.t - b.t);
-  let shown = -2;
-  function drawWire(us) {
-    const n = lastBefore(entries, us);
-    if (n === shown) return;
-    if (n < shown) wire.replaceChildren();
-    for (let i = Math.max(0, shown + 1); i <= n; i++) wire.append(entries[i].li);
-    if (shown >= 0 && entries[shown]) entries[shown].li.classList.remove("new");
-    if (n >= 0) { entries[n].li.classList.add("new"); wire.scrollTop = wire.scrollHeight; }
-    shown = n;
-    $("wire-count").textContent = `${D.wire.filter((m) => m.t <= us).length} of ${D.wire.length} messages`;
-  }
-
-  function readouts(us, steps, leds) {
-    const h = homingAt(us), sol = solenoidAt(us);
-    const v = Math.abs(carriageAt(us + 5000) - carriageAt(us - 5000)) * 100;  // steps/s
-    $("r-carriage").textContent = `${(steps * mmPerStep).toFixed(1)} mm · ${Math.round(steps)} steps`;
-    $("r-speed").textContent = v < 1 ? "holding" : `${Math.round(v).toLocaleString()} steps/s`;
-    const failed = D.homings.some((x) => !x.found && us >= x.reached);
-    $("r-home").textContent = failed ? "never tripped" : h && us < h.reached ? "seeking home" : steps <= 1 ? "tripped (home)" : "clear";
-    $("r-solenoid").textContent = sol && sol.firing ? `firing ${sol.pulse / 1000} ms` : "at rest";
-    const lit = leds.filter(Boolean).length;
-    $("r-leds").textContent = lit ? `${lit} lit` : "dark";
-    const phase = phaseAt(us), pill = $("phase");
-    if (pill.dataset.phase !== phase) { pill.dataset.phase = phase; pill.lastChild.textContent = phase; }
-    $("time").textContent = `${fmtS(us)} / ${fmtS(D.end_us)}`;
-  }
-
   let state = {};
   function draw() {
-    const rig = drawRig(t), leds = drawPiano(t);
-    drawRoll(t); drawWire(t); readouts(t, rig.steps, leds);
-    state = { t, phase: phaseAt(t), carriage_steps: rig.steps,
-      lit: leds.flatMap((c, i) => (c ? [i] : [])), solenoid: !!(solenoidAt(t) || {}).firing,
-      ringing: [...ringing(t).keys()], pressed: [...pressedAt(t)] };
+    const steps = drawRig(perf, t), leds = drawPiano(perf, keys, t);
+    drawRoll(perf, t); drawWire(t); readouts(perf, t, steps, leds);
+    state = { t, phase: perf.phase(t), carriage_steps: steps,
+      lit: leds.flatMap((c, i) => (c ? [i] : [])), solenoid: !!(perf.solenoid(t) || {}).firing,
+      ringing: [...perf.ringing(t).keys()], pressed: [...perf.pressed(t)] };
+  }
+  function listen(from, to) {  // play the sounds that start in (from, to]
+    for (const s of perf.sounds) if (s.t > from && s.t <= to) sound.note(s.midi, s.voice, s.decay_s);
   }
   function frame(now) {
     if (gen !== generation) return;  // another view is shown now
@@ -660,18 +670,28 @@ function mount(D, keep = {}) {  // show one of them, carrying on from where `kee
   window.duetView = {
     seek: (us) => { seek(us); draw(); return state; }, state: () => state, data: D, views: VIEWS,
     show: (i) => { $("strip").value = i; $("strip").onchange(); return window.duetView.state(); },
-    kept: () => ({ t, playing, speed }), sounds: () => sounds,
+    kept: () => ({ t, playing, speed }), sounds: () => perf.sounds,
   };
   draw();
   setPlaying(keep.playing ?? false);
   requestAnimationFrame(frame);
 }
 
-const strip = document.getElementById("strip");
+$("sound").onclick = (e) => {
+  sound.on = !sound.on;
+  sound.start();
+  e.target.textContent = sound.on ? "Sound on" : "Sound off";
+  e.target.setAttribute("aria-pressed", sound.on);
+};
+document.onkeydown = (e) => {
+  if (e.code === "Space" && e.target === document.body) { e.preventDefault(); $("play").click(); }
+};
+const strip = $("strip");
 VIEWS.forEach((v, i) => strip.add(new Option(`${v.rig_name} · ${v.source_label}`, i)));
 strip.hidden = VIEWS.length < 2;
 strip.onchange = () => { const keep = window.duetView.kept(); mount(VIEWS[+strip.value], keep); };
 mount(VIEWS[0]);
+}
 </script>
 
 <!--DUET_CODE_EDITOR-->
