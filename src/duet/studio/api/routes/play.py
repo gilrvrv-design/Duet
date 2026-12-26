@@ -14,10 +14,12 @@ from fastapi.responses import HTMLResponse, Response
 from duet.rig_sim.view import SOUND_PLACEHOLDER, sound_js
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import own_scripts, page, shared_scripts
+from duet.studio.api.rig import site_pianos
 from duet.studio.architecture import FAULT_PART, LATE_US, NOTE_PARTS
 
 router = APIRouter()
 WAY_PLACEHOLDER = "/*DUET_WAY*/"
+PIANOS_PLACEHOLDER = "/*DUET_PIANOS*/"
 # The page's own script, by concern (play/), in this order: each uses what the ones before
 # it declare.
 PLAY_SCRIPTS = (
@@ -48,6 +50,7 @@ def play_html() -> str:
             **shared_scripts("piano", "calls", "kept", "hearing"),
             **own_scripts("play", PLAY_SCRIPTS),
             WAY_PLACEHOLDER: json.dumps(WAY),  # in way.js: put in after it
+            PIANOS_PLACEHOLDER: json.dumps(site_pianos()),  # in practice.js: likewise
         },
     )
 

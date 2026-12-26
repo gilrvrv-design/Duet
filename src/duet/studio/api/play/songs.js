@@ -108,9 +108,8 @@ async function showSong(id = $("song").value, way = played()) {
   const yours = pianists(song);
   // at a level it has; a watcher chooses none
   if (way !== AS_WRITTEN && !offerLevels(song)) return playedThisWay(tried.get(id));
-  showKeys();
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
-  nameKeys();
+  showKeys();
   showTempo();
   $("start").disabled = false;  // a song to practise: until now, Start had none to send
   $("song-note").textContent = facts(view);
@@ -118,11 +117,12 @@ async function showSong(id = $("song").value, way = played()) {
 // The piano keys shown: those of the piano chosen in "Who plays". A real piano's are its
 // board's, as the board describes itself (its strip's lowest and highest keys, as set up on
 // it), whatever the song and level: the orchestrator fits the part onto them
-// (POST /v1/live/planned). The site's piano, on screen or the virtual pianist's, has the
+// (POST /v1/live/planned). The site's piano, on screen or the virtual pianist's, is the
+// size chosen (all its keys, the part fitted onto them as onto a board's), or at Auto the
 // keyboard profile's 88: of them, those around the pianist's notes of the song shown.
 function showKeys() {
-  const strip = pianist === "real" ? found.lights?.board?.strip : null;
-  if (strip) [lo, hi] = [strip.low, strip.high];
+  const keys = pianist === "real" ? found.lights?.board?.strip : sitePiano() && PIANOS[sitePiano()];
+  if (keys) [lo, hi] = [keys.low, keys.high];
   else {
     const pitches = shown ? pianists(shown) : [];
     [lo, hi] = pitches.length ? [Math.min(...pitches) - 2, Math.max(...pitches) + 2] : SHOWN_KEYS;
@@ -130,6 +130,9 @@ function showKeys() {
     if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
   }
   $("piano").dataset.keys = `${lo} ${hi}`;
+  // on a size chosen, the computer keys' octave on its keys (they are the part's, fitted)
+  if (sitePiano()) octave = Math.max(Math.min(octave, 12 * Math.floor((hi - 12) / 12)), 12 * Math.ceil(lo / 12));
+  nameKeys();
   wake();
 }
 const pianists = (song) => song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);

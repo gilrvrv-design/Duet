@@ -2138,6 +2138,90 @@ def test_a_real_piano_shows_its_board_s_keys_at_every_level(hub, phone, piano_de
         expect(phone.locator("#piano")).to_have_attribute("data-keys", "48 72")
 
 
+def drawn_keys(page) -> int:
+    """How many keys the piano on the page draws."""
+    low, high = map(int, page.locator("#piano").get_attribute("data-keys").split())
+    return high - low + 1
+
+
+def test_the_site_s_piano_is_chosen_at_a_size_and_the_part_fitted_onto_it(hub, phone):
+    """On screen and for the virtual pianist, the piano's size: Auto (the keys around the
+    pianist's notes, the part as written, no chip), 25 keys (C3-C5, the part fitted onto
+    them by the orchestrator, POST /v1/live/planned with ``piano``) or 88 keys (all of
+    them); kept in the browser, and shown over Start."""
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    sizes = phone.get_by_role("group", name="Keys")
+    expect(sizes.get_by_role("button")).to_have_text(["Auto", "25 keys", "88 keys"])
+    expect(sizes.get_by_role("button", name="Auto")).to_have_attribute("aria-pressed", "true")
+    brahms = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
+    with phone.expect_request(lambda r: r.url.endswith("/v1/live/planned")) as asked:
+        select_song(phone, brahms)
+    assert "piano" not in asked.value.post_data_json  # Auto: as before
+    expect(phone.locator("#summary span")).to_have_count(5)
+    auto = phone.locator("#piano").get_attribute("data-keys")
+    planned_ok = lambda r: r.url.endswith("/v1/live/planned") and r.ok  # noqa: E731
+    with phone.expect_response(planned_ok) as planned:
+        sizes.get_by_role("button", name="25 keys").click()
+    assert planned.value.request.post_data_json["piano"] == "piano-25"
+    notes = planned.value.json()["notes"]
+    assert all(48 <= n["pitch"] <= 72 for n in notes if n["part"] == "pianist")
+    expect(phone.locator("#piano")).to_have_attribute("data-keys", "48 72")
+    assert drawn_keys(phone) == 25
+    expect(phone.locator("#score-fit")).to_have_text("Moved down an octave to fit C3–C5.")
+    expect(phone.locator("#summary")).to_contain_text("25 keys")
+    sizes.get_by_role("button", name="88 keys").click()
+    expect(phone.locator("#piano")).to_have_attribute("data-keys", "21 108")
+    assert drawn_keys(phone) == 88
+    choice(phone, "Piano", "Virtual").click()  # the virtual pianist's piano too
+    expect(sizes).to_be_visible()
+    expect(phone.locator("#piano")).to_have_attribute("data-keys", "21 108")
+    phone.reload()  # as last chosen
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    expect(sizes.get_by_role("button", name="88 keys")).to_have_attribute("aria-pressed", "true")
+    expect(phone.locator("#piano")).to_have_attribute("data-keys", "21 108")
+    expect(phone.locator("#summary")).to_contain_text("88 keys")
+    with phone.expect_request(lambda r: r.url.endswith("/v1/live/planned")) as asked:
+        sizes.get_by_role("button", name="Auto").click()
+    assert "piano" not in asked.value.post_data_json
+    expect(phone.locator("#piano")).to_have_attribute("data-keys", auto)
+    expect(phone.locator("#summary span")).to_have_count(5)
+    expect(phone.locator("#score-fit")).to_be_empty()
+
+
+def test_the_virtual_pianist_plays_a_song_on_the_25_keys(hub, phone):
+    """A practice on the site's 25 keys plays the part fitted onto them (POST /v1/live
+    with ``piano``), to the end, every note heard."""
+    song = as_played("rain-on-the-bottles")
+    piano_notes = sum(e["part"] == "pianist" for e in song["events"])
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    select_song(phone, label=song["meta"]["title"])
+    choice(phone, "Piano", "Virtual").click()
+    phone.get_by_role("group", name="Keys").get_by_role("button", name="25 keys").click()
+    fastest(phone)
+    started = lambda r: r.url.endswith("/v1/live") and r.request.method == "POST"  # noqa: E731
+    with phone.expect_response(started) as answer:
+        phone.get_by_role("button", name="Start").click()
+    assert answer.value.request.post_data_json["piano"] == "piano-25"
+    expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+    expect(phone.locator("#score-legend [data-grade=hit] b")).to_have_text(str(piano_notes))
+
+
+def test_a_real_piano_has_no_choice_of_size(hub, phone, piano_device):
+    """Opened from a piano board: at the real piano, its own keys, no size offered; on
+    screen, the sizes."""
+    phone.goto(f"{hub}/#lights={piano_device.serial_url}")
+    phone.reload()  # the address's fragment alone does not load the page again
+    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    expect(choice(phone, "Piano", "Real")).to_have_attribute("aria-pressed", "true")
+    expect(phone.locator("#piano-size")).to_be_hidden()
+    choice(phone, "Piano", "On screen").click()
+    expect(phone.locator("#piano-size")).to_be_visible()
+    choice(phone, "Piano", "Real").click()
+    expect(phone.locator("#piano-size")).to_be_hidden()
+
+
 def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
     """A recording loaded on the page is transcribed by
     the server's transcription service (here with a fake SheetSage2 that waits to be

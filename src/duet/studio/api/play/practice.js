@@ -25,6 +25,23 @@ const BOARD_PIANO = board.lights !== undefined, ROBOT = board.link !== undefined
 const REAL_PIANO = BOARD_PIANO || boardMic;  // a real piano is lit or heard by a board
 const ADDRESS_BOTTLES = ROBOT ? "robot" : "virtual";  // the bottles a duet starts with
 let pianist = REAL_PIANO ? "real" : "screen";
+// The size of the site's piano, on screen or the virtual pianist's (a real piano has its
+// own keys): Auto (null), the keys around the pianist's notes, the part as written; or one
+// of the site's pianos (PIANOS: by keyboard profile, its lowest and highest keys), drawn
+// whole, the orchestrator fitting the part onto its keys (POST /v1/live, ``piano``). Kept.
+const PIANOS = /*DUET_PIANOS*/;
+const KEPT_SIZE = "play.piano-size";
+let size = kept.get(KEPT_SIZE, null);
+const sitePiano = () => (pianist === "real" ? null : size);
+const keysOf = (id) => `${PIANOS[id].high - PIANOS[id].low + 1} keys`;  // "25 keys"
+$("piano-size").innerHTML = [["", "Auto"], ...Object.keys(PIANOS).map((id) => [id, keysOf(id)])]
+  .map(([id, label]) => `<button data-size="${id}">${label}</button>`).join("");
+function chooseSize(id) {
+  size = id;
+  kept.set(KEPT_SIZE, id);
+  showChoices(); showKeys(); previewScore();
+}
+for (const b of document.querySelectorAll("[data-size]")) b.onclick = () => chooseSize(b.dataset.size || null);
 choice.bottles = ADDRESS_BOTTLES;
 const found = { lights: null, link: null };  // what each board said when asked (POST /v1/live/board)
 let ear = null;  // the MIDI keyboard that hears a real piano (its input's id; null: the board's microphone)
@@ -69,7 +86,7 @@ function choosePianist(p) {  // the modes heard follow the pianist
   pianist = p;
   if (p === "real") askMidi();
   if (!listened()) mode = "play";
-  choosable(true); showChoices(); previewScore();
+  choosable(true); showChoices(); showKeys(); previewScore();
 }
 function chooseEar(id) { ear = id; showChoices(); previewScore(); }
 for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => chooseMode(b.dataset.mode);
@@ -78,6 +95,8 @@ for (const b of document.querySelectorAll("[data-pianist]")) b.onclick = () => c
 function pressed(selector, on) { for (const b of document.querySelectorAll(selector)) b.setAttribute("aria-pressed", on(b)); }
 function showChoices() {
   pressed("[data-pianist]", (b) => b.dataset.pianist === pianist);
+  pressed("[data-size]", (b) => (b.dataset.size || null) === size);
+  $("piano-size").hidden = pianist === "real";
   pressed("[data-bottles]", (b) => b.dataset.bottles === choice.bottles);
   showHand();
   pressed("[data-mode]", (b) => b.dataset.mode === mode);
@@ -118,6 +137,7 @@ function choosable(on) {
     unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? WHY.unheard : null));
   }
   for (const b of document.querySelectorAll("[data-ear]")) unavailable(b, held);
+  for (const b of document.querySelectorAll("[data-size]")) unavailable(b, held);
 }
 function unavailable(button, why) {  // a choice off, saying why (null: on)
   button.disabled = why !== null;
@@ -171,11 +191,13 @@ function detectionWords() {  // what finds the notes in the microphone's sound, 
 addEventListener("storage", showChoices);
 addEventListener("pageshow", (e) => e.persisted && showChoices());
 const BOTTLES = { robot: "bottle rig", virtual: "bottles on screen", off: "piano solo" };
-// The choices, as chips over Start: the song, the level (its button's word), the mode, the
-// tempo and the bottles; none until there is a song.
+// The choices, as chips over Start: the song, the level (its button's word), the size of
+// the site's piano (none for Auto), the mode, the tempo and the bottles; none until there
+// is a song.
 function showSummary() {
   const level = document.querySelector("[data-hand][aria-pressed=true]").firstChild.textContent;
-  const chips = [songTitle(), level, MODES[mode].label, $("tempo-out").textContent, BOTTLES[choice.bottles]];
+  const keys = sitePiano() && keysOf(sitePiano());
+  const chips = [songTitle(), level, keys, MODES[mode].label, $("tempo-out").textContent, BOTTLES[choice.bottles]];
   $("summary").innerHTML = songTitle() ? chips.filter(Boolean).map((c) => `<span>${esc(c)}</span>`).join("") : "";
 }
 // How tall the Start bar is (its chips wrap): a phone pins it over the page's foot, which
@@ -362,7 +384,8 @@ function reset() {  // a new practice, shown: each view shows nothing of the las
   return practice;
 }
 function asked() {  // what a practice is asked to play, as chosen: the song, on which boards, how fast, heard how
-  return { ...songToPlay(), ...practisedWith(), tempo: $("tempo").value / 100, input: heardBy() };
+  const piano = sitePiano() ? { piano: sitePiano() } : {};
+  return { ...songToPlay(), ...practisedWith(), ...piano, tempo: $("tempo").value / 100, input: heardBy() };
 }
 async function request(p) {  // whether the site plays it, saying why not
   try {  // Start always plays: one rig, so it stops what plays

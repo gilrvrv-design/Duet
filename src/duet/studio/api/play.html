@@ -261,6 +261,8 @@ h2.step span{font-size:12px;color:var(--muted)}
 #piano-part[data-levels="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 .modes.ears{grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:6px}
 .modes.ears button{display:block;line-height:var(--choice);overflow:hidden;text-overflow:ellipsis}
+/* the site's piano's size, under the piano's choice: a smaller row of its own */
+.modes.sizes{--choice:34px;margin-top:6px}
 aside .modes{margin-top:0}
 .who-next{margin-top:14px}
 .add>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;white-space:nowrap}
@@ -299,6 +301,7 @@ aside .modes{margin-top:0}
   select{padding-block:7px}
   .note{font-size:13px;line-height:1.35;margin-top:4px}
   aside .modes{padding:2px;--choice:35px}
+  aside .modes.sizes{--choice:26px;margin-top:4px}
   /* the difficulty's dots in its buttons' corner, so its words and small lines fit as
      card 4's do, and Start stays on the screen */
   #piano-part .dots{position:absolute;top:5px;right:7px;margin:0;gap:2px}
@@ -414,6 +417,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <h2 class="step" id="who-h"><span>2</span>Who plays</h2>
         <span class="label" id="piano-is">Piano</span>
         <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual<small>pianist</small></button></div>
+        <div class="modes sizes" role="group" aria-label="Keys" id="piano-size" hidden></div>
         <div class="modes ears" role="group" aria-label="Heard by" id="ears" hidden></div>
         <p class="note" id="piano-status"></p>
         <p class="note" id="mic-test" hidden><a id="mic-test-link" href="/v1/mic">Test the microphone</a>, and save how it listens.</p>
