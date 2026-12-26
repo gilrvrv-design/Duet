@@ -2704,7 +2704,7 @@ SEEN_3D = """
 window.seen = {};  // the 3D views' data- attributes, each value as it changed
 const SEEN = [
   "ringing", "carriage", "glow", "sloshing", "rippling", "camera", "notes", "sparks",
-  "striker", "swaying",
+  "striker", "swaying", "swell", "pulse",
 ];
 new MutationObserver((changes) => {
   for (const c of changes)
@@ -2718,12 +2718,13 @@ def test_the_rig_the_piano_and_the_score_are_drawn_in_3d_as_the_practice_plays(h
     """Where the browser has WebGL, the rig, the piano and the score are solids (three.js,
     from the site itself): the carriage moves to the bottles the rig strikes, each glows as
     it rings, its water sloshing and rippling, and the camera moves on over the song; the
-    pianist's lit key glows on the piano; the score's notes take their grade, and the
-    playhead throws sparks as a bottle is struck. With reduced motion, the bottles ring and
-    the notes are graded, but the camera keeps still and nothing sloshes, ripples or sparks;
-    the striker winds up before a bottle note and bounces back after the rig's strike, and
-    the arm sways as the carriage speeds up and slows, unless motion is reduced: then it
-    only meets the bottle and leaves it."""
+    pianist's lit key glows on the piano; the score's notes take their grade, each swelling
+    as it sounds, and the playhead pulses, throwing sparks in the colour of a bottle struck
+    or of the pianist's note graded hit. The striker winds up before a bottle note and
+    bounces back after the rig's strike, and the arm sways as the carriage speeds up and
+    slows. With reduced motion, the bottles ring and the notes are graded, but the camera
+    keeps still, nothing sloshes, ripples, swells, pulses or sparks, and the striker only
+    meets the bottle and leaves it."""
     phone.emulate_media(reduced_motion=motion)
     phone.add_init_script(SEEN_3D)
     song = httpx.post(f"{hub}/v1/songs", json=json.loads(TWO_NOTES.read_text())).json()
@@ -2752,7 +2753,11 @@ def test_the_rig_the_piano_and_the_score_are_drawn_in_3d_as_the_practice_plays(h
         "camera": len(set(seen["camera"])) > 1,
         "slosh": any("72" in b for b in seen.get("sloshing", [])),
         "ripples": any("72" in b for b in seen.get("rippling", [])),
-        "sparks": max(map(int, seen["sparks"])) > 0,
+        "sparks": any("bot:" in thrown for thrown in seen.get("sparks", [])),
+        "sparks for a hit": any("hit:" in thrown for thrown in seen.get("sparks", [])),
+        "swelled": any(float(swell) > 1.05 for swell in seen.get("swell", [])),
+        "pulsed for a bottle": "bot" in seen.get("pulse", []),
+        "pulsed for a hit": "hit" in seen.get("pulse", []),
         "wound up and bounced": {"back", "bounce"} <= set(seen["striker"]),
         "swayed": "true" in seen.get("swaying", []),
     }
@@ -2863,3 +2868,60 @@ def test_the_score_in_3d_shows_the_count_in_and_the_sections_named(hub, phone):
     select_song(phone, song["id"])
     expect(phone.locator("#score3d")).to_have_attribute("data-sections", "Verse")
     expect(phone.locator("#score3d")).to_have_attribute("data-count-in", "true")
+
+
+DEJAVU_ON_CANVAS = """
+// every canvas's words in DejaVu Sans, a wide font, as the page's are in the layout tests
+const font = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "font");
+Object.defineProperty(CanvasRenderingContext2D.prototype, "font", {
+  get() { return font.get.call(this); },
+  set(value) { font.set.call(this, value.replace(/system-ui, sans-serif/, "'DejaVu Sans'")); },
+});
+"""
+
+
+def overlaps(words) -> list:
+    """The pairs of word boxes (kind, text, x, y, w, h) that cover each other."""
+    return [
+        (a[:2], b[:2])
+        for i, a in enumerate(words)
+        for b in words[i + 1 :]
+        if a[2] < b[2] + b[4] and b[2] < a[2] + a[4] and a[3] < b[3] + b[5] and b[3] < a[3] + a[5]
+    ]
+
+
+@pytest.mark.parametrize("view", ["2d", "3d"])
+@pytest.mark.parametrize("width", [390, 1280])
+def test_no_word_on_the_score_covers_another(hub, browser, view, width):
+    """On the flat score and the 3D one, at a phone's width and a laptop's, in a wide font:
+    the lanes' names keep to the gutter at the left, and no word (a lane's, the count-in's,
+    a section's, a bar's number) nor the playhead's pointer covers another, from the
+    count-in to the end."""
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    page.add_init_script(DEJAVU_ON_CANVAS)
+    page.add_init_script(f"localStorage.setItem('duet.play.view', {json.dumps(json.dumps(view))})")
+    page.add_init_script(
+        "window.words = [];"
+        "new MutationObserver((cs) => {"
+        "  for (const c of cs) window.words.push(c.target.dataset.words);"
+        "})"
+        ".observe(document, { subtree: true, attributeFilter: ['data-words'] });"
+    )
+    two_notes = json.loads(TWO_NOTES.read_text())
+    two_notes["sections"] = [{"name": "Verse", "bars": [1, 1]}]
+    song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
+    page.goto(hub)
+    expect(page.locator(".score-view")).to_have_attribute("data-view", view)
+    select_song(page, song["id"])
+    choice(page, "Piano", "Virtual").click()
+    fastest(page)
+    page.get_by_role("button", name="Start").click()
+    expect(page.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+    drawn = [json.loads(w) for w in page.evaluate("window.words") if w]
+    kinds = {kind for words in drawn for kind, *_ in words}
+    assert {"lane", "countIn", "section", "bar", "playhead"} <= kinds, kinds
+    for words in drawn:
+        gutter = max(x + w for kind, _, x, _, w, _ in words if kind == "lane")
+        assert all(x >= gutter for kind, _, x, *_ in words if kind != "lane"), words
+        assert not overlaps(words), overlaps(words)
+    page.close()

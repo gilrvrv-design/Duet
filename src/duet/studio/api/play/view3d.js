@@ -125,9 +125,6 @@ function aim(camera, low, high, target, dir, near = 1) {  // the camera, along d
 function spring(s, target, k, c, dt) {
   for (let t = 0; t < dt; t += 0.004) { s.v += (k * (target - s.x) - c * s.v) * 0.004; s.x += s.v * 0.004; }
 }
-function marked(el, key, value) {  // a data- attribute, written only when it changes
-  if (el.dataset[key] !== value) el.dataset[key] = value;
-}
 
 // the rig ---------------------------------------------------------------------------------
 // Its sizes follow from the profile: the rail as long as the carriage travels (mm), the

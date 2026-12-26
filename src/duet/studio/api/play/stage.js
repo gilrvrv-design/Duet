@@ -109,6 +109,9 @@ const resized = new ResizeObserver((seen) => {
   for (const e of seen) sizes.set(e.target, { width: e.borderBoxSize[0].inlineSize, height: e.borderBoxSize[0].blockSize });
   wake();
 });
+function marked(el, key, value) {  // a data- attribute, written only when it changes
+  if (el.dataset[key] !== value) el.dataset[key] = value;
+}
 function measured(canvas) {
   if (!sizes.has(canvas)) { sizes.set(canvas, canvas.getBoundingClientRect()); resized.observe(canvas); }
   return sizes.get(canvas);
