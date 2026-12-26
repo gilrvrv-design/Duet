@@ -204,6 +204,12 @@ def test_a_duet_begins_where_its_original_s_tune_does():
     accompanied = replace(introduced, accompaniment=under)
     assert with_the_bottles(duet, *MELODY, accompanied).bar_count == song.bar_count
     assert with_the_bottles(duet, "piano", 2, accompanied).bar_count == song.bar_count + 2
+    # a few notes an arranger gives the person in the introduction are no tune: with the
+    # tune alone they are not played, and the duet begins at the tune
+    pianist = song.part_played_by("human")
+    stray = [{"part": pianist, "bar": b, "beat": 3, "dur": 1, "pitch": 48} for b in (1, 2)]
+    strewn = song.rewritten([*later, *alone, *stray], song.parts)
+    assert with_the_bottles(strewn, *MELODY, introduced) == with_the_bottles(song, *MELODY, piece)
 
 
 def test_a_song_from_a_bar_on():

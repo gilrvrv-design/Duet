@@ -313,7 +313,8 @@ def _whole_tune(own: Read, piece: Read, bots: Sequence[TrackNote], beats_per_bar
     the piece's own where they have none, or have it far from the rest of their tune: a
     bass note of the same name, or where the ``bots`` play it: a note of its name under
     the bots' is the person's accompaniment, and the tune leaps as written. In the bars where
-    the piece's tune is silent, theirs stays."""
+    the piece's tune is silent, theirs stays, but before it begins: what they have in an
+    introduction is accompaniment, however it was read."""
     middle = median(n.pitch for n in own.tune)
     whole = _moved(piece.tune, OCTAVE * _octaves_apart(own.tune, piece.tune))
     played = _same_notes(whole, bots)
@@ -323,7 +324,12 @@ def _whole_tune(own: Read, piece: Read, bots: Sequence[TrackNote], beats_per_bar
         for i, n in enumerate(whole)
     ]
     sung = {bar for n in tune for bar in _bars_of(n, beats_per_bar)}
-    tune += [n for n in own.tune if sung.isdisjoint(_bars_of(n, beats_per_bar))]
+    begun = min(sung, default=0)
+    tune += [
+        n
+        for n in own.tune
+        if sung.isdisjoint(_bars_of(n, beats_per_bar)) and n.beat // beats_per_bar > begun
+    ]
     moved = [n for i, n in _same_notes(tune, own.tune, MOVED).items() if n.pitch == tune[i].pitch]
     others = [n for n in own.tune if n not in moved]
     return replace(
