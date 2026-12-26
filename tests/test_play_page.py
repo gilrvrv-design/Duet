@@ -1239,7 +1239,8 @@ def test_only_the_levels_a_song_has_are_offered(hub, phone):
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
     select_song(phone, label="The Entertainer")
-    way(phone, bottles="Off")
+    with phone.expect_response(lambda r: "/piano" in r.url):  # its levels come with it
+        way(phone, bottles="Off")
     expect(phone.locator("#piano-part [data-hand]:not([hidden])")).to_have_count(4)
     expect(phone.locator("#piano-part [data-hand]:disabled")).to_have_count(3)
     with phone.expect_response(lambda r: "/piano" in r.url):
