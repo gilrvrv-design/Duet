@@ -183,8 +183,11 @@ def test_a_duet_s_left_hand_ends_where_the_duet_does(level):
 
 def test_a_duet_begins_where_its_original_s_tune_does():
     """Twinkle after a two-bar introduction, the bottles alone in it as an arranger leaves
-    them: the duet played is Twinkle from its first note, the introduction left out."""
+    them: the duet played is Twinkle from its first note, the introduction left out. An
+    introduction the person has a left hand in is played."""
     from dataclasses import replace
+
+    from duet.music.track import TrackNote
 
     song = load_song(ROOT / "examples" / "twinkle-twinkle.json")
     piece = read_piece((ROOT / "examples" / "originals" / "twinkle-twinkle.mid").read_bytes())
@@ -197,6 +200,10 @@ def test_a_duet_begins_where_its_original_s_tune_does():
     duet = song.rewritten([*later, *alone], song.parts)
     for way in (MELODY, ("piano", 2)):
         assert with_the_bottles(duet, *way, introduced) == with_the_bottles(song, *way, piece)
+    under = [TrackNote(beat, 2, 48, 80) for beat in range(0, song.bar_count * bar + 2 * bar, 2)]
+    accompanied = replace(introduced, accompaniment=under)
+    assert with_the_bottles(duet, *MELODY, accompanied).bar_count == song.bar_count
+    assert with_the_bottles(duet, "piano", 2, accompanied).bar_count == song.bar_count + 2
 
 
 def test_a_song_from_a_bar_on():
