@@ -118,7 +118,7 @@ async function showSong(id = $("song").value, way = played()) {
 // board's, as the board describes itself (its strip's lowest and highest keys, as set up on
 // it), whatever the song and level: the orchestrator fits the part onto them
 // (POST /v1/live/planned). The site's piano, on screen or the virtual pianist's, is the
-// size chosen (all its keys, the part fitted onto them as onto a board's), or at Auto the
+// size chosen (all its keys, the part fitted onto them as onto a board's), or at Fit the
 // keyboard profile's 88: of them, those around the pianist's notes of the song shown.
 function showKeys() {
   const keys = pianist === "real" ? found.lights?.board?.strip : sitePiano() && PIANOS[sitePiano()];
@@ -132,13 +132,20 @@ function showKeys() {
   $("piano").dataset.keys = `${lo} ${hi}`;
   // on a size chosen, the computer keys' octave on its keys (they are the part's, fitted)
   if (sitePiano()) octave = Math.max(Math.min(octave, 12 * Math.floor((hi - 12) / 12)), 12 * Math.ceil(lo / 12));
+  $("keys-range").textContent = rangeWords();
   nameKeys();
   wake();
+}
+const rangeOf = (pitches) => `${nameOf(Math.min(...pitches))}–${nameOf(Math.max(...pitches))}`;  // "C4–G5"
+function rangeWords() {  // the keys the site's piano shows: "25 keys · C3–C5", "Fit: the keys the song uses · C4–G5"
+  if (sitePiano()) return `${keysOf(sitePiano())} · ${rangeOf([PIANOS[sitePiano()].low, PIANOS[sitePiano()].high])}`;
+  const pitches = shown ? pianists(shown) : [];
+  return ["Fit: the keys the song uses", ...(pitches.length ? [rangeOf(pitches)] : [])].join(" · ");
 }
 const pianists = (song) => song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
 function facts(view) {  // "16 bars · 80 bpm · pianist's notes G4–C6"
   const yours = pianists(view.song);
-  const range = yours.length ? `${nameOf(Math.min(...yours))}–${nameOf(Math.max(...yours))}` : "none";
+  const range = yours.length ? rangeOf(yours) : "none";
   return `${view.bars} bars · ${Math.round(view.song.meta.tempo_bpm)} bpm · pianist's notes ${range}`;
 }
 // The piano part chosen is a way to play the song, as the tempo is, with the bottles or on

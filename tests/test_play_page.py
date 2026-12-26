@@ -1356,8 +1356,8 @@ def test_a_duet_s_piano_part_is_chosen_and_its_bottles_stay_as_written(hub, phon
 def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     """The card "What to play": the song menu first, its details under it, then the
     actions; every menu and action one height, radius and type size, none cut short or past
-    the card. Every choice, its word and its line, one height (the piano's sizes, smaller,
-    one of their own), none cut short or past its card; "Difficulty": two rows of two, each
+    the card. Every choice, its word and its line, one height, none cut short or past its
+    card; "Difficulty": two rows of two, each
     with its small line. At a phone's widths and a laptop's, in a wide font."""
     opened = browser.new_page(viewport={"width": width, "height": 800})
     opened.goto(hub)
@@ -1381,9 +1381,7 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
       return { card: box(document.querySelector(".what")),
         groups: shown(".what .modes").length,
         choices: shown("#piano-part button").map((e) => box(e)),
-        every: shown(".modes:not(.sizes) button").map((e) => ({ ...box(e), cut: cut(e),
-          card: box(e.closest(".card")), name: e.textContent })),
-        sizes: shown(".sizes button").map((e) => ({ ...box(e), cut: cut(e),
+        every: shown("aside .modes button").map((e) => ({ ...box(e), cut: cut(e),
           card: box(e.closest(".card")), name: e.textContent })),
         controls: shown(controls).map((e) => {
           const s = getComputedStyle(e);
@@ -1405,11 +1403,9 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     assert len({c["height"] for c in controls.values()}) == 1
     assert len({tuple(c["look"]) for c in controls.values()}) == 1
     assert len({c["height"] for c in looks["every"]}) == 1  # every choice one height
-    # the piano's sizes, smaller, on its label's line: one height of their own
-    assert len(looks["sizes"]) == 3 and len({c["height"] for c in looks["sizes"]}) == 1
     for c, within in [
         *((c, card) for c in controls.values()),
-        *((c, c["card"]) for c in looks["every"] + looks["sizes"]),
+        *((c, c["card"]) for c in looks["every"]),
     ]:
         assert not c["cut"], c
         assert within["left"] < c["left"] and c["right"] < within["right"], c
@@ -2174,19 +2170,22 @@ def drawn_keys(page) -> int:
 
 
 def test_the_site_s_piano_is_chosen_at_a_size_and_the_part_fitted_onto_it(hub, phone):
-    """On screen and for the virtual pianist, the piano's size: Auto (the keys around the
-    pianist's notes, the part as written, no chip), 25 keys (C3-C5, the part fitted onto
-    them by the orchestrator, POST /v1/live/planned with ``piano``) or 88 keys (all of
-    them); kept in the browser, and shown over Start."""
+    """On screen and for the virtual pianist, the piano's size, on a switch over its keys:
+    Fit (the keys around the pianist's notes, the part as written, no chip), 25 (C3-C5, the
+    part fitted onto them by the orchestrator, POST /v1/live/planned with ``piano``) or 88
+    (all of them); the line under the keys names those shown; kept in the browser, and
+    shown over Start."""
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
-    sizes = phone.get_by_role("group", name="Keys")
-    expect(sizes.get_by_role("button")).to_have_text(["Auto", "25 keys", "88 keys"])
-    expect(sizes.get_by_role("button", name="Auto")).to_have_attribute("aria-pressed", "true")
+    sizes = phone.get_by_role("radiogroup", name="Keys shown")
+    expect(sizes.get_by_role("radio")).to_have_text(["Fit", "25", "88"])
+    expect(sizes.get_by_role("radio", name="Fit")).to_be_checked()
     brahms = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
     with phone.expect_request(lambda r: r.url.endswith("/v1/live/planned")) as asked:
         select_song(phone, brahms)
-    assert "piano" not in asked.value.post_data_json  # Auto: as before
+    assert "piano" not in asked.value.post_data_json  # Fit: as before
+    notes = re.search(r"pianist's notes (\S+)", phone.locator("#song-note").text_content())[1]
+    expect(phone.locator("#keys-range")).to_have_text(f"Fit: the keys the song uses · {notes}")
     expect(phone.locator("#summary span")).to_have_count(5)
     auto = phone.locator("#piano").get_attribute("data-keys")
     on_25 = lambda r: (  # noqa: E731
@@ -2194,30 +2193,56 @@ def test_the_site_s_piano_is_chosen_at_a_size_and_the_part_fitted_onto_it(hub, p
         and r.request.post_data_json.get("piano") == "piano-25"
     )  # fmt: skip
     with phone.expect_response(on_25) as planned:
-        sizes.get_by_role("button", name="25 keys").click()
+        sizes.get_by_role("radio", name="25 keys").click()
     notes = planned.value.json()["notes"]
     assert all(48 <= n["pitch"] <= 72 for n in notes if n["part"] == "pianist")
     expect(phone.locator("#piano")).to_have_attribute("data-keys", "48 72")
     assert drawn_keys(phone) == 25
     expect(phone.locator("#score-fit")).to_have_text("Moved down an octave to fit C3–C5.")
+    expect(phone.locator("#keys-range")).to_have_text("25 keys · C3–C5")
     expect(phone.locator("#summary")).to_contain_text("25 keys")
-    sizes.get_by_role("button", name="88 keys").click()
+    sizes.get_by_role("radio", name="88 keys").click()
     expect(phone.locator("#piano")).to_have_attribute("data-keys", "21 108")
+    expect(phone.locator("#keys-range")).to_have_text("88 keys · A0–C8")
     assert drawn_keys(phone) == 88
     choice(phone, "Piano", "Virtual").click()  # the virtual pianist's piano too
     expect(sizes).to_be_visible()
     expect(phone.locator("#piano")).to_have_attribute("data-keys", "21 108")
     phone.reload()  # as last chosen
     expect(phone.locator("#song-note")).to_contain_text("bars")
-    expect(sizes.get_by_role("button", name="88 keys")).to_have_attribute("aria-pressed", "true")
+    expect(sizes.get_by_role("radio", name="88 keys")).to_be_checked()
     expect(phone.locator("#piano")).to_have_attribute("data-keys", "21 108")
     expect(phone.locator("#summary")).to_contain_text("88 keys")
     with phone.expect_request(lambda r: r.url.endswith("/v1/live/planned")) as asked:
-        sizes.get_by_role("button", name="Auto").click()
+        sizes.get_by_role("radio", name="Fit").click()
     assert "piano" not in asked.value.post_data_json
     expect(phone.locator("#piano")).to_have_attribute("data-keys", auto)
     expect(phone.locator("#summary span")).to_have_count(5)
     expect(phone.locator("#score-fit")).to_be_empty()
+
+
+def test_the_piano_s_size_is_a_radio_group_over_its_keys(hub, phone):
+    """The switch of the piano's size sits over the drawn keys' right corner (its foot on
+    the empty edge above the strip, 10 px), each size tall enough to tap on a phone; the
+    arrow keys choose the next and redraw the keys at once; held while a practice plays."""
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    sizes = phone.get_by_role("radiogroup", name="Keys shown")
+    fit = sizes.get_by_role("radio", name="Fit")
+    switch, keys = sizes.bounding_box(), phone.locator("#piano").bounding_box()
+    assert switch["y"] + switch["height"] <= keys["y"] + 10  # over the keys, the strip clear
+    assert abs(switch["x"] + switch["width"] - (keys["x"] + keys["width"])) < 16  # at the right
+    assert all(r.bounding_box()["height"] >= 32 for r in sizes.get_by_role("radio").all())
+    fit.focus()
+    phone.keyboard.press("ArrowRight")
+    expect(sizes.get_by_role("radio", name="25 keys")).to_be_checked()
+    expect(sizes.get_by_role("radio", name="25 keys")).to_be_focused()
+    assert drawn_keys(phone) == 25
+    phone.keyboard.press("ArrowLeft")
+    expect(fit).to_be_checked()
+    fastest(phone)
+    phone.get_by_role("button", name="Start").click()
+    expect(fit).to_be_disabled()
 
 
 def test_the_virtual_pianist_plays_a_song_on_the_25_keys(hub, phone):
@@ -2229,7 +2254,7 @@ def test_the_virtual_pianist_plays_a_song_on_the_25_keys(hub, phone):
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     select_song(phone, label=song["meta"]["title"])
     choice(phone, "Piano", "Virtual").click()
-    phone.get_by_role("group", name="Keys").get_by_role("button", name="25 keys").click()
+    phone.get_by_role("radio", name="25 keys").click()
     fastest(phone)
     started = lambda r: r.url.endswith("/v1/live") and r.request.method == "POST"  # noqa: E731
     with phone.expect_response(started) as answer:
@@ -2240,17 +2265,20 @@ def test_the_virtual_pianist_plays_a_song_on_the_25_keys(hub, phone):
 
 
 def test_a_real_piano_has_no_choice_of_size(hub, phone, piano_device):
-    """Opened from a piano board: at the real piano, its own keys, no size offered; on
-    screen, the sizes."""
+    """Opened from a piano board: at the real piano, its own keys, no size offered and no
+    line of the keys shown; on screen, the switch and the line."""
     phone.goto(f"{hub}/#lights={piano_device.serial_url}")
     phone.reload()  # the address's fragment alone does not load the page again
     expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
     expect(choice(phone, "Piano", "Real")).to_have_attribute("aria-pressed", "true")
-    expect(phone.locator("#piano-size")).to_be_hidden()
+    expect(phone.get_by_role("radiogroup", name="Keys shown")).to_be_hidden()
+    expect(phone.locator("#keys-range")).to_be_hidden()
     choice(phone, "Piano", "On screen").click()
-    expect(phone.locator("#piano-size")).to_be_visible()
+    expect(phone.get_by_role("radiogroup", name="Keys shown")).to_be_visible()
+    expect(phone.locator("#keys-range")).to_be_visible()
     choice(phone, "Piano", "Real").click()
-    expect(phone.locator("#piano-size")).to_be_hidden()
+    expect(phone.get_by_role("radiogroup", name="Keys shown")).to_be_hidden()
+    expect(phone.locator("#keys-range")).to_be_hidden()
 
 
 def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):

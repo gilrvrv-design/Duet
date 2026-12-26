@@ -77,6 +77,13 @@ h1 span{color:var(--accent)}
 .fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #rig-fig{height:clamp(150px,26vw,290px)}
 #piano-fig{height:clamp(112px,19vw,210px);border-top:1px solid rgba(255,255,255,.06)}
+/* the site's piano's size, a small switch over the keys' top right corner (over the empty
+   edge above the strip, so the stage still fits a phone's screen), and the keys it shows in
+   a line under them */
+.modes.sizes{--choice:32px;position:relative;z-index:1;display:flex;width:max-content;margin:2px 10px -9px auto;padding:1px;border-radius:999px;background:var(--lacquer-2);border-color:rgba(255,255,255,.1)}
+.modes.sizes button{min-width:44px;padding:0 12px;font-size:13px;border-radius:999px}
+.modes.sizes button[aria-checked=true]::after{bottom:2px}
+.keys-range{margin:0;padding:5px 16px 0;font-size:12px;text-align:center;color:var(--stage-muted);font-variant-numeric:tabular-nums}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 16px 12px;font-size:13px;color:var(--stage-muted);border-top:1px solid rgba(255,255,255,.06)}
 .legend span{display:inline-flex;align-items:center;gap:7px}
 .legend i{width:9px;height:9px;border-radius:50%;display:block}
@@ -178,15 +185,15 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;font-weight:50
 .dots i.l{background:var(--next)}
 /* the choice made: a raised segment with a pink mark, never a pink fill, which is for
    actions (Start): a choice that is on must not read as a button to press */
-.modes button[aria-pressed=true]{background:var(--raised);color:var(--fg);font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.06) inset}
-.modes button[aria-pressed=true]::after{content:"";position:absolute;left:50%;bottom:3px;width:18px;height:2px;margin-left:-9px;border-radius:1px;background:var(--accent)}
+.modes button:is([aria-pressed=true],[aria-checked=true]){background:var(--raised);color:var(--fg);font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.06) inset}
+.modes button:is([aria-pressed=true],[aria-checked=true])::after{content:"";position:absolute;left:50%;bottom:3px;width:18px;height:2px;margin-left:-9px;border-radius:1px;background:var(--accent)}
 /* a choice that cannot be made: faint, why in a tag in its line's place (data-why), all of
    it in its title */
 .modes button:disabled{opacity:.45;cursor:not-allowed}
 .modes button[data-why]::before{content:attr(data-why);order:1;font:600 10px/1.3 system-ui,sans-serif;color:var(--near);border:1px solid color-mix(in srgb,var(--near) 35%,transparent);border-radius:6px;padding:0 5px}
 .modes button[data-why] small{display:none}
 /* the choice made stays readable while a practice holds every choice */
-.modes button[aria-pressed=true]:disabled{opacity:.7}
+.modes button:is([aria-pressed=true],[aria-checked=true]):disabled{opacity:.7}
 button{font:600 15px system-ui,sans-serif;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;transition:background .15s,box-shadow .15s}
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -261,12 +268,6 @@ h2.step span{font-size:12px;color:var(--muted)}
 #piano-part[data-levels="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 .modes.ears{grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:6px}
 .modes.ears button{display:block;line-height:var(--choice);overflow:hidden;text-overflow:ellipsis}
-/* the site's piano's size, on the line of the piano's label: a row of small buttons */
-.labelled{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-.labelled .label{margin:0}
-.modes.sizes{--choice:24px;flex:0 1 230px;margin:0;padding:2px;border-radius:10px}
-.modes.sizes button{font-size:12px;border-radius:8px}
-.modes.sizes button[aria-pressed=true]::after{bottom:1px}
 aside .modes{margin-top:0}
 .who-next{margin-top:14px}
 .add>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;white-space:nowrap}
@@ -302,10 +303,8 @@ aside .modes{margin-top:0}
   aside .card:not(.log){padding:6px 14px}
   h2.step{margin-bottom:0}
   label,.label{margin-bottom:2px}
-  .labelled{margin-bottom:2px}
-  /* the sizes no taller than the label's line, so Start stays on the screen */
-  .modes.sizes{--choice:16px;padding:1px}.modes.sizes button{font-size:11px;border-radius:6px}
-  .modes.sizes button[aria-pressed=true]::after{bottom:0;height:1px}
+  /* the keys' size smaller, so the stage stays on the screen; a phone's is tapped */
+  .modes.sizes{--choice:24px}.modes.sizes button{font-size:12px}
   select{padding-block:7px}
   .note{font-size:13px;line-height:1.35;margin-top:4px}
   aside .modes{padding:2px;--choice:35px}
@@ -341,7 +340,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
    the stage alone */
 .watching body{background:var(--lacquer)}
 .watching .wrap{padding:0;max-width:none}
-.watching .site-nav,.watching header,.watching aside,.watching .log,.watching footer,.watching .score,.watching .keymap,.watching .kb-toggle{display:none}
+.watching .site-nav,.watching header,.watching aside,.watching .log,.watching footer,.watching .score,.watching .keymap,.watching .sizes,.watching .keys-range,.watching .kb-toggle{display:none}
 .watching .grid{grid-template-columns:minmax(0,1fr)}
 .watching .stage{border-radius:0;box-shadow:none}
 .watching .main{gap:0}
@@ -379,7 +378,9 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <p class="note" id="score-fit"></p>
       </section>
       <div class="stage">
+        <div class="modes sizes" role="radiogroup" aria-label="Keys shown" id="piano-size" hidden></div>
         <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: the pianist plays the lit keys"></canvas><p class="awaits" id="awaits" role="status" hidden></p></div>
+        <p class="keys-range" id="keys-range" hidden></p>
         <div class="keymap" id="keymap" hidden><div class="kb" id="kb" aria-label="The computer keyboard: its lit keys play the lit piano keys"></div></div>
         <div class="legend">
           <span><i style="background:var(--water)"></i>Rig: bottles</span>
@@ -422,7 +423,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       </section>
       <section class="card" aria-labelledby="who-h">
         <h2 class="step" id="who-h"><span>2</span>Who plays</h2>
-        <div class="labelled"><span class="label" id="piano-is">Piano</span><div class="modes sizes" role="group" aria-label="Keys" id="piano-size" hidden></div></div>
+        <span class="label" id="piano-is">Piano</span>
         <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual<small>pianist</small></button></div>
         <div class="modes ears" role="group" aria-label="Heard by" id="ears" hidden></div>
         <p class="note" id="piano-status"></p>

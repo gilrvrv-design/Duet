@@ -125,7 +125,7 @@ A0 to C8), or the size chosen on the Play page: `piano-25` (25 keys, C3 to C5) o
 `piano-88` (`piano` of `POST /v1/live`): only its keys are used. A piano part made from a tune at any level is the tune over a left hand in the
 octave under it, where its piece has an accompaniment (`for_piano.both_hands`), and every level is fitted onto the keys alike.
 The Play page draws a real piano's own keys at every level; the site's piano at a size
-chosen, all its keys, and at Auto the keys around the pianist's notes. A practice (`duet.conductor.live.play_live`), its score before Start
+chosen, all its keys, and at Fit the keys around the pianist's notes. A practice (`duet.conductor.live.play_live`), its score before Start
 (`POST /v1/live/planned`, given the board as it describes itself) and a plan file for
 the board (`plan_file`) then fit each person's part onto them with one function,
 `fitted_to_keys` in `duet.orchestrator.performers`:

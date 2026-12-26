@@ -20,7 +20,7 @@ from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem
 
 # The sizes the site's piano (on the screen, or the virtual pianist's) can be chosen at:
-# keyboard profiles, smallest first (the Play page's piano sizes; none chosen: "Auto", the
+# keyboard profiles, smallest first (the Play page's piano sizes; none chosen: "Fit", the
 # keyboard the song is written for).
 SitePiano = Literal["piano-25", "piano-88"]
 SITE_PIANOS = get_args(SitePiano)

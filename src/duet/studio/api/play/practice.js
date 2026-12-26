@@ -26,22 +26,32 @@ const REAL_PIANO = BOARD_PIANO || boardMic;  // a real piano is lit or heard by 
 const ADDRESS_BOTTLES = ROBOT ? "robot" : "virtual";  // the bottles a duet starts with
 let pianist = REAL_PIANO ? "real" : "screen";
 // The size of the site's piano, on screen or the virtual pianist's (a real piano has its
-// own keys): Auto (null), the keys around the pianist's notes, the part as written; or one
-// of the site's pianos (PIANOS: by keyboard profile, its lowest and highest keys), drawn
-// whole, the orchestrator fitting the part onto its keys (POST /v1/live, ``piano``). Kept.
+// own keys), chosen on a switch over its keys: Fit (null), the keys around the pianist's
+// notes, the part as written; or one of the site's pianos (PIANOS: by keyboard profile,
+// its lowest and highest keys), drawn whole, the orchestrator fitting the part onto its
+// keys (POST /v1/live, ``piano``). Kept; held while a practice plays.
 const PIANOS = /*DUET_PIANOS*/;
 const KEPT_SIZE = "play.piano-size";
 let size = kept.get(KEPT_SIZE, null);
 const sitePiano = () => (pianist === "real" ? null : size);
-const keysOf = (id) => `${PIANOS[id].high - PIANOS[id].low + 1} keys`;  // "25 keys"
-$("piano-size").innerHTML = [["", "Auto"], ...Object.keys(PIANOS).map((id) => [id, keysOf(id)])]
-  .map(([id, label]) => `<button data-size="${id}">${label}</button>`).join("");
+const keyCount = (id) => PIANOS[id].high - PIANOS[id].low + 1;  // 25
+const keysOf = (id) => `${keyCount(id)} keys`;  // "25 keys"
+$("piano-size").innerHTML = [["", "Fit", "Fit"], ...Object.keys(PIANOS).map((id) => [id, keyCount(id), keysOf(id)])]
+  .map(([id, word, name]) => `<button role="radio" data-size="${id}" aria-label="${name}">${word}</button>`).join("");
 function chooseSize(id) {
   size = id;
   kept.set(KEPT_SIZE, id);
   showChoices(); showKeys(); previewScore();
 }
 for (const b of document.querySelectorAll("[data-size]")) b.onclick = () => chooseSize(b.dataset.size || null);
+$("piano-size").onkeydown = (e) => {  // a radio group's arrows: the size before or after, chosen
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const radios = [...$("piano-size").children], next = radios[(radios.indexOf(e.target) + step + radios.length) % radios.length];
+  next.click();
+  next.focus();
+};
 choice.bottles = ADDRESS_BOTTLES;
 const found = { lights: null, link: null };  // what each board said when asked (POST /v1/live/board)
 let ear = null;  // the MIDI keyboard that hears a real piano (its input's id; null: the board's microphone)
@@ -93,10 +103,13 @@ for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => choo
 for (const b of document.querySelectorAll("[data-pianist]")) b.onclick = () => choosePianist(b.dataset.pianist);
 
 function pressed(selector, on) { for (const b of document.querySelectorAll(selector)) b.setAttribute("aria-pressed", on(b)); }
+function checked(selector, on) {  // a radio group's choice: the one checked is the one tabbed to
+  for (const b of document.querySelectorAll(selector)) { b.setAttribute("aria-checked", on(b)); b.tabIndex = on(b) ? 0 : -1; }
+}
 function showChoices() {
   pressed("[data-pianist]", (b) => b.dataset.pianist === pianist);
-  pressed("[data-size]", (b) => (b.dataset.size || null) === size);
-  $("piano-size").hidden = pianist === "real";
+  checked("[data-size]", (b) => (b.dataset.size || null) === size);
+  $("piano-size").hidden = $("keys-range").hidden = pianist === "real";
   pressed("[data-bottles]", (b) => b.dataset.bottles === choice.bottles);
   showHand();
   pressed("[data-mode]", (b) => b.dataset.mode === mode);
@@ -196,7 +209,7 @@ addEventListener("storage", showChoices);
 addEventListener("pageshow", (e) => e.persisted && showChoices());
 const BOTTLES = { robot: "bottle rig", virtual: "bottles on screen", off: "piano solo" };
 // The choices, as chips over Start: the song, the level (its button's word), the size of
-// the site's piano (none for Auto), the mode, the tempo and the bottles; none until there
+// the site's piano (none for Fit), the mode, the tempo and the bottles; none until there
 // is a song.
 function showSummary() {
   const level = document.querySelector("[data-hand][aria-pressed=true]").firstChild.textContent;
