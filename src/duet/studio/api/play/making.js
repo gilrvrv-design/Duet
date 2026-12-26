@@ -1,79 +1,97 @@
 // a song being made --------------------------------------------------------------------
-// While a file is made a song (adding.js) or words a duet (compose.js), a panel stands in
-// the song card in place of its actions: what is made, the time so far, its three steps,
-// the one it is at in words (with the try, while the composer writes) and Cancel. Then the
-// song made, to use; or why none was, to try again. One at a time: the panel shows it.
-const STEPS = { file: ["Read", "Arrange", "Fit to bottles"], words: ["Send", "Compose", "Fit to bottles"] };
-// Each stage a job says it is at (calls.js jobResult), in words, and the step it is in:
-// 0 reading the file (a recording: hearing it), or sending the words; 1 ChatGPT or the
-// rules arranging it (the composer writing it), each try checked; 2 repair fitting it to
-// the bottles. "ready" ends the step under way: the next one begins.
-const STAGES = {
-  queued: ["Sending it", 0], started: ["Sending it", 0],
-  connecting: ["Starting the transcriber", 0], decoding: ["Reading it", 0],
-  waiting: ["Waiting for the recording before it", 0], loading: ["Loading SheetSage2", 0],
-  listening: ["Listening", 0], transcribing: ["Writing down its melody", 0],
-  arranging: ["Arranging the duet", 1], drafting: ["Writing the duet", 1],
-  revising: ["Writing it again: the last try did not pass the check", 1],
-  checking: ["Checking it for the rig", 1], repairing: ["Fitting it to the bottles", 2],
+// While a file is made a song (adding.js) or words a duet (compose.js), a window stands over
+// the page and holds it: what is made, what it is at in words, and how far it should be by
+// the time it usually takes. Its X asks before the song is canceled. Then the song made, to
+// start, or why none was, to try again; the X there goes back to the page.
+// How long each kind takes, in words and at the most: a job says what it is at, not how far.
+const USUALLY = {
+  midi: ["Usually 2–3 min.", 3 * 60_000],
+  recording: ["Usually 3–4 min.", 4 * 60_000],
+  words: ["Usually under a minute.", 60_000],
 };
-let panel = null;  // what the panel shows: {steps, stage, step, words, tries, since, stop, ticking}
-const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-// The panel, as a song begins to be made of ``name`` (since ``since``, its ``kind`` of
-// steps; ``usually``: how long it takes). It gives the signal Cancel stops.
-function makingPanel(name, since, kind, usually) {
-  clearInterval(panel?.ticking);
-  panel = { steps: STEPS[kind], stage: "started", step: 0, words: STAGES.started[0], tries: 0, since, stop: new AbortController() };
-  fold(false);  // the song card open: the panel is in it
-  $("making").className = "making";
-  $("making").hidden = false;
-  $("making").innerHTML = `<p class="made-head"><b>${esc(name)}</b><span id="making-time"></span></p>
-    <ol class="steps" id="making-steps">${panel.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
-    <p class="making-now" id="making-now"></p>
-    <p class="making-foot"><span>${usually} The page can be closed.</span><button id="making-cancel">Cancel</button></p>`;
-  $("making-cancel").onclick = () => panel.stop.abort();
-  panel.ticking = setInterval(showTime, 1000);
-  showTime();
-  showStep();
-  return panel.stop.signal;
-}
-function showTime() { $("making-time").textContent = clock(Date.now() - panel.since); }
-function madeAt(stage) {  // the stage the job says it is at, each time it is asked
-  if (stage === panel.stage) return;
-  panel.stage = stage;
-  const [name, round] = stage.split(":");
-  if (name === "ready") {
-    panel.words = `${panel.steps[panel.step]}: done`;
-    panel.step = Math.min(panel.step + 1, panel.steps.length - 1);
-  } else {
-    [panel.words, panel.step] = STAGES[name];
-    if (name === "drafting" || name === "revising") panel.tries = Number(round ?? 1);
+// Each stage a job says it is at (calls.js jobResult), in words. "ready" has none: it ends
+// a stage, and the next begins.
+const STAGES = {
+  queued: "Sending it", started: "Sending it",
+  connecting: "Starting the transcriber", decoding: "Reading it",
+  waiting: "Waiting for the recording before it", loading: "Loading SheetSage2",
+  listening: "Listening", transcribing: "Writing down its melody",
+  arranging: "Arranging the duet", drafting: "Writing the duet",
+  revising: "Writing it again", checking: "Checking it for the rig",
+  repairing: "Fitting it to the bottles",
+};
+let panel = null;  // the song in the window: {name, since, kind, words, stop, ticking, leave}
+// One song made, from the job asked for (``asking(signal)``: what is kept of it as
+// ``keptAs`` while it runs) to ``done(result, asked)``, or why it was not, to be made
+// ``again``, if the page still has what it is made of.
+async function making({ name, kind, since, keptAs, asking, done, again }) {
+  panel = { name, since, kind, words: STAGES.started, stop: new AbortController() };
+  showProgress();
+  const { signal } = panel.stop;
+  const canceled = new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
+  const followed = async () => { const asked = await asking(signal); return [await jobResult(asked.job, madeAt, signal), asked]; };
+  try {
+    const made = await Promise.race([followed(), canceled]);
+    kept.set(keptAs, null);  // before its song is kept, at once: a page opened again never adds it twice
+    await done(...made);
+  } catch (err) {
+    kept.set(keptAs, null);
+    if (signal.aborted) { closePanel(); tryNote("note", "Song canceled."); }
+    else showFailed(name, notMade(err), again);
   }
-  showStep();
 }
-function showStep() {
-  [...$("making-steps").children].forEach((li, i) => { li.className = i < panel.step ? "done" : i === panel.step ? "now" : ""; });
-  $("making-now").innerHTML = `<b>${esc(panel.words)}</b>${panel.tries ? ` · try ${panel.tries}` : ""}`;
+function notMade(err) {  // why no song was made, in words (a draft's problems: the first)
+  if (err.code === "NOT_FOUND") return "The Hub restarted while it was being made. Nothing was lost.";
+  return err instanceof TypeError ? "The Hub could not be reached." : err.message.split("\n")[0];
 }
-function endPanel() { clearInterval(panel.ticking); }
-function closePanel() { endPanel(); $("making").hidden = true; }
-// The song made: what it is (``lines``), and Use it, which chooses it (``use``).
-function madePanel(title, lines, use) {
-  endPanel();
-  $("making").className = "making good";
-  $("making").innerHTML = `<p class="made-head"><b>✓ ${esc(title)} is ready</b></p>
-    <ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
-    <div class="row"><button class="go" id="use-it">Use it</button></div>`;
-  $("use-it").onclick = () => { closePanel(); return use(); };
+function madeAt(stage) { panel.words = STAGES[stage.split(":")[0]] ?? panel.words; }  // each time the job is asked
+// What the window shows: ``html``, what its buttons do (``acts``, by id) and what leaving it
+// does (``leave``: the X, Escape, a phone's Back).
+function show(html, leave, acts = {}) {
+  clearInterval(panel.ticking);
+  panel.leave = leave;
+  $("making-body").innerHTML = html;
+  for (const [id, act] of Object.entries(acts)) $(id).onclick = act;
+  $("making-close").hidden = false;
+  if (!$("making").open) $("making").showModal();
+  ($("making-body").querySelector(".go") ?? $("making")).focus();
 }
-// None made of ``name``, and why: Try again (``again``, if the page still has what it was
-// made of) and Choose another (``another``).
-function failedPanel(name, why, again, another) {
-  endPanel();
-  $("making").className = "making bad";
-  $("making").innerHTML = `<p class="made-head"><b>✕ ${esc(name)} wasn't added</b></p>
-    <p class="made-why">${esc(why)}</p>
-    <div class="row">${again ? `<button id="try-again">Try again</button>` : ""}<button class="another" id="choose-another">Choose another</button></div>`;
-  if (again) $("try-again").onclick = () => { closePanel(); return again(); };
-  $("choose-another").onclick = () => { closePanel(); another(); };
+function closePanel() { clearInterval(panel.ticking); panel = null; $("making").close(); }
+$("making-close").onclick = () => panel.leave();
+$("making").oncancel = (event) => { event.preventDefault(); panel.leave(); };
+// A browser may close a window on a second Escape or Back without asking: opened again, left.
+$("making").onclose = () => { if (panel && !$("making").open) { $("making").showModal(); panel.leave(); } };
+const named = (name) => `<p class="made-name" id="making-name">${esc(name)}</p>`;
+function showProgress() {
+  show(`${named(panel.name)}<p id="making-now"></p>
+    <div class="bar" aria-hidden="true"><i id="making-bar"></i></div><p class="small" id="making-usually"></p>`, askToCancel);
+  panel.ticking = setInterval(tick, 1000);
+  tick();
+}
+function tick() {
+  const [usually, ms] = USUALLY[panel.kind], spent = (Date.now() - panel.since) / ms;
+  say("making-now", panel.words);
+  say("making-usually", spent < 1 ? usually : "Taking longer than usual.");
+  $("making-bar").style.width = `${100 * (spent < 1 ? 0.9 * spent : 1 - 0.1 / spent)}%`;  // never full: ready says so
+}
+function say(id, words) { if ($(id).textContent !== words) $(id).textContent = words; }  // read out only as it changes
+function askToCancel() {
+  show(`${named("Cancel this song?")}<p>What has been made so far will be lost.</p>
+    <button id="keep-making">Keep loading</button><button class="quiet" id="cancel-song">Cancel song</button>`,
+  showProgress, { "keep-making": showProgress, "cancel-song": () => panel.stop.abort() });
+  $("making-close").hidden = true;  // the question has its own two answers
+}
+// The song made and chosen on the page: Start, unless the page has why it cannot be
+// played; ``note``: what to know of it, if anything.
+function showMade(title, note) {
+  const plays = !$("start").disabled;
+  show(`<div class="mark good" aria-hidden="true">✓</div>${named(title)}
+    <p>${esc(plays ? "Ready to play" : $("try-note").textContent)}</p>${note ? `<p class="small">${esc(note)}</p>` : ""}
+    ${plays ? `<button class="go" id="start-made">Start</button>` : ""}`,
+  closePanel, plays ? { "start-made": () => { closePanel(); $("start").click(); } } : {});
+}
+function showFailed(name, why, again) {
+  show(`<div class="mark bad" aria-hidden="true">✕</div>${named(name)}<p class="made-why">Not loaded: ${esc(why)}</p>
+    ${again ? `<button class="go" id="try-again">Try again</button>` : ""}`,
+  closePanel, again ? { "try-again": () => { closePanel(); return again(); } } : {});
 }

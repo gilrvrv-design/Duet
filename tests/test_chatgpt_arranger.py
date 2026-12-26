@@ -136,6 +136,12 @@ def test_an_arrangement_that_keeps_the_tune_is_taken_at_once():
     assert "Test" in composer.calls[0][1][0]["content"]  # the piece, as written
 
 
+def test_an_arrangement_has_the_piece_s_title_not_the_composer_s():
+    meta = WRITTEN.meta.model_copy(update={"title": "Morning_song"})
+    piece = WRITTEN.model_copy(update={"meta": meta})
+    assert arrange(piece, ScriptedComposer(GOOD)).song.meta.title == "Morning_song"
+
+
 def test_an_arrangement_that_drops_the_tune_is_sent_back():
     composer = ScriptedComposer(OFF_THE_TUNE, GOOD)
     result = arrange(WRITTEN, composer, difficulty=1)

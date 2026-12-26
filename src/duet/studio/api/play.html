@@ -232,31 +232,24 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .describe{display:grid;gap:var(--gap);margin-top:10px}
 h2.step{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;font-size:15px}
 h2.step span{font-size:12px;color:var(--muted)}
-/* a song being made (making.js), in the actions' place: its steps, then the song made
-   (good) or why none was (bad) */
-.making{margin-top:10px;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));background:color-mix(in srgb,var(--accent) 5%,var(--panel))}
-.making:not([hidden])+.acts{display:none}
-.making p{margin:0}
-.made-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.made-head b{font-weight:650;overflow-wrap:anywhere}
-#making-time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.steps{display:flex;gap:6px;list-style:none;margin:12px 0 8px;padding:0}
-.steps li{flex:1;font-size:12px;text-align:center;color:var(--muted)}
-.steps li::before{content:"";display:block;height:4px;border-radius:2px;margin-bottom:6px;background:var(--soft)}
-.steps li.done::before{background:var(--you)}
-.steps li.now{color:var(--fg);font-weight:600}
-.steps li.now::before{background:linear-gradient(90deg,var(--accent) 50%,var(--soft) 50%)}
-.making-now{font-size:13px;color:color-mix(in srgb,var(--fg) 85%,var(--muted))}
-.making-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px!important;font-size:12.5px;color:var(--muted)}
-.ctls #making-cancel{height:auto;padding:0;border:0;background:none;font-weight:600;color:var(--accent)}
-.making.good{border-color:color-mix(in srgb,var(--you) 30%,var(--line));background:color-mix(in srgb,var(--you) 6%,var(--panel))}
-.making.good ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:color-mix(in srgb,var(--fg) 85%,var(--muted))}
-.making.bad{border-color:color-mix(in srgb,var(--fault) 35%,var(--line));background:color-mix(in srgb,var(--fault) 6%,var(--panel))}
-.making.bad .made-head b{color:color-mix(in srgb,var(--fault) 55%,var(--fg))}
-.made-why{margin-top:6px!important;font-size:13px}
-.made-why::first-letter{text-transform:uppercase}
-.making .row{margin-top:10px}
-.ctls .making .another{border-style:dashed;background:none;color:var(--muted)}
+/* a song being made (making.js): a window over the page, which waits for it; then the song
+   made (good) or why none was (bad) */
+.making{box-sizing:border-box;width:min(380px,calc(100% - 40px));padding:34px 24px 26px;border:1px solid var(--line);border-radius:22px;background:var(--panel);color:var(--fg);text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6);outline:none}
+.making::backdrop{background:rgba(5,5,8,.74);backdrop-filter:blur(3px)}
+.making p{margin:6px 0 0;font-size:15px;line-height:1.45;color:color-mix(in srgb,var(--fg) 78%,var(--muted));overflow-wrap:anywhere}
+.making .made-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin:0;padding:0 26px;font-size:21px;line-height:1.3;font-weight:700;color:var(--fg)}
+.making .small{margin-top:12px;font-size:13px;color:var(--muted)}
+.making .bar{height:8px;margin-top:22px;border-radius:4px;background:var(--soft);overflow:hidden}
+.making .bar i{display:block;height:100%;border-radius:4px;background:var(--accent);transition:width 1s linear}
+.making .mark{width:52px;height:52px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:700}
+.making .good{color:var(--you);background:color-mix(in srgb,var(--you) 18%,var(--panel))}
+.making .bad{color:var(--fault);background:color-mix(in srgb,var(--fault) 18%,var(--panel))}
+.making button{width:100%;min-height:48px;margin-top:20px;font-size:16px;border-color:var(--muted)}
+.making button.go{border-color:var(--accent)}
+.making .quiet,.making .shut{border:0;color:color-mix(in srgb,var(--fg) 80%,var(--muted))}
+.making .quiet{margin-top:8px}
+.making .shut{position:absolute;top:6px;right:6px;width:44px;min-height:44px;margin:0;padding:12px}
+.making .shut svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 /* More: what few need (the plan file, the system, the wire), folded under one row */
 .more{display:flex;flex-direction:column;gap:14px}
 .more>summary{display:flex;justify-content:space-between;gap:12px;padding:10px 4px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
@@ -398,7 +391,6 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <label for="song">Song</label>
           <select id="song"></select>
           <p class="note" id="song-note"></p>
-          <div class="making" id="making" hidden role="status"></div>
           <div class="acts">
             <details class="add" id="add">
               <summary>+ Load a song</summary>
@@ -479,6 +471,10 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
     </aside>
   </div>
   <footer>Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0). Recordings to MIDI: <a href="https://huggingface.co/m-a-p/SheetSage2" target="_blank" rel="noopener">SheetSage2</a> by Junyan Jiang, Ruibin Yuan et al. (m-a-p), on MERT-v2-FullSong (both CC BY-NC 4.0, non-commercial).</footer>
+  <dialog class="making" id="making" aria-labelledby="making-name" tabindex="-1">
+    <button class="shut" id="making-close" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4 16 16M16 4 4 16"/></svg></button>
+    <div id="making-body" role="status"></div>
+  </dialog>
 </div>
 <script>
 /*DUET_SOUND*/

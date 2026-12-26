@@ -245,7 +245,7 @@ function playedThisWay(t) {
 // An added song's duet, made as now asked from its original; a described song is described
 // again.
 function makeAgain(t) {
-  if (originals.has(t.fp)) return make(() => originalFile(t.fp), t.fp, true);
+  if (originals.has(t.fp)) return make(originalFile(t.fp), t.fp, true);
   if (t.asked?.prompt) tryNote("note", `To make “${t.title}” another way, describe it again.`);
   else tryNote("note", `To make “${t.title}” this way, choose its file again: this browser does not have its original.`);
   showMaking();

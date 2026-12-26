@@ -104,7 +104,8 @@ def arrange(
     composer the result wanted, and ``prompts`` are the words it is asked in.
     Checked as a composition is, for how much of the piece's tune it keeps, for what it
     plays where the tune rests (``rests_lost``), and for the robot's notes that clash with
-    the piano; then the piece's notes are held as written (``held_as_written``)."""
+    the piano; then the piece's notes are held as written (``held_as_written``), and the
+    duet has the piece's title."""
     whole, source = source, arranged_part(source)
     robot, keyboard = robot or robot_profile(), keyboard or keyboard_profile()
     request = CompositionRequest(
@@ -135,7 +136,11 @@ def arrange(
         partial(arrangement_problems, source),
     )
     result = talk.run(text)
-    result.song = held_as_written(source, result.song, difficulty)
+    song = held_as_written(source, result.song, difficulty)
+    named = song.meta.model_copy(
+        update={"title": whole.meta.title}
+    )  # the piece's, not the composer's
+    result.song = song.model_copy(update={"meta": named})
     if source.bar_count < whole.bar_count:
         result.opening_of = whole.bar_count
     return result

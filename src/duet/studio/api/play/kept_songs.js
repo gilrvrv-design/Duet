@@ -24,7 +24,8 @@ async function base64(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
 }
-const midiName = (file) => `${file.name.replace(/\.[^.]*$/, "")}.mid`;  // its stem is the song's title
+const stem = (name) => name.replace(/\.[^.]*$/, "");  // a file's name, less its kind
+const midiName = (file) => `${stem(file.name)}.mid`;  // its stem is the song's title
 const triedId = (made) => `tried-${made}`;
 const lasting = (t) => !/^the rules/.test(t.report?.arranger || "");  // made as it was asked
 function listTried(t, where) {  // an added song in the list, where one made before was

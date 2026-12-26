@@ -129,25 +129,18 @@ const WHY = {
   playing: { tag: "", title: "Chosen before Start: held while the practice plays." },
   noPiano: { tag: "not linked", title: "No piano rig linked to this page." },
   noRig: { tag: "not linked", title: "No bottle rig linked to this page." },
-  making: { tag: "held", title: "Held while the song is made." },
   unheard: { tag: "not heard", title: "The real piano is heard only by a rig's microphone or a MIDI keyboard, and neither is here." },
 };
-// What may be chosen: a real instrument only with its board in the address, and the
-// bottles off and the piano's part only while no song is made; nor are the bottles turned
-// on then for a song with no duet, as that makes it.
+// What may be chosen: a real instrument only with its board in the address.
 function choosable(on) {
-  const song = tried.get($("song").value), noDuet = song && !isDuet(song);
   const held = on ? null : WHY.playing;
   for (const b of document.querySelectorAll("[data-pianist]")) {
     unavailable(b, held || (b.dataset.pianist === "real" && !REAL_PIANO ? WHY.noPiano : null));
   }
   for (const b of document.querySelectorAll("[data-bottles]")) {
-    unavailable(b, held || (b.dataset.bottles === "robot" && !ROBOT ? WHY.noRig
-      : beingMade && (b.dataset.bottles === "off" ? !alone() : alone() && noDuet) ? WHY.making : null));
+    unavailable(b, held || (b.dataset.bottles === "robot" && !ROBOT ? WHY.noRig : null));
   }
-  for (const b of document.querySelectorAll("[data-hand]")) {
-    unavailable(b, held || (beingMade ? WHY.making : null));
-  }
+  for (const b of document.querySelectorAll("[data-hand]")) unavailable(b, held);
   for (const b of document.querySelectorAll("[data-mode]")) {
     unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? WHY.unheard : null));
   }
@@ -238,7 +231,6 @@ function playing(on) {
   practising = on;
   hold(on); $("stop").disabled = !on;
   foldPanels();
-  if (!on) showWaiting(() => showSong());  // the score keeps the grades of the practice over
 }
 
 // More, and in it the engineering panels (the system as a note goes through it, the wire
@@ -427,7 +419,7 @@ $("start").onclick = async () => {
   hold(true);
   const plays = await request(p);
   starting = false;
-  if (plays) begin(p); else { hold(false); showWaiting(); }
+  if (plays) begin(p); else hold(false);
 };
 $("stop").onclick = () => practice.stop();
 function showPractice(p) {
