@@ -174,8 +174,8 @@ flowchart TB
         ears["Ears<br/>hearing on the board"]
     end
 
-    app["Phone / web app<br/>or the Hub's play page"] --- kept[("Repertoire: client<br/>in the browser")]
-    app -->|"HTTPS"| studio
+    browserpage["Phone or browser<br/>the Play page"] --- kept[("Repertoire: client<br/>in the browser")]
+    browserpage -->|"HTTPS"| studio
     browser["Browser on the LAN"] -->|"HTTP"| panel
     studio --- db
     studio --> sw
@@ -185,7 +185,7 @@ flowchart TB
     sw -->|"HTTPS"| chatgpt
     sw -->|"recording<br/>(Fly private network)"| transcriber
     listen --> cond
-    cond <-->|"WebSocket on the LAN, USB serial,<br/>or the rig dials the site (rig://)"| play
+    cond <-->|"WebSocket on the LAN, USB serial,<br/>or the rig dials the server (rig://)"| play
     panel --> lite
     lite --> setl
     panel --> play
@@ -202,7 +202,7 @@ flowchart TB
 
 Every command is sent ahead of time with an absolute time stamp, so a note is not late
 for a short delay on the network: the local one, or the internet for a rig that dials the
-site.
+server.
 
 **Without hardware.** To try Duet, the Hub and a rig run together on one machine or in
 one container (`tools/serve_with_rig.py`, the `Dockerfile`, `.devcontainer`): the rig is

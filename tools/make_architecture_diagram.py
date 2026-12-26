@@ -202,7 +202,7 @@ def system_architecture() -> str:
     arrow([(875, 392), (875, 378)], "next lesson", (884, 390), anchor="start")
 
     # Around the Hub
-    box(40, 94, 180, 60, "Phone or browser", ("an app, or", "the Hub's play page"), EXT)
+    box(40, 94, 180, 60, "Phone or browser", "the Play page", EXT)
     arrow([(220, 112), (308, 112)], "HTTPS", (250, 104))
     arrow([(308, 138), (222, 138)], ["live:", "the rig"], (250, 158))
     arrow([(180, 148), (180, 410), (308, 410)], ["keys pressed", "on the page"], (188, 290),
