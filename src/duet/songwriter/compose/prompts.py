@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
 from duet.music.song import MAX_LEVEL
@@ -30,19 +29,14 @@ shape with a beginning and an ending, and phrases that answer each other."""
 
 
 def system_prompt(robot: RobotProfile, style: str = STYLE) -> str:
-    """What the composer is told first: the robot's notes and how fast it moves between
-    them (from its profile), then ``style``."""
+    """What the composer is told first: the robot's instrument and its notes (from its
+    profile; not the rig that plays it, which fits the duet to itself), then ``style``."""
     pitches = ", ".join(midi_to_name(p) for p in robot.pitches)
     instrument = robot.instrument.name.lower()
     return f"""You compose short duets for a robot and a human pianist who perform together live.
 
 The robot plays one part on {instrument}, {len(robot.notes)} notes: {pitches}.
-- It has one striker on a carriage, so it plays one note at a time. Never write two robot notes
-  that start together.
-- The striker must travel between notes. The table gives the minimum time in milliseconds
-  from one robot note to the next (rows: from, columns: to). Leave at least that much time,
-  plus a little margin, between consecutive robot notes:
-{reachability(robot).as_table()}
+- It plays one note at a time: never write two robot notes that start together.
 - Use only those pitches for the robot. A note rings for about
   {robot.sound.decay_ms / 1000:g} s, so long robot notes are fine.
 

@@ -76,7 +76,7 @@ def test_how_it_listens_is_tried_then_saved_for_the_play_page(hub, device, phone
     expect(saved).to_have_text("The Play page uses: On the rig.")
     expect(phone.locator("#piano .key.unheard")).to_have_count(0)  # it names every key
     phone.get_by_role("button", name="Start listening").click()
-    expect(phone.locator("#board")).to_contain_text("(Basic Pitch (trial))")
+    expect(phone.locator("#board")).to_contain_text("(Basic Pitch)")
     expect(standard).to_be_disabled()  # held while it listens
     expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
     phone.get_by_role("button", name="Stop", exact=True).click()
@@ -85,12 +85,12 @@ def test_how_it_listens_is_tried_then_saved_for_the_play_page(hub, device, phone
     expect(board).to_be_checked()  # tried, not saved
     basic.check()
     save.click()
-    expect(saved).to_have_text("The Play page uses: Basic Pitch (trial).")
+    expect(saved).to_have_text("The Play page uses: Basic Pitch.")
     expect(save).to_be_disabled()
     standard.check()  # tried only
-    expect(saved).to_have_text("The Play page uses: Basic Pitch (trial).")
+    expect(saved).to_have_text("The Play page uses: Basic Pitch.")
     phone.goto(f"{hub}/#link={link}&profile=bottles-v1&mic=1")
-    expect(phone.locator("#detection")).to_have_text("Pitch detection: Basic Pitch (trial)")
+    expect(phone.locator("#detection")).to_have_text("Pitch detection: Basic Pitch")
     phone.goto(f"{hub}/v1/mic#link={link}&profile=bottles-v1&mic=1")
     expect(basic).to_be_checked()
 
@@ -227,7 +227,7 @@ def tap(phone, pitch: int) -> None:
     phone.mouse.up()
 
 
-@pytest.mark.parametrize("way", ["Standard: any piano", "Basic Pitch (trial)"])
+@pytest.mark.parametrize("way", ["Standard: any piano", "Basic Pitch"])
 def test_the_page_s_piano_is_heard_by_the_device_s_own_microphone(hub, phone, way):
     """No rig: each key tapped sounds from the speaker, and the Hub names it in the
     microphone's sound, which is given untouched and let go at the end."""

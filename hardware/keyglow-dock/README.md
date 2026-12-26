@@ -12,6 +12,18 @@ A 3D-printed dock for the Akai MPK mini play mk3. It holds a power bank, a WLED 
 2. Follow the picture guide: [`docs/assembly_guide.pdf`](docs/assembly_guide.pdf).
 3. See which peg goes in which hole: [`docs/peg-map/`](docs/peg-map). Open `index.html` in a browser. It needs an internet connection.
 
+## 3D viewer
+
+[`viewer/`](viewer) is an interactive model of the whole dock with the keyboard on top: turn and zoom it, pull its levels apart, show or hide each level, cut it open from the top, look from each side, and tap a part to read what it does. To open it locally:
+
+```bash
+cd viewer && python3 -m http.server
+```
+
+then go to http://localhost:8000/. It loads three.js and the Poppins font from the web, so it needs an internet connection.
+
+GitHub also shows each `.stl` file in `print/` in its own 3D preview when the file is clicked.
+
 ## What to print
 
 Made for a Bambu Lab P2S with an AMS 2 Pro, in PLA. All parts are in millimeters.
@@ -95,6 +107,7 @@ The KeyGlow Dock is the printed casing that sits under the piano rig's small por
 - `cad/`: the Blender model (`keyglow_dock.blend`), a model of the keyboard to fit against (`piano_reference_model.blend`), and `scripts/`, which build the parts, check them and draw the guide (`scripts/guide/`).
 - `print/`: the files to print; `print/tests/` the fit tests, `print/single_color/` the box halves in one color.
 - `docs/`: the [assembly guide](docs/assembly_guide.pdf), the photos in it, and the peg map.
+- `viewer/`: the interactive 3D model of the whole dock.
 
 Rebuilding needs Python 3.13 and the packages in `cad/requirements.txt` (Blender as the `bpy` module, with trimesh, manifold3d, shapely, OpenCV, ReportLab and others); `python cad/scripts/keyglow_dock.py` writes the parts and `build/dock/keyglow_dock_v3.blend`, which the other scripts open. `color_parts.py` also needs the Poppins Bold font at `/usr/share/fonts/truetype/google-fonts/Poppins-Bold.ttf`. Nothing here is built or tested by Duet's checks.
 

@@ -1,4 +1,4 @@
-# Basic Pitch as a listener (trial)
+# Basic Pitch as a listener
 
 Whether [Basic Pitch](https://github.com/spotify/basic-pitch), Spotify's note model, can hear
 the pianist in place of the [present listeners](../internals.md#hearing-the-pianist) and
@@ -7,7 +7,7 @@ tuned for the page's virtual bottles, and so far has heard simulated sound only.
 
 ## Trying it
 
-With the optional extra `pitch` installed (`make install` and the site's image have it), the Microphone page offers **Basic Pitch (trial)** beside the present ways: the one
+With the optional extra `pitch` installed (`make install` and the site's image have it), the Microphone page offers **Basic Pitch** beside the present ways: the one
 chosen there listens in its test, and once saved there (**Save for the Play page**), in the practices started from that browser. The API takes it as `hearing: "basic-pitch"`, the CLI as `--hearing basic-pitch`, and
 `DUET_HEARING=basic-pitch` makes it the server's own way. It is off otherwise.
 

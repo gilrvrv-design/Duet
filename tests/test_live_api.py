@@ -688,13 +688,13 @@ def test_the_virtual_pianist_plays_the_piano_part_and_is_graded_like_a_person(cl
 
 def test_show_next_lights_the_next_keys_on_the_strip_and_the_end_lights_it_all(client, device):
     """``show_next``: the strip shows the pianist's next keys in their own colour; and once
-    the song has ended, the rig lights the whole strip, before the practice ends."""
+    the song has ended, the rig flashes the whole strip, before the practice ends."""
     started = practise(client, device, mode="wait", input=VIRTUAL, show_next=True)  # many keys
     assert until_over(client, started["id"])["state"] == "done"
     practice = client.app.state.ctx.live.get(started["id"])
     shown = [tuple(r["rgb"]) for r in practice.rig if r["kind"] == "led"]
     assert NEXT_KEY in shown
-    assert shown[-2:] == [FINISH, (0, 0, 0)]  # the finish, then off: the last lights
+    assert shown[-6:] == [FINISH, (0, 0, 0)] * 3  # the finish's three flashes: the last lights
 
 
 def test_without_show_next_no_key_is_lit_as_next(client, device):

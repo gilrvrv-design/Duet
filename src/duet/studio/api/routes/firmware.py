@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from duet.instruments.profile import robot_profile
 from duet.music.song import REFERENCE_SONG
+from duet.orchestrator.fitting import for_the_rig
 from duet.repertoire.songs import KIND as SONG
 from duet.rig_sim import sandbox
 from duet.rig_sim.firmware_lab import (
@@ -43,7 +44,6 @@ from duet.rig_sim.view import (
 from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.pages import nav, page, shared_scripts, with_status_bar
-from duet.studio.api.rig import for_the_rig
 from duet.studio.jobs import Busy
 
 router = APIRouter()
@@ -128,7 +128,7 @@ async def create_firmware_test(
     _check_form(ctx, chosen, example, source, mode, compare)
     uploaded = {f.filename: await f.read(MAX_FILE_BYTES + 1) for f in chosen}
     robot = robot_profile()
-    song = for_the_rig(ctx.store.get(SONG, song_id).data, robot)[0] if song_id else None
+    song = for_the_rig(ctx.store.get(SONG, song_id).data, robot)[0].song if song_id else None
     tried = _files_to_try(uploaded, example)
     trials = [
         Trial(

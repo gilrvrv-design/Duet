@@ -1,7 +1,6 @@
-"""A pianist's part written from a song's harmony (spec §5.14.3 FR-A22): the key, a
-chord per bar, and a simple accompaniment at a level. Used for a duet
-arranged by rules (duet.songwriter.arrange_midi) and for a song on the piano alone
-(duet.orchestrator.for_piano).
+"""A song's harmony (spec §5.14.3 FR-A21): the key and a chord per bar, read from its notes,
+for the bottles' second voice. No piano part is written from them: a left hand is only ever
+chosen from a piece's own accompaniment (duet.orchestrator.left_hand).
 
 A note here is (start, duration, pitch), times in beats from the song's start.
 """
@@ -18,9 +17,9 @@ from duet.music.track import TrackNote
 Note = tuple[float, float, int]
 Chord = tuple[str, tuple[int, ...]]  # name, pitch classes (root first)
 
+LEFT_VEL = 70  # the left hand's loudness, softer than the tune
 PIANIST_LEVEL = 1  # the part a beginner starts with
-PIANIST_RANGE = ("C3", "C5")  # below the bottles: the two parts stay apart
-# Diatonic triads used for simple accompaniment: (root offset from tonic, is minor).
+# The diatonic triads a bar is read as: (root offset from tonic, is minor).
 MAJOR_TRIADS = ((0, False), (5, False), (7, False), (9, True), (2, True))  # I IV V vi ii
 MINOR_TRIADS = (
     (0, True),
@@ -84,55 +83,3 @@ def harmony(notes: Sequence[TrackNote], beats_per_bar: int) -> tuple[str, list[C
     bars = int(max(n.beat for n in notes) // beats_per_bar) + 1
     sounding = [(n.beat, n.dur, n.pitch) for n in notes]
     return key, bar_chords(sounding, tonic, mode, bars, beats_per_bar)
-
-
-def nearest(pitch_classes, near: int, low: int, high: int) -> int:
-    """The pitch in [low, high] with one of the pitch classes, closest to ``near``."""
-    candidates = [p for p in range(low, high + 1) if p % 12 in pitch_classes]
-    return min(candidates, key=lambda p: (abs(p - near), p)) if candidates else low
-
-
-def pianist_part(
-    part: str,
-    chords: Sequence[Chord | None],
-    difficulty: int,
-    low: int,
-    high: int,
-    beats_per_bar: int,
-) -> list[dict]:
-    """Simple accompaniment with smooth voice leading (each note is the chord tone nearest
-    the previous one); a bar without a chord is a rest.
-
-    Level 1: one chord tone held for the bar. Level 2-3: two chord tones, each for half the
-    bar. Level 4-5: the full triad on each half bar.
-    """
-    half = (beats_per_bar + 1) // 2  # 3/4: beats 1 and 3
-    halves = [(1, half), (1 + half, beats_per_bar - half)] if beats_per_bar > 1 else [(1, 1)]
-    first_chord = next((c for c in chords if c), None)
-    previous = nearest({first_chord[1][0]}, (low + high) // 2, low, high) if first_chord else low
-    events = []
-    for bar, chord in enumerate(chords, start=1):
-        if chord is None:
-            continue
-        triad = chord[1]
-        first = nearest(set(triad), previous, low, high)
-        if difficulty <= 1:
-            notes = [(1, beats_per_bar, [first])]
-        elif difficulty <= 3:
-            second = nearest(set(triad) - {first % 12}, first, low, high)
-            notes = [
-                (beat, dur, [p]) for (beat, dur), p in zip(halves, (first, second), strict=False)
-            ]
-        else:
-            root = nearest({triad[0]}, previous, low, high - 7)
-            voicing = sorted(
-                {root, *(nearest({pc}, root + 4, root, root + 11) for pc in triad[1:])}
-            )
-            notes = [(beat, dur, voicing) for beat, dur in halves]
-        previous = notes[-1][2][0]
-        for beat, dur, pitches in notes:
-            events += [
-                {"part": part, "bar": bar, "beat": beat, "dur": dur, "pitch": p, "vel": 70}
-                for p in pitches
-            ]
-    return events

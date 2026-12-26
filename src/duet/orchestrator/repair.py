@@ -91,6 +91,25 @@ def repair_robot(
     return result
 
 
+def for_the_bottles(score: Song, profile: RobotProfile, *, part: str) -> RepairResult:
+    """``part`` as ``profile``'s bottles can play it on any rig: a note they do not have
+    folded onto one, and of notes that start together the highest kept (each change said).
+    How soon one note may follow another is the rig's (``repair_robot``)."""
+    changes: list[Change] = []
+    events = _fold(list(score.events), profile, part, changes)
+    highest: dict[tuple[int, float], int] = {}  # start -> index of its highest note
+    for i, e in enumerate(events):
+        if e.part == part and events[highest.setdefault((e.bar, e.beat), i)].pitch < e.pitch:
+            highest[(e.bar, e.beat)] = i
+    kept = []
+    for i, e in enumerate(events):
+        if e.part == part and highest[(e.bar, e.beat)] != i:
+            changes.append(Change("drop", e.bar, e.beat, f"{midi_to_name(e.pitch)}: with another"))
+        else:
+            kept.append(e)
+    return RepairResult(score.with_events(kept), changes)
+
+
 def _repair_once(score: Song, profile: RobotProfile, part: str) -> RepairResult:
     changes: list[Change] = []
     score = folded_and_timed(score, profile, part, changes)

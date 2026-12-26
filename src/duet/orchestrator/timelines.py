@@ -22,20 +22,25 @@ COUNT_IN_BARS = 1  # the lights count everyone in for this many bars
 EARLY_LIGHT_BEATS = 1.0
 
 # A key's light goes dark this long before its "play now" light, if lit just before (by the
-# note before on it, or its "next key" light), so each press shows as a fresh flash.
-DARK_GAP_S = 0.09
-FINISH_S = 1.5  # how long the whole strip glows once the song has ended
+# note before on it, held to its end, or its "next key" light), so each press shows as a
+# fresh flash: long enough to see it go out, taken from the light before, never from the next.
+DARK_GAP_S = 0.12
+# Once the song has ended the whole strip flashes white, as KeyGlow's finishSong does: this
+# many times, each flash on this long, then dark as long.
+FINISH_FLASHES = 3
+FINISH_FLASH_S = 0.15
 
 Color = tuple[int, int, int]
 # A key lights white only when it is to be played; the rest of the strip's lights are the
-# count-in, the next keys ("Show next key") and the finish, each a colour of its own.
+# count-in and the next keys ("Show next key"), each a colour of its own, and the finish,
+# white over the whole strip, flashing.
 PLAY_NOW: Color = (255, 255, 255)  # play now: bright white
 NEXT_KEY: Color = (0, 30, 80)  # the next keys ("Show next key"): a dim azure, as the page's
 COUNT_IN: Color = (0, 80, 255)
 # A stored plan's dim early light: the rig's own planner (Orchestrator Lite,
 # duet_plan.cpp) plans a stored plan as the Hub does, bit for bit, with its own colours.
 STORED_PRE_CUE: Color = (40, 40, 40)
-FINISH: Color = (40, 160, 60)  # the song has ended: a soft green over the whole strip
+FINISH: Color = (255, 255, 255)  # the song has ended: the whole strip flashes white
 OFF: Color = (0, 0, 0)
 
 
@@ -145,12 +150,23 @@ def key_span_mm(midi: int, keyboard: KeyboardProfile) -> tuple[float, float]:
     return a - origin + led.key_gap_mm / 2, b - origin - led.key_gap_mm / 2
 
 
+def key_leds(midi: int, keyboard: KeyboardProfile) -> int | None:
+    """How many LEDs a key lights (the profile's ``white_key_leds``, ``black_key_leds``);
+    None: all those over it, as the highest key does, for it has no black key beside it
+    to share its width with."""
+    if midi == keyboard.high:
+        return None
+    led = keyboard.led
+    return led.black_key_leds if is_black_key(midi) else led.white_key_leds
+
+
 def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int] | None:
     """(first LED, count) of the LEDs above a key: those whose centres are over its lit
-    part (key_span_mm); on a sparse strip where none is, the LED nearest its middle.
-    None for a key the strip does not reach: it stays dark (as KeyGlow has it).
-    LED i's centre is (i + 0.5) LED pitches past the strip's start, which is
-    ``first_led_mm`` past the lowest key's left edge (as led_count and the views have it)."""
+    part (key_span_mm), at most ``key_leds`` of them, the ones nearest its middle; on a
+    sparse strip where none is, the LED nearest its middle. None for a key the strip does
+    not reach: it stays dark (as KeyGlow has it). LED i's centre is (i + 0.5) LED pitches
+    past the strip's start, which is ``first_led_mm`` past the lowest key's left edge (as
+    led_count and the views have it)."""
     if not keyboard.contains(midi):
         raise ValueError(f"key {midi} is not on the keyboard")
     a, b = key_span_mm(midi, keyboard)
@@ -159,6 +175,10 @@ def led_span(midi: int, keyboard: KeyboardProfile) -> tuple[int, int] | None:
     first, last = math.ceil(a / pitch_mm - 0.5), math.floor(b / pitch_mm - 0.5)
     if first > last:
         first = last = math.floor((a + b) / 2 / pitch_mm)
+    n = key_leds(midi, keyboard)
+    if n is not None and last - first + 1 > n:  # the n whose centres are nearest its middle
+        first = min(max(math.floor((a + b) / 2 / pitch_mm - n / 2 + 0.5), first), last - n + 1)
+        last = first + n - 1
     first, last = max(first, 0), min(last, led_count(keyboard) - 1)
     return (first, last - first + 1) if first <= last else None
 
@@ -196,10 +216,10 @@ class LedCue:
     count: int
     color: Color
     kind: str  # "count_in", "next", "pre", "now", "finish"
-    # In wait mode, the note (its start) as whose playing the light comes on, and goes out;
-    # None: on time.
+    # In wait mode, the note (its start) as whose playing the light comes on; None: on
+    # time. Every light goes out on time (shifted as the performance has waited): a held
+    # note's light stays on until its key is to be let go.
     on_with: float | None = None
-    off_with: float | None = None
 
 
 def led_plan(
@@ -214,11 +234,12 @@ def led_plan(
     stored: bool = False,
 ) -> list[LedCue]:
     """The light cues guiding a human through ``part`` on a keyboard, after a count-in:
-    each note's "play now" light, white, as long as the note; with ``show_next``, before
+    each note's "play now" light, white, as long as the note is held; with ``show_next``, before
     it, the "next key" light from when the note two before it is played (as the Play
-    page's "Show next key" marks them); with ``finish``, the whole strip glows once the
-    song has ended. ``stored``: as the rig's own planner lights a stored plan, each note's
-    dim early light, then its "play now" light, as they fall (``_stored_note``).
+    page's "Show next key" marks them); with ``finish``, the whole strip flashes white
+    once the song has ended (``_finish``). ``stored``: as the rig's own planner lights a
+    stored plan, each note's dim early light, then its "play now" light, as they fall
+    (``_stored_note``).
 
     The count-in flashes the whole strip, so a "next key" light waits for the last flash
     to end: lit sooner, that flash's "off" would put it out. A key shows one light at a
@@ -240,8 +261,7 @@ def led_plan(
         _light_note(lights, t, span, after.get(t.start_s))
     cues += [c for lights in keys.values() for c in lights]
     if finish:
-        end = max(t.end_s for t in timed_events(score))
-        cues.append(LedCue(end, end + FINISH_S, 0, total, FINISH, "finish"))
+        cues += _finish(max(t.end_s for t in timed_events(score)), total)
     return sorted(cues, key=lambda c: (c.on_s, c.first_led))
 
 
@@ -274,6 +294,13 @@ def _count_in(score: Song, total: int, count_in_bars: int) -> list[LedCue]:
     return [LedCue(on, on + spb / 2, 0, total, COUNT_IN, "count_in") for on in ons]
 
 
+def _finish(end_s: float, total: int) -> list[LedCue]:
+    """The finish from ``end_s``: the whole strip flashes white ``FINISH_FLASHES`` times,
+    each ``FINISH_FLASH_S`` on, then as long dark."""
+    ons = [end_s + 2 * FINISH_FLASH_S * i for i in range(FINISH_FLASHES)]
+    return [LedCue(on, on + FINISH_FLASH_S, 0, total, FINISH, "finish") for on in ons]
+
+
 def _counted_in_s(score: Song, count_in_bars: int) -> float:
     """When the count-in's last flash ends (0 without a count-in)."""
     return -seconds_per_beat(score.meta.tempo_bpm) / 2 if count_in_bars else 0.0
@@ -303,7 +330,7 @@ def _stored_note(t: TimedEvent, span: tuple[int, int], early_s: float | None) ->
     """A note's lights in a stored plan, as the rig's own planner makes them: a dim grey
     from ``early_s`` to its start, then "play now" to its end, whatever its key shows."""
     first, count = span
-    now = LedCue(t.start_s, t.end_s, first, count, PLAY_NOW, "now", off_with=t.start_s)
+    now = LedCue(t.start_s, t.end_s, first, count, PLAY_NOW, "now")
     if early_s is None:
         return [now]
     return [LedCue(early_s, t.start_s, first, count, STORED_PRE_CUE, "pre"), now]
@@ -328,4 +355,4 @@ def _light_note(
         last = lights[-1]
         dark_from = max(start - DARK_GAP_S, (last.on_s + start) / 2)
         lights[-1] = replace(last, off_s=min(last.off_s, dark_from))
-    lights.append(LedCue(start, t.end_s, first, count, PLAY_NOW, "now", off_with=start))
+    lights.append(LedCue(start, t.end_s, first, count, PLAY_NOW, "now"))

@@ -51,6 +51,12 @@ def tracks(bpm, **named):
     return midi
 
 
+def with_chords(pitches):
+    """``tune``, over a chord of G held for each half bar."""
+    chords = [(at, 1.9, p) for at in range(0, len(pitches), 2) for p in (43, 47, 50)]
+    return tracks(120, sung=[(i, 0.9, p) for i, p in enumerate(pitches)], chords=chords)
+
+
 def test_transpose_finds_the_bottle_key():
     assert best_transpose([60, 64, 67], BOTTLES.pitches) == 12
     assert best_transpose([72, 76, 79], BOTTLES.pitches) == 0
@@ -59,7 +65,7 @@ def test_transpose_finds_the_bottle_key():
 
 def tune_and_bottles(result):
     """The arranged duet's pianist notes as (beat, pitch), and its bottle notes."""
-    song = result.written
+    song = result.song
     at = lambda e: (e.bar - 1) * song.meta.beats_per_bar + e.beat - 1  # noqa: E731
     piano = {(at(e), e.pitch) for e in song.part_events("pianist")}
     return piano, [(at(e), e.pitch) for e in song.part_events("robot")]
@@ -72,14 +78,13 @@ def test_the_pianist_plays_the_tune_and_the_bottles_a_second_voice():
     assert result.coverage_before < result.coverage_after == 1.0
     piano, bottles = tune_and_bottles(result)
     moved = [(i, p - 2) for i, p in enumerate(twinkle_d)]
-    assert set(moved) <= piano  # every tune note, at its time, in the piano part
-    assert result.written.parts["pianist"].role == "melody"
-    assert result.written.parts["pianist"].hand == "both"
+    assert result.song.parts["pianist"].role == "melody"
+    assert piano == set(moved)  # and nothing else: a tune alone is given no left hand
+    assert result.song.parts["pianist"].hand == "right"
     assert bottles and all(p in BOTTLES.pitches for _, p in bottles)
     tune_at = dict(moved)
     assert all((p - tune_at[b]) % 12 != 0 for b, p in bottles if b in tune_at)  # not the tune
-    assert check_robot(result.written, BOTTLES, part="robot").ok  # no repair needed
-    assert result.repairs == []
+    assert check_robot(result.song, BOTTLES, part="robot").ok  # no repair needed
     assert check_pianist(result.song, PIANO, part="pianist") == []
     assert clashes(result.song) == []
     assert len(result.chords) == result.song.bar_count
@@ -94,8 +99,10 @@ def test_the_bottles_answer_where_the_tune_holds_a_note():
 
 @pytest.mark.parametrize("level", [1, 2, 4])
 def test_the_level_is_the_left_hand_s(level):
-    result = arrange_midi_file(tune(TWINKLE_G), level=level)[0]
-    left = [e for e in result.song.part_events("pianist") if e.pitch < min(TWINKLE_G)]
+    result = arrange_midi_file(with_chords(TWINKLE_G), level=level)[0]
+    sung = min(TWINKLE_G) + result.transpose
+    left = [e for e in result.song.part_events("pianist") if e.pitch < sung]
+    assert result.song.parts["pianist"].hand == "both"
     at_once = max(sum((o.bar, o.beat) == (e.bar, e.beat) for o in left) for e in left)
     assert at_once == (3 if level >= 4 else 1)
     assert result.song.meta.difficulty_target is None  # the tune sets the piano's level
@@ -121,15 +128,18 @@ def test_retuning_suggestion():
     assert any("to G#5" in tip and "chord coverage" in tip for tip in result.record()["retuning"])
 
 
-def test_what_the_bottles_cannot_play_is_repaired_and_said():
-    """Bottles' notes faster than a slow carriage moves: repair changes the arranged
-    song, and says how."""
+def test_the_duet_is_written_for_the_instruments_and_fitted_by_the_rig_that_plays_it():
+    """Bottles' notes faster than a slow carriage moves: the arranger writes them as
+    arranged, for the bottles; the orchestrator repairs them for that carriage."""
+    from duet.orchestrator.fitting import for_the_rig
+
     slow = bottles_on_a_carriage(40, 200)
     held = [(i * 4, 4, 60 + 2 * (i % 2)) for i in range(4)]  # the bottles answer each beat
     result = arrange_midi_file(tracks(240, tune=held), robot=slow)[0]
-    assert not check_robot(result.written, slow, part="robot").ok
-    assert check_robot(result.song, slow, part="robot").ok
-    assert result.repairs and result.record()["repairs"] == [str(c) for c in result.repairs]
+    assert not check_robot(result.song, slow, part="robot").ok
+    assert "repairs" not in result.record()
+    repaired, _ = for_the_rig(result.song, slow)
+    assert repaired.changes and check_robot(repaired.song, slow, part="robot").ok
 
 
 def test_the_tune_is_found_whoever_plays_it_and_the_rest_is_harmony():
@@ -157,18 +167,18 @@ def test_any_tune_is_the_piano_s_and_the_bottles_play_another_line(pitches, leng
     piano, bottles = tune_and_bottles(result)
     assert {(s, p + result.transpose) for s, _, p in notes} <= piano
     assert check_robot(result.song, BOTTLES, part="robot").ok
-    assert clashes(result.written) == []
+    assert clashes(result.song) == []
     sounding = {s + k / 2: p + result.transpose for s, d, p in notes for k in range(int(d * 2) + 1)}
     assert all((p - sounding[b]) % 12 for b, p in bottles if b in sounding)
 
 
-# The piano alone (split=piano): the tune and its chords, both the person's ---------------
+# The piano alone (split=piano): the tune and its accompaniment, both the person's ---------------
 
 
 @pytest.mark.parametrize("level", [1, 2, 4])
-def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
+def test_for_the_piano_alone_the_tune_is_over_its_chords_in_one_part(level):
     """The tune in the octave it was written in, the left hand in the octave under it."""
-    song, warnings = piano_midi_file(tune(TWINKLE_G), title="Twinkle", level=level)
+    song, warnings = piano_midi_file(with_chords(TWINKLE_G), title="Twinkle", level=level)
     assert warnings == []
     (name,) = song.parts
     info = song.parts[name]
@@ -181,7 +191,7 @@ def test_for_the_piano_alone_the_tune_is_over_the_chords_in_one_part(level):
     right = [e for e in song.part_events(name) if e.pitch >= min(TWINKLE_G)]
     left = [e for e in song.part_events(name) if e.pitch < min(TWINKLE_G)]
     assert [e.pitch for e in right] == TWINKLE_G  # whole, as written
-    assert all(36 <= e.pitch < 48 for e in left)  # C2-B2: C3-B3 has some of the tune
+    assert all(min(TWINKLE_G) - 12 <= e.pitch for e in left)  # the octave under the tune
     assert song.meta.key == "G major" and song.meta.difficulty_target is None
     at_once = max(sum((o.bar, o.beat) == (e.bar, e.beat) for o in left) for e in left)
     assert at_once == (3 if level >= 4 else 1)  # the level is the left hand's
@@ -201,14 +211,17 @@ def test_for_the_piano_alone_the_tune_is_over_its_accompaniment():
     sung = [(i, 0.9, p) for i, p in enumerate([72, 76, 79, 76, 79, 83, 86, 83])]
     bass = [(0, 3.9, 48), (4, 3.9, 43)]
     song = piano_midi_file(tracks(120, vocals=sung, bass=bass))[0]
-    assert [e.pitch for e in song.events if e.pitch >= 60] == [p for _, _, p in sung]
+    tune = min(p for _, _, p in sung)  # the left hand is under it
+    assert [e.pitch for e in song.events if e.pitch >= tune] == [p for _, _, p in sung]
 
 
-def test_for_the_piano_alone_the_tune_alone_is_the_right_hand_and_no_left():
-    song, warnings = piano_midi_file(tune(TWINKLE_G), title="Twinkle", split="tune")
+@pytest.mark.parametrize("asked", [{"split": "tune"}, {"split": "piano", "level": 4}])
+def test_for_the_piano_alone_a_tune_alone_is_the_right_hand_and_no_left(asked):
+    """Whatever is asked: a left hand the piece does not have is never made up."""
+    song, warnings = piano_midi_file(tune(TWINKLE_G), title="Twinkle", **asked)
     assert warnings == []
     (name,) = song.parts
-    assert song.parts[name].hand == "right"
+    assert song.parts[name].hand == "right" and song.parts[name].levels == ()
     assert [e.pitch for e in song.part_events(name)] == TWINKLE_G
     assert song.meta.key == "G major"
     assert check_pianist(song, PIANO, part=name) == []
@@ -236,7 +249,7 @@ def test_a_stored_song_on_the_piano_puts_its_melody_part_in_the_right_hand():
     song = song_for_piano(MARY, "piano", level=1)
     right = [e.pitch for e in song.part_events("pianist") if e.pitch >= 60]
     left = [e for e in song.part_events("pianist") if e.pitch < 60]
-    assert right == melody and left  # over a left hand from the chords
+    assert right == melody and left  # over a left hand from the bottles' notes
     assert song.meta.title == MARY.meta.title and song.meta.difficulty_target is None
 
 

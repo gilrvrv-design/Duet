@@ -165,11 +165,12 @@ def test_in_wait_mode_the_pianist_sees_each_note_s_light_only_when_it_is_to_be_p
 def test_in_wait_mode_the_next_keys_change_as_the_pianist_plays_and_the_song_ends_lit():
     """With show_next, the strip shows the key after the one to play in its own colour,
     until it is to be played, however late the one before is; once the song has ended, every key
-    is lit a moment, then none."""
+    flashes white three times, then none."""
     from duet.listener.listening import SimulatedPianist
     from duet.orchestrator.timelines import (
         FINISH,
-        FINISH_S,
+        FINISH_FLASH_S,
+        FINISH_FLASHES,
         NEXT_KEY,
         PLAY_NOW,
         led_count,
@@ -195,25 +196,63 @@ def test_in_wait_mode_the_next_keys_change_as_the_pianist_plays_and_the_song_end
     assert colour(67, c4.t_us + 10_000) == NEXT_KEY  # C4 played: G4 is
     assert colour(64, c4.t_us + 10_000) == NEXT_KEY  # E4: next until its time
     assert colour(64, e4.t_us - 1) == PLAY_NOW
-    end = rig.strip_at(g4.t_us + 2_000_000, leds)
-    assert end == [FINISH] * leds  # G4 has ended (a bar in all, at 120 bpm: 1 s)
-    assert rig.strip_at(g4.t_us + round((1 + FINISH_S) * 1e6) + 10_000, leds) == [(0, 0, 0)] * leds
+    end_us = g4.t_us + 1_000_000  # G4 has ended (two beats, at 120 bpm: 1 s)
+    flash_us = round(FINISH_FLASH_S * 1e6)
+    for i in range(FINISH_FLASHES):  # the whole strip white, then dark, each half a flash in
+        on_us = end_us + 2 * flash_us * i
+        assert rig.strip_at(on_us + flash_us // 2, leds) == [FINISH] * leds
+        assert rig.strip_at(on_us + flash_us * 3 // 2, leds) == [(0, 0, 0)] * leds
+    assert rig.strip_at(end_us + 10 * flash_us, leds) == [(0, 0, 0)] * leds
 
 
-def test_in_wait_mode_a_note_s_light_goes_out_once_it_is_played():
-    """Not at the note's written end: the light says "play this", and it was played.
-    Each note here lasts a whole bar, so the light would otherwise stay on long after."""
+def test_in_wait_mode_a_held_note_s_light_stays_on_until_it_is_let_go():
+    """A left hand's C2 held a whole bar under a tune: its light stays white while it is
+    held, however long the pianist took over the tune's notes meanwhile, and goes out at
+    its end, shifted as the performance waited."""
     from duet.listener.listening import SimulatedPianist
-    from duet.orchestrator.timelines import led_count, led_span
+    from duet.orchestrator.timelines import PLAY_NOW, led_count, led_span
 
-    song = make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 4, "C4"), (2, 1, 4, "G4")])
+    tune = [(1, 1, 1, "C4"), (1, 2, 1, "D4"), (1, 3, 1, "E4"), (1, 4, 1, "F4")]
+    song = make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 4, "C2"), *tune, (2, 1, 1, "G4")])
     clock = VirtualClock()
     rig = SimulatedRig(BOTTLES, clock=clock)
     perf = perform(song, one_rig(song, [rig]), clock, instruments=in_use(BOTTLES, PIANO),
                    keys=SimulatedPianist(reaction_s=0.4), mode="wait")  # fmt: skip
     rig.run()
     leds = led_count(PIANO)
-    for note in perf.played:
-        first_led, count = led_span(note.pitch, PIANO)
-        after = rig.strip_at(note.t_us + 10_000, leds)[first_led : first_led + count]
-        assert after == [(0, 0, 0)] * count, f"{note.pitch}'s light stayed on once played"
+    first_led, count = led_span(36, PIANO)
+
+    def c2(t_us):
+        return rig.strip_at(t_us, leds)[first_led : first_led + count]
+
+    pressed = {n.pitch: n.t_us for n in perf.played}
+    for pitch in (60, 62, 64, 65):  # held through each of the tune's presses
+        assert c2(pressed[pitch] + 10_000) == [PLAY_NOW] * count, pitch
+    assert c2(pressed[67] + 10_000) == [(0, 0, 0)] * count  # let go by the next bar
+
+
+def test_in_wait_mode_a_key_to_press_again_goes_dark_then_lights_on_time():
+    """C2 held two beats, then again: its light goes out DARK_GAP_S before the second
+    press is due (shifted as the performance waited), and is on again when it is."""
+    from duet.listener.listening import SimulatedPianist
+    from duet.orchestrator.timelines import DARK_GAP_S, PLAY_NOW, led_count, led_span
+
+    song = make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 2, "C2"), (1, 3, 2, "C2")])
+    clock = VirtualClock()
+    rig = SimulatedRig(BOTTLES, clock=clock)
+    perf = perform(song, one_rig(song, [rig]), clock, instruments=in_use(BOTTLES, PIANO),
+                   keys=SimulatedPianist(reaction_s=0.4), mode="wait")  # fmt: skip
+    rig.run()
+    leds = led_count(PIANO)
+    first_led, count = led_span(36, PIANO)
+
+    def c2(t_us):
+        return rig.strip_at(t_us, leds)[first_led : first_led + count]
+
+    first, second = perf.played
+    cue = second.t_us - 400_000  # its light comes on as it is due; pressed 0.4 s later
+    gap_us = round(DARK_GAP_S * 1e6)
+    assert c2(cue - gap_us - 10_000) == [PLAY_NOW] * count  # still held
+    assert c2(cue - gap_us // 2) == [(0, 0, 0)] * count  # dark: to be pressed again
+    assert c2(cue) == [PLAY_NOW] * count  # on time
+    assert c2(second.t_us + 10_000) == [PLAY_NOW] * count  # and held

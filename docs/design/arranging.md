@@ -3,10 +3,11 @@
 Status: step 1 built in part (2026-12-03); step 2 built for MIDI import with ChatGPT (2026-12-20, `split=chatgpt`, `compose.arranging.arrange`); its command is not built; recordings are arranged the same way (2026-12-20). Step 1 is offered as a choice on MIDI import (`split=line`,
 `songwriter/arrange_midi.py`): one transposition for the song, to the bottles' key; the
 pianist plays the song, its tune (found note by note, `duet.orchestrator.melody`) in the
-right hand over a light left hand from the chords (level 1), the same both hands as on
+right hand over a light left hand from the piece's other notes (level 1), the same both hands as on
 the piano alone; and the bottles a second voice from the chords (`second_voice`: a chord
 tone a third or a sixth from the tune on the strong beats, answers where the tune holds a
-note or rests, never the tune itself), then repair. It is also how a recording becomes a
+note or rests, never the tune itself); since 2026-12-25 the rig that plays it repairs it
+(`orchestrator.fitting`), not the arranger. It is also how a recording becomes a
 duet: its transcription is MIDI, and that MIDI is arranged the same way. Until
 2026-12-24 the bottles took the tune's melody line (a skyline, measured on POP909: 88%
 and 95% of the melody notes found) and the piano the chords at a level; a pianist who
@@ -18,21 +19,24 @@ no other was found with weights (ByteDance's ISMIR 2022 model publishes code onl
 The choices on MIDI import and on a recording (`split`): `top` (as written), `line`
 (step 1, by the rules), `chatgpt` (step 2, falling back to `line`), and `piano` (built
 2026-12-21): no duet, the piano alone, the tune in the right hand over a
-left hand from the same chords at the level, and
+left hand from its other notes at the level, and
 `tune` (2026-12-23): the right hand alone, no left hand,
 for playing a song alone on a small keyboard. Since 2026-12-24 both find the tune note
 by note, whichever part or track has it (`duet.orchestrator.melody`; how it was learned and
 measured: [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
-labels say. On the Play page the xylophone chooses: with the bottles ("Bottle rig" or
-"Virtual" in "Who plays") the song is the duet (`chatgpt`); "Off" (since 2026-12-25, in
-place of the "Arrangement" buttons) plays it on the piano alone. The "Difficulty"
+labels say. On the Play page the bottles choose: with them ("Bottle rig" or
+"On screen" under "Bottles" in "Who plays") the song is the duet (`chatgpt`); "Off" (piano
+solo; since 2026-12-25, in place of the "Arrangement" buttons) plays it on the piano alone. The "Difficulty"
 buttons, section 3 ("Melody": the right hand alone, `tune`; Easy, Medium and Hard: a
 left hand added, `piano` at levels 1, 2 and 4) are for both: since 2026-12-25 a duet
 too, a site's or one made from an added file or a description, is played with its piano
-part made so, the tune of its own piano part found note by note (as written where it is
-one line) and the bottles as written (`orchestrator.for_piano.with_the_bottles`), so the
-pianist chooses how much they play. A site duet whose bottles carry the tune (Sunrise,
+part made so, the tune of the original MIDI file all the way through, also in the bars
+where the duet gives it to the bottles, but for the bars it leaves the pianist
+silent, where only the left hand may play (with no original, the tune of its own piano part,
+found note by note), the left hand from the original MIDI file, and the bottles as written
+(`orchestrator.for_piano.with_the_bottles`), so the
+pianist chooses how much they play. A site duet with no original whose bottles carry the tune (Sunrise,
 Rain) gives the pianist its own line, not the tune. Either is a way to
 play the song chosen, adapted by the orchestrator (`orchestrator/for_piano.py`) when
 chosen, that makes no other song: a duet is still made at no level, and a level chosen
@@ -40,6 +44,19 @@ asks ChatGPT for nothing. A site's song
 is adapted from the stored song (`POST /v1/songs/{song_id}/piano`; with the bottles,
 `bottles=true`), unless it is played on the piano alone and was arranged from a MIDI
 file, which is kept with it and is then what the piano plays.
+
+Since 2026-12-25 the left hand under the tune, on the piano alone, in the rules' duets
+and in any duet played at a level, ChatGPT's too, is the orchestrator's choice from the MIDI file's own notes that are not the tune's
+(`orchestrator/left_hand.py`); chords read from the notes, one a bar, wrote it before.
+On 76 pop songs in 4/4 of POP909-CL (every twelfth), against the chords people marked in
+them, at levels 1, 2 and 4: the lowest note on beat 1 was the marked bass in 94% of bars
+(before: 32%, 30%, 27%), and 97%, 94% and 92% of its notes were in the marked chord
+(before: 74%, 77%, 77%). A piece with no accompaniment, as every recording's
+melody, has no left hand at any level: the rules never make up chords for a piece that has none.
+ChatGPT is a songwriter, so the left hand it writes, in a duet of such a piece or in a song
+of its own, stays, and the levels are chosen from it. Easy is offered where a song has any
+left hand, its other bars left blank; Medium and Hard where at least half its bars have what
+they add (`for_piano.levels`).
 
 ## The problem
 
@@ -96,8 +113,8 @@ A new `songwriter/arrange_midi.py`, run by MIDI import before repair:
   never the first or last note of the phrase.
 - **Hand over**: a phrase that keeps under a set share of its notes (say 70%) goes to the
   piano whole; the bottles rest or take its long notes.
-- **Piano by level**: the piano part is rebuilt from the chords at the song's difficulty
-  (`accompaniment.pianist_part`, reused), plus the melody phrases handed over, kept an
+- **Piano by level**: the piano part is chosen from the piece's accompaniment at the
+  song's difficulty (`orchestrator/left_hand.py`), plus the melody phrases handed over, kept an
   octave or more below the bottles while they play.
 - Repair then runs as now; it should find little left to fix. Its changes are reported
   as today.
@@ -135,8 +152,10 @@ problems back and repairs at the end):
 2. **One more check** in the loop: how much of the source's tune the duet keeps (the
    top note of each onset, heard at its time in either part, any octave, under one
    transposition). Under a set share (80% to start), it goes back as a problem, like the
-   copyright guard's. The other checks are the existing ones: the bot's part (the
-   bottles, one at a time, the travel times, the duty limit) and the person's level.
+   copyright guard's. The other checks are the existing ones: the bot's part as written
+   for the bottles (only their notes, one at a time; since 2026-12-25 not the travel
+   times or the duty limit, which are the rig's: it fits the duet to itself,
+   `orchestrator.fitting`) and the person's level.
    The bars where the tune rests and the piece plays on (an introduction, a break) must
    be the piece's too (`faithful.rests_lost`): some piano, and both parts on its chords.
    The composer is given the tune as a line, each note over as the next starts. What comes
@@ -144,8 +163,8 @@ problems back and repairs at the end):
    piano holds for less than half its written length gets that length back, until the
    piano needs the key again, or would hold more keys at once than the level allows, or a
    bottle would clash with it. ChatGPT once wrote a whole piece in notes of 0.1 beat.
-3. **Last word with the code**: after up to two rounds of feedback, `repair_bots` and the
-   level rules, as for any composition. With no API key, or when Claude fails, step 1's
+3. **Last word with the code**: after up to two rounds of feedback, `written_for` (the
+   bottles' part folded onto their notes, one at a time) and the level rules, as for any composition. With no API key, or when Claude fails, step 1's
    arrangement is used, and the result says which arranger made it.
 4. **Where it runs**:
    - on the command line, a new command, `arrange <midi> <out>` (planned, not built), with `--arranger rules|claude`
@@ -157,7 +176,8 @@ problems back and repairs at the end):
    Built (2026-12-20): `split=chatgpt` on `POST /v1/songs/try`, `/v1/songs/import` and
    `/v1/transcriptions/try`. The Play page offers no choice: every MIDI file and recording
    loaded there is arranged by ChatGPT, the rules only its fallback, and the page says
-   which arranged it and why. ChatGPT gives the pianist the whole tune, as written, over
+   which arranged it and why: its panel follows the job's steps (Read, Arrange with
+   ChatGPT's try, Fit to bottles), then lists how the song was made. ChatGPT gives the pianist the whole tune, as written, over
    a light left hand, and the bottles a second voice that never plays the tune (a
    counter-melody, harmony notes a third or a sixth from it, answers in its gaps), as the
    chat test that ChatGPT passed asked (its prompt is the model): the pianist plays with both hands from C2 to C7, ChatGPT is

@@ -22,6 +22,7 @@ import io
 import itertools
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -33,7 +34,7 @@ from duet.music.song import COMMON_TIME, DUO, Duo, PartName, Song, clamp_tempo
 from duet.music.timing import beat_index, position
 from duet.music.track import TrackNote, skyline
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
-from duet.orchestrator.for_piano import PianoSplit, for_piano
+from duet.orchestrator.for_piano import PianoSplit, Read, for_piano, read
 from duet.orchestrator.melody import tune_notes
 from duet.songwriter import arrange_midi
 
@@ -309,7 +310,7 @@ def arrange_midi_file(
     drums': the person plays the tune over a left hand at ``level``, the bot a second
     voice; and what the import had to ignore or change."""
     read = _read(source, title)
-    players = [[read.placed[i] for i in notes] for notes in _players(read)]
+    players = _played(read)
     arrangement = arrange_midi.arrange(
         players, read.meta, duo, robot or robot_profile(duo.bot_instrument), level
     )
@@ -328,8 +329,21 @@ def piano_midi_file(
     (duet.orchestrator.for_piano), from the notes of every track but the drums'; and what
     the import had to ignore or change."""
     read = _read(source, title)
-    players = [[read.placed[i] for i in notes] for notes in _players(read)]
+    players = _played(read)
     return for_piano(players, read.meta, split, level, duo), read.warnings
+
+
+@lru_cache(maxsize=16)
+def read_piece(midi: bytes) -> Read:
+    """The file's key, chords, tune and accompaniment, as written, for the duets arranged
+    from it. Finding a long piece's tune takes a second or so, and a duet is asked for at
+    each level: the last few files' are remembered."""
+    piece = _read(midi, title=None)
+    return read(_played(piece), piece.meta)
+
+
+def _played(read: _Read) -> list[list[TrackNote]]:
+    return [[read.placed[i] for i in notes] for notes in _players(read)]
 
 
 def _tune(read: _Read, players: list[list[int]]) -> list[tuple[int, int]]:

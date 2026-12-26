@@ -1,12 +1,31 @@
 // songs --------------------------------------------------------------------------------
-const level = (n) => `piano level ${n}`;  // the pianist's part: 1 easiest, 5 hardest
-async function listSongs(songs) {  // the site's songs (GET /v1/songs), the first shown
-  songs.sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));  // easiest first
-  $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)} · ${level(s.difficulty)}</option>`).join("");
+// The site's songs (GET /v1/songs), easiest first, and those this browser keeps: the one
+// last chosen shown, else the first. Each is named by its title alone: "Difficulty" is the
+// level its piano part is played at.
+async function listSongs(songs) {
+  songs.sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));
+  $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join("");
   listKept();
+  const last = kept.get(KEPT_CHOSEN, null);
+  if ([...$("song").options].some((o) => o.value === last)) { $("song").value = last; fold(true); }
   showMaking();
   await showChosen();
 }
+// The song card, folded to one line once a song is chosen (✓ Song · its title · Change), so
+// the next choice is on the screen; Change opens it again. The song chosen is kept: a later
+// visit opens on it, folded.
+const KEPT_CHOSEN = "play.song";
+const songTitle = () => tried.get($("song").value)?.title ?? $("song").selectedOptions[0]?.text;
+function fold(on) {
+  $("song-card").classList.toggle("folded", on);
+  $("song-sum").textContent = songTitle();
+}
+function chooseSong(id) {  // a song the person chose: kept, and the card folded
+  $("song").value = id;
+  kept.set(KEPT_CHOSEN, id);
+  fold(true);
+}
+$("change").onclick = () => { fold(false); $("song").focus(); };
 async function showChosen() {  // the song chosen, and its score as a practice would plan it
   await showSong();
   previewScore();
@@ -15,8 +34,9 @@ async function showChosen() {  // the song chosen, and its score as a practice w
 // compose.js), by their option's value: stored by no site, so a practice is sent the song
 // itself. Kept in this browser with what made them (``made``: the file's fingerprint ``fp``
 // and how it was asked to be made, ``asked``, a described song's with its words), so the
-// same file asked for the same way is not arranged again. A file added for the piano alone
-// has no duet yet: it is its original, and none is written until one is asked for. A duet
+// same file asked for the same way is not arranged again. Every file added is made into its
+// duet; one kept for the piano alone before 2026-12-25 is its original, and its duet is
+// made when the bottles are chosen for it. A duet
 // the rules made because ChatGPT could not is for this visit only: added again, ChatGPT is
 // asked again.
 const KEPT_SONGS = "play.songs";
@@ -39,14 +59,14 @@ async function base64(file) {
 const midiName = (file) => `${file.name.replace(/\.[^.]*$/, "")}.mid`;  // its stem is the song's title
 const triedId = (made) => `tried-${made}`;
 const lasting = (t) => !/^the rules/.test(t.report?.arranger || "");  // made as it was asked
-function listTried(t, where) {  // an added song in the list, in place of one made before
+function listTried(t, where) {  // an added song in the list, where one made before was
   const id = triedId(t.made);
   tried.set(id, t);
-  unlist(id);
-  const words = [t.title, isDuet(t) && level(t.difficulty), where].filter(Boolean).join(" · ");
-  $("song").insertAdjacentHTML("beforeend", `<option value="${esc(id)}">${esc(words)}</option>`);
+  const option = optionOf(id) ?? $("song").appendChild(new Option("", id));
+  option.text = [t.title, where].join(" · ");
 }
-function unlist(id) { [...$("song").options].find((o) => o.value === id)?.remove(); }
+const optionOf = (id) => [...$("song").options].find((o) => o.value === id);
+function unlist(id) { optionOf(id)?.remove(); }
 // The songs this browser keeps, listed. Until 2026-12-24 each way a song was played on the
 // piano alone was kept as a song of its own: a site song's go, and an added file's become
 // the file, once, unless its duet is listed (one whose original was not kept stays as it is).
@@ -85,28 +105,47 @@ async function showSong(id = $("song").value, way = played()) {
   shown = song;
   $("save-plan").hidden = false;
   $("forget-song").hidden = !tried.has(id);
-  const piano = Object.entries(song.parts).filter(([, p]) => p.instrument.startsWith("piano")).map(([name]) => name);
-  const pitches = song.events.filter((e) => piano.includes(e.part)).flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
-  const yours = song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
-  [lo, hi] = pitches.length ? [Math.min(...pitches) - 2, Math.max(...pitches) + 2] : SHOWN_KEYS;
-  while (hi - lo < 19) { lo -= 1; hi += 1; }
-  if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
-  wake();  // the keys shown
+  const yours = pianists(song);
+  if (!offerLevels(song)) return playedThisWay(tried.get(id));  // at a level it has
+  showKeys();
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
   nameKeys();
-  showSummary();
+  showTempo();
   $("start").disabled = false;  // a song to practise: until now, Start had none to send
-  $("song-note").textContent = `${view.bars} bars · ${Math.round(song.meta.tempo_bpm)} bpm · pianist's notes ${yours.length ? nameOf(Math.min(...yours)) + "–" + nameOf(Math.max(...yours)) : "none"}`;
+  $("song-note").textContent = facts(view);
+}
+// The piano keys shown: those of the piano chosen in "Who plays". A real piano's are its
+// board's, as the board describes itself (its strip's lowest and highest keys, as set up on
+// it), whatever the song and level: the orchestrator fits the part onto them
+// (POST /v1/live/planned). The site's piano, on screen or the virtual pianist's, has the
+// keyboard profile's 88: of them, those around the pianist's notes of the song shown.
+function showKeys() {
+  const strip = pianist === "real" ? found.lights?.board?.strip : null;
+  if (strip) [lo, hi] = [strip.low, strip.high];
+  else {
+    const pitches = shown ? pianists(shown) : [];
+    [lo, hi] = pitches.length ? [Math.min(...pitches) - 2, Math.max(...pitches) + 2] : SHOWN_KEYS;
+    while (hi - lo < 19) { lo -= 1; hi += 1; }
+    if (black(lo)) lo -= 1; if (black(hi)) hi += 1;
+  }
+  $("piano").dataset.keys = `${lo} ${hi}`;
+  wake();
+}
+const pianists = (song) => song.events.filter((e) => song.parts[e.part].performer === "human").flatMap((e) => (e.pitches || [e.pitch])).map(midiOf);
+function facts(view) {  // "16 bars · 80 bpm · pianist's notes G4–C6"
+  const yours = pianists(view.song);
+  const range = yours.length ? `${nameOf(Math.min(...yours))}–${nameOf(Math.max(...yours))}` : "none";
+  return `${view.bars} bars · ${Math.round(view.song.meta.tempo_bpm)} bpm · pianist's notes ${range}`;
 }
 // The piano part chosen is a way to play the song, as the tempo is, with the bottles or on
 // the piano alone: the song stays the one chosen, and the Hub adapts it
 // (duet.orchestrator.for_piano): a site's (POST /v1/songs/{id}/piano), or one added, from
 // its original on the piano alone (POST /v1/songs/try), else from the song (POST
-// /v1/songs/piano). What it gives is remembered while the page is open, and kept nowhere.
+// /v1/songs/piano), a duet's left hand from its original too. What it gives is remembered
+// while the page is open, and kept nowhere.
 const AS_WRITTEN = { written: true };  // a site's song as it is stored (GET /v1/songs/{id}): what a watched practice plays
 const adapted = new Map();  // adaptedKey -> the view
 const adaptedKey = (id, way) => JSON.stringify([id, way]);
-const onThePiano = (asked) => asked.split in PIANO;  // a song asked to be made for the piano alone
 async function adaptedFor(id, way, still) {  // the view, or none: why is said, if it is ``still`` asked for
   const key = adaptedKey(id, way);
   if (adapted.has(key)) return adapted.get(key);
@@ -118,7 +157,8 @@ async function adaptedFor(id, way, still) {  // the view, or none: why is said, 
     const view = way === AS_WRITTEN ? await api(`/v1/songs/${id}`)
       : !t ? await sent(`/v1/songs/${id}/piano`, way)
       : !bottles && originals.has(t.fp) ? await api("/v1/songs/try", { method: "POST", body: formFor(originalFile(t.fp), part) })
-      : await sent("/v1/songs/piano", { song: t.song, ...way });
+      : await sent("/v1/songs/piano", { song: t.song, original: originals.get(t.fp)?.midi, ...way });
+    if (tried.get(id) !== t) return;  // made again meanwhile: the new one is asked for
     adapted.set(key, view);
     if (still() && !bottles && way !== AS_WRITTEN) tryNote("note", pianoNote(t, way));
     return view;
@@ -149,12 +189,12 @@ function chosen() {  // another song, or another way to play it
   clearScore();
   return showChosen();
 }
-$("song").onchange = chosen;
-// How the song chosen is played, as "Xylophone" (Who plays) and "Difficulty" have it: with
-// the bottles (the bottle rig's or the virtual ones) a duet, with the xylophone off the
-// piano alone; either way the pianist plays a tune (a duet's: its piano part's), by itself
-// (hand "none": Melody) or over a left hand from its chords at a level. Its first xylophone is the
-// address's (practice.js).
+$("song").onchange = () => { chooseSong($("song").value); return chosen(); };
+// How the song chosen is played, as "Bottles" (Who plays) and "Difficulty" have it: with
+// the bottles (the bottle rig's or those on screen) a duet, with the bottles off the piano
+// alone; either way the pianist plays a tune (a duet's: its piano part's), by itself (hand
+// "none": Melody) or over a left hand from its accompaniment, where it has one,
+// at a level. Its first bottles are the address's (practice.js).
 const choice = { bottles: null, hand: "none" };
 const alone = () => choice.bottles === "off";  // the piano plays alone
 const realBottles = () => choice.bottles === "robot";
@@ -177,6 +217,19 @@ async function showMadeAs(change) {
     return alone();
   }
 }
+// The levels the song's own music has (its pianist's part's ``levels``,
+// duet.orchestrator.for_piano.levels) offered, beside Melody; the others hidden. A level
+// chosen that the song has not falls to the highest it has below it: whether the level
+// chosen was offered.
+function offerLevels(song) {
+  const offered = Object.values(song.parts).find((p) => p.performer === "human").levels.map(String);
+  const shown = (hand) => hand === "none" || offered.includes(hand);
+  for (const b of document.querySelectorAll("[data-hand]")) b.hidden = !shown(b.dataset.hand);
+  $("piano-part").dataset.levels = offered.length + 1;
+  if (shown(choice.hand)) return true;
+  showMadeAs({ hand: offered.filter((l) => Number(l) < Number(choice.hand)).pop() ?? "none" });
+  return false;
+}
 function showHand() { pressed("[data-hand]", (b) => b.dataset.hand === choice.hand); }
 // The choice that plays a song on the piano as it was ``asked`` (kept before 2026-12-25 at
 // any level: as kept).
@@ -188,10 +241,17 @@ function showMaking() {
   if (t && !isDuet(t) && !alone()) showMadeAs(aloneAs(t.asked));
   menus();
 }
-// The xylophone chosen: the song played with it, alone on the piano, or as the duet again.
+// The bottles chosen: the song played with them, alone on the piano, or as the duet again.
+const KEPT_BOTTLES = "play.bottles";  // those last turned on: a duet asked for so is played with them
+// Never the bottle rig where those on screen were chosen, nor where this page has no rig.
+const bottlesOn = () => kept.get(KEPT_BOTTLES, null) === "virtual" ? "virtual" : ADDRESS_BOTTLES;
 async function chooseBottles(bottles) {
   const was = alone();
-  if (bottles === choice.bottles || !await showMadeAs({ bottles })) return;
+  if (bottles === choice.bottles) return;
+  // Those on screen kept at once, the rig once it answers: a page left meanwhile, on screen
+  if (bottles === "virtual") kept.set(KEPT_BOTTLES, bottles);
+  if (!await showMadeAs({ bottles })) return;
+  if (bottles === "robot") kept.set(KEPT_BOTTLES, bottles);
   if (alone() !== was) {
     const t = tried.get($("song").value);
     return !alone() && t && !isDuet(t) ? makeAgain(t) : playedThisWay(t);
@@ -205,36 +265,38 @@ for (const b of document.querySelectorAll("[data-hand]")) b.onclick = () => {
   return playedThisWay(tried.get($("song").value));
 };
 function playedThisWay(t) {
-  if (t && !isDuet(t)) { t.asked = making(); keepTried(); }  // how it is played next time
+  if (t && !isDuet(t)) { t.asked = pianoPart(); keepTried(); }  // how it is played next time
   return chosen();
 }
 // An added song's duet, made as now asked from its original; a described song is described
 // again.
 function makeAgain(t) {
-  if (originals.has(t.fp)) return make(() => originalFile(t.fp), t.fp);
+  if (originals.has(t.fp)) return make(() => originalFile(t.fp), t.fp, true);
   if (t.asked?.prompt) tryNote("note", `To make “${t.title}” another way, describe it again.`);
   else tryNote("note", `To make “${t.title}” this way, choose its file again: this browser does not have its original.`);
   showMaking();
 }
 function tryNote(kind, text) { $("try-note").className = kind; $("try-note").textContent = text; }
-// Every duet loaded is arranged by ChatGPT, the pianist playing its tune; the server falls
-// back to its rules when ChatGPT cannot (not set up, past its budget, or no playable
-// duet), and says so. On the piano alone, by the rules, and no bottles: the tune, or the
-// tune and its chords, the level the left hand's. A duet is made at no level: its piano
-// part is played at the one chosen (played), so songs kept before 2026-12-24 asked for a
-// duet at a level are the same duet.
+// Every file added is made into its duet, arranged by ChatGPT, the pianist playing its tune,
+// whatever is chosen to play it: the server falls back to its rules when ChatGPT cannot (not
+// set up, past its budget, or no playable duet), and says so. "Who plays" and "Difficulty"
+// choose only how it is played: on the piano alone, by the rules from its original and no
+// bottles, the tune, or the tune and its accompaniment, the level the left hand's. A duet is
+// made at no level: its piano part is played at the one chosen (played), so songs kept
+// before 2026-12-24 asked for a duet at a level are the same duet. Songs kept before
+// 2026-12-25 made for the piano alone stay so, and are made into a duet when the bottles
+// are chosen for them (makeAgain).
 const ARRANGER = "chatgpt";
 const PIANO = {
   tune: "Piano: the tune alone, in the right hand.",
-  piano: "Piano, both hands: the tune in the right hand, its chords in the left.",
+  piano: "Piano, both hands: the tune in the right hand, its accompaniment in the left.",
 };
 const isDuet = (t) => !(t.asked?.split in PIANO);
-// The piano part chosen, the song played as chosen, and how a file is made: a duet, or for
-// the piano alone as it is played.
+// The piano part chosen, the song played as chosen, and how a file is made: its duet.
 function pianoPart() { return choice.hand === "none" ? { split: "tune" } : { split: "piano", difficulty: choice.hand }; }
 function played() { return { ...pianoPart(), bottles: !alone() }; }
-function making() { return alone() ? pianoPart() : { split: ARRANGER }; }
-function formFor(file, asked = making()) {  // the form that makes ``file`` into a song, as ``asked``
+const AS_A_DUET = { split: ARRANGER };
+function formFor(file, asked = AS_A_DUET) {  // the form that makes ``file`` into a song, as ``asked``
   const form = new FormData();
   form.append("file", file);
   for (const [k, v] of Object.entries(asked)) form.append(k, v);
@@ -247,13 +309,10 @@ async function fingerprint(file) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
   return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-// What makes a song: the file (``fp``: the fingerprint of the one added) and how it is asked
-// to be made; for the piano alone, the file itself, whichever way it is played.
+// What makes a song: the file (``fp``: the fingerprint of the one added), made into its duet.
+// One kept before 2026-12-25 for the piano alone is the file itself, whichever way it is played.
 const fileMade = (fp) => `${fp}-piano`;
-function madeOf(fp) {
-  const asked = making();
-  return { made: onThePiano(asked) ? fileMade(fp) : `${fp}-${Object.values(asked).join("-")}`, fp, asked };
-}
+const madeOf = (fp) => ({ made: `${fp}-${ARRANGER}`, fp, asked: AS_A_DUET });
 function arranged(view, asked) {  // how it was made, and what repair changed for the rig
   return PIANO[asked.split] || `${arrangedBy(view.report)} ${adjusted(view.report)}`;
 }
@@ -269,21 +328,57 @@ function adjusted(report) {  // what repair changed for the rig, in one line
   ].filter(Boolean);
   return changes.length ? `Adjusted for the rig: ${changes.join(", ")}.` : "Plays on the rig as written.";
 }
-function addTried(view, note, from) {  // a song tried for the rig, kept in this browser if it can be
-  const id = triedId(from.made), duet = isDuet(from);
-  if (!duet) adapted.set(adaptedKey(id, { ...from.asked, bottles: false }), view);
-  const t = duet ? { ...view, adjusted: note, ...from } : { title: view.title, ...from };
+// A song made on the page, kept in this browser if it can be, and listed; the panel says
+// what it is, and its Use it chooses it. One made for the song chosen (``from.chosen``) is
+// chosen at once, if that song still is and none plays: else the song still chosen, with
+// no duet, would turn the bottles off.
+// Where the song chosen is the same one, made before (or the file kept for the piano alone
+// before 2026-12-25, whose duet this is), the new one takes its place at once.
+function addTried(view, note, from) {
+  const id = triedId(from.made), t = { ...view, adjusted: note, ...from };
   tried.set(id, t);  // before it is kept, with the others
-  if (duet && from.fp && lasting(t)) { tried.delete(triedId(fileMade(from.fp))); unlist(triedId(fileMade(from.fp))); }  // the same song: one entry
+  forgetViews(id);
+  const piano = triedId(fileMade(from.fp));  // the file kept for the piano alone: the same song, one entry
+  const file = from.fp && lasting(t) && piano !== id ? piano : null;
+  const replaced = [id, file].includes($("song").value), stillChosen = [id, piano].includes($("song").value);
+  if (file) { tried.delete(file); unlist(file); }
   const why = !lasting(t) ? "ChatGPT did not arrange it, so it is asked again when the file is added again"
-    : !keepTried() || !duet && !keepOriginals() ? "this browser's storage is full" : null;
+    : !keepTried() ? "this browser's storage is full" : null;
   if (!why && !keepOriginals()) note += " Its original is kept for this visit only: this browser's storage is full.";
   listTried(t, why ? THIS_VISIT : KEPT);
-  showMadeAs(duet ? (alone() ? { bottles: ADDRESS_BOTTLES } : {}) : aloneAs(from.asked));
-  return chooseTried(from.made, why ? `${note} Kept for this visit only: ${why}.` : note);
+  const where = why ? `Kept for this visit only: ${why}.` : "Kept in this browser.";
+  const used = async () => {  // played as now chosen; one asked for by turning the bottles on, with them
+    if (from.chosen && alone()) {
+      chooseSong(id);  // first: the song chosen till now may have no duet, and turns them off
+      $("start").disabled = true;  // until it is shown
+      await showMadeAs({ bottles: bottlesOn() });
+    }
+    return chooseTried(from.made, why ? `${note} ${where}` : note);
+  };
+  if (from.chosen && stillChosen && !practising && !starting) { closePanel(); return used(); }  // the way the song chosen is now played
+  madePanel(t.title, [facts(view), note, where], used);
+  fold(false);  // the panel is in the song card, folded if another song was chosen meanwhile
+  if (replaced) return replaceChosen(id);
+}
+function forgetViews(id) {  // how the song ``id`` was adapted, now that it is made again
+  for (const key of adapted.keys()) if (JSON.parse(key)[0] === id) adapted.delete(key);
+}
+// The song chosen, made again as ``id``: chosen and shown; while a practice plays, or is
+// asked for, once that ends (showWaiting).
+let toShow = false;
+function replaceChosen(id) {
+  $("song").value = id;
+  kept.set(KEPT_CHOSEN, id);
+  toShow = true;
+  if (!practising && !starting) return showWaiting();
+}
+function showWaiting(show = showChosen) {
+  if (!toShow) return;
+  toShow = false;
+  return show();
 }
 function chooseTried(made, note) {
-  $("song").value = triedId(made);
+  chooseSong(triedId(made));
   tryNote("note", note);
   $("try-note").title = (tried.get(triedId(made)).report?.warnings || []).join("\n");
   return showChosen();
@@ -299,32 +394,32 @@ $("song-file").onchange = async () => {
 // One song made at a time, from getting its file (``source``) to the song; the menus then
 // say how the song chosen was made. ``fp``: the added file's fingerprint, where the source
 // is its original.
-async function make(source, fp = null) {
+// ``chosen``: made for the song chosen, the bottles turned on, so played with them as soon as
+// it is made.
+async function make(source, fp = null, chosen = false) {
   adding(true);
-  try { await add(await source(), fp); } catch (err) { tryNote("note bad", err.message); } finally { adding(false); showMaking(); }
+  try { await add(source, fp, chosen); } catch (err) { tryNote("note bad", err.message); } finally { adding(false); showMaking(); }
 }
-async function add(file, fp) {  // the song ``file`` makes: made before as asked, or made now
-  tryNote("note", `Reading “${file.name}”…`);
-  const from = madeOf(fp || await fingerprint(file));
+async function add(source, fp, chosen) {  // the duet the file makes: made before, or made now
+  const file = await source();
+  const from = { ...madeOf(fp || await fingerprint(file)), chosen };
   if (!RECORDING.test(file.name)) originals.set(from.fp, { name: midiName(file), midi: await base64(file) });
-  const piano = onThePiano(from.asked);  // any song made of the file plays that way
-  const before = [...tried.values()].find((t) => lasting(t) && (piano ? t.fp === from.fp : t.made === from.made));
+  const before = [...tried.values()].find((t) => lasting(t) && t.made === from.made);
   if (before) {
     keepOriginals();  // a song kept before originals were has its own from now on
-    return chooseTried(before.made, piano ? pianoNote(before, from.asked) : `Made before on this computer: ${before.adjusted}`);
+    return chooseTried(before.made, `Made before on this computer: ${before.adjusted}`);
   }
-  if (originals.has(from.fp)) return addFile("midi", originalFile(from.fp), from);  // a recording heard before, too
-  return addFile("recording", file, from);
+  if (originals.has(from.fp)) return addFile("midi", originalFile(from.fp), from, source);  // a recording heard before, too
+  return addFile("recording", file, from, source);
 }
 let beingMade = false;  // whether a song is being made
-// The controls that make a song: shut while one is made or a practice plays (the
-// xylophone's: choosable). So is, while one plays, the one that forgets it: another song's
-// score would take its grades.
+// The controls that make a song: shut while one is made or a practice plays (the choices
+// of the bottles and the piano's part: choosable). So is, while one plays, the one that
+// forgets it: another song's score would take its grades.
 function menus() {
   const shut = beingMade || practising;
   $("forget-song").disabled = practising;
   for (const id of ["song-file", "description", "compose"]) $(id).disabled = shut;
-  for (const b of document.querySelectorAll("[data-hand]")) b.disabled = shut;
   choosable(!practising);
 }
 function adding(on) { beingMade = on; menus(); }
@@ -333,58 +428,50 @@ function adding(on) { beingMade = on; menus(); }
 // that lost the Hub (a phone locked) or was opened again follows it again, and it is made
 // once. A recording is transcribed by SheetSage2 first, and the MIDI heard is its original.
 const KEPT_ADDING = "play.adding";  // the file being made: {job, name, from, original (a MIDI file's), kind, since}
-const HEARING = {
-  queued: "Sending it", started: "Sending it", connecting: "Starting the transcriber", decoding: "Reading it",
-  waiting: "Waiting for the recording before it", loading: "Loading SheetSage2",
-  listening: "Listening", transcribing: "Writing down its melody", ready: "Transcribed",
-  arranging: "Arranging the duet",
-};
 const TRY_ROUTE = { midi: "/v1/songs/try", recording: "/v1/transcriptions/try" };  // where each kind of file is made a song
-// The step a file is at: heard, if a recording, then written by ChatGPT and checked, over
-// again if it does not pass, as a described song is (compose.js).
-const addingWords = (stage) => HEARING[stage] || composingWords(stage);
-function addFile(kind, file, from) {
+function addFile(kind, file, from, source) {
   const since = Date.now();
-  return added(async () => {
-    const { id } = await api(`${TRY_ROUTE[kind]}?background=true`, { method: "POST", body: formFor(file) });
+  return added(async (signal) => {
+    const { id } = await api(`${TRY_ROUTE[kind]}?background=true`, { method: "POST", body: formFor(file, from.asked), signal });
     const asked = { job: id, kind, name: file.name, from, original: originals.get(from.fp), since };
     kept.set(KEPT_ADDING, asked);
     return asked;
-  }, kind, file.name, since);
+  }, kind, file.name, since, () => make(source, from.fp, from.chosen));
 }
-// The song the job asked for (``asking()``, since ``since``) makes of the file ``name``: kept
-// and chosen, or why not said.
-async function added(asking, kind, name, since) {
-  let stage = "started";
-  const say = () => tryNote("note", `“${name}”: ${addingWords(stage)}… ${Math.round((Date.now() - since) / 1000)} s.${/^(drafting|revising)/.test(stage) ? " Each try takes two or three minutes." : ""}`);
-  say();
-  const ticking = setInterval(say, 1000);
+// The song the job asked for (``asking(signal)``, since ``since``) makes of the file
+// ``name``, followed in the panel until it is made: kept and listed, or why not said.
+// ``again``: the file made again, if the page has it.
+async function added(asking, kind, name, since, again) {
+  const signal = makingPanel(name, since, "file", "Usually 2–3 min.");
   try {
-    const { job, from } = await asking();
-    const { midi, ...view } = await jobResult(job, (s) => { stage = s; say(); });
+    const { job, from } = await asking(signal);
+    const { midi, ...view } = await jobResult(job, madeAt, signal);
     if (kind === "recording") originals.set(from.fp, { name: midiName({ name }), midi });
     kept.set(KEPT_ADDING, null);  // before its song is kept, at once: a page opened again never adds it twice
-    await addTried(view, kind === "recording" ? heardAs(view, from.asked) : madeAs(view, from), from);
+    addTried(view, kind === "recording" ? heardAs(view, from.asked) : arranged(view, from.asked), from);
   } catch (err) {
     kept.set(KEPT_ADDING, null);
-    tryNote("note bad", `“${name}”: ${notMade(err)}`);
+    if (signal.aborted) stopped();
+    else failedPanel(name, notMade(err), again, () => $("song-file").click());
   }
-  clearInterval(ticking);
 }
-const madeAs = (view, from) => onThePiano(from.asked) ? pianoNote(from, from.asked) : arranged(view, from.asked);
+function stopped() { closePanel(); tryNote("note", "Stopped waiting for the song."); }
 const heardAs = (view, asked) => `${arranged(view, asked)} SheetSage2 heard ${count(view.heard.notes, "note")} in ${view.heard.key}, ${Math.round(view.heard.tempo_bpm)} bpm.`;
-function notMade(err) {  // why a file made no song, in words
-  if (err.code === "NOT_FOUND") return "the Hub restarted while it was being made. Add it again.";
-  return err instanceof TypeError ? "the Hub could not be reached. Add it again." : err.message;
+function notMade(err) {  // why no song was made, in words (a draft's problems: the first)
+  if (err.code === "NOT_FOUND") return "The Hub restarted while it was being made. Nothing was lost.";
+  return err instanceof TypeError ? "The Hub could not be reached." : err.message.split("\n")[0];
 }
 // The file being made when the page was last open, followed again (once the songs are
-// listed: its song is added to them).
+// listed: its song is added to them), and made again from its original if it fails. Read as
+// the page opens: a file added while the songs are being listed is followed already.
+const leftAdding = kept.get(KEPT_ADDING, null);
 async function addAgain() {
-  const asked = kept.get(KEPT_ADDING, null);
+  const asked = leftAdding;
   if (!asked) return;
   if (asked.original) originals.set(asked.from.fp, asked.original);
   adding(true);
-  await added(async () => asked, asked.kind, asked.name, asked.since);
+  const again = asked.original ? () => make(() => originalFile(asked.from.fp), asked.from.fp, asked.from.chosen) : null;
+  await added(async () => asked, asked.kind, asked.name, asked.since, again);
   adding(false);
   showMaking();
 }

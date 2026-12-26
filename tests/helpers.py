@@ -83,7 +83,9 @@ def draft(robot, pianist, **meta):
 GOOD = draft(
     [(1, 1, 2, "E5"), (1, 3, 2, "G5"), (2, 1, 4, "C6")], [(1, 1, 4, "C4"), (2, 1, 4, "E4")]
 )
-TOO_FAST = draft([(1, 1, 0.25, "C5"), (1, 1.25, 0.25, "C6")], [(1, 1, 4, "C4")])
+TOO_FAST = draft([(1, 1, 0.25, "C5"), (1, 1.25, 0.25, "C6")], [(1, 1, 4, "C4")])  # for a rig
+# two bottle notes at once: what a duet written for the bottles must not ask, on any rig
+TWO_AT_ONCE = draft([(1, 1, 2, "C5"), (1, 1, 2, "E5"), (2, 1, 4, "G5")], [(1, 1, 4, "C4")])
 
 
 class ScriptedComposer:

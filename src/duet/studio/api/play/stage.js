@@ -255,9 +255,16 @@ function drawPiano(now) {
   if ($("piano").dataset.next !== nextShown) $("piano").dataset.next = nextShown;
   const downShown = [...youDown.keys()].sort((a, b) => a - b).join(" ");  // the pianist's keys held
   if ($("piano").dataset.down !== downShown) $("piano").dataset.down = downShown;
+  const litShown = stripShown();
+  if ($("piano").dataset.lit !== litShown) $("piano").dataset.lit = litShown;
   for (const k of keys.filter((k) => !k.black)) fillKey(ctx, k, next, now);
   for (const k of keys.filter((k) => k.black)) fillKey(ctx, k, next, now);
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(pad, keyY, W - 2 * pad, 3);  // the fallboard's shadow
+}
+function stripShown() {  // the strip's lit LEDs, as drawn: each colour and how many show it
+  const lit = new Map();
+  for (const c of leds) if (c) lit.set(`${c}`, (lit.get(`${c}`) ?? 0) + 1);
+  return [...lit].map(([c, n]) => `${n}x${c}`).sort().join(" ");
 }
 function drawStrip(ctx, W) {  // the LED strip in its channel, over the keys
   const P = stage.piano, { pad, scale, X } = layout;

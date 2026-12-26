@@ -27,6 +27,11 @@ class Code(StrEnum):
     DUTY_CYCLE = "DUTY_CYCLE"
 
 
+# What a part written for the bottles must not ask, whatever rig plays it: a note they do
+# not have, or two at once. How soon one note may follow another is the rig's.
+WRITTEN = frozenset({Code.NOT_ON_BOTTLE, Code.SIMULTANEOUS})
+
+
 @dataclass(frozen=True)
 class Violation:
     code: Code
@@ -148,6 +153,13 @@ def check_robot(
         + _check_duty(strikes, profile)
     )
     return Report(sorted(violations, key=lambda v: (v.bar, v.beat, v.code)))
+
+
+def check_written(score: Song, profile: RobotProfile, *, part: str) -> Report:
+    """What ``part`` asks of ``profile``'s bottles that they cannot give on any rig: notes
+    they do not have, notes that start together (``WRITTEN``)."""
+    found = check_robot(score, profile, part=part).violations
+    return Report([v for v in found if v.code in WRITTEN])
 
 
 def _unmapped(score: Song, profile: RobotProfile, unmapped: list[int]) -> list[Violation]:

@@ -33,13 +33,13 @@ from duet.conductor.stopping import Stopped
 from duet.errors import Problem
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile
 from duet.music.song import Song
+from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.plan import Plan, build_plan, human_onsets
 from duet.orchestrator.timelines import COUNT_IN, PLAY_NOW, led_span
 from duet.progress import Progress
 from duet.protocol import TIMED, Home, LedFrameAt, Message, MoveAt, NoteAt, Stop, StrikeAt
 from duet.record import Mode
 from duet.rig_sim.firmware import check
-from duet.studio.api.rig import for_the_rig
 from duet.studio.architecture import COMPONENTS, LATE_US
 from duet.teacher.grading import graded_record, summary
 
@@ -478,7 +478,8 @@ def run_scenario(
     components = Components(scenario.name, progress)
     components.tell("repertoire", PASSED, "song read")
     components.tell("orchestrator", NOW, "planning")
-    playable, instruments = for_the_rig(score, robot)
+    repaired, instruments = for_the_rig(score, robot)
+    playable = repaired.song
     plan = build_plan(playable, instruments=instruments)
     components.tell("orchestrator", PASSED, f"planned · {len(plan.messages)} msgs")
     heard = BROWSER if scenario.pianist else None

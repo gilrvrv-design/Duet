@@ -106,7 +106,7 @@ def test_the_line_split_gives_the_pianist_the_tune_and_the_bottles_another_line(
     top = read_midi(HELD)[0]
     assert [e.pitch for e in top.part_events("robot")] == [64, 55, 52, 55, 65]
     arranged, warnings = arrange_midi_file(HELD)
-    line = arranged.written
+    line = arranged.song
     right = [e.pitch for e in line.part_events("pianist") if e.pitch >= 64]
     assert right == [64, 65]  # E4 F4, as written: C major already
     assert warnings == []
@@ -116,6 +116,6 @@ def test_the_line_split_gives_the_pianist_the_tune_and_the_bottles_another_line(
 
 def test_the_piano_rests_in_a_bar_with_no_notes():
     gap = timed_midi((0, 2, 72), (8, 2, 79))  # bars 1 and 3
-    duet = arrange_midi_file(gap)[0].written
+    duet = arrange_midi_file(gap)[0].song
     assert {e.bar for e in duet.part_events("pianist")} == {1, 3}
     assert {e.bar for e in duet.part_events("robot")} == {1, 3}

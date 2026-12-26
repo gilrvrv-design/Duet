@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 
@@ -123,7 +124,7 @@ def test_a_recording_arranges_as_its_midi_file_does(client):
     midi = {"file": ("hum.mid", client.get(f"/v1/transcriptions/{tid}/midi").content)}
     imported = client.post("/v1/songs/import", files=midi, data={"split": "line"}).json()
     assert imported["song"] == heard["song"]
-    said = ("transpose", "coverage_before", "coverage_after", "chords", "repairs", "retuning",
+    said = ("transpose", "coverage_before", "coverage_after", "chords", "retuning",
             "warnings", "playable")  # fmt: skip
     assert {k: imported[k] for k in said} == {k: heard[k] for k in said}
     # G B D F# down a tone: on the bottles' pitch classes
@@ -236,9 +237,7 @@ def test_lessons_from_a_transcription(client):
     assert [s["title"] for s in lesson["steps"]] == [
         "Level 1 slowly",
         "Level 1 at full speed",
-        "Level 2 slowly",
-        "Level 2 at full speed",
-    ]
+    ]  # a tune alone has no harder left hand
     assert lesson["current_step"] == 0
     step = client.get(f"/v1/songs/{lesson['steps'][0]['song_id']}").json()
     bad = client.post(
@@ -667,9 +666,9 @@ def test_a_duet_is_played_with_its_piano_part_made_at_a_level():
     from duet.music.song import load_song
 
     client = TestClient(create_app(store=new_store()))
-    mary = load_song(ROOT / "examples" / "mary-had-a-little-lamb.json")
-    stored = client.post("/v1/songs", json=mary.to_dict()).json()
-    robot = [e for e in mary.to_dict()["events"] if e["part"] == "robot"]
+    duet = load_song(ROOT / "examples" / "the-entertainer.json")
+    stored = client.post("/v1/songs", json=duet.to_dict()).json()
+    robot = [e for e in duet.to_dict()["events"] if e["part"] == "robot"]
     sizes = []
     for way in ({"split": "tune"}, {"split": "piano", "difficulty": 1},
                 {"split": "piano", "difficulty": 4}):  # fmt: skip
@@ -680,16 +679,54 @@ def test_a_duet_is_played_with_its_piano_part_made_at_a_level():
         hand = song["parts"]["pianist"]["hand"]
         assert hand == ("right" if way["split"] == "tune" else "both")
         sizes.append(sum(e["part"] == "pianist" for e in song["events"]))
-        sent = client.post("/v1/songs/piano", json={"song": mary.to_dict(), **way, "bottles": True})
+        sent = client.post("/v1/songs/piano", json={"song": duet.to_dict(), **way, "bottles": True})
         assert sent.json() == made.json()
     assert sizes == sorted(sizes) and len(set(sizes)) == 3  # more left hand at each level
+
+
+def test_a_duet_sent_with_its_original_has_its_left_hand_from_it():
+    """``original``, the MIDI file a duet was arranged from, as a stored song's is kept."""
+    client = TestClient(create_app(store=new_store()))
+    midi = (ROOT / "examples" / "originals" / "the-entertainer.mid").read_bytes()
+    song = json.loads((ROOT / "examples" / "the-entertainer.json").read_text())
+    way = {"song": song, "split": "piano", "difficulty": 4, "bottles": True}
+    alone = client.post("/v1/songs/piano", json=way).json()["song"]["events"]
+    original = base64.b64encode(midi).decode()
+    under = client.post("/v1/songs/piano", json={**way, "original": original})
+    assert under.status_code == 200, under.text
+    assert len(under.json()["song"]["events"]) > len(alone)
+    junk = base64.b64encode(b"not a song at all").decode()
+    refused = client.post("/v1/songs/piano", json={**way, "original": junk})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "MIDI_INVALID"
+
+
+def test_a_duet_sent_for_the_piano_is_refused_whole_before_it_is_read():
+    """An ``original`` over the MIDI files' limit is FILE_TOO_LARGE, unread; a duet whose
+    piano part has no notes is SONG_UNPLAYABLE, not an error of the site."""
+    from duet.studio.api.limits import MIDI_BYTES
+
+    client = TestClient(create_app(store=new_store()))
+    song = json.loads((ROOT / "examples" / "the-entertainer.json").read_text())
+    way = {"split": "piano", "difficulty": 1, "bottles": True}
+    huge = base64.b64encode(b"\0" * (MIDI_BYTES + 1)).decode()
+    refused = client.post("/v1/songs/piano", json={"song": song, **way, "original": huge})
+    assert refused.status_code == 413, refused.text
+    assert refused.json()["code"] == "FILE_TOO_LARGE"
+    silent = {**song, "events": [e for e in song["events"] if e["part"] != "pianist"]}
+    refused = client.post("/v1/songs/piano", json={"song": silent, **way})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "SONG_UNPLAYABLE"
+    silent = {**song, "events": [e for e in song["events"] if e["part"] == "pianist"]}
+    alone = client.post("/v1/songs/piano", json={"song": silent, **way, "bottles": False})
+    assert alone.status_code == 200, alone.text  # its bots' parts are not played
 
 
 def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
     """split=piano (orchestrator.for_piano): one part, the person's, the
     tune over a left hand at the level; nothing for the bottles to repair, and a plan file
     of light cues for either board."""
-    from duet.music.pitch import HEARD_RANGE, midi_to_name
+    from duet.music.pitch import HEARD_RANGE, name_to_midi
     from duet.music.song import load_song
 
     client = TestClient(create_app(store=new_store()))
@@ -698,7 +735,8 @@ def test_a_midi_file_can_be_made_a_song_for_the_piano_only():
     assert tried.status_code == 200, tried.text
     view = tried.json()
     assert list(view["song"]["parts"]) == ["pianist"]
-    assert view["pianist_range"] == [midi_to_name(p) for p in HEARD_RANGE]  # all heard
+    assert view["pianist_range"] == ["C4", "C6"]  # the left hand in the octave under the tune
+    assert HEARD_RANGE[0] <= name_to_midi("C4") and name_to_midi("C6") <= HEARD_RANGE[1]
     report = view["report"]
     assert (report["shifted"], report["dropped"], report["folded"], report["tempo"]) == (
         0, 0, 0, None)  # fmt: skip

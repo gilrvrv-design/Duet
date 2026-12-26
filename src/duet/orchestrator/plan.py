@@ -52,9 +52,8 @@ class Plan:
     part_of: dict[int, str]  # message seq -> part
     planned: list[PlannedNote]
     timelines: dict[str, CarriageTimeline]  # bot part -> its carriage timeline
-    # A message that lights or puts out a key as a note is played (its "play now" light
-    # goes out, a "next key" light comes on or goes out) -> that note's start: wait mode
-    # sends it as soon as the note is heard.
+    # A message that lights a key as a note is played (a "next key" light comes on) ->
+    # that note's start: wait mode sends it as soon as the note is heard.
     lit_since: dict[int, int]
     # Wait mode, each of the people's onsets (its time) -> when its early light comes on,
     # and when the note before on each of its keys ends as written (``keys_from``).
@@ -187,9 +186,9 @@ def _light_part(
     score: Song, p, lights_for: _Lights
 ) -> tuple[list[tuple[Message, int | None]], list[PlannedNote], dict[int, int]]:
     """A person guided by lights: each note's lights on, then off, and the others
-    ``lights_for`` asks for. With each message, for one sent as a note is played, that
-    note's start (else None). And for each note's start with an early window, when it
-    opens."""
+    ``lights_for`` asks for. With each message, for one sent as a note is played (a light
+    coming on), that note's start (else None). And for each note's start with an early
+    window, when it opens."""
     bars = COUNT_IN_BARS if lights_for.count_in else 0
     cues = led_plan(
         score, p.profile, count_in_bars=bars, part=p.part,
@@ -198,7 +197,7 @@ def _light_part(
     lights: list[tuple[Message, int | None]] = []
     for cue in cues:
         on, off = _led_messages(cue)
-        lights += [(on, _with(cue.on_with)), (off, _with(cue.off_with))]
+        lights += [(on, _with(cue.on_with)), (off, None)]
     early = early_lights(score, p.profile, count_in_bars=bars, part=p.part)
     windows = {_us(start): _us(on) for start, on in early.items()}
     return lights, _planned(score, p.part, "human"), windows

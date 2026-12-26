@@ -17,6 +17,13 @@ def _too_large(limit: int, what: str) -> Problem:
     return Problem("FILE_TOO_LARGE", f"{what} are limited to {limit / 2**20:g} MB")
 
 
+def within(data: bytes, limit: int, what: str) -> bytes:
+    """``data``, at most ``limit`` bytes (FILE_TOO_LARGE, ``what`` it is)."""
+    if len(data) > limit:
+        raise _too_large(limit, what)
+    return data
+
+
 async def read_upload(file: UploadFile, limit: int) -> bytes:
     """The file, at most ``limit`` bytes (FILE_TOO_LARGE), and not empty (FILE_EMPTY)."""
     data = await file.read(limit + 1)

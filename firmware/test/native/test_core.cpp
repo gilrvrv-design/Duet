@@ -1921,6 +1921,28 @@ static void test_a_narrower_keyboard_lights_narrower_keys() {
   }
 }
 
+// On a dense strip (101 LEDs at 332 a metre over a 25-key board, C3 to C5) every white
+// key lights 3 LEDs and every black key 2, as the piano's profile has it
+// (test_every_key_lights_as_many_leds_as_the_others_of_its_colour in
+// tests/test_timelines.py); the highest key, C5, lights all 6 over it.
+static void test_every_key_lights_as_many_leds_as_the_others_of_its_colour() {
+  PianoSetup mini;
+  mini.low = 48;
+  mini.high = 72;
+  mini.strip_key = 48;
+  mini.leds = 101;
+  mini.leds_per_m = 332;
+  mini.white_key_mm = 19.5;
+  CHECK(piano_problem(mini) == nullptr);
+  const KeyboardInstrument keyboard = piano_keyboard(mini);
+  CHECK(keyboard.white_key_leds == 3 && keyboard.black_key_leds == 2);
+  Keys keys(keyboard);
+  for (int midi = 48; midi < 72; ++midi)
+    CHECK(keys.span(midi).count == (is_black_key(midi) ? 2 : 3));
+  CHECK(keys.span(48).first == 1 && keys.span(49).first == 5);
+  CHECK(keys.span(72).first == 91 && keys.span(72).count == 6);
+}
+
 // The strip can be nudged as far as its own length either way: 44 LEDs at 144 a metre
 // are 305.6 mm, so the white light can be put over any key it reaches.
 static void test_the_nudge_reaches_as_far_as_the_strip_is_long() {
@@ -2468,6 +2490,7 @@ int main() {
   test_the_led_strip_alone();
   test_the_calibration_lights_each_c_the_strip_reaches();
   test_a_narrower_keyboard_lights_narrower_keys();
+  test_every_key_lights_as_many_leds_as_the_others_of_its_colour();
   test_the_nudge_reaches_as_far_as_the_strip_is_long();
   test_the_white_key_width_round_trips_through_the_api();
   test_midi_out_alone();

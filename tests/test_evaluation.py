@@ -8,7 +8,8 @@ CASES = load_cases(ROOT / "evals" / "prompts.yaml")
 
 
 class RuleComposer:
-    """Deterministic stand-in for an LLM. ``quality`` < 1 makes some first drafts too fast."""
+    """Deterministic stand-in for an LLM. ``quality`` < 1 makes some first drafts ask two
+    bottle notes at once."""
 
     def __init__(self, quality=1.0):
         self.quality = quality
@@ -21,7 +22,7 @@ class RuleComposer:
         note = lambda b, beat, d, p: {"bar": b, "beat": beat, "dur": d, "pitch": p, "vel": 80}  # noqa: E731
         robot = [note(b, 1, 2, "E5") for b in range(1, bars + 1)]
         robot += [
-            note(b, 3 if not bad else 1.25, 2, "C6" if bad else "G5") for b in range(1, bars + 1)
+            note(b, 3 if not bad else 1, 2, "C6" if bad else "G5") for b in range(1, bars + 1)
         ]
         pianist = [note(b, 1, 4, "C4") for b in range(1, bars + 1)]
         return json.dumps(

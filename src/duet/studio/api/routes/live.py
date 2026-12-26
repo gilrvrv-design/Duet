@@ -24,10 +24,9 @@ from duet.listener.recording import SCRIPT
 from duet.listener.rig_ears import Hearing
 from duet.music.pitch import HEARD_RANGE
 from duet.music.song import Song, clamp_tempo
+from duet.orchestrator.fitting import for_the_rig, on_the_keys
 from duet.orchestrator.performers import (
     Instruments,
-    fitted_to_keys,
-    keyboards_set_up,
     played_by_bots,
 )
 from duet.record import Mode
@@ -38,7 +37,6 @@ from duet.studio.api.errors import Problem
 from duet.studio.api.rig import (
     DescribedBoard,
     carriage_instrument,
-    for_the_rig,
     greeting,
     own_carriage,
     own_rig,
@@ -228,10 +226,9 @@ def planned(ctx: Ctx, asked: PlannedIn):
     the practice fits it. Nothing connects: only the carriage instrument the practice
     would play on is needed (as ``_rig`` chooses it)."""
     score, playing = _practised(ctx, asked, _carriage(ctx, asked))
-    if asked.board is not None:
-        playing = keyboards_set_up(score, playing, asked.board.board("LIVE_INVALID").strip)
+    strip = asked.board.board("LIVE_INVALID").strip if asked.board is not None else None
     heard = heard_in(asked.mode) if asked.input == RIG_MIC else None
-    score, fit = fitted_to_keys(score, playing, heard)
+    score, playing, fit = on_the_keys(score, playing, strip, heard)
     return planned_score(score, plannable(score, playing).planned, fit)
 
 
@@ -246,7 +243,8 @@ def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Inst
     if asked.input is None and asked.lights is None:
         score = played_by_bots(score)  # nobody plays: the rig plays every part, the piano's too
     # (with the piano's own board, the pianist plays along by its lights, unheard)
-    return for_the_rig(score, robot)
+    repaired, playing = for_the_rig(score, robot)
+    return repaired.song, playing
 
 
 @router.post("/v1/live/listen", status_code=201)

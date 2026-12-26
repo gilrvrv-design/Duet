@@ -6,12 +6,12 @@ is first transcribed to MIDI, duet.songwriter.audio). The notes come as each pla
 1. The whole song moves to the key that puts the most of its notes on the bottles'
    pitch classes (FR-A21), so its chords are the bottles' too.
 2. The pianist plays the song (FR-A20, FR-A22): its tune in the right hand, found note
-   by note whoever plays it (duet.orchestrator.melody), over a light left hand from the
-   chords of every note (duet.orchestrator.for_piano.both_hands, the same both hands as
-   on the piano alone).
+   by note whoever plays it (duet.orchestrator.melody), over a light left hand the
+   orchestrator chooses from the piece's other notes, where it has any
+   (duet.orchestrator.for_piano.both_hands, the same both hands as on the piano alone).
 3. The bottles play a second voice from the harmony (``second_voice``): chord tones a
    third or a sixth from the tune on the strong beats, and answers where the tune holds
-   a note or rests; never the tune itself.
+   a note or rests; never the tune itself, nor a note that clashes with the left hand.
 4. Repair folds, shifts and drops what the bottles still cannot play, as for any song.
 5. Retuning a bottle is suggested when it would put more of the chords on the bottles
    (FR-A24).
@@ -37,8 +37,7 @@ from duet.music.pitch import (
 from duet.music.song import Duo, Song
 from duet.music.track import TrackNote, events
 from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony
-from duet.orchestrator.for_piano import Players, Read, both_hands, read
-from duet.orchestrator.repair import Change, RepairResult, repair_robot
+from duet.orchestrator.for_piano import Players, Read, both_hands, hand, read
 
 KEY_SHIFTS = 6  # the song moves at most this many semitones, up or down, to a key
 THIRDS_AND_SIXTHS = frozenset({3, 4, 8, 9})  # semitones, in any octave: the sweetest beside a tune
@@ -64,21 +63,12 @@ class Retuning:
 
 @dataclass(frozen=True)
 class Arrangement:
-    written: Song  # as arranged, before repair
-    repaired: RepairResult  # ``written`` made playable by the bot
+    song: Song  # as arranged for the instruments; the rig that plays it fits it (fitting)
     transpose: int  # semitones the whole song moved
     coverage_before: float  # share of the chords' notes on the bottles, before moving
     coverage_after: float  # and after
     chords: list[str]  # one per bar ("rest" for a bar without notes)
     retuning: list[Retuning]
-
-    @property
-    def song(self) -> Song:
-        return self.repaired.song
-
-    @property
-    def repairs(self) -> list[Change]:
-        return self.repaired.changes
 
     def record(self) -> dict:
         """What a stored duet says about how it was arranged."""
@@ -87,7 +77,6 @@ class Arrangement:
             "coverage_before": self.coverage_before,
             "coverage_after": self.coverage_after,
             "chords": self.chords,
-            "repairs": [str(c) for c in self.repairs],
             "retuning": [r.advice() for r in self.retuning],
         }
 
@@ -113,8 +102,7 @@ def arrange(
     written = _written(played, meta, duo, robot, level)
     on_bottles = chord_pitches(played.chords, robot)
     return Arrangement(
-        written=written,
-        repaired=repair_robot(written, robot, part=duo.bot),
+        song=written,
         transpose=shift,
         coverage_before=round(coverage(chord_pitches(before, robot), robot.pitches), 3),
         coverage_after=round(coverage(on_bottles, robot.pitches), 3),
@@ -127,13 +115,13 @@ def _written(played: Read, meta: dict, duo: Duo, robot: RobotProfile, level: int
     """The duet as arranged, before repair: ``played`` with both hands for the person, and
     the bot's second voice beside it."""
     beats_per_bar = meta["time_signature"][0]
-    bottles = second_voice(played.tune, played.chords, beats_per_bar, robot.pitches)
-    written = both_hands(played, duo.human, level, beats_per_bar)
-    written += events(duo.bot, bottles, beats_per_bar)
+    piano = both_hands(played, level, meta)
+    bottles = second_voice(played.tune, piano, played.chords, beats_per_bar, robot.pitches)
+    written = events(duo.human, piano, beats_per_bar) + events(duo.bot, bottles, beats_per_bar)
     return Song.model_validate(
         {
             "meta": {**meta, "key": played.key},
-            "parts": duo.parts(hand="both", lead="human"),
+            "parts": duo.parts(hand=hand("piano", played), lead="human"),
             "events": written,
         }
     )
@@ -145,6 +133,7 @@ def _shifted(notes: Sequence[TrackNote], semitones: int) -> list[TrackNote]:
 
 def second_voice(
     tune: Sequence[TrackNote],
+    piano: Sequence[TrackNote],
     chords: Sequence[Chord | None],
     beats_per_bar: int,
     bottles: Sequence[int],
@@ -153,7 +142,7 @@ def second_voice(
     on the bar's strong beats (its first and middle), a chord tone a third or a sixth
     from the tune note sounding (``_beside``); and on a beat where the tune strikes
     nothing (it holds a note or rests), an answer. Never the tune note's own pitch
-    class, nor one that clashes with it."""
+    class, nor one that clashes with it or with another note the ``piano`` has sounding."""
     strong = {0, (beats_per_bar + 1) // 2} if beats_per_bar > 1 else {0}
     line: list[TrackNote] = []
     previous = bottles[len(bottles) // 2]
@@ -165,33 +154,35 @@ def second_voice(
             answering = not any(at <= n.beat < at + 1 for n in tune)
             if not answering and beat not in strong:
                 continue
-            pitch = _beside(_sounding(tune, at), chord, bottles, previous)
+            pitch = _beside(_sounding(tune, at), _sounding(piano, at), chord, bottles, previous)
             if pitch is not None:
                 line.append(TrackNote(at, 1, pitch, SECOND_VOICE_VEL))
                 previous = pitch
     return line
 
 
-def _sounding(tune: Sequence[TrackNote], at: float) -> list[TrackNote]:
-    """The tune's notes sounding at beat ``at``, the latest started last."""
-    return sorted((n for n in tune if n.beat <= at < n.beat + n.dur), key=lambda n: n.beat)
+def _sounding(notes: Sequence[TrackNote], at: float) -> list[TrackNote]:
+    """The ``notes`` sounding at beat ``at``, the latest started last."""
+    return sorted((n for n in notes if n.beat <= at < n.beat + n.dur), key=lambda n: n.beat)
 
 
 def _beside(
     sounding: Sequence[TrackNote],
+    piano: Sequence[TrackNote],
     chord: Chord,
     bottles: Sequence[int],
     previous: int,
 ) -> int | None:
     """The bottle for the second voice: a tone of ``chord``, neither the pitch class of a
-    ``sounding`` tune note nor clashing with one, a third or a sixth from the latest where
-    one is, and the nearest ``previous`` of another pitch class where one fits, so the
-    line moves; None if no bottle has a chord tone that fits."""
-    avoided = CLASHING | {0}
+    ``sounding`` tune note nor clashing with a note of the ``piano``, a third or
+    a sixth from the latest where one is, and the nearest ``previous`` of another pitch
+    class where one fits, so the line moves; None if no bottle has a chord tone that fits."""
     fits = [
         p
         for p in bottles
-        if p % 12 in chord[1] and all((p - n.pitch) % 12 not in avoided for n in sounding)
+        if p % 12 in chord[1]
+        and all((p - n.pitch) % 12 for n in sounding)
+        and all((p - n.pitch) % 12 not in CLASHING for n in piano)
     ]
     if sounding:
         fits = [p for p in fits if (p - sounding[-1].pitch) % 12 in THIRDS_AND_SIXTHS] or fits

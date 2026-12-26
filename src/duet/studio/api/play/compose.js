@@ -1,73 +1,54 @@
 // A song described in a few words, composed by the site's composer, the pianist playing its
 // tune over a light left hand and the bottles a second voice, tried for the rig (POST
-// /v1/compositions/try): a job on the site, followed until it ends (jobResult); then kept
-// in this browser and chosen, as an added file is. The job is kept in this browser while
-// it runs, so a page that lost the site (a phone locked) or was opened again follows it
-// again, and the song is composed once. Each one is a new song: the same words again are
-// composed again.
-const COMPOSING = {
-  started: "Sending it", queued: "Sending it", drafting: "Writing the duet",
-  checking: "Checking it for the rig", repairing: "Fitting it to the rig", ready: "Written",
-};
+// /v1/compositions/try): a job on the site, followed in the panel until it ends
+// (making.js, jobResult); then kept in this browser and listed, as an added file is. The
+// job is kept in this browser while it runs, so a page that lost the site (a phone locked)
+// or was opened again follows it again, and the song is composed once. Each one is a new
+// song: the same words again are composed again.
 const KEPT_COMPOSING = "play.composing";  // the song being composed: {job, prompt, since}
-const composingWords = (stage) => {  // "revising:2": the composer's second try
-  const [name, round] = stage.split(":");
-  return name === "revising" ? `Writing it again, as the last try did not pass the check (try ${round})` : COMPOSING[stage] || stage;
-};
-let composing = null;  // how to stop waiting for the song being composed
-function waiting(on) {  // Cancel in Compose's place while a song is composed
-  $("compose").hidden = on;
-  $("cancel-compose").hidden = !on;
-  adding(on);
-}
 $("describe-form").onsubmit = (event) => {
   event.preventDefault();
   const prompt = $("description").value.trim();
-  if (!prompt) return;
+  if (prompt) return compose(prompt);
+};
+function compose(prompt) {
   const since = Date.now();
-  return composed(async () => {
-    const job = await api("/v1/compositions/try", { method: "POST",
+  return composed(async (signal) => {
+    const job = await api("/v1/compositions/try", { method: "POST", signal,
       headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
     const asked = { job: job.id, prompt, since };
     kept.set(KEPT_COMPOSING, asked);
     return asked;
-  }, since);
-};
-// The song a composition asked for (``asking()``, since ``since``) makes, followed until
-// it is composed: kept and chosen, or why not said.
-async function composed(asking, since) {
-  composing = new AbortController();
-  waiting(true);
-  let stage = "started";
-  const say = () => tryNote("note", `${composingWords(stage)}… ${Math.round((Date.now() - since) / 1000)} s. A song takes 20 to 60 s.`);
-  say();
-  const ticking = setInterval(say, 1000);
+  }, prompt, since);
+}
+// The song a composition asked for (``asking(signal)``, since ``since``) makes of the words
+// ``prompt``, followed until it is composed: kept and listed, or why not said.
+async function composed(asking, prompt, since) {
+  adding(true);
+  const signal = makingPanel(`“${prompt}”`, since, "words", "Usually under a minute.");
   try {
-    const { job, prompt } = await asking();
-    const view = await jobResult(job, (s) => { stage = s; say(); }, composing.signal);
+    const { job } = await asking(signal);
+    const view = await jobResult(job, madeAt, signal);
     const by = `Composed (${count(view.composed.rounds, "round")}).`;
-    await addTried(view, `${by} ${adjusted(view.report)}`, { made: `composed-${since}`, asked: { prompt } });
+    addTried(view, `${by} ${adjusted(view.report)}`, { made: `composed-${since}`, asked: { prompt } });
     $("describe").open = false;
   } catch (err) {
-    // in one line: a draft the composer never made playable lists each of its problems
-    if (composing.signal.aborted) tryNote("note", "Stopped waiting for the song.");
-    else if (err.code === "NOT_FOUND") tryNote("note bad", "Not composed: the site no longer has the song it was composing.");
-    else tryNote("note bad", `Not composed: ${err.message.split("\n")[0]}`);
+    if (signal.aborted) stopped();
+    else failedPanel(`“${prompt}”`, notMade(err), () => compose(prompt), describeAnother);
   } finally {
     kept.set(KEPT_COMPOSING, null);
-    clearInterval(ticking);
-    composing = null;
-    waiting(false);
+    adding(false);
     showMaking();
   }
 }
-// The song being composed when the page was last open, followed again (once the songs
-// are listed: it is added to them).
+function describeAnother() { $("describe").open = true; $("description").select(); }
+// The song being composed when the page was last open (read as the page opens, as
+// leftAdding is), followed again (once the songs are listed: it is added to them).
+const leftComposing = kept.get(KEPT_COMPOSING, null);
 function composeAgain() {
-  const asked = kept.get(KEPT_COMPOSING, null);
+  const asked = leftComposing;
   if (!asked) return;
   $("describe").open = true;
   $("description").value = asked.prompt;
-  return composed(async () => asked, asked.since);
+  return composed(async () => asked, asked.prompt, asked.since);
 }
-$("cancel-compose").onclick = () => composing.abort();

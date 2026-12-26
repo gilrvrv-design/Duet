@@ -110,7 +110,7 @@ def cmd_transcribe(args) -> int:
         print(
             f"duet: transposed {arrangement.transpose:+d}, chords on bottles "
             f"{arrangement.coverage_before:.0%} -> {arrangement.coverage_after:.0%}, "
-            f"chords {' '.join(arrangement.chords)}, {len(arrangement.repairs)} repair(s)"
+            f"chords {' '.join(arrangement.chords)}"
         )
         for tip in arrangement.retuning:
             print("tip: " + tip.advice())
@@ -221,7 +221,10 @@ def _add_transcribe(p: argparse.ArgumentParser) -> None:
     p.add_argument("--quantize", type=float, default=1.0, help="0 = as played, 1 = on the grid")
     p.add_argument("--duet", help="also arrange a playable duet into this .json or .mid file")
     p.add_argument(
-        "--difficulty", type=int, default=1, help="the pianist's left-hand level for --duet"
+        "--difficulty",
+        type=int,
+        default=1,
+        help="the pianist's left-hand level for --duet (a tune alone has no left hand)",
     )
     p.set_defaults(func=cmd_transcribe)
 

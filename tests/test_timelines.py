@@ -9,7 +9,8 @@ from duet.orchestrator.timelines import (
     COUNT_IN,
     DARK_GAP_S,
     FINISH,
-    FINISH_S,
+    FINISH_FLASH_S,
+    FINISH_FLASHES,
     NEXT_KEY,
     PLAY_NOW,
     InfeasibleSongError,
@@ -106,6 +107,27 @@ def test_a_sparse_strip_still_lights_one_led_per_key():
     assert all(led_span(m, sparse)[1] == 1 for m in range(21, 109))
 
 
+def test_every_key_lights_as_many_leds_as_the_others_of_its_colour():
+    """On a dense strip (a 25-key board, C3-C5, 332 LEDs a metre) each white key lights 3
+    LEDs and each black key 2, the middle ones of those over it; the highest key, C5, with
+    no black key beside it, lights all those over it, as before the counts."""
+    mini = Channel(
+        kind=LED_STRIP, count=101, strip_key=48, leds_per_m=332, white_key_mm=19.5, low=48, high=72
+    )
+    keyboard = KeyboardProfile(strip_over(PIANO.instrument, mini))
+    assert (keyboard.led.white_key_leds, keyboard.led.black_key_leds) == (3, 2)
+    spans = {m: led_span(m, keyboard) for m in range(48, 73)}
+    assert all(spans[m][1] == (2 if is_black_key(m) else 3) for m in range(48, 72))
+    uncounted = keyboard.led.revised({"white_key_leds": None, "black_key_leds": None})
+    whole = KeyboardProfile(keyboard.instrument.revised({"human": {"guide": uncounted}}))
+    assert spans[72] == led_span(72, whole) == (91, 6)  # C5: as it was
+    for m in range(48, 72):  # within the LEDs over the key, nearest its middle
+        (first, count), (a, n) = spans[m], led_span(m, whole)
+        assert a <= first and first + count <= a + n and abs(2 * first + count - 2 * a - n) <= 1
+    lit = sorted(spans.values())
+    assert all(f + c <= g for (f, c), (g, _) in zip(lit, lit[1:], strict=False))  # no LED shared
+
+
 def test_led_plan_cues():
     score = make_song(pianist=[(1, 1, 1, "C4"), (1, 3, 2, "E4")], tempo=120)
     cues = led_plan(score, PIANO, part="pianist")
@@ -122,15 +144,16 @@ def _on(cues, kind, first_led):
     return [c for c in cues if c.kind == kind and c.first_led == first_led]
 
 
-def test_the_song_ends_with_the_whole_strip_glowing():
+def test_the_song_ends_with_the_whole_strip_flashing_white_as_keyglow_s():
     """Once the last note of the song has ended (the bot's here, after the pianist's),
-    every key is lit for FINISH_S, then off."""
+    the whole strip flashes white three times, 150 ms on and 150 ms off, as KeyGlow's
+    finishSong does."""
     score = make_song(pianist=[(1, 1, 1, "C4")], robot=[(1, 2, 2, "C5")], tempo=120)
-    (finish,) = [
-        c for c in led_plan(score, PIANO, part="pianist", finish=True) if c.kind == "finish"
-    ]
-    assert (finish.on_s, finish.off_s) == (1.5, 1.5 + FINISH_S)
-    assert (finish.first_led, finish.count, finish.color) == (0, led_count(PIANO), FINISH)
+    flashes = [c for c in led_plan(score, PIANO, part="pianist", finish=True) if c.kind == "finish"]
+    assert (FINISH_FLASHES, FINISH_FLASH_S, FINISH) == (3, 0.15, (255, 255, 255))
+    ons = [1.5 + 2 * FINISH_FLASH_S * i for i in range(FINISH_FLASHES)]
+    assert [(c.on_s, c.off_s) for c in flashes] == [(on, on + FINISH_FLASH_S) for on in ons]
+    assert {(c.first_led, c.count, c.color) for c in flashes} == {(0, led_count(PIANO), FINISH)}
 
 
 def test_a_key_played_twice_in_a_row_goes_dark_before_its_second_play_now_light():
@@ -141,6 +164,29 @@ def test_a_key_played_twice_in_a_row_goes_dark_before_its_second_play_now_light(
     cues = led_plan(score, PIANO, count_in_bars=0, part="pianist")
     first, second = _on(cues, "now", first_led)
     assert first.off_s == pytest.approx(second.on_s - DARK_GAP_S)
+
+
+def test_a_held_note_s_key_stays_lit_until_it_is_let_go_then_flashes_for_its_next_press():
+    """A left hand's C2 held a whole bar, again at once for a beat, then a beat's rest:
+    its light is on for the whole bar, goes dark DARK_GAP_S before the second press (the
+    second's light on time), and goes out as the second note ends."""
+    score = make_song(pianist=[(1, 1, 4, "C2"), (2, 1, 1, "C2"), (2, 3, 1, "C2")], tempo=120)
+    cues = led_plan(score, PIANO, count_in_bars=0, part="pianist")
+    held, again, last = _on(cues, "now", led_span(36, PIANO)[0])
+    assert (held.on_s, held.off_s) == (0.0, pytest.approx(2.0 - DARK_GAP_S))
+    assert (again.on_s, again.off_s) == (2.0, 2.5)
+    assert (last.on_s, last.off_s) == (3.0, 3.5)  # after a rest: dark already, no gap
+    assert {c.color for c in (held, again, last)} == {PLAY_NOW}
+
+
+def test_the_dark_gap_is_long_enough_to_see_and_never_more_than_half_a_light():
+    """A tenth of a second or more; a short note's light keeps at least its first half."""
+    assert 0.1 <= DARK_GAP_S <= 0.15
+    score = make_song(pianist=[(1, 1, 0.25, "C4"), (1, 1.25, 0.25, "C4")], tempo=120)
+    first, second = _on(led_plan(score, PIANO, count_in_bars=0, part="pianist"), "now",
+                        led_span(60, PIANO)[0])  # fmt: skip
+    assert first.off_s == pytest.approx(max(second.on_s - DARK_GAP_S, second.on_s / 2))
+    assert second.on_s == 0.125
 
 
 def test_a_key_is_dark_between_its_notes():
@@ -169,9 +215,9 @@ def test_the_next_keys_light_only_when_asked_for():
     assert not [c for c in led_plan(score, PIANO, part="pianist") if c.kind == "next"]
     cues = led_plan(score, PIANO, part="pianist", show_next=True)
     nexts = [c for c in cues if c.kind == "next"]
-    assert [(c.first_led, c.on_s, c.off_s, c.on_with, c.off_with) for c in nexts] == [
-        (led_span(64, PIANO)[0], -0.25, pytest.approx(1.0 - DARK_GAP_S), None, None),
-        (led_span(67, PIANO)[0], 0.0, pytest.approx(2.0 - DARK_GAP_S), 0.0, None),
+    assert [(c.first_led, c.on_s, c.off_s, c.on_with) for c in nexts] == [
+        (led_span(64, PIANO)[0], -0.25, pytest.approx(1.0 - DARK_GAP_S), None),
+        (led_span(67, PIANO)[0], 0.0, pytest.approx(2.0 - DARK_GAP_S), 0.0),
     ]
     assert {c.color for c in nexts} == {NEXT_KEY}
     # the rest as without them
@@ -180,8 +226,9 @@ def test_the_next_keys_light_only_when_asked_for():
 
 
 def test_each_cue_has_a_colour_of_its_own():
-    """Play now is bright white; the next keys a dim colour apart from it."""
-    colours = [PLAY_NOW, NEXT_KEY, COUNT_IN, FINISH]
+    """Play now is bright white; the next keys a dim colour apart from it. The finish is
+    white too, but over the whole strip, flashing."""
+    colours = [PLAY_NOW, NEXT_KEY, COUNT_IN]
     assert len(set(colours)) == len(colours)
     assert max(NEXT_KEY) < max(PLAY_NOW)
 

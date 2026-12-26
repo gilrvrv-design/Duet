@@ -37,6 +37,7 @@ classDiagram
         instrument: "bottles-v1"
         performer: bot | human
         range: (low, high)
+        levels: the left hand's levels its song has (for the piano)
     }
     Song --> Meta
     Song --> "many" Event
@@ -57,9 +58,11 @@ classDiagram
   hears it, `songwriter/audio/sheetsage.py`), and knows nothing of the rig. MIDI import's arrangement (`midi_io.arrange_midi_file`, the rules
   in `songwriter/arrange_midi.py`) is the only code that makes a duet of notes: it moves
   the song to the bottles' key, gives the pianist the tune (found note by note,
-  `orchestrator/melody`) over a light left hand (`for_piano.both_hands`, as on the piano
-  alone), writes the bot a second voice from the chords, repairs the bot's part and
-  suggests a bottle retuning. A recording and a MIDI file with the
+  `orchestrator/melody`) over a light left hand the orchestrator chooses from the
+  piece's other notes (`orchestrator/left_hand.py`, as on the piano alone; a tune
+  with no accompaniment, as a recording's, gets no left hand), writes the
+  bot a second voice from the chords and suggests a bottle retuning; the rig that plays
+  it repairs the bot's part (`orchestrator/fitting.py`). A recording and a MIDI file with the
   same notes make the same duet.
 - Pitches are stored as MIDI numbers and written as names (`"E5"`), so JSON stays readable.
 - `duet.music.timing` is the only module that turns bars and beats into seconds.
@@ -89,8 +92,9 @@ flowchart LR
 ```
 
 The robot rules come from the **reachability matrix**: the minimum time between strikes
-on any two bottles, from the trapezoid motion model in `duet/instruments/kinematics.py`. The same table is
-put in Claude's prompt, so drafts are usually playable before any repair.
+on any two bottles, from the trapezoid motion model in `duet/instruments/kinematics.py`. It is
+the rig's, not the composer's: a duet is written for the instruments, and the rig that
+plays it repairs it (`orchestrator/fitting.py`).
 
 <details>
 <summary>Reachability matrix for <code>bottles-v1</code> (ms between consecutive strikes)</summary>
@@ -112,9 +116,15 @@ travel, then 15 ms to settle. Regenerate with `reachability(robot_profile()).as_
 
 ### Fitting the pianist's part onto the keys
 
-A board's piano can be smaller than the song: the piano board's strip says its keys,
-`low` to `high` (protocol 9), and `keyboards_set_up` gives the person's keyboard those
-keys. A practice (`duet.conductor.live.play_live`), its score before Start
+How many keys the part is played on is the piano that plays it. A real piano's are its
+board's: the piano board's strip says its keys, `low` to `high` (protocol 9), as set up on
+the board (on its own page, else `DUET_PIANO` in its firmware), and `keyboards_set_up` gives
+the person's keyboard those keys; a board over a 25-key keyboard has two octaves. The
+site's piano, on screen or the virtual pianist's, is the keyboard profile's (`piano-88`,
+A0 to C8). A piano part made from a tune at any level is the tune over a left hand in the
+octave under it, where its piece has an accompaniment (`for_piano.both_hands`), and every level is fitted onto the keys alike.
+The Play page draws a real piano's own keys at every level; the site's piano, the keys
+around the pianist's notes. A practice (`duet.conductor.live.play_live`), its score before Start
 (`POST /v1/live/planned`, given the board as it describes itself) and a plan file for
 the board (`plan_file`) then fit each person's part onto them with one function,
 `fitted_to_keys` in `duet.orchestrator.performers`:
@@ -152,11 +162,14 @@ on the beat.
 The conductor (`duet.conductor.perform`) takes the plan (`build_plan` in
 `duet.orchestrator.plan`) and streams its messages to the players ahead of time. Every
 part is played: each bot part's moves and strikes, each human part's light cues (the
-first human part's lights also count everyone in, and the last one's glow over the whole
-strip once the song has ended, `FINISH`; never after a stop, which clears the boards).
+first human part's lights also count everyone in, and the last one's flash the whole
+strip white three times once the song has ended, `FINISH`, as KeyGlow's does; never after
+a stop, which clears the boards).
 A key lights white (`PLAY_NOW`) only when it is to be played, for as long as the note
-(`timelines.led_plan`); it shows one light at a time, and a key lit just before goes
-dark for `DARK_GAP_S` first, so a key played twice in a row flashes twice. With
+is held (`timelines.led_plan`; in wait mode too, its end shifted as the performance
+waited); it shows one light at a time, and a key lit just before goes dark for
+`DARK_GAP_S` first, so a key held and then pressed again, or played twice in a row,
+goes out and flashes afresh. With
 `show_next` (`POST /v1/live`, the Play page's "Show next key"), each key lights dim
 (`NEXT_KEY`) from when the note two before it is played (in wait mode, just after) until
 it turns white. `routes` say which devices play
