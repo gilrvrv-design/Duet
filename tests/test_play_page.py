@@ -287,9 +287,10 @@ def test_the_song_card_folds_to_one_line_once_a_song_is_chosen(hub, phone):
 
 def test_each_card_folds_to_a_line_saying_what_is_chosen_and_opens_again(hub, phone):
     """The score, Who plays and Practice: a press on the heading folds the card to one line,
-    kept for the next visit; another opens it."""
+    kept for the next visit; another opens it. In a wide font (DejaVu Sans) too."""
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.add_style_tag(content="*{font-family:'DejaVu Sans'!important}")
     folds = {
         "Score": ("#score-card", "#score", None),
         "Who plays": ("#who-card", "[data-pianist=virtual]", "On screen · bottles on screen"),
