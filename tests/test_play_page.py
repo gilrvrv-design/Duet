@@ -2856,6 +2856,21 @@ def test_a_watcher_is_shown_the_song_as_it_is_stored(hub, phone):
     assert not [url for url in adapted if "/piano" in url]
 
 
+def test_a_watcher_s_piano_is_drawn_at_fit_whatever_size_it_keeps(hub, phone):
+    """The practice watched plays the song as written, and the watcher has no switch of
+    size: the keys are those around the pianist's notes, as at Fit, not the size kept."""
+    song = httpx.get(f"{hub}/v1/songs").json()[0]["id"]
+    watched = f"{hub}/?watch=nothing&song={song}"
+    phone.goto(watched)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    fit = phone.locator("#piano").get_attribute("data-keys")
+    phone.evaluate("kept.set('play.piano-size', 'piano-25')")
+    phone.goto(watched)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    expect(phone.locator("#piano")).to_have_attribute("data-keys", fit)
+    assert fit != "48 72"
+
+
 def test_a_rig_that_cannot_be_had_leaves_the_hand_as_chosen_meanwhile(hub, phone):
     """The site's own rig is asked for and refused: the bottles are as they were, and the
     level stays Melody (for now the one offered), the others held."""
