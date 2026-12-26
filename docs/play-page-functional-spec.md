@@ -1,11 +1,11 @@
 # Play page: functional spec and user flows
 
-**Status:** describes the Play page as it is on 2026-12-26, with the changes decided
-since ([Decisions](#decisions)), which are not built yet.
+**Status:** describes the Play page as it is on 2026-12-26.
 **Scope:** what a person can do on the page, what the page must do in answer, and the
 flows between. How it is built is left out; that is in
 [How the Hub works](internals.md) and the [back-end functional spec](backend-functional-spec.md).
-Where the page does not meet these requirements today, [Known gaps](#known-gaps) says so.
+Behaviour that does not meet these requirements today is listed in
+[Known gaps](#known-gaps).
 
 ## 1. Purpose and users
 
@@ -46,7 +46,7 @@ flowchart TD
     start --> accepted{Can it play?}
     accepted -- no --> why[Says why; choices are free again]
     why --> change
-    accepted -- yes --> play[Count-in, then the duet plays;<br/>notes are graded as they are played]
+    accepted -- yes --> play[Count-in, then the song plays;<br/>notes are graded as they are played]
     play -- song ends --> result[How it went]
     play -- Stop --> stopped[Stopped, no result]
     result --> change
@@ -105,9 +105,6 @@ flowchart TD
 2. With a linked microphone, they can go to the microphone test and come back. The way of
    listening saved there is used here.
 3. Either instrument can be swapped for its on-screen version, and back, between practices.
-4. If another practice is playing on the rig when the pianist presses **Start**, the page
-   says so and asks whether to end it. Yes ends it and starts theirs; no leaves it
-   playing, and their choices are free again.
 
 ### Flow C: load a song
 
@@ -116,7 +113,7 @@ flowchart TD
     a[Load a song: choose a file] --> b{Made before in<br/>this browser?}
     b -- yes --> c[Chosen at once; says it was made before]
     b -- no --> d[Progress: Read, Arrange, Fit to bottles]
-    d -- Cancel --> x[The song is no longer made; none is added]
+    d -- Cancel --> x[Stops waiting; no song is added]
     d -- fails --> e[Says why] --> f{Next}
     f -- Try again --> d
     f -- Choose another --> a
@@ -177,7 +174,7 @@ see the rig and the piano move, and tap once to hear them. Leaving does not affe
 | PP-12 | Once a song is chosen, the card folds to one line with its title; **Change** opens it. |
 | PP-13 | If two songs are chosen in quick succession, only the last one is shown and played. |
 | PP-14 | Choosing another song sets Difficulty back to Melody. The other choices stay. |
-| PP-15 | An added song can be forgotten, which removes it and its original from the browser. Site songs cannot. |
+| PP-15 | An added song can be forgotten, which removes it and its original from the browser at once, with no undo. Site songs cannot. |
 
 ### 4.3 Adding a song
 
@@ -186,7 +183,7 @@ see the rig and the piano move, and tap once to hear them. Leaving does not affe
 | PP-20 | A person can load a MIDI file (up to 2 MB) or an MP3, WAV or M4A recording (up to 64 MB). |
 | PP-21 | A person can compose a song from a description of up to 300 characters. |
 | PP-22 | Every loaded file is made into a duet, whatever is chosen under Who plays. |
-| PP-23 | One song is made at a time. The page shows the time so far, the current step, the usual wait, and Cancel. Cancel stops the song being made as soon as possible: no more AI tries are spent on it, and it holds up no other song. |
+| PP-23 | One song is made at a time. The page shows the time so far, the current step, the usual wait, and Cancel. Cancel stops the waiting, not the work: the site finishes the song, and it is not added. |
 | PP-24 | A finished song says how it was arranged or composed, and what was changed to fit the bottles: notes moved, dropped or folded, and any slowing. |
 | PP-25 | A finished song waits for **Use it** and does not replace the song chosen meanwhile. Two exceptions take effect at once: the chosen song made again, and a duet asked for by turning the bottles on for the song still chosen. |
 | PP-26 | If the AI arranger is unavailable, over its hourly limit, or gives no playable duet, a loaded file is arranged by fixed rules instead, and the page says so. That version is for this visit only, so adding the file again asks the AI again. |
@@ -254,8 +251,8 @@ see the rig and the piano move, and tap once to hear them. Leaving does not affe
 | PP-93 | The bottles and the carriage on screen move and sound as the rig reports them. |
 | PP-94 | The score follows the music and shows the current bar. Scrolled by hand, it pauses for a few seconds, then follows again. |
 | PP-95 | In Wait mode, the page names the keys it waits for. |
-| PP-96 | Each heard note is graded as soon as its grade is settled, on its key and on the score, with running counts of to come, hit, early/late, wrong and missed. Each note shows whether it was wrong or missed. |
-| PP-97 | If another practice is playing on the same real rig, Start says so and asks before ending it. A practice the same browser tab left behind is ended without asking. |
+| PP-96 | Each heard note is graded as soon as its grade is settled, on its key and on the score, with running counts of to come, hit, early/late and missed. |
+| PP-97 | Start ends any practice still playing on the same rig and takes the rig over, without asking. |
 | PP-98 | If every rig is busy and none can be taken over, the page says so. |
 | PP-99 | When the song ends, the lights over the keys flash three times. |
 
@@ -266,7 +263,7 @@ see the rig and the piano move, and tap once to hear them. Leaving does not affe
 | Hit | Within 0.1 s of the note's time | From 0.1 s early to one beat after the music began to wait |
 | Early / late | Up to 0.3 s off | Pressed sooner than that, or after more than a beat |
 | Missed | No right key within 0.3 s | Does not arise: the music waits for the note |
-| Wrong | Another key was pressed while the note was due | Another key was pressed before the right one |
+| Wrong (counted with missed) | Another key was pressed while the note was due | Another key was pressed before the right one |
 
 ### 4.10 Ending and interruptions
 
@@ -327,26 +324,23 @@ see the rig and the piano move, and tap once to hear them. Leaving does not affe
 
 ## Known gaps
 
-Where the page as it is differs from the requirements:
+Found while writing this spec, on the page as it is:
 
 | Requirement | What happens today |
 |---|---|
-| PP-23 | Cancel only stops waiting. The song is made to the end and then lost, and another may have to wait behind it. |
 | PP-90 | A song that was ready before Start can still be chosen with **Use it** while a practice plays. The page then shows the new song's details over the practice still playing, and Start comes on again. Seen on the page. |
-| PP-96 | Wrong notes are shown and counted as missed. |
-| PP-97 | Start ends the other practice without asking, and neither person is told why. |
 | PP-100 | The result opens with a line for engineers in Play along ("played 303 commands"). Seen on the page. |
 | PP-133 | The grade of each single note, on its key and on the score, is shown by colour alone; only the counts and the result are in words. Read in the code. |
 
 ## Decisions
 
-Made on 2026-12-26:
+Decided on 2026-12-26: each of these stays as it is today.
 
-| Question | Decision | Requirement |
+| Question | Today, and kept | Requirement |
 |---|---|---|
-| Should Stop work before the site has accepted a practice? | No, as today | PP-90 |
-| Should Cancel also stop the song being made? | **Yes, a change** | PP-23 |
-| Should Start ask before ending another practice on a shared real rig? | **Yes, a change** | PP-97 |
-| Should Forget song ask first, or offer an undo? | No, as today | PP-15 |
-| Should wrong notes be counted apart from missed ones? | **Yes, a change** | PP-96 |
-| Should mode, tempo and who plays be remembered between visits? | No, as today | Defaults in [Main flow](#2-main-flow) |
+| Should Stop work before the site has accepted a practice? | No | PP-90 |
+| Should Cancel also stop the song being made? | No, it only stops the waiting | PP-23 |
+| Should Start ask before ending another practice on a shared real rig? | No, it takes the rig over | PP-97 |
+| Should Forget song ask first, or offer an undo? | No | PP-15 |
+| Should wrong notes be counted apart from missed ones? | No, they are counted together | PP-96 |
+| Should mode, tempo and who plays be remembered between visits? | No | Defaults in [Main flow](#2-main-flow) |
