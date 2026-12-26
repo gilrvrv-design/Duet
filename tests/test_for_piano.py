@@ -12,7 +12,7 @@ from duet.music.pitch import midi_to_name
 from duet.music.song import load_song
 from duet.orchestrator.performers import fitted_to_keys, in_use
 from duet.songwriter.midi_io import piano_midi_file, read_piece
-from helpers import ROOT, song_for_piano, with_the_bottles
+from helpers import ROOT, found_once, song_for_piano, with_the_bottles
 
 SONGS = sorted((ROOT / "examples").glob("*.json"))
 ORIGINALS = sorted((ROOT / "examples" / "originals").glob("*.mid"))
@@ -29,10 +29,10 @@ def made(path, bottles: bool, split: str, level: int):
     song = load_song(path)
     original = path.parent / "originals" / f"{path.stem}.mid"
     if bottles:
-        piece = read_piece(original.read_bytes()) if original.exists() else None
+        piece = read_piece(original.read_bytes(), found_once) if original.exists() else None
         return with_the_bottles(song, split, level, piece)
     if original.exists():
-        return piano_midi_file(original.read_bytes(), level=level, split=split)[0]
+        return piano_midi_file(original.read_bytes(), level=level, split=split, find=found_once)[0]
     return song_for_piano(song, split, level)
 
 
