@@ -200,6 +200,11 @@ $("song").onchange = () => { chooseSong($("song").value); return chosen(); };
 // "none": Melody) or over a left hand from its accompaniment, where it has one,
 // at a level. Its first bottles are the address's (practice.js).
 const choice = { bottles: null, hand: "none" };
+// The piano parts that may be chosen now: Melody alone, for every song, the levels shown
+// but held (practice.js); a level kept or fallen to is played as Melody. Add "1", "2" and
+// "4" to offer the left hand again.
+const HANDS_NOW = ["none"];
+const handNow = (hand) => HANDS_NOW.includes(hand);
 const alone = () => choice.bottles === "off";  // the piano plays alone
 const realBottles = () => choice.bottles === "robot";
 // The choice changed, and shown; the rig shown again when the bottle rig is chosen or left
@@ -209,6 +214,7 @@ const realBottles = () => choice.bottles === "robot";
 async function showMadeAs(change) {
   const was = choice.bottles;
   Object.assign(choice, change);
+  if (!handNow(choice.hand)) choice.hand = "none";
   showChoices();
   if (realBottles() === (was === "robot")) return true;
   try {
