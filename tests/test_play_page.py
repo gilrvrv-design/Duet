@@ -1328,9 +1328,9 @@ def test_a_duet_s_piano_part_is_chosen_and_its_bottles_stay_as_written(hub, phon
 def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     """The card "What to play": the song menu first, its details under it, then the
     actions; every menu and action one height, radius and type size, none cut short or past
-    the card. Every choice, its word and its line, one height, none cut short or past its
-    card; "Difficulty": two rows of two, each with its small line. At a phone's widths and
-    a laptop's, in a wide font."""
+    the card. Every choice, its word and its line, one height (the piano's sizes, smaller,
+    one of their own), none cut short or past its card; "Difficulty": two rows of two, each
+    with its small line. At a phone's widths and a laptop's, in a wide font."""
     opened = browser.new_page(viewport={"width": width, "height": 800})
     opened.goto(hub)
     expect(opened.locator("#song-note")).to_contain_text("bars")
@@ -1353,7 +1353,9 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
       return { card: box(document.querySelector(".what")),
         groups: shown(".what .modes").length,
         choices: shown("#piano-part button").map((e) => box(e)),
-        every: shown(".modes button").map((e) => ({ ...box(e), cut: cut(e),
+        every: shown(".modes:not(.sizes) button").map((e) => ({ ...box(e), cut: cut(e),
+          card: box(e.closest(".card")), name: e.textContent })),
+        sizes: shown(".sizes button").map((e) => ({ ...box(e), cut: cut(e),
           card: box(e.closest(".card")), name: e.textContent })),
         controls: shown(controls).map((e) => {
           const s = getComputedStyle(e);
@@ -1375,9 +1377,11 @@ def test_what_to_play_is_one_set_of_controls(hub, browser, width):
     assert len({c["height"] for c in controls.values()}) == 1
     assert len({tuple(c["look"]) for c in controls.values()}) == 1
     assert len({c["height"] for c in looks["every"]}) == 1  # every choice one height
+    # the piano's sizes, smaller, on its label's line: one height of their own
+    assert len(looks["sizes"]) == 3 and len({c["height"] for c in looks["sizes"]}) == 1
     for c, within in [
         *((c, card) for c in controls.values()),
-        *((c, c["card"]) for c in looks["every"]),
+        *((c, c["card"]) for c in looks["every"] + looks["sizes"]),
     ]:
         assert not c["cut"], c
         assert within["left"] < c["left"] and c["right"] < within["right"], c
@@ -2160,10 +2164,12 @@ def test_the_site_s_piano_is_chosen_at_a_size_and_the_part_fitted_onto_it(hub, p
     assert "piano" not in asked.value.post_data_json  # Auto: as before
     expect(phone.locator("#summary span")).to_have_count(5)
     auto = phone.locator("#piano").get_attribute("data-keys")
-    planned_ok = lambda r: r.url.endswith("/v1/live/planned") and r.ok  # noqa: E731
-    with phone.expect_response(planned_ok) as planned:
+    on_25 = lambda r: (  # noqa: E731
+        r.url.endswith("/v1/live/planned") and r.ok
+        and r.request.post_data_json.get("piano") == "piano-25"
+    )  # fmt: skip
+    with phone.expect_response(on_25) as planned:
         sizes.get_by_role("button", name="25 keys").click()
-    assert planned.value.request.post_data_json["piano"] == "piano-25"
     notes = planned.value.json()["notes"]
     assert all(48 <= n["pitch"] <= 72 for n in notes if n["part"] == "pianist")
     expect(phone.locator("#piano")).to_have_attribute("data-keys", "48 72")

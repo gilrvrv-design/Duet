@@ -261,8 +261,12 @@ h2.step span{font-size:12px;color:var(--muted)}
 #piano-part[data-levels="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 .modes.ears{grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:6px}
 .modes.ears button{display:block;line-height:var(--choice);overflow:hidden;text-overflow:ellipsis}
-/* the site's piano's size, under the piano's choice: a smaller row of its own */
-.modes.sizes{--choice:34px;margin-top:6px}
+/* the site's piano's size, on the line of the piano's label: a row of small buttons */
+.labelled{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.labelled .label{margin:0}
+.modes.sizes{--choice:24px;flex:0 1 230px;margin:0;padding:2px;border-radius:10px}
+.modes.sizes button{font-size:12px;border-radius:8px}
+.modes.sizes button[aria-pressed=true]::after{bottom:1px}
 aside .modes{margin-top:0}
 .who-next{margin-top:14px}
 .add>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;white-space:nowrap}
@@ -298,10 +302,13 @@ aside .modes{margin-top:0}
   aside .card:not(.log){padding:6px 14px}
   h2.step{margin-bottom:0}
   label,.label{margin-bottom:2px}
+  .labelled{margin-bottom:2px}
+  /* the sizes no taller than the label's line, so Start stays on the screen */
+  .modes.sizes{--choice:16px;padding:1px}.modes.sizes button{font-size:11px;border-radius:6px}
+  .modes.sizes button[aria-pressed=true]::after{bottom:0;height:1px}
   select{padding-block:7px}
   .note{font-size:13px;line-height:1.35;margin-top:4px}
   aside .modes{padding:2px;--choice:35px}
-  aside .modes.sizes{--choice:26px;margin-top:4px}
   /* the difficulty's dots in its buttons' corner, so its words and small lines fit as
      card 4's do, and Start stays on the screen */
   #piano-part .dots{position:absolute;top:5px;right:7px;margin:0;gap:2px}
@@ -415,9 +422,8 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       </section>
       <section class="card" aria-labelledby="who-h">
         <h2 class="step" id="who-h"><span>2</span>Who plays</h2>
-        <span class="label" id="piano-is">Piano</span>
+        <div class="labelled"><span class="label" id="piano-is">Piano</span><div class="modes sizes" role="group" aria-label="Keys" id="piano-size" hidden></div></div>
         <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual<small>pianist</small></button></div>
-        <div class="modes sizes" role="group" aria-label="Keys" id="piano-size" hidden></div>
         <div class="modes ears" role="group" aria-label="Heard by" id="ears" hidden></div>
         <p class="note" id="piano-status"></p>
         <p class="note" id="mic-test" hidden><a id="mic-test-link" href="/v1/mic">Test the microphone</a>, and save how it listens.</p>
