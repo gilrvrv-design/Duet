@@ -49,7 +49,7 @@ function showView(solid) {  // the stage in 3D, or flat: drawn each frame only a
   if (solid && !view3d.rig) {
     caster = new THREE.Raycaster();
     view3d.rig = solidView($("rig3d"), 26);
-    view3d.rig.renderer.shadowMap.enabled = true;
+    filmic(view3d.rig.renderer);
     view3d.piano = solidView($("piano3d"), 8);  // narrow, from far: keys as wide at the back as at the front
     view3d.score = solidView($("score3d"), 14);
   }
@@ -71,6 +71,12 @@ $("views").onclick = (e) => {
 if (document.createElement("canvas").getContext("webgl")) {
   $("views").hidden = false;
   chooseView(kept.get(VIEW, "3d"));
+}
+function filmic(renderer) {  // a film's look: its tones (ACES), a little under, soft shadows
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.9;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 }
 function solidView(canvas, fov) {  // a renderer drawing into canvas, and its camera, fov degrees high
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -139,15 +145,19 @@ function rigSolids(R) {
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   };
-  scene.add(new THREE.HemisphereLight(0xc4d4ff, 0x1a1210, 0.8));
-  const key = new THREE.DirectionalLight(0xffe6cc, 1.5);
-  key.position.set(-L * 0.4, L, L * 0.8);
+  // lit as on a stage: a soft blue sky and dark floor, a warm spotlight from high on the
+  // left that casts soft shadows, a blue rim from behind on the right, a faint haze
+  scene.fog = new THREE.FogExp2(tone("lacquer"), 0.2 / L);
+  scene.add(new THREE.HemisphereLight(0x8aa0ff, 0x120a08, 0.5));
+  const key = new THREE.SpotLight(0xffe2c4, 2.2, 0, 0.6, 0.6);
+  key.position.set(-L * 1.2, L * 2.1, L * 1.75);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  Object.assign(key.shadow.camera, { left: -L, right: L, top: L, bottom: -L, near: 1, far: L * 4 });
-  const rim = new THREE.DirectionalLight(0x6fb0ff, 0.7);
-  rim.position.set(L * 0.5, L * 0.4, -L);
-  scene.add(key, rim);
+  key.shadow.bias = -0.0004;
+  scene.add(key, key.target);
+  const rim = new THREE.DirectionalLight(0x5fa8ff, 1);
+  rim.position.set(L * 1.5, L * 0.9, -L * 1.2);
+  scene.add(rim);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(L * 6, L * 6), new THREE.ShadowMaterial({ opacity: 0.35 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -r * 0.5; floor.receiveShadow = true;
   scene.add(floor);
@@ -215,7 +225,8 @@ function rigSolids(R) {
   scene.add(ring);
   const hit = Math.asin((railZ - r * 1.3) / reach);  // the striker's angle as its felt meets the glass
   return {
-    scene, L, r, x, bottles, carriage, arm, ring, hit, rest: -hit * 0.5, swing: { x: -hit * 0.5, v: 0 },
+    scene, L, r, x, spacing, bottles, carriage, arm, ring, hit, sway: { x: 0, v: 0 },
+    mm: (steps) => steps / R.steps_per_mm,
     rung: new WeakSet(),  // the rings already seen to start
     centre: new THREE.Vector3(0, railY * 0.45, r * 0.5),
     low: new THREE.Vector3(-L / 2 - r * 3, -r * 0.8, -r), high: new THREE.Vector3(L / 2 + r * 1.5, railY + r * 0.8, railZ + r),
@@ -246,11 +257,11 @@ function drawRig3d(v, now, dt) {
   sized(v);
   const S = v.solids;
   S.carriage.position.x = S.x(carriageNow(now));
-  // the striker: in toward the bottle from just before it sounds, then back, on a spring
-  // that lets it bounce (still: at once)
-  const toward = struck(now) ? S.hit : S.rest;
-  if (STILL) S.swing.x = toward; else spring(S.swing, toward, 900, 21, dt);
-  S.arm.rotation.x = S.swing.x;
+  const { angle, phase } = STILL ? { angle: struck(now) ? S.hit : 0, phase: struck(now) ? "hit" : "rest" } : striker(S, now);
+  S.arm.rotation.x = angle;
+  // the arm sways sideways on its pivot, lagging the carriage as it speeds up and slows
+  if (!STILL) spring(S.sway, -0.12 * 0.42 / 160 * S.mm(carriageAccel(now)) / S.spacing, 160, 5, dt);
+  S.arm.rotation.z = S.sway.x;
   for (const ring of rings) if (now >= ring.t0 && !S.rung.has(ring)) {  // struck: the bottle rocks
     S.rung.add(ring);
     if (!STILL) { const b = S.bottles.find((b) => b.midi === ring.midi); b.rock.v -= 0.9; b.ripples.push(0); }
@@ -269,11 +280,33 @@ function drawRig3d(v, now, dt) {
   aimRig(v, now);
   v.renderer.render(S.scene, v.camera);
   marked(v.canvas, "carriage", `${Math.round(S.carriage.position.x + S.L / 2)}`);  // mm from home, as drawn
+  marked(v.canvas, "striker", phase);
+  marked(v.canvas, "swaying", `${Math.abs(S.sway.x) > 0.002}`);
   marked(v.canvas, "ringing", S.bottles.filter((b) => b.glass.material.emissiveIntensity > 0.05).map((b) => b.midi).join(" "));
   marked(v.canvas, "sloshing", S.bottles.filter((b) => Math.abs(b.slosh.x) > 0.01).map((b) => b.midi).join(" "));
   marked(v.canvas, "rippling", S.bottles.filter((b) => b.ripples.length).map((b) => b.midi).join(" "));
   const at = v.camera.position;
   marked(v.canvas, "camera", `${Math.round(at.x)} ${Math.round(at.y)} ${Math.round(at.z)}`);
+}
+// The striker's angle toward the bottles (S.hit: its felt on the glass) and what it is
+// doing: wound back as the next bottle note of the song comes near on the practice's
+// clock, swung in to meet it, held there until the rig's strike sounds, then bouncing back
+// and settling (as the concept has it, its times for a beat of 0.6 s)
+const WIND_MS = 150, SWING_MS = 30, BOUNCE_MS = 700, BEAT_S = 0.6;
+let bottleNotes = { of: null, at: [] };  // the song's bottle notes' times (ms), for the notes they are of
+function striker(S, now) {
+  if (bottleNotes.of !== score.notes) bottleNotes = { of: score.notes, at: score.notes.filter((n) => n.lane === "bottles").map((n) => n.at_ms).sort((a, b) => a - b) };
+  const at = score.practised ? scoreAt(now) : null, last = rings.findLast((r) => now >= r.t0);
+  const coming = at === null ? undefined : bottleNotes.at.find((t) => t >= at - SWING_MS * 2 && (!last || t > at - (now - last.t0)));
+  const toGo = coming === undefined ? Infinity : coming - at;  // ms on the song's clock
+  if (toGo <= WIND_MS) {
+    const back = -1.8 * S.hit;
+    if (toGo > SWING_MS) return { angle: back * (WIND_MS - toGo) / (WIND_MS - SWING_MS), phase: "back" };
+    return { angle: back + (S.hit - back) * Math.min(1, (SWING_MS - toGo) / SWING_MS), phase: "hit" };
+  }
+  const since = last ? (now - last.t0) / 1000 : Infinity;
+  if (since * 1000 < BOUNCE_MS) return { angle: S.hit * Math.exp(-7 * since / BEAT_S) * Math.cos(22 * since / BEAT_S), phase: "bounce" };
+  return { angle: 0, phase: "rest" };
 }
 // A bottle struck: it rocks on its base, the water lags the glass (it sloshes toward where
 // the glass leant), and ripples run out across its top and die away; the top rises a

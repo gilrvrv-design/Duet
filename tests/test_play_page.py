@@ -2702,7 +2702,10 @@ def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(hub, p
 
 SEEN_3D = """
 window.seen = {};  // the 3D views' data- attributes, each value as it changed
-const SEEN = ["ringing", "carriage", "glow", "sloshing", "rippling", "camera", "notes", "sparks"];
+const SEEN = [
+  "ringing", "carriage", "glow", "sloshing", "rippling", "camera", "notes", "sparks",
+  "striker", "swaying",
+];
 new MutationObserver((changes) => {
   for (const c of changes)
     (window.seen[c.attributeName.slice(5)] ??= []).push(c.target.getAttribute(c.attributeName));
@@ -2717,7 +2720,10 @@ def test_the_rig_the_piano_and_the_score_are_drawn_in_3d_as_the_practice_plays(h
     it rings, its water sloshing and rippling, and the camera moves on over the song; the
     pianist's lit key glows on the piano; the score's notes take their grade, and the
     playhead throws sparks as a bottle is struck. With reduced motion, the bottles ring and
-    the notes are graded, but the camera keeps still and nothing sloshes, ripples or sparks."""
+    the notes are graded, but the camera keeps still and nothing sloshes, ripples or sparks;
+    the striker winds up before a bottle note and bounces back after the rig's strike, and
+    the arm sways as the carriage speeds up and slows, unless motion is reduced: then it
+    only meets the bottle and leaves it."""
     phone.emulate_media(reduced_motion=motion)
     phone.add_init_script(SEEN_3D)
     song = httpx.post(f"{hub}/v1/songs", json=json.loads(TWO_NOTES.read_text())).json()
@@ -2747,7 +2753,10 @@ def test_the_rig_the_piano_and_the_score_are_drawn_in_3d_as_the_practice_plays(h
         "slosh": any("72" in b for b in seen.get("sloshing", [])),
         "ripples": any("72" in b for b in seen.get("rippling", [])),
         "sparks": max(map(int, seen["sparks"])) > 0,
+        "wound up and bounced": {"back", "bounce"} <= set(seen["striker"]),
+        "swayed": "true" in seen.get("swaying", []),
     }
+    assert set(seen["striker"]) >= {"hit"}
     assert moved == dict.fromkeys(moved, motion == "no-preference"), moved
 
 

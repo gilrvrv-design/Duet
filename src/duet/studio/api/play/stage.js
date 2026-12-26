@@ -32,6 +32,14 @@ function carriageNow(now) {
   const gone = 0.5 * m.accel * up * up + peak * Math.max(0, t - ramp - down) + peak * down - 0.5 * m.accel * down * down;
   return m.from + dir * Math.min(d, gone);
 }
+// how fast the carriage gathers speed now (steps/s², along the rail): its driver's
+// acceleration while it speeds up, the same backward while it slows, none at its top speed
+function carriageAccel(now) {
+  const m = carriage.move;
+  if (!m) return 0;
+  const { dir, ramp, total } = travel(m), t = (now - m.t0) / 1000;
+  return t < 0 || t >= total ? 0 : t < ramp ? dir * m.accel : t > total - ramp ? -dir * m.accel : 0;
+}
 const moving = (now) => carriage.move !== null && now < carriage.move.t0 + travel(carriage.move).total * 1000;
 const ringing = (now) => rings.some((r) => now < r.t0 + stage.rig.decay_us / 1000);
 // the bottles along the rail, by their steps, each with how full it is: the higher, the less water
