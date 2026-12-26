@@ -12,7 +12,6 @@
   .jump { margin-top: 14px; }
   .card > h2 { margin-bottom: 10px; }
   .card > p.muted { font-size: 14px; }
-  code.src { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 
   /* the steps of a practice, numbered as the lab's run is */
   ol.steps { list-style: none; counter-reset: step; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; }
@@ -20,16 +19,10 @@
   ol.steps li::before { content: counter(step); font: 500 12px/22px "IBM Plex Mono", monospace; text-align: center;
     width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); color: var(--muted); }
   ol.steps b { font-weight: 600; }
-  ol.steps code.src { display: block; margin-top: 2px; }
 
   /* a lab run: the lab's own text, read here unfolded, its summary a heading */
   #lab-run .lab-about > summary { cursor: default; pointer-events: none; }
   #lab-run .lab-about > summary::after { content: none; }
-
-  /* a scenario's way through the system */
-  ol.chain { margin: 0; padding-left: 22px; font-size: 14px; display: grid; gap: 4px; }
-  ol.chain b { font-weight: 600; }
-  ol.chain span { color: var(--muted); }
 
   /* how fast the carriage moves: each pair of bottles, coloured by its time */
   .table-scroll { overflow-x: auto; margin: 6px 0 0; }
@@ -51,66 +44,52 @@
 <div class="wrap how">
 <!--DUET_NAV-->
   <h1>How it works</h1>
-  <p class="lede">Each number on this page is read from the code that uses it, or from the instrument profile of the rig, <code><!--HOW profile--></code>.</p>
+  <p class="lede">What happens when Duet plays a song.</p>
   <nav class="chips jump" aria-label="On this page">
-    <a href="#simulated">What is simulated</a>
     <a href="#practice">A practice</a>
+    <a href="#emulator">The rig emulator</a>
     <a href="#lab-run">A lab run</a>
-    <a href="#scenario">A scenario</a>
     <a href="#carriage">The carriage</a>
     <a href="#wiring">Bench wiring</a>
   </nav>
 
-  <section class="card" id="simulated">
-    <h2>What is simulated</h2>
-    <p>The site's own rig is the real firmware, built as a Linux program and connected to the Hub over TCP instead of a serial cable. <code class="src">firmware/host/duet_device.cpp</code></p>
-    <p>A real rig can link to the site: it dials the site over a WebSocket, and a practice plays on it with its key. That rig is real hardware. <code class="src">duet/conductor/link/dialed.py</code></p>
-    <p>The firmware drives the hardware only through one interface, the HAL (hardware abstraction layer): the ESP32 implements it with real drivers, the simulation with stubs. Everything above it is the same code in both. <code class="src">firmware/lib/duet_core/src/duet_hal.hpp</code></p>
-    <ul>
-      <li><b>Motor, solenoid, home sensor, LED strip, MIDI output:</b> stubs that report each action. The Play page draws them.</li>
-      <li><b>Sound:</b> made in the browser. The bottles are synthesised; the piano plays recorded samples.</li>
-      <li><b>Pianist:</b> the on-screen piano or the computer keyboard, in place of a MIDI keyboard; the virtual pianist, the part as written, played by the Hub; or a real piano, heard by a linked rig's microphone.</li>
-      <li><b>Microphone:</b> the site's own rig hears a scripted pianist. The piano rig (the SP805E), linked, sends its microphone's sound, and the site names the notes in it. The <a href="/v1/mic">Microphone</a> page tests it.</li>
-      <li><b>Many people:</b> each practice on the site gets a simulated rig of its own, started for it and stopped after, up to a limit; past it, Start says to try again. A linked rig takes one Hub at a time, so it plays one practice at a time (the Microphone page's listening counts as one), and Start on the Play page stops the one that plays on it. The firmware lab also runs one build at a time.</li>
-    </ul>
-    <p>Everything else is the production code.</p>
-    <div class="chips"><a href="/v1/architecture#system">System diagram →</a><a href="/v1/architecture#firmware">Firmware diagram →</a></div>
-  </section>
-
   <section class="card" id="practice">
     <h2>A practice, step by step</h2>
     <ol class="steps">
-      <li><span><b>Plan.</b> The planner turns the song into timed messages: for the carriage, a move to each bottle, leaving as late as it can, then a strike; for the pianist, the lights over the keys: each key bright white when it is to be played and for as long as it is held, after <!--HOW dark_gap--> dark if it was lit just before, so a key held and then pressed again, or played twice in a row, flashes afresh; with &ldquo;Show next key&rdquo;, the next key in dim azure until it turns white; once the song has ended, the whole strip flashes white <!--HOW finish-->. <code class="src">duet/orchestrator/plan.py</code></span></li>
-      <li><span><b>Home.</b> The rig homes: the carriage creeps toward its sensor until it trips. The conductor waits up to <!--HOW homing_timeout--> for it. A song for the piano only has no bottles: nothing homes, and nothing is parked at the end. <code class="src">duet/conductor/perform.py</code></span></li>
-      <li><span><b>Count in.</b> The whole LED strip flashes on each beat of <!--HOW count_in-->, while the carriage drives to its first bottle; when that takes longer, the count-in starts later. <code class="src">duet/orchestrator/timelines.py</code></span></li>
-      <li><span><b>Send ahead.</b> The conductor sends each message <!--HOW lookahead--> before its time; the rig acts on it at that time, on the clock it shares with the Hub. Following the pianist's tempo, <!--HOW follow_lookahead--> before, so a change of tempo reaches the rig sooner. Waiting for the pianist, nothing at or after the next note is sent until it is played; its key counts from <!--HOW early_light--> before it, after the key that answered the note before; by microphone, once the note before on that key has ended, as a note still sounding can be heard as pressed again. <code class="src">duet/conductor/perform.py</code></span></li>
-      <li><span><b>Strike.</b> The solenoid fires <!--HOW latency--> before the beat, the striker's latency in the profile, so the bottle sounds on the beat. <code class="src">duet/orchestrator/timelines.py</code></span></li>
-      <li><span><b>Hear.</b> The pianist is heard by the input chosen: the page's keys, the virtual pianist, or a rig's microphone. From the microphone, play and follow mode name any note heard; wait mode asks only whether the notes it waits for were played, which also hears chords. <code class="src">duet/listener/mic.py · duet/listener/expected.py</code></span></li>
-      <li><span><b>Grade.</b> The teacher grades the pianist's part: the right key within <!--HOW hit--> of its time is a hit, within <!--HOW window--> early or late; another key within <!--HOW hit--> is a wrong note; nothing, a miss. Waiting for the pianist, the right key counts however late: within a beat a hit, after it late; pressed more than <!--HOW hit--> before its time, early. <code class="src">duet/teacher/grading.py</code></span></li>
-      <li><span><b>Park.</b> After the last notes ring out (<!--HOW ring_out-->), a carriage that moved is driven home at full speed, <!--HOW v_max-->, so the next practice's homing starts beside the sensor. <code class="src">duet/conductor/live.py</code></span></li>
+      <li><span><b>Plan.</b> The orchestrator turns the song into timed moves, strikes and lights.</span></li>
+      <li><span><b>Home.</b> The carriage finds its zero position.</span></li>
+      <li><span><b>Count in.</b> The lights flash on each beat of <!--HOW count_in-->.</span></li>
+      <li><span><b>Send ahead.</b> Each command is sent <!--HOW lookahead--> before its time, so a short network delay does not make a note late.</span></li>
+      <li><span><b>Strike.</b> The striker fires <!--HOW latency--> before the beat, so the bottle sounds on it.</span></li>
+      <li><span><b>Hear.</b> Duet listens to the page's keys or a rig's microphone.</span></li>
+      <li><span><b>Grade.</b> Within <!--HOW hit--> of its time, a note is a hit; within <!--HOW window-->, early or late. In Wait, the right key counts however late it comes.</span></li>
+      <li><span><b>Park.</b> The carriage goes home, ready for the next song.</span></li>
     </ol>
+  </section>
+
+  <section class="card" id="emulator">
+    <h2>The rig emulator</h2>
+    <p>The rig on this site is not an animation. It is an emulator that runs the rig's real firmware: the same C++ code as on the ESP32, built to run on the server.</p>
+    <ul>
+      <li><b>Real:</b> the firmware that plays the song, keeps the time, drives the lights and talks to the Hub.</li>
+      <li><b>Emulated:</b> the motor, the striker, the home sensor and the LED strip. Each reports what it is told to do, and the Play page draws it.</li>
+      <li><b>One each:</b> every practice starts an emulator of its own.</li>
+      <li><b>Sound:</b> made in the browser.</li>
+    </ul>
+    <p>A real rig can link to the site and play in the emulator's place.</p>
+    <div class="chips"><a href="/v1/architecture#system">System diagram →</a><a href="/v1/architecture#firmware">Firmware diagram →</a><a href="/v1/system-check">System check →</a></div>
   </section>
 
 <!--HOW lab_about-->
 
-  <section class="card" id="scenario">
-    <h2>What a system check scenario goes through</h2>
-    <p class="muted">The system check plays its <!--HOW scenario_count--> scenarios (<!--HOW scenario_titles-->) one at a time on the site's own rig. Each goes through, in order:</p>
-    <ol class="chain">
-<!--HOW chain-->
-    </ol>
-    <div class="chips"><a href="/v1/system-check">System check →</a><a href="/v1/architecture#system">System diagram →</a></div>
-  </section>
-
   <section class="card" id="carriage">
     <h2>How fast the carriage moves</h2>
-    <p class="muted">The shortest time, in milliseconds, from a strike on one bottle to a strike on the next: the longest pulse (<!--HOW pulse-->), the travel at up to <!--HOW v_max--> and <!--HOW a_max-->, then <!--HOW settle--> to settle. The diagonal is the solenoid's recovery (<!--HOW recovery-->). <!--HOW planned--></p>
+    <p class="muted">Milliseconds from a strike on one bottle to a strike on the next. <!--HOW planned--></p>
     <div class="table-scroll">
 <!--HOW reach_table-->
     </div>
     <p class="scale" style="--heat-max: <!--HOW heat_max-->%"><span><!--HOW fastest--></span><i></i><span><!--HOW slowest--></span></p>
-    <p class="profile-note muted"><!--HOW measured--></p>
-    <div class="chips mono"><a href="<!--HOW profile_url-->" target="_blank" rel="noopener"><!--HOW profile_file--> ↗</a><a href="/v1/profiles/<!--HOW profile-->/reachability">/v1/profiles/<!--HOW profile-->/reachability</a></div>
+    <p class="profile-note muted">The carriage's speed is set by hand, not measured on the rig yet.</p>
   </section>
 
   <section class="card" id="wiring">

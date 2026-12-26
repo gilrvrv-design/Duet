@@ -2,7 +2,6 @@
 page, and marks its own. And one status bar, at the top of each."""
 
 import re
-from html import escape
 
 from fastapi.testclient import TestClient
 
@@ -145,34 +144,12 @@ def test_the_how_page_shows_the_carriage_s_real_times_whatever_songs_are_planned
     assert "does not fit songs to these times" in unlimited
 
 
-def test_each_file_the_how_page_names_is_in_the_repository():
-    """A file renamed or moved is not left named on the page: each path it cites, from
-    the repository's root or, for the Python packages, from src/."""
-    html = TestClient(create_app(store=new_store(), live_inputs={})).get("/v1/how").text
-    cited = [
-        path
-        for code in re.findall(r'<code class="src">([^<]+)</code>', html)
-        for path in code.split(" · ")
-    ]
-    assert "duet/listener/expected.py" in cited
-    for path in cited:
-        assert (ROOT / path).is_file() or (ROOT / "src" / path).is_file(), path
-
-
-def test_the_how_page_shows_the_lab_s_own_text_and_the_scenarios_way():
-    """One source each: the lab's text, unfolded; the scenarios' chain, which the system
-    check links to instead of carrying."""
+def test_the_how_page_shows_the_lab_s_own_text():
+    """One source: the lab's text, unfolded."""
     from duet.rig_sim.view import lab_about
-    from duet.studio.architecture import COMPONENTS
-    from duet.studio.system_check import IN_A_SCENARIO
 
-    client = TestClient(create_app(store=new_store(), live_inputs={}))
-    html = client.get("/v1/how").text
+    html = TestClient(create_app(store=new_store(), live_inputs={})).get("/v1/how").text
     assert lab_about(unfolded=True) in html and lab_about() != lab_about(unfolded=True)
-    for c in COMPONENTS:
-        assert f"<b>{escape(c.name)}</b><span> · {escape(IN_A_SCENARIO[c.key])}</span>" in html
-    check = client.get("/v1/system-check").text
-    assert 'href="/v1/how#scenario"' in check and 'id="chain"' not in check
 
 
 def test_the_how_page_s_numbers_are_the_code_s():
@@ -180,7 +157,6 @@ def test_the_how_page_s_numbers_are_the_code_s():
     from duet.instruments.kinematics import reachability
     from duet.instruments.profile import robot_profile
     from duet.music.pitch import midi_to_name
-    from duet.studio.api.routes.how import profile_file
 
     robot = robot_profile()
     html = TestClient(create_app(store=new_store(), live_inputs={})).get("/v1/how").text
@@ -190,11 +166,8 @@ def test_the_how_page_s_numbers_are_the_code_s():
     assert [name for name, _ in rows] == [midi_to_name(p) for p in matrix.pitches]
     shown = [[int(ms) for ms in re.findall(r"<td[^>]*>(\d+)</td>", cells)] for _, cells in rows]
     assert shown == [[round(s * 1000) for s in row] for row in matrix.seconds]
-    kin, striker = robot.kinematics, robot.striker
-    assert f"{kin.v_max_mm_s:,g} mm/s" in html and f"{kin.a_max_mm_s2:,g} mm/s²" in html
-    assert f"{striker.latency_ms:g} ms before the beat" in html
+    assert f"{robot.striker.latency_ms:g} ms before the beat" in html
     assert f"{LOOKAHEAD_US / 1e6:g} s before its time" in html
-    assert (ROOT / profile_file(robot)).is_file() and profile_file(robot) in html
 
 
 def test_every_piano_sample_the_pages_ask_for_is_served():
