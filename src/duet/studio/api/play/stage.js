@@ -32,6 +32,14 @@ function carriageNow(now) {
   const gone = 0.5 * m.accel * up * up + peak * Math.max(0, t - ramp - down) + peak * down - 0.5 * m.accel * down * down;
   return m.from + dir * Math.min(d, gone);
 }
+// how fast the carriage gathers speed now (steps/s², along the rail): its driver's
+// acceleration while it speeds up, the same backward while it slows, none at its top speed
+function carriageAccel(now) {
+  const m = carriage.move;
+  if (!m) return 0;
+  const { dir, ramp, total } = travel(m), t = (now - m.t0) / 1000;
+  return t < 0 || t >= total ? 0 : t < ramp ? dir * m.accel : t > total - ramp ? -dir * m.accel : 0;
+}
 const moving = (now) => carriage.move !== null && now < carriage.move.t0 + travel(carriage.move).total * 1000;
 const ringing = (now) => rings.some((r) => now < r.t0 + stage.rig.decay_us / 1000);
 // the bottles along the rail, by their steps, each with how full it is: the higher, the less water
@@ -101,9 +109,15 @@ const resized = new ResizeObserver((seen) => {
   for (const e of seen) sizes.set(e.target, { width: e.borderBoxSize[0].inlineSize, height: e.borderBoxSize[0].blockSize });
   wake();
 });
-function fit(canvas) {
+function marked(el, key, value) {  // a data- attribute, written only when it changes
+  if (el.dataset[key] !== value) el.dataset[key] = value;
+}
+function measured(canvas) {
   if (!sizes.has(canvas)) { sizes.set(canvas, canvas.getBoundingClientRect()); resized.observe(canvas); }
-  const r = sizes.get(canvas), dpr = window.devicePixelRatio || 1;
+  return sizes.get(canvas);
+}
+function fit(canvas) {
+  const r = measured(canvas), dpr = window.devicePixelRatio || 1;
   if (canvas.width !== Math.round(r.width * dpr)) { canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); }
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -248,18 +262,26 @@ function drawPiano(now) {
   const [ctx, W, H] = fit($("piano"));
   ctx.clearRect(0, 0, W, H);
   if (!stage) return;
-  const { pad, keyY, keys } = laidOut(W, H), next = nextKeys();
-  showAwaited(now, W);
+  const next = markPiano(now, W, H), { pad, keyY, keys } = layout;
   drawStrip(ctx, W);
+  for (const k of keys.filter((k) => !k.black)) fillKey(ctx, k, next, now);
+  for (const k of keys.filter((k) => k.black)) fillKey(ctx, k, next, now);
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(pad, keyY, W - 2 * pad, 3);  // the fallboard's shadow
+}
+// The piano as it is now, however it is drawn: laid out on a W × H view, the keys awaited
+// named, and on #piano's data- attributes the next keys, the pianist's keys held and the
+// strip's lights; gives the next keys
+function markPiano(now, W, H) {
+  laidOut(W, H);
+  const next = nextKeys();
+  showAwaited(now, W);
   const nextShown = [...next].join(" ");  // the next keys, as drawn: MIDI pitches
   if ($("piano").dataset.next !== nextShown) $("piano").dataset.next = nextShown;
   const downShown = [...youDown.keys()].sort((a, b) => a - b).join(" ");  // the pianist's keys held
   if ($("piano").dataset.down !== downShown) $("piano").dataset.down = downShown;
   const litShown = stripShown();
   if ($("piano").dataset.lit !== litShown) $("piano").dataset.lit = litShown;
-  for (const k of keys.filter((k) => !k.black)) fillKey(ctx, k, next, now);
-  for (const k of keys.filter((k) => k.black)) fillKey(ctx, k, next, now);
-  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(pad, keyY, W - 2 * pad, 3);  // the fallboard's shadow
+  return next;
 }
 function stripShown() {  // the strip's lit LEDs, as drawn: each colour and how many show it
   const lit = new Map();
@@ -278,18 +300,30 @@ function drawStrip(ctx, W) {  // the LED strip in its channel, over the keys
     else { ctx.fillStyle = css["led-off"]; ctx.beginPath(); ctx.arc(x, STRIP_Y, dot, 0, 7); ctx.fill(); }
   }
 }
-// one key: held down by the pianist, played by the rig, awaited (pulsing), lit, the next,
-// or at rest; ringed in its grade's colour as the teacher grades it
+// How key m looks now: its colour token (held down by the pianist, played by the rig, or
+// at rest; black: whether it is a black key) and what shows over it, if anything (awaited:
+// pulsing, lit: as strongly as its LEDs, or the next), each a colour token and how much it
+// shows, 0 to 1; and the colour token of its grade as the teacher grades it, or null
+function keyLook(m, isBlack, next, now) {
+  const down = youDown.has(m), bot = botDown.has(m), lit = litKey(m);
+  const base = down ? "you" : bot ? "bot" : isBlack ? "key-black" : "key";
+  const over = down ? null
+    : awaited.has(m) ? { token: "you", amount: 0.35 + 0.65 * pulse(now), halo: true }
+    : lit ? { token: "you", amount: strength(lit) }
+    : next.has(m) ? { token: "next", amount: isBlack ? 0.8 : 0.6 }
+    : null;
+  return { down, bot, base, over, grade: keyGrade(m) };
+}
 function fillKey(ctx, k, next, now) {
-  const down = youDown.has(k.m), bot = botDown.has(k.m), lit = litKey(k.m), graded = keyGrade(k.m);
-  ctx.fillStyle = down ? css.you : bot ? css.bot : k.black ? css["key-black"] : css.key;
+  const { down, bot, base, over, grade } = keyLook(k.m, k.black, next, now);
+  ctx.fillStyle = css[base];
   ctx.beginPath(); ctx.roundRect(k.x, k.y, k.w, k.h - (down || k.black ? 0 : 2), k.black ? [0, 0, 3, 3] : [0, 0, 5, 5]); ctx.fill();
-  if (awaited.has(k.m) && !down) {
-    ctx.save(); ctx.fillStyle = css.you; ctx.shadowColor = css.you; ctx.shadowBlur = 18 * pulse(now);
-    ctx.globalAlpha = 0.35 + 0.65 * pulse(now); ctx.fill(); ctx.restore();
-  } else if (lit && !down) { ctx.fillStyle = css.you; ctx.globalAlpha = strength(lit); ctx.fill(); ctx.globalAlpha = 1; }
-  else if (next.has(k.m) && !down) { ctx.fillStyle = css.next; ctx.globalAlpha = k.black ? 0.8 : 0.6; ctx.fill(); ctx.globalAlpha = 1; }
-  if (graded) { ctx.strokeStyle = css[graded]; ctx.lineWidth = 3; ctx.stroke(); }
+  if (over) {
+    ctx.save(); ctx.fillStyle = css[over.token]; ctx.globalAlpha = over.amount;
+    if (over.halo) { ctx.shadowColor = css[over.token]; ctx.shadowBlur = 18 * pulse(now); }
+    ctx.fill(); ctx.restore();
+  }
+  if (grade) { ctx.strokeStyle = css[grade]; ctx.lineWidth = 3; ctx.stroke(); }
   if (k.black) {
     if (!down && !bot) { ctx.fillStyle = "rgba(255,255,255,.10)"; ctx.fillRect(k.x + 2, k.y + k.h - 7, k.w - 4, 3); }  // ebony's sheen
     return;
@@ -309,8 +343,10 @@ function press(m) {
   wake();
 }
 function release(m) { youDown.get(m)?.(); youDown.delete(m); wake(); }
-const keyAt = (e) => { const r = $("piano").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return layout.keys.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h); };
+// the key under a pointer, by the piano as drawn: in 3D (view3d.js), or on #piano's canvas
+const keyAt = (e) => view3d.on ? view3d.keyAt(e) : keyOnCanvas(e);
+const keyOnCanvas = (e) => { const r = $("piano").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return layout.keys.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h)?.m; };
 const touching = new Map();
-$("piano").addEventListener("pointerdown", (e) => { const k = keyAt(e); if (k) { touching.set(e.pointerId, k.m); press(k.m); } });
+$("piano-fig").addEventListener("pointerdown", (e) => { const m = keyAt(e); if (m !== undefined) { touching.set(e.pointerId, m); press(m); } });
 for (const type of ["pointerup", "pointercancel", "pointerleave"])
-  $("piano").addEventListener(type, (e) => { if (touching.has(e.pointerId)) { release(touching.get(e.pointerId)); touching.delete(e.pointerId); } });
+  $("piano-fig").addEventListener(type, (e) => { if (touching.has(e.pointerId)) { release(touching.get(e.pointerId)); touching.delete(e.pointerId); } });

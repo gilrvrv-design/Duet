@@ -7,6 +7,10 @@
 // rate, 0 while the rig waits for the pianist). The pianist's notes take their grade: from
 // the keys heard as they are played, then the teacher's at the end.
 const BEAT_PX = 30;  // the score's scale
+// The score's left gutter (px): each lane's name stays in it as the score scrolls, and the
+// rest is drawn right of it (from START at the song's count-in), so no name covers a word,
+// a note or the playhead
+const GUTTER = 72, START = GUTTER + 8;
 const score = {
   planned: null,
   practised: false,  // planned by the practice shown, which moves the playhead; else before one
@@ -87,6 +91,7 @@ function heardScore(data) {
   if (data.graded) {  // the teacher's, as soon as it can no longer change
     const note = score.notes[data.graded.note];
     note.grade = data.graded.result;
+    note.gradedAt = performance.now();  // as it was heard: the 3D score throws sparks for it
     gradeKey(note.pitch, note.grade);
     countGrades();
   }
@@ -103,7 +108,7 @@ function scoreAt(now) {
   const P = score.planned;
   return Math.max(-P.bar_ms, Math.min(P.bars * P.bar_ms, from.score_ms + (t - from.at_ms) * from.rate));
 }
-const pxOf = (ms) => (ms + score.planned.bar_ms) * BEAT_PX * score.planned.beats_per_bar / score.planned.bar_ms;  // the count-in bar first
+const pxOf = (ms) => START + (ms + score.planned.bar_ms) * BEAT_PX * score.planned.beats_per_bar / score.planned.bar_ms;  // the count-in bar first
 function countGrades() {
   const counts = { come: 0, hit: 0, near: 0, miss: 0 };
   for (const n of score.piano) counts[GRADE[n.grade]]++;
@@ -136,72 +141,151 @@ function drawScore(now) {
     ctx.fillText("The score shows here once a song is chosen.", W / 2, H / 2, W - 24);
     return;
   }
+  const view = { ctx, ...scoreView(now, at, W, H) };
+  ctx.save(); ctx.beginPath(); ctx.rect(GUTTER, 0, W - GUTTER, H); ctx.clip();  // right of the gutter
+  drawSections(view, P);
+  drawBars(view, P);
+  drawNotes(view, at);
+  if (at !== null) drawPlayhead(view, at);
+  ctx.restore();
+  const words = scoreWords(view, P, (word) => {
+    ctx.font = `${SCORE_FONT[word.kind]} system-ui, sans-serif`;
+    return ctx.measureText(word.text).width + (word.kind === "lane" ? 2 * LANE_PAD : 0);
+  });
+  drawWords(ctx, words);
+  marked($("score"), "words", JSON.stringify(wordBoxes(view, words, at)));
+}
+// The score across a view W × H, however it is drawn (here, or in 3D: score3d.js), scrolled
+// to keep the playhead (at) in sight unless read by hand: where along it a moment is (X,
+// px), the band over the bars, their foot, and the line between the lanes
+function scoreView(now, at, W, H) {
   if (at !== null && now > score.heldUntil) {  // the playhead in view; as far as it scrolls, not read back
     score.left = Math.round(Math.max(0, Math.min(score.track - W, pxOf(at) - W * 0.3)));
     $("score-scroll").scrollLeft = score.left;
   }
-  const left = score.left, band = P.sections.length ? 34 : 18, bottom = H - 10;
-  const view = { ctx, W, X: (ms) => pxOf(ms) - left, band, bottom, split: band + (bottom - band) * 0.42 };
-  drawSections(view, P);
-  drawBars(view, P);
-  drawNotes(view, at);
-  drawLaneNames(view);
-  if (at !== null) drawPlayhead(view, at);
+  const left = score.left, band = score.planned.sections.length ? 34 : 18, bottom = H - 10;
+  return { W, X: (ms) => pxOf(ms) - left, band, bottom, split: band + (bottom - band) * 0.42 };
 }
-function drawSections({ ctx, X, band, bottom }, P) {  // the count-in bar, then each section named over its bars
-  ctx.fillStyle = css.line; ctx.globalAlpha = 0.45; ctx.fillRect(X(-P.bar_ms), band, X(0) - X(-P.bar_ms), bottom - band); ctx.globalAlpha = 1;
-  ctx.font = "500 10px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = css.muted;
-  ctx.fillText("count-in", X(0) - 5, band + 11);
-  ctx.textAlign = "left";
-  P.sections.forEach((s, i) => {
-    const x0 = X((s.bars[0] - 1) * P.bar_ms) + 1, x1 = X(s.bars[1] * P.bar_ms) - 1;
-    ctx.fillStyle = [css.line, css.bot, css.line, css.you][i % 4]; ctx.globalAlpha = i % 2 ? 0.2 : 0.7;
-    ctx.beginPath(); ctx.roundRect(x0, 4, x1 - x0, 16, 4); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.fillStyle = css.fg; ctx.font = "500 10.5px system-ui, sans-serif";
-    ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0 - 4, band); ctx.clip(); ctx.fillText(s.name, x0 + 6, 15.5); ctx.restore();
-  });
+// a note's box on the score (px; null when out of view), in its lane at its pitch
+function noteBox(n, { W, X, band, bottom, split }) {
+  const x = X(n.at_ms), w = Math.max(4, X(n.at_ms + n.dur_ms) - x - 2);
+  if (x + w < GUTTER || x > W) return null;
+  const lanes = { bottles: [band + 16, split - 6, score.low, score.high], piano: [split + 8, bottom - 4, score.keysLow, score.keysHigh] };
+  const [top, foot, low, high] = lanes[n.lane], h = Math.max(3, Math.min(7, (foot - top) / (high - low + 1)));
+  return { x, y: top + (foot - top - h) * (high - n.pitch) / (high - low), w, h };
 }
-function drawBars({ ctx, W, X, band, bottom, split }, P) {  // each bar's line and number, its beats faintly; the lanes' divide
+// How a note looks with the playhead at ``at``: its colour token (the pianist's in their
+// grade, the bottles', or a part the rig plays), faint while ahead and not yet graded, and
+// whether it sounds now
+function noteLook(n, at) {
+  const ahead = at === null || n.at_ms > at;
+  return {
+    token: n.grade ? GRADE[n.grade] : n.lane === "bottles" ? "bot" : "played",
+    faint: !n.grade && ahead,
+    sounding: !ahead && at < n.at_ms + n.dur_ms,
+  };
+}
+// The count-in bar (px across, from x0 to x1) and each section over its bars: its name,
+// its pill from x0 to x1, its colour token and how strongly it shows (0 to 1)
+function sectionsAcross({ X }, P) {
+  return {
+    countIn: { x0: X(-P.bar_ms), x1: X(0), name: "count-in" },
+    sections: P.sections.map((s, i) => ({
+      name: s.name, x0: X((s.bars[0] - 1) * P.bar_ms) + 1, x1: X(s.bars[1] * P.bar_ms) - 1,
+      token: ["line", "bot", "line", "you"][i % 4], amount: i % 2 ? 0.2 : 0.7,
+    })),
+  };
+}
+const SECTION = { top: 4, high: 16 };  // a section's pill: its top and height (px)
+// Each bar's line in view (px across) and its number (none for the line closing the
+// last bar), and each of its beats after the first, a fainter line from BEAT_FROM under
+// the band down
+const BEAT_FROM = 14;
+function barsAcross({ W, X }, P) {
+  const bars = [], beats = [];
   for (let b = 0; b <= P.bars; b++) {
     const x = Math.round(X(b * P.bar_ms)) + 0.5;
     if (x < -40 || x > W + 40) continue;
-    ctx.fillStyle = css.line; ctx.fillRect(x - 0.5, band, 1, bottom - band);
-    for (let beat = 1; beat < P.beats_per_bar && b < P.bars; beat++) {
-      ctx.globalAlpha = 0.4; ctx.fillRect(Math.round(X((b + beat / P.beats_per_bar) * P.bar_ms)), band + 14, 1, bottom - band - 14); ctx.globalAlpha = 1;
-    }
-    if (b < P.bars) { ctx.fillStyle = css.muted; ctx.font = "500 10px system-ui, sans-serif"; ctx.fillText(b + 1, x + 4, band + 11); }
+    bars.push({ x, number: b < P.bars ? b + 1 : null });
+    for (let beat = 1; beat < P.beats_per_bar && b < P.bars; beat++) beats.push(Math.round(X((b + beat / P.beats_per_bar) * P.bar_ms)));
   }
-  ctx.fillStyle = css.line; ctx.fillRect(0, Math.round(split), W, 1);
+  return { bars, beats };
 }
-function drawNotes({ ctx, W, X, band, bottom, split }, at) {  // the bottles' sounding as they ring, the pianist's in their grades
-  const lanes = { bottles: [band + 16, split - 6, score.low, score.high], piano: [split + 8, bottom - 4, score.keysLow, score.keysHigh] };
+function drawSections(view, P) {  // the count-in bar shaded, then each section's pill over its bars
+  const { ctx, band, bottom } = view, { countIn, sections } = sectionsAcross(view, P);
+  ctx.fillStyle = css.line; ctx.globalAlpha = 0.45; ctx.fillRect(countIn.x0, band, countIn.x1 - countIn.x0, bottom - band); ctx.globalAlpha = 1;
+  for (const { x0, x1, token, amount } of sections) {
+    ctx.fillStyle = css[token]; ctx.globalAlpha = amount;
+    ctx.beginPath(); ctx.roundRect(x0, SECTION.top, x1 - x0, SECTION.high, 4); ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+function drawBars(view, P) {  // each bar's line, its beats faintly; the lanes' divide
+  const { ctx, W, band, bottom, split } = view, { bars, beats } = barsAcross(view, P);
+  ctx.fillStyle = css.line;
+  for (const { x } of bars) ctx.fillRect(x - 0.5, band, 1, bottom - band);
+  ctx.globalAlpha = 0.4;
+  for (const x of beats) ctx.fillRect(x, band + BEAT_FROM, 1, bottom - band - BEAT_FROM);
+  ctx.globalAlpha = 1;
+  ctx.fillRect(0, Math.round(split), W, 1);
+}
+function drawNotes(view, at) {  // the bottles' sounding as they ring, the pianist's in their grades
+  const { ctx } = view;
   for (const n of score.notes) {
-    const x = X(n.at_ms), w = Math.max(4, X(n.at_ms + n.dur_ms) - x - 2);
-    if (x + w < 0 || x > W) continue;
-    const [top, foot, low, high] = lanes[n.lane], h = Math.max(3, Math.min(7, (foot - top) / (high - low + 1)));
-    const y = top + (foot - top - h) * (high - n.pitch) / (high - low);
-    const ahead = at === null || n.at_ms > at, sounding = !ahead && at < n.at_ms + n.dur_ms;
-    ctx.fillStyle = n.grade ? css[GRADE[n.grade]] : n.lane === "bottles" ? css.bot : css.played;
-    ctx.globalAlpha = n.grade || !ahead ? 1 : 0.45;
+    const box = noteBox(n, view);
+    if (!box) continue;
+    const { x, y, w, h } = box, { token, faint, sounding } = noteLook(n, at);
+    ctx.fillStyle = css[token];
+    ctx.globalAlpha = faint ? 0.45 : 1;
     if (sounding) { ctx.save(); ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8; }
     ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
     if (sounding) ctx.restore();
     ctx.globalAlpha = 1;
   }
 }
-function drawLaneNames({ ctx, band, split }) {  // each lane's name, at its left, over the notes passing under it
-  for (const [name, y, colour] of [["Bottles", band + 4, css.bot], ["Piano", split + 4, css["w-led"]]]) {
-    ctx.font = "600 10.5px system-ui, sans-serif";
-    const w = ctx.measureText(name).width + 12;
-    ctx.fillStyle = css.panel; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.roundRect(6, y, w, 16, 8); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.fillStyle = colour; ctx.fillText(name, 12, y + 11.5);
+// each lane's name, its place (px from the score's top) and its colour token
+const laneNames = ({ band, split }) => [["Bottles", band + 4, "bot"], ["Piano", split + 4, "w-led"]];
+const SCORE_FONT = { lane: "600 10.5px", section: "500 10.5px", countIn: "500 10px", bar: "500 10px" };  // each kind of word's
+const LANE_PAD = 6;  // a lane's name in its pill: the pill's padding each side (px)
+// Every word on the score and its box (px from the score's top left; the text from its
+// left, its baseline base under its top), wide(word) giving the box's width: each lane's
+// name in its pill in the gutter, the count-in's at its bar's end, each section's in its
+// pill, held right of the gutter as the section scrolls past it, and each bar's number;
+// none that would reach into the gutter, nor a section's that does not fit its pill
+function scoreWords(view, P, wide) {
+  const { band } = view, { countIn, sections } = sectionsAcross(view, P), { bars } = barsAcross(view, P);
+  const words = [], add = (word, x) => { const w = wide(word); return Object.assign(word, { x: x(w), w }); };
+  laneNames(view).forEach(([text, y, token], i) => words.push(add({ key: `lane ${i}`, kind: "lane", text, token, y, h: 16, base: 11.5 }, () => 6)));
+  const right = [add({ key: "count-in", kind: "countIn", text: countIn.name, token: "muted", y: band + 2, h: 10, base: 9 }, (w) => countIn.x1 - 5 - w)];
+  sections.forEach(({ name, x0, x1 }, i) => {
+    const word = add({ key: `section ${i}`, kind: "section", text: name, token: "fg", y: SECTION.top, h: SECTION.high, base: 11.5 }, () => Math.max(x0 + 6, GUTTER + 6));
+    if (word.x + word.w <= x1 - 4) right.push(word);
+  });
+  for (const { x, number } of bars) if (number) right.push(add({ key: `bar ${number}`, kind: "bar", text: `${number}`, token: "muted", y: band + 2, h: 10, base: 9 }, () => x + 4));
+  return [...words, ...right.filter((word) => word.x >= GUTTER)];
+}
+function drawWords(ctx, words) {  // each word in its colour; a lane's name in its pill
+  ctx.textAlign = "left";
+  for (const { kind, text, token, x, y, w, h, base } of words) {
+    ctx.font = `${SCORE_FONT[kind]} system-ui, sans-serif`;
+    if (kind === "lane") { ctx.fillStyle = css.panel; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = css[token];
+    ctx.fillText(text, x + (kind === "lane" ? LANE_PAD : 0), y + base);
   }
 }
-function drawPlayhead({ ctx, X, band, bottom }, at) {  // the pianist's green while the rig waits for them
-  const x = Math.round(X(at));
-  ctx.fillStyle = score.shown.startsWith("waits") ? css.you : css.fg;
+// the boxes of the words and of the playhead's pointer (px, rounded: kind text x y w h),
+// for a test to see that none covers another
+function wordBoxes({ X, band }, words, at) {
+  const boxes = words.map(({ kind, text, x, y, w, h }) => [kind, text, ...[x, y, w, h].map(Math.round)]);
+  if (at !== null && X(at) >= GUTTER) boxes.push(["playhead", "", Math.round(X(at)) - PLAYHEAD_TIP, band - PLAYHEAD_TIP, 2 * PLAYHEAD_TIP, PLAYHEAD_TIP]);
+  return boxes;
+}
+const playheadToken = () => (score.shown.startsWith("waits") ? "you" : "fg");  // the pianist's green while the rig waits for them
+const PLAYHEAD_TIP = 6;  // the playhead's pointer over the band: as tall, and twice as wide (px)
+function drawPlayhead({ ctx, X, band, bottom }, at) {
+  const x = Math.round(X(at)), tip = PLAYHEAD_TIP;
+  ctx.fillStyle = css[playheadToken()];
   ctx.fillRect(x - 1, band - 2, 2, bottom - band + 2);
-  ctx.beginPath(); ctx.moveTo(x - 5, band - 6); ctx.lineTo(x + 5, band - 6); ctx.lineTo(x, band); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - tip + 1, band - tip); ctx.lineTo(x + tip - 1, band - tip); ctx.lineTo(x, band); ctx.fill();
 }
 for (const type of ["wheel", "pointerdown", "touchstart"])  // read by hand: it stops following the playhead a while
   $("score-scroll").addEventListener(type, () => { score.heldUntil = performance.now() + 4000; }, { passive: true });
