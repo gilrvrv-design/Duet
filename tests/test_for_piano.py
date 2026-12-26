@@ -92,19 +92,21 @@ def test_a_level_is_offered_only_where_the_song_has_it():
 @pytest.mark.parametrize("path", ORIGINALS, ids=lambda p: p.stem)
 def test_with_the_bottles_the_piano_has_the_tune_all_the_way_through(path):
     """Also where the duet gives it to the bottles (Twinkle's bars 5 to 8), when the bass the
-    pianist has there is no tune: every note of the original's, in one register."""
+    pianist has there is no tune: every note of the original's until the duet's last, in one
+    register, leaping as the original does."""
+    written = load_song(ROOT / "examples" / f"{path.stem}.json")
+    last = max((e.bar, e.beat) for e in written.events)  # the duet ends there
     duet = made(ROOT / "examples" / f"{path.stem}.json", True, *MELODY)
     human = [e for e in duet.events if e.part == duet.part_played_by("human")]
     alone = piano_midi_file(path.read_bytes(), split="tune")[0]
     times = lambda events: [  # noqa: E731
-        (e.bar, e.beat, e.pitch) for e in events if e.bar <= duet.bar_count
+        (e.bar, e.beat, e.pitch) for e in events if (e.bar, e.beat) <= last
     ]
     tune, played = times(alone.events), times(human)
     moved = {(p - t[2]) % 12 for t in tune for *at, p in played if at == [*t[:2]]}
     assert [t[:2] for t in tune] == [p[:2] for p in played] and len(moved) == 1
-    leaps = lambda notes: [abs(b[2] - a[2]) for a, b in pairwise(notes)]  # noqa: E731
-    # no leap to the bass: none wider than an octave but where the original's is
-    assert all(p <= max(12, t) for p, t in zip(leaps(played), leaps(tune), strict=True))
+    leaps = lambda notes: [b[2] - a[2] for a, b in pairwise(notes)]  # noqa: E731
+    assert leaps(played) == leaps(tune)  # no leap to the bass, nor one lost
 
 
 def test_twinkle_s_bass_is_its_left_hand_where_the_bottles_have_the_tune():

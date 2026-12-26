@@ -226,11 +226,14 @@ def with_the_bottles(
 
 def _in_the_duet(original: Read, duet: Song) -> Read | None:
     """The ``original`` that ``duet`` was arranged from, in the duet's key and for its bars
-    (it may be the piece's opening); None where the duet's players have less than SAME_TUNE
-    of its tune at the same times, so its bars are others."""
+    (it may be the piece's opening), its tune until the duet's last note: a duet that ends
+    on a note the piece goes on from ends its tune there. None where the duet's players
+    have less than SAME_TUNE of its tune at the same times, so its bars are others."""
     end = duet.bar_count * duet.meta.beats_per_bar
-    tune = [n for n in original.tune if n.beat < end]
-    played = {heard(n) for notes in _players(duet).values() for n in notes}
+    struck = [n for notes in _players(duet).values() for n in notes]
+    last = max(n.beat for n in struck)
+    tune = [n for n in original.tune if n.beat <= last + NEAR]
+    played = {heard(n) for n in struck}
 
     def kept(shift: int) -> int:
         return sum(heard(n) in played for n in _moved(tune, shift))

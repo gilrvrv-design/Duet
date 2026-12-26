@@ -220,6 +220,15 @@ def test_where_the_bottles_have_the_tune_the_pianist_s_note_of_its_name_is_accom
     assert [e.pitch for e in melody.part_events("pianist")] == [p for _, _, p in tune]
 
 
+def test_a_duet_that_ends_before_its_piece_ends_its_tune_there():
+    """The piece goes on from the duet's last note (Für Elise's into its second part): its
+    tune is played until that note, not after it in the same bar."""
+    song = duet(0)
+    ending = song.with_events([e for e in song.events if (e.bar, e.beat) <= (2, 2)])
+    melody = with_the_bottles(ending, "tune", 1, read([SUNG], META))
+    assert [e.pitch for e in melody.part_events("pianist")] == [n.pitch for n in SUNG[:6]]
+
+
 def test_a_duet_with_no_original_or_another_piece_s_has_its_own_left_hand():
     other = notes(*((i, 1, p) for i, p in enumerate([60, 61, 66, 71, 70, 63, 61, 68])))
     for original in (None, read([other, STRIDE], META)):
