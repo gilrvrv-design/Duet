@@ -39,6 +39,9 @@ $("forget-song").onclick = () => {  // the kept song chosen, out of the list and
   toMelody();  // the song the menu falls to
   chosen();
 };
+// Why the rig cannot play the song shown, as it is now played (its ``report.stopped``), or
+// null: said beside the song, with nothing to start or save until it is played another way.
+let unplayable = null;
 let wanted = null;  // the song last asked to be shown, and the way
 async function showSong(id = $("song").value, way = played()) {
   const ask = wanted = adaptedKey(id, way);
@@ -47,7 +50,8 @@ async function showSong(id = $("song").value, way = played()) {
   if (ask !== wanted || !view) return;  // another was asked for while this one was on its way
   const song = view.song;
   shown = song;
-  $("save-plan").hidden = false;
+  unplayable = view.report?.stopped ?? null;  // a stored song as written has no report
+  $("save-plan").hidden = unplayable !== null;
   $("forget-song").hidden = !tried.has(id);
   const yours = pianists(song);
   // at a level it has; a watcher chooses none
@@ -55,7 +59,8 @@ async function showSong(id = $("song").value, way = played()) {
   octave = octaveOf(yours);  // as written, until the part as planned is known (planScore)
   showKeys();
   showTempo();
-  $("start").disabled = false;  // a song to practise: until now, Start had none to send
+  $("start").disabled = unplayable !== null;  // a song to practise: until now, Start had none to send
+  if (unplayable) tryNote("note bad", `This rig cannot play it: ${unplayable}.`);
   $("song-note").textContent = facts(view);
 }
 // The piano keys shown: those of the piano chosen in "Who plays". A real piano's are its

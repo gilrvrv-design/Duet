@@ -233,7 +233,7 @@ let starting = false;  // whether one is asked for, and the site has not answere
 const underWay = () => practising || starting;
 // What a practice plays, held as chosen from Start until it ends: another choice would
 // show what is not played.
-function hold(on) { $("add").inert = $("tempo").disabled = $("song").disabled = $("start").disabled = on; menus(); }
+function hold(on) { $("add").inert = $("tempo").disabled = $("song").disabled = on; $("start").disabled = on || unplayable !== null; menus(); }
 function playing(on) {
   practising = on;
   hold(on); $("stop").disabled = !on;

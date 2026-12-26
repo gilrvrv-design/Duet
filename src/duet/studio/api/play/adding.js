@@ -22,8 +22,10 @@ function arranged(view, asked) {  // how it was made, and what repair changed fo
 function arrangedBy(report) {  // "Arranged by ChatGPT (1 round)." or "Arranged by the rules: why."
   return report.arranger ? `Arranged by ${report.arranger}.` : "";
 }
-function adjusted(report) {  // what repair changed for the rig, or why it cannot play the song, in one line
-  if (report.stopped) return `This rig cannot play it: ${report.stopped}.`;
+// What repair changed for the rig, in one line; nothing for a duet the rig cannot play as
+// arranged: whether it can as it is played (its piano part made again) is said then (showSong).
+function adjusted(report) {
+  if (report.stopped) return "";
   const changes = [
     report.shifted && count(report.shifted, "note moved", "notes moved"),
     report.dropped && `${report.dropped} dropped`,

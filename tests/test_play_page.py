@@ -1043,10 +1043,32 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
 
 
-def test_a_song_the_rig_cannot_play_is_added_and_says_why(hub, phone):
-    """It is not lost: listed, with what stops it on the rig."""
+def test_a_song_the_rig_cannot_play_says_why_and_plays_on_the_piano_alone(hub, phone):
+    """Chords on the bottles: listed, with what stops it; nothing to start or save until the
+    bottles are off."""
+    chords = make_song(
+        robot=[(b, t, 0.5, p) for b in (1, 2) for t in (1, 2, 3, 4) for p in ("C5", "E5", "G5")],
+        pianist=[(1, 1, 1, "C4"), (2, 1, 1, "D4")],
+        title="Chords",
+    )
+    httpx.post(f"{hub}/v1/songs", json=chords.to_dict()).raise_for_status()
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    select_song(phone, label="Chords")
+    start, note = phone.get_by_role("button", name="Start"), phone.locator("#try-note.bad")
+    expect(note).to_contain_text("This rig cannot play it: the robot part would lose 16 of 24")
+    expect(start).to_be_disabled()
+    expect(phone.locator("#save-plan")).to_be_hidden()
+    way(phone, bottles="Off")
+    expect(start).to_be_enabled()
+    expect(note).to_have_count(0)
+
+
+def test_an_added_song_is_called_unplayable_only_as_it_is_played(hub, phone):
+    """A tune below the piano's keys: the duet as arranged is off them, but its piano part
+    is made again to be played, and that one plays."""
     low = make_song(
-        robot=[(b, 1, 2, 14 + b) for b in range(1, 5)],  # its tune, below the piano's keys
+        robot=[(b, 1, 2, 14 + b) for b in range(1, 5)],
         pianist=[(b, 1, 4, 13) for b in range(1, 5)],
     )
     midi = song_to_midi_bytes(low)
@@ -1057,9 +1079,9 @@ def test_a_song_the_rig_cannot_play_is_added_and_says_why(hub, phone):
     )
     use_it(phone)
     expect(phone.locator("#song option:checked")).to_contain_text("Low · ")
-    expect(phone.locator("#try-note")).to_have_text(
-        re.compile(r"This rig cannot play it: the pianist part has \d+ notes? outside the lit")
-    )
+    expect(phone.get_by_role("button", name="Start")).to_be_enabled()
+    expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules")
+    expect(phone.locator("#try-note")).not_to_contain_text("cannot play")
 
 
 def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(hub, phone):
