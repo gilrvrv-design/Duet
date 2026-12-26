@@ -64,7 +64,9 @@ async function showSong(id = $("song").value, way = played()) {
   $("start").disabled = unplayable !== null;  // a song to practise: until now, Start had none to send
   if (unplayable) tryNote("note bad", `This rig cannot play it: ${unplayable}.`);
   $("song-note").textContent = facts(view);
+  $("song-note").title = ignored(way.bottles ? tried.get(id) : view);
 }
+const ignored = (view) => (view?.report?.warnings ?? []).join("\n");  // what reading its file had to ignore
 // The piano keys shown: those of the piano chosen in "Who plays". A real piano's are its
 // board's, as the board describes itself (its strip's lowest and highest keys, as set up on
 // it), whatever the song and level: the orchestrator fits the part onto them

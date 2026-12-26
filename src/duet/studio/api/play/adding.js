@@ -69,8 +69,7 @@ function forgetViews(id) {  // how the song ``id`` was adapted, now that it is m
 }
 function chooseTried(made, where = null) {  // ``where``: that it is kept for this visit only, and why
   chooseSong(triedId(made));
-  tryNote("note", [duetNote(tried.get(triedId(made))), where].filter(Boolean).join(" "));
-  $("song-note").title = (tried.get(triedId(made)).report?.warnings || []).join("\n");
+  tryNote("note", [noteFor(tried.get(triedId(made)), played()), where].filter(Boolean).join(" "));
   return showChosen();
 }
 // A song added on the page: a MIDI file, or a recording. The song has the file's name.

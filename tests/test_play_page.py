@@ -2202,9 +2202,13 @@ def test_an_added_songs_piano_part_is_made_from_its_original(arranging_hub, phon
     expect(phone.locator("#try-note")).to_be_empty()  # as asked: nothing to say
     expect(phone.locator("#song option:checked")).to_have_text(kept)
     way(phone, bottles="Off", hand="Melody")
-    expect(phone.locator("#try-note")).to_have_text(
-        "Piano: the tune alone, in the right hand. Made from the original MIDI."
-    )
+    piano = "Piano: the tune alone, in the right hand. Made from the original MIDI."
+    expect(phone.locator("#try-note")).to_have_text(piano)
+    expect(phone.locator("#start")).to_be_enabled()
+    open_song_card(phone)
+    phone.set_input_files("#song-file", files=[written_midi()])  # the same file, made before
+    expect(phone.locator("#song-card")).to_have_class(re.compile(r"\bfolded\b"))
+    expect(phone.locator("#try-note")).to_have_text(piano)  # of what is played, not of its duet
     phone.reload()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     select_song(phone, label=kept)
@@ -2257,6 +2261,13 @@ def test_a_song_without_its_original_is_played_on_the_piano_from_its_notes(hub, 
     select_song(phone, label="Old one · kept in this browser")
     expect(phone.locator("#try-note")).to_have_text(slowed)
     expect(phone.locator("#start")).to_be_enabled()  # the duet's, made
+    facts = phone.locator("#song-note")
+    expect(facts).to_have_attribute("title", "1 later tempo ignored")
+    select_song(phone, label="Ode to Joy")
+    expect(facts).to_have_attribute("title", "")  # that song's alone
+    select_song(phone, label="Old one · kept in this browser")
+    expect(facts).to_have_attribute("title", "1 later tempo ignored")
+    expect(phone.locator("#start")).to_be_enabled()
     with phone.expect_response("**/v1/songs/piano") as made:
         way(phone, bottles="Off")
     assert list(made.value.json()["song"]["parts"]) == ["pianist"]
