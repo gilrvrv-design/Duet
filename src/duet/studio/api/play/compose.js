@@ -29,8 +29,7 @@ async function composed(asking, prompt, since) {
     const view = await jobResult(job, madeAt, signal);
     return () => {
       $("describe").open = false;
-      const by = `Composed (${count(view.composed.rounds, "round")}).`;
-      return addTried(view, `${by} ${adjusted(view.report)}`, { made: `composed-${since}`, asked: { prompt } });
+      return addTried(view, { made: `composed-${since}`, asked: { prompt } });
     };
   };
   await making({ name: `“${prompt}”`, kind: "words", since, keptAs: KEPT_COMPOSING, work, again: () => compose(prompt) });

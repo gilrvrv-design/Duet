@@ -116,7 +116,7 @@ async function adaptedFor(id, way, still) {  // the view, or none: why is said, 
   const t = tried.get(id), sent = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   $("start").disabled = true;  // nothing to play until it comes
   const { bottles, ...part } = way;
-  if (!bottles && way !== AS_WRITTEN) tryNote("note", "Adapting it for the piano…");  // a duet's note says how it was made
+  if (!bottles && way !== AS_WRITTEN) tryNote("note", "Adapting it for the piano…");
   try {
     const view = way === AS_WRITTEN ? await api(`/v1/songs/${id}`)
       : !t ? await sent(`/v1/songs/${id}/piano`, way)
@@ -130,7 +130,7 @@ async function adaptedFor(id, way, still) {  // the view, or none: why is said, 
   } catch (err) { if (still()) tryNote("note bad", err.message); }
 }
 const pianoNote = (t, way) => PIANO[way.split] + (t && originals.has(t.fp) ? " Made from the original MIDI." : "");
-const noteFor = (t, way) => way.bottles ? t?.adjusted || "" : pianoNote(t, way);  // what the song played is
+const noteFor = (t, way) => way.bottles ? t ? duetNote(t) : "" : pianoNote(t, way);  // what the song played is
 // The song a practice is sent, as chosen (none while it is being adapted).
 const songToPlay = () => ({ song: adapted.get(adaptedKey($("song").value, played()))?.song });
 // The song shown, saved as a plan file for a board (planFor), as `duet plan` writes it

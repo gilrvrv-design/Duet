@@ -1075,12 +1075,10 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     phone.set_input_files("#song-file", files=[midi("Held.mid", held.getvalue())])
     loaded(phone)
     expect(phone.locator("#try-note")).to_contain_text("Arranged by the rules: ")
-    expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("–F4")
     phone.set_input_files("#song-file", files=[midi("Two notes.mid", two_notes)])
     loaded(phone)
     expect(phone.locator("#song option:checked")).to_have_text(TWO_NOTES_TRIED)
-    expect(phone.locator("#try-note")).to_contain_text("Plays on the rig as written.")
     expect(phone.locator("#song-note")).to_contain_text("pianist's notes C5–D5")  # its tune alone
     phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
     phone.get_by_role("button", name="Start").click()
@@ -1680,9 +1678,7 @@ def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
         expect(phone.locator("#making .small")).to_have_count(0)  # kept: nothing to know of it
         loaded(phone)
         expect(phone.locator("#song option:checked")).to_have_text("Test · kept in this browser")
-        expect(phone.locator("#try-note")).to_have_text(
-            "Composed (1 round). Plays on the rig as written."
-        )
+        expect(phone.locator("#try-note")).to_be_empty()  # composed as asked: nothing to say
         expect(phone.locator("#describe")).not_to_have_attribute("open", "")
         phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
         phone.get_by_role("button", name="Start").click()
@@ -1728,9 +1724,7 @@ def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, 
         writing.set()
         loaded(phone)
         expect(phone.locator("#song option:checked")).to_have_text("Test · kept in this browser")
-        expect(phone.locator("#try-note")).to_have_text(
-            "Composed (1 round). Plays on the rig as written."
-        )
+        expect(phone.locator("#try-note")).to_be_empty()  # composed as asked: nothing to say
         expect(phone.locator("#describe")).not_to_have_attribute("open", "")
         assert len(composer.calls) == 1
         phone.reload()  # nothing left to follow
@@ -1810,7 +1804,7 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
         expect(phone.locator("#making-name")).to_have_text("Held")
         writing.set()
         loaded(phone)
-        expect(note).to_contain_text("Arranged by ChatGPT (2 rounds).")
+        expect(note).to_be_empty()  # arranged by ChatGPT, played as written: nothing to say
         expect(phone.locator("#song option:checked")).to_contain_text("kept in this browser")
         assert len(composer.calls) == 2
         assert "Held.mid" in phone.evaluate("localStorage.getItem('play.originals')")
@@ -2190,7 +2184,7 @@ def test_an_added_songs_piano_part_is_made_from_its_original(arranging_hub, phon
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.set_input_files("#song-file", files=[written_midi()])
     loaded(phone)
-    expect(phone.locator("#try-note")).to_contain_text("Arranged by ChatGPT (1 round).")
+    expect(phone.locator("#try-note")).to_be_empty()  # as asked: nothing to say
     expect(phone.locator("#song option:checked")).to_have_text(kept)
     way(phone, bottles="Off", hand="Melody")
     expect(phone.locator("#try-note")).to_have_text(
@@ -2213,7 +2207,7 @@ def test_an_added_songs_piano_part_is_made_from_its_original(arranging_hub, phon
     expect(phone.locator("#try-note")).to_contain_text("Piano: the tune alone")
     expect(phone.locator("#start")).to_be_enabled()
     way(phone, bottles="On screen")  # its duet, made when it was added
-    expect(phone.locator("#try-note")).to_contain_text("Arranged by ChatGPT (1 round).")
+    expect(phone.locator("#try-note")).to_be_empty()  # as asked: nothing to say
     expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
     expect(phone.locator("#song option:checked")).to_have_text(kept)
     originals = (
@@ -2232,22 +2226,24 @@ def test_a_song_without_its_original_is_played_on_the_piano_from_its_notes(hub, 
     from duet.music.song import load_song
 
     view = {"song": load_song(TWO_NOTES).to_dict(), "title": "Old one"}
-    kept = [{**view, "bars": 1, "difficulty": 1, "report": {"warnings": []},
-             "adjusted": "As it was.", "fp": "old", "made": "old-chatgpt-1",
+    report = {"warnings": [], "tempo": {"from": 136, "to": 110}}
+    slowed = "Adjusted for the rig: slowed from 136 to 110 bpm."  # not the note it was kept with
+    kept = [{**view, "bars": 1, "difficulty": 1, "report": report,
+             "adjusted": "Plays on the rig as written.", "fp": "old", "made": "old-chatgpt-1",
              "asked": {"split": "chatgpt", "difficulty": "1"}}]  # fmt: skip
     phone.goto(hub)
     phone.evaluate("s => localStorage.setItem('play.songs', s)", json.dumps(kept))
     phone.reload()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     select_song(phone, label="Old one · kept in this browser")
-    expect(phone.locator("#try-note")).to_have_text("As it was.")
+    expect(phone.locator("#try-note")).to_have_text(slowed)
     expect(phone.locator("#start")).to_be_enabled()  # the duet's, made
     with phone.expect_response("**/v1/songs/piano") as made:
         way(phone, bottles="Off")
     assert list(made.value.json()["song"]["parts"]) == ["pianist"]
     expect(phone.locator("#try-note")).to_have_text("Piano: the tune alone, in the right hand.")
     way(phone, bottles="On screen")
-    expect(phone.locator("#try-note")).to_have_text("As it was.")
+    expect(phone.locator("#try-note")).to_have_text(slowed)
 
 
 def test_a_song_that_arrives_late_does_not_replace_the_one_chosen_since(hub, phone):
@@ -2646,8 +2642,7 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         expect(phone.locator("#song option:checked")).to_have_text("Morning song · this visit")
         expect(phone.locator("#try-note")).to_have_text(
             re.compile(
-                r"^Arranged by the rules: ChatGPT is not set up here.*\. Plays on the rig as "
-                r"written\. SheetSage2 heard 7 notes in C major, 120 bpm\. "
+                r"^Arranged by the rules: ChatGPT is not set up here.*\. "
                 + re.escape(NOT_BY_CHATGPT)
                 + "$"
             )
