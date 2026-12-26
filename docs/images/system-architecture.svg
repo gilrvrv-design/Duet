@@ -9,26 +9,26 @@
 <rect x="310" y="96" width="660" height="42" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
 <text x="640.0" y="113.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Studio API</text>
 <text x="640.0" y="130.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">REST API /v1 · the play page · duet command line · jobs: it calls the components below</text>
-<rect x="780" y="144" width="190" height="234" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+<rect x="780" y="144" width="190" height="274" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
 <text x="792" y="164" font-size="14" font-weight="bold" fill="#1e3a8a" xml:space="preserve">Songwriter</text>
-<rect x="792" y="167" width="166" height="34" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="875.0" y="180.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Transcribe</text>
-<text x="875.0" y="197.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">a recording → MIDI</text>
-<rect x="792" y="210" width="166" height="34" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="875.0" y="223.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Import</text>
-<text x="875.0" y="240.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">MIDI · transcriptions · JSON</text>
-<rect x="792" y="253" width="166" height="34" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="875.0" y="266.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Melody</text>
-<text x="875.0" y="283.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">finds the tune, once a song</text>
-<rect x="792" y="296" width="166" height="34" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="875.0" y="309.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Arrange</text>
-<text x="875.0" y="326.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">both parts: ChatGPT, or rules</text>
-<rect x="792" y="339" width="166" height="34" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="875.0" y="352.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Compose</text>
-<text x="875.0" y="369.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">a new song: ChatGPT</text>
-<path d="M875,201 L875,210" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<path d="M875,244 L875,253" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<path d="M875,287 L875,296" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="792" y="168" width="166" height="38" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="875.0" y="183.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Transcribe</text>
+<text x="875.0" y="200.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">a recording → MIDI</text>
+<rect x="792" y="218" width="166" height="38" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="875.0" y="233.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Import</text>
+<text x="875.0" y="250.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">MIDI · transcriptions · JSON</text>
+<rect x="792" y="268" width="166" height="38" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="875.0" y="283.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Melody</text>
+<text x="875.0" y="300.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">finds the tune, once a song</text>
+<rect x="792" y="318" width="166" height="38" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="875.0" y="333.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Arrange</text>
+<text x="875.0" y="350.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">both parts: ChatGPT, or rules</text>
+<rect x="792" y="368" width="166" height="38" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="875.0" y="383.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Compose</text>
+<text x="875.0" y="400.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">a new song: ChatGPT</text>
+<path d="M875,206 L875,217" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M875,256 L875,267" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M875,306 L875,317" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <path d="M545,181 a95.0,9 0 0,1 190,0 v48 a95.0,9 0 0,1 -190,0 z" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
 <path d="M545,181 a95.0,9 0 0,0 190,0" fill="none" stroke="#1d4ed8" stroke-width="1.5"/>
 <text x="640.0" y="210.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Repertoire: server</text>
@@ -41,22 +41,21 @@
 <text x="405.0" y="251.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Orchestrator Full</text>
 <text x="405.0" y="268.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">cast · check · repair</text>
 <text x="405.0" y="283.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">write the plan</text>
-<rect x="310" y="392" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="405.0" y="414.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Listener</text>
-<text x="405.0" y="431.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">hears the pianist</text>
-<text x="405.0" y="446.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">MIDI · page keys · rig&#x27;s notes</text>
-<rect x="545" y="392" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="640.0" y="414.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Conductor</text>
-<text x="640.0" y="431.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">play · wait · follow</text>
-<text x="640.0" y="446.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">link: gateway, clock sync</text>
-<rect x="780" y="392" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="875.0" y="414.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Teacher</text>
-<text x="875.0" y="431.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">grade · skill model</text>
-<text x="875.0" y="446.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">next lesson</text>
-<rect x="310" y="476" width="190" height="60" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4 3"/>
-<text x="405" y="498" text-anchor="middle" font-size="12" font-weight="bold" fill="#334155">Shared vocabulary</text>
-<text x="405" y="516" text-anchor="middle" font-size="11" font-weight="normal" fill="#475569">music · instruments · protocol</text>
-<text x="405" y="530" text-anchor="middle" font-size="11" font-weight="normal" fill="#475569">record · clock</text>
+<rect x="310" y="432" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="405.0" y="454.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Listener</text>
+<text x="405.0" y="471.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">hears the pianist</text>
+<text x="405.0" y="486.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">MIDI · page keys · rig&#x27;s notes</text>
+<rect x="545" y="432" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="640.0" y="454.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Conductor</text>
+<text x="640.0" y="471.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">play · wait · follow</text>
+<text x="640.0" y="486.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">link: gateway, clock sync</text>
+<rect x="780" y="432" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="875.0" y="454.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Teacher</text>
+<text x="875.0" y="471.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">grade · skill model</text>
+<text x="875.0" y="486.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">next lesson</text>
+<rect x="310" y="508" width="318" height="36" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4 3"/>
+<text x="469" y="523" text-anchor="middle" font-size="12" font-weight="bold" fill="#334155">Shared vocabulary</text>
+<text x="469" y="538" text-anchor="middle" font-size="11" font-weight="normal" fill="#475569">music · instruments · protocol · record · clock</text>
 <path d="M780,205 L737,205" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="758" y="194" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">song</text>
 <path d="M545,205 L523,205 L523,248 L502,248" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
@@ -64,17 +63,17 @@
 <text x="758" y="284" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">song</text>
 <path d="M545,295 L523,295 L523,276 L502,276" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="523" y="194" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">song</text>
-<path d="M405,295 L405,354 L640,354 L640,390" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="520" y="346" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">plan</text>
-<path d="M500,425 L543,425" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="521" y="414" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">notes</text>
-<path d="M735,418 L778,418" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="757" y="409" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">record</text>
-<path d="M780,432 L737,432" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="757" y="445" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">live</text>
-<text x="757" y="459" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">grades</text>
-<path d="M875,392 L875,378" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="884" y="387" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">next lesson</text>
+<path d="M405,295 L405,374 L640,374 L640,430" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="520" y="366" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">plan</text>
+<path d="M500,465 L543,465" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="521" y="454" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">notes</text>
+<path d="M735,458 L778,458" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="757" y="449" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">record</text>
+<path d="M780,472 L737,472" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="757" y="485" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">live</text>
+<text x="757" y="499" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">grades</text>
+<path d="M875,432 L875,419" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="884" y="427" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">next lesson</text>
 <rect x="40" y="94" width="180" height="60" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
 <text x="130.0" y="120.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">Phone or browser</text>
 <text x="130.0" y="137.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">the Play page</text>
@@ -83,23 +82,23 @@
 <path d="M308,130 L222,130" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="250" y="147" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">live:</text>
 <text x="250" y="161" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">the rig</text>
-<path d="M180,148 L180,410 L308,410" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M180,148 L180,450 L308,450" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="188" y="287" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">keys pressed</text>
 <text x="188" y="301" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">on the page</text>
 <rect x="1040" y="154" width="200" height="60" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
 <text x="1140.0" y="173.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#581c87">Transcription service</text>
 <text x="1140.0" y="190.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">SheetSage2: tune, metre, beats</text>
 <text x="1140.0" y="205.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">(Fly, private network)</text>
-<path d="M958,184 L1038,184" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="1008" y="173" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">recording</text>
-<rect x="1040" y="284" width="200" height="88" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
-<text x="1140.0" y="317.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#581c87">ChatGPT (OpenAI API)</text>
-<text x="1140.0" y="334.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">arranging, composing</text>
-<text x="1140.0" y="349.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">(cloud)</text>
-<path d="M958,313 L1038,313" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="1019" y="302" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">HTTPS</text>
-<path d="M958,356 L1038,356" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="1019" y="345" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">HTTPS</text>
+<path d="M958,187 L1038,187" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="1008" y="176" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">recording</text>
+<rect x="1040" y="318" width="200" height="88" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+<text x="1140.0" y="351.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#581c87">ChatGPT (OpenAI API)</text>
+<text x="1140.0" y="368.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">arranging, composing</text>
+<text x="1140.0" y="383.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">(cloud)</text>
+<path d="M958,337 L1038,337" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="1017" y="326" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">HTTPS</text>
+<path d="M958,387 L1038,387" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="1017" y="376" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">HTTPS</text>
 <rect x="280" y="612" width="720" height="432" rx="14" fill="#f7fef9" stroke="#15803d" stroke-width="2"/>
 <text x="298" y="636" font-size="15" font-weight="bold" fill="#14532d" xml:space="preserve">Rig core<tspan font-size="12" font-weight="normal" fill="#475569">  ESP32 · duet_core, in C++ (firmware/)</tspan></text>
 <text x="990" y="1038" text-anchor="end" font-size="11.5" font-weight="normal" fill="#475569">To try Duet without hardware, the same core runs as a PC program, simulated hardware</text>
@@ -119,7 +118,7 @@
 <text x="875.0" y="774.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">Orchestrator Lite</text>
 <text x="875.0" y="791.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">optional: plans a MIDI</text>
 <text x="875.0" y="806.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">file with no Hub</text>
-<path d="M640,458 L640,650" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M640,498 L640,650" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="652" y="561" text-anchor="start" font-size="12.5" font-weight="bold" fill="#111">Conductor link</text>
 <text x="652" y="578" text-anchor="start" font-size="12.0" font-weight="normal" fill="#111">protocol 9 · WebSocket on the LAN, USB serial, or the rig dials the server</text>
 <text x="652" y="595" text-anchor="start" font-size="11.5" font-weight="normal" fill="#374151">timed commands · plan uploads · clock sync · state</text>
@@ -171,9 +170,9 @@
 <text x="140.0" y="1007.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">following the lights</text>
 <path d="M322,986 L242,986" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="276" y="975" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">light guide</text>
-<path d="M140,958 L140,425 L308,425" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M140,958 L140,465 L308,465" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="150" y="647" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">MIDI keys</text>
-<path d="M322,926 L262,926 L262,440 L308,440" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M322,926 L262,926 L262,480 L308,480" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="270" y="583" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">notes heard on the rig,</text>
 <text x="270" y="597" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">or its sound</text>
 <line x1="40" y1="1072" x2="80" y2="1072" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>

@@ -18,9 +18,8 @@ from duet.songwriter.melody.kept import Tunes
 KIND = "song"
 EXAMPLE = "example"  # in a featured song's meta: its source
 ORIGINAL = "original"  # in a song's meta: the MIDI file it was arranged from, as base64
-MELODY = (
-    "melody"  # and its tunes, found once (duet.songwriter.melody.kept): both go when the song does
-)
+# and its tunes, found once (duet.songwriter.melody.kept): both go when the song does
+MELODY = "melody"
 
 
 def add_song(store: Store, score: Song, **meta) -> Entry:
