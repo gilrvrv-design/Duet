@@ -40,7 +40,7 @@ function scoreSolids() {
   dots.setAttribute("color", new THREE.BufferAttribute(sparks.colours, 3));
   const points = new THREE.Points(dots, (new THREE.PointsMaterial({ size: 3, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
   scene.add(...tracks, divide, counting, ...pills, notes, lines, beats, head, tip, points);
-  return { scene, glow, tracks, divide, counting, pills, notes, lines, beats, head, tip, words: new Map(), sparks, dots, pulse: { amount: 0, token: "bot" }, rung: new WeakSet(), sparked: new WeakSet() };
+  return { scene, glow, tracks, divide, counting, pills, notes, lines, beats, head, tip, words: new Map(), sparks, dots, pulse: { amount: 0, token: "bot" }, pulses: {}, swelled: 0, at: null, rung: new WeakSet(), sparked: new WeakSet() };
 }
 // one solid box: its matrix, from its left, top (px from the score's top), width, height and
 // depth, its part in the gutter cut off (none left: no width)
@@ -86,16 +86,20 @@ function drawScore3d(v, now, dt) {
   const view = scoreView(now, at, W, H);
   placeTracks(S, view);
   placeSections(S, view, P);
-  const { drawn, swell } = placeNotes(S, view, P, at);
+  const drawn = placeNotes(S, view, P, at);
   placeBars(S, view, P);
   const words = placeWords(S, view, P);
   placePlayhead(S, view, now, at, dt);
   sparksMove(S, dt);
-  v.renderer.render(S.scene, v.camera);
+  painted(v);
   marked(v.canvas, "notes", Object.entries(drawn).map(([t, k]) => `${t}:${k}`).sort().join(" "));
   marked(v.canvas, "sparks", Object.entries(S.sparks.bursts).map(([t, k]) => `${t}:${k}`).sort().join(" "));
-  marked(v.canvas, "swell", swell.toFixed(1));
-  marked(v.canvas, "pulse", S.pulse.amount > 0.05 ? S.pulse.token : "");
+  // the notes that swelled and the pulses, each counted as it comes on the practice's
+  // clock however seldom it is drawn
+  if (!STILL && at !== null) S.swelled += score.notes.filter((n) => n.at_ms > (S.at ?? at) && n.at_ms <= at).length;
+  S.at = at;
+  marked(v.canvas, "swelled", `${S.swelled}`);
+  marked(v.canvas, "pulses", Object.entries(S.pulses).map(([t, k]) => `${t}:${k}`).sort().join(" "));
   marked(v.canvas, "sections", words.filter((w) => w.kind === "section").map((w) => w.text).join(" | "));
   marked(v.canvas, "countIn", `${S.counting.visible}`);
   marked(v.canvas, "words", JSON.stringify(wordBoxes(view, words, at)));
@@ -118,10 +122,10 @@ function placeSections(S, view, P) {  // the count-in bar, shaded; each section'
 }
 // each note in view as the flat score draws it, glowing as it sounds and, as in the design
 // concept, swelling as it starts (1 + 1.2 e^(-6 beats) times as tall and deep), none for
-// reduced motion; how many are drawn in each colour, and the most swollen
+// reduced motion; how many are drawn in each colour
 function placeNotes(S, view, P, at) {
   const m = new THREE.Matrix4(), drawn = {}, beat = P.bar_ms / P.beats_per_bar;
-  let shown = 0, most = 1;
+  let shown = 0;
   for (const n of score.notes) {
     const box = noteBox(n, view);
     if (!box) continue;
@@ -129,7 +133,6 @@ function placeNotes(S, view, P, at) {
     if (faint) c.lerp(tone("soft"), 0.55);
     if (sounding) c.lerp(tone("glint"), 0.35).multiplyScalar(1.6);
     const swell = sounding && !STILL ? 1 + 1.2 * Math.exp(-6 * (at - n.at_ms) / beat) : 1;
-    most = Math.max(most, swell);
     S.notes.setMatrixAt(shown, boxAt(m, box.x, box.y - box.h * (swell - 1) / 2, box.w, box.h * swell, 4 * swell));
     S.notes.setColorAt(shown++, c);
     drawn[token] = (drawn[token] ?? 0) + 1;
@@ -137,7 +140,7 @@ function placeNotes(S, view, P, at) {
   S.notes.count = shown;
   S.notes.instanceMatrix.needsUpdate = true;
   if (S.notes.instanceColor) S.notes.instanceColor.needsUpdate = true;
-  return { drawn, swell: most };
+  return drawn;
 }
 function placeBars(S, view, P) {  // each bar's line, its beats faintly
   const { band, bottom } = view, { bars, beats } = barsAcross(view, P), m = new THREE.Matrix4();
@@ -174,6 +177,7 @@ function placePlayhead(S, view, now, at, dt) {
   const pulse = (token, y) => {
     if (STILL || at === null) return;
     Object.assign(S.pulse, { amount: 1, token });
+    S.pulses[token] = (S.pulses[token] ?? 0) + 1;
     burst(S, X(at), y, token);
   };
   for (const ring of rings) if (now >= ring.t0 && !S.rung.has(ring)) {
