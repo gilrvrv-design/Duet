@@ -145,6 +145,10 @@ def test_an_example_has_its_original_also_in_a_store_that_had_it_without(store, 
     seed_featured(store, tmp_path)
     [song] = store.list(KIND)
     assert original(song) == b"as it came" and song.meta["featured"]
+    (tmp_path / "originals" / "a.mid").unlink()  # and none once it is no longer among them
+    seed_featured(store, tmp_path)
+    [song] = store.list(KIND)
+    assert original(song) is None and song.meta["featured"]
 
 
 @pytest.mark.parametrize(

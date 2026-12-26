@@ -116,7 +116,7 @@ class PageDevice(Place):
         return nullcontext(self.link)
 
 
-def greeted(link: str, robot: RobotProfile | None) -> Greeting:
+def greeted(link: str, robot: RobotProfile | None, timeout_s: float = GREET_TIMEOUT_S) -> Greeting:
     """Who the board at ``link`` says it is, asked now."""
-    with DeviceGateway(link, GREET_TIMEOUT_S, resync_every_s=None, profile=robot) as rig:
+    with DeviceGateway(link, timeout_s, resync_every_s=None, profile=robot) as rig:
         return rig.hello, rig.board

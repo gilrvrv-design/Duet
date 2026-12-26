@@ -9,6 +9,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from duet.conductor.link.gateway import CONNECT_TIMEOUT_S
 from duet.conductor.link.limits import as_it_says
 from duet.conductor.rigs import greeted
 from duet.instruments.instrument import Instrument
@@ -71,7 +72,7 @@ def robot_on_device(args) -> RobotProfile:
     robot = robot_asked(args)
     if from_file(args):
         return robot
-    _, board = greeted(args.device, robot)
+    _, board = greeted(args.device, robot, CONNECT_TIMEOUT_S)
     return as_it_says(robot, board.carriage)
 
 

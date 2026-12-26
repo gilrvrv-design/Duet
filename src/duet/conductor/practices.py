@@ -81,8 +81,9 @@ class Practices:
         # once the greeting asked before it began has ended.
         self._greeting: set[str] = set()  # the links being asked
         self._greeted = threading.Condition(self._lock)
-        # what each rig said of its carriage when it was last greeted, by link
-        self._carriages: dict[str, Carriage | None] = {}
+        # what each rig said of its carriage when last connected, by its link and the
+        # profile it was connected as
+        self._carriages: dict[tuple[str, str], Carriage | None] = {}
 
     @property
     def for_rigs(self) -> list[str]:
@@ -293,7 +294,11 @@ class Practices:
 
         def on_its_boards() -> None:
             with practice.place.opened() as link:
-                work(BoardLinks(link, robot, practice.lights))
+                try:
+                    work(BoardLinks(link, robot, practice.lights))
+                finally:
+                    for rig in practice.gateways[:1]:  # none: it did not connect
+                        self._keep_carriage(practice.place, robot, rig.carriage)
 
         def run() -> None:
             self._after_greeting(practice)
@@ -341,13 +346,16 @@ class Practices:
         answered. What it says of its carriage is kept (``carriage_on``)."""
         greeting = self._greeting_of(rig, robot)
         if robot is not None:
-            self._carriages[rig.link] = greeting[1].carriage
+            self._keep_carriage(rig, robot, greeting[1].carriage)
         return greeting
 
+    def _keep_carriage(self, rig: Place, robot: RobotProfile, said: Carriage | None) -> None:
+        self._carriages[rig.link, robot.id] = said
+
     def carriage_on(self, rig: Rig, robot: RobotProfile) -> RobotProfile:
-        """``robot`` with the numbers ``rig`` gave for its carriage when it was last greeted;
-        as its profile has them for a rig that gave none, or was not greeted yet."""
-        return as_it_says(robot, self._carriages.get(rig.link))
+        """``robot`` with the numbers ``rig`` gave for its carriage when last connected as it;
+        as its profile has them for a rig that gave none, or was not connected yet."""
+        return as_it_says(robot, self._carriages.get((rig.link, robot.id)))
 
     def _greeting_of(self, rig: Rig, robot: RobotProfile | None) -> Greeting:
         if not rig.exclusive:

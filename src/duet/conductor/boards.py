@@ -36,17 +36,21 @@ class BoardLinks:
         """The boards, connected until ``devices`` closes; ``watcher`` is told of each as
         it connects."""
         rig = devices.enter_context(DeviceGateway(self.rig, profile=self.robot))
-        if not self.measured and as_it_says(self.robot, rig.carriage) != self.robot:
-            raise DeviceMismatch(
-                "the rig's carriage has other numbers than the song was fitted to: "
-                "load the page again, then start"
-            )
         watcher.connected(rig)
         if not self.lights:
             return Boards(rig)
         lights = devices.enter_context(DeviceGateway(self.lights))  # its carriage unused
         watcher.connected(lights)
         return Boards(rig, lights)
+
+    def check_fitted(self, rig: DeviceGateway) -> None:
+        """Refuses to play a song fitted to other numbers than ``rig``, connected, gives for
+        its carriage."""
+        if not self.measured and as_it_says(self.robot, rig.carriage) != self.robot:
+            raise DeviceMismatch(
+                "the rig's carriage has other numbers than the song was fitted to: start again, "
+                "and it is fitted to them"
+            )
 
 
 @dataclass(frozen=True)

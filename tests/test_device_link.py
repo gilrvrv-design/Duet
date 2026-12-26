@@ -3,7 +3,6 @@ import asyncio
 import dataclasses
 import threading
 import time
-from contextlib import ExitStack
 
 import pytest
 
@@ -309,11 +308,26 @@ def test_songs_are_fitted_to_the_numbers_a_rig_gives_for_itself(sim_device):
     assert practices.carriage_on(rig, profile) == SLOW
     song = load_song(EXAMPLE)
     assert for_the_rig(song, SLOW)[0].song != for_the_rig(song, profile)[0].song
-    with ExitStack() as devices, pytest.raises(DeviceMismatch, match="load the page again"):
-        BoardLinks(url, profile).connected(devices, Watcher())
-    for links in (BoardLinks(url, SLOW), BoardLinks(url, profile, measured=True)):
-        with ExitStack() as devices:
-            links.connected(devices, Watcher())
+    with DeviceGateway(url, profile=profile) as connected:
+        with pytest.raises(DeviceMismatch, match="start again"):
+            BoardLinks(url, profile).check_fitted(connected)
+        BoardLinks(url, SLOW).check_fitted(connected)
+        BoardLinks(url, profile, measured=True).check_fitted(connected)
+    other = robot_profile("glock-v1")  # another instrument: those numbers are not its
+    assert practices.carriage_on(rig, other) == other
+
+
+@pytest.mark.parametrize("sim_device", [{"profile": SLOW, "describes": True}], indirect=True)
+def test_a_practice_refused_for_a_rig_s_own_numbers_starts_the_next_time(sim_device):
+    """A rig's own page starts one without greeting it first: the first one learns them."""
+    _, url = sim_device
+    practices, rig, profile = Practices({}), LinkedRig(url), robot_profile()
+    song = load_song(EXAMPLE)
+    robot = practices.carriage_on(rig, profile)
+    practice = practices.start(song, rig, robot, in_use(robot, keyboard_profile()), "play", None)
+    practices._threads[practice.id].join(10)
+    assert practice.state == "failed" and "start again" in practice.detail
+    assert practices.carriage_on(rig, profile) == SLOW
 
 
 @pytest.mark.parametrize("sim_device", [{"profile": SLOW, "describes": True}], indirect=True)
@@ -332,8 +346,8 @@ def test_a_rig_on_an_older_firmware_is_played_by_its_profile(sim_device):
     practices, rig, profile = Practices({}), LinkedRig(url), robot_profile()
     _, board = practices.greet(rig, profile)
     assert board.carriage is None and practices.carriage_on(rig, profile) == profile
-    with ExitStack() as devices:
-        BoardLinks(url, profile).connected(devices, Watcher())
+    with DeviceGateway(url, profile=profile) as connected:
+        BoardLinks(url, profile).check_fitted(connected)
 
 
 @pytest.mark.parametrize(

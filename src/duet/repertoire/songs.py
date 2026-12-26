@@ -116,7 +116,7 @@ def seed_featured(store: Store, examples_dir: Path | None) -> None:
         if song is None:
             add_song(store, score, source=EXAMPLE, featured=True, **kept)
         elif song.data != score or same_music(song) != kept:
-            meta = {k: v for k, v in song.meta.items() if k not in kept}
+            meta = {k: v for k, v in song.meta.items() if k not in (ORIGINAL, MELODY)}
             store.put(KIND, song.id, score, **meta, **kept)
     for gone in featured.values():
         store.delete(KIND, gone.id)

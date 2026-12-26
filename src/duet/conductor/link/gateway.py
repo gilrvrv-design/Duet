@@ -65,6 +65,7 @@ log = logging.getLogger(__name__)
 FATAL_FAULTS = frozenset({"WATCHDOG", "HOMING_TIMEOUT", "STALL"})
 SYNC_SAMPLES = 16
 HEARTBEAT_EVERY_S = 0.25  # a quarter of the firmware's 1 s watchdog (a contract test checks)
+CONNECT_TIMEOUT_S = 5.0  # a board answers within this: one on USB may restart as its port opens
 RESYNC_EVERY_S = 2.0
 
 
@@ -104,7 +105,7 @@ class DeviceGateway:
     def __init__(
         self,
         url: str,
-        timeout_s: float = 5.0,
+        timeout_s: float = CONNECT_TIMEOUT_S,
         resync_every_s: float | None = RESYNC_EVERY_S,
         profile: RobotProfile | None = None,
         dialed: DialedRigs = DIALED,

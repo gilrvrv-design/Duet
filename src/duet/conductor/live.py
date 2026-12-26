@@ -69,6 +69,7 @@ def play_live(
         watcher.hearing(ears)  # from now, while the boards connect too
     with ExitStack() as devices:
         played = links.connected(devices, watcher)
+        links.check_fitted(played.rig)
         routes = played.routes(score, instruments)
         # the board's piano may be smaller than the song, and what a microphone hears is
         heard = heard_in(mode) if by_microphone else None
