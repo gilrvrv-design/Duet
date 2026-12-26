@@ -67,12 +67,12 @@ def original(song: Entry) -> bytes | None:
 
 def same_music(song: Entry) -> dict:
     """The meta that gives another song ``song``'s original, if it has one, and its tunes:
-    for one with the same music (a fork, a repair), not one changed (a variation)."""
+    for one with the same music (a fork), not one changed (a variation)."""
     return {key: song.meta[key] for key in (ORIGINAL, MELODY) if key in song.meta}
 
 
 def add_version(store: Store, parent_id: str, score: Song, **meta) -> Entry:
-    """A new version in the same line as ``parent_id`` (variations, repairs)."""
+    """A new version in the same line as ``parent_id`` (a variation)."""
     parent = store.get(KIND, parent_id)
     return store.add(
         KIND,

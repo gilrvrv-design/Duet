@@ -97,7 +97,8 @@
 {
 const SITE = /*DUET_LAB_PROMPTS*/;  // the site's own words
 const MAX_TRIES = 20;  // kept in this browser, newest first
-const TUNE_KEPT = 0.8, CLASHES_ALLOWED = 0.05, LEFT_HAND = 0.75;  // what a good try reaches
+const LIMITS = /*DUET_LAB_LIMITS*/;  // what the site asks of an arrangement, each a share
+const LEFT_HAND = 0.75;  // of the bars: what a good try reaches
 const ONE_KEY = 2;  // up to this level one key at a time: no left hand under the tune
 const $ = (id) => document.getElementById(id);
 
@@ -180,10 +181,12 @@ $("go").onclick = async () => {
 
 const percent = (x) => `${Math.round(100 * x)}%`;
 function checks(s, level) {  // a try's scores, each with whether it is good
-  const clashesOk = s.clashes <= CLASHES_ALLOWED * s.robot_notes;
+  const clashesOk = s.clashes <= LIMITS.clashes * s.robot_notes;
   return [
-    { ok: s.tune_kept >= TUNE_KEPT, what: "Tune kept", detail: `${percent(s.tune_kept)} (at least ${percent(TUNE_KEPT)})` },
-    { ok: clashesOk, what: "Clashes", detail: `${s.clashes} of ${count(s.robot_notes, "bottle note")} (at most ${percent(CLASHES_ALLOWED)})` },
+    { ok: s.tune_kept >= LIMITS.tune_kept, what: "Tune kept", detail: `${percent(s.tune_kept)} (at least ${percent(LIMITS.tune_kept)})` },
+    // only for a piece with such bars (a try kept from before they were counted has none)
+    ...(s.tune_rests ? [{ ok: s.rests_lost <= LIMITS.rests_lost * s.tune_rests, what: "Music kept while the tune rests", detail: `lost in ${s.rests_lost} of ${count(s.tune_rests, "bar")} (at most ${percent(LIMITS.rests_lost)})` }] : []),
+    { ok: clashesOk, what: "Clashes", detail: `${s.clashes} of ${count(s.robot_notes, "bottle note")} (at most ${percent(LIMITS.clashes)})` },
     { ok: s.robot_silent_bars === 0, what: "Bottles in every bar", detail: `${count(s.robot_silent_bars, "bar")} without them; ${s.robot_notes_per_bar} notes a bar` },
     ...(level > ONE_KEY ? [{ ok: s.left_hand_bars >= LEFT_HAND * s.bars, what: "Left hand", detail: `in ${s.left_hand_bars} of ${s.bars} bars (below C4)` }] : []),
     { ok: s.piano_level === level, what: "Piano level", detail: `${s.piano_level} (asked ${level})` },

@@ -40,6 +40,14 @@ def test_an_arrangement_is_scored():
     assert scores["robot_silent_bars"] == 1 and scores["robot_notes_per_bar"] == 1.0
     assert scores["left_hand_bars"] == 1 and scores["bars"] == 2
     assert 0 < scores["tune_kept"] < 1
+    assert scores["rests_lost"] == scores["tune_rests"] == 0
+
+
+def test_the_bars_where_the_tune_rests_are_scored():
+    piece = make_song(robot=[(2, 1, 4, "E5")], pianist=[(1, 1, 4, "C3"), (2, 1, 4, "C3")])
+    duet = make_song(robot=[(2, 1, 4, "E5")], pianist=[(2, 1, 4, "C3")])
+    scores = arrangement_scores(piece, duet)
+    assert (scores["rests_lost"], scores["tune_rests"]) == (1, 1)
 
 
 def test_a_piece_is_read_as_written_and_tried_in_the_words_sent():
@@ -152,4 +160,12 @@ def test_the_lab_tries_words_scores_them_and_keeps_them_in_the_page(hub, browser
     expect(tried).to_contain_text("Try 1")
     tried.get_by_role("button", name="Use this prompt").click()
     expect(page.locator("#instructions")).to_have_value(ARRANGING_TRIED)
+    page.evaluate("""() => {  // the same try of a piece whose tune rests in five bars
+        const [t] = kept.get("lab.tries", []);
+        Object.assign(t.result.scores, { tune_rests: 5, rests_lost: 2 });
+        kept.set("lab.tries", [t]);
+    }""")
+    page.reload()
+    lost = page.locator("ul.checks li.bad", has_text="Music kept while the tune rests")
+    expect(lost).to_contain_text("lost in 2 of 5 bars (at most 20%)")
     assert not errors

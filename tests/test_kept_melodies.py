@@ -218,11 +218,9 @@ def test_a_fork_has_a_melody_of_its_own(server, looked):
     assert looked == []
 
 
-@pytest.mark.parametrize("change", ["repair", "variations"])
-def test_a_song_made_of_another_has_the_melody_of_its_own_notes(server, looked, change):
+def test_a_variation_has_the_melody_of_its_own_notes(server, looked):
     song = imported(server)
-    body = {"instruction": "swap"} if change == "variations" else None
-    made = server.post(f"/v1/songs/{song}/{change}", json=body)
+    made = server.post(f"/v1/songs/{song}/variations", json={"instruction": "swap"})
     assert made.status_code == 201, made.text
     looked.clear()
     played(server, made.json()["id"])

@@ -17,7 +17,7 @@ from duet.music.song import MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.for_piano import PianoSplit, song_for_piano, with_the_bottles
-from duet.orchestrator.performers import performers, repair_bots
+from duet.orchestrator.performers import performers
 from duet.orchestrator.planfile import BOARDS, BoardName, PlanError, plan_file
 from duet.progress import Progress
 from duet.repertoire import songs as repertoire
@@ -278,16 +278,6 @@ def _plan(score: Song, robot: RobotProfile, described: BoardName | DescribedBoar
     except PlanError as exc:
         raise Problem("PLAN_INVALID", str(exc)) from exc
     return Response(plan.text(), media_type=PLAN_FILE)
-
-
-@router.post("/v1/songs/{song_id}/repair", status_code=201, dependencies=WRITES)
-def repair_song(ctx: Ctx, song_id: str):
-    song = ctx.store.get(SONG, song_id)
-    result = repair_bots(song.data)
-    record = repertoire.add_version(
-        ctx.store, song_id, result.song, source="repair", **repertoire.same_music(song)
-    )
-    return {**song_view(record, ctx.guard), "changes": result.summary().splitlines()}
 
 
 @router.post("/v1/songs/{song_id}/variations", status_code=201, dependencies=WRITES)

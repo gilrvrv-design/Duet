@@ -61,13 +61,11 @@ def test_invalid_score(client):
     assert response.status_code == 422 and response.json()["code"] == "SONG_INVALID"
 
 
-def test_import_and_repair(client):
+def test_import(client):
     hard = make_song(robot=[(1, 1, 0.25, "C5"), (1, 1.25, 0.25, "C6")])
     files = {"file": ("hard.mid", song_to_midi_bytes(hard), "audio/midi")}
     duet = client.post("/v1/songs/import", files=files).json()
     assert not duet["playable"] and duet["parts"]["robot"]["problems"]
-    fixed = client.post(f"/v1/songs/{duet['id']}/repair").json()
-    assert fixed["playable"] and fixed["parent"] == duet["id"] and fixed["changes"]
     bad = client.post("/v1/songs/import", files={"file": ("x.mid", b"nope", "audio/midi")})
     assert bad.status_code == 422 and bad.json()["code"] == "MIDI_INVALID"
 
@@ -239,6 +237,11 @@ def test_lessons_from_a_transcription(client):
         "Level 1 at full speed",
     ]  # a tune alone has no harder left hand
     assert lesson["current_step"] == 0
+    slow, full = (
+        client.post(f"/v1/songs/{s['song_id']}/piano", json={"split": "tune"}).json()["tempo_bpm"]
+        for s in lesson["steps"]
+    )
+    assert slow == pytest.approx(0.7 * full, abs=0.1)  # for the piano alone too
     step = client.get(f"/v1/songs/{lesson['steps'][0]['song_id']}").json()
     bad = client.post(
         f"/v1/lessons/{lesson['id']}/steps/0/attempts", json=take_for(step["song"], False)
@@ -516,7 +519,6 @@ WRITES = [  # every route that stores what it is sent: (method, path, body)
     ("POST", "/v1/compositions", {"json": {"prompt": "happy", "bars": 2}}),
     ("POST", "/v1/users/ben/compositions", {"json": {"prompt": "happy", "bars": 2}}),
     ("POST", "/v1/songs/{id}/variations", {"json": {"instruction": "slower"}}),
-    ("POST", "/v1/songs/{id}/repair", {}),
     ("POST", "/v1/songs/{id}/publish", {"json": {"own_work": True}}),
     ("POST", "/v1/songs/{id}/fork", {}),
     ("DELETE", "/v1/songs/{id}", {}),
@@ -811,7 +813,7 @@ def test_a_stored_song_is_made_for_the_piano_from_its_melody_part():
 
 
 def test_a_stored_song_is_made_for_the_piano_from_the_file_it_came_from():
-    """An imported file is kept with its duet, and with a fork or a repair of it: the piano
+    """An imported file is kept with its duet, and with a fork of it: the piano
     alone is made from it, as POST /v1/songs/try makes it. A variation is other music: from
     itself. The file is not in what the API answers about the song."""
     from duet.music.song import load_song
@@ -823,8 +825,7 @@ def test_a_stored_song_is_made_for_the_piano_from_the_file_it_came_from():
     of_file = client.post("/v1/songs/try", files=file, data={"split": "tune"}).json()["song"]
     assert [e["part"] for e in of_file["events"]]
     fork = client.post(f"/v1/songs/{imported['id']}/fork").json()
-    repaired = client.post(f"/v1/songs/{imported['id']}/repair").json()
-    for song in (imported, fork, repaired):
+    for song in (imported, fork):
         made = client.post(f"/v1/songs/{song['id']}/piano", json={"split": "tune"}).json()["song"]
         assert made["events"] == of_file["events"]
     slower = client.post(

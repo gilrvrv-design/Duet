@@ -27,7 +27,7 @@ from duet.songwriter.compose.arranging import (
     arranged_part,
 )
 from duet.songwriter.compose.chatgpt import Effort
-from duet.songwriter.compose.faithful import arrangement_scores
+from duet.songwriter.compose.faithful import LIMITS, arrangement_scores
 from duet.songwriter.midi_io import Source, read_with_tune
 from duet.studio.api.context import Ctx
 from duet.studio.api.errors import composer_problems
@@ -42,6 +42,7 @@ from duet.studio.api.trial import midi_problems, not_too_long
 router = APIRouter()
 PATH = "/v1/arrange-lab"
 PROMPTS_PLACEHOLDER = "/*DUET_LAB_PROMPTS*/"
+LIMITS_PLACEHOLDER = "/*DUET_LAB_LIMITS*/"
 WORDS = 8000  # the most characters in each of a try's texts
 
 
@@ -67,6 +68,7 @@ def lab_page():
             SOUND_PLACEHOLDER: sound_js(),
             **shared_scripts("piano", "calls", "kept"),
             PROMPTS_PLACEHOLDER: json.dumps(words).replace("</", "<\\/"),
+            LIMITS_PLACEHOLDER: json.dumps(LIMITS),
         },
     )
 

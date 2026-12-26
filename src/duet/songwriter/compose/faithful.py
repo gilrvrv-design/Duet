@@ -16,6 +16,8 @@ RESTS_LOST = 0.2  # the share of the bars where a piece's tune rests that one ma
 FITS = 0.8  # the share of a bar's notes that must be on the piece's chords, to keep it
 CLASHES_ALLOWED = 0.05  # the share of the robot's notes that may clash with the piano
 CLASHES_SHOWN = 5
+# what an arrangement must reach, by the score it is of (``arrangement_scores``)
+LIMITS = {"tune_kept": TUNE_KEPT, "rests_lost": RESTS_LOST, "clashes": CLASHES_ALLOWED}
 LEFT_HAND_BELOW = 60  # C4: a piano note under it is the left hand's
 
 
@@ -56,6 +58,7 @@ def arrangement_scores(source: Song, duet: Song) -> dict:
     playing_s = max((t.end_s for t in timed_events(duet)), default=0.0) or 1.0
     return {
         "tune_kept": round(tune_kept(source, duet), 3),
+        "tune_rests": len(_tune_rests(source)),
         "rests_lost": len(rests_lost(source, duet)),
         "clashes": len(clashes(duet)),
         "robot_notes": len(robot),
