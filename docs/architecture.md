@@ -74,6 +74,7 @@ flowchart LR
     json --> songwriter
     phrase --> songwriter
     songwriter -->|"song"| repertoire
+    songwriter -->|"song tried, not stored<br/>(the live site)"| check
     repertoire -->|"song"| check
     check -->|"problems"| repair
     repair --> check
@@ -84,7 +85,8 @@ flowchart LR
     conductor -->|"protocol 9"| player
     setlist --> player
     player --> instruments
-    conductor -->|"performance record"| teacher
+    conductor -->|"performance record;<br/>notes so far, as it plays"| teacher
+    teacher -->|"live grades"| conductor
     teacher -->|"next lesson"| songwriter
 ```
 
@@ -107,12 +109,13 @@ flowchart LR
 
 | From → to | What | Format |
 |---|---|---|
-| Songwriter → Repertoire → Orchestrator | song | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
+| Songwriter → Repertoire → Orchestrator | song; on a read-only site a new song is kept by the page instead, which sends it with the practice | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
 | instruments' descriptions | profile | YAML (`duet-instrument/1`, in `src/duet/instruments/profiles/`) |
-| Orchestrator → Setlist, Conductor | plan | protocol commands; a plan file is JSON Lines: a title line, then one command per line |
+| Orchestrator → Setlist, Conductor | plan (the Conductor is given the song and has the Orchestrator plan it as it starts) | protocol commands; a plan file is JSON Lines: a title line, then one command per line |
 | Conductor ↔ Player | commands, state | [protocol 9](device-protocol.md) over a WebSocket or a serial link, with clock sync |
 | Listener → Conductor | played notes | time in µs on the Hub clock, pitch |
 | Conductor → Teacher | performance record | `duet-record/2` JSON (`duet.record`): the planned notes, the played notes, the mode, the waits |
+| Conductor ↔ Teacher, as it plays | the notes so far; each grade once it can no longer change | a function the Studio hands the Conductor (`Grader` in `duet.conductor.practice`), which imports nothing of the Teacher |
 | Teacher → Songwriter, Orchestrator | next lesson | CompositionRequest JSON, or a tempo factor |
 
 ### Orchestrator Full and Lite
@@ -139,7 +142,8 @@ The firmware's builds, one per board, are listed in the
 ```mermaid
 flowchart TB
     subgraph cloud["Cloud (optional)"]
-        claude["OpenAI or Claude API<br/>arranging · composition"]
+        claude["ChatGPT (OpenAI API), or Claude API<br/>arranging · composition"]
+        transcriber["Transcription service<br/>SheetSage2, a Fly app of its own"]
     end
 
     subgraph hub["Duet Hub: laptop, Raspberry Pi or the cloud (Fly)"]
@@ -174,6 +178,7 @@ flowchart TB
     studio --> cond
     studio --> teach
     sw -->|"HTTPS"| claude
+    sw -->|"recording<br/>(Fly private network)"| transcriber
     listen --> cond
     cond <-->|"WebSocket on the LAN, USB serial,<br/>or the rig dials the site (rig://)"| play
     panel --> lite
@@ -190,8 +195,9 @@ flowchart TB
     mic -->|"sound, when heard on the Hub<br/>(always for a dialed board)"| listen
 ```
 
-Real-time timing never depends on the internet: the Hub and the rig talk on the local
-network, and every command is sent ahead of time with an absolute time stamp.
+Every command is sent ahead of time with an absolute time stamp, so a note is not late
+for a short delay on the network: the local one, or the internet for a rig that dials the
+site.
 
 **Without hardware.** To try Duet, the Hub and a rig run together on one machine or in
 one container (`tools/serve_with_rig.py`, the `Dockerfile`, `.devcontainer`): the rig is

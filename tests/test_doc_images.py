@@ -1,6 +1,7 @@
 """The documentation's figures are what the drawing tools make of the current code."""
 
 import importlib.util
+import re
 
 import pytest
 
@@ -36,9 +37,20 @@ def test_a_figure_is_up_to_date(image, draw):
     )
 
 
-def test_the_firmware_drawing_names_the_file_of_each_class():
-    import re
+def test_the_module_table_names_every_module():
+    """docs/modules.md has each package's modules, so none is added unsaid."""
+    table = (ROOT / "docs" / "modules.md").read_text(encoding="utf-8")
+    named = set(re.findall(r"`([a-z_0-9]+)`", table))
+    modules = {
+        path.stem
+        for package in ("", "*/", "conductor/link/")
+        for path in (ROOT / "src" / "duet").glob(f"{package}*.py")
+        if not path.stem.startswith("__")
+    }
+    assert not modules - named
 
+
+def test_the_firmware_drawing_names_the_file_of_each_class():
     drawing = tool("make_architecture_diagram")
     for name, path in drawing.FIRMWARE_FILES.items():
         source = (ROOT / "firmware" / path).read_text(encoding="utf-8")

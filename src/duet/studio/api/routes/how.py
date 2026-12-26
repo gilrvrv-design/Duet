@@ -21,6 +21,7 @@ from duet.conductor.perform import (
     HOMING_TIMEOUT_S,
     LOOKAHEAD_US,
 )
+from duet.instruments.instrument import as_set
 from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
 from duet.music.pitch import midi_to_name
@@ -110,9 +111,10 @@ def profile_file(robot: RobotProfile) -> str:
 
 
 def _carriage(robot: RobotProfile) -> dict[str, str]:
-    """The reachability table, each cell coloured by its time, and where its numbers come
-    from."""
-    matrix = reachability(robot)
+    """How long the carriage really takes, whatever the songs are planned for: the
+    reachability table, each cell coloured by its time, and where its numbers come from;
+    and what the planner makes of it."""
+    matrix = reachability(RobotProfile(as_set(robot.instrument, "limited")))
     names = [escape(midi_to_name(p)) for p in matrix.pitches]
     slowest = max(max(row) for row in matrix.seconds)
     fastest = min(min(row) for row in matrix.seconds)
@@ -139,6 +141,12 @@ def _carriage(robot: RobotProfile) -> dict[str, str]:
     )
     return {
         "reach_table": table,
+        "planned": (
+            "The planner keeps every song to these."
+            if robot.kinematics.limited
+            else "For now this site plans songs as if the travel and settling took no time, so "
+            "none is slowed for the motor; a real rig then strikes late on fast leaps."
+        ),
         "heat_max": str(HEAT_MAX),
         "fastest": f"{round(fastest * 1000)} ms",
         "slowest": f"{round(slowest * 1000)} ms",

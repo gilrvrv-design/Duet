@@ -125,6 +125,26 @@ def test_the_how_page_has_each_section_and_jumps_to_it():
     assert "<!--HOW" not in html  # every number filled in
 
 
+def test_the_how_page_shows_the_carriage_s_real_times_whatever_songs_are_planned_for():
+    """The same table on a site that plans for an unlimited carriage, which says so."""
+
+    def how(speed):
+        app = create_app(store=new_store(), live_inputs={}, carriage_speed=speed)
+        return TestClient(app).get("/v1/how").text
+
+    def table(html):
+        return re.search(r'<table class="reach">.*?</table>', html, re.S).group()
+
+    try:
+        unlimited = how("unlimited")
+    finally:
+        limited = how("limited")  # and the setting back for the other tests
+    assert table(unlimited) == table(limited)
+    keeps = "The planner keeps every song to these."
+    assert keeps in limited and keeps not in unlimited
+    assert "as if the travel and settling took no time" in unlimited
+
+
 def test_each_file_the_how_page_names_is_in_the_repository():
     """A file renamed or moved is not left named on the page: each path it cites, from
     the repository's root or, for the Python packages, from src/."""

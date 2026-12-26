@@ -45,7 +45,7 @@ COMPONENTS: tuple[Component, ...] = (
         "link",
         "Conductor link",
         (
-            f"protocol {PROTOCOL} · WebSocket on the LAN or USB serial",
+            f"protocol {PROTOCOL} · WebSocket on the LAN, USB serial, or the rig dials the site",
             "timed commands · plan uploads · clock sync · state",
         ),
     ),

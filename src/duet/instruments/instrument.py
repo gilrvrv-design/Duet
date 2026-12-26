@@ -225,9 +225,9 @@ def as_set(inst: Instrument, speed: CarriageSpeed) -> Instrument:
     """``inst`` planned for at ``speed``: "unlimited", its carriage moves in no time, so
     neither the planner, the repair nor the composer is held back by the motor (the real
     rig then arrives late on fast leaps)."""
-    if speed == "limited" or not isinstance(inst.bot, CarriageStriker):
+    if not isinstance(inst.bot, CarriageStriker):
         return inst
-    kinematics = inst.bot.kinematics.revised({"limited": False})
+    kinematics = inst.bot.kinematics.revised({"limited": speed == "limited"})
     return inst.revised({"bot": inst.bot.revised({"kinematics": kinematics})})
 
 

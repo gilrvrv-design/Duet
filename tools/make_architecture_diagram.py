@@ -173,7 +173,7 @@ def system_architecture() -> str:
     box(792, 196, 166, 34, "Transcribe", "a recording → MIDI")
     box(792, 244, 166, 34, "Import", "MIDI · transcriptions · JSON")
     box(792, 292, 166, 34, "Arrange", "both parts: ChatGPT, or rules")
-    box(792, 336, 166, 34, "Compose", "a new song, with Claude")
+    box(792, 336, 166, 34, "Compose", "new: ChatGPT, or Claude")
     arrow([(875, 231), (875, 243)])
     arrow([(875, 279), (875, 291)])
     component(545, 229, "repertoire", cyl=True)
@@ -191,9 +191,11 @@ def system_architecture() -> str:
 
     arrow([(780, 262), (737, 262)], "song", (758, 254))
     arrow([(545, 262), (502, 262)], "song", (523, 254))
-    arrow([(405, 295), (405, 340), (640, 340), (640, 390)], "plan", (520, 335))
+    arrow([(780, 314), (480, 314), (480, 297)], "tried, not stored (the live site)", (632, 311))
+    arrow([(405, 295), (405, 354), (640, 354), (640, 390)], "plan", (520, 349))
     arrow([(500, 425), (543, 425)], "notes", (521, 417))
-    arrow([(735, 425), (778, 425)], "record", (757, 417))
+    arrow([(735, 418), (778, 418)], "record", (757, 412))
+    arrow([(780, 432), (737, 432)], ["live", "grades"], (757, 448))
     arrow([(875, 392), (875, 378)], "next lesson", (884, 390), anchor="start")
 
     # Around the Hub
@@ -218,11 +220,12 @@ def system_architecture() -> str:
         200,
         50,
         "ChatGPT (OpenAI API)",
-        ("arranging, words from", "the arrange lab (cloud)"),
+        ("arranging, composing", "(cloud)"),
         CLOUD,
     )
     arrow([(958, 309), (1038, 309)], "HTTPS", (1019, 301))
-    box(1040, 340, 200, 50, "Claude API", ("composition", "(cloud, optional)"), CLOUD)
+    arrow([(958, 345), (984, 345), (984, 324), (1038, 324)])
+    box(1040, 340, 200, 50, "Claude API", ("composing, with no", "ChatGPT key (cloud)"), CLOUD)
     arrow([(958, 353), (1038, 353)], "HTTPS", (1019, 345))
 
     # The rig
@@ -304,7 +307,7 @@ def system_architecture() -> str:
     box(40, 958, 200, 56, "Pianist", ("plays the piano", "following the lights"), EXT)
     arrow([(322, 986), (242, 986)], "light guide", (276, 978))
     arrow([(140, 958), (140, 425), (308, 425)], "MIDI keys", (150, 650), anchor="start")
-    arrow([(322, 926), (262, 926), (262, 440), (308, 440)], ["notes heard", "on the rig"],
+    arrow([(322, 926), (262, 926), (262, 440), (308, 440)], ["notes heard on the rig,", "or its sound"],
           (270, 586), anchor="start")  # fmt: skip
 
     # Legend
@@ -333,8 +336,8 @@ def system_architecture() -> str:
     text(
         W / 2,
         1104,
-        "Real-time timing never depends on the internet: the Hub and the rig talk on "
-        "the local network, and every command carries an absolute time.",
+        "Every command is sent ahead of time with an absolute time, so a note is not late "
+        "for a short delay on the network.",
         12,
         fill="#475569",
     )
