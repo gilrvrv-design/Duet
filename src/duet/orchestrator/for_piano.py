@@ -223,13 +223,15 @@ def with_the_bottles(
     (found note by note: as written, where it is one line). The left hand is chosen from
     what the original has under its tune (``_in_the_duet``), or, where that is nothing,
     from the person's own other notes, as its songwriter (ChatGPT, say) wrote them; the
-    tune alone where there are none."""
+    tune alone where there are none. The duet begins in the bar the original's tune does
+    (``_first_bar``): an introduction nobody has the tune of is left out."""
     players, meta, human = _players(score), _meta(score), score.part_played_by("human")
     key, chords = harmony(
         [n for notes in players.values() for n in notes], score.meta.beats_per_bar
     )
     own = read([players[human]], meta, find)
     piece = _in_the_duet(original, score) if original else None
+    first = _first_bar(piece.tune, score.meta.beats_per_bar) if piece else 1
     if piece:
         piece = _silent_with(piece, players[human], score.meta.beats_per_bar)
         bots = [n for part, notes in players.items() if part != human for n in notes]
@@ -243,7 +245,14 @@ def with_the_bottles(
         {"hand": hand(split, played), "range": None, "levels": offered}
     )
     bots = [e for e in score.events if e.part != human]
-    return score.rewritten([*notes, *bots], {**score.parts, human: part})
+    return score.rewritten([*notes, *bots], {**score.parts, human: part}).from_bar(first)
+
+
+def _first_bar(tune: Sequence[TrackNote], beats_per_bar: int) -> int:
+    """The bar (1-based) the ``tune`` begins in. What a piece plays before it, an
+    introduction, is an accompaniment with nothing over it: on a piano and bottles, the
+    tune's player silent and a note or two a bar from the other."""
+    return int(min(n.beat for n in tune) // beats_per_bar) + 1
 
 
 def find_tunes(score: Song, find: Find, alone: bool) -> None:
