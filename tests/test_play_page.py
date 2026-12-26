@@ -1336,6 +1336,61 @@ def test_every_song_opens_at_melody_whatever_level_was_chosen(hub, phone):
     assert made.value.json()["song"]["parts"]["pianist"]["hand"] == "right"  # the tune alone
 
 
+def test_a_song_forgotten_leaves_the_next_at_melody(hub, phone):
+    """An added song at Easy, forgotten: the song the menu falls to opens at Melody."""
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.set_input_files(
+        "#song-file",
+        files=[{"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}],
+    )
+    with phone.expect_response("**/v1/songs/piano"):
+        use_it(phone)
+    with phone.expect_response("**/v1/songs/piano"):
+        way(phone, hand="Easy")
+    open_song_card(phone)
+    phone.get_by_role("button", name="Forget song").click()
+    expect(phone.locator("#song option:checked")).not_to_contain_text("Held")
+    expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "none")
+    expect(phone.locator("#piano-part")).to_be_hidden()
+
+
+def test_a_level_that_could_not_be_made_is_asked_for_again(hub, phone):
+    """The Hub lost as Easy is chosen: Start waits; Easy chosen again asks again."""
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    select_made(phone, "The Entertainer")
+    phone.route("**/v1/songs/*/piano", lambda route: route.abort())
+    way(phone, hand="Easy")
+    expect(phone.locator("#try-note")).to_have_class("note bad")
+    expect(phone.locator("#start")).to_be_disabled()
+    phone.unroute("**/v1/songs/*/piano")
+    with phone.expect_response("**/v1/songs/*/piano") as made:
+        way(phone, hand="Easy")
+    assert made.value.request.post_data_json["difficulty"] == "1"
+    expect(phone.locator("#start")).to_be_enabled()
+
+
+def test_every_choice_is_held_from_start_until_the_practice_ends(hub, phone):
+    """Start pressed, the site not answered yet: the song, the level, the bottles and the
+    tempo are held, as they are while it plays; refused, they are free again."""
+    phone.goto(hub)
+    expect(phone.locator("#start")).to_be_enabled()
+    asked = []
+    phone.route("**/v1/live", lambda route: asked.append(route))
+    with phone.expect_request("**/v1/live"):
+        phone.get_by_role("button", name="Start").click()
+    held = [phone.locator(c) for c in ("#song", "#tempo", "#start", "[data-hand=none]")]
+    held.append(choice(phone, "Bottles", "Off"))
+    for control in held:
+        expect(control).to_be_disabled()
+    asked[0].fulfill(status=503, json={"code": "RIG_UNREACHABLE", "detail": "a test"})
+    for control in held:
+        expect(control).to_be_enabled()
+
+
 def test_a_song_with_a_left_hand_in_a_few_bars_offers_easy(hub, phone):
     """Night Walk's duet: its pianist has notes under the tune in 7 of 16 bars."""
     phone.goto(hub)
@@ -1731,6 +1786,17 @@ def test_a_duet_followed_after_a_reload_has_the_bottles_asked_for(hub, phone, as
     expect(phone.locator("#song option:checked")).to_have_text("Held · this visit", timeout=30_000)
     expect(choice(phone, "Bottles", asked)).to_have_attribute("aria-pressed", "true")
     expect(phone.get_by_role("button", name="Start")).to_be_enabled()
+
+
+def test_a_piano_song_s_duet_keeps_the_level_chosen(hub, phone):
+    """Easy chosen, then the bottles turned on: the duet made is the same song, at Easy."""
+    open_on_a_piano_song(hub, phone)
+    way(phone, hand="Easy")
+    phone.locator('[data-bottles="virtual"]').click()
+    expect(phone.locator("#song option:checked")).to_have_text("Held · this visit", timeout=30_000)
+    expect(phone.locator("#start")).to_be_enabled(timeout=30_000)
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
+    expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "1")
 
 
 def test_a_duet_made_after_another_song_is_chosen_waits_for_use_it(hub, phone):

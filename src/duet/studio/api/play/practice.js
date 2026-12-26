@@ -83,7 +83,7 @@ function keyboardsChanged() {
     .map(([id, name]) => `<button data-ear="${esc(id)}">${esc(name)}</button>`).join("");
   for (const b of document.querySelectorAll("[data-ear]")) b.onclick = () => chooseEar(b.dataset.ear || null);
   if (!listened()) mode = "play";
-  choosable(!practising);
+  choosable(!underWay());
   showChoices();
 }
 
@@ -230,9 +230,13 @@ $("tempo").oninput = showTempo;
 $("tempo").onchange = () => previewScore();  // once let go: the score at that tempo
 let practising = false;  // whether a practice this page started plays
 let starting = false;  // whether one is asked for, and the site has not answered yet
+const underWay = () => practising || starting;
+// What a practice plays, held as chosen from Start until it ends: another choice would
+// show what is not played.
+function hold(on) { $("add").inert = $("tempo").disabled = $("song").disabled = $("start").disabled = on; menus(); }
 function playing(on) {
   practising = on;
-  $("add").inert = on; $("tempo").disabled = on; $("start").disabled = on; $("stop").disabled = !on; $("song").disabled = on; menus();
+  hold(on); $("stop").disabled = !on;
   foldPanels();
   if (!on) showWaiting(() => showSong());  // the score keeps the grades of the practice over
 }
@@ -419,10 +423,11 @@ const toTheStage = () => scrollTo({ top: scrollY + document.querySelector(".grid
 $("start").onclick = async () => {
   toTheStage();
   const p = reset();
-  starting = $("start").disabled = true;
+  starting = true;
+  hold(true);
   const plays = await request(p);
-  starting = $("start").disabled = false;
-  if (plays) begin(p); else showWaiting();
+  starting = false;
+  if (plays) begin(p); else { hold(false); showWaiting(); }
 };
 $("stop").onclick = () => practice.stop();
 function showPractice(p) {

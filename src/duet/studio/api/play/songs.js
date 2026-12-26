@@ -24,8 +24,6 @@ function chooseSong(id) {  // a song the person chose: kept, and the card folded
   $("song").value = id;
   kept.set(KEPT_CHOSEN, id);
   fold(true);
-  showMadeAs({ hand: "none" });  // every song opens at Melody
-  foldLevels(true);
 }
 $("change").onclick = () => { fold(false); $("song").focus(); };
 async function showChosen() {  // the song chosen, and its score as a practice would plan it
@@ -95,6 +93,7 @@ $("forget-song").onclick = () => {  // the kept song chosen, out of the list and
   keepTried();
   keepOriginals();
   unlist($("song").value);
+  toMelody();  // the song the menu falls to
   chosen();
 };
 let wanted = null;  // the song last asked to be shown, and the way
@@ -202,7 +201,7 @@ function chosen() {  // another song, or another way to play it
   clearScore();
   return showChosen();
 }
-$("song").onchange = () => { chooseSong($("song").value); return chosen(); };
+$("song").onchange = () => { chooseSong($("song").value); toMelody(); return chosen(); };
 // How the song chosen is played, as "Bottles" (Who plays) and "Difficulty" have it: with
 // the bottles (the bottle rig's or those on screen) a duet, with the bottles off the piano
 // alone; either way the pianist plays a tune (a duet's: its piano part's), by itself (hand
@@ -252,6 +251,8 @@ function showHand() {
   const [word, adds] = levelChosen().childNodes;
   $("level-sum").textContent = `${word.textContent} · ${adds.textContent}`;
 }
+// Another song opens at Melody, the card folded; the same one made again keeps its level.
+function toMelody() { showMadeAs({ hand: "none" }); foldLevels(true); }
 // The Difficulty card, folded to one line until Change opens it, and again once a level is
 // chosen.
 function foldLevels(on) { $("level-card").classList.toggle("folded", on); }
@@ -284,7 +285,7 @@ for (const b of document.querySelectorAll("[data-bottles]")) b.onclick = () => c
 for (const b of document.querySelectorAll("[data-hand]")) b.onclick = () => {
   foldLevels(true);
   $("change-level").focus();
-  if (b.dataset.hand === choice.hand) return;
+  if (b.dataset.hand === choice.hand && songToPlay().song) return;  // one that failed is asked for again
   showMadeAs({ hand: b.dataset.hand });
   return playedThisWay(tried.get($("song").value));
 };
@@ -371,7 +372,9 @@ function addTried(view, note, from) {
   if (!why && !keepOriginals()) note += " Its original is kept for this visit only: this browser's storage is full.";
   listTried(t, why ? THIS_VISIT : KEPT);
   const where = why ? `Kept for this visit only: ${why}.` : "Kept in this browser.";
-  const used = async () => {  // played as now chosen; one asked for by turning the bottles on, with them
+  // played as now chosen, the same song at its level; one asked for by turning the bottles on, with them
+  const used = async (same = $("song").value === id) => {
+    if (!same) toMelody();
     if (from.chosen && alone()) {
       chooseSong(id);  // first: the song chosen till now may have no duet, and turns them off
       $("start").disabled = true;  // until it is shown
@@ -379,7 +382,7 @@ function addTried(view, note, from) {
     }
     return chooseTried(from.made, why ? `${note} ${where}` : note);
   };
-  if (from.chosen && stillChosen && !practising && !starting) { closePanel(); return used(); }  // the way the song chosen is now played
+  if (from.chosen && stillChosen && !underWay()) { closePanel(); return used(true); }  // the way the song chosen is now played
   madePanel(t.title, [facts(view), note, where], used);
   fold(false);  // the panel is in the song card, folded if another song was chosen meanwhile
   if (replaced) return replaceChosen(id);
@@ -394,7 +397,7 @@ function replaceChosen(id) {
   $("song").value = id;
   kept.set(KEPT_CHOSEN, id);
   toShow = true;
-  if (!practising && !starting) return showWaiting();
+  if (!underWay()) return showWaiting();
 }
 function showWaiting(show = showChosen) {
   if (!toShow) return;
@@ -431,20 +434,21 @@ async function add(source, fp, chosen) {  // the duet the file makes: made befor
   const before = [...tried.values()].find((t) => lasting(t) && t.made === from.made);
   if (before) {
     keepOriginals();  // a song kept before originals were has its own from now on
+    if (!chosen && $("song").value !== triedId(before.made)) toMelody();
     return chooseTried(before.made, `Made before on this computer: ${before.adjusted}`);
   }
   if (originals.has(from.fp)) return addFile("midi", originalFile(from.fp), from, source);  // a recording heard before, too
   return addFile("recording", file, from, source);
 }
 let beingMade = false;  // whether a song is being made
-// The controls that make a song: shut while one is made or a practice plays (the choices
-// of the bottles and the piano's part: choosable). So is, while one plays, the one that
-// forgets it: another song's score would take its grades.
+// The controls that make a song: shut while one is made or a practice plays, or is asked
+// for (the choices of the bottles and the piano's part: choosable). So is, while one plays,
+// the one that forgets it: another song's score would take its grades.
 function menus() {
-  const shut = beingMade || practising;
-  $("forget-song").disabled = practising;
+  const shut = beingMade || underWay();
+  $("forget-song").disabled = underWay();
   for (const id of ["song-file", "description", "compose"]) $(id).disabled = shut;
-  choosable(!practising);
+  choosable(!underWay());
 }
 function adding(on) { beingMade = on; menus(); }
 // What a file makes is a job on the Hub (its try route, ``background``), followed until it
