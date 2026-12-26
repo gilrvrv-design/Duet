@@ -87,3 +87,18 @@ def test_every_way_of_importing_a_component_is_seen(tmp_path):
     assert imported_components(module, tmp_path) == {
         "conductor", "teacher", "listener", "songwriter", "repertoire", "orchestrator",
     }  # fmt: skip
+
+
+FITS_A_RIG = {"repair_robot", "repair_bots", "repair", "for_the_rig", "on_the_keys", "reachability"}
+
+
+def test_the_songwriter_leaves_the_rig_s_limits_to_the_orchestrator():
+    """A song is written for the instruments; what one rig cannot do, how fast its
+    carriage is, is fitted as it plays, so nothing the songwriter has calls that."""
+    for path in (PACKAGE / "songwriter").rglob("*.py"):
+        named = {
+            getattr(node, "attr", None) or getattr(node, "id", None) or getattr(node, "name", None)
+            for node in ast.walk(ast.parse(path.read_text()))
+            if isinstance(node, ast.Attribute | ast.Name | ast.alias)
+        }
+        assert not named & FITS_A_RIG, path.name

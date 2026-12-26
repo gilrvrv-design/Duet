@@ -63,23 +63,17 @@ from duet.studio.api.transcriber import transcriber_from_env
 from duet.studio.jobs import JobRunner
 from duet.teacher.grading import graded_for_good
 
-CLAUDE_KEY = "ANTHROPIC_API_KEY"
 COMPOSE_PER_HOUR = 20  # DUET_COMPOSE_PER_HOUR: compositions an hour, at most
 
 
 def composer_from_env() -> Composer:
-    """The composer this server has a key for: ChatGPT (``CHATGPT_Midi_Converter``), else
-    Claude (``ANTHROPIC_API_KEY``); with neither, the problem COMPOSER_NOT_SET_UP."""
-    if os.environ.get(CHATGPT_KEY):
-        return ChatGPTComposer()
-    if os.environ.get(CLAUDE_KEY):
-        from duet.songwriter.compose.claude import ClaudeComposer
-
-        return ClaudeComposer()
-    raise Problem(
-        "COMPOSER_NOT_SET_UP",
-        f"Composing needs an API key on the site ({CHATGPT_KEY} or {CLAUDE_KEY})",
-    )
+    """ChatGPT, where the server has its key (``CHATGPT_Midi_Converter``); else the problem
+    COMPOSER_NOT_SET_UP."""
+    if not os.environ.get(CHATGPT_KEY):
+        raise Problem(
+            "COMPOSER_NOT_SET_UP", f"Composing needs an API key on the site ({CHATGPT_KEY})"
+        )
+    return ChatGPTComposer()
 
 
 # The rig's web page calls the server from its own origin (docs/device-api.md): a .local

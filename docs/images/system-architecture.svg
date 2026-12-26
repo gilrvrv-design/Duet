@@ -22,13 +22,17 @@
 <text x="875.0" y="322.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">both parts: ChatGPT, or rules</text>
 <rect x="792" y="336" width="166" height="34" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
 <text x="875.0" y="349.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Compose</text>
-<text x="875.0" y="366.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">new: ChatGPT, or Claude</text>
+<text x="875.0" y="366.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">a new song: ChatGPT</text>
 <path d="M875,231 L875,243" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <path d="M875,279 L875,291" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<path d="M545,238 a95.0,9 0 0,1 190,0 v48 a95.0,9 0 0,1 -190,0 z" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-<path d="M545,238 a95.0,9 0 0,0 190,0" fill="none" stroke="#1d4ed8" stroke-width="1.5"/>
-<text x="640.0" y="267.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Repertoire</text>
-<text x="640.0" y="284.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">songs and their versions</text>
+<path d="M545,181 a95.0,9 0 0,1 190,0 v48 a95.0,9 0 0,1 -190,0 z" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<path d="M545,181 a95.0,9 0 0,0 190,0" fill="none" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="640.0" y="210.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Repertoire: site</text>
+<text x="640.0" y="227.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">songs and their versions</text>
+<path d="M545,271 a95.0,9 0 0,1 190,0 v48 a95.0,9 0 0,1 -190,0 z" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<path d="M545,271 a95.0,9 0 0,0 190,0" fill="none" stroke="#334155" stroke-width="1.5"/>
+<text x="640.0" y="300.5" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">Repertoire: browser</text>
+<text x="640.0" y="317.5" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">songs added, on the device</text>
 <rect x="310" y="229" width="190" height="66" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
 <text x="405.0" y="251.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#1e3a8a">Orchestrator Full</text>
 <text x="405.0" y="268.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">cast · check · repair</text>
@@ -49,12 +53,13 @@
 <text x="875" y="498" text-anchor="middle" font-size="12" font-weight="bold" fill="#334155">Shared vocabulary</text>
 <text x="875" y="516" text-anchor="middle" font-size="11" font-weight="normal" fill="#475569">music · instruments · protocol</text>
 <text x="875" y="530" text-anchor="middle" font-size="11" font-weight="normal" fill="#475569">record · clock</text>
-<path d="M780,262 L737,262" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="758" y="251" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">song</text>
-<path d="M545,262 L502,262" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="523" y="251" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">song</text>
-<path d="M780,314 L480,314 L480,297" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="632" y="308" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">tried, not stored (the live site)</text>
+<path d="M780,205 L737,205" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="758" y="194" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">song</text>
+<path d="M545,205 L523,205 L523,248 L502,248" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M780,295 L737,295" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="758" y="284" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">song</text>
+<path d="M545,295 L523,295 L523,276 L502,276" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="523" y="194" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">song</text>
 <path d="M405,295 L405,354 L640,354 L640,390" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="520" y="346" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">plan</text>
 <path d="M500,425 L543,425" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
@@ -84,17 +89,12 @@
 <text x="1140.0" y="226.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">(Fly, private network)</text>
 <path d="M958,213 L1038,213" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="1019" y="202" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">recording</text>
-<rect x="1040" y="284" width="200" height="50" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
-<text x="1140.0" y="298.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#581c87">ChatGPT (OpenAI API)</text>
-<text x="1140.0" y="315.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">arranging, composing</text>
-<text x="1140.0" y="330.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">(cloud)</text>
+<rect x="1040" y="284" width="200" height="88" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+<text x="1140.0" y="317.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#581c87">ChatGPT (OpenAI API)</text>
+<text x="1140.0" y="334.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">arranging, composing</text>
+<text x="1140.0" y="349.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">(cloud)</text>
 <path d="M958,309 L1038,309" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="1019" y="298" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">HTTPS</text>
-<path d="M958,345 L984,345 L984,324 L1038,324" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
-<rect x="1040" y="340" width="200" height="50" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
-<text x="1140.0" y="354.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#581c87">Claude API</text>
-<text x="1140.0" y="371.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">composing, with no</text>
-<text x="1140.0" y="386.0" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#374151">ChatGPT key (cloud)</text>
 <path d="M958,353 L1038,353" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="1019" y="342" text-anchor="middle" font-size="11.5" font-weight="normal" fill="#1f2937" stroke="#fff" stroke-width="4" paint-order="stroke">HTTPS</text>
 <rect x="280" y="612" width="720" height="432" rx="14" fill="#f7fef9" stroke="#15803d" stroke-width="2"/>

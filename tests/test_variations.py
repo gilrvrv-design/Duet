@@ -53,6 +53,16 @@ def test_easier_steps_down_until_it_fits():
     assert score.part_events("robot") == HARD.part_events("robot")  # the robot part is untouched
 
 
+def test_swap_keeps_the_tempo_whatever_rig_plays():
+    """Too fast for the carriage: the song keeps its tempo, for the orchestrator to fit."""
+    leaps = [(1 + i // 8, 1 + (i % 8) * 0.5, 0.5, p) for i, p in enumerate(["C4", "C5"] * 8)]
+    fast = make_song(robot=[(1, 1, 4, "C5"), (2, 1, 4, "G5")], pianist=leaps, tempo=200.0)
+    swapped, _ = vary(fast, "swap")
+    assert swapped.meta.tempo_bpm == 200
+    assert len(swapped.part_events("robot")) == len(leaps)
+    assert not check_robot(swapped, ROBOT, part="robot").ok  # the rig's to fit
+
+
 def test_swap_puts_each_part_on_its_instrument():
     swapped, _ = vary(RAIN, "swap")
     assert check_robot(swapped, ROBOT, part="robot").ok

@@ -93,6 +93,20 @@ def test_chatgpt_without_its_secret_is_unavailable(monkeypatch):
         ChatGPTComposer()
 
 
+def test_the_command_line_composes_with_chatgpt(tmp_path, monkeypatch, capsys):
+    from duet.songwriter.compose import chatgpt
+    from duet.studio import cli
+
+    class Stub(ChatGPTComposer):
+        def __init__(self, model=None):
+            super().__init__(FakeOpenAI(response(text(GOOD))), model)
+
+    monkeypatch.setattr(chatgpt, "ChatGPTComposer", Stub)
+    out = tmp_path / "tiny.mid"
+    assert cli.main(["compose", "a tiny tune", str(out), "--bars", "2"]) == 0
+    assert out.exists() and "2 bars in 1 round(s)" in capsys.readouterr().out
+
+
 # Arranging keeps the piece's tune ---------------------------------------------------------
 
 ROBOT = [(1, 1, 2, "E5"), (1, 3, 2, "G5"), (2, 1, 4, "C6")]

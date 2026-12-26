@@ -53,14 +53,14 @@ def cmd_convert(args) -> int:
 
 def cmd_compose(args) -> int:
     from duet.songwriter.compose import CompositionRequest, compose
-    from duet.songwriter.compose.claude import ClaudeComposer
+    from duet.songwriter.compose.chatgpt import ChatGPTComposer
 
     request = CompositionRequest(
         prompt=args.prompt, difficulty=args.difficulty, bars=args.bars, lead=args.lead
     )
     result = compose(
         request,
-        ClaudeComposer(model=args.model),
+        ChatGPTComposer(model=args.model),
         robot=robot_asked(args),
         keyboard=keyboard_asked(args),
         guard=CopyrightGuard.load(),  # as the API: never hand back a protected melody
@@ -120,12 +120,12 @@ def cmd_transcribe(args) -> int:
 def cmd_eval(args) -> int:
     import json
 
-    from duet.songwriter.compose.claude import ClaudeComposer
+    from duet.songwriter.compose.chatgpt import ChatGPTComposer
     from duet.songwriter.evaluation import gate, load_cases, run_eval
 
     cases = load_cases(args.cases)[: args.limit or None]
-    model = ClaudeComposer(model=args.model).model
-    run = run_eval(cases, lambda: ClaudeComposer(model=args.model), args.workers, model)
+    model = ChatGPTComposer(model=args.model).model
+    run = run_eval(cases, lambda: ChatGPTComposer(model=args.model), args.workers, model)
     s = run["summary"]
     print(
         f"{s['cases']} cases, prompt pack {run['prompt_pack']}, model {model}: "
@@ -151,12 +151,12 @@ def cmd_vary(args) -> int:
 
     edit = None
     if not is_built_in(args.instruction):
-        from duet.songwriter.compose.claude import ClaudeComposer
+        from duet.songwriter.compose.chatgpt import ChatGPTComposer
         from duet.songwriter.compose.service import revise
 
         edit = partial(
             revise,
-            composer=ClaudeComposer(),
+            composer=ChatGPTComposer(),
             keyboard=keyboard_asked(args),
             guard=CopyrightGuard.load(),
         )
@@ -204,7 +204,7 @@ def _add_convert(p: argparse.ArgumentParser) -> None:
     p.set_defaults(func=cmd_convert)
 
 
-@commands.command("compose", "write a duet from a text request (needs Claude)", "model")
+@commands.command("compose", "write a duet from a text request (needs ChatGPT's key)", "model")
 def _add_compose(p: argparse.ArgumentParser) -> None:
     p.add_argument("prompt")
     p.add_argument("out", help="output .json or .mid")
@@ -229,7 +229,7 @@ def _add_transcribe(p: argparse.ArgumentParser) -> None:
     p.set_defaults(func=cmd_transcribe)
 
 
-@commands.command("eval", "run the composition evaluation set (calls Claude)", "model")
+@commands.command("eval", "run the composition evaluation set (calls ChatGPT)", "model")
 def _add_eval(p: argparse.ArgumentParser) -> None:
     p.add_argument("cases", nargs="?", default="evals/prompts.yaml")
     p.add_argument("--out", help="save results (JSON), e.g. as the next baseline")
@@ -242,7 +242,7 @@ def _add_eval(p: argparse.ArgumentParser) -> None:
 @commands.command("vary", "a variation: slower, faster, easier, swap, or any request")
 def _add_vary(p: argparse.ArgumentParser) -> None:
     p.add_argument("song")
-    p.add_argument("instruction", help="built in: slower faster easier swap; else asks Claude")
+    p.add_argument("instruction", help="built in: slower faster easier swap; else asks ChatGPT")
     p.add_argument("out")
     p.set_defaults(func=cmd_vary)
 

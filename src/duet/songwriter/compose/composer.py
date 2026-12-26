@@ -1,6 +1,5 @@
 """Who writes a duet: anything with a ``write(system, messages) -> str`` method, so tests use
-a scripted fake and production uses ChatGPT (:mod:`duet.songwriter.compose.chatgpt`) or
-Claude (:mod:`duet.songwriter.compose.claude`), whichever the server has a key for."""
+a scripted fake and production uses ChatGPT (:mod:`duet.songwriter.compose.chatgpt`)."""
 
 from __future__ import annotations
 

@@ -123,7 +123,9 @@ def shared_options() -> dict[str, argparse.ArgumentParser]:
         "Hub when the rig is too slow (default: DUET_HEARING, else rig)",
     )  # fmt: skip
     model = group()
-    model.add_argument("--model", default=None, help="Claude model id (default: DUET_MODEL)")
+    model.add_argument(
+        "--model", default=None, help="ChatGPT model id (default: DUET_CHATGPT_MODEL)"
+    )
     return {"source": source, "pianist": pianist, "model": model}
 
 

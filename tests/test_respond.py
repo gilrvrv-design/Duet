@@ -2,7 +2,6 @@ from duet.conductor.perform import VirtualClock
 from duet.conductor.session import TurnLength, call_and_response
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import PhrasePianist
-from duet.orchestrator.feasibility import check_robot
 from duet.record import PlayedNote
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.respond import PhraseAnswers, PhraseNote, Responder, capture, reply_song
@@ -44,7 +43,20 @@ def test_reply_keeps_the_session_tempo():
     _, notes = Responder(ROBOT).respond(fast)
     score = reply_song(notes, 140, ROBOT)
     assert score.meta.tempo_bpm == 140
-    assert check_robot(score, ROBOT, part="robot").ok
+    assert [e.pitch for e in score.part_events("robot")] == [n.pitch for n in notes]
+
+
+def test_an_answer_too_fast_for_the_rig_is_fitted_at_the_session_s_beat():
+    """Written as asked; the conductor has the orchestrator fit it to the rig that plays."""
+    run = [(b * 0.5, p) for b, p in enumerate([60, 72, 60, 72, 60, 72, 60, 72])]
+    rig, length = SimulatedRig(ROBOT), TurnLength(tempo_bpm=240)
+    answers = PhraseAnswers(ROBOT, length.tempo_bpm, length.beats, length.beats_per_bar)
+    pianist = PhrasePianist([run], tempo_bpm=240)
+    clock = VirtualClock(2_000_000)
+    session = call_and_response(ROBOT, PIANO, [rig], clock, pianist, answers, length, turns=1)
+    rig.run()
+    assert rig.faults == []
+    assert 0 < len(rig.sounds) < len(session.turns[0].reply)  # some notes do not fit
 
 
 PHRASES = [

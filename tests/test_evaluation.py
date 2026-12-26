@@ -98,17 +98,17 @@ def test_prompt_pack_covers_every_level(monkeypatch):
 
 
 def test_cli_eval_with_baseline(tmp_path, monkeypatch, capsys):
-    from duet.songwriter.compose import claude
+    from duet.songwriter.compose import chatgpt
     from duet.studio import cli
 
-    class Stub(claude.ClaudeComposer):
+    class Stub(chatgpt.ChatGPTComposer):
         def __init__(self, model=None):
             self.model = model or "stub"
 
         def write(self, system, messages):
             return RuleComposer(1.0).write(system, messages)
 
-    monkeypatch.setattr(claude, "ClaudeComposer", Stub)
+    monkeypatch.setattr(chatgpt, "ChatGPTComposer", Stub)
     cases = ROOT / "evals" / "prompts.yaml"
     out = tmp_path / "run.json"
     assert cli.main(["eval", str(cases), "--out", str(out), "--limit", "4"]) == 0

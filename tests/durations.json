@@ -12,7 +12,6 @@
   "tests/test_calibration.py": 0.1,
   "tests/test_changed_tests.py": 32.3,
   "tests/test_chatgpt_arranger.py": 1.1,
-  "tests/test_claude_composer.py": 3.2,
   "tests/test_cli.py": 0.5,
   "tests/test_compose.py": 0.0,
   "tests/test_copyright.py": 0.1,

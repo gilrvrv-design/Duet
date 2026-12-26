@@ -17,7 +17,7 @@ from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import COMMON_TIME, Song
 from duet.music.timing import seconds_per_beat
-from duet.orchestrator.performers import in_use
+from duet.orchestrator.performers import in_use, repair_bots
 from duet.orchestrator.timelines import HOME_STEPS, OFF, led_count
 from duet.protocol import LedFrameAt, MoveAt
 from duet.record import PlayedNote
@@ -147,13 +147,16 @@ class _Duet:
         return Turn(answer.phrase, answer.kind, answer.reply, start, end, reply_at)
 
     def _play(self, answer: Song, end: int) -> int:
-        """Play the robot's answer right after the turn ends; when it starts."""
+        """Play the robot's answer right after the turn ends, fitted to the rig at the
+        session's beat; when it starts."""
+        playing = in_use(self.robot, self.keyboard)
+        answer = repair_bots(answer, playing, keep_tempo=True).song
         bot = answer.part_played_by("bot")
         perf = perform(
             answer,
             one_rig(answer, self.devices),
             self.clock,
-            instruments=in_use(self.robot, self.keyboard),
+            instruments=playing,
             after=BackToBack({bot: self.position}, end, REPLY_BUFFER_S),
         )
         self.position = perf.end_steps[bot]

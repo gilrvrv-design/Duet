@@ -8,7 +8,7 @@
     "8000": { "label": "Duet", "onAutoForward": "openBrowser" }
   },
   "secrets": {
-    "ANTHROPIC_API_KEY": {
+    "CHATGPT_Midi_Converter": {
       "description": "Only to write new songs with the Songwriter; everything else works without it."
     }
   }

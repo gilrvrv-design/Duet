@@ -94,7 +94,7 @@ Arrangers who reduce a piece for a limited instrument and a learner work by phra
 
 ## The plan
 
-Two steps. The first needs no judgment and helps every file; the second adds Claude
+Two steps. The first needs no judgment and helps every file; the second adds ChatGPT
 where judgment is needed. In both, the code keeps the last word on what the rig can play.
 
 ### Step 1: rules in the code
@@ -119,7 +119,7 @@ A new `songwriter/arrange_midi.py`, run by MIDI import before repair:
 - Repair then runs as now; it should find little left to fix. Its changes are reported
   as today.
 
-### Step 2: Claude writes the duet, the code checks it
+### Step 2: ChatGPT writes the duet, the code checks it
 
 Measured first (2026-12-20). The five pieces of the benchmark below were arranged by a
 general chat model from a prompt with the bottles' limits and the four example duets
@@ -139,7 +139,7 @@ the bot cannot play. The model's piano parts were all level 5 where intermediate
 asked. So the model writes the notes, rather than a plan per phrase for the rules to
 render: its notes beat the rules, and the level is the code's to enforce.
 
-How, reusing the composer (`songwriter/compose`: the Claude client, the prompts built
+How, reusing the composer (`songwriter/compose`: the ChatGPT client, the prompts built
 from the instrument profiles, and `_Conversation`, which checks a draft, feeds the
 problems back and repairs at the end):
 
@@ -164,14 +164,14 @@ problems back and repairs at the end):
    piano needs the key again, or would hold more keys at once than the level allows, or a
    bottle would clash with it. ChatGPT once wrote a whole piece in notes of 0.1 beat.
 3. **Last word with the code**: after up to two rounds of feedback, `written_for` (the
-   bottles' part folded onto their notes, one at a time) and the level rules, as for any composition. With no API key, or when Claude fails, step 1's
+   bottles' part folded onto their notes, one at a time) and the level rules, as for any composition. With no API key, or when ChatGPT fails, step 1's
    arrangement is used, and the result says which arranger made it.
 4. **Where it runs**:
-   - on the command line, a new command, `arrange <midi> <out>` (planned, not built), with `--arranger rules|claude`
+   - on the command line, a new command, `arrange <midi> <out>` (planned, not built), with `--arranger rules|chatgpt`
      and `--difficulty`, and the same option on `duet transcribe --duet`;
-   - an `arranger` choice (`rules` or `claude`) on MIDI import, on the session-only
+   - an `arranger` choice (`rules` or `chatgpt`) on MIDI import, on the session-only
      "Load MIDI", and on the MIDI a recording is transcribed to.
-   On the public site it needs the Anthropic API key on the Fly app, and a rate limit
+   On the public site it needs the OpenAI API key on the Fly app, and a rate limit
    and spend cap first.
    Built (2026-12-20): `split=chatgpt` on `POST /v1/songs/try`, `/v1/songs/import` and
    `/v1/transcriptions/try`. The Play page offers no choice: every MIDI file and recording
@@ -202,7 +202,7 @@ problems back and repairs at the end):
    a duet is asked for at no level (`arranging.ARRANGED_LEVEL`): the tune is played as
    written, so it sets how hard the part is, and the words ask for a light left hand. Jumps are measured in each hand (`difficulty.by_hand`): measured from the
    tune down to a left-hand note struck alone, they left level 3 with no left hand.
-5. **Tests**: recorded Claude replies, so no test calls the API. The benchmark runs by
+5. **Tests**: recorded ChatGPT replies, so no test calls the API. The benchmark runs by
    hand (`make arrange-benchmark`), because each run costs API calls.
 6. **Finding the words**: the arranging lab (`/v1/arrange-lab`) tries other words on the
    live site, with its key and in a minute, without a deploy for each: the style
@@ -221,11 +221,11 @@ problems back and repairs at the end):
   level, and the bot's problems. The four example duets are the bar to reach: they keep
   no clashes in Sunrise and Rain. Numbers must not get worse from one version to the
   next.
-- Step 2 is tested with a recorded Claude reply, so the tests make no API call.
+- Step 2 is tested with a recorded ChatGPT reply, so the tests make no API call.
 
 ## Open decisions
 
-- Step 2 needs an Anthropic API key on the server, and costs one to three calls per
+- Step 2 needs an OpenAI API key on the server, and costs one to three calls per
   file. Its cost per file is measured on the benchmark before it goes live, against the
   spec's target. On the public site, with read-only songs, it would run on "Load MIDI"
   (the session-only try): a rate limit and a spend cap come first (security item #65).

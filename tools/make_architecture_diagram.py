@@ -173,10 +173,12 @@ def system_architecture() -> str:
     box(792, 196, 166, 34, "Transcribe", "a recording → MIDI")
     box(792, 244, 166, 34, "Import", "MIDI · transcriptions · JSON")
     box(792, 292, 166, 34, "Arrange", "both parts: ChatGPT, or rules")
-    box(792, 336, 166, 34, "Compose", "new: ChatGPT, or Claude")
+    box(792, 336, 166, 34, "Compose", "a new song: ChatGPT")
     arrow([(875, 231), (875, 243)])
     arrow([(875, 279), (875, 291)])
-    component(545, 229, "repertoire", cyl=True)
+    # Two repertoires: the site's own songs, and in the browser those a person adds.
+    box(545, 172, 190, 66, "Repertoire: site", COMPONENT["repertoire"].what, cyl=True)
+    box(545, 262, 190, 66, "Repertoire: browser", "songs added, on the device", EXT, cyl=True)
     component(310, 229, "orchestrator")
     component(310, 392, "listener")
     component(545, 392, "conductor")
@@ -189,9 +191,10 @@ def system_architecture() -> str:
     text(875, 516, "music · instruments · protocol", 11, fill="#475569")
     text(875, 530, "record · clock", 11, fill="#475569")
 
-    arrow([(780, 262), (737, 262)], "song", (758, 254))
-    arrow([(545, 262), (502, 262)], "song", (523, 254))
-    arrow([(780, 314), (480, 314), (480, 297)], "tried, not stored (the live site)", (632, 311))
+    for y, into in ((205, 248), (295, 276)):
+        arrow([(780, y), (737, y)], "song", (758, y - 8))
+        arrow([(545, y), (523, y), (523, into), (502, into)])
+    text(523, 194, "song", 11.5, fill="#1f2937", halo=True)
     arrow([(405, 295), (405, 354), (640, 354), (640, 390)], "plan", (520, 349))
     arrow([(500, 425), (543, 425)], "notes", (521, 417))
     arrow([(735, 418), (778, 418)], "record", (757, 412))
@@ -218,14 +221,12 @@ def system_architecture() -> str:
         1040,
         284,
         200,
-        50,
+        88,
         "ChatGPT (OpenAI API)",
         ("arranging, composing", "(cloud)"),
         CLOUD,
     )
     arrow([(958, 309), (1038, 309)], "HTTPS", (1019, 301))
-    arrow([(958, 345), (984, 345), (984, 324), (1038, 324)])
-    box(1040, 340, 200, 50, "Claude API", ("composing, with no", "ChatGPT key (cloud)"), CLOUD)
     arrow([(958, 353), (1038, 353)], "HTTPS", (1019, 345))
 
     # The rig
@@ -377,7 +378,7 @@ def test_setup() -> str:
     arrow([(360, 255), (468, 255)], "played notes", (414, 247))
 
     group(920, 150, 330, 154, "Instead of the cloud and models", "", CLOUD)
-    box(935, 192, 300, 48, "Fake Claude client", "canned answers, no network")
+    box(935, 192, 300, 48, "Scripted ChatGPT", "canned answers, no network")
     box(935, 248, 300, 48, "Fake stem separator", "audio without a GPU")
     arrow([(918, 255), (812, 255)], "answers", (865, 247))
 

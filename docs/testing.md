@@ -114,7 +114,7 @@ Everything can be run and tested without the rig. The
 
 **Stand-ins for people and services.** `SimulatedPianist`, `TempoPianist` and
 `PhrasePianist` (`duet.listener.listening`) play the pianist's part: with set timing errors,
-with tempo drift (follow mode), and in phrases (call and response). A fake Claude client
+with tempo drift (follow mode), and in phrases (call and response). A scripted ChatGPT
 and a fake stem separator keep the tests off the network and off the GPU.
 
 **Checks between the two languages.** The conformance suite (`tests/conformance/`) checks

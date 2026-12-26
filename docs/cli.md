@@ -83,7 +83,7 @@ SP805E), as the firmware builds it. A file made for another board is refused by 
 page, saying why (`bad plan line 2: no LED strip on channel 1`). `duet upload` plans for
 the board it stores the plan on.
 
-Make a variation: `slower`, `faster`, `easier` and `swap` are instant; anything else ("in a minor key") asks Claude to edit the duet:
+Make a variation: `slower`, `faster`, `easier` and `swap` are instant; anything else ("in a minor key") asks ChatGPT to edit the duet:
 
 ```bash
 duet vary examples/rain-on-the-bottles.json easier rain-easier.json
@@ -181,13 +181,13 @@ duet hearing-check duet-hearing-keys-with-bottles-piano-1.zip --rig-ears firmwar
 Line up the LED strip with the keys: `duet calibrate-lights --device <link>` lights every C
 ([rig guide](rig-guide.md#the-led-strip-over-the-keys)).
 
-Compose a duet from a text request with Claude (needs Anthropic credentials; set `DUET_MODEL` to change the model):
+Compose a duet from a text request with ChatGPT (needs its key, `CHATGPT_Midi_Converter`; set `DUET_CHATGPT_MODEL` to change the model):
 
 ```bash
 duet compose "a gentle lullaby in 3/4" lullaby.mid --difficulty 1 --bars 8
 ```
 
-Measure composition quality (calls Claude for every case, so it costs money; `--limit` runs fewer).
+Measure composition quality (calls ChatGPT for every case, so it costs money; `--limit` runs fewer).
 Save a run as the baseline, then gate prompt or model changes against it:
 
 ```bash

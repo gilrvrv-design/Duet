@@ -2,9 +2,9 @@
 # built as a PC program on simulated hardware), in one container. Open its port in a
 # browser to play a duet. tools/serve_with_rig.py says how they are started.
 #
-#   docker build -t duet . && docker run -p 8000:8000 -e ANTHROPIC_API_KEY duet
+#   docker build -t duet . && docker run -p 8000:8000 -e CHATGPT_Midi_Converter duet
 #
-# ANTHROPIC_API_KEY (or the OpenAI key CHATGPT_Midi_Converter) is only needed to write new
+# CHATGPT_Midi_Converter, an OpenAI key, is only needed to write new
 # songs with the Songwriter.
 #
 # The Hub and the rig run as the user duet, never root (tools/docker_entrypoint.sh). The

@@ -67,10 +67,10 @@ configuration.
 |---|---|
 | A1 | The bottles form one diatonic octave (C5 to C6, 8 notes) by default. The real pitch of each bottle is measured during calibration and stored in the instrument file (§7.2). |
 | A2 | The robot is monophonic: one striker, so one note at a time. |
-| A3 | A **Duet Hub** runs the back end: a laptop or a Raspberry Pi 5 class machine on the same LAN as the ESP32. It runs the Studio (CLI and REST API), the Repertoire, the Songwriter, Orchestrator Full, the Conductor, the Listener and the Teacher. The only cloud service used today is the Claude API, for composition. Real-time timing never depends on the internet. The rig also works with no Hub: it plays the plans in its Setlist. |
+| A3 | A **Duet Hub** runs the back end: a laptop or a Raspberry Pi 5 class machine on the same LAN as the ESP32. It runs the Studio (CLI and REST API), the Repertoire, the Songwriter, Orchestrator Full, the Conductor, the Listener and the Teacher. The cloud services used today are ChatGPT (the OpenAI API), to arrange and compose, and the transcription service. Real-time timing never depends on the internet. The rig also works with no Hub: it plays the plans in its Setlist. |
 | A4 | ESP32 ↔ Hub uses WebSocket over Wi-Fi as the primary link, with USB serial as a fallback and for bench work (protocol 9). The ESP32 is a timed executor, not a decision maker. |
 | A5 | The piano is any acoustic or digital piano. Digital pianos give MIDI over USB (BLE not built yet). Acoustic pianos are heard through a microphone with pitch detection. A digital piano can also be played by a bot, over the rig's MIDI out. |
-| A6 | The LLM is a hosted frontier model (the Claude family), set by `DUET_MODEL`. Not built yet: a fast model for interactive composition and a stronger one for hard or long pieces. |
+| A6 | The LLM is a hosted frontier model (ChatGPT), set by `DUET_CHATGPT_MODEL`. Not built yet: a fast model for interactive composition and a stronger one for hard or long pieces. |
 | A7 | Target users are beginners, families, classrooms, makers and live audiences (exhibitions and demos). |
 | A8 | The first deployment is one rig. Multi-rig and multi-user features come later (Phase 4); one Conductor can already play an ensemble on several rigs. |
 | A9 | Transcription runs SheetSage2 on a CPU: on the Hub when its optional extra is installed, else on the transcription service, a machine of its own started for each recording and stopped when idle (§5.14.5). |
@@ -90,7 +90,7 @@ The system is a band of components, each with one job and a contract
 | Component | Where | Code | Status |
 |---|---|---|---|
 | Robot mechanics | Rig | — | Done (on the site): 8 tuned bottles, NEMA 17 + timing belt carriage, push-pull solenoid striker (JF-1039B), inductive homing sensor (LJ12A3), ESP32 |
-| Songwriter | Hub | `duet.songwriter` | Built: a typed request becomes a checked song through Claude; recordings to MIDI by SheetSage2 (an optional extra, or the transcription service); MIDI import and export (`duet.songwriter.midi_io`); variations, call-and-response answers, the copyright guard, the evaluation set |
+| Songwriter | Hub | `duet.songwriter` | Built: a typed request becomes a checked song through ChatGPT; recordings to MIDI by SheetSage2 (an optional extra, or the transcription service); MIDI import and export (`duet.songwriter.midi_io`); variations, call-and-response answers, the copyright guard, the evaluation set |
 | Song model | Hub | `duet.music.song` | Built: one format for everything |
 | Repertoire | Hub | `duet.repertoire` | Built: songs with versions, forks, featured examples and keyword search, in memory or SQLite |
 | Orchestrator Full | Hub | `duet.orchestrator` | Built: casting, checks, repair, timelines, plans |
@@ -190,19 +190,18 @@ transcription stems and MusicXML, and a stored `Performance` with a recording.
 ### 5.1 Songwriter: composition
 
 Code: `duet.songwriter.compose`. `service` writes a duet or changes one, and `arranging`
-arranges a piece as one. Both hold a `conversation` with a `composer` (`chatgpt` or
-`claude`), in the words of `prompts`, about a `draft`. `faithful` compares an arrangement
+arranges a piece as one. Both hold a `conversation` with a `composer`
+(`chatgpt`), in the words of `prompts`, about a `draft`. `faithful` compares an arrangement
 with its piece, and `lengths` gives its notes their written lengths. CLI:
 `duet compose`. API: `POST /v1/compositions`, and `POST /v1/compositions/try` (the Play
-page's "Compose a song"). The server composes with the composer it has a key for:
-ChatGPT (`CHATGPT_Midi_Converter`), else Claude (`ANTHROPIC_API_KEY`); with neither,
-composing is `COMPOSER_NOT_SET_UP`. At most `DUET_COMPOSE_PER_HOUR` compositions an hour.
+page's "Compose a song"). The server composes with ChatGPT; without its key
+(`CHATGPT_Midi_Converter`), composing is `COMPOSER_NOT_SET_UP`. At most `DUET_COMPOSE_PER_HOUR` compositions an hour.
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|
 | FR-C1 Request intake | Accept free text plus optional structured hints: style, mood, length, tempo, piano difficulty (1–5), who leads, and a seed song name. Detect the language and keep the original prompt. | `CompositionRequest` takes `prompt`, `difficulty` (1–5), `bars` (1–64), `lead` (`human`, the default: the pianist plays the tune and the robot a second voice, `prompts.STYLE`; or `bot`), `pianist_range`, `tempo_bpm`, `time_signature` and `focus` (what the pianist should practise); the prompt is kept in `meta.prompt` | separate style and mood fields (they go in the prompt), length in seconds, a seed song, language detection |
 | FR-C2 Context assembly | Each LLM call gets the draft schema; the **instrument capabilities sheet** for the rig (the bottle pitches, monophony, the decay time; not the reachability table of §5.3, which is the rig's: it fits the duet when it plays); the pianist profile (allowed range, target difficulty, what to focus on, from §5.8); style guides and safety rules. | the prompts are built from the instrument profiles (`duet.songwriter.compose.prompts`), with the reachability table and the decay time; the request carries the pianist's range, level and focus | style guides and safety rules |
-| FR-C3 Generation | Call the LLM with a structured-output schema. Defaults: fast model for under 32 bars; stronger model for long pieces, complex styles, or a second repair pass. Stream progress so the UI can show "composing". | `ChatGPTComposer` answers in the draft's strict JSON schema; `ClaudeComposer` uses structured outputs, streaming (so long answers do not time out) and server-side fallbacks to another model; progress events go to the job (§6.2) | choosing a fast or a strong model per request; streaming partial drafts |
+| FR-C3 Generation | Call the LLM with a structured-output schema. Defaults: fast model for under 32 bars; stronger model for long pieces, complex styles, or a second repair pass. Stream progress so the UI can show "composing". | `ChatGPTComposer` answers in the draft's strict JSON schema; progress events go to the job (§6.2) | choosing a fast or a strong model per request; streaming partial drafts |
 | FR-C4 Validate–repair loop | Run the Orchestrator's checks of what the duet asks of the instruments (`written_problems`: notes the bottles have, one at a time, the keys and the level; how fast a carriage moves is the rig's, fitted when it plays). If it reports problems, send them back to the LLM as a structured list ("bar 6 beat 2: robot can only play one note at a time; E5 starts with another note") and ask for a fix. At most 3 rounds. If problems remain, apply deterministic repair (§5.2 FR-S4). Record the whole repair log in the song's provenance. | all (`MAX_FEEDBACK_ROUNDS = 3`; rounds, repairs and warnings are kept with the song) | asking for a fix of only the affected bars (the model answers with the whole draft) |
 | FR-C5 Copyright guard | For named copyrighted songs, write an original piece "in the style of" rather than reproducing the melody, unless the work is in the public domain. Keep a public-domain melody list and a similarity check against it. | all (`duet.songwriter.copyright`): melodies are compared by their intervals, so a transposed copy is found. Public-domain melodies ship with Duet; protected ones come from a file the operator supplies (`DUET_PROTECTED_MELODIES`). The composer gets a protected match as a problem to fix, and a song that still copies one is refused | — |
 | FR-C6 Content safety | Moderate titles, annotations and lyrics-like text. Settings for minors are stricter. | — | all |
@@ -710,7 +709,7 @@ Errors use RFC 9457 problem details (`application/problem+json`), with stable co
 | 422 | `SONG_INVALID`, `LINE_UP_INVALID`, `MIDI_INVALID`, `FILE_EMPTY`, `RIGHTS_NOT_CONFIRMED`, `COPYRIGHT_MATCH`, `AUDIO_INVALID`, `VARIATION_INVALID`, `PLAN_INVALID`, `SONG_UNPLAYABLE` (the rig or the pianist could not play the song: a part with no notes, a transcription with no notes to arrange, too many notes dropped to fit the rig, notes outside the keyboard profile's 88 keys, no plan), `SONG_TOO_LONG` (more notes, or longer, than a practice plays: 20,000 notes, 15 minutes), `RECORD_INVALID`, `LIVE_INVALID`, `FIRMWARE_FILES_INVALID` (not the core's files, or too many or too large) |
 | 500 | `INTERNAL` |
 | 502 | `COMPOSITION_FAILED`, `LLM_ERROR`, `TRANSCRIPTION_FAILED` (the transcription service did not answer with a transcription) |
-| 503 | `COMPOSER_NOT_SET_UP` (no API key for a composer here: `CHATGPT_Midi_Converter` or `ANTHROPIC_API_KEY`), `JOB_INTERRUPTED` (the server stopped while a background job ran: failed when it starts again), `TRANSCRIBER_UNAVAILABLE` (SheetSage2 is not installed here and no transcription service is named, or it cannot be reached) |
+| 503 | `COMPOSER_NOT_SET_UP` (no `CHATGPT_Midi_Converter` key here), `JOB_INTERRUPTED` (the server stopped while a background job ran: failed when it starts again), `TRANSCRIBER_UNAVAILABLE` (SheetSage2 is not installed here and no transcription service is named, or it cannot be reached) |
 | 504 | `JOB_TIMEOUT` (a background job ran out of time: failed, and the processes it started killed) |
 
 Not built yet: `RIG_OFFLINE`, `CALIBRATION_STALE`, `LLM_TIMEOUT` and `CONTENT_BLOCKED`.
@@ -761,9 +760,7 @@ the Orchestrator and the Conductor stay the same.
 | Variable | What it sets |
 |---|---|
 | `CHATGPT_Midi_Converter` | The OpenAI API key: ChatGPT arranges MIDI files and recordings, and composes (FR-C3) |
-| `ANTHROPIC_API_KEY` | The credentials for Claude, which composes when there is no OpenAI key |
 | `DUET_COMPOSE_PER_HOUR` | Compositions an hour, at most (default 20); past it, composing is `LLM_ERROR`, saying so |
-| `DUET_MODEL` | The Claude model (A6) |
 | `DUET_DB` | An SQLite file for the store; without it, data is kept in memory |
 | `DUET_EXAMPLES` | A folder of songs added once to the Repertoire as featured (FR-B4); `make serve` sets `examples` |
 | `DUET_PROTECTED_MELODIES` | A file of protected melodies for the copyright guard (FR-C5) |

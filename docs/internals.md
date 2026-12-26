@@ -66,8 +66,7 @@ classDiagram
   same notes make the same duet.
 - Pitches are stored as MIDI numbers and written as names (`"E5"`), so JSON stays readable.
 - `duet.music.timing` is the only module that turns bars and beats into seconds.
-- The composer (ChatGPT or Claude, whichever the server has a key for:
-  `studio/api/app.py`, `composer_from_env`) never writes a song directly. It writes a
+- The composer (ChatGPT: `studio/api/app.py`, `composer_from_env`) never writes a song directly. It writes a
   smaller, strict **draft** JSON (`songwriter/compose/draft.py`), and code converts it.
   That lets the API enforce the draft's shape. Each composition is paid for, so a server
   composes at most `DUET_COMPOSE_PER_HOUR` an hour (`studio/api/budget.py`), as ChatGPT
@@ -94,7 +93,10 @@ flowchart LR
 The robot rules come from the **reachability matrix**: the minimum time between strikes
 on any two bottles, from the trapezoid motion model in `duet/instruments/kinematics.py`. It is
 the rig's, not the composer's: a duet is written for the instruments, and the rig that
-plays it repairs it (`orchestrator/fitting.py`).
+plays it repairs it (`orchestrator/fitting.py`). Only the orchestrator applies the rig's
+limits: the songwriter never calls its repair (`tests/test_architecture.py`), not even for
+a swap of the parts or an answer in call and response, which the conductor has fitted as
+it plays.
 
 <details>
 <summary>Reachability matrix for <code>bottles-v1</code> (ms between consecutive strikes)</summary>

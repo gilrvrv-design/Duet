@@ -15,7 +15,7 @@ from duet.songwriter.compose.draft import DRAFT_SCHEMA
 
 KEY = "CHATGPT_Midi_Converter"
 DEFAULT_MODEL = "gpt-5.5"
-MAX_TOKENS = 32_000  # as the Claude composer's: a duet's JSON fits easily
+MAX_TOKENS = 32_000  # a duet's JSON fits easily; more means the composer rambled
 Effort = Literal["low", "medium", "high"]  # how hard it thinks before it answers
 
 

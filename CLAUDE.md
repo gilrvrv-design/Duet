@@ -59,7 +59,7 @@ Read before changing a part:
 
 Packages in `src/duet/`: `music` and `instruments` (the shared vocabulary: pitches,
 songs, instrument profiles); `orchestrator` (feasibility, difficulty, repair, plans);
-`songwriter` (MIDI, recordings, ChatGPT/Claude composing and arranging); `conductor`
+`songwriter` (MIDI, recordings, ChatGPT composing and arranging); `conductor`
 (performing live); `listener` (hearing the pianist); `teacher` (grading, lessons);
 `repertoire` (storage); `rig_sim` (the simulated rig, the firmware lab); `studio` (the
 API, its pages, the CLI).

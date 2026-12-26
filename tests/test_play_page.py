@@ -1978,7 +1978,6 @@ def test_a_job_s_stages_are_its_steps():
 
 def test_without_a_key_describing_a_song_says_what_the_site_needs(hub, phone, monkeypatch):
     monkeypatch.delenv("CHATGPT_Midi_Converter", raising=False)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
     open_song_card(phone)
@@ -1988,7 +1987,7 @@ def test_without_a_key_describing_a_song_says_what_the_site_needs(hub, phone, mo
     failed(
         phone,
         "“a cheerful pop tune”",
-        "Composing needs an API key on the site (CHATGPT_Midi_Converter or ANTHROPIC_API_KEY)",
+        "Composing needs an API key on the site (CHATGPT_Midi_Converter)",
     )
     phone.get_by_role("button", name="Choose another").click()  # other words
     expect(phone.locator("#description")).to_be_focused()

@@ -187,7 +187,8 @@ def _shrink_jumps(
 
 def swap_parts(score: Song, bot: Bot, keyboard: KeyboardProfile) -> Song:
     """In a duet, the bot takes the human's notes and the human takes the bot's, each
-    moved to where its instrument can play them."""
+    moved to where its instrument can play them. How soon one bottle may follow another is
+    the rig's: the orchestrator fits it as it plays."""
     human = score.part_played_by("human")
     old_human = score.part_events(human)
     old_bot = score.part_events(bot.part)
@@ -198,7 +199,7 @@ def swap_parts(score: Song, bot: Bot, keyboard: KeyboardProfile) -> Song:
     shift_human = 12 * round((middle - sum(melody) / len(melody)) / 12)
     events = [e.revised({"part": bot.part, "pitch": e.pitch + shift_bot}) for e in old_human]
     events += [e.revised({"part": human, "pitch": e.pitch + shift_human}) for e in old_bot]
-    return bot.repair(score.with_events(events)).song
+    return bot.written(score.with_events(events)).song
 
 
 def vary(

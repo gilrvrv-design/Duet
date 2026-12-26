@@ -10,9 +10,8 @@ from fastapi.testclient import TestClient
 
 from duet.errors import Problem
 from duet.songwriter.compose.chatgpt import KEY, ChatGPTComposer
-from duet.songwriter.compose.claude import ClaudeComposer
 from duet.songwriter.compose.service import compose
-from duet.studio.api.app import CLAUDE_KEY, composer_from_env, create_app
+from duet.studio.api.app import composer_from_env, create_app
 from duet.studio.api.codecs import new_store
 from duet.studio.api.routes.compositions import DESCRIBED_LEVEL
 from helpers import GOOD, REQUEST, TWO_AT_ONCE, ScriptedComposer
@@ -41,19 +40,12 @@ def ended(client, reply) -> dict:
 @pytest.fixture
 def no_keys(monkeypatch):
     monkeypatch.delenv(KEY, raising=False)
-    monkeypatch.delenv(CLAUDE_KEY, raising=False)
     return monkeypatch
 
 
 def test_chatgpt_composes_when_its_key_is_set(no_keys):
     no_keys.setenv(KEY, "sk-test")
-    no_keys.setenv(CLAUDE_KEY, "sk-ant-test")
     assert isinstance(composer_from_env(), ChatGPTComposer)
-
-
-def test_claude_composes_when_only_its_key_is_set(no_keys):
-    no_keys.setenv(CLAUDE_KEY, "sk-ant-test")
-    assert isinstance(composer_from_env(), ClaudeComposer)
 
 
 def test_without_a_key_composing_says_what_it_needs(no_keys):
