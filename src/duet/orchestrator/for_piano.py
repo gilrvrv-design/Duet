@@ -2,7 +2,9 @@
 orchestrator's to adapt, and stored nowhere. By rules only.
 
 The tune is found note by note, whoever plays it (duet.orchestrator.melody), and is the
-person's right hand, whole, in the octave it was written in: alone ("tune"), or over a left
+person's right hand, whole, where the piano's profile has a tune lie (its ``tune`` keys,
+middle C to the E two octaves up): moved by the whole octaves that put the most of its notes
+there, else in the octave it was written in: alone ("tune"), or over a left
 hand at a level ("piano"), chosen from the piece's other notes (duet.orchestrator.left_hand).
 A tune that comes alone, as a recording's does, has no left hand at any level: none is made
 up. The left hand is in the octave under the tune's lowest note, so a level adds no more
@@ -25,6 +27,7 @@ from itertools import pairwise
 from statistics import median
 from typing import Literal
 
+from duet.instruments.profile import keyboard_profile
 from duet.music.pitch import to_midi
 from duet.music.song import DUO, Duo, PartInfo, Song
 from duet.music.timing import beat_index
@@ -155,7 +158,7 @@ def for_piano(
     ``meta`` is the song's (its time signature and tempo, and its title if it has one);
     ``level`` is the left hand's: the tune is whole."""
     played, beats_per_bar = read(players, meta), meta["time_signature"][0]
-    notes = _hands(played, split, level, meta)
+    notes = _hands(played, split, level, meta, duo.human_instrument)
     part = PartInfo(
         instrument=duo.human_instrument,
         performer="human",
@@ -207,10 +210,12 @@ def with_the_bottles(
     piece = _in_the_duet(original, score) if original else None
     if piece:
         piece = _silent_with(piece, players[human], score.meta.beats_per_bar)
-        own = _whole_tune(own, piece, score.meta.beats_per_bar)
+        bots = [n for part, notes in players.items() if part != human for n in notes]
+        own = _whole_tune(own, piece, bots, score.meta.beats_per_bar)
     under = piece.accompaniment if piece else []
     played = Read(key, chords, own.tune, under or own.accompaniment)
-    notes = events(human, _hands(played, split, level, meta), score.meta.beats_per_bar)
+    piano = score.parts[human].instrument
+    notes = events(human, _hands(played, split, level, meta, piano), score.meta.beats_per_bar)
     offered = levels(played, score.meta.beats_per_bar)
     part = score.parts[human].revised(
         {"hand": hand(split, played), "range": None, "levels": offered}
@@ -221,11 +226,14 @@ def with_the_bottles(
 
 def _in_the_duet(original: Read, duet: Song) -> Read | None:
     """The ``original`` that ``duet`` was arranged from, in the duet's key and for its bars
-    (it may be the piece's opening); None where the duet's players have less than SAME_TUNE
-    of its tune at the same times, so its bars are others."""
+    (it may be the piece's opening), its tune until the duet's last note: a duet that ends
+    on a note the piece goes on from ends its tune there. None where the duet's players
+    have less than SAME_TUNE of its tune at the same times, so its bars are others."""
     end = duet.bar_count * duet.meta.beats_per_bar
-    tune = [n for n in original.tune if n.beat < end]
-    played = {heard(n) for notes in _players(duet).values() for n in notes}
+    struck = [n for notes in _players(duet).values() for n in notes]
+    last = max(n.beat for n in struck)
+    tune = [n for n in original.tune if n.beat <= last + NEAR]
+    played = {heard(n) for n in struck}
 
     def kept(shift: int) -> int:
         return sum(heard(n) in played for n in _moved(tune, shift))
@@ -245,15 +253,18 @@ def _silent_with(piece: Read, notes: Sequence[TrackNote], beats_per_bar: int) ->
     return replace(piece, tune=[n for n in piece.tune if n.beat // beats_per_bar in theirs])
 
 
-def _whole_tune(own: Read, piece: Read, beats_per_bar: int) -> Read:
+def _whole_tune(own: Read, piece: Read, bots: Sequence[TrackNote], beats_per_bar: int) -> Read:
     """``own``, the person's part of a duet, with the tune of the ``piece`` all the way
     through: duets share a tune out, and what the person has while another player plays it
     is accompaniment, though it was read as a tune. Each note is as the person plays it, or
     the piece's own where they have none, or have it far from the rest of their tune: a
-    bass note of the same name. In the bars where the piece's tune is silent, theirs stays."""
+    bass note of the same name, or where the ``bots`` play it: a note of its name under
+    the bots' is the person's accompaniment, and the tune leaps as written. In the bars where
+    the piece's tune is silent, theirs stays."""
     middle = median(n.pitch for n in own.tune)
     whole = _moved(piece.tune, OCTAVE * _octaves_apart(own.tune, piece.tune))
-    theirs = _same_notes(whole, own.tune)
+    played = _same_notes(whole, bots)
+    theirs = {i: n for i, n in _same_notes(whole, own.tune).items() if i not in played}
     tune = [
         min(theirs.get(i, n), n, key=lambda either: abs(either.pitch - middle))
         for i, n in enumerate(whole)
@@ -309,9 +320,26 @@ def _moved(notes: Sequence[TrackNote], semitones: int) -> list[TrackNote]:
     return [replace(n, pitch=n.pitch + semitones) for n in notes]
 
 
-def _hands(played: Read, split: PianoSplit, level: int, meta: dict) -> list[TrackNote]:
-    """The notes of ``played`` as ``split`` asks."""
+def _hands(played: Read, split: PianoSplit, level: int, meta: dict, piano: str) -> list[TrackNote]:
+    """The notes of ``played`` as ``split`` asks, on the ``piano`` (its profile's id), its
+    tune where a tune lies on it (``placed``)."""
+    played = replace(played, tune=placed(played.tune, keyboard_profile(piano).tune))
     return both_hands(played, level, meta) if split == "piano" else played.tune
+
+
+def placed(tune: Sequence[TrackNote], keys: tuple[int, int] | None) -> list[TrackNote]:
+    """``tune`` moved by the whole octaves that put the most of its notes on ``keys`` (a
+    piano's tune keys, lowest and highest), the fewest octaves of those; as it is where
+    ``keys`` is None or it has no notes."""
+    if keys is None or not tune:
+        return list(tune)
+    low, high = keys
+
+    def off(octaves: int) -> int:
+        return sum(not low <= n.pitch + OCTAVE * octaves <= high for n in tune)
+
+    octaves = min(range(-4, 5), key=lambda o: (off(o), abs(o)))
+    return _moved(tune, OCTAVE * octaves)
 
 
 def hand(split: PianoSplit, played: Read) -> str:

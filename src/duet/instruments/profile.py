@@ -143,6 +143,11 @@ class KeyboardProfile:
     def led(self) -> LedStrip:
         return self.instrument.human.guide
 
+    @property
+    def tune(self) -> tuple[int, int] | None:
+        """Where a tune lies for the right hand, lowest and highest key; None: anywhere."""
+        return self.instrument.human.tune
+
     def contains(self, midi: int) -> bool:
         return self.low <= midi <= self.high
 

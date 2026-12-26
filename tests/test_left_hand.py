@@ -195,6 +195,40 @@ def test_a_duet_with_no_left_hand_written_or_in_its_piece_is_given_none():
     assert (made.parts["pianist"].hand, made.parts["pianist"].levels) == ("right", ())
 
 
+def test_where_the_bottles_have_the_tune_the_pianist_s_note_of_its_name_is_accompaniment():
+    """The bottles play the tune's octave leap (C5 C5 C6) while the pianist has chords under
+    it, their top a C5 with the C6: Melody plays the tune's C6, not that C5 (Brahms'
+    Lullaby's "Morgen früh")."""
+    tune = [(0, 1, 76), (1, 1, 79), (2, 0.5, 72), (2.5, 0.5, 72), (3, 1, 84), (4, 1, 81)]
+    under = [(3, 1, 72), (4, 1, 77)]  # the pianist's, under the bottles' C6 and A5
+    song = Song.model_validate(
+        {
+            "meta": {"title": "Leap", "tempo_bpm": 100, "time_signature": (4, 4)},
+            "parts": {
+                "pianist": {"instrument": "piano-88", "performer": "human"},
+                "robot": {"instrument": "bottles-v1", "performer": "bot"},
+            },
+            "events": [
+                {"part": part, "bar": int(at // 4) + 1, "beat": at % 4 + 1, "dur": dur, "pitch": p}
+                for part, played in (("pianist", [*tune[:2], *under]), ("robot", tune[2:]))
+                for at, dur, p in played
+            ],
+        }
+    )
+    piece = read([notes(*tune), notes((3, 2, 53))], META)  # the tune over an F
+    melody = with_the_bottles(song, "tune", 1, piece)
+    assert [e.pitch for e in melody.part_events("pianist")] == [p for _, _, p in tune]
+
+
+def test_a_duet_that_ends_before_its_piece_ends_its_tune_there():
+    """The piece goes on from the duet's last note (Für Elise's into its second part): its
+    tune is played until that note, not after it in the same bar."""
+    song = duet(0)
+    ending = song.with_events([e for e in song.events if (e.bar, e.beat) <= (2, 2)])
+    melody = with_the_bottles(ending, "tune", 1, read([SUNG], META))
+    assert [e.pitch for e in melody.part_events("pianist")] == [n.pitch for n in SUNG[:6]]
+
+
 def test_a_duet_with_no_original_or_another_piece_s_has_its_own_left_hand():
     other = notes(*((i, 1, p) for i, p in enumerate([60, 61, 66, 71, 70, 63, 61, 68])))
     for original in (None, read([other, STRIDE], META)):
