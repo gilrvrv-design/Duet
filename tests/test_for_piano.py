@@ -102,7 +102,9 @@ def test_with_the_bottles_the_piano_has_the_tune_all_the_way_through(path):
     tune, played = times(alone.events), times(human)
     moved = {(p - t[2]) % 12 for t in tune for *at, p in played if at == [*t[:2]]}
     assert [t[:2] for t in tune] == [p[:2] for p in played] and len(moved) == 1
-    assert all(abs(a[2] - b[2]) <= 12 for a, b in pairwise(played))  # no leap to the bass
+    leaps = lambda notes: [abs(b[2] - a[2]) for a, b in pairwise(notes)]  # noqa: E731
+    # no leap to the bass: none wider than an octave but where the original's is
+    assert all(p <= max(12, t) for p, t in zip(leaps(played), leaps(tune), strict=True))
 
 
 def test_twinkle_s_bass_is_its_left_hand_where_the_bottles_have_the_tune():
