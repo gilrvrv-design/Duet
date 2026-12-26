@@ -27,6 +27,18 @@ def test_every_page_has_the_nav_bar_with_itself_marked():
         assert "aria-current" not in nav
 
 
+def test_every_page_has_the_one_look_and_defines_its_colours():
+    """A page's name, its steps' numbers, its menus and its choices look the same on every
+    page (look.css), each page in its own colours."""
+    client = TestClient(create_app(store=new_store(), live_inputs={}))
+    look = (ROOT / "src/duet/studio/api/look.css").read_text(encoding="utf-8")
+    for path, _ in PAGES:
+        html = client.get(path).text
+        assert look in html, path
+        for token in set(re.findall(r"var\((--[a-z-]+)", look)):
+            assert f"{token}:" in html, (path, token)
+
+
 def test_every_page_defines_the_colours_its_nav_bar_uses():
     """The nav bar is the same on every page, so each page names its colours the same."""
     client = TestClient(create_app(store=new_store(), live_inputs={}))

@@ -10,7 +10,10 @@ function busy(on) {
   offerPianist();
 }
 function offerPianist() {
-  for (const b of document.querySelectorAll("[data-pianist]")) b.disabled = held || !pianists[b.dataset.pianist];
+  for (const b of document.querySelectorAll("[data-pianist]")) {
+    const off = held || !pianists[b.dataset.pianist];
+    unavailable(b, !off ? null : b.dataset.pianist === "real" && !mic ? NO_PIANO_RIG : { title: "" });
+  }
 }
 
 // the board in the address, as the Play page has it: the one whose microphone listens

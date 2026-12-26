@@ -1,0 +1,25 @@
+/* What every page of the site looks alike in, the Play page's stage and the engineering
+   pages (lab_style.html) each in its own colours: a page's name, a step's number, a menu's
+   arrow, a link in text, a choice of a few (pages.page). */
+h1 { font: 800 clamp(28px, 5vw, 40px)/1.05 Archivo, sans-serif; letter-spacing: -.01em; }
+h2.step { display: flex; align-items: baseline; gap: 8px; }
+h2.step span { font-size: 12px; color: var(--muted); }
+select { appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 19px) 52%, calc(100% - 14px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
+a { color: inherit; }
+/* every choice a word, and under it a small line (what it does, or why it cannot be made),
+   each one height: --choice, the tallest (a word, its line and the difficulty's dots) */
+.modes{--choice:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--soft);border:1px solid var(--line);border-radius:14px;margin-top:14px}
+.modes button{cursor:pointer;font-family:inherit;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;font-size:14px;font-weight:500;line-height:1.1;min-height:0;height:var(--choice);border-radius:11px;padding:0 4px;white-space:nowrap;color:color-mix(in srgb,var(--fg) 75%,var(--muted))}
+.modes small{font-size:11px;font-weight:500;color:var(--muted)}
+/* the choice made: a raised segment with a mark in the accent, never filled with it, which is for
+   actions (Start): a choice that is on must not read as a button to press */
+.modes button:is([aria-pressed=true],[aria-checked=true]){background:var(--raised);color:var(--fg);font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.06) inset}
+.modes button:is([aria-pressed=true],[aria-checked=true])::after{content:"";position:absolute;left:50%;bottom:3px;width:18px;height:2px;margin-left:-9px;border-radius:1px;background:var(--accent)}
+/* a choice that cannot be made: faint, why in a tag in its line's place (data-why), all of
+   it in its title */
+.modes button:disabled{opacity:.45;cursor:not-allowed}
+.modes button[data-why]::before{content:attr(data-why);order:1;font-size:10px;font-weight:600;line-height:1.3;color:var(--near);border:1px solid color-mix(in srgb,var(--near) 35%,transparent);border-radius:6px;padding:0 5px}
+.modes button[data-why] small{display:none}
+/* the choice made stays readable while a practice holds every choice */
+.modes button:is([aria-pressed=true],[aria-checked=true]):disabled{opacity:.7}

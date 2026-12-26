@@ -1,7 +1,8 @@
 """The Hub's pages, each read from its file in this package with its shared parts put in:
 the status bar at the top of every page (``status_bar.html``: what runs here, and whether
 the rig answers), the site's nav bar on every page (``nav.html``), the look of the
-engineering pages (``lab_style.html``), the working diagram where a page draws one
+engineering pages (``lab_style.html``) and what theirs and the Play page's share
+(``look.css``), the working diagram where a page draws one
 (``working_diagram.html``), and whatever else a page shares with another (the rig's
 sound, what the firmware lab does)."""
 
@@ -26,6 +27,7 @@ PAGES = (  # (path, name): the nav bar, in order
 )
 NAV_PLACEHOLDER = "<!--DUET_NAV-->"
 LAB_STYLE_PLACEHOLDER = "<!--DUET_LAB_STYLE-->"
+LOOK_PLACEHOLDER = "/*DUET_LOOK*/"
 DIAGRAM_PLACEHOLDER = "<!--DUET_WORKING_DIAGRAM-->"
 # Where the status bar goes: first in the body, or, in a page without a <body> tag (a
 # firmware test's view, a standalone file), before its content.
@@ -80,6 +82,7 @@ def page(file: str, path: str, parts: Mapping[str, str] | None = None) -> str:
     placeholder in ``parts`` replaced by its text."""
     html = with_status_bar(_text(file)).replace(NAV_PLACEHOLDER, nav(path))
     html = html.replace(LAB_STYLE_PLACEHOLDER, _text("lab_style.html"))
+    html = html.replace(LOOK_PLACEHOLDER, _text("look.css"))
     html = html.replace(DIAGRAM_PLACEHOLDER, _text("working_diagram.html"))
     for placeholder, text in (parts or {}).items():
         html = html.replace(placeholder, text)

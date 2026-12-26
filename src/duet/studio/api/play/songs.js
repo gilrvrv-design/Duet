@@ -11,13 +11,18 @@ async function listSongs(songs) {
   showMaking();
   await showChosen();
 }
-// The song card, folded to one line once a song is chosen (✓ Song · its title · Change), so
-// the next choice is on the screen; Change opens it again. The song chosen is kept: a later
+// The song card, folded to one line once a song is chosen (Song · its title), so the next
+// choice is on the screen; the line opens it, and folds it again. The song chosen is kept: a later
 // visit opens on it, folded.
 const KEPT_CHOSEN = "play.song";
 const songTitle = () => tried.get($("song").value)?.title ?? $("song").selectedOptions[0]?.text;
+function foldCard(card, line, on) {
+  $(card).classList.toggle("folded", on);
+  $(line).setAttribute("aria-expanded", !on);
+}
+const folded = (card) => $(card).classList.contains("folded");
 function fold(on) {
-  $("song-card").classList.toggle("folded", on);
+  foldCard("song-card", "change", on);
   $("song-sum").textContent = songTitle();
 }
 function chooseSong(id) {  // a song the person chose: kept, and the card folded
@@ -25,7 +30,10 @@ function chooseSong(id) {  // a song the person chose: kept, and the card folded
   kept.set(KEPT_CHOSEN, id);
   fold(true);
 }
-$("change").onclick = () => { fold(false); $("song").focus(); };
+$("change").onclick = () => {
+  fold(!folded("song-card"));
+  if (!folded("song-card")) $("song").focus();
+};
 async function showChosen() {  // the song chosen, and its score as a practice would plan it
   await showSong();
   previewScore();
@@ -202,10 +210,13 @@ function showHand() {
 }
 // Another song opens at Melody, the card folded; the same one made again keeps its level.
 function toMelody() { showMadeAs({ hand: "none" }); foldLevels(true); }
-// The Difficulty card, folded to one line until Change opens it, and again once a level is
-// chosen.
-function foldLevels(on) { $("level-card").classList.toggle("folded", on); }
-$("change-level").onclick = () => { foldLevels(false); levelChosen().focus(); };
+// The Difficulty card, folded to one line until the line opens it, and again once a
+// level is chosen or the line is pressed.
+function foldLevels(on) { foldCard("level-card", "change-level", on); }
+$("change-level").onclick = () => {
+  foldLevels(!folded("level-card"));
+  if (!folded("level-card")) levelChosen().focus();
+};
 // The choices for the song chosen: the way to play it stays as it was chosen, but a file
 // with no duet is played on the piano.
 function showMaking() {

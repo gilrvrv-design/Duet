@@ -12,7 +12,8 @@
   label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
   input, select, button { font: inherit; color: var(--fg); }
   input[type=file] { max-width: 100%; font-size: 13px; }
-  select, input[type=number] { background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; min-width: 0; max-width: 100%; width: 100%; }
+  select, input[type=number] { background-color: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; min-width: 0; max-width: 100%; width: 100%; }
+  select { padding-right: 38px; }
   .hint { font-size: 13px; margin: 6px 0 0; }
   .hint:empty { display: none; }
   .start { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 12px; }
@@ -85,7 +86,7 @@
 
   <form id="form">
     <section class="card">
-      <h2>1 · The code</h2>
+      <h2 class="step"><span>1</span>The code</h2>
       <p class="hint muted">The core's files, from <code>firmware/lib/duet_core/src</code>. Edits stay in this browser until reverted; Run sends the changed files.</p>
       <div class="start">
         <label for="example">Start from an example</label>
@@ -107,7 +108,7 @@
     </section>
 
     <section class="card">
-      <h2>2 · The performance</h2>
+      <h2 class="step"><span>2</span>The performance</h2>
       <label for="source">How the rig gets the song</label>
       <select id="source" name="source"></select>
       <div class="row">

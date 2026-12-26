@@ -8,7 +8,7 @@
 // made when the bottles are chosen for it. A duet the rules made because ChatGPT could not
 // is for this visit only: added again, ChatGPT is asked again.
 const KEPT_SONGS = "play.songs";
-const KEPT = "kept on this computer", THIS_VISIT = "this visit";
+const KEPT = "kept in this browser", THIS_VISIT = "this visit";
 const tried = new Map();  // option value -> { ...the view, adjusted: its note, made, fp, asked }
 // The MIDI each added file is, as it came, before any arranging (a recording: what the
 // transcriber heard), by the file's fingerprint: {name, midi}, the bytes as base64. It is

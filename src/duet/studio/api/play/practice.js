@@ -123,11 +123,10 @@ function showChoices() {
   showStatus();
   showSummary();
 }
-// Why a choice cannot be made: a tag on its button, and all of it in its title. A practice
-// holds every choice, so its tag would say the same on each: it has none.
+// Why a choice cannot be made (calls.js unavailable). A practice holds every choice, so its
+// tag would say the same on each: it has none.
 const WHY = {
   playing: { tag: "", title: "Chosen before Start: held while the practice plays." },
-  noPiano: { tag: "not linked", title: "No piano rig linked to this page." },
   noRig: { tag: "not linked", title: "No bottle rig linked to this page." },
   unheard: { tag: "not heard", title: "The real piano is heard only by a rig's microphone or a MIDI keyboard, and neither is here." },
 };
@@ -135,7 +134,7 @@ const WHY = {
 function choosable(on) {
   const held = on ? null : WHY.playing;
   for (const b of document.querySelectorAll("[data-pianist]")) {
-    unavailable(b, held || (b.dataset.pianist === "real" && !REAL_PIANO ? WHY.noPiano : null));
+    unavailable(b, held || (b.dataset.pianist === "real" && !REAL_PIANO ? NO_PIANO_RIG : null));
   }
   for (const b of document.querySelectorAll("[data-bottles]")) {
     unavailable(b, held || (b.dataset.bottles === "robot" && !ROBOT ? WHY.noRig : null));
@@ -146,12 +145,6 @@ function choosable(on) {
   }
   for (const b of document.querySelectorAll("[data-ear]")) unavailable(b, held);
   for (const b of document.querySelectorAll("[data-size]")) unavailable(b, held);
-}
-function unavailable(button, why) {  // a choice off, saying why (null: on)
-  button.disabled = why !== null;
-  button.title = why?.title ?? "";
-  if (why?.tag) button.dataset.why = why.tag;
-  else delete button.dataset.why;
 }
 
 // one line under each instrument played on a board: whether the board answers

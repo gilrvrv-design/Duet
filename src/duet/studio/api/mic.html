@@ -31,14 +31,10 @@
   .ways input { grid-row: span 2; margin: 4px 0 0; accent-color: var(--accent); }
   .ways b { font-weight: 600; }
   .ways small { font-size: 14px; color: var(--muted); }
-  /* who plays: the Play page's segmented control, the choice made raised with a mark */
+  /* who plays */
   .label { display: block; margin: 12px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   h2 small { font: 500 13px "IBM Plex Sans", sans-serif; color: var(--muted); }
-  .modes { display: flex; gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
-  .modes button { position: relative; flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: none; font: 600 14px "IBM Plex Sans", sans-serif; color: var(--fg); cursor: pointer; }
-  .modes button[aria-pressed=true] { background: var(--panel); box-shadow: 0 1px 3px rgb(0 0 0 / .18); }
-  .modes button[aria-pressed=true]::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 18px; height: 2px; margin-left: -9px; border-radius: 2px; background: var(--accent); }
-  .modes button:disabled { opacity: .45; cursor: default; }
+  .modes { margin-top: 0; }
   .modes button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .chips button:disabled { opacity: .45; cursor: default; }
   .range { font-size: 14px; margin: 8px 0 0; }
@@ -70,16 +66,16 @@
   <p class="lede">How the Hub hears the piano.</p>
 
   <section class="card" aria-labelledby="who-h">
-    <h2 id="who-h">1. Who plays</h2>
+    <h2 class="step" id="who-h"><span>1</span>Who plays</h2>
     <span class="label" id="piano-is">Piano</span>
-    <div class="modes" role="group" aria-labelledby="piano-is"><button type="button" data-pianist="real" aria-pressed="false" disabled>Real</button><button type="button" data-pianist="screen" aria-pressed="false" disabled>On screen</button><button type="button" data-pianist="virtual" aria-pressed="false" disabled>Virtual pianist</button></div>
+    <div class="modes" role="group" aria-labelledby="piano-is"><button type="button" data-pianist="real" aria-pressed="false" disabled>Real</button><button type="button" data-pianist="screen" aria-pressed="false" disabled>On screen</button><button type="button" data-pianist="virtual" aria-pressed="false" disabled>Virtual<small>pianist</small></button></div>
     <p class="note muted" id="board" role="status"></p>
     <p class="note muted" id="no-rig" hidden>For a real piano, open this page from the rig's own page.</p>
     <p class="note muted" id="no-microphone" hidden>On screen needs this device's microphone, which a browser gives only to a page opened over https.</p>
   </section>
 
   <section class="card" aria-labelledby="ways-h" id="choosing" hidden>
-    <h2 id="ways-h">2. How it listens</h2>
+    <h2 class="step" id="ways-h"><span>2</span>How it listens</h2>
     <fieldset class="ways" id="ways" aria-labelledby="ways-h"></fieldset>
     <p class="note muted">Choosing one here only tries it, below. Save it for the Play page to use it.</p>
     <div class="actions"><button type="button" class="run" id="save">Save for the Play page</button></div>
@@ -87,7 +83,7 @@
   </section>
 
   <section class="card" aria-labelledby="test-h" id="test" hidden>
-    <h2 id="test-h">3. Try it</h2>
+    <h2 class="step" id="test-h"><span>3</span>Try it</h2>
     <p class="note" id="try"></p>
     <fieldset class="choice" id="background">
       <legend>What sounds</legend>

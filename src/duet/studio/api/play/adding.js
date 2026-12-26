@@ -93,7 +93,7 @@ function make(file, fp = null, chosen = false) {
 function chooseBefore(before, chosen) {
   keepOriginals();  // a song kept before originals were has its own from now on
   if (!chosen && $("song").value !== triedId(before.made)) toMelody();
-  return chooseTried(before.made, `Made before on this computer: ${before.adjusted}`);
+  return chooseTried(before.made, `Made before in this browser: ${before.adjusted}`);
 }
 async function adding(name, kind, since, again, work) {
   await making({ name, kind, since, keptAs: KEPT_ADDING, work, again });

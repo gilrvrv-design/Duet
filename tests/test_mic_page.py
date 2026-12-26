@@ -128,7 +128,7 @@ def assert_black_keys_sit_where_the_site_has_them(phone):
 def who_plays(phone):
     """The buttons Real, On screen and Virtual pianist, named as the Play page's."""
     return [
-        phone.get_by_role("group", name="Piano").get_by_role("button", name=name, exact=True)
+        phone.get_by_role("group", name="Piano").get_by_role("button", name=name)
         for name in ("Real", "On screen", "Virtual pianist")
     ]
 
@@ -139,6 +139,7 @@ def test_without_a_board_the_virtual_pianist_is_listened_to(hub, phone):
     real, _, virtual = who_plays(phone)
     expect(virtual).to_have_attribute("aria-pressed", "true")
     expect(real).to_be_disabled()
+    expect(real).to_have_attribute("data-why", "not linked")  # as on the Play page
     expect(phone.locator("#no-rig")).to_be_visible()  # how to use one
     phone.locator('#ways [value="hub-typical"]').check()
     phone.get_by_role("button", name="Start listening").click()
@@ -181,7 +182,7 @@ def test_the_xylophone_plays_in_the_background(hub, device, phone):
     phone.evaluate(
         "() => { window.rung = []; sound.note = (pitch, voice) => rung.push([pitch, voice]); }"
     )
-    part = phone.get_by_role("region", name="3. Try it")
+    part = phone.get_by_role("region", name="Try it")
     with_bottles, keys_only = (part.get_by_label(f"Keys {w}") for w in ("with bottles", "only"))
     expect(keys_only).to_be_checked()
     with_bottles.check()

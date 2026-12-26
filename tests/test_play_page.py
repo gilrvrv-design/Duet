@@ -43,7 +43,7 @@ def select_made(page, label):
 
 
 def open_levels(page):
-    """Opens the Difficulty card, folded to one line until its Change."""
+    """Opens the Difficulty card, folded to one line until it is pressed."""
     if page.locator("#level-card.folded").count():
         page.locator("#change-level").click()
 
@@ -259,13 +259,13 @@ def test_on_a_laptop_each_difficulty_says_what_it_adds(hub, browser):
 def test_the_song_card_folds_to_one_line_once_a_song_is_chosen(hub, phone):
     """On a first visit, with nothing chosen yet, the song card is open; a song chosen, it
     folds to one line (1 Song · its title · Change), so the next choice is on the screen,
-    and a later visit opens on that song, folded. Change opens it again."""
+    and a later visit opens on that song, folded. A press on the line opens it, and folds
+    it again."""
     title = "Mary Had a Little Lamb"
     card, menu = phone.locator("#song-card"), phone.locator("#song")
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
     expect(menu).to_be_visible()
-    expect(phone.locator("#change")).to_be_hidden()
     phone.select_option("#song", label=title)
     expect(card).to_have_class(re.compile(r"\bfolded\b"))
     expect(menu).to_be_hidden()
@@ -275,9 +275,14 @@ def test_the_song_card_folds_to_one_line_once_a_song_is_chosen(hub, phone):
     expect(phone.locator("#song-note")).to_contain_text("bars")
     expect(phone.locator("#song option:checked")).to_have_text(title)
     expect(phone.locator("#song-sum")).to_have_text(title)
-    phone.get_by_role("button", name="Change song").click()
+    line = phone.get_by_role("button", name="Change song")
+    expect(line).to_have_attribute("aria-expanded", "false")
+    line.click()
     expect(menu).to_be_visible()
     expect(menu).to_be_focused()
+    expect(line).to_have_attribute("aria-expanded", "true")
+    line.click()  # the same line folds it again
+    expect(menu).to_be_hidden()
 
 
 def test_the_score_shows_before_start_as_the_practice_will_plan_it(hub, phone):
@@ -976,7 +981,7 @@ def test_start_takes_the_rig_over_from_a_practice_left_playing(hub, phone):
 
 
 TWO_NOTES_TRIED = "Two notes · this visit"  # the rules made it
-TWO_NOTES_KEPT = re.compile(r"^Two notes · kept on this computer$")
+TWO_NOTES_KEPT = re.compile(r"^Two notes · kept in this browser$")
 NOT_BY_CHATGPT = (
     "Kept for this visit only: ChatGPT did not arrange it, so it is asked again when the file is "
     "added again."
@@ -1043,7 +1048,7 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     phone.reload()  # duets the rules made in ChatGPT's place: for that visit only
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#song option", has_text="this visit")).to_have_count(0)
-    expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
+    expect(phone.locator("#song option", has_text="kept in this browser")).to_have_count(0)
 
 
 def test_a_song_the_rig_cannot_play_says_why_and_plays_on_the_piano_alone(hub, phone):
@@ -1115,7 +1120,7 @@ def test_a_kept_song_added_again_is_not_made_again_and_can_be_forgotten(arrangin
     this browser."""
     tries = []
     phone.on("request", lambda r: tries.append(r.url) if "/v1/songs/try" in r.url else None)
-    kept = "Test · kept on this computer"
+    kept = "Test · kept in this browser"
     phone.goto(arranging_hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     way(phone, bottles="Off")  # whoever plays it, the file is made into its duet
@@ -1135,10 +1140,10 @@ def test_a_kept_song_added_again_is_not_made_again_and_can_be_forgotten(arrangin
     assert len(tries) == made
     open_song_card(phone)
     phone.get_by_role("button", name="Forget song").click()
-    expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
+    expect(phone.locator("#song option", has_text="kept in this browser")).to_have_count(0)
     phone.reload()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
-    expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
+    expect(phone.locator("#song option", has_text="kept in this browser")).to_have_count(0)
 
 
 def test_a_song_the_browser_cannot_keep_is_said_to_be_for_this_visit(arranging_hub, phone):
@@ -1317,7 +1322,7 @@ def test_only_the_levels_a_song_has_are_offered(hub, phone):
 
 
 def test_difficulty_is_folded_to_one_line_until_change_and_once_a_level_is_chosen(hub, phone):
-    """The page opens with Difficulty one line, "Melody · right hand" and Change; Change
+    """The page opens with Difficulty one line, "Melody · right hand"; a press on it
     opens the levels, each of which may be chosen, and one chosen folds them again, named
     on the line, also the one it was."""
     phone.goto(hub)
@@ -1627,7 +1632,7 @@ def test_a_described_song_is_composed_kept_chosen_and_played(device, phone):
         expect(phone.locator("#making-name")).to_have_text("Test")
         expect(phone.locator("#making .small")).to_have_count(0)  # kept: nothing to know of it
         loaded(phone)
-        expect(phone.locator("#song option:checked")).to_have_text("Test · kept on this computer")
+        expect(phone.locator("#song option:checked")).to_have_text("Test · kept in this browser")
         expect(phone.locator("#try-note")).to_have_text(
             "Composed (1 round). Plays on the rig as written."
         )
@@ -1675,7 +1680,7 @@ def test_a_song_composed_while_the_page_lost_the_site_is_followed_again(device, 
         expect(phone.locator("#description")).to_have_value("a cheerful pop tune")
         writing.set()
         loaded(phone)
-        expect(phone.locator("#song option:checked")).to_have_text("Test · kept on this computer")
+        expect(phone.locator("#song option:checked")).to_have_text("Test · kept in this browser")
         expect(phone.locator("#try-note")).to_have_text(
             "Composed (1 round). Plays on the rig as written."
         )
@@ -1759,7 +1764,7 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
         writing.set()
         loaded(phone)
         expect(note).to_contain_text("Arranged by ChatGPT (2 rounds).")
-        expect(phone.locator("#song option:checked")).to_contain_text("kept on this computer")
+        expect(phone.locator("#song option:checked")).to_contain_text("kept in this browser")
         assert len(composer.calls) == 2
         assert "Held.mid" in phone.evaluate("localStorage.getItem('play.originals')")
         phone.reload()  # nothing left to follow
@@ -2133,7 +2138,7 @@ def test_an_added_songs_piano_part_is_made_from_its_original(arranging_hub, phon
     Forgotten, a song's original goes with it."""
     import httpx
 
-    kept = "Test · kept on this computer"
+    kept = "Test · kept in this browser"
     phone.goto(arranging_hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     phone.set_input_files("#song-file", files=[written_midi()])
@@ -2187,7 +2192,7 @@ def test_a_song_without_its_original_is_played_on_the_piano_from_its_notes(hub, 
     phone.evaluate("s => localStorage.setItem('play.songs', s)", json.dumps(kept))
     phone.reload()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
-    select_song(phone, label="Old one · kept on this computer")
+    select_song(phone, label="Old one · kept in this browser")
     expect(phone.locator("#try-note")).to_have_text("As it was.")
     expect(phone.locator("#start")).to_be_enabled()  # the duet's, made
     with phone.expect_response("**/v1/songs/piano") as made:
@@ -2242,8 +2247,8 @@ def test_the_piano_versions_a_browser_kept_before_go_and_the_files_added_stay(hu
     phone.reload()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#song option", has_text="Ode to Joy")).to_have_count(1)  # the site's
-    expect(phone.locator("#song option", has_text="kept on this computer")).to_have_text(
-        ["Mine · kept on this computer"]
+    expect(phone.locator("#song option", has_text="kept in this browser")).to_have_text(
+        ["Mine · kept in this browser"]
     )
 
 

@@ -89,3 +89,12 @@ function boardAsk(board, which) {
   return which === "lights" ? { link: board.lights, key: board.lights_key }
     : { link: board.link, key: board.rig_key, profile: board.profile };
 }
+
+// Why a choice cannot be made: a tag on its button, and all of it in its title.
+const NO_PIANO_RIG = { tag: "not linked", title: "No piano rig linked to this page." };
+function unavailable(button, why) {  // a choice off, saying why (null: on)
+  button.disabled = why !== null;
+  button.title = why?.title ?? "";
+  if (why?.tag) button.dataset.why = why.tag;
+  else delete button.dataset.why;
+}
