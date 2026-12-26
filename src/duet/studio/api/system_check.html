@@ -27,14 +27,6 @@
     .system .boxes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .system .boxes > li:last-child:nth-child(odd) { grid-column: auto; }
   }
-  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
-  th, td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
-  td code { color: var(--muted); }
-  tr[data-id] { cursor: pointer; }
-  tr[data-id]:hover td { color: var(--accent); }
-  .ok-text { color: var(--ok); } .bad-text { color: var(--bad); }
-  .empty { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
 </style>
 </head>
 <body>
@@ -63,12 +55,6 @@
       <p class="chips"><a id="stage-open" target="_blank" rel="noopener">Open the watch page →</a></p>
     </div>
     <ol class="results" id="scenarios"></ol>
-  </section>
-
-  <section class="card">
-    <h2>History</h2>
-    <table hidden id="history"><thead><tr><th>When</th><th>Commit</th><th>Result</th></tr></thead><tbody></tbody></table>
-    <p class="empty" id="no-history">No runs yet.</p>
   </section>
 </div>
 <script>
@@ -139,22 +125,6 @@ function showRun(run) {
   runOnMap(run);
 }
 
-async function showHistory() {
-  const runs = await api("/v1/system-checks");
-  $("history").hidden = !runs.length; $("no-history").hidden = !!runs.length;
-  $("history").tBodies[0].replaceChildren(...runs.map((r) => {
-    const tr = el("tr"); tr.dataset.id = r.id;
-    const when = new Date(r.started).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-    const code = el("code", "", r.commit ? r.commit.slice(0, 7) : "–");
-    const result = r.busy ? "rig busy" : r.failed ? `${r.failed} failed, ${r.passed} passed` : `${r.passed} passed`;
-    const cells = [el("td", "", when), el("td"), el("td", r.failed || r.busy ? "bad-text" : "ok-text", result)];
-    cells[1].append(code);
-    tr.append(...cells);
-    tr.onclick = async () => { showRun(await api(`/v1/system-checks/${r.id}`)); $("verdict").scrollIntoView({ block: "center", behavior: "smooth" }); };
-    return tr;
-  }));
-}
-
 function watch(name, practice) {  // the play page draws the rig, watching the practice
   $("live").hidden = false;
   $("stage").src = $("stage-open").href = `/?watch=${practice}&song=${deployed.song}`;
@@ -168,7 +138,7 @@ let shown = null;  // the scenario the map shows
 function follow(job) {
   shown = null;
   const socket = stream(`/v1/jobs/${job}/stream`);
-  socket.onmessage = async (msg) => {
+  socket.onmessage = (msg) => {
     const data = JSON.parse(msg.data);
     const told = /^(\S+) · (\w+)=(waiting|now|passed|failed) · (.*)$/s.exec(data.event?.stage || "");
     const stage = !told && /^(\S+) · (.*)$/.exec(data.event?.stage || "");
@@ -189,7 +159,6 @@ function follow(job) {
       $("run").disabled = false; $("live").hidden = true; $("stage").src = "about:blank";
       if (data.job.state === "failed") { $("verdict").className = "verdict failed"; $("verdict").textContent = `The check could not run: ${data.job.error.detail}`; }
       else showRun(data.job.result);
-      await showHistory();
     }
   };
 }
@@ -218,7 +187,6 @@ async function load() {
   showMap();
   $("run").disabled = !deployed.rig;
   if (!deployed.rig) $("run-note").textContent = "No rig on the site (DUET_RIG_LINK unset): nothing to check.";
-  await showHistory();
 }
 load().catch((err) => { $("verdict").className = "verdict failed"; $("verdict").textContent = err.message; });
 </script>
