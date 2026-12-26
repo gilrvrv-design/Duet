@@ -2729,3 +2729,56 @@ def test_a_rig_that_cannot_be_had_leaves_the_hand_as_chosen_meanwhile(hub, phone
         route.fulfill(status=503, json={"code": "RIG_UNREACHABLE", "detail": "a test"})
     expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "robot")
     expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", hand)
+
+
+DEJAVU_ON_CANVAS = """
+// every canvas's words in DejaVu Sans, a wide font, as the page's are in the layout tests
+const font = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "font");
+Object.defineProperty(CanvasRenderingContext2D.prototype, "font", {
+  get() { return font.get.call(this); },
+  set(value) { font.set.call(this, value.replace(/system-ui, sans-serif/, "'DejaVu Sans'")); },
+});
+"""
+
+
+def overlaps(words) -> list:
+    """The pairs of word boxes (kind, text, x, y, w, h) that cover each other."""
+    return [
+        (a[:2], b[:2])
+        for i, a in enumerate(words)
+        for b in words[i + 1 :]
+        if a[2] < b[2] + b[4] and b[2] < a[2] + a[4] and a[3] < b[3] + b[5] and b[3] < a[3] + a[5]
+    ]
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_no_word_on_the_score_covers_another(hub, browser, width):
+    """At a phone's width and a laptop's, in a wide font: the lanes' names keep to the
+    gutter at the left, and no word (a lane's, the count-in's, a section's, a bar's
+    number) nor the playhead's pointer covers another, from the count-in to the end."""
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    page.add_init_script(DEJAVU_ON_CANVAS)
+    page.add_init_script(
+        "window.words = [];"
+        "new MutationObserver((cs) => {"
+        "  for (const c of cs) window.words.push(c.target.dataset.words);"
+        "})"
+        ".observe(document, { subtree: true, attributeFilter: ['data-words'] });"
+    )
+    two_notes = json.loads(TWO_NOTES.read_text())
+    two_notes["sections"] = [{"name": "Verse", "bars": [1, 1]}]
+    song = httpx.post(f"{hub}/v1/songs", json=two_notes).json()
+    page.goto(hub)
+    select_song(page, song["id"])
+    choice(page, "Piano", "Virtual").click()
+    fastest(page)
+    page.get_by_role("button", name="Start").click()
+    expect(page.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+    drawn = [json.loads(w) for w in page.evaluate("window.words") if w]
+    kinds = {kind for words in drawn for kind, *_ in words}
+    assert {"lane", "countIn", "section", "bar", "playhead"} <= kinds, kinds
+    for words in drawn:
+        gutter = max(x + w for kind, _, x, _, w, _ in words if kind == "lane")
+        assert all(x >= gutter for kind, _, x, *_ in words if kind != "lane"), words
+        assert not overlaps(words), overlaps(words)
+    page.close()
