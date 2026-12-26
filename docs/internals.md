@@ -122,7 +122,7 @@ the board (on its own page, else `DUET_PIANO` in its firmware), and `keyboards_s
 the person's keyboard those keys; a board over a 25-key keyboard has two octaves. The
 site's piano, on screen or the virtual pianist's, is the keyboard profile's (`piano-88`,
 A0 to C8), or the size chosen on the Play page: `piano-25` (25 keys, C3 to C5) or
-`piano-88` (`piano` of `POST /v1/live`; `at_keyboard` puts the person at it). A piano part made from a tune at any level is the tune over a left hand in the
+`piano-88` (`piano` of `POST /v1/live`): only its keys are used. A piano part made from a tune at any level is the tune over a left hand in the
 octave under it, where its piece has an accompaniment (`for_piano.both_hands`), and every level is fitted onto the keys alike.
 The Play page draws a real piano's own keys at every level; the site's piano at a size
 chosen, all its keys, and at Auto the keys around the pianist's notes. A practice (`duet.conductor.live.play_live`), its score before Start
@@ -130,7 +130,8 @@ chosen, all its keys, and at Auto the keys around the pianist's notes. A practic
 the board (`plan_file`) then fit each person's part onto them with one function,
 `fitted_to_keys` in `duet.orchestrator.performers`:
 
-1. The keys are the piano's; where a microphone listens, those of them it hears
+1. The keys are the piano's; of them, on the site's piano of a size, its keys; where a
+   microphone listens, those of them it hears
    (`keys_to_play`): `WAITED_RANGE` in wait mode, where it is told which key to listen
    for, else `HEARD_RANGE`, the keys it can name (`duet.music.pitch`).
 2. The whole part moves by the whole octaves that put the most of its notes on the keys

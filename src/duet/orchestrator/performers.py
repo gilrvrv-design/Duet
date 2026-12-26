@@ -184,18 +184,20 @@ def fitted_to_keys(
     score: Song,
     instruments: Instruments = NO_OVERRIDES,
     heard: tuple[int, int] | None = None,
+    piano: KeyboardProfile | None = None,
 ) -> tuple[Song, list[KeysFit]]:
     """``score`` with each person's part on their keyboard's keys, and how each part that
     was not was fitted. ``heard``: the lowest and highest keys a microphone that listens to
     them hears: only those are used, as a key it misses is graded as not played, or waited
-    for in vain. A
+    for in vain. ``piano``: the site's piano of a size, on the screen: only its keys are
+    used, as only they are drawn. A
     part is moved by the whole octaves that put the most of its notes on the keys (of
     those, the smallest move, then upward); where notes are still off them, whole passages
     move (``passages.onto_keys``), and of two notes that would then sound at once on one
     key, one is dropped. The bots' parts are left as they are."""
     fits = []
     for person in people(score, instruments):
-        keys = keys_to_play(person.profile, heard)
+        keys = keys_to_play(person.profile, heard, piano)
         if all(e.pitch in keys for e in score.part_events(person.part)):
             continue
         score, fit = _fitted(score, person.part, keys)
@@ -203,11 +205,18 @@ def fitted_to_keys(
     return score, fits
 
 
-def keys_to_play(keyboard: KeyboardProfile, heard: tuple[int, int] | None) -> range:
-    """The pitches of ``keyboard``'s keys, and of those only the ones ``heard`` (lowest,
-    highest) where a microphone listens, if there is an octave of them: with fewer, a
-    note may have nowhere to go."""
+def keys_to_play(
+    keyboard: KeyboardProfile,
+    heard: tuple[int, int] | None,
+    piano: KeyboardProfile | None = None,
+) -> range:
+    """The pitches of ``keyboard``'s keys, of those only the ones of the site's ``piano``
+    of a size if one is played, and of those only the ones ``heard`` (lowest, highest)
+    where a microphone listens, if there is an octave of them: with fewer, a note may have
+    nowhere to go."""
     keys = range(keyboard.low, keyboard.high + 1)
+    if piano is not None:
+        keys = range(max(keys.start, piano.low), min(keys.stop, piano.high + 1))
     if heard is None:
         return keys
     both = range(max(keys.start, heard[0]), min(keys.stop, heard[1] + 1))
@@ -260,19 +269,8 @@ def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | Non
     rig: its strip is the keyboard's own)."""
     if strip is None or not strip.leds_per_m:
         return instruments
-    humans = people(score, instruments)
-    return {
-        **instruments,
-        **{score.parts[p.part].instrument: strip_over(p.instrument, strip) for p in humans},
-    }
-
-
-def at_keyboard(score: Song, instruments: Instruments, keyboard: KeyboardProfile) -> Instruments:
-    """``instruments`` with each person at ``keyboard``, whatever keyboard their part is
-    written for (the site's piano of a size: ``fitted_to_keys`` then fits the part onto
-    its keys)."""
-    humans = [score.parts[p.part].instrument for p in people(score, instruments)]
-    return {**instruments, **dict.fromkeys(humans, keyboard.instrument)}
+    humans = [p.instrument for p in people(score, instruments)]
+    return {**instruments, **{k.id: strip_over(k, strip) for k in humans}}
 
 
 def piano_under(strip: Channel | None, keyboard: KeyboardProfile) -> KeyboardProfile:

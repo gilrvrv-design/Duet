@@ -1,7 +1,7 @@
 # A 25-key keyboard, two octaves C to C: the site's smallest piano (the Play page's
 # "25 keys"), played by a person on the screen's keys, or by the virtual pianist. A part
-# written for the 88 keys is fitted onto these by the orchestrator
-# (duet.orchestrator.performers.fitted_to_keys).
+# is fitted onto its keys by the orchestrator (duet.orchestrator.performers.fitted_to_keys),
+# of the piano the site's rig lights.
 schema: duet-instrument/1
 id: piano-25
 name: Piano (25 keys)

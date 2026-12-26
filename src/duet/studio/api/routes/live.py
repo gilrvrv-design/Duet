@@ -19,7 +19,7 @@ from duet.conductor.practice_log import planned_score
 from duet.conductor.practices import BROWSER, RIG_MIC, VIRTUAL
 from duet.conductor.recording import Mark
 from duet.conductor.rigs import LinkedRig, Rig
-from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
+from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.listener.recording import SCRIPT
 from duet.listener.rig_ears import Hearing
 from duet.music.pitch import HEARD_RANGE
@@ -27,7 +27,6 @@ from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.fitting import for_the_rig, on_the_keys
 from duet.orchestrator.performers import (
     Instruments,
-    at_keyboard,
     played_by_bots,
 )
 from duet.record import Mode
@@ -220,6 +219,7 @@ def start_practice(ctx: Ctx, practice: PracticeIn):
         lights=practice.lights,
         show_next=practice.show_next,
         hearing=practice.hearing,
+        piano=_site_piano(practice),
     )
     return _begun(ctx, started)
 
@@ -233,14 +233,19 @@ def planned(ctx: Ctx, asked: PlannedIn):
     score, playing = _practised(ctx, asked, _carriage(ctx, asked))
     strip = asked.board.board("LIVE_INVALID").strip if asked.board is not None else None
     heard = heard_in(asked.mode) if asked.input == RIG_MIC else None
-    score, playing, fit = on_the_keys(score, playing, strip, heard)
+    score, playing, fit = on_the_keys(score, playing, strip, heard, _site_piano(asked))
     return planned_score(score, plannable(score, playing).planned, fit)
+
+
+def _site_piano(asked: SongIn) -> KeyboardProfile | None:
+    """The site's piano of the size asked for, on whose keys the pianist plays; None:
+    the keys of the piano under the board, or the keyboard the song is written for."""
+    return None if asked.piano is None else keyboard_profile(asked.piano)
 
 
 def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Instruments]:
     """The song a practice plays, at its tempo, repaired for the rig whose carriage is
-    ``robot``, and what plays each part: the pianist at the site's piano asked for, if one
-    is."""
+    ``robot``, and what plays each part."""
     if asked.song is None:
         score = ctx.store.get(SONG, asked.song_id).data
     else:
@@ -250,8 +255,6 @@ def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Inst
         score = played_by_bots(score)  # nobody plays: the rig plays every part, the piano's too
     # (with the piano's own board, the pianist plays along by its lights, unheard)
     repaired, playing = for_the_rig(score, robot)
-    if asked.piano is not None:
-        playing = at_keyboard(repaired.song, playing, keyboard_profile(asked.piano))
     return repaired.song, playing
 
 

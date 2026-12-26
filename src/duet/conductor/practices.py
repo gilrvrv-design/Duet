@@ -17,7 +17,7 @@ from duet.conductor.practice import Grader, InputFailed, Practice
 from duet.conductor.recording import Take, record_live
 from duet.conductor.rigs import Greeting, PageDevice, Place, Rig
 from duet.errors import Problem
-from duet.instruments.profile import RobotProfile, robot_profile
+from duet.instruments.profile import KeyboardProfile, RobotProfile, robot_profile
 from duet.listener.keyboard import Keyboards, MemoryKeyboards
 from duet.listener.listening import KeyInput, VirtualPianist, midi_keys
 from duet.listener.rig_ears import Hearing, PageSound, hearing_setting, hearings
@@ -123,11 +123,13 @@ class Practices:
         lights: str | None = None,
         show_next: bool = False,
         hearing: Hearing | None = None,
+        piano: KeyboardProfile | None = None,
     ) -> Practice:
         """Start a practice; refused while another plays on its boards, unless
         ``take_over``: then that one is stopped first, and this one starts once it has
         ended. ``show_next``: the lights show the pianist's next keys too; ``hearing``: how
-        the rig's microphone is heard, instead of the server's own way."""
+        the rig's microphone is heard, instead of the server's own way; ``piano``: the
+        site's piano of a size the pianist plays on the screen (``play_live``)."""
         self._check_input(input_name, mode)
         microphone = Microphone(self._hearing(hearing), self.keyboards)
         practice = Practice(
@@ -138,7 +140,7 @@ class Practices:
             with self._ears(practice, robot, microphone) as ears:
                 perf = play_live(
                     score, links, instruments, mode=mode, ears=ears, clock=practice.clock,
-                    show_next=show_next, watcher=practice,
+                    show_next=show_next, watcher=practice, piano=piano,
                 )  # fmt: skip
                 practice.record = perf.record(practice.title, mode)
 

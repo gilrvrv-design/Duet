@@ -27,7 +27,7 @@ from duet.conductor.microphone import (
 from duet.conductor.perform import Performance, perform
 from duet.conductor.stopping import StoppableClock, Stopped
 from duet.conductor.watcher import NOBODY, Watcher
-from duet.instruments.profile import RobotProfile
+from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.keyboard import KeyLearner, KeySound
 from duet.listener.listening import KeyInput
 from duet.listener.mic import POLL_US
@@ -51,12 +51,14 @@ def play_live(
     clock: StoppableClock,
     show_next: bool = False,
     watcher: Watcher = NOBODY,
+    piano: KeyboardProfile | None = None,
 ) -> Performance:
     """Play ``score`` on the boards at ``links`` in ``mode``, hearing the pianist through
     ``ears``: a key input, or the microphone on the boards (None: not heard, which only
     play mode allows). With ``show_next``, the lights show the pianist's next keys too.
     Each person's part is fitted onto the keys of the board's piano, those a microphone
-    hears if one listens (``fitted_to_keys``). ``watcher`` follows it. Stopped through
+    hears if one listens, those of the site's ``piano`` of a size if one is played on the
+    screen (``fitted_to_keys``). ``watcher`` follows it. Stopped through
     ``clock``, or by Ctrl-C, it stops every device too and raises."""
     if needs_ears(mode) and ears is None:
         raise ValueError(
@@ -70,7 +72,8 @@ def play_live(
         routes = played.routes(score, instruments)
         # the board's piano may be smaller than the song, and what a microphone hears is
         heard = heard_in(mode) if by_microphone else None
-        score, instruments, fit = on_the_keys(score, instruments, played.lighting.strip, heard)
+        strip = played.lighting.strip
+        score, instruments, fit = on_the_keys(score, instruments, strip, heard, piano)
         watcher.fitted(score, fit)
         keys = _opened(devices, ears, played, links.robot, watcher) if by_microphone else ears
         try:

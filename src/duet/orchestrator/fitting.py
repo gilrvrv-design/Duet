@@ -34,11 +34,13 @@ def on_the_keys(
     playing: Instruments,
     strip: Channel | None,
     heard: tuple[int, int] | None = None,
+    piano: KeyboardProfile | None = None,
 ) -> tuple[Song, Instruments, list[KeysFit]]:
     """``score`` with each person's part on the keys of the piano under ``strip`` (the
     board's light strip, as it is set up; None: the keyboard's own), only those ``heard``
-    where a microphone listens; what plays each part, the keyboards so set up; and how
-    each part that was off the keys was fitted."""
+    where a microphone listens, and those of the site's ``piano`` of a size where one is
+    played; what plays each part, the keyboards so set up; and how each part that was off
+    the keys was fitted."""
     playing = keyboards_set_up(score, playing, strip)
-    score, fit = fitted_to_keys(score, playing, heard)
+    score, fit = fitted_to_keys(score, playing, heard, piano)
     return score, playing, fit

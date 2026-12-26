@@ -12,7 +12,6 @@ from duet.orchestrator.performers import (
     Bot,
     Human,
     KeysFit,
-    at_keyboard,
     carriage_bots,
     fitted_to_keys,
     human_difficulty,
@@ -169,16 +168,15 @@ def test_the_site_s_25_keys_are_two_octaves_c_to_c():
     assert (SITE_25.low, SITE_25.high) == (48, 72)  # C3 to C5
 
 
-def test_a_person_at_the_25_keys_has_their_part_fitted_onto_them():
-    """``at_keyboard``: the part written for the 88 keys is played on the 25 of the site's
-    smallest piano; the bot's part stays on its own instrument."""
+def test_a_part_played_on_the_site_s_25_keys_is_fitted_onto_them():
+    """``piano``: the site's piano of a size: the part, on the 88 keys, is fitted onto the
+    25 of the smallest, as onto a board's; the bot's part stays as it is."""
     score = make_song(robot=[(1, 1, 1, "C6")], pianist=[(1, 1, 1, "G4"), (1, 2, 1, "G5")])
-    playing = at_keyboard(score, {}, SITE_25)
-    assert playing == {"piano-88": SITE_25.instrument}
-    fitted, fits = fitted_to_keys(score, playing)
+    fitted, fits = fitted_to_keys(score, piano=SITE_25)
     assert [e.pitch for e in fitted.part_events("pianist")] == [55, 67]
     assert fits == [KeysFit("pianist", -1, 0, 0, 48, 72)]
     assert fitted.part_events("robot")[0].pitch == 84
+    assert fitted_to_keys(score, piano=keyboard_profile("piano-88")) == (score, [])
 
 
 # (bar, beat, dur, pitch): anywhere on the 88 keys
@@ -194,6 +192,6 @@ def test_every_note_of_any_part_on_the_88_keys_fits_onto_the_25(pianist):
     """Whatever a part written for the 88 keys has, each of its notes is on the 25 once
     fitted: moved by octaves, or dropped where it would sound with another on its key."""
     score = make_song(pianist=pianist)
-    fitted, _ = fitted_to_keys(score, at_keyboard(score, {}, SITE_25))
+    fitted, _ = fitted_to_keys(score, piano=SITE_25)
     assert all(48 <= e.pitch <= 72 for e in fitted.part_events("pianist"))
     assert fitted.part_events("pianist")
