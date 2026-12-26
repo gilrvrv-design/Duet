@@ -3,7 +3,7 @@
 Whether [Basic Pitch](https://github.com/spotify/basic-pitch), Spotify's note model, can hear
 the pianist in place of the [present listeners](../internals.md#hearing-the-pianist) and
 learning the keyboard: any piano, acoustic or digital, with real or virtual bottles. It is
-tuned for the page's virtual bottles, and so far has heard simulated sound only.
+tuned for the page's virtual bottles, and has heard a real piano.
 
 ## Trying it
 
