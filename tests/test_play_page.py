@@ -320,9 +320,9 @@ def test_a_rig_that_does_not_answer_says_so_with_its_card_folded(hub, phone):
 
 
 def test_cards_folded_before_the_songs_come_name_what_is_chosen_once_they_have(hub, phone):
-    held = []
-    phone.route("**/v1/songs", lambda route: held.append(route))
-    with phone.expect_request("**/v1/songs"):
+    held, songs = [], re.compile(r"/v1/songs\?limit=")
+    phone.route(songs, lambda route: held.append(route))
+    with phone.expect_request(songs):
         phone.goto(hub)
     phone.get_by_role("button", name="Change song").click()
     phone.get_by_role("button", name="Practice", exact=True).click()
