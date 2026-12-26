@@ -2872,6 +2872,23 @@ def test_a_rig_that_cannot_be_had_leaves_the_hand_as_chosen_meanwhile(hub, phone
     expect(phone.locator("[data-hand]:not([hidden]):disabled")).not_to_have_count(0)
 
 
+def test_a_bottle_rig_that_cannot_be_had_from_the_piano_alone_is_not_kept(hub, phone):
+    """Off, then the bottle rig asked for and refused: the piano still plays alone, and
+    the bottles kept for the next visit are still those on screen, last turned on."""
+    phone.goto(hub + RIG_LINKED)
+    expect(phone.locator("#start")).to_be_enabled()
+    way(phone, bottles="On screen")
+    way(phone, bottles="Off")
+    assert phone.evaluate("kept.get('play.bottles')") == "virtual"
+    phone.route("**/v1/live/rig*", lambda route: route.fulfill(
+        status=503, json={"code": "RIG_UNREACHABLE", "detail": "a test"}))  # fmt: skip
+    with phone.expect_response("**/v1/live/rig*"):
+        choice(phone, "Bottles", "Bottle rig").click()
+    expect(phone.locator("#play-note")).to_have_text("a test")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "off")
+    assert phone.evaluate("kept.get('play.bottles')") == "virtual"
+
+
 DEJAVU_ON_CANVAS = """
 // every canvas's words in DejaVu Sans, a wide font, as the page's are in the layout tests
 const font = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "font");

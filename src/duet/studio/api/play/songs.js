@@ -228,10 +228,11 @@ async function showMadeAs(change) {
     await askRig(realBottles());
     return true;
   } catch (err) {
-    if (!alone()) choice.bottles = was;
+    const stays = alone();  // the piano alone needs no rig; other bottles are put back, also to Off
+    if (!stays) choice.bottles = was;
     showChoices();
     $("play-note").className = "note bad"; $("play-note").textContent = err.message;
-    return alone();
+    return stays;
   }
 }
 // The levels the song's own music has (its pianist's part's ``levels``,
