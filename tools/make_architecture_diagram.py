@@ -177,9 +177,9 @@ def system_architecture() -> str:
     box(792, 368, 166, 38, "Compose", "a new song: ChatGPT")
     for y in (206, 256, 306):
         arrow([(875, y), (875, y + 11)])
-    # Two repertoires: the server's songs, and on the client (the browser) those a person adds.
+    # Two repertoires: the server's songs, and in the browser those a person adds.
     box(545, 172, 190, 66, "Repertoire: server", COMPONENT["repertoire"].what, cyl=True)
-    box(545, 262, 190, 66, "Repertoire: client", "songs added, with melodies", EXT, cyl=True)
+    box(545, 262, 190, 66, "Repertoire: browser", "songs added on this device", EXT, cyl=True)
     component(310, 229, "orchestrator")
     component(310, 432, "listener")
     component(545, 432, "conductor")

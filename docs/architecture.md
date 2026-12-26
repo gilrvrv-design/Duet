@@ -31,7 +31,7 @@ strip over the keys and the microphone). Either one alone is "the rig".
 ## The big picture
 
 A **songwriter** writes a **song** (song JSON, `duet-song/3`). The **repertoire** keeps
-it, on the server or, for a song added on the Play page, on the client (the browser). The **orchestrator** plans it for the instruments: it checks each part against its
+it, on the server or, for a song added on the Play page, in the browser. The **orchestrator** plans it for the instruments: it checks each part against its
 instrument and the pianist's level, repairs it if needed, and writes each instrument's
 timeline as a **plan** (protocol commands). The **conductor** runs the plan with the
 rig's **player** and **instruments**, while the **listener** hears the pianist. The
@@ -100,7 +100,7 @@ flowchart LR
 | Component | Job | Code |
 |---|---|---|
 | **Songwriter** | Get a song both players can play, from a request, a recording or a score file; find its melody, note by note, whoever plays it, once a song | `duet.songwriter` (the melody: `duet.songwriter.melody`) |
-| **Repertoire** | Keep every song, its melody and the file it was made from with it, until it is removed: on the server, with versions, forks and search; on the client (the browser), the songs a person adds on the Play page, which the live site does not store | `duet.repertoire`; `src/duet/studio/api/play/songs.js` |
+| **Repertoire** | Keep every song, its melody and the file it was made from with it, until it is removed: on the server, with versions, forks and search; in the browser, the songs a person adds on the Play page, which the live site does not store | `duet.repertoire`; `src/duet/studio/api/play/songs.js` |
 | **Orchestrator Full** | Make the piano's part from the song's melody, cast the parts, check and repair each for its instrument, write the plan | `duet.orchestrator` |
 | **Orchestrator Lite** (optional) | Plan a two-part MIDI file on the rig, with no server | `duet_plan`, `duet_orchestrator_lite` and `duet_midi` in `firmware/lib/duet_core/src/` |
 | **Setlist** | Keep the plans a rig can play now (8 slots) | `duet_setlist.hpp`, `firmware/src/flash_setlist.h` |
@@ -176,7 +176,7 @@ flowchart TB
         ears["Ears<br/>hearing on the board"]
     end
 
-    browserpage["Phone or browser<br/>the Play page"] --- kept[("Repertoire: client<br/>in the browser")]
+    browserpage["Phone or browser<br/>the Play page"] --- kept[("Repertoire: browser<br/>songs added on this device")]
     browserpage -->|"HTTPS"| studio
     browser["Browser on the LAN"] -->|"HTTP"| panel
     studio --- db
