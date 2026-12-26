@@ -17,12 +17,13 @@ SHARED_MODULES = {"__init__", "clock", "errors", "progress", "protocol", "record
 ALLOWED = {
     "music": set(),
     "instruments": {"music"},
+    "melody": set(),  # notes in, their tune out: numbers, and nothing of Duet's
     "listener": {"music", "instruments"},
-    "orchestrator": {"music", "instruments"},
-    "songwriter": {"music", "instruments", "orchestrator"},
-    "repertoire": {"music", "orchestrator"},
+    "orchestrator": {"music", "instruments", "melody"},
+    "songwriter": {"music", "instruments", "melody", "orchestrator"},
+    "repertoire": {"music", "melody", "orchestrator"},
     "conductor": {"music", "instruments", "listener", "orchestrator"},
-    "teacher": {"music", "instruments", "orchestrator", "repertoire", "songwriter"},
+    "teacher": {"music", "instruments", "melody", "orchestrator", "repertoire", "songwriter"},
     # The simulated rig plays a MIDI file as the rig's own planner does (songwriter's MIDI
     # reader), and waits for a simulated pianist (listener).
     "rig_sim": {"music", "instruments", "listener", "orchestrator", "conductor", "songwriter"},

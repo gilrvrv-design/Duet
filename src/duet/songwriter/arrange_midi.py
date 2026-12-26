@@ -6,7 +6,7 @@ is first transcribed to MIDI, duet.songwriter.audio). The notes come as each pla
 1. The whole song moves to the key that puts the most of its notes on the bottles'
    pitch classes (FR-A21), so its chords are the bottles' too.
 2. The pianist plays the song (FR-A20, FR-A22): its tune in the right hand, found note
-   by note whoever plays it (duet.orchestrator.melody), over a light left hand the
+   by note whoever plays it (duet.melody), over a light left hand the
    orchestrator chooses from the piece's other notes, where it has any
    (duet.orchestrator.for_piano.both_hands, the same both hands as on the piano alone).
 3. The bottles play a second voice from the harmony (``second_voice``): chord tones a
@@ -26,6 +26,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from duet.instruments.profile import RobotProfile
+from duet.melody import tune_notes
+from duet.melody.kept import Find
 from duet.music.pitch import (
     CLASHING,
     best_transpose,
@@ -37,7 +39,7 @@ from duet.music.pitch import (
 from duet.music.song import Duo, Song
 from duet.music.track import TrackNote, events
 from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony
-from duet.orchestrator.for_piano import Players, Read, both_hands, hand, read
+from duet.orchestrator.for_piano import Players, Read, both_hands, hand, read_with, tune_of
 
 KEY_SHIFTS = 6  # the song moves at most this many semitones, up or down, to a key
 THIRDS_AND_SIXTHS = frozenset({3, 4, 8, 9})  # semitones, in any octave: the sweetest beside a tune
@@ -87,10 +89,13 @@ def arrange(
     duo: Duo,
     robot: RobotProfile,
     level: int = PIANIST_LEVEL,
+    find: Find = tune_notes,
 ) -> Arrangement:
     """The duet for ``duo`` whose bot is ``robot``, from what the ``players`` play: the
     song for the person, its tune over a left hand at ``level``, and a second voice for
-    the bot. ``meta`` is the song's (its time signature and tempo, and its title if it
+    the bot. The tune is the one ``find`` finds in the notes as they came, before the song
+    moves to its key: a finder may hear another in another key, and the song has one.
+    ``meta`` is the song's (its time signature and tempo, and its title if it
     has one)."""
     bottle_classes = {p % 12 for p in robot.pitches}
     in_classes = [p for p in range(128) if p % 12 in bottle_classes]
@@ -98,7 +103,8 @@ def arrange(
         [n.pitch for notes in players for n in notes], in_classes, max_shift=KEY_SHIFTS
     )
     _, before = harmony([n for notes in players for n in notes], meta["time_signature"][0])
-    played = read([_shifted(notes, shift) for notes in players], meta)
+    tune = tune_of(players, meta["time_signature"], find)
+    played = read_with([_shifted(notes, shift) for notes in players], meta, tune)
     written = _written(played, meta, duo, robot, level)
     on_bottles = chord_pitches(played.chords, robot)
     return Arrangement(

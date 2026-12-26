@@ -178,18 +178,19 @@ def system_architecture() -> str:
     arrow([(875, 279), (875, 291)])
     # Two repertoires: the server's songs, and on the client (the browser) those a person adds.
     box(545, 172, 190, 66, "Repertoire: server", COMPONENT["repertoire"].what, cyl=True)
-    box(545, 262, 190, 66, "Repertoire: client", "songs added, in the browser", EXT, cyl=True)
+    box(545, 262, 190, 66, "Repertoire: client", "songs added, with melodies", EXT, cyl=True)
     component(310, 229, "orchestrator")
     component(310, 392, "listener")
     component(545, 392, "conductor")
     component(780, 392, "teacher")
+    box(780, 476, 190, 60, "Melody", "finds the tune, once a song")
     add(
-        '<rect x="780" y="476" width="190" height="60" rx="6" fill="#ffffff" stroke="#94a3b8" '
+        '<rect x="310" y="476" width="190" height="60" rx="6" fill="#ffffff" stroke="#94a3b8" '
         'stroke-dasharray="4 3"/>'
     )
-    text(875, 498, "Shared vocabulary", 12, "bold", "#334155")
-    text(875, 516, "music · instruments · protocol", 11, fill="#475569")
-    text(875, 530, "record · clock", 11, fill="#475569")
+    text(405, 498, "Shared vocabulary", 12, "bold", "#334155")
+    text(405, 516, "music · instruments · protocol", 11, fill="#475569")
+    text(405, 530, "record · clock", 11, fill="#475569")
 
     for y, into in ((205, 248), (295, 276)):
         arrow([(780, y), (737, y)], "song", (758, y - 8))
@@ -200,6 +201,8 @@ def system_architecture() -> str:
     arrow([(735, 418), (778, 418)], "record", (757, 412))
     arrow([(780, 432), (737, 432)], ["live", "grades"], (757, 448))
     arrow([(875, 392), (875, 378)], "next lesson", (884, 390), anchor="start")
+
+    arrow([(970, 368), (985, 368), (985, 506), (972, 506)], both=True)
 
     # Around the Hub
     box(40, 94, 180, 60, "Phone or browser", "the Play page", EXT)

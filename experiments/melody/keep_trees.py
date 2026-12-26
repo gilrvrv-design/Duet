@@ -1,4 +1,4 @@
-"""Writes the learned trees as the arrays the Hub reads (duet.orchestrator.melody.trees):
+"""Writes the learned trees as the arrays the Hub reads (duet.melody.trees):
 keep_trees.py <the two models, pickled> <trees.npz>"""
 
 import pickle

@@ -9,9 +9,10 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
-from pydantic import Base64Bytes, BaseModel, Field, ValidationError
+from pydantic import Base64Bytes, BaseModel, Field, Json, ValidationError
 
 from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.melody.kept import Melody, Tunes
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.orchestrator.fitting import for_the_rig
@@ -84,10 +85,11 @@ class PianoIn(BaseModel):
 class PianoSongIn(PianoIn):
     """A song sent to have its piano part made so (as POST /v1/songs/try gives it), and
     the MIDI file it was arranged from (base64), if its page has it: with the bottles, the
-    left hand is chosen from it."""
+    left hand is chosen from it; and the ``melody`` its page keeps with it."""
 
     song: Song
     original: Base64Bytes | None = None
+    melody: Melody = {}
 
 
 class PublishIn(BaseModel):
@@ -134,8 +136,9 @@ async def import_midi(
     data = await read_upload(file, MIDI_BYTES)
 
     def work():
+        tunes = Tunes()
         score, arrangement, warnings, _ = duet_from_midi(
-            data, _title(file), split, difficulty, ctx.arranger
+            data, _title(file), split, difficulty, ctx.arranger, find=tunes.find
         )
         arranged = arrangement.record() if arrangement else {}
         song = arrangement.song if arrangement else score
@@ -146,6 +149,7 @@ async def import_midi(
             warnings=warnings,
             **arranged,
             **repertoire.with_original(data),
+            **repertoire.with_melody(tunes),
         )
         return song_view(record, ctx.guard)
 
@@ -158,17 +162,20 @@ async def try_midi(
     file: Annotated[UploadFile, File()],
     split: Annotated[Making, Form()] = "top",
     difficulty: Annotated[Level, Form()] = PIANIST_LEVEL,
+    melody: Annotated[Json[Melody] | None, Form()] = None,
     background: bool = False,
 ):
     """The duet a MIDI file makes, tried as a practice on the server's rig would play it
     (duet.studio.api.trial), and not stored: a page plays it by sending it with the
-    practice. ``background``: as a job kept by nobody (``JobRunner.submit``), so a page
-    that lost its connection while ChatGPT wrote (a phone locked) follows it again."""
+    practice. A file whose tune its page keeps comes with it (``melody``, as an earlier
+    answer gave it), and it is not looked for again. ``background``: as a job kept by
+    nobody (``JobRunner.submit``), so a page that lost its connection while ChatGPT wrote
+    (a phone locked) follows it again."""
     data = await read_upload(file, MIDI_BYTES)
 
     def work(progress: Progress) -> dict:
         progress("arranging", 0.0)
-        return tried(ctx, data, _title(file), split, difficulty, progress)
+        return tried(ctx, data, _title(file), split, difficulty, Tunes(melody), progress)
 
     lane = Lane.LONG if split == "chatgpt" else Lane.QUICK
     return await run_in_threadpool(
@@ -195,7 +202,7 @@ def sent_for_the_piano(ctx: Ctx, body: PianoSongIn):
     composed one), or a duet."""
     not_too_long(body.song)
     original = within(body.original, MIDI_BYTES, "MIDI files") if body.original else None
-    return _for_the_piano(ctx, body.song, body, original)
+    return _for_the_piano(ctx, body.song, body, original, Tunes(body.melody))
 
 
 @router.get("/v1/songs/{song_id}")
@@ -232,21 +239,26 @@ def song_for_the_piano(ctx: Ctx, song_id: str, body: PianoIn):
     out in a duet), else from the duet; tried as ``POST /v1/songs/try`` tries a file, and
     not stored: a page plays it by sending it with the practice."""
     song = ctx.store.get(SONG, song_id)
-    original = repertoire.original(song)
+    original, tunes = repertoire.original(song), repertoire.melody(song)
     if original and not body.bottles:
-        return tried(ctx, original, song.data.meta.title, body.split, body.difficulty)
-    return _for_the_piano(ctx, song.data, body, original)
+        view = tried(ctx, original, song.data.meta.title, body.split, body.difficulty, tunes)
+    else:
+        view = _for_the_piano(ctx, song.data, body, original, tunes)
+    repertoire.keep_melody(ctx.store, song, tunes)
+    return view
 
 
-def _for_the_piano(ctx: AppContext, song: Song, body: PianoIn, original: bytes | None) -> dict:
+def _for_the_piano(
+    ctx: AppContext, song: Song, body: PianoIn, original: bytes | None, tunes: Tunes
+) -> dict:
     if body.bottles:
         has_its_parts(song, own_carriage(ctx))  # before its parts are read: each has notes
         with midi_problems():
-            piece = read_piece(original) if original else None
-        score = with_the_bottles(song, body.split, body.difficulty, piece)
+            piece = read_piece(original, tunes.find) if original else None
+        score = with_the_bottles(song, body.split, body.difficulty, piece, tunes.find)
     else:
-        score = song_for_piano(song, body.split, body.difficulty)
-    return trial_view(try_on_the_rig(score, own_carriage(ctx), ctx.guard), [])
+        score = song_for_piano(song, body.split, body.difficulty, tunes.find)
+    return trial_view(try_on_the_rig(score, own_carriage(ctx), ctx.guard), [], tunes)
 
 
 def _plan(score: Song, robot: RobotProfile, described: BoardName | DescribedBoard) -> Response:
@@ -267,7 +279,7 @@ def repair_song(ctx: Ctx, song_id: str):
     song = ctx.store.get(SONG, song_id)
     result = repair_bots(song.data)
     record = repertoire.add_version(
-        ctx.store, song_id, result.song, source="repair", **repertoire.same_original(song)
+        ctx.store, song_id, result.song, source="repair", **repertoire.same_music(song)
     )
     return {**song_view(record, ctx.guard), "changes": result.summary().splitlines()}
 
@@ -327,6 +339,6 @@ def fork_song(ctx: Ctx, song_id: str):
         song.data,
         source="fork",
         forked_from=song_id,
-        **repertoire.same_original(song),
+        **repertoire.same_music(song),
     )
     return song_view(record, ctx.guard)

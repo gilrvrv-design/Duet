@@ -492,7 +492,7 @@ bottles play. The song knows no keyboard and no microphone: a practice fits it t
 stored song made for the piano alone (`POST /v1/songs/{song_id}/piano`, `song_for_piano`)
 is made from its original where it has one: the MIDI file it was arranged from (a
 recording's: what the transcriber heard), kept with it as it came, because a duet shares
-the tune out and changes notes. A fork or a repair keeps the original; a variation is
+the tune out and changes notes. A fork or a repair keeps the original and the melody; a variation is
 other music and does not. The examples made
 from another piece have theirs in `examples/originals`, whole: the MIDI file they were
 arranged from (Mutopia Project, public domain), or the tune the transcriber heard. A song with none
@@ -504,10 +504,17 @@ for.
 With `split=tune` the right hand plays the tune alone. The piano's song opens at the bar
 of its first note: whole bars before it, where it has nothing, are left out. For both, the tune is
 found note by note in all the parts of a stored song, or all the tracks of a file but the
-drums (`duet.orchestrator.melody`): no role, name or height of a track is taken for it, as
+drums (`duet.melody`): no role, name or height of a track is taken for it, as
 players often share a tune. A player who mostly takes it over octaves away has all their
 notes brought to the others' octave. A file of more than `MOST_NOTES` notes, or of drums alone, is
 `MIDI_INVALID`. Music of one note at a time, as a transcription is, is all tune.
+
+A song's tune is found once, as it is written, and kept with it until it is removed: on
+the server in its entry, by the Play page in the song it keeps, which it sends back as
+`melody`. Each is kept by the notes it was found in, with the finder's name, so a tune is
+never another music's, and a new finder changes no song that has its melody. The examples'
+are saved in `examples/melodies`; `tools/melodies.py` compares them with what the finder
+finds now. A song kept before melodies were is given its own as it is next played.
 
 | ID | Requirement | Built | Not built yet |
 |---|---|---|---|
@@ -528,7 +535,7 @@ notes brought to the others' octave. A file of more than `MOST_NOTES` notes, or 
 | mido | MIT | MIDI reading and writing | Yes |
 | SheetSage2 (Junyan Jiang, Ruibin Yuan et al., m-a-p; arXiv:2610.05336) and the MERT-v2-FullSong model it is built on | Code: see the model card. Weights: **CC BY-NC 4.0, non-commercial only** | Transcription (§5.14.1), credited on the Play page, in `docs/cli.md` and in `Dockerfile.transcriber` | Yes (optional extra `sheetsage`; the transcription service) |
 | Basic Pitch (Spotify), ONNX Runtime | Apache 2.0, MIT | A listener ([Basic Pitch](design/basic-pitch.md)) | When chosen (optional extra `pitch`) |
-| The tune finder's trees (`duet.orchestrator.melody`), learned from CMU's melody labels (Z. Jiang and R. B. Dannenberg, SMC 2019), POP909, folk tunes in music21's corpus and Mutopia Project piano pieces | Labels CC BY 4.0; POP909 MIT; Mutopia: public domain, CC BY or CC BY-SA by piece; **the folk tunes' terms are not checked yet** | `split=tune` (§5.14.3): only the learned numbers are kept, none of the music | Yes |
+| The tune finder's trees (`duet.melody`), learned from CMU's melody labels (Z. Jiang and R. B. Dannenberg, SMC 2019), POP909, folk tunes in music21's corpus and Mutopia Project piano pieces | Labels CC BY 4.0; POP909 MIT; Mutopia: public domain, CC BY or CC BY-SA by piece; **the folk tunes' terms are not checked yet** | `split=tune` (§5.14.3): only the learned numbers are kept, none of the music | Yes |
 | PyTorch, transformers | BSD-style, Apache 2.0 | Run SheetSage2 | Yes (optional extra `sheetsage`) |
 
 Not used today: ByteDance piano transcription (piano route; check the repository's and
@@ -574,11 +581,11 @@ Built:
 | `GET /v1/songs?q=&difficulty=&max_bars=&featured=&public=&limit=` | Search the Repertoire |
 | `POST /v1/songs` | Add a song (song JSON) |
 | `POST /v1/songs/import` | Upload MIDI (multipart `file`, `split`: `top`, the default, `line`, `chatgpt` or `piano`, as FR-S7, and with `piano` the left hand's `difficulty`, default 1; a duet takes none, its piano part being the tune). With `line` the stored duet is repaired and records what arranging found, as an arrangement of a transcription does (§5.14.3) |
-| `POST /v1/songs/try` | Try a MIDI file (multipart `file`, `split` and `difficulty`, as `POST /v1/songs/import`) without storing it: the duet it makes, checked, repaired and planned for the server's rig as a practice would be, with `{song, title, bars, tempo_bpm, pianist_range, difficulty, report}` (a song for the piano alone, `split=piano` with both hands or `split=tune` with the tune alone, needs no part for the rig's carriage) (the report: notes shifted, dropped and folded, a tempo change, each change, the reader's warnings, and `arranger`, who arranged it with `split=chatgpt`: `ChatGPT (1 round)` or `the rules: why`; else null); what would stop a practice is a problem (`MIDI_INVALID`, `SONG_UNPLAYABLE`, `SONG_TOO_LONG`, `COPYRIGHT_MATCH`) saying what and how much. `?background=true`: a job kept by nobody (202), as `POST /v1/compositions/try` answers, so a page that lost its connection (a phone locked) finds the song; its stages with `split=chatgpt` are a composition's, a try each. Open with `DUET_READ_ONLY=1` |
+| `POST /v1/songs/try` | Try a MIDI file (multipart `file`, `split` and `difficulty`, as `POST /v1/songs/import`) without storing it: the duet it makes, checked, repaired and planned for the server's rig as a practice would be, with `{song, title, bars, tempo_bpm, pianist_range, difficulty, melody, report}` (`melody`: the tunes found in it, for the page to keep with it and send back, as the form's `melody`, JSON, or to `POST /v1/songs/piano`: they are not looked for again; a song for the piano alone, `split=piano` with both hands or `split=tune` with the tune alone, needs no part for the rig's carriage) (the report: notes shifted, dropped and folded, a tempo change, each change, the reader's warnings, and `arranger`, who arranged it with `split=chatgpt`: `ChatGPT (1 round)` or `the rules: why`; else null); what would stop a practice is a problem (`MIDI_INVALID`, `SONG_UNPLAYABLE`, `SONG_TOO_LONG`, `COPYRIGHT_MATCH`) saying what and how much. `?background=true`: a job kept by nobody (202), as `POST /v1/compositions/try` answers, so a page that lost its connection (a phone locked) finds the song; its stages with `split=chatgpt` are a composition's, a try each. Open with `DUET_READ_ONLY=1` |
 | `GET /v1/songs/{song_id}` · `DELETE` | A song, with each part's problems, its difficulty and copyright status |
 | `GET /v1/songs/{song_id}/midi` | MIDI download |
 | `POST /v1/songs/plan` | A song that is not stored (`{song, profile, board}`, the song as `POST /v1/songs/try` gives it; `profile` the rig's carriage instrument, by default the server's rig's) as a plan file, as `duet plan` writes it, for `board`: `"rig"` (the default) or `"piano"` (the piano's own board, the SP805E), as the firmware builds them, or `{channels, strip}` as a board describes itself (`POST /v1/live/board`), the pianist's part fitted onto its piano's keys as a practice fits it; stored nowhere. Open with `DUET_READ_ONLY=1` |
-| `POST /v1/songs/piano` | A song that is not stored (`{song, original, split, difficulty, bottles}`), its piano part made as `POST /v1/songs/{song_id}/piano` makes a stored one's: for a duet, a composed song, or one whose original its page does not have. `original`, the MIDI file it was arranged from (base64), is optional and read only with `bottles` (`MIDI_INVALID`); a pianist's part on an instrument there is none of, or one no person plays, is `LINE_UP_INVALID` |
+| `POST /v1/songs/piano` | A song that is not stored (`{song, original, melody, split, difficulty, bottles}`), its piano part made as `POST /v1/songs/{song_id}/piano` makes a stored one's: for a duet, a composed song, or one whose original its page does not have. `original`, the MIDI file it was arranged from (base64), is optional and read only with `bottles` (`MIDI_INVALID`); a pianist's part on an instrument there is none of, or one no person plays, is `LINE_UP_INVALID` |
 | `POST /v1/songs/{song_id}/piano` | The stored song with its piano part made so, not stored: `{split, difficulty, bottles}`, `split` `piano` (both hands, the left at `difficulty`, the default) or `tune` (the tune alone); for the piano alone (`bottles` false, the default) from the MIDI file it was arranged from where it has one, else from the duet (§5.14.3); with `bottles` true, from the duet: its bottles as written, its piano part, where it has an original with the same tune, that tune all the way through, also where the duet gives it to the bottles, but for the bars it leaves the pianist silent (the left hand may play there), in the duet's key, over a left hand chosen from the original's other notes; else the tune of its own part, found note by note. A left hand the original has none of is chosen from the duet's own part (`duet.orchestrator.left_hand`). The pianist's part says the levels the song's own music has (`levels`, of 1, 2 and 4; `orchestrator.for_piano.levels`): a level is offered where, besides the tune, the song sounds something under it in any bar, the others left blank (1), strikes in both halves of the bar (2) or sounds three pitch classes together (4) in at least half its bars with a chord; the same at every `split` and `difficulty`. Answered and refused as `POST /v1/songs/try` (`SONG_UNPLAYABLE`, `SONG_TOO_LONG`, `COPYRIGHT_MATCH`). Open with `DUET_READ_ONLY=1` |
 | `POST /v1/songs/{song_id}/plan` | The song as a plan file for a rig: `{profile, channels, strip}`, as the rig's `/api/info` says (`channels` kind → number; `strip` its LED strip channel's `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`, optional); only the parts it has a channel for, the light cues on its strip as it is set up. A strip no board can have is `PLAN_INVALID` |
 | `POST /v1/songs/{song_id}/repair` | Repair; a new version with the changes |

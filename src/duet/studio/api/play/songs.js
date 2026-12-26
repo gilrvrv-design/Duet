@@ -75,7 +75,7 @@ function listKept() {
   for (const t of songs) {
     if (isDuet(t)) listTried(t, KEPT);
     else if (originals.has(t.fp)) {
-      if (!duets.has(t.fp)) listTried({ title: t.title, made: fileMade(t.fp), fp: t.fp, asked: t.asked }, KEPT);
+      if (!duets.has(t.fp)) listTried({ title: t.title, made: fileMade(t.fp), fp: t.fp, asked: t.asked, melody: t.melody }, KEPT);
     } else if (t.song && !t.site) listTried(t, KEPT);
   }
   keepTried();
@@ -89,7 +89,8 @@ function keepOriginals() {
   return kept.set(KEPT_ORIGINALS, Object.fromEntries([...originals].filter(([fp]) => made.has(fp))));
 }
 $("forget-song").onclick = () => {  // the kept song chosen, out of the list and this browser
-  tried.delete($("song").value);
+  tried.delete($("song").value);  // its melody with it
+  forgetViews($("song").value);
   keepTried();
   keepOriginals();
   unlist($("song").value);
@@ -168,13 +169,22 @@ async function adaptedFor(id, way, still) {  // the view, or none: why is said, 
   try {
     const view = way === AS_WRITTEN ? await api(`/v1/songs/${id}`)
       : !t ? await sent(`/v1/songs/${id}/piano`, way)
-      : !bottles && originals.has(t.fp) ? await api("/v1/songs/try", { method: "POST", body: formFor(originalFile(t.fp), part) })
-      : await sent("/v1/songs/piano", { song: t.song, original: originals.get(t.fp)?.midi, ...way });
+      : !bottles && originals.has(t.fp) ? await api("/v1/songs/try", { method: "POST", body: formFor(originalFile(t.fp), { ...part, melody: JSON.stringify(t.melody ?? {}) }) })
+      : await sent("/v1/songs/piano", { song: t.song, original: originals.get(t.fp)?.midi, melody: t.melody ?? {}, ...way });
     if (tried.get(id) !== t) return;  // made again meanwhile: the new one is asked for
+    if (t) keepMelody(t, view.melody);
     adapted.set(key, view);
     if (still() && !bottles && way !== AS_WRITTEN) tryNote("note", pianoNote(t, way));
     return view;
   } catch (err) { if (still()) tryNote("note bad", err.message); }
+}
+// The tunes found in an added song (``melody``, by the notes each was found in: the Hub's,
+// duet.melody.kept), kept in this browser as part of the song, so they are looked for once
+// and go when it is forgotten. One kept before 2026-12-26 is given its own as it is played.
+function keepMelody(t, melody) {
+  if (Object.keys(melody).every((notes) => t.melody?.[notes])) return;
+  t.melody = { ...t.melody, ...melody };
+  keepTried();
 }
 const pianoNote = (t, way) => PIANO[way.split] + (t && originals.has(t.fp) ? " Made from the original MIDI." : "");
 const noteFor = (t, way) => way.bottles ? t?.adjusted || "" : pianoNote(t, way);  // what the song played is

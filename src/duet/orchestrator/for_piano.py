@@ -1,7 +1,7 @@
 """A song played on the piano alone: a way to play it, as the tempo is, so the
 orchestrator's to adapt, and stored nowhere. By rules only.
 
-The tune is found note by note, whoever plays it (duet.orchestrator.melody), and is the
+The tune is found note by note, whoever plays it (duet.melody), and is the
 person's right hand, whole, where the piano's profile has a tune lie (its ``tune`` keys,
 middle C to the E two octaves up): moved by the whole octaves that put the most of its notes
 there, else in the octave it was written in: alone ("tune"), or over a left
@@ -28,13 +28,14 @@ from statistics import median
 from typing import Literal
 
 from duet.instruments.profile import keyboard_profile
+from duet.melody import tune_notes
+from duet.melody.kept import Find, Found
 from duet.music.pitch import to_midi
 from duet.music.song import DUO, Duo, PartInfo, Song
 from duet.music.timing import beat_index
 from duet.music.track import TrackNote, events
 from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony
 from duet.orchestrator.left_hand import heard, left_hand, without_doubles
-from duet.orchestrator.melody import tune_notes
 from duet.orchestrator.passages import OCTAVE
 from duet.orchestrator.performers import performer
 
@@ -61,14 +62,22 @@ class Read:
     accompaniment: list[TrackNote]
 
 
-def read(players: Players, meta: dict) -> Read:
-    """The key, chords, tune and accompaniment of what the ``players`` play; ``meta`` is the
-    song's."""
-    key, chords = harmony([n for notes in players for n in notes], meta["time_signature"][0])
-    found = tune_notes(
-        [[(n.beat, n.dur, n.pitch, n.vel) for n in notes] for notes in players],
-        meta["time_signature"],
+def read(players: Players, meta: dict, find: Find = tune_notes) -> Read:
+    """The key, chords, tune and accompaniment of what the ``players`` play, their tune as
+    ``find`` finds it; ``meta`` is the song's."""
+    return read_with(players, meta, tune_of(players, meta["time_signature"], find))
+
+
+def tune_of(players: Players, time_signature: tuple[int, int], find: Find) -> Found:
+    """The tune ``find`` finds in what the ``players`` play."""
+    return find(
+        [[(n.beat, n.dur, n.pitch, n.vel) for n in notes] for notes in players], time_signature
     )
+
+
+def read_with(players: Players, meta: dict, found: Found) -> Read:
+    """``read``, the tune ``found`` already."""
+    key, chords = harmony([n for notes in players for n in notes], meta["time_signature"][0])
     tune = _joined([(player, players[player][i]) for player, i in found])
     return Read(key, chords, tune, without_doubles(players, found))
 
@@ -153,12 +162,17 @@ def _until(note: TrackNote, tune: Sequence[TrackNote]) -> TrackNote | None:
 
 
 def for_piano(
-    players: Players, meta: dict, split: PianoSplit, level: int = PIANIST_LEVEL, duo: Duo = DUO
+    players: Players,
+    meta: dict,
+    split: PianoSplit,
+    level: int = PIANIST_LEVEL,
+    duo: Duo = DUO,
+    find: Find = tune_notes,
 ) -> Song:
     """What the ``players`` play, for the person's part of ``duo`` alone, as ``split`` asks.
     ``meta`` is the song's (its time signature and tempo, and its title if it has one);
     ``level`` is the left hand's: the tune is whole."""
-    played, beats_per_bar = read(players, meta), meta["time_signature"][0]
+    played, beats_per_bar = read(players, meta, find), meta["time_signature"][0]
     notes = _hands(played, split, level, meta, duo.human_instrument)
     part = PartInfo(
         instrument=duo.human_instrument,
@@ -183,16 +197,22 @@ def _from_their_first_bar(notes: Sequence[dict]) -> list[dict]:
     return [{**e, "bar": e["bar"] - before} for e in notes]
 
 
-def song_for_piano(score: Song, split: PianoSplit, level: int = PIANIST_LEVEL) -> Song:
+def song_for_piano(
+    score: Song, split: PianoSplit, level: int = PIANIST_LEVEL, find: Find = tune_notes
+) -> Song:
     """``score`` for its person's part alone, as ``split`` asks (``for_piano``), the tune
     found in all its parts."""
     human = score.part_played_by("human")
     duo = Duo(human=human, human_instrument=_piano(score, human))
-    return for_piano(list(_players(score).values()), _meta(score), split, level, duo)
+    return for_piano(list(_players(score).values()), _meta(score), split, level, duo, find)
 
 
 def with_the_bottles(
-    score: Song, split: PianoSplit, level: int = PIANIST_LEVEL, original: Read | None = None
+    score: Song,
+    split: PianoSplit,
+    level: int = PIANIST_LEVEL,
+    original: Read | None = None,
+    find: Find = tune_notes,
 ) -> Song:
     """``score``, a duet, its bots' parts as written and its person's played as ``split``
     asks: the tune, alone or over a left hand at ``level``. The tune is that of the
@@ -207,7 +227,7 @@ def with_the_bottles(
     key, chords = harmony(
         [n for notes in players.values() for n in notes], score.meta.beats_per_bar
     )
-    own = read([players[human]], meta)
+    own = read([players[human]], meta, find)
     piece = _in_the_duet(original, score) if original else None
     if piece:
         piece = _silent_with(piece, players[human], score.meta.beats_per_bar)
@@ -223,6 +243,19 @@ def with_the_bottles(
     )
     bots = [e for e in score.events if e.part != human]
     return score.rewritten([*notes, *bots], {**score.parts, human: part})
+
+
+def find_tunes(score: Song, find: Find, alone: bool) -> None:
+    """Has ``find`` look for the tunes that playing ``score`` asks for: its person's
+    (``with_the_bottles``), and, where it is made for the piano ``alone`` from the song
+    itself (``song_for_piano``), that of all its parts. A song that no one person plays,
+    or with nothing for them, has none."""
+    players, people = _players(score), score.parts_played_by("human")
+    if len(people) != 1 or not players[people[0]]:
+        return
+    tune_of([players[people[0]]], score.meta.time_signature, find)
+    if alone:
+        tune_of(list(players.values()), score.meta.time_signature, find)
 
 
 def _piano(score: Song, part: str) -> str:

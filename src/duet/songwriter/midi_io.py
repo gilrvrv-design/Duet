@@ -22,7 +22,6 @@ import io
 import itertools
 from collections import defaultdict
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -30,12 +29,13 @@ import mido
 
 from duet.instruments.instrument import instrument
 from duet.instruments.profile import RobotProfile, robot_profile
+from duet.melody import tune_notes
+from duet.melody.kept import Find
 from duet.music.song import COMMON_TIME, DUO, Duo, PartName, Song, clamp_tempo
 from duet.music.timing import beat_index, position
 from duet.music.track import TrackNote, skyline
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
-from duet.orchestrator.for_piano import PianoSplit, Read, for_piano, read
-from duet.orchestrator.melody import tune_notes
+from duet.orchestrator.for_piano import PianoSplit, Read, for_piano, read, tune_of
 from duet.songwriter import arrange_midi
 
 TICKS_PER_QUARTER = 480
@@ -279,14 +279,17 @@ def read_midi(
 
 
 def read_with_tune(
-    source: Source, title: str | None = None, duo: Duo = DUO
+    source: Source, title: str | None = None, duo: Duo = DUO, find: Find = tune_notes
 ) -> tuple[Song, list[str]]:
-    """The piece as written, its tune (duet.orchestrator.melody) the bot's part, whoever plays
+    """The piece as written, its tune (duet.melody) the bot's part, whoever plays
     it, and every other note but the drums' the person's: what a composer is given to
     arrange; and what the import had to ignore or change."""
     read = _read(source, title)
     players = _players(read)
-    tune = {players[player][i] for player, i in _tune(read, players)}
+    tune = {
+        players[player][i]
+        for player, i in tune_of(_played(read), read.meta["time_signature"], find)
+    }
     beats = read.meta["time_signature"][0]
     events = [
         {"part": duo.bot if i in tune else duo.human, **position(p.beat, beats),
@@ -304,6 +307,7 @@ def arrange_midi_file(
     duo: Duo = DUO,
     robot: RobotProfile | None = None,
     level: int = PIANIST_LEVEL,
+    find: Find = tune_notes,
 ) -> tuple[arrange_midi.Arrangement, list[str]]:
     """The duet arranged by rules (duet.songwriter.arrange_midi) for ``duo``, whose bot is
     ``robot`` (by default its built-in profile), from the notes of every track but the
@@ -312,7 +316,7 @@ def arrange_midi_file(
     read = _read(source, title)
     players = _played(read)
     arrangement = arrange_midi.arrange(
-        players, read.meta, duo, robot or robot_profile(duo.bot_instrument), level
+        players, read.meta, duo, robot or robot_profile(duo.bot_instrument), level, find
     )
     moved = [f"moved {arrangement.transpose:+d} semitones to fit the bottles"]
     return arrangement, read.warnings + (moved if arrangement.transpose else [])
@@ -324,33 +328,25 @@ def piano_midi_file(
     duo: Duo = DUO,
     level: int = PIANIST_LEVEL,
     split: PianoSplit = "piano",
+    find: Find = tune_notes,
 ) -> tuple[Song, list[str]]:
     """The file's song for the piano alone, as the orchestrator adapts it
     (duet.orchestrator.for_piano), from the notes of every track but the drums'; and what
     the import had to ignore or change."""
     read = _read(source, title)
     players = _played(read)
-    return for_piano(players, read.meta, split, level, duo), read.warnings
+    return for_piano(players, read.meta, split, level, duo, find), read.warnings
 
 
-@lru_cache(maxsize=16)
-def read_piece(midi: bytes) -> Read:
+def read_piece(midi: bytes, find: Find = tune_notes) -> Read:
     """The file's key, chords, tune and accompaniment, as written, for the duets arranged
-    from it. Finding a long piece's tune takes a second or so, and a duet is asked for at
-    each level: the last few files' are remembered."""
+    from it."""
     piece = _read(midi, title=None)
-    return read(_played(piece), piece.meta)
+    return read(_played(piece), piece.meta, find)
 
 
 def _played(read: _Read) -> list[list[TrackNote]]:
     return [[read.placed[i] for i in notes] for notes in _players(read)]
-
-
-def _tune(read: _Read, players: list[list[int]]) -> list[tuple[int, int]]:
-    """The tune's notes, as (player, index in that player's notes)."""
-    placed = [[read.placed[i] for i in notes] for notes in players]
-    notes = [[(p.beat, p.dur, p.pitch, p.vel) for p in played] for played in placed]
-    return tune_notes(notes, read.meta["time_signature"])
 
 
 def _players(read: _Read) -> list[list[int]]:

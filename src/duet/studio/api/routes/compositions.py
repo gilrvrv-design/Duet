@@ -5,6 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
+from duet.melody.kept import Tunes
+from duet.orchestrator.for_piano import find_tunes
 from duet.progress import Progress
 from duet.repertoire.songs import add_song
 from duet.songwriter.compose import CompositionRequest, compose
@@ -74,6 +76,8 @@ def try_description(ctx: Ctx, description: Description):
             )
         trial = try_on_the_rig(result.song, own_carriage(ctx), ctx.guard)
         composed = {"rounds": result.rounds, "explanation": result.explanation}
-        return {**trial_view(trial, result.warnings), "composed": composed}
+        tunes = Tunes()
+        find_tunes(result.song, tunes.find, alone=True)
+        return {**trial_view(trial, result.warnings, tunes), "composed": composed}
 
     return ctx.run_or_submit("composition", work, background=True, kept=False)

@@ -11,10 +11,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from duet.melody.kept import Tunes
 from duet.music.song import Level
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.progress import Progress
-from duet.repertoire.songs import add_song, with_original
+from duet.repertoire.songs import add_song, with_melody, with_original
 from duet.repertoire.storage import Entry
 from duet.songwriter.audio.pipeline import Transcription, transcription_to_midi
 from duet.songwriter.midi_io import arrange_midi_file, midi_bytes
@@ -86,7 +87,9 @@ async def try_recording(
         transcription = arrangeable(transcribed(ctx.transcriber, data, file.filename, progress))
         progress("arranging", 0.95)
         midi = midi_bytes(transcription_to_midi(transcription))
-        trial = tried(ctx, midi, title, split, difficulty, lambda stage, _: progress(stage, 0.95))
+        trial = tried(
+            ctx, midi, title, split, difficulty, Tunes(), lambda stage, _: progress(stage, 0.95)
+        )
         heard = {"heard": heard_view(transcription), "midi": base64.b64encode(midi).decode()}
         return {**trial, **heard}
 
@@ -128,7 +131,8 @@ def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = 
     record = heard(ctx, tid)
     title = options.title or Path(record.meta.get("filename") or "Transcribed duet").stem
     midi = midi_bytes(transcription_to_midi(record.data))
-    arrangement, warnings = arrange_midi_file(midi, title=title)
+    tunes = Tunes()
+    arrangement, warnings = arrange_midi_file(midi, title=title, find=tunes.find)
     duet = add_song(
         ctx.store,
         arrangement.song,
@@ -137,5 +141,6 @@ def create_arrangement(ctx: Ctx, tid: str, options: ArrangementOptions | None = 
         warnings=warnings,
         **arrangement.record(),
         **with_original(midi),
+        **with_melody(tunes),
     )
     return song_view(duet, ctx.guard)

@@ -1,7 +1,7 @@
 from clas import *
 
 sys.path.insert(0, os.environ["DUET_REPO"] + "/src")
-from duet.orchestrator.melody import tune_notes
+from duet.melody import tune_notes
 from duet.music.track import TrackNote
 from duet.orchestrator.for_piano import _joined
 from truth import ours

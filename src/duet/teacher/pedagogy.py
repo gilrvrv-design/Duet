@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 from duet.instruments.profile import RobotProfile
+from duet.melody.kept import Tunes
 from duet.music.pitch import is_black_key
 from duet.music.song import DUO, MAX_LEVEL, MIN_LEVEL, Duo, Song
 from duet.music.timing import EPSILON, onset_groups, timed_events
@@ -185,8 +186,9 @@ def teach_song(
     that comes alone, as a recording's does, has one level."""
     path = LessonPath(title)
     before: Song | None = None
+    tunes = Tunes()  # one tune, at every level
     for level in range(1, target_level + 1):
-        score = arrange_midi_file(midi, title, duo, robot, level)[0].song
+        score = arrange_midi_file(midi, title, duo, robot, level, tunes.find)[0].song
         if before and score.events == before.events:
             continue
         before = score

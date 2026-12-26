@@ -32,11 +32,11 @@ class Component:
 # What a song goes through, from the stored song to the grade, in the order the pages
 # lay them out.
 COMPONENTS: tuple[Component, ...] = (
-    Component("repertoire", "Repertoire", ("songs and their versions",)),
+    Component("repertoire", "Repertoire", ("songs, each with its melody",)),
     Component(
         "orchestrator",
         "Orchestrator",
-        ("finds the melody · casts", "checks · repairs · plans"),
+        ("cast · check · repair", "write the plan"),
         drawn="Orchestrator Full",
     ),
     Component("conductor", "Conductor", ("play · wait · follow", "link: gateway, clock sync")),

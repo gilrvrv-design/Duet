@@ -1357,6 +1357,39 @@ def test_a_song_forgotten_leaves_the_next_at_melody(hub, phone):
     expect(phone.locator("#piano-part")).to_be_hidden()
 
 
+def test_an_added_song_s_melody_is_kept_with_it_and_goes_when_it_is_forgotten(arranging_hub, phone):
+    """The Hub finds a song's tunes once: the page keeps them in the song, sends them back
+    each way it is played, and forgets them with it."""
+    songs = "JSON.parse(localStorage.getItem('play.songs') || '[]')"
+    phone.goto(arranging_hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.set_input_files("#song-file", files=[written_midi()])
+    with phone.expect_response("**/v1/songs/piano") as first:
+        use_it(phone)
+    ((melody),) = phone.evaluate(f"{songs}.map((t) => t.melody)")
+    assert len(melody) == 2  # its file's, and its pianist's
+    assert first.value.request.post_data_json["melody"] == melody
+    with phone.expect_response("**/v1/songs/try") as alone:
+        way(phone, bottles="Off")
+    assert alone.value.json()["melody"] == melody
+    with phone.expect_response("**/v1/songs/piano") as opened:  # with the bottles again
+        phone.reload()
+    assert opened.value.json()["melody"] == melody
+    # one kept before melodies were: found as it is played, and kept
+    phone.evaluate(f"""localStorage.setItem("play.songs",
+        JSON.stringify({songs}.map(({{melody, ...song}}) => song)))""")
+    with phone.expect_response("**/v1/songs/piano"):
+        phone.reload()
+    expect(phone.locator("#start")).to_be_enabled()
+    ((again),) = phone.evaluate(f"{songs}.map((t) => t.melody)")
+    assert again == melody
+    open_song_card(phone)
+    phone.get_by_role("button", name="Forget song").click()
+    expect(phone.locator("#song option:checked")).not_to_contain_text("Test")
+    left = phone.evaluate("JSON.stringify({...localStorage})")
+    assert not any(key in left for key in melody)
+
+
 def test_a_level_that_could_not_be_made_is_asked_for_again(hub, phone):
     """The Hub lost as Easy is chosen: Start waits; Easy chosen again asks again."""
     phone.goto(hub)
@@ -2043,7 +2076,10 @@ def test_an_added_songs_piano_part_is_made_from_its_original(arranging_hub, phon
         files={"file": ("Test.mid", written_midi()["buffer"], "audio/midi")},
         data={"split": "tune"},
     )
-    assert made.value.json() == of_file.json()
+    page_s, file_s = made.value.json(), of_file.json()
+    kept_tunes = page_s.pop("melody")  # the duet's too, which the page sent back
+    assert file_s.pop("melody").items() <= kept_tunes.items()
+    assert page_s == file_s
     expect(phone.locator("#try-note")).to_contain_text("Piano: the tune alone")
     expect(phone.locator("#start")).to_be_enabled()
     way(phone, bottles="On screen")  # its duet, made when it was added

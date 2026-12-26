@@ -645,6 +645,12 @@ def test_a_midi_file_can_be_arranged_instead_of_split_as_written():
     assert client.post("/v1/songs/try", files=sunrise, data={"split": "x"}).status_code == 422
 
 
+def but_its_melody(answer):
+    """A song as answered, without its tunes: a stored one has those of every way to play it,
+    one sent with none those of the way asked (tests/test_kept_melodies.py)."""
+    return {k: v for k, v in answer.json().items() if k != "melody"}
+
+
 def test_a_song_sent_is_played_on_the_piano_as_a_stored_one_is():
     from duet.music.song import load_song
 
@@ -655,7 +661,8 @@ def test_a_song_sent_is_played_on_the_piano_as_a_stored_one_is():
     sent = client.post("/v1/songs/piano", json={"song": sunrise.to_dict(), **way})
     assert sent.status_code == 200, sent.text
     assert list(sent.json()["song"]["parts"]) == ["pianist"]
-    assert sent.json() == client.post(f"/v1/songs/{stored['id']}/piano", json=way).json()
+    made = client.post(f"/v1/songs/{stored['id']}/piano", json=way)
+    assert but_its_melody(sent) == but_its_melody(made)
 
 
 def test_a_duet_is_played_with_its_piano_part_made_at_a_level():
@@ -679,7 +686,7 @@ def test_a_duet_is_played_with_its_piano_part_made_at_a_level():
         assert hand == ("right" if way["split"] == "tune" else "both")
         sizes.append(sum(e["part"] == "pianist" for e in song["events"]))
         sent = client.post("/v1/songs/piano", json={"song": duet.to_dict(), **way, "bottles": True})
-        assert sent.json() == made.json()
+        assert but_its_melody(sent) == but_its_melody(made)
     assert sizes == sorted(sizes) and len(set(sizes)) == 3  # more left hand at each level
 
 
