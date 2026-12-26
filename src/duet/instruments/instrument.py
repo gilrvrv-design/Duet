@@ -5,6 +5,7 @@ and how it can be played: by a bot (``bot:``, a mechanism with its physical limi
 by a human (``human:``, how the notes are shown to them). An instrument offers only the
 performers it has a section for. Instrument facts live in YAML, not in code; a new
 instrument is a new file, and a new way of playing is a new mechanism or guide here.
+One that stands in for another (``stands_in_for``) gives only what differs from it.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from __future__ import annotations
 from functools import cache
 from importlib import resources
 from pathlib import Path
-from typing import Annotated, Literal, get_args
+from typing import Annotated, Literal
 
 import yaml
 from pydantic import Field, model_validator
@@ -61,8 +62,6 @@ class Kinematics(FrozenModel):
     a_max_mm_s2: float = Field(gt=0)
     settle_ms: float = Field(0, ge=0)
     travel_steps: int = Field(gt=0)
-    # A setting, not a fact (DUET_CARRIAGE_SPEED): False, moves take no time. Never saved.
-    limited: bool = Field(True, exclude=True)
 
 
 class Striker(FrozenModel):
@@ -209,34 +208,25 @@ class Instrument(FrozenModel):
         return tuple(p for p in ("bot", "human") if getattr(self, p) is not None)
 
 
-CARRIAGE_SPEED = "DUET_CARRIAGE_SPEED"  # the setting the CLI and the app read as they start
-CarriageSpeed = Literal["limited", "unlimited"]
-_planned_speed: CarriageSpeed = "limited"  # as plan_carriages last set it
-
-
-def plan_carriages(speed: str) -> None:
-    """Plan every carriage instrument loaded from now on as ``speed`` says ("limited" or
-    "unlimited", ``as_set``): the CLI and the app set it from DUET_CARRIAGE_SPEED as they
-    start."""
-    global _planned_speed
-    if speed not in get_args(CarriageSpeed):
-        raise ValueError(f"{CARRIAGE_SPEED} is {speed!r}: give limited or unlimited")
-    _planned_speed = speed  # type: ignore[assignment]  # one of CarriageSpeed, checked above
-    instrument.cache_clear()  # the built-in ones, loaded as it was before
-
-
 def parse_instrument(data: dict) -> Instrument:
-    return as_set(Instrument.model_validate(data), _planned_speed)
+    stood_for = data.get("stands_in_for")
+    return Instrument.model_validate(_over(_built_in(stood_for), data) if stood_for else data)
 
 
-def as_set(inst: Instrument, speed: CarriageSpeed) -> Instrument:
-    """``inst`` planned for at ``speed``: "unlimited", its carriage moves in no time, so
-    neither the planner, the repair nor the composer is held back by the motor (the real
-    rig then arrives late on fast leaps)."""
-    if not isinstance(inst.bot, CarriageStriker):
-        return inst
-    kinematics = inst.bot.kinematics.revised({"limited": speed == "limited"})
-    return inst.revised({"bot": inst.bot.revised({"kinematics": kinematics})})
+def _over(base: dict, changes: dict) -> dict:
+    """``base`` with ``changes`` made to it, section by section."""
+    return base | {
+        key: _over(base[key], value) if isinstance(value, dict) and key in base else value
+        for key, value in changes.items()
+    }
+
+
+def _built_in(instrument_id: str) -> dict:
+    """What the file of a built-in instrument says."""
+    resource = resources.files("duet.instruments.profiles") / f"{instrument_id}.yaml"
+    if not resource.is_file():
+        raise KeyError(f"unknown instrument: {instrument_id}")
+    return yaml.safe_load(resource.read_text(encoding="utf-8"))
 
 
 def load_instrument_file(path: str | Path) -> Instrument:
@@ -251,7 +241,4 @@ def save_instrument_file(instrument: Instrument, path: str | Path) -> None:
 @cache
 def instrument(instrument_id: str) -> Instrument:
     """A built-in instrument by id, such as ``"bottles-v1"``."""
-    resource = resources.files("duet.instruments.profiles") / f"{instrument_id}.yaml"
-    if not resource.is_file():
-        raise KeyError(f"unknown instrument: {instrument_id}")
-    return parse_instrument(yaml.safe_load(resource.read_text(encoding="utf-8")))
+    return parse_instrument(_built_in(instrument_id))

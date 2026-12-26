@@ -13,7 +13,7 @@ from duet.protocol import LedFrameAt
 from duet.rig_sim.firmware import differences, replay
 from duet.rig_sim.play import PRESSED_US, play
 from duet.rig_sim.rig import SimulatedRig
-from helpers import EXAMPLE
+from helpers import EXAMPLE, under_a_strip_of
 
 BOTTLES = robot_profile()
 
@@ -39,7 +39,7 @@ def test_the_firmware_core_plays_a_performance_as_the_hub_s_rig_does(mode, firmw
 
 
 def test_the_firmware_refuses_lights_for_a_longer_strip_than_its_own(firmware_cli):
-    rig = performed(keyboard_profile().with_leds_per_m(300))  # 367 LEDs; the rig has 176
+    rig = performed(under_a_strip_of(keyboard_profile(), 300))  # 367 LEDs; the rig has 176
     core = replay(rig, 12_000, firmware_cli)
     failed = {c["what"] for c in differences(rig, core) if not c["ok"]}
     assert failed == {"LED frames", "accepted"}
@@ -57,7 +57,7 @@ def test_the_firmware_core_plays_from_its_memory_as_the_hub_s_model_does(source,
 
 def test_the_conductor_will_not_play_lights_for_another_strip():
     song = load_song(EXAMPLE)
-    dense = keyboard_profile().with_leds_per_m(300)
+    dense = under_a_strip_of(keyboard_profile(), 300)
     rig = SimulatedRig(BOTTLES)  # 176 LEDs, as rig.h
     with pytest.raises(ValueError, match="need 367 LEDs; the device's strip has 176"):
         perform(song, one_rig(song, [rig]), VirtualClock(), instruments=in_use(BOTTLES, dense))

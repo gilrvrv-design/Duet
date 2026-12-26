@@ -75,7 +75,7 @@ def expected():
 
 def test_self_filtering_hears_only_the_pianist():
     listener = MicListener(SR, robot=GLASS)
-    listener.expect_robot([RobotSound(round(t * 1e6), m) for m, t in ROBOT])
+    listener.robot_sounds = [RobotSound(round(t * 1e6), m) for m, t in ROBOT]
     report = grade(expected(), listen(duet_audio(), listener))
     assert [g.result for g in report.grades] == ["hit"] * 5, report.grades
     assert report.extras == []
@@ -115,7 +115,7 @@ def test_duet_in_a_noisy_room():
         np.float32
     )
     listener = MicListener(SR, robot=GLASS)
-    listener.expect_robot([RobotSound(round(t * 1e6), m) for m, t in ROBOT])
+    listener.robot_sounds = [RobotSound(round(t * 1e6), m) for m, t in ROBOT]
     report = grade(expected(), listen(audio, listener))
     assert report.accuracy == 1.0 and report.extras == []
 
@@ -282,7 +282,7 @@ def heard_in_a_duet(bottles, notes, knocks=()):
     for k, t in enumerate(knocks):
         knock(audio, t, seed=k)
     listener = MicListener(SR, robot=RIG)
-    listener.expect_robot([RobotSound(round(t * 1e6), m) for m, t in bottles])
+    listener.robot_sounds = [RobotSound(round(t * 1e6), m) for m, t in bottles]
     return [n.pitch for n in listen(audio, listener)]
 
 

@@ -95,7 +95,6 @@ def plan_file(
     robot: RobotProfile,
     keyboard: KeyboardProfile,
     board: Board,
-    count_in: bool = True,
 ) -> PlanFile:
     """The commands a live performance would send, from the home position, shifted so
     the first one is at t_us 0, for ``board``: on its channels, of the parts it has a
@@ -109,7 +108,7 @@ def plan_file(
     _one_carriage(score, playing)
     score, playing, _ = on_the_keys(score, playing, board.strip)
     # lit as the rig's own planner lights a song it is sent (Orchestrator Lite): no finish
-    plan = build_plan(score, instruments=playing, count_in=count_in, finish=False, stored=True)
+    plan = build_plan(score, instruments=playing, finish=False, stored=True)
     messages = plan.messages
     _fits_the_device(messages)
     return PlanFile(plan_title(score.meta.title), _from_zero(messages, board.channels))

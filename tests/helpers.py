@@ -8,7 +8,7 @@ from pathlib import Path
 
 import mido
 
-from duet.instruments.profile import RobotProfile, robot_profile
+from duet.instruments.profile import KeyboardProfile, RobotProfile, robot_profile
 from duet.music.song import Song
 from duet.orchestrator import for_piano as for_piano_module
 from duet.songwriter.compose import CompositionRequest
@@ -292,3 +292,10 @@ read = partial(for_piano_module.read, find=tune_notes)
 for_piano = partial(for_piano_module.for_piano, find=tune_notes)
 song_for_piano = partial(for_piano_module.song_for_piano, find=tune_notes)
 with_the_bottles = partial(for_piano_module.with_the_bottles, find=tune_notes)
+
+
+def under_a_strip_of(piano: KeyboardProfile, leds_per_m: float) -> KeyboardProfile:
+    """The same keyboard under a strip of another density."""
+    human = piano.instrument.human
+    guide = piano.led.revised({"leds_per_m": leds_per_m})
+    return KeyboardProfile(piano.instrument.revised({"human": human.revised({"guide": guide})}))

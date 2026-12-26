@@ -14,7 +14,6 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
 from duet.conductor.perform import LOOKAHEAD_US
-from duet.instruments.instrument import as_set
 from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile, physical
 from duet.music.pitch import midi_to_name
@@ -71,10 +70,9 @@ def _numbers(robot: RobotProfile) -> dict[str, str]:
 
 
 def _carriage(robot: RobotProfile) -> dict[str, str]:
-    """How long the carriage really takes, whatever the songs are planned for: the
-    reachability table, each cell coloured by its time; and what the orchestrator makes of
-    it."""
-    matrix = reachability(RobotProfile(as_set(robot.instrument, "limited")))
+    """How long the carriage takes: the reachability table, each cell coloured by its
+    time."""
+    matrix = reachability(robot)
     names = [escape(midi_to_name(p)) for p in matrix.pitches]
     slowest = max(max(row) for row in matrix.seconds)
     fastest = min(min(row) for row in matrix.seconds)
@@ -94,12 +92,6 @@ def _carriage(robot: RobotProfile) -> dict[str, str]:
     )
     return {
         "reach_table": table,
-        "planned": (
-            "The orchestrator fits every song for the physical rig to these times."
-            if robot.kinematics.limited
-            else "This server's orchestrator does not fit songs to these times "
-            "(<code>DUET_CARRIAGE_SPEED</code>)."
-        ),
         "heat_max": str(HEAT_MAX),
         "fastest": f"{round(fastest * 1000)} ms",
         "slowest": f"{round(slowest * 1000)} ms",

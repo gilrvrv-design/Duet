@@ -62,12 +62,11 @@ def record_live(
     *,
     clock: StoppableClock,
     watcher: Watcher = NOBODY,
-    max_s: float = RECORD_MAX_S,
 ) -> tuple[str, Tape]:
     """Keep the sound of the microphone a practice on the same boards hears the pianist
     with, as the page plays the script: each step it lights (``marks``) lit on the board's
     strip and kept with when it showed, each bottle it sounds kept with when the Hub heard
-    of it, until the page says the script is done or ``max_s`` of sound is kept. The
+    of it, until the page says the script is done or RECORD_MAX_S of sound is kept. The
     device id of the board whose microphone it is, and the sound with its labels.
     ``watcher`` is told which microphone it is, once it listens; stopped through
     ``clock``, which raises. The lights go out at the end."""
@@ -76,7 +75,7 @@ def record_live(
         board = played.listening
         sound = devices.enter_context(rig_sound(board))
         watcher.listening(Listening(board, "hub"))
-        tape, lit = Tape(sound.rate, max_s), ()
+        tape, lit = Tape(sound.rate, RECORD_MAX_S), ()
         try:
             while not tape.full:
                 clock.sleep_until(clock.now_us() + POLL_US)

@@ -1,7 +1,5 @@
 from collections import Counter
 
-import pytest
-
 from duet.instruments.profile import robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.feasibility import check_robot
@@ -77,34 +75,6 @@ def test_tempo_lowered_when_too_much_would_be_dropped():
     assert result.song.meta.tempo_bpm < 120
     assert result.count("drop") < 4
     assert check_robot(result.song, BOTTLES, part="robot").ok
-
-
-def test_an_unlimited_carriage_keeps_the_tempo():
-    """DUET_CARRIAGE_SPEED=unlimited: the arpeggio that is slowed above plays as written."""
-    from duet.instruments.instrument import as_set, plan_carriages
-
-    pitches = ["C5", "C6"] * 4
-    score = make_song(robot=[(1, 1 + i * 0.5, 0.5, p) for i, p in enumerate(pitches)])
-    free = type(BOTTLES)(as_set(BOTTLES.instrument, "unlimited"))
-    result = repair_robot(score, free, part="robot")
-    assert result.changes == []
-    assert result.song.meta.tempo_bpm == 120
-    with pytest.raises(ValueError, match="limited or unlimited"):
-        plan_carriages("fast")
-
-
-def test_the_carriage_speed_set_applies_to_instruments_loaded_after():
-    """The CLI and the app set the carriage speed as they start; a built-in instrument
-    already loaded is loaded again at the new speed."""
-    from duet.instruments.instrument import instrument, plan_carriages
-
-    assert instrument(BOTTLES.id).bot.kinematics.limited
-    try:
-        plan_carriages("unlimited")
-        assert not instrument(BOTTLES.id).bot.kinematics.limited
-    finally:
-        plan_carriages("limited")
-    assert instrument(BOTTLES.id).bot.kinematics.limited
 
 
 def timing_fixed(score, profile, part: str) -> dict:

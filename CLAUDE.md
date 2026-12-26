@@ -116,6 +116,11 @@ The Pragmatic Programmer, applied:
   until then. To do: write it in the firmware (a first version is in the history, commit
   a5d90d4), flash the bottle rig and check it on hardware, then measure its carriage and
   store the measured numbers on the rig. The piano board needs no update.
+- Bug, firmware: the bottle rig's distance sensor should find the bottles, and does not. It
+  only refuses a strike where it sees none (`OFF_BOTTLE`, `DUET_BOTTLE_SENSOR` builds). To
+  do: after homing, sweep the rail, take each bottle's position from the sensor, check
+  there are as many as the profile has, and play by those positions (they are what the rig
+  would give in `describe`, above). Check it on hardware.
 - ChatGPT's arranging words are being tuned in the arrange lab (`/v1/arrange-lab`,
   docs/design/arranging.md step 6). The target is the duet ChatGPT wrote in the chat
   test, which sounds best: piano carries the tune over both hands across the keyboard,

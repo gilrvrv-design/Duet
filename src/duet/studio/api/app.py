@@ -21,7 +21,6 @@ from duet.conductor.link.dialed import RigKeys, parse_keys
 from duet.conductor.perform import Performance
 from duet.conductor.practices import KeyInputs, Practices, machine_inputs
 from duet.conductor.rigs import SIMULATED_AT_ONCE, LinkedRig, SimulatedRigs
-from duet.instruments.instrument import CARRIAGE_SPEED, plan_carriages
 from duet.instruments.profile import VIRTUAL_XYLOPHONE
 from duet.music.song import DUO, LineUpError
 from duet.record import Mode, PlayedNote
@@ -123,7 +122,6 @@ def create_app(
     transcriber: Transcriber | None = None,
     arranger: Arranger | None = None,
     rig_keys: RigKeys | None = None,
-    carriage_speed: str | None = None,
 ) -> FastAPI:
     """The app, on the context ``context_from_env`` makes of the arguments (all but
     ``idle_stop``), answering pages' origins from ``DUET_DEVICE_ORIGINS`` (a regular
@@ -142,7 +140,6 @@ def create_app(
         transcriber=transcriber,
         arranger=arranger,
         rig_keys=rig_keys,
-        carriage_speed=carriage_speed,
     )
     activity = Activity()
     app = FastAPI(title="Duet", version=__version__, lifespan=_lifespan(ctx, activity, idle_stop))
@@ -173,7 +170,6 @@ def context_from_env(
     transcriber: Transcriber | None = None,
     arranger: Arranger | None = None,
     rig_keys: RigKeys | None = None,
-    carriage_speed: str | None = None,
 ) -> AppContext:
     """What every route needs. Everything can be passed in; the defaults read
     ``DUET_DB``, ``DUET_EXAMPLES`` and ``DUET_PROTECTED_MELODIES``.
@@ -195,9 +191,7 @@ def context_from_env(
     an hour, and the arrange lab at most ``DUET_LAB_PER_HOUR``, a budget of its own;
     duet.studio.api.arranger). ``rig_keys``: the rigs that may dial the site
     and be played as ``rig://<device id>`` (default: ``DUET_RIG_KEYS``,
-    duet.conductor.link.dialed). ``carriage_speed``: how carriages are planned for
-    (``plan_carriages``; default: ``DUET_CARRIAGE_SPEED``, else limited)."""
-    plan_carriages(carriage_speed or os.environ.get(CARRIAGE_SPEED, "limited"))
+    duet.conductor.link.dialed)."""
     store = store or store_from_env(os.environ.get("DUET_DB"))
     if examples_dir is None and os.environ.get("DUET_EXAMPLES"):
         examples_dir = os.environ["DUET_EXAMPLES"]

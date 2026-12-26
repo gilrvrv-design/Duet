@@ -40,7 +40,7 @@ def test_jump_too_fast():
     assert violation.code == Code.TOO_FAST
     assert violation.available_s == pytest.approx(0.25)
     assert violation.needed_s == pytest.approx(0.547)
-    assert violation.shortfall_s == pytest.approx(0.297)
+    assert violation.needed_s - violation.available_s == pytest.approx(0.297)
     assert (
         report.feedback() == "bar 1 beat 1.5: robot needs 0.55 s to go from C5 to C6 but has 0.25 s"
     )

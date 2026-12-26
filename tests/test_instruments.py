@@ -100,13 +100,6 @@ def test_profiles_are_read_only_views_of_an_instrument():
         KeyboardProfile(BOTTLES)
 
 
-def test_a_keyboard_under_a_strip_of_another_density():
-    piano = keyboard_profile()
-    sparse = piano.with_leds_per_m(30)
-    assert sparse.led.leds_per_m == 30 and sparse.led.white_key_mm == piano.led.white_key_mm
-    assert (sparse.id, sparse.low, sparse.high) == (piano.id, piano.low, piano.high)
-
-
 def test_the_virtual_xylophone_plays_the_physical_rig_s_songs_on_its_own_carriage():
     """A song names the physical rig's instrument; the virtual one plays it by its own
     numbers, and a duet made for the virtual one is the physical rig's to play too."""
@@ -120,6 +113,14 @@ def test_the_virtual_xylophone_plays_the_physical_rig_s_songs_on_its_own_carriag
     changes = lambda robot: for_the_rig(song, robot)[0].changes  # noqa: E731
     assert changes(slowed) and not changes(virtual) and not changes(physical)
     assert virtual.instrument.named_in_songs == physical.instrument.named_in_songs == physical.id
+
+
+def test_an_instrument_that_stands_in_for_another_is_it_but_for_what_its_file_says():
+    virtual, physical = robot_profile(VIRTUAL_XYLOPHONE), robot_profile()
+    assert virtual.notes == physical.notes and virtual.sound == physical.sound
+    assert virtual.kinematics.travel_steps == physical.kinematics.travel_steps
+    assert virtual.striker.duty_limit == physical.striker.duty_limit
+    assert virtual.kinematics != physical.kinematics and virtual.striker != physical.striker
 
 
 def test_the_virtual_xylophone_is_faster_than_the_physical_rig():

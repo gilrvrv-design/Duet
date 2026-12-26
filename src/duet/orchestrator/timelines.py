@@ -225,7 +225,6 @@ class LedCue:
 def led_plan(
     score: Song,
     keyboard: KeyboardProfile,
-    lead_beats: float = EARLY_LIGHT_BEATS,
     count_in_bars: int = COUNT_IN_BARS,
     *,
     part: str,
@@ -247,7 +246,7 @@ def led_plan(
     total = led_count(keyboard)
     cues = _count_in(score, total, count_in_bars)
     counted_in_s = _counted_in_s(score, count_in_bars)
-    early = early_lights(score, keyboard, lead_beats, count_in_bars, part=part)
+    early = early_lights(score, keyboard, count_in_bars, part=part)
     after = _next_after(score, part, counted_in_s) if show_next else {}
     keys: dict[tuple[int, int], list[LedCue]] = {}  # a key's LEDs -> its lights so far
     for t in timed_events(score, part):
@@ -268,12 +267,11 @@ def led_plan(
 def early_lights(
     score: Song,
     keyboard: KeyboardProfile,
-    lead_beats: float = EARLY_LIGHT_BEATS,
     count_in_bars: int = COUNT_IN_BARS,
     *,
     part: str,
 ) -> dict[float, float]:
-    """Each lit note's start -> when its early window opens: ``lead_beats`` before it,
+    """Each lit note's start -> when its early window opens: EARLY_LIGHT_BEATS before it,
     once the count-in has ended; a note whose window would open at its start has none.
     The pianist's key counts as the note's from then (in wait mode)."""
     spb = seconds_per_beat(score.meta.tempo_bpm)
@@ -282,7 +280,7 @@ def early_lights(
         t.start_s: on
         for t in timed_events(score, part)
         if led_span(t.event.pitch, keyboard) is not None
-        and (on := max(t.start_s - lead_beats * spb, counted_in_s)) < t.start_s
+        and (on := max(t.start_s - EARLY_LIGHT_BEATS * spb, counted_in_s)) < t.start_s
     }
 
 

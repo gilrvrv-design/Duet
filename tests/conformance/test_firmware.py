@@ -10,7 +10,7 @@ import subprocess
 import pytest
 
 from duet.conductor.perform import VirtualClock, one_rig, perform
-from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.instruments.profile import VIRTUAL_XYLOPHONE, keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.repair import repair_robot
@@ -160,6 +160,13 @@ def test_firmware_limits_match_the_profile(firmware_cli):
     limits = DeviceLimits.from_channel(firmware_channels(firmware_cli)[0])
     assert mismatches(limits, BOTTLES) == []
     assert limits.max_pulse_us == FIRMWARE_MAX_PULSE_US
+    # the virtual xylophone asks for the fastest moves the firmware takes, on the same rig
+    virtual = robot_profile(VIRTUAL_XYLOPHONE)
+    config = (ROOT / "firmware/lib/duet_core/src/duet_config.hpp").read_text()
+    fastest = {n: float(v) for n, v in re.findall(r"float (max_\w+) = ([\d.]+)f;", config)}
+    assert mismatches(limits, virtual) == []
+    assert virtual.kinematics.v_max_mm_s == fastest["max_speed_mm_s"]
+    assert virtual.kinematics.a_max_mm_s2 == fastest["max_accel_mm_s2"]
     # A glockenspiel profile allows a higher duty limit than this firmware enforces.
     assert any("duty_limit" in m for m in mismatches(limits, robot_profile("glock-v1")))
 

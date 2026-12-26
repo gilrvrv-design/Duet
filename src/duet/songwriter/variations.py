@@ -207,7 +207,6 @@ def vary(
     instruction: str,
     edit: Edit | None = None,
     robot: RobotProfile | None = None,
-    keyboard: KeyboardProfile | None = None,
 ) -> tuple[Song, str]:
     """Apply a variation. Returns (new score, what was done).
 
@@ -215,7 +214,7 @@ def vary(
     copyright guard; it is called with the score, the instruction and keyword arguments
     ``robot``, ``keyboard`` and ``difficulty``."""
     robot = robot or robot_profile()
-    keyboard = keyboard or keyboard_profile()
+    keyboard = keyboard_profile()
     playing = in_use(robot, keyboard)
     bots = [p for p in performers(score, playing) if isinstance(p, Bot)]
     word = instruction.strip().lower()  # see is_built_in

@@ -24,18 +24,11 @@ def travel_time_s(distance_mm: float, v_max: float, a_max: float) -> float:
 
 
 def move_time_s(from_steps: int, to_steps: int, kin: Kinematics) -> float:
-    """Travel plus settle time between two carriage positions (0 if they are the same): how
-    long the carriage really takes."""
+    """Travel plus settle time between two carriage positions (0 if they are the same)."""
     if from_steps == to_steps:
         return 0.0
     distance = (to_steps - from_steps) / kin.steps_per_mm
     return travel_time_s(distance, kin.v_max_mm_s, kin.a_max_mm_s2) + kin.settle_ms / 1000
-
-
-def planned_move_s(from_steps: int, to_steps: int, kin: Kinematics) -> float:
-    """The time the planner allows for a move: the real one, or none when the carriage's
-    speed is set unlimited (the carriage still travels; it then strikes late)."""
-    return move_time_s(from_steps, to_steps, kin) if kin.limited else 0.0
 
 
 @dataclass(frozen=True)
@@ -49,7 +42,7 @@ class Reachability:
         return self.seconds[i][j]
 
     def as_table(self) -> str:
-        """Plain-text table in milliseconds, for LLM prompts and humans."""
+        """Plain-text table in milliseconds (docs/internals.md has one)."""
         names = [midi_to_name(p) for p in self.pitches]
         lines = ["from\\to " + " ".join(f"{n:>5}" for n in names)]
         for name, row in zip(names, self.seconds, strict=True):
@@ -63,7 +56,7 @@ def strike_interval_s(profile: RobotProfile, i: int, j: int) -> float:
     The striker must finish its pulse before the carriage moves; a repeat on the
     same bottle needs the solenoid recovery time.
     """
-    move = planned_move_s(profile.notes[i].steps, profile.notes[j].steps, profile.kinematics)
+    move = move_time_s(profile.notes[i].steps, profile.notes[j].steps, profile.kinematics)
     return strike_gap_s(profile, move)
 
 

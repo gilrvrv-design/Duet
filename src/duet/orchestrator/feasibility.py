@@ -42,12 +42,6 @@ class Violation:
     needed_s: float | None = None
     available_s: float | None = None
 
-    @property
-    def shortfall_s(self) -> float:
-        if self.needed_s is None or self.available_s is None:
-            return 0.0
-        return self.needed_s - self.available_s
-
 
 @dataclass
 class Report:

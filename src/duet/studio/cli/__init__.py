@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 
 from duet.conductor.link.gateway import DeviceFault, DeviceMismatch
-from duet.instruments.instrument import CARRIAGE_SPEED, plan_carriages
 from duet.listener.recording import RecordingError
 from duet.music.pitch import PitchError
 from duet.music.song import DUO, LineUpError
@@ -65,7 +63,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        plan_carriages(os.environ.get(CARRIAGE_SPEED, "limited"))
         return args.func(args)
     except tuple(kind for kind, _ in FAILURES) as exc:
         print(f"duet {args.command}: {exc}", file=sys.stderr)

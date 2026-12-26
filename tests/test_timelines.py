@@ -23,7 +23,7 @@ from duet.orchestrator.timelines import (
     white_keys,
 )
 from duet.protocol import LED_STRIP, Channel
-from helpers import make_song
+from helpers import make_song, under_a_strip_of
 
 BOTTLES = robot_profile()
 PIANO = keyboard_profile()
@@ -40,21 +40,6 @@ def test_the_carriage_timeline_moves_just_in_time():
     assert second.move_start_s == pytest.approx(second.fire_s - second.move_s)
     assert second.move_start_s > first.fire_s + first.pulse_us / 1e6
     assert third.move_s == 0
-
-
-def test_an_unlimited_carriage_still_travels_and_strikes_when_it_arrives():
-    """DUET_CARRIAGE_SPEED=unlimited frees the plan, not the motor: the carriage still
-    moves to each bottle, and a leap too fast for it is struck late, never skipped."""
-    from duet.instruments.instrument import as_set
-
-    free = type(BOTTLES)(as_set(BOTTLES.instrument, "unlimited"))
-    leaps = make_song(robot=[(1, 1 + i * 0.25, 0.25, p) for i, p in enumerate(["C5", "C6"] * 3)])
-    commands = carriage_timeline(leaps, free, part="robot").commands
-    assert all(c.move_s > 0 for c in commands)  # every note is another bottle
-    for before, c in zip(commands, commands[1:], strict=False):
-        assert c.move_start_s >= before.fire_s + before.pulse_us / 1e6  # struck, then leaves
-        assert c.move_start_s == pytest.approx(c.fire_s - c.move_s)  # there when it strikes
-    assert commands[-1].sound_s > 5 * 0.125  # 120 bpm: written at 0.625 s, heard later
 
 
 def test_the_carriage_timeline_refuses_infeasible_songs():
@@ -103,7 +88,7 @@ def test_each_key_lights_its_own_leds_over_where_it_is():
 
 
 def test_a_sparse_strip_still_lights_one_led_per_key():
-    sparse = PIANO.with_leds_per_m(30)  # 33 mm between LEDs: wider than a key
+    sparse = under_a_strip_of(PIANO, 30)  # 33 mm between LEDs: wider than a key
     assert all(led_span(m, sparse)[1] == 1 for m in range(21, 109))
 
 

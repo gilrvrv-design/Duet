@@ -73,10 +73,6 @@ class MicListener:
     def __post_init__(self) -> None:
         self._judge = ExpectedNotes(self.sr, robot=self.robot, keyboard=self.keyboard)
 
-    def expect_robot(self, sounds: list[RobotSound]) -> None:
-        """Tell the listener when the robot will sound (from the conductor's plan)."""
-        self.robot_sounds = sorted(sounds, key=lambda s: s.t_us)
-
     # streaming ----------------------------------------------------------------
     def feed(self, samples: np.ndarray, t0_us: int | None = None) -> list[PlayedNote]:
         """Add a block of mono samples starting at clock time ``t0_us``; return new notes."""
