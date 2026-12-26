@@ -1,4 +1,4 @@
-"""The How page: a practice step by step, the rig emulator, what a lab run goes through,
+"""The How page: a practice step by step, the rig emulator, what the firmware lab does,
 and how fast the carriage moves. Each number on it is read, as the page is served, from
 the code that uses it or from the instrument profile of the server's rig (the built-in
 bot instrument where the server has no rig). It also shows the bench's wiring, as the

@@ -15,23 +15,21 @@
   .lab-about li::before { content: counter(lab); font: 500 12px/22px "IBM Plex Mono", monospace; text-align: center;
     width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); color: var(--muted); }
   .lab-about li b { font-weight: 600; }
-  .lab-about code { font: 400 12.5px "IBM Plex Mono", monospace; }
   .lab-about .lab-links { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; }
   .lab-about .lab-links a { font: 500 13px/1 "IBM Plex Sans", sans-serif; color: var(--fg); text-decoration: none;
     border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; }
   .lab-about .lab-links a:hover { border-color: var(--muted); }
 </style>
 <details class="card lab-about">
-  <summary>What a run does</summary>
-  <p><b>The goal:</b> catch firmware mistakes here, before they reach a real ESP32 and a real rig.</p>
+  <summary>What the firmware lab does</summary>
+  <p>It tries out a change to the rig's firmware before it reaches a real rig.</p>
   <ol>
-    <li><span><b>The same C++, on a PC.</b> The firmware's core (<code>firmware/lib/duet_core</code>), the code the ESP32 runs, is compiled as a PC program with simulated hardware (<code>SimHal</code>; <code>ReportingHal</code> in the live rig) that records what the stepper motor, solenoid, LED strip and MIDI out would do.</span></li>
-    <li><span><b>Build and checks.</b> Built as always (warnings are errors, with the address and undefined-behaviour sanitizers), then the core's unit tests, then its fuzzer: seeded cases and every input that ever crashed it.</span></li>
-    <li><span><b>A song, through the real protocol.</b> The Hub plans the song and conducts it with device-protocol messages, as it would a real rig; each message is fed to the core at the moment it arrived. Without the Hub, the core plays a plan stored on it, or plans a MIDI file itself.</span></li>
-    <li><span><b>Compared with the Hub's model.</b> The Hub's own model of the rig played the same performance: every strike, light and move of the core is checked against it. The view draws what the core's hardware did, with the model as a faint carriage.</span></li>
+    <li><span><b>Build.</b> The changed firmware is compiled to run on a computer, with an emulated motor, striker and lights.</span></li>
+    <li><span><b>Test.</b> It goes through the firmware's own tests, then random inputs that try to break it.</span></li>
+    <li><span><b>Play.</b> The Hub plays a song on it, as it would on a real rig.</span></li>
+    <li><span><b>Compare.</b> Every strike, light and move is checked against what the Hub expects.</span></li>
   </ol>
   <div class="lab-links">
-    <a href="<!--DUET_REPO-->/blob/main/docs/testing.md" target="_blank" rel="noopener">docs/testing.md ↗</a>
-    <a href="<!--DUET_REPO-->/blob/main/docs/architecture.md" target="_blank" rel="noopener">docs/architecture.md ↗</a>
+    <a href="<!--DUET_REPO-->/blob/main/docs/testing.md" target="_blank" rel="noopener">How Duet is tested ↗</a>
   </div>
 </details>
