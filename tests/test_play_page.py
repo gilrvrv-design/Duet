@@ -2706,7 +2706,7 @@ SEEN_3D = """
 window.seen = {};  // the 3D views' data- attributes, each value as it changed
 const SEEN = [
   "ringing", "carriage", "glow", "sloshing", "rippling", "camera", "notes", "sparks",
-  "striker", "swaying", "swell", "pulse",
+  "striker", "swaying",
 ];
 new MutationObserver((changes) => {
   for (const c of changes)
@@ -2746,24 +2746,28 @@ def test_the_rig_the_piano_and_the_score_are_drawn_in_3d_as_the_practice_plays(h
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
     seen = phone.evaluate("window.seen")
-    assert "72" in seen["ringing"] and "74" in seen["ringing"]  # C5, then D5
+    rig, score3d = phone.locator("#rig3d"), phone.locator("#score3d")
+    expect(rig).to_have_attribute("data-struck", "72:1 74:1")  # C5, then D5
     assert len(set(seen["carriage"])) > 1  # it moved along the rail
-    assert "60" in seen["glow"]  # the pianist's C4, lit
+    lit = phone.locator("#piano")  # the pianist's C4, lit to play
+    expect(lit).to_have_attribute("data-lit-to-play", re.compile(r"\b60:"))
     assert any("hit:1" in drawn for drawn in seen["notes"])  # C4, graded on the score
     expect(phone.locator("#score3d")).to_have_attribute("aria-label", re.compile("bar"))
+    done = dict(kv.split(":") for kv in rig.get_attribute("data-moves").split())
+    pulses = score3d.get_attribute("data-pulses")
     moved = {
         "camera": len(set(seen["camera"])) > 1,
         "slosh": any("72" in b for b in seen.get("sloshing", [])),
         "ripples": any("72" in b for b in seen.get("rippling", [])),
         "sparks": any("bot:" in thrown for thrown in seen.get("sparks", [])),
         "sparks for a hit": any("hit:" in thrown for thrown in seen.get("sparks", [])),
-        "swelled": any(float(swell) > 1.05 for swell in seen.get("swell", [])),
-        "pulsed for a bottle": "bot" in seen.get("pulse", []),
-        "pulsed for a hit": "hit" in seen.get("pulse", []),
-        "wound up and bounced": {"back", "bounce"} <= set(seen["striker"]),
-        "swayed": "true" in seen.get("swaying", []),
+        "swelled": int(score3d.get_attribute("data-swelled")) > 0,
+        "pulsed for a bottle": "bot:" in pulses,
+        "pulsed for a hit": "hit:" in pulses,
+        "wound up": int(done["wound"]) > 0,
+        "bounced": int(done["bounced"]) > 0,
+        "swayed": int(done["swayed"]) > 0,
     }
-    assert set(seen["striker"]) >= {"hit"}
     assert moved == dict.fromkeys(moved, motion == "no-preference"), moved
 
 

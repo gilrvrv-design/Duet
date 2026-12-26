@@ -12,11 +12,19 @@ const view3d = {
   on: false,  // shown in the flat drawing's place
   rig: null, piano: null, score: null,  // each view: its renderer, camera, and what it was built for
   then: 0,  // the last frame drawn, for the bottles' and the striker's motion
+  painting: true, restUntil: 0,  // whether this frame's pictures are rendered; when they next may be
+  // Each frame moves everything on, and renders each view on screen unless the last
+  // renders took long: after a frame of c ms, none for c ms more, so on a slow
+  // (software-drawn) browser the views take at most half the page's time and its timers,
+  // messages and flat drawings keep theirs; a picture held back is rendered once it may be
   draw(now) {
-    const dt = Math.min(0.05, (now - this.then) / 1000);
+    const dt = Math.min(0.05, (now - this.then) / 1000), since = this.then;
     this.then = now;
-    if (stage) { drawRig3d(this.rig, now, dt); drawPiano3d(this.piano, now); }
+    this.painting = now >= this.restUntil;
+    if (stage) { drawRig3d(this.rig, now, dt, since); drawPiano3d(this.piano, now); }
     drawScore3d(this.score, now, dt);
+    if (this.painting) this.restUntil = 2 * performance.now() - now;
+    else setTimeout(wake, this.restUntil - now);
   },
   keyAt(e) {  // the key under a pointer: black keys stand above the white, so are met first
     const v = this.piano;
@@ -82,7 +90,18 @@ function solidView(canvas, fov) {  // a renderer drawing into canvas, and its ca
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  onScreen.observe(canvas);
   return { canvas, renderer, camera: new THREE.PerspectiveCamera(fov, 1, 1, 20000), size: "", built: null, solids: null, drawn: "" };
+}
+const inView = new WeakMap();  // each view's canvas: whether any of it is on screen
+const onScreen = new IntersectionObserver((seen) => {
+  for (const e of seen) inView.set(e.target, e.isIntersecting);
+  wake();
+});
+function painted(v) {  // the view's picture rendered, if it is on screen and may be this frame
+  if (!view3d.painting || inView.get(v.canvas) === false) return false;
+  v.renderer.render(v.solids.scene, v.camera);
+  return true;
 }
 function sized(v) {  // the view as large as its canvas on the page
   const { width, height } = measured(v.canvas), size = `${width} ${height}`;
@@ -225,6 +244,7 @@ function rigSolids(R) {
     scene, L, r, x, spacing, bottles, carriage, arm, ring, hit, sway: { x: 0, v: 0 },
     mm: (steps) => steps / R.steps_per_mm,
     rung: new WeakSet(),  // the rings already seen to start
+    struck: {}, wound: 0, moves: 0, at: null,  // what it has done since built (each bottle's strikes, wind-ups), the carriage's moves till then, and the song's clock last drawn
     centre: new THREE.Vector3(0, railY * 0.45, r * 0.5),
     low: new THREE.Vector3(-L / 2 - r * 3, -r * 0.8, -r), high: new THREE.Vector3(L / 2 + r * 1.5, railY + r * 0.8, railZ + r),
   };
@@ -249,20 +269,25 @@ function songDone(now) {
   const P = score.planned, at = score.practised ? scoreAt(now) : null;
   return at === null ? 0 : Math.max(0, Math.min(1, at / (P.bars * P.bar_ms)));
 }
-function drawRig3d(v, now, dt) {
-  if (v.built !== stage) rebuilt(v, stage, () => rigSolids(stage.rig));
+function drawRig3d(v, now, dt, since) {
+  if (v.built !== stage) { rebuilt(v, stage, () => rigSolids(stage.rig)); v.solids.moves = carriage.moves; }
   sized(v);
   const S = v.solids;
   S.carriage.position.x = S.x(carriageNow(now));
   const { angle, phase } = STILL ? { angle: struck(now) ? S.hit : 0, phase: struck(now) ? "hit" : "rest" } : striker(S, now);
   S.arm.rotation.x = angle;
-  // the arm sways sideways on its pivot, lagging the carriage as it speeds up and slows
-  if (!STILL) spring(S.sway, -0.12 * 0.42 / 160 * S.mm(carriageAccel(now)) / S.spacing, 160, 5, dt);
+  // the arm sways sideways on its pivot, lagging the carriage as it speeds up and slows:
+  // followed through the carriage's moves since the last frame, however long ago
+  if (!STILL) for (let t = Math.max(since, now - 500); t < now; t += 8) spring(S.sway, -0.12 * 0.42 / 160 * S.mm(carriageAccel(t)) / S.spacing, 160, 5, Math.min(8, now - t) / 1000);
   S.arm.rotation.z = S.sway.x;
   for (const ring of rings) if (now >= ring.t0 && !S.rung.has(ring)) {  // struck: the bottle rocks
     S.rung.add(ring);
+    S.struck[ring.midi] = (S.struck[ring.midi] ?? 0) + 1;
     if (!STILL) { const b = S.bottles.find((b) => b.midi === ring.midi); b.rock.v -= 0.9; b.ripples.push(0); }
   }
+  const at = score.practised ? scoreAt(now) : null;
+  if (!STILL && at !== null) S.wound += windUps(S.at ?? at, at);
+  S.at = at;
   let loudest = null;
   for (const b of S.bottles) {  // each glows as loud as it rings
     const loud = loudness(b.midi, now);
@@ -275,15 +300,26 @@ function drawRig3d(v, now, dt) {
   S.ring.intensity = loudest ? 1.6 * loudest.loud : 0;
   if (loudest) S.ring.position.set(loudest.b.at.position.x, S.centre.y, S.centre.z + S.L * 0.05);
   aimRig(v, now);
-  v.renderer.render(S.scene, v.camera);
+  painted(v);
   marked(v.canvas, "carriage", `${Math.round(S.carriage.position.x + S.L / 2)}`);  // mm from home, as drawn
   marked(v.canvas, "striker", phase);
   marked(v.canvas, "swaying", `${Math.abs(S.sway.x) > 0.002}`);
+  // what it has done since built, each counted as it comes on the practice's clock however
+  // seldom it is drawn: each bottle struck, the striker wound up for a bottle note, bouncing
+  // back after a strike and the arm swaying as the carriage moved (none for reduced motion)
+  marked(v.canvas, "struck", Object.entries(S.struck).map(([m, k]) => `${m}:${k}`).join(" "));
+  const strikes = Object.values(S.struck).reduce((a, k) => a + k, 0);
+  marked(v.canvas, "moves", `wound:${S.wound} bounced:${STILL ? 0 : strikes} swayed:${STILL ? 0 : carriage.moves - S.moves}`);
   marked(v.canvas, "ringing", S.bottles.filter((b) => b.glass.material.emissiveIntensity > 0.05).map((b) => b.midi).join(" "));
   marked(v.canvas, "sloshing", S.bottles.filter((b) => Math.abs(b.slosh.x) > 0.01).map((b) => b.midi).join(" "));
   marked(v.canvas, "rippling", S.bottles.filter((b) => b.ripples.length).map((b) => b.midi).join(" "));
-  const at = v.camera.position;
-  marked(v.canvas, "camera", `${Math.round(at.x)} ${Math.round(at.y)} ${Math.round(at.z)}`);
+  const from = v.camera.position;
+  marked(v.canvas, "camera", `${Math.round(from.x)} ${Math.round(from.y)} ${Math.round(from.z)}`);
+}
+// how many of the song's bottle notes the striker began to wind up for from at ``from`` to
+// ``to`` on the song's clock (ms)
+function windUps(from, to) {
+  return score.notes.filter((n) => n.lane === "bottles" && n.at_ms - WIND_MS > from && n.at_ms - WIND_MS <= to).length;
 }
 // The striker's angle toward the bottles (S.hit: its felt on the glass) and what it is
 // doing: wound back as the next bottle note of the song comes near on the practice's
@@ -418,8 +454,10 @@ function drawPiano3d(v, now) {
   const S = v.solids, { width, height } = measured(v.canvas), next = markPiano(now, width, height);
   const looks = S.keys.map((k) => keyLook(k.m, k.black, next, now));
   const drawn = `${v.size} ${JSON.stringify(looks)} ${Array.from(leds, (c) => c ?? "").join(";")}`;
+  const keysWhere = (is) => S.keys.filter((k, i) => is(looks[i])).map((k) => k.m).sort((a, b) => a - b).join(" ");
+  marked(v.canvas, "glow", keysWhere((l) => l.over?.token === "you"));  // lit to play, or awaited
+  marked(v.canvas, "pressed", keysWhere((l) => l.down));
   if (drawn === v.drawn) return;  // nothing on it changed: the same picture
-  v.drawn = drawn;
   seat(v);
   S.keys.forEach((k, i) => {
     const { down, base, over, grade } = looks[i], m = k.mesh.material;
@@ -432,8 +470,5 @@ function drawPiano3d(v, now) {
   });
   S.along.forEach(([i], j) => S.lights.setColorAt(j, leds[i] ? new THREE.Color(glow(leds[i])).convertSRGBToLinear() : tone("led-off")));
   S.lights.instanceColor.needsUpdate = true;
-  v.renderer.render(S.scene, v.camera);
-  const keysWhere = (is) => S.keys.filter((k, i) => is(looks[i])).map((k) => k.m).sort((a, b) => a - b).join(" ");
-  marked(v.canvas, "glow", keysWhere((l) => l.over?.token === "you"));  // lit to play, or awaited
-  marked(v.canvas, "pressed", keysWhere((l) => l.down));
+  if (painted(v)) v.drawn = drawn;  // else drawn again next frame
 }

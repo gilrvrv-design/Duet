@@ -6,7 +6,7 @@ const SHOWN_KEYS = [60, 84];  // the piano keys shown for a song with no piano p
 let [lo, hi] = SHOWN_KEYS;  // the piano keys shown
 let leds = [], youDown = new Map(), botDown = new Map(), rings = [];  // pitch -> its release
 const pianistDown = new Set();  // the release of each key the virtual pianist holds
-let carriage = { at: 0, move: null };  // move: {from, to, speed, accel, t0}
+let carriage = { at: 0, move: null, moves: 0 };  // move: {from, to, speed, accel, t0}; how many it has made
 let shelf = [];  // the rig's bottles along its rail (shelved)
 // The stage is drawn when something on it may have changed (wake), then each frame while
 // it moves (play.html's frame and busy).
@@ -52,9 +52,9 @@ const bottleAt = (steps) => stage.rig.bottles.reduce((a, b) => Math.abs(b.steps 
 
 function heard(event) {  // one thing the rig's hardware did
   const now = performance.now();
-  if (event.kind === "move") carriage.move = { ...event, t0: now };
-  else if (event.kind === "stop") carriage = { at: event.position, move: null };
-  else if (event.kind === "position") carriage = { at: event.steps, move: null };  // homed
+  if (event.kind === "move") Object.assign(carriage, { move: { ...event, t0: now }, moves: carriage.moves + 1 });
+  else if (event.kind === "stop") Object.assign(carriage, { at: event.position, move: null });
+  else if (event.kind === "position") Object.assign(carriage, { at: event.steps, move: null });  // homed
   else if (event.kind === "strike") {
     const bottle = bottleAt(event.position);
     rings = rings.filter((r) => now - r.t0 < stage.rig.decay_us / 1000);  // those still ringing
@@ -62,7 +62,8 @@ function heard(event) {  // one thing the rig's hardware did
     setTimeout(() => sound.note(bottle.midi, "bottle", stage.rig.decay_us / 1e6), stage.rig.latency_us / 1000);
   } else if (event.kind === "led") {
     for (let i = event.first; i < event.first + event.count; i++) leds[i] = event.rgb.some((v) => v) ? event.rgb : null;
-  } else if (event.kind === "clear") leds = [];
+    markStrip();
+  } else if (event.kind === "clear") { leds = []; markStrip(); }
   else if (event.kind === "midi") {
     const [status, pitch, vel] = event.bytes, kind = status & 0xf0;
     if (kind === 0x90 && vel > 0) { botDown.get(pitch)?.(); botDown.set(pitch, piano.press(pitch, vel)); }
@@ -83,6 +84,8 @@ function liftPianist() {  // the virtual pianist's keys still down, up
 }
 function resetStage() {  // a new practice: no lights, and no notes left sounding by the last
   leds = [];
+  litToPlay = new Map();
+  markStrip();
   for (const release of botDown.values()) release();
   botDown.clear();
   liftPianist();
@@ -279,14 +282,22 @@ function markPiano(now, W, H) {
   if ($("piano").dataset.next !== nextShown) $("piano").dataset.next = nextShown;
   const downShown = [...youDown.keys()].sort((a, b) => a - b).join(" ");  // the pianist's keys held
   if ($("piano").dataset.down !== downShown) $("piano").dataset.down = downShown;
-  const litShown = stripShown();
-  if ($("piano").dataset.lit !== litShown) $("piano").dataset.lit = litShown;
   return next;
 }
-function stripShown() {  // the strip's lit LEDs, as drawn: each colour and how many show it
+// The strip's lit LEDs as the board set them, each colour and how many show it, and how
+// many times each key has been lit to play this practice: marked as each change comes,
+// however long the page takes to draw it
+let litToPlay = new Map(), litNow = new Set();  // MIDI pitch -> times lit; the keys lit now
+function markStrip() {
   const lit = new Map();
   for (const c of leds) if (c) lit.set(`${c}`, (lit.get(`${c}`) ?? 0) + 1);
-  return [...lit].map(([c, n]) => `${n}x${c}`).sort().join(" ");
+  marked($("piano"), "lit", [...lit].map(([c, n]) => `${n}x${c}`).sort().join(" "));
+  if (!stage) return;
+  const now = new Set(), P = stage.piano;
+  for (let m = P.low; m < P.low + P.keys.length; m++) if (litKey(m)) now.add(m);
+  for (const m of now) if (!litNow.has(m)) litToPlay.set(m, (litToPlay.get(m) ?? 0) + 1);
+  litNow = now;
+  marked($("piano"), "litToPlay", [...litToPlay].sort((a, b) => a[0] - b[0]).map(([m, k]) => `${m}:${k}`).join(" "));
 }
 function drawStrip(ctx, W) {  // the LED strip in its channel, over the keys
   const P = stage.piano, { pad, scale, X } = layout;
