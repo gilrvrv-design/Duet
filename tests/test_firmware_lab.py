@@ -111,7 +111,7 @@ def test_the_lab_is_off_unless_the_server_was_started_with_it():
 
 
 def test_the_lab_says_what_it_does_as_the_simulator_page_does():
-    """One text for both pages, linking docs that exist; the lab links its diagram, and
+    """One text for both pages, linking a doc that exists; the lab links its diagram, and
     the homepage and the lab link to each other (the nav bar)."""
     from duet.rig_sim.view import lab_about, page
 
@@ -120,8 +120,7 @@ def test_the_lab_says_what_it_does_as_the_simulator_page_does():
     assert about in lab_page and about in page([], editor=True) and about not in page([])
     blob = "https://github.com/gilrvrv-design/Duet/blob/main/"
     linked = re.findall(re.escape(blob) + r'([^"]+)"', about)
-    assert {"docs/testing.md", "docs/architecture.md"} == set(linked)
-    assert all((ROOT / path).is_file() for path in linked)
+    assert linked == ["docs/testing.md"] and (ROOT / linked[0]).is_file()
     assert 'href="/v1/architecture#firmware"' in lab_page
     assert 'href="/"' in lab_page and 'href="/v1/firmware-lab"' in client.get("/").text
 
