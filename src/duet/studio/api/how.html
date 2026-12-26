@@ -36,6 +36,9 @@
   .scale i { flex: 0 1 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--panel), color-mix(in srgb, var(--accent) var(--heat-max), var(--panel))); border: 1px solid var(--line); }
   .profile-note { font-size: 13px; margin: 12px 0 0; }
 
+  /* the system diagram, drawn on white */
+  .diagram img { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+
   /* the bench wiring: the docs' own page, to scroll within the card */
   iframe.wiring { display: block; width: 100%; height: 78vh; margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 </style>
@@ -47,6 +50,7 @@
   <p class="lede">What happens when Duet plays a song.</p>
   <nav class="chips jump" aria-label="On this page">
     <a href="#practice">A practice</a>
+    <a href="#system">The system</a>
     <a href="#emulator">The rig emulator</a>
     <a href="#lab-run">The firmware lab</a>
     <a href="#carriage">The carriage</a>
@@ -67,6 +71,12 @@
     </ol>
   </section>
 
+  <section class="card" id="system">
+    <h2>The system</h2>
+    <p class="muted">Tap the diagram to open it full size.</p>
+    <a class="diagram" href="/v1/architecture/system-architecture.svg" target="_blank" rel="noopener"><img src="/v1/architecture/system-architecture.svg" width="1280" height="1126" alt="The Duet system: the Hub's components, the rig's components and hardware, and the people and services around them"></a>
+  </section>
+
   <section class="card" id="emulator">
     <h2>The rig emulator</h2>
     <p>The rig on this site is not an animation. It is an emulator that runs the rig's real firmware: the same C++ code as on the ESP32, built to run on the server.</p>
@@ -77,7 +87,7 @@
       <li><b>Sound:</b> made in the browser.</li>
     </ul>
     <p>A real rig can link to the site and play in the emulator's place.</p>
-    <div class="chips"><a href="/v1/architecture#system">System diagram →</a><a href="/v1/architecture#firmware">Firmware diagram →</a><a href="/v1/system-check">System check →</a></div>
+    <div class="chips"><a href="/v1/architecture#firmware">Firmware diagram →</a><a href="/v1/system-check">System check →</a></div>
   </section>
 
 <!--HOW lab_about-->

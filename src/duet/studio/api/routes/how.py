@@ -1,9 +1,9 @@
-"""The How page: a practice step by step, the rig emulator, what the firmware lab does,
-and how fast the carriage moves. Each number on it is read, as the page is served, from
-the code that uses it or from the instrument profile of the server's rig (the built-in
-bot instrument where the server has no rig). It also shows the bench's wiring, as the
-docs draw it (docs/bench-wiring.html), served from the checkout this package is in (the
-container copies it in: Dockerfile)."""
+"""The How page: a practice step by step, the system diagram, the rig emulator, what the
+firmware lab does, and how fast the carriage moves. Each number on it is read, as the page
+is served, from the code that uses it or from the instrument profile of the server's rig
+(the built-in bot instrument where the server has no rig). It also shows the bench's
+wiring, as the docs draw it (docs/bench-wiring.html), served from the checkout this
+package is in (the container copies it in: Dockerfile)."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from duet.teacher.grading import HIT_MS, WINDOW_MS
 router = APIRouter()
 PATH = "/v1/how"
 # The page's anchors.
-SECTIONS = ("practice", "emulator", "lab-run", "carriage", "wiring")
+SECTIONS = ("practice", "system", "emulator", "lab-run", "carriage", "wiring")
 DOCS = Path(__file__).resolve().parents[5] / "docs"
 WIRING = ("bench-wiring",)  # the wiring pages the How page shows
 HEAT_MAX = 45  # % of the accent in the slowest cell: its digits stay readable on it
