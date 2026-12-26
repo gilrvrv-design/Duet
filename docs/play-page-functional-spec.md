@@ -1,11 +1,11 @@
 # Play page: functional spec and user flows
 
-**Status:** describes the Play page as it is on 2026-12-26.
+**Status:** describes the Play page as it is on 2026-12-26, with the changes decided
+since ([Decisions](#decisions)), which are not built yet.
 **Scope:** what a person can do on the page, what the page must do in answer, and the
 flows between. How it is built is left out; that is in
 [How the Hub works](internals.md) and the [back-end functional spec](backend-functional-spec.md).
-Behaviour that does not meet these requirements today is listed in
-[Known gaps](#known-gaps).
+Where the page does not meet these requirements today, [Known gaps](#known-gaps) says so.
 
 ## 1. Purpose and users
 
@@ -105,6 +105,9 @@ flowchart TD
 2. With a linked microphone, they can go to the microphone test and come back. The way of
    listening saved there is used here.
 3. Either instrument can be swapped for its on-screen version, and back, between practices.
+4. If another practice is playing on the rig when the pianist presses **Start**, the page
+   says so and asks whether to end it. Yes ends it and starts theirs; no leaves it
+   playing, and their choices are free again.
 
 ### Flow C: load a song
 
@@ -113,7 +116,7 @@ flowchart TD
     a[Load a song: choose a file] --> b{Made before in<br/>this browser?}
     b -- yes --> c[Chosen at once; says it was made before]
     b -- no --> d[Progress: Read, Arrange, Fit to bottles]
-    d -- Cancel --> x[Stops waiting; no song is added]
+    d -- Cancel --> x[The song is no longer made; none is added]
     d -- fails --> e[Says why] --> f{Next}
     f -- Try again --> d
     f -- Choose another --> a
@@ -183,7 +186,7 @@ see the rig and the piano move, and tap once to hear them. Leaving does not affe
 | PP-20 | A person can load a MIDI file (up to 2 MB) or an MP3, WAV or M4A recording (up to 64 MB). |
 | PP-21 | A person can compose a song from a description of up to 300 characters. |
 | PP-22 | Every loaded file is made into a duet, whatever is chosen under Who plays. |
-| PP-23 | One song is made at a time. The page shows the time so far, the current step, the usual wait, and Cancel. |
+| PP-23 | One song is made at a time. The page shows the time so far, the current step, the usual wait, and Cancel. Cancel stops the song being made as soon as possible: no more AI tries are spent on it, and it holds up no other song. |
 | PP-24 | A finished song says how it was arranged or composed, and what was changed to fit the bottles: notes moved, dropped or folded, and any slowing. |
 | PP-25 | A finished song waits for **Use it** and does not replace the song chosen meanwhile. Two exceptions take effect at once: the chosen song made again, and a duet asked for by turning the bottles on for the song still chosen. |
 | PP-26 | If the AI arranger is unavailable, over its hourly limit, or gives no playable duet, a loaded file is arranged by fixed rules instead, and the page says so. That version is for this visit only, so adding the file again asks the AI again. |
@@ -245,14 +248,14 @@ see the rig and the piano move, and tap once to hear them. Leaving does not affe
 
 | ID | Requirement |
 |---|---|
-| PP-90 | From Start until the practice ends, the song, instruments, level, mode, tempo, number of keys, and adding or forgetting a song are held. Stop is available once it plays. |
+| PP-90 | From Start until the practice ends, the song, instruments, level, mode, tempo, number of keys, and adding or forgetting a song are held. Stop is available once the site has accepted the practice, count-in included. |
 | PP-91 | One bar of count-in comes before the song. |
 | PP-92 | The keys to play light up while they are to be held. |
 | PP-93 | The bottles and the carriage on screen move and sound as the rig reports them. |
 | PP-94 | The score follows the music and shows the current bar. Scrolled by hand, it pauses for a few seconds, then follows again. |
 | PP-95 | In Wait mode, the page names the keys it waits for. |
-| PP-96 | Each heard note is graded as soon as its grade is settled, on its key and on the score, with running counts of to come, hit, early/late and missed. |
-| PP-97 | Start ends any practice still playing on the same rig and takes the rig over. |
+| PP-96 | Each heard note is graded as soon as its grade is settled, on its key and on the score, with running counts of to come, hit, early/late, wrong and missed. Each note shows whether it was wrong or missed. |
+| PP-97 | If another practice is playing on the same real rig, Start says so and asks before ending it. A practice the same browser tab left behind is ended without asking. |
 | PP-98 | If every rig is busy and none can be taken over, the page says so. |
 | PP-99 | When the song ends, the lights over the keys flash three times. |
 
@@ -263,7 +266,7 @@ see the rig and the piano move, and tap once to hear them. Leaving does not affe
 | Hit | Within 0.1 s of the note's time | From 0.1 s early to one beat after the music began to wait |
 | Early / late | Up to 0.3 s off | Pressed sooner than that, or after more than a beat |
 | Missed | No right key within 0.3 s | Does not arise: the music waits for the note |
-| Wrong (counted with missed) | Another key was pressed while the note was due | Another key was pressed before the right one |
+| Wrong | Another key was pressed while the note was due | Another key was pressed before the right one |
 
 ### 4.10 Ending and interruptions
 
@@ -324,19 +327,26 @@ see the rig and the piano move, and tap once to hear them. Leaving does not affe
 
 ## Known gaps
 
-Found while writing this spec, on the page as it is:
+Where the page as it is differs from the requirements:
 
 | Requirement | What happens today |
 |---|---|
+| PP-23 | Cancel only stops waiting. The song is made to the end and then lost, and another may have to wait behind it. |
 | PP-90 | A song that was ready before Start can still be chosen with **Use it** while a practice plays. The page then shows the new song's details over the practice still playing, and Start comes on again. Seen on the page. |
+| PP-96 | Wrong notes are shown and counted as missed. |
+| PP-97 | Start ends the other practice without asking, and neither person is told why. |
 | PP-100 | The result opens with a line for engineers in Play along ("played 303 commands"). Seen on the page. |
 | PP-133 | The grade of each single note, on its key and on the score, is shown by colour alone; only the counts and the result are in words. Read in the code. |
 
-## Open questions
+## Decisions
 
-1. Should Stop work while a practice is still starting?
-2. Should **Cancel** also stop the song being made? Today the page only stops waiting for it.
-3. Should Start ask first when it would end another person's practice on a shared real rig?
-4. Should **Forget song** ask for confirmation? A forgotten song cannot be brought back.
-5. Should wrong notes be counted apart from missed ones?
-6. Should mode, tempo and who plays be remembered between visits, as the song is?
+Made on 2026-12-26:
+
+| Question | Decision | Requirement |
+|---|---|---|
+| Should Stop work before the site has accepted a practice? | No, as today | PP-90 |
+| Should Cancel also stop the song being made? | **Yes, a change** | PP-23 |
+| Should Start ask before ending another practice on a shared real rig? | **Yes, a change** | PP-97 |
+| Should Forget song ask first, or offer an undo? | No, as today | PP-15 |
+| Should wrong notes be counted apart from missed ones? | **Yes, a change** | PP-96 |
+| Should mode, tempo and who plays be remembered between visits? | No, as today | Defaults in [Main flow](#2-main-flow) |
