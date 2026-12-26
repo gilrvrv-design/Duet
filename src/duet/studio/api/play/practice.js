@@ -192,10 +192,13 @@ function detectionWords() {  // what finds the notes in the microphone's sound, 
 addEventListener("storage", showChoices);
 addEventListener("pageshow", (e) => e.persisted && showChoices());
 const BOTTLES = { robot: "bottle rig", virtual: "bottles on screen", off: "piano solo" };
-// The choices, as chips over Start: the song, the level (its button's word), the size of
+const pressedWord = (which) => document.querySelector(`${which}[aria-pressed=true]`).firstChild.textContent;
+// The choices, on the folded cards' lines and as chips over Start: the song, the level (its button's word), the size of
 // the site's piano (none for Fit), the mode, the tempo and the bottles; none until there
 // is a song.
 function showSummary() {
+  $("who-sum").textContent = `${pressedWord("[data-pianist]")} · ${BOTTLES[choice.bottles]}`;
+  $("how-sum").textContent = `${MODES[mode].label} · ${$("tempo-out").textContent}`;
   const level = levelChosen().firstChild.textContent;
   const keys = sitePiano() && keysOf(sitePiano());
   const chips = [songTitle(), level, keys, MODES[mode].label, $("tempo-out").textContent, BOTTLES[choice.bottles]];

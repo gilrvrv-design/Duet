@@ -285,6 +285,30 @@ def test_the_song_card_folds_to_one_line_once_a_song_is_chosen(hub, phone):
     expect(menu).to_be_hidden()
 
 
+def test_each_card_folds_to_a_line_saying_what_is_chosen_and_opens_again(hub, phone):
+    """The score, Who plays and Practice: a press on the heading folds the card to one line,
+    kept for the next visit; another opens it."""
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    folds = {
+        "Score": ("#score-card", "#score", None),
+        "Who plays": ("#who-card", "[data-pianist=virtual]", "On screen · bottles on screen"),
+        "Practice": ("#how-card", "#tempo", "Wait · 100%"),
+    }
+    for name, (card, inside, says) in folds.items():
+        phone.get_by_role("button", name=name, exact=True).click()
+        expect(phone.locator(inside)).to_be_hidden()
+        assert phone.locator(card).bounding_box()["height"] < 70  # one line
+        if says:
+            expect(phone.locator(f"{card} .fold-sum")).to_have_text(says)
+    phone.reload()
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    for name, (_, inside, _) in folds.items():
+        expect(phone.locator(inside)).to_be_hidden()
+        phone.get_by_role("button", name=name, exact=True).click()
+        expect(phone.locator(inside)).to_be_visible()
+
+
 def test_the_score_shows_before_start_as_the_practice_will_plan_it(hub, phone):
     """As soon as a song is chosen, its score, every note to come and no playhead; asked
     again at the tempo chosen (POST /v1/live/planned)."""

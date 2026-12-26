@@ -12,17 +12,11 @@ async function listSongs(songs) {
   await showChosen();
 }
 // The song card, folded to one line once a song is chosen (Song · its title), so the next
-// choice is on the screen; the line opens it, and folds it again. The song chosen is kept: a later
-// visit opens on it, folded.
+// choice is on the screen. The song chosen is kept: a later visit opens on it, folded.
 const KEPT_CHOSEN = "play.song";
 const songTitle = () => tried.get($("song").value)?.title ?? $("song").selectedOptions[0]?.text;
-function foldCard(card, line, on) {
-  $(card).classList.toggle("folded", on);
-  $(line).setAttribute("aria-expanded", !on);
-}
-const folded = (card) => $(card).classList.contains("folded");
 function fold(on) {
-  foldCard("song-card", "change", on);
+  foldCard("song-card", on);
   $("song-sum").textContent = songTitle();
 }
 function chooseSong(id) {  // a song the person chose: kept, and the card folded
@@ -210,9 +204,8 @@ function showHand() {
 }
 // Another song opens at Melody, the card folded; the same one made again keeps its level.
 function toMelody() { showMadeAs({ hand: "none" }); foldLevels(true); }
-// The Difficulty card, folded to one line until the line opens it, and again once a
-// level is chosen or the line is pressed.
-function foldLevels(on) { foldCard("level-card", "change-level", on); }
+// The Difficulty card, folded until its line opens it, and again once a level is chosen.
+function foldLevels(on) { foldCard("level-card", on); }
 $("change-level").onclick = () => {
   foldLevels(!folded("level-card"));
   if (!folded("level-card")) levelChosen().focus();

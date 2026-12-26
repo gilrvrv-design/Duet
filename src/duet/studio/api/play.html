@@ -60,7 +60,7 @@ h1 span{color:var(--accent)}
 .main{display:flex;flex-direction:column;gap:12px}
 /* the score, over the stage: the song as the rig plays it, the playhead where the practice is */
 .score{padding:12px 14px 10px}
-.score-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:8px}
+.score-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px}
 .score-head .label{margin:0}
 #score-bar{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 #score-bar b{font-weight:600;color:var(--fg)}
@@ -197,15 +197,17 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .ctls button.go{background:var(--accent);border-color:var(--accent);color:#fff}
 /* Song: the song menu, its details, then the actions */
 .what label[for=song]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}  /* the card's heading names it */
-/* a card folded to one line (Song, Difficulty): what is chosen. The whole line is the
-   button that opens and folds it, with More's arrow (songs.js) */
+/* a card folded to one line: what is chosen. The whole line is the button that opens and
+   folds it, with More's arrow (panels.js) */
 .fold-head{position:relative;display:flex;align-items:baseline;gap:8px;margin-bottom:12px;padding-right:24px}
 .fold-head h2.step{margin:0}
 .fold-sum{display:none}
 .folded .fold-head{margin:0}
+.score:not(.folded) .fold-head{margin-bottom:8px}
 .folded .fold-sum{display:block;margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .change{position:absolute;inset:-12px;min-height:0;padding:0;border:0;background:none}
 .change::after{right:16px}
+.score .change{inset:-12px -12px -8px}
 .folded .fold-body{display:none}
 /* the actions wrap as whole lines: a control stretches to fill its line, and the plan
    file's button and its rig stay together */
@@ -278,6 +280,9 @@ aside .modes{margin-top:0}
   header{margin-bottom:8px}
   aside{gap:4px}
   aside .card:not(.log){padding:6px 14px}
+  aside .fold-head{margin-bottom:0}
+  aside .change{inset:-6px -12px}
+  aside :not(.folded)>.fold-head>.change{bottom:0}
   h2.step{margin-bottom:0}
   label,.label{margin-bottom:2px}
   /* the keys' size smaller, so the stage stays on the screen; a phone's is tapped */
@@ -308,7 +313,7 @@ aside .modes{margin-top:0}
   /* its card holds nothing else until a practice says how it goes: no empty card */
   #start-card{display:contents}
   header{margin-bottom:4px}
-  .score{padding:8px 12px}.score-head{margin-bottom:4px}
+  .score{padding:8px 12px}.score:not(.folded) .fold-head{margin-bottom:4px}
   .score-legend{gap:2px 10px;margin-top:6px;font-size:11px}.score-legend i{width:9px}
   /* room at the foot for the Start bar over it, as tall as it is (--dock: practice.js) */
   .wrap{padding-bottom:calc(var(--dock) + 16px)}
@@ -340,7 +345,8 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas><button class="hear" id="hear">Tap to hear</button></div>
       </div>
       <section class="card score" id="score-card" aria-label="The score">
-        <div class="score-head"><span class="label">Score</span><span id="score-bar"></span></div>
+        <div class="score-head fold-head"><span class="label">Score</span><span id="score-bar"></span><button class="change" aria-label="Score" aria-expanded="true"></button></div>
+        <div class="fold-body">
         <div class="score-view">
           <canvas id="score"></canvas>
           <div class="score-scroll" id="score-scroll"><div id="score-track"></div></div>
@@ -354,6 +360,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
           <span data-grade="missed"><i style="background:var(--miss)"></i>missed <b>0</b></span>
         </div>
         <p class="note" id="score-fit"></p>
+        </div>
       </section>
       <div class="stage">
         <div class="modes sizes" role="radiogroup" aria-label="Keys shown" id="piano-size" hidden></div>
@@ -398,8 +405,9 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         </div>
         <p class="note" id="try-note" role="status"></p>
       </section>
-      <section class="card" aria-labelledby="who-h">
-        <h2 class="step" id="who-h"><span>2</span>Who plays</h2>
+      <section class="card" id="who-card" aria-labelledby="who-h">
+        <div class="fold-head"><h2 class="step" id="who-h"><span>2</span>Who plays</h2><span class="fold-sum" id="who-sum"></span><button class="change" aria-label="Who plays" aria-expanded="true"></button></div>
+        <div class="fold-body">
         <span class="label" id="piano-is">Piano</span>
         <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual<small>pianist</small></button></div>
         <div class="modes ears" role="group" aria-label="Heard by" id="ears" hidden></div>
@@ -409,16 +417,19 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <span class="label who-next" id="bottles-is">Bottles</span>
         <div class="modes" role="group" aria-labelledby="bottles-is"><button data-bottles="robot">Bottle rig</button><button data-bottles="virtual">On screen</button><button data-bottles="off">Off<small>piano solo</small></button></div>
         <p class="note" id="bottles-status"></p>
+        </div>
       </section>
       <section class="card difficulty folded" id="level-card" aria-labelledby="difficulty-h">
         <div class="fold-head"><h2 class="step" id="difficulty-h"><span>3</span>Difficulty</h2><span class="fold-sum" id="level-sum"></span><button class="change" id="change-level" aria-label="Change difficulty" aria-expanded="false"></button></div>
         <div class="modes two fold-body" role="group" aria-label="Difficulty" id="piano-part"><button data-hand="none">Melody<small>right hand</small><b class="dots"><i></i><i></i><i></i></b></button><button data-hand="1">Easy<small>+ 1 bass note</small><b class="dots"><i class="l"></i><i></i><i></i></b></button><button data-hand="2">Medium<small>+ 2 bass notes</small><b class="dots"><i class="l"></i><i class="l"></i><i></i></b></button><button data-hand="4">Hard<small>+ chords</small><b class="dots"><i class="l"></i><i class="l"></i><i class="l"></i></b></button></div>
       </section>
-      <section class="card" aria-labelledby="how-h">
-        <h2 class="step" id="how-h"><span>4</span>Practice</h2>
+      <section class="card" id="how-card" aria-labelledby="how-h">
+        <div class="fold-head"><h2 class="step" id="how-h"><span>4</span>Practice</h2><span class="fold-sum" id="how-sum"></span><button class="change" aria-label="Practice" aria-expanded="true"></button></div>
+        <div class="fold-body">
         <div class="modes" role="group" aria-label="Mode" id="modes"></div>
         <div class="tempo"><label for="tempo">Tempo</label><input id="tempo" type="range" min="30" max="200" step="5" value="100"><output id="tempo-out" for="tempo"></output></div>
         <p class="note" id="heard-by"></p>
+        </div>
       </section>
       <section class="card" id="start-card">
         <div class="dock" id="dock">
@@ -483,6 +494,7 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 /*DUET_PLAY_KEYS*/
 /*DUET_PLAY_MIDI*/
 /*DUET_PLAY_MAKING*/
+/*DUET_PLAY_PANELS*/
 /*DUET_PLAY_KEPT_SONGS*/
 /*DUET_PLAY_SONGS*/
 /*DUET_PLAY_ADDING*/
