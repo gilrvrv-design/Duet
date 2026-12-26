@@ -109,9 +109,14 @@ h1 span{color:var(--accent)}
 .kk[data-grade=hit]{--graded:var(--hit)}.kk[data-grade=near]{--graded:var(--near)}.kk[data-grade=miss]{--graded:var(--miss)}
 .kb-range{margin-left:auto;font:500 calc(var(--u)*.28)/1 system-ui,sans-serif;color:var(--stage-muted);white-space:nowrap}
 .kb-range b{color:var(--stage-ink);font-weight:600}
-.legend .kb-toggle{min-height:0;padding:2px 10px;font:500 12px/1.5 system-ui,sans-serif;color:var(--stage-muted);border:1px solid #3d3731;border-radius:999px}
+.legend .kb-toggle,.views .kb-toggle{min-height:0;padding:2px 10px;font:500 12px/1.5 system-ui,sans-serif;color:var(--stage-muted);border:1px solid #3d3731;border-radius:999px}
 #next-toggle{margin-left:auto}
-.legend .kb-toggle[aria-pressed=true]{color:var(--stage-ink);border-color:var(--stage-muted)}
+.legend .kb-toggle[aria-pressed=true],.views .kb-toggle[aria-pressed=true]{color:var(--stage-ink);border-color:var(--stage-muted)}
+/* the stage drawn flat or in 3D (view3d.js): two toggles joined, the one chosen lit, in
+   the rig's corner, where they take no room from the stage */
+.views{position:absolute;top:8px;right:10px;display:inline-flex;background:color-mix(in srgb,var(--lacquer) 80%,transparent);border-radius:999px}
+.views .kb-toggle:first-child{border-radius:999px 0 0 999px}
+.views .kb-toggle:last-child{border-radius:0 999px 999px 0;margin-left:-1px}
 aside{display:flex;flex-direction:column;gap:14px}
 /* the wire: what the Hub writes to the rig (→) and what comes back (←), newest last */
 .log{padding:0;overflow:hidden;background:var(--term)}
@@ -331,7 +336,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
    the stage alone */
 .watching body{background:var(--lacquer)}
 .watching .wrap{padding:0;max-width:none}
-.watching .site-nav,.watching header,.watching aside,.watching .log,.watching footer,.watching .score,.watching .keymap,.watching .kb-toggle{display:none}
+.watching .site-nav,.watching header,.watching aside,.watching .log,.watching footer,.watching .score,.watching .keymap,.watching .kb-toggle,.watching .views{display:none}
 .watching .grid{grid-template-columns:minmax(0,1fr)}
 .watching .stage{border-radius:0;box-shadow:none}
 .watching .main{gap:0}
@@ -350,7 +355,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
   <div class="grid">
     <div class="main">
       <div class="stage">
-        <div class="fig" id="rig-fig" data-view="2d"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas><canvas id="rig3d" aria-label="The bottle xylophone and its carriage, in 3D" hidden></canvas><button class="hear" id="hear">Tap to hear</button></div>
+        <div class="fig" id="rig-fig" data-view="2d"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas><canvas id="rig3d" aria-label="The bottle xylophone and its carriage, in 3D" hidden></canvas><button class="hear" id="hear">Tap to hear</button><span class="views" id="views" role="group" aria-label="View" hidden><button class="kb-toggle" data-view="2d" aria-pressed="false">2D</button><button class="kb-toggle" data-view="3d" aria-pressed="false">3D</button></span></div>
       </div>
       <section class="card score" id="score-card" aria-label="The score">
         <div class="score-head"><span class="label">Score</span><span id="score-bar"></span></div>

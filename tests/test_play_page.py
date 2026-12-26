@@ -2781,6 +2781,7 @@ def test_without_webgl_the_rig_and_the_piano_are_drawn_flat(hub, phone):
     expect(phone.locator("#rig")).to_be_visible()
     expect(phone.locator("#rig3d")).to_be_hidden()
     expect(phone.locator("#rig-fig")).to_have_attribute("data-view", "2d")
+    expect(phone.get_by_role("group", name="View")).to_be_hidden()  # nothing to choose
     choice(phone, "Piano", "On screen").click()
     phone.locator("#piano-fig").evaluate(
         "(fig) => fig.scrollIntoView({ block: 'center' })"
@@ -2791,3 +2792,36 @@ def test_without_webgl_the_rig_and_the_piano_are_drawn_flat(hub, phone):
     expect(phone.locator("#piano")).to_have_attribute("data-down", str(middle_key(phone)))
     phone.mouse.up()
     assert not asked
+
+
+def test_the_stage_is_drawn_flat_or_in_3d_as_chosen_and_the_choice_is_kept(hub, phone):
+    """3D at first; 2D chosen, both the rig and the piano are flat, after a reload too."""
+    phone.goto(hub)
+    views = phone.get_by_role("group", name="View")
+    expect(views.get_by_role("button", name="3D")).to_have_attribute("aria-pressed", "true")
+    expect(phone.locator("#rig-fig")).to_have_attribute("data-view", "3d")
+    views.get_by_role("button", name="2D").click()
+    for fig, flat, solid in (("#rig-fig", "#rig", "#rig3d"), ("#piano-fig", "#piano", "#piano3d")):
+        expect(phone.locator(fig)).to_have_attribute("data-view", "2d")
+        expect(phone.locator(flat)).to_be_visible()
+        expect(phone.locator(solid)).to_be_hidden()
+    phone.reload()
+    expect(views.get_by_role("button", name="2D")).to_have_attribute("aria-pressed", "true")
+    expect(phone.locator("#piano-fig")).to_have_attribute("data-view", "2d")
+    views.get_by_role("button", name="3D").click()
+    expect(phone.locator("#piano-fig")).to_have_attribute("data-view", "3d")
+    expect(phone.locator("#piano3d")).to_be_visible()
+
+
+def test_three_js_is_fetched_only_once_3d_is_chosen(hub, phone):
+    """2D kept from an earlier visit: the page does without three.js until 3D is chosen."""
+    phone.add_init_script('localStorage.setItem("duet.play.view", JSON.stringify("2d"))')
+    asked = []
+    phone.on("request", lambda r: "/vendor/" in r.url and asked.append(r.url))
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#rig-fig")).to_have_attribute("data-view", "2d")
+    assert not asked
+    with phone.expect_response(re.compile(r"/vendor/three-r\d+\.min\.js$")):
+        phone.get_by_role("group", name="View").get_by_role("button", name="3D").click()
+    expect(phone.locator("#rig-fig")).to_have_attribute("data-view", "3d")

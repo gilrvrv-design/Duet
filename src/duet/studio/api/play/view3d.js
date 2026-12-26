@@ -7,7 +7,7 @@
 // (keyLook). The rig's camera glides around it over the song, as far as the practice is in
 // it, and leans toward the carriage; the piano's is the pianist's, from the bench. Both are
 // still for reduced motion. Shown in the flat drawing's place once three.js has loaded,
-// where the browser has WebGL; until then, and without it, the flat drawing.
+// where the browser has WebGL and 3D is chosen; until then, and otherwise, the flat drawing.
 const view3d = {
   on: false,  // shown in the flat drawing's place
   rig: null, piano: null,  // each view: its renderer, camera, and what it was built for
@@ -30,25 +30,47 @@ const view3d = {
 let caster = null;  // finds what a pointer is over (a THREE.Raycaster, once three.js is here)
 const THREE_JS = /*DUET_THREE*/;
 
-function load3d() {
-  if (!document.createElement("canvas").getContext("webgl")) return;  // the flat drawing stays
-  const script = document.createElement("script");
-  script.src = THREE_JS;
-  script.onload = show3d;
-  document.head.append(script);
+// The view chosen (2D or 3D, kept in the browser), where the browser has WebGL; else none
+// is offered, and the stage is drawn flat. three.js is fetched the first time 3D is shown.
+const VIEW = "duet.play.view";
+let viewWanted = "2d", three = null;  // the view chosen; three.js's script, once asked for
+function chooseView(which) {
+  viewWanted = which;
+  for (const b of $("views").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.view === which);
+  if (which === "3d" && !three) loadThree();
+  else showView(which === "3d" && window.THREE !== undefined);
 }
-function show3d() {
-  caster = new THREE.Raycaster();
-  view3d.rig = solidView($("rig3d"), 26);
-  view3d.rig.renderer.shadowMap.enabled = true;
-  view3d.piano = solidView($("piano3d"), 8);  // narrow, from far: keys as wide at the back as at the front
-  for (const [flat, solid] of [["rig", "rig3d"], ["piano", "piano3d"]]) {
-    $(flat).hidden = true;
-    $(solid).hidden = false;
-    $(solid).parentElement.dataset.view = "3d";
+function loadThree() {
+  three = document.createElement("script");
+  three.src = THREE_JS;
+  three.onload = () => showView(viewWanted === "3d");  // chosen while it came
+  document.head.append(three);
+}
+function showView(solid) {  // the stage in 3D, or flat: drawn each frame only as it is shown
+  if (solid && !view3d.rig) {
+    caster = new THREE.Raycaster();
+    view3d.rig = solidView($("rig3d"), 26);
+    view3d.rig.renderer.shadowMap.enabled = true;
+    view3d.piano = solidView($("piano3d"), 8);  // narrow, from far: keys as wide at the back as at the front
   }
-  view3d.on = true;
+  for (const [flat, solidOne] of [["rig", "rig3d"], ["piano", "piano3d"]]) {
+    $(flat).hidden = solid;
+    $(solidOne).hidden = !solid;
+    $(solidOne).parentElement.dataset.view = solid ? "3d" : "2d";
+  }
+  if (solid) view3d.piano.drawn = "";  // drawn afresh: it may have changed while hidden
+  view3d.on = solid;
   wake();
+}
+$("views").onclick = (e) => {
+  const which = e.target.closest("button")?.dataset.view;
+  if (!which) return;
+  chooseView(which);
+  kept.set(VIEW, which);
+};
+if (document.createElement("canvas").getContext("webgl")) {
+  $("views").hidden = false;
+  chooseView(kept.get(VIEW, "3d"));
 }
 function solidView(canvas, fov) {  // a renderer drawing into canvas, and its camera, fov degrees high
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -331,4 +353,3 @@ function drawPiano3d(v, now) {
   marked(v.canvas, "glow", keysWhere((l) => l.over?.token === "you"));  // lit to play, or awaited
   marked(v.canvas, "pressed", keysWhere((l) => l.down));
 }
-load3d();
