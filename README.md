@@ -18,6 +18,7 @@ a robot plays one part on eight tuned glass bottles, and you play the other on a
 | [Device API](docs/device-api.md) | use the rig's own page and HTTP API |
 | [Rig guide](docs/rig-guide.md) | wire, flash, test, calibrate and troubleshoot the rig |
 | [Functional spec](docs/backend-functional-spec.md) | see what the back end must do, and what is built |
+| [Play page spec](docs/play-page-functional-spec.md) | see what the Play page must do, and the flows a person takes through it |
 | [Firmware README](firmware/README.md) | build the firmware and its native tests, or try your own firmware code in the firmware lab |
 | [QEMU](firmware/QEMU.md) | run the real ESP32 image on an emulator, driven by the Hub |
 | [Wokwi](firmware/WOKWI.md) | run the real firmware on a virtual board |
