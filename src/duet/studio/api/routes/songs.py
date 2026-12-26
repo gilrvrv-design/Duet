@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from pydantic import Base64Bytes, BaseModel, Field, Json, ValidationError
 
 from duet.conductor.link.limits import as_it_says
-from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.instruments.profile import RobotProfile, keyboard_profile, physical
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.orchestrator.fitting import for_the_rig
@@ -265,10 +265,11 @@ def _for_the_piano(
 def _plan(score: Song, robot: RobotProfile, described: BoardName | DescribedBoard) -> Response:
     """The song repaired for the rig whose carriage is ``robot``, as a plan file for the
     board ``described`` (by name, or as it describes itself); what stops it is the problem
-    PLAN_INVALID."""
+    PLAN_INVALID. A real board loads it, so in place of the virtual xylophone it is planned
+    for the physical rig."""
     board = BOARDS[described] if isinstance(described, str) else described.board("PLAN_INVALID")
     try:
-        robot = as_it_says(robot, board.carriage)
+        robot = as_it_says(physical(robot), board.carriage)
     except ValueError as exc:
         raise Problem("PLAN_INVALID", f"the rig's carriage: {exc}") from exc
     try:

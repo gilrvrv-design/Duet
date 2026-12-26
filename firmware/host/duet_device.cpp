@@ -209,7 +209,7 @@ struct Device {
   }
 
   static duet::Config configured(duet::MemorySettingsStore& saved) {
-    duet::Config config;
+    duet::Config config = emulated_config();
     config.piano = saved.load().piano;
     return config;
   }

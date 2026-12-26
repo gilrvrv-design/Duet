@@ -1,7 +1,7 @@
 """The How page: a practice step by step, the system diagram, the rig emulator, what the
 firmware lab does, and how fast the carriage moves. Each number on it is read, as the page
 is served, from the code that uses it or from the instrument profile of the server's rig
-(the built-in bot instrument where the server has no rig). It also shows the bench's
+(the physical rig's where the server has a simulated one, or none). It also shows the bench's
 wiring, as the docs draw it (docs/bench-wiring.html), served from the checkout this
 package is in (the container copies it in: Dockerfile)."""
 
@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse
 from duet.conductor.perform import LOOKAHEAD_US
 from duet.instruments.instrument import as_set
 from duet.instruments.kinematics import reachability
-from duet.instruments.profile import RobotProfile
+from duet.instruments.profile import RobotProfile, physical
 from duet.music.pitch import midi_to_name
 from duet.orchestrator.timelines import COUNT_IN_BARS
 from duet.rig_sim.view import lab_about
@@ -37,7 +37,7 @@ HEAT_MAX = 45  # % of the accent in the slowest cell: its digits stay readable o
 
 @router.get(PATH, response_class=HTMLResponse)
 def how_page(ctx: Ctx):
-    robot = own_carriage(ctx)
+    robot = physical(own_carriage(ctx))
     parts = {**_numbers(robot), **_carriage(robot)}
     parts["lab_about"] = f'<div id="lab-run">{lab_about(unfolded=True)}</div>'
     return page("how.html", PATH, {f"<!--HOW {key}-->": text for key, text in parts.items()})
@@ -95,7 +95,7 @@ def _carriage(robot: RobotProfile) -> dict[str, str]:
     return {
         "reach_table": table,
         "planned": (
-            "The orchestrator fits every song to these times."
+            "The orchestrator fits every song for the physical rig to these times."
             if robot.kinematics.limited
             else "This server's orchestrator does not fit songs to these times "
             "(<code>DUET_CARRIAGE_SPEED</code>)."

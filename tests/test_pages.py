@@ -142,7 +142,7 @@ def test_the_how_page_shows_the_carriage_s_real_times_whatever_songs_are_planned
     finally:
         limited = how("limited")  # and the setting back for the other tests
     assert table(unlimited) == table(limited)
-    keeps = "The orchestrator fits every song to these times."
+    keeps = "The orchestrator fits every song for the physical rig to these times."
     assert keeps in limited and keeps not in unlimited
     assert "does not fit songs to these times" in unlimited
 

@@ -30,6 +30,7 @@ from duet.music.song import DUO
 
 __all__ = [
     "VIRTUAL_XYLOPHONE",
+    "physical",
     "Bottle",
     "CalibrationInfo",
     "KeyboardProfile",
@@ -191,3 +192,10 @@ def robot_profile(profile_id: str = DUO.bot_instrument) -> RobotProfile:
 
 def keyboard_profile(profile_id: str = DUO.human_instrument) -> KeyboardProfile:
     return KeyboardProfile(instrument(profile_id))
+
+
+def physical(robot: RobotProfile) -> RobotProfile:
+    """``robot``, or the physical rig's instrument it stands in for: what a real board plays
+    by, where the virtual xylophone has no limits."""
+    stood_for = robot.instrument.stands_in_for
+    return robot_profile(stood_for) if stood_for else robot

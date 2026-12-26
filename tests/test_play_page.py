@@ -13,6 +13,7 @@ import pytest
 from playwright.sync_api import expect
 
 from duet.conductor.rigs import LinkedRig
+from duet.instruments.profile import robot_profile
 from duet.music.timing import timed_events
 from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.context import ServerRig
@@ -2232,6 +2233,9 @@ def test_the_song_shown_is_saved_as_a_plan_file(hub, phone):
     text = saved.value.path().read_text(encoding="utf-8")
     assert json.loads(text.splitlines()[0]) == {"title": "Two notes"}
     assert text == httpx.post(f"{hub}/v1/songs/plan", json=sent).text
+    # for the physical rig, whose board refuses the virtual xylophone's speeds
+    moves = [m for m in map(json.loads, text.splitlines()[1:]) if m["type"] == "move_at"]
+    assert moves and {m["v_max_mm_s"] for m in moves} == {robot_profile().kinematics.v_max_mm_s}
 
 
 def test_a_plan_file_is_for_the_board_chosen_or_the_one_that_opened_the_page(
@@ -2274,6 +2278,7 @@ def test_a_plan_file_is_for_the_board_chosen_or_the_one_that_opened_the_page(
             "low": 21,
             "high": 108,
         },
+        "carriage": None,  # the piano's board has none
     }
     assert piano_device.api("PUT", "/api/setlist/1", plan) == (200, {"ok": True})
 

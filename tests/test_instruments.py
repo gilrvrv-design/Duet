@@ -14,6 +14,7 @@ from duet.instruments.profile import (
     keyboard_profile,
     robot_profile,
 )
+from duet.music.pitch import midi_to_name
 from duet.music.song import load_song
 from duet.orchestrator.fitting import for_the_rig
 from helpers import ROOT
@@ -108,7 +109,7 @@ def test_a_keyboard_under_a_strip_of_another_density():
 
 def test_the_virtual_xylophone_plays_the_physical_rig_s_songs_on_its_own_carriage():
     """A song names the physical rig's instrument; the virtual one plays it by its own
-    limits, and a duet made for the virtual one is the physical rig's to play too."""
+    numbers, and a duet made for the virtual one is the physical rig's to play too."""
     virtual, physical = robot_profile(VIRTUAL_XYLOPHONE), robot_profile()
     assert virtual.id != physical.id and virtual.pitches == physical.pitches
     slow = virtual.kinematics.revised({"v_max_mm_s": 100})
@@ -119,3 +120,24 @@ def test_the_virtual_xylophone_plays_the_physical_rig_s_songs_on_its_own_carriag
     changes = lambda robot: for_the_rig(song, robot)[0].changes  # noqa: E731
     assert changes(slowed) and not changes(virtual) and not changes(physical)
     assert virtual.instrument.named_in_songs == physical.instrument.named_in_songs == physical.id
+
+
+def test_the_virtual_xylophone_has_no_limits():
+    """A run up and down every bottle, sixteenths at 240 to the minute (16 notes a second,
+    more than the physical rig can strike), is played as written."""
+    virtual, physical = robot_profile(VIRTUAL_XYLOPHONE), robot_profile()
+    up = virtual.pitches
+    run = [up[i] if i < 8 else up[15 - i] for i in range(16)] * 12
+    song = load_song(
+        {
+            "meta": {"tempo_bpm": 240},
+            "events": [
+                {"part": "robot", "bar": 1 + i // 16, "beat": 1 + i % 16 / 4, "dur": 0.25,
+                 "pitch": midi_to_name(p)}
+                for i, p in enumerate(run)
+            ],
+        }
+    )  # fmt: skip
+    fitted, _ = for_the_rig(song, virtual)
+    assert not fitted.changes and fitted.song.events == song.events
+    assert for_the_rig(song, physical)[0].changes

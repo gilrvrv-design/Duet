@@ -67,6 +67,17 @@ inline duet::Config rig_config() {
   return config;
 }
 
+// The core's settings on an emulated board (QEMU, the native device): the limits are its
+// instrument's, as there is no motor or solenoid to protect.
+inline duet::Config emulated_config() {
+  duet::Config config;
+  config.max_speed_mm_s = static_cast<float>(RIG_INSTRUMENT.v_max_mm_s);
+  config.max_accel_mm_s2 = static_cast<float>(RIG_INSTRUMENT.a_max_mm_s2);
+  config.duty_limit = static_cast<float>(RIG_INSTRUMENT.duty_limit);
+  config.duty_window_us = static_cast<int64_t>(RIG_INSTRUMENT.duty_window_s * 1e6);
+  return config;
+}
+
 // Where a simulated carriage is at power-on (QEMU, Wokwi, the native device): away from
 // home, so homing is exercised. Homing at 4000 steps/s takes about a second.
 constexpr int32_t SIM_START_STEPS = 4000;
