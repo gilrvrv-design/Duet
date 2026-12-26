@@ -2221,6 +2221,29 @@ def test_the_site_s_piano_is_chosen_at_a_size_and_the_part_fitted_onto_it(hub, p
     expect(phone.locator("#score-fit")).to_be_empty()
 
 
+def test_on_a_size_chosen_the_computer_keys_start_in_the_fitted_part_s_octave(hub, phone):
+    """Jingle Bells on the 25 keys (C3-C5) is played an octave down, from G4 to G3: the
+    computer keys start in the octave of its lowest note as fitted, C3, not in the one of
+    G4, as written (C4); at Fit, as written."""
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    select_song(phone, label="Jingle Bells")
+    expect(phone.locator("#song-note")).to_contain_text("pianist's notes G4")
+    written = phone.locator("#kb-range").text_content()
+    on_25 = lambda r: (  # noqa: E731
+        r.url.endswith("/v1/live/planned") and r.ok
+        and r.request.post_data_json.get("piano") == "piano-25"
+    )  # fmt: skip
+    with phone.expect_response(on_25) as planned:
+        phone.get_by_role("radio", name="25 keys").click()
+    lowest = min(n["pitch"] for n in planned.value.json()["notes"] if n["part"] == "pianist")
+    assert lowest // 12 * 12 == 48
+    expect(phone.locator("#kb-range")).to_have_text("keys C3–C4")
+    assert written == "keys C4–C5"
+    phone.get_by_role("radio", name="Fit").click()
+    expect(phone.locator("#kb-range")).to_have_text(written)
+
+
 def test_the_piano_s_size_is_a_radio_group_over_its_keys(hub, phone):
     """The switch of the piano's size sits over the drawn keys' right corner (its foot on
     the empty edge above the strip, 10 px), each size tall enough to tap on a phone; the
