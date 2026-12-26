@@ -16,11 +16,16 @@ function formFor(file, asked = AS_A_DUET) {  // the form that makes ``file`` int
   for (const [k, v] of Object.entries(asked)) form.append(k, v);
   return form;
 }
-// What there is to say of a duet made here: why ChatGPT did not arrange it, and what repair
-// changed; nothing where it was arranged as asked and the rig plays it as written.
+// What there is to say of a duet made here: why ChatGPT did not arrange it, that it is only
+// the song's opening, and what repair changed; nothing where the whole song was arranged as
+// asked and the rig plays it as written.
 function duetNote(t) {
-  const by = lasting(t) ? "" : `Arranged by ${t.report.arranger}.`;
-  return [by, t.report ? adjusted(t.report) : ""].filter(Boolean).join(" ");
+  const report = t.report ?? {};  // none: a file whose duet is not made yet
+  return [
+    !lasting(t) && `Arranged by ${report.arranger}.`,
+    report.opening_of && `Only the opening: ${t.bars} of the song's ${report.opening_of} bars.`,
+    adjusted(report),
+  ].filter(Boolean).join(" ");
 }
 // What repair changed for the rig, in one line, if anything; nothing for a duet it cannot play as
 // arranged: whether it can as it is played (its piano part made again) is said then (showSong).
@@ -65,7 +70,7 @@ function forgetViews(id) {  // how the song ``id`` was adapted, now that it is m
 function chooseTried(made, where = null) {  // ``where``: that it is kept for this visit only, and why
   chooseSong(triedId(made));
   tryNote("note", [duetNote(tried.get(triedId(made))), where].filter(Boolean).join(" "));
-  $("try-note").title = (tried.get(triedId(made)).report?.warnings || []).join("\n");
+  $("song-note").title = (tried.get(triedId(made)).report?.warnings || []).join("\n");
   return showChosen();
 }
 // A song added on the page: a MIDI file, or a recording. The song has the file's name.

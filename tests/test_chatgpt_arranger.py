@@ -329,10 +329,10 @@ def test_chatgpt_arranges_at_most_its_budget_an_hour():
 # MIDI import choosing ChatGPT --------------------------------------------------------------
 
 
-def tried_by(composer):
+def tried_by(composer, written=WRITTEN):
     client = TestClient(create_app(store=new_store(), arranger=Arranger(composer)))
     tried = client.post(
-        "/v1/songs/try", files=midi_file(WRITTEN, "Test.mid"), data={"split": "chatgpt"}
+        "/v1/songs/try", files=midi_file(written, "Test.mid"), data={"split": "chatgpt"}
     )
     assert tried.status_code == 200, tried.text
     return tried.json()
@@ -342,6 +342,14 @@ def test_a_midi_file_can_be_arranged_by_chatgpt():
     view = tried_by(lambda _: ScriptedComposer(GOOD))
     assert "arranged by ChatGPT (1 round)" in view["report"]["warnings"]
     assert view["report"]["arranger"] == "ChatGPT (1 round)"
+    assert view["report"]["opening_of"] is None  # the whole of it
+
+
+def test_a_long_midi_file_s_duet_says_it_is_only_the_opening():
+    long = phrases(65, home=range(4, 65, 4))
+    draft = song_to_draft(opening(long, EXCERPT_BARS))
+    view = tried_by(lambda _: ScriptedComposer(*[draft] * 4), long)
+    assert (view["bars"], view["report"]["opening_of"]) == (32, 65)
 
 
 def test_without_chatgpt_a_midi_file_is_arranged_by_the_rules():

@@ -279,7 +279,7 @@ def test_the_song_card_folds_to_one_line_once_a_song_is_chosen(hub, phone):
     expect(line).to_have_attribute("aria-expanded", "false")
     line.click()
     expect(menu).to_be_visible()
-    expect(menu).to_be_focused()
+    expect(menu).not_to_be_focused()  # a phone may not open one focused already
     expect(line).to_have_attribute("aria-expanded", "true")
     line.click()  # the same line folds it again
     expect(menu).to_be_hidden()
@@ -330,6 +330,19 @@ def test_cards_folded_before_the_songs_come_name_what_is_chosen_once_they_have(h
     held[0].continue_()
     expect(phone.locator("#song-sum")).to_have_text(re.compile(r"\w"))
     expect(phone.locator("#song-card")).to_have_class(re.compile(r"\bfolded\b"))
+
+
+def test_the_song_menu_says_why_it_is_shut_while_a_practice_plays(hub, phone):
+    phone.goto(hub)
+    expect(phone.locator("#start")).to_be_enabled()
+    why = phone.locator("#song-held")
+    expect(why).to_be_hidden()
+    phone.get_by_role("button", name="Start").click()  # Wait: it waits for the first note
+    expect(why).to_be_visible()
+    expect(phone.locator("#song")).to_be_disabled()
+    phone.get_by_role("button", name="Stop").click()
+    expect(phone.locator("#song")).to_be_enabled()
+    expect(why).to_be_hidden()
 
 
 def test_the_score_shows_before_start_as_the_practice_will_plan_it(hub, phone):
@@ -1180,6 +1193,8 @@ def test_a_kept_song_added_again_is_not_made_again_and_can_be_forgotten(arrangin
     open_song_card(phone)
     phone.get_by_text("+ Load a song").click()
     phone.set_input_files("#song-file", files=[{**written_midi(), "name": "renamed.mid"}])
+    folded = re.compile(r"\bfolded\b")  # once the song kept is chosen
+    expect(phone.locator("#song-card")).to_have_class(folded)
     expect(phone.locator("#song option:checked")).to_have_text(kept)
     expect(phone.locator("#song-file")).to_be_enabled()
     assert len(tries) == made
@@ -2226,8 +2241,12 @@ def test_a_song_without_its_original_is_played_on_the_piano_from_its_notes(hub, 
     from duet.music.song import load_song
 
     view = {"song": load_song(TWO_NOTES).to_dict(), "title": "Old one"}
-    report = {"warnings": [], "tempo": {"from": 136, "to": 110}}
-    slowed = "Adjusted for the rig: slowed from 136 to 110 bpm."  # not the note it was kept with
+    report = {"warnings": ["1 later tempo ignored"], "tempo": {"from": 136, "to": 110},
+              "opening_of": 65}  # fmt: skip
+    slowed = (  # not the note it was kept with
+        "Only the opening: 1 of the song's 65 bars. "
+        "Adjusted for the rig: slowed from 136 to 110 bpm."
+    )
     kept = [{**view, "bars": 1, "difficulty": 1, "report": report,
              "adjusted": "Plays on the rig as written.", "fp": "old", "made": "old-chatgpt-1",
              "asked": {"split": "chatgpt", "difficulty": "1"}}]  # fmt: skip

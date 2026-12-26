@@ -49,6 +49,15 @@ MAX_PLAYING_S = 15 * 60
 Making = Split | Literal["chatgpt"]  # how a MIDI file becomes the duet
 
 
+@dataclass(frozen=True)
+class Arranged:
+    """Who arranged a file ChatGPT was asked to: ``by``, in words ("ChatGPT (1 round)",
+    "the rules: why"); and the file's bars, where only its opening was (``opening_of``)."""
+
+    by: str
+    opening_of: int | None = None
+
+
 def duet_from_midi(
     data: Source,
     title: str,
@@ -57,7 +66,7 @@ def duet_from_midi(
     arranger: Arranger,
     progress: Progress = no_progress,
     find: Find = tune_notes,
-) -> tuple[Song, Arrangement | None, list[str], str | None]:
+) -> tuple[Song, Arrangement | None, list[str], Arranged | None]:
     """The duet a MIDI file makes (duet.songwriter.midi_io): as written ("top"),
     arranged by the rules ("line"; the song is as arranged, before repair, and the
     arrangement is given too), or by ChatGPT (``arranged_by_chatgpt``, which also says who
@@ -95,21 +104,22 @@ def midi_problems() -> Iterator[None]:
 
 def arranged_by_chatgpt(
     data: Source, title: str, arranger: Arranger, progress: Progress, find: Find
-) -> tuple[Song, Arrangement | None, list[str], str]:
+) -> tuple[Song, Arrangement | None, list[str], Arranged]:
     """The duet ChatGPT arranges from the file as written; when it cannot (unavailable,
     past this server's budget, or no playable duet), the rules' ("line"), saying why;
-    and who arranged it ("ChatGPT (1 round)", "the rules: why"), a warning too."""
+    and who arranged it, a warning too."""
     written, warnings = read_with_tune(data, title=title, find=find)
     try:
         result = arranger.arrange(written, progress=progress)
     except (ComposerError, CompositionError) as exc:
         arrangement, read = arrange_midi_file(data, title=title, find=find)
         by = f"the rules: {exc}"
-        return arrangement.song, arrangement, [*read, f"arranged by {by}"], by
+        return arrangement.song, arrangement, [*read, f"arranged by {by}"], Arranged(by)
     by = f"ChatGPT ({result.rounds} round{'s' if result.rounds > 1 else ''})"
     if result.opening_of is not None:
         by += f", only the opening: {result.song.bar_count} of its {result.opening_of} bars"
-    return result.song, None, [*warnings, *result.warnings, f"arranged by {by}"], by
+    arranged = Arranged(by, result.opening_of)
+    return result.song, None, [*warnings, *result.warnings, f"arranged by {by}"], arranged
 
 
 def tried(
@@ -125,13 +135,13 @@ def tried(
     or one whose carriage plays the duo's bot's instrument), as ``trial_view`` says it;
     ``progress`` is told of each of ChatGPT's tries; ``tunes`` has the file's tune, or is
     given it, and a duet's own, to keep with it."""
-    score, _, warnings, by = duet_from_midi(
+    score, _, warnings, arranged = duet_from_midi(
         midi, title, making, difficulty, ctx.arranger, progress, tunes.find
     )
     trial = try_on_the_rig(score, own_carriage(ctx), ctx.guard)
     if score.parts_played_by("bot"):
         find_tunes(score, tunes.find, alone=False)
-    return trial_view(trial, warnings, tunes, by)
+    return trial_view(trial, warnings, tunes, arranged)
 
 
 @dataclass(frozen=True)
@@ -243,13 +253,13 @@ def _on_the_lit_keys(score: Song, playing: Instruments) -> None:
 
 
 def trial_view(
-    trial: Trial, warnings: list[str], tunes: Tunes, arranger: str | None = None
+    trial: Trial, warnings: list[str], tunes: Tunes, arranged: Arranged | None = None
 ) -> dict:
     """The song as tried: as a stored one is sent, with what repair changed for the rig and
     what would stop a practice of it there (``stopped``, in words; None: nothing),
     what reading it had to ignore (``warnings``), its ``tunes`` for the page to keep with it
-    and send back (``melody``), and who arranged it when ChatGPT was
-    asked to (``arranger``: "ChatGPT (1 round)", "the rules: why"; else None)."""
+    and send back (``melody``), and, when ChatGPT was asked to arrange it, who did
+    (``arranger``) and of how many bars this is the opening (``opening_of``; else None)."""
     score, repaired = trial.score, trial.repaired
     people = [e.pitch for e in score.events if score.parts[e.part].performer == "human"]
     tempo = repaired.song.meta.tempo_bpm
@@ -271,6 +281,7 @@ def trial_view(
             "stopped": trial.stopped.detail if trial.stopped else None,
             "changes": repaired.summary().splitlines(),
             "warnings": warnings,
-            "arranger": arranger,
+            "arranger": arranged and arranged.by,
+            "opening_of": arranged and arranged.opening_of,
         },
     }

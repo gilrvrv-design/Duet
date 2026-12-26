@@ -26,10 +26,8 @@ function chooseSong(id) {  // a song the person chose: kept, and the card folded
   kept.set(KEPT_CHOSEN, id);
   fold(true);
 }
-$("change").onclick = () => {
-  fold(!folded("song-card"));
-  if (!folded("song-card")) $("song").focus();
-};
+// The menu is not focused for the viewer: a phone may not open a menu that is focused already.
+$("change").onclick = () => fold(!folded("song-card"));
 async function showChosen() {  // the song chosen, and its score as a practice would plan it
   await showSong();
   previewScore();

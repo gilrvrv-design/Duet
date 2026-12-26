@@ -227,6 +227,7 @@ function hold(on) { $("add").inert = $("tempo").disabled = $("song").disabled = 
 function playing(on) {
   practising = on;
   hold(on); $("stop").disabled = !on;
+  $("song-held").hidden = !on;
   foldPanels();
 }
 
