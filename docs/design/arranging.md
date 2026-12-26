@@ -22,8 +22,10 @@ The choices on MIDI import and on a recording (`split`): `top` (as written), `li
 left hand from its other notes at the level, and
 `tune` (2026-12-23): the right hand alone, no left hand,
 for playing a song alone on a small keyboard. Since 2026-12-24 both find the tune note
-by note, whichever part or track has it (`duet.songwriter.melody`; how it was learned and
-measured: [experiments/melody](../../experiments/melody/README.md)), because in Ode to
+by note, whichever part or track has it (`duet.songwriter.melody`: since 2026-12-26
+melodyline 1.3.0, learned and measured in its own repository,
+github.com/gilrvrv-design/melodyline; the first trees:
+[experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
 labels say. On the Play page the bottles choose: with them ("Bottle rig" or
 "On screen" under "Bottles" in "Who plays") the song is the duet (`chatgpt`); "Off" (piano

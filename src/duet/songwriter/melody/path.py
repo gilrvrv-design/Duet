@@ -1,4 +1,4 @@
-"""The tune as the best line through the notes (``best_line``)."""
+"""The melody as the best line through the notes (``best_line``)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import numpy as np
 from duet.songwriter.melody.notes import OVERLAP, TOGETHER, Notes, highest_by
 
 LEAN = 0.5  # added to each note's evidence: rather a note too many than too few
-NOTES_A_BAR = 1  # a line with fewer, over the bars with notes, is no tune
+NOTES_A_BAR = 1  # a line with fewer, over the bars with notes, is no melody
 ONSETS_BESIDE = 0.1  # where all chances are low: the share of the onsets taken not to be its
 LEAP = 0.05  # what each semitone of a step past a whole tone costs
 STEP = 2  # semitones
@@ -17,8 +17,8 @@ FEW = 4  # no more notes than this before or after such a rest are no line
 
 def best_line(notes: Notes, chance: np.ndarray) -> list[int]:
     """The positions of the notes, one at a time, with the most evidence for them:
-    ``chance`` is each note's of being the tune's. In music unlike what the chances were
-    learned from every one may be low, though the highest are still the tune's: a line of
+    ``chance`` is each note's of being the melody's. In music unlike what the chances were
+    learned from every one may be low, though the highest are still the melody's: a line of
     fewer than NOTES_A_BAR is found again, each note judged against the likeliest ones of
     the piece."""
     chance = np.clip(chance, 1e-3, 1 - 1e-3)

@@ -1,5 +1,5 @@
-"""Boosted decision trees, read from arrays (``Trees``): numpy alone runs them, so the Hub
-needs no machine-learning library. experiments/melody/keep_trees.py writes them."""
+"""Boosted decision trees, read from arrays (``Trees``): numpy alone runs them, with no
+machine-learning library."""
 
 from __future__ import annotations
 
@@ -32,15 +32,18 @@ class Trees:
         return cls(**{**fields, "start": float(fields["start"]), "depth": int(fields["depth"])})
 
     def chance(self, clues: np.ndarray) -> np.ndarray:
-        """The chance, 0 to 1, that each row of ``clues`` is one of the tune's notes."""
+        """The chance, 0 to 1, that each row of ``clues`` is one of the melody's notes."""
         rows = [self._sum(clues[i : i + ROWS]) for i in range(0, len(clues), ROWS)]
         return 1 / (1 + np.exp(-np.concatenate(rows)))
 
     def _sum(self, clues: np.ndarray) -> np.ndarray:
         row = np.arange(len(clues))[:, None]
         node = np.broadcast_to(self.roots, (len(clues), len(self.roots)))
+        has_missing = np.isnan(clues).any()
         for _ in range(self.depth):
             asked = clues[row, self.clue[node]]
-            left = np.where(np.isnan(asked), self.missing_left[node], asked <= self.limit[node])
+            left = asked <= self.limit[node]
+            if has_missing:
+                left = np.where(np.isnan(asked), self.missing_left[node], left)
             node = np.where(left, self.left[node], self.right[node])
         return self.start + self.value[node].sum(axis=1)

@@ -12,7 +12,7 @@ from pydantic import BaseModel, NonNegativeInt
 from duet.music.track import Found, PlayedNotes
 from duet.songwriter.melody import tune_notes
 
-FINDER = "trees-1"  # this finder's name, kept with what it finds: another's has another
+FINDER = "melodyline-1.3.0"  # this finder's name, kept with what it finds: another's has another
 
 
 class KeptTune(BaseModel):

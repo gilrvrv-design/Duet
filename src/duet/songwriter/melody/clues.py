@@ -65,6 +65,38 @@ def _lines(notes: Notes, line: np.ndarray, length: float, around: tuple[int, ...
 def _about(notes: Notes, near: np.ndarray, stretches: int, length: float) -> list[float]:
     """The numbers of a line whose notes, over ``stretches`` of ``length`` beats, are at
     ``near``: how high, how busy, how even and how songlike it is."""
+    if len(near) == 1:
+        # Single-note windows have no intervals or variation. Use the same
+        # within-window defaults without allocating arrays for these reductions.
+        j = near[0]
+        duration = notes.dur[j]
+        return [
+            notes.pitch[j],
+            0.0,
+            0.0,
+            1.0 / stretches,
+            duration / (stretches * length),
+            1.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            max(round(length * SLOTS), 1),
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.4,
+            0.4,
+            notes.vel[j],
+            0.0,
+            duration,
+            0.0,
+            float(notes.slot[j] % SLOTS != 0),
+            1.0,
+            0.5,
+            1.0 / stretches,
+        ]
     pitch, dur, vel = notes.pitch[near], notes.dur[near], notes.vel[near]
     slot = notes.slot[near]
     slots = max(round(length * SLOTS), 1)

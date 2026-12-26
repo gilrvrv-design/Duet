@@ -1,5 +1,5 @@
 """The first trees' chances read again in the music around each note, for the second
-trees (``chances_around``): a note is likelier the tune's where its line and its player
+trees (``chances_around``): a note is likelier the melody's where its line and its player
 have it, bar after bar. The trees know a number by its place."""
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ ROWS = 256  # notes looked around at a time, to keep memory small
 
 def chances_around(notes: Notes, chance: np.ndarray) -> np.ndarray:
     """A row of numbers for each note: as its player's note, and as if one player played
-    them all (so that a tune passed between players reads as one line)."""
+    them all (so that a melody passed between players reads as one line)."""
     chance = np.clip(chance, 0.002, 0.998)
     evidence = np.log(chance / (1 - chance))
     together = replace(notes, player=np.zeros(len(notes), int))
