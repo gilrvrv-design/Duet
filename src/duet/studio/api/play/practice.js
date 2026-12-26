@@ -396,7 +396,7 @@ function showPractice(p) {
 
 // watching a practice another page runs: its rig, drawn as it plays; no keys heard
 function watch(id, song) {
-  showSong(song);
+  showSong(song, AS_WRITTEN);
   stream(`/v1/live/${id}/stream?watch=true`).onmessage = (msg) => { const data = JSON.parse(msg.data); if (data.rig) heard(data.rig); };
   $("hear").onclick = () => { sound.start(); $("hear").hidden = true; };
 }

@@ -2702,6 +2702,37 @@ def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(hub, p
     assert "led_frame_at" in sent
 
 
+def test_a_watcher_is_shown_the_song_as_it_is_stored(hub, phone):
+    """The practice watched plays the site's song as written, so that is what is shown:
+    the song is read, and not adapted for the piano."""
+    song = httpx.get(f"{hub}/v1/songs").json()[0]["id"]
+    adapted = []
+    phone.on("request", lambda r: r.method == "POST" and adapted.append(r.url))
+    with phone.expect_response(f"**/v1/songs/{song}") as read:
+        phone.goto(f"{hub}/?watch=nothing&song={song}")
+    assert read.value.request.method == "GET"
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    assert not [url for url in adapted if "/piano" in url]
+
+
+def test_a_rig_that_cannot_be_had_leaves_the_hand_as_chosen_meanwhile(hub, phone):
+    """The site's own rig is asked for and refused: the bottles are as they were, but the level
+    chosen while it was asked for stays."""
+    phone.goto(hub + RIG_LINKED)
+    expect(phone.locator("#start")).to_be_enabled()
+    held = []
+    phone.route("**/v1/live/rig*", lambda route: held.append(route))
+    with phone.expect_request("**/v1/live/rig*"):
+        choice(phone, "Bottles", "On screen").click()
+    other = phone.locator("[data-hand]:not([hidden]):not([aria-pressed=true])").first
+    hand = other.get_attribute("data-hand")
+    other.click()
+    for route in held:
+        route.fulfill(status=503, json={"code": "RIG_UNREACHABLE", "detail": "a test"})
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "robot")
+    expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", hand)
+
+
 SEEN_3D = """
 window.seen = {};  // the 3D views' data- attributes, each value as it changed
 const SEEN = [

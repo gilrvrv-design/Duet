@@ -106,7 +106,8 @@ async function showSong(id = $("song").value, way = played()) {
   $("save-plan").hidden = false;
   $("forget-song").hidden = !tried.has(id);
   const yours = pianists(song);
-  if (!offerLevels(song)) return playedThisWay(tried.get(id));  // at a level it has
+  // at a level it has; a watcher chooses none
+  if (way !== AS_WRITTEN && !offerLevels(song)) return playedThisWay(tried.get(id));
   showKeys();
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
   nameKeys();
@@ -143,6 +144,7 @@ function facts(view) {  // "16 bars · 80 bpm · pianist's notes G4–C6"
 // its original on the piano alone (POST /v1/songs/try), else from the song (POST
 // /v1/songs/piano), a duet's left hand from its original too. What it gives is remembered
 // while the page is open, and kept nowhere.
+const AS_WRITTEN = { written: true };  // a site's song as it is stored (GET /v1/songs/{id}): what a watched practice plays
 const adapted = new Map();  // adaptedKey -> the view
 const adaptedKey = (id, way) => JSON.stringify([id, way]);
 async function adaptedFor(id, way, still) {  // the view, or none: why is said, if it is ``still`` asked for
@@ -151,14 +153,15 @@ async function adaptedFor(id, way, still) {  // the view, or none: why is said, 
   const t = tried.get(id), sent = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   $("start").disabled = true;  // nothing to play until it comes
   const { bottles, ...part } = way;
-  if (!bottles) tryNote("note", "Adapting it for the piano…");  // a duet's note says how it was made
+  if (!bottles && way !== AS_WRITTEN) tryNote("note", "Adapting it for the piano…");  // a duet's note says how it was made
   try {
-    const view = !t ? await sent(`/v1/songs/${id}/piano`, way)
+    const view = way === AS_WRITTEN ? await api(`/v1/songs/${id}`)
+      : !t ? await sent(`/v1/songs/${id}/piano`, way)
       : !bottles && originals.has(t.fp) ? await api("/v1/songs/try", { method: "POST", body: formFor(originalFile(t.fp), part) })
       : await sent("/v1/songs/piano", { song: t.song, original: originals.get(t.fp)?.midi, ...way });
     if (tried.get(id) !== t) return;  // made again meanwhile: the new one is asked for
     adapted.set(key, view);
-    if (still() && !bottles) tryNote("note", pianoNote(t, way));
+    if (still() && !bottles && way !== AS_WRITTEN) tryNote("note", pianoNote(t, way));
     return view;
   } catch (err) { if (still()) tryNote("note bad", err.message); }
 }
@@ -197,21 +200,22 @@ const choice = { bottles: null, hand: "none" };
 const alone = () => choice.bottles === "off";  // the piano plays alone
 const realBottles = () => choice.bottles === "robot";
 // The choice changed, and shown; the rig shown again when the bottle rig is chosen or left
-// (the robot's, else the site's own). A rig that cannot be had leaves the choice as it was,
-// and says why: whether it was had.
+// (the robot's, else the site's own). A rig that cannot be had leaves the bottles as they
+// were chosen, and says why; the piano alone needs no rig, and stays chosen. Whether the
+// change was made. The hand is as chosen last, also while the rig was asked for.
 async function showMadeAs(change) {
-  const was = { ...choice };
+  const was = choice.bottles;
   Object.assign(choice, change);
   showChoices();
-  if (realBottles() === (was.bottles === "robot")) return true;
+  if (realBottles() === (was === "robot")) return true;
   try {
     await askRig(realBottles());
     return true;
   } catch (err) {
-    Object.assign(choice, was);
+    if (!alone()) choice.bottles = was;
     showChoices();
     $("play-note").className = "note bad"; $("play-note").textContent = err.message;
-    return false;
+    return alone();
   }
 }
 // The levels the song's own music has (its pianist's part's ``levels``,
