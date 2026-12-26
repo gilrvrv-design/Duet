@@ -243,10 +243,9 @@ async function showMadeAs(change) {
 // The levels the song's own music has (its pianist's part's ``levels``,
 // duet.orchestrator.for_piano.levels) offered, beside Melody; the others hidden. A level
 // chosen that the song has not falls to the highest it has below it: whether the level
-// chosen was offered. A server may offer Melody only (DUET_MELODY_ONLY).
-const MELODY_ONLY = /*DUET_MELODY_ONLY*/;
+// chosen was offered.
 function offerLevels(song) {
-  const offered = MELODY_ONLY ? [] : Object.values(song.parts).find((p) => p.performer === "human").levels.map(String);
+  const offered = Object.values(song.parts).find((p) => p.performer === "human").levels.map(String);
   const shown = (hand) => hand === "none" || offered.includes(hand);
   for (const b of document.querySelectorAll("[data-hand]")) b.hidden = !shown(b.dataset.hand);
   $("piano-part").dataset.levels = offered.length + 1;

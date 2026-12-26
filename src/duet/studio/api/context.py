@@ -54,7 +54,6 @@ class AppContext:
     rig: ServerRig | None = None  # the rig this server plays on, offered to its pages
     rig_keys: RigKeys = field(default_factory=RigKeys)  # the rigs that may dial in (rig://)
     read_only: bool = False  # no route stores what it is sent
-    melody_only: bool = False  # the Play page offers no Difficulty but Melody
     followers: Followers = field(default_factory=Followers)  # the streams practices follow
 
     def composer(self) -> Composer:

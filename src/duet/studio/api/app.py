@@ -123,7 +123,6 @@ def create_app(
     arranger: Arranger | None = None,
     rig_keys: RigKeys | None = None,
     carriage_speed: str | None = None,
-    melody_only: bool | None = None,
 ) -> FastAPI:
     """The app, on the context ``context_from_env`` makes of the arguments (all but
     ``idle_stop``), answering pages' origins from ``DUET_DEVICE_ORIGINS`` (a regular
@@ -143,7 +142,6 @@ def create_app(
         arranger=arranger,
         rig_keys=rig_keys,
         carriage_speed=carriage_speed,
-        melody_only=melody_only,
     )
     activity = Activity()
     app = FastAPI(title="Duet", version=__version__, lifespan=_lifespan(ctx, activity, idle_stop))
@@ -175,7 +173,6 @@ def context_from_env(
     arranger: Arranger | None = None,
     rig_keys: RigKeys | None = None,
     carriage_speed: str | None = None,
-    melody_only: bool | None = None,
 ) -> AppContext:
     """What every route needs. Everything can be passed in; the defaults read
     ``DUET_DB``, ``DUET_EXAMPLES`` and ``DUET_PROTECTED_MELODIES``.
@@ -198,9 +195,7 @@ def context_from_env(
     duet.studio.api.arranger). ``rig_keys``: the rigs that may dial the site
     and be played as ``rig://<device id>`` (default: ``DUET_RIG_KEYS``,
     duet.conductor.link.dialed). ``carriage_speed``: how carriages are planned for
-    (``plan_carriages``; default: ``DUET_CARRIAGE_SPEED``, else limited).
-    ``melody_only``: the Play page offers no Difficulty but Melody (default:
-    ``DUET_MELODY_ONLY=1``)."""
+    (``plan_carriages``; default: ``DUET_CARRIAGE_SPEED``, else limited)."""
     plan_carriages(carriage_speed or os.environ.get(CARRIAGE_SPEED, "limited"))
     store = store or store_from_env(os.environ.get("DUET_DB"))
     if examples_dir is None and os.environ.get("DUET_EXAMPLES"):
@@ -226,9 +221,6 @@ def context_from_env(
         if firmware_lab is None
         else firmware_lab,
         read_only=os.environ.get("DUET_READ_ONLY") == "1" if read_only is None else read_only,
-        melody_only=os.environ.get("DUET_MELODY_ONLY") == "1"
-        if melody_only is None
-        else melody_only,
         rig=rig or _rig_from_env(),
         rig_keys=rig_keys or RigKeys(parse_keys(os.environ.get("DUET_RIG_KEYS", ""))),
     )
