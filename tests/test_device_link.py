@@ -18,7 +18,12 @@ from duet.conductor.practices import Practices
 from duet.conductor.rigs import LinkedRig
 from duet.conductor.stopping import StoppableClock, Stopped
 from duet.conductor.watcher import Watcher
-from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
+from duet.instruments.profile import (
+    VIRTUAL_XYLOPHONE,
+    RobotProfile,
+    keyboard_profile,
+    robot_profile,
+)
 from duet.music.song import load_song
 from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.performers import in_use
@@ -346,6 +351,13 @@ def test_numbers_no_carriage_can_have_are_refused_at_connect(sim_device, wrong):
     sim.carriage = dataclasses.replace(sim.carriage, **wrong)
     with pytest.raises(DeviceMismatch, match="its carriage's numbers"):
         DeviceGateway(url, profile=robot_profile()).connect()
+
+
+def test_a_real_board_is_not_driven_at_the_virtual_xylophone_s_speeds(sim_device):
+    """Only an emulated board, which says it is the physical rig, plays as the virtual one."""
+    _, url = sim_device  # a board that is no emulator, as far as its hello says
+    with pytest.raises(DeviceMismatch, match="device bottles-v1, Hub bottles-virtual"):
+        DeviceGateway(url, profile=robot_profile(VIRTUAL_XYLOPHONE)).connect()
 
 
 def test_the_simulated_device_reports_the_firmware_limits():
