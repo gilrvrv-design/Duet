@@ -262,7 +262,10 @@ def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Inst
     if asked.song is None:
         score = ctx.store.get(SONG, asked.song_id).data
     else:
-        score = try_on_the_rig(asked.song, robot, ctx.guard).score
+        trial = try_on_the_rig(asked.song, robot, ctx.guard)
+        if trial.stopped:
+            raise trial.stopped
+        score = trial.score
     score = score.with_tempo(clamp_tempo(score.meta.tempo_bpm * asked.tempo))
     if asked.input is None and asked.lights is None:
         score = played_by_bots(score)  # nobody plays: the rig plays every part, the piano's too

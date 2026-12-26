@@ -1,7 +1,9 @@
 """A song tried before it is played, and never stored (``POST /v1/songs/try``, and a
 practice of a song sent with it): made into a duet, checked, repaired and planned for the
-rig as a practice would be, so a song that would fail at Start fails here, saying what
-stops it, with its numbers."""
+rig as a practice would be. What is no song to play (too long, a part with no notes, a
+protected work) is refused; one that is, but that this rig cannot play, is given all the
+same, saying why, with its numbers: it can be kept, and played on another rig or on the
+piano alone. A practice of it is refused."""
 
 from __future__ import annotations
 
@@ -136,7 +138,7 @@ def tried(
 class Trial:
     score: Song  # as it was given
     repaired: RepairResult  # for the rig
-    playing: Instruments  # what plays each part
+    stopped: Problem | None  # what stops a practice of it on the rig
 
 
 def not_too_long(score: Song) -> None:
@@ -148,18 +150,23 @@ def not_too_long(score: Song) -> None:
 
 
 def try_on_the_rig(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> Trial:
-    """Everything a practice of ``score`` on the rig whose carriage is ``robot`` needs,
-    done once; the first thing that would stop it is a problem (SONG_TOO_LONG,
+    """``score`` as a practice on the rig whose carriage is ``robot`` would play it, and what
+    would stop that; no song to play on any rig is a problem (SONG_TOO_LONG,
     COPYRIGHT_MATCH, SONG_UNPLAYABLE)."""
     not_too_long(score)
-    has_its_parts(score, robot)
+    has_its_parts(score)
     _not_protected(score, guard)
+    _fits_the_time(score)
     repaired, playing = for_the_rig(score, robot)
-    _keeps_its_notes(score, repaired)
-    _fits_the_time(repaired.song)
-    _on_the_lit_keys(repaired.song, playing)
-    plannable(repaired.song, playing)
-    return Trial(score, repaired, playing)
+    try:
+        _on_the_carriage(score, robot)
+        _keeps_its_notes(score, repaired)
+        _fits_the_time(repaired.song)
+        _on_the_lit_keys(repaired.song, playing)
+        plannable(repaired.song, playing)
+    except Problem as problem:
+        return Trial(score, repaired, problem)
+    return Trial(score, repaired, None)
 
 
 def plannable(score: Song, playing: Instruments) -> Plan:
@@ -170,14 +177,8 @@ def plannable(score: Song, playing: Instruments) -> Plan:
         raise Problem("SONG_UNPLAYABLE", f"the plan for the rig cannot be built: {exc}") from exc
 
 
-def has_its_parts(score: Song, robot: RobotProfile) -> None:
-    """A part for the person, and, unless the song is for the piano alone, one for the
-    rig's carriage; notes in each."""
-    bots = score.parts_played_by("bot")
-    if bots and not any(score.parts[b].instrument == robot.instrument.named_in_songs for b in bots):
-        raise Problem(
-            "SONG_UNPLAYABLE", f"no part is for the rig's {robot.instrument.name} ({robot.id})"
-        )
+def has_its_parts(score: Song) -> None:
+    """A part for the person, and notes in each part."""
     if not score.parts_played_by("human"):
         raise Problem("SONG_UNPLAYABLE", "no part is for the pianist: a bot plays every part")
     for name in score.parts:
@@ -185,6 +186,15 @@ def has_its_parts(score: Song, robot: RobotProfile) -> None:
             raise Problem(
                 "SONG_UNPLAYABLE", f"the {name} part has no notes: a duet needs notes in each part"
             )
+
+
+def _on_the_carriage(score: Song, robot: RobotProfile) -> None:
+    """A part for the rig's carriage, unless the song is for the piano alone."""
+    bots = score.parts_played_by("bot")
+    if bots and not any(score.parts[b].instrument == robot.instrument.named_in_songs for b in bots):
+        raise Problem(
+            "SONG_UNPLAYABLE", f"no part is for the rig's {robot.instrument.name} ({robot.id})"
+        )
 
 
 def _not_protected(score: Song, guard: CopyrightGuard) -> None:
@@ -235,7 +245,8 @@ def _on_the_lit_keys(score: Song, playing: Instruments) -> None:
 def trial_view(
     trial: Trial, warnings: list[str], tunes: Tunes, arranger: str | None = None
 ) -> dict:
-    """The song as tried: as a stored one is sent, with what repair changed for the rig,
+    """The song as tried: as a stored one is sent, with what repair changed for the rig and
+    what would stop a practice of it there (``stopped``, in words; None: nothing),
     what reading it had to ignore (``warnings``), its ``tunes`` for the page to keep with it
     and send back (``melody``), and who arranged it when ChatGPT was
     asked to (``arranger``: "ChatGPT (1 round)", "the rules: why"; else None)."""
@@ -257,6 +268,7 @@ def trial_view(
             "tempo": {"from": score.meta.tempo_bpm, "to": tempo}
             if tempo != score.meta.tempo_bpm
             else None,
+            "stopped": trial.stopped.detail if trial.stopped else None,
             "changes": repaired.summary().splitlines(),
             "warnings": warnings,
             "arranger": arranger,

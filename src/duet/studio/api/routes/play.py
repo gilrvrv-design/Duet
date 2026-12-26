@@ -23,7 +23,8 @@ PIANOS_PLACEHOLDER = "/*DUET_PIANOS*/"
 # The page's own script, by concern (play/), in this order: each uses what the ones before
 # it declare.
 PLAY_SCRIPTS = (
-    "stage", "score", "wire", "way", "keys", "midi", "making", "songs", "compose", "practice",
+    "stage", "score", "wire", "way", "keys", "midi", "making", "kept_songs",
+    "songs", "adding", "compose", "practice",
 )  # fmt: skip
 # The parts a note goes through, which part each of the rig's faults is about, and how
 # late a part may be.

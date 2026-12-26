@@ -14,9 +14,9 @@ from playwright.sync_api import expect
 
 from duet.conductor.rigs import LinkedRig
 from duet.music.timing import timed_events
-from duet.songwriter.midi_io import piano_midi_file
+from duet.songwriter.midi_io import piano_midi_file, song_to_midi_bytes
 from duet.studio.api.context import ServerRig
-from helpers import HELD_TUNE, ROOT, TWO_NOTES, eventually, timed_midi
+from helpers import HELD_TUNE, ROOT, TWO_NOTES, eventually, make_song, timed_midi
 from test_web_servers import LibraryServer, fastest
 
 
@@ -1041,6 +1041,25 @@ def test_a_midi_file_is_tried_played_and_never_stored(hub, phone):
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     expect(phone.locator("#song option", has_text="this visit")).to_have_count(0)
     expect(phone.locator("#song option", has_text="kept on this computer")).to_have_count(0)
+
+
+def test_a_song_the_rig_cannot_play_is_added_and_says_why(hub, phone):
+    """It is not lost: listed, with what stops it on the rig."""
+    low = make_song(
+        robot=[(b, 1, 2, 14 + b) for b in range(1, 5)],  # its tune, below the piano's keys
+        pianist=[(b, 1, 4, 13) for b in range(1, 5)],
+    )
+    midi = song_to_midi_bytes(low)
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    phone.set_input_files(
+        "#song-file", files=[{"name": "Low.mid", "mimeType": "audio/midi", "buffer": midi}]
+    )
+    use_it(phone)
+    expect(phone.locator("#song option:checked")).to_contain_text("Low · ")
+    expect(phone.locator("#try-note")).to_have_text(
+        re.compile(r"This rig cannot play it: the pianist part has \d+ notes? outside the lit")
+    )
 
 
 def test_a_file_added_again_is_not_made_again_and_a_kept_song_can_be_forgotten(hub, phone):

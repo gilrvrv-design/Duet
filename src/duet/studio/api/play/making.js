@@ -1,5 +1,5 @@
 // a song being made --------------------------------------------------------------------
-// While a file is made a song (songs.js) or words a duet (compose.js), a panel stands in
+// While a file is made a song (adding.js) or words a duet (compose.js), a panel stands in
 // the song card in place of its actions: what is made, the time so far, its three steps,
 // the one it is at in words (with the try, while the composer writes) and Cancel. Then the
 // song made, to use; or why none was, to try again. One at a time: the panel shows it.

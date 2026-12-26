@@ -867,12 +867,6 @@ CHORDS = [(b, bt, 0.5, p) for b in range(1, 5) for bt in (1, 2, 3, 4) for p in (
         (_no_notes(), "MIDI_INVALID", "cannot read the MIDI file: the file has no notes"),
         (make_song(robot=[(1, 1, 1, "C5"), (1, 2, 1, "D5")]), "SONG_UNPLAYABLE",
          "the pianist part has no notes: a duet needs notes in each part"),
-        # chords on the bottles: one carriage strikes one bottle at a time, at any tempo
-        (make_song(robot=CHORDS, pianist=[(1, 1, 1, "C4")]), "SONG_UNPLAYABLE",
-         "the robot part would lose 32 of 48 notes (67%) to fit the rig; at most 20%"),
-        (make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 1, 12), (2, 1, 1, "C4")]),
-         "SONG_UNPLAYABLE", "the pianist part has 1 note outside the lit keys (A0–C8), "
-         "the first C0 in bar 1 beat 1"),
         (make_song(robot=[(b, 1, 1, "C5") for b in range(1, 140)], pianist=[(1, 1, 1, "C4")],
                    tempo=30),
          "SONG_TOO_LONG", "the song plays for 18 min 26 s; at most 15 min"),
@@ -885,6 +879,29 @@ def test_trying_a_midi_file_says_what_stops_it(client, upload, code, detail):
     assert answer.status_code == 422
     assert (answer.json()["code"], answer.json()["detail"]) == (code, detail)
     assert client.get("/v1/songs?limit=100").json() == stored
+
+
+@pytest.mark.parametrize(
+    ("song", "why"),
+    [
+        # chords on the bottles: one carriage strikes one bottle at a time, at any tempo
+        (make_song(robot=CHORDS, pianist=[(1, 1, 1, "C4")]),
+         "the robot part would lose 32 of 48 notes (67%) to fit the rig; at most 20%"),
+        (make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 1, 12), (2, 1, 1, "C4")]),
+         "the pianist part has 1 note outside the lit keys (A0–C8), "
+         "the first C0 in bar 1 beat 1"),
+    ],
+)  # fmt: skip
+def test_a_song_the_rig_cannot_play_is_given_and_says_why(client, song, why):
+    """Not lost: its music, melody and what stops it; a practice of it is refused."""
+    answer = client.post("/v1/songs/try", files=midi_file(song))
+    assert answer.status_code == 200, answer.text
+    view = answer.json()
+    assert view["report"]["stopped"] == why and view["melody"]
+    assert len(view["song"]["events"]) == len(song.events)
+    sent = {"song": view["song"], "input": "simulated"}
+    refused = client.post("/v1/live/planned", json=sent)
+    assert (refused.status_code, refused.json()["detail"]) == (422, why)
 
 
 def test_trying_a_protected_melody_says_whose(tmp_path):

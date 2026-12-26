@@ -253,7 +253,7 @@ def _for_the_piano(
     ctx: AppContext, song: Song, body: PianoIn, original: bytes | None, tunes: Tunes
 ) -> dict:
     if body.bottles:
-        has_its_parts(song, own_carriage(ctx))  # before its parts are read: each has notes
+        has_its_parts(song)  # before its parts are read: each has notes
         with midi_problems():
             piece = read_piece(original, tunes.find) if original else None
         score = with_the_bottles(song, body.split, body.difficulty, piece, find=tunes.find)
