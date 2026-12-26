@@ -52,7 +52,7 @@ flowchart LR
     songwriter["Songwriter<br/>transcribe → import → find the melody<br/>→ arrange (ChatGPT), or compose (ChatGPT)"]
     subgraph repertoire["Repertoire"]
         server[("Server<br/>its songs and their versions")]
-        client[("Client (browser)<br/>songs a person adds")]
+        browser[("Browser<br/>songs added on this device")]
     end
 
 
@@ -78,9 +78,9 @@ flowchart LR
     json --> songwriter
     phrase --> songwriter
     songwriter -->|"song and its melody"| server
-    songwriter -->|"song added on the Play page"| client
+    songwriter -->|"song added on the Play page"| browser
     server -->|"song and its melody"| check
-    client -->|"song, sent with the practice"| check
+    browser -->|"song, sent with the practice"| check
     check -->|"problems"| repair
     repair --> check
     check -->|"playable"| plans
@@ -114,7 +114,7 @@ flowchart LR
 
 | From → to | What | Format |
 |---|---|---|
-| Songwriter → Repertoire → Orchestrator | song: every one goes through a repertoire, the server's or the client's, and the client sends its song with the practice | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
+| Songwriter → Repertoire → Orchestrator | song: every one goes through a repertoire, the server's or the browser's, and the browser sends its song with the practice | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
 | Songwriter → Repertoire → Orchestrator | the song's melody, kept with it: found again only for notes that changed | `duet.songwriter.melody.kept`: for each set of notes a tune was found in, the finder and the notes that are the tune |
 | instruments' descriptions | profile | YAML (`duet-instrument/1`, in `src/duet/instruments/profiles/`) |
 | Orchestrator → Setlist, Conductor | plan (the Conductor is given the song and has the Orchestrator plan it as it starts) | protocol commands; a plan file is JSON Lines: a title line, then one command per line |
