@@ -49,7 +49,7 @@ flowchart LR
         phrase["Pianist's phrase<br/>(call and response)"]
     end
 
-    songwriter["Songwriter<br/>transcribe → import → find the melody<br/>→ arrange (ChatGPT), or compose (ChatGPT)"]
+    songwriter["Songwriter<br/>transcribe → read notes → find the melody<br/>→ arrange (ChatGPT), or compose (ChatGPT)"]
     subgraph repertoire["Repertoire"]
         server[("Server<br/>its songs and their versions")]
         browser[("Browser<br/>songs added on this device")]

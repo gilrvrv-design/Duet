@@ -167,11 +167,11 @@ def system_architecture() -> str:
         "Studio API",
         "REST API /v1 · the play page · duet command line · jobs: it calls the components below",
     )
-    # In the order a song goes through: a recording is transcribed, every file imported,
+    # In the order a song goes through: a recording is transcribed, its notes read,
     # its melody found, then arranged for both players; a request is composed from nothing.
     group(780, 144, 190, 274, "Songwriter", "", HUB)
     box(792, 168, 166, 38, "Transcribe", "a recording → MIDI")
-    box(792, 218, 166, 38, "Import", "MIDI · transcriptions · JSON")
+    box(792, 218, 166, 38, "Read notes", "MIDI → notes, beats, players")
     box(792, 268, 166, 38, "Melody", "finds the tune, once a song")
     box(792, 318, 166, 38, "Arrange", "both parts: ChatGPT, or rules")
     box(792, 368, 166, 38, "Compose", "a new song: ChatGPT")
