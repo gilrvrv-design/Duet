@@ -505,7 +505,7 @@ def test_the_score_shows_both_parts_and_its_playhead_follows_the_practice(hub, p
     option = phone.locator("#song option", has_text=song["meta"]["title"])  # title · its level
     select_song(phone, option.get_attribute("value"))
     top = lambda selector: phone.locator(selector).bounding_box()["y"]  # noqa: E731
-    assert top("#rig") < top("#score-card") < top("#piano")  # the score, between the two
+    assert top("#rig-fig") < top("#score-card") < top("#piano-fig")  # the score, between the two
     phone.get_by_role("group", name="Piano").get_by_role("button", name="Virtual").click()
     fastest(phone)
     phone.get_by_role("button", name="Start").click()
@@ -2698,3 +2698,96 @@ def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(hub, p
     assert phone.locator("#score-legend [data-grade=missed] b").inner_text() == "0"
     sent = [json.loads(f)["sent"]["message"]["type"] for f in frames if '"sent"' in f]
     assert "led_frame_at" in sent
+
+
+SEEN_3D = """
+window.seen = { ringing: [], carriage: [], glow: [] };  // the 3D view, each time it changed
+new MutationObserver((changes) => {
+  for (const c of changes)
+    window.seen[c.attributeName.slice(5)].push(c.target.getAttribute(c.attributeName));
+}).observe(document, {
+  subtree: true, attributeFilter: ["data-ringing", "data-carriage", "data-glow"],
+});
+"""
+
+
+@pytest.mark.parametrize("motion", ["no-preference", "reduce"])
+def test_the_rig_and_the_piano_are_drawn_in_3d_as_the_practice_plays(hub, phone, motion):
+    """Where the browser has WebGL, the rig and the piano are solids (three.js, from the
+    site itself): the carriage moves to the bottles the rig strikes, each glows as it rings,
+    and the pianist's lit key glows on the piano; with reduced motion too (the cameras
+    still, the bottles not rocking)."""
+    phone.emulate_media(reduced_motion=motion)
+    phone.add_init_script(SEEN_3D)
+    song = httpx.post(f"{hub}/v1/songs", json=json.loads(TWO_NOTES.read_text())).json()
+    with phone.expect_response(re.compile(r"/vendor/three-r\d+\.min\.js$")) as three:
+        phone.goto(hub)
+    assert three.value.ok
+    expect(phone.locator("#rig-fig")).to_have_attribute("data-view", "3d")
+    expect(phone.locator("#piano-fig")).to_have_attribute("data-view", "3d")
+    expect(phone.locator("#rig")).to_be_hidden()
+    expect(phone.locator("#rig3d")).to_be_visible()
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    select_song(phone, song["id"])
+    choice(phone, "Piano", "Virtual").click()
+    fastest(phone)
+    phone.get_by_role("button", name="Start").click()
+    expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
+    seen = phone.evaluate("window.seen")
+    assert "72" in seen["ringing"] and "74" in seen["ringing"]  # C5, then D5
+    assert len(set(seen["carriage"])) > 1  # it moved along the rail
+    assert "60" in seen["glow"]  # the pianist's C4, lit
+
+
+def middle_key(page) -> int:
+    """The white key in the middle of the piano shown (#piano's data-keys: its lowest and
+    highest), for a piano of an odd number of white keys."""
+    lo, hi = map(int, page.locator("#piano").get_attribute("data-keys").split())
+    whites = [m for m in range(lo, hi + 1) if m % 12 not in (1, 3, 6, 8, 10)]
+    assert len(whites) % 2
+    return whites[len(whites) // 2]
+
+
+def test_a_tap_on_the_piano_in_3d_plays_the_key_under_it(hub, phone):
+    """On screen: the front of the middle white key, tapped, is pressed while held."""
+    phone.goto(hub)
+    expect(phone.locator("#piano-fig")).to_have_attribute("data-view", "3d")
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    choice(phone, "Piano", "On screen").click()
+    phone.locator("#piano-fig").evaluate(
+        "(fig) => fig.scrollIntoView({ block: 'center' })"
+    )  # clear of the dock
+    box = phone.locator("#piano3d").bounding_box()
+    phone.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.9)
+    phone.mouse.down()
+    key = str(middle_key(phone))
+    expect(phone.locator("#piano")).to_have_attribute("data-down", key)
+    expect(phone.locator("#piano3d")).to_have_attribute("data-pressed", key)  # drawn down
+    phone.mouse.up()
+    expect(phone.locator("#piano")).to_have_attribute("data-down", "")
+
+
+def test_without_webgl_the_rig_and_the_piano_are_drawn_flat(hub, phone):
+    """A browser without WebGL is not sent three.js; the flat drawing stays, and plays."""
+    phone.add_init_script(
+        "const flat = HTMLCanvasElement.prototype.getContext;"
+        "HTMLCanvasElement.prototype.getContext = function (kind, ...more) {"
+        "  return kind.includes('webgl') ? null : flat.call(this, kind, ...more); };"
+    )
+    asked = []
+    phone.on("request", lambda r: "/vendor/" in r.url and asked.append(r.url))
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    expect(phone.locator("#rig")).to_be_visible()
+    expect(phone.locator("#rig3d")).to_be_hidden()
+    expect(phone.locator("#rig-fig")).to_have_attribute("data-view", "2d")
+    choice(phone, "Piano", "On screen").click()
+    phone.locator("#piano-fig").evaluate(
+        "(fig) => fig.scrollIntoView({ block: 'center' })"
+    )  # clear of the dock
+    box = phone.locator("#piano").bounding_box()
+    phone.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.8)
+    phone.mouse.down()
+    expect(phone.locator("#piano")).to_have_attribute("data-down", str(middle_key(phone)))
+    phone.mouse.up()
+    assert not asked

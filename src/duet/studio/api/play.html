@@ -350,7 +350,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
   <div class="grid">
     <div class="main">
       <div class="stage">
-        <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas><button class="hear" id="hear">Tap to hear</button></div>
+        <div class="fig" id="rig-fig" data-view="2d"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas><canvas id="rig3d" aria-label="The bottle xylophone and its carriage, in 3D" hidden></canvas><button class="hear" id="hear">Tap to hear</button></div>
       </div>
       <section class="card score" id="score-card" aria-label="The score">
         <div class="score-head"><span class="label">Score</span><span id="score-bar"></span></div>
@@ -369,7 +369,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <p class="note" id="score-fit"></p>
       </section>
       <div class="stage">
-        <div class="fig" id="piano-fig"><canvas id="piano" aria-label="The piano: the pianist plays the lit keys"></canvas><p class="awaits" id="awaits" role="status" hidden></p></div>
+        <div class="fig" id="piano-fig" data-view="2d"><canvas id="piano" aria-label="The piano: the pianist plays the lit keys"></canvas><canvas id="piano3d" aria-label="The piano, in 3D: the pianist plays the lit keys" hidden></canvas><p class="awaits" id="awaits" role="status" hidden></p></div>
         <div class="keymap" id="keymap" hidden><div class="kb" id="kb" aria-label="The computer keyboard: its lit keys play the lit piano keys"></div></div>
         <div class="legend">
           <span><i style="background:var(--water)"></i>Rig: bottles</span>
@@ -467,7 +467,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       </details>
     </aside>
   </div>
-  <footer>Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0). Recordings to MIDI: <a href="https://huggingface.co/m-a-p/SheetSage2" target="_blank" rel="noopener">SheetSage2</a> by Junyan Jiang, Ruibin Yuan et al. (m-a-p), on MERT-v2-FullSong (both CC BY-NC 4.0, non-commercial).</footer>
+  <footer>Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0). The rig and the piano in 3D: <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT). Recordings to MIDI: <a href="https://huggingface.co/m-a-p/SheetSage2" target="_blank" rel="noopener">SheetSage2</a> by Junyan Jiang, Ruibin Yuan et al. (m-a-p), on MERT-v2-FullSong (both CC BY-NC 4.0, non-commercial).</footer>
 </div>
 <script>
 /*DUET_SOUND*/
@@ -482,7 +482,7 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 // The page's script, by concern, each its own file (duet.studio.api.routes.play): the
 // stage (the rig and the piano, drawn), the score, the wire (the Hub's messages to the rig
 // and back), the way (the system as a note goes through it), the computer keys, a MIDI
-// keyboard, a song being made, the songs, and the practice.
+// keyboard, a song being made, the songs, the practice, and the stage in 3D.
 /*DUET_PLAY_STAGE*/
 /*DUET_PLAY_SCORE*/
 /*DUET_PLAY_WIRE*/
@@ -493,12 +493,15 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 /*DUET_PLAY_SONGS*/
 /*DUET_PLAY_COMPOSE*/
 /*DUET_PLAY_PRACTICE*/
+/*DUET_PLAY_VIEW3D*/
 
-// The stage drawn (asked for by wake), and again next frame while it may change: a practice
-// playing (its playhead), a bottle ringing, the carriage moving, or keys held.
+// The stage drawn (asked for by wake), in 3D once it can be, and again next frame while it
+// may change: a practice playing (its playhead), a bottle ringing, the carriage moving, or
+// keys held.
 function frame(now) {
   drawing = 0;
-  drawRig(now); drawPiano(now); drawKeymap(); drawScore(now);
+  if (view3d.on) view3d.draw(now); else { drawRig(now); drawPiano(now); }
+  drawKeymap(); drawScore(now);
   if (busy(now)) wake();
 }
 const busy = (now) => (practice?.socket && practice.until === Infinity) || ringing(now) || moving(now) || youDown.size > 0 || botDown.size > 0;

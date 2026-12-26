@@ -189,3 +189,25 @@ def test_every_piano_sample_the_pages_ask_for_is_served():
     asked = {f"{letter[p % 12]}{p // 12 - 1}.mp3" for p in range(low, high + 1, step)}
     served = {p.name for p in (ROOT / "src" / "duet" / "studio" / "api" / "piano").glob("*.mp3")}
     assert asked == served and len(asked) == 30
+
+
+def test_three_js_is_served_by_the_site_gzipped_and_kept():
+    """The Play page's three.js comes from the site, as vendored (its licence beside it),
+    gzipped for a browser that takes it, and kept: its name carries its version."""
+    import gzip
+
+    from duet.studio.api.routes.play import THREE, VENDOR
+
+    client = TestClient(create_app())
+    assert f'"/vendor/{THREE}"' in client.get("/").text
+    raw = (VENDOR / THREE).read_bytes()
+    packed = client.get(f"/vendor/{THREE}", headers={"Accept-Encoding": "gzip"})
+    assert (
+        packed.headers["content-encoding"] == "gzip"
+        and "immutable" in packed.headers["cache-control"]
+    )
+    assert packed.content == raw  # unpacked by the client
+    assert len(gzip.compress(raw)) < len(raw) / 3
+    plain = client.get(f"/vendor/{THREE}", headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers and plain.content == raw
+    assert "MIT License" in (VENDOR / "three-LICENSE").read_text()
