@@ -106,7 +106,8 @@ async function showSong(id = $("song").value, way = played()) {
   $("save-plan").hidden = false;
   $("forget-song").hidden = !tried.has(id);
   const yours = pianists(song);
-  if (!offerLevels(song)) return playedThisWay(tried.get(id));  // at a level it has
+  // at a level it has; a watcher chooses none
+  if (way !== AS_WRITTEN && !offerLevels(song)) return playedThisWay(tried.get(id));
   showKeys();
   octave = 12 * Math.floor((yours.length ? Math.min(...yours) : MIDDLE_C) / 12);
   nameKeys();

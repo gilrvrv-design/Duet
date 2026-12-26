@@ -2714,16 +2714,18 @@ def test_a_watcher_is_shown_the_song_as_it_is_stored(hub, phone):
 
 
 def test_a_rig_that_cannot_be_had_leaves_the_hand_as_chosen_meanwhile(hub, phone):
-    """The site's own rig is asked for and refused: the xylophone is as it was, but the level
+    """The site's own rig is asked for and refused: the bottles are as they were, but the level
     chosen while it was asked for stays."""
-    phone.goto(f"{hub}/#link=tcp%3A%2F%2F127.0.0.1%3A9&rig_key=k&profile=bottles-v1")
+    phone.goto(hub + RIG_LINKED)
     expect(phone.locator("#start")).to_be_enabled()
     held = []
     phone.route("**/v1/live/rig*", lambda route: held.append(route))
     with phone.expect_request("**/v1/live/rig*"):
-        choice(phone, "Xylophone", "Virtual").click()
-    phone.locator('[data-hand="4"]').click()
+        choice(phone, "Bottles", "On screen").click()
+    other = phone.locator("[data-hand]:not([hidden]):not([aria-pressed=true])").first
+    hand = other.get_attribute("data-hand")
+    other.click()
     for route in held:
         route.fulfill(status=503, json={"code": "RIG_UNREACHABLE", "detail": "a test"})
-    expect(chosen(phone, "Xylophone")).to_have_attribute("data-bottles", "robot")
-    expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", "4")
+    expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "robot")
+    expect(chosen(phone, "Difficulty")).to_have_attribute("data-hand", hand)
