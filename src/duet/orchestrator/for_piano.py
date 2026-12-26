@@ -207,7 +207,8 @@ def with_the_bottles(
     piece = _in_the_duet(original, score) if original else None
     if piece:
         piece = _silent_with(piece, players[human], score.meta.beats_per_bar)
-        own = _whole_tune(own, piece, score.meta.beats_per_bar)
+        bots = [n for part, notes in players.items() if part != human for n in notes]
+        own = _whole_tune(own, piece, bots, score.meta.beats_per_bar)
     under = piece.accompaniment if piece else []
     played = Read(key, chords, own.tune, under or own.accompaniment)
     notes = events(human, _hands(played, split, level, meta), score.meta.beats_per_bar)
@@ -245,15 +246,18 @@ def _silent_with(piece: Read, notes: Sequence[TrackNote], beats_per_bar: int) ->
     return replace(piece, tune=[n for n in piece.tune if n.beat // beats_per_bar in theirs])
 
 
-def _whole_tune(own: Read, piece: Read, beats_per_bar: int) -> Read:
+def _whole_tune(own: Read, piece: Read, bots: Sequence[TrackNote], beats_per_bar: int) -> Read:
     """``own``, the person's part of a duet, with the tune of the ``piece`` all the way
     through: duets share a tune out, and what the person has while another player plays it
     is accompaniment, though it was read as a tune. Each note is as the person plays it, or
     the piece's own where they have none, or have it far from the rest of their tune: a
-    bass note of the same name. In the bars where the piece's tune is silent, theirs stays."""
+    bass note of the same name, or where the ``bots`` play it: a note of its name under
+    the bots' is the person's accompaniment, and the tune leaps as written. In the bars where
+    the piece's tune is silent, theirs stays."""
     middle = median(n.pitch for n in own.tune)
     whole = _moved(piece.tune, OCTAVE * _octaves_apart(own.tune, piece.tune))
-    theirs = _same_notes(whole, own.tune)
+    played = _same_notes(whole, bots)
+    theirs = {i: n for i, n in _same_notes(whole, own.tune).items() if i not in played}
     tune = [
         min(theirs.get(i, n), n, key=lambda either: abs(either.pitch - middle))
         for i, n in enumerate(whole)
