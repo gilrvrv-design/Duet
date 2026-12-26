@@ -102,10 +102,12 @@ def group(x, y, w, h, title, kind, c, played_by=""):
         text(x + 12, y + 37, played_by, 11.5, fill="#374151", anchor="start")
 
 
-def arrow(points, label=None, at=None, both=False, head=True, color="#334155", anchor="middle"):
+def arrow(points, label=None, at=None, both=False, head=True, color="#334155", anchor="middle",
+          dashed=False):  # fmt: skip
     d = " ".join(f"{'M' if i == 0 else 'L'}{x},{y}" for i, (x, y) in enumerate(points))
     ends = (' marker-end="url(#a)"' if head else "") + (' marker-start="url(#a)"' if both else "")
-    add(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="1.6"{ends}/>')
+    dash = ' stroke-dasharray="5 4"' if dashed else ""
+    add(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="1.6"{dash}{ends}/>')
     if label:
         for i, s in enumerate(label if isinstance(label, list) else [label]):
             text(at[0], at[1] - 3 + i * 14, s, 11.5, fill="#1f2937", anchor=anchor, halo=True)
@@ -173,7 +175,7 @@ def system_architecture() -> str:
     box(792, 168, 166, 38, "Transcribe", "a recording → MIDI")
     box(792, 218, 166, 38, "Read notes", "MIDI → notes, beats, players")
     box(792, 268, 166, 38, "Melody", "finds the tune, once a song")
-    box(792, 318, 166, 38, "Arrange", "both parts: ChatGPT, or rules")
+    box(792, 318, 166, 38, "Arrange", "a duet: ChatGPT, or rules")
     box(792, 368, 166, 38, "Compose", "a new song: ChatGPT")
     for y in (206, 256, 306):
         arrow([(875, y), (875, y + 11)])
@@ -199,13 +201,14 @@ def system_architecture() -> str:
     arrow([(500, 465), (543, 465)], "notes", (521, 457))
     arrow([(735, 458), (778, 458)], "record", (757, 452))
     arrow([(780, 472), (737, 472)], ["live", "grades"], (757, 488))
-    arrow([(875, 432), (875, 419)], "next lesson", (884, 430), anchor="start")
+    arrow([(875, 432), (875, 419)], "next lesson (API)", (884, 430), anchor="start",
+          dashed=True)  # fmt: skip
 
     # Around the Hub
     box(40, 94, 180, 60, "Phone or browser", "the Play page", EXT)
     arrow([(220, 112), (308, 112)], "HTTPS", (250, 104))
     arrow([(308, 130), (222, 130)], ["live:", "the rig"], (250, 150))
-    arrow([(180, 148), (180, 450), (308, 450)], ["keys pressed", "on the page"], (188, 290),
+    arrow([(180, 148), (180, 450), (308, 450)], ["page keys, or a", "MIDI keyboard"], (188, 290),
           anchor="start")  # fmt: skip
     box(
         1040,
@@ -279,8 +282,12 @@ def system_architecture() -> str:
              anchor="start")  # fmt: skip
 
     arrow([(780, 685), (737, 685)], "play", (758, 677))
+    # plan files kept on the rig: loaded on its panel, or sent over the link
+    arrow([(780, 706), (757, 706), (757, 768), (737, 768)], "plan file", (757, 738))
+    arrow([(640, 643), (527, 643), (527, 785), (543, 785)], ["plan", "upload"], (520, 742),
+          anchor="end")  # fmt: skip
     arrow([(875, 718), (875, 750)], "MIDI file", (884, 739), anchor="start")
-    arrow([(780, 785), (737, 785)], "plan", (758, 777))
+    arrow([(780, 800), (737, 800)], "plan", (758, 797))
     arrow([(640, 752), (640, 720)], "plays", (632, 740), anchor="end")
 
     # The instruments, each with its hardware

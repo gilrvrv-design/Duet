@@ -1,12 +1,12 @@
 # Device API
 
-The device answers HTTP requests from the web app it serves, and from anything else
+The device answers HTTP requests from the page it serves, and from anything else
 on the network. This is the **rig panel** ([components](design/components.md)). Every
 board answers alike: the answers are decided in the firmware core (`Panel` in
 `firmware/lib/duet_core/src/duet_panel.cpp`). Only the transport differs, which is
 the ESP32's web server or the native device's socket (`firmware/host/http_server.hpp`).
 
-Every path outside `/api/` is the web app (`firmware/web/`: plain HTML, CSS and
+Every path outside `/api/` is the page (`firmware/web/`: plain HTML, CSS and
 JavaScript, with no build step). `firmware/tools/embed_web.py` compiles it into the
 firmware gzipped, so a board serves it from program flash. It shows what the board
 can do and what it cannot, and plays and stops the plans in its setlist. Top to bottom:
@@ -173,7 +173,7 @@ The ESP32 streams the body into flash as it arrives (its web server's raw upload
 a 4000-line plan never has to fit in RAM. A plan uploaded this way plays exactly like
 one from the Hub: every line passes the same checks.
 
-On the ESP32 the app is at `http://duet-rig-1.local` (port 80, announced over mDNS).
+On the ESP32 the page is at `http://duet-rig-1.local` (port 80, announced over mDNS).
 Boards that serve it report the `web` feature; QEMU's serial-only board does not.
 
 ## Wi-Fi setup

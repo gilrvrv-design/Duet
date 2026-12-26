@@ -266,24 +266,24 @@ the background and stream progress.
 
 ```mermaid
 sequenceDiagram
-    participant App
+    participant Page
     participant API
     participant Runner as Job runner
     participant Store
     participant Work as compose / transcribe
 
-    App->>API: POST /v1/compositions?background=true
+    Page->>API: POST /v1/compositions?background=true
     API->>Runner: submit(work)
     Runner->>Store: job queued
-    API-->>App: 202 { id, links.stream }
-    App->>API: WebSocket /v1/jobs/{id}/stream
+    API-->>Page: 202 { id, links.stream }
+    Page->>API: WebSocket /v1/jobs/{id}/stream
     Runner->>Work: run(progress)
     Work-->>Runner: progress("drafting")
     Runner->>Store: event
-    API-->>App: { event: drafting }
+    API-->>Page: { event: drafting }
     Work-->>Runner: progress("checking") ... ("ready")
     Runner->>Store: state = succeeded, result
-    API-->>App: { job: succeeded, result }
+    API-->>Page: { job: succeeded, result }
 ```
 
 Jobs live in the store, so they work the same with the in-memory store and SQLite. A

@@ -31,12 +31,13 @@ strip over the keys and the microphone). Either one alone is "the rig".
 ## The big picture
 
 A **songwriter** writes a **song** (song JSON, `duet-song/3`). The **repertoire** keeps
-it, on the server or, for a song added on the Play page, in the browser. The **orchestrator** plans it for the instruments: it checks each part against its
-instrument and the pianist's level, repairs it if needed, and writes each instrument's
+it, on the server or, for a song added on the Play page, in the browser. The
+**orchestrator** plans it for the instruments: it makes the piano's part from the song's
+melody, checks each part against its instrument and the pianist's level, repairs it if needed, and writes each instrument's
 timeline as a **plan** (protocol commands). The **conductor** runs the plan with the
 rig's **player** and **instruments**, while the **listener** hears the pianist. The
 conductor returns a **performance record**, and the **teacher** grades it and picks the
-next lesson. A plan can also be saved as a **plan file** and kept in the rig's
+next lesson (through the API: no page asks for one yet). A plan can also be saved as a **plan file** and kept in the rig's
 **setlist**, to play with no Hub.
 
 ```mermaid
@@ -57,6 +58,7 @@ flowchart LR
 
 
     subgraph orch["Orchestrator"]
+        piano["Piano part<br/>the melody, over a left hand at the level"]
         check["Check<br/>robot physics + pianist level"]
         repair["Repair<br/>fold · shift · drop · slow"]
         plans["Plan<br/>moves + strikes · LED cues"]
@@ -79,8 +81,9 @@ flowchart LR
     phrase --> songwriter
     songwriter -->|"song and its melody"| server
     songwriter -->|"song added on the Play page"| browser
-    server -->|"song and its melody"| check
-    browser -->|"song, sent with the practice"| check
+    server -->|"song and its melody"| piano
+    browser -->|"song, sent with the practice"| piano
+    piano --> check
     check -->|"problems"| repair
     repair --> check
     check -->|"playable"| plans
@@ -92,15 +95,15 @@ flowchart LR
     player --> instruments
     conductor -->|"performance record;<br/>notes so far, as it plays"| teacher
     teacher -->|"live grades"| conductor
-    teacher -->|"next lesson"| songwriter
+    teacher -.->|"next lesson (API only)"| songwriter
 ```
 
 ## The components and their contracts
 
 | Component | Job | Code |
 |---|---|---|
-| **Songwriter** | Get a song both players can play, from a request, a recording or a score file; find its melody, note by note, whoever plays it, once a song | `duet.songwriter` (the melody: `duet.songwriter.melody`) |
-| **Repertoire** | Keep every song, its melody and the file it was made from with it, until it is removed: on the server, with versions, forks and search; in the browser, the songs a person adds on the Play page, which the live site does not store | `duet.repertoire`; `src/duet/studio/api/play/songs.js` |
+| **Songwriter** | Get a song written for both instruments, from a request, a recording or a score file; find its melody, note by note, whoever plays it, once a song | `duet.songwriter` (the melody: `duet.songwriter.melody`) |
+| **Repertoire** | Keep every song, its melody and the file it was made from with it, until it is removed: on the server, with versions, forks and search; in the browser, the songs a person adds on the Play page, which the live site does not store | `duet.repertoire`; `src/duet/studio/api/play/kept_songs.js` |
 | **Orchestrator Full** | Make the piano's part from the song's melody, cast the parts, check and repair each for its instrument, write the plan | `duet.orchestrator` |
 | **Orchestrator Lite** (optional) | Plan a two-part MIDI file on the rig, with no server | `duet_plan`, `duet_orchestrator_lite` and `duet_midi` in `firmware/lib/duet_core/src/` |
 | **Setlist** | Keep the plans a rig can play now (8 slots) | `duet_setlist.hpp`, `firmware/src/flash_setlist.h` |
@@ -114,7 +117,7 @@ flowchart LR
 
 | From → to | What | Format |
 |---|---|---|
-| Songwriter → Repertoire → Orchestrator | song: every one goes through a repertoire, the server's or the browser's, and the browser sends its song with the practice | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
+| Songwriter → Repertoire → Orchestrator | song: on the site every one goes through a repertoire, the server's or the browser's, and the browser sends its song with the practice (the command line plays a file as it is given, and call and response answers a phrase at once) | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
 | Songwriter → Repertoire → Orchestrator | the song's melody, kept with it: found again only for notes that changed | `duet.songwriter.melody.kept`: for each set of notes a tune was found in, the finder and the notes that are the tune |
 | instruments' descriptions | profile | YAML (`duet-instrument/1`, in `src/duet/instruments/profiles/`) |
 | Orchestrator → Setlist, Conductor | plan (the Conductor is given the song and has the Orchestrator plan it as it starts) | protocol commands; a plan file is JSON Lines: a title line, then one command per line |
@@ -122,7 +125,7 @@ flowchart LR
 | Listener → Conductor | played notes | time in µs on the Hub clock, pitch |
 | Conductor → Teacher | performance record | `duet-record/2` JSON (`duet.record`): the planned notes, the played notes, the mode, the waits |
 | Conductor ↔ Teacher, as it plays | the notes so far; each grade once it can no longer change | a function the Studio hands the Conductor (`Grader` in `duet.conductor.practice`), which imports nothing of the Teacher |
-| Teacher → Songwriter, Orchestrator | next lesson | CompositionRequest JSON, or a tempo factor |
+| Teacher → Songwriter, Orchestrator | next lesson, through the API only | CompositionRequest JSON, or a tempo factor |
 
 ### Orchestrator Full and Lite
 

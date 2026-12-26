@@ -34,7 +34,7 @@ class PlayedIn(BaseModel):
 
 
 class Take(BaseModel):
-    """What the pianist played, e.g. recorded by the app from a MIDI keyboard."""
+    """What the pianist played, e.g. on a MIDI keyboard."""
 
     played: list[PlayedIn] = Field(max_length=MAX_TAKE_NOTES)
     user: str | None = Field(None, pattern=USER_PATTERN)
