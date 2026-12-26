@@ -20,20 +20,25 @@ const STAGES = {
   revising: "Writing it again", checking: "Checking it for the rig",
   repairing: "Fitting it to the bottles",
 };
-let panel = null;  // the song in the window: {name, since, kind, words, stop, ticking, leave}
-// One song made, from the job asked for (``asking(signal)``: what is kept of it as
-// ``keptAs`` while it runs) to ``done(result, asked)``, or why it was not, to be made
-// ``again``, if the page still has what it is made of.
-async function making({ name, kind, since, keptAs, asking, done, again }) {
-  panel = { name, since, kind, words: STAGES.started, stop: new AbortController() };
+let panel = null;  // the song in the window: {name, since, kind, words, stop, ticking, leave, closed}
+let free = Promise.resolve();  // once the window is closed: one song in it at a time
+// One song made, held in the window from the start: ``work(signal)`` makes it (followed as
+// a job kept as ``keptAs`` while it runs) and gives what puts it on the page; or why it was
+// not made, to be made ``again``, if the page still has what it is made of.
+async function making({ name, kind, since, keptAs, work, again }) {
+  const before = free;
+  let closed;
+  free = new Promise((resolve) => { closed = resolve; });
+  await before;
+  panel = { name, since, kind, words: STAGES.started, stop: new AbortController(), closed };
   showProgress();
   const { signal } = panel.stop;
   const canceled = new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
-  const followed = async () => { const asked = await asking(signal); return [await jobResult(asked.job, madeAt, signal), asked]; };
   try {
-    const made = await Promise.race([followed(), canceled]);
+    const finish = await Promise.race([work(signal), canceled]);
     kept.set(keptAs, null);  // before its song is kept, at once: a page opened again never adds it twice
-    await done(...made);
+    showFinishing();
+    await finish();
   } catch (err) {
     kept.set(keptAs, null);
     if (signal.aborted) { closePanel(); tryNote("note", "Song canceled."); }
@@ -56,10 +61,11 @@ function show(html, leave, acts = {}) {
   if (!$("making").open) $("making").showModal();
   ($("making-body").querySelector(".go") ?? $("making")).focus();
 }
-function closePanel() { clearInterval(panel.ticking); panel = null; $("making").close(); }
+function closePanel() { clearInterval(panel.ticking); panel.closed(); panel = null; $("making").close(); }
 $("making-close").onclick = () => panel.leave();
-$("making").oncancel = (event) => { event.preventDefault(); panel.leave(); };
-// A browser may close a window on a second Escape or Back without asking: opened again, left.
+// Escape or Back asks to close it. A browser may close it without asking (cancelable no more,
+// as with nothing pressed since the page opened): it is opened again, and then left.
+$("making").oncancel = (event) => { if (event.cancelable) { event.preventDefault(); panel.leave(); } };
 $("making").onclose = () => { if (panel && !$("making").open) { $("making").showModal(); panel.leave(); } };
 const named = (name) => `<p class="made-name" id="making-name">${esc(name)}</p>`;
 function showProgress() {
@@ -67,6 +73,12 @@ function showProgress() {
     <div class="bar" aria-hidden="true"><i id="making-bar"></i></div><p class="small" id="making-usually"></p>`, askToCancel);
   panel.ticking = setInterval(tick, 1000);
   tick();
+}
+function showFinishing() {  // made, and being put on the page: too late to cancel
+  panel.words = "Getting it ready";
+  showProgress();
+  panel.leave = () => {};
+  $("making-close").hidden = true;
 }
 function tick() {
   const [usually, ms] = USUALLY[panel.kind], spent = (Date.now() - panel.since) / ms;

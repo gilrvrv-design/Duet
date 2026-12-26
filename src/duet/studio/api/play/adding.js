@@ -74,22 +74,30 @@ $("song-file").onchange = () => {
   const file = $("song-file").files[0];
   if (!file) return;
   $("song-file").value = "";  // the same file may be chosen again
-  return make(file).catch((err) => tryNote("note bad", err.message));  // a file the browser could not read
+  return make(file);
 };
 // The duet the file makes: made before, or made now. ``fp``: the added file's fingerprint,
 // where ``file`` is its original. ``chosen``: made for the song chosen, the bottles turned
 // on, so played with them as soon as it is made.
-async function make(file, fp = null, chosen = false) {
-  const from = { ...madeOf(fp || await fingerprint(file)), chosen };
-  if (!RECORDING.test(file.name)) originals.set(from.fp, { name: midiName(file), midi: await base64(file) });
-  const before = [...tried.values()].find((t) => lasting(t) && t.made === from.made);
-  if (before) {
-    keepOriginals();  // a song kept before originals were has its own from now on
-    if (!chosen && $("song").value !== triedId(before.made)) toMelody();
-    return chooseTried(before.made, `Made before on this computer: ${before.adjusted}`);
-  }
-  if (originals.has(from.fp)) return addFile("midi", originalFile(from.fp), from);  // a recording heard before, too
-  return addFile("recording", file, from);
+function make(file, fp = null, chosen = false) {
+  const since = Date.now(), again = () => make(file, fp, chosen);
+  return adding(stem(file.name), RECORDING.test(file.name) ? "recording" : "midi", since, again, async (signal) => {
+    const from = { ...madeOf(fp || await fingerprint(file)), chosen };
+    if (!RECORDING.test(file.name)) originals.set(from.fp, { name: midiName(file), midi: await base64(file) });
+    const before = [...tried.values()].find((t) => lasting(t) && t.made === from.made);
+    if (before) return () => { closePanel(); return chooseBefore(before, chosen); };
+    if (originals.has(from.fp)) return added(await sent("midi", originalFile(from.fp), from, since, signal), signal);  // a recording heard before, too
+    return added(await sent("recording", file, from, since, signal), signal);
+  });
+}
+function chooseBefore(before, chosen) {
+  keepOriginals();  // a song kept before originals were has its own from now on
+  if (!chosen && $("song").value !== triedId(before.made)) toMelody();
+  return chooseTried(before.made, `Made before on this computer: ${before.adjusted}`);
+}
+async function adding(name, kind, since, again, work) {
+  await making({ name, kind, since, keptAs: KEPT_ADDING, work, again });
+  showMaking();
 }
 // The controls that make a song or forget one, shut while a practice plays, or is asked for:
 // another song's score would take its grades.
@@ -103,25 +111,20 @@ function menus() {
 // once. A recording is transcribed by SheetSage2 first, and the MIDI heard is its original.
 const KEPT_ADDING = "play.adding";  // the file being made: {job, name, from, original (a MIDI file's), kind, since}
 const TRY_ROUTE = { midi: "/v1/songs/try", recording: "/v1/transcriptions/try" };  // where each kind of file is made a song
-function addFile(kind, file, from) {
-  const since = Date.now();
-  return added(async (signal) => {
-    const { id } = await api(`${TRY_ROUTE[kind]}?background=true`, { method: "POST", body: formFor(file, from.asked), signal });
-    const asked = { job: id, kind, name: file.name, from, original: originals.get(from.fp), since };
-    kept.set(KEPT_ADDING, asked);
-    return asked;
-  }, kind, file.name, since, () => make(file, from.fp, from.chosen));
+async function sent(kind, file, from, since, signal) {  // the job asked for, and kept
+  const { id } = await api(`${TRY_ROUTE[kind]}?background=true`, { method: "POST", body: formFor(file, from.asked), signal });
+  const asked = { job: id, kind, name: file.name, from, original: originals.get(from.fp), since };
+  kept.set(KEPT_ADDING, asked);
+  return asked;
 }
-// The song the job asked for (``asking(signal)``, since ``since``) makes of the file
-// ``name``, followed in the window until it is made: kept, listed and chosen, or why not
-// said. ``again``: the file made again, if the page has it.
-async function added(asking, kind, name, since, again) {
-  const done = ({ midi, ...view }, { from }) => {
+// The song the job ``asked`` for makes of its file, once it ends: what keeps it, lists it
+// and chooses it.
+async function added({ job, kind, name, from }, signal) {
+  const { midi, ...view } = await jobResult(job, madeAt, signal);
+  return () => {
     if (kind === "recording") originals.set(from.fp, { name: midiName({ name }), midi });
     return addTried(view, kind === "recording" ? heardAs(view, from.asked) : arranged(view, from.asked), from);
   };
-  await making({ name: stem(name), kind, since, keptAs: KEPT_ADDING, asking, done, again });
-  showMaking();
 }
 const heardAs = (view, asked) => `${arranged(view, asked)} SheetSage2 heard ${count(view.heard.notes, "note")} in ${view.heard.key}, ${Math.round(view.heard.tempo_bpm)} bpm.`;
 // The file being made when the page was last open, followed again (once the songs are
@@ -133,5 +136,5 @@ function addAgain() {
   if (!asked) return;
   if (asked.original) originals.set(asked.from.fp, asked.original);
   const again = asked.original ? () => make(originalFile(asked.from.fp), asked.from.fp, asked.from.chosen) : null;
-  return added(async () => asked, asked.kind, asked.name, asked.since, again);
+  return adding(stem(asked.name), asked.kind, asked.since, again, (signal) => added(asked, signal));
 }

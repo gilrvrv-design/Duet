@@ -1996,9 +1996,9 @@ def test_a_song_being_made_holds_the_page_until_it_is_ready_or_canceled(device, 
         expect(window).to_contain_text("Cancel this song?")
         phone.get_by_role("button", name="Keep loading").click()
         expect(now).to_have_text("Writing the duet")
-        for _ in range(3):  # a browser may close a window on a second Escape by itself
+        for said in ("Cancel this song?", "Writing the duet") * 2:
             phone.keyboard.press("Escape")
-            expect(window).to_be_visible()
+            expect(window).to_contain_text(said)
         phone.evaluate("""() => {  // asked for longer ago than it usually takes, and followed again
             const asked = JSON.parse(localStorage.getItem("play.adding"));
             asked.since -= 200_000;
@@ -2006,6 +2006,9 @@ def test_a_song_being_made_holds_the_page_until_it_is_ready_or_canceled(device, 
         }""")
         phone.reload()
         expect(phone.locator("#making-usually")).to_have_text("Taking longer than usual.")
+        phone.keyboard.press("Escape")  # nothing pressed since: the browser closes it unasked
+        expect(window).to_contain_text("Cancel this song?")
+        phone.get_by_role("button", name="Keep loading").click()
         phone.locator("#making-close").click()
         phone.get_by_role("button", name="Cancel song").click()
         expect(window).to_be_hidden()
@@ -2020,6 +2023,55 @@ def test_a_song_being_made_holds_the_page_until_it_is_ready_or_canceled(device, 
     finally:
         first.set()
         server.stop()
+
+
+def test_a_song_made_is_past_canceling_while_it_is_put_on_the_page(hub, phone):
+    held = io.BytesIO()
+    timed_midi(*HELD_TUNE).save(file=held)
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    adapting = []  # the song made, asked for as it is played: held back
+    phone.route("**/v1/songs/piano", lambda route: adapting.append(route))
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": held.getvalue()}
+    with phone.expect_request("**/v1/songs/piano"):
+        phone.set_input_files("#song-file", files=[upload])
+    expect(phone.locator("#making-now")).to_have_text("Getting it ready")
+    expect(phone.locator("#making-close")).to_be_hidden()
+    adapting[0].continue_()
+    loaded(phone)
+
+
+def test_two_songs_left_being_made_are_followed_one_after_the_other(hub, phone):
+    """A file and words, each asked for in its own tab, and the page opened again: neither
+    is lost. (Both jobs are gone here, so each window says so.)"""
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.evaluate("""() => {
+        const since = Date.now(), from = { made: "h", fp: "h", asked: { split: "chatgpt" } };
+        localStorage.setItem("play.composing", JSON.stringify(
+            { job: "gone-1", prompt: "a tune", since }));
+        localStorage.setItem("play.adding", JSON.stringify(
+            { job: "gone-2", kind: "midi", name: "Held.mid", from, since }));
+    }""")
+    phone.reload()
+    gone = "The Hub restarted while it was being made. Nothing was lost."
+    failed(phone, "“a tune”", gone)
+    phone.locator("#making-close").click()
+    failed(phone, "Held", gone)
+    leave(phone)
+
+
+def test_a_file_that_cannot_be_read_says_so(hub, phone):
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.evaluate("""() => { File.prototype.arrayBuffer = () =>
+        Promise.reject(new DOMException("The file could not be read.", "NotReadableError")); }""")
+    upload = {"name": "Held.mid", "mimeType": "audio/midi", "buffer": b"x"}
+    phone.set_input_files("#song-file", files=[upload])
+    for _ in range(2):
+        failed(phone, "Held", "The file could not be read.")
+        phone.get_by_role("button", name="Try again").click()
+    failed(phone, "Held", "The file could not be read.")
 
 
 def test_a_job_s_stages_are_said_in_words():

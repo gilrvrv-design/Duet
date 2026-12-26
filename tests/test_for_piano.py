@@ -12,7 +12,7 @@ from duet.music.pitch import midi_to_name
 from duet.music.song import load_song
 from duet.orchestrator.performers import fitted_to_keys, in_use
 from duet.songwriter.midi_io import piano_midi_file, read_piece
-from helpers import ROOT, found_once, song_for_piano, with_the_bottles
+from helpers import ROOT, found_once, make_song, song_for_piano, with_the_bottles
 
 SONGS = sorted((ROOT / "examples").glob("*.json"))
 ORIGINALS = sorted((ROOT / "examples" / "originals").glob("*.mid"))
@@ -223,3 +223,34 @@ def test_a_song_from_a_bar_on():
     assert cut.bar_count == song.bar_count - 2
     assert all(s.bars[0] >= 1 for s in (*cut.sections, *cut.turns))
     assert song.from_bar(1) == song
+
+
+def shared_out(bottles, pianist):
+    """A tune of four bars, one note each: the original's, and a duet of it that gives the
+    ``bottles`` and the ``pianist`` the bars named."""
+    from duet.music.track import TrackNote
+    from duet.orchestrator.for_piano import Read
+
+    pitch = {1: 72, 2: 74, 3: 76, 4: 77}
+    song = make_song(
+        robot=[(b, 1, 2, midi_to_name(pitch[b])) for b in bottles],
+        pianist=[(b, 1, 2, midi_to_name(pitch[b] - 12)) for b in pianist],
+    )
+    return song, lambda bars: Read(
+        "C:major", [], [TrackNote(4 * (b - 1), 2, pitch[b], 80) for b in bars], []
+    )
+
+
+def test_what_the_pianist_answers_the_bottles_tune_with_is_kept():
+    """The original's tune all the bottles': the pianist's own notes stay, in bar 1 too."""
+    song, original = shared_out(bottles=(2, 4), pianist=(1, 3))
+    made = with_the_bottles(song, *MELODY, original((2, 4)))
+    assert [e.bar for e in made.part_events("pianist")] == [1, 3]
+    song, original = shared_out(bottles=(2, 3, 4), pianist=(1,))
+    assert with_the_bottles(song, *MELODY, original((2, 3, 4))).part_events("pianist")
+
+
+def test_an_introduction_that_is_all_the_bottles_play_is_kept():
+    song, original = shared_out(bottles=(1, 2), pianist=(3, 4))
+    made = with_the_bottles(song, *MELODY, original((3, 4)))
+    assert [e.bar for e in made.part_events("robot")] == [1, 2]

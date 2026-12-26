@@ -225,7 +225,8 @@ def with_the_bottles(
     from the person's own other notes, as its songwriter (ChatGPT, say) wrote them; the
     tune alone where there are none. The duet begins in the bar the person or the
     original's tune does, whichever is first (``_first_bar``): an introduction the person
-    has nothing to play in, and nobody the tune of, is left out."""
+    has nothing to play in, and nobody the tune of, is left out, unless a bot plays in
+    nothing else."""
     players, meta, human = _players(score), _meta(score), score.part_played_by("human")
     key, chords = harmony(
         [n for notes in players.values() for n in notes], score.meta.beats_per_bar
@@ -248,7 +249,9 @@ def with_the_bottles(
         {"hand": hand(split, played), "range": None, "levels": offered}
     )
     bots = [e for e in score.events if e.part != human]
-    return score.rewritten([*notes, *bots], {**score.parts, human: part}).from_bar(first)
+    duet = score.rewritten([*notes, *bots], {**score.parts, human: part})
+    in_it = all(any(e.bar >= first for e in duet.part_events(p)) for p in players if p != human)
+    return duet.from_bar(first) if in_it else duet
 
 
 def _first_bar(tune: Sequence[TrackNote], beats_per_bar: int) -> int:
@@ -324,7 +327,7 @@ def _whole_tune(own: Read, piece: Read, bots: Sequence[TrackNote], beats_per_bar
         for i, n in enumerate(whole)
     ]
     sung = {bar for n in tune for bar in _bars_of(n, beats_per_bar)}
-    begun = min(sung, default=0)
+    begun = min(sung, default=-1)  # none left: the bots have all of it, and theirs stays
     tune += [
         n
         for n in own.tune

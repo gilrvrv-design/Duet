@@ -24,12 +24,16 @@ function compose(prompt) {
 // The song a composition asked for (``asking(signal)``, since ``since``) makes of the words
 // ``prompt``, followed until it is composed: kept, listed and chosen, or why not said.
 async function composed(asking, prompt, since) {
-  const done = (view) => {
-    $("describe").open = false;
-    const by = `Composed (${count(view.composed.rounds, "round")}).`;
-    return addTried(view, `${by} ${adjusted(view.report)}`, { made: `composed-${since}`, asked: { prompt } });
+  const work = async (signal) => {
+    const { job } = await asking(signal);
+    const view = await jobResult(job, madeAt, signal);
+    return () => {
+      $("describe").open = false;
+      const by = `Composed (${count(view.composed.rounds, "round")}).`;
+      return addTried(view, `${by} ${adjusted(view.report)}`, { made: `composed-${since}`, asked: { prompt } });
+    };
   };
-  await making({ name: `“${prompt}”`, kind: "words", since, keptAs: KEPT_COMPOSING, asking, done, again: () => compose(prompt) });
+  await making({ name: `“${prompt}”`, kind: "words", since, keptAs: KEPT_COMPOSING, work, again: () => compose(prompt) });
   showMaking();
 }
 // The song being composed when the page was last open (read as the page opens, as
