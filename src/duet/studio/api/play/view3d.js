@@ -10,14 +10,13 @@
 // where the browser has WebGL and 3D is chosen; until then, and otherwise, the flat drawing.
 const view3d = {
   on: false,  // shown in the flat drawing's place
-  rig: null, piano: null,  // each view: its renderer, camera, and what it was built for
+  rig: null, piano: null, score: null,  // each view: its renderer, camera, and what it was built for
   then: 0,  // the last frame drawn, for the bottles' and the striker's motion
   draw(now) {
     const dt = Math.min(0.05, (now - this.then) / 1000);
     this.then = now;
-    if (!stage) return;
-    drawRig3d(this.rig, now, dt);
-    drawPiano3d(this.piano, now);
+    if (stage) { drawRig3d(this.rig, now, dt); drawPiano3d(this.piano, now); }
+    drawScore3d(this.score, now, dt);
   },
   keyAt(e) {  // the key under a pointer: black keys stand above the white, so are met first
     const v = this.piano;
@@ -52,8 +51,9 @@ function showView(solid) {  // the stage in 3D, or flat: drawn each frame only a
     view3d.rig = solidView($("rig3d"), 26);
     view3d.rig.renderer.shadowMap.enabled = true;
     view3d.piano = solidView($("piano3d"), 8);  // narrow, from far: keys as wide at the back as at the front
+    view3d.score = solidView($("score3d"), 14);
   }
-  for (const [flat, solidOne] of [["rig", "rig3d"], ["piano", "piano3d"]]) {
+  for (const [flat, solidOne] of [["rig", "rig3d"], ["piano", "piano3d"], ["score", "score3d"]]) {
     $(flat).hidden = solid;
     $(solidOne).hidden = !solid;
     $(solidOne).parentElement.dataset.view = solid ? "3d" : "2d";
@@ -177,15 +177,25 @@ function rigSolids(R) {
     }));
     glass.castShadow = true;
     const level = h * 0.47 * b.fill;
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.86, level, 32), new THREE.MeshStandardMaterial({
-      color: tone("water"), transparent: true, opacity: 0.85, roughness: 0.1, emissive: tone("bot"), emissiveIntensity: 0,
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.86, level, 32), new THREE.MeshPhysicalMaterial({
+      color: tone("water"), transparent: true, opacity: 0.78, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.02,
+      depthWrite: false, emissive: tone("bot"), emissiveIntensity: 0,
     }));
     water.position.y = level / 2 + h * 0.022;
-    const name = label(nameOf(b.midi), r);
+    // its top, a disc that the water's slosh tilts and a strike's ripples run across
+    const surface = new THREE.Mesh(new THREE.RingGeometry(r * 0.001, r * 0.9, 32, 8), new THREE.MeshPhysicalMaterial({
+      color: tone("water").clone().lerp(tone("glint"), 0.2), roughness: 0, metalness: 0.2, clearcoat: 1,
+      transparent: true, opacity: 0.85, side: THREE.DoubleSide,
+    }));
+    surface.rotation.x = -Math.PI / 2; surface.position.y = level + h * 0.023;
+    const name = label(nameOf(b.midi), r * 1.5);
     name.position.set(x(b.steps), -r * 0.3, r * 2.6);
-    at.add(water, glass);
+    at.add(water, surface, glass);
     scene.add(at, name);
-    return { midi: b.midi, at, glass, water, name, rock: { x: 0, v: 0 } };
+    return {
+      midi: b.midi, at, glass, water, name, surface, flat: surface.geometry.attributes.position.array.slice(),
+      rock: { x: 0, v: 0 }, slosh: { x: 0, v: 0 }, ripples: [],  // its tilt, its water's, the ripples' ages (s)
+    };
   });
 
   const carriage = new THREE.Group();
@@ -205,22 +215,25 @@ function rigSolids(R) {
   scene.add(ring);
   const hit = Math.asin((railZ - r * 1.3) / reach);  // the striker's angle as its felt meets the glass
   return {
-    scene, L, x, bottles, carriage, arm, ring, hit, rest: -hit * 0.5, swing: { x: -hit * 0.5, v: 0 },
+    scene, L, r, x, bottles, carriage, arm, ring, hit, rest: -hit * 0.5, swing: { x: -hit * 0.5, v: 0 },
     rung: new WeakSet(),  // the rings already seen to start
     centre: new THREE.Vector3(0, railY * 0.45, r * 0.5),
     low: new THREE.Vector3(-L / 2 - r * 3, -r * 0.8, -r), high: new THREE.Vector3(L / 2 + r * 1.5, railY + r * 0.8, railZ + r),
   };
 }
-function label(text, r) {  // a note's name, on a sprite that faces the camera, r high
-  const c = document.createElement("canvas");
-  c.width = 128; c.height = 64;
-  const g = c.getContext("2d");
-  g.font = "600 40px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff";
-  g.fillText(text, 64, 34);
+// text on a sprite that faces the camera, high tall, as wide as the text: white (for a
+// colour the sprite's), or in the colour token ink on a pill of the token pill
+function label(text, high, weight = 600, { ink, pill } = {}) {
+  const c = document.createElement("canvas"), g = c.getContext("2d"), font = `${weight} 48px system-ui, sans-serif`;
+  g.font = font;
+  c.width = Math.ceil(g.measureText(text).width) + (pill ? 40 : 12); c.height = 64;
+  if (pill) { g.fillStyle = css[pill]; g.globalAlpha = 0.9; g.beginPath(); g.roundRect(0, 2, c.width, 60, 30); g.fill(); g.globalAlpha = 1; }
+  g.font = font; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink ? css[ink] : "#fff";
+  g.fillText(text, c.width / 2, 34);
   const map = new THREE.CanvasTexture(c);
   map.encoding = THREE.sRGBEncoding;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false }));
-  sprite.scale.set(r * 3, r * 1.5, 1);
+  sprite.scale.set(high * c.width / c.height, high, 1);
   return sprite;
 }
 // how far the practice is in its song, 0 to 1 (0 before one plays): where the rig's camera is
@@ -240,7 +253,7 @@ function drawRig3d(v, now, dt) {
   S.arm.rotation.x = S.swing.x;
   for (const ring of rings) if (now >= ring.t0 && !S.rung.has(ring)) {  // struck: the bottle rocks
     S.rung.add(ring);
-    if (!STILL) S.bottles.find((b) => b.midi === ring.midi).rock.v -= 0.9;
+    if (!STILL) { const b = S.bottles.find((b) => b.midi === ring.midi); b.rock.v -= 0.9; b.ripples.push(0); }
   }
   let loudest = null;
   for (const b of S.bottles) {  // each glows as loud as it rings
@@ -248,7 +261,7 @@ function drawRig3d(v, now, dt) {
     b.glass.material.emissiveIntensity = 0.9 * loud;
     b.water.material.emissiveIntensity = 0.6 * loud;
     b.name.material.color = tone(loud > 0.02 ? "bot" : "stage-muted");
-    if (!STILL) { spring(b.rock, 0, 420, 7, dt); b.at.rotation.x = b.rock.x; }
+    if (!STILL) water(b, dt, S.r);
     if (loud > (loudest?.loud ?? 0.02)) loudest = { b, loud };
   }
   S.ring.intensity = loudest ? 1.6 * loudest.loud : 0;
@@ -257,17 +270,58 @@ function drawRig3d(v, now, dt) {
   v.renderer.render(S.scene, v.camera);
   marked(v.canvas, "carriage", `${Math.round(S.carriage.position.x + S.L / 2)}`);  // mm from home, as drawn
   marked(v.canvas, "ringing", S.bottles.filter((b) => b.glass.material.emissiveIntensity > 0.05).map((b) => b.midi).join(" "));
+  marked(v.canvas, "sloshing", S.bottles.filter((b) => Math.abs(b.slosh.x) > 0.01).map((b) => b.midi).join(" "));
+  marked(v.canvas, "rippling", S.bottles.filter((b) => b.ripples.length).map((b) => b.midi).join(" "));
+  const at = v.camera.position;
+  marked(v.canvas, "camera", `${Math.round(at.x)} ${Math.round(at.y)} ${Math.round(at.z)}`);
 }
-// The rig's camera: from the left at the song's start, round to the right by its end, a
-// little higher and nearer in its middle, looking a third of the way toward the carriage;
-// for reduced motion, still, from the left
+// A bottle struck: it rocks on its base, the water lags the glass (it sloshes toward where
+// the glass leant), and ripples run out across its top and die away; the top rises a
+// little at the glass (its meniscus)
+function water(b, dt, r) {
+  spring(b.rock, 0, 420, 7, dt);
+  b.at.rotation.x = b.rock.x;
+  spring(b.slosh, -3 * b.rock.x, 150, 2.2, dt);
+  b.ripples = b.ripples.map((age) => age + dt).filter((age) => age < 2.5);
+  if (!b.ripples.length && Math.abs(b.slosh.x) < 1e-4 && Math.abs(b.slosh.v) < 1e-3) return;  // still: as last drawn
+  const p = b.surface.geometry.attributes.position.array, edge = r * 0.9;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = b.flat[i], y = b.flat[i + 1], out = Math.hypot(x, y) / edge;
+    let rise = b.slosh.x * y * 0.9 + 0.04 * r * out ** 10;
+    for (const age of b.ripples) rise += 0.048 * r * Math.exp(-2.4 * age) * Math.sin(48 * age - 16 * out) * Math.min(1, age * 6);
+    p[i + 2] = rise;
+  }
+  b.surface.geometry.attributes.position.needsUpdate = true;
+  b.surface.geometry.computeVertexNormals();
+}
+// The rig's camera, along the concept's planned shots: wide from the left, in close on the
+// striker, over to the right, out wide and high to end. Each shot is the way the camera
+// looks from (a direction) and how near it comes (1: the whole rig in view), and when in
+// the song it is reached (0 to 1); between them it glides on one smooth path, as far
+// along as the practice is in the song, looking a third of the way toward the carriage.
+// For reduced motion, still, at the first.
+const SHOTS = [
+  { at: 0, from: [-3.2, 1.3, 3.6] }, { at: 0.19, from: [-1.2, 0.2, 1.9] }, { at: 0.44, from: [1.4, 0.8, 1.6] },
+  { at: 0.62, from: [2.8, 0.25, 2.4] }, { at: 0.87, from: [0.4, 1.8, 3.4] }, { at: 1, from: [-2.6, 2.2, 4.2] },
+];
+const NEAREST = 0.65;  // as near as a shot comes
+let shots = null;  // the path through them (a THREE.CatmullRomCurve3), its scale the first's
+function shotPath() {
+  const first = new THREE.Vector3(...SHOTS[0].from).length();
+  return new THREE.CatmullRomCurve3(SHOTS.map((s) => new THREE.Vector3(...s.from).divideScalar(first)), false, "centripetal");
+}
+function alongShots(u) {  // how far along the path the camera is, u through the song: the shots spaced as they are timed
+  let i = 0;
+  while (i + 2 < SHOTS.length && SHOTS[i + 1].at <= u) i++;
+  const part = Math.min(1, Math.max(0, (u - SHOTS[i].at) / (SHOTS[i + 1].at - SHOTS[i].at)));
+  return (i + part) / (SHOTS.length - 1);
+}
 function aimRig(v, now) {
-  const S = v.solids, u = STILL ? 0 : songDone(now), eased = u * u * (3 - 2 * u);
-  const turn = STILL ? -0.3 : -0.42 + 0.84 * eased, rise = 0.3 + 0.12 * Math.sin(2 * Math.PI * u);
-  const dir = new THREE.Vector3(Math.sin(turn) * Math.cos(rise), Math.sin(rise), Math.cos(turn) * Math.cos(rise));
+  shots ??= shotPath();
+  const S = v.solids, place = shots.getPoint(STILL ? 0 : alongShots(songDone(now)));
   const target = S.centre.clone();
   if (!STILL) target.x += (S.carriage.position.x - target.x) * 0.3;
-  aim(v.camera, S.low, S.high, target, dir, 0.9 - 0.12 * Math.sin(Math.PI * u));
+  aim(v.camera, S.low, S.high, target, place.clone().normalize(), Math.max(NEAREST, place.length()) * 0.9);
 }
 
 // the piano -------------------------------------------------------------------------------

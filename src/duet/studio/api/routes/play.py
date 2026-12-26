@@ -26,7 +26,7 @@ THREE = "three-r128.min.js"  # three.js, for the Play page's view in 3D
 # it declare.
 PLAY_SCRIPTS = (
     "stage", "score", "wire", "way", "keys", "midi", "making", "songs", "compose", "practice",
-    "view3d",
+    "view3d", "score3d",
 )  # fmt: skip
 # The parts a note goes through, which part each of the rig's faults is about, and how
 # late a part may be.

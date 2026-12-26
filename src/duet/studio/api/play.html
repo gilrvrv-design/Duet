@@ -359,8 +359,8 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
       </div>
       <section class="card score" id="score-card" aria-label="The score">
         <div class="score-head"><span class="label">Score</span><span id="score-bar"></span></div>
-        <div class="score-view">
-          <canvas id="score"></canvas>
+        <div class="score-view" data-view="2d">
+          <canvas id="score"></canvas><canvas id="score3d" hidden></canvas>
           <div class="score-scroll" id="score-scroll"><div id="score-track"></div></div>
         </div>
         <div class="score-legend" id="score-legend">
@@ -487,7 +487,7 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 // The page's script, by concern, each its own file (duet.studio.api.routes.play): the
 // stage (the rig and the piano, drawn), the score, the wire (the Hub's messages to the rig
 // and back), the way (the system as a note goes through it), the computer keys, a MIDI
-// keyboard, a song being made, the songs, the practice, and the stage in 3D.
+// keyboard, a song being made, the songs, the practice, and the stage and the score in 3D.
 /*DUET_PLAY_STAGE*/
 /*DUET_PLAY_SCORE*/
 /*DUET_PLAY_WIRE*/
@@ -499,14 +499,15 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 /*DUET_PLAY_COMPOSE*/
 /*DUET_PLAY_PRACTICE*/
 /*DUET_PLAY_VIEW3D*/
+/*DUET_PLAY_SCORE3D*/
 
 // The stage drawn (asked for by wake), in 3D once it can be, and again next frame while it
 // may change: a practice playing (its playhead), a bottle ringing, the carriage moving, or
 // keys held.
 function frame(now) {
   drawing = 0;
-  if (view3d.on) view3d.draw(now); else { drawRig(now); drawPiano(now); }
-  drawKeymap(); drawScore(now);
+  if (view3d.on) view3d.draw(now); else { drawRig(now); drawPiano(now); drawScore(now); }
+  drawKeymap();
   if (busy(now)) wake();
 }
 const busy = (now) => (practice?.socket && practice.until === Infinity) || ringing(now) || moving(now) || youDown.size > 0 || botDown.size > 0;

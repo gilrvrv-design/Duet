@@ -124,10 +124,12 @@ site's piano, on screen or the virtual pianist's, is the keyboard profile's (`pi
 A0 to C8). A piano part made from a tune at any level is the tune over a left hand in the
 octave under it, where its piece has an accompaniment (`for_piano.both_hands`), and every level is fitted onto the keys alike.
 The Play page draws a real piano's own keys at every level; the site's piano, the keys
-around the pianist's notes. It draws them, and the bottle rig, in 3D where the browser has
-WebGL (`play/view3d.js`, three.js served by the Hub), from the same state as the flat
-drawing it falls back to (`play/stage.js`: the rig's reports, the strip's LEDs, each key's
-look by `keyLook`), every size from the rig and keyboard profiles. A practice (`duet.conductor.live.play_live`), its score before Start
+around the pianist's notes. It draws them, the bottle rig and the score, in 3D where the
+browser has WebGL and 3D is chosen (`play/view3d.js`, `play/score3d.js`, three.js served
+by the Hub), from the same state as the flat drawing it falls back to (`play/stage.js`:
+the rig's reports, the strip's LEDs, each key's look by `keyLook`; `play/score.js`: each
+note's place and look by `noteBox` and `noteLook`), every size from the rig and keyboard
+profiles and the song as planned. A practice (`duet.conductor.live.play_live`), its score before Start
 (`POST /v1/live/planned`, given the board as it describes itself) and a plan file for
 the board (`plan_file`) then fit each person's part onto them with one function,
 `fitted_to_keys` in `duet.orchestrator.performers`:

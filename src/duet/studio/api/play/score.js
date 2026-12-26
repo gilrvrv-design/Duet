@@ -136,17 +136,42 @@ function drawScore(now) {
     ctx.fillText("The score shows here once a song is chosen.", W / 2, H / 2, W - 24);
     return;
   }
-  if (at !== null && now > score.heldUntil) {  // the playhead in view; as far as it scrolls, not read back
-    score.left = Math.round(Math.max(0, Math.min(score.track - W, pxOf(at) - W * 0.3)));
-    $("score-scroll").scrollLeft = score.left;
-  }
-  const left = score.left, band = P.sections.length ? 34 : 18, bottom = H - 10;
-  const view = { ctx, W, X: (ms) => pxOf(ms) - left, band, bottom, split: band + (bottom - band) * 0.42 };
+  const view = { ctx, ...scoreView(now, at, W, H) };
   drawSections(view, P);
   drawBars(view, P);
   drawNotes(view, at);
   drawLaneNames(view);
   if (at !== null) drawPlayhead(view, at);
+}
+// The score across a view W × H, however it is drawn (here, or in 3D: score3d.js), scrolled
+// to keep the playhead (at) in sight unless read by hand: where along it a moment is (X,
+// px), the band over the bars, their foot, and the line between the lanes
+function scoreView(now, at, W, H) {
+  if (at !== null && now > score.heldUntil) {  // the playhead in view; as far as it scrolls, not read back
+    score.left = Math.round(Math.max(0, Math.min(score.track - W, pxOf(at) - W * 0.3)));
+    $("score-scroll").scrollLeft = score.left;
+  }
+  const left = score.left, band = score.planned.sections.length ? 34 : 18, bottom = H - 10;
+  return { W, X: (ms) => pxOf(ms) - left, band, bottom, split: band + (bottom - band) * 0.42 };
+}
+// a note's box on the score (px; null when out of view), in its lane at its pitch
+function noteBox(n, { W, X, band, bottom, split }) {
+  const x = X(n.at_ms), w = Math.max(4, X(n.at_ms + n.dur_ms) - x - 2);
+  if (x + w < 0 || x > W) return null;
+  const lanes = { bottles: [band + 16, split - 6, score.low, score.high], piano: [split + 8, bottom - 4, score.keysLow, score.keysHigh] };
+  const [top, foot, low, high] = lanes[n.lane], h = Math.max(3, Math.min(7, (foot - top) / (high - low + 1)));
+  return { x, y: top + (foot - top - h) * (high - n.pitch) / (high - low), w, h };
+}
+// How a note looks with the playhead at ``at``: its colour token (the pianist's in their
+// grade, the bottles', or a part the rig plays), faint while ahead and not yet graded, and
+// whether it sounds now
+function noteLook(n, at) {
+  const ahead = at === null || n.at_ms > at;
+  return {
+    token: n.grade ? GRADE[n.grade] : n.lane === "bottles" ? "bot" : "played",
+    faint: !n.grade && ahead,
+    sounding: !ahead && at < n.at_ms + n.dur_ms,
+  };
 }
 function drawSections({ ctx, X, band, bottom }, P) {  // the count-in bar, then each section named over its bars
   ctx.fillStyle = css.line; ctx.globalAlpha = 0.45; ctx.fillRect(X(-P.bar_ms), band, X(0) - X(-P.bar_ms), bottom - band); ctx.globalAlpha = 1;
@@ -173,28 +198,28 @@ function drawBars({ ctx, W, X, band, bottom, split }, P) {  // each bar's line a
   }
   ctx.fillStyle = css.line; ctx.fillRect(0, Math.round(split), W, 1);
 }
-function drawNotes({ ctx, W, X, band, bottom, split }, at) {  // the bottles' sounding as they ring, the pianist's in their grades
-  const lanes = { bottles: [band + 16, split - 6, score.low, score.high], piano: [split + 8, bottom - 4, score.keysLow, score.keysHigh] };
+function drawNotes(view, at) {  // the bottles' sounding as they ring, the pianist's in their grades
+  const { ctx } = view;
   for (const n of score.notes) {
-    const x = X(n.at_ms), w = Math.max(4, X(n.at_ms + n.dur_ms) - x - 2);
-    if (x + w < 0 || x > W) continue;
-    const [top, foot, low, high] = lanes[n.lane], h = Math.max(3, Math.min(7, (foot - top) / (high - low + 1)));
-    const y = top + (foot - top - h) * (high - n.pitch) / (high - low);
-    const ahead = at === null || n.at_ms > at, sounding = !ahead && at < n.at_ms + n.dur_ms;
-    ctx.fillStyle = n.grade ? css[GRADE[n.grade]] : n.lane === "bottles" ? css.bot : css.played;
-    ctx.globalAlpha = n.grade || !ahead ? 1 : 0.45;
+    const box = noteBox(n, view);
+    if (!box) continue;
+    const { x, y, w, h } = box, { token, faint, sounding } = noteLook(n, at);
+    ctx.fillStyle = css[token];
+    ctx.globalAlpha = faint ? 0.45 : 1;
     if (sounding) { ctx.save(); ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8; }
     ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
     if (sounding) ctx.restore();
     ctx.globalAlpha = 1;
   }
 }
+// each lane's name, its place (px from the score's top) and its colour token
+const laneNames = ({ band, split }) => [["Bottles", band + 4, "bot"], ["Piano", split + 4, "w-led"]];
 function drawLaneNames({ ctx, band, split }) {  // each lane's name, at its left, over the notes passing under it
-  for (const [name, y, colour] of [["Bottles", band + 4, css.bot], ["Piano", split + 4, css["w-led"]]]) {
+  for (const [name, y, token] of laneNames({ band, split })) {
     ctx.font = "600 10.5px system-ui, sans-serif";
     const w = ctx.measureText(name).width + 12;
     ctx.fillStyle = css.panel; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.roundRect(6, y, w, 16, 8); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.fillStyle = colour; ctx.fillText(name, 12, y + 11.5);
+    ctx.fillStyle = css[token]; ctx.fillText(name, 12, y + 11.5);
   }
 }
 function drawPlayhead({ ctx, X, band, bottom }, at) {  // the pianist's green while the rig waits for them

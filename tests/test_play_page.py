@@ -2701,34 +2701,37 @@ def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(hub, p
 
 
 SEEN_3D = """
-window.seen = { ringing: [], carriage: [], glow: [] };  // the 3D view, each time it changed
+window.seen = {};  // the 3D views' data- attributes, each value as it changed
+const SEEN = ["ringing", "carriage", "glow", "sloshing", "rippling", "camera", "notes", "sparks"];
 new MutationObserver((changes) => {
   for (const c of changes)
-    window.seen[c.attributeName.slice(5)].push(c.target.getAttribute(c.attributeName));
-}).observe(document, {
-  subtree: true, attributeFilter: ["data-ringing", "data-carriage", "data-glow"],
-});
+    (window.seen[c.attributeName.slice(5)] ??= []).push(c.target.getAttribute(c.attributeName));
+}).observe(document, { subtree: true, attributeFilter: SEEN.map((name) => `data-${name}`) });
 """
 
 
 @pytest.mark.parametrize("motion", ["no-preference", "reduce"])
-def test_the_rig_and_the_piano_are_drawn_in_3d_as_the_practice_plays(hub, phone, motion):
-    """Where the browser has WebGL, the rig and the piano are solids (three.js, from the
-    site itself): the carriage moves to the bottles the rig strikes, each glows as it rings,
-    and the pianist's lit key glows on the piano; with reduced motion too (the cameras
-    still, the bottles not rocking)."""
+def test_the_rig_the_piano_and_the_score_are_drawn_in_3d_as_the_practice_plays(hub, phone, motion):
+    """Where the browser has WebGL, the rig, the piano and the score are solids (three.js,
+    from the site itself): the carriage moves to the bottles the rig strikes, each glows as
+    it rings, its water sloshing and rippling, and the camera moves on over the song; the
+    pianist's lit key glows on the piano; the score's notes take their grade, and the
+    playhead throws sparks as a bottle is struck. With reduced motion, the bottles ring and
+    the notes are graded, but the camera keeps still and nothing sloshes, ripples or sparks."""
     phone.emulate_media(reduced_motion=motion)
     phone.add_init_script(SEEN_3D)
     song = httpx.post(f"{hub}/v1/songs", json=json.loads(TWO_NOTES.read_text())).json()
     with phone.expect_response(re.compile(r"/vendor/three-r\d+\.min\.js$")) as three:
         phone.goto(hub)
     assert three.value.ok
-    expect(phone.locator("#rig-fig")).to_have_attribute("data-view", "3d")
-    expect(phone.locator("#piano-fig")).to_have_attribute("data-view", "3d")
+    for fig in ("#rig-fig", "#piano-fig", ".score-view"):
+        expect(phone.locator(fig)).to_have_attribute("data-view", "3d")
     expect(phone.locator("#rig")).to_be_hidden()
     expect(phone.locator("#rig3d")).to_be_visible()
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     select_song(phone, song["id"])
+    expect(phone.locator("#score3d")).to_be_visible()
+    expect(phone.locator("#score")).to_be_hidden()
     choice(phone, "Piano", "Virtual").click()
     fastest(phone)
     phone.get_by_role("button", name="Start").click()
@@ -2737,6 +2740,15 @@ def test_the_rig_and_the_piano_are_drawn_in_3d_as_the_practice_plays(hub, phone,
     assert "72" in seen["ringing"] and "74" in seen["ringing"]  # C5, then D5
     assert len(set(seen["carriage"])) > 1  # it moved along the rail
     assert "60" in seen["glow"]  # the pianist's C4, lit
+    assert any("hit:1" in drawn for drawn in seen["notes"])  # C4, graded on the score
+    expect(phone.locator("#score3d")).to_have_attribute("aria-label", re.compile("bar"))
+    moved = {
+        "camera": len(set(seen["camera"])) > 1,
+        "slosh": any("72" in b for b in seen.get("sloshing", [])),
+        "ripples": any("72" in b for b in seen.get("rippling", [])),
+        "sparks": max(map(int, seen["sparks"])) > 0,
+    }
+    assert moved == dict.fromkeys(moved, motion == "no-preference"), moved
 
 
 def middle_key(page) -> int:
@@ -2801,7 +2813,12 @@ def test_the_stage_is_drawn_flat_or_in_3d_as_chosen_and_the_choice_is_kept(hub, 
     expect(views.get_by_role("button", name="3D")).to_have_attribute("aria-pressed", "true")
     expect(phone.locator("#rig-fig")).to_have_attribute("data-view", "3d")
     views.get_by_role("button", name="2D").click()
-    for fig, flat, solid in (("#rig-fig", "#rig", "#rig3d"), ("#piano-fig", "#piano", "#piano3d")):
+    views_drawn = (
+        ("#rig-fig", "#rig", "#rig3d"),
+        ("#piano-fig", "#piano", "#piano3d"),
+        (".score-view", "#score", "#score3d"),
+    )
+    for fig, flat, solid in views_drawn:
         expect(phone.locator(fig)).to_have_attribute("data-view", "2d")
         expect(phone.locator(flat)).to_be_visible()
         expect(phone.locator(solid)).to_be_hidden()
