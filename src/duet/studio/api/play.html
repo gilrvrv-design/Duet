@@ -213,14 +213,14 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .ctls button.go{background:var(--accent);border-color:var(--accent);color:#fff}
 /* Song: the song menu, its details, then the actions */
 .what label[for=song]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}  /* the card's heading names it */
-/* once a song is chosen, the card in one line: the song, and Change (songs.js) */
-.song-head{display:flex;align-items:baseline;gap:8px}
-.song-head h2.step{margin-bottom:12px}
-.song-sum,#change{display:none}
-.folded .song-head h2.step{margin:0}
-.folded .song-sum{display:block;margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.folded #change{display:block;flex:none;min-height:0;padding:0 2px;border:0;font:600 14px system-ui,sans-serif;color:var(--accent)}
-.folded #song-body{display:none}
+/* a card folded to one line (Song, Difficulty): what is chosen, and Change (songs.js) */
+.fold-head{display:flex;align-items:baseline;gap:8px}
+.fold-head h2.step{margin-bottom:12px}
+.fold-sum,.change{display:none}
+.folded .fold-head h2.step{margin:0}
+.folded .fold-sum{display:block;margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folded .change:not([hidden]){display:block;flex:none;min-height:0;padding:0 2px;border:0;font:600 14px system-ui,sans-serif;color:var(--accent)}
+.folded .fold-body{display:none}
 /* the actions wrap as whole lines: a control stretches to fill its line, and the plan
    file's button and its rig stay together */
 .acts{display:flex;flex-wrap:wrap;gap:var(--gap);margin-top:10px}
@@ -393,8 +393,8 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
     </div>
     <aside>
       <section class="card what" id="song-card" aria-labelledby="what-h">
-        <div class="song-head"><h2 class="step" id="what-h"><span>1</span>Song</h2><span class="song-sum" id="song-sum"></span><button id="change">Change</button></div>
-        <div class="ctls" id="song-body">
+        <div class="fold-head"><h2 class="step" id="what-h"><span>1</span>Song</h2><span class="fold-sum" id="song-sum"></span><button class="change" id="change" aria-label="Change song">Change</button></div>
+        <div class="ctls fold-body" id="song-body">
           <label for="song">Song</label>
           <select id="song"></select>
           <p class="note" id="song-note"></p>
@@ -433,9 +433,9 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <div class="modes" role="group" aria-labelledby="bottles-is"><button data-bottles="robot">Bottle rig</button><button data-bottles="virtual">On screen</button><button data-bottles="off">Off<small>piano solo</small></button></div>
         <p class="note" id="bottles-status"></p>
       </section>
-      <section class="card difficulty" aria-labelledby="difficulty-h">
-        <h2 class="step" id="difficulty-h"><span>3</span>Difficulty</h2>
-        <div class="modes two" role="group" aria-label="Difficulty" id="piano-part"><button data-hand="none">Melody<small>right hand</small><b class="dots"><i></i><i></i><i></i></b></button><button data-hand="1">Easy<small>+ 1 bass note</small><b class="dots"><i class="l"></i><i></i><i></i></b></button><button data-hand="2">Medium<small>+ 2 bass notes</small><b class="dots"><i class="l"></i><i class="l"></i><i></i></b></button><button data-hand="4">Hard<small>+ chords</small><b class="dots"><i class="l"></i><i class="l"></i><i class="l"></i></b></button></div>
+      <section class="card difficulty folded" id="level-card" aria-labelledby="difficulty-h">
+        <div class="fold-head"><h2 class="step" id="difficulty-h"><span>3</span>Difficulty</h2><span class="fold-sum" id="level-sum"></span><button class="change" id="change-level" aria-label="Change difficulty">Change</button></div>
+        <div class="modes two fold-body" role="group" aria-label="Difficulty" id="piano-part"><button data-hand="none">Melody<small>right hand</small><b class="dots"><i></i><i></i><i></i></b></button><button data-hand="1">Easy<small>+ 1 bass note</small><b class="dots"><i class="l"></i><i></i><i></i></b></button><button data-hand="2">Medium<small>+ 2 bass notes</small><b class="dots"><i class="l"></i><i class="l"></i><i></i></b></button><button data-hand="4">Hard<small>+ chords</small><b class="dots"><i class="l"></i><i class="l"></i><i class="l"></i></b></button></div>
       </section>
       <section class="card" aria-labelledby="how-h">
         <h2 class="step" id="how-h"><span>4</span>Practice</h2>

@@ -130,13 +130,11 @@ const WHY = {
   noPiano: { tag: "not linked", title: "No piano rig linked to this page." },
   noRig: { tag: "not linked", title: "No bottle rig linked to this page." },
   making: { tag: "held", title: "Held while the song is made." },
-  melodyOnly: { tag: "", title: "Melody only for now." },
   unheard: { tag: "not heard", title: "The real piano is heard only by a rig's microphone or a MIDI keyboard, and neither is here." },
 };
 // What may be chosen: a real instrument only with its board in the address, and the
-// bottles off and the piano's part only while no song is made, and of its parts only those
-// offered now (HANDS_NOW); nor are the bottles turned on then for a song with no duet, as
-// that makes it.
+// bottles off and the piano's part only while no song is made; nor are the bottles turned
+// on then for a song with no duet, as that makes it.
 function choosable(on) {
   const song = tried.get($("song").value), noDuet = song && !isDuet(song);
   const held = on ? null : WHY.playing;
@@ -148,7 +146,7 @@ function choosable(on) {
       : beingMade && (b.dataset.bottles === "off" ? !alone() : alone() && noDuet) ? WHY.making : null));
   }
   for (const b of document.querySelectorAll("[data-hand]")) {
-    unavailable(b, held || (!handNow(b.dataset.hand) ? WHY.melodyOnly : beingMade ? WHY.making : null));
+    unavailable(b, held || (beingMade ? WHY.making : null));
   }
   for (const b of document.querySelectorAll("[data-mode]")) {
     unavailable(b, held || (b.dataset.mode !== "play" && !listened() ? WHY.unheard : null));
@@ -212,7 +210,7 @@ const BOTTLES = { robot: "bottle rig", virtual: "bottles on screen", off: "piano
 // the site's piano (none for Fit), the mode, the tempo and the bottles; none until there
 // is a song.
 function showSummary() {
-  const level = document.querySelector("[data-hand][aria-pressed=true]").firstChild.textContent;
+  const level = levelChosen().firstChild.textContent;
   const keys = sitePiano() && keysOf(sitePiano());
   const chips = [songTitle(), level, keys, MODES[mode].label, $("tempo-out").textContent, BOTTLES[choice.bottles]];
   $("summary").innerHTML = songTitle() ? chips.filter(Boolean).map((c) => `<span>${esc(c)}</span>`).join("") : "";

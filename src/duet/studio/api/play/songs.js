@@ -24,6 +24,8 @@ function chooseSong(id) {  // a song the person chose: kept, and the card folded
   $("song").value = id;
   kept.set(KEPT_CHOSEN, id);
   fold(true);
+  showMadeAs({ hand: "none" });  // every song opens at Melody
+  foldLevels(true);
 }
 $("change").onclick = () => { fold(false); $("song").focus(); };
 async function showChosen() {  // the song chosen, and its score as a practice would plan it
@@ -205,13 +207,8 @@ $("song").onchange = () => { chooseSong($("song").value); return chosen(); };
 // the bottles (the bottle rig's or those on screen) a duet, with the bottles off the piano
 // alone; either way the pianist plays a tune (a duet's: its piano part's), by itself (hand
 // "none": Melody) or over a left hand from its accompaniment, where it has one,
-// at a level. Its first bottles are the address's (practice.js).
+// at a level. Every song opens at Melody. Its first bottles are the address's (practice.js).
 const choice = { bottles: null, hand: "none" };
-// The piano parts that may be chosen now: Melody alone, for every song, the levels shown
-// but held (practice.js); a level kept or fallen to is played as Melody. Add "1", "2" and
-// "4" to offer the left hand again.
-const HANDS_NOW = ["none"];
-const handNow = (hand) => HANDS_NOW.includes(hand);
 const alone = () => choice.bottles === "off";  // the piano plays alone
 const realBottles = () => choice.bottles === "robot";
 // The choice changed, and shown; the rig shown again when the bottle rig is chosen or left
@@ -221,7 +218,6 @@ const realBottles = () => choice.bottles === "robot";
 async function showMadeAs(change) {
   const was = choice.bottles;
   Object.assign(choice, change);
-  if (!handNow(choice.hand)) choice.hand = "none";
   showChoices();
   if (realBottles() === (was === "robot")) return true;
   try {
@@ -244,19 +240,27 @@ function offerLevels(song) {
   const shown = (hand) => hand === "none" || offered.includes(hand);
   for (const b of document.querySelectorAll("[data-hand]")) b.hidden = !shown(b.dataset.hand);
   $("piano-part").dataset.levels = offered.length + 1;
+  $("change-level").hidden = offered.length === 0;  // Melody alone: nothing to change it to
   if (shown(choice.hand)) return true;
   showMadeAs({ hand: offered.filter((l) => Number(l) < Number(choice.hand)).pop() ?? "none" });
   return false;
 }
-function showHand() { pressed("[data-hand]", (b) => b.dataset.hand === choice.hand); }
-// The choice that plays a song on the piano as it was ``asked`` (kept before 2026-12-25 at
-// any level: as kept).
-const aloneAs = (asked) => ({ bottles: "off", hand: asked.split === "piano" ? String(asked.difficulty) : "none" });
+// The level chosen, pressed, and named on the card's one line: "Melody · right hand".
+const levelChosen = () => document.querySelector("[data-hand][aria-pressed=true]");
+function showHand() {
+  pressed("[data-hand]", (b) => b.dataset.hand === choice.hand);
+  const [word, adds] = levelChosen().childNodes;
+  $("level-sum").textContent = `${word.textContent} · ${adds.textContent}`;
+}
+// The Difficulty card, folded to one line until Change opens it, and again once a level is
+// chosen.
+function foldLevels(on) { $("level-card").classList.toggle("folded", on); }
+$("change-level").onclick = () => { foldLevels(false); levelChosen().focus(); };
 // The choices for the song chosen: the way to play it stays as it was chosen, but a file
 // with no duet is played on the piano.
 function showMaking() {
   const t = tried.get($("song").value);
-  if (t && !isDuet(t) && !alone()) showMadeAs(aloneAs(t.asked));
+  if (t && !isDuet(t) && !alone()) showMadeAs({ bottles: "off" });
   menus();
 }
 // The bottles chosen: the song played with them, alone on the piano, or as the duet again.
@@ -278,6 +282,8 @@ async function chooseBottles(bottles) {
 }
 for (const b of document.querySelectorAll("[data-bottles]")) b.onclick = () => chooseBottles(b.dataset.bottles);
 for (const b of document.querySelectorAll("[data-hand]")) b.onclick = () => {
+  foldLevels(true);
+  $("change-level").focus();
   if (b.dataset.hand === choice.hand) return;
   showMadeAs({ hand: b.dataset.hand });
   return playedThisWay(tried.get($("song").value));
