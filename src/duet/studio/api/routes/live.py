@@ -27,6 +27,7 @@ from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.fitting import for_the_rig, on_the_keys
 from duet.orchestrator.performers import (
     Instruments,
+    at_keyboard,
     played_by_bots,
 )
 from duet.record import Mode
@@ -36,6 +37,7 @@ from duet.studio.api.context import AppContext, Ctx
 from duet.studio.api.errors import Problem
 from duet.studio.api.rig import (
     DescribedBoard,
+    SitePiano,
     carriage_instrument,
     greeting,
     own_carriage,
@@ -97,6 +99,9 @@ class SongIn(BoardsIn):
     # how fast, as a share of the song's tempo (KeyGlow's 30-200%): slower to learn it
     tempo: float = Field(default=1.0, ge=0.3, le=2.0)
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
+    # the site's piano the pianist plays, of a size (SITE_PIANOS); none: the keyboard the
+    # song is written for. A board that lights the keys has its own piano's.
+    piano: SitePiano | None = None
 
     @model_validator(mode="after")
     def _one_song(self) -> SongIn:
@@ -234,7 +239,8 @@ def planned(ctx: Ctx, asked: PlannedIn):
 
 def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Instruments]:
     """The song a practice plays, at its tempo, repaired for the rig whose carriage is
-    ``robot``, and what plays each part."""
+    ``robot``, and what plays each part: the pianist at the site's piano asked for, if one
+    is."""
     if asked.song is None:
         score = ctx.store.get(SONG, asked.song_id).data
     else:
@@ -244,6 +250,8 @@ def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Inst
         score = played_by_bots(score)  # nobody plays: the rig plays every part, the piano's too
     # (with the piano's own board, the pianist plays along by its lights, unheard)
     repaired, playing = for_the_rig(score, robot)
+    if asked.piano is not None:
+        playing = at_keyboard(repaired.song, playing, keyboard_profile(asked.piano))
     return repaired.song, playing
 
 

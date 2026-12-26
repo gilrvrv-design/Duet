@@ -3,7 +3,7 @@ so the rig can play it."""
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, Field
 
@@ -11,13 +11,24 @@ from duet.conductor.link.gateway import DeviceFault, DeviceMismatch, OtherProtoc
 from duet.conductor.link.limits import strip_problem
 from duet.conductor.practices import Practices
 from duet.conductor.rigs import Rig
-from duet.instruments.profile import RobotProfile, robot_profile
+from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
 from duet.music.song import DUO
 from duet.orchestrator.planfile import Board
 from duet.protocol import LED_STRIP, SIMULATED_BOARDS, Channel
 from duet.studio.api import firmware_update
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem
+
+# The sizes the site's piano (on the screen, or the virtual pianist's) can be chosen at:
+# keyboard profiles, smallest first (the Play page's piano sizes; none chosen: "Auto", the
+# keyboard the song is written for).
+SitePiano = Literal["piano-25", "piano-88"]
+SITE_PIANOS = get_args(SitePiano)
+
+
+def site_pianos() -> dict[str, dict[str, int]]:
+    """Each size of the site's piano, by its profile's id: its lowest and highest keys."""
+    return {p: {"low": k.low, "high": k.high} for p in SITE_PIANOS for k in [keyboard_profile(p)]}
 
 
 def carriage_instrument(profile_id: str, code: str) -> RobotProfile:

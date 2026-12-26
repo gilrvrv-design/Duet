@@ -260,8 +260,19 @@ def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | Non
     rig: its strip is the keyboard's own)."""
     if strip is None or not strip.leds_per_m:
         return instruments
-    humans = [p.instrument for p in people(score, instruments)]
-    return {**instruments, **{k.id: strip_over(k, strip) for k in humans}}
+    humans = people(score, instruments)
+    return {
+        **instruments,
+        **{score.parts[p.part].instrument: strip_over(p.instrument, strip) for p in humans},
+    }
+
+
+def at_keyboard(score: Song, instruments: Instruments, keyboard: KeyboardProfile) -> Instruments:
+    """``instruments`` with each person at ``keyboard``, whatever keyboard their part is
+    written for (the site's piano of a size: ``fitted_to_keys`` then fits the part onto
+    its keys)."""
+    humans = [score.parts[p.part].instrument for p in people(score, instruments)]
+    return {**instruments, **dict.fromkeys(humans, keyboard.instrument)}
 
 
 def piano_under(strip: Channel | None, keyboard: KeyboardProfile) -> KeyboardProfile:

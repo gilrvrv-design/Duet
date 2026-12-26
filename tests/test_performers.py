@@ -1,14 +1,18 @@
 import itertools
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from duet.instruments.instrument import Instrument, instrument
+from duet.instruments.profile import keyboard_profile
 from duet.music.song import LineUpError
 from duet.orchestrator.passages import Note, hands, onto_keys
 from duet.orchestrator.performers import (
     Bot,
     Human,
     KeysFit,
+    at_keyboard,
     carriage_bots,
     fitted_to_keys,
     human_difficulty,
@@ -156,3 +160,40 @@ def test_a_part_on_the_keys_is_left_as_it_is():
     assert fitted_to_keys(PLAYABLE) == (PLAYABLE, [])
     on_them = make_song(pianist=[(1, 1, 1, "C3"), (1, 2, 1, "C5")])
     assert fitted_to_keys(on_them, TWENTY_FIVE) == (on_them, [])
+
+
+SITE_25 = keyboard_profile("piano-25")
+
+
+def test_the_site_s_25_keys_are_two_octaves_c_to_c():
+    assert (SITE_25.low, SITE_25.high) == (48, 72)  # C3 to C5
+
+
+def test_a_person_at_the_25_keys_has_their_part_fitted_onto_them():
+    """``at_keyboard``: the part written for the 88 keys is played on the 25 of the site's
+    smallest piano; the bot's part stays on its own instrument."""
+    score = make_song(robot=[(1, 1, 1, "C6")], pianist=[(1, 1, 1, "G4"), (1, 2, 1, "G5")])
+    playing = at_keyboard(score, {}, SITE_25)
+    assert playing == {"piano-88": SITE_25.instrument}
+    fitted, fits = fitted_to_keys(score, playing)
+    assert [e.pitch for e in fitted.part_events("pianist")] == [55, 67]
+    assert fits == [KeysFit("pianist", -1, 0, 0, 48, 72)]
+    assert fitted.part_events("robot")[0].pitch == 84
+
+
+# (bar, beat, dur, pitch): anywhere on the 88 keys
+notes = st.tuples(
+    st.integers(1, 4), st.sampled_from([1, 1.5, 2, 3]), st.sampled_from([0.5, 1]),
+    st.integers(21, 108),
+)  # fmt: skip
+
+
+@settings(max_examples=60, deadline=None)
+@given(st.lists(notes, min_size=1, max_size=24))
+def test_every_note_of_any_part_on_the_88_keys_fits_onto_the_25(pianist):
+    """Whatever a part written for the 88 keys has, each of its notes is on the 25 once
+    fitted: moved by octaves, or dropped where it would sound with another on its key."""
+    score = make_song(pianist=pianist)
+    fitted, _ = fitted_to_keys(score, at_keyboard(score, {}, SITE_25))
+    assert all(48 <= e.pitch <= 72 for e in fitted.part_events("pianist"))
+    assert fitted.part_events("pianist")

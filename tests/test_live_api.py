@@ -587,6 +587,36 @@ def test_the_song_planned_for_a_board_is_fitted_onto_its_piano_s_keys(client):
     assert (refused.status_code, refused.json()["code"]) == (422, "LIVE_INVALID")
 
 
+def test_the_song_planned_for_the_site_s_piano_of_a_size_is_on_its_keys(client):
+    """POST /v1/live/planned with ``piano``, the site's piano of a size: on its 25 keys
+    (C3-C5) Brahms' Lullaby, up to G5, is fitted onto them; on its 88, as written, as with
+    none. A size the site has not is refused."""
+    asked = {"song_id": brahms(client), "input": SIMULATED_PIANIST}
+    full = client.post("/v1/live/planned", json=asked).json()
+    small = client.post("/v1/live/planned", json=asked | {"piano": "piano-25"}).json()
+    assert small["fit"] == [
+        {"part": "pianist", "octaves": -1, "folded": 0, "dropped": 0, "keys": ["C3", "C5"]}
+    ]
+    assert {n["pitch"] for n in small["notes"] if n["part"] == "pianist"} <= set(range(48, 73))
+    assert client.post("/v1/live/planned", json=asked | {"piano": "piano-88"}).json() == full
+    refused = client.post("/v1/live/planned", json=asked | {"piano": "bottles-v1"})
+    assert refused.status_code == 422
+
+
+def test_a_practice_on_the_site_s_25_keys_plays_the_part_on_them(client, device):
+    """A practice with ``piano`` "piano-25" plays the part fitted onto C3-C5 to the end,
+    as POST /v1/live/planned planned it."""
+    high = json.loads(TWO_NOTES.read_text())
+    high["events"][2]["pitch"] = "G5"  # the pianist's key, above C5
+    song_id = client.post("/v1/songs", json=high).json()["id"]
+    asked = {"song_id": song_id, "tempo": FASTEST, "input": VIRTUAL, "piano": "piano-25"}
+    messages = follow(client, practise(client, device, **asked, mode="play"))
+    assert messages[-1]["practice"]["state"] == "done", messages[-1]["practice"]["detail"]
+    (planned,) = [m["planned"] for m in messages if "planned" in m]
+    assert planned["fit"][0]["keys"] == ["C3", "C5"]
+    assert {n["pitch"] for n in planned["notes"] if n["part"] == "pianist"} <= set(range(48, 73))
+
+
 def test_a_practice_plays_at_the_tempo_asked(client, device):
     """Twice the song's tempo (120 bpm, 2 beats a bar): each bar half as long; past what
     the page offers, refused."""
