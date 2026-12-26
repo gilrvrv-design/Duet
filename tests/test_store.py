@@ -149,7 +149,7 @@ def test_an_example_has_its_original_also_in_a_store_that_had_it_without(store, 
 
 @pytest.mark.parametrize(
     "name, bars",
-    [("ode-to-joy", 16), ("brahms-lullaby", 16), ("fur-elise", 105), ("the-entertainer", 152)],
+    [("ode-to-joy", 16), ("brahms-lullaby", 17), ("fur-elise", 105), ("the-entertainer", 152)],
 )
 def test_the_examples_arranged_from_a_midi_file_keep_it_whole(name, bars):
     assert read_midi(ROOT / "examples" / "originals" / f"{name}.mid")[0].bar_count == bars
