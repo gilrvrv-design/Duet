@@ -140,9 +140,9 @@ def test_the_how_page_shows_the_carriage_s_real_times_whatever_songs_are_planned
     finally:
         limited = how("limited")  # and the setting back for the other tests
     assert table(unlimited) == table(limited)
-    keeps = "The planner keeps every song to these."
+    keeps = "The orchestrator fits every song to these times."
     assert keeps in limited and keeps not in unlimited
-    assert "as if the travel and settling took no time" in unlimited
+    assert "does not fit songs to these times" in unlimited
 
 
 def test_each_file_the_how_page_names_is_in_the_repository():

@@ -142,10 +142,10 @@ def _carriage(robot: RobotProfile) -> dict[str, str]:
     return {
         "reach_table": table,
         "planned": (
-            "The planner keeps every song to these."
+            "The orchestrator fits every song to these times."
             if robot.kinematics.limited
-            else "For now this site plans songs as if the travel and settling took no time, so "
-            "none is slowed for the motor; a real rig then strikes late on fast leaps."
+            else "This server's orchestrator does not fit songs to these times "
+            "(<code>DUET_CARRIAGE_SPEED</code>)."
         ),
         "heat_max": str(HEAT_MAX),
         "fastest": f"{round(fastest * 1000)} ms",
