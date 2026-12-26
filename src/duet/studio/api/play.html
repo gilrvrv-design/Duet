@@ -209,6 +209,9 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .change::after{right:16px}
 .score .change{inset:-12px -12px -8px}
 .folded .fold-body{display:none}
+/* a rig that does not answer says so, folded too */
+#who-card.folded .fold-body{display:block}
+#who-card.folded .fold-body>:not(.note.bad){display:none}
 /* the actions wrap as whole lines: a control stretches to fill its line, and the plan
    file's button and its rig stay together */
 .acts{display:flex;flex-wrap:wrap;gap:var(--gap);margin-top:10px}

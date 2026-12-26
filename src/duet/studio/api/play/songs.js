@@ -7,7 +7,9 @@ async function listSongs(songs) {
   $("song").innerHTML = songs.map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join("");
   listKept();
   const last = kept.get(KEPT_CHOSEN, null);
-  if ([...$("song").options].some((o) => o.value === last)) { $("song").value = last; fold(true); }
+  const again = [...$("song").options].some((o) => o.value === last);
+  if (again) $("song").value = last;
+  fold(again || folded("song-card"));  // its line names the song, also folded before the songs came
   showMaking();
   await showChosen();
 }

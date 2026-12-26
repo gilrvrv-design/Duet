@@ -133,6 +133,12 @@ def who_plays(phone):
     ]
 
 
+def test_a_piano_rig_without_a_microphone_is_not_heard_rather_than_not_linked(hub, phone):
+    phone.goto(f"{hub}/v1/mic#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k")
+    expect(who_plays(phone)[0]).to_be_disabled()
+    expect(who_plays(phone)[0]).to_have_attribute("data-why", "not heard")
+
+
 def test_without_a_board_the_virtual_pianist_is_listened_to(hub, phone):
     """The site's own simulated rig, whose pianist plays C4, E4 and G4."""
     phone.goto(f"{hub}/v1/mic")

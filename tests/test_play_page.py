@@ -310,6 +310,28 @@ def test_each_card_folds_to_a_line_saying_what_is_chosen_and_opens_again(hub, ph
         expect(phone.locator(inside)).to_be_visible()
 
 
+def test_a_rig_that_does_not_answer_says_so_with_its_card_folded(hub, phone):
+    phone.goto(f"{hub}/#lights=tcp%3A%2F%2F127.0.0.1%3A9&lights_key=k")
+    status = phone.locator("#piano-status")
+    expect(status).to_have_class(re.compile(r"\bbad\b"))
+    phone.get_by_role("button", name="Who plays", exact=True).click()
+    expect(phone.locator("[data-pianist=real]")).to_be_hidden()
+    expect(status.get_by_role("button", name="Check again")).to_be_visible()
+
+
+def test_cards_folded_before_the_songs_come_name_what_is_chosen_once_they_have(hub, phone):
+    held = []
+    phone.route("**/v1/songs", lambda route: held.append(route))
+    with phone.expect_request("**/v1/songs"):
+        phone.goto(hub)
+    phone.get_by_role("button", name="Change song").click()
+    phone.get_by_role("button", name="Practice", exact=True).click()
+    expect(phone.locator("#how-sum")).to_have_text("Wait · 100%")
+    held[0].continue_()
+    expect(phone.locator("#song-sum")).to_have_text(re.compile(r"\w"))
+    expect(phone.locator("#song-card")).to_have_class(re.compile(r"\bfolded\b"))
+
+
 def test_the_score_shows_before_start_as_the_practice_will_plan_it(hub, phone):
     """As soon as a song is chosen, its score, every note to come and no playhead; asked
     again at the tempo chosen (POST /v1/live/planned)."""

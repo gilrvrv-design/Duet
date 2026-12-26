@@ -217,6 +217,7 @@ showChoices();
 function showTempo() { $("tempo-out").textContent = `${$("tempo").value}%`; showSummary(); }
 $("tempo").oninput = showTempo;
 $("tempo").onchange = () => previewScore();  // once let go: the score at that tempo
+showTempo();
 let practising = false;  // whether a practice this page started plays
 let starting = false;  // whether one is asked for, and the site has not answered yet
 const underWay = () => practising || starting;

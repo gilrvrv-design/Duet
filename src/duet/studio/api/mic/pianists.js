@@ -9,10 +9,12 @@ function busy(on) {
   for (const note of document.querySelectorAll(".needs-rig")) note.hidden = keyboard !== null;
   offerPianist();
 }
+// Why the real piano cannot be listened to: no piano rig in the address, or one with no microphone.
+const NOT_HEARD = given.lights === undefined ? NO_PIANO_RIG : { tag: "not heard", title: "The piano rig linked to this page has no microphone." };
 function offerPianist() {
   for (const b of document.querySelectorAll("[data-pianist]")) {
     const off = held || !pianists[b.dataset.pianist];
-    unavailable(b, !off ? null : b.dataset.pianist === "real" && !mic ? NO_PIANO_RIG : { title: "" });
+    unavailable(b, !off ? null : b.dataset.pianist === "real" && !mic ? NOT_HEARD : { title: "" });
   }
 }
 
