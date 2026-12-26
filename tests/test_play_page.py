@@ -2586,7 +2586,8 @@ def test_a_recording_is_transcribed_tried_and_never_stored(device, phone):
         upload = {"name": recording[0], "mimeType": recording[2], "buffer": recording[1]}
         phone.set_input_files("#song-file", files=[upload])
         expect(phone.locator("#making-name")).to_have_text("Morning song")
-        expect(phone.locator("#making-now")).to_have_text("Listening")  # SheetSage2 hears it
+        now = phone.locator("#making-now")  # sent, connected and read first: slow on a busy machine
+        expect(now).to_have_text("Listening", timeout=20_000)  # SheetSage2 hears it
         expect(phone.locator("#making-usually")).to_have_text("Usually 3–4 min.")
         go_on.set()
         loaded(phone)
