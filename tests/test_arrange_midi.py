@@ -25,6 +25,8 @@ PIANO = keyboard_profile()
 
 # "Twinkle" in G major, an octave below the bottles.
 TWINKLE_G = [55, 55, 62, 62, 64, 64, 62, 60, 60, 59, 59, 57, 57, 55]
+# as the right hand plays it: an octave up, where the piano's profile has a tune lie
+TWINKLE_G_PLAYED = [p + 12 for p in TWINKLE_G]
 
 
 def tune(pitches):
@@ -177,7 +179,8 @@ def test_any_tune_is_the_piano_s_and_the_bottles_play_another_line(pitches, leng
 
 @pytest.mark.parametrize("level", [1, 2, 4])
 def test_for_the_piano_alone_the_tune_is_over_its_chords_in_one_part(level):
-    """The tune in the octave it was written in, the left hand in the octave under it."""
+    """The tune whole, an octave up from G3 where a tune lies for the right hand, the left
+    hand in the octave under it."""
     song, warnings = piano_midi_file(with_chords(TWINKLE_G), title="Twinkle", level=level)
     assert warnings == []
     (name,) = song.parts
@@ -188,10 +191,10 @@ def test_for_the_piano_alone_the_tune_is_over_its_chords_in_one_part(level):
         "human",
         "both",
     )
-    right = [e for e in song.part_events(name) if e.pitch >= min(TWINKLE_G)]
-    left = [e for e in song.part_events(name) if e.pitch < min(TWINKLE_G)]
-    assert [e.pitch for e in right] == TWINKLE_G  # whole, as written
-    assert all(min(TWINKLE_G) - 12 <= e.pitch for e in left)  # the octave under the tune
+    right = [e for e in song.part_events(name) if e.pitch >= min(TWINKLE_G_PLAYED)]
+    left = [e for e in song.part_events(name) if e.pitch < min(TWINKLE_G_PLAYED)]
+    assert [e.pitch for e in right] == TWINKLE_G_PLAYED  # whole
+    assert all(min(TWINKLE_G_PLAYED) - 12 <= e.pitch for e in left)  # the octave under it
     assert song.meta.key == "G major" and song.meta.difficulty_target is None
     at_once = max(sum((o.bar, o.beat) == (e.bar, e.beat) for o in left) for e in left)
     assert at_once == (3 if level >= 4 else 1)  # the level is the left hand's
@@ -222,7 +225,7 @@ def test_for_the_piano_alone_a_tune_alone_is_the_right_hand_and_no_left(asked):
     assert warnings == []
     (name,) = song.parts
     assert song.parts[name].hand == "right" and song.parts[name].levels == ()
-    assert [e.pitch for e in song.part_events(name)] == TWINKLE_G
+    assert [e.pitch for e in song.part_events(name)] == TWINKLE_G_PLAYED
     assert song.meta.key == "G major"
     assert check_pianist(song, PIANO, part=name) == []
 

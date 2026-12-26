@@ -141,3 +141,21 @@ def test_every_offered_level_keeps_the_tune_and_fits_the_keys(path, bottles):
         assert tune <= {(e.bar, e.beat, e.pitch) for e in song.part_events(human)}, level
         fitted, _ = fitted_to_keys(song, TWO_OCTAVES)
         assert all(48 <= p <= 72 for p in pianist(fitted))
+
+
+def test_a_tune_is_played_where_a_tune_lies_on_the_piano():
+    """The piano's profile has a tune lie from C4 to E6: a tune written above it (C6 to
+    A6) is played an octave down, one there as written, one wider than it where the
+    most of it is on those keys (none of it moved, as here, if that is as many)."""
+    from duet.music.track import TrackNote
+    from duet.orchestrator.for_piano import placed
+
+    def at(*pitches):
+        return [TrackNote(i, 1, p, 80) for i, p in enumerate(pitches)]
+
+    keys = KEYBOARD.tune
+    assert keys == (60, 88)
+    assert [n.pitch for n in placed(at(84, 91, 93), keys)] == [72, 79, 81]
+    assert [n.pitch for n in placed(at(72, 86), keys)] == [72, 86]
+    assert [n.pitch for n in placed(at(55, 60, 72, 84, 96), keys)] == [55, 60, 72, 84, 96]
+    assert [n.pitch for n in placed(at(84, 91), None)] == [84, 91]

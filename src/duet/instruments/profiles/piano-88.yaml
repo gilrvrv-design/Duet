@@ -9,6 +9,7 @@ bot:  # a digital piano, played over MIDI by the board's MIDI out
   mechanism: midi_out
   midi_channel: 0
 human:
+  tune: [C4, E6]  # where a tune lies for the right hand: from middle C to the E two octaves up
   guide:
     guide: led_strip
     leds_per_m: 144

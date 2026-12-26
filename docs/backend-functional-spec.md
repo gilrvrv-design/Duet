@@ -477,8 +477,9 @@ Code: `arrange_midi_file` in `duet.songwriter.midi_io`, the rules in
 A song on the piano alone is a way to play it, so the orchestrator's to adapt
 (`duet.orchestrator.for_piano`, by rules only), not another song: nothing stores it, and
 the Play page keeps none. With `split=piano` the tune
-and its accompaniment make one part, the pianist's: the tune in the right hand, in the
-octave it was written in, over a left hand at the chosen level. The orchestrator chooses
+and its accompaniment make one part, the pianist's: the tune in the right hand, where a
+tune lies on the piano (its profile's `tune` keys, C4 to E6: a tune written elsewhere moves
+by the whole octaves that put the most of it there), over a left hand at the chosen level. The orchestrator chooses
 the left hand (`duet.orchestrator.left_hand`) from the piece's own notes that are not the
 tune's, none made up: it strikes where they do and rests where they rest, as often and
 with as many notes at once as the level allows (`HANDS`); the bass first, on the strong

@@ -141,6 +141,9 @@ Guide = Annotated[LedStrip, Field(discriminator="guide")]
 
 class HumanPlay(FrozenModel):
     guide: Guide
+    # Where a tune lies for the right hand, lowest and highest: a tune written elsewhere is
+    # played whole octaves nearer (duet.orchestrator.for_piano). None: where written.
+    tune: tuple[Pitch, Pitch] | None = None
 
 
 # The instrument ---------------------------------------------------------------------
