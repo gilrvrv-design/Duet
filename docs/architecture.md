@@ -56,6 +56,7 @@ flowchart LR
     end
 
     subgraph orch["Orchestrator"]
+        melody["Melody<br/>finds the tune, note by note"]
         check["Check<br/>robot physics + pianist level"]
         repair["Repair<br/>fold · shift · drop · slow"]
         plans["Plan<br/>moves + strikes · LED cues"]
@@ -76,6 +77,9 @@ flowchart LR
     midi --> songwriter
     json --> songwriter
     phrase --> songwriter
+    songwriter -->|"piece"| melody
+    melody -->|"its tune, to arrange"| songwriter
+    melody -->|"tune, for the piano's part"| check
     songwriter -->|"song"| server
     songwriter -->|"song added on the Play page"| client
     server -->|"song"| check
@@ -100,7 +104,7 @@ flowchart LR
 |---|---|---|
 | **Songwriter** | Get a song both players can play, from a request, a recording or a score file | `duet.songwriter` |
 | **Repertoire** | Keep every song: on the server, with versions, forks and search; on the client (the browser), the songs a person adds on the Play page, which the live site does not store | `duet.repertoire`; `src/duet/studio/api/play/songs.js` |
-| **Orchestrator Full** | Cast the parts, check and repair each for its instrument, write the plan | `duet.orchestrator` |
+| **Orchestrator Full** | Find the melody (`duet.orchestrator.melody`: note by note, whoever plays it), for the songwriter to arrange and for the piano's part; cast the parts, check and repair each for its instrument, write the plan | `duet.orchestrator` |
 | **Orchestrator Lite** (optional) | Plan a two-part MIDI file on the rig, with no server | `duet_plan`, `duet_orchestrator_lite` and `duet_midi` in `firmware/lib/duet_core/src/` |
 | **Setlist** | Keep the plans a rig can play now (8 slots) | `duet_setlist.hpp`, `firmware/src/flash_setlist.h` |
 | **Conductor** | Run a plan in real time: prepare, count in, send ahead, wait for or follow the pianist, coordinate several rigs | `duet.conductor` (the link to the rigs: `duet.conductor.link`) |

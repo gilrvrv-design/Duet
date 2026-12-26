@@ -36,7 +36,7 @@ COMPONENTS: tuple[Component, ...] = (
     Component(
         "orchestrator",
         "Orchestrator",
-        ("cast · check · repair", "write the plan"),
+        ("finds the melody · casts", "checks · repairs · plans"),
         drawn="Orchestrator Full",
     ),
     Component("conductor", "Conductor", ("play · wait · follow", "link: gateway, clock sync")),
