@@ -2408,7 +2408,9 @@ def test_without_a_board_a_person_plays_on_screen_with_the_bottles_on_screen(hub
 def test_the_page_plays_each_of_the_virtual_pianist_s_notes_once_on_time_and_as_long(hub, phone):
     """Its piano's keys, as pressed and lifted in Play along: the
     Lullaby's first bars, which have short and long notes. Every song is played, without
-    the page, in test_songs_played.py."""
+    the page, in test_songs_played.py. In 2D: a test browser draws 3D in software, whose
+    long frames would hold its timers, as a device's graphics chip does not."""
+    phone.add_init_script("localStorage.setItem('duet.play.view', '\"2d\"')")
     phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     lullaby = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
