@@ -122,7 +122,7 @@ def test_the_virtual_xylophone_plays_the_physical_rig_s_songs_on_its_own_carriag
     assert virtual.instrument.named_in_songs == physical.instrument.named_in_songs == physical.id
 
 
-def test_the_virtual_xylophone_has_no_limits():
+def test_the_virtual_xylophone_is_faster_than_the_physical_rig():
     """A run up and down every bottle, sixteenths at 240 to the minute (16 notes a second,
     more than the physical rig can strike), is played as written."""
     virtual, physical = robot_profile(VIRTUAL_XYLOPHONE), robot_profile()

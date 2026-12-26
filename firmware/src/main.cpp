@@ -21,6 +21,7 @@
 #endif
 #ifdef DUET_MICROPHONE
 #include "esp32_microphone.h"
+#include "rig_instrument.h"
 #endif
 #include "dial_roots.h"
 #include "identity.h"

@@ -168,7 +168,6 @@ const char* const kMessages[] = {
     R"({"type":"play","seq":8,"slot":2})",
     R"({"type":"stop","seq":9})",
     R"({"type":"greet","seq":0})",
-    R"({"type":"describe","seq":0})",
     R"({"type":"estop","seq":0})",
     R"({"type":"listen","seq":10,"ch":3,"on":true})",
     R"({"type":"listen","seq":13,"ch":3,"on":true,"sound":true})",

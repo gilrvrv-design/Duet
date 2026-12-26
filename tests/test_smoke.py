@@ -22,7 +22,7 @@ import smoke  # noqa: E402
 @pytest.fixture(scope="module")
 def site():
     rig = native_device.start()
-    server = LibraryServer(rig=ServerRig(LinkedRig(rig.serial_url), "bottles-virtual"))
+    server = LibraryServer(rig=ServerRig(LinkedRig(rig.serial_url), "bottles-v1"))
     yield server.url
     server.stop()
     rig.stop()

@@ -426,7 +426,8 @@ def test_a_song_sent_becomes_the_plan_duet_plan_writes(tmp_path):
     assert main(["plan", str(song), "-o", str(tmp_path / "rain.plan")]) == 0
     written = (tmp_path / "rain.plan").read_text(encoding="utf-8")
     body = {"song": json.loads(song.read_text(encoding="utf-8"))}
-    for sent in (body, {**body, "profile": "bottles-v1"}):
+    # the virtual xylophone's too: a real board loads the file
+    for sent in (body, *({**body, "profile": p} for p in ("bottles-v1", "bottles-virtual"))):
         reply = client.post("/v1/songs/plan", json=sent)
         assert reply.status_code == 200 and reply.headers["content-type"].startswith("text/plain")
         assert reply.text == written

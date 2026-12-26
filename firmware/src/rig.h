@@ -5,7 +5,6 @@
 #include "duet_channels.hpp"
 #include "duet_config.hpp"
 #include "duet_hearing.hpp"
-#include "duet_instrument_data.hpp"
 #include "xylophone_rig.h"
 
 // Its name on the network (<id>.local) and to the Hub; a second board, such as the piano's
@@ -14,18 +13,7 @@
 #define DUET_DEVICE_ID "duet-rig-1"
 #endif
 constexpr const char* DEVICE_ID = DUET_DEVICE_ID;
-// The instrument its carriage plays: the physical rig's, unless the board names another
-// (DUET_PROFILE_ID in board.h).
-#ifndef DUET_PROFILE_ID
-#define DUET_PROFILE_ID "bottles-v1"
-#endif
-constexpr const char* PROFILE_ID = DUET_PROFILE_ID;
-// That instrument, compiled in from the Hub's instrument files: what the rig says of its
-// carriage, and for the Orchestrator Lite and the rig's ears. A rig whose instrument is not
-// compiled in does not build.
-constexpr int kRigRobot = duet::instrument_index(duet::kCarriageInstruments, PROFILE_ID);
-static_assert(kRigRobot >= 0, "the rig's carriage instrument is not compiled in");
-constexpr const duet::CarriageInstrument& RIG_INSTRUMENT = duet::kCarriageInstruments[kRigRobot];
+constexpr const char* PROFILE_ID = "bottles-v1";  // the instrument its carriage plays
 constexpr const char* KEYBOARD_ID = "piano-88";   // the keyboard under its LED strip
 constexpr uint16_t WS_PORT = 8765;   // the Hub's link
 constexpr uint16_t HTTP_PORT = 80;  // the web app and device API
@@ -50,7 +38,7 @@ constexpr int32_t MIC_RATE = 0;
 // (DUET_NO_CARRIAGE), the LED strip over the keys, MIDI out, the microphone by the piano.
 constexpr duet::Channel RIG_CHANNELS[] = {
 #ifndef DUET_NO_CARRIAGE
-    {duet::ChannelKind::CarriageStriker, 0, &RIG_INSTRUMENT},
+    {duet::ChannelKind::CarriageStriker, 0},
 #endif
     {duet::ChannelKind::LedStrip, 0},  // its LEDs: the piano setup's (Config::piano)
     {duet::ChannelKind::MidiOut, 0},
@@ -64,17 +52,6 @@ inline duet::Config rig_config() {
   duet::Config config;
   config.bottle_near_mm = BOTTLE_NEAR_MM;
   config.piano = PIANO;
-  return config;
-}
-
-// The core's settings on an emulated board (QEMU, the native device): the limits are its
-// instrument's, as there is no motor or solenoid to protect.
-inline duet::Config emulated_config() {
-  duet::Config config;
-  config.max_speed_mm_s = static_cast<float>(RIG_INSTRUMENT.v_max_mm_s);
-  config.max_accel_mm_s2 = static_cast<float>(RIG_INSTRUMENT.a_max_mm_s2);
-  config.duty_limit = static_cast<float>(RIG_INSTRUMENT.duty_limit);
-  config.duty_window_us = static_cast<int64_t>(RIG_INSTRUMENT.duty_window_s * 1e6);
   return config;
 }
 

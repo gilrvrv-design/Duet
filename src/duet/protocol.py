@@ -129,7 +129,7 @@ class Hello(Message):
 class Channel(Message):
     """One thing the device drives. A carriage-striker channel carries the safety limits
     the firmware enforces, and the count of notes whose positions it gives when asked
-    (``Describe``; 0: an older firmware, which gives none); an LED strip its number of
+    (``Describe``; 0: none, as every firmware so far); an LED strip its number of
     LEDs and where it lies over the keys, as the board is set up: the white key its first
     LED starts at, nudged so many mm right, its LEDs a metre, how wide the piano's white
     keys are, and its lowest and highest keys (MIDI). Sent as the firmware sends it: only
@@ -311,7 +311,7 @@ class Greet(Message):
 @dataclass(frozen=True)
 class Describe(Message):
     """Ask a device for its ``Carriage``: one whose carriage channel counts the positions it
-    gives. An older firmware counts none, and is not asked."""
+    gives. One that counts none is not asked."""
 
     type: ClassVar[str] = "describe"
 

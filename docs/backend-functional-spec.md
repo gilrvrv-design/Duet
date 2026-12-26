@@ -742,13 +742,12 @@ human (`human:`, how the notes are shown). `duet calibrate` writes a calibrated 
 
 The physical bottle rig and the virtual xylophone (the emulated rig the site plays) have
 a file each. Songs name `bottles-v1`; `bottles-virtual` says it `stands_in_for:
-bottles-v1` and plays the same songs with no limits: its speeds are so high, and its
-striker's times so short, that no song is slowed or thinned for it. It still has the same
-eight bottles, and strikes one at a time. A piano needs no second file: its board
-describes itself (its keys and LED strip) when it connects. A bottle rig does so too: its
-firmware gives its carriage's speeds, its striker's times and where its bottles are
-(docs/device-protocol.md), and songs are fitted to those. The profile's numbers are used
-for a rig on an older firmware, or one not greeted yet.
+bottles-v1` and plays the same songs at the most the firmware allows (2 m/s, 100 m/s²),
+with next to no time for a strike. A piano needs no second file: its board
+describes itself (its keys and LED strip) when it connects. A bottle rig may do so too:
+songs are fitted to the speeds, strike times and bottle positions it gives
+(docs/device-protocol.md), and to the profile's where it gives none. No firmware gives
+them yet.
 
 ```yaml
 schema: duet-instrument/1

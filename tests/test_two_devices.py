@@ -12,7 +12,7 @@ import native_device
 from duet.conductor.link.gateway import DeviceGateway
 from duet.conductor.link.lines import LineLink
 from duet.conductor.perform import RealClock, VirtualClock, lights_apart, perform
-from duet.instruments.profile import VIRTUAL_XYLOPHONE, keyboard_profile, robot_profile
+from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.rig_ears import RigEars
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
@@ -21,7 +21,7 @@ from duet.rig_sim.rig import SimulatedRig
 from duet.studio.cli import main
 from helpers import EXAMPLE, eventually
 
-BOTTLES = robot_profile(VIRTUAL_XYLOPHONE)
+BOTTLES = robot_profile()
 INSTRUMENTS = in_use(BOTTLES, keyboard_profile())
 LED = re.compile(r"^# led t_us=(-?\d+) first=(\d+) count=(\d+) rgb=(\d+),(\d+),(\d+)")
 STRIKE = re.compile(r"^# strike ")

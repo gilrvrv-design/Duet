@@ -3,7 +3,6 @@
 #include "duet_config.hpp"
 #include "duet_json.hpp"
 #include "duet_features.hpp"
-#include "duet_instrument_table.hpp"
 
 #include <cinttypes>
 #include <cstdint>
@@ -159,7 +158,6 @@ constexpr Kind KINDS[] = {
     {"estop", Type::Estop, no_fields},
     {"stop", Type::Stop, no_fields},
     {"greet", Type::Greet, no_fields},
-    {"describe", Type::Describe, no_fields},
     {"plan", Type::Plan, plan},
     {"play", Type::Play, play},
     {"time_ping", Type::TimePing, time_ping},
@@ -204,11 +202,9 @@ int write_channel(char* buf, size_t n, int ch, const Channel& channel, const Con
   if (channel.kind == ChannelKind::CarriageStriker) {
     return std::snprintf(buf, n,
                          "{\"type\":\"channel\",\"seq\":0,\"ch\":%d,\"kind\":\"%s\","
-                         "\"count\":%u,\"steps_per_mm\":%.3f,\"travel_steps\":%d,\"duty_limit\":%.3f,"
+                         "\"steps_per_mm\":%.3f,\"travel_steps\":%d,\"duty_limit\":%.3f,"
                          "\"duty_window_us\":%lld,\"max_pulse_us\":%d}",
-                         ch, kind_name(channel.kind),
-                         static_cast<unsigned>(channel.plays ? channel.plays->note_count : 0),
-                         static_cast<double>(cfg.steps_per_mm),
+                         ch, kind_name(channel.kind), static_cast<double>(cfg.steps_per_mm),
                          static_cast<int>(cfg.travel_steps), static_cast<double>(cfg.duty_limit),
                          static_cast<long long>(cfg.duty_window_us),
                          static_cast<int>(cfg.max_pulse_us));
@@ -227,18 +223,6 @@ int write_channel(char* buf, size_t n, int ch, const Channel& channel, const Con
                        "{\"type\":\"channel\",\"seq\":0,\"ch\":%d,\"kind\":\"%s\","
                        "\"count\":%d}",
                        ch, kind_name(channel.kind), static_cast<int>(channel.count));
-}
-
-int write_carriage(char* buf, size_t n, int ch, const CarriageInstrument& plays) {
-  int used = std::snprintf(buf, n,
-                           "{\"type\":\"carriage\",\"seq\":0,\"ch\":%d,\"v_max_mm_s\":%g,"
-                           "\"a_max_mm_s2\":%g,\"settle_ms\":%g,\"recovery_ms\":%g,"
-                           "\"latency_ms\":%g,\"positions\":[",
-                           ch, plays.v_max_mm_s, plays.a_max_mm_s2, plays.settle_ms,
-                           plays.recovery_ms, plays.latency_ms);
-  for (size_t i = 0; i < plays.note_count; ++i)
-    used += std::snprintf(buf + used, n - used, "%s%" PRId32, i ? "," : "", plays.notes[i].steps);
-  return used + std::snprintf(buf + used, n - used, "]}");
 }
 
 int write_move_at(char* buf, size_t n, int64_t seq, int64_t t_us, int32_t target_steps,

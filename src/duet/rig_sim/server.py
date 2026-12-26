@@ -67,7 +67,7 @@ class SimulatedDevice:
     drift_ppm: float = 0.0  # a real crystal is off by tens of ppm
     device_id: str = "sim-1"
     protocol: int = PROTOCOL  # another value plays a device on an older firmware
-    describes: bool = True  # False: an older firmware, which says nothing of its carriage
+    describes: bool = False  # tells of its carriage when asked, as no firmware does yet
     carriage: Carriage | None = field(init=False)  # what it says of it, when asked
     rig: SimulatedRig = field(init=False)
     commands: int = 0

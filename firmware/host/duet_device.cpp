@@ -34,6 +34,7 @@
 #include "board.h"  // boards/native
 #include "identity.h"
 #include "rig.h"
+#include "rig_instrument.h"
 #include "duet_panel.hpp"
 #include "duet_player.hpp"
 #include "duet_instruments.hpp"
@@ -209,7 +210,7 @@ struct Device {
   }
 
   static duet::Config configured(duet::MemorySettingsStore& saved) {
-    duet::Config config = emulated_config();
+    duet::Config config;
     config.piano = saved.load().piano;
     return config;
   }

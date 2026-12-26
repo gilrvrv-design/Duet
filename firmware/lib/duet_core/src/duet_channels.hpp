@@ -9,8 +9,6 @@
 
 namespace duet {
 
-struct CarriageInstrument;  // duet_instrument_table.hpp
-
 enum class ChannelKind : uint8_t {
   CarriageStriker,  // move_at, strike_at
   LedStrip,         // led_frame_at
@@ -23,9 +21,6 @@ struct Channel {
   ChannelKind kind;
   int32_t count;  // LED strip: number of LEDs; microphone: samples per second, 0 for none
                   // wired; otherwise 0
-  // A carriage: what it plays, for the Hub that asks (describe). None: it does not say,
-  // and the Hub plans with its own profile's numbers.
-  const CarriageInstrument* plays = nullptr;
 };
 
 struct Channels {

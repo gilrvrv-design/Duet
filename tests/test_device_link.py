@@ -293,7 +293,7 @@ def slowed(robot: RobotProfile) -> RobotProfile:
 SLOW = slowed(robot_profile())
 
 
-@pytest.mark.parametrize("sim_device", [{"profile": SLOW}], indirect=True)
+@pytest.mark.parametrize("sim_device", [{"profile": SLOW, "describes": True}], indirect=True)
 def test_songs_are_fitted_to_the_numbers_a_rig_gives_for_itself(sim_device):
     """Before it is greeted, its profile's numbers; after, its own. A song fitted to
     others is not started on it, unless they were measured."""
@@ -311,7 +311,7 @@ def test_songs_are_fitted_to_the_numbers_a_rig_gives_for_itself(sim_device):
             links.connected(devices, Watcher())
 
 
-@pytest.mark.parametrize("sim_device", [{"profile": SLOW}], indirect=True)
+@pytest.mark.parametrize("sim_device", [{"profile": SLOW, "describes": True}], indirect=True)
 def test_the_command_line_plays_by_the_rig_s_own_numbers(sim_device):
     """A calibrated file's numbers stand: a person measured them."""
     _, url = sim_device
@@ -321,7 +321,6 @@ def test_the_command_line_plays_by_the_rig_s_own_numbers(sim_device):
     assert robot_on_device(asked) == robot_profile()
 
 
-@pytest.mark.parametrize("sim_device", [{"describes": False}], indirect=True)
 def test_a_rig_on_an_older_firmware_is_played_by_its_profile(sim_device):
     """It gives no numbers, so it is not asked for them, and nothing changes."""
     _, url = sim_device
@@ -341,6 +340,7 @@ def test_a_rig_on_an_older_firmware_is_played_by_its_profile(sim_device):
     ],
     ids=["no speed", "one bottle", "a bottle past the rail"],
 )
+@pytest.mark.parametrize("sim_device", [{"describes": True}], indirect=True)
 def test_numbers_no_carriage_can_have_are_refused_at_connect(sim_device, wrong):
     sim, url = sim_device
     sim.carriage = dataclasses.replace(sim.carriage, **wrong)

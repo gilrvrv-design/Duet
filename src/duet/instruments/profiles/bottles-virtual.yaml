@@ -1,6 +1,6 @@
 # The virtual xylophone: the emulated rig the site plays (the firmware as a PC program,
-# firmware/boards/native). It plays the songs of the physical rig (bottles-v1.yaml) with no
-# motor or solenoid to hold them back, so none is slowed or thinned for it.
+# firmware/boards/native). It plays the songs of the physical rig (bottles-v1.yaml), as fast
+# as the firmware lets it. The firmware itself is the physical rig's, and says so in hello.
 schema: duet-instrument/1
 id: bottles-virtual
 stands_in_for: bottles-v1
@@ -19,9 +19,8 @@ midi_program: 13  # General MIDI xylophone
 bot:
   mechanism: carriage_striker
   positions: [1200, 3440, 5680, 7920, 10160, 12400, 14640, 16880]  # carriage steps; evenly spread
-  # No limits: values so high that no song meets them. The carriage crosses the whole rail in
-  # 3 ms, so some 50 strikes a second fit. settle_ms is not the carriage's: it is the room the
-  # emulator needs, as a program on a busy computer may move a few ms late. An emulated board
-  # enforces these in place of the firmware's own (rig.h, emulated_config).
-  kinematics: { steps_per_mm: 80, v_max_mm_s: 1000000, a_max_mm_s2: 100000000, settle_ms: 15, travel_steps: 18288 }
-  striker: { pulse_us: [1000, 2000], recovery_ms: 0, latency_ms: 0, duty_limit: 1, duty_window_s: 0.1 }
+  # The most the firmware takes (duet_config.hpp: max_speed_mm_s, max_accel_mm_s2 and the
+  # duty limit), as there is no motor or solenoid to protect. settle_ms is the room the
+  # emulator needs: a program on a busy computer may move a few ms late.
+  kinematics: { steps_per_mm: 80, v_max_mm_s: 2000, a_max_mm_s2: 100000, settle_ms: 15, travel_steps: 18288 }
+  striker: { pulse_us: [1000, 2000], recovery_ms: 0, latency_ms: 0, duty_limit: 0.2 }

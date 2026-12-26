@@ -96,7 +96,7 @@ def carriage_said(robot: RobotProfile, ch: int) -> Carriage:
 
 def as_it_says(robot: RobotProfile, said: Carriage | None) -> RobotProfile:
     """``robot`` with the numbers its rig gives for its carriage; as its profile has them
-    for a rig that gives none (an older firmware). ValueError for numbers no carriage can
+    for a rig that gives none. ValueError for numbers no carriage can
     have."""
     if said is None:
         return robot

@@ -36,10 +36,6 @@ bool Player::player_command(const Command& c, const char* json, int64_t now_us) 
     greet();
     return true;
   }
-  if (c.type == Type::Describe) {
-    describe();
-    return true;
-  }
   if (c.type == Type::Home || c.type == Type::Estop) {
     stop();  // the Hub takes over: the instruments home or stop
     return false;
@@ -70,14 +66,6 @@ void Player::estop(int64_t now_us) {
 void Player::greet() {
   instruments_.forget_answers();  // a Hub is starting a conversation: its seqs start again
   write_greeting(id_, instruments_.config(), [this](const char* json, int) { sink_.send(json); });
-}
-
-void Player::describe() {
-  const int ch = id_.channels.first(ChannelKind::CarriageStriker);
-  if (ch < 0 || !id_.channels.items[ch].plays) return;  // it gives none, as its greeting said
-  char buf[kMaxMessage + 1];
-  write_carriage(buf, sizeof buf, ch, *id_.channels.items[ch].plays);
-  sink_.send(buf);
 }
 
 void Player::on_oversize(int64_t now_us) {

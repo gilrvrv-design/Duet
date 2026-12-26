@@ -10,6 +10,7 @@
 #include "board.h"  // boards/qemu
 #include "identity.h"
 #include "rig.h"
+#include "rig_instrument.h"
 #include "duet_player.hpp"
 #include "duet_instruments.hpp"
 #include "duet_report_hal.hpp"
@@ -27,7 +28,7 @@ class SerialSink : public duet::Sink {
 
 duet::ReportingHal hal([](const char* line) { Serial.println(line); });
 SerialSink link;
-duet::Instruments instruments(hal, link, BOARD_CHANNELS, emulated_config());
+duet::Instruments instruments(hal, link, BOARD_CHANNELS);
 duet::MemorySetlist setlist;  // QEMU: songs in RAM; the rig keeps them in flash
 duet::Player player(instruments, setlist, link, IDENTITY);
 

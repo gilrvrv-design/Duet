@@ -281,7 +281,7 @@ class DeviceGateway:
         if self.profile is None:
             return
         problems = []
-        if self.hello.profile != self.profile.id:
+        if self.hello.profile not in (self.profile.id, self.profile.instrument.named_in_songs):
             problems.append(f"profile: device {self.hello.profile}, Hub {self.profile.id}")
         if self.limits is None:
             problems.append("the device has no carriage to play this robot")

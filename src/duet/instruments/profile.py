@@ -196,6 +196,6 @@ def keyboard_profile(profile_id: str = DUO.human_instrument) -> KeyboardProfile:
 
 def physical(robot: RobotProfile) -> RobotProfile:
     """``robot``, or the physical rig's instrument it stands in for: what a real board plays
-    by, where the virtual xylophone has no limits."""
+    by, where the virtual xylophone is faster than its motor."""
     stood_for = robot.instrument.stands_in_for
     return robot_profile(stood_for) if stood_for else robot

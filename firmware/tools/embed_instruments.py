@@ -54,6 +54,8 @@ def embed(profiles: Path) -> str:
     instruments = []
     for path in sorted(profiles.glob("*.yaml")):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if "stands_in_for" in data:  # the virtual xylophone: no board is one
+            continue
         if isinstance(data, dict) and data.get("schema") == SCHEMA:
             instruments.append(parse_instrument(data))
     lines = [

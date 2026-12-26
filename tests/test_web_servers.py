@@ -244,7 +244,7 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     with play.expect_request("**/v1/live") as asked:
         play.get_by_role("button", name="Start").click()  # wait for the pianist
     sent = asked.value.post_data_json
-    assert (sent["link"], sent["profile"]) == (expect_info["link"], "bottles-virtual")
+    assert (sent["link"], sent["profile"]) == (expect_info["link"], "bottles-v1")
     assert sent["mode"] == "wait" and sent["input"] == RIG_MIC
     expect(play.locator("#play-note")).to_contain_text("Playing")
     play.get_by_role("button", name="Stop").click()
@@ -339,7 +339,7 @@ def test_a_practice_through_the_server_reaches_the_rig_over_the_link_it_dialed(
     once it has dialed; here a simulated rig dials in its place), sends the server's Play
     page rig://<device id> with the rig's key: the server plays it over the dialed link."""
     server = LibraryServer(rig_keys=RigKeys({"sim-1": KEY}))
-    rig = Dialing(server, "sim-1", robot="bottles-virtual")
+    rig = Dialing(server, "sim-1")
     assert eventually(lambda: "sim-1" in DIALED.connected(), 5)
     dial = {"state": "connected", "server": server.url, "link": "rig://sim-1", "key": KEY}
 
