@@ -16,7 +16,9 @@ some code comments cite. Each table says what of it is **built** (the code does 
 tests cover it) and what is **not built yet** (still a requirement, but no code does it
 today). A dash means nothing.
 
-Nothing here has been measured on the real rig yet. "Built" means it works in tests: on
+Little here has been measured on real hardware: the carriage's travel has, and the piano
+rig's microphone has heard a real piano; the carriage's speed, the bottles' positions and
+the strike's delay have not. "Built" means it works in tests: on
 the simulated rig, on the firmware running natively or in QEMU, and on synthesized audio.
 
 ---
@@ -235,18 +237,18 @@ instrument file (`bottles-v1.yaml`; physics in `duet.instruments.kinematics`). *
 | Parameter | Default |
 |---|---|
 | Steps per mm | 80 (GT2 belt, 20T pulley, 1/16 microstepping) |
-| Bottle positions | in steps from home (placeholders until measured) |
+| Bottle positions | in steps from home, evenly spread over the travel (28 mm apart; placeholders until measured) |
 | Travel | 0 … 18 288 steps (229 mm, measured on the bench) |
-| v_max | 2 000 mm/s |
-| a_max | 40 000 mm/s² |
+| v_max | 2 000 mm/s (not measured yet) |
+| a_max | 40 000 mm/s² (not measured yet) |
 | Strike pulse width | 15–30 ms, mapped from velocity |
-| Strike-to-sound latency | 12 ms (measured by calibration) |
+| Strike-to-sound latency | 12 ms (not measured yet: `duet calibrate` measures it) |
 | Solenoid recovery | 60 ms |
 | Settle time after move | 15 ms |
 
-With these defaults, adjacent bottles (80 mm apart) need about 0.13 s between strikes and
-the full span (560 mm) about 0.38 s. The **reachability matrix** (8×8 minimum
-intervals) goes into the LLM prompt and is served at
+How long the carriage needs between two strikes follows from these numbers, for every pair
+of bottles: the **reachability matrix** (8×8 minimum intervals), a table on the How it
+works page, served at
 `GET /v1/profiles/{profile_id}/reachability`.
 
 | ID | Requirement | Built | Not built yet |
