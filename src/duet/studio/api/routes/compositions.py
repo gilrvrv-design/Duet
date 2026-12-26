@@ -5,11 +5,11 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from duet.melody.kept import Tunes
 from duet.orchestrator.for_piano import find_tunes
 from duet.progress import Progress
 from duet.repertoire.songs import add_song
 from duet.songwriter.compose import CompositionRequest, compose
+from duet.songwriter.melody.kept import Tunes
 from duet.studio.api.arranger import ROUNDS
 from duet.studio.api.context import WRITES, AppContext, Ctx
 from duet.studio.api.errors import composer_problems

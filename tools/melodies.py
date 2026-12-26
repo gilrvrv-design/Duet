@@ -1,5 +1,5 @@
 """The example songs' melodies, as saved in examples/melodies, compared with what the melody
-finder (duet.melody) finds now: the notes each has that the other has not, bar by bar.
+finder (duet.songwriter.melody) finds now: the notes each has that the other has not, bar by bar.
 
     python tools/melodies.py          # compare
     python tools/melodies.py --save   # save what the finder finds now, in their place
@@ -16,10 +16,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from duet.melody.kept import Found, Players, Tunes, notes_id
 from duet.music.pitch import midi_to_name
 from duet.music.song import load_song
+from duet.music.track import Found, PlayedNotes
 from duet.orchestrator.for_piano import find_tunes
+from duet.songwriter.melody.kept import Tunes, notes_id
 from duet.songwriter.midi_io import read_piece
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -30,7 +31,7 @@ SAVED = EXAMPLES / "melodies"
 class Asked:
     """Notes of a song that playing it asks the tune of."""
 
-    players: Players
+    players: PlayedNotes
     time_signature: tuple[int, int]
 
     @property
@@ -51,7 +52,7 @@ def tunes_of(example: Path) -> tuple[Tunes, list[Asked]]:
     original's, if it has one, then its own."""
     tunes, asked = Tunes(), []
 
-    def find(players: Players, time_signature: tuple[int, int]) -> Found:
+    def find(players: PlayedNotes, time_signature: tuple[int, int]) -> Found:
         asked.append(Asked(players, time_signature))
         return tunes.find(players, time_signature)
 

@@ -17,6 +17,14 @@ class TrackNote:
     vel: int
 
 
+# What finds the tune in players' notes, each (start, duration, pitch, velocity), its times
+# in beats of the time signature: the tune's, in time order, as (player, index in that
+# player's notes). The songwriter has one (duet.songwriter.melody); the orchestrator is given it.
+PlayedNotes = Sequence[Sequence[tuple[float, float, int, int]]]
+Found = list[tuple[int, int]]
+Find = Callable[[PlayedNotes, tuple[int, int]], Found]
+
+
 def events(part: str, notes: Sequence[TrackNote], beats_per_bar: int) -> list[dict]:
     """``notes`` as a song's events of ``part``."""
     return [

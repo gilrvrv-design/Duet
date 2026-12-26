@@ -11,11 +11,10 @@ from dataclasses import dataclass
 from typing import Literal
 
 from duet.instruments.profile import RobotProfile
-from duet.melody import tune_notes
-from duet.melody.kept import Find, Tunes
 from duet.music.pitch import midi_to_name
 from duet.music.song import Level, Song
 from duet.music.timing import timed_events
+from duet.music.track import Find
 from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.for_piano import find_tunes
 from duet.orchestrator.performers import Instruments, human_difficulty, off_the_keyboard
@@ -26,6 +25,8 @@ from duet.songwriter.arrange_midi import Arrangement
 from duet.songwriter.compose.composer import ComposerError
 from duet.songwriter.compose.conversation import CompositionError
 from duet.songwriter.copyright import MATCH, CopyrightGuard
+from duet.songwriter.melody import tune_notes
+from duet.songwriter.melody.kept import Tunes
 from duet.songwriter.midi_io import (
     Source,
     Split,

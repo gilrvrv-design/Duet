@@ -8,8 +8,9 @@ from hypothesis import strategies as st
 
 from duet.music.song import Song
 from duet.music.track import TrackNote
-from duet.orchestrator.for_piano import Read, both_hands, read, with_the_bottles
+from duet.orchestrator.for_piano import Read, both_hands
 from duet.orchestrator.left_hand import HANDS, left_hand, without_doubles
+from helpers import read, with_the_bottles
 
 KEYS = range(48, 60)  # the octave the hand is given here: C3 to B3
 LEVELS = range(1, len(HANDS) + 1)

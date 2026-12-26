@@ -1,4 +1,4 @@
-"""The tune found note by note, whoever plays it (duet.melody)."""
+"""The tune found note by note, whoever plays it (duet.songwriter.melody)."""
 
 import itertools
 
@@ -7,13 +7,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from duet.melody import tune_notes
-from duet.melody.notes import cheapest
 from duet.music.song import load_song
 from duet.music.track import TrackNote
-from duet.orchestrator.for_piano import _joined, for_piano, song_for_piano
+from duet.orchestrator.for_piano import _joined
+from duet.songwriter.melody import tune_notes
+from duet.songwriter.melody.notes import cheapest
 from duet.songwriter.midi_io import MOST_NOTES, piano_midi_file, song_to_midi
-from helpers import ROOT, timed_midi
+from helpers import ROOT, for_piano, song_for_piano, timed_midi
 
 ODE = load_song(ROOT / "tests" / "data" / "songs" / "ode-to-joy.json")
 # its first eight bars, as everyone knows them, as semitones above C

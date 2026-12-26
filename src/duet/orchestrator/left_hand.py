@@ -1,6 +1,6 @@
 """What the left hand plays under a tune, chosen from the piece itself: ``left_hand``.
 
-The orchestrator has the piece as written and its tune (duet.melody). What is
+The orchestrator has the piece as written and its tune (duet.songwriter.melody). What is
 left is the accompaniment, for as many players as the piece has. A hand cannot play it all,
 so notes are chosen from it, none made up:
 

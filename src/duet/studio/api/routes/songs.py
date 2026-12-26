@@ -12,7 +12,6 @@ from fastapi.responses import Response
 from pydantic import Base64Bytes, BaseModel, Field, Json, ValidationError
 
 from duet.instruments.profile import RobotProfile, keyboard_profile
-from duet.melody.kept import Melody, Tunes
 from duet.music.song import MAX_LEVEL, MIN_LEVEL, Level, Song
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.orchestrator.fitting import for_the_rig
@@ -23,6 +22,7 @@ from duet.progress import Progress
 from duet.repertoire import songs as repertoire
 from duet.repertoire.songs import KIND as SONG
 from duet.songwriter.compose.service import revise
+from duet.songwriter.melody.kept import Melody, Tunes
 from duet.songwriter.midi_io import read_piece, song_to_midi_bytes
 from duet.songwriter.variations import VariationError, is_built_in, vary
 from duet.studio.api.context import WRITES, AppContext, Ctx
@@ -255,9 +255,9 @@ def _for_the_piano(
         has_its_parts(song, own_carriage(ctx))  # before its parts are read: each has notes
         with midi_problems():
             piece = read_piece(original, tunes.find) if original else None
-        score = with_the_bottles(song, body.split, body.difficulty, piece, tunes.find)
+        score = with_the_bottles(song, body.split, body.difficulty, piece, find=tunes.find)
     else:
-        score = song_for_piano(song, body.split, body.difficulty, tunes.find)
+        score = song_for_piano(song, body.split, body.difficulty, find=tunes.find)
     return trial_view(try_on_the_rig(score, own_carriage(ctx), ctx.guard), [], tunes)
 
 

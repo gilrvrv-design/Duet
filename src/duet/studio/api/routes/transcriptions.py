@@ -11,13 +11,13 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from duet.melody.kept import Tunes
 from duet.music.song import Level
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.progress import Progress
 from duet.repertoire.songs import add_song, with_melody, with_original
 from duet.repertoire.storage import Entry
 from duet.songwriter.audio.pipeline import Transcription, transcription_to_midi
+from duet.songwriter.melody.kept import Tunes
 from duet.songwriter.midi_io import arrange_midi_file, midi_bytes
 from duet.studio.api.context import WRITES, AppContext, Ctx
 from duet.studio.api.errors import Problem

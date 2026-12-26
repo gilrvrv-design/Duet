@@ -4,11 +4,11 @@ A duet's tune passes between its players, often inside a bar, so no part, and no
 a MIDI file, need be the tune. Each note is judged on its own, in three steps:
 
 1. Clues about it: its line, its player and the other players in the bars around it
-   (duet.melody.clues), from which trees give the chance that it is the tune's.
-2. The same chances read again over the phrases around (duet.melody.context),
+   (duet.songwriter.melody.clues), from which trees give the chance that it is the tune's.
+2. The same chances read again over the phrases around (duet.songwriter.melody.context),
    from which other trees give a better one.
 3. The line through the notes, one at a time, that has the most evidence for it
-   (duet.melody.path).
+   (duet.songwriter.melody.path).
 
 Where one line plays alone for a bar or more, whoever plays it, it is all tune, as it is; so
 is music that is one line throughout (a recording's transcription).
@@ -24,11 +24,11 @@ from pathlib import Path
 
 import numpy as np
 
-from duet.melody.clues import note_clues
-from duet.melody.context import chances_around
-from duet.melody.notes import Notes
-from duet.melody.path import best_line
-from duet.melody.trees import Trees
+from duet.songwriter.melody.clues import note_clues
+from duet.songwriter.melody.context import chances_around
+from duet.songwriter.melody.notes import Notes
+from duet.songwriter.melody.path import best_line
+from duet.songwriter.melody.trees import Trees
 
 MISSING = -99.0  # what the first trees were given for a clue that a note does not have
 

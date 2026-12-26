@@ -1,7 +1,8 @@
 """A song played on the piano alone: a way to play it, as the tempo is, so the
 orchestrator's to adapt, and stored nowhere. By rules only.
 
-The tune is found note by note, whoever plays it (duet.melody), and is the
+The tune is the song's own, which the songwriter found (duet.songwriter.melody) and is kept
+with it: each function here is given what finds it (``find``). It is the
 person's right hand, whole, where the piano's profile has a tune lie (its ``tune`` keys,
 middle C to the E two octaves up): moved by the whole octaves that put the most of its notes
 there, else in the octave it was written in: alone ("tune"), or over a left
@@ -28,12 +29,10 @@ from statistics import median
 from typing import Literal
 
 from duet.instruments.profile import keyboard_profile
-from duet.melody import tune_notes
-from duet.melody.kept import Find, Found
 from duet.music.pitch import to_midi
 from duet.music.song import DUO, Duo, PartInfo, Song
 from duet.music.timing import beat_index
-from duet.music.track import TrackNote, events
+from duet.music.track import Find, Found, TrackNote, events
 from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony
 from duet.orchestrator.left_hand import heard, left_hand, without_doubles
 from duet.orchestrator.passages import OCTAVE
@@ -62,7 +61,7 @@ class Read:
     accompaniment: list[TrackNote]
 
 
-def read(players: Players, meta: dict, find: Find = tune_notes) -> Read:
+def read(players: Players, meta: dict, find: Find) -> Read:
     """The key, chords, tune and accompaniment of what the ``players`` play, their tune as
     ``find`` finds it; ``meta`` is the song's."""
     return read_with(players, meta, tune_of(players, meta["time_signature"], find))
@@ -167,7 +166,8 @@ def for_piano(
     split: PianoSplit,
     level: int = PIANIST_LEVEL,
     duo: Duo = DUO,
-    find: Find = tune_notes,
+    *,
+    find: Find,
 ) -> Song:
     """What the ``players`` play, for the person's part of ``duo`` alone, as ``split`` asks.
     ``meta`` is the song's (its time signature and tempo, and its title if it has one);
@@ -198,13 +198,13 @@ def _from_their_first_bar(notes: Sequence[dict]) -> list[dict]:
 
 
 def song_for_piano(
-    score: Song, split: PianoSplit, level: int = PIANIST_LEVEL, find: Find = tune_notes
+    score: Song, split: PianoSplit, level: int = PIANIST_LEVEL, *, find: Find
 ) -> Song:
     """``score`` for its person's part alone, as ``split`` asks (``for_piano``), the tune
     found in all its parts."""
     human = score.part_played_by("human")
     duo = Duo(human=human, human_instrument=_piano(score, human))
-    return for_piano(list(_players(score).values()), _meta(score), split, level, duo, find)
+    return for_piano(list(_players(score).values()), _meta(score), split, level, duo, find=find)
 
 
 def with_the_bottles(
@@ -212,7 +212,8 @@ def with_the_bottles(
     split: PianoSplit,
     level: int = PIANIST_LEVEL,
     original: Read | None = None,
-    find: Find = tune_notes,
+    *,
+    find: Find,
 ) -> Song:
     """``score``, a duet, its bots' parts as written and its person's played as ``split``
     asks: the tune, alone or over a left hand at ``level``. The tune is that of the

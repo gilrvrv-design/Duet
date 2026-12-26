@@ -10,10 +10,9 @@ import pytest
 from duet.instruments.profile import KeyboardProfile, keyboard_profile
 from duet.music.pitch import midi_to_name
 from duet.music.song import load_song
-from duet.orchestrator.for_piano import song_for_piano, with_the_bottles
 from duet.orchestrator.performers import fitted_to_keys, in_use
 from duet.songwriter.midi_io import piano_midi_file, read_piece
-from helpers import ROOT
+from helpers import ROOT, song_for_piano, with_the_bottles
 
 SONGS = sorted((ROOT / "examples").glob("*.json"))
 ORIGINALS = sorted((ROOT / "examples" / "originals").glob("*.mid"))

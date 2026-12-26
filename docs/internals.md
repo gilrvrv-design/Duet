@@ -58,7 +58,7 @@ classDiagram
   hears it, `songwriter/audio/sheetsage.py`), and knows nothing of the rig. MIDI import's arrangement (`midi_io.arrange_midi_file`, the rules
   in `songwriter/arrange_midi.py`) is the only code that makes a duet of notes: it moves
   the song to the bottles' key, gives the pianist the tune (found note by note,
-  `duet.melody`, and kept with the song) over a light left hand the orchestrator chooses from the
+  `duet.songwriter.melody`, and kept with the song) over a light left hand the orchestrator chooses from the
   piece's other notes (`orchestrator/left_hand.py`, as on the piano alone; a tune
   with no accompaniment, as a recording's, gets no left hand), writes the
   bot a second voice from the chords and suggests a bottle retuning; the rig that plays

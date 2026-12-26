@@ -15,7 +15,7 @@ nothing of the Hub's way followed them, once for each piece; its results are the
 | the tool, L1 / L2 (the original: 8.3) | 88 / 93% | 70 / 72% | 3.9 / 6.1 |
 
 A note is found if the original has one of its name, in any octave, within an eighth of a
-quarter note. The tune is the one `duet.melody` finds. It is one run on two
+quarter note. The tune is the one `duet.songwriter.melody` finds. It is one run on two
 pieces, and nobody has played or judged the results. Neither tool's right hand gets slow:
 every version still has 4 or 5 notes in its fastest second.
 

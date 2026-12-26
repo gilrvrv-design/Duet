@@ -1,4 +1,4 @@
-"""A song's tunes, found once and kept with it (duet.melody.kept): on the server in its
+"""A song's tunes, found once and kept with it (duet.songwriter.melody.kept): on the server in its
 entry, by the page in its kept song. Both go when the song does."""
 
 import base64
@@ -9,11 +9,11 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from duet.melody import kept
-from duet.melody.kept import FINDER, Tunes, notes_id
 from duet.music.song import load_song
 from duet.repertoire import songs as repertoire
 from duet.repertoire.storage import NotFound
+from duet.songwriter.melody import kept
+from duet.songwriter.melody.kept import FINDER, Tunes, notes_id
 from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
@@ -135,7 +135,7 @@ def test_a_saved_melody_is_what_is_played():
     repertoire.find_tunes(song, whole.find, alone=False)
     ((key, tune),) = whole.to_dict().items()
     tune["notes"] = tune["notes"][:-1]
-    from duet.orchestrator.for_piano import with_the_bottles
+    from helpers import with_the_bottles
 
     full = with_the_bottles(song, "tune")
     cut = with_the_bottles(song, "tune", find=Tunes.of({key: tune}).find)

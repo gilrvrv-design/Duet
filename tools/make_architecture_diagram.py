@@ -163,19 +163,20 @@ def system_architecture() -> str:
         310,
         96,
         660,
-        54,
+        42,
         "Studio API",
         "REST API /v1 · the play page · duet command line · jobs: it calls the components below",
     )
     # In the order a song goes through: a recording is transcribed, every file imported,
-    # then arranged for both players; a request is composed from nothing.
-    group(780, 172, 190, 204, "Songwriter", "", HUB)
-    box(792, 196, 166, 34, "Transcribe", "a recording → MIDI")
-    box(792, 244, 166, 34, "Import", "MIDI · transcriptions · JSON")
-    box(792, 292, 166, 34, "Arrange", "both parts: ChatGPT, or rules")
-    box(792, 336, 166, 34, "Compose", "a new song: ChatGPT")
-    arrow([(875, 231), (875, 243)])
-    arrow([(875, 279), (875, 291)])
+    # its melody found, then arranged for both players; a request is composed from nothing.
+    group(780, 144, 190, 234, "Songwriter", "", HUB)
+    box(792, 167, 166, 34, "Transcribe", "a recording → MIDI")
+    box(792, 210, 166, 34, "Import", "MIDI · transcriptions · JSON")
+    box(792, 253, 166, 34, "Melody", "finds the tune, once a song")
+    box(792, 296, 166, 34, "Arrange", "both parts: ChatGPT, or rules")
+    box(792, 339, 166, 34, "Compose", "a new song: ChatGPT")
+    for y in (201, 244, 287):
+        arrow([(875, y), (875, y + 9)])
     # Two repertoires: the server's songs, and on the client (the browser) those a person adds.
     box(545, 172, 190, 66, "Repertoire: server", COMPONENT["repertoire"].what, cyl=True)
     box(545, 262, 190, 66, "Repertoire: client", "songs added, with melodies", EXT, cyl=True)
@@ -183,7 +184,6 @@ def system_architecture() -> str:
     component(310, 392, "listener")
     component(545, 392, "conductor")
     component(780, 392, "teacher")
-    box(780, 476, 190, 60, "Melody", "finds the tune, once a song")
     add(
         '<rect x="310" y="476" width="190" height="60" rx="6" fill="#ffffff" stroke="#94a3b8" '
         'stroke-dasharray="4 3"/>'
@@ -202,24 +202,22 @@ def system_architecture() -> str:
     arrow([(780, 432), (737, 432)], ["live", "grades"], (757, 448))
     arrow([(875, 392), (875, 378)], "next lesson", (884, 390), anchor="start")
 
-    arrow([(970, 368), (985, 368), (985, 506), (972, 506)], both=True)
-
     # Around the Hub
     box(40, 94, 180, 60, "Phone or browser", "the Play page", EXT)
     arrow([(220, 112), (308, 112)], "HTTPS", (250, 104))
-    arrow([(308, 138), (222, 138)], ["live:", "the rig"], (250, 158))
+    arrow([(308, 130), (222, 130)], ["live:", "the rig"], (250, 150))
     arrow([(180, 148), (180, 410), (308, 410)], ["keys pressed", "on the page"], (188, 290),
           anchor="start")  # fmt: skip
     box(
         1040,
-        180,
+        154,
         200,
-        50,
+        60,
         "Transcription service",
         ("SheetSage2: tune, metre, beats", "(Fly, private network)"),
         CLOUD,
     )
-    arrow([(958, 213), (1038, 213)], "recording", (1019, 205))
+    arrow([(958, 184), (1038, 184)], "recording", (1008, 176))
     box(
         1040,
         284,
@@ -229,8 +227,8 @@ def system_architecture() -> str:
         ("arranging, composing", "(cloud)"),
         CLOUD,
     )
-    arrow([(958, 309), (1038, 309)], "HTTPS", (1019, 301))
-    arrow([(958, 353), (1038, 353)], "HTTPS", (1019, 345))
+    arrow([(958, 313), (1038, 313)], "HTTPS", (1019, 305))
+    arrow([(958, 356), (1038, 356)], "HTTPS", (1019, 348))
 
     # The rig
     add(

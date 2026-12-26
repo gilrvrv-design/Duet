@@ -58,7 +58,7 @@ def as_played(name: str) -> dict:
     """The site's song ``name`` (examples/) as the page plays it by default: with the
     bottles, the pianist playing its melody (POST /v1/songs/{id}/piano, bottles=true)."""
     from duet.music.song import load_song
-    from duet.orchestrator.for_piano import with_the_bottles
+    from helpers import with_the_bottles
 
     return with_the_bottles(load_song(ROOT / "examples" / f"{name}.json"), "tune").to_dict()
 

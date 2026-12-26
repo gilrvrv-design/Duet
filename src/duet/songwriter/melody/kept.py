@@ -4,25 +4,22 @@ song's arrangement took for its tune is what a pianist plays, whatever finder co
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping
 from itertools import pairwise
 
 from pydantic import BaseModel, NonNegativeInt
 
-from duet.melody import tune_notes
+from duet.music.track import Found, PlayedNotes
+from duet.songwriter.melody import tune_notes
 
 FINDER = "trees-1"  # this finder's name, kept with what it finds: another's has another
-
-Players = Sequence[Sequence[tuple[float, float, int, int]]]
-Found = list[tuple[int, int]]  # as ``tune_notes`` gives a tune
-Find = Callable[[Players, tuple[int, int]], Found]  # what finds one: ``tune_notes``, ``Tunes.find``
 
 
 class KeptTune(BaseModel):
     finder: str
     notes: list[tuple[NonNegativeInt, NonNegativeInt]]
 
-    def is_of(self, players: Players) -> bool:
+    def is_of(self, players: PlayedNotes) -> bool:
         """Whether it is a line through the notes of ``players``. One a browser kept comes
         back from outside, so it may be anything."""
         if not self.notes or not all(
@@ -51,7 +48,7 @@ class Tunes:
     def to_dict(self) -> dict[str, dict]:
         return {key: tune.model_dump(mode="json") for key, tune in self.kept.items()}
 
-    def find(self, players: Players, time_signature: tuple[int, int]) -> Found:
+    def find(self, players: PlayedNotes, time_signature: tuple[int, int]) -> Found:
         """The tune of ``players``' notes: the one kept, else found now and kept."""
         key = notes_id(players, time_signature)
         tune = self.kept.get(key)
@@ -61,7 +58,7 @@ class Tunes:
         return tune.notes
 
 
-def notes_id(players: Players, time_signature: tuple[int, int]) -> str:
+def notes_id(players: PlayedNotes, time_signature: tuple[int, int]) -> str:
     """What tells these notes from others: the same whether they come from a file, a store
     or a page (which writes 1.0 as 1)."""
     exact = [[tuple(map(float, note)) for note in notes] for notes in players]

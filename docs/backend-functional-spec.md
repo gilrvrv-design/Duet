@@ -504,7 +504,7 @@ for.
 With `split=tune` the right hand plays the tune alone. The piano's song opens at the bar
 of its first note: whole bars before it, where it has nothing, are left out. For both, the tune is
 found note by note in all the parts of a stored song, or all the tracks of a file but the
-drums (`duet.melody`): no role, name or height of a track is taken for it, as
+drums (`duet.songwriter.melody`): no role, name or height of a track is taken for it, as
 players often share a tune. A player who mostly takes it over octaves away has all their
 notes brought to the others' octave. A file of more than `MOST_NOTES` notes, or of drums alone, is
 `MIDI_INVALID`. Music of one note at a time, as a transcription is, is all tune.
@@ -535,7 +535,7 @@ finds now. A song kept before melodies were is given its own as it is next playe
 | mido | MIT | MIDI reading and writing | Yes |
 | SheetSage2 (Junyan Jiang, Ruibin Yuan et al., m-a-p; arXiv:2610.05336) and the MERT-v2-FullSong model it is built on | Code: see the model card. Weights: **CC BY-NC 4.0, non-commercial only** | Transcription (§5.14.1), credited on the Play page, in `docs/cli.md` and in `Dockerfile.transcriber` | Yes (optional extra `sheetsage`; the transcription service) |
 | Basic Pitch (Spotify), ONNX Runtime | Apache 2.0, MIT | A listener ([Basic Pitch](design/basic-pitch.md)) | When chosen (optional extra `pitch`) |
-| The tune finder's trees (`duet.melody`), learned from CMU's melody labels (Z. Jiang and R. B. Dannenberg, SMC 2019), POP909, folk tunes in music21's corpus and Mutopia Project piano pieces | Labels CC BY 4.0; POP909 MIT; Mutopia: public domain, CC BY or CC BY-SA by piece; **the folk tunes' terms are not checked yet** | `split=tune` (§5.14.3): only the learned numbers are kept, none of the music | Yes |
+| The tune finder's trees (`duet.songwriter.melody`), learned from CMU's melody labels (Z. Jiang and R. B. Dannenberg, SMC 2019), POP909, folk tunes in music21's corpus and Mutopia Project piano pieces | Labels CC BY 4.0; POP909 MIT; Mutopia: public domain, CC BY or CC BY-SA by piece; **the folk tunes' terms are not checked yet** | `split=tune` (§5.14.3): only the learned numbers are kept, none of the music | Yes |
 | PyTorch, transformers | BSD-style, Apache 2.0 | Run SheetSage2 | Yes (optional extra `sheetsage`) |
 
 Not used today: ByteDance piano transcription (piano route; check the repository's and

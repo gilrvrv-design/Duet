@@ -6,7 +6,7 @@ is first transcribed to MIDI, duet.songwriter.audio). The notes come as each pla
 1. The whole song moves to the key that puts the most of its notes on the bottles'
    pitch classes (FR-A21), so its chords are the bottles' too.
 2. The pianist plays the song (FR-A20, FR-A22): its tune in the right hand, found note
-   by note whoever plays it (duet.melody), over a light left hand the
+   by note whoever plays it (duet.songwriter.melody), over a light left hand the
    orchestrator chooses from the piece's other notes, where it has any
    (duet.orchestrator.for_piano.both_hands, the same both hands as on the piano alone).
 3. The bottles play a second voice from the harmony (``second_voice``): chord tones a
@@ -26,8 +26,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from duet.instruments.profile import RobotProfile
-from duet.melody import tune_notes
-from duet.melody.kept import Find
 from duet.music.pitch import (
     CLASHING,
     best_transpose,
@@ -37,9 +35,10 @@ from duet.music.pitch import (
     midi_to_name,
 )
 from duet.music.song import Duo, Song
-from duet.music.track import TrackNote, events
+from duet.music.track import Find, TrackNote, events
 from duet.orchestrator.accompaniment import PIANIST_LEVEL, Chord, harmony
 from duet.orchestrator.for_piano import Players, Read, both_hands, hand, read_with, tune_of
+from duet.songwriter.melody import tune_notes
 
 KEY_SHIFTS = 6  # the song moves at most this many semitones, up or down, to a key
 THIRDS_AND_SIXTHS = frozenset({3, 4, 8, 9})  # semitones, in any octave: the sweetest beside a tune

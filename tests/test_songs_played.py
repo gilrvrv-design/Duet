@@ -13,12 +13,11 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import VirtualPianist
 from duet.music.song import load_song
 from duet.music.timing import timed_events
-from duet.orchestrator.for_piano import song_for_piano
 from duet.orchestrator.performers import in_use
 from duet.record import MODES
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.midi_io import piano_midi_file
-from helpers import ROOT
+from helpers import ROOT, song_for_piano
 
 SONGS = sorted((ROOT / "examples").glob("*.json"))
 BOTTLES = robot_profile()

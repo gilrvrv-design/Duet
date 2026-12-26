@@ -29,14 +29,13 @@ import mido
 
 from duet.instruments.instrument import instrument
 from duet.instruments.profile import RobotProfile, robot_profile
-from duet.melody import tune_notes
-from duet.melody.kept import Find
 from duet.music.song import COMMON_TIME, DUO, Duo, PartName, Song, clamp_tempo
 from duet.music.timing import beat_index, position
-from duet.music.track import TrackNote, skyline
+from duet.music.track import Find, TrackNote, skyline
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.orchestrator.for_piano import PianoSplit, Read, for_piano, read, tune_of
 from duet.songwriter import arrange_midi
+from duet.songwriter.melody import tune_notes
 
 TICKS_PER_QUARTER = 480
 # as written (read_midi), arranged (arrange_midi_file), or for the piano alone
@@ -281,7 +280,7 @@ def read_midi(
 def read_with_tune(
     source: Source, title: str | None = None, duo: Duo = DUO, find: Find = tune_notes
 ) -> tuple[Song, list[str]]:
-    """The piece as written, its tune (duet.melody) the bot's part, whoever plays
+    """The piece as written, its tune (duet.songwriter.melody) the bot's part, whoever plays
     it, and every other note but the drums' the person's: what a composer is given to
     arrange; and what the import had to ignore or change."""
     read = _read(source, title)
@@ -335,7 +334,7 @@ def piano_midi_file(
     the import had to ignore or change."""
     read = _read(source, title)
     players = _played(read)
-    return for_piano(players, read.meta, split, level, duo, find), read.warnings
+    return for_piano(players, read.meta, split, level, duo, find=find), read.warnings
 
 
 def read_piece(midi: bytes, find: Find = tune_notes) -> Read:

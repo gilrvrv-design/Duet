@@ -49,13 +49,12 @@ flowchart LR
         phrase["Pianist's phrase<br/>(call and response)"]
     end
 
-    songwriter["Songwriter<br/>transcribe → import → arrange (ChatGPT)<br/>or compose (ChatGPT)"]
+    songwriter["Songwriter<br/>transcribe → import → find the melody<br/>→ arrange (ChatGPT), or compose (ChatGPT)"]
     subgraph repertoire["Repertoire"]
         server[("Server<br/>its songs and their versions")]
         client[("Client (browser)<br/>songs a person adds")]
     end
 
-    melody["Melody<br/>finds the tune, once a song"]
 
     subgraph orch["Orchestrator"]
         check["Check<br/>robot physics + pianist level"]
@@ -78,8 +77,6 @@ flowchart LR
     midi --> songwriter
     json --> songwriter
     phrase --> songwriter
-    songwriter -->|"piece"| melody
-    melody -->|"its tune, to arrange"| songwriter
     songwriter -->|"song and its melody"| server
     songwriter -->|"song added on the Play page"| client
     server -->|"song and its melody"| check
@@ -102,8 +99,7 @@ flowchart LR
 
 | Component | Job | Code |
 |---|---|---|
-| **Songwriter** | Get a song both players can play, from a request, a recording or a score file | `duet.songwriter` |
-| **Melody** | Find the tune in a piece's notes, note by note, whoever plays it: once a song, for the songwriter to arrange and the orchestrator to give the pianist | `duet.melody` |
+| **Songwriter** | Get a song both players can play, from a request, a recording or a score file; find its melody, note by note, whoever plays it, once a song | `duet.songwriter` (the melody: `duet.songwriter.melody`) |
 | **Repertoire** | Keep every song, its melody and the file it was made from with it, until it is removed: on the server, with versions, forks and search; on the client (the browser), the songs a person adds on the Play page, which the live site does not store | `duet.repertoire`; `src/duet/studio/api/play/songs.js` |
 | **Orchestrator Full** | Make the piano's part from the song's melody, cast the parts, check and repair each for its instrument, write the plan | `duet.orchestrator` |
 | **Orchestrator Lite** (optional) | Plan a two-part MIDI file on the rig, with no server | `duet_plan`, `duet_orchestrator_lite` and `duet_midi` in `firmware/lib/duet_core/src/` |
@@ -119,7 +115,7 @@ flowchart LR
 | From → to | What | Format |
 |---|---|---|
 | Songwriter → Repertoire → Orchestrator | song: every one goes through a repertoire, the server's or the client's, and the client sends its song with the practice | song JSON (`duet-song/3`; `duetscore/2` and version 1 load by migration) |
-| Melody → Songwriter → Repertoire → Orchestrator | the song's melody, kept with it: found again only for notes that changed | `duet.melody.kept`: for each set of notes a tune was found in, the finder and the notes that are the tune |
+| Songwriter → Repertoire → Orchestrator | the song's melody, kept with it: found again only for notes that changed | `duet.songwriter.melody.kept`: for each set of notes a tune was found in, the finder and the notes that are the tune |
 | instruments' descriptions | profile | YAML (`duet-instrument/1`, in `src/duet/instruments/profiles/`) |
 | Orchestrator → Setlist, Conductor | plan (the Conductor is given the song and has the Orchestrator plan it as it starts) | protocol commands; a plan file is JSON Lines: a title line, then one command per line |
 | Conductor ↔ Player | commands, state | [protocol 9](device-protocol.md) over a WebSocket or a serial link, with clock sync |

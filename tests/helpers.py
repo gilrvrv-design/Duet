@@ -3,13 +3,16 @@ import json
 import socket
 import threading
 import time
+from functools import partial
 from pathlib import Path
 
 import mido
 
 from duet.instruments.profile import RobotProfile, robot_profile
 from duet.music.song import Song
+from duet.orchestrator import for_piano as for_piano_module
 from duet.songwriter.compose import CompositionRequest
+from duet.songwriter.melody import tune_notes
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples" / "rain-on-the-bottles.json"  # the example duet, 9 bottle notes
@@ -282,3 +285,10 @@ async def _ended() -> None:
 def unfold(page, part: str) -> None:
     """Opens a folded part of the board's page ("More": "Settings", "Add a song", ..)."""
     page.locator("details > summary", has_text=part).click()
+
+
+# The orchestrator's piano parts, given the songwriter's melody finder, as the API gives it.
+read = partial(for_piano_module.read, find=tune_notes)
+for_piano = partial(for_piano_module.for_piano, find=tune_notes)
+song_for_piano = partial(for_piano_module.song_for_piano, find=tune_notes)
+with_the_bottles = partial(for_piano_module.with_the_bottles, find=tune_notes)

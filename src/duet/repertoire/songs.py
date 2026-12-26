@@ -9,16 +9,18 @@ import base64
 import json
 from pathlib import Path
 
-from duet.melody.kept import Tunes
 from duet.music.song import Song, load_song
 from duet.orchestrator.for_piano import find_tunes
 from duet.orchestrator.performers import human_difficulty
 from duet.repertoire.storage import Entry, Store, new_id
+from duet.songwriter.melody.kept import Tunes
 
 KIND = "song"
 EXAMPLE = "example"  # in a featured song's meta: its source
 ORIGINAL = "original"  # in a song's meta: the MIDI file it was arranged from, as base64
-MELODY = "melody"  # and its tunes, found once (duet.melody.kept): both go when the song does
+MELODY = (
+    "melody"  # and its tunes, found once (duet.songwriter.melody.kept): both go when the song does
+)
 
 
 def add_song(store: Store, score: Song, **meta) -> Entry:

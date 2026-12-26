@@ -2,7 +2,7 @@
 
 Status: step 1 built in part (2026-12-03); step 2 built for MIDI import with ChatGPT (2026-12-20, `split=chatgpt`, `compose.arranging.arrange`); its command is not built; recordings are arranged the same way (2026-12-20). Step 1 is offered as a choice on MIDI import (`split=line`,
 `songwriter/arrange_midi.py`): one transposition for the song, to the bottles' key; the
-pianist plays the song, its tune (found note by note, `duet.melody`) in the
+pianist plays the song, its tune (found note by note, `duet.songwriter.melody`) in the
 right hand over a light left hand from the piece's other notes (level 1), the same both hands as on
 the piano alone; and the bottles a second voice from the chords (`second_voice`: a chord
 tone a third or a sixth from the tune on the strong beats, answers where the tune holds a
@@ -22,7 +22,7 @@ The choices on MIDI import and on a recording (`split`): `top` (as written), `li
 left hand from its other notes at the level, and
 `tune` (2026-12-23): the right hand alone, no left hand,
 for playing a song alone on a small keyboard. Since 2026-12-24 both find the tune note
-by note, whichever part or track has it (`duet.melody`; how it was learned and
+by note, whichever part or track has it (`duet.songwriter.melody`; how it was learned and
 measured: [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
 labels say. On the Play page the bottles choose: with them ("Bottle rig" or
@@ -191,7 +191,7 @@ problems back and repairs at the end):
    (`studio/api/arranger.py`). Past that, without the key, or when no playable duet comes
    back, the rules arrange and the warnings say why.
    Since 2026-12-24 ChatGPT is given the tune the melody finder finds
-   (`midi_io.read_with_tune`, `duet.melody`), not the top line, and the tune
+   (`midi_io.read_with_tune`, `duet.songwriter.melody`), not the top line, and the tune
    kept is measured against it: on Brahms' Lullaby the finder has 51 of the tune's 53
    notes and 3 others, the top line 42 and 15 others. Of a piece over 64 bars, its
    opening is arranged, at most 32 bars, to where the music comes home

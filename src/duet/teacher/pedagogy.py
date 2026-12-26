@@ -13,11 +13,11 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 from duet.instruments.profile import RobotProfile
-from duet.melody.kept import Tunes
 from duet.music.pitch import is_black_key
 from duet.music.song import DUO, MAX_LEVEL, MIN_LEVEL, Duo, Song
 from duet.music.timing import EPSILON, onset_groups, timed_events
 from duet.orchestrator.difficulty import by_hand
+from duet.songwriter.melody.kept import Tunes
 from duet.songwriter.midi_io import Source, arrange_midi_file
 from duet.teacher.grading import Report
 

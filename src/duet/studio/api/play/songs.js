@@ -179,7 +179,7 @@ async function adaptedFor(id, way, still) {  // the view, or none: why is said, 
   } catch (err) { if (still()) tryNote("note bad", err.message); }
 }
 // The tunes found in an added song (``melody``, by the notes each was found in: the Hub's,
-// duet.melody.kept), kept in this browser as part of the song, so they are looked for once
+// duet.songwriter.melody.kept), kept in this browser as part of the song, so they are looked for once
 // and go when it is forgotten. One kept before 2026-12-26 is given its own as it is played.
 function keepMelody(t, melody) {
   if (Object.keys(melody).every((notes) => t.melody?.[notes])) return;
