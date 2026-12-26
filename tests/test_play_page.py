@@ -34,6 +34,14 @@ def select_song(page, value=None, *, label=None):
     page.select_option("#song", value, label=label)
 
 
+def select_made(page, label):
+    """Chooses a site's song and waits for its piano part, and so its levels: seconds, on a
+    busy machine."""
+    song = page.locator("#song option", has_text=label).get_attribute("value")
+    with page.expect_response(f"**/v1/songs/{song}/piano"):
+        select_song(page, song)
+
+
 def open_levels(page):
     """Opens the Difficulty card, folded to one line until its Change."""
     if page.locator("#level-card.folded").count():
@@ -1332,7 +1340,7 @@ def test_a_song_with_a_left_hand_in_a_few_bars_offers_easy(hub, phone):
     """Night Walk's duet: its pianist has notes under the tune in 7 of 16 bars."""
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
-    select_song(phone, label="Night walk")
+    select_made(phone, "Night walk")
     expect(phone.locator("[data-hand]:not([hidden])")).to_have_count(2)  # Melody, Easy
     open_levels(phone)
     expect(phone.locator("[data-hand='1']")).to_be_visible()
@@ -1343,7 +1351,7 @@ def test_with_the_bottles_too_no_left_hand_is_offered_where_there_is_none(hub, p
     one difficulty shown, and the one chosen."""
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
-    select_song(phone, label="The Entertainer")
+    select_made(phone, "The Entertainer")
     expect(phone.locator("#piano-part [data-hand]:not([hidden])")).to_have_count(4)
     expect(chosen(phone, "Bottles")).to_have_attribute("data-bottles", "virtual")
     select_song(phone, label="Mary Had a Little Lamb")
@@ -2203,7 +2211,7 @@ def test_a_real_piano_shows_its_board_s_keys_at_every_level(hub, phone, piano_de
     phone.goto(f"{hub}/#lights={piano_device.serial_url}")
     phone.reload()  # the address's fragment alone does not load the page again
     expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
-    select_song(phone, label="The Entertainer")
+    select_made(phone, "The Entertainer")
     expect(phone.locator("#piano-part")).to_have_attribute("data-levels", "4")
     planned_ok = lambda r: r.url.endswith("/v1/live/planned") and r.ok  # noqa: E731
     for level in ("Medium", "Easy", "Melody"):
