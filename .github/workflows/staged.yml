@@ -1,0 +1,26 @@
+name: Staged
+# Whether a commit may go live: it is main's and passed on staging (staging.yml) the gate,
+# its deploy and the site's check, and the full check: its check run "staged". Main's
+# branch rule refuses any other commit; what deploys from main asks again before it does
+# (production.yml, transcriber.yml, whose caller grants checks: read).
+on:
+  workflow_call:
+permissions:
+  checks: read
+jobs:
+  commit:
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.ref != 'refs/heads/main'  # another branch, run by hand
+        run: |
+          echo "::error::only main is deployed, not ${{ github.ref_name }}"
+          exit 1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs" \
+            --jq '[.check_runs[] | select(.name == "staged" and .conclusion == "success")] | if length > 0 then "yes" else "no" end')
+          if [ "$passed" != yes ]; then
+            echo "::error::${{ github.sha }} has not passed staging's gate and full check; push it to staging first"
+            exit 1
+          fi

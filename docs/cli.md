@@ -275,7 +275,8 @@ One-time setup, in the browser:
    live site's organisation: `flyctl apps create duet-p8mykg-staging --org <the live
    app's organisation>`.
 2. For ChatGPT on staging: in the Fly dashboard, open `duet-p8mykg-staging`, then
-   **Secrets**, and add `CHATGPT_Midi_Converter` with the live site's OpenAI key.
+   **Secrets**, and add `CHATGPT_Midi_Converter` with an OpenAI key of its
+   own, from a project with a spending limit.
    Without it, staging arranges by the rules and says so.
 3. Main's branch rule (repository **Settings → Branches**, or the API): the check
    `staged` (staging's one result: its gate, deploy and site check, and the full check
@@ -314,7 +315,7 @@ One-time setup, all in the browser:
    weights, 2.6 GB.
 
 From then on the workflow deploys it on each push to main that changes what its image
-holds (`.github/workflows/transcriber.yml`).
+holds, once the commit has passed on staging (`.github/workflows/transcriber.yml`).
 
 The Hub's `DUET_TRANSCRIBER_URL` is in `fly.toml` (`http://duet-p8mykg-transcriber.flycast`).
 To check that it works, add a short recording on the live site's Play page ("Add a
