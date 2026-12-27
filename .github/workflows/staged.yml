@@ -13,7 +13,7 @@ jobs:
     steps:
       - if: github.ref != 'refs/heads/main'  # another branch, run by hand
         run: |
-          echo "::error::only main is deployed, not ${{ github.ref_name }}"
+          echo "::error::only main is deployed"
           exit 1
       - env:
           GH_TOKEN: ${{ github.token }}

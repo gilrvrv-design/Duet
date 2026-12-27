@@ -315,7 +315,9 @@ One-time setup, all in the browser:
    weights, 2.6 GB.
 
 From then on the workflow deploys it on each push to main that changes what its image
-holds, once the commit has passed on staging (`.github/workflows/transcriber.yml`).
+holds, once the commit has passed on staging (`.github/workflows/transcriber.yml`). One
+refused as not staged is not tried again by itself: run the workflow by hand on `main`
+once it is staged.
 
 The Hub's `DUET_TRANSCRIBER_URL` is in `fly.toml` (`http://duet-p8mykg-transcriber.flycast`).
 To check that it works, add a short recording on the live site's Play page ("Add a
