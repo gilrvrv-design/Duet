@@ -18,6 +18,7 @@ from dataclasses import replace
 from enum import StrEnum
 from typing import Any
 
+from duet.clock import later
 from duet.errors import Problem
 from duet.progress import Progress
 from duet.repertoire.storage import Entry, NotFound, Store
@@ -76,6 +77,7 @@ class JobRunner:
         self._open: dict[str, str] = {}  # unfinished jobs: id -> type
         self._lanes: dict[str, Lane] = {}  # theirs: id -> lane
         self._passing = Store(":memory:", {"job": (_same, _same)})  # jobs kept by nobody
+        self._forgetting: threading.Timer | None = None  # until the next of them is due
         for job in store.list("job"):
             if job.meta["state"] not in TERMINAL:
                 self._open[job.id] = job.meta["type"]
@@ -101,7 +103,6 @@ class JobRunner:
                 raise Busy(job_type)
             if list(self._lanes.values()).count(lane) >= MAX_OPEN:
                 raise Problem("JOBS_BUSY", f"{MAX_OPEN} jobs are queued or running: try later")
-            self._forget_ended()
             home = self.store if kept else self._passing
             record = home.add(
                 "job", {"type": job_type}, type=job_type, state=JobState.QUEUED, events=[]
@@ -110,9 +111,7 @@ class JobRunner:
             self._lanes[record.id] = lane
         self._add_event(record.id, "queued", 0.0)
         processes = sandbox.Processes()
-        timer = threading.Timer(limit_s, self._expire, (record.id, limit_s, processes))
-        timer.daemon = True
-        timer.start()
+        timer = later(limit_s, self._expire, record.id, limit_s, processes)
         self._pools[lane].submit(self._run, record.id, work, processes, timer)
         return self.get(record.id)
 
@@ -128,11 +127,19 @@ class JobRunner:
         return self._passing
 
     def _forget_ended(self) -> None:
-        """Forget the jobs kept by nobody that ended more than FORGET_S ago."""
-        before = time.time() - FORGET_S
-        for job in self._passing.list("job"):
-            if job.meta["state"] in TERMINAL and job.meta["events"][-1]["t"] < before:
-                self._passing.delete("job", job.id)
+        """Forget the jobs kept by nobody that ended FORGET_S ago, and the others once each
+        is due, whether or not anyone uses the site."""
+        with self._lock:
+            now = time.time()
+            left = {
+                job.id: job.meta["events"][-1]["t"] + FORGET_S - now
+                for job in self._passing.list("job")
+                if job.meta["state"] in TERMINAL
+            }
+            for job_id in (id for id, wait_s in left.items() if wait_s <= 0):
+                self._passing.delete("job", job_id)
+            waits = [wait_s for wait_s in left.values() if wait_s > 0]
+            self._forgetting = later(min(waits), self._forget_ended) if waits else None
 
     def _record(
         self, job_id: str, stage: str, fraction: float | None, end: bool = False, **fields: Any
@@ -146,6 +153,8 @@ class JobRunner:
                 del self._open[job_id]
                 self._lanes.pop(job_id, None)  # none for one a stopped server left
             self._add_event(job_id, stage, fraction, **fields)
+            if end and self._forgetting is None:
+                self._forget_ended()
             return True
 
     def _fail(self, job_id: str, code: str, detail: str) -> bool:

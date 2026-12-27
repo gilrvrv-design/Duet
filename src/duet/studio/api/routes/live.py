@@ -302,7 +302,7 @@ def start_recording(ctx: Ctx, asked: RecordIn):
     """Record the script (duet.listener.recording) as the page plays it on these boards:
     the microphone's sound kept with when each step lit and each bottle sounded, as the
     page tells it on the practice's stream (``MarkIn``); followed, stopped and refused as
-    a practice is. Kept in memory only, the last recording's: ``GET
+    a practice is. Kept in memory only, the last recording's, for an hour: ``GET
     /v1/live/{id}/recording`` gives it."""
     rig, robot = _rig(ctx, asked)
     return _begun(ctx, ctx.live.record(rig, robot, asked.with_bottles, asked.lights))
@@ -313,9 +313,10 @@ def recording(ctx: Ctx, practice_id: str):
     """A recording practice's sound and labels, once done, as one zip (``Recording``):
     the labels with the board's learned keyboard, if any, and the Hub's commit."""
     take = _practice(ctx, practice_id).take
-    if take is None or take.tape is None:
+    tape = take and take.tape  # read once: it may be forgotten meanwhile
+    if tape is None:
         raise Problem("NOT_FOUND", f"practice {practice_id!r} has no recording (or no longer)")
-    kept = take.tape.recording(
+    kept = tape.recording(
         with_bottles=take.with_bottles,
         device_id=take.device_id,
         robot=take.robot,

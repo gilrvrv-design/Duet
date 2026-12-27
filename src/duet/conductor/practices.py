@@ -10,6 +10,7 @@ import uuid
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
 
+from duet.clock import later
 from duet.conductor.boards import BoardLinks
 from duet.conductor.link.limits import as_it_says
 from duet.conductor.live import LEARN_S, learn_live, listen_live, listen_page, play_live
@@ -28,6 +29,7 @@ from duet.orchestrator.performers import Instruments
 from duet.protocol import Carriage
 from duet.record import Mode
 
+KEPT_RECORDING_S = 3600.0  # a recording's sound, to be downloaded: then forgotten
 KEPT_ENDED = 20  # practices that ended are kept, the latest, for the pages that followed them
 TAKE_OVER_S = 10.0  # a stopped practice ends within this; if not, the next is refused
 
@@ -259,7 +261,8 @@ class Practices:
     ) -> Practice:
         """Record the script as the page plays it, through the microphone a practice on
         these boards would hear the pianist with (``record_live``): the sound and its
-        labels kept in memory (``Practice.take``), the last recording's only; refused while
+        labels kept in memory (``Practice.take``), the last recording's only, for
+        KEPT_RECORDING_S; refused while
         a practice plays, as one is while this records."""
         title = RECORDING + (" with bottles" if with_bottles else "")
         practice = Practice(_new_id(), title, None, rig, RIG_MIC, lights)
@@ -271,6 +274,7 @@ class Practices:
                 links, take.marks, clock=practice.clock, watcher=practice
             )
             self._drop_tapes_but(practice)
+            later(KEPT_RECORDING_S, take.forget)
 
         return self._begin(practice, robot, record)
 
@@ -280,7 +284,7 @@ class Practices:
             others = [p for p in self._all.values() if p is not latest]
         for other in others:
             if other.take is not None:
-                other.take.tape = None
+                other.take.forget()
 
     def _begin(
         self,

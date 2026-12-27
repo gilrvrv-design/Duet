@@ -13,7 +13,7 @@ Environment variables. Unset means the default.
 | `DUET_DB` | in memory | A SQLite file that keeps songs, jobs and practices across restarts, e.g. `duet.db`. |
 | `DUET_EXAMPLES` | none (`make serve` sets `examples`) | A folder of songs offered as featured on start. |
 | `DUET_PROTECTED_MELODIES` | the built-in list alone | A YAML file of more melodies the copyright guard refuses, e.g. from a licensed catalogue. |
-| `DUET_READ_ONLY` | off | `1`: no route stores what it is sent; songs are still read and practised (the live site). |
+| `DUET_READ_ONLY` | off | `1`: no route stores what it is sent; songs are still read and practised (the live site). What it holds for a while, and the one exception, are in the [spec](backend-functional-spec.md). |
 | `DUET_IDLE_STOP_S` | never | Seconds with no request, job or practice after which the server stops (the live site: `600`). |
 | `DUET_DEVICE_ORIGINS` | `.local` names, `localhost` and private addresses | A regular expression for the origins of rigs' own pages allowed to call the API (CORS). |
 | `DUET_RIG_LINK` | none | A rig this server plays on, which its pages offer: `tcp://host:port` or `ws://host:port`. |

@@ -18,7 +18,7 @@ primary_region = "iad"  # where the machine and its volume are
   PORT = "8080"  # Fly routes to 8080 (its launcher sets that), so the app listens there
   DUET_DB = "/data/duet.db"  # the examples and the system check's runs, kept on the volume
   DUET_IDLE_STOP_S = "600"
-  DUET_READ_ONLY = "1"  # visitors play the songs here; the server keeps nothing they send
+  DUET_READ_ONLY = "1"  # visitors play the songs here; the server stores no song or recording they send
   # The firmware lab builds and runs uploaded code in a sandbox (bubblewrap as uid 100000,
   # no network, nothing of /data; firmware/README.md#sandbox), as the non-root user duet
   # (Dockerfile). To check that the sandbox starts on the machine:

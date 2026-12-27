@@ -101,10 +101,14 @@ def record_live(
 class Take:
     """A recording of the script, as a practice makes it: whether the page sounds bottles,
     the bottles' robot, the page's marks as they come and, once done, the board whose
-    microphone it is and the sound with its labels (dropped when a newer one begins)."""
+    microphone it is and the sound with its labels (until it is forgotten)."""
 
     with_bottles: bool
     robot: str
     marks: Marks = field(default_factory=Marks)
     device_id: str | None = None
     tape: Tape | None = None
+
+    def forget(self) -> None:
+        """Its sound: large, and someone's room."""
+        self.tape = None

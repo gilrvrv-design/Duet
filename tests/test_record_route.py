@@ -10,6 +10,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
+from duet.conductor import practices
 from duet.conductor.recording import RECORD_MAX_S
 from duet.instruments.profile import keyboard_profile
 from duet.listener.hearing_check import check
@@ -102,6 +103,14 @@ def test_a_recording_stopped_is_not_given_and_a_newer_one_drops_the_older(client
     second, _ = record(client, device, [(0.2, {"done": True})])
     assert client.get(f"/v1/live/{first}/recording").json()["code"] == "NOT_FOUND"
     assert client.get(f"/v1/live/{second}/recording").status_code == 200
+
+
+def test_a_recording_is_forgotten_on_time_with_none_after_it(client, device, monkeypatch):
+    monkeypatch.setattr(practices, "KEPT_RECORDING_S", 1.0)
+    practice, _ = record(client, device, [(0.2, {"done": True})])
+    assert client.get(f"/v1/live/{practice}/recording").status_code == 200
+    time.sleep(1.2)
+    assert client.get(f"/v1/live/{practice}/recording").json()["code"] == "NOT_FOUND"
 
 
 def test_a_step_off_the_board_s_piano_fails_it_and_a_mark_is_one_thing(

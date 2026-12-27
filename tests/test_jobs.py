@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from duet.errors import Problem
@@ -33,14 +35,26 @@ def test_job_reports_progress_and_result(runner):
     assert view["progress"] == 1.0
 
 
-def test_a_job_kept_by_nobody_is_followed_as_any_and_forgotten_a_while_after(runner, monkeypatch):
+def test_a_job_kept_by_nobody_is_followed_as_any(runner):
     passing = runner.wait(runner.submit("test", lambda progress: {"answer": 42}, kept=False).id)
     assert job_view(passing)["result"] == {"answer": 42}
     assert runner.store.list("job") == []  # not in the store
-    monkeypatch.setattr(jobs, "FORGET_S", 0.0)
-    runner.wait(runner.submit("test", lambda progress: {}).id)
-    with pytest.raises(NotFound):
-        runner.get(passing.id)
+
+
+def test_a_job_kept_by_nobody_is_forgotten_on_time_with_no_other_job_after_it(monkeypatch):
+    monkeypatch.setattr(jobs, "FORGET_S", 0.3)
+    runner = JobRunner(new_store())
+    ids = []
+    for _ in range(2):  # the second ends while the first waits to be forgotten
+        ids.append(runner.wait(runner.submit("test", lambda progress: {}, kept=False).id).id)
+        time.sleep(0.1)
+    stored = runner.wait(runner.submit("test", lambda progress: {}).id)
+    time.sleep(0.5)
+    for job_id in ids:
+        with pytest.raises(NotFound):
+            runner.get(job_id)
+    assert runner.get(stored.id)
+    runner.shutdown()
 
 
 def test_job_failures_are_recorded(runner, capsys):
