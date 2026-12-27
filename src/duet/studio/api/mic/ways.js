@@ -15,7 +15,11 @@ function drawWays() {
 }
 // The keys a way hears, in words; and whether they are all of the piano's.
 const hearsAll = (way) => KEYS.heard[way][0] <= KEYS.piano.low && KEYS.heard[way][1] >= KEYS.piano.high;
-const keysOf = (way) => hearsAll(way) ? `all ${KEYS.piano.high - KEYS.piano.low + 1} keys` : KEYS.heard[way].map(nameOf).join(" to ");
+const keysOf = (way) => hearsAll(way) ? `all ${KEYS.piano.high - KEYS.piano.low + 1} keys`
+  : `${KEYS.heard[way].map(nameOf).join(" to ")}${way === "hub" ? ", and the keys learned" : ""}`;
+// whether the way chosen listens for a key: with a piano's profile, a learned key wherever it is
+const listenedFor = (pitch) => (pitch >= KEYS.heard[hearing][0] && pitch <= KEYS.heard[hearing][1])
+  || (hearing === "hub" && learnedKeys.includes(pitch));
 // The way the Play page uses: the one saved, not the one tried. Of a real piano's rig, what
 // it comes to there; else as saved.
 function offerSaving() {
@@ -29,13 +33,10 @@ $("save").onclick = () => {
 };
 // what goes with the way chosen: the keys it hears, and learning the keyboard, if it can
 function offerWay() {
-  const profile = hearing === "hub", [low, high] = KEYS.heard[profile ? "hub-typical" : hearing];
+  const profile = hearing === "hub";
   $("piano").classList.toggle("by-profile", profile);  // marks the keys learned
-  for (const key of $("piano").children) {
-    const m = Number(key.dataset.pitch);  // a learned key is heard by its own sound, wherever it is
-    key.classList.toggle("unheard", (m < low || m > high) && !(profile && learnedKeys.includes(m)));
-  }
-  $("range").textContent = profile ? `Keys not learned are heard as a typical piano's: ${keysOf("hub-typical")}.`
+  for (const key of $("piano").children) key.classList.toggle("unheard", !listenedFor(Number(key.dataset.pitch)));
+  $("range").textContent = profile ? `Keys not learned are heard as a typical piano's: ${KEYS.heard.hub.map(nameOf).join(" to ")}.`
     : hearsAll(hearing) ? "Every key is listened for; the lowest and highest are heard less well."
     : `This method hears ${keysOf(hearing)}.${others()}`;
 }

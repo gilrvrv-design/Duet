@@ -25,7 +25,13 @@ from typing import ClassVar
 import numpy as np
 
 from duet.instruments.profile import RobotProfile
-from duet.listener.expected import ExpectedNotes, bottle_partials, ringing, struck_on
+from duet.listener.expected import (
+    MIDDLE,
+    ExpectedNotes,
+    bottle_partials,
+    ringing,
+    struck_on,
+)
 from duet.listener.keyboard import KeyboardSound
 from duet.listener.listening import KeyInput, Presses, wait_until
 from duet.music.pitch import PIANO_RANGE, midi_to_hz
@@ -217,6 +223,10 @@ class MicListener:
         lower = self._learned_below(pitch)
         if lower != pitch and self._holds(start, lower):
             pitch = lower
+        if pitch < MIDDLE[0] and not self._holds(start, pitch) and self._holds(start, pitch + 12):
+            # a chord's upper notes can pass for the overtones of the key an octave below
+            # its lowest (``_best_pitch``'s octave check): that key does not hold
+            pitch += 12
         if (only_bottle or not self._bottle_struck(t_us)) and not self._holds(start, pitch):
             return None  # only the bottle; or speech, a knock, a cough: not a piano note
         strikes = [(s.t_us, s.pitch) for s in self.robot_sounds]

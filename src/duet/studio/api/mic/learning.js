@@ -1,10 +1,9 @@
 // Learning the keyboard ---------------------------------------------------------------
-// The keys to learn: the board's piano, as it is set up (else the site's 88 keys), within
-// what a microphone names, lowest first.
+// The keys to learn: the board's piano, as it is set up (else the site's 88 keys), lowest
+// first.
 function keysToLearn(answer) {
   const strip = answer.board.strip, P = KEYS.piano;
-  const low = Math.max(strip ? strip.low : P.low, KEYS.heard.hub[0]);
-  const high = Math.min(strip ? strip.high : P.high, KEYS.heard.hub[1]);
+  const low = strip ? strip.low : P.low, high = strip ? strip.high : P.high;
   return Array.from({ length: Math.max(0, high - low + 1) }, (_, i) => low + i);
 }
 

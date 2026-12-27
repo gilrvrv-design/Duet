@@ -67,6 +67,16 @@ def test_a_full_piano_s_low_and_high_keys_are_named():
     assert [n.pitch for n in notes] == [m for m, _, _ in played]
 
 
+def test_a_low_chord_is_not_taken_for_the_key_an_octave_below_it():
+    """G3 and E4 are near the 3rd and 5th overtones of C2, the octave below the chord's
+    C3: nothing sounds at C2 itself, so a note of the chord is named, as it was when
+    no key below C3 was listened for."""
+    audio = np.zeros(SR * 2, np.float32)
+    for midi in (48, 55, 64):
+        piano(audio, midi, 0.5)
+    assert [n.pitch for n in listen(audio, MicListener(SR))] == [55]
+
+
 # A duet: the robot strikes bottles while the pianist plays, sometimes at the same moment.
 ROBOT = [(76, 0.5), (79, 1.25), (76, 2.0), (84, 2.75), (72, 3.5)]
 PIANO = [(60, 0.5), (64, 1.0), (67, 2.0), (62, 3.0), (72, 4.0)]  # 72 = a bottle's note (C5)

@@ -74,8 +74,7 @@ def test_how_it_listens_is_tried_then_saved_for_the_play_page(hub, device, phone
     expect(phone.locator("#what-hub")).to_contain_text("No keys saved yet")
     standard.check()
     expect(phone.locator("#range")).to_have_text(  # as a typical piano, and where to turn
-        "This method hears C2 to C7. For the other keys, choose "
-        "Standard: this piano's profile or Basic Pitch."
+        "This method hears C2 to C7. For the other keys, choose Basic Pitch."
     )
     expect(phone.locator("#piano .key.unheard")).to_have_count(88 - 61)
     basic.check()

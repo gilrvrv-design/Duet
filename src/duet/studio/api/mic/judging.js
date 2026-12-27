@@ -31,7 +31,7 @@ const MISSED_MS = 3000;
 let presses = [], wrong = 0;
 function played(pitch, at_ms) {
   // a key it does not listen for: said, not counted
-  if (pitch < KEYS.heard[hearing][0] || pitch > KEYS.heard[hearing][1]) return show(el("li"), pitch, "outside");
+  if (!listenedFor(pitch)) return show(el("li"), pitch, "outside");
   const press = { pitch, at_ms, result: null, item: el("li") };
   press.wait = setTimeout(() => { settle(press, "missed"); showScore(); }, at_ms + zero - performance.now() + MISSED_MS);
   presses.push(press);

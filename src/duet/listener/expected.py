@@ -269,13 +269,15 @@ class ExpectedNotes:
         pressed_us = end_us - round(HOP_S * 1e6)  # the press came within the newest hop
         if pressed_us < self._since_us:
             return  # before the wait: the note before, still sounding
-        if loud and strength > ATTACK_RATIO * before:
+        # a look longer than a frame fills with the note over this many hops more: it
+        # grows louder at each, which is one press, and it is full that much later
+        fills = max(0, self.look(pitch) - self._n) // self._hop
+        filling = self._attack.get(pitch, fills) < fills
+        if loud and strength > ATTACK_RATIO * before and not filling:
             self._attack[pitch] = 0  # a fresh press
         elif pitch in self._attack:
             self._attack[pitch] += 1
         since = self._attack.get(pitch)
-        # a look longer than a frame is full of the note that much later
-        fills = max(0, self.look(pitch) - self._n) // self._hop
         if since is None or since > (HIDDEN_FRAMES if hidden else PLAYED_FRAMES) + fills:
             return  # no press, or long ago: a later sound is not that press
         when = pressed_us - round(since * HOP_S * 1e6)

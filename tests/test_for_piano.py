@@ -213,10 +213,19 @@ def test_a_duet_begins_where_its_original_s_tune_does():
 
 
 def test_a_song_from_a_bar_on():
-    """Its notes, sections and turns from that bar, counted from 1 again; what starts
-    before it is gone."""
-    song = load_song(ROOT / "examples" / "twinkle-twinkle.json")
+    """Its notes, annotations, sections and turns from that bar, counted from 1 again;
+    what ends before it is gone, and what goes on past it begins at bar 1."""
+    from duet.music.song import Annotation, Section
+
+    song = load_song(ROOT / "examples" / "twinkle-twinkle.json").revised(
+        {
+            "annotations": (Annotation(bar=1, text="in"), Annotation(bar=5, text="tune")),
+            "sections": (Section(name="in", bars=(1, 2)), Section(name="all", bars=(1, 8))),
+        }
+    )
     cut = song.from_bar(3)
+    assert [(a.bar, a.text) for a in cut.annotations] == [(3, "tune")]
+    assert [(s.name, s.bars) for s in cut.sections] == [("all", (1, 6))]
     assert [(e.bar + 2, e.beat, e.pitch) for e in cut.events] == [
         (e.bar, e.beat, e.pitch) for e in song.events if e.bar >= 3
     ]

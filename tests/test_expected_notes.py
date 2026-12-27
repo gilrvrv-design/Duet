@@ -58,7 +58,8 @@ def test_a_key_outside_the_middle_has_a_look_of_its_own_length():
 
 def test_a_low_key_waited_for_is_heard_and_its_neighbour_is_not():
     A1, AS1 = 33, 34
-    assert listen(scene([(0.5, A1)]), [A1]).all_heard
+    ears = listen(scene([(0.5, A1)]), [A1])
+    assert abs(ears.heard[A1] - 500_000) < 150_000  # when the key went down, as a middle key's
     assert not listen(scene([(0.5, AS1)]), [A1]).heard
 
 

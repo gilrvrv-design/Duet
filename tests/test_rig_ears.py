@@ -115,12 +115,16 @@ def test_the_board_listens_for_the_next_note_from_its_early_light_before_the_wai
 
 
 def test_each_way_of_hearing_has_its_own_keys():
-    from duet.listener.rig_ears import HEARING, keys_heard
+    from duet.listener.keyboard import KeyboardSound
+    from duet.listener.rig_ears import HEARING, keys_heard, with_learned
     from duet.music.pitch import HEARD_RANGE, PIANO_RANGE, WAITED_RANGE
 
-    for full in ("hub", "basic-pitch"):  # a learned piano, and Basic Pitch: a full piano
-        assert keys_heard(full) == keys_heard(full, waited=True) == PIANO_RANGE
-    assert keys_heard("hub-typical") == (36, 96)  # as a typical piano: C2..C7
+    assert keys_heard("basic-pitch") == keys_heard("basic-pitch", waited=True) == PIANO_RANGE
+    for typical in ("hub-typical", "hub"):  # as a typical piano: C2..C7
+        assert keys_heard(typical) == (36, 96)
+    learned = KeyboardSound({28: None, 60: None})  # and each learned key, wherever it is
+    assert with_learned(keys_heard("hub"), learned) == (28, 96)
+    assert with_learned(keys_heard("hub"), None) == (36, 96)
     assert set(HEARING) == {"rig", "hub", "hub-typical", "basic-pitch"}
     assert keys_heard("rig") == HEARD_RANGE  # as its firmware names them
     assert keys_heard("rig", waited=True) == WAITED_RANGE

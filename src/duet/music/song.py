@@ -315,20 +315,23 @@ class Song(_Model):
         )
 
     def from_bar(self, first: int) -> Song:
-        """The song from its bar ``first`` on, that bar now bar 1: the notes that start
-        before it are gone, as are the sections and turns that do."""
+        """The song from its bar ``first`` on, that bar now bar 1: the notes and
+        annotations before it are gone, as are the sections and turns that end before it;
+        one that goes on past it begins at bar 1."""
         before = first - 1
 
         def later(span: Section | Turn) -> Section | Turn:
-            return span.revised({"bars": (span.bars[0] - before, span.bars[1] - before)})
+            return span.revised({"bars": (max(1, span.bars[0] - before), span.bars[1] - before)})
+
+        def moved(at: Event | Annotation) -> Event | Annotation:
+            return at.revised({"bar": at.bar - before})
 
         return self.revised(
             {
-                "events": tuple(
-                    e.revised({"bar": e.bar - before}) for e in self.events if e.bar >= first
-                ),
-                "sections": tuple(later(s) for s in self.sections if s.bars[0] >= first),
-                "turns": tuple(later(t) for t in self.turns if t.bars[0] >= first),
+                "events": tuple(moved(e) for e in self.events if e.bar >= first),
+                "sections": tuple(later(s) for s in self.sections if s.bars[1] >= first),
+                "turns": tuple(later(t) for t in self.turns if t.bars[1] >= first),
+                "annotations": tuple(moved(a) for a in self.annotations if a.bar >= first),
             }
         )
 
