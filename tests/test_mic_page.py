@@ -423,9 +423,8 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
         expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
         expect(phone.locator("#board")).to_contain_text("(Standard: this piano's profile)")
         expect(phone.locator("#what-hub")).to_contain_text("2 keys saved.")
-        expect(phone.locator("#range")).to_contain_text(
-            "2 keys learned (marked), each heard by its own sound. The others are heard as "
-            "a typical piano's, C2 to C7: the shaded keys less well."
+        expect(phone.locator("#range")).to_have_text(
+            "Keys not learned are heard as a typical piano's: C2 to C7."
         )
         phone.get_by_role("button", name="Stop", exact=True).click()
         expect(phone.locator("#state")).to_have_text("Stopped.")

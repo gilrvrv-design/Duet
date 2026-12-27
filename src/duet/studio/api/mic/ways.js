@@ -35,7 +35,7 @@ function offerWay() {
     const m = Number(key.dataset.pitch);  // a learned key is heard by its own sound, wherever it is
     key.classList.toggle("unheard", (m < low || m > high) && !(profile && learnedKeys.includes(m)));
   }
-  $("range").textContent = profile ? `${count(learnedKeys.length, "key")} learned (marked), each heard by its own sound. The others are heard as a typical piano's, ${keysOf("hub-typical")}: the shaded keys less well.`
+  $("range").textContent = profile ? `Keys not learned are heard as a typical piano's: ${keysOf("hub-typical")}.`
     : hearsAll(hearing) ? "Every key is listened for; the lowest and highest are heard less well."
     : `This method hears ${keysOf(hearing)}.${others()}`;
 }
