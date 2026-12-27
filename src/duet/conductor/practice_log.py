@@ -105,7 +105,8 @@ class PracticeLog(list[dict]):
 
     def graded(self, note: int, result: str) -> None:
         """``{"graded": {"note", "result"}}``: one of the pianist's notes (its index in the
-        planned notes) graded for good: hit, early, late, wrong or missed."""
+        planned notes) graded: hit, early, late, wrong or missed; again if a key that came
+        late changes it."""
         self.append({"graded": {"note": note, "result": result}})
 
 

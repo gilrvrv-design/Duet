@@ -26,7 +26,7 @@ GRADE_ALL = 2**62  # a time after every note: the end of a practice, when all ar
 OVERHEAR_S = 0.01  # how often the keys an input heard are looked at, while a practice plays
 
 # Grades the pianist as they play: the performance (its due times), what was heard, the
-# mode, and the time now -> each note whose grade can no longer change (its index in
+# mode, and the time now -> each note whose window has closed (its index in
 # ``Performance.planned`` -> hit, early, late, wrong or missed), and the time until which
 # only a key or a note more can settle another (None: only they can). The teacher's,
 # given by the studio: the conductor does not grade.
@@ -66,7 +66,7 @@ class Practice(Watcher):
         self._overhearing: threading.Thread | None = None  # while the pianist is listened to
         self._all_heard = threading.Event()
         self._perf: Performance | None = None  # once planned
-        self._graded: set[int] = set()
+        self._graded: dict[int, str] = {}  # each note's grade as last logged
         self._as_played: tuple[Song, list[KeysFit]] | None = None  # the song, once fitted
 
     def hub_us(self, at_ms: float) -> int:
@@ -105,14 +105,15 @@ class Practice(Watcher):
                 return
 
     def _grade(self, played: list[PlayedNote], now_us: int) -> float | None:
-        """Log each of the pianist's notes graded for good by ``now_us``, once; until when
-        no other can be settled without a key or a note more (None: none can)."""
+        """Log each of the pianist's notes graded by ``now_us``, and again where a key that
+        came late (a page's says when it was pressed) changes its grade; until when no other
+        can be settled without a key or a note more (None: none can)."""
         if self.grader is None or self._perf is None:  # nobody grades; not yet planned
             return None
         grades, settles_by = self.grader(self._perf, played, self.mode, now_us)
         for note, result in sorted(grades.items()):
-            if note not in self._graded:
-                self._graded.add(note)
+            if self._graded.get(note) != result:
+                self._graded[note] = result
                 self.log.graded(note, result)
         return settles_by
 

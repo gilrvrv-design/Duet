@@ -124,7 +124,7 @@ flowchart LR
 | Conductor ↔ Player | commands, state | [protocol 9](device-protocol.md) over a WebSocket or a serial link, with clock sync |
 | Listener → Conductor | played notes | time in µs on the Hub clock, pitch |
 | Conductor → Teacher | performance record | `duet-record/2` JSON (`duet.record`): the planned notes, the played notes, the mode, the waits |
-| Conductor ↔ Teacher, as it plays | the notes so far; each grade once it can no longer change | a function the Studio hands the Conductor (`Grader` in `duet.conductor.practice`), which imports nothing of the Teacher |
+| Conductor ↔ Teacher, as it plays | the notes so far; each grade as its note's window closes, and again if a key that came late changes it | a function the Studio hands the Conductor (`Grader` in `duet.conductor.practice`), which imports nothing of the Teacher |
 | Teacher → Songwriter, Orchestrator | next lesson, through the API only | CompositionRequest JSON, or a tempo factor |
 
 ### Orchestrator Full and Lite

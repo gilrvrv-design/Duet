@@ -688,6 +688,28 @@ def test_a_key_heard_at_the_very_end_is_in_the_log_before_the_practice_ends():
     assert [e["heard"]["pitch"] for e in practice.log] == [60]
 
 
+def test_a_grade_a_late_key_changes_is_said_again():
+    """A key pressed in time, that reaches the Hub once its note is graded missed: the
+    stream corrects the grade, so it ends as the practice's grades have it."""
+    from types import SimpleNamespace
+
+    from duet.record import Expected, PlayedNote
+    from duet.teacher.grading import graded_for_good
+
+    due = 1_000_000
+
+    def grader(_perf, played, mode, now_us):
+        return graded_for_good({Expected(due, 60, 1): 0}, played, mode, 500_000, now_us)
+
+    practice = Practice("p", "One note", "play", LinkedRig("tcp://rig:1"), grader=grader)
+    practice._perf = SimpleNamespace(due_us={})  # planned
+    on_time = [PlayedNote(due, 60)]
+    practice._grade([], due + 310_000)
+    practice._grade(on_time, due + 350_000)
+    practice._grade(on_time, due + 900_000)  # nothing new: not said again
+    assert [e["graded"]["result"] for e in practice.log] == ["missed", "hit"]
+
+
 @pytest.mark.timing
 def test_the_stream_says_when_the_rig_did_each_thing(client, device):
     """Each hardware report, ``done_ms`` when the rig did it (its clock read on the Hub's):

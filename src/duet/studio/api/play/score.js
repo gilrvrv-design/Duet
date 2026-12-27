@@ -91,7 +91,7 @@ function freshScore() {
 }
 function heardScore(data) {
   if (data.planned) planScore(data.planned, true);
-  if (data.graded) {  // the teacher's, as soon as it can no longer change
+  if (data.graded) {  // the teacher's, as its window closes; again if a key that came late changes it
     const note = score.notes[data.graded.note];
     note.grade = data.graded.result;
     gradeKey(note.pitch, note.grade);

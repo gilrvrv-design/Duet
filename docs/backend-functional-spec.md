@@ -674,9 +674,9 @@ Not built yet:
   hears it (`{"heard": {pitch, at_ms, dur_ms}}`, `dur_ms` how long the
   virtual pianist holds it, null for a person; once, before the first, which board's microphone
   hears them, `{"listening": {board, device_id, link, heard_on, at_ms}}`, `heard_on` "rig",
-  "hub", "hub-typical" or "basic-pitch"), and each of the pianist's notes graded as soon as
-  its grade can no longer change (`{"graded": {note, result}}`: `note` its index in the
-  planned notes; on the beat in play along and follow, within a beat of its cue in wait);
+  "hub", "hub-typical" or "basic-pitch"), and each of the pianist's notes graded as its
+  window closes, and again if a key that came late changes its grade (`{"graded": {note,
+  result}}`: `note` its index in the planned notes; on the beat in play along and follow, within a beat of its cue in wait);
   once, before the count-in, the song as
   the rig plays it (`{"planned": {start_ms, bar_ms, bars, beats_per_bar, parts, sections,
   notes, fit}}`: repaired for the rig and fitted onto the keys of the board that lights
