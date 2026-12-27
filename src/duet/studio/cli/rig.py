@@ -180,7 +180,7 @@ def cmd_sweep(args) -> int:
             "events": events,
         }
     )
-    write_song(score, args.out)
+    write_song(args, score, args.out)
     print(f"play {args.out} on the rig and record it, then run: duet calibrate <recording>")
     return 0
 

@@ -34,6 +34,7 @@ from duet.music.timing import beat_index, position
 from duet.music.track import Find, TrackNote, skyline
 from duet.orchestrator.accompaniment import PIANIST_LEVEL
 from duet.orchestrator.for_piano import PianoSplit, Read, for_piano, read, tune_of
+from duet.orchestrator.performers import NO_OVERRIDES, Instruments
 from duet.songwriter import arrange_midi
 from duet.songwriter.melody import tune_notes
 
@@ -72,7 +73,8 @@ def track_from_ticks(messages: list[tuple[int, int, mido.Message | mido.MetaMess
     return track
 
 
-def song_to_midi(score: Song) -> mido.MidiFile:
+def song_to_midi(score: Song, instruments: Instruments = NO_OVERRIDES) -> mido.MidiFile:
+    """``score`` as a MIDI file; ``instruments``: those in use, before the built-in ones."""
     beats, unit = score.meta.time_signature
     tpb = _ticks_per_beat(unit)
     midi = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_QUARTER)
@@ -91,7 +93,8 @@ def song_to_midi(score: Song) -> mido.MidiFile:
     midi.tracks.append(track_from_ticks(meta))
 
     for part, ch in _channels(list(score.parts)).items():
-        program = instrument(score.parts[part].instrument).midi_program
+        played = score.parts[part].instrument
+        program = (instruments.get(played) or instrument(played)).midi_program
         msgs: list = [
             (0, 0, mido.MetaMessage("track_name", name=part)),
             (0, 0, mido.Message("program_change", channel=ch, program=program)),
@@ -113,12 +116,12 @@ def midi_bytes(midi: mido.MidiFile) -> bytes:
     return buffer.getvalue()
 
 
-def song_to_midi_bytes(score: Song) -> bytes:
-    return midi_bytes(song_to_midi(score))
+def song_to_midi_bytes(score: Song, instruments: Instruments = NO_OVERRIDES) -> bytes:
+    return midi_bytes(song_to_midi(score, instruments))
 
 
-def save_midi(score: Song, path: str | Path) -> None:
-    song_to_midi(score).save(str(path))
+def save_midi(score: Song, path: str | Path, instruments: Instruments = NO_OVERRIDES) -> None:
+    song_to_midi(score, instruments).save(str(path))
 
 
 @dataclass(frozen=True)

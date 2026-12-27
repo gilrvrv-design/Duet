@@ -116,7 +116,7 @@ def play(
         inputs = [(UPLOADED_US, m.to_json()) for m in [upload, *plan.commands]]
         rig, perf = from_memory(score, plan, robot, keyboard, carriage)
         return Played(rig, perf, score, [*inputs, (PRESSED_US, "press")])
-    midi = song_to_midi_bytes(score)
+    midi = song_to_midi_bytes(score, in_use(robot, keyboard))
     heard = read_midi(
         midi, title=score.meta.title, duo=Duo(bot_instrument=robot.instrument.named_in_songs)
     )[0]

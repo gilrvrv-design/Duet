@@ -1147,6 +1147,10 @@ def test_a_song_too_fast_for_the_rig_may_be_started_slower(hub, phone):
     phone.locator("#tempo").fill("100")
     expect(note).to_be_visible()
     expect(start).to_be_disabled()
+    phone.route("**/v1/live/planned", lambda route: route.abort())  # not known: Start would say
+    phone.locator("#tempo").fill("50")
+    expect(note).to_have_count(0)
+    expect(start).to_be_enabled()
 
 
 def test_an_added_song_is_called_unplayable_only_as_it_is_played(hub, phone):

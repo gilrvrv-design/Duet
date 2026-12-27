@@ -78,6 +78,7 @@ class Practices:
         self._lock = threading.Lock()  # held only briefly: never while the rig is asked
         self._all: dict[str, Practice] = {}
         self._threads: dict[str, threading.Thread] = {}  # by practice id
+        self._ended: list[Practice] = []  # of those, the ones that ended, in that order
         # A board takes one Hub at a time: one greeting at a time, and a practice connects
         # once the greeting asked before it began has ended.
         self._greeting: set[str] = set()  # the links being asked
@@ -304,23 +305,27 @@ class Practices:
         def run() -> None:
             self._after_greeting(practice)
             practice.to_its_end(on_its_boards)
+            self._keep_latest(practice)
 
         self._make_room(practice.places, take_over)
         thread = threading.Thread(target=run, name=f"practice-{practice.id}", daemon=True)
         with self._lock:
             for place in practice.places:
                 self._refuse_past(place)
-            self._forget_ended()
             self._all[practice.id] = practice
             self._threads[practice.id] = thread
             thread.start()
         return practice
 
-    def _forget_ended(self) -> None:
-        """Every practice that ended but the latest KEPT_ENDED: each holds its whole log."""
-        ended = [id for id, p in self._all.items() if p.over and not self._threads[id].is_alive()]
-        for id in ended[:-KEPT_ENDED]:
-            del self._all[id], self._threads[id]
+    def _keep_latest(self, ended: Practice) -> None:
+        """Forget the practices that ended but the latest KEPT_ENDED, now that ``ended``
+        has: each holds its whole log. The one with the last recording's sound stays."""
+        with self._lock:
+            self._ended.append(ended)
+            for old in self._ended[:-KEPT_ENDED]:
+                if old.take is None or old.take.tape is None:
+                    self._ended.remove(old)
+                    del self._all[old.id], self._threads[old.id]
 
     def _make_room(self, places: list[Place], take_over: bool) -> None:
         """Wait where ``places`` take no practice more for those told to stop to end, each

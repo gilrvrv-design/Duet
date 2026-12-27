@@ -24,7 +24,7 @@ from duet.listener.listening import midi_keys
 from duet.listener.rig_ears import HEARING
 from duet.music.song import Duo, Song, load_song
 from duet.orchestrator.fitting import for_the_rig
-from duet.orchestrator.performers import Bot, Instruments, in_use, performers
+from duet.orchestrator.performers import Instruments, carriage_bots, in_use
 from duet.rig_sim.play import SOURCES
 from duet.songwriter.midi_io import read_midi, save_midi
 
@@ -102,9 +102,9 @@ def read_song(args, path: str) -> Song:
     return load_song(Path(path))
 
 
-def write_song(score: Song, path: str) -> None:
+def write_song(args, score: Song, path: str) -> None:
     if Path(path).suffix.lower() in (".mid", ".midi"):
-        save_midi(score, path)
+        save_midi(score, path, instruments_asked(args))
     else:
         Path(path).write_text(score.to_json(), encoding="utf-8")
 
@@ -123,11 +123,11 @@ def song_asked(args, robot: RobotProfile) -> Song:
 
 
 def _for_this_carriage(score: Song, robot: RobotProfile, playing: Instruments) -> None:
-    """Refuses a song with a part for another carriage than ``robot``: its moves would be
+    """Refuses a song with notes for another carriage than ``robot``: its moves would be
     the other's, by the other's limits."""
-    for bot in performers(score, playing):
+    for bot in carriage_bots(score, playing):
         asked = score.parts[bot.part].instrument
-        if isinstance(bot, Bot) and bot.moves and asked not in playing:
+        if asked not in playing and score.part_events(bot.part):
             raise SystemExit(
                 f"the {bot.part} part is for {asked}, not {robot.id}: give --robot {asked}"
             )

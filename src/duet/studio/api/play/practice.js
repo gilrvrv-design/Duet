@@ -268,8 +268,8 @@ async function previewScore() {
     sayPlayable(null);
   } catch (err) {
     if (ask !== previews || practising) return;
-    clearScore();  // for any other reason, Start says why
-    if (err.code === "SONG_UNPLAYABLE") sayPlayable(err.message);
+    clearScore();
+    sayPlayable(err.code === "SONG_UNPLAYABLE" ? err.message : null);  // else Start says why
   }
 }
 

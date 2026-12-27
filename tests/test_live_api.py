@@ -856,6 +856,19 @@ def test_whether_the_rig_can_play_a_song_is_asked_at_the_tempo_it_is_practised_a
         assert len([n for n in notes if n["part"] == "robot"]) == 24
 
 
+@pytest.mark.parametrize(
+    "pianist",
+    [[], [(1, 1, 1, "C0"), (2, 1, 1, "C4")]],
+    ids=["no notes", "a note off the keys, which the practice moves onto them"],
+)
+def test_a_stored_song_is_planned_whatever_its_piano_part(client, pianist):
+    song = make_song(robot=[(1, 1, 1, "C5")], pianist=pianist).to_dict()
+    asked = {"song_id": client.post("/v1/songs", json=song).json()["id"], "input": VIRTUAL}
+    asked |= {"link": "tcp://rig:1", "profile": "bottles-v1"}
+    planned = client.post("/v1/live/planned", json=asked)
+    assert planned.status_code == 200, planned.text
+
+
 def test_a_practice_starts_at_once_while_the_status_bar_asks_the_rig():
     """Asking the rig who it is (GET /v1/deployed) holds no practice up: one started
     meanwhile starts at once, and connects once the asking is over (a rig takes one Hub

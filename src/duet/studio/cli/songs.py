@@ -41,13 +41,13 @@ def cmd_check(args) -> int:
 
 def cmd_repair(args) -> int:
     result = repair_bots(read_song(args, args.song), instruments_asked(args))
-    write_song(result.song, args.out)
+    write_song(args, result.song, args.out)
     print(result.summary() or "nothing to repair")
     return 0
 
 
 def cmd_convert(args) -> int:
-    write_song(read_song(args, args.song), args.out)
+    write_song(args, read_song(args, args.song), args.out)
     return 0
 
 
@@ -65,7 +65,7 @@ def cmd_compose(args) -> int:
         keyboard=keyboard_asked(args),
         guard=CopyrightGuard.load(),  # as the API: never hand back a protected melody
     )
-    write_song(result.song, args.out)
+    write_song(args, result.song, args.out)
     print(f"{result.song.meta.title}: {result.song.bar_count} bars in {result.rounds} round(s)")
     print(result.explanation)
     for warning in result.warnings:
@@ -106,7 +106,7 @@ def cmd_transcribe(args) -> int:
         arrangement = arrange_midi_file(
             midi, Path(args.audio).stem, duo_asked(args, robot), robot, args.difficulty
         )[0]
-        write_song(arrangement.song, args.duet)
+        write_song(args, arrangement.song, args.duet)
         print(
             f"duet: transposed {arrangement.transpose:+d}, chords on bottles "
             f"{arrangement.coverage_before:.0%} -> {arrangement.coverage_after:.0%}, "
@@ -161,7 +161,7 @@ def cmd_vary(args) -> int:
             guard=CopyrightGuard.load(),
         )
     score, note = vary(read_song(args, args.song), args.instruction, edit, robot_asked(args))
-    write_song(score, args.out)
+    write_song(args, score, args.out)
     print(note)
     return 0
 
@@ -178,7 +178,7 @@ def cmd_teach(args) -> int:
     out.mkdir(parents=True, exist_ok=True)
     for i, step in enumerate(path.steps, start=1):
         file = out / f"{i:02d}-level{step.difficulty}-{round(step.tempo_factor * 100)}pct.json"
-        write_song(step.song, str(file))
+        write_song(args, step.song, str(file))
         print(f"step {i}: {step.title} ({step.song.meta.tempo_bpm:g} bpm) -> {file}")
     print("play each step with --wait until you get 90% right, then move on")
     return 0

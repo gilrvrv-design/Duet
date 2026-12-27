@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 import native_device
 from duet.conductor.practice import Practice
 from duet.conductor.practices import KEPT_ENDED, Practices
+from duet.conductor.recording import Take
 from duet.conductor.rigs import SimulatedRigs
 from duet.errors import Problem
 from duet.instruments.profile import robot_profile
@@ -144,9 +145,23 @@ def test_only_the_latest_practices_that_ended_are_kept():
         begin(str(n))
         practices._threads[str(n)].join(5)
     begin("last")
-    assert set(practices._all) == {"playing", "last", *map(str, range(5, KEPT_ENDED + 5))}
+    practices._threads["last"].join(5)
+    assert set(practices._all) == {"playing", "last", *map(str, range(6, KEPT_ENDED + 5))}
     assert set(practices._threads) == set(practices._all) and not playing.over
-    hold.set()
+    hold.set()  # begun first and ended last: kept
+    practices._threads["playing"].join(5)
+    assert "playing" in practices._all
+
+
+def test_the_last_recording_is_kept_however_many_practices_end_after_it():
+    practices, robot = Practices({}), robot_profile()
+    rig = SimulatedRigs(lambda: nullcontext("tcp://rig:1"), at_once=1)
+    recorded = Practice("recorded", "Recording keys", None, rig, take=Take(False, robot.id))
+    recorded.take.tape = object()  # its sound
+    for practice in [recorded, *(Practice(str(n), "", "play", rig) for n in range(KEPT_ENDED + 5))]:
+        practices._begin(practice, robot, lambda _: None)
+        practices._threads[practice.id].join(5)
+    assert "recorded" in practices._all and len(practices._all) == KEPT_ENDED + 1
 
 
 def test_the_site_says_its_simulated_rig_answers_and_keeps_none_running(client):

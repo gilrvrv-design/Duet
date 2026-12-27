@@ -168,8 +168,9 @@ def try_on_the_rig(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> T
     try:
         _on_the_carriage(score, robot)
         _on_the_lit_keys(score, playing)
+        _keeps_its_notes(score, repaired)
         _fits_the_time(repaired.song)
-        _played_whole(score, repaired, playing)
+        plannable(repaired.song, playing)
     except Problem as problem:
         return Trial(score, repaired, problem)
     return Trial(score, repaired, None)
@@ -188,7 +189,7 @@ def at_its_tempo(score: Song, robot: RobotProfile) -> tuple[Song, Instruments]:
     ``robot``, and what plays each part; SONG_UNPLAYABLE where too much of it would be
     lost at that tempo."""
     repaired, playing = for_the_rig(score, robot)
-    _played_whole(score, repaired, playing)
+    _keeps_its_notes(score, repaired)
     return repaired.song, playing
 
 
@@ -198,12 +199,6 @@ def _a_song_to_play(score: Song, guard: CopyrightGuard) -> None:
     has_its_parts(score)
     _not_protected(score, guard)
     _fits_the_time(score)
-
-
-def _played_whole(score: Song, repaired: RepairResult, playing: Instruments) -> None:
-    """Refuses a song that ``repaired`` loses too much of, or that has no plan."""
-    _keeps_its_notes(score, repaired)
-    plannable(repaired.song, playing)
 
 
 def plannable(score: Song, playing: Instruments) -> Plan:
@@ -250,7 +245,7 @@ def _keeps_its_notes(score: Song, repaired: RepairResult) -> None:
     for name in score.parts:
         before = len(score.part_events(name))
         lost = before - len(repaired.song.part_events(name))
-        if lost / before > MAX_DROP_RATIO:
+        if lost > MAX_DROP_RATIO * before:
             even = (
                 f", even slowed from {score.meta.tempo_bpm:g} to "
                 f"{repaired.song.meta.tempo_bpm:g} bpm"

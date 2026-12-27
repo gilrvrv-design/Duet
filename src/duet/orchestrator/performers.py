@@ -129,7 +129,7 @@ def performers(score: Song, instruments: Instruments = NO_OVERRIDES) -> list[Per
 
 def people(score: Song, instruments: Instruments = NO_OVERRIDES) -> list[Human]:
     """The performers of the parts a person plays."""
-    return [p for p in performers(score, instruments) if isinstance(p, Human)]
+    return [performer(score, part, instruments) for part in score.parts_played_by("human")]
 
 
 def carriage_bots(score: Song, instruments: Instruments = NO_OVERRIDES) -> list[Bot]:

@@ -10,7 +10,7 @@ from duet.music.pitch import name_to_midi
 from duet.orchestrator.timelines import led_count
 from duet.songwriter.midi_io import save_midi
 from duet.studio.cli import build_parser, main
-from helpers import EXAMPLE, make_song
+from helpers import EXAMPLE, ROOT, make_song
 from pinned import pinned
 
 
@@ -82,6 +82,21 @@ def test_a_song_for_another_carriage_is_refused(tmp_path):
     with pytest.raises(SystemExit, match="is for bottles-v1, not glock-v1: give --robot"):
         main(["--robot", "glock-v1", "plan", str(EXAMPLE), "-o", str(out)])
     assert not out.exists()
+
+
+def test_one_part_of_a_song_for_another_carriage_is_planned_where_it_has_none(tmp_path):
+    out = tmp_path / "x.plan"
+    asked = ["plan", str(EXAMPLE), "--only", "pianist", "-o", str(out)]
+    assert main(["--robot", "glock-v1", *asked]) == 0
+
+
+def test_a_robot_file_with_an_id_of_its_own_reads_and_writes_midi(tmp_path, capsys):
+    mine, midi = tmp_path / "mine.yaml", tmp_path / "song.mid"
+    bottles = (ROOT / "src/duet/instruments/profiles/bottles-v1.yaml").read_text()
+    mine.write_text(bottles.replace("id: bottles-v1", "id: my-bottles", 1))
+    save_midi(make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 1, "C4")]), midi)
+    assert main(["--robot", str(mine), "check", str(midi)]) == 0
+    assert main(["--robot", str(mine), "convert", str(midi), str(tmp_path / "again.mid")]) == 0
 
 
 def test_a_midi_import_says_what_it_ignored(tmp_path, capsys):
