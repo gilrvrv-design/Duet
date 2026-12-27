@@ -1,7 +1,8 @@
 name: CI
-# The full check: lint, every test with coverage and, where the firmware is not main's,
-# its image for every board, QEMU and fuzzing. Run by staging.yml on each commit there, beside its quick gate (main takes
-# only a commit that passed it), on pull requests, and by hand.
+# The full check: lint, every test with coverage and, where the change since main can
+# affect them (changed), the firmware for every board, QEMU and fuzzing. Run by staging.yml
+# on each commit there, beside its quick gate (main takes only a commit that passed it), on
+# pull requests, and by hand.
 on:
   workflow_call:
   workflow_dispatch:
@@ -10,13 +11,16 @@ on:
 permissions:
   contents: read
 jobs:
-  # Whether the firmware, or how it is checked here, differs from main's, whose own was
-  # checked before it got there; by hand, it is checked whatever changed. The Hub's tests
-  # drive the firmware as a PC program every time.
-  firmware-changed:
+  # What a change to the firmware needs checked, as it differs from main, whose own was
+  # checked before it got there: its images and fuzzing (firmware) where it or how it is
+  # checked here changed, and the loop in QEMU (qemu) where that test can be affected, by
+  # the Hub too (tools/changed_tests.py). By hand, all of it. The Hub's tests drive the
+  # firmware as a PC program every time.
+  changed:
     runs-on: ubuntu-latest
     outputs:
-      changed: ${{ steps.compare.outputs.changed }}
+      firmware: ${{ steps.compare.outputs.firmware }}
+      qemu: ${{ steps.compare.outputs.qemu }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
@@ -24,9 +28,10 @@ jobs:
       - id: compare
         run: |
           files=$(git diff --name-only origin/main...HEAD -- firmware .github/workflows/ci.yml .github/workflows/fuzz.yml)
-          echo "$files"
-          if [ -n "$files" ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then changed=true; else changed=false; fi
-          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          tests=$(python3 tools/changed_tests.py origin/main)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then files=all tests=tests; fi
+          if [ -n "$files" ]; then echo "firmware=true"; fi >> "$GITHUB_OUTPUT"
+          if grep -qxE "tests(/test_firmware_loop.py)?" <<< "$tests"; then echo "qemu=true"; fi >> "$GITHUB_OUTPUT"
 
   # Every test of the Hub, measured, on three runners side by side (a third of the test
   # files each, tools/changed_tests.py --shard), each keeping its measure for coverage;
@@ -122,8 +127,8 @@ jobs:
   # Every board must build, within its flash layout (PlatformIO fails a build that does
   # not fit). A board's features are whatever its board.h compiles in.
   firmware:
-    needs: firmware-changed
-    if: needs.firmware-changed.outputs.changed == 'true'
+    needs: changed
+    if: needs.changed.outputs.firmware == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -145,8 +150,8 @@ jobs:
   # Hub's conductor drives the real firmware, strike by strike. DUET_QEMU set makes the
   # QEMU tests run or fail, never skip.
   qemu:
-    needs: firmware-changed
-    if: needs.firmware-changed.outputs.changed == 'true'
+    needs: changed
+    if: needs.changed.outputs.qemu == 'true'
     runs-on: ubuntu-latest
     env:
       QEMU_URL: https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20260417/qemu-xtensa-softmmu-esp_develop_9.2.2_20260417-x86_64-linux-gnu.tar.xz
@@ -174,18 +179,18 @@ jobs:
 
   # Fuzz the firmware core under libFuzzer, two minutes (fuzz.yml; an hour each night).
   fuzz:
-    needs: firmware-changed
-    if: needs.firmware-changed.outputs.changed == 'true'
+    needs: changed
+    if: needs.changed.outputs.firmware == 'true'
     uses: ./.github/workflows/fuzz.yml
     with:
       seconds: 120
 
   # One result for the whole check, whatever its jobs and boards (staging.yml's staged
-  # requires it). A job is skipped only where the firmware has not changed, or after one
+  # requires it). A job is skipped only where nothing it checks changed, or after one
   # that failed, which fails this.
   passed:
     if: always()
-    needs: [firmware-changed, check, core, coverage, firmware, qemu, fuzz]
+    needs: [changed, check, core, coverage, firmware, qemu, fuzz]
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}" = true

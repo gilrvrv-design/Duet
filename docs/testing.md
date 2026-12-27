@@ -167,6 +167,6 @@ the wait it should give. The scenarios are defined once (`duet.studio.system_che
 `tests/test_system_check.py` runs its quick ones (`QUICK`) against a local Hub and rig.
 
 CI (`.github/workflows/ci.yml`) runs `make check`, with the tests run once, with
-coverage, and compiles the firmware for every board. It runs before `main` deploys
+coverage, and compiles the firmware for every board where it changed. It runs before `main` deploys
 (`production.yml`) and on pull requests; a push to `staging` runs the affected tests instead
 (`staging.yml`), so no push runs the tests twice.
