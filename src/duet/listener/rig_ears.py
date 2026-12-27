@@ -50,13 +50,20 @@ Hearing = Literal["rig", "hub", "hub-typical", "basic-pitch"]
 HEARING: tuple[Hearing, ...] = get_args(Hearing)
 
 
+# The keys heard as a typical piano's: C2..C7. Of a grand piano's keys and a small
+# speaker's, each one from C2 to C7 was named; below, a small speaker's keys were named as
+# other keys, and above, a grand's top keys were missed.
+TYPICAL_RANGE = (36, 96)
+
+
 def keys_heard(hearing: Hearing, waited: bool = False) -> tuple[int, int]:
-    """The lowest and highest keys ``hearing`` hears: the Hub's listeners a full piano's,
-    each key by a look of its own length (duet.listener.expected); a rig's own ears the
-    middle of it, and more where they are told which keys to wait for (``waited``)."""
-    if hearing != "rig":
-        return PIANO_RANGE
-    return WAITED_RANGE if waited else HEARD_RANGE
+    """The lowest and highest keys ``hearing`` hears. On the Hub each key has a look of
+    its own length (duet.listener.expected): Basic Pitch and a piano's own learned sound
+    hear a full piano's keys, a typical piano's bar ``TYPICAL_RANGE``. A rig's own ears
+    hear the middle, and more where they are told which keys to wait for (``waited``)."""
+    if hearing == "rig":
+        return WAITED_RANGE if waited else HEARD_RANGE
+    return TYPICAL_RANGE if hearing == "hub-typical" else PIANO_RANGE
 
 
 def hearings() -> list[Hearing]:
@@ -279,7 +286,8 @@ def keys_in(
     """The pianist, as the Hub's own listeners hear them in ``sound``: by Basic Pitch if
     ``hearing`` says so, else the standard way. The rest as ``rig_keys``."""
     if hearing != "basic-pitch":
-        yield MicKeys(MicListener(sound.rate, robot=robot, keyboard=keyboard), sound)
+        names = MicListener(sound.rate, robot, keys_heard(hearing), keyboard=keyboard)
+        yield MicKeys(names, sound)
         return
     tone = BottleTone(VIRTUAL if virtual_bottles else None)
     keys = BasicPitchKeys(BasicPitchListener(BasicPitch(), tone=tone), sound)

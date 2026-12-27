@@ -118,7 +118,9 @@ def test_each_way_of_hearing_has_its_own_keys():
     from duet.listener.rig_ears import HEARING, keys_heard
     from duet.music.pitch import HEARD_RANGE, PIANO_RANGE, WAITED_RANGE
 
-    for hub in (h for h in HEARING if h != "rig"):  # the Hub's listeners: a full piano
-        assert keys_heard(hub) == keys_heard(hub, waited=True) == PIANO_RANGE
+    for full in ("hub", "basic-pitch"):  # a learned piano, and Basic Pitch: a full piano
+        assert keys_heard(full) == keys_heard(full, waited=True) == PIANO_RANGE
+    assert keys_heard("hub-typical") == (36, 96)  # as a typical piano: C2..C7
+    assert set(HEARING) == {"rig", "hub", "hub-typical", "basic-pitch"}
     assert keys_heard("rig") == HEARD_RANGE  # as its firmware names them
     assert keys_heard("rig", waited=True) == WAITED_RANGE
