@@ -5,8 +5,12 @@ import shlex
 import mido
 import pytest
 
+from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.music.pitch import name_to_midi
+from duet.orchestrator.timelines import led_count
+from duet.songwriter.midi_io import save_midi
 from duet.studio.cli import build_parser, main
-from helpers import EXAMPLE
+from helpers import EXAMPLE, make_song
 from pinned import pinned
 
 
@@ -42,6 +46,42 @@ def test_play_with_a_bot_on_the_piano(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "robot (bot): 9/9 notes, max timing error 0 us" in out
     assert "pianist (bot): 4/4 notes, max timing error 0 us" in out
+
+
+SCALE = ["C5", "D5", "E5", "F5", "G5", "A5", "B5", "C6"]
+
+
+def planned(tmp_path, *options: str) -> list[dict]:
+    """The commands of the plan file ``duet *options plan`` writes for a scale's MIDI file."""
+    notes = [(1 + i // 4, 1 + i % 4, 1, p) for i, p in enumerate(SCALE)]
+    midi, plan = tmp_path / "scale.mid", tmp_path / "scale.plan"
+    save_midi(make_song(robot=notes, pianist=[(1, 1, 1, "C4")]), str(midi))
+    assert main([*options, "plan", str(midi), "-o", str(plan)]) == 0
+    return [json.loads(line) for line in plan.read_text().splitlines()[1:]]
+
+
+@pytest.mark.parametrize("robot", ["bottles-v1", "glock-v1"])
+def test_a_midi_file_is_planned_for_the_robot_asked_for(robot, tmp_path):
+    """Its own positions, within its own limits: not the default bottles'."""
+    asked = robot_profile(robot)
+    carriage = asked.instrument.bot
+    at = {n.midi: p for n, p in zip(asked.notes, carriage.positions, strict=True)}
+    moves = [m for m in planned(tmp_path, "--robot", robot) if m["type"] == "move_at"]
+    pitches = map(name_to_midi, SCALE)  # one below the glockenspiel is played an octave up
+    assert [m["target_steps"] for m in moves] == [at[p if p in at else p + 12] for p in pitches]
+    assert {m["v_max_mm_s"] for m in moves} == {carriage.kinematics.v_max_mm_s}
+
+
+def test_a_midi_file_is_planned_for_the_piano_asked_for(tmp_path):
+    lights = [m for m in planned(tmp_path, "--piano", "piano-25") if m["type"] == "led_frame_at"]
+    assert lights[0]["count"] == led_count(keyboard_profile("piano-25"))  # the count-in: all
+
+
+def test_a_song_for_another_carriage_is_refused(tmp_path):
+    out = tmp_path / "x.plan"
+    with pytest.raises(SystemExit, match="is for bottles-v1, not glock-v1: give --robot"):
+        main(["--robot", "glock-v1", "plan", str(EXAMPLE), "-o", str(out)])
+    assert not out.exists()
 
 
 def test_a_midi_import_says_what_it_ignored(tmp_path, capsys):

@@ -125,7 +125,7 @@ def cmd_firmware_test(args) -> int:
         else {Path(f).name: Path(f).read_bytes() for f in args.files}
     )
     trial = Trial(
-        song=read_song(args.song) if args.song else None,
+        song=read_song(args, args.song) if args.song else None,
         source=args.source,
         mode="wait" if args.wait else "play",
         carriage=args.carriage,

@@ -24,9 +24,7 @@ from duet.listener.listening import midi_keys
 from duet.listener.rig_ears import HEARING
 from duet.music.song import Duo, Song, load_song
 from duet.orchestrator.fitting import for_the_rig
-from duet.orchestrator.performers import (
-    in_use,
-)
+from duet.orchestrator.performers import Bot, Instruments, in_use, performers
 from duet.rig_sim.play import SOURCES
 from duet.songwriter.midi_io import read_midi, save_midi
 
@@ -92,9 +90,12 @@ def instruments_asked(args) -> dict[str, Instrument]:
     return in_use(robot_asked(args), keyboard_asked(args))
 
 
-def read_song(path: str) -> Song:
+def read_song(args, path: str) -> Song:
+    """The song in the file ``path``: a MIDI file's parts are for the ``--robot`` and the
+    ``--piano``, and song JSON's for the instruments it names."""
     if Path(path).suffix.lower() in (".mid", ".midi"):
-        score, warnings = read_midi(path, title=Path(path).stem)
+        duo = duo_asked(args, robot_asked(args))
+        score, warnings = read_midi(path, title=Path(path).stem, duo=duo)
         for warning in warnings:  # what the import had to ignore or change
             print(f"warning: {warning}", file=sys.stderr)
         return score
@@ -111,13 +112,25 @@ def write_song(score: Song, path: str) -> None:
 def song_asked(args, robot: RobotProfile) -> Song:
     """The song a command plays: read, cut to ``--only`` if given, and its bot parts made
     playable (saying so when something changed)."""
-    score = read_song(args.song)
+    score = read_song(args, args.song)
     if args.only:
         score = score.only(args.only)
+    _for_this_carriage(score, robot, instruments_asked(args))
     result, _ = for_the_rig(score, robot, keyboard_asked(args))
     if result.changes:
         print(f"repaired {len(result.changes)} problem(s) so the bots can play it")
     return result.song
+
+
+def _for_this_carriage(score: Song, robot: RobotProfile, playing: Instruments) -> None:
+    """Refuses a song with a part for another carriage than ``robot``: its moves would be
+    the other's, by the other's limits."""
+    for bot in performers(score, playing):
+        asked = score.parts[bot.part].instrument
+        if isinstance(bot, Bot) and bot.moves and asked not in playing:
+            raise SystemExit(
+                f"the {bot.part} part is for {asked}, not {robot.id}: give --robot {asked}"
+            )
 
 
 def shared_options() -> dict[str, argparse.ArgumentParser]:

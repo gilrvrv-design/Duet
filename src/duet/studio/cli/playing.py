@@ -318,7 +318,7 @@ def cmd_grade(args) -> int:
         record = Record.load(args.source)
         report = graded_record(record)
     else:
-        report = grade_take(*_score_and_played(args.source, args.played))
+        report = grade_take(*_score_and_played(args))
     for g in report.grades:
         if g.result != "hit":
             print(f"bar {g.expected.bar}: {g.result}")
@@ -326,13 +326,13 @@ def cmd_grade(args) -> int:
     return 0
 
 
-def _score_and_played(score_path: str, played_path: str):
+def _score_and_played(args):
     """A score, what the pianist played in a MIDI file (times from its start), and the
     part they played."""
 
-    score = read_song(score_path)
+    score = read_song(args, args.source)
     now, played = 0.0, []
-    for msg in mido.MidiFile(played_path):  # iterating gives times in seconds
+    for msg in mido.MidiFile(args.played):  # iterating gives times in seconds
         now += msg.time
         if msg.type == "note_on" and msg.velocity > 0:
             played.append(PlayedNote(round(now * 1e6), msg.note, msg.velocity))

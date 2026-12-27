@@ -28,7 +28,7 @@ commands = Commands()
 
 def cmd_check(args) -> int:
     """Every part, by its performer; fails if a bot cannot play its part."""
-    score = read_song(args.song)
+    score = read_song(args, args.song)
     problems = song_problems(score, instruments_asked(args))
     print(f"{score.meta.title}: {score.bar_count} bars, level {human_difficulty(score)}")
     for part, found in problems.items():
@@ -40,14 +40,14 @@ def cmd_check(args) -> int:
 
 
 def cmd_repair(args) -> int:
-    result = repair_bots(read_song(args.song), instruments_asked(args))
+    result = repair_bots(read_song(args, args.song), instruments_asked(args))
     write_song(result.song, args.out)
     print(result.summary() or "nothing to repair")
     return 0
 
 
 def cmd_convert(args) -> int:
-    write_song(read_song(args.song), args.out)
+    write_song(read_song(args, args.song), args.out)
     return 0
 
 
@@ -160,7 +160,7 @@ def cmd_vary(args) -> int:
             keyboard=keyboard_asked(args),
             guard=CopyrightGuard.load(),
         )
-    score, note = vary(read_song(args.song), args.instruction, edit, robot_asked(args))
+    score, note = vary(read_song(args, args.song), args.instruction, edit, robot_asked(args))
     write_song(score, args.out)
     print(note)
     return 0
