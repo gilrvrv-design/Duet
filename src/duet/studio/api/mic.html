@@ -45,6 +45,7 @@
   ol.heard li.right { border-color: var(--ok); color: var(--ok); }
   ol.heard li.wrong, ol.heard li.missed { border-color: var(--bad); color: var(--bad); }
   ol.heard li.missed { border-style: dashed; }
+  ol.heard li.outside { border-style: dashed; color: var(--muted); }
   #score { font-weight: 600; }
   /* learning the keyboard: the key asked for, the keys learned, and each key's result */
   .piano .key.asked { outline: 3px solid var(--accent); outline-offset: -3px; }
@@ -155,6 +156,7 @@ let pianist = null, board = {};  // the one listened to, and the boards (none: t
 let listening = null;
 let inputs = null;  // the ways this site can hear this board's microphone (micInputs)
 let hearing = null;  // the one chosen, which the test listens with
+let learnedKeys = [];  // of the rig's piano, each heard by its own sound
 let keyboard = null;  // the board whose microphone listens: its device id, its piano's keys
 // while learning: the keys to learn, the one at, its practice, and whether it is to be
 // skipped or every one stopped (asked maybe before the practice began)

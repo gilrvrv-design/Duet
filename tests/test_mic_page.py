@@ -44,7 +44,9 @@ def test_each_note_the_board_hears_lights_its_key(hub, device, phone):
     expect(phone.locator("#board")).to_contain_text(f"Rig: {device.serial_url} (")
     assert phone.locator("#piano .key").count() == 88
     assert_black_keys_sit_where_the_site_has_them(phone)
-    expect(phone.locator("#range")).to_contain_text("Heard from C3 to C6")
+    expect(phone.locator("#range")).to_contain_text("This method hears C3 to C6.")
+    # each way's keys, on its row
+    expect(phone.get_by_label("On the rig · C3 to C6")).to_be_checked()
     assert phone.locator("#piano .key:not(.unheard)").count() == HEARD_RANGE[1] - HEARD_RANGE[0] + 1
     phone.get_by_role("button", name="Start listening").click()
     for pitch in (60, 64, 67):
@@ -71,7 +73,10 @@ def test_how_it_listens_is_tried_then_saved_for_the_play_page(hub, device, phone
     profile.check()
     expect(phone.locator("#what-hub")).to_contain_text("No keys saved yet")
     standard.check()
-    expect(phone.locator("#range")).to_contain_text("Heard from C2 to C7")  # as a typical piano
+    expect(phone.locator("#range")).to_have_text(  # as a typical piano, and where to turn
+        "This method hears C2 to C7. For the other keys, choose "
+        "Standard: this piano's profile or Basic Pitch."
+    )
     expect(phone.locator("#piano .key.unheard")).to_have_count(88 - 61)
     basic.check()
     saved, save = phone.locator("#saved"), phone.get_by_role("button", name="Save for the Play")
@@ -298,6 +303,10 @@ def test_a_note_missed_or_not_played_is_marked(hub, phone):
     tap(phone, 60)
     expect(score).to_have_text("Played 1: 0 heard, 0 missed, 1 waited for. Wrong notes: 1.")
     expect(notes).to_have_text(["C4 missed", "✗ G4 not played"])
+    # a key this way does not listen for (far to the left, out of view): said, not counted
+    phone.evaluate("played(30, 0)")
+    expect(notes).to_have_text(["F♯1 outside this method's keys", "C4 missed", "✗ G4 not played"])
+    expect(score).to_contain_text("Played 1:")
     expect(score).to_have_text("Played 1: 0 heard, 1 missed. Wrong notes: 1.")
     tap(phone, 62)
     phone.get_by_role("button", name="Stop", exact=True).click()
@@ -414,6 +423,10 @@ def test_the_keyboard_is_learned_key_by_key_and_then_heard_by_it(
         expect(phone.locator("#heard li")).to_have_text(["G4", "E4", "C4"])
         expect(phone.locator("#board")).to_contain_text("(Standard: this piano's profile)")
         expect(phone.locator("#what-hub")).to_contain_text("2 keys saved.")
+        expect(phone.locator("#range")).to_contain_text(
+            "2 keys learned (marked), each heard by its own sound. The others are heard as "
+            "a typical piano's, C2 to C7: the shaded keys less well."
+        )
         phone.get_by_role("button", name="Stop", exact=True).click()
         expect(phone.locator("#state")).to_have_text("Stopped.")
         phone.get_by_role("button", name="Forget").click()

@@ -25,6 +25,8 @@ function showKept(kept) {
   $("learned-count").textContent = saved;
   $("what-hub").textContent = `${HEARINGS.hub.what} ${learned.length ? `${saved}.` : "No keys saved yet: teach it below."}`;
   for (const key of $("piano").children) key.classList.toggle("learned", learned.includes(Number(key.dataset.pitch)));
+  learnedKeys = learned;
+  offerWay();  // a learned key is heard, wherever it is
 }
 
 const RESULT_WORDS = { learned: "learned", unusual: "learned: unusual sound, now heard", unheard: "not heard", skipped: "skipped" };

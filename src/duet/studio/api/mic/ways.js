@@ -9,10 +9,13 @@ function drawWays() {
       offerWay();
       offerSaving();
     };
-    row.append(input, el("b", "", words.label), Object.assign(el("small", "", has ? words.what : PIANISTS[pianist].without?.[way] ?? words.without), { id: `what-${way}` }));
+    row.append(input, el("b", "", `${words.label} · ${keysOf(way)}`), Object.assign(el("small", "", has ? words.what : PIANISTS[pianist].without?.[way] ?? words.without), { id: `what-${way}` }));
     return row;
   }));
 }
+// The keys a way hears, in words; and whether they are all of the piano's.
+const hearsAll = (way) => KEYS.heard[way][0] <= KEYS.piano.low && KEYS.heard[way][1] >= KEYS.piano.high;
+const keysOf = (way) => hearsAll(way) ? `all ${KEYS.piano.high - KEYS.piano.low + 1} keys` : KEYS.heard[way].map(nameOf).join(" to ");
 // The way the Play page uses: the one saved, not the one tried. Of a real piano's rig, what
 // it comes to there; else as saved.
 function offerSaving() {
@@ -26,12 +29,18 @@ $("save").onclick = () => {
 };
 // what goes with the way chosen: the keys it hears, and learning the keyboard, if it can
 function offerWay() {
-  const [low, high] = KEYS.heard[hearing], every = low <= KEYS.piano.low && high >= KEYS.piano.high;
-  $("piano").classList.toggle("by-profile", hearing === "hub");  // marks the keys learned
+  const profile = hearing === "hub", [low, high] = KEYS.heard[profile ? "hub-typical" : hearing];
+  $("piano").classList.toggle("by-profile", profile);  // marks the keys learned
   for (const key of $("piano").children) {
-    const m = Number(key.dataset.pitch);
-    key.classList.toggle("unheard", m < low || m > high);
+    const m = Number(key.dataset.pitch);  // a learned key is heard by its own sound, wherever it is
+    key.classList.toggle("unheard", (m < low || m > high) && !(profile && learnedKeys.includes(m)));
   }
-  $("range").textContent = every ? "Every key is listened for; the lowest and highest are heard less well."
-    : `Heard from ${nameOf(low)} to ${nameOf(high)}; the shaded keys are not heard.`;
+  $("range").textContent = profile ? `${count(learnedKeys.length, "key")} learned (marked), each heard by its own sound. The others are heard as a typical piano's, ${keysOf("hub-typical")}: the shaded keys less well.`
+    : hearsAll(hearing) ? "Every key is listened for; the lowest and highest are heard less well."
+    : `This method hears ${keysOf(hearing)}.${others()}`;
+}
+// where to turn for the keys the way chosen does not hear: the ways here that hear them all
+function others() {
+  const all = inputs.hearings.filter(hearsAll).map((way) => HEARINGS[way].label);
+  return all.length ? ` For the other keys, choose ${all.join(" or ")}.` : "";
 }

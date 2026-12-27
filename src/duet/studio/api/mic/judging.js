@@ -1,6 +1,6 @@
 // What was heard on the Microphone page, listed, and judged where what was played is known.
 // A note on the piano and in the list: heard, or judged where what was played is known.
-const MARKS = { right: (name) => `✓ ${name}`, wrong: (name) => `✗ ${name} not played`, missed: (name) => `${name} missed` };
+const MARKS = { right: (name) => `✓ ${name}`, wrong: (name) => `✗ ${name} not played`, missed: (name) => `${name} missed`, outside: (name) => `${name} outside this method's keys` };
 function show(item, pitch, result) {
   const key = $("piano").querySelector(`[data-pitch="${pitch}"]`);
   key.classList.remove(...Object.keys(MARKS));
@@ -30,7 +30,8 @@ const EARLY_MS = 400, LATE_MS = 1200;  // how far from the press its note may be
 const MISSED_MS = 3000;
 let presses = [], wrong = 0;
 function played(pitch, at_ms) {
-  if (pitch < KEYS.heard[hearing][0] || pitch > KEYS.heard[hearing][1]) return;  // a key it does not listen for
+  // a key it does not listen for: said, not counted
+  if (pitch < KEYS.heard[hearing][0] || pitch > KEYS.heard[hearing][1]) return show(el("li"), pitch, "outside");
   const press = { pitch, at_ms, result: null, item: el("li") };
   press.wait = setTimeout(() => { settle(press, "missed"); showScore(); }, at_ms + zero - performance.now() + MISSED_MS);
   presses.push(press);
