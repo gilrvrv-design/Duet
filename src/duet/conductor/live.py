@@ -2,7 +2,7 @@
 on the rig while it listens to the pianist, only listens, or learns a key, and can be
 stopped at any moment.
 
-Modes: "play" (the bot plays in time, nobody is listened to), "wait" (the bot waits for
+Modes: "play" (the bot plays in time, the pianist heard or not), "wait" (the bot waits for
 each of the pianist's notes) and "follow" (the bot keeps the pianist's tempo). Every wait
 goes through the clock, so a ``StoppableClock`` stops it cleanly; the rig is then told to
 stop, which clears what it has queued (protocol 5).

@@ -395,7 +395,7 @@ function reset() {  // a new practice, shown: each view shows nothing of the las
   resetStage();
   clearWire();
   freshScore();
-  clearWay(mode);
+  clearWay(true);
   return practice;
 }
 function asked() {  // what a practice is asked to play, as chosen: the song, on which boards, how fast, heard how

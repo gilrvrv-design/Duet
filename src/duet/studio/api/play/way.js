@@ -26,11 +26,11 @@ function works(key, did, ms = LIT_MS, late = false) {  // late: ``did`` says how
 }
 function holds(key, held) { part(key).held = held; showWay(); }
 function faulted(key, detail) { part(key).mark = { state: "failed", detail }; showWay(); }
-function clearWay(mode) {  // a new practice: what the last one left to do is not shown
+function clearWay(started) {  // a new practice: what the last one left to do is not shown
   // the times each move and strike sent was due, in order, until the rig does it
   Object.assign(way, { parts: {}, due: { move_at: [], strike_at: [] } });
-  if (mode === "play") part("piano").idle = "Listen: nobody is listened to";
-  if (mode && alone()) for (const key of ["carriage", "solenoid", "bottle"]) part(key).idle = "off: the piano plays alone";
+  if (started && !heardBy()) part("piano").idle = "nobody is listened to";
+  if (started && alone()) for (const key of ["carriage", "solenoid", "bottle"]) part(key).idle = "off: the piano plays alone";
   showWay();
 }
 // The command a report of the rig's is of: the last of its kind sent, due by when it was
@@ -86,4 +86,4 @@ function wentOnTheRig(r) {  // what the rig's hardware did, against when it was 
       () => works("bottle", late ? `${name} sounded ${inMs(off)} late` : `${name} rings`, stage.rig.decay_us / 1000, late));
   }
 }
-clearWay(null);
+clearWay(false);
