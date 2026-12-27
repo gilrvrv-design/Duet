@@ -57,8 +57,8 @@ rig as it reports what its hardware does, and the Teacher says how it went.
   python tools/serve_with_rig.py
   ```
 
-One person plays at a time, by design: a second is told the rig is busy until the first
-practice ends ([why](docs/architecture.md#where-it-runs)).
+A rig plays with one person at a time, by design: a second is told it is busy until the
+first practice ends ([why, and how many play without one](docs/architecture.md#where-it-runs)).
 An acoustic piano is heard through the rig's microphone (`duet play --mic`).
 The page's piano sound is the Salamander Grand Piano by Alexander Holm
 ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), as trimmed for

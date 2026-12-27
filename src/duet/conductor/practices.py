@@ -28,6 +28,7 @@ from duet.orchestrator.performers import Instruments
 from duet.protocol import Carriage
 from duet.record import Mode
 
+KEPT_ENDED = 20  # practices that ended are kept, the latest, for the pages that followed them
 TAKE_OVER_S = 10.0  # a stopped practice ends within this; if not, the next is refused
 
 BROWSER = "Browser"  # a web page's keys (Practice.browser): asked for by the page that has them
@@ -309,10 +310,17 @@ class Practices:
         with self._lock:
             for place in practice.places:
                 self._refuse_past(place)
+            self._forget_ended()
             self._all[practice.id] = practice
             self._threads[practice.id] = thread
             thread.start()
         return practice
+
+    def _forget_ended(self) -> None:
+        """Every practice that ended but the latest KEPT_ENDED: each holds its whole log."""
+        ended = [id for id, p in self._all.items() if p.over and not self._threads[id].is_alive()]
+        for id in ended[:-KEPT_ENDED]:
+            del self._all[id], self._threads[id]
 
     def _make_room(self, places: list[Place], take_over: bool) -> None:
         """Wait where ``places`` take no practice more for those told to stop to end, each
@@ -325,11 +333,12 @@ class Practices:
                 for p in self._playing(at)
                 if p.clock.stopped or (take_over and at.exclusive)
             ]
-            ending = {p.id: p for p in on}.values()  # each once, on however many of them
-        for practice in ending:
+            # each once, on however many of them
+            ending = {p.id: (p, self._threads[p.id]) for p in on}.values()
+        for practice, _ in ending:
             practice.stop()
-        for practice in ending:
-            self._threads[practice.id].join(TAKE_OVER_S)
+        for _, thread in ending:
+            thread.join(TAKE_OVER_S)
 
     def _refuse_past(self, place: Place) -> None:
         """Refuses a practice more where ``place`` takes none."""

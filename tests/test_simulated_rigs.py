@@ -3,15 +3,16 @@ same time on one server, none stopping another, up to a limit."""
 
 import os
 import subprocess
+import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 import pytest
 from fastapi.testclient import TestClient
 
 import native_device
 from duet.conductor.practice import Practice
-from duet.conductor.practices import Practices
+from duet.conductor.practices import KEPT_ENDED, Practices
 from duet.conductor.rigs import SimulatedRigs
 from duet.errors import Problem
 from duet.instruments.profile import robot_profile
@@ -127,6 +128,25 @@ def test_the_next_practice_waits_for_one_told_to_stop_to_give_its_rig_back():
     practices._begin(following, robot, lambda _: None)
     assert eventually(lambda: following.over, 5)
     assert (first.state, following.state, max(most)) == ("stopped", "done", 1)
+
+
+def test_only_the_latest_practices_that_ended_are_kept():
+    """Each holds its whole log: a server open for weeks must not keep them all. One that
+    plays is kept, however many ended since."""
+    practices, robot, hold = Practices({}), robot_profile(), threading.Event()
+    rig = SimulatedRigs(lambda: nullcontext("tcp://rig:1"), at_once=2)
+
+    def begin(name, work=lambda _: None):
+        return practices._begin(Practice(name, name, "play", rig), robot, work)
+
+    playing = begin("playing", lambda _: hold.wait(60))
+    for n in range(KEPT_ENDED + 5):
+        begin(str(n))
+        practices._threads[str(n)].join(5)
+    begin("last")
+    assert set(practices._all) == {"playing", "last", *map(str, range(5, KEPT_ENDED + 5))}
+    assert set(practices._threads) == set(practices._all) and not playing.over
+    hold.set()
 
 
 def test_the_site_says_its_simulated_rig_answers_and_keeps_none_running(client):
