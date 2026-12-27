@@ -153,6 +153,17 @@ def test_only_the_latest_practices_that_ended_are_kept():
     assert "playing" in practices._all
 
 
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_practices_that_failed_inside_are_forgotten_too():
+    practices, robot = Practices({}), robot_profile()
+    rig = SimulatedRigs(lambda: nullcontext("tcp://rig:1"), at_once=1)
+    for n in range(KEPT_ENDED + 5):
+        failing = practices._begin(Practice(str(n), "", "play", rig), robot, lambda _: 1 / 0)
+        practices._threads[failing.id].join(5)
+        assert failing.state == "failed"
+    assert len(practices._all) == KEPT_ENDED
+
+
 def test_the_last_recording_is_kept_however_many_practices_end_after_it():
     practices, robot = Practices({}), robot_profile()
     rig = SimulatedRigs(lambda: nullcontext("tcp://rig:1"), at_once=1)

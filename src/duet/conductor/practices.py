@@ -270,10 +270,9 @@ class Practices:
             take.device_id, take.tape = record_live(
                 links, take.marks, clock=practice.clock, watcher=practice
             )
+            self._drop_tapes_but(practice)
 
-        begun = self._begin(practice, robot, record)
-        self._drop_tapes_but(begun)
-        return begun
+        return self._begin(practice, robot, record)
 
     def _drop_tapes_but(self, latest: Practice) -> None:
         """A recording's sound is large: one is kept."""
@@ -304,8 +303,10 @@ class Practices:
 
         def run() -> None:
             self._after_greeting(practice)
-            practice.to_its_end(on_its_boards)
-            self._keep_latest(practice)
+            try:
+                practice.to_its_end(on_its_boards)
+            finally:  # failed, too: what went wrong inside is raised on
+                self._keep_latest(practice)
 
         self._make_room(practice.places, take_over)
         thread = threading.Thread(target=run, name=f"practice-{practice.id}", daemon=True)
