@@ -13,3 +13,8 @@ src/duet/studio/_release.json
 
 # Claude Code agents' working copies (git worktrees)
 .claude/
+
+# Local settings and secrets
+.env
+.env.*
+secrets.h

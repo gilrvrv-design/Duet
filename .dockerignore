@@ -13,3 +13,6 @@ docs
 !docs/bench-wiring.html
 tests
 evals
+**/.env
+**/.env.*
+**/secrets.h
