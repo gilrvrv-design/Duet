@@ -251,8 +251,8 @@ Every change is seen on the staging server before the live site:
    tests on a fourth; every test when that commit is not known or the change touches the
    build (`tools/changed_tests.py`). It deploys only if all pass, about five minutes after
    the push. Beside the gate and the deploy, the full check runs on the same commit
-   (`ci.yml`: lint, every test with coverage, the firmware for every board, QEMU,
-   fuzzing; about six minutes), while the change is tried on staging. Before pushing,
+   (`ci.yml`: lint, every test with coverage and, only where the firmware differs from
+   `main`'s, its image for every board, QEMU and fuzzing; about six minutes), while the change is tried on staging. Before pushing,
    `make precheck` (about a minute) runs lint, the changed test files and those named
    after a changed module, but the browser and timing tests; the gate is the real check.
 2. **Production**: once the change is approved on staging, its full check has passed and

@@ -1,6 +1,7 @@
 name: Fuzz
 # Fuzz the firmware core under libFuzzer (make test runs a fixed, seeded set every time;
-# this searches further): two minutes in each full check (ci.yml), and an hour each night
+# this searches further): two minutes in the full check of a change to the
+# firmware (ci.yml), and an hour each night
 # on main. The inputs it found worth keeping (its corpus) are kept between runs, so each
 # run goes on from where the last left off.
 on:

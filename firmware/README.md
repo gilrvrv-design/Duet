@@ -11,7 +11,7 @@ its own. The names follow [components](../docs/design/components.md): the rig ru
 | Path | What it is | Tested here |
 |---|---|---|
 | `lib/duet_core/` | The core, plain C++17, no Arduino, no board: the player, the instruments, the setlist, the rig panel and Orchestrator Lite ([which file is which](../docs/modules.md#firmware-firmwarelibduet_coresrc)) | `make test`, the conformance suite (`tests/conformance/`) and the full loop |
-| `boards/<board>/board.h` | One folder per board: pins, the board's name, the features it compiles in | every board builds (`pio run`), also in CI |
+| `boards/<board>/board.h` | One folder per board: pins, the board's name, the features it compiles in | every board builds (`pio run`), also in the full check of a change to the firmware |
 | `src/rig.h` | The rig, whatever board drives it: identity, LED strip, home sensor, port | — |
 | `src/flash_setlist.h` | `FlashSetlist`: the setlist in flash (LittleFS) | compiled for every hardware board |
 | `src/rig_orchestrator.h` | Installs Orchestrator Lite for the rig's own instruments, when built with `DUET_ORCHESTRATOR_LITE` | the `-lite` boards and the native device |
@@ -84,7 +84,7 @@ seeded cases on each (`FUZZ_CASES=`). Besides not crashing, the rig must keep it
 rules: strike only when homed and at rest, stay within its travel, never strike after
 an e-stop, never overflow its queue. `make -C firmware fuzz` runs the same targets under
 libFuzzer for `FUZZ_SECONDS` (default 60); it needs clang with its runtime libraries
-(`libclang-rt-18-dev` on Ubuntu). The full check fuzzes for two minutes, and a nightly
+(`libclang-rt-18-dev` on Ubuntu). The full check of a change to the firmware fuzzes for two minutes, and a nightly
 run on `main` for an hour, each going on from the inputs the last kept
 (`.github/workflows/fuzz.yml`).
 
