@@ -24,7 +24,7 @@ from duet.listener.recording import SCRIPT
 from duet.listener.rig_ears import Hearing
 from duet.music.pitch import HEARD_RANGE
 from duet.music.song import Song, clamp_tempo
-from duet.orchestrator.fitting import for_the_rig, on_the_keys
+from duet.orchestrator.fitting import on_the_keys
 from duet.orchestrator.performers import (
     Instruments,
     played_by_bots,
@@ -42,7 +42,7 @@ from duet.studio.api.rig import (
     own_carriage,
     own_rig,
 )
-from duet.studio.api.trial import plannable, try_on_the_rig
+from duet.studio.api.trial import at_its_tempo, plannable, sent_to_practise
 from duet.studio.release import commit
 from duet.teacher.grading import graded_record, summary
 
@@ -258,20 +258,18 @@ def _site_piano(asked: SongIn) -> KeyboardProfile | None:
 
 def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Instruments]:
     """The song a practice plays, at its tempo, repaired for the rig whose carriage is
-    ``robot``, and what plays each part."""
+    ``robot``, and what plays each part. Whether the rig can play it is asked at that
+    tempo, of a stored song as of one sent."""
     if asked.song is None:
         score = ctx.store.get(SONG, asked.song_id).data
     else:
-        trial = try_on_the_rig(asked.song, robot, ctx.guard)
-        if trial.stopped:
-            raise trial.stopped
-        score = trial.score
+        score = asked.song
+        sent_to_practise(score, robot, ctx.guard)
     score = score.with_tempo(clamp_tempo(score.meta.tempo_bpm * asked.tempo))
     if asked.input is None and asked.lights is None:
         score = played_by_bots(score)  # nobody plays: the rig plays every part, the piano's too
     # (with the piano's own board, the pianist plays along by its lights, unheard)
-    repaired, playing = for_the_rig(score, robot)
-    return repaired.song, playing
+    return at_its_tempo(score, robot)
 
 
 @router.post("/v1/live/listen", status_code=201)

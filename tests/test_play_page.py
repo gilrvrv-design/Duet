@@ -1130,6 +1130,25 @@ def test_a_song_the_rig_cannot_play_says_why_and_plays_on_the_piano_alone(hub, p
     expect(note).to_have_count(0)
 
 
+def test_a_song_too_fast_for_the_rig_may_be_started_slower(hub, phone):
+    """Whether the rig can play it is said of the tempo chosen."""
+    outer = [(1 + i // 32, 1 + i % 32 / 8, 0.0625, ("C5", "C6")[i % 2]) for i in range(24)]
+    fast = make_song(robot=outer, pianist=[(1, 1, 1, "C4")], title="Too fast", tempo=60)
+    httpx.post(f"{hub}/v1/songs", json=fast.to_dict()).raise_for_status()
+    phone.goto(hub)
+    expect(phone.locator("#status")).to_contain_text("bottles-v1")
+    select_song(phone, label="Too fast")
+    start, note = phone.get_by_role("button", name="Start"), phone.locator("#try-note.bad")
+    expect(note).to_contain_text("This rig cannot play it: the robot part would lose 11 of 24")
+    expect(start).to_be_disabled()
+    phone.locator("#tempo").fill("50")
+    expect(note).to_have_count(0)
+    expect(start).to_be_enabled()
+    phone.locator("#tempo").fill("100")
+    expect(note).to_be_visible()
+    expect(start).to_be_disabled()
+
+
 def test_an_added_song_is_called_unplayable_only_as_it_is_played(hub, phone):
     """A tune below the piano's keys: the duet as arranged is off them, but its piano part
     is made again to be played, and that one plays."""

@@ -41,9 +41,18 @@ $("forget-song").onclick = () => {  // the kept song chosen, out of the list and
   toMelody();  // the song the menu falls to
   chosen();
 };
-// Why the rig cannot play the song shown, as it is now played (its ``report.stopped``), or
-// null: said beside the song, with nothing to start or save until it is played another way.
+// Why the rig cannot play the song shown, as it is now played (its ``report.stopped``, then
+// as a practice at the tempo chosen would be planned: previewScore), or null: said beside
+// the song, with nothing to start until it is played another way.
 let unplayable = null;
+function sayPlayable(why) {
+  if (why === unplayable) return;
+  unplayable = why;
+  $("start").disabled = underWay() || why !== null;
+  if (why) tryNote("note bad", cannotPlay(why));
+  else tryNote("note", noteFor(tried.get($("song").value), played()));
+}
+const cannotPlay = (why) => `This rig cannot play it: ${why}.`;
 let wanted = null;  // the song last asked to be shown, and the way
 async function showSong(id = $("song").value, way = played()) {
   const ask = wanted = adaptedKey(id, way);
@@ -62,7 +71,7 @@ async function showSong(id = $("song").value, way = played()) {
   showKeys();
   showTempo();
   $("start").disabled = unplayable !== null;  // a song to practise: until now, Start had none to send
-  if (unplayable) tryNote("note bad", `This rig cannot play it: ${unplayable}.`);
+  if (unplayable) tryNote("note bad", cannotPlay(unplayable));
   $("song-note").textContent = facts(view);
   $("song-note").title = ignored(way.bottles ? tried.get(id) : view);
 }

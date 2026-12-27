@@ -31,7 +31,7 @@ from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from duet.studio.architecture import LATE_US
-from helpers import ROOT, SIMULATED_PIANIST, TWO_NOTES, eventually, timed_midi
+from helpers import ROOT, SIMULATED_PIANIST, TWO_NOTES, eventually, make_song, timed_midi
 
 
 class Pianist:
@@ -824,6 +824,36 @@ def test_a_practice_plays_one_song_and_one_it_can(client, device):
         "the robot part would lose 3 of 5 notes (60%) to fit the rig; at most 20%"
     )
     assert not client.app.state.ctx.live.busy  # nothing started
+
+
+def outer_bottles(tempo: float) -> dict:
+    """The first bottle and the last in turn, 24 times, 8 to the beat."""
+    beats = [(1 + i // 32, 1 + i % 32 / 8) for i in range(24)]
+    robot = [(bar, beat, 0.0625, ("C5", "C6")[i % 2]) for i, (bar, beat) in enumerate(beats)]
+    return make_song(robot=robot, pianist=[(1, 1, 1, "C4")], tempo=tempo).to_dict()
+
+
+@pytest.mark.parametrize("stored", [False, True])
+def test_whether_the_rig_can_play_a_song_is_asked_at_the_tempo_it_is_practised_at(client, stored):
+    """The same speed, however it is come to, gives the same answer and the same notes; a
+    stored song's as one's sent."""
+
+    def planned(written: float, share: float):
+        song = outer_bottles(written)
+        sent = (
+            {"song_id": client.post("/v1/songs", json=song).json()["id"]}
+            if stored
+            else {"song": song}
+        )
+        asked = {"tempo": share, "input": VIRTUAL, "link": "tcp://rig:1", "profile": "bottles-v1"}
+        return client.post("/v1/live/planned", json=sent | asked)
+
+    for written, share in ((60, 1), (30, 2)):  # a carriage crosses the rail too slowly
+        refused = planned(written, share)
+        assert (refused.status_code, refused.json()["code"]) == (422, "SONG_UNPLAYABLE")
+    for written, share in ((30, 1), (60, 0.5)):
+        notes = planned(written, share).json()["notes"]
+        assert len([n for n in notes if n["part"] == "robot"]) == 24
 
 
 def test_a_practice_starts_at_once_while_the_status_bar_asks_the_rig():

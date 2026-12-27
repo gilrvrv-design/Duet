@@ -263,8 +263,14 @@ async function previewScore() {
   if (!songToPlay().song) return;  // being adapted: its score is asked for once it is (showChosen)
   try {
     const planned = await api("/v1/live/planned", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...asked(), mode, ...lighting() }) });
-    if (ask === previews && !practising) planScore(planned, false);
-  } catch { if (ask === previews && !practising) clearScore(); }  // a song that cannot be planned: Start says why
+    if (ask !== previews || practising) return;
+    planScore(planned, false);
+    sayPlayable(null);
+  } catch (err) {
+    if (ask !== previews || practising) return;
+    clearScore();  // for any other reason, Start says why
+    if (err.code === "SONG_UNPLAYABLE") sayPlayable(err.message);
+  }
 }
 
 // A practice this page runs (POST /v1/live), shown from when it is started until another

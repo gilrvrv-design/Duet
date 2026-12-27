@@ -12,14 +12,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal
 
-from duet.instruments.profile import RobotProfile
+from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Level, Song
 from duet.music.timing import timed_events
 from duet.music.track import Find
 from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.for_piano import find_tunes
-from duet.orchestrator.performers import Instruments, human_difficulty, off_the_keyboard
+from duet.orchestrator.performers import Instruments, human_difficulty, in_use, off_the_keyboard
 from duet.orchestrator.plan import Plan, build_plan
 from duet.orchestrator.repair import MAX_DROP_RATIO, RepairResult
 from duet.progress import Progress, no_progress
@@ -163,20 +163,47 @@ def try_on_the_rig(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> T
     """``score`` as a practice on the rig whose carriage is ``robot`` would play it, and what
     would stop that; no song to play on any rig is a problem (SONG_TOO_LONG,
     COPYRIGHT_MATCH, SONG_UNPLAYABLE)."""
+    _a_song_to_play(score, guard)
+    repaired, playing = for_the_rig(score, robot)
+    try:
+        _on_the_carriage(score, robot)
+        _on_the_lit_keys(score, playing)
+        _fits_the_time(repaired.song)
+        _played_whole(score, repaired, playing)
+    except Problem as problem:
+        return Trial(score, repaired, problem)
+    return Trial(score, repaired, None)
+
+
+def sent_to_practise(score: Song, robot: RobotProfile, guard: CopyrightGuard) -> None:
+    """Refuses a song sent with a practice that is not one for the rig whose carriage is
+    ``robot``, however fast it is played."""
+    _a_song_to_play(score, guard)
+    _on_the_carriage(score, robot)
+    _on_the_lit_keys(score, in_use(robot, keyboard_profile()))
+
+
+def at_its_tempo(score: Song, robot: RobotProfile) -> tuple[Song, Instruments]:
+    """``score``, at the tempo it is practised at, repaired for the rig whose carriage is
+    ``robot``, and what plays each part; SONG_UNPLAYABLE where too much of it would be
+    lost at that tempo."""
+    repaired, playing = for_the_rig(score, robot)
+    _played_whole(score, repaired, playing)
+    return repaired.song, playing
+
+
+def _a_song_to_play(score: Song, guard: CopyrightGuard) -> None:
+    """Refuses what is no song to play on any rig."""
     not_too_long(score)
     has_its_parts(score)
     _not_protected(score, guard)
     _fits_the_time(score)
-    repaired, playing = for_the_rig(score, robot)
-    try:
-        _on_the_carriage(score, robot)
-        _keeps_its_notes(score, repaired)
-        _fits_the_time(repaired.song)
-        _on_the_lit_keys(repaired.song, playing)
-        plannable(repaired.song, playing)
-    except Problem as problem:
-        return Trial(score, repaired, problem)
-    return Trial(score, repaired, None)
+
+
+def _played_whole(score: Song, repaired: RepairResult, playing: Instruments) -> None:
+    """Refuses a song that ``repaired`` loses too much of, or that has no plan."""
+    _keeps_its_notes(score, repaired)
+    plannable(repaired.song, playing)
 
 
 def plannable(score: Song, playing: Instruments) -> Plan:
