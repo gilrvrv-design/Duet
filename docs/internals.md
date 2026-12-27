@@ -134,8 +134,11 @@ the board (`plan_file`) then fit each person's part onto them with one function,
 
 1. The keys are the piano's; of them, on the site's piano of a size, its keys; where a
    microphone listens, those of them it hears
-   (`keys_to_play`): `WAITED_RANGE` in wait mode, where it is told which key to listen
-   for, else `HEARD_RANGE`, the keys it can name (`duet.music.pitch`).
+   (`keys_to_play`), by the way it is heard (`keys_heard` in `duet.listener.rig_ears`): the
+   Hub's listeners hear a full piano's keys, each by a look of its own length
+   (`look_s` in `duet.listener.expected`: longer for a low key, shorter for a high one); a
+   rig's own ears `WAITED_RANGE` in wait mode, where they are told which key to listen
+   for, else `HEARD_RANGE`, the keys they can name (`duet.music.pitch`).
 2. The whole part moves by the whole octaves that put the most of its notes on the keys
    (of those, the smallest move, then upward).
 3. Where notes are still off them, whole passages move by octaves

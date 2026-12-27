@@ -112,3 +112,13 @@ def test_the_board_listens_for_the_next_note_from_its_early_light_before_the_wai
     board.arrive()  # heard while the bottles still played
     assert ears.wait_for(frozenset({60}), 1_000, Waiting(board=board)) == 1_200
     assert board.sent[1:] == [Expect(ch=3, t_us=1_000, pitches=(60,))]
+
+
+def test_each_way_of_hearing_has_its_own_keys():
+    from duet.listener.rig_ears import HEARING, keys_heard
+    from duet.music.pitch import HEARD_RANGE, PIANO_RANGE, WAITED_RANGE
+
+    for hub in (h for h in HEARING if h != "rig"):  # the Hub's listeners: a full piano
+        assert keys_heard(hub) == keys_heard(hub, waited=True) == PIANO_RANGE
+    assert keys_heard("rig") == HEARD_RANGE  # as its firmware names them
+    assert keys_heard("rig", waited=True) == WAITED_RANGE

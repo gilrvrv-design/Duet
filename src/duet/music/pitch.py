@@ -25,12 +25,14 @@ class PitchError(ValueError):
     """Raised when a pitch name or number is not valid."""
 
 
+PIANO_RANGE = (21, 108)  # A0..C8: a full piano's keys
 COMFORTABLE_RANGE = (48, 84)  # C3..C6: where a pianist plays without stretching
-# The keys a microphone names (duet.listener.mic, and on the board duet_hearing's
-# kPianoLow and kPianoHigh, checked against it).
+# The keys a rig's own ears name (the board's duet_hearing: its kPianoLow and kPianoHigh,
+# checked against it). The Hub's listeners hear a full piano's (duet.listener.rig_ears,
+# ``keys_heard``).
 HEARD_RANGE = COMFORTABLE_RANGE
-# The keys heard when they are waited for by name (duet.listener.expected): C2..C7. Of
-# recorded piano notes, all from C3 up and most of C2 to B2; few below or above.
+# The keys a rig's own ears hear when they are waited for by name: C2..C7. Of recorded
+# piano notes, all from C3 up and most of C2 to B2; few below or above.
 WAITED_RANGE = (36, 96)
 
 

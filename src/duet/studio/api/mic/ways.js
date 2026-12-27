@@ -26,12 +26,12 @@ $("save").onclick = () => {
 };
 // what goes with the way chosen: the keys it hears, and learning the keyboard, if it can
 function offerWay() {
-  const every = hearing === "basic-pitch";
+  const [low, high] = KEYS.heard[hearing], every = low <= KEYS.piano.low && high >= KEYS.piano.high;
   $("piano").classList.toggle("by-profile", hearing === "hub");  // marks the keys learned
   for (const key of $("piano").children) {
     const m = Number(key.dataset.pitch);
-    key.classList.toggle("unheard", !every && (m < KEYS.heard[0] || m > KEYS.heard[1]));
+    key.classList.toggle("unheard", m < low || m > high);
   }
   $("range").textContent = every ? "Every key is listened for; the lowest and highest are heard less well."
-    : `Heard from ${nameOf(KEYS.heard[0])} to ${nameOf(KEYS.heard[1])}; the shaded keys are not heard.`;
+    : `Heard from ${nameOf(low)} to ${nameOf(high)}; the shaded keys are not heard.`;
 }

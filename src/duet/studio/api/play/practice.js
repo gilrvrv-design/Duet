@@ -400,11 +400,12 @@ function reset() {  // a new practice, shown: each view shows nothing of the las
 }
 function asked() {  // what a practice is asked to play, as chosen: the song, on which boards, how fast, heard how
   const piano = sitePiano() ? { piano: sitePiano() } : {};
-  return { ...songToPlay(), ...practisedWith(), ...piano, tempo: $("tempo").value / 100, input: heardBy() };
+  const hearing = byMicrophone() && inputs ? { hearing: defaultHearing(inputs) } : {};  // a way hears its own keys
+  return { ...songToPlay(), ...practisedWith(), ...piano, ...hearing, tempo: $("tempo").value / 100, input: heardBy() };
 }
 async function request(p) {  // whether the site plays it, saying why not
   try {  // Start always plays: one rig, so it stops what plays
-    await p.start({ ...asked(), take_over: true, show_next: showNext, ...(byMicrophone() ? { hearing: defaultHearing(inputs) } : {}) });
+    await p.start({ ...asked(), take_over: true, show_next: showNext });
     return true;
   } catch (err) {
     $("play-note").className = "note bad";

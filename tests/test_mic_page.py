@@ -71,6 +71,8 @@ def test_how_it_listens_is_tried_then_saved_for_the_play_page(hub, device, phone
     profile.check()
     expect(phone.locator("#what-hub")).to_contain_text("No keys saved yet")
     standard.check()
+    expect(phone.locator("#piano .key.unheard")).to_have_count(0)  # the Hub names every key
+    expect(phone.locator("#range")).to_contain_text("Every key is listened for")
     basic.check()
     saved, save = phone.locator("#saved"), phone.get_by_role("button", name="Save for the Play")
     expect(saved).to_have_text("The Play page uses: On the rig.")

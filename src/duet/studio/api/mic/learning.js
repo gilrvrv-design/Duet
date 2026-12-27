@@ -3,8 +3,8 @@
 // what a microphone names, lowest first.
 function keysToLearn(answer) {
   const strip = answer.board.strip, P = KEYS.piano;
-  const low = Math.max(strip ? strip.low : P.low, KEYS.heard[0]);
-  const high = Math.min(strip ? strip.high : P.high, KEYS.heard[1]);
+  const low = Math.max(strip ? strip.low : P.low, KEYS.heard.hub[0]);
+  const high = Math.min(strip ? strip.high : P.high, KEYS.heard.hub[1]);
   return Array.from({ length: Math.max(0, high - low + 1) }, (_, i) => low + i);
 }
 

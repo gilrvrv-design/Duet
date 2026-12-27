@@ -23,7 +23,7 @@ from typing import Protocol
 
 import numpy as np
 
-from duet.listener.expected import CHORD_SHARE, HOP_S, TYPICAL, ExpectedNotes, Ratios
+from duet.listener.expected import CHORD_SHARE, HOP_S, TYPICAL, ExpectedNotes, Ratios, Sound
 
 MARGIN = 0.5  # a learned key's bar: this share of what it measured
 # The lowest bar a learned key gets. A neighbouring semitone puts its power beside the
@@ -123,12 +123,17 @@ class _Lenient(ExpectedNotes):
     def _bar(self, pitch: int) -> Ratios:
         return FLOOR
 
-    def looks_since(self, t_us: int) -> list[tuple[np.ndarray, float]]:
-        """The looks at the sound (each windowed frame and its energy) from the one in
-        which a press at ``t_us`` was found."""
+    def sounds_since(self, t_us: int) -> list[Sound]:
+        """The sound at each look from the one in which a press at ``t_us`` was found."""
         attack_end_us = t_us + round(HOP_S * 1e6)
-        return [(frame, energy) for frame, energy, _, end_us in self._history
-                if end_us >= attack_end_us]  # fmt: skip
+        return [sound for sound, _, _, end_us in self._history if end_us >= attack_end_us]
+
+    def measured(self, sound: Sound, pitch: int) -> tuple[float, ...]:
+        """The four measures (``Ratios``) of ``pitch`` in its look at ``sound``."""
+        frame, energy = self._cut(sound, pitch)
+        on, side, low, odd, even = self._features(frame, pitch, ())
+        return tuple(min(MOST, a / max(b, 1e-12)) for a, b in
+                     ((on, side), (on, low), (odd, even), (on, energy)))  # fmt: skip
 
 
 @dataclass
@@ -150,14 +155,8 @@ class KeyLearner:
         pressed_us = self._ears.heard.get(self.pitch)
         if pressed_us is None:
             return None
-        looks = self._ears.looks_since(pressed_us)[:MEASURED_FRAMES]
-        if len(looks) < MEASURED_FRAMES:
+        sounds = self._ears.sounds_since(pressed_us)[:MEASURED_FRAMES]
+        if len(sounds) < MEASURED_FRAMES:
             return None
-        each = [self._measured(frame, energy) for frame, energy in looks]
+        each = [self._ears.measured(sound, self.pitch) for sound in sounds]
         return KeySound(Ratios(*(median(m) for m in zip(*each, strict=True))))
-
-    def _measured(self, frame: np.ndarray, energy: float) -> tuple[float, ...]:
-        """The four measures (``Ratios``) of the key in one look at the sound."""
-        on, side, low, odd, even = self._ears._features(frame, self.pitch, ())
-        return tuple(min(MOST, a / max(b, 1e-12)) for a, b in
-                     ((on, side), (on, low), (odd, even), (on, energy)))  # fmt: skip

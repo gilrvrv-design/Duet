@@ -13,8 +13,7 @@ from duet.conductor.link.gateway import DeviceGateway
 from duet.instruments.profile import RobotProfile
 from duet.listener.keyboard import Keyboards
 from duet.listener.listening import KeyInput
-from duet.listener.rig_ears import Hearing, hearings, rig_keys
-from duet.music.pitch import HEARD_RANGE, WAITED_RANGE
+from duet.listener.rig_ears import Hearing, hearings, keys_heard, rig_keys
 from duet.protocol import SIMULATED_BOARDS
 from duet.record import Mode
 
@@ -77,10 +76,11 @@ def needs_ears(mode: Mode) -> bool:
     return mode != "play"
 
 
-def heard_in(mode: Mode) -> tuple[int, int]:
-    """The lowest and highest keys a microphone hears in ``mode``: more where it is told
-    which to wait for than where it names whatever is played."""
-    return WAITED_RANGE if mode == "wait" else HEARD_RANGE
+def heard_in(mode: Mode, hearing: Hearing) -> tuple[int, int]:
+    """The lowest and highest keys a microphone heard by ``hearing`` hears in ``mode``
+    (``keys_heard``): a rig's own ears more where they are told which to wait for than
+    where they name whatever is played."""
+    return keys_heard(hearing, waited=mode == "wait")
 
 
 def heard_where(link: str, hearing: Hearing) -> Hearing:

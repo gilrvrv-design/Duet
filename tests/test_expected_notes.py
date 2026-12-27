@@ -2,6 +2,7 @@
 asks it, on synthesized piano tones in a quiet room."""
 
 import numpy as np
+import pytest
 
 from duet.instruments.profile import robot_profile
 from duet.listener.expected import ExpectedNotes
@@ -45,6 +46,20 @@ def test_the_note_waited_for_is_heard_when_pressed():
     ears = listen(scene([(0.5, C4)]), [C4])
     assert ears.all_heard
     assert abs(ears.heard[C4] - 500_000) < 150_000  # about when the key went down
+
+
+def test_a_key_outside_the_middle_has_a_look_of_its_own_length():
+    from duet.listener.expected import FRAME_S, look_s
+
+    assert look_s(48) == look_s(60) == look_s(84) == FRAME_S  # C3..C6: as KeyGlow tested
+    assert look_s(36) == pytest.approx(2 * FRAME_S)  # an octave lower: twice as long
+    assert look_s(96) < look_s(85) < FRAME_S / 2  # short enough for a string tuned sharp
+
+
+def test_a_low_key_waited_for_is_heard_and_its_neighbour_is_not():
+    A1, AS1 = 33, 34
+    assert listen(scene([(0.5, A1)]), [A1]).all_heard
+    assert not listen(scene([(0.5, AS1)]), [A1]).heard
 
 
 def test_a_neighbouring_semitone_or_another_octave_is_not_the_note():

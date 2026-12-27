@@ -22,7 +22,7 @@ from duet.conductor.rigs import LinkedRig, Rig
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile, robot_profile
 from duet.listener.recording import SCRIPT
 from duet.listener.rig_ears import Hearing
-from duet.music.pitch import HEARD_RANGE
+from duet.music.pitch import PIANO_RANGE
 from duet.music.song import Song, clamp_tempo
 from duet.orchestrator.fitting import on_the_keys
 from duet.orchestrator.performers import (
@@ -77,9 +77,9 @@ class ListenIn(BoardsIn):
 
 
 class LearnIn(BoardsIn):
-    """A key to learn the sound of, on the boards: its MIDI pitch, one a microphone names."""
+    """A key to learn the sound of, on the boards: its MIDI pitch, a piano's."""
 
-    pitch: int = Field(ge=HEARD_RANGE[0], le=HEARD_RANGE[1])
+    pitch: int = Field(ge=PIANO_RANGE[0], le=PIANO_RANGE[1])
 
 
 class RecordIn(BoardsIn):
@@ -98,6 +98,8 @@ class SongIn(BoardsIn):
     # how fast, as a share of the song's tempo (KeyGlow's 30-200%): slower to learn it
     tempo: float = Field(default=1.0, ge=0.3, le=2.0)
     input: str | None = None  # how the server hears the pianist (GET /v1/live/inputs)
+    # how the rig's microphone is heard (GET /v1/live/inputs, hearings); none: DUET_HEARING
+    hearing: Hearing | None = None
     # the site's piano the pianist plays, of a size (SITE_PIANOS); none: the keyboard the
     # song is written for. A board that lights the keys (``lights``) has its own piano's:
     # with one, a size is LIVE_INVALID.
@@ -126,8 +128,6 @@ class PracticeIn(SongIn):
     # light the pianist's next keys too, in a colour of their own (the Play page's "Show
     # next key")
     show_next: bool = False
-    # how the rig's microphone is heard (GET /v1/live/inputs, hearings); none: DUET_HEARING
-    hearing: Hearing | None = None
 
 
 class BoardIn(BaseModel):
@@ -235,9 +235,16 @@ def planned(ctx: Ctx, asked: PlannedIn):
     piano = _site_piano(asked)
     score, playing = _practised(ctx, asked, _carriage(ctx, asked))
     strip = asked.board.board("LIVE_INVALID").strip if asked.board is not None else None
-    heard = heard_in(asked.mode) if asked.input == RIG_MIC else None
+    heard = _heard(ctx, asked) if asked.input == RIG_MIC else None
     score, playing, fit = on_the_keys(score, playing, strip, heard, piano)
     return planned_score(score, plannable(score, playing).planned, fit)
+
+
+def _heard(ctx: Ctx, asked: PlannedIn) -> tuple[int, int]:
+    """The keys the microphone on the boards hears in the practice ``asked`` for: the
+    piano's own board's, else the rig's, heard as asked or the server's own way."""
+    hearing = heard_where(asked.lights or asked.link or "", asked.hearing or ctx.live.hearing)
+    return heard_in(asked.mode, hearing)
 
 
 def _site_piano(asked: SongIn) -> KeyboardProfile | None:

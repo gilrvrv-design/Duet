@@ -125,14 +125,14 @@ def test_a_site_that_keeps_nothing_learns_and_forgets_only_a_dialed_rig_s(device
         assert started.status_code == 201, started.text  # it has not dialed in: it fails
 
 
-def test_a_key_off_the_board_s_piano_or_unheard_is_refused(client, device, piano_device):
+def test_a_key_off_the_board_s_piano_or_off_any_piano_is_refused(client, device, piano_device):
     assert (
         piano_device.api("POST", "/api/piano", {"low": 48, "high": 72, "strip_key": 48})[0] == 200
     )
     messages = learn(client, D5, **on(device), lights=piano_device.serial_url)
     view = messages[-1]["practice"]
     assert view["state"] == "failed" and "D5 is not on the piano's keys (C3-C5)" in view["detail"]
-    assert client.post("/v1/live/learn", json={"pitch": 30, **on(device)}).status_code == 422
+    assert client.post("/v1/live/learn", json={"pitch": 12, **on(device)}).status_code == 422
 
 
 def test_a_board_with_no_strip_learns_with_its_key_dark():

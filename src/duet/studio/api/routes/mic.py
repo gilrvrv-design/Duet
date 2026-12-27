@@ -22,8 +22,7 @@ from duet.conductor.practice_log import key_view
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.keyboard import KeyboardSound
 from duet.listener.recording import script_view
-from duet.listener.rig_ears import PageSound
-from duet.music.pitch import HEARD_RANGE
+from duet.listener.rig_ears import HEARING, PageSound, keys_heard
 from duet.rig_sim.audio import SCRIPTED_PIANIST
 from duet.rig_sim.view import rig_scripts, stage
 from duet.studio.api.context import Ctx
@@ -49,14 +48,14 @@ class ForgetIn(BaseModel):
 
 def keys() -> dict:
     """The piano the page draws, as the Play page draws it (``stage``'s piano: its lowest
-    and highest key, and where each key is), and the keys a microphone names (the lowest
-    and highest) and the bottles, as MIDI pitches;
+    and highest key, and where each key is), and the keys each way of hearing names (``heard``: the
+    lowest and highest) and the bottles, as MIDI pitches;
     and how many samples a second of its own microphone the page sends,
     and the link that asks for it (``PAGE``); and what the
     virtual pianist plays, from when the microphone listens."""
     return {
         "piano": stage(robot_profile(), keyboard_profile())["piano"],
-        "heard": list(HEARD_RANGE),
+        "heard": {hearing: list(keys_heard(hearing)) for hearing in HEARING},
         "bottles": robot_profile().pitches,
         "rate": PageSound().rate,
         "page": PAGE,

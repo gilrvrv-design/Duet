@@ -28,7 +28,7 @@ from duet.instruments.profile import RobotProfile
 from duet.listener.expected import ExpectedNotes, bottle_partials, ringing, struck_on
 from duet.listener.keyboard import KeyboardSound
 from duet.listener.listening import KeyInput, Presses, wait_until
-from duet.music.pitch import HEARD_RANGE, midi_to_hz
+from duet.music.pitch import PIANO_RANGE, midi_to_hz
 from duet.record import PlayedNote
 
 FRAME = 2048  # pitch analysis window
@@ -54,7 +54,7 @@ class RobotSound:
 class MicListener:
     sr: int
     robot: RobotProfile | None = None
-    piano_range: tuple[int, int] = HEARD_RANGE  # what the pianist plays
+    piano_range: tuple[int, int] = PIANO_RANGE  # the keys it names
     flux_threshold: float = 0.5  # relative to the attacks of the last notes heard
     residual_ratio: float = 0.35  # what must remain after masking to count as piano
     keyboard: KeyboardSound | None = None  # its keys' own sound, where learned
@@ -160,27 +160,34 @@ class MicListener:
         return self._buffer_t0 + round(sample / self.sr * 1_000_000)
 
     def _resolve_pending(self) -> list[PlayedNote]:
-        """Name each attack once 40 ms of audio after it has arrived."""
-        out, keep = [], []
+        """Name each attack, in turn, once enough sound after it has arrived: 40 ms and
+        a frame to find its key, then that key's looks (``_holds``), longer for a low key."""
+        out = []
         settle = int(SETTLE_S * self.sr)
-        for start, flux in self._pending:
-            if start + max(settle + FRAME, HOLD + self._judge.frame) > self._end:
-                keep.append((start, flux))
-                continue
-            note = self._name_note(start)
+        while self._pending:
+            start, flux = self._pending[0]
+            if start + settle + FRAME > self._end:
+                break
+            note = None
+            if self._time_of(start) - self._last_onset_us > MIN_GAP_US:  # else: still rising
+                pitch, only_bottle = self._key_at(start)
+                lowest = min(pitch, self._learned_below(pitch))
+                if start + HOLD + self._judge.look(lowest) > self._end:
+                    break
+                note = self._name_note(start, pitch, only_bottle)
+            self._pending.pop(0)
             if note is not None:
                 self._last_onset_us = note.t_us
                 if not self._bottle_struck(note.t_us):  # the bottle's attack is no piano's
                     self._note_flux.append(flux)
                 out.append(note)
-        self._pending = keep
         return out
 
     # pitch --------------------------------------------------------------------
-    def _name_note(self, start: int) -> PlayedNote | None:
-        t_us = self._time_of(start)  # ``start`` is the attack sample
-        if t_us - self._last_onset_us <= MIN_GAP_US:
-            return None  # the note just heard, still rising
+    def _key_at(self, start: int) -> tuple[int, bool]:
+        """The key the new sound at the attack at ``start`` is nearest, and whether that
+        sound may be only a bottle's (one was struck, and little is left without it)."""
+        t_us = self._time_of(start)
         settle = int(SETTLE_S * self.sr)
         segment = self._audio(start + settle, start + settle + FRAME)
         window = np.hanning(FRAME)
@@ -192,24 +199,32 @@ class MicListener:
         # Only what is new at this attack: notes that were already ringing are not it.
         spectrum = np.maximum(0.0, after - before)
         freqs = np.fft.rfftfreq(4 * FRAME, 1 / self.sr)
-        if self._bottle_struck(t_us):
-            # The new energy includes the bottle: mask its partials and see what is left.
-            # A piano note quieter than the bottle leaves little, but still holds.
-            _, full = self._best_pitch(spectrum, freqs)
-            pitch, residual = self._best_pitch(self._mask_ringing(spectrum, freqs, t_us), freqs)
-            pitch = self._learned_below(start, pitch)
-            if residual < self.residual_ratio * full and not self._holds(start, pitch):
-                return None  # the attack was only the bottle
-        else:
+        if not self._bottle_struck(t_us):
             # Nothing was struck, so the new energy is all piano: bottles that were already
             # ringing are removed by the before/after difference, even on the same note.
-            pitch = self._learned_below(start, self._best_pitch(spectrum, freqs)[0])
-            if not self._holds(start, pitch):
-                return None  # speech, a knock, a cough: not a piano note
+            return self._best_pitch(spectrum, freqs)[0], False
+        # The new energy includes the bottle: mask its partials and see what is left.
+        _, full = self._best_pitch(spectrum, freqs)
+        pitch, residual = self._best_pitch(self._mask_ringing(spectrum, freqs, t_us), freqs)
+        return pitch, residual < self.residual_ratio * full
+
+    def _name_note(self, start: int, pitch: int, only_bottle: bool) -> PlayedNote | None:
+        """The note at the attack at ``start``, whose new sound is nearest ``pitch``, if
+        it is a piano's: it holds as that key (or as the learned key an octave below).
+        With a bottle struck, a note that is not ``only_bottle`` need not hold: a piano
+        note quieter than the bottle leaves little, but still holds."""
+        t_us = self._time_of(start)
+        lower = self._learned_below(pitch)
+        if lower != pitch and self._holds(start, lower):
+            pitch = lower
+        if (only_bottle or not self._bottle_struck(t_us)) and not self._holds(start, pitch):
+            return None  # only the bottle; or speech, a knock, a cough: not a piano note
         strikes = [(s.t_us, s.pitch) for s in self.robot_sounds]
-        heard_until = self._time_of(start + HOLD + self._judge.frame)
+        heard_until = self._time_of(start + HOLD + self._judge.look(pitch))
         if struck_on(self.robot, strikes, pitch, t_us, heard_until, overtones=1):
             return None  # a bottle struck meanwhile, on this very note, is what holds
+        settle = int(SETTLE_S * self.sr)
+        segment = self._audio(start + settle, start + settle + FRAME)
         level = float(np.sqrt(np.mean(segment**2)))
         velocity = int(np.clip(30 + 97 * min(1.0, level / 0.3), 1, 127))
         return PlayedNote(t_us, pitch, velocity)
@@ -222,7 +237,7 @@ class MicListener:
         """Whether the sound from the attack at ``start`` is ``pitch`` on a piano: the
         note and its overtones stand clear of everything else, at once and still a moment
         later. A string holds its pitch; a voice glides and a knock is gone."""
-        frame = self._judge.frame
+        frame = self._judge.look(pitch)
         strikes = [(s.t_us, s.pitch) for s in self.robot_sounds]
         return all(
             self._judge.is_note(
@@ -233,16 +248,14 @@ class MicListener:
             for at in (0, HOLD)
         )
 
-    def _learned_below(self, start: int, pitch: int) -> int:
-        """The key an octave below ``pitch`` if its own sound was learned and the sound
-        from the attack at ``start`` holds as it (a key whose odd overtones are weak is
-        named as the octave above); else ``pitch``. A real key above has next to no odd
-        overtones of the lower one, so it does not hold as it."""
+    def _learned_below(self, pitch: int) -> int:
+        """The key an octave below ``pitch`` if its own sound was learned, else ``pitch``:
+        a key whose odd overtones are weak is named as the octave above, so a sound named
+        ``pitch`` that holds as the learned key below is that key. A real key above has
+        next to no odd overtones of the lower one, so it does not hold as it."""
         lower = pitch - 12
         known = self.keyboard is not None and self.keyboard.knows(lower)
-        if known and lower >= self.piano_range[0] and self._holds(start, lower):
-            return lower
-        return pitch
+        return lower if known and lower >= self.piano_range[0] else pitch
 
     def _best_pitch(self, spectrum, freqs) -> tuple[int, float]:
         def peak(hz: float) -> float:

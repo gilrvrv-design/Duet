@@ -14,10 +14,11 @@ _BOTTLES = robot_profile().instrument
 GLASS = RobotProfile(_BOTTLES.revised({"sound": _BOTTLES.sound.revised({"partials": (1.0, 2.7)})}))
 
 
-def piano(out, midi, t, dur=0.6):
-    """A piano-like tone: harmonics falling as 1/k, fast attack, exponential decay."""
+def piano(out, midi, t, dur=0.6, cents=0):
+    """A piano-like tone: harmonics falling as 1/k, fast attack, exponential decay; its
+    string tuned ``cents`` sharp."""
     n = np.arange(int(SR * dur)) / SR
-    hz = midi_to_hz(midi)
+    hz = midi_to_hz(midi) * 2 ** (cents / 1200)
     tone = sum(np.sin(2 * np.pi * hz * k * n) / k for k in range(1, 7)) * np.exp(-n / 0.4)
     i = int(SR * t)
     release = np.minimum(1, (dur - n) / 0.02)  # dampers come down over 20 ms
@@ -53,6 +54,17 @@ def test_piano_alone_is_heard_correctly():
     assert [n.pitch for n in notes] == [m for m, _ in melody]
     for note, (_, t) in zip(notes, melody, strict=True):
         assert note.t_us == pytest.approx(t * 1e6, abs=25_000)
+
+
+def test_a_full_piano_s_low_and_high_keys_are_named():
+    """A low key is told from its neighbouring semitones by a longer look, and a high one
+    is its key though its string is tuned sharp, as a piano's high strings are."""
+    audio = np.zeros(SR * 5, np.float32)
+    played = [(33, 0.5, 1.2), (43, 2.0, 0.8), (89, 3.0, 0.4), (98, 3.6, 0.4), (60, 4.2, 0.6)]
+    for midi, t, dur in played:
+        piano(audio, midi, t, dur, cents=20 if midi > 84 else 0)
+    notes = listen(audio, MicListener(SR))
+    assert [n.pitch for n in notes] == [m for m, _, _ in played]
 
 
 # A duet: the robot strikes bottles while the pianist plays, sometimes at the same moment.

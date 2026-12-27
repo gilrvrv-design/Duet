@@ -30,7 +30,7 @@ const EARLY_MS = 400, LATE_MS = 1200;  // how far from the press its note may be
 const MISSED_MS = 3000;
 let presses = [], wrong = 0;
 function played(pitch, at_ms) {
-  if (hearing !== "basic-pitch" && (pitch < KEYS.heard[0] || pitch > KEYS.heard[1])) return;  // a key it does not listen for
+  if (pitch < KEYS.heard[hearing][0] || pitch > KEYS.heard[hearing][1]) return;  // a key it does not listen for
   const press = { pitch, at_ms, result: null, item: el("li") };
   press.wait = setTimeout(() => { settle(press, "missed"); showScore(); }, at_ms + zero - performance.now() + MISSED_MS);
   presses.push(press);

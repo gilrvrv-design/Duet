@@ -41,12 +41,22 @@ from duet.listener.basic_pitch import (
 from duet.listener.keyboard import KeyboardSound
 from duet.listener.listening import KeyInput, Presses, wait_until
 from duet.listener.mic import POLL_US, REANCHOR_US, MicKeys, MicListener
+from duet.music.pitch import HEARD_RANGE, PIANO_RANGE, WAITED_RANGE
 from duet.protocol import MICROPHONE, Bottle, Expect, Heard, Listen, Message, Sound
 from duet.record import PlayedNote
 
 # where the pianist is heard in the microphone's sound, and by which listener
 Hearing = Literal["rig", "hub", "hub-typical", "basic-pitch"]
 HEARING: tuple[Hearing, ...] = get_args(Hearing)
+
+
+def keys_heard(hearing: Hearing, waited: bool = False) -> tuple[int, int]:
+    """The lowest and highest keys ``hearing`` hears: the Hub's listeners a full piano's,
+    each key by a look of its own length (duet.listener.expected); a rig's own ears the
+    middle of it, and more where they are told which keys to wait for (``waited``)."""
+    if hearing != "rig":
+        return PIANO_RANGE
+    return WAITED_RANGE if waited else HEARD_RANGE
 
 
 def hearings() -> list[Hearing]:
