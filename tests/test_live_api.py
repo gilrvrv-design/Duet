@@ -826,6 +826,19 @@ def test_a_practice_plays_one_song_and_one_it_can(client, device):
     assert not client.app.state.ctx.live.busy  # nothing started
 
 
+def test_a_song_sent_with_a_practice_that_has_no_plan_is_refused_not_started(
+    client, device, monkeypatch
+):
+    def unbuildable(score, instruments):
+        raise ValueError("key 200 is not on the keyboard")
+
+    monkeypatch.setattr("duet.studio.api.trial.build_plan", unbuildable)
+    base = {"link": device.serial_url, "profile": "bottles-v1", "mode": "play"}
+    refused = client.post("/v1/live", json=base | {"song": json.loads(TWO_NOTES.read_text())})
+    assert (refused.status_code, refused.json()["code"]) == (422, "SONG_UNPLAYABLE")
+    assert not client.app.state.ctx.live.busy  # nothing started
+
+
 def outer_bottles(tempo: float) -> dict:
     """The first bottle and the last in turn, 24 times, 8 to the beat."""
     beats = [(1 + i // 32, 1 + i % 32 / 8) for i in range(24)]

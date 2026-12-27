@@ -266,7 +266,8 @@ def _site_piano(asked: SongIn) -> KeyboardProfile | None:
 def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Instruments]:
     """The song a practice plays, at its tempo, repaired for the rig whose carriage is
     ``robot``, and what plays each part. Whether the rig can play it is asked at that
-    tempo, of a stored song as of one sent."""
+    tempo, of a stored song as of one sent; one sent must have a plan too
+    (SONG_UNPLAYABLE), where a stored one is planned once it is fitted to the keys."""
     if asked.song is None:
         score = ctx.store.get(SONG, asked.song_id).data
     else:
@@ -276,7 +277,10 @@ def _practised(ctx: Ctx, asked: SongIn, robot: RobotProfile) -> tuple[Song, Inst
     if asked.input is None and asked.lights is None:
         score = played_by_bots(score)  # nobody plays: the rig plays every part, the piano's too
     # (with the piano's own board, the pianist plays along by its lights, unheard)
-    return at_its_tempo(score, robot)
+    score, playing = at_its_tempo(score, robot)
+    if asked.song is not None:
+        plannable(score, playing)  # one sent that has no plan is refused, not started
+    return score, playing
 
 
 @router.post("/v1/live/listen", status_code=201)
