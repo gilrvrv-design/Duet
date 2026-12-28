@@ -174,7 +174,7 @@ def system_architecture() -> str:
     group(780, 144, 190, 274, "Songwriter", "", HUB)
     box(792, 168, 166, 38, "Transcribe", "a recording → MIDI")
     box(792, 218, 166, 38, "Read notes", "MIDI → notes, beats, players")
-    box(792, 268, 166, 38, "Melody", "finds the tune, once a song")
+    box(792, 268, 166, 38, "Melody", "melodyline finds the tune")
     box(792, 318, 166, 38, "Arrange", "a duet: ChatGPT, or rules")
     box(792, 368, 166, 38, "Compose", "a new song: ChatGPT")
     for y in (206, 256, 306):
