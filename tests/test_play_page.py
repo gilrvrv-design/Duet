@@ -1780,7 +1780,8 @@ def test_a_file_added_while_the_page_opens_is_made_once(hub, phone):
     scores, jobs = [], []  # the Hub's answers, held back
     phone.route("**/v1/songs/*/piano", lambda route: scores.append(route))
     phone.route("**/v1/jobs/*", lambda route: jobs.append(route))
-    phone.goto(hub)
+    with phone.expect_request("**/v1/songs/*/piano"):  # the first song's score is asked for
+        phone.goto(hub)
     expect(phone.locator("#status")).to_contain_text("bottles-v1")
     held = io.BytesIO()
     timed_midi(*HELD_TUNE).save(file=held)
