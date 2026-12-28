@@ -174,11 +174,12 @@ def system_architecture() -> str:
     group(780, 144, 190, 274, "Songwriter", "", HUB)
     box(792, 168, 166, 38, "Transcribe", "a recording → MIDI")
     box(792, 218, 166, 38, "Read notes", "MIDI → notes, beats, players")
-    box(792, 268, 166, 38, "Melody", "melodyline finds the tune")
-    box(792, 318, 166, 38, "Arrange", "a duet: ChatGPT, or rules")
-    box(792, 368, 166, 38, "Compose", "a new song: ChatGPT")
-    for y in (206, 256, 306):
+    box(792, 268, 166, 50, "Melody", ("which notes are the melody", "model: melodyline"))
+    box(792, 328, 166, 38, "Arrange", "a duet: ChatGPT, or rules")
+    box(792, 372, 166, 38, "Compose", "a new song: ChatGPT")
+    for y in (206, 256):
         arrow([(875, y), (875, y + 11)])
+    arrow([(875, 318), (875, 327)])
     # Two repertoires: the server's songs, and in the browser those a person adds.
     box(545, 172, 190, 66, "Repertoire: server", COMPONENT["repertoire"].what, cyl=True)
     box(545, 262, 190, 66, "Repertoire: browser", "songs added on this device", EXT, cyl=True)
@@ -229,8 +230,8 @@ def system_architecture() -> str:
         ("arranging, composing", "(cloud)"),
         CLOUD,
     )
-    arrow([(958, 337), (1038, 337)], "HTTPS", (1017, 329))
-    arrow([(958, 387), (1038, 387)], "HTTPS", (1017, 379))
+    arrow([(958, 347), (1038, 347)], "HTTPS", (1017, 339))
+    arrow([(958, 391), (1038, 391)], "HTTPS", (1017, 383))
 
     # The rig
     add(

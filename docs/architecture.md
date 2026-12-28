@@ -50,7 +50,7 @@ flowchart LR
         phrase["Pianist's phrase<br/>(call and response)"]
     end
 
-    songwriter["Songwriter<br/>transcribe → read notes → find the melody (melodyline)<br/>→ arrange (ChatGPT), or compose (ChatGPT)"]
+    songwriter["Songwriter<br/>transcribe → read notes → find the melody (model: melodyline)<br/>→ arrange (ChatGPT), or compose (ChatGPT)"]
     subgraph repertoire["Repertoire"]
         server[("Server<br/>its songs and their versions")]
         browser[("Browser<br/>songs added on this device")]
@@ -102,7 +102,7 @@ flowchart LR
 
 | Component | Job | Code |
 |---|---|---|
-| **Songwriter** | Get a song written for both instruments, from a request, a recording or a score file; find its melody, note by note, whoever plays it, once a song, with the melodyline model (github.com/gilrvrv-design/melodyline) | `duet.songwriter` (the melody: `duet.songwriter.melody`, melodyline's modules and trees as they are there) |
+| **Songwriter** | Get a song written for both instruments, from a request, a recording or a score file; find its melody, note by note, whoever plays it, once a song. The model that judges each note is melodyline: decision trees learned from other people's music, read from about 400 clues a note, kept and measured in its own repository (github.com/gilrvrv-design/melodyline) | `duet.songwriter` (the melody: `duet.songwriter.melody`) |
 | **Repertoire** | Keep every song, its melody and the file it was made from with it, until it is removed: on the server, with versions, forks and search; in the browser, the songs a person adds on the Play page, which the live site does not store | `duet.repertoire`; `src/duet/studio/api/play/kept_songs.js` |
 | **Orchestrator Full** | Make the piano's part from the song's melody, cast the parts, check and repair each for its instrument, write the plan | `duet.orchestrator` |
 | **Orchestrator Lite** (optional) | Plan a two-part MIDI file on the rig, with no server | `duet_plan`, `duet_orchestrator_lite` and `duet_midi` in `firmware/lib/duet_core/src/` |
