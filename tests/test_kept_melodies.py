@@ -38,9 +38,9 @@ def looked(monkeypatch):
     """The notes the finder was asked of, a time each."""
     asked = []
 
-    def counting(players, time_signature, find=kept.tune_notes):
+    def counting(players, time_signature, lead=None, find=kept.tune_notes):
         asked.append(notes_id(players, time_signature))
-        return find(players, time_signature)
+        return find(players, time_signature, lead=lead)
 
     monkeypatch.setattr(kept, "tune_notes", counting)
     return asked

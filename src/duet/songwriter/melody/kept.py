@@ -12,7 +12,7 @@ from pydantic import BaseModel, NonNegativeInt
 from duet.music.track import Found, PlayedNotes
 from duet.songwriter.melody import tune_notes
 
-FINDER = "melodyline-1.3.0"  # this finder's name, kept with what it finds: another's has another
+FINDER = "melodyline-1.4.0"  # this finder's name, kept with what it finds: another's has another
 
 
 class KeptTune(BaseModel):
@@ -48,12 +48,15 @@ class Tunes:
     def to_dict(self) -> dict[str, dict]:
         return {key: tune.model_dump(mode="json") for key, tune in self.kept.items()}
 
-    def find(self, players: PlayedNotes, time_signature: tuple[int, int]) -> Found:
-        """The tune of ``players``' notes: the one kept, else found now and kept."""
+    def find(
+        self, players: PlayedNotes, time_signature: tuple[int, int], lead: int | None = None
+    ) -> Found:
+        """The tune of ``players``' notes: the one kept, else found now and kept, leaning
+        towards the player said to ``lead`` (``tune_notes``)."""
         key = notes_id(players, time_signature)
         tune = self.kept.get(key)
         if tune is None or not tune.is_of(players):
-            tune = KeptTune(finder=FINDER, notes=tune_notes(players, time_signature))
+            tune = KeptTune(finder=FINDER, notes=tune_notes(players, time_signature, lead=lead))
             self.kept[key] = tune
         return tune.notes
 

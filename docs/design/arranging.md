@@ -23,11 +23,14 @@ left hand from its other notes at the level, and
 `tune` (2026-12-23): the right hand alone, no left hand,
 for playing a song alone on a small keyboard. Since 2026-12-24 both find the tune note
 by note, whichever part or track has it (`duet.songwriter.melody`: since 2026-12-26
-melodyline 1.3.0, learned and measured in its own repository,
+melodyline, 1.4.0 since 2026-12-28, learned and measured in its own repository,
 github.com/gilrvrv-design/melodyline; the first trees:
 [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
-labels say. On the Play page the bottles choose: with them ("Bottle rig" or
+labels say. Since 2026-12-28 a MIDI file's track named as the tune or the voice
+("Melody", "Lead Vocal"; exactly one of several, with 60 notes or more) is a hint the
+finder leans towards and can overrule (`midi_io._named_lead`); a file without such a
+name has the tune it had. On the Play page the bottles choose: with them ("Bottle rig" or
 "On screen" under "Bottles" in "Who plays") the song is the duet (`chatgpt`); "Off" (piano
 solo; since 2026-12-25, in place of the "Arrangement" buttons) plays it on the piano alone. The "Difficulty"
 buttons, section 3 ("Melody": the right hand alone, `tune`; Easy, Medium and Hard: a
