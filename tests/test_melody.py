@@ -222,6 +222,8 @@ def _lead_told(midi):
         (("Lead Vocal", "Piano"), None),  # two players: the finder compares them, unhinted
         (("Strings", "Synth Voice", "Bass"), None),  # an instrument, not a singer
         (("Strings", "Lead 6 (voice)", "Bass"), None),
+        (("Guitar", "Counter Melody", "Bass"), None),  # a line beside the tune
+        (("Strings", "Bass Voice", "Bass"), None),
     ],
 )
 def test_a_track_named_as_the_tune_is_the_lead_the_finder_is_told(names, first_pitch):
