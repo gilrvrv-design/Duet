@@ -172,9 +172,12 @@ def test_no_player_said_to_lead_changes_nothing():
     assert tune_notes(players, (4, 4), lead=None) == tune_notes(players, (4, 4))
 
 
-def _named_file(*names):
-    """The three players as a file, a track each, named in turn (None: no name)."""
+def _named_file(*names, titled="A Song"):
+    """The three players as a file, a track each, named in turn (None: no name), after a
+    first track that holds the song's title (``titled`` None: no such track)."""
     midi = mido.MidiFile(type=1, ticks_per_beat=480)
+    if titled:
+        midi.tracks.append(mido.MidiTrack([mido.MetaMessage("track_name", name=titled)]))
     for channel, (name, played) in enumerate(zip(names, _three_players(), strict=False)):
         track = timed_midi(*((start, dur, pitch) for start, dur, pitch, _ in played)).tracks[0]
         for message in track:
@@ -182,6 +185,14 @@ def _named_file(*names):
         if name:
             track.insert(0, mido.MetaMessage("track_name", name=name))
         midi.tracks.append(track)
+    return midi
+
+
+def _two_channels(midi, track):
+    """``midi``, every other note of its ``track`` on a channel of its own."""
+    notes = [m for m in midi.tracks[track] if m.type in ("note_on", "note_off")]
+    for message in notes[::4] + notes[1::4]:
+        message.channel = 8
     return midi
 
 
@@ -208,10 +219,23 @@ def _lead_told(midi):
         (("Vocals", "Melody", "Bass"), None),  # two are named: no hint
         (("Strings", "Piano", "Voice"), None),  # the bass has too few notes to be it
         (("Melody",), None),  # one player: nothing to lean towards
+        (("Lead Vocal", "Piano"), None),  # two players: the finder compares them, unhinted
+        (("Strings", "Synth Voice", "Bass"), None),  # an instrument, not a singer
+        (("Strings", "Lead 6 (voice)", "Bass"), None),
     ],
 )
 def test_a_track_named_as_the_tune_is_the_lead_the_finder_is_told(names, first_pitch):
     assert _lead_told(_named_file(*names)) == first_pitch
+
+
+def test_a_song_s_title_is_no_track_s_name():
+    """A file's first track is named after the song, whatever plays in it."""
+    titled = _named_file("Unchained Melody", "Piano", "Bass", titled=None)
+    assert _lead_told(titled) is None
+
+
+def test_a_named_track_of_two_players_names_neither():
+    assert _lead_told(_two_channels(_named_file("Strings", "Vocals", "Bass"), 2)) is None
 
 
 def test_a_file_s_named_track_has_the_tune():

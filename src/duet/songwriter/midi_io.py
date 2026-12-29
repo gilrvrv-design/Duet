@@ -21,7 +21,7 @@ from __future__ import annotations
 import io
 import itertools
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -46,17 +46,23 @@ TICKS_PER_QUARTER = 480
 Split = Literal["top", "line"] | PianoSplit
 MOST_NOTES = 20_000  # a tune is looked for among no more: longer than any song
 DRUMS = 9  # General MIDI's percussion channel: never a part's
-# A track's name that says it has the tune, and what in a name says it does not (backing
-# voices, a choir): the rule melodyline's training files were labelled by, as it is there.
+# A track's name that says it has the tune, and what in a name says it does not: backing
+# voices, a choir, and an instrument's name that has "voice" in it ("Synth Voice", "Lead 6
+# (voice)"). The first two are the rule melodyline's training files were labelled by; the
+# Hub is stricter (``_named_lead``), and where it gives no hint the tune is found as before.
 TUNE_NAME = re.compile(
     r"\b(melod(y|ie|ia)|vocals?|voice|vox|voc|sing(er|ing)|lead ?(voc|vox|sing)\w*"
     r"|canto|voz|gesang|chant|lyrics?|words)\b",
     re.IGNORECASE,
 )
 NOT_THE_TUNE = re.compile(
-    r"back|bkg|harm|choir|chorus|2nd|second|voices|oohs?|aahs?|bg|b\.? ?v", re.IGNORECASE
+    r"back|bkg|harm|choir|chorus|2nd|second|voices|oohs?|aahs?|bg|b\.? ?v"
+    r"|synth|pad|lead \d",
+    re.IGNORECASE,
 )
 NAMED_NOTES = 60  # a named track with fewer notes is no hint
+TITLE_TRACK = 0  # a file's first track is named after the song ("Unchained Melody"), not a part
+LED_PLAYERS = 3  # a name is a hint from this many players
 
 
 def _channels(parts: list[str]) -> dict[str, int]:
@@ -390,16 +396,21 @@ def _led(find: Find, read: _Read) -> Find:
 
 def _named_lead(read: _Read) -> int | None:
     """The player whose track is named as the tune or the voice ("Melody", "Lead Vocal"),
-    where exactly one of several is and it has ``NAMED_NOTES`` notes or more. Among files
-    whose words tell who sings, such a name was the singer's in 98 of 100 (melodyline,
-    training/tried/names)."""
+    where exactly one is, it has ``NAMED_NOTES`` notes or more, and three players or more
+    play: with two, the finder compares the two parts and a hint does not reach its
+    answer. Among files whose words tell who sings, all of three players or more, such a
+    name was the singer's in 98 of 100 (melodyline, training/tried/names)."""
     players = _by_player(read)
+    alone = Counter(track for track, _ in players)  # a named track of one player is that player
     named = [
         at
         for at, ((track, _), notes) in enumerate(players.items())
-        if _says_tune(read.names.get(track, "")) and len(notes) >= NAMED_NOTES
+        if track != TITLE_TRACK
+        and alone[track] == 1
+        and _says_tune(read.names.get(track, ""))
+        and len(notes) >= NAMED_NOTES
     ]
-    return named[0] if len(named) == 1 and len(players) > 1 else None
+    return named[0] if len(named) == 1 and len(players) >= LED_PLAYERS else None
 
 
 def _says_tune(name: str) -> bool:

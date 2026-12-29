@@ -28,9 +28,10 @@ github.com/gilrvrv-design/melodyline; the first trees:
 [experiments/melody](../../experiments/melody/README.md)), because in Ode to
 Joy, Brahms' Lullaby, Für Elise and The Entertainer the players share it, whatever their
 labels say. Since 2026-12-28 a MIDI file's track named as the tune or the voice
-("Melody", "Lead Vocal"; exactly one of several, with 60 notes or more) is a hint the
-finder leans towards and can overrule (`midi_io._named_lead`); a file without such a
-name has the tune it had. On the Play page the bottles choose: with them ("Bottle rig" or
+("Melody", "Lead Vocal"; exactly one, of three players or more, with 60 notes or more;
+not the first track, which is named after the song, nor an instrument such as "Synth
+Voice") is a hint the finder leans towards and can overrule (`midi_io._named_lead`); any
+other file, and every file of two players, has the tune it had. On the Play page the bottles choose: with them ("Bottle rig" or
 "On screen" under "Bottles" in "Who plays") the song is the duet (`chatgpt`); "Off" (piano
 solo; since 2026-12-25, in place of the "Arrangement" buttons) plays it on the piano alone. The "Difficulty"
 buttons, section 3 ("Melody": the right hand alone, `tune`; Easy, Medium and Hard: a

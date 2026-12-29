@@ -52,9 +52,11 @@ def tunes_of(example: Path) -> tuple[Tunes, list[Asked]]:
     original's, if it has one, then its own."""
     tunes, asked = Tunes(), []
 
-    def find(players: PlayedNotes, time_signature: tuple[int, int]) -> Found:
+    def find(
+        players: PlayedNotes, time_signature: tuple[int, int], lead: int | None = None
+    ) -> Found:
         asked.append(Asked(players, time_signature))
-        return tunes.find(players, time_signature)
+        return tunes.find(players, time_signature, lead)
 
     original = example.parent / "originals" / f"{example.stem}.mid"
     if original.exists():
