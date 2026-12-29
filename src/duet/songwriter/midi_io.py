@@ -20,10 +20,8 @@ from __future__ import annotations
 
 import io
 import itertools
-import re
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -46,24 +44,6 @@ TICKS_PER_QUARTER = 480
 Split = Literal["top", "line"] | PianoSplit
 MOST_NOTES = 20_000  # a tune is looked for among no more: longer than any song
 DRUMS = 9  # General MIDI's percussion channel: never a part's
-# A track's name that says it has the tune, and what in a name says it does not: backing
-# voices, a choir, a line beside the tune ("Counter Melody", "Bass Voice") and an
-# instrument's name that has "voice" in it ("Synth Voice", "Lead 6 (voice)"). Backing
-# voices and choirs are the rule melodyline's training files were labelled by; the Hub is
-# stricter (``_named_lead``), and where it gives no hint the tune is found as before.
-TUNE_NAME = re.compile(
-    r"\b(melod(y|ie|ia)|vocals?|voice|vox|voc|sing(er|ing)|lead ?(voc|vox|sing)\w*"
-    r"|canto|voz|gesang|chant|lyrics?|words)\b",
-    re.IGNORECASE,
-)
-NOT_THE_TUNE = re.compile(
-    r"back|bkg|harm|choir|chorus|2nd|second|voices|oohs?|aahs?|bg|b\.? ?v"
-    r"|synth|pad|lead \d|counter|bass",
-    re.IGNORECASE,
-)
-NAMED_NOTES = 60  # a named track with fewer notes is no hint
-TITLE_TRACK = 0  # a file's first track is named after the song ("Unchained Melody"), not a part
-LED_PLAYERS = 3  # a name is a hint from this many players
 
 
 def _channels(parts: list[str]) -> dict[str, int]:
@@ -310,7 +290,7 @@ def read_with_tune(
     players = _players(read)
     tune = {
         players[player][i]
-        for player, i in tune_of(_played(read), read.meta["time_signature"], _led(find, read))
+        for player, i in tune_of(_played(read), read.meta["time_signature"], find)
     }
     beats = read.meta["time_signature"][0]
     events = [
@@ -338,7 +318,7 @@ def arrange_midi_file(
     read = _read(source, title)
     players = _played(read)
     arrangement = arrange_midi.arrange(
-        players, read.meta, duo, robot or robot_profile(duo.bot_instrument), level, _led(find, read)
+        players, read.meta, duo, robot or robot_profile(duo.bot_instrument), level, find
     )
     moved = [f"moved {arrangement.transpose:+d} semitones to fit the bottles"]
     return arrangement, read.warnings + (moved if arrangement.transpose else [])
@@ -357,14 +337,14 @@ def piano_midi_file(
     the import had to ignore or change."""
     read = _read(source, title)
     players = _played(read)
-    return for_piano(players, read.meta, split, level, duo, find=_led(find, read)), read.warnings
+    return for_piano(players, read.meta, split, level, duo, find=find), read.warnings
 
 
 def read_piece(midi: bytes, find: Find = tune_notes) -> Read:
     """The file's key, chords, tune and accompaniment, as written, for the duets arranged
     from it."""
     piece = _read(midi, title=None)
-    return read(_played(piece), piece.meta, _led(find, piece))
+    return read(_played(piece), piece.meta, find)
 
 
 def _played(read: _Read) -> list[list[TrackNote]]:
@@ -373,11 +353,6 @@ def _played(read: _Read) -> list[list[TrackNote]]:
 
 def _players(read: _Read) -> list[list[int]]:
     """Which notes each player has: a channel of a track. Drums have no tune."""
-    return list(_by_player(read).values())
-
-
-def _by_player(read: _Read) -> dict[tuple[int, int], list[int]]:
-    """Each player's notes, by its (track, channel), in the order the players are given."""
     players = defaultdict(list)
     for i, n in enumerate(read.notes):
         if n.channel != DRUMS:
@@ -386,36 +361,7 @@ def _by_player(read: _Read) -> dict[tuple[int, int], list[int]]:
         raise ValueError("the file has no notes but drums, so no tune")
     if len(read.notes) > MOST_NOTES:
         raise ValueError(f"the file has {len(read.notes)} notes: a tune is found in {MOST_NOTES}")
-    return players
-
-
-def _led(find: Find, read: _Read) -> Find:
-    """``find``, told which player the file's track names say has the tune, if they do."""
-    lead = _named_lead(read)
-    return find if lead is None else partial(find, lead=lead)
-
-
-def _named_lead(read: _Read) -> int | None:
-    """The player whose track is named as the tune or the voice ("Melody", "Lead Vocal"),
-    where exactly one is, it has ``NAMED_NOTES`` notes or more, and three players or more
-    play: with two, the finder compares the two parts and a hint does not reach its
-    answer. Among files whose words tell who sings, all of three players or more, such a
-    name was the singer's in 98 of 100 (melodyline, training/tried/names)."""
-    players = _by_player(read)
-    alone = Counter(track for track, _ in players)  # a named track of one player is that player
-    named = [
-        at
-        for at, ((track, _), notes) in enumerate(players.items())
-        if track != TITLE_TRACK
-        and alone[track] == 1
-        and _says_tune(read.names.get(track, ""))
-        and len(notes) >= NAMED_NOTES
-    ]
-    return named[0] if len(named) == 1 and len(players) >= LED_PLAYERS else None
-
-
-def _says_tune(name: str) -> bool:
-    return bool(TUNE_NAME.search(name)) and not NOT_THE_TUNE.search(name)
+    return list(players.values())
 
 
 def midi_tracks(source: Source):

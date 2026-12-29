@@ -19,10 +19,7 @@ a MIDI file, need be the tune. Each note is judged on its own, in four steps:
 Where one line plays alone for a bar or more, whoever plays it, it is all tune, as it is; so
 is music that is one line throughout (a recording's transcription).
 
-Where something says which player has the tune, as a track's name does, ``lead`` makes that
-player's notes likelier before the third step: a hint, which the music can still overrule.
-
-This is melodyline 1.4.0 (github.com/gilrvrv-design/melodyline, commit 8d35edc), its modules
+This is melodyline 1.3.0 (github.com/gilrvrv-design/melodyline, commit 68d524d), its modules
 as they are there. The trees (the ``.npz`` files) were learned from other people's music,
 never from Duet's songs; how, and how well it does, is in that repository's README.md and
 BENCHMARK.md. The first of them, which Duet used until then, are described in
@@ -45,8 +42,6 @@ from duet.songwriter.melody.path import best_line
 from duet.songwriter.melody.trees import Trees
 
 MISSING = -99.0  # what the first trees were given for a clue that a note does not have
-LEAD = 4.0  # log odds added to the notes of a player said to lead, as by a track's name
-SURE = 1e-6  # no chance is nearer to 0 or 1 than this before the log odds are taken
 
 
 @cache
@@ -56,13 +51,10 @@ def _trees() -> tuple[Trees, Trees]:
 
 
 def tune_notes(
-    players: list[list[tuple[float, float, int, int]]],
-    time_signature: tuple[int, int],
-    lead: int | None = None,
+    players: list[list[tuple[float, float, int, int]]], time_signature: tuple[int, int]
 ) -> list[tuple[int, int]]:
     """The tune's notes, in time order, as (player, index in that player's notes). Each
-    note is (start, duration, pitch, velocity), its times in beats of ``time_signature``.
-    ``lead``: a player said to have the tune, as by a track's name; a hint, not an order."""
+    note is (start, duration, pitch, velocity), its times in beats of ``time_signature``."""
     notes = Notes.of(players, time_signature)
     if notes.alone.all():
         return notes.source
@@ -72,17 +64,9 @@ def tune_notes(
     initial = first.chance(clean)
     around = chances_around(notes, initial)
     chance = second.chance(around)
-    if lead is not None:
-        chance = _leaning(chance, notes.player == lead)
     if notes.players == 2:
         chance = duet_chance(notes, clean, initial, around, chance)
     else:
         chance = carried(notes, chance, clues)
     tune = {*best_line(notes, chance), *np.flatnonzero(notes.alone).tolist()}
     return [notes.source[i] for i in sorted(tune)]
-
-
-def _leaning(chance: np.ndarray, led: np.ndarray) -> np.ndarray:
-    """The chances with ``LEAD`` added to the log odds of the notes that ``led`` marks."""
-    chance = np.clip(chance, SURE, 1 - SURE)
-    return 1 / (1 + np.exp(-(np.log(chance / (1 - chance)) + LEAD * led)))

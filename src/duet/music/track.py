@@ -20,7 +20,6 @@ class TrackNote:
 # What finds the tune in players' notes, each (start, duration, pitch, velocity), its times
 # in beats of the time signature: the tune's, in time order, as (player, index in that
 # player's notes). The songwriter has one (duet.songwriter.melody); the orchestrator is given it.
-# One given a file's notes also takes ``lead``, the player its track names say has the tune.
 PlayedNotes = Sequence[Sequence[tuple[float, float, int, int]]]
 Found = list[tuple[int, int]]
 Find = Callable[[PlayedNotes, tuple[int, int]], Found]

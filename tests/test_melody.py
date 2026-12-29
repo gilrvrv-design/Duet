@@ -2,7 +2,6 @@
 
 import itertools
 
-import mido
 import numpy as np
 import pytest
 from hypothesis import given
@@ -12,15 +11,8 @@ from duet.music.song import load_song
 from duet.music.track import TrackNote
 from duet.orchestrator.for_piano import _joined
 from duet.songwriter.melody import tune_notes
-from duet.songwriter.melody.kept import Tunes
 from duet.songwriter.melody.notes import cheapest
-from duet.songwriter.midi_io import (
-    MOST_NOTES,
-    midi_bytes,
-    piano_midi_file,
-    read_piece,
-    song_to_midi,
-)
+from duet.songwriter.midi_io import MOST_NOTES, piano_midi_file, song_to_midi
 from helpers import ROOT, for_piano, song_for_piano, timed_midi
 
 ODE = load_song(ROOT / "tests" / "data" / "songs" / "ode-to-joy.json")
@@ -149,107 +141,6 @@ def test_ode_to_joy_s_tune_is_found_where_the_bottles_have_it():
 def test_a_midi_file_gives_the_tune_its_song_gives():
     from_file, _ = piano_midi_file(song_to_midi(ODE), split="tune")
     assert names(from_file, 16) == names(song_for_piano(ODE, "tune"), 16)
-
-
-def _three_players():
-    """A tune, a line a third above it in the same rhythm, and a bass."""
-    tune = [60, 62, 64, 65, 67, 65, 64, 62] * 8
-    low = [(float(i), 1.0, p, 80) for i, p in enumerate(tune)]
-    high = [(float(i), 1.0, p + 4, 80) for i, p in enumerate(tune)]
-    bass = [(float(i), 4.0, 36, 70) for i in range(0, len(tune), 4)]
-    return [high, low, bass]
-
-
-def test_a_player_said_to_lead_is_leaned_towards():
-    players = _three_players()
-    plain, led = tune_notes(players, (4, 4)), tune_notes(players, (4, 4), lead=1)
-    assert sum(p == 1 for p, _ in led) > sum(p == 1 for p, _ in plain)
-    assert sum(p == 1 for p, _ in led) >= 0.9 * len(players[1])
-
-
-def test_no_player_said_to_lead_changes_nothing():
-    players = _three_players()
-    assert tune_notes(players, (4, 4), lead=None) == tune_notes(players, (4, 4))
-
-
-def _named_file(*names, titled="A Song"):
-    """The three players as a file, a track each, named in turn (None: no name), after a
-    first track that holds the song's title (``titled`` None: no such track)."""
-    midi = mido.MidiFile(type=1, ticks_per_beat=480)
-    if titled:
-        midi.tracks.append(mido.MidiTrack([mido.MetaMessage("track_name", name=titled)]))
-    for channel, (name, played) in enumerate(zip(names, _three_players(), strict=False)):
-        track = timed_midi(*((start, dur, pitch) for start, dur, pitch, _ in played)).tracks[0]
-        for message in track:
-            message.channel, message.velocity = channel, played[0][3]
-        if name:
-            track.insert(0, mido.MetaMessage("track_name", name=name))
-        midi.tracks.append(track)
-    return midi
-
-
-def _two_channels(midi, track):
-    """``midi``, every other note of its ``track`` on a channel of its own."""
-    notes = [m for m in midi.tracks[track] if m.type in ("note_on", "note_off")]
-    for message in notes[::4] + notes[1::4]:
-        message.channel = 8
-    return midi
-
-
-def _lead_told(midi):
-    """The first pitch of the player the finder is told leads, reading ``midi``; None if
-    it is told none."""
-    told = []
-
-    def find(players, signature, lead=None):
-        told.append(lead if lead is None else players[lead][0][2])
-        return tune_notes(players, signature)
-
-    read_piece(midi_bytes(midi), find)
-    return told[0]
-
-
-@pytest.mark.parametrize(
-    "names, first_pitch",
-    [
-        (("Strings", "Lead Vocal", "Bass"), 60),
-        (("MELODY", None, "Bass"), 64),
-        ((None, None, None), None),
-        (("Strings", "Backing Vocals", "Bass"), None),  # not the singer
-        (("Vocals", "Melody", "Bass"), None),  # two are named: no hint
-        (("Strings", "Piano", "Voice"), None),  # the bass has too few notes to be it
-        (("Melody",), None),  # one player: nothing to lean towards
-        (("Lead Vocal", "Piano"), None),  # two players: the finder compares them, unhinted
-        (("Strings", "Synth Voice", "Bass"), None),  # an instrument, not a singer
-        (("Strings", "Lead 6 (voice)", "Bass"), None),
-        (("Guitar", "Counter Melody", "Bass"), None),  # a line beside the tune
-        (("Strings", "Bass Voice", "Bass"), None),
-    ],
-)
-def test_a_track_named_as_the_tune_is_the_lead_the_finder_is_told(names, first_pitch):
-    assert _lead_told(_named_file(*names)) == first_pitch
-
-
-def test_a_song_s_title_is_no_track_s_name():
-    """A file's first track is named after the song, whatever plays in it."""
-    titled = _named_file("Unchained Melody", "Piano", "Bass", titled=None)
-    assert _lead_told(titled) is None
-
-
-def test_a_named_track_of_two_players_names_neither():
-    assert _lead_told(_two_channels(_named_file("Strings", "Vocals", "Bass"), 2)) is None
-
-
-def test_a_file_s_named_track_has_the_tune():
-    """The lower line is the tune where its track says so, whatever plays above it."""
-    read = read_piece(midi_bytes(_named_file("Strings", "Vocals", "Bass")))
-    assert [n.pitch for n in read.tune[:8]] == [60, 62, 64, 65, 67, 65, 64, 62]
-
-
-def test_a_song_s_kept_tune_is_the_named_track_s():
-    """The finder that keeps a song's tunes takes the hint as the plain one does."""
-    named = midi_bytes(_named_file("Strings", "Vocals", "Bass"))
-    assert read_piece(named, Tunes().find).tune == read_piece(named).tune
 
 
 def test_drums_have_no_tune():
