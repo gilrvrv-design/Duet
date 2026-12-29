@@ -48,8 +48,9 @@ MOST_NOTES = 20_000  # a tune is looked for among no more: longer than any song
 DRUMS = 9  # General MIDI's percussion channel: never a part's
 # A track's name that says it has the tune, and what in a name says it does not: backing
 # voices, a choir, a line beside the tune ("Counter Melody", "Bass Voice") and an
-# instrument's name that has "voice" in it ("Synth Voice", "Lead 6 (voice)"). The first two are the rule melodyline's training files were labelled by; the
-# Hub is stricter (``_named_lead``), and where it gives no hint the tune is found as before.
+# instrument's name that has "voice" in it ("Synth Voice", "Lead 6 (voice)"). Backing
+# voices and choirs are the rule melodyline's training files were labelled by; the Hub is
+# stricter (``_named_lead``), and where it gives no hint the tune is found as before.
 TUNE_NAME = re.compile(
     r"\b(melod(y|ie|ia)|vocals?|voice|vox|voc|sing(er|ing)|lead ?(voc|vox|sing)\w*"
     r"|canto|voz|gesang|chant|lyrics?|words)\b",
