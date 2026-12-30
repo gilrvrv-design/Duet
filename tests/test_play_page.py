@@ -292,6 +292,7 @@ def test_each_card_folds_to_a_line_saying_what_is_chosen_and_opens_again(hub, ph
     expect(phone.locator("#song-note")).to_contain_text("bars")
     phone.add_style_tag(content="*{font-family:'DejaVu Sans'!important}")
     folds = {
+        "Bottles": ("#rig-stage", "#rig", None),
         "Score": ("#score-card", "#score", None),
         "Who plays": ("#who-card", "[data-pianist=virtual]", "On screen · bottles on screen"),
         "Practice": ("#how-card", "#tempo", "Wait · 100%"),
@@ -1859,22 +1860,33 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
         server.stop()
 
 
-def test_the_bottles_off_leave_no_empty_stage(hub, phone):
-    """Off, the xylophone's panel is gone from the page; on again, it is drawn as before."""
+def test_the_bottles_off_fold_their_panel_to_one_line(hub, phone):
+    """Off, the xylophone's panel folds to its line, "Bottles · Off", which still opens it;
+    on again, it is as the viewer last left it, and drawn as before."""
     phone.goto(hub)
     expect(phone.locator("#song-note")).to_contain_text("bars")
-    rig, off = phone.locator("#rig-stage"), phone.locator('[data-bottles="off"]')
-    expect(rig).to_be_visible()
+    panel, rig = phone.locator("#rig-stage"), phone.locator("#rig")
+    line = phone.get_by_role("button", name="Bottles", exact=True)
+    off, on = (phone.locator(f'[data-bottles="{b}"]') for b in ("off", "virtual"))
+    expect(phone.locator("#bottles-sum")).to_have_text("On screen")
     off.click()
     expect(rig).to_be_hidden()
-    expect(phone.locator("#piano")).to_be_visible()
-    phone.locator('[data-bottles="virtual"]').click()
+    expect(phone.locator("#bottles-sum")).to_have_text("Off")
+    assert panel.bounding_box()["height"] < 70  # one line
+    line.click()
+    expect(rig).to_be_visible()  # opened, for now
+    line.click()
+    on.click()
     expect(rig).to_be_visible()
-    drawn = (
-        "() => new Uint32Array(document.querySelector('#rig').getContext('2d')"
-        ".getImageData(0, 0, 300, 150).data.buffer).some((p) => p)"
+    phone.wait_for_function(
+        """() => { const c = document.querySelector("#rig"), ctx = c.getContext("2d");
+        return c.width && ctx.getImageData(0, 0, c.width, c.height).data.some((byte) => byte); }"""
     )
-    phone.wait_for_function(drawn)
+    line.click()  # folded by the viewer: kept
+    off.click()
+    on.click()
+    expect(phone.locator("#bottles-sum")).to_have_text("On screen")
+    expect(rig).to_be_hidden()
 
 
 def test_try_again_asks_for_the_duet_that_failed(hub, phone):

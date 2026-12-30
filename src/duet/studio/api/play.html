@@ -76,7 +76,7 @@ h1 span{color:var(--accent)}
 .stage{background:radial-gradient(120% 70% at 50% 0%,var(--lacquer-2),var(--lacquer) 70%);color:var(--stage-ink);border-radius:18px;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 12px 30px -18px rgba(30,20,10,.55)}
 .fig{position:relative}
 .fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#rig-fig{height:clamp(150px,26vw,290px)}
+#rig-fig{height:clamp(130px,26vw,290px)}
 #piano-fig{height:clamp(112px,19vw,210px);border-top:1px solid rgba(255,255,255,.06)}
 /* the site's piano's size, a small switch over the keys' top right corner (over the empty
    edge above the strip, so the stage still fits a phone's screen), and the keys it shows in
@@ -209,6 +209,14 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .change::after{right:16px}
 .score .change{inset:-12px -12px -8px}
 .folded .fold-body{display:none}
+/* the bottles' panel, headed as the score's */
+#rig-stage .fold-head{justify-content:space-between;margin:0;padding:10px 38px 0 14px}
+#rig-stage .label{margin:0;color:var(--stage-muted)}
+#rig-stage .sum{font-size:12px;color:var(--stage-muted)}
+#rig-stage .change{inset:0 0 -12px;z-index:1}
+#rig-stage.folded{background:var(--panel);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line)}
+#rig-stage.folded .fold-head{padding-bottom:10px}
+#rig-stage.folded .change{inset:0}
 /* a rig that does not answer says so, folded too */
 #who-card.folded .fold-body{display:block}
 #who-card.folded .fold-body>:not(.note.bad){display:none}
@@ -316,6 +324,7 @@ aside .modes{margin-top:0}
   /* its card holds nothing else until a practice says how it goes: no empty card */
   #start-card{display:contents}
   header{margin-bottom:4px}
+  .main{gap:8px}#rig-stage .fold-head{padding-top:8px}
   .score{padding:8px 12px}.score:not(.folded) .fold-head{margin-bottom:4px}
   .score-legend{gap:2px 10px;margin-top:6px;font-size:11px}.score-legend i{width:9px}
   /* room at the foot for the Start bar over it, as tall as it is (--dock: practice.js) */
@@ -329,6 +338,8 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
 .watching .site-nav,.watching header,.watching aside,.watching .log,.watching footer,.watching .score,.watching .keymap,.watching .sizes,.watching .keys-range,.watching .kb-toggle{display:none}
 .watching .grid{grid-template-columns:minmax(0,1fr)}
 .watching .stage{border-radius:0;box-shadow:none}
+.watching #rig-stage .fold-head{display:none}
+.watching #rig-fig{display:block}
 .watching .main{gap:0}
 /* the browser plays nothing until a tap: the watcher taps to hear the rig */
 .hear{display:none;position:absolute;top:10px;right:max(12px,env(safe-area-inset-right,0px));min-height:36px;padding:0 14px;border:0;background:var(--bot);color:var(--lacquer)}
@@ -345,7 +356,8 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
   <div class="grid">
     <div class="main">
       <div class="stage" id="rig-stage">
-        <div class="fig" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas><button class="hear" id="hear">Tap to hear</button></div>
+        <div class="fold-head"><span class="label">Bottles</span><span class="sum" id="bottles-sum"></span><button class="change" aria-label="Bottles" aria-expanded="true"></button></div>
+        <div class="fig fold-body" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas><button class="hear" id="hear">Tap to hear</button></div>
       </div>
       <section class="card score" id="score-card" aria-label="The score">
         <div class="score-head fold-head"><span class="label">Score</span><span id="score-bar"></span><button class="change" aria-label="Score" aria-expanded="true"></button></div>

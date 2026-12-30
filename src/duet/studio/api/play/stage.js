@@ -112,16 +112,15 @@ function fit(canvas) {
 
 // the rig: its bottles in a row along the rail, as far along as their steps, the carriage over them
 function drawRig(now) {
-  if (alone()) return;  // off the page
   const [ctx, W, H] = fit($("rig"));
   ctx.clearRect(0, 0, W, H);
-  if (!stage) return;
+  if (!stage || !W) return;  // no rig yet, or its panel folded
   const R = stage.rig, bottles = shelf;
   const x0 = 70, x1 = W - 22, xOf = (s) => x0 + (x1 - x0) * Math.max(0, s) / R.travel_steps;
-  const railY = 30, shelfY = H - 30;
+  const railY = 20, shelfY = H - 26;
   drawRail(ctx, x0, x1, railY, shelfY);
   const spacing = (xOf(bottles.at(-1).steps) - xOf(bottles[0].steps)) / Math.max(1, bottles.length - 1);
-  const bw = Math.min(Math.max(16, spacing * 0.58), 48), bh = Math.min(shelfY - railY - 56, bw * 3.6);
+  const bw = Math.min(Math.max(16, spacing * 0.58), 48), bh = Math.min(shelfY - railY - 48, bw * 3.6);
   for (const b of bottles) drawBottle(ctx, b, { x: xOf(b.steps), bw, bh, shelfY, fill: b.fill, loud: loudness(b.midi, now) });
   const rest = railY + 26, reach = struck(now) ? Math.max(0, shelfY - bh - rest - 6) : 0;
   drawCarriage(ctx, xOf(carriageNow(now)), railY, rest + reach);
