@@ -111,6 +111,7 @@ function showChoices() {
   checked("[data-size]", (b) => (b.dataset.size || null) === size);
   $("piano-size").hidden = $("keys-range").hidden = pianist === "real";
   pressed("[data-bottles]", (b) => b.dataset.bottles === choice.bottles);
+  $("rig-stage").hidden = alone();
   showHand();
   pressed("[data-mode]", (b) => b.dataset.mode === mode);
   pressed("[data-ear]", (b) => (b.dataset.ear || null) === (byMidi() ? ear : null));

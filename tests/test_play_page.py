@@ -1859,6 +1859,24 @@ def test_a_file_arranged_while_the_page_lost_the_hub_is_followed_again(device, p
         server.stop()
 
 
+def test_the_bottles_off_leave_no_empty_stage(hub, phone):
+    """Off, the xylophone's panel is gone from the page; on again, it is drawn as before."""
+    phone.goto(hub)
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    rig, off = phone.locator("#rig-stage"), phone.locator('[data-bottles="off"]')
+    expect(rig).to_be_visible()
+    off.click()
+    expect(rig).to_be_hidden()
+    expect(phone.locator("#piano")).to_be_visible()
+    phone.locator('[data-bottles="virtual"]').click()
+    expect(rig).to_be_visible()
+    drawn = (
+        "() => new Uint32Array(document.querySelector('#rig').getContext('2d')"
+        ".getImageData(0, 0, 300, 150).data.buffer).some((p) => p)"
+    )
+    phone.wait_for_function(drawn)
+
+
 def test_try_again_asks_for_the_duet_that_failed(hub, phone):
     """A file added with the bottles off, the Hub gone: Try again makes its duet."""
     held = io.BytesIO()

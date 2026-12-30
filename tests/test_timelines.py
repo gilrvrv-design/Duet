@@ -216,8 +216,8 @@ def test_the_next_keys_light_only_when_asked_for():
     assert others == light_plan(score, part="pianist")
 
 
-def test_a_key_is_the_note_s_as_early_whether_or_not_the_strip_reaches_it():
-    """The early window is the music's: the lights know nothing of the strip."""
+def test_a_note_s_early_light_is_as_early_whether_or_not_the_strip_reaches_it():
+    """The early light is the music's: the lights know nothing of the strip."""
     score = make_song(pianist=[(1, 1, 1, "A0"), (1, 3, 1, "C4")], tempo=120)
     assert early_lights(score, part="pianist") == {0.0: -0.25, 1.0: 0.5}
 

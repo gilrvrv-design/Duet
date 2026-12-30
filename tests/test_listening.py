@@ -126,10 +126,9 @@ def run_in(mode, keys):
     return perf, rig
 
 
-def test_wait_mode_takes_a_key_from_the_note_s_early_light_and_grades_it_early():
-    """From its early light (``from_us``) a key is the note's: sooner than HIT_MS before
-    its cue, early; from then, within a beat, a hit. A key before that light is not the
-    note's."""
+def test_wait_mode_takes_a_key_before_its_note_and_grades_it_early():
+    """From when the rig took keys as its (``from_us``) a key is the note's: sooner than
+    HIT_MS before its cue, early; from then, within a beat, a hit. One before is not."""
     wait = strictness("wait", beat_us=500_000)
     note = Expected(1_000_000, 60, 1, from_us=500_000)
     graded = lambda t_ms: grade([note], played((t_ms, 60)), wait).grades[0]  # noqa: E731
@@ -163,7 +162,7 @@ def test_wait_mode_never_counts_one_key_for_two_notes_on_it():
 @dataclass
 class EarlyPianist(ScriptedPianist):
     """Presses each note's key ``early_s`` before it is written, and gives up waiting
-    after a second: the rig, not taking that key, waits on."""
+    after a second, should the rig wait on."""
 
     early_s: float = 0.0
 
@@ -176,17 +175,16 @@ class EarlyPianist(ScriptedPianist):
         return wait_for_pitches(self, pitches, since_us, clock, 1.0, MIDI_POLL_US)
 
 
-@pytest.mark.parametrize("early_s", [0.0, 0.5, 0.999, 1.0, 1.001, 1.5])
-def test_wait_mode_goes_on_with_a_key_on_the_early_light_as_the_teacher_grades_it(early_s):
-    """The rig takes a key on the note's early light (a beat, 1 s here, before it) and
-    does not wait; one sooner it does not take, and waits on. The teacher grades the key
-    as the rig took it (it once graded a key the rig never took a hit)."""
+@pytest.mark.parametrize("early_s", [0.0, 0.5, 1.0, 1.5, 3.0])
+def test_wait_mode_goes_on_with_a_key_however_early_as_the_teacher_grades_it(early_s):
+    """The rig takes a key pressed before its note, also before the note before it is due,
+    and does not wait (it once took one only from a beat before, and waited on for a key
+    the pianist had pressed). The teacher grades the key as the rig took it."""
     perf, rig = run(EarlyPianist(early_s=early_s))
     assert rig.faults == []
-    taken = early_s <= 1.0
-    assert (perf.waited_us == 0) == taken
+    assert perf.waited_us == 0
     report = grade(perf.expected_pianist(), perf.played, strictness("wait", perf.beat_us))
-    results = {"hit"} if early_s == 0 else {"early"} if taken else {"missed"}
+    results = {"hit"} if early_s == 0 else {"early"}
     assert {g.result for g in report.grades} == results
 
 
@@ -244,7 +242,7 @@ def test_wait_mode_by_microphone_takes_a_key_for_the_next_note_only_once_one_has
     second takes a key only from when the first ends as written, its own start here."""
     early = run_repeated(HeardPianist(early_s=0.05))
     first, second = sorted(early.keys_from_us.items())
-    assert second[1] == early.due_us[second[0]]  # from its start, not its early light
+    assert second[1] == early.due_us[second[0]]  # from its start, not from the key before
     report = grade(early.expected_pianist(), early.played, strictness("wait", early.beat_us))
     assert [g.result for g in report.grades] == ["hit", "missed"]
     assert early.waited_us == 1_000_000  # the 50 ms early key was not the second's

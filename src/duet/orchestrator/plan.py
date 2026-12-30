@@ -17,7 +17,6 @@ from duet.orchestrator.timelines import (
     CarriageTimeline,
     LightCue,
     carriage_timeline,
-    early_lights,
     light_plan,
 )
 from duet.protocol import LightAt, Message, MoveAt, StrikeAt, message_time_us
@@ -54,9 +53,8 @@ class Plan:
     # A message that lights a key as a note is played (a "next key" light comes on) ->
     # that note's start: wait mode sends it as soon as the note is heard.
     lit_since: dict[int, int]
-    # Wait mode, each of the people's onsets (its time) -> when its early light comes on,
-    # and when the note before on each of its keys ends as written (``keys_from``).
-    keys_from: dict[int, int]
+    # Wait mode by microphone: an onset of the people's (its time) with a note on a key
+    # played before -> when that note before ends as written (``_keys_free``).
     keys_free: dict[int, int]
 
     def at(self, start_us: int) -> Plan:
@@ -67,7 +65,6 @@ class Plan:
             [replace(n, t_us=n.t_us + start_us) for n in self.planned],
             self.timelines,
             {seq: t + start_us for seq, t in self.lit_since.items()},
-            {t + start_us: since + start_us for t, since in self.keys_from.items()},
             {t + start_us: free + start_us for t, free in self.keys_free.items()},
         )
 
@@ -92,7 +89,6 @@ def build_plan(
     tagged: list[tuple[str, Message, int | None]] = []  # part, message, lit since
     planned: list[PlannedNote] = []
     timelines: dict[str, CarriageTimeline] = {}
-    early: dict[int, int] = {}  # a person's note's start -> when its early light comes on
     counted_in = not count_in
     line_up = performers(score, instruments)
     last_human = next((p for p in reversed(line_up) if not isinstance(p, Bot)), None)
@@ -107,8 +103,7 @@ def build_plan(
             entries = [(m, None) for m in messages]
         else:
             lights_for = _Lights(not counted_in, show_next, finish and p is last_human, stored)
-            entries, notes, lights = _light_part(score, p, lights_for)
-            early |= {t: max(on, early.get(t, on)) for t, on in lights.items()}
+            entries, notes = _light_part(score, p, lights_for)
             counted_in = True
         tagged += [(p.part, m, since) for m, since in entries]
         planned += notes
@@ -117,29 +112,21 @@ def build_plan(
     part_of = {i: part for i, (part, _, _) in enumerate(tagged)}
     lit_since = {i: since for i, (_, _, since) in enumerate(tagged) if since is not None}
     planned.sort(key=lambda n: (n.t_us, n.part))
-    return Plan(messages, part_of, planned, timelines, lit_since, *keys_from(planned, early))
+    return Plan(messages, part_of, planned, timelines, lit_since, _keys_free(planned))
 
 
-def keys_from(
-    planned: list[PlannedNote], early: Mapping[int, int]
-) -> tuple[dict[int, int], dict[int, int]]:
-    """For wait mode, each of the people's onsets (its time) -> from when a key pressed
-    may be its note's: its early light (``early``: a note's start -> when that light comes
-    on; a note without one, from its start; a chord's, when every one of its notes' is
-    on). And, for an onset with a note on a key the part played before, -> when that
-    note before ends as written (no later than the onset): a microphone may still hear
-    it, as if pressed again."""
-    lit: dict[int, int] = {}
+def _keys_free(planned: list[PlannedNote]) -> dict[int, int]:
+    """For wait mode by microphone, each of the people's onsets (its time) with a note on
+    a key the part played before -> when that note before ends as written (no later than
+    the onset): the microphone may still hear it, as if pressed again."""
     free: dict[int, int] = {}
     ended: dict[tuple[str, int], int] = {}  # (part, key) -> when its last note ends
     for n in sorted((n for n in planned if n.performer == "human"), key=lambda n: n.t_us):
-        on = early.get(n.t_us, n.t_us)
-        lit[n.t_us] = max(lit.get(n.t_us, on), on)
         if (n.part, n.pitch) in ended:
             end = min(n.t_us, ended[n.part, n.pitch])
             free[n.t_us] = max(free.get(n.t_us, end), end)
         ended[n.part, n.pitch] = n.t_us + n.dur_us
-    return lit, free
+    return free
 
 
 def _us(seconds: float) -> int:
@@ -183,11 +170,10 @@ class _Lights:
 
 def _light_part(
     score: Song, p, lights_for: _Lights
-) -> tuple[list[tuple[Message, int | None]], list[PlannedNote], dict[int, int]]:
+) -> tuple[list[tuple[Message, int | None]], list[PlannedNote]]:
     """A person guided by lights: each note's lights on, then off, and the others
     ``lights_for`` asks for. With each message, for one sent as a note is played (a light
-    coming on), that note's start (else None). And for each note's start with an early
-    window, when it opens."""
+    coming on), that note's start (else None)."""
     bars = COUNT_IN_BARS if lights_for.count_in else 0
     cues = light_plan(
         score, count_in_bars=bars, part=p.part,
@@ -197,9 +183,7 @@ def _light_part(
     for cue in cues:
         on, off = _light_messages(cue)
         lights += [(on, _with(cue.on_with)), (off, None)]
-    early = early_lights(score, count_in_bars=bars, part=p.part)
-    windows = {_us(start): _us(on) for start, on in early.items()}
-    return lights, _planned(score, p.part, "human"), windows
+    return lights, _planned(score, p.part, "human")
 
 
 def _with(note_s: float | None) -> int | None:

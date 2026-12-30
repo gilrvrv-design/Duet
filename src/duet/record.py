@@ -30,8 +30,8 @@ class Expected:
     t_us: int
     pitch: int
     bar: int
-    # Wait mode: from when a key was this note's, as the rig took it (its early light, once
-    # the note before on its key had ended); None: from its due time.
+    # Wait mode: from when a key was this note's, as the rig took it (after the key
+    # that answered the note before); None: from its due time.
     from_us: int | None = None
     dur_us: int | None = None  # how long the note is held, as planned
 

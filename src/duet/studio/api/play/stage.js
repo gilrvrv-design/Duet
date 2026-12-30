@@ -112,6 +112,7 @@ function fit(canvas) {
 
 // the rig: its bottles in a row along the rail, as far along as their steps, the carriage over them
 function drawRig(now) {
+  if (alone()) return;  // off the page
   const [ctx, W, H] = fit($("rig"));
   ctx.clearRect(0, 0, W, H);
   if (!stage) return;

@@ -17,8 +17,7 @@ from duet.protocol import Light
 
 HOME_STEPS = 0
 COUNT_IN_BARS = 1  # the lights count everyone in for this many bars
-# In wait mode a key of a person's note pressed from this many beats before it is the
-# note's (its early window); a stored plan's dim light comes on then too.
+# A stored plan's dim light comes on this many beats before its note.
 EARLY_LIGHT_BEATS = 1.0
 
 # A key's light goes dark this long before its "play now" light, if lit just before (by the
@@ -153,9 +152,8 @@ def light_plan(
 def early_lights(
     score: Song, count_in_bars: int = COUNT_IN_BARS, *, part: str
 ) -> dict[float, float]:
-    """Each note's start -> when its early window opens: EARLY_LIGHT_BEATS before it,
-    once the count-in has ended; a note whose window would open at its start has none.
-    The pianist's key counts as the note's from then (in wait mode)."""
+    """Each note's start -> when its early light comes on: EARLY_LIGHT_BEATS before it,
+    once the count-in has ended; a note whose light would come on at its start has none."""
     spb = seconds_per_beat(score.meta.tempo_bpm)
     counted_in_s = _counted_in_s(score, count_in_bars)
     return {

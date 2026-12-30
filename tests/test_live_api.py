@@ -328,9 +328,7 @@ def stream(client, started: dict):
 
 
 def play_now(event: dict) -> bool:
-    """Whether a rig report is a key's "play now" light. Not its dim early light: a key is
-    the note's from when that comes on, and that light's at_ms (whole ms, rounded down,
-    from the rig's clock) can be a moment before it, so a key pressed then may not be."""
+    """Whether a rig report is a key's "play now" light, not its dim early light."""
     return event.get("kind") == "led" and tuple(event["rgb"]) == COLORS[Light.PLAY]
 
 
@@ -372,6 +370,18 @@ def test_a_page_whose_stream_drops_follows_again_and_plays_on(client, device):
     time.sleep(0.5)
     with stream(client, started) as page:
         page.send_json({"press": 60, "at_ms": until_lit(page)})
+        ended = until_ended(page)
+    assert ended["state"] == "done", ended["detail"]
+
+
+def test_a_key_pressed_in_the_count_in_is_not_waited_for_again(client, device):
+    """Wait mode: the one key, pressed during the count-in, finishes the practice (a key
+    too early was once dropped, and the rig waited on for it)."""
+    started = waiting_for_keys(client, device)
+    with stream(client, started) as page:
+        while page.receive_json().get("rig", {}).get("kind") != "led":  # the count-in
+            pass
+        page.send_json({"press": 60})
         ended = until_ended(page)
     assert ended["state"] == "done", ended["detail"]
 
