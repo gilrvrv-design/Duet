@@ -50,7 +50,7 @@ COMPONENTS: tuple[Component, ...] = (
         ),
     ),
     Component("rig", "Rig core", ("ESP32 · duet_core, in C++ (firmware/)",)),
-    Component("teacher", "Teacher", ("grade · skill model", "next lesson")),
+    Component("teacher", "Teacher", ("grades each note",)),
 )
 COMPONENT = {c.key: c for c in COMPONENTS}
 

@@ -102,12 +102,10 @@ def group(x, y, w, h, title, kind, c, played_by=""):
         text(x + 12, y + 37, played_by, 11.5, fill="#374151", anchor="start")
 
 
-def arrow(points, label=None, at=None, both=False, head=True, color="#334155", anchor="middle",
-          dashed=False):  # fmt: skip
+def arrow(points, label=None, at=None, both=False, head=True, color="#334155", anchor="middle"):
     d = " ".join(f"{'M' if i == 0 else 'L'}{x},{y}" for i, (x, y) in enumerate(points))
     ends = (' marker-end="url(#a)"' if head else "") + (' marker-start="url(#a)"' if both else "")
-    dash = ' stroke-dasharray="5 4"' if dashed else ""
-    add(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="1.6"{dash}{ends}/>')
+    add(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="1.6"{ends}/>')
     if label:
         for i, s in enumerate(label if isinstance(label, list) else [label]):
             text(at[0], at[1] - 3 + i * 14, s, 11.5, fill="#1f2937", anchor=anchor, halo=True)
@@ -202,8 +200,6 @@ def system_architecture() -> str:
     arrow([(500, 465), (543, 465)], "notes", (521, 457))
     arrow([(735, 458), (778, 458)], "record", (757, 452))
     arrow([(780, 472), (737, 472)], ["live", "grades"], (757, 488))
-    arrow([(875, 432), (875, 419)], "next lesson (API)", (884, 430), anchor="start",
-          dashed=True)  # fmt: skip
 
     # Around the Hub
     box(40, 94, 180, 60, "Phone or browser", "the Play page", EXT)

@@ -66,7 +66,7 @@ flowchart LR
 
     conductor["Conductor<br/>play · wait · follow"]
     listener["Listener<br/>MIDI keys · page keys · notes the rig heard"]
-    teacher["Teacher<br/>grade · skills · lessons"]
+    teacher["Teacher<br/>grades each note"]
 
     subgraph rig["Rig"]
         player["Player"]
@@ -95,7 +95,6 @@ flowchart LR
     player --> instruments
     conductor -->|"performance record;<br/>notes so far, as it plays"| teacher
     teacher -->|"live grades"| conductor
-    teacher -.->|"next lesson (API only)"| songwriter
 ```
 
 ## The components and their contracts
