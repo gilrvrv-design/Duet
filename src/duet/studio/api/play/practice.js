@@ -441,5 +441,6 @@ function watch(id, song) {
   showSong(song, AS_WRITTEN);
   stream(`/v1/live/${id}/stream?watch=true`).onmessage = (msg) => { const data = JSON.parse(msg.data); if (data.rig) heard(data.rig); };
   $("hear").onclick = () => { sound.start(); $("hear").hidden = true; };
+  $("hear").hidden = false;  // offered once a tap on it is heard
 }
 

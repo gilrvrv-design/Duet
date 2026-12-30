@@ -342,8 +342,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
 .watching #rig-fig{display:block}
 .watching .main{gap:0}
 /* the browser plays nothing until a tap: the watcher taps to hear the rig */
-.hear{display:none;position:absolute;top:10px;right:max(12px,env(safe-area-inset-right,0px));min-height:36px;padding:0 14px;border:0;background:var(--bot);color:var(--lacquer)}
-.watching .hear:not([hidden]){display:block}
+.hear{position:absolute;top:10px;right:max(12px,env(safe-area-inset-right,0px));min-height:36px;padding:0 14px;border:0;background:var(--bot);color:var(--lacquer)}
 </style>
 </head>
 <body>
@@ -357,7 +356,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
     <div class="main">
       <div class="stage" id="rig-stage">
         <div class="fold-head"><span class="label">Bottles</span><span class="sum" id="bottles-sum"></span><button class="change" aria-label="Bottles" aria-expanded="true"></button></div>
-        <div class="fig fold-body" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas><button class="hear" id="hear">Tap to hear</button></div>
+        <div class="fig fold-body" id="rig-fig"><canvas id="rig" aria-label="The bottle xylophone and its carriage"></canvas><button class="hear" id="hear" hidden>Tap to hear</button></div>
       </div>
       <section class="card score" id="score-card" aria-label="The score">
         <div class="score-head fold-head"><span class="label">Score</span><span id="score-bar"></span><button class="change" aria-label="Score" aria-expanded="true"></button></div>

@@ -2894,6 +2894,19 @@ def test_a_watcher_taps_once_to_hear_the_rig(hub, phone):
     expect(phone.get_by_role("button", name="Tap to hear")).to_be_hidden()
 
 
+def test_the_tap_to_hear_is_offered_once_it_is_heard(hub, phone):
+    """While the page still asks for its rig, a tap would do nothing: no button yet."""
+    song = httpx.get(f"{hub}/v1/songs").json()[0]["id"]
+    asked = []
+    phone.route("**/v1/live/rig*", lambda route: asked.append(route))  # held, unanswered
+    phone.goto(f"{hub}/?watch=nothing&song={song}")
+    phone.wait_for_function("document.documentElement.classList.contains('watching')")
+    hear = phone.get_by_role("button", name="Tap to hear")
+    expect(hear).to_be_hidden()
+    asked[0].continue_()
+    expect(hear).to_be_visible()
+
+
 def asked_to_practise(page, start) -> dict:
     """What the page asks the server to practise (POST /v1/live), answered as busy. The
     answer is awaited before the stand-in goes: taken away once the request is seen, it
