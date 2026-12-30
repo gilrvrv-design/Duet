@@ -3,11 +3,14 @@ import asyncio
 import dataclasses
 import threading
 import time
+from contextlib import nullcontext
+from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from duet.clock import hub_now_us
-from duet.conductor.boards import BoardLinks
+from duet.conductor.boards import BoardLinks, Boards
 from duet.conductor.link.clock import SyncSample, best_sync
 from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
 from duet.conductor.link.limits import as_it_says, carriage_said
@@ -201,6 +204,35 @@ def test_a_stop_puts_out_the_lights_the_gateway_works_out(sim_device):
         gateway.stop()
         gateway.send(LightAt(hub_now_us(), Light.NEXT, True, 62, ch=1))
         assert gateway.sent[-1][1].rgb == COLORS[Light.NEXT]
+
+
+@pytest.mark.parametrize("sim_device", [{"lights": False}], indirect=True)
+def test_a_light_past_the_strip_s_end_counts_as_sent_though_nothing_is_written(sim_device):
+    """So that the Hub's count of what it sent agrees with the performance's."""
+    sim, url = sim_device
+    with DeviceGateway(url) as gateway:
+        short = replace(PIANO_STRIP, count=4)
+        gateway._strip_lights = StripLights(piano_under(short, keyboard_profile()))
+        light = LightAt(hub_now_us(), Light.PLAY, True, 72, ch=1)
+        gateway.send(light)
+        gateway.wait_acked()
+        assert [m for _, m in gateway.sent] == [light]
+
+
+@pytest.mark.parametrize(("strip", "refused"), [
+    ({"count": 60}, True), ({"count": 176}, False), ({"count": 60, "lights": True}, False),
+])  # fmt: skip
+def test_a_short_strip_that_does_not_say_how_it_is_set_up_is_refused_before_it_plays(
+    strip, refused
+):
+    """On older firmware, which takes only LED frames: they would be past its end."""
+    board = SimpleNamespace(
+        strip=Channel(ch=1, kind="led_strip", **strip), hello=SimpleNamespace(device_id="old")
+    )
+    song = load_song(TWO_NOTES)
+    playing = in_use(robot_profile(), keyboard_profile())
+    with pytest.raises(DeviceMismatch, match="176 LEDs") if refused else nullcontext():
+        Boards(board).check_lights(song, playing)
 
 
 def test_cli_play_on_device(sim_device, capsys):

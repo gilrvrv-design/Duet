@@ -441,8 +441,9 @@ sound is a setting on the Hub (`DUET_HEARING`, [configuration](configuration.md)
   as the Hub's `MicListener`) name each note and send `heard`. In wait mode the Hub sends
   `expect` for the next notes it waits for as soon as it stops waiting for the ones
   before, with `t_us` when a key becomes theirs (after the key that answered the notes
-  before, maybe still to come), so a key pressed early is heard however long before the wait it came. When another board strikes the bottles, the Hub
-  sends `bottle` for each, so their sound is not taken for the pianist.
+  before, maybe still to come), so a key pressed early is heard however long before the
+  wait it came, also one pressed several notes ahead. When another board strikes the
+  bottles, the Hub sends `bottle` for each, so their sound is not taken for the pianist.
 - **On the Hub** (`listen {on: true, sound: true}`): the rig sends its sound, and the Hub
   hears it. `expect` is refused and `bottle` ignored, since the Hub knows both itself.
   A board that dialed the server is always heard this way: its encrypted link leaves

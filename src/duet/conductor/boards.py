@@ -14,10 +14,11 @@ from duet.conductor.link.limits import as_it_says
 from duet.conductor.perform import LOOKAHEAD_US, Routes, lights_apart, one_rig, send_to
 from duet.conductor.watcher import Watcher
 from duet.instruments.kinematics import move_time_s
+from duet.instruments.lights import led_count
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
-from duet.orchestrator.performers import Instruments, piano_under
+from duet.orchestrator.performers import Instruments, people, piano_under
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import Light, LightAt, MoveAt
 
@@ -76,6 +77,18 @@ class Boards:
         if self.lights is None:
             return one_rig(score, self.all)
         return lights_apart(score, self.rig, self.lights, instruments)
+
+    def check_lights(self, score: Song, instruments: Instruments) -> None:
+        """Refuse a strip shorter than the profile's, on a board that takes only LED frames
+        and does not say how its strip is set up: which keys it lights cannot be told."""
+        strip, needed = self.lighting.strip, led_count(keyboard_profile())
+        if not people(score, instruments) or strip is None or strip.lights or strip.leds_per_m:
+            return
+        if strip.count < needed:
+            raise DeviceMismatch(
+                f"device {self.lighting.hello.device_id}: the lights need {needed} LEDs; its "
+                f"strip has {strip.count}, and it does not say how it is set up"
+            )
 
     @property
     def listening(self) -> DeviceGateway:

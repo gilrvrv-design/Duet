@@ -141,6 +141,7 @@ class DeviceGateway:
         self.telemetry: Telemetry | None = None
         # Each message sent, as sent (a timed one in device time), and when, on the device's
         # clock: what the rig was told, to compare with what its hardware did.
+        # What was sent, and when on its clock; a light its strip does not reach is among it
         self.sent: list[tuple[int, Message]] = []
         # Told each message written (on_sent) and each received (on_received), with the
         # Hub time it was: the conversation as it happens.
@@ -419,9 +420,11 @@ class DeviceGateway:
         if self.sync is None:
             raise RuntimeError("connect() before sending")
         if self._strip_lights is not None:
-            msg = self._as_led_frame(msg, self._strip_lights)
-            if msg is None:  # a key past the strip's end stays dark
+            frame = self._as_led_frame(msg, self._strip_lights)
+            if frame is None:  # a key past the strip's end stays dark: nothing to write
+                self.sent.append((self.sync.to_device(hub_now_us()), msg))
                 return
+            msg = frame
         told = dataclasses.replace(msg, seq=self._next_wire_seq())
         if isinstance(msg, TIMED_TO_DEVICE):
             msg = dataclasses.replace(msg, t_us=self.sync.to_device(msg.t_us))

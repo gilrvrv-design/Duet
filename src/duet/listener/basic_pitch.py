@@ -27,7 +27,7 @@ from typing import ClassVar, Protocol
 
 import numpy as np
 
-from duet.listener.listening import KeyInput, Presses, wait_until
+from duet.listener.listening import KeyInput, Presses, pressed_since, wait_for_pitches
 from duet.listener.mic import POLL_US, RobotSound
 from duet.music.pitch import midi_to_hz
 from duet.record import PlayedNote
@@ -321,6 +321,7 @@ class BasicPitchKeys(KeyInput):
 
     hears_wrong_notes: ClassVar[bool] = False  # another sound, more likely than a wrong key
     hears_ringing: ClassVar[bool] = True
+    asked_every_us: ClassVar[int | None] = POLL_US
     listener: BasicPitchListener
     source: Source
     timeout_s: float | None = None  # None: wait as long as it takes
@@ -380,14 +381,11 @@ class BasicPitchKeys(KeyInput):
     def listen_for(self, pitches, since_us) -> None:
         self.listener.waited = frozenset(pitches)
 
+    def pressed(self, pitches, since_us, clock) -> int | None:
+        return pressed_since(self, pitches, since_us, clock)
+
     def wait_for(self, pitches, since_us, clock) -> int:
         """Wait mode: until every one of ``pitches`` was named, pressed at or after
         ``since_us``; when the last one was."""
         self.listen_for(pitches, since_us)
-
-        def pressed() -> int | None:
-            self.poll(clock)
-            times = {n.pitch: n.t_us for n in reversed(self.played) if n.t_us >= since_us}
-            return max(times[p] for p in pitches) if set(pitches) <= times.keys() else None
-
-        return wait_until(pressed, clock, self.timeout_s, POLL_US)
+        return wait_for_pitches(self, pitches, since_us, clock, self.timeout_s, POLL_US)

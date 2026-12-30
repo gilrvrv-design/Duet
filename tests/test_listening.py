@@ -188,6 +188,33 @@ def test_wait_mode_goes_on_with_a_key_however_early_as_the_teacher_grades_it(ear
     assert {g.result for g in report.grades} == results
 
 
+TWO_KEYS = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "E4")], tempo=60)
+
+
+def run_two_keys(keys, clock):
+    return perform(
+        TWO_KEYS, one_rig(TWO_KEYS, [SimulatedRig(ROBOT)]), clock,
+        instruments=in_use(ROBOT, PIANO), keys=keys, mode="wait",
+    )  # fmt: skip
+
+
+def test_wait_mode_takes_two_midi_keys_both_pressed_before_the_first_is_due():
+    """A MIDI port's messages carry no time: each key is heard as it is pressed, not both
+    at the first note, where the second would seem pressed with it."""
+
+    class Port:
+        coming: ClassVar = [(3_600_000, 60), (3_900_000, 64)]  # C4 is due at 4.3 s
+
+        def iter_pending(self):
+            while self.coming and self.coming[0][0] <= clock.now_us():
+                yield SimpleNamespace(type="note_on", note=self.coming.pop(0)[1], velocity=70)
+
+    clock = VirtualClock()
+    perf = run_two_keys(MidiKeys(Port(), timeout_s=1.0), clock)
+    assert perf.waited_us == 0
+    assert [p.t_us for p in perf.played] == [3_600_000, 3_900_000]
+
+
 REPEATED = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "C4")], tempo=60)  # back to back
 
 

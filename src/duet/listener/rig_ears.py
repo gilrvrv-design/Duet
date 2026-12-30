@@ -111,6 +111,7 @@ class RigEars(KeyInput):
 
     hears_wrong_notes: ClassVar[bool] = False  # another sound, more likely than a wrong key
     hears_ringing: ClassVar[bool] = True
+    asked_every_us: ClassVar[int | None] = POLL_US
     ears: Ears
     strikes_itself: bool = False
     timeout_s: float | None = None
@@ -154,6 +155,14 @@ class RigEars(KeyInput):
         self._take()
         self._waiting, self._times = (frozenset(pitches), since_us), {}
 
+    def pressed(self, pitches, since_us, clock) -> int | None:
+        self._take()
+        if len(self._times) < len(pitches):
+            return None
+        for pitch, t_us in self._times.items():
+            self.presses.waited(pitch, t_us, since_us)
+        return max(self._times.values())
+
     def wait_for(self, pitches, since_us, clock) -> int:
         """Wait mode: until the board heard every one of ``pitches`` pressed at or after
         ``since_us`` (listened for from ``listen_for``, else from now); when the last one
@@ -161,16 +170,9 @@ class RigEars(KeyInput):
         played too, and takes its name when it comes."""
         if self._waiting != (pitches, since_us):
             self.listen_for(pitches, since_us)
-
-        def pressed() -> int | None:
-            self._take()
-            if len(self._times) < len(pitches):
-                return None
-            for pitch, t_us in self._times.items():
-                self.presses.waited(pitch, t_us, since_us)
-            return max(self._times.values())
-
-        return wait_until(pressed, clock, self.timeout_s, POLL_US)
+        return wait_until(
+            lambda: self.pressed(pitches, since_us, clock), clock, self.timeout_s, POLL_US
+        )
 
     def _take(self) -> list[Heard]:
         """What the board heard since the last look: its named notes are played, and the

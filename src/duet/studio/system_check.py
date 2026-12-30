@@ -34,8 +34,8 @@ from duet.errors import Problem
 from duet.instruments.lights import COLORS, StripLights, led_span
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile
 from duet.music.song import Song
-from duet.orchestrator.fitting import for_the_rig
-from duet.orchestrator.performers import piano_under
+from duet.orchestrator.fitting import for_the_rig, on_the_keys
+from duet.orchestrator.performers import Instruments, piano_under
 from duet.orchestrator.plan import Plan, build_plan, human_onsets
 from duet.progress import Progress
 from duet.protocol import (
@@ -498,8 +498,6 @@ def run_scenario(
     components.tell("orchestrator", NOW, "planning")
     repaired, instruments = for_the_rig(score, robot)
     playable = repaired.song
-    plan = build_plan(playable, instruments=instruments)
-    components.tell("orchestrator", PASSED, f"planned · {len(plan.messages)} msgs")
     heard = BROWSER if scenario.pianist else None
     result = {"name": scenario.name, "title": scenario.title, "expect": scenario.expect}
     components.tell("conductor", NOW, "starting the practice")
@@ -515,9 +513,20 @@ def run_scenario(
             raise
         return {**result, "verdict": "busy", "ok": False, "detail": exc.detail, "checks": []}
     progress(f"{scenario.name} · practice {practice.id}")
+    _until(lambda: bool(practice.gateways), practice)
+    plan = planned_for(playable, instruments, practice)
+    components.tell("orchestrator", PASSED, f"planned · {len(plan.messages)} msgs")
     run = Run(scenario, practice, plan, robot)
     _drive(run, live, components, started)
     return {**result, **_verdict(run, components), "seconds": round(time.monotonic() - start, 1)}
+
+
+def planned_for(playable: Song, instruments: Instruments, practice: Practice) -> Plan:
+    """What ``practice`` plays: ``playable`` on the keys of its rig's piano, as the rig is
+    set up (as it is, where no rig answered)."""
+    strip = practice.gateways[0].strip if practice.gateways else None
+    fitted, playing, _ = on_the_keys(playable, instruments, strip)
+    return build_plan(fitted, instruments=playing)
 
 
 def _drive(

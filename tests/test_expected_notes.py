@@ -109,6 +109,34 @@ def test_a_bottle_on_the_note_is_not_the_pianist():
     assert not listen(scene([], bottles=[(0.5, C5)]), [C5], ears=ears).heard
 
 
+class Microphone:
+    """One that hears ``audio`` as ``clock`` runs."""
+
+    def __init__(self, audio, clock):
+        self.audio, self.clock, self.sent = audio, clock, 0
+
+    def read(self):  # what arrived up to now
+        upto = min(self.audio.size, round(self.clock.now_us() / 1e6 * SR))
+        block, t0 = self.audio[self.sent : upto], round(self.sent / SR * 1e6)
+        self.sent = upto
+        return block, t0
+
+
+def test_wait_mode_hears_two_notes_played_ahead_through_the_microphone():
+    """Both keys pressed over a second before the first is due: the second is listened for
+    as soon as the first is heard, not once it is due, its sound long gone by."""
+    from duet.conductor.perform import VirtualClock
+    from duet.listener.mic import MicKeys, MicListener
+    from test_listening import run_two_keys
+
+    clock = VirtualClock()
+    audio = scene([(2.5, C4), (3.0, E4)], seconds=8.0)
+    perf = run_two_keys(MicKeys(MicListener(SR), Microphone(audio, clock), timeout_s=1.0), clock)
+    assert perf.waited_us == 0
+    second = next(n for n in perf.played if n.pitch == E4)
+    assert abs(second.t_us - 3_000_000) < 150_000
+
+
 def test_wait_mode_hears_a_chord_through_the_microphone():
     """MicKeys.wait_for, as the conductor calls it: audio arrives as the clock runs."""
     from duet.conductor.perform import VirtualClock
@@ -116,17 +144,7 @@ def test_wait_mode_hears_a_chord_through_the_microphone():
 
     audio = scene([(0.5, C4), (0.5, E4)], seconds=3.0)
     clock = VirtualClock()
-
-    class Microphone:
-        sent = 0
-
-        def read(self):  # what arrived up to now
-            upto = min(audio.size, round(clock.now_us() / 1e6 * SR))
-            block, t0 = audio[self.sent : upto], round(self.sent / SR * 1e6)
-            self.sent = upto
-            return block, t0
-
-    keys = MicKeys(MicListener(SR), Microphone(), timeout_s=2.5)
+    keys = MicKeys(MicListener(SR), Microphone(audio, clock), timeout_s=2.5)
     pressed = keys.wait_for(frozenset({C4, E4}), 0, clock)
     assert abs(pressed - 500_000) < 150_000  # not the timeout: both were heard
     assert {C4, E4} <= {n.pitch for n in keys.played}

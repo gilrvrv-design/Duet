@@ -3243,6 +3243,25 @@ def test_a_watcher_is_shown_the_song_as_it_is_stored(hub, phone):
     assert not [url for url in adapted if "/piano" in url]
 
 
+def test_a_watcher_sees_the_rig_on_its_stage_though_the_panel_was_folded(hub, phone):
+    """The bottles' panel folded on the Play page stays so there; a practice watched shows
+    the rig as ever, on the stage's own ground."""
+    song = httpx.get(f"{hub}/v1/songs").json()[0]["id"]
+    ground = "(stage) => getComputedStyle(stage).background + getComputedStyle(stage).borderRadius"
+    seen = []
+    for folded in (False, True):
+        phone.goto(hub)
+        expect(phone.locator("#bottles-sum")).to_have_text("On screen")
+        if folded:
+            phone.get_by_role("button", name="Bottles", exact=True).click()
+            expect(phone.locator("#rig")).to_be_hidden()
+        phone.goto(f"{hub}/?watch=nothing&song={song}")
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+        expect(phone.locator("#rig")).to_be_visible()
+        seen.append(phone.locator("#rig-stage").evaluate(ground))
+    assert seen[0] == seen[1]
+
+
 def test_a_watcher_s_piano_is_drawn_at_fit_whatever_size_it_keeps(hub, phone):
     """The practice watched plays the song as written, and the watcher has no switch of
     size: the keys are those around the pianist's notes, as at Fit, not the size kept."""

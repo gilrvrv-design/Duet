@@ -28,6 +28,13 @@ class KeyInput(Protocol):
     # microphone: the attack it hears can rise over two looks), so wait mode takes a key
     # as the next note's on that key only once the one before has ended as written.
     hears_ringing: ClassVar[bool] = False
+    # Wait mode: how often to ask ``pressed`` between the waits, for a key pressed before
+    # its wait (None: never, it answers only when waited for, as a simulated pianist).
+    asked_every_us: ClassVar[int | None] = None
+
+    def pressed(self, pitches: frozenset[int], since_us: int, clock: Clock) -> int | None:
+        """Wait mode: when the last of ``pitches``, which ``listen_for`` named, was pressed
+        at or after ``since_us``; None until all were."""
 
     def wait_for(self, pitches: frozenset[int], since_us: int, clock: Clock) -> int:
         """Wait mode: block until every pitch was pressed at or after ``since_us``."""
@@ -111,6 +118,9 @@ class SimulatedPianist(KeyInput):
         return press
 
 
+MIDI_POLL_US = 2000
+
+
 class MidiPort(Protocol):
     def iter_pending(self) -> Iterable: ...
 
@@ -119,6 +129,7 @@ class MidiPort(Protocol):
 class MidiKeys(KeyInput):
     """A MIDI keyboard (any mido input port; ``midi_keys`` opens one by name)."""
 
+    asked_every_us: ClassVar[int | None] = MIDI_POLL_US
     port: MidiPort
     timeout_s: float | None = None  # None: wait as long as it takes
     played: list[PlayedNote] = field(default_factory=list)
@@ -140,11 +151,11 @@ class MidiKeys(KeyInput):
     def next_event_us(self, clock: Clock) -> int:
         return clock.now_us() + MIDI_POLL_US
 
+    def pressed(self, pitches, since_us, clock) -> int | None:
+        return pressed_since(self, pitches, since_us, clock)
+
     def wait_for(self, pitches, since_us, clock) -> int:
         return wait_for_pitches(self, pitches, since_us, clock, self.timeout_s, MIDI_POLL_US)
-
-
-MIDI_POLL_US = 2000
 
 
 @contextmanager
@@ -216,20 +227,23 @@ def listen_until(keys, clock, deadline_us: int) -> list[PlayedNote]:
     return keys.poll(clock)
 
 
+def pressed_since(keys, pitches, since_us: int, clock) -> int | None:
+    """Poll ``keys``: when the last of ``pitches`` was played since ``since_us``, once every
+    one was."""
+    keys.poll(clock)
+    times: dict[int, int] = {}
+    for note in keys.played:
+        if note.t_us >= since_us and note.pitch in pitches:
+            times.setdefault(note.pitch, note.t_us)
+    return max(times.values()) if len(times) == len(pitches) else None
+
+
 def wait_for_pitches(keys, pitches, since_us: int, clock, timeout_s: float | None, poll_us: int):
     """Poll ``keys`` until every pitch was played since ``since_us``; return when the last
     of them was (as ``wait_until``)."""
-    wanted = set(pitches)
-
-    def pressed() -> int | None:
-        keys.poll(clock)
-        times: dict[int, int] = {}
-        for note in keys.played:
-            if note.t_us >= since_us and note.pitch in wanted:
-                times.setdefault(note.pitch, note.t_us)
-        return max(times.values()) if len(times) == len(wanted) else None
-
-    return wait_until(pressed, clock, timeout_s, poll_us)
+    return wait_until(
+        lambda: pressed_since(keys, pitches, since_us, clock), clock, timeout_s, poll_us
+    )
 
 
 def wait_until(pressed: Callable[[], int | None], clock, timeout_s: float | None, poll_us: int):

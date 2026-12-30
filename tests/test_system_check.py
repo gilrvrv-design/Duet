@@ -5,6 +5,7 @@ runs the module's quick ones (QUICK); the page runs them all."""
 import ast
 import json
 import re
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -18,6 +19,8 @@ from duet import __version__
 from duet.conductor.rigs import LinkedRig
 from duet.instruments.lights import led_span
 from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.music.song import load_song
+from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.performers import piano_under
 from duet.orchestrator.plan import PlannedNote
 from duet.protocol import PIANO_STRIP, PROTOCOL, TIMED, Fault, Light, LightAt, parse_message
@@ -33,10 +36,11 @@ from duet.studio.system_check import (
     Run,
     due,
     hardware_checks,
+    planned_for,
     struck_and_planned,
     unlit,
 )
-from helpers import ROOT
+from helpers import EXAMPLE, ROOT
 from pinned import pinned
 from test_web_servers import LibraryServer
 
@@ -210,6 +214,20 @@ def test_the_lights_are_checked_by_the_strip_the_rig_is_set_up_with():
     (frames,) = [c for c in hardware_checks(run) if c["what"] == "LED frames"]
     assert frames["ok"], frames
     assert unlit(run, [60]) == []
+
+
+def test_the_plan_checked_is_on_the_keys_of_the_rig_s_piano():
+    """A rig with a small piano plays the song moved onto its keys: the lights are checked
+    over those."""
+    small = replace(PIANO_STRIP, low=72, high=96, strip_key=72)
+    practice = SimpleNamespace(gateways=[SimpleNamespace(strip=small)])
+    repaired, instruments = for_the_rig(load_song(EXAMPLE), robot_profile())
+    keys = {
+        n.pitch
+        for n in planned_for(repaired.song, instruments, practice).planned
+        if n.performer == "human"
+    }
+    assert keys and all(72 <= k <= 96 for k in keys)
 
 
 def gone_wrong(r: dict) -> dict[str, dict]:

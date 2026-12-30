@@ -320,6 +320,7 @@ class MicKeys(KeyInput):
 
     hears_wrong_notes: ClassVar[bool] = False  # another sound, more likely than a wrong key
     hears_ringing: ClassVar[bool] = True
+    asked_every_us: ClassVar[int | None] = POLL_US
     listener: MicListener
     source: object
     timeout_s: float | None = None  # None: wait as long as it takes
@@ -360,19 +361,20 @@ class MicKeys(KeyInput):
         self.expected.expect(pitches, since_us)
         self._waiting = (frozenset(pitches), since_us)
 
+    def pressed(self, pitches, since_us, clock) -> int | None:
+        self.poll(clock)
+        if not self.expected.all_heard:
+            return None
+        for pitch, t_us in self.expected.heard.items():
+            self.presses.waited(pitch, t_us, since_us)
+        return max(self.expected.heard.values())
+
     def wait_for(self, pitches, since_us, clock) -> int:
         """Wait mode: until every one of ``pitches`` was pressed at or after ``since_us``
         (listened for from ``listen_for``, else from now); when the last one was (as
         listening.wait_until)."""
         if self._waiting != (pitches, since_us):
             self.listen_for(pitches, since_us)
-
-        def pressed() -> int | None:
-            self.poll(clock)
-            if not self.expected.all_heard:
-                return None
-            for pitch, t_us in self.expected.heard.items():
-                self.presses.waited(pitch, t_us, since_us)
-            return max(self.expected.heard.values())
-
-        return wait_until(pressed, clock, self.timeout_s, POLL_US)
+        return wait_until(
+            lambda: self.pressed(pitches, since_us, clock), clock, self.timeout_s, POLL_US
+        )
