@@ -22,12 +22,9 @@ from duet.studio.api.rig import own_carriage, own_rig
 from duet.studio.architecture import COMPONENTS
 from duet.studio.jobs import TERMINAL
 from duet.studio.release import commit
-from duet.studio.system_check import (
-    IN_A_SCENARIO,
-    SCENARIOS,
-    run_check,
-    scenarios_named,
-)
+from duet.studio.system_check.components import IN_A_SCENARIO
+from duet.studio.system_check.running import run_check
+from duet.studio.system_check.scenarios import SCENARIOS, scenarios_named
 
 router = APIRouter()
 KIND = "system_check"

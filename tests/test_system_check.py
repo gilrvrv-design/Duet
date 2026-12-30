@@ -1,6 +1,6 @@
 """The system check (duet.studio.system_check), as the page runs it: the Hub's server and
 the firmware as a PC program, each scenario a practice on that rig, through the API. CI
-runs the module's quick ones (QUICK); the page runs them all."""
+runs the quick ones (QUICK); the page runs them all."""
 
 import ast
 import json
@@ -28,23 +28,16 @@ from duet.rig_sim.firmware import check
 from duet.studio import release
 from duet.studio.api.context import ServerRig
 from duet.studio.architecture import COMPONENTS
-from duet.studio.system_check import (
-    CHECKED,
-    IN_A_SCENARIO,
-    QUICK,
-    SCENARIOS,
-    Run,
-    due,
-    hardware_checks,
-    planned_for,
-    struck_and_planned,
-    unlit,
-)
+from duet.studio.system_check.components import CHECKED, IN_A_SCENARIO
+from duet.studio.system_check.hardware import due, hardware_checks, struck_and_planned, unlit
+from duet.studio.system_check.run import Run
+from duet.studio.system_check.running import planned_for
+from duet.studio.system_check.scenarios import QUICK, SCENARIOS
 from helpers import EXAMPLE, ROOT
 from pinned import pinned
 from test_web_servers import LibraryServer
 
-TOLD = re.compile(r"^(\S+) · (\w+)=(waiting|now|passed|failed) · (.*)$", re.S)  # system_check.stage
+TOLD = re.compile(r"^(\S+) · (\w+)=(waiting|now|passed|failed) · (.*)$", re.S)  # components.stage
 KEYS = [c.key for c in COMPONENTS]
 
 
@@ -78,11 +71,12 @@ def test_the_quick_scenarios_are_scenarios():
 
 
 def test_every_check_tests_a_component():
-    """Each check the module makes (with ``check`` or ``_same``, by its name) says which
+    """Each check the package makes (with ``check`` or ``_same``, by its name) says which
     component it tests; and the page can say what each component does in a scenario."""
     made = {
         call.args[0].value
-        for call in ast.walk(ast.parse((ROOT / "src/duet/studio/system_check.py").read_text()))
+        for module in (ROOT / "src/duet/studio/system_check").glob("*.py")
+        for call in ast.walk(ast.parse(module.read_text()))
         if isinstance(call, ast.Call)
         and getattr(call.func, "id", None) in ("check", "_same")
         and isinstance(call.args[0], ast.Constant)
@@ -139,7 +133,7 @@ def test_the_page_draws_the_system_as_a_scenario_goes(hub, browser, monkeypatch)
             for c in hardware_checks(run)
         ]
 
-    monkeypatch.setattr("duet.studio.system_check.hardware_checks", late)
+    monkeypatch.setattr("duet.studio.system_check.running.hardware_checks", late)
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
         page.goto(f"{hub}/v1/system-check?scenarios=listen")

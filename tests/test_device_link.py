@@ -207,16 +207,15 @@ def test_a_stop_puts_out_the_lights_the_gateway_works_out(sim_device):
 
 
 @pytest.mark.parametrize("sim_device", [{"lights": False}], indirect=True)
-def test_a_light_past_the_strip_s_end_counts_as_sent_though_nothing_is_written(sim_device):
+def test_a_light_past_the_strip_s_end_is_counted_and_not_sent(sim_device):
     """So that the Hub's count of what it sent agrees with the performance's."""
     sim, url = sim_device
     with DeviceGateway(url) as gateway:
         short = replace(PIANO_STRIP, count=4)
         gateway._strip_lights = StripLights(piano_under(short, keyboard_profile()))
-        light = LightAt(hub_now_us(), Light.PLAY, True, 72, ch=1)
-        gateway.send(light)
+        gateway.send(LightAt(hub_now_us(), Light.PLAY, True, 72, ch=1))
         gateway.wait_acked()
-        assert [m for _, m in gateway.sent] == [light]
+        assert gateway.sent == [] and gateway.unlit == 1
 
 
 @pytest.mark.parametrize(("strip", "refused"), [

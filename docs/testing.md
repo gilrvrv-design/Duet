@@ -163,7 +163,7 @@ late, with a wrong note and changing tempo, whose keys reach the conductor as th
 page's do; then a second practice refused, and a stop mid-song. Each scenario compares
 the rig's hardware reports with what the Hub planned and sent (bottles, strike times,
 lights over the keys, the carriage, MIDI out, faults, refusals) and checks the grade or
-the wait it should give. The scenarios are defined once (`duet.studio.system_check`);
+the wait it should give. The scenarios are defined once (`duet.studio.system_check.scenarios`);
 `tests/test_system_check.py` runs its quick ones (`QUICK`) against a local Hub and rig.
 
 CI (`.github/workflows/ci.yml`) runs `make check`, with the tests run once, with

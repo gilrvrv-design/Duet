@@ -141,8 +141,8 @@ class DeviceGateway:
         self.telemetry: Telemetry | None = None
         # Each message sent, as sent (a timed one in device time), and when, on the device's
         # clock: what the rig was told, to compare with what its hardware did.
-        # What was sent, and when on its clock; a light its strip does not reach is among it
         self.sent: list[tuple[int, Message]] = []
+        self.unlit = 0  # lights not sent: older firmware's strip does not reach their keys
         # Told each message written (on_sent) and each received (on_received), with the
         # Hub time it was: the conversation as it happens.
         self._on_sent: list[Callable[[Message, int], None]] = []
@@ -422,7 +422,7 @@ class DeviceGateway:
         if self._strip_lights is not None:
             frame = self._as_led_frame(msg, self._strip_lights)
             if frame is None:  # a key past the strip's end stays dark: nothing to write
-                self.sent.append((self.sync.to_device(hub_now_us()), msg))
+                self.unlit += 1
                 return
             msg = frame
         told = dataclasses.replace(msg, seq=self._next_wire_seq())
