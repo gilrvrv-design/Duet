@@ -11,7 +11,7 @@ from duet.conductor.boards import BoardLinks, keys_on, show_keys
 from duet.conductor.microphone import Listening
 from duet.conductor.stopping import StoppableClock
 from duet.conductor.watcher import NOBODY, Watcher
-from duet.listener.mic import POLL_US
+from duet.listener.listening import POLL_US
 from duet.listener.recording import SCRIPT, Tape
 from duet.listener.rig_ears import rig_sound
 

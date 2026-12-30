@@ -20,20 +20,20 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
-from typing import ClassVar
 
 import numpy as np
 
 from duet.instruments.profile import RobotProfile
 from duet.listener.expected import (
     MIDDLE,
+    REANCHOR_US,
     ExpectedNotes,
     bottle_partials,
     ringing,
     struck_on,
 )
 from duet.listener.keyboard import KeyboardSound
-from duet.listener.listening import KeyInput, Presses, wait_until
+from duet.listener.listening import MicrophoneKeys, Presses
 from duet.music.pitch import PIANO_RANGE, midi_to_hz
 from duet.record import PlayedNote
 
@@ -46,8 +46,6 @@ MASK_SEMITONES = 0.6
 SETTLE_S = 0.04  # a note is named this long after its attack, once the hammer noise fades
 HOLD = 1024  # samples after an attack at which the note must still be that note
 KEEP_S = 1.0  # audio kept behind the analysis point; older audio is dropped
-REANCHOR_US = 20_000  # a block this far from where it should start means audio was lost
-POLL_US = 10_000
 
 
 @dataclass(frozen=True)
@@ -309,7 +307,7 @@ class MicListener:
 
 
 @dataclass
-class MicKeys(KeyInput):
+class MicKeys(MicrophoneKeys):
     """A microphone as key input for wait and follow modes. ``source.read()`` returns
     (samples, t0_us) for audio that arrived since the last call (the rig's microphone:
     duet.listener.rig_ears.RigSound).
@@ -318,9 +316,6 @@ class MicKeys(KeyInput):
     it waits for and asks whether it was those (``expected``), which also hears chords.
     Both hear every sound, so the record has every note."""
 
-    hears_wrong_notes: ClassVar[bool] = False  # another sound, more likely than a wrong key
-    hears_ringing: ClassVar[bool] = True
-    asked_every_us: ClassVar[int | None] = POLL_US
     listener: MicListener
     source: object
     timeout_s: float | None = None  # None: wait as long as it takes
@@ -333,10 +328,6 @@ class MicKeys(KeyInput):
             self.expected = ExpectedNotes(
                 self.listener.sr, robot=self.listener.robot, keyboard=self.listener.keyboard
             )
-
-    @property
-    def played(self) -> list[PlayedNote]:
-        return self.presses.played
 
     def poll(self, clock) -> list[PlayedNote]:
         samples, t0 = self.source.read()
@@ -352,29 +343,9 @@ class MicKeys(KeyInput):
         self.listener.robot_sounds.append(RobotSound(t_us, pitch))
         self.expected.bottle_struck(t_us, pitch)
 
-    def next_event_us(self, clock) -> int:
-        return clock.now_us() + POLL_US
-
-    def listen_for(self, pitches, since_us) -> None:
-        """Listen for ``pitches`` pressed at or after ``since_us``, in the sound from now
-        (and the moments before)."""
+    def _listen(self, pitches, since_us) -> None:
         self.expected.expect(pitches, since_us)
-        self._waiting = (frozenset(pitches), since_us)
 
-    def pressed(self, pitches, since_us, clock) -> int | None:
+    def _answers(self, clock) -> dict[int, int]:
         self.poll(clock)
-        if not self.expected.all_heard:
-            return None
-        for pitch, t_us in self.expected.heard.items():
-            self.presses.waited(pitch, t_us, since_us)
-        return max(self.expected.heard.values())
-
-    def wait_for(self, pitches, since_us, clock) -> int:
-        """Wait mode: until every one of ``pitches`` was pressed at or after ``since_us``
-        (listened for from ``listen_for``, else from now); when the last one was (as
-        listening.wait_until)."""
-        if self._waiting != (pitches, since_us):
-            self.listen_for(pitches, since_us)
-        return wait_until(
-            lambda: self.pressed(pitches, since_us, clock), clock, self.timeout_s, POLL_US
-        )
+        return self.expected.heard

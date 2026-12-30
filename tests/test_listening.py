@@ -8,6 +8,7 @@ from duet.conductor.perform import State, VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import (
     MIDI_POLL_US,
+    MicrophoneKeys,
     MidiKeys,
     ScriptedPianist,
     SimulatedPianist,
@@ -272,7 +273,7 @@ def test_wait_mode_never_takes_the_key_that_answered_a_note_for_the_next_on_that
 class HeardPianist(EarlyPianist):
     """As a microphone hears the pianist: a note still sounding may seem pressed again."""
 
-    hears_ringing: ClassVar[bool] = True
+    counts_from = MicrophoneKeys.counts_from
 
 
 def test_wait_mode_by_microphone_takes_a_key_for_the_next_note_only_once_one_has_ended():

@@ -29,8 +29,7 @@ from duet.conductor.stopping import StoppableClock, Stopped
 from duet.conductor.watcher import NOBODY, Watcher
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.keyboard import KeyLearner, KeySound
-from duet.listener.listening import KeyInput
-from duet.listener.mic import POLL_US
+from duet.listener.listening import POLL_US, KeyInput
 from duet.listener.rig_ears import Hearing, PageSound, keys_in, rig_sound
 from duet.music.song import Song
 from duet.orchestrator.fitting import on_the_keys

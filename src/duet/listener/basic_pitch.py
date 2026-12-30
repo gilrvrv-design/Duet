@@ -23,12 +23,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from importlib.util import find_spec
 from pathlib import Path
-from typing import ClassVar, Protocol
+from typing import Protocol
 
 import numpy as np
 
-from duet.listener.listening import KeyInput, Presses, pressed_since, wait_for_pitches
-from duet.listener.mic import POLL_US, RobotSound
+from duet.listener.listening import POLL_US, MicrophoneKeys, Presses, first_played
+from duet.listener.mic import MIN_GAP_US, RobotSound
 from duet.music.pitch import midi_to_hz
 from duet.record import PlayedNote
 
@@ -59,7 +59,6 @@ SILENT_DB = -60.0  # an overtone this far under its note is none
 OVER_DB = 10  # this much over what the bottle alone would sound, an overtone is a key's
 CLEAR_DB = 10  # and over the sound around it
 SAME_CENTS = 40  # frequencies this close are one
-MIN_GAP_US = 80_000  # two starts of a key closer than this are one
 
 
 def installed() -> bool:
@@ -314,24 +313,18 @@ class Source(Protocol):
 
 
 @dataclass
-class BasicPitchKeys(KeyInput):
+class BasicPitchKeys(MicrophoneKeys):
     """A microphone's sound heard by Basic Pitch, as key input for every mode. The model
     takes longer than the conductor can wait, so it hears in a thread of its own
     (``hearing``); behind, it judges more sound at each look, and answers later."""
 
-    hears_wrong_notes: ClassVar[bool] = False  # another sound, more likely than a wrong key
-    hears_ringing: ClassVar[bool] = True
-    asked_every_us: ClassVar[int | None] = POLL_US
     listener: BasicPitchListener
     source: Source
     timeout_s: float | None = None  # None: wait as long as it takes
     presses: Presses = field(default_factory=Presses)
+    _waiting: tuple[frozenset[int], int] | None = None  # the notes listened for, and since
     _heard: queue.SimpleQueue[PlayedNote] = field(default_factory=queue.SimpleQueue)
     _failed: Exception | None = None  # what ended the hearing, for the conductor's thread
-
-    @property
-    def played(self) -> list[PlayedNote]:
-        return self.presses.played
 
     def hear(self) -> bool:
         """Hear what the microphone gave since the last time; whether it gave anything."""
@@ -372,20 +365,12 @@ class BasicPitchKeys(KeyInput):
             self.presses.named(note)
         return new
 
-    def next_event_us(self, clock) -> int:
-        return clock.now_us() + POLL_US
-
     def robot_strike(self, t_us: int, pitch: int) -> None:
         self.listener.robot_sounds.append(RobotSound(t_us, pitch))
 
-    def listen_for(self, pitches, since_us) -> None:
-        self.listener.waited = frozenset(pitches)
+    def _listen(self, pitches, since_us) -> None:
+        self.listener.waited = pitches
 
-    def pressed(self, pitches, since_us, clock) -> int | None:
-        return pressed_since(self, pitches, since_us, clock)
-
-    def wait_for(self, pitches, since_us, clock) -> int:
-        """Wait mode: until every one of ``pitches`` was named, pressed at or after
-        ``since_us``; when the last one was."""
-        self.listen_for(pitches, since_us)
-        return wait_for_pitches(self, pitches, since_us, clock, self.timeout_s, POLL_US)
+    def _answers(self, clock) -> dict[int, int]:
+        self.poll(clock)
+        return first_played(self.played, *self._waiting)

@@ -23,7 +23,7 @@ import queue
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager, suppress
 from dataclasses import dataclass, field
-from typing import ClassVar, Literal, Protocol, get_args
+from typing import Literal, Protocol, get_args
 
 import numpy as np
 
@@ -38,9 +38,10 @@ from duet.listener.basic_pitch import (
     BottleTone,
     installed,
 )
+from duet.listener.expected import REANCHOR_US
 from duet.listener.keyboard import KeyboardSound
-from duet.listener.listening import KeyInput, Presses, wait_until
-from duet.listener.mic import POLL_US, REANCHOR_US, MicKeys, MicListener
+from duet.listener.listening import KeyInput, MicrophoneKeys, Presses
+from duet.listener.mic import MicKeys, MicListener
 from duet.music.pitch import HEARD_RANGE, PIANO_RANGE, WAITED_RANGE
 from duet.protocol import MICROPHONE, Bottle, Expect, Heard, Listen, Message, Sound
 from duet.record import PlayedNote
@@ -104,14 +105,11 @@ class Ears(Protocol):
 
 
 @dataclass
-class RigEars(KeyInput):
+class RigEars(MicrophoneKeys):
     """The pianist, as the board with the microphone hears them. ``strikes_itself``: that
     board also strikes the bottles, so it knows when each sounds; else the Hub tells it.
     ``timeout_s``: how long wait mode waits for a note (None: as long as it takes)."""
 
-    hears_wrong_notes: ClassVar[bool] = False  # another sound, more likely than a wrong key
-    hears_ringing: ClassVar[bool] = True
-    asked_every_us: ClassVar[int | None] = POLL_US
     ears: Ears
     strikes_itself: bool = False
     timeout_s: float | None = None
@@ -124,10 +122,6 @@ class RigEars(KeyInput):
         self._mic = self.ears.channels[MICROPHONE]
         self.ears.on_received(self._received)
         self.ears.send(Listen(ch=self._mic, on=True))
-
-    @property
-    def played(self) -> list[PlayedNote]:
-        return self.presses.played
 
     def _received(self, msg: Message, _: int) -> None:
         if isinstance(msg, Heard):
@@ -144,35 +138,16 @@ class RigEars(KeyInput):
         """The notes named at their attack since the last poll."""
         return [PlayedNote(h.t_us, h.pitch, h.vel) for h in self._take() if not h.expected]
 
-    def next_event_us(self, clock: Clock) -> int:
-        return clock.now_us() + POLL_US
-
-    def listen_for(self, pitches, since_us) -> None:
-        """The board listens for ``pitches`` pressed at or after ``since_us`` from now."""
+    def _listen(self, pitches, since_us) -> None:
+        """The board is asked: it looks back at once, and may answer before its ack."""
         self._take()  # what answered the last wait
-        # Before the board is told: it looks back at once, and may answer before its ack.
-        self._waiting, self._times = (frozenset(pitches), since_us), {}
+        self._times = {}
         self.ears.send(Expect(ch=self._mic, t_us=since_us, pitches=tuple(sorted(pitches))))
         self.ears.wait_acked()
 
-    def pressed(self, pitches, since_us, clock) -> int | None:
+    def _answers(self, clock: Clock) -> dict[int, int]:
         self._take()
-        if len(self._times) < len(pitches):
-            return None
-        for pitch, t_us in self._times.items():
-            self.presses.waited(pitch, t_us, since_us)
-        return max(self._times.values())
-
-    def wait_for(self, pitches, since_us, clock) -> int:
-        """Wait mode: until the board heard every one of ``pitches`` pressed at or after
-        ``since_us`` (listened for from ``listen_for``, else from now); when the last one
-        was (as listening.wait_until). A note the board waited for but has not named is
-        played too, and takes its name when it comes."""
-        if self._waiting != (pitches, since_us):
-            self.listen_for(pitches, since_us)
-        return wait_until(
-            lambda: self.pressed(pitches, since_us, clock), clock, self.timeout_s, POLL_US
-        )
+        return self._times
 
     def _take(self) -> list[Heard]:
         """What the board heard since the last look: its named notes are played, and the

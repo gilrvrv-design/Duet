@@ -24,13 +24,16 @@ class KeyInput(Protocol):
     # Whether a note on a key not expected is the pianist's wrong note (a keyboard: it is),
     # which keeps their place in follow mode; else it is ignored.
     hears_wrong_notes: ClassVar[bool] = True
-    # Whether a note still sounding may be heard again as a press of its key (a
-    # microphone: the attack it hears can rise over two looks), so wait mode takes a key
-    # as the next note's on that key only once the one before has ended as written.
-    hears_ringing: ClassVar[bool] = False
     # Wait mode: how often to ask ``pressed`` between the waits, for a key pressed before
     # its wait (None: never, it answers only when waited for, as a simulated pianist).
     asked_every_us: ClassVar[int | None] = None
+
+    def counts_from(self, answered_us: int, due_us: int, freed_us: int) -> int:
+        """Wait mode: from when a key is the next note's, however early: after the key that
+        answered the note before, at ``answered_us`` (never this note's too). The next note
+        is due at ``due_us``; ``freed_us``: when the last note on its own key ends as
+        written."""
+        return answered_us + 1
 
     def pressed(self, pitches: frozenset[int], since_us: int, clock: Clock) -> int | None:
         """Wait mode: when the last of ``pitches``, which ``listen_for`` named, was pressed
@@ -95,6 +98,68 @@ class Presses:
             self.played[at] = note
         else:
             self.played.append(note)
+
+
+POLL_US = 10_000  # how often a microphone is asked what it heard
+# How long a key's attack may be taken for a press of another key whose overtones it shares
+# (an octave and a fifth away): measured on piano samples, 64 ms.
+ATTACK_US = 100_000
+
+
+class MicrophoneKeys(KeyInput):
+    """What every microphone's key input does; each hears in its own way (``_listen``,
+    ``_answers``). ``timeout_s``: how long wait mode waits for a note (None: as long as it
+    takes)."""
+
+    hears_wrong_notes: ClassVar[bool] = False  # another sound, more likely than a wrong key
+    asked_every_us: ClassVar[int | None] = POLL_US
+    timeout_s: float | None
+    presses: Presses
+    _waiting: tuple[frozenset[int], int] | None  # the notes listened for, and since
+
+    def _listen(self, pitches: frozenset[int], since_us: int) -> None:
+        """Listen for ``pitches`` from now, in the moments before too."""
+        raise NotImplementedError
+
+    def _answers(self, clock: Clock) -> dict[int, int]:
+        """The notes listened for that were heard so far -> when each was pressed."""
+        raise NotImplementedError
+
+    @property
+    def played(self) -> list[PlayedNote]:
+        return self.presses.played
+
+    def next_event_us(self, clock: Clock) -> int:
+        return clock.now_us() + POLL_US
+
+    def counts_from(self, answered_us: int, due_us: int, freed_us: int) -> int:
+        """Not before the attack of the key that answered is over (``ATTACK_US``) or the
+        note is due, which may sound as another key's; nor before the last note on its own
+        key has ended, which may be heard as pressed again."""
+        attacked = min(answered_us + ATTACK_US, due_us)
+        return max(answered_us + 1, attacked, freed_us)
+
+    def listen_for(self, pitches: frozenset[int], since_us: int) -> None:
+        self._waiting = (frozenset(pitches), since_us)
+        self._listen(*self._waiting)
+
+    def pressed(self, pitches: frozenset[int], since_us: int, clock: Clock) -> int | None:
+        times = self._answers(clock)
+        if len(times) < len(pitches):
+            return None
+        for pitch, t_us in times.items():
+            self.presses.waited(pitch, t_us, since_us)
+        return max(times.values())
+
+    def wait_for(self, pitches: frozenset[int], since_us: int, clock: Clock) -> int:
+        """Until every one of ``pitches`` was heard pressed at or after ``since_us``
+        (listened for from ``listen_for``, else from now); when the last one was (as
+        wait_until). One not named yet is played too, and takes its name when it comes."""
+        if self._waiting != (pitches, since_us):
+            self.listen_for(pitches, since_us)
+        return wait_until(
+            lambda: self.pressed(pitches, since_us, clock), clock, self.timeout_s, POLL_US
+        )
 
 
 @dataclass
@@ -227,14 +292,20 @@ def listen_until(keys, clock, deadline_us: int) -> list[PlayedNote]:
     return keys.poll(clock)
 
 
+def first_played(played: Iterable[PlayedNote], pitches, since_us: int) -> dict[int, int]:
+    """Each of ``pitches`` ``played`` since ``since_us`` -> when it first was."""
+    times: dict[int, int] = {}
+    for note in played:
+        if note.t_us >= since_us and note.pitch in pitches:
+            times.setdefault(note.pitch, note.t_us)
+    return times
+
+
 def pressed_since(keys, pitches, since_us: int, clock) -> int | None:
     """Poll ``keys``: when the last of ``pitches`` was played since ``since_us``, once every
     one was."""
     keys.poll(clock)
-    times: dict[int, int] = {}
-    for note in keys.played:
-        if note.t_us >= since_us and note.pitch in pitches:
-            times.setdefault(note.pitch, note.t_us)
+    times = first_played(keys.played, pitches, since_us)
     return max(times.values()) if len(times) == len(pitches) else None
 
 

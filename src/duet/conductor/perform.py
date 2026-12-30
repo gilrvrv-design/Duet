@@ -14,6 +14,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from duet.clock import Clock, hub_now_us
+from duet.conductor.ahead import NotesHeard
 from duet.conductor.follow import Follower
 from duet.conductor.link.limits import HOMING_TIMEOUT_US
 from duet.conductor.watcher import NOBODY, Watcher
@@ -41,9 +42,6 @@ LOOKAHEAD_US = 500_000  # how long before its time each message is sent
 # why, rather than the conductor timing out first; the margin covers the report's way back.
 HOMING_REPORT_MARGIN_S = 10.0
 HOMING_TIMEOUT_S = HOMING_TIMEOUT_US / 1_000_000 + HOMING_REPORT_MARGIN_S
-# How long a key's attack may be taken, by a microphone, for a press of another key whose
-# overtones it shares (an octave and a fifth away): measured on piano samples, 64 ms.
-ATTACK_US = 100_000
 FOLLOW_LOOKAHEAD_US = 150_000  # short, so tempo changes reach the robot quickly
 
 
@@ -402,29 +400,17 @@ class _WaitGates:
     waits too, and sounds as soon as its strike can after the key: the wait counts that
     strike's lead.
 
-    A key is the note's however early it was pressed, after the key that answered the note
-    before (that key is never this note's too; the first note's, from when the performance
-    is scheduled): the rig then does not wait. A microphone, which may hear a note still
-    sounding as pressed again (``KeyInput.hears_ringing``), takes a key as the next note's
-    on the same key only once the one before has ended as written (``keys_free``), and on
-    any key once the attack of the one before is over (``ATTACK_US``). The keys
-    are listened for from then (``KeyInput.listen_for``), one note at a time, also while the
-    performance goes on: played several notes ahead, each key is its note's."""
+    A note played ahead of its time (``NotesHeard``) is not waited for."""
 
     def __init__(
         self, perf: Performance, clock: Clock, keys: KeyInput, plan: Plan, watcher: Watcher
     ) -> None:
-        self.perf, self.clock, self.keys, self.watcher = perf, clock, keys, watcher
+        self.perf, self.watcher = perf, watcher
         self.lit_since = plan.lit_since  # a light lit as a note is played -> its start
-        # a gate's time -> when the note before on its key ends, for a microphone
-        self.keys_free = plan.keys_free
-        self.answered = clock.now_us()  # when the key that answered the last note was pressed
         self.played_at: dict[int, int] = {}  # gate time -> when it was played, lit or later
-        # (time, pitches) of each human onset
-        self.pending = [(t, frozenset(keys)) for t, keys in human_onsets(perf.planned)]
-        self.unheard = list(self.pending)  # those not played yet: the first is listened for
-        self.since = self.answered  # from when a key is the note's that is listened for
-        self.ahead: list[tuple[int, int]] = []  # played, not waited for yet: (since, when)
+        onsets = [(t, frozenset(pitches)) for t, pitches in human_onsets(perf.planned)]
+        self.pending = [t for t, _ in onsets]  # the gates still to pass
+        self.notes = NotesHeard(keys, clock, onsets, plan.keys_free, self._shifted)
         self.at_gate: dict[int, list[int]] = {}  # gate time -> its notes' indices
         for i, p in perf.pianist():
             self.at_gate.setdefault(p.t_us, []).append(i)
@@ -436,7 +422,6 @@ class _WaitGates:
             if m.seq in self.sounds:
                 t = self.sounds[m.seq]
                 self.leads[t] = max(self.leads.get(t, 0), t - message_time_us(m))
-        self._listen()
 
     def heard_at(self, msg: Message) -> int:
         """When a message is heard or seen: a strike fires its latency before its bottle
@@ -455,76 +440,37 @@ class _WaitGates:
         """Wait for each note ``msg`` is held for, then hear the keys until it is sent."""
         while self.pending and self._held(msg):
             self._wait()
-        self._hear_until(self.time_of(msg) - LOOKAHEAD_US)
+        self.notes.hear_until(self.time_of(msg) - LOOKAHEAD_US)
 
     def _wait(self) -> None:
         """Hold the performance at the next note until it is played, if it is not yet."""
-        gate_t, pitches = self.pending.pop(0)
-        cue, score_us = gate_t + self.delay, gate_t - self.perf.start_us
-        since = self.ahead[0][0] if self.ahead else self.since
+        gate_t = self.pending.pop(0)
+        cue, score_us = self._shifted(gate_t), gate_t - self.perf.start_us
+        since = self.notes.counts_from
         self.watcher.timed(Timing(cue, score_us, 0.0))  # the score holds at the note
         self.perf.due_us |= dict.fromkeys(self.at_gate[gate_t], cue)  # due as it waits
         self.perf.keys_from_us |= dict.fromkeys(self.at_gate[gate_t], since)
-        self._hear_until(cue)
+        self.notes.hear_until(cue)
         _enter(self.perf, State.WAITING)
-        waited = not self.ahead
-        if waited:
-            self._answered(self.keys.wait_for(pitches, since, self.clock))
-        _, pressed = self.ahead.pop(0)
+        pressed = self.notes.take()
         self.played_at[gate_t] = max(pressed, cue)  # never before its cue
         self.delay += max(0, pressed + self.leads.get(gate_t, 0) - cue)
         self.shifts.append((gate_t, self.delay))
-        self.watcher.timed(Timing(gate_t + self.delay, score_us, 1.0))  # and goes on
+        self.watcher.timed(Timing(self._shifted(gate_t), score_us, 1.0))  # and goes on
         _enter(self.perf, State.PLAYING)
-        if waited:
-            self._listen()
 
-    def _hear_until(self, until_us: int) -> None:
-        """Until ``until_us``, hear the notes played ahead of their waits: once one is, the
-        next is listened for."""
-        every_us = self.keys.asked_every_us
-        while every_us is not None and self.unheard and self.clock.now_us() < until_us:
-            _, pitches = self.unheard[0]
-            pressed = self.keys.pressed(pitches, self.since, self.clock)
-            if pressed is None:
-                self.clock.sleep_until(min(until_us, self.clock.now_us() + every_us))
-            else:
-                self._answered(pressed)
-                self._listen()
-        self.clock.sleep_until(until_us)
-
-    def _answered(self, pressed_us: int) -> None:
-        """The note listened for was played at ``pressed_us``."""
-        self.unheard.pop(0)
-        self.ahead.append((self.since, pressed_us))
-        self.answered = pressed_us
-
-    def _since(self, gate_t: int) -> int:
-        """From when a key is the note at ``gate_t``'s: after the key that answered the
-        note before; for a microphone, once that key's attack is over (or the note is due),
-        and the note before on its own key has ended, shifted as the performance has waited
-        so far."""
-        since = self.answered + 1
-        if not self.keys.hears_ringing:
-            return since
-        attacked = min(self.answered + ATTACK_US, gate_t + self.delay)
-        return max(since, attacked, self.keys_free.get(gate_t, 0) + self.delay)
-
-    def _listen(self) -> None:
-        """Have the keys listened for the next note from when a key is its."""
-        if self.unheard:
-            gate_t, pitches = self.unheard[0]
-            self.since = self._since(gate_t)
-            self.keys.listen_for(pitches, self.since)
+    def _shifted(self, t_us: int) -> int:
+        """A planned time, as the performance has waited so far."""
+        return t_us + self.delay
 
     def _held(self, msg: Message) -> bool:
-        gate_t, t = self.pending[0][0], self.heard_at(msg)
+        gate_t, t = self.pending[0], self.heard_at(msg)
         return t > gate_t or (t == gate_t and not isinstance(msg, LightAt))
 
     def time_of(self, msg: Message) -> int:
         if msg.seq in self.lit_since:
             return self.played_at[self.lit_since[msg.seq]] + 1
-        return message_time_us(msg) + self.delay
+        return self._shifted(message_time_us(msg))
 
 
 def stream(
