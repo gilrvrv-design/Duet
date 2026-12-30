@@ -130,7 +130,8 @@ def light_plan(
 
     The count-in flashes the whole strip, so a "next key" light waits for the last flash
     to end: lit sooner, that flash's "off" would put it out. A key shows one light at a
-    time: a note's lights wait for the note before on that key to go out."""
+    time: a note's lights wait for the note before on that key to go out; and a key just
+    let go is dark before the key beside it lights (``_dark_beside``)."""
     cues = _count_in(score, count_in_bars)
     counted_in_s = _counted_in_s(score, count_in_bars)
     early = early_lights(score, count_in_bars, part=part)
@@ -140,6 +141,8 @@ def light_plan(
         if stored:
             cues += _stored_note(t, early.get(t.start_s))
             continue
+        for beside in (t.event.pitch - 1, t.event.pitch + 1):
+            _dark_beside(keys.get(beside, []), t.start_s)
         _light_note(keys.setdefault(t.event.pitch, []), t, after.get(t.start_s))
     cues += [c for lights in keys.values() for c in lights]
     if finish:
@@ -224,8 +227,22 @@ def _light_note(lights: list[LightCue], t: TimedEvent, next_s: _Next | None) -> 
         on_with = next_s.with_note if on == next_s.from_s else None  # as that note is played
         if on < start:
             lights.append(LightCue(on, start, Light.NEXT, key, on_with))
+    _dark_before(lights, start)
+    lights.append(LightCue(start, t.end_s, Light.PLAY, key))
+
+
+def _dark_beside(lights: list[LightCue], start: float) -> None:
+    """The key beside one to play at ``start`` goes dark before it too (``_dark_before``),
+    unless it is held on: the light is then seen to move even where the strip has one LED
+    for the two."""
+    if lights and lights[-1].off_s <= start:
+        _dark_before(lights, start)
+
+
+def _dark_before(lights: list[LightCue], start: float) -> None:
+    """The last of ``lights`` goes out ``DARK_GAP_S`` before ``start``, at most half way
+    through."""
     if lights and lights[-1].off_s > start - DARK_GAP_S:
         last = lights[-1]
         dark_from = max(start - DARK_GAP_S, (last.on_s + start) / 2)
         lights[-1] = replace(last, off_s=min(last.off_s, dark_from))
-    lights.append(LightCue(start, t.end_s, Light.PLAY, key))

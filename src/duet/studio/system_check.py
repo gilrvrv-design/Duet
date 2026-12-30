@@ -35,6 +35,7 @@ from duet.instruments.lights import COLORS, StripLights, led_span
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile
 from duet.music.song import Song
 from duet.orchestrator.fitting import for_the_rig
+from duet.orchestrator.performers import piano_under
 from duet.orchestrator.plan import Plan, build_plan, human_onsets
 from duet.progress import Progress
 from duet.protocol import (
@@ -84,7 +85,6 @@ class Run:
     practice: Practice
     plan: Plan  # bar 1 at 0
     robot: RobotProfile
-    keyboard: KeyboardProfile
     presses: list[tuple[int, int, bool]] = field(default_factory=list)  # (Hub µs, pitch, right)
     refused: Problem | None = None  # the second practice's answer (the busy scenario)
 
@@ -92,6 +92,11 @@ class Run:
     def sent(self) -> list[tuple[int, Message]]:
         """(when it was sent, the message as sent), on the rig's clock."""
         return self.practice.gateways[0].sent
+
+    @property
+    def keyboard(self) -> KeyboardProfile:
+        """The piano, its keys and strip as the rig is set up."""
+        return piano_under(self.practice.gateways[0].strip, keyboard_profile())
 
     def reports(self, *kinds: str) -> list[dict]:
         return [r for r in self.practice.rig if r["kind"] in kinds]
@@ -510,7 +515,7 @@ def run_scenario(
             raise
         return {**result, "verdict": "busy", "ok": False, "detail": exc.detail, "checks": []}
     progress(f"{scenario.name} · practice {practice.id}")
-    run = Run(scenario, practice, plan, robot, keyboard_profile())
+    run = Run(scenario, practice, plan, robot)
     _drive(run, live, components, started)
     return {**result, **_verdict(run, components), "seconds": round(time.monotonic() - start, 1)}
 

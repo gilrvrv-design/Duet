@@ -178,7 +178,8 @@ A key lights white (`Light.PLAY`) only when it is to be played, for as long as t
 is held (`timelines.light_plan`; in wait mode too, its end shifted as the performance
 waited); it shows one light at a time, and a key lit just before goes dark for
 `DARK_GAP_S` first, so a key held and then pressed again, or played twice in a row,
-goes out and flashes afresh. With
+goes out and flashes afresh; so does a key let go as the key beside it is due, since a
+sparse strip may have one LED for the two. With
 `show_next` (`POST /v1/live`, the Play page's "Show next key"), each key lights dim
 (`Light.NEXT`) from when the note two before it is played (in wait mode, just after) until
 it turns white. The plan says which key and which light (`light_at`); the LEDs and the

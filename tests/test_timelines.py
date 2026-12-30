@@ -187,6 +187,17 @@ def test_a_note_on_another_key_keeps_the_light_before_as_it_was():
     assert c4.off_s == e4.on_s == 0.5
 
 
+def test_a_key_goes_dark_before_the_key_beside_it_lights():
+    """C#4 then D4, legato: on a strip of 60 LEDs a metre they share an LED, which shows
+    the step only if it goes dark between. A C#4 held through D4 stays lit."""
+    score = make_song(pianist=[(1, 1, 1, "C#4"), (1, 2, 1, "D4")], tempo=120)
+    (first,) = _on(light_plan(score, count_in_bars=0, part="pianist"), Light.PLAY, 61)
+    assert first.off_s == pytest.approx(0.5 - DARK_GAP_S)
+    held = make_song(pianist=[(1, 1, 2, "C#4"), (1, 2, 1, "D4")], tempo=120)
+    (first,) = _on(light_plan(held, count_in_bars=0, part="pianist"), Light.PLAY, 61)
+    assert first.off_s == 1.0
+
+
 def test_the_next_keys_light_only_when_asked_for():
     """C4, E4, G4 two beats apart, with a count-in: while C4 is the one to play (once
     counted in), E4 is next; while E4 is, G4. Each next light comes on as the note two

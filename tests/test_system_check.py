@@ -18,8 +18,9 @@ from duet import __version__
 from duet.conductor.rigs import LinkedRig
 from duet.instruments.lights import led_span
 from duet.instruments.profile import keyboard_profile, robot_profile
+from duet.orchestrator.performers import piano_under
 from duet.orchestrator.plan import PlannedNote
-from duet.protocol import PROTOCOL, TIMED, Fault, parse_message
+from duet.protocol import PIANO_STRIP, PROTOCOL, TIMED, Fault, Light, LightAt, parse_message
 from duet.rig_sim.firmware import check
 from duet.studio import release
 from duet.studio.api.context import ServerRig
@@ -186,6 +187,7 @@ def recorded_run(r: dict) -> Run:
         faults=[parse_message(json.dumps(f)) for f in r["faults"]],
         errors=r["errors"],
         sent=[(t, parse_message(m)) for t, m in r["sent"]],
+        strip=None,
     )
     planned = [PlannedNote("", who, t, 0, pitch) for t, pitch, who in r["planned"]]
     return Run(
@@ -193,8 +195,21 @@ def recorded_run(r: dict) -> Run:
         SimpleNamespace(gateways=[gateway], rig=r["rig"]),
         SimpleNamespace(planned=planned),
         robot_profile(r["robot"]),
-        keyboard_profile(),
     )
+
+
+def test_the_lights_are_checked_by_the_strip_the_rig_is_set_up_with():
+    """A key's light, on a rig whose piano is under another strip than the default's."""
+    strip = PIANO_STRIP
+    first, count = led_span(60, piano_under(strip, keyboard_profile()))
+    light = LightAt(1_000, Light.PLAY, True, 60, ch=1)
+    shown = {"kind": "led", "t_us": 1_000, "first": first, "count": count, "rgb": [255] * 3}
+    run = recorded_run({**RECORDED[0], "faults": [], "errors": [],
+                        "sent": [(0, light.to_json())], "planned": [], "rig": [shown]})  # fmt: skip
+    run.practice.gateways[0].strip = strip
+    (frames,) = [c for c in hardware_checks(run) if c["what"] == "LED frames"]
+    assert frames["ok"], frames
+    assert unlit(run, [60]) == []
 
 
 def gone_wrong(r: dict) -> dict[str, dict]:

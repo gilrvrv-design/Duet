@@ -77,5 +77,5 @@
 <path d="M1226.7,78 L1275.3,78 L1254.0,120 L1248.0,120 z" fill="#eab308" opacity="0.35"/>
 <path d="M1323.9,78 L1421.1,78 L1375.5,120 L1369.5,120 z" fill="#eab308" opacity="0.35"/>
 <text x="764.5" y="340" text-anchor="middle" fill="#444">Each key lights the LEDs over its visible part; black keys where they sit. C4 = LEDs 78–79, G4 = LEDs 92–93, C5 = LEDs 102–103.</text>
-<text x="764.5" y="362" text-anchor="middle" fill="#666" font-size="12">White key 23.5 mm · LED pitch 6.94 mm · yellow: white keys · violet: black keys · from timelines.led_span()</text>
+<text x="764.5" y="362" text-anchor="middle" fill="#666" font-size="12">White key 23.5 mm · LED pitch 6.94 mm · yellow: white keys · violet: black keys · from lights.led_span()</text>
 </svg>
