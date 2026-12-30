@@ -41,6 +41,9 @@ LOOKAHEAD_US = 500_000  # how long before its time each message is sent
 # why, rather than the conductor timing out first; the margin covers the report's way back.
 HOMING_REPORT_MARGIN_S = 10.0
 HOMING_TIMEOUT_S = HOMING_TIMEOUT_US / 1_000_000 + HOMING_REPORT_MARGIN_S
+# How long a key's attack may be taken, by a microphone, for a press of another key whose
+# overtones it shares (an octave and a fifth away): measured on piano samples, 64 ms.
+ATTACK_US = 100_000
 FOLLOW_LOOKAHEAD_US = 150_000  # short, so tempo changes reach the robot quickly
 
 
@@ -403,7 +406,8 @@ class _WaitGates:
     before (that key is never this note's too; the first note's, from when the performance
     is scheduled): the rig then does not wait. A microphone, which may hear a note still
     sounding as pressed again (``KeyInput.hears_ringing``), takes a key as the next note's
-    on the same key only once the one before has ended as written (``keys_free``). The keys
+    on the same key only once the one before has ended as written (``keys_free``), and on
+    any key once the attack of the one before is over (``ATTACK_US``). The keys
     are listened for from then (``KeyInput.listen_for``), one note at a time, also while the
     performance goes on: played several notes ahead, each key is its note's."""
 
@@ -413,7 +417,7 @@ class _WaitGates:
         self.perf, self.clock, self.keys, self.watcher = perf, clock, keys, watcher
         self.lit_since = plan.lit_since  # a light lit as a note is played -> its start
         # a gate's time -> when the note before on its key ends, for a microphone
-        self.keys_free = plan.keys_free if keys.hears_ringing else {}
+        self.keys_free = plan.keys_free
         self.answered = clock.now_us()  # when the key that answered the last note was pressed
         self.played_at: dict[int, int] = {}  # gate time -> when it was played, lit or later
         # (time, pitches) of each human onset
@@ -497,11 +501,14 @@ class _WaitGates:
 
     def _since(self, gate_t: int) -> int:
         """From when a key is the note at ``gate_t``'s: after the key that answered the
-        note before, and for a microphone once the note before on its key has ended,
-        shifted as the performance has waited so far."""
+        note before; for a microphone, once that key's attack is over (or the note is due),
+        and the note before on its own key has ended, shifted as the performance has waited
+        so far."""
         since = self.answered + 1
-        free = self.keys_free.get(gate_t)
-        return since if free is None else max(since, free + self.delay)
+        if not self.keys.hears_ringing:
+            return since
+        attacked = min(self.answered + ATTACK_US, gate_t + self.delay)
+        return max(since, attacked, self.keys_free.get(gate_t, 0) + self.delay)
 
     def _listen(self) -> None:
         """Have the keys listened for the next note from when a key is its."""

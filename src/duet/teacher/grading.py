@@ -109,7 +109,8 @@ def grade(
     Each note takes the nearest right key within the window (wait mode: the first from
     when the rig took keys as its), each key once. A wrong key
     played while the note was due (from ``hit_ms`` before it until its right key, or
-    ``hit_ms`` after it with none) makes it wrong; else the right key makes it a hit, or
+    ``hit_ms`` after it with none; in wait mode, from ``hit_ms`` before a right key that
+    came early) makes it wrong; else the right key makes it a hit, or
     early or late; with neither it is missed. Keys left over are extras."""
     notes = sorted(expected, key=lambda e: (e.t_us, e.pitch))
     unused = sorted(played, key=lambda p: p.t_us)
@@ -138,10 +139,13 @@ def _counts(t_us: int, exp: Expected, strict: Strictness) -> bool:
 
 def _wrong_key(unused, exp: Expected, match, strict: Strictness) -> PlayedNote | None:
     """The first wrong key (another pitch) played while ``exp`` was due, before its right
-    key."""
+    key; or with no window (wait mode), as near before a right key that came early."""
     hit_us = strict.hit_ms * 1000
     until = exp.t_us + hit_us if match is None else match.t_us
-    window = (p for p in unused if exp.t_us - hit_us <= p.t_us <= until)
+    since = exp.t_us - hit_us
+    if strict.window_ms is None and match is not None and match.t_us < exp.t_us:
+        since = max(match.t_us - hit_us, exp.from_us)
+    window = (p for p in unused if since <= p.t_us <= until)
     return next((p for p in window if p.pitch != exp.pitch), None)  # its own key is no wrong one
 
 

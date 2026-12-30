@@ -137,6 +137,28 @@ def test_wait_mode_hears_two_notes_played_ahead_through_the_microphone():
     assert abs(second.t_us - 3_000_000) < 150_000
 
 
+def test_wait_mode_by_microphone_does_not_take_a_key_s_attack_for_the_next_note():
+    """C4 struck and held, its attack rising over two looks: the F2 due after it, whose
+    overtone it is, is not taken as pressed; the pianist is waited for."""
+    from duet.conductor.perform import VirtualClock, one_rig, perform
+    from duet.instruments.profile import keyboard_profile
+    from duet.listener.mic import MicKeys, MicListener
+    from duet.orchestrator.performers import in_use
+    from duet.rig_sim.rig import SimulatedRig
+    from helpers import make_song
+
+    robot, clock = robot_profile(), VirtualClock()
+    song = make_song(pianist=[(1, 1, 1, "C4"), (1, 2, 1, "F2")], tempo=60)
+    keys = MicKeys(
+        MicListener(SR), Microphone(scene([(4.3, C4)], seconds=8.0), clock), timeout_s=1.0
+    )
+    perf = perform(
+        song, one_rig(song, [SimulatedRig(robot)]), clock,
+        instruments=in_use(robot, keyboard_profile()), keys=keys, mode="wait",
+    )  # fmt: skip
+    assert perf.waited_us >= 1_000_000
+
+
 def test_wait_mode_hears_a_chord_through_the_microphone():
     """MicKeys.wait_for, as the conductor calls it: audio arrives as the clock runs."""
     from duet.conductor.perform import VirtualClock

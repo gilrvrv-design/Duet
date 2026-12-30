@@ -149,11 +149,11 @@ class RigEars(KeyInput):
 
     def listen_for(self, pitches, since_us) -> None:
         """The board listens for ``pitches`` pressed at or after ``since_us`` from now."""
-        self.ears.send(Expect(ch=self._mic, t_us=since_us, pitches=tuple(sorted(pitches))))
-        # The board answers in order: what it heard before its ack answered the last wait.
-        self.ears.wait_acked()
-        self._take()
+        self._take()  # what answered the last wait
+        # Before the board is told: it looks back at once, and may answer before its ack.
         self._waiting, self._times = (frozenset(pitches), since_us), {}
+        self.ears.send(Expect(ch=self._mic, t_us=since_us, pitches=tuple(sorted(pitches))))
+        self.ears.wait_acked()
 
     def pressed(self, pitches, since_us, clock) -> int | None:
         self._take()

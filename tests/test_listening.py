@@ -52,6 +52,17 @@ def test_a_wrong_key_while_a_note_is_due_makes_it_wrong_even_if_the_right_one_fo
     assert [p.pitch for p in report.extras] == [64]
 
 
+def test_in_wait_mode_a_wrong_key_before_a_right_one_far_ahead_makes_it_wrong():
+    """The note takes its key from long before it is due: a wrong key just before it is as
+    wrong as one just before the note; one before the key could be the note's is not."""
+    note = [Expected(5_000_000, 60, 1, from_us=1_000_000)]
+    strict = strictness("wait", 500_000)
+    wrong = grade(note, played((2000, 61), (2300, 60)), strict)
+    assert [g.result for g in wrong.grades] == ["wrong"] and wrong.extras == []
+    before = grade(note, played((900, 61), (1200, 60)), strict)
+    assert [g.result for g in before.grades] == ["early"]
+
+
 def test_a_chord_s_keys_are_each_right_not_wrong_for_the_other():
     report = grade(expected((0, 60, 1), (0, 64, 1)), played((10, 64), (20, 60)))
     assert [g.result for g in report.grades] == ["hit", "hit"]

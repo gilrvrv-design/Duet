@@ -11,12 +11,14 @@ from duet.record import PlayedNote
 @dataclass
 class Board:
     """A board with a microphone on channel 3, through its gateway: ``hear`` sends what it
-    heard to the listeners; ``when_waited``, what it hears once it acked an expect."""
+    heard to the listeners; ``when_waited``, what it hears once it acked an expect;
+    ``looking_back``, what it finds just before one, told ahead of the ack."""
 
     channels: dict = field(default_factory=lambda: {MICROPHONE: 3})
     mic_rate: int = 22050
     sent: list[Message] = field(default_factory=list)
     when_waited: list[Heard] = field(default_factory=list)
+    looking_back: list[Heard] = field(default_factory=list)
     _listeners: list = field(default_factory=list)
     _coming: list[Heard] = field(default_factory=list)  # heard after its ack, not yet sent
 
@@ -25,6 +27,7 @@ class Board:
 
     def wait_acked(self) -> None:
         if isinstance(self.sent[-1], Expect):
+            self.hear(*self.looking_back)
             self._coming = list(self.when_waited)
 
     def arrive(self) -> None:
@@ -101,6 +104,15 @@ def test_a_note_the_last_wait_heard_late_does_not_answer_the_next():
     ears = RigEars(board)
     board.hear(Heard(ch=3, t_us=2_000, pitch=60, vel=0, expected=True))  # the last wait's
     assert ears.wait_for(frozenset({60}), 1_000, Waiting(board=board)) == 3_000
+
+
+def test_a_key_the_board_finds_looking_back_answers_the_wait_though_told_before_the_ack():
+    """Pressed just before the board was told to listen for it: the board tells of it once
+    only, so it must not be lost."""
+    found = Heard(ch=3, t_us=1_200, pitch=60, vel=0, expected=True)
+    ears = RigEars(Board(looking_back=[found]))
+    ears.listen_for(frozenset({60}), 1_000)
+    assert ears.pressed(frozenset({60}), 1_000, VirtualClock()) == 1_200
 
 
 def test_the_board_listens_for_the_next_note_from_its_early_light_before_the_wait():

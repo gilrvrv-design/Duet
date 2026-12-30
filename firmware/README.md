@@ -125,7 +125,8 @@ The ready-made examples, each one edit to the current core, and what catches it:
 `as-is` (nothing to catch), `faster-homing` (a unit test, and the comparison of homing
 and the carriage), `strikes-held-longer` (the comparison of solenoid pulses),
 `no-duty-limit` (the unit tests), `queue-overflow` (AddressSanitizer, in the unit tests)
-and `last-led-refused` (a unit test, and the comparison).
+and `last-led-refused` (a unit test, and the comparison of a stored plan, which has LED
+frames: `--source stored`).
 
 `--against` (default `HEAD`) also builds the firmware as it is at that git commit, plays
 the same songs on it, and lists what your change changed: "What changed since HEAD:
