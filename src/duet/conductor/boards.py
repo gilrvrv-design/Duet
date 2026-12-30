@@ -18,8 +18,8 @@ from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments, piano_under
-from duet.orchestrator.timelines import HOME_STEPS, OFF, PLAY_NOW, led_span
-from duet.protocol import LedFrameAt, MoveAt
+from duet.orchestrator.timelines import HOME_STEPS
+from duet.protocol import Light, LightAt, MoveAt
 
 
 @dataclass(frozen=True)
@@ -109,39 +109,32 @@ def light_key(board: DeviceGateway, pitch: int, clock: Clock) -> None:
     """Light the key ``pitch`` on ``board``'s strip, as a key to play now is lit; a key
     the strip does not reach, or a board with no strip, stays dark. Its piano is as the
     board is set up; a key off it is refused."""
-    spans = key_spans(board, (pitch,))
-    if spans:  # else nothing is sent
-        show_keys(board, spans, (), clock)
+    keys = keys_on(board, (pitch,))
+    if keys:  # else nothing is sent
+        show_keys(board, keys, (), clock)
 
 
-Span = tuple[int, int]  # LEDs on a strip: the first, and how many
-
-
-def key_spans(board: DeviceGateway, pitches: Iterable[int]) -> tuple[Span, ...]:
-    """The LEDs over the keys ``pitches`` on ``board``'s strip (none for a key it does not
-    reach, or a board with no strip). Its piano is as the board is set up; a key off it is
-    refused."""
+def keys_on(board: DeviceGateway, pitches: Iterable[int]) -> tuple[int, ...]:
+    """The keys ``pitches``, to light on ``board``'s strip (none for a board with no
+    strip). Its piano is as the board is set up; a key off it is refused."""
     piano = piano_under(board.strip, keyboard_profile())
     for pitch in pitches:
         if not piano.contains(pitch):
             keys = f"{midi_to_name(piano.low)}-{midi_to_name(piano.high)}"
             raise DeviceMismatch(f"{midi_to_name(pitch)} is not on the piano's keys ({keys})")
-    if board.strip is None:
-        return ()
-    return tuple(span for p in pitches if (span := led_span(p, piano)) is not None)
+    return () if board.strip is None else tuple(pitches)
 
 
 def show_keys(
-    board: DeviceGateway, lit: tuple[Span, ...], dark: tuple[Span, ...], clock: Clock
+    board: DeviceGateway, lit: tuple[int, ...], dark: tuple[int, ...], clock: Clock
 ) -> int:
-    """Light the LEDs ``lit`` as keys to play now and put out ``dark``, at one moment: when
+    """Light the keys ``lit`` as keys to play now and put out ``dark``, at one moment: when
     it shows, on the Hub's clock (now, if nothing is sent)."""
     if not lit and not dark:
         return clock.now_us()
     t_us = clock.now_us() + LOOKAHEAD_US
-    for span in dark:
-        send_to(board, LedFrameAt(t_us, *span, OFF))
-    for span in lit:
-        send_to(board, LedFrameAt(t_us, *span, PLAY_NOW))
+    for on, keys in ((False, dark), (True, lit)):
+        for key in keys:
+            send_to(board, LightAt(t_us, Light.PLAY, on, key))
     board.wait_acked()
     return t_us

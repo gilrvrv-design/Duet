@@ -10,10 +10,11 @@ from fastapi.testclient import TestClient
 from duet.conductor import boards, microphone
 from duet.conductor.link.dialed import RigKeys
 from duet.conductor.rigs import LinkedRig
+from duet.instruments.lights import COLORS, led_span
 from duet.instruments.profile import keyboard_profile
 from duet.listener.expected import Ratios
 from duet.listener.keyboard import KeySound
-from duet.orchestrator.timelines import PLAY_NOW, led_span
+from duet.protocol import Light
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from duet.studio.api.context import ServerRig
@@ -59,7 +60,7 @@ def test_a_key_lights_is_heard_and_kept_for_the_board(client, device):
     assert learned["key"]["typical"] is True  # the simulated piano sounds as a piano does
     rig = client.app.state.ctx.live.get(messages[-1]["practice"]["id"]).rig
     first, count = led_span(C4, keyboard_profile())
-    lit = [r for r in rig if r["kind"] == "led" and tuple(r["rgb"]) == PLAY_NOW]
+    lit = [r for r in rig if r["kind"] == "led" and tuple(r["rgb"]) == COLORS[Light.PLAY]]
     assert [(r["first"], r["count"]) for r in lit] == [(first, count)]
     assert rig[-1]["kind"] in ("clear", "stop")  # and out again
     kept = client.get(f"/v1/mic/keyboards/{learned['device_id']}").json()

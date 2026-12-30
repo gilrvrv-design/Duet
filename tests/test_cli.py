@@ -5,9 +5,9 @@ import shlex
 import mido
 import pytest
 
+from duet.instruments.lights import led_count
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.pitch import name_to_midi
-from duet.orchestrator.timelines import led_count
 from duet.songwriter.midi_io import save_midi
 from duet.studio.cli import build_parser, main
 from helpers import EXAMPLE, ROOT, make_song

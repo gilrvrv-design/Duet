@@ -27,7 +27,7 @@ from duet.orchestrator.timelines import COUNT_IN_BARS, HOME_STEPS
 from duet.protocol import (
     CHANNEL_KIND,
     Home,
-    LedFrameAt,
+    LightAt,
     Message,
     MoveAt,
     StrikeAt,
@@ -57,11 +57,10 @@ class State(StrEnum):
 class Player(Protocol):
     """Anything that plays messages: a rig over the gateway, a simulator, a recorder.
     ``channels`` is what it drives, by kind (its greeting): the conductor sends each
-    timed message to the device's channel of that message's kind. ``leds``: how many
-    LEDs its strip has (0 without one)."""
+    timed message to the device's channel of that message's kind. Which LEDs a light
+    (``LightAt``) is, the device's side knows."""
 
     channels: Mapping[str, int]
-    leds: int
 
     def send(self, msg: Message) -> None: ...
 
@@ -226,26 +225,16 @@ def _moving_bots(score: Song, instruments: Instruments) -> list[str]:
 
 def _check_channels(plan: Plan, routes: Routes) -> None:
     """Every device a part is routed to drives what that part's messages need: a
-    carriage for a bot's strikes, an LED strip for a person's cues, as long as the
-    keyboard's (a plan for another strip would light the wrong keys)."""
+    carriage for a bot's strikes, an LED strip for a person's lights."""
     needs: dict[str, set[str]] = {}
-    leds: dict[str, int] = {}
     for msg in plan.messages:
-        part = plan.part_of[msg.seq]
-        needs.setdefault(part, set()).add(CHANNEL_KIND[type(msg)])
-        if isinstance(msg, LedFrameAt):
-            leds[part] = max(leds.get(part, 0), msg.first + msg.count)
+        needs.setdefault(plan.part_of[msg.seq], set()).add(CHANNEL_KIND[type(msg)])
     for part, kinds in needs.items():
         for device in routes[part]:
             missing = kinds - set(device.channels)
             if missing:
                 raise ValueError(
                     f"part {part!r}: a device it is routed to has no {sorted(missing)}"
-                )
-            if leds.get(part, 0) > device.leds:
-                raise ValueError(
-                    f"part {part!r}: its lights need {leds[part]} LEDs; the device's strip "
-                    f"has {device.leds}: is the keyboard's LED strip (--leds-per-m) the rig's?"
                 )
 
 
@@ -453,7 +442,7 @@ class _WaitGates:
     def in_order(self, messages: list[Message]) -> list[Message]:
         """Lights first among messages heard at the same time, so that a note's own cue
         is not held behind a bot's note due with it."""
-        return sorted(messages, key=lambda m: (self.heard_at(m), not isinstance(m, LedFrameAt)))
+        return sorted(messages, key=lambda m: (self.heard_at(m), not isinstance(m, LightAt)))
 
     def wait_before(self, msg: Message) -> None:
         while self.pending and self._held(msg):
@@ -489,7 +478,7 @@ class _WaitGates:
 
     def _held(self, msg: Message) -> bool:
         gate_t, t = self.pending[0][0], self.heard_at(msg)
-        return t > gate_t or (t == gate_t and not isinstance(msg, LedFrameAt))
+        return t > gate_t or (t == gate_t and not isinstance(msg, LightAt))
 
     def time_of(self, msg: Message) -> int:
         if msg.seq in self.lit_since:

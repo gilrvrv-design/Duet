@@ -33,11 +33,15 @@ bool get_float(const char* json, const char* key, float& out) {
   return true;
 }
 
+// Whether the JSON string at `p` (its opening quote) is `text`.
+bool text_is(const char* p, const char* text) {
+  size_t len = std::strlen(text);
+  return std::strncmp(p + 1, text, len) == 0 && p[1 + len] == '"';
+}
+
 bool type_is(const char* json, const char* name) {
   const char* p = find_key(json, "type");
-  if (!p || *p != '"') return false;
-  size_t len = std::strlen(name);
-  return std::strncmp(p + 1, name, len) == 0 && p[1 + len] == '"';
+  return p && *p == '"' && text_is(p, name);
 }
 
 // A whole number within [lo, hi].
@@ -146,6 +150,18 @@ bool led_frame_at(const char* j, Command& c) {
          rgb(j, c.rgb);
 }
 
+bool light_at(const char* j, Command& c) {
+  const char* p = find_key(j, "light");
+  if (!p || *p != '"') return false;
+  for (const LightKind& kind : kLights) {
+    if (!text_is(p, kind.name)) continue;
+    c.light = kind.light;
+    return timed(j, c) && get_bool(j, "on", c.on) &&
+           (!kind.of_a_key || get_u8(j, "key", 127, c.pitch));
+  }
+  return false;
+}
+
 struct Kind {
   const char* name;
   Type type;
@@ -168,6 +184,7 @@ constexpr Kind KINDS[] = {
     {"strike_at", Type::StrikeAt, strike_at},
     {"note_at", Type::NoteAt, note_at},
     {"led_frame_at", Type::LedFrameAt, led_frame_at},
+    {"light_at", Type::LightAt, light_at},
 };
 
 }  // namespace
@@ -214,7 +231,7 @@ int write_channel(char* buf, size_t n, int ch, const Channel& channel, const Con
     return std::snprintf(buf, n,
                          "{\"type\":\"channel\",\"seq\":0,\"ch\":%d,\"kind\":\"%s\","
                          "\"count\":%d,\"strip_key\":%d,\"nudge_mm\":%g,\"leds_per_m\":%g,"
-                         "\"white_key_mm\":%g,\"low\":%d,\"high\":%d}",
+                         "\"white_key_mm\":%g,\"low\":%d,\"high\":%d,\"lights\":true}",
                          ch, kind_name(channel.kind), static_cast<int>(p.leds), p.strip_key,
                          static_cast<double>(p.nudge_mm), static_cast<double>(p.leds_per_m),
                          static_cast<double>(p.white_key_mm), p.low, p.high);

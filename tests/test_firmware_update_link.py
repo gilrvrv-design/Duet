@@ -29,10 +29,20 @@ def hub():
 @pytest.fixture
 def old_rig():
     """A rig on firmware of the protocol before this Hub's, on ws://, from its own thread."""
+    yield from _served(SimulatedDevice(protocol=PROTOCOL - 1))
+
+
+@pytest.fixture
+def newer_rig():
+    """A rig on firmware of the protocol after this Hub's."""
+    yield from _served(SimulatedDevice(protocol=PROTOCOL + 1))
+
+
+def _served(device: SimulatedDevice):
+    """``device`` on ws://, from its own thread: its address."""
     loop = asyncio.new_event_loop()
     threading.Thread(target=loop.run_forever, daemon=True).start()
     port = concurrent.futures.Future()
-    device = SimulatedDevice(protocol=PROTOCOL - 1)
     serving = asyncio.run_coroutine_threadsafe(device.serve(port=0, ready=port.set_result), loop)
     yield f"ws://127.0.0.1:{port.result(5)}"
     serving.cancel()
@@ -45,7 +55,16 @@ def test_a_rig_on_other_firmware_is_answered_with_where_to_update_it(old_rig):
     answer = client.post("/v1/live/board", json={"link": old_rig, "profile": "bottles-v1"}).json()
     assert answer["answers"] is False
     assert f"speaks protocol {PROTOCOL - 1}" in answer["detail"]
+    assert "its firmware is older: update it" in answer["detail"]
     assert answer["update"] == LINK
+
+
+def test_a_rig_on_newer_firmware_is_answered_with_the_hub_to_update(newer_rig):
+    client = TestClient(create_app(store=new_store(), live_inputs={}))
+    answer = client.post("/v1/live/board", json={"link": newer_rig, "profile": "bottles-v1"}).json()
+    assert answer["answers"] is False
+    assert "its firmware is newer: update the Hub" in answer["detail"]
+    assert "update" not in answer  # the link is to the firmware's steps
 
 
 @pytest.mark.parametrize("page", ["/", "/v1/mic"])

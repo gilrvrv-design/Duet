@@ -14,7 +14,7 @@ from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.plan import build_plan
 from duet.orchestrator.planfile import RIG, PlanFile, plan_file
-from duet.orchestrator.timelines import HOME_STEPS, led_count
+from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import PlanUpload, message_time_us
 from duet.record import PlayedNote
 from duet.rig_sim.rig import SimulatedRig
@@ -35,7 +35,7 @@ def simulate(
     at ``carriage`` before it is homed; ``keys`` and ``mode`` as for ``perform``. The rig
     (after it has run everything) and the performance."""
     clock = clock or VirtualClock()
-    rig = SimulatedRig(robot, clock=clock, position=carriage, leds=led_count(keyboard))
+    rig = SimulatedRig(robot, clock=clock, position=carriage, keyboard=keyboard)
     instruments = in_use(robot, keyboard)
     perf = perform(
         score, one_rig(score, [rig]), clock, instruments=instruments, keys=keys, mode=mode
@@ -131,7 +131,7 @@ def from_memory(
 ) -> tuple[SimulatedRig, Performance]:
     """``plan`` (``score``'s), stored on the rig and played when its button is pressed,
     as the firmware's player plays it: home, then each command queued ahead of its time."""
-    rig = SimulatedRig(robot, position=carriage, leds=led_count(keyboard))
+    rig = SimulatedRig(robot, position=carriage, keyboard=keyboard)
     rig.home(PRESSED_US)  # the button: the player homes first (no message, so no Hub)
     homing = rig.homings[-1]
     base = homing.end_us + PLAY_LEAD_US

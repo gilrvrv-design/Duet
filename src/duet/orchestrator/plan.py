@@ -14,14 +14,13 @@ from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, perform
 from duet.orchestrator.timelines import (
     COUNT_IN_BARS,
     HOME_STEPS,
-    OFF,
     CarriageTimeline,
-    LedCue,
+    LightCue,
     carriage_timeline,
     early_lights,
-    led_plan,
+    light_plan,
 )
-from duet.protocol import LedFrameAt, Message, MoveAt, StrikeAt, message_time_us
+from duet.protocol import LightAt, Message, MoveAt, StrikeAt, message_time_us
 
 
 @dataclass(frozen=True)
@@ -190,15 +189,15 @@ def _light_part(
     coming on), that note's start (else None). And for each note's start with an early
     window, when it opens."""
     bars = COUNT_IN_BARS if lights_for.count_in else 0
-    cues = led_plan(
-        score, p.profile, count_in_bars=bars, part=p.part,
+    cues = light_plan(
+        score, count_in_bars=bars, part=p.part,
         show_next=lights_for.show_next, finish=lights_for.finish, stored=lights_for.stored,
     )  # fmt: skip
     lights: list[tuple[Message, int | None]] = []
     for cue in cues:
-        on, off = _led_messages(cue)
+        on, off = _light_messages(cue)
         lights += [(on, _with(cue.on_with)), (off, None)]
-    early = early_lights(score, p.profile, count_in_bars=bars, part=p.part)
+    early = early_lights(score, count_in_bars=bars, part=p.part)
     windows = {_us(start): _us(on) for start, on in early.items()}
     return lights, _planned(score, p.part, "human"), windows
 
@@ -215,8 +214,8 @@ def _planned(score: Song, part: str, performer: PerformerKind) -> list[PlannedNo
     ]
 
 
-def _led_messages(cue: LedCue) -> list[Message]:
+def _light_messages(cue: LightCue) -> list[Message]:
     return [
-        LedFrameAt(_us(cue.on_s), cue.first_led, cue.count, cue.color),
-        LedFrameAt(_us(cue.off_s), cue.first_led, cue.count, OFF),
+        LightAt(_us(cue.on_s), cue.light, True, cue.key),
+        LightAt(_us(cue.off_s), cue.light, False, cue.key),
     ]

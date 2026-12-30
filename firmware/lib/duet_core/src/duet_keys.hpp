@@ -1,4 +1,4 @@
-// The keyboard and the LED strip over it (duet.orchestrator.timelines.key_span_mm,
+// The keyboard and the LED strip over it (duet.instruments.lights.key_span_mm,
 // led_span, led_count): each key lights the LEDs over its visible part, a black key where
 // it sits, at most the profile's number of them for a white or black key (the middle
 // ones; the highest key all); a key the strip does not reach stays dark. Orchestrator

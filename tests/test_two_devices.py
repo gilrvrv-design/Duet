@@ -16,7 +16,7 @@ from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.rig_ears import RigEars
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
-from duet.protocol import MICROPHONE, Bottle, LedFrameAt
+from duet.protocol import MICROPHONE, Bottle, LightAt
 from duet.rig_sim.rig import SimulatedRig
 from duet.studio.cli import main
 from helpers import EXAMPLE, eventually
@@ -66,7 +66,7 @@ def test_two_firmware_boards_share_a_performance():
         perform(song, routes, RealClock(), instruments=INSTRUMENTS)
         for gateway in (rig, lights):
             gateway.wait_acked()
-        frames = sum(isinstance(msg, LedFrameAt) for _, msg in lights.sent)
+        frames = sum(isinstance(msg, LightAt) for _, msg in lights.sent)
 
         def all_shown() -> bool:  # the last notes and lights
             strikes = sum(1 for line in rig.console if STRIKE.match(line))

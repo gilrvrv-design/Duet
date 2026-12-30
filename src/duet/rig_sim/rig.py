@@ -34,15 +34,16 @@ from duet.conductor.link.limits import (
 )
 from duet.conductor.perform import VirtualClock
 from duet.instruments.kinematics import move_time_s
-from duet.instruments.profile import RobotProfile
+from duet.instruments.lights import OFF, StripLights, led_count
+from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
     CHANNEL_KIND,
     RIG_CHANNELS,
-    RIG_LEDS,
     Estop,
     Home,
     LedFrameAt,
+    LightAt,
     Message,
     MoveAt,
     NoteAt,
@@ -186,7 +187,8 @@ class SimulatedRig:
     limits: DeviceLimits | None = None  # default: what the profile says
     clock: Clock = field(default_factory=VirtualClock)
     home_sensor: bool = True  # False: it never triggers
-    leds: int = RIG_LEDS  # on its strip, as the native board's piano setup (rig.h's PIANO)
+    # under its LED strip; by default as the native board's piano setup (rig.h's PIANO)
+    keyboard: KeyboardProfile = field(default_factory=keyboard_profile)
     homing_timeout_us: int = HOMING_TIMEOUT_US  # the firmware's Config, settable as there
     sounds: list[Sound] = field(default_factory=list)
     moves: list[Move] = field(default_factory=list)
@@ -206,6 +208,12 @@ class SimulatedRig:
 
     def __post_init__(self) -> None:
         self.limits = self.limits or DeviceLimits.from_profile(self.profile)
+        self._lights = StripLights(self.keyboard)
+
+    @property
+    def leds(self) -> int:
+        """On its strip."""
+        return led_count(self.keyboard)
 
     @property
     def fault_codes(self) -> list[str]:
@@ -233,13 +241,16 @@ class SimulatedRig:
         if isinstance(msg, LedFrameAt) and not 0 <= msg.first <= self.leds - msg.count:
             # The firmware refuses it ("LEDs outside the strip"): a Hub bug too.
             raise ValueError(f"LEDs {msg.first}+{msg.count}; this rig's strip has {self.leds}")
+        if isinstance(msg, LightAt) and msg.key and not self.keyboard.contains(msg.key):
+            raise ValueError(f"key {msg.key} is not on this rig's piano")  # refused as well
         if kind is not None:  # timed: it waits in the queue for its time
             self.received.append((msg.t_us, msg))
             return
         self.run(until_us=now)
         if isinstance(msg, Home | Estop):  # as the firmware's player: the Hub takes over,
             self.received = []  # so what is queued is dropped and the strip goes dark
-            self.led_frames.append(LedFrame(now, 0, self.leds, (0, 0, 0)))
+            self._lights.all_out()
+            self.led_frames.append(LedFrame(now, 0, self.leds, OFF))
         self._execute(now, msg)
 
     def run(self, until_us: int | None = None) -> None:
@@ -303,10 +314,16 @@ class SimulatedRig:
             self._move(msg)
         elif isinstance(msg, StrikeAt):
             self._strike(msg)
+        elif isinstance(msg, LightAt):
+            if frame := self._lights.frame(msg):
+                self._show(frame)
         elif isinstance(msg, LedFrameAt):
-            self.led_frames.append(LedFrame(msg.t_us, msg.first, msg.count, msg.rgb))
+            self._show(msg)
         elif isinstance(msg, NoteAt):  # no carriage, no homing needed
             self.notes.append(msg)
+
+    def _show(self, msg: LedFrameAt) -> None:
+        self.led_frames.append(LedFrame(msg.t_us, msg.first, msg.count, msg.rgb))
 
     def home(self, t_us: int) -> None:
         """Start homing at ``t_us``: on the Hub's home message, or when the rig starts a

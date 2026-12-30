@@ -7,7 +7,7 @@ import queue
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 
-from duet.conductor.boards import BoardLinks, key_spans, show_keys
+from duet.conductor.boards import BoardLinks, keys_on, show_keys
 from duet.conductor.microphone import Listening
 from duet.conductor.stopping import StoppableClock
 from duet.conductor.watcher import NOBODY, Watcher
@@ -89,9 +89,9 @@ def record_live(
                         show_keys(played.lighting, (), lit, clock)
                         lit = ()
                     else:
-                        spans = key_spans(played.lighting, SCRIPT[mark.step].pitches)
-                        tape.lit(mark.step, show_keys(played.lighting, spans, lit, clock))
-                        lit = spans
+                        keys = keys_on(played.lighting, SCRIPT[mark.step].pitches)
+                        tape.lit(mark.step, show_keys(played.lighting, keys, lit, clock))
+                        lit = keys
         finally:
             played.silence()
     return board.hello.device_id, tape

@@ -14,7 +14,7 @@ the top hold the contracts and the common parts. Arrows mean "may import"; the a
 flowchart TB
     subgraph shared["Shared"]
         music["music<br/>pitch · timing · song · track"]
-        instruments["instruments<br/>instrument · profile · kinematics · calibration"]
+        instruments["instruments<br/>instrument · profile · kinematics<br/>calibration · lights"]
         top["protocol · record · clock · errors · progress"]
     end
 
@@ -68,7 +68,7 @@ Every package may import the shared modules at the top. Every component may impo
 |---|---|---|
 | `duet` (top) | `protocol`, `record`, `clock`, `errors`, `progress` | The Conductor ↔ Player contract, the performance record, the Hub clock, the problems a request can have, progress reports |
 | `duet.music` | `pitch`, `timing`, `song`, `track` | The vocabulary: notes and the pianist's range, time, the song model, a note on a source's track before casting |
-| `duet.instruments` | `instrument`, `profile`, `kinematics`, `calibration`, `profiles/` | What each instrument is and can do: its YAML description, motion physics, calibration from a recording |
+| `duet.instruments` | `instrument`, `profile`, `kinematics`, `calibration`, `lights`, `profiles/` | What each instrument is and can do: its YAML description, motion physics, calibration from a recording, and the lights on the strip over a keyboard: which LEDs, in which colour |
 | `duet.songwriter` | `compose/`, `audio/`, `melody/`, `midi_io`, `arrange_midi`, `variations`, `copyright`, `evaluation`, `respond`, `excerpt` | Every way of getting a song: ChatGPT, MIDI (as written, or arranged into a duet: `arrange_midi`, with the piano part from the orchestrator's `for_piano`), a recording (`audio/` transcribes it to MIDI only; MIDI import makes the duet), a variation, a quick answer for call and response; the opening of a piece too long to arrange (`excerpt`); the melody guard; measuring the composer; and finding the tune in a piece's notes, whoever plays it (`melody/`), once for each song: it is kept with the song (`melody/kept`), whatever finder comes later, and `tools/melodies.py` compares the examples' saved ones with what the finder finds now |
 | `duet.repertoire` | `storage`, `songs` | The store (entries by kind and id), and songs with versions, forks and search, as plain functions over it; each song's original and melody are part of its entry, so they go when it does |
 | `duet.orchestrator` | `performers`, `fitting`, `ensemble`, `feasibility`, `difficulty`, `repair`, `for_piano`, `left_hand`, `accompaniment`, `passages`, `timelines`, `plan`, `planfile`, `midi_bot` | Adapt a song to the piano alone (`for_piano`: its tune, as the songwriter found it, over a left hand chosen from its other notes by `left_hand`, on the chords `accompaniment` reads in it; a tune with nothing under it stays a tune), cast the parts, check and repair them, fit a song to the rig that plays it (`fitting`: its carriage and the keys its board lights, the notes moved in `passages`), write the timelines, build the protocol commands (`Plan`), save them as a plan file (`PlanFile`, `plan_file`) |

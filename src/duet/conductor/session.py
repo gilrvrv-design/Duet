@@ -18,11 +18,10 @@ from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import COMMON_TIME, Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.performers import in_use, repair_bots
-from duet.orchestrator.timelines import HOME_STEPS, OFF, led_count
-from duet.protocol import LedFrameAt, MoveAt
+from duet.orchestrator.timelines import HOME_STEPS
+from duet.protocol import Light, LightAt, MoveAt
 from duet.record import PlayedNote
 
-YOUR_TURN = (0, 40, 90)  # a soft blue over the whole strip
 REPOSITION_LEAD_US = 20_000  # a move is sent this far ahead of when it should start
 REPLY_BUFFER_S = 0.05  # the answer starts this soon after the pianist's turn ends
 
@@ -135,8 +134,8 @@ class _Duet:
         carriage to where the answer will probably start), then answer it."""
         end = start + self.length.turn_us
         for device in self.devices:
-            send_to(device, LedFrameAt(start, 0, led_count(self.keyboard), YOUR_TURN))
-            send_to(device, LedFrameAt(end, 0, led_count(self.keyboard), OFF))
+            send_to(device, LightAt(start, Light.YOUR_TURN, True))
+            send_to(device, LightAt(end, Light.YOUR_TURN, False))
         self.keys.start_turn(number, start)  # a scripted pianist's cue
         self.position = _listen_and_preposition(
             self.keys, self.clock, start, end, self.answers, self.robot, self.devices,

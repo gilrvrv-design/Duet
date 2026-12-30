@@ -283,9 +283,9 @@ def test_a_board_with_narrower_keys_and_the_hub_light_the_same_leds(device, pian
     """A piano with narrower white keys set up on the native device's page: the Hub,
     reading its LED strip's channel as a practice does, lights each key with the LEDs the
     board gives it (POST /api/piano/keys)."""
+    from duet.instruments.lights import led_span
     from duet.instruments.profile import KeyboardProfile, keyboard_profile
     from duet.orchestrator.performers import strip_over
-    from duet.orchestrator.timelines import led_span
     from duet.protocol import LED_STRIP, parse_message
 
     assert device.api("POST", "/api/piano", piano) == (200, {"ok": True, "restart": True})

@@ -17,6 +17,7 @@ from duet.conductor.practices import Practices
 from duet.conductor.rigs import LinkedRig
 from duet.conductor.stopping import StoppableClock, Stopped
 from duet.conductor.watcher import Watcher
+from duet.instruments.lights import COLORS, StripLights
 from duet.instruments.profile import (
     VIRTUAL_XYLOPHONE,
     RobotProfile,
@@ -25,8 +26,9 @@ from duet.instruments.profile import (
 )
 from duet.music.song import load_song
 from duet.orchestrator.fitting import for_the_rig
-from duet.orchestrator.performers import in_use
+from duet.orchestrator.performers import in_use, piano_under
 from duet.protocol import (
+    PIANO_STRIP,
     PROTOCOL,
     Ack,
     Bottle,
@@ -39,6 +41,8 @@ from duet.protocol import (
     Hello,
     Home,
     LedFrameAt,
+    Light,
+    LightAt,
     Listen,
     MoveAt,
     PlanUpload,
@@ -50,6 +54,7 @@ from duet.protocol import (
     TimePong,
     parse_message,
 )
+from duet.rig_sim.rig import SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
 from duet.studio.cli.common import robot_on_device
 from helpers import EXAMPLE, ROOT, TWO_NOTES, eventually
@@ -75,10 +80,13 @@ def test_offset_and_delay_maths():
         MoveAt(10, 6400, 500.0, 5000.0, seq=2, ch=0),
         StrikeAt(20, 15000, seq=3, ch=0),
         LedFrameAt(30, 4, 2, (255, 0, 0), seq=4, ch=1),
+        LightAt(30, Light.PLAY, True, 60, seq=4, ch=1),
+        LightAt(30, Light.COUNT_IN, False, seq=4, ch=1),
         Estop(),
         Hello(device_id="d", board="esp32-s3", profile="bottles-v1", features=("wifi", "flash")),
         Channel(ch=0, kind="carriage_striker", steps_per_mm=80.0, travel_steps=48000),
         Channel(ch=1, kind="led_strip", count=176),
+        Channel(ch=1, kind="led_strip", count=176, lights=True),
         TimePing(5),
         TimePong(5, 6, 7),
         Ack(seq=9, status="ok"),
@@ -159,6 +167,40 @@ def test_performance_over_the_socket_lands_on_time(sim_device):
     assert worst < 2000, f"worst onset error {worst} us"
     # the strip goes dark at home, then the song's 14, then its finish's 6 (three flashes)
     assert len(sim.rig.led_frames) == 21
+
+
+@pytest.mark.parametrize("sim_device", [{"lights": False}, {"lights": True}], indirect=True)
+def test_a_board_is_sent_lights_only_if_its_firmware_takes_them(sim_device):
+    """Firmware that does not say it takes ``light_at`` is sent the LED frames that show
+    the lights, as before; and either way the same LEDs light."""
+    sim, url = sim_device
+    score, clock = load_song(EXAMPLE), VirtualClock(hub_now_us())
+    playing = in_use(robot_profile(), keyboard_profile())
+    model = SimulatedRig(robot_profile(), clock=VirtualClock())
+    perform(score, one_rig(score, [model]), VirtualClock(), instruments=playing)
+    with DeviceGateway(url) as gateway:
+        perform(score, one_rig(score, [gateway]), clock, instruments=playing)
+        gateway.wait_acked()
+        assert gateway.errors == []
+        sent = {type(m) for _, m in gateway.sent} & {LightAt, LedFrameAt}
+    assert sent == {LightAt if sim.lights else LedFrameAt}
+    sim.rig.run()
+    model.run()
+    lit, wanted = ([(f.first, f.count, f.rgb) for f in r.led_frames] for r in (sim.rig, model))
+    assert lit == wanted
+
+
+@pytest.mark.parametrize("sim_device", [{"lights": False}], indirect=True)
+def test_a_stop_puts_out_the_lights_the_gateway_works_out(sim_device):
+    """A key lit when a performance stops is not lit for the next one, on a strip whose
+    neighbouring keys share an LED."""
+    _, url = sim_device
+    with DeviceGateway(url) as gateway:
+        gateway._strip_lights = StripLights(piano_under(PIANO_STRIP, keyboard_profile()))
+        gateway.send(LightAt(hub_now_us(), Light.PLAY, True, 61, ch=1))
+        gateway.stop()
+        gateway.send(LightAt(hub_now_us(), Light.NEXT, True, 62, ch=1))
+        assert gateway.sent[-1][1].rgb == COLORS[Light.NEXT]
 
 
 def test_cli_play_on_device(sim_device, capsys):

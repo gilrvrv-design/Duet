@@ -458,8 +458,10 @@ new MutationObserver(() => window.strip.push(document.getElementById("piano").da
 def test_the_strip_flashes_white_three_times_once_the_song_has_ended(hub, phone):
     """As KeyGlow's does: once the pianist's song has ended, the whole strip over the
     keys flashes white three times, then goes dark."""
+    from duet.instruments.lights import COLORS, led_count
     from duet.instruments.profile import keyboard_profile
-    from duet.orchestrator.timelines import FINISH, FINISH_FLASHES, led_count
+    from duet.orchestrator.timelines import FINISH_FLASHES
+    from duet.protocol import Light
 
     phone.add_init_script(STRIP)
     song = httpx.post(f"{hub}/v1/songs", json=json.loads(TWO_NOTES.read_text())).json()
@@ -470,7 +472,7 @@ def test_the_strip_flashes_white_three_times_once_the_song_has_ended(hub, phone)
     fastest(phone)
     phone.get_by_role("button", name="Start").click()
     expect(phone.locator("#play-note")).to_have_text("Done.", timeout=60_000)
-    white = f"{led_count(keyboard_profile())}x{','.join(map(str, FINISH))}"
+    white = f"{led_count(keyboard_profile())}x{','.join(map(str, COLORS[Light.FINISH]))}"
     flashes = [white, ""] * FINISH_FLASHES
     assert eventually(lambda: phone.evaluate("window.strip")[-len(flashes) :] == flashes, 5)
 
@@ -3195,7 +3197,7 @@ def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(hub, p
     expect(phone.locator("#score-legend [data-grade=come] b")).to_have_text("0")  # graded
     assert phone.locator("#score-legend [data-grade=missed] b").inner_text() == "0"
     sent = [json.loads(f)["sent"]["message"]["type"] for f in frames if '"sent"' in f]
-    assert "led_frame_at" in sent
+    assert "light_at" in sent
 
 
 def test_a_watcher_is_shown_the_song_as_it_is_stored(hub, phone):

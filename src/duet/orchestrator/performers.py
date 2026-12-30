@@ -14,6 +14,7 @@ from functools import cached_property
 from types import MappingProxyType
 
 from duet.instruments.instrument import CarriageStriker, Instrument, MidiOut, instrument
+from duet.instruments.lights import led_count, white_keys
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.pitch import midi_to_name
 from duet.music.song import MIN_LEVEL, Event, LineUpError, Song
@@ -23,8 +24,7 @@ from duet.orchestrator.difficulty import check_pianist, pianist_difficulty
 from duet.orchestrator.feasibility import check_robot, check_written
 from duet.orchestrator.passages import OCTAVE, SHIFTS, Note, onto_keys
 from duet.orchestrator.repair import RepairResult, for_the_bottles, repair_robot
-from duet.orchestrator.timelines import white_keys
-from duet.protocol import Channel
+from duet.protocol import LED_STRIP, Channel
 
 NO_OVERRIDES: Mapping[str, Instrument] = MappingProxyType({})
 
@@ -301,6 +301,17 @@ def strip_over(keyboard: Instrument, strip: Channel) -> Instrument:
     return keyboard.revised(
         {"range": [strip.low, strip.high], "human": {"guide": guide.revised(led)}}
     )
+
+
+def strip_said(keyboard: KeyboardProfile, ch: int, lights: bool) -> Channel:
+    """The LED strip over ``keyboard`` as a board says it is set up, on channel ``ch``
+    (``strip_over``'s inverse); ``lights``: whether its firmware takes them."""
+    led = keyboard.led
+    return Channel(
+        ch=ch, kind=LED_STRIP, count=led_count(keyboard), strip_key=keyboard.low,
+        nudge_mm=led.first_led_mm, leds_per_m=led.leds_per_m, white_key_mm=led.white_key_mm,
+        low=keyboard.low, high=keyboard.high, lights=lights,
+    )  # fmt: skip
 
 
 def played_by_bots(score: Song) -> Song:

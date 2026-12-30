@@ -12,10 +12,11 @@ from fastapi.testclient import TestClient
 
 from duet.conductor import practices
 from duet.conductor.recording import RECORD_MAX_S
+from duet.instruments.lights import COLORS, OFF, led_span
 from duet.instruments.profile import keyboard_profile
 from duet.listener.hearing_check import check
 from duet.listener.recording import CHORD_MS, GAP_MS, KEY_MS, SCRIPT, SILENCE_MS, Recording
-from duet.orchestrator.timelines import OFF, PLAY_NOW, led_span
+from duet.protocol import Light
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from hearing_recordings import key_step
@@ -69,7 +70,7 @@ def test_the_script_s_steps_lit_and_bottles_sounded_are_kept_on_the_sound_s_time
     rig = client.app.state.ctx.live.get(practice).rig
     span = led_span(G4, keyboard_profile())
     leds = [(tuple(r["rgb"]), r["first"], r["count"]) for r in rig if r["kind"] == "led"]
-    assert leds[:2] == [(PLAY_NOW, *span), (OFF, *span)]  # lit, then out
+    assert leds[:2] == [(COLORS[Light.PLAY], *span), (OFF, *span)]  # lit, then out
 
     reply = client.get(f"/v1/live/{practice}/recording")
     assert reply.headers["content-type"] == "application/zip"

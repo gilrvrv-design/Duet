@@ -31,13 +31,24 @@ from duet.conductor.practices import BROWSER, Practices
 from duet.conductor.rigs import Rig
 from duet.conductor.stopping import Stopped
 from duet.errors import Problem
+from duet.instruments.lights import COLORS, StripLights, led_span
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile
 from duet.music.song import Song
 from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.plan import Plan, build_plan, human_onsets
-from duet.orchestrator.timelines import COUNT_IN, PLAY_NOW, led_span
 from duet.progress import Progress
-from duet.protocol import TIMED, Home, LedFrameAt, Message, MoveAt, NoteAt, Stop, StrikeAt
+from duet.protocol import (
+    TIMED,
+    Home,
+    LedFrameAt,
+    Light,
+    LightAt,
+    Message,
+    MoveAt,
+    NoteAt,
+    Stop,
+    StrikeAt,
+)
 from duet.record import Mode
 from duet.rig_sim.firmware import check
 from duet.studio.architecture import COMPONENTS, LATE_US
@@ -114,7 +125,9 @@ class Scenario:
 
 def nobody_listened(run: Run) -> list[dict]:
     record = run.practice.record
-    sent = sum(isinstance(m, StrikeAt | MoveAt | LedFrameAt | NoteAt) for _, m in run.sent)
+    sent = sum(
+        isinstance(m, StrikeAt | MoveAt | LightAt | LedFrameAt | NoteAt) for _, m in run.sent
+    )
     return [
         check("nobody listened", not record.played, f"{len(record.played)} keys heard"),
         check("teacher", record.sent == sent, summary(record)),
@@ -567,12 +580,14 @@ def _play_piano(run: Run) -> None:
     """Count in from the rig's lights, then press each key at its time, as the page's
     WebSocket hands a person's keys to the conductor (``Practice.browser``)."""
     practice, pianist, mode = run.practice, run.scenario.pianist, run.scenario.mode
-    count_in = next(m.t_us for m in run.plan.messages if getattr(m, "rgb", None) == COUNT_IN)
+    count_in = next(m.t_us for m in run.plan.messages if isinstance(m, LightAt))
     flash = None
 
     def counting() -> bool:
         nonlocal flash
-        flash = next((r for r in run.reports("led") if tuple(r["rgb"]) == COUNT_IN), None)
+        flash = next(
+            (r for r in run.reports("led") if tuple(r["rgb"]) == COLORS[Light.COUNT_IN]), None
+        )
         return flash is not None
 
     _until(counting, practice)
@@ -643,7 +658,7 @@ def hardware_checks(run: Run) -> list[dict]:
         ),
         _same(
             "LED frames",
-            sent,
+            as_frames(sent, run.keyboard),
             LedFrameAt,
             run.reports("led"),
             lambda m: (m.first, m.count, tuple(m.rgb)),
@@ -668,6 +683,16 @@ def due(sent: list[tuple[int, Message]], end: int | None) -> list[tuple[int, Mes
     arrived, if that was after its time), in that order, up to a stop at ``end``."""
     timed = [(max(m.t_us, at), m) for at, m in sent if isinstance(m, TIMED)]
     return [(t, m) for t, m in sorted(timed, key=lambda s: s[0]) if end is None or t < end]
+
+
+def as_frames(
+    sent: list[tuple[int, Message]], keyboard: KeyboardProfile
+) -> list[tuple[int, Message]]:
+    """What was ``sent``, its lights as the LED frames that show them on the strip over
+    ``keyboard`` (as the gateway sent them already, to older firmware)."""
+    strip = StripLights(keyboard)
+    frames = [(t, strip.frame(m) if isinstance(m, LightAt) else m) for t, m in sent]
+    return [(t, frame) for t, frame in frames if frame is not None]
 
 
 def struck_and_planned(
@@ -698,7 +723,11 @@ def _lights_over_the_keys(run: Run, end: int | None) -> dict:
 def unlit(run: Run, keys: list[int]) -> list[int]:
     """The ``keys`` on the strip whose LEDs the rig never lit to play now (a key past the
     strip's end is played unlit)."""
-    lit = {(r["first"], r["count"]) for r in run.reports("led") if tuple(r["rgb"]) == PLAY_NOW}
+    lit = {
+        (r["first"], r["count"])
+        for r in run.reports("led")
+        if tuple(r["rgb"]) == COLORS[Light.PLAY]
+    }
     spans = [led_span(k, run.keyboard) for k in keys]  # None: past the strip
     return [k for k, span in zip(keys, spans, strict=True) if span and span not in lit]
 

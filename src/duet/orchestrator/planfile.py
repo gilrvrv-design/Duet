@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Literal
 
+from duet.instruments.lights import led_frame
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.song import Song
 from duet.orchestrator.fitting import on_the_keys
@@ -22,9 +23,10 @@ from duet.orchestrator.performers import (
     Performer,
     carriage_bots,
     in_use,
+    people,
     performers,
 )
-from duet.orchestrator.plan import build_plan
+from duet.orchestrator.plan import Plan, build_plan
 from duet.orchestrator.timelines import PlanError
 from duet.protocol import (
     CHANNEL_KIND,
@@ -34,7 +36,7 @@ from duet.protocol import (
     TITLE_BYTES,
     Carriage,
     Channel,
-    LedFrameAt,
+    LightAt,
     Message,
     NoteAt,
     StrikeAt,
@@ -109,9 +111,20 @@ def plan_file(
     score, playing, _ = on_the_keys(score, playing, board.strip)
     # lit as the rig's own planner lights a song it is sent (Orchestrator Lite): no finish
     plan = build_plan(score, instruments=playing, finish=False, stored=True)
-    messages = plan.messages
+    messages = _as_led_frames(plan, score, playing)
     _fits_the_device(messages)
     return PlanFile(plan_title(score.meta.title), _from_zero(messages, board.channels))
+
+
+def _as_led_frames(plan: Plan, score: Song, playing: Instruments) -> list[Message]:
+    """``plan``'s messages with each light as the LED frame that shows it on the strip over
+    its part's keyboard (none for a key past the strip): every firmware plays those."""
+    keyboards = {p.part: p.profile for p in people(score, playing)}
+    messages = [
+        led_frame(m, keyboards[plan.part_of[m.seq]]) if isinstance(m, LightAt) else m
+        for m in plan.messages
+    ]
+    return [m for m in messages if m is not None]
 
 
 def _one_carriage(score: Song, playing: Instruments) -> None:
@@ -144,7 +157,7 @@ def _from_zero(messages: list[Message], channels: Mapping[str, int]) -> list[Mes
 def channel_kind(p: Performer) -> str:
     """The kind of channel a performer's commands play on: that of what it is sent
     (``CHANNEL_KIND``), a person's light cues, a carriage's strikes, or notes."""
-    sent = LedFrameAt if isinstance(p, Human) else StrikeAt if p.moves else NoteAt
+    sent = LightAt if isinstance(p, Human) else StrikeAt if p.moves else NoteAt
     return CHANNEL_KIND[sent]
 
 

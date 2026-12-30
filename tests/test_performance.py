@@ -3,12 +3,13 @@ from dataclasses import dataclass, field
 import pytest
 
 from duet.conductor.perform import State, VirtualClock, one_rig, perform
+from duet.instruments.lights import COLORS, led_count, led_span
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.listening import VirtualPianist
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.plan import build_plan
-from duet.protocol import Home, MoveAt, StrikeAt, message_time_us
+from duet.protocol import Home, Light, MoveAt, StrikeAt, message_time_us
 from duet.rig_sim.rig import SimulatedRig
 from duet.studio.cli import main
 from helpers import EXAMPLE, make_song
@@ -142,7 +143,6 @@ def test_bot_notes_keep_their_bars():
 
 def test_in_wait_mode_the_pianist_sees_each_note_s_light_only_when_it_is_to_be_played():
     from duet.listener.listening import SimulatedPianist
-    from duet.orchestrator.timelines import PLAY_NOW, led_count, led_span
 
     song = load_song(EXAMPLE)
     clock = VirtualClock()
@@ -155,7 +155,7 @@ def test_in_wait_mode_the_pianist_sees_each_note_s_light_only_when_it_is_to_be_p
     for note in perf.played:
         first_led, count = led_span(note.pitch, PIANO)
         lit = rig.strip_at(note.t_us - 1, leds)[first_led : first_led + count]
-        assert lit == [PLAY_NOW] * count, f"no light for {note.pitch} as it was played"
+        assert lit == [COLORS[Light.PLAY]] * count, f"no light for {note.pitch} as it was played"
     first_led, count = led_span(perf.played[0].pitch, PIANO)  # on the first beat
     quarter_beat_us = round(60 / song.meta.tempo_bpm / 4 * 1e6)
     before = rig.strip_at(perf.start_us - quarter_beat_us, leds)[first_led : first_led + count]
@@ -167,15 +167,7 @@ def test_in_wait_mode_the_next_keys_change_as_the_pianist_plays_and_the_song_end
     until it is to be played, however late the one before is; once the song has ended, every key
     flashes white three times, then none."""
     from duet.listener.listening import SimulatedPianist
-    from duet.orchestrator.timelines import (
-        FINISH,
-        FINISH_FLASH_S,
-        FINISH_FLASHES,
-        NEXT_KEY,
-        PLAY_NOW,
-        led_count,
-        led_span,
-    )
+    from duet.orchestrator.timelines import FINISH_FLASH_S, FINISH_FLASHES
 
     notes = [(1, 1, 2, "C4"), (1, 3, 2, "E4"), (2, 1, 2, "G4")]
     song = make_song(robot=[(1, 1, 1, "C5")], pianist=notes)
@@ -191,16 +183,16 @@ def test_in_wait_mode_the_next_keys_change_as_the_pianist_plays_and_the_song_end
         return rig.strip_at(t_us, leds)[first_led]
 
     c4, e4, g4 = perf.played
-    assert colour(64, c4.t_us - 1) == NEXT_KEY  # waiting for C4: E4 is next
+    assert colour(64, c4.t_us - 1) == COLORS[Light.NEXT]  # waiting for C4: E4 is next
     assert colour(67, c4.t_us - 1) == (0, 0, 0)  # G4 not yet
-    assert colour(67, c4.t_us + 10_000) == NEXT_KEY  # C4 played: G4 is
-    assert colour(64, c4.t_us + 10_000) == NEXT_KEY  # E4: next until its time
-    assert colour(64, e4.t_us - 1) == PLAY_NOW
+    assert colour(67, c4.t_us + 10_000) == COLORS[Light.NEXT]  # C4 played: G4 is
+    assert colour(64, c4.t_us + 10_000) == COLORS[Light.NEXT]  # E4: next until its time
+    assert colour(64, e4.t_us - 1) == COLORS[Light.PLAY]
     end_us = g4.t_us + 1_000_000  # G4 has ended (two beats, at 120 bpm: 1 s)
     flash_us = round(FINISH_FLASH_S * 1e6)
     for i in range(FINISH_FLASHES):  # the whole strip white, then dark, each half a flash in
         on_us = end_us + 2 * flash_us * i
-        assert rig.strip_at(on_us + flash_us // 2, leds) == [FINISH] * leds
+        assert rig.strip_at(on_us + flash_us // 2, leds) == [COLORS[Light.FINISH]] * leds
         assert rig.strip_at(on_us + flash_us * 3 // 2, leds) == [(0, 0, 0)] * leds
     assert rig.strip_at(end_us + 10 * flash_us, leds) == [(0, 0, 0)] * leds
 
@@ -210,7 +202,6 @@ def test_in_wait_mode_a_held_note_s_light_stays_on_until_it_is_let_go():
     held, however long the pianist took over the tune's notes meanwhile, and goes out at
     its end, shifted as the performance waited."""
     from duet.listener.listening import SimulatedPianist
-    from duet.orchestrator.timelines import PLAY_NOW, led_count, led_span
 
     tune = [(1, 1, 1, "C4"), (1, 2, 1, "D4"), (1, 3, 1, "E4"), (1, 4, 1, "F4")]
     song = make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 4, "C2"), *tune, (2, 1, 1, "G4")])
@@ -227,7 +218,7 @@ def test_in_wait_mode_a_held_note_s_light_stays_on_until_it_is_let_go():
 
     pressed = {n.pitch: n.t_us for n in perf.played}
     for pitch in (60, 62, 64, 65):  # held through each of the tune's presses
-        assert c2(pressed[pitch] + 10_000) == [PLAY_NOW] * count, pitch
+        assert c2(pressed[pitch] + 10_000) == [COLORS[Light.PLAY]] * count, pitch
     assert c2(pressed[67] + 10_000) == [(0, 0, 0)] * count  # let go by the next bar
 
 
@@ -235,7 +226,7 @@ def test_in_wait_mode_a_key_to_press_again_goes_dark_then_lights_on_time():
     """C2 held two beats, then again: its light goes out DARK_GAP_S before the second
     press is due (shifted as the performance waited), and is on again when it is."""
     from duet.listener.listening import SimulatedPianist
-    from duet.orchestrator.timelines import DARK_GAP_S, PLAY_NOW, led_count, led_span
+    from duet.orchestrator.timelines import DARK_GAP_S
 
     song = make_song(robot=[(1, 1, 1, "C5")], pianist=[(1, 1, 2, "C2"), (1, 3, 2, "C2")])
     clock = VirtualClock()
@@ -252,7 +243,7 @@ def test_in_wait_mode_a_key_to_press_again_goes_dark_then_lights_on_time():
     first, second = perf.played
     cue = second.t_us - 400_000  # its light comes on as it is due; pressed 0.4 s later
     gap_us = round(DARK_GAP_S * 1e6)
-    assert c2(cue - gap_us - 10_000) == [PLAY_NOW] * count  # still held
+    assert c2(cue - gap_us - 10_000) == [COLORS[Light.PLAY]] * count  # still held
     assert c2(cue - gap_us // 2) == [(0, 0, 0)] * count  # dark: to be pressed again
-    assert c2(cue) == [PLAY_NOW] * count  # on time
-    assert c2(second.t_us + 10_000) == [PLAY_NOW] * count  # and held
+    assert c2(cue) == [COLORS[Light.PLAY]] * count  # on time
+    assert c2(second.t_us + 10_000) == [COLORS[Light.PLAY]] * count  # and held

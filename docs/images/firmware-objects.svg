@@ -175,7 +175,7 @@
 <text x="672" y="918" text-anchor="start" font-size="12" font-weight="normal" fill="#334155">Plain values: no behaviour of their own</text>
 <text x="672" y="943" text-anchor="start" font-size="12.5" font-weight="bold" fill="#14532d">Command</text>
 <text x="1228" y="943" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_protocol.hpp/.cpp</text>
-<text x="672" y="958" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">one parsed message: move_at, strike_at, led_frame_at, …</text>
+<text x="672" y="958" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">one parsed message: move_at, strike_at, light_at, …</text>
 <text x="672" y="977" text-anchor="start" font-size="12.5" font-weight="bold" fill="#14532d">Channels</text>
 <text x="1228" y="977" text-anchor="end" font-size="11" fill="#475569" font-family="Menlo, Consolas, monospace">duet_channels.hpp</text>
 <text x="672" y="992" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the rig, the LED strip, MIDI out</text>
@@ -253,8 +253,8 @@
 <line x1="460.0" y1="1600" x2="820.0" y2="1600" stroke="#15803d" stroke-opacity="0.35"/>
 <text x="460.0" y="1614" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">refuses(frame, strip)</text>
 <text x="610.0" y="1614" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">a frame off the strip</text>
-<text x="460.0" y="1631" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">run: led_frame_at</text>
-<text x="610.0" y="1631" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">lights the keys</text>
+<text x="460.0" y="1631" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">run: light_at</text>
+<text x="610.0" y="1631" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">lights a key, by its strip</text>
 <text x="460.0" y="1648" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">quiet()</text>
 <text x="610.0" y="1648" text-anchor="start" font-size="11.5" font-weight="normal" fill="#1f2937">the keys stay lit</text>
 <text x="460.0" y="1665" text-anchor="start" font-size="11" fill="#14532d" font-family="Menlo, Consolas, monospace">cancel()</text>

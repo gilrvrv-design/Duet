@@ -56,4 +56,4 @@ def test_the_wire_log_holds_every_message_as_it_arrived():
     times = [t for t, _ in rig.wire]
     assert times == sorted(times)
     assert rig.wire[0][1].type == "home"
-    assert {m.type for _, m in rig.wire} >= {"home", "move_at", "strike_at", "led_frame_at"}
+    assert {m.type for _, m in rig.wire} >= {"home", "move_at", "strike_at", "light_at"}

@@ -670,7 +670,7 @@ def firmware_objects() -> str:
           namew=230)  # fmt: skip
     inst_end = y4 + klass_height(instruments, inner)
 
-    values = [("Command", "one parsed message: move_at, strike_at, led_frame_at, …"),
+    values = [("Command", "one parsed message: move_at, strike_at, light_at, …"),
               ("Channels", "the rig, the LED strip, MIDI out"),
               ("Config", "timings and limits"),
               ("Identity", "who the device is: the hello"),
@@ -724,7 +724,7 @@ def firmware_objects() -> str:
                 ("busy()", "is the carriage moving"),
                 ("quiet() · distrust()", "stops · home again first")]  # fmt: skip
     strip = [("refuses(frame, strip)", "a frame off the strip"),
-             ("run: led_frame_at", "lights the keys"),
+             ("run: light_at", "lights a key, by its strip"),
              ("quiet()", "the keys stay lit"),
              ("cancel()", "every key off"),
              ("calibrate(piano)", "each C red, middle C white")]  # fmt: skip

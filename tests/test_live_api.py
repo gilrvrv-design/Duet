@@ -21,11 +21,12 @@ from duet.conductor.practice_log import PracticeLog
 from duet.conductor.practices import BROWSER, RIG_MIC, VIRTUAL, Practices
 from duet.conductor.rigs import LinkedRig
 from duet.errors import Problem
+from duet.instruments.lights import COLORS
 from duet.instruments.profile import robot_profile
 from duet.listener.listening import SimulatedPianist
 from duet.listener.mic import MicKeys, MicListener
 from duet.listener.rig_ears import HEARING, PageSound
-from duet.orchestrator.timelines import FINISH, NEXT_KEY, PLAY_NOW
+from duet.protocol import Light
 from duet.record import MODES, PlayedNote
 from duet.songwriter.midi_io import piano_midi_file
 from duet.studio.api.app import create_app
@@ -330,7 +331,7 @@ def play_now(event: dict) -> bool:
     """Whether a rig report is a key's "play now" light. Not its dim early light: a key is
     the note's from when that comes on, and that light's at_ms (whole ms, rounded down,
     from the rig's clock) can be a moment before it, so a key pressed then may not be."""
-    return event.get("kind") == "led" and tuple(event["rgb"]) == PLAY_NOW
+    return event.get("kind") == "led" and tuple(event["rgb"]) == COLORS[Light.PLAY]
 
 
 def until_lit(page) -> float:
@@ -765,15 +766,15 @@ def test_show_next_lights_the_next_keys_on_the_strip_and_the_end_lights_it_all(c
     assert until_over(client, started["id"])["state"] == "done"
     practice = client.app.state.ctx.live.get(started["id"])
     shown = [tuple(r["rgb"]) for r in practice.rig if r["kind"] == "led"]
-    assert NEXT_KEY in shown
-    assert shown[-6:] == [FINISH, (0, 0, 0)] * 3  # the finish's three flashes: the last lights
+    assert COLORS[Light.NEXT] in shown
+    assert shown[-6:] == [COLORS[Light.FINISH], (0, 0, 0)] * 3
 
 
 def test_without_show_next_no_key_is_lit_as_next(client, device):
     started = practise(client, device, mode="play", input=VIRTUAL, song_id=two_notes(client))
     assert until_over(client, started["id"])["state"] == "done"
     sent = client.app.state.ctx.live.get(started["id"]).gateways[0].sent
-    assert not [m for _, m in sent if getattr(m, "rgb", None) == NEXT_KEY]
+    assert not [m for _, m in sent if getattr(m, "light", None) == Light.NEXT]
 
 
 def test_without_a_link_a_practice_plays_on_the_server_s_rig_as_it_is_now(device):

@@ -2,7 +2,7 @@
 
     python tools/make_doc_images.py
 
-Writes docs/images/led-strip.svg (which LEDs light for which key, from timelines.led_span)
+Writes docs/images/led-strip.svg (which LEDs light for which key, from lights.led_span)
 and docs/images/rig-layout.svg (bottle positions along the rail, from the profile).
 Re-run after changing a profile so the pictures stay true.
 """
@@ -12,9 +12,9 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from duet.instruments.lights import key_span_mm, led_span
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.pitch import is_black_key, midi_to_name
-from duet.orchestrator.timelines import key_span_mm, led_span
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "images"
 FONT = 'font-family="Helvetica, Arial, sans-serif"'
@@ -113,7 +113,7 @@ def led_strip(low: int = 60, high: int = 72) -> str:
     parts.append(
         f'<text x="{width / 2}" y="362" text-anchor="middle" fill="#666" font-size="12">'
         f"White key {kb.led.white_key_mm} mm · LED pitch {led_w:.2f} mm · "
-        f"yellow: white keys · violet: black keys · from timelines.led_span()</text>"
+        f"yellow: white keys · violet: black keys · from lights.led_span()</text>"
     )
     parts.append("</svg>")
     return "\n".join(parts)

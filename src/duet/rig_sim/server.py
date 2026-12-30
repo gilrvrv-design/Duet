@@ -20,6 +20,7 @@ from duet.clock import hub_now_us
 from duet.conductor.link.limits import HOMING_TIMEOUT_US, DeviceLimits, carriage_said
 from duet.conductor.link.lines import LineLink
 from duet.instruments.profile import RobotProfile, robot_profile
+from duet.orchestrator.performers import strip_said
 from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
     CARRIAGE_STRIKER,
@@ -67,6 +68,7 @@ class SimulatedDevice:
     drift_ppm: float = 0.0  # a real crystal is off by tens of ppm
     device_id: str = "sim-1"
     protocol: int = PROTOCOL  # another value plays a device on an older firmware
+    lights: bool = True  # False: on firmware whose strip takes only LED frames
     describes: bool = False  # tells of its carriage when asked, as no firmware does yet
     carriage: Carriage | None = field(init=False)  # what it says of it, when asked
     rig: SimulatedRig = field(init=False)
@@ -205,7 +207,7 @@ class SimulatedDevice:
             DeviceLimits.from_profile(self.profile).to_channel(RIG_CHANNELS[CARRIAGE_STRIKER]),
             count=len(self.carriage.positions) if self.carriage else 0,
         )
-        strip = Channel(ch=RIG_CHANNELS[LED_STRIP], kind=LED_STRIP, count=self.rig.leds)
+        strip = strip_said(self.rig.keyboard, RIG_CHANNELS[LED_STRIP], self.lights)
         midi = Channel(ch=RIG_CHANNELS[MIDI_OUT], kind=MIDI_OUT)
         mic = Channel(ch=RIG_CHANNELS[MICROPHONE], kind=MICROPHONE)
         return [hello, carriage, strip, midi, mic]

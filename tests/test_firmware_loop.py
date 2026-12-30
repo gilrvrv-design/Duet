@@ -538,8 +538,8 @@ def test_a_live_performance_stops_and_the_rig_goes_quiet():
 
 def test_calibrating_the_lights_lights_every_c(device, capsys):
     """duet calibrate-lights: every C red and middle C white, on the firmware, then off."""
+    from duet.instruments.lights import led_span
     from duet.instruments.profile import keyboard_profile
-    from duet.orchestrator.timelines import led_span
     from duet.studio.cli import main
 
     assert main(["calibrate-lights", "--device", device.serial_url, "--seconds", "0.3"]) == 0

@@ -332,7 +332,7 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     CHECK(out.sent[1].find(R"({"type":"channel","seq":0,"ch":0,"kind":"carriage_striker")") == 0);
     CHECK(out.sent[1].find(R"("travel_steps":18288)") != std::string::npos);
     CHECK(out.sent[1].find(R"("duty_limit":0.200)") != std::string::npos);
-    CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144,"white_key_mm":23.5,"low":21,"high":108})");
+    CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144,"white_key_mm":23.5,"low":21,"high":108,"lights":true})");
     CHECK(out.sent[3] == R"({"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0})");
     // Built without a microphone wired: its channel says so, with no samples a second.
     CHECK(out.sent[4] == R"({"type":"channel","seq":0,"ch":3,"kind":"microphone","count":0})");
@@ -1861,6 +1861,56 @@ static void test_the_led_strip_alone() {
   CHECK(hal.calls[hal.calls.size() - 2] == "fill 0+3 r9");
 }
 
+// A light names its key, not its LEDs: the strip works them out by the piano as set up,
+// and the colour. Two keys that share an LED (C#4 and D4 on a strip of 60 a metre): it
+// shows the one to play, and goes out with the last (tests/test_lights.py, on the Hub).
+static void test_a_light_is_shown_by_the_piano_as_it_is_set_up() {
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  PianoSetup bench;
+  bench.strip_key = 36;
+  bench.leds = 60;
+  bench.leds_per_m = 60;
+  bench.reversed = true;
+  bench.low = 24;
+  instruments.set_piano(bench);
+  auto show = [&](const char* light, bool on, int key) {
+    char json[160];
+    std::snprintf(json, sizeof json,
+                  R"({"type":"light_at","seq":1,"ch":1,"t_us":%lld,"light":"%s","on":%s,"key":%d})",
+                  static_cast<long long>(hal.now_us), light, on ? "true" : "false", key);
+    size_t before = hal.events.size();
+    instruments.on_message(json, hal.now_us);
+    instruments.poll(hal.now_us += 50);
+    return hal.events.size() == before ? SimEvent{"none", 0, 0, 0} : hal.events.back();
+  };
+  const Span shared = Keys(piano_keyboard(bench)).span(61);
+  SimEvent e = show("play", true, 61);
+  CHECK(e.a == 60 - shared.first - shared.count && e.b == shared.count && e.rgb == 0xFFFFFF);
+  CHECK(show("next", true, 62).rgb == 0xFFFFFF);  // the same LED: still the key to play
+  CHECK(show("play", false, 61).rgb == 0x001E50);
+  CHECK(show("next", false, 62).rgb == 0);
+  CHECK(std::string(show("play", true, 24).kind) == "none");  // C1: past the strip, dark
+  CHECK(show("play", true, 62).rgb == 0xFFFFFF);
+  e = show("count_in", true, 0);
+  CHECK(e.a == 0 && e.b == 60 && e.rgb == 0x0050FF);
+  CHECK(show("play", false, 61).rgb == 0);  // the whole strip's light put D4's out
+  CHECK(!out.has("error"));
+  show("play", true, 23);
+  CHECK(out.has("error: the key is not on the piano"));
+}
+
+static void test_a_light_that_cannot_be_read_is_refused() {
+  Command c;
+  CHECK(parse(R"({"type":"light_at","seq":4,"ch":1,"t_us":9,"light":"next","on":true,"key":60})", c));
+  CHECK(c.type == Type::LightAt && c.light == Light::Next && c.on && c.pitch == 60 && c.timed());
+  CHECK(parse(R"({"type":"light_at","ch":1,"t_us":9,"light":"finish","on":false})", c) && !c.on);
+  CHECK(!parse(R"({"type":"light_at","ch":1,"t_us":9,"light":"play","on":true})", c));  // no key
+  CHECK(!parse(R"({"type":"light_at","ch":1,"t_us":9,"light":"plays","on":true,"key":60})", c));
+  CHECK(!parse(R"({"type":"light_at","ch":1,"t_us":9,"light":"play","key":60})", c));
+}
+
 // KeyGlow's bench strip: 60 LEDs at 60/m, its first over C2's left edge. Calibration
 // lights each C the strip reaches, middle C white, as the Hub's calibration_frames.
 static void test_the_calibration_lights_each_c_the_strip_reaches() {
@@ -1978,7 +2028,7 @@ static void test_the_white_key_width_round_trips_through_the_api() {
   write_channel(buf, sizeof buf, 1, Channel{ChannelKind::LedStrip, 44}, config);
   CHECK(std::string(buf) ==
         R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":44,"strip_key":48,)"
-        R"("nudge_mm":0,"leds_per_m":144,"white_key_mm":20,"low":48,"high":72})");
+        R"("nudge_mm":0,"leds_per_m":144,"white_key_mm":20,"low":48,"high":72,"lights":true})");
   // A key tapped on the page: only its LEDs lit, white, and which they are.
   CHECK(panel.handle("POST", "/api/piano/light", R"({"midi":60})", Caller{}, 0).body ==
         R"({"first":20,"count":2})");
@@ -2488,6 +2538,8 @@ int main() {
   test_parse();
   test_a_coarser_driver_keeps_the_protocols_count();
   test_the_led_strip_alone();
+  test_a_light_is_shown_by_the_piano_as_it_is_set_up();
+  test_a_light_that_cannot_be_read_is_refused();
   test_the_calibration_lights_each_c_the_strip_reaches();
   test_a_narrower_keyboard_lights_narrower_keys();
   test_every_key_lights_as_many_leds_as_the_others_of_its_colour();

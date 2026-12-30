@@ -16,9 +16,9 @@ from websockets.sync.client import connect
 import native_device
 from duet import __version__
 from duet.conductor.rigs import LinkedRig
+from duet.instruments.lights import led_span
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.orchestrator.plan import PlannedNote
-from duet.orchestrator.timelines import led_span
 from duet.protocol import PROTOCOL, TIMED, Fault, parse_message
 from duet.rig_sim.firmware import check
 from duet.studio import release

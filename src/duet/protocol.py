@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass, field
+from enum import StrEnum
 from typing import ClassVar
 
 MAX_MESSAGE_BYTES = 255  # same as kMaxMessage in firmware/lib/duet_core/src/duet_protocol.hpp
@@ -81,6 +82,37 @@ class LedFrameAt(Message):
     ch: int | None = _CH
 
 
+class Light(StrEnum):
+    """What a light tells the pianist; its colour is the strip's business
+    (``duet.instruments.lights``, kLights in the firmware's duet_lights.hpp)."""
+
+    PLAY = "play"  # a key: play it now, and hold it while it is lit
+    NEXT = "next"  # a key: it comes next
+    EARLY = "early"  # a key of a stored plan: it is about to be played
+    COUNT_IN = "count_in"  # the whole strip: a beat of the count-in
+    FINISH = "finish"  # the whole strip: the song has ended
+    YOUR_TURN = "your_turn"  # the whole strip: the pianist's phrase (call and response)
+
+
+@dataclass(frozen=True)
+class LightAt(Message):
+    """Light ``key`` (MIDI) as ``light`` says, or the whole strip for a light that is not a
+    key's (``key`` None); or put that light out (``on`` false). The strip knows its LEDs
+    and colours. For a board whose strip takes ``lights`` (its ``Channel``); any other is
+    sent ``LedFrameAt`` in its place."""
+
+    type: ClassVar[str] = "light_at"
+    t_us: int
+    light: Light
+    on: bool
+    key: int | None = None
+    ch: int | None = _CH
+
+    def to_dict(self) -> dict:
+        fields = super().to_dict()
+        return fields if self.key is not None else {k: v for k, v in fields.items() if k != "key"}
+
+
 @dataclass(frozen=True)
 class NoteAt(Message):
     """A MIDI note on (``vel`` > 0) or off (``vel`` 0) on MIDI channel ``midi`` (0-15)."""
@@ -132,7 +164,8 @@ class Channel(Message):
     (``Describe``; 0: none, as every firmware so far); an LED strip its number of
     LEDs and where it lies over the keys, as the board is set up: the white key its first
     LED starts at, nudged so many mm right, its LEDs a metre, how wide the piano's white
-    keys are, and its lowest and highest keys (MIDI). Sent as the firmware sends it: only
+    keys are, its lowest and highest keys (MIDI), and whether it takes ``LightAt``
+    (``lights``: only firmware that does says so). Sent as the firmware sends it: only
     its kind's fields."""
 
     type: ClassVar[str] = "channel"
@@ -150,9 +183,12 @@ class Channel(Message):
     white_key_mm: float = 0.0
     low: int = 0
     high: int = 0
+    lights: bool = False
 
     def to_dict(self) -> dict:
         mine = _CHANNEL_FIELDS.get(self.kind, ("count",))
+        if self.lights:
+            mine = (*mine, "lights")
         return {k: v for k, v in super().to_dict().items() if k in _ALWAYS or k in mine}
 
 
@@ -177,8 +213,9 @@ _CHANNEL_FIELDS = {
 # /api/info gives them. tests/test_device_api.py keeps them the firmware's.
 PIANO_CHANNELS = {LED_STRIP: 0, MIDI_OUT: 1, MICROPHONE: 2}
 PIANO_STRIP = Channel(
-    ch=0, kind=LED_STRIP, count=60, strip_key=36, leds_per_m=60, white_key_mm=23.5, low=21, high=108
-)
+    ch=0, kind=LED_STRIP, count=60, strip_key=36, leds_per_m=60, white_key_mm=23.5,
+    low=21, high=108, lights=True,
+)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -343,6 +380,7 @@ CHANNEL_KIND = {  # every timed message, and the kind of channel it plays on
     MoveAt: CARRIAGE_STRIKER,
     StrikeAt: CARRIAGE_STRIKER,
     LedFrameAt: LED_STRIP,
+    LightAt: LED_STRIP,
     NoteAt: MIDI_OUT,
 }
 TIMED = tuple(CHANNEL_KIND)
@@ -369,6 +407,8 @@ def parse_message(data: dict | str) -> Message:
     ):  # JSON arrays are tuples in frozen messages
         if name in fields:
             fields[name] = tuple(fields[name])
+    if "light" in fields:
+        fields["light"] = Light(fields["light"])
     return cls(**fields)
 
 

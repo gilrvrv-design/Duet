@@ -60,7 +60,10 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   void on_oversize(int64_t now_us);
   const Config& config() const { return cfg_; }
   bool has(ChannelKind kind) const { return channels_.any(kind); }
-  void set_piano(const PianoSetup& piano) { cfg_.piano = piano; }  // at power-on, saved
+  void set_piano(const PianoSetup& piano) {  // at power-on, saved
+    cfg_.piano = piano;
+    strip_.piano_changed();
+  }
   // The calibration lights over `piano`'s keys (the saved setup, or one being tried),
   // and lights off again: only while nothing plays.
   void calibrate_lights(const PianoSetup& piano) { strip_.calibrate(piano); }

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "duet_keys.hpp"
+#include "duet_lights.hpp"
 #include "duet_protocol.hpp"
 #include "duet_pymath.hpp"
 #include "duet_setlist.hpp"
@@ -26,15 +27,9 @@ constexpr double kMaxShiftBeats = 0.5;
 constexpr double kMaxDropRatio = 0.2;
 constexpr double kRepairMinTempoBpm = 40.0;  // REPAIR_MIN_TEMPO_BPM: never slowed below
 constexpr int32_t kHomeSteps = 0;   // duet.orchestrator.timelines.HOME_STEPS
-constexpr double kLeadBeats = 1.0;  // led_plan's defaults
+constexpr double kLeadBeats = 1.0;  // light_plan's defaults
 constexpr int kCountInBars = 1;
 constexpr int kMidiNotes = 128;
-
-// duet.orchestrator.timelines' colours.
-constexpr uint8_t kPreCue[] = {40, 40, 40};
-constexpr uint8_t kPlayNow[] = {255, 255, 255};
-constexpr uint8_t kCountIn[] = {0, 80, 255};
-constexpr uint8_t kOff[] = {0, 0, 0};
 
 // duet.music.timing: score positions to seconds at one tempo.
 struct Meter {
@@ -399,7 +394,7 @@ class PlanBuilder {
     return nullptr;
   }
 
-  // led_plan, as _led_messages lists each cue: on, then off. `count`: only count them.
+  // light_plan, as _light_messages lists each cue: on, then off. `count`: only count them.
   size_t led_commands(bool count) {
     size_t n = 0;
     auto cue = [&](int64_t on, int64_t off, int32_t value, Kind kind, Kind off_kind) {
@@ -427,18 +422,18 @@ class PlanBuilder {
 
   void reserve(size_t n) { cmds_.reserve(n); }
 
-  // build_plan' order: led_plan sorts the cues by (on_s, first LED); then every
+  // build_plan' order: light_plan sorts the cues by (on_s, key); then every
   // message is sorted by time, stably. Light commands follow the bot's, from `first_led`.
   void sort(size_t first_led) {
     size_t cues = (cmds_.size() - first_led) / 2;
     std::vector<uint16_t> rank(cues);
     for (size_t k = 0; k < cues; ++k) rank[k] = static_cast<uint16_t>(k);
     auto on_s = [&](size_t k) { return cue_on_s(cmds_[first_led + 2 * k]); };
-    auto first = [&](size_t k) { return cue_span(cmds_[first_led + 2 * k]).first; };
+    auto key = [&](size_t k) { return cue_key(cmds_[first_led + 2 * k]); };
     std::sort(rank.begin(), rank.end(), [&](uint16_t a, uint16_t b) {
       double oa = on_s(a), ob = on_s(b);
       if (oa != ob) return oa < ob;
-      return first(a) != first(b) ? first(a) < first(b) : a < b;
+      return key(a) != key(b) ? key(a) < key(b) : a < b;
     });
     for (size_t r = 0; r < cues; ++r) {
       cmds_[first_led + 2 * rank[r]].pos = static_cast<uint16_t>(first_led + 2 * r);
@@ -480,7 +475,7 @@ class PlanBuilder {
 
   int count_in_beats() const { return score_.beats_per_bar * kCountInBars; }
 
-  // led_plan: a note's early light waits for the count-in's last flash to end.
+  // light_plan: a note's early light waits for the count-in's last flash to end.
   double pre_on_s(double start) const {
     const double counted_in = count_in_beats() > 0 ? -m_.spb / 2 : 0.0;
     return std::max(start - kLeadBeats * m_.spb, counted_in);
@@ -492,16 +487,20 @@ class PlanBuilder {
     return on.kind == Kind::PreOn ? pre_on_s(start) : start;
   }
 
+  static bool whole_strip(const Command& c) {
+    return c.kind == Kind::CountInOn || c.kind == Kind::CountInOff;
+  }
+  // The cue's key, or -1 for the whole strip.
+  int cue_key(const Command& c) const { return whole_strip(c) ? -1 : score_.events[c.value].pitch; }
   Span cue_span(const Command& c) const {
-    if (c.kind == Kind::CountInOn || c.kind == Kind::CountInOff) return {0, keys_.total()};
-    return keys_.span(score_.events[c.value].pitch);
+    return whole_strip(c) ? Span{0, keys_.total()} : keys_.span(score_.events[c.value].pitch);
   }
 
   static const uint8_t (&colour(Kind kind))[3] {
-    return kind == Kind::CountInOn ? kCountIn
-           : kind == Kind::PreOn   ? kPreCue
-           : kind == Kind::NowOn   ? kPlayNow
-                                   : kOff;
+    return kind == Kind::CountInOn ? light_kind(Light::CountIn).rgb
+           : kind == Kind::PreOn   ? light_kind(Light::Early).rgb
+           : kind == Kind::NowOn   ? light_kind(Light::Play).rgb
+                                   : kDarkRgb;
   }
 
   const MidiScore& score_;

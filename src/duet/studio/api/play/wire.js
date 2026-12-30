@@ -5,7 +5,7 @@
 // holds still while the pointer is over it or it is scrolled up.
 const LOG_LINES = 200;
 const wire = { queue: [], frame: 0, sent: 0, back: 0, beats: 0, pings: 0, hover: false, bottom: true, unseen: 0 };
-const KIND = { strike_at: "strike", led_frame_at: "led", note_at: "note", move_at: "move",
+const KIND = { strike_at: "strike", led_frame_at: "led", light_at: "led", note_at: "note", move_at: "move",
   strike: "strike", led: "led", clear: "led", midi: "note", move: "move", stop: "move", position: "move" };
 const swatch = (rgb) => rgb.some((v) => v)
   ? `<i class="sw" style="background:rgb(${rgb.join(",")})"></i>rgb ${rgb.join(",")}` : "off";
@@ -13,6 +13,7 @@ const SAYS = {  // what each message tells the rig, compactly
   move_at: (m) => `${m.target_steps} steps · ${Math.round(m.v_max_mm_s)} mm/s`,
   strike_at: (m) => `pulse ${(m.pulse_us / 1000).toFixed(1)} ms`,
   led_frame_at: (m) => `leds ${m.first}+${m.count} · ${swatch(m.rgb)}`,
+  light_at: (m) => `${m.key === undefined ? "strip" : nameOf(m.key)} ${m.light.replace("_", " ")} · ${m.on ? "on" : "off"}`,
   note_at: (m) => `${nameOf(m.pitch)} ${m.vel ? `on · vel ${m.vel}` : "off"}`,
   play: (m) => `slot ${m.slot}`,
   fault: (m) => `${esc(m.code)} ${esc(m.detail)}`,

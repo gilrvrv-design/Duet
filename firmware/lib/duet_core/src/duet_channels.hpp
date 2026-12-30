@@ -11,7 +11,7 @@ namespace duet {
 
 enum class ChannelKind : uint8_t {
   CarriageStriker,  // move_at, strike_at
-  LedStrip,         // led_frame_at
+  LedStrip,         // led_frame_at, light_at
   MidiOut,          // note_at: a MIDI out port (31250 baud), e.g. to a digital piano
   Microphone,       // listen: the rig's ears by the piano; sound to the Hub (duet_microphone)
 };

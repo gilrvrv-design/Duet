@@ -30,7 +30,9 @@ from duet.conductor.link.clock import ClockSync, SyncSample, best_sync
 from duet.conductor.link.dialed import DIALED, DialedLink, DialedRigs, is_dialed
 from duet.conductor.link.limits import DeviceLimits, as_it_says, mismatches, strip_problem
 from duet.conductor.link.lines import LineLink
-from duet.instruments.profile import RobotProfile
+from duet.instruments.lights import StripLights
+from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.orchestrator.performers import piano_under
 from duet.orchestrator.planfile import Board, PlanFile
 from duet.protocol import (
     CARRIAGE_STRIKER,
@@ -49,6 +51,7 @@ from duet.protocol import (
     Heartbeat,
     Hello,
     Home,
+    LightAt,
     Message,
     PlanUpload,
     Play,
@@ -89,8 +92,17 @@ class DeviceMismatch(ConnectionError):
 
 
 class OtherProtocol(ConnectionError):
-    """The device speaks another protocol than this Hub: its firmware, or the Hub, is
-    older than the other."""
+    """The device speaks another protocol than this Hub: its firmware is older
+    (``old_firmware``: update it), or the Hub is."""
+
+    def __init__(self, hello: Hello) -> None:
+        self.old_firmware = hello.protocol < PROTOCOL
+        older = "its firmware is older: update it"
+        newer = "its firmware is newer: update the Hub"
+        super().__init__(
+            f"device {hello.device_id} speaks protocol {hello.protocol}; this Hub speaks "
+            f"{PROTOCOL}: {older if self.old_firmware else newer}"
+        )
 
 
 class WebSocketLink(ClientConnection):
@@ -117,8 +129,9 @@ class DeviceGateway:
         self.profile = profile
         self.hello: Hello | None = None
         self.channels: dict[str, int] = {}  # kind -> channel number, from the greeting
-        self.leds = 0  # on its LED strip, from the greeting
         self.strip: Channel | None = None  # its LED strip, as the board is set up; or none
+        # Its strip's lights, on firmware that takes only LED frames: worked out here
+        self._strip_lights: StripLights | None = None
         self.carriage: Carriage | None = None  # its own numbers, if it gives them
         self.mic_rate = 0  # its microphone's samples a second, from the greeting; 0: none
         self.limits: DeviceLimits | None = None  # its carriage's, if it has one
@@ -220,16 +233,14 @@ class DeviceGateway:
         self._pongs = asyncio.Queue()
         self._sync_lock = asyncio.Lock()
         if self.hello.protocol != PROTOCOL:
-            raise OtherProtocol(
-                f"device {self.hello.device_id} speaks protocol {self.hello.protocol}; "
-                f"this Hub speaks {PROTOCOL}: update one of them"
-            )
+            raise OtherProtocol(self.hello)
         described = [await self._expect(Channel) for _ in range(self.hello.channels)]
         self.channels = {c.kind: c.ch for c in described}  # kind -> channel number
-        self.leds = sum(c.count for c in described if c.kind == LED_STRIP)
         self.strip = next((c for c in described if c.kind == LED_STRIP), None)
         if self.strip is not None and (problem := strip_problem(self.strip)):
             raise DeviceMismatch(f"device {self.hello.device_id}: {problem}")
+        if self.strip is not None and not self.strip.lights:
+            self._strip_lights = StripLights(piano_under(self.strip, keyboard_profile()))
         self.mic_rate = sum(c.count for c in described if c.kind == MICROPHONE)
         carriages = [c for c in described if c.kind == CARRIAGE_STRIKER]
         self.limits = DeviceLimits.from_channel(carriages[0]) if carriages else None
@@ -407,6 +418,10 @@ class DeviceGateway:
     def send(self, msg: Message) -> None:
         if self.sync is None:
             raise RuntimeError("connect() before sending")
+        if self._strip_lights is not None:
+            msg = self._as_led_frame(msg, self._strip_lights)
+            if msg is None:  # a key past the strip's end stays dark
+                return
         told = dataclasses.replace(msg, seq=self._next_wire_seq())
         if isinstance(msg, TIMED_TO_DEVICE):
             msg = dataclasses.replace(msg, t_us=self.sync.to_device(msg.t_us))
@@ -417,6 +432,16 @@ class DeviceGateway:
             self._unacked[told.seq] = msg.seq
             self.sent.append((self.sync.to_device(hub_now_us()), msg))
         self._call(self._write(dataclasses.replace(msg, seq=told.seq), told))
+
+    @staticmethod
+    def _as_led_frame(msg: Message, lights: StripLights) -> Message | None:
+        """``msg`` for firmware that takes no lights: a light as the LED frame that shows
+        it, if any does; anything else as it is, noting that it makes the strip dark."""
+        if isinstance(msg, LightAt):
+            return lights.frame(msg)
+        if isinstance(msg, Home | Play | Stop):
+            lights.all_out()
+        return msg
 
     # plans stored in the rig's setlist ---------------------------------------------
     def upload(self, slot: int, plan: PlanFile) -> None:

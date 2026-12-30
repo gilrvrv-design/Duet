@@ -87,7 +87,7 @@ flowchart LR
     fr -->|"DUTY_CYCLE"| drop
     drop --> many{"More than 20%<br/>dropped?"}
     many -->|"yes, and tempo may change"| slow["Slow the tempo<br/>and start again"]
-    fr -->|"ok"| plan["timelines.carriage_timeline<br/>timelines.led_plan"]
+    fr -->|"ok"| plan["timelines.carriage_timeline<br/>timelines.light_plan"]
 ```
 
 The robot rules come from the **reachability matrix**: the minimum time between strikes
@@ -172,16 +172,17 @@ The conductor (`duet.conductor.perform`) takes the plan (`build_plan` in
 `duet.orchestrator.plan`) and streams its messages to the players ahead of time. Every
 part is played: each bot part's moves and strikes, each human part's light cues (the
 first human part's lights also count everyone in, and the last one's flash the whole
-strip white three times once the song has ended, `FINISH`, as KeyGlow's does; never after
+strip white three times once the song has ended, `Light.FINISH`, as KeyGlow's does; never after
 a stop, which clears the boards).
-A key lights white (`PLAY_NOW`) only when it is to be played, for as long as the note
-is held (`timelines.led_plan`; in wait mode too, its end shifted as the performance
+A key lights white (`Light.PLAY`) only when it is to be played, for as long as the note
+is held (`timelines.light_plan`; in wait mode too, its end shifted as the performance
 waited); it shows one light at a time, and a key lit just before goes dark for
 `DARK_GAP_S` first, so a key held and then pressed again, or played twice in a row,
 goes out and flashes afresh. With
 `show_next` (`POST /v1/live`, the Play page's "Show next key"), each key lights dim
-(`NEXT_KEY`) from when the note two before it is played (in wait mode, just after) until
-it turns white. `routes` say which devices play
+(`Light.NEXT`) from when the note two before it is played (in wait mode, just after) until
+it turns white. The plan says which key and which light (`light_at`); the LEDs and the
+colour are the board's ([device protocol](device-protocol.md#channels)). `routes` say which devices play
 each part: `one_rig(song, devices)` for the usual single board, `lights_apart(song, rig,
 lights)` for the bots on the rig and the people's lights on a board of their own (a piano
 too far away; `duet play --lights`), or a rig per part for an ensemble. Two bot parts on one device are refused: one carriage cannot be in two
@@ -233,7 +234,7 @@ sequenceDiagram
         F-->>F: re-anchor at this note,<br/>blend the new tempo,<br/>cap by the robot's slack
         C->>F: when is the next command?
         F-->>C: clock time
-        C->>D: move_at / strike_at / led_frame_at<br/>(150 ms ahead)
+        C->>D: move_at / strike_at / light_at<br/>(150 ms ahead)
     end
 ```
 

@@ -438,7 +438,7 @@ average) across the solenoid, stripe to +12 V.
   the same, a white key lights at most 3 of those LEDs and a black key at most 2, the
   middle ones (`white_key_leds`, `black_key_leds` in the piano profile); the highest key
   (C8, or C5 on a 25-key board), with no black key beside it, lights all those over it.
-  A sparser strip has fewer over a key: about two LEDs per key at 144 LED/m. The mapping is `timelines.led_span()` (and the same in the rig's own
+  A sparser strip has fewer over a key: about two LEDs per key at 144 LED/m. The mapping is `led_span()` in `duet.instruments.lights` (and the same in the rig's own
   planner); the picture above is drawn from it. The key sizes are in the piano profile:
   `white_key_mm`, `black_key_mm`, `key_gap_mm`.
 - To line the strip up: `duet calibrate-lights --device <link>` lights every C red and
@@ -557,7 +557,7 @@ wired ([boards](../firmware/README.md#boards)).
 ### Update the firmware
 
 A rig on firmware of another protocol than the site's is refused (`device <id> speaks
-protocol <n>; this Hub speaks <m>: update one of them`); the Play and Microphone pages
+protocol <n>; this Hub speaks <m>: its firmware is older: update it`); the Play and Microphone pages
 then link to these steps on the site's Setup page (`/v1/setup#update-firmware`), which
 gives the same commands (`duet.studio.api.routes.setup`).
 

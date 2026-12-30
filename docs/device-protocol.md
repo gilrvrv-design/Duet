@@ -21,13 +21,23 @@ or of the wrong kind (`error: no such channel`).
 | Kind | Commands | Described with |
 |---|---|---|
 | `carriage_striker` | `move_at`, `strike_at` | the safety limits it enforces |
-| `led_strip` | `led_frame_at` | `count`: its number of LEDs; `strip_key`: the white key (MIDI) whose left edge its first LED starts at, `nudge_mm` further right; `leds_per_m`; `white_key_mm`: the piano's white keys' width, its black keys and the gaps between keys' lights scaled with it; `low`, `high`: the piano's lowest and highest keys (MIDI) (as the board's page sets them up, `/api/piano`) |
+| `led_strip` | `light_at`, `led_frame_at` | `lights`: whether it takes `light_at` (below); `count`: its number of LEDs; `strip_key`: the white key (MIDI) whose left edge its first LED starts at, `nudge_mm` further right; `leds_per_m`; `white_key_mm`: the piano's white keys' width, its black keys and the gaps between keys' lights scaled with it; `low`, `high`: the piano's lowest and highest keys (MIDI) (as the board's page sets them up, `/api/piano`) |
 | `midi_out` | `note_at` | — (a MIDI out port, 31250 baud) |
 | `microphone` | `listen`, `expect`, `bottle` | `count`: its samples a second (0: none is wired) |
 
 The Hub never assumes channel numbers: the conductor sends each message on the target
 device's channel of that message's kind. Today's boards have the carriage on 0, the
 strip on 1, MIDI out on 2 and the microphone on 3.
+
+**The lights are the board's job.** The Hub says which key to light and what the light
+means (`light_at`); the board knows its strip, so it works out which LEDs are over the
+key, and in which colour (`duet_lights.hpp`; the same table on the Hub is
+`duet.instruments.lights`). Firmware without this does not say `lights`, and works as
+before: the gateway turns each `light_at` into the `led_frame_at` that shows it on the
+strip the board described. So `lights` needs no new protocol number, and a board need not
+be updated for it; updated firmware still takes `led_frame_at`, which stored plans use.
+A Hub older than `lights` cannot read the greeting of a board that says it: update the
+Hub first.
 
 ## At a glance
 
@@ -45,7 +55,7 @@ flowchart LR
         ex["Instruments<br/>safety rules"]
         hw["Motor · solenoid · LEDs · MIDI out"]
     end
-    cond -->|"move_at · strike_at · note_at · led_frame_at<br/>home · estop · plan · play · stop"| gw
+    cond -->|"move_at · strike_at · note_at · light_at<br/>home · estop · plan · play · stop"| gw
     bg --> gw
     gw -->|"JSON messages<br/>(greet first on serial)"| parse
     parse -->|"timed"| q
@@ -113,6 +123,7 @@ reported with the plan's number.
 | `move_at` | `ch`, `t_us`, `target_steps`, `v_max_mm_s`, `a_max_mm_s2` | yes | `ack` on receipt | At `t_us`, moves the carriage with a trapezoid profile |
 | `strike_at` | `ch`, `t_us`, `pulse_us` | yes | `ack` on receipt | At `t_us`, pulses the solenoid, if the carriage has arrived |
 | `note_at` | `ch`, `t_us`, `midi` (MIDI channel 0–15), `pitch`, `vel` (0 = note off) | yes | `ack` on receipt | At `t_us`, sends the MIDI note on (or off). Needs no homing |
+| `light_at` | `ch`, `t_us`, `light` (`play`, `next`, `early`: a key's; `count_in`, `finish`, `your_turn`: the whole strip's), `on`, `key` (MIDI; only for a key's light) | yes | `ack` on receipt | At `t_us`, shows the light over the key, or the whole strip, or puts it out. Two keys that share an LED: it shows the one to play. A key past the strip's end stays dark |
 | `led_frame_at` | `ch`, `t_us`, `first`, `count`, `rgb` | yes | `ack` on receipt | At `t_us`, fills LEDs `first … first+count−1` with `rgb` and shows |
 | `estop` | — | no | `ack` | Stops motion, solenoid off, clears the queue, latches |
 | `time_ping` | `t1` (Hub clock) | no | `time_pong` | Answers immediately |
@@ -131,7 +142,7 @@ reported with the plan's number.
 | Type | Fields | When |
 |---|---|---|
 | `hello` | `protocol`, `device_id`, `board`, `profile`, `features` (list), `channels` (how many) | When a WebSocket connects; on a serial link, in answer to `greet` |
-| `channel` | `ch`, `kind`; a carriage: `count` (the notes whose positions it gives when asked, `describe`; no firmware sends it yet), `steps_per_mm`, `travel_steps`, `duty_limit`, `duty_window_us`, `max_pulse_us`; a strip: `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`; anything else: `count` | Right after `hello`, one per channel |
+| `channel` | `ch`, `kind`; a carriage: `count` (the notes whose positions it gives when asked, `describe`; no firmware sends it yet), `steps_per_mm`, `travel_steps`, `duty_limit`, `duty_window_us`, `max_pulse_us`; a strip: `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`, `lights` (left out if false); anything else: `count` | Right after `hello`, one per channel |
 | `carriage` | `seq` 0, `ch`, `v_max_mm_s`, `a_max_mm_s2`, `settle_ms`, `recovery_ms`, `latency_ms`, `positions` (steps, one per note) | In answer to `describe`. The Hub fits songs to these numbers in place of its profile's; for a device that does not give them, it uses the profile's |
 | `ack` | `status`: `ok` or `error: …` | For every command except `heartbeat` and `time_ping`, and the lines of a plan upload (one ack after the last) |
 | `time_pong` | `t1`, `t2` (arrived), `t3` (left), device clock | Answer to `time_ping` |
@@ -145,13 +156,14 @@ reported with the plan's number.
 ```json
 {"type":"hello","seq":0,"protocol":9,"device_id":"duet-rig-1","board":"esp32-classic","profile":"bottles-v1","features":["wifi","flash","play_button","estop_button","web"],"channels":3}
 {"type":"channel","seq":0,"ch":0,"kind":"carriage_striker","steps_per_mm":80.000,"travel_steps":18288,"duty_limit":0.200,"duty_window_us":10000000,"max_pulse_us":50000}
-{"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144,"white_key_mm":23.5,"low":21,"high":108}
+{"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144,"white_key_mm":23.5,"low":21,"high":108,"lights":true}
 {"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0}
 {"type":"home","seq":0}
 {"type":"ack","seq":0,"status":"ok"}
 {"type":"telemetry","seq":0,"homed":true,"position":0,"queued":0}
 {"type":"move_at","seq":7,"ch":0,"t_us":5012000345,"target_steps":26800,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0}
 {"type":"strike_at","seq":8,"ch":0,"t_us":5012755345,"pulse_us":22000}
+{"type":"light_at","seq":8,"ch":1,"t_us":5012767345,"light":"play","on":true,"key":67}
 {"type":"led_frame_at","seq":9,"ch":1,"t_us":5012767345,"first":93,"count":2,"rgb":[255,255,255]}
 {"type":"time_ping","seq":17,"t1":81234567}
 {"type":"time_pong","seq":17,"t1":81234567,"t2":1068889101,"t3":1068889102}
@@ -208,7 +220,7 @@ sequenceDiagram
 
     rect rgb(255, 248, 235)
     Note over H,D: Perform: each command 500 ms ahead of its time
-    H->>D: led_frame_at (count-in) …
+    H->>D: light_at (count-in) …
     H->>D: move_at {t_us: T − 767 ms}
     D-->>H: ack ok
     H->>D: strike_at {t_us: T − 12 ms}
@@ -240,6 +252,13 @@ sequenceDiagram
 Why the heartbeat exists: without it, a long carriage move can come more than 1 s after
 the Hub's last command, and the watchdog stops the rig mid-performance. The contract test
 `test_heartbeats_keep_the_watchdog_quiet` shows both cases.
+
+## A board on another protocol
+
+The greeting (`hello`) gives the protocol number. A board on another number than the Hub's
+is refused before anything is sent, and the error says which side is the older one: older
+firmware is to be updated (the Play and Microphone pages link to the steps); for newer
+firmware, the Hub is.
 
 ## Clock sync
 
@@ -303,7 +322,8 @@ stateDiagram-v2
 | `error: cannot parse` | Not valid JSON, unknown type, or missing fields (a timed command without `ch`) | log it; it is a Hub bug |
 | `error: not supported` | A command the device's instruments do not run (an untimed command no handler takes) | log it; it is a Hub bug |
 | `error: no such channel` | A timed command for a channel the device does not have, or of the wrong kind; `home` on a device with no carriage | log it; it is a Hub bug |
-| `error: LEDs outside the strip` | An LED frame past the end of the device's strip | plan for the device's strip (its `channel` count); the Hub refuses before playing |
+| `error: LEDs outside the strip` | An LED frame past the end of the device's strip | plan for the device's strip (its `channel` count) |
+| `error: the key is not on the piano` | A `light_at` for a key outside the piano's `low` to `high` | fit the part to the keys the board says; a practice does |
 | `error: speed out of range` | A `move_at` whose speed or acceleration is not above 0 and within the device's limits (2000 mm/s, 100000 mm/s²) | plan with the instrument profile's speeds, which are within them |
 | `error: queue full` | 256 commands already waiting | send less far ahead |
 | `error: emergency stop` | The rig is latched in emergency stop | stop the performance; a person must power-cycle |

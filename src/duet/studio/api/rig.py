@@ -59,14 +59,15 @@ def greeting(live: Practices, rig: Rig, robot: RobotProfile | None) -> dict:
     """Whether the board ``rig`` answers, and who it says it is: its firmware's board,
     device id (``device_id``) and protocol, and the board it describes (``board_view``).
     While a practice plays, it is not asked: a board takes one Hub at a time (``answers``
-    None: busy). A board on firmware of another protocol gives where the site says how
+    None: busy). A board on firmware of an older protocol gives where the site says how
     to update it (``update``)."""
     try:
         hello, board = live.greet(rig, robot)
     except Problem as exc:  # PRACTICE_BUSY
         return {"answers": None, "detail": f"busy: {exc.detail}"}
     except OtherProtocol as exc:
-        return {"answers": False, "detail": str(exc), "update": firmware_update.LINK}
+        update = {"update": firmware_update.LINK} if exc.old_firmware else {}
+        return {"answers": False, "detail": str(exc), **update}
     except (OSError, ConnectionError, TimeoutError, DeviceFault, DeviceMismatch) as exc:
         return {"answers": False, "detail": str(exc) or type(exc).__name__}
     return {

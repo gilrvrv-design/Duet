@@ -12,13 +12,13 @@ from pathlib import Path
 from duet.clock import hub_now_us
 from duet.conductor.link.gateway import DeviceGateway, DeviceMismatch
 from duet.instruments.calibration import SWEEP_INTERVAL_S
+from duet.instruments.lights import calibration_frames, led_count
 from duet.instruments.profile import (
     save_profile_file,
 )
 from duet.music.song import COMMON_TIME, REFERENCE_SONG, Duo, Song
 from duet.music.timing import position
 from duet.orchestrator.planfile import RIG, SLOTS, check_slot, plan_file
-from duet.orchestrator.timelines import calibration_frames, led_count
 from duet.protocol import LED_STRIP, LedFrameAt
 from duet.rig_sim.firmware_lab import DEFAULT_CARRIAGE, EXAMPLES
 from duet.rig_sim.play import DEFAULT_SOURCE
