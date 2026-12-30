@@ -82,7 +82,7 @@ class Boards:
         """Refuse a strip shorter than the profile's, on a board that takes only LED frames
         and does not say how its strip is set up: which keys it lights cannot be told."""
         strip, needed = self.lighting.strip, led_count(keyboard_profile())
-        if not people(score, instruments) or strip is None or strip.lights or strip.leds_per_m:
+        if not people(score, instruments) or strip is None or strip.lights or strip.says_setup:
             return
         if strip.count < needed:
             raise DeviceMismatch(

@@ -125,7 +125,7 @@ def strip_problem(strip: Channel) -> str | None:
         return "its strip's setup is not in numbers"
     if not 0 <= strip.count <= MAX_LEDS:
         return f"its strip has {strip.count} LEDs, not 0-{MAX_LEDS}"
-    if strip.leds_per_m == 0:
+    if not strip.says_setup:
         return None
     lo, hi = LEDS_PER_M
     if not lo <= strip.leds_per_m <= hi:

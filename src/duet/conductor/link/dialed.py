@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from typing import Protocol
 from urllib.parse import urlparse
 
+from duet.conductor.link.link import DeviceLink
+
 SCHEME = "rig"
 _CLOSED = None  # in a gateway's inbox: the rig hung up
 
@@ -69,9 +71,8 @@ class RigKeys:
         return expected is not None and key is not None and hmac.compare_digest(expected, key)
 
 
-class DialedLink:
-    """A gateway's side of a dialed rig: the few methods the gateway uses on any link
-    (greeting, send, recv, async for, close), on the gateway's loop."""
+class DialedLink(DeviceLink):
+    """A gateway's side of a dialed rig, on the gateway's loop."""
 
     def __init__(self, rig: DialedRig) -> None:
         self._rig = rig
@@ -98,15 +99,6 @@ class DialedLink:
             self._inbox.put_nowait(_CLOSED)  # every later recv hears it too
             raise ConnectionError(f"rig {self._rig.device_id} hung up")
         return text
-
-    def __aiter__(self) -> DialedLink:
-        return self
-
-    async def __anext__(self) -> str:
-        try:
-            return await self.recv()
-        except ConnectionError:
-            raise StopAsyncIteration from None
 
     async def close(self) -> None:
         """Let go of the rig, which stays connected for the next practice."""

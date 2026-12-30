@@ -268,7 +268,7 @@ def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | Non
     """``instruments`` with each person's keyboard under the strip of the board that lights
     it, as that board is set up; unchanged for a board that does not say (the simulated
     rig: its strip is the keyboard's own)."""
-    if strip is None or not strip.leds_per_m:
+    if strip is None or not strip.says_setup:
         return instruments
     humans = [p.instrument for p in people(score, instruments)]
     return {**instruments, **{k.id: strip_over(k, strip) for k in humans}}
@@ -276,8 +276,9 @@ def keyboards_set_up(score: Song, instruments: Instruments, strip: Channel | Non
 
 def piano_under(strip: Channel | None, keyboard: KeyboardProfile) -> KeyboardProfile:
     """The piano a board lights: ``keyboard`` under ``strip``, as the board is set up;
-    ``keyboard`` itself for a board that does not say (as ``keyboards_set_up`` has it)."""
-    if strip is None or not strip.leds_per_m:
+    ``keyboard`` itself for a board that does not say (the simulated rig: its strip is the
+    keyboard's own)."""
+    if strip is None or not strip.says_setup:
         return keyboard
     return KeyboardProfile(strip_over(keyboard.instrument, strip))
 

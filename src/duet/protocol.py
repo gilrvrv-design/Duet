@@ -185,6 +185,12 @@ class Channel(Message):
     high: int = 0
     lights: bool = False
 
+    @property
+    def says_setup(self) -> bool:
+        """Whether an LED strip's channel says how the strip is set up over the keys; an
+        older board, and a simulated rig, does not."""
+        return self.leds_per_m != 0
+
     def to_dict(self) -> dict:
         mine = _CHANNEL_FIELDS.get(self.kind, ("count",))
         if self.lights:

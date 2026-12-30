@@ -18,14 +18,15 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from urllib.parse import parse_qs, urlparse
 
+from duet.conductor.link.link import DeviceLink
+
 CONSOLE_LINES = 2000  # console lines kept
 BAUD = 115200  # firmware/src/main.cpp: Serial.begin(115200)
 GREET_RETRY_S = 1.0  # ask for the greeting again this often
 
 
-class LineLink:
-    """The few methods the gateway uses on any link: greeting, send, recv, async for,
-    close."""
+class LineLink(DeviceLink):
+    """A serial line's messages, its other lines kept as its console."""
 
     def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self._reader = reader
@@ -83,15 +84,6 @@ class LineLink:
                 self.console.append(line)
                 for listener in self.listeners:
                     listener(line)
-
-    def __aiter__(self) -> LineLink:
-        return self
-
-    async def __anext__(self) -> str:
-        try:
-            return await self.recv()
-        except ConnectionError:
-            raise StopAsyncIteration from None
 
     async def close(self) -> None:
         self._writer.close()
