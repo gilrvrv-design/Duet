@@ -21,7 +21,8 @@
 namespace duet {
 
 constexpr int64_t kPlayLeadUs = 500000;      // from homed (or play) to the plan's t_us 0
-// Stored commands are queued this far ahead, and by the carriage's longest jump besides.
+// Stored commands are queued this far ahead, and by the carriage's longest jump besides, as
+// far as the queue has room.
 constexpr int64_t kPlayLookaheadUs = 500000;
 constexpr int64_t kUploadTimeoutUs = 2000000;  // an upload that stalls this long is dropped
 

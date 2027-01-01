@@ -5,7 +5,7 @@
      whenever the page comes back into view. Amber when the rig or the server does not
      answer. Not shown in a frame (the system check's stage): the page around it has it.
      On a page linked to boards (boards.js) it has a light for each in the rig's place, each
-     asked as often, and tells the page what each answered (BOARD_ASKED).
+     asked as often (askedAgain), and tells the page what each answered (BOARD_ASKED).
      Its own colours, the same in both themes; the mono font is whichever the page loads. -->
 <style>
   body:has(> .duet-status) { margin: 0; }
@@ -134,7 +134,8 @@
       if (!r.ok) throw new Error(r.statusText);
       facts = await r.json();
       show(true);
-      await Promise.all([...answers.keys()].map(async (which) => { await askBoard(which); show(true); }));
+      const due = [...answers.keys()].filter((which) => askedAgain(board[which], answers.get(which)));
+      await Promise.all(due.map(async (which) => { await askBoard(which); show(true); }));
     } catch {
       show(false);
     }

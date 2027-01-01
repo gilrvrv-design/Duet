@@ -485,6 +485,8 @@ def test_a_board_that_does_not_say_its_piano_has_the_site_s(device, piano_device
         phone.goto(server.url + linked_by(piano_device))
         expect(phone.get_by_role("button", name="Learn this keyboard")).to_be_enabled()
         expect(phone.locator("#piano .key")).to_have_count(88)
+        # the status bar has its answer too: none is on its way as the page closes
+        expect(phone.locator(".duet-status .ds-board")).to_have_attribute("data-light", "on")
     finally:
         server.stop()
 

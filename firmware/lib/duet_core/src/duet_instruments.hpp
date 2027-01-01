@@ -75,6 +75,7 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   // For commands that come from the device itself (playing a stored song) instead of
   // the Hub. Every safety rule still applies once a command is queued.
   bool submit(const Command& c, int64_t now_us);  // queue a timed command; false if refused
+  bool has_room(const Command& c) const;  // whether the queue has, for what a timed command asks
   // a timed command for one of the board's channels that its instrument can play
   bool accepts(const Command& c) const { return refusal(c).empty(); }
   // Why it is not, for the person who made the plan ("no LED strip on channel 1");

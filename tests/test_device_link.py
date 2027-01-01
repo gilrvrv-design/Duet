@@ -20,10 +20,12 @@ from duet.conductor.practices import Practices
 from duet.conductor.rigs import LinkedRig
 from duet.conductor.stopping import StoppableClock, Stopped
 from duet.conductor.watcher import Watcher
+from duet.instruments.instrument import Note
 from duet.instruments.kinematics import reachability
 from duet.instruments.lights import COLORS, StripLights
 from duet.instruments.profile import (
     VIRTUAL_XYLOPHONE,
+    RobotProfile,
     keyboard_profile,
     robot_profile,
 )
@@ -403,6 +405,15 @@ def test_the_command_line_plays_by_the_rig_s_own_times(sim_device):
     assert robot_on_device(argparse.Namespace(robot="bottles-v1", device=url)) == SLOW
 
 
+def test_a_bottle_renamed_by_calibrating_is_refused_with_what_to_do(sim_device):
+    """The rig's notes are its own: it still has the old name until it is told."""
+    _, url = sim_device
+    inst = robot_profile().instrument
+    renamed = RobotProfile(inst.revised({"notes": (Note(name="B4", hz=493.9), *inst.notes[1:])}))
+    with pytest.raises(DeviceMismatch, match="the rig's C5.*rig-guide.md, A renamed bottle"):
+        DeviceGateway(url, profile=renamed).connect()
+
+
 def test_a_song_fitted_to_the_profile_plays_on_a_rig_that_is_as_it_says(sim_device):
     _, url = sim_device
     with DeviceGateway(url, profile=robot_profile()) as connected:
@@ -440,7 +451,7 @@ def test_an_answer_no_rig_can_play_by_is_refused_at_connect(sim_device, monkeypa
 
     monkeypatch.setattr("duet.rig_sim.server.reaches_of", answer)
     _, url = sim_device
-    with pytest.raises(DeviceMismatch, match="device sim-1|no bottle for C#5"):
+    with pytest.raises(DeviceMismatch, match="device sim-1|no bottle for the rig's C#5"):
         DeviceGateway(url, profile=robot_profile()).connect()
 
 

@@ -164,9 +164,13 @@ bool Instruments::submit(const Command& c, int64_t now_us) {
   return !estopped_ && accepts(c) && queue(c, now_us);
 }
 
+bool Instruments::has_room(const Command& c) const {
+  return queue_.size() + (c.bottle_note() ? CarriagePlan::kMostCommands : 1) <= kQueueSize;
+}
+
 bool Instruments::queue(const Command& c, int64_t now_us) {
+  if (!has_room(c)) return false;
   if (!c.bottle_note()) return queue_.push(c);
-  if (queue_.size() + CarriagePlan::kMostCommands > kQueueSize) return false;
   Command asked[CarriagePlan::kMostCommands];
   const size_t n = carriage_plan_.commands_for(c, *channels_.items[c.ch].plays, now_us, asked);
   for (size_t i = 0; i < n; ++i) queue_.push(asked[i]);

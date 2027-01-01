@@ -299,7 +299,8 @@ duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 
 
 On the website: link both boards to it, and press **Open the Play page** on each board's own
 page, once, in the same browser. From then on, opened from either, the Play page plays on both. Each has a light, in the status bar and on
-its button under **Who plays**: green while it answers, grey when it is off.
+its button under **Who plays**: green while it answers, grey when it is off (a board not dialed in to a website: as it was
+when the page opened).
 
 Where the notes are named in its sound, on the board or on the Hub, is the `DUET_HEARING`
 setting ([configuration](configuration.md#where-the-pianist-is-heard)).
@@ -695,12 +696,23 @@ duet --robot calibrated.yaml play examples/rain-on-the-bottles.json --device ws:
 |---|---|---|
 | `bottle N (E5) is +25 cents off: add a little water` | it sounds sharp | add water (lowers a struck bottle's pitch), then sweep again |
 | `… -30 cents off: pour out a little water` | it sounds flat | pour a little out, then sweep again |
-| `bottle N now sounds G#5, not G5; it was renamed` | more than 50 cents off | retune it, or keep the new note: the profile already uses it |
+| `bottle N now sounds G#5, not G5; it was renamed` | more than 50 cents off | retune it, or keep the new note and [tell the rig](#a-renamed-bottle) |
 | `bottle N (C6) was not heard` | no strike in its window | check that bottle's position and the striker |
 | latency far above 20 ms | slow solenoid or a far microphone | put the microphone near the bottles; then put it in `latency_ms` of the instrument file, and flash the firmware made with it |
 
 Each run writes a new version (`calibration.version`) with the date, so you can compare.
 Warnings start at 15 cents.
+
+### A renamed bottle
+
+The rig says which notes it has, so a bottle's new name must be on the rig too. Until it is,
+the Hub refuses to play with the calibrated file ("has no bottle for the rig's G5"). Put the
+new name in `notes:` of the instrument file
+(`src/duet/instruments/profiles/bottles-v1.yaml`), then put it in the firmware and flash it:
+
+```bash
+make -C firmware instruments
+```
 
 ### Strike positions
 

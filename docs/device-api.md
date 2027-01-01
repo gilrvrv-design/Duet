@@ -254,8 +254,10 @@ practises with the board; without it, the page is the plain Play page. The page 
 fragment in the browser, for the bottle rig and for the piano rig, so that one with a board
 of its own each plays a duet: each board's page opens the Play page once, and from then on,
 opened from either, the other joins when it answers (lights and microphone on the piano's,
-bottles on the rig's). One that is off changes nothing. The status bar asks each every 15 s
-(`POST /v1/live/board`) and shows a light for it, as the Play page's choices do. A fragment holds the board's key to
+bottles on the rig's). One that is off changes nothing. The status bar asks each
+(`POST /v1/live/board`) and shows a light for it, as the Play page's choices do: every 15 s
+one that dialed in; one at its own address (`ws://`), which goes to the last Hub that
+connects, only until it has answered, so that no other Hub's performance is cut off. A fragment holds the board's key to
 the server, so the browser then does too. On Start it asks the server (`POST /v1/live`) with the song, the
 `mode`, the `tempo`, how to reach the board, and as `input` the board's microphone
 (`rig_microphone` from `GET /v1/live/inputs`) when the fragment says it has one wired

@@ -7,12 +7,11 @@ import io
 import json
 import os
 import re
-from functools import partial
 from urllib.parse import quote
 
 import httpx
 import pytest
-from playwright.sync_api import Route, expect
+from playwright.sync_api import expect
 
 import native_device
 from duet.conductor.rigs import LinkedRig
@@ -3476,36 +3475,56 @@ def asked_again(page) -> None:
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
 
 
-def test_the_lights_follow_a_board_turned_off_and_on(hub, phone, piano_device):
-    """In the status bar and on its button, without a reload; the score stays as it is, with
-    how the last practice went. One with old firmware is not called off."""
-    opened_from(hub, phone, f"lights={quote(piano_device.serial_url, safe='')}")
+def test_the_lights_follow_a_board_turned_off_and_on(hub, phone):
+    """One that dialed in: in the status bar and on its button, without a reload; the score
+    stays as it is, with how the last practice went. Old firmware is not called off."""
+    on = {
+        "answers": True,
+        "detail": "sp805e duet-piano-1",
+        "board": {"channels": [], "strip": None},
+    }
+    said = {**on}
+    phone.route("**/v1/live/board", lambda r: r.fulfill(json=said))
+    opened_from(hub, phone, "lights=rig%3A%2F%2Fduet-piano-1&lights_key=k")
     light = phone.locator(".duet-status .ds-board")
     expect(light).to_have_text("Piano rig")
-    expect(light).to_have_attribute("data-light", "on")
     expect_lit(phone, "Piano", "Real")
     expect(phone.locator("#piano-status")).to_be_empty()
     expect(phone.locator("#song-note")).to_contain_text("bars")
     phone.wait_for_load_state("networkidle")
     planned = []
     phone.on("request", lambda r: planned.append(r.url) if "/planned" in r.url else None)
-    for said, word, lit in [
+    for answer, word, lit in [
         ({"answers": False, "off": True, "detail": "timed out"}, "Piano rig off", "off"),
         ({"answers": None, "detail": "busy: Rain"}, "Piano rig", "on"),
         ({"answers": False, "update": "/v1/setup", "detail": "older"},
          "Piano rig needs an update", "off"),
+        (on, "Piano rig", "on"),
     ]:  # fmt: skip
-        phone.route("**/v1/live/board", partial(Route.fulfill, json=said))
+        said.clear()
+        said.update(answer)
         asked_again(phone)
         expect(light).to_have_text(word)
         expect(light).to_have_attribute("data-light", lit)
         expect_lit(phone, "Piano", "Real", lit)
-        phone.unroute("**/v1/live/board")
-    expect(phone.locator("#piano-status")).to_contain_text("Update its firmware")
-    asked_again(phone)
-    expect_lit(phone, "Piano", "Real")
-    expect(phone.locator("#piano-status")).to_be_empty()
+        link = phone.locator("#piano-status").get_by_role("link", name="Update its firmware")
+        expect(link).to_have_count(int("update" in answer))
     assert not planned
+
+
+def test_a_board_at_its_own_address_is_not_asked_again_once_it_answered(hub, phone, piano_device):
+    """It goes to the last Hub that connects: asking would take it from one that plays."""
+    asked = []
+    phone.on("request", lambda r: asked.append(r.url) if r.url.endswith("/live/board") else None)
+    opened_from(hub, phone, f"lights={quote(piano_device.serial_url, safe='')}")
+    expect_lit(phone, "Piano", "Real")
+    for _ in range(2):
+        with phone.expect_response("**/v1/deployed") as answered:
+            phone.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        answered.value.finished()
+        phone.wait_for_timeout(200)  # for the bar to ask what it would
+    assert len(asked) == 1
+    expect_lit(phone, "Piano", "Real")
 
 
 def test_a_bottle_rig_turned_on_later_joins_the_piano_rig(hub, phone, piano_device, bottle_board):

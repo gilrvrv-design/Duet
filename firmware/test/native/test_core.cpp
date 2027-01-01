@@ -815,6 +815,41 @@ static void test_a_slow_carriage_plays_from_memory_in_time() {
   CHECK(hal.events[0].t_us >= due && hal.events[0].t_us <= due + 200);
 }
 
+// More lights within the slow carriage's lookahead than the queue holds: the song waits for
+// room, and every light and the bottle after them still come.
+static void test_a_dense_song_plays_from_memory_to_its_end() {
+  const CarriageInstrument slow = a_slow_carriage();
+  const Channel channels[] = {{ChannelKind::CarriageStriker, 0, &slow}, kRig.items[1]};
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, {channels, 2});
+  MemorySetlist store;
+  Player player(instruments, store, out, Identity{"duet-rig-1", "native", "bottles-v1", 0, {channels, 2}});
+  const int lights = static_cast<int>(2 * kQueueSize);
+  const int64_t every_us = 5000;
+  char line[200];
+  std::snprintf(line, sizeof line, R"({"type":"plan","seq":1,"slot":0,"lines":%d})", lights + 1);
+  player.on_message(line, 0);
+  for (int i = 0; i < lights; ++i) {
+    std::snprintf(line, sizeof line,
+                  R"({"type":"led_frame_at","seq":%d,"ch":1,"t_us":%lld,"first":%d,"count":1,"rgb":[9,9,9]})", i,
+                  static_cast<long long>(i * every_us), i % 50);
+    player.on_message(line, 0);
+  }
+  player.on_message(R"({"type":"ring_at","seq":999,"ch":0,"t_us":9000000,"pitch":76,"vel":90})", 0);
+  player.on_message(R"({"type":"play","seq":2,"slot":0})", 0);
+  size_t most = 0;
+  for (; hal.now_us <= 11000000; hal.now_us += 50) {
+    player.poll(hal.now_us);
+    most = std::max(most, instruments.queued());
+  }
+  CHECK(most == kQueueSize);  // it was full
+  CHECK(!player.playing() && !out.has("fault"));
+  int lit = 0, struck = 0;
+  for (auto& e : hal.events) (e.kind[0] == 's' ? struck : lit) += 1;
+  CHECK(lit == lights && struck == 1);
+}
+
 static void test_playing_from_memory_keeps_the_rig_safe() {
   Rig r;
   upload(r, 0);
@@ -2826,6 +2861,7 @@ int main() {
   test_the_button_plays_the_next_plan_and_stops();
   test_stop_clears_what_the_hub_queued();
   test_a_slow_carriage_plays_from_memory_in_time();
+  test_a_dense_song_plays_from_memory_to_its_end();
   test_playing_from_memory_keeps_the_rig_safe();
   test_the_api_reports_the_device_and_plays_its_setlist();
   test_requests_are_routed_alike_on_every_transport();

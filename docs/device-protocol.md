@@ -380,7 +380,7 @@ stateDiagram-v2
 | `LOST_STEPS` | Homing found the sensor more than 1 mm (80 steps) from where the count put it: the motor skipped or the carriage jammed since the last homing; the detail says how far | recounts from the sensor and plays on | if it recurs, check the belt tension and the motor current, or lower the profile's speed |
 | `STALL` | The home sensor sees the carriage while its count is more than 10 mm (800 steps) from home | stops, clears the queue, un-homes | free the carriage, then re-home |
 | `PLAN_CORRUPT` | A stored plan line cannot be read back | stops playing | upload the plan again |
-| `PLAY_FAILED` | A stored command was refused (queue full or e-stop) | stops playing | check the e-stop; upload a less dense song |
+| `PLAY_FAILED` | A stored command was refused (e-stop, or not for this board) | stops playing | check the e-stop; upload the song again |
 
 ## Play from the setlist
 

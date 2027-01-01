@@ -37,5 +37,10 @@ function boardAsk(board, which) {
 // What the status bar tells its page (an event on the document) each time a board was asked:
 // ``{which, answer}``, the answer as POST /v1/live/board gives it.
 const BOARD_ASKED = "duet-board-asked";
+// Whether to ask a board again by itself, after its ``answer`` (undefined: none yet). One that
+// dialed in is asked over the link this site has with it. One at an address of its own
+// (ws://, tcp://) is given up by whoever plays on it to the last that connects: asked only
+// until it has answered.
+const askedAgain = (link, answer) => link.startsWith("rig://") || !answer || answer.answers === null || Boolean(answer.off);
 // Its light: on for a board that answers, or plays (``answers`` null: not asked then).
 const lit = (answer) => (answer && answer.answers !== false ? "on" : "off");

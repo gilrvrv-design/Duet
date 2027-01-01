@@ -104,7 +104,11 @@ def as_it_says(robot: RobotProfile, said: Reachability | None) -> RobotProfile:
     inst = robot.instrument
     places = {n.midi: (n, at) for n, at in zip(inst.notes, inst.bot.positions, strict=True)}
     if unknown := [midi_to_name(p) for p in said.pitches if p not in places]:
-        raise ValueError(f"{robot.id} has no bottle for {', '.join(unknown)}")
+        raise ValueError(
+            f"{robot.id}, as the Hub has it, has no bottle for the rig's {', '.join(unknown)}. "
+            "A bottle renamed by calibrating is renamed on the rig too: docs/rig-guide.md, "
+            "A renamed bottle"
+        )
     notes, positions = zip(*(places[p] for p in said.pitches), strict=True)
     bot = inst.bot.revised({"positions": positions, "said": said})
     return RobotProfile(inst.revised({"notes": notes, "bot": bot}))

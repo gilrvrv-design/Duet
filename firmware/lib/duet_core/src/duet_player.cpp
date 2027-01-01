@@ -293,6 +293,7 @@ void Player::feed(int64_t now_us) {
       have_next_ = true;
     }
     if (next_.t_us > now_us + lookahead_us_) return;
+    if (!instruments_.has_room(next_)) return;  // a dense piece: once what is due has played
     if (!instruments_.submit(next_, now_us)) {
       stop();
       instruments_.fault("PLAY_FAILED", "a stored command was refused");
