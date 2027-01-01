@@ -11,7 +11,8 @@
 // --midi <file>: the duet the core makes of a MIDI file, as one JSON object (or
 // {"error": reason}, exit status 1), for tests/conformance/test_midi_reader.py.
 //
-// --replay <start_steps> [midi]: a performance, with or without the Hub. stdin: one line
+// --replay <start_steps> <carriage> [midi]: a performance, with or without the Hub, on the
+// carriage instrument of that id. stdin: one line
 // per thing that happened, after the time it did ("<arrival_us> <json>" for a message,
 // "<t_us> press" for the play button); the carriage stands at start_steps before it is
 // homed. With a MIDI file, the rig's own planner stores its plan in slot 0 first. stdout: what the core and its simulated hardware did, with times:
@@ -265,8 +266,9 @@ static int hear(const char* path) {
 
 int main(int argc, char** argv) {
   if (argc > 2 && std::string(argv[1]) == "--hear") return hear(argv[2]);
-  if (argc > 2 && std::string(argv[1]) == "--replay")
-    return replay(std::atoi(argv[2]), argc > 3 ? argv[3] : nullptr);
+  if (argc > 3 && std::string(argv[1]) == "--replay")
+    return play_as(argv[3]) ? replay(std::atoi(argv[2]), argc > 4 ? argv[4] : nullptr)
+                            : refuse(std::string("no carriage instrument ") + argv[3]);
   if (argc > 2 && std::string(argv[1]) == "--midi") return print_midi(argv[2]);
   if (argc > 2 && std::string(argv[1]) == "--plan")
     return print_plan(argv[2], argc > 3 ? argv[3] : PROFILE_ID);

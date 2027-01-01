@@ -29,8 +29,8 @@ class CarriageStriker : public Instrument {
   bool homing() const { return homing_; }
   int32_t position() const { return hal_.position(); }
 
-  const char* refuses(const Command& c, const Channel&) const override;  // a move's speed, its end
-  void run(const Command& c, int64_t now_us) override;  // move_at, strike_at
+  const char* refuses(const Command& c, const Channel&) const override;  // a note it has no bottle for
+  void run(const Command& c, int64_t now_us) override;  // a move, or a strike
   void poll(int64_t now_us) override;                   // ends a strike's pulse
   Readiness check(int64_t now_us) override;  // homing, stalls, the distance sensor, finding
   bool busy() const override { return hal_.is_moving(); }

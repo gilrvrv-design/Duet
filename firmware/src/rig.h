@@ -43,7 +43,7 @@ constexpr int32_t MIC_RATE = 0;
 // (DUET_NO_CARRIAGE), the LED strip over the keys, MIDI out, the microphone by the piano.
 constexpr duet::Channel RIG_CHANNELS[] = {
 #ifndef DUET_NO_CARRIAGE
-    {duet::ChannelKind::CarriageStriker, 0, SAID_OF_CARRIAGE},
+    {duet::ChannelKind::CarriageStriker, 0, &RIG_INSTRUMENT},
 #endif
     {duet::ChannelKind::LedStrip, 0},  // its LEDs: the piano setup's (Config::piano)
     {duet::ChannelKind::MidiOut, 0},

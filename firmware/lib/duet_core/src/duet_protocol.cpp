@@ -1,5 +1,6 @@
 #include "duet_protocol.hpp"
 
+#include "duet_carriage_plan.hpp"
 #include "duet_config.hpp"
 #include "duet_json.hpp"
 #include "duet_features.hpp"
@@ -19,16 +20,6 @@ bool get_int(const char* json, const char* key, int64_t& out) {
   if (!p) return false;
   char* end = nullptr;
   long long v = std::strtoll(p, &end, 10);
-  if (end == p) return false;
-  out = v;
-  return true;
-}
-
-bool get_float(const char* json, const char* key, float& out) {
-  const char* p = find_key(json, key);
-  if (!p) return false;
-  char* end = nullptr;
-  float v = std::strtof(p, &end);
   if (end == p) return false;
   out = v;
   return true;
@@ -132,13 +123,15 @@ bool expect(const char* j, Command& c) { return timed(j, c) && pitches(j, c); }
 
 bool bottle(const char* j, Command& c) { return timed(j, c) && get_u8(j, "pitch", 127, c.pitch); }
 
-bool move_at(const char* j, Command& c) {
-  return timed(j, c) && get_i32(j, "target_steps", c.target_steps) &&
-         get_float(j, "v_max_mm_s", c.v_max_mm_s) && get_float(j, "a_max_mm_s2", c.a_max_mm_s2);
+constexpr int64_t kNoClockReaches = INT64_MAX / 2;  // µs: a move and a strike are timed from less
+
+bool ready_at(const char* j, Command& c) {
+  return timed(j, c) && c.t_us > -kNoClockReaches && c.t_us < kNoClockReaches &&
+         get_u8(j, "pitch", 127, c.pitch);
 }
 
-bool strike_at(const char* j, Command& c) {
-  return timed(j, c) && get_i32(j, "pulse_us", c.pulse_us);
+bool ring_at(const char* j, Command& c) {
+  return ready_at(j, c) && get_u8(j, "vel", 127, c.vel) && c.vel > 0;
 }
 
 bool note_at(const char* j, Command& c) {
@@ -182,8 +175,8 @@ constexpr Kind KINDS[] = {
     {"listen", Type::Listen, listen},
     {"expect", Type::Expect, expect},
     {"bottle", Type::Bottle, bottle},
-    {"move_at", Type::MoveAt, move_at},
-    {"strike_at", Type::StrikeAt, strike_at},
+    {"ring_at", Type::RingAt, ring_at},
+    {"ready_at", Type::ReadyAt, ready_at},
     {"note_at", Type::NoteAt, note_at},
     {"led_frame_at", Type::LedFrameAt, led_frame_at},
     {"light_at", Type::LightAt, light_at},
@@ -221,14 +214,12 @@ int write_channel(char* buf, size_t n, int ch, const Channel& channel, const Con
   if (channel.kind == ChannelKind::CarriageStriker) {
     return std::snprintf(buf, n,
                          "{\"type\":\"channel\",\"seq\":0,\"ch\":%d,\"kind\":\"%s\","
-                         "\"count\":%u,\"steps_per_mm\":%.3f,\"travel_steps\":%d,\"duty_limit\":%.3f,"
-                         "\"duty_window_us\":%lld,\"max_pulse_us\":%d}",
+                         "\"count\":%u,\"latency_ms\":%g,\"duty_limit\":%.3f,"
+                         "\"duty_window_us\":%lld}",
                          ch, kind_name(channel.kind),
-                         static_cast<unsigned>(channel.plays ? channel.plays->note_count : 0),
-                         static_cast<double>(cfg.steps_per_mm),
-                         static_cast<int>(cfg.travel_steps), static_cast<double>(cfg.duty_limit),
-                         static_cast<long long>(cfg.duty_window_us),
-                         static_cast<int>(cfg.max_pulse_us));
+                         static_cast<unsigned>(channel.plays->note_count), channel.plays->latency_ms,
+                         static_cast<double>(cfg.duty_limit),
+                         static_cast<long long>(cfg.duty_window_us));
   }
   if (channel.kind == ChannelKind::LedStrip) {  // the strip as the piano's setup has it
     const PianoSetup& p = cfg.piano;
@@ -246,32 +237,22 @@ int write_channel(char* buf, size_t n, int ch, const Channel& channel, const Con
                        ch, kind_name(channel.kind), static_cast<int>(channel.count));
 }
 
-int write_carriage(char* buf, size_t n, int ch, const CarriageInstrument& plays) {
+int write_reach(char* buf, size_t n, int ch, const CarriageInstrument& plays, size_t note) {
   int used = std::snprintf(buf, n,
-                           "{\"type\":\"carriage\",\"seq\":0,\"ch\":%d,\"v_max_mm_s\":%g,"
-                           "\"a_max_mm_s2\":%g,\"settle_ms\":%g,\"recovery_ms\":%g,"
-                           "\"latency_ms\":%g,\"positions\":[",
-                           ch, plays.v_max_mm_s, plays.a_max_mm_s2, plays.settle_ms,
-                           plays.recovery_ms, plays.latency_ms);
-  for (size_t i = 0; i < plays.note_count; ++i)
-    used += std::snprintf(buf + used, n - used, "%s%" PRId32, i ? "," : "", plays.notes[i].steps);
+                           "{\"type\":\"reach\",\"seq\":0,\"ch\":%d,\"pitch\":%d,\"home_ms\":%" PRId32
+                           ",\"after_ms\":[",
+                           ch, plays.notes[note].midi, home_ms(plays, note));
+  for (size_t from = 0; from < plays.note_count; ++from)
+    used += std::snprintf(buf + used, n - used, "%s%" PRId32, from ? "," : "",
+                          jump_ms(plays, from, note));
   return used + std::snprintf(buf + used, n - used, "]}");
 }
 
-int write_move_at(char* buf, size_t n, int64_t seq, int64_t t_us, int32_t target_steps,
-                  const char* v_max_mm_s, const char* a_max_mm_s2, int ch) {
+int write_ring_at(char* buf, size_t n, int64_t seq, int64_t t_us, int pitch, int vel, int ch) {
   return std::snprintf(buf, n,
-                       "{\"type\":\"move_at\",\"seq\":%" PRId64 ",\"t_us\":%" PRId64
-                       ",\"target_steps\":%" PRId32 ",\"v_max_mm_s\":%s,\"a_max_mm_s2\":%s,"
-                       "\"ch\":%d}",
-                       seq, t_us, target_steps, v_max_mm_s, a_max_mm_s2, ch);
-}
-
-int write_strike_at(char* buf, size_t n, int64_t seq, int64_t t_us, int32_t pulse_us, int ch) {
-  return std::snprintf(buf, n,
-                       "{\"type\":\"strike_at\",\"seq\":%" PRId64 ",\"t_us\":%" PRId64
-                       ",\"pulse_us\":%" PRId32 ",\"ch\":%d}",
-                       seq, t_us, pulse_us, ch);
+                       "{\"type\":\"ring_at\",\"seq\":%" PRId64 ",\"t_us\":%" PRId64
+                       ",\"pitch\":%d,\"vel\":%d,\"ch\":%d}",
+                       seq, t_us, pitch, vel, ch);
 }
 
 int write_led_frame_at(char* buf, size_t n, int64_t seq, int64_t t_us, int32_t first,

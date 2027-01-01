@@ -2,7 +2,7 @@
 // the rail and back with its distance sensor looking up, and each bottle's place is the
 // middle of where the sensor sees it. A person starts it from the rig's page and saves what
 // was found (/api/bottles, docs/device-api.md); from then on the rig plays by those places
-// and gives them to the Hub (describe), in place of the instrument file's.
+// in place of the instrument file's.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -22,13 +22,17 @@ struct BottlePlaces {
 
 // A carriage instrument whose bottles can be moved to where they were found.
 struct PlacedCarriage {
-  constexpr explicit PlacedCarriage(const CarriageInstrument& as_filed)
-      : instrument(as_filed), filed(static_cast<int32_t>(as_filed.note_count)) {
-    for (size_t i = 0; i < as_filed.note_count; ++i) notes[i] = as_filed.notes[i];
-    instrument.notes = notes;
-  }
+  constexpr explicit PlacedCarriage(const CarriageInstrument& as_filed) { become(as_filed); }
   PlacedCarriage(const PlacedCarriage&) = delete;  // its instrument points to its notes
   PlacedCarriage& operator=(const PlacedCarriage&) = delete;
+
+  // The bottles where the file has them.
+  constexpr void become(const CarriageInstrument& as_filed) {
+    instrument = as_filed;
+    instrument.notes = notes;
+    filed = static_cast<int32_t>(as_filed.note_count);
+    for (size_t i = 0; i < as_filed.note_count; ++i) notes[i] = as_filed.notes[i];
+  }
 
   // The lowest note is the bottle nearest home; fewer bottles than the file has are its
   // lowest notes, and the instrument has no more. No places, or more than the file has
@@ -40,8 +44,8 @@ struct PlacedCarriage {
   }
 
   CarriageNote notes[kMaxBottles] = {};
-  CarriageInstrument instrument;
-  int32_t filed;  // how many notes the file has
+  CarriageInstrument instrument{};
+  int32_t filed = 0;  // how many notes the file has
 };
 
 // One run along the rail: the middle of each bottle the sensor passes, in that order. Two

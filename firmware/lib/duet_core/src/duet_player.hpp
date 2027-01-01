@@ -21,7 +21,8 @@
 namespace duet {
 
 constexpr int64_t kPlayLeadUs = 500000;      // from homed (or play) to the plan's t_us 0
-constexpr int64_t kPlayLookaheadUs = 500000;  // stored commands are queued this far ahead
+// Stored commands are queued this far ahead, and by the carriage's longest jump besides.
+constexpr int64_t kPlayLookaheadUs = 500000;
 constexpr int64_t kUploadTimeoutUs = 2000000;  // an upload that stalls this long is dropped
 
 // Why the device will not do something (Refusal::None: it will). Its text is what an ack
@@ -65,8 +66,8 @@ class Player {
   // What a new Hub hears first: hello (who the device is), then its channels. Sent when
   // a WebSocket connects, and on a serial link when the Hub asks ({"type":"greet"}).
   void greet();
-  // The carriage's own numbers, when the Hub asks ({"type":"describe"}): a board that has
-  // them says so in its carriage's channel (its `count`, the positions it gives).
+  // The bottles, when the Hub asks ({"type":"describe"}): a reach for each, as many as its
+  // carriage's channel counts.
   void describe();
   void on_message(const char* json, int64_t now_us);
   void on_oversize(int64_t now_us);
@@ -143,6 +144,7 @@ class Player {
   State state_ = State::Idle;
   int slot_ = -1;
   int64_t base_us_ = 0;  // device time of the plan's t_us 0
+  int64_t lookahead_us_ = 0;  // how far ahead its commands are queued
   bool have_next_ = false;
   Command next_;
 };

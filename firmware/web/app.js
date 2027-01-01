@@ -767,14 +767,13 @@ function bottlesNote({ state: now, why, needed, found, saved }) {
 }
 
 function showBottles(info) {
-  const { state: now, needed, most, found, saved } = info.bottles;
-  const travel = info.channels.find((c) => c.kind === "carriage_striker").travel_steps;
+  const { state: now, needed, most, found, saved, rail_steps: rail } = info.bottles;
   if ($("bottles").hidden) {  // the first time: from then on it is the person's to change
     $("bottle-count").value = needed;
     $("bottle-count").max = most;
     $("bottles").hidden = false;
   }
-  $("rail").replaceChildren(railFigure(now === "found" ? found : saved, travel));
+  $("rail").replaceChildren(railFigure(now === "found" ? found : saved, rail));
   $("bottles-note").textContent = bottlesNote(info.bottles);
   $("find-bottles").disabled = info.state !== "idle" || info.estopped;
   $("save-bottles").disabled =
@@ -782,12 +781,12 @@ function showBottles(info) {
 }
 
 // The rail, its home end at the left, a bottle over each place.
-function railFigure(places, travel) {
+function railFigure(places, rail) {
   const W = 300, H = 34, EDGE = 12;
   const figure = svg("svg", { viewBox: `0 0 ${W} ${H}` });
   figure.append(svg("rect", { class: "bar", x: 0, y: H - 6, width: W, height: 4, rx: 2 }));
   for (const steps of places) {
-    const x = EDGE + (steps / travel) * (W - 2 * EDGE);
+    const x = EDGE + (steps / rail) * (W - 2 * EDGE);
     figure.append(svg("rect", { class: "bottle", x: x - 8, y: 4, width: 16, height: 20, rx: 5 }));
   }
   return figure;

@@ -1,4 +1,4 @@
-"""Compile the instruments Orchestrator Lite plans for into the firmware, from the Hub's own
+"""Compile the instruments the rig and its Orchestrator Lite play into the firmware, from the Hub's own
 instrument files, read and checked by the Hub's own loader (defaults included):
 
     python3 tools/embed_instruments.py <profiles dir> <output header>
@@ -41,7 +41,6 @@ def carriage(inst: Instrument, notes: str) -> list[str]:
         f'    {{"{inst.id}", {notes}, {len(inst.notes)}, {number(inst.tolerance_cents)},',
         f"     {number(kin.steps_per_mm)}, {number(kin.v_max_mm_s)}, "
         f"{number(kin.a_max_mm_s2)}, {number(kin.settle_ms)},",
-        f'     "{number(kin.v_max_mm_s)}", "{number(kin.a_max_mm_s2)}",',
         f"     {striker.pulse_us[0]}, {striker.pulse_us[1]}, {number(striker.recovery_ms)}, "
         f"{number(striker.latency_ms)}, {number(striker.duty_limit)}, "
         f"{number(striker.duty_window_s)},",
@@ -54,8 +53,6 @@ def embed(profiles: Path) -> str:
     instruments = []
     for path in sorted(profiles.glob("*.yaml")):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        if "stands_in_for" in data:  # the virtual xylophone: no board is one
-            continue
         if isinstance(data, dict) and data.get("schema") == SCHEMA:
             instruments.append(parse_instrument(data))
     lines = [

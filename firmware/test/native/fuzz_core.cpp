@@ -158,8 +158,8 @@ Bytes bytes(const std::string& s) { return Bytes(s.begin(), s.end()); }
 // Protocol messages, as a Hub (or anyone on the link) sends them.
 const char* const kMessages[] = {
     R"({"type":"home","seq":1})",
-    R"({"type":"move_at","seq":2,"ch":0,"t_us":20000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})",
-    R"({"type":"strike_at","seq":3,"ch":0,"t_us":600000,"pulse_us":20000})",
+    R"({"type":"ready_at","seq":2,"ch":0,"t_us":20000,"pitch":76})",
+    R"({"type":"ring_at","seq":3,"ch":0,"t_us":600000,"pitch":76,"vel":90})",
     R"({"type":"led_frame_at","seq":4,"ch":1,"t_us":600000,"first":93,"count":2,"rgb":[255,255,255]})",
     R"({"type":"light_at","seq":4,"ch":1,"t_us":600000,"light":"play","on":true,"key":60})",
     R"({"type":"light_at","seq":4,"ch":1,"t_us":610000,"light":"finish","on":false})",

@@ -3,6 +3,7 @@
 // connects with tcp://127.0.0.1:<port>, exactly as to QEMU or a rig on a serial bridge.
 //
 //   duet_device [--port N] [--http-port N] [--clock-offset-us N] [--start-steps N]
+//               [--carriage ID]  (the instrument its carriage plays; the rig's own if not given)
 //
 // Port 0 picks a free port. The first stdout line is "listening <port>" (the serial
 // link), the second "http <port>" (the device API and web app, as on the ESP32). Lines starting
@@ -83,6 +84,7 @@ struct Options {
   int port = 0;
   int http_port = 0;
   int32_t start_steps = SIM_START_STEPS;
+  const char* carriage = nullptr;
 };
 
 Options options(int argc, char** argv) {
@@ -93,6 +95,7 @@ Options options(int argc, char** argv) {
     else if (flag == "--http-port") o.http_port = std::atoi(argv[i + 1]);
     else if (flag == "--clock-offset-us") clock_offset_us = std::atoll(argv[i + 1]);
     else if (flag == "--start-steps") o.start_steps = std::atoi(argv[i + 1]);
+    else if (flag == "--carriage") o.carriage = argv[i + 1];
   }
   return o;
 }
@@ -258,6 +261,10 @@ struct Device {
 
 int main(int argc, char** argv) {
   const Options opts = options(argc, argv);
+  if (opts.carriage && !play_as(opts.carriage)) {
+    std::fprintf(stderr, "no carriage instrument %s\n", opts.carriage);
+    return 1;
+  }
   std::signal(SIGPIPE, SIG_IGN);
   Device device;
   HttpServer http([&](const std::string& method, const std::string& path,

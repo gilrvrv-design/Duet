@@ -10,6 +10,7 @@
 #include <string>
 
 #include "duet_acks.hpp"
+#include "duet_carriage_plan.hpp"
 #include "duet_carriage_striker.hpp"
 #include "duet_config.hpp"
 #include "duet_hal.hpp"
@@ -73,7 +74,7 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
 
   // For commands that come from the device itself (playing a stored song) instead of
   // the Hub. Every safety rule still applies once a command is queued.
-  bool submit(const Command& c);   // queue a timed command; false if refused
+  bool submit(const Command& c, int64_t now_us);  // queue a timed command; false if refused
   // a timed command for one of the board's channels that its instrument can play
   bool accepts(const Command& c) const { return refusal(c).empty(); }
   // Why it is not, for the person who made the plan ("no LED strip on channel 1");
@@ -82,7 +83,7 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   void start_homing(int64_t now_us);
   // On a board with a distance sensor: the carriage finds where its bottles stand.
   bool finds_bottles() const { return has(ChannelKind::CarriageStriker) && cfg_.bottle_near_mm > 0; }
-  void find_bottles(int32_t wanted, int64_t now_us) { carriage_.find_bottles(wanted, now_us); }
+  void find_bottles(int32_t wanted, int64_t now_us);
   const BottleFinder& finder() const { return carriage_.finder(); }
   void cancel();  // quiet, LEDs off, homing abandoned: a stopped song or performance
   void estop();   // quiet, and latched until power-off: nothing more plays
@@ -116,12 +117,14 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   void report() override;  // telemetry: homed, position, queue depth
   void halt(const char* code, const char* detail) override;  // also the watchdog's
   void quiet();  // nothing more queued; each instrument quiet
+  void forget_queued();  // and where the notes queued would have taken the carriage
+  bool queue(const Command& c, int64_t now_us);  // what `c` asks for; false if there is no room
   // A message answered whatever the state, an emergency stop's too (a heartbeat, the
   // clock, the stop itself, hearing): true if `c` was one, and is answered.
   bool answered_always(const Command& c, int64_t now_us);
   void pong(const Command& ping, int64_t now_us);  // the clock's answer: now, as the device has it
   void on_home(const Command& c, int64_t now_us);  // acked and started, on a board with a carriage
-  void admit_timed(const Command& c);  // queued and acked "ok", or refused saying why
+  void admit_timed(const Command& c, int64_t now_us);  // queued and acked "ok", or refused saying why
   void hear(const Command& c);  // listen, expect, bottle: for the microphone
   const char* listen(const Command& c);  // why it cannot, or nullptr
   void refuse(int64_t seq, const char* why);  // an error acknowledgement, saying why
@@ -141,6 +144,7 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   Instrument* by_kind_[kPlayedKinds];  // by ChannelKind: who plays a command for that kind
   Instrument* present_[kPlayedKinds] = {};  // the board's instruments, in the order they stop
   size_t present_count_ = 0;
+  CarriagePlan carriage_plan_;
   CommandQueue<kQueueSize> queue_;
   bool estopped_ = false;
   int64_t last_message_us_ = 0;

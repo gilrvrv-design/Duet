@@ -78,10 +78,12 @@ const CarriageInstrument& Player::bottles() const {
 
 void Player::describe() {
   const int ch = id_.channels.first(ChannelKind::CarriageStriker);
-  if (ch < 0 || !id_.channels.items[ch].plays) return;  // it gives none, as its greeting said
+  if (ch < 0) return;  // none to tell of, as its greeting said
   char buf[kMaxMessage + 1];
-  write_carriage(buf, sizeof buf, ch, *id_.channels.items[ch].plays);
-  sink_.send(buf);
+  for (size_t note = 0; note < bottles().note_count; ++note) {
+    write_reach(buf, sizeof buf, ch, bottles(), note);
+    sink_.send(buf);
+  }
 }
 
 void Player::on_oversize(int64_t now_us) {
@@ -271,6 +273,8 @@ void Player::start_plan(int64_t now_us) {
   }
   state_ = State::Playing;
   base_us_ = now_us + kPlayLeadUs;
+  // A note of the bottles must be known before the carriage is to leave for it.
+  lookahead_us_ = kPlayLookaheadUs + (instruments_.has(ChannelKind::CarriageStriker) ? longest_jump_us(bottles()) : 0);
   have_next_ = false;
   feed(now_us);
 }
@@ -288,8 +292,8 @@ void Player::feed(int64_t now_us) {
       next_.t_us += base_us_;
       have_next_ = true;
     }
-    if (next_.t_us > now_us + kPlayLookaheadUs) return;
-    if (!instruments_.submit(next_)) {
+    if (next_.t_us > now_us + lookahead_us_) return;
+    if (!instruments_.submit(next_, now_us)) {
       stop();
       instruments_.fault("PLAY_FAILED", "a stored command was refused");
       return;

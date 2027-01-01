@@ -57,7 +57,7 @@ void Instruments::on_command(const Command& c, int64_t now_us) {
   if (c.type == Type::Home) return on_home(c, now_us);
   // Plan, play and stop are handled by duet::Player, not here.
   if (!c.timed()) return ack(c.seq, "error: not supported");
-  admit_timed(c);
+  admit_timed(c, now_us);
 }
 
 bool Instruments::answered_always(const Command& c, int64_t now_us) {
@@ -93,7 +93,7 @@ void Instruments::on_home(const Command& c, int64_t now_us) {
   start_homing(now_us);
 }
 
-void Instruments::admit_timed(const Command& c) {
+void Instruments::admit_timed(const Command& c, int64_t now_us) {
   if (!channels_.has(c.ch, c.channel_kind())) {
     ack(c.seq, "error: no such channel");
     return;
@@ -103,7 +103,7 @@ void Instruments::admit_timed(const Command& c) {
     refuse(c.seq, why);
     return;
   }
-  if (!queue_.push(c)) {
+  if (!queue(c, now_us)) {
     ack(c.seq, "error: queue full");
     return;
   }
@@ -147,6 +147,7 @@ void Instruments::sound(const int16_t* samples, size_t n, int64_t first_us) {
 
 void Instruments::start_homing(int64_t now_us) {
   queue_.clear();  // with it, the note-offs of the notes sounding: silence them instead
+  carriage_plan_.start_from_home();
   if (midi_.busy()) midi_.quiet();
   if (channels_.any(ChannelKind::CarriageStriker)) carriage_.start_homing(now_us);
 }
@@ -159,9 +160,27 @@ std::string Instruments::refusal(const Command& c) const {
   return for_kind(kind).refusal(c, channels_.items[c.ch]);
 }
 
-bool Instruments::submit(const Command& c) {
-  if (estopped_ || !accepts(c)) return false;
-  return queue_.push(c);
+bool Instruments::submit(const Command& c, int64_t now_us) {
+  return !estopped_ && accepts(c) && queue(c, now_us);
+}
+
+bool Instruments::queue(const Command& c, int64_t now_us) {
+  if (!c.bottle_note()) return queue_.push(c);
+  if (queue_.size() + CarriagePlan::kMostCommands > kQueueSize) return false;
+  Command asked[CarriagePlan::kMostCommands];
+  const size_t n = carriage_plan_.commands_for(c, *channels_.items[c.ch].plays, now_us, asked);
+  for (size_t i = 0; i < n; ++i) queue_.push(asked[i]);
+  return true;
+}
+
+void Instruments::forget_queued() {
+  queue_.clear();
+  carriage_plan_.start_anew(carriage_.position());
+}
+
+void Instruments::find_bottles(int32_t wanted, int64_t now_us) {
+  carriage_plan_.start_from_home();
+  carriage_.find_bottles(wanted, now_us);
 }
 
 bool Instruments::at_rest() const {
@@ -172,8 +191,8 @@ bool Instruments::at_rest() const {
 }
 
 void Instruments::quiet() {
-  queue_.clear();
   for (size_t i = 0; i < present_count_; ++i) present_[i]->quiet();
+  forget_queued();
 }
 
 void Instruments::halt(const char* code, const char* detail) {
@@ -184,8 +203,8 @@ void Instruments::halt(const char* code, const char* detail) {
 }
 
 void Instruments::cancel() {
-  queue_.clear();
   for (size_t i = 0; i < present_count_; ++i) present_[i]->cancel();
+  forget_queued();
 }
 
 void Instruments::estop() {

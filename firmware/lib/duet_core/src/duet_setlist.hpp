@@ -1,5 +1,5 @@
 // The setlist (docs/design/components.md): the plans stored on the rig, to play without
-// the Hub. A plan is a song's title and a list of timed commands (move_at, strike_at,
+// the Hub. A plan is a song's title and a list of timed commands (ring_at, ready_at,
 // led_frame_at, note_at), one JSON line each, with t_us counted from its start. The
 // orchestrator makes them (on the Hub, or Lite on the rig); duet::Player plays them.
 #pragma once

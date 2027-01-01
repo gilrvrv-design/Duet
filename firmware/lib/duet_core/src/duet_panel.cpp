@@ -422,7 +422,8 @@ std::string Panel::bottles_view() const {
          ",\"needed\":" + std::to_string(bottles_wanted()) +
          ",\"most\":" + std::to_string(most_bottles(player_.bottles())) +
          ",\"found\":" + steps_json(finder.found()) +
-         ",\"saved\":" + steps_json(settings_.load().bottles) + "}";
+         ",\"saved\":" + steps_json(settings_.load().bottles) +
+         ",\"rail_steps\":" + std::to_string(player_.config().travel_steps) + "}";
 }
 
 Response Panel::save_bottles() {

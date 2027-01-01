@@ -17,6 +17,17 @@ inline constexpr CarriageNote kCarriageNotes0[] = {
 };
 
 inline constexpr CarriageNote kCarriageNotes1[] = {
+    {72, 523.25, 1200},
+    {74, 587.33, 3440},
+    {76, 659.26, 5680},
+    {77, 698.46, 7920},
+    {79, 783.99, 10160},
+    {81, 880.0, 12400},
+    {83, 987.77, 14640},
+    {84, 1046.5, 16880},
+};
+
+inline constexpr CarriageNote kCarriageNotes2[] = {
     {84, 1046.5, 1200},
     {86, 1174.66, 2320},
     {88, 1318.51, 3440},
@@ -37,12 +48,14 @@ inline constexpr CarriageNote kCarriageNotes1[] = {
 inline constexpr CarriageInstrument kCarriageInstruments[] = {
     {"bottles-v1", kCarriageNotes0, 8, 50.0,
      80.0, 2000.0, 40000.0, 15.0,
-     "2000.0", "40000.0",
      15000, 30000, 60.0, 12.0, 0.2, 10.0,
      1800.0, {1.0, 2.0, 3.0}, 3},
-    {"glock-v1", kCarriageNotes1, 15, 50.0,
+    {"bottles-virtual", kCarriageNotes1, 8, 50.0,
+     80.0, 2000.0, 100000.0, 15.0,
+     1000, 2000, 0.0, 0.0, 0.2, 10.0,
+     1800.0, {1.0, 2.0, 3.0}, 3},
+    {"glock-v1", kCarriageNotes2, 15, 50.0,
      80.0, 800.0, 8000.0, 10.0,
-     "800.0", "8000.0",
      8000, 15000, 40.0, 8.0, 0.25, 10.0,
      2500.0, {1.0, 2.76, 5.4}, 3},
 };

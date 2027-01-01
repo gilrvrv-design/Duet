@@ -8,6 +8,7 @@
 #include <limits>
 #include <vector>
 
+#include "duet_carriage_plan.hpp"
 #include "duet_keys.hpp"
 #include "duet_lights.hpp"
 #include "duet_protocol.hpp"
@@ -26,7 +27,6 @@ constexpr double kGridBeats = 0.25;   // duet.orchestrator.repair
 constexpr double kMaxShiftBeats = 0.5;
 constexpr double kMaxDropRatio = 0.2;
 constexpr double kRepairMinTempoBpm = 40.0;  // REPAIR_MIN_TEMPO_BPM: never slowed below
-constexpr int32_t kHomeSteps = 0;   // duet.orchestrator.timelines.HOME_STEPS
 constexpr double kLeadBeats = 1.0;  // light_plan's defaults
 constexpr int kCountInBars = 1;
 constexpr int kMidiNotes = 128;
@@ -59,33 +59,18 @@ class Robot {
     for (int midi = 0; midi < kMidiNotes; ++midi)
       fold_[midi] = bottle_[midi] >= 0 ? static_cast<uint8_t>(midi) : fold_pitch(midi);
     for (size_t i = 0; i < n_; ++i)
-      for (size_t j = 0; j < n_; ++j) interval_[i * n_ + j] = strike_interval_s(i, j);
+      for (size_t j = 0; j < n_; ++j) interval_[i * n_ + j] = jump_ms(inst_, i, j) / 1000.0;
   }
 
   int bottle(uint8_t midi) const { return bottle_[midi]; }  // -1: none sounds it
   uint8_t fold(uint8_t midi) const { return fold_[midi]; }
   double interval(int from, int to) const { return interval_[from * n_ + to]; }
-  int32_t steps(int bottle) const { return inst_.notes[bottle].steps; }
-  double latency_s() const { return inst_.latency_ms / 1000; }
+  uint8_t pitch(int bottle) const { return inst_.notes[bottle].midi; }
+  int64_t from_home_us(int bottle) const { return home_ms(inst_, bottle) * int64_t{1000}; }
   double duty_window_s() const { return inst_.duty_window_s; }
   double duty_limit_s() const { return inst_.duty_limit * inst_.duty_window_s; }
 
-  // Striker.pulse_for_velocity
-  int32_t pulse_us(uint8_t vel) const {
-    int32_t low = inst_.pulse_min_us, high = inst_.pulse_max_us;
-    return static_cast<int32_t>(
-        py_round(low + static_cast<double>((high - low) * (vel - 1)) / 126));
-  }
-
-  // move_time_s: travel plus settle time between two carriage positions.
-  double move_s(int32_t from, int32_t to) const {
-    if (from == to) return 0.0;
-    double distance = std::fabs((to - from) / inst_.steps_per_mm);  // travel_time_s
-    double v = inst_.v_max_mm_s, a = inst_.a_max_mm_s2;
-    double travel =
-        distance <= std::pow(v, 2) / a ? 2.0 * std::sqrt(distance / a) : distance / v + v / a;
-    return travel + inst_.settle_ms / 1000;
-  }
+  int32_t pulse_us(uint8_t vel) const { return duet::pulse_us(inst_, vel); }
 
  private:
   // bottle_index: the note nearest in measured pitch, if within the tolerance.
@@ -115,14 +100,6 @@ class Robot {
         best = p;
     }
     return static_cast<uint8_t>(best);
-  }
-
-  // strike_interval_s: the shortest time from a strike on bottle i to one on bottle j.
-  double strike_interval_s(size_t i, size_t j) const {
-    double pulse = inst_.pulse_max_us / 1000000.0;
-    double recovery = inst_.recovery_ms / 1000;
-    if (i == j) return std::max(recovery, pulse);
-    return std::max(recovery, pulse + move_s(inst_.notes[i].steps, inst_.notes[j].steps));
   }
 
   const CarriageInstrument& inst_;
@@ -340,9 +317,9 @@ const char* repair(const MidiScore& score, const Robot& robot, Notes& notes, dou
   return violation(notes, robot, Meter(tempo, score.beats_per_bar));
 }
 
-// A timed command, compactly. `value`: a move's target steps, a strike's pulse, or a
-// light cue's person's note (index into the score's events) or count-in beat.
-enum class Kind : uint8_t { Move, Strike, CountInOn, CountInOff, PreOn, NowOn, KeyOff };
+// A timed command, compactly. `value`: a bottle's note as 256 * pitch + velocity, or a light
+// cue's person's note (index into the score's events) or count-in beat.
+enum class Kind : uint8_t { Ring, CountInOn, CountInOff, PreOn, NowOn, KeyOff };
 
 struct Command {
   int64_t t_us;
@@ -357,25 +334,18 @@ class PlanBuilder {
   PlanBuilder(const MidiScore& score, const Robot& robot, const Keys& keys, const Meter& m)
       : score_(score), robot_(robot), keys_(keys), m_(m) {}
 
-  // build_plan's bot part: carriage_timeline, just in time. `count`: only count them.
+  // build_plan's bot part: each note's bottle rings at its time. `count`: only count them.
   size_t robot_commands(const Notes& notes, bool count) {
-    size_t n = 0;
-    int32_t position = kHomeSteps;
-    for (uint16_t i : strikes(notes, robot_, m_)) {
+    const Order order = strikes(notes, robot_, m_);
+    if (count) return order.size();
+    for (uint16_t i : order) {
       const ScoreEvent& e = notes[i];
-      int32_t target = robot_.steps(robot_.bottle(e.pitch));
-      double move = robot_.move_s(position, target);
-      double fire = m_.seconds(e) - robot_.latency_s();
-      if (move > 0) {  // whole microseconds ahead, rounded up, as build_plan: never late
-        if (!count)
-          add({us(fire) - static_cast<int64_t>(std::ceil(move * 1000000.0)), target, 0, Kind::Move});
-        ++n;
-      }
-      if (!count) add({us(fire), robot_.pulse_us(e.vel), 0, Kind::Strike});
-      ++n;
-      position = target;
+      const int bottle = robot_.bottle(e.pitch);
+      const int64_t rings = us(m_.seconds(e));
+      if (cmds_.empty()) leaves_us_ = rings - robot_.from_home_us(bottle);
+      add({rings, 256 * robot_.pitch(bottle) + e.vel, 0, Kind::Ring});
     }
-    return n;
+    return order.size();
   }
 
   // The person's notes in timed_events order (by start, then pitch), or a note outside
@@ -444,21 +414,18 @@ class PlanBuilder {
     });
   }
 
-  // plan_file: t_us from the first command, seq from 0, each on its kind's channel.
-  int64_t length_us() const { return cmds_.back().t_us - cmds_.front().t_us; }  // when sorted
+  int64_t length_us() const { return cmds_.back().t_us - start_us(); }  // when sorted
 
-  void write(PlanSink& sink, int carriage_ch, int led_ch, const CarriageInstrument& inst) const {
+  // plan_file: t_us from the plan's start, seq from 0, each on its kind's channel.
+  void write(PlanSink& sink, int carriage_ch, int led_ch) const {
     char line[kMaxMessage + 1];
-    const int64_t first = cmds_.front().t_us;
+    const int64_t start = start_us();
     for (size_t seq = 0; seq < cmds_.size(); ++seq) {
       const Command& c = cmds_[seq];
-      int64_t t = c.t_us - first;
+      int64_t t = c.t_us - start;
       const auto n = static_cast<int64_t>(seq);
-      if (c.kind == Kind::Move) {
-        write_move_at(line, sizeof line, n, t, c.value, inst.v_max_json, inst.a_max_json,
-                      carriage_ch);
-      } else if (c.kind == Kind::Strike) {
-        write_strike_at(line, sizeof line, n, t, c.value, carriage_ch);
+      if (c.kind == Kind::Ring) {
+        write_ring_at(line, sizeof line, n, t, c.value / 256, c.value % 256, carriage_ch);
       } else {
         Span span = cue_span(c);
         write_led_frame_at(line, sizeof line, n, t, span.first, span.count, colour(c.kind), led_ch);
@@ -472,6 +439,9 @@ class PlanBuilder {
     c.pos = static_cast<uint16_t>(cmds_.size());
     cmds_.push_back(c);
   }
+
+  // The first light, or when the carriage is to leave home for the first note, if sooner.
+  int64_t start_us() const { return std::min(cmds_.front().t_us, leaves_us_); }
 
   int count_in_beats() const { return score_.beats_per_bar * kCountInBars; }
 
@@ -509,6 +479,7 @@ class PlanBuilder {
   const Meter m_;
   Order human_;
   std::vector<Command> cmds_;
+  int64_t leaves_us_ = INT64_MAX;
 };
 
 // Where a plan's commands go (on_the_board): the bot's on the carriage, the person's
@@ -578,7 +549,7 @@ bool plan_song(const MidiScore& score, const CarriageInstrument& instrument,
     why = "the plan lasts over an hour: a stored plan holds at most one";
     return false;
   }
-  plan.write(sink, board.carriage_ch, board.led_ch, instrument);
+  plan.write(sink, board.carriage_ch, board.led_ch);
   return true;
 }
 

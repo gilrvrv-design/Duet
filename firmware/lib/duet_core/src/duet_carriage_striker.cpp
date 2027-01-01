@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "duet_carriage_plan.hpp"
+
 namespace duet {
 
 CarriageStriker::CarriageStriker(CarriageHal& hal, Reporter& reporter, const Config& config)
@@ -103,15 +105,8 @@ Readiness CarriageStriker::check(int64_t now_us) {
 }
 
 const char* CarriageStriker::refuses(const Command& c, const Channel& channel) const {
-  // Past the last bottle there is nothing to play, and the rail may end.
-  if (c.type == Type::MoveAt && channel.plays &&
-      c.target_steps > channel.plays->notes[channel.plays->note_count - 1].steps)
-    return "past the last bottle";
-  // Written so that a speed that is not a number (NaN) is refused too.
-  bool sensible = c.type != Type::MoveAt ||
-                  (c.v_max_mm_s > 0 && c.v_max_mm_s <= cfg_.max_speed_mm_s &&
-                   c.a_max_mm_s2 > 0 && c.a_max_mm_s2 <= cfg_.max_accel_mm_s2);
-  return sensible ? nullptr : "speed out of range";
+  return c.bottle_note() && !bottle_of(*channel.plays, c.pitch) ? "no bottle sounds that note"
+                                                                : nullptr;
 }
 
 void CarriageStriker::run(const Command& c, int64_t now_us) {

@@ -1,4 +1,4 @@
-// The instruments Orchestrator Lite plans for, as the Hub's instrument files describe them
+// The instruments the rig's carriage and Orchestrator Lite play, as the Hub's instrument files describe them
 // (src/duet/instruments/profiles/*.yaml). tools/embed_instruments.py compiles them in from
 // those files (the generated, committed duet_instrument_data.hpp), so no fact is typed twice.
 #pragma once
@@ -24,9 +24,6 @@ struct CarriageInstrument {
   double tolerance_cents;  // how far a note may sound from its name and still play it
   // Kinematics.
   double steps_per_mm, v_max_mm_s, a_max_mm_s2, settle_ms;
-  // v_max_mm_s and a_max_mm_s2 as the Hub writes them in a move_at (Python's repr).
-  const char* v_max_json;
-  const char* a_max_json;
   // Striker.
   int32_t pulse_min_us, pulse_max_us;
   double recovery_ms, latency_ms, duty_limit, duty_window_s;

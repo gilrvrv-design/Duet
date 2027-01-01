@@ -12,7 +12,7 @@ namespace duet {
 struct CarriageInstrument;  // duet_instrument_table.hpp
 
 enum class ChannelKind : uint8_t {
-  CarriageStriker,  // move_at, strike_at
+  CarriageStriker,  // ring_at, ready_at
   LedStrip,         // led_frame_at, light_at
   MidiOut,          // note_at: a MIDI out port (31250 baud), e.g. to a digital piano
   Microphone,       // listen: the rig's ears by the piano; sound to the Hub (duet_microphone)
@@ -23,8 +23,7 @@ struct Channel {
   ChannelKind kind;
   int32_t count;  // LED strip: number of LEDs; microphone: samples per second, 0 for none
                   // wired; otherwise 0
-  // A carriage: what it plays, for the Hub that asks (describe). None: it does not say,
-  // and the Hub plans with its own profile's numbers.
+  // A carriage's: what it plays, and how fast. It always has one.
   const CarriageInstrument* plays = nullptr;
 };
 

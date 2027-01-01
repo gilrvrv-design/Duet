@@ -53,17 +53,18 @@ struct Capture : Sink {
 
 static void test_parse() {
   Command c;
-  CHECK(parse(R"({"type":"move_at","seq":3,"ch":0,"t_us":1500,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})", c));
-  CHECK(c.type == Type::MoveAt && c.seq == 3 && c.t_us == 1500 && c.target_steps == 6400);
-  CHECK(c.v_max_mm_s == 500.0f && c.a_max_mm_s2 == 5000.0f);
+  CHECK(parse(R"({"type":"ready_at","seq":3,"ch":0,"t_us":1500,"pitch":76})", c));
+  CHECK(c.type == Type::ReadyAt && c.seq == 3 && c.t_us == 1500 && c.pitch == 76);
   CHECK(parse(R"({"type":"led_frame_at","seq":4,"ch":1,"t_us":9,"first":10,"count":2,"rgb":[255,40,0]})", c));
   CHECK(c.type == Type::LedFrameAt && c.first == 10 && c.count == 2 && c.rgb[0] == 255 && c.rgb[1] == 40);
-  CHECK(parse(R"({"type":"strike_at","seq":5,"ch":0,"t_us":123456789012,"pulse_us":20000})", c));
-  CHECK(c.t_us == 123456789012LL && c.pulse_us == 20000);
+  CHECK(parse(R"({"type":"ring_at","seq":5,"ch":0,"t_us":123456789012,"pitch":76,"vel":90})", c));
+  CHECK(c.type == Type::RingAt && c.t_us == 123456789012LL && c.pitch == 76 && c.vel == 90);
+  CHECK(!parse(R"({"type":"ring_at","seq":5,"ch":0,"t_us":9,"pitch":76,"vel":0})", c));  // silent
+  CHECK(!parse(R"({"type":"strike_at","seq":5,"ch":0,"t_us":9,"pulse_us":20000})", c));  // the rig's own
   CHECK(parse(R"({"type":"time_ping","seq":7,"t1":42})", c) && c.t1 == 42);
   CHECK(parse(R"({"type":"heartbeat","seq":0})", c) && c.type == Type::Heartbeat);
   CHECK(!parse(R"({"type":"dance"})", c));
-  CHECK(!parse(R"({"type":"strike_at","seq":1})", c));  // missing fields
+  CHECK(!parse(R"({"type":"ring_at","seq":1})", c));  // missing fields
   CHECK(!parse(R"({"type":"led_frame_at","t_us":1,"first":0,"count":1,"rgb":[300,0,0]})", c));
 }
 
@@ -92,7 +93,27 @@ static void run_until(Instruments& instruments, SimHal& hal, int64_t end_us) {
   for (; hal.now_us <= end_us; hal.now_us += 100) instruments.poll(hal.now_us);
 }
 
-static void test_home_move_strike() {
+// The carriage and striker's own commands, as a note's are queued: what their driver does
+// with them, whatever asked.
+static void move_at(Instruments& instruments, int64_t t_us, int32_t steps, float v = 500, float a = 5000) {
+  Command c;
+  c.type = Type::MoveAt;
+  c.t_us = t_us;
+  c.target_steps = steps;
+  c.v_max_mm_s = v;
+  c.a_max_mm_s2 = a;
+  CHECK(instruments.submit(c, 0));
+}
+
+static void strike_at(Instruments& instruments, int64_t t_us, int32_t pulse_us = 20000) {
+  Command c;
+  c.type = Type::StrikeAt;
+  c.t_us = t_us;
+  c.pulse_us = pulse_us;
+  CHECK(instruments.submit(c, 0));
+}
+
+static void test_a_bottle_rings_at_its_time() {
   SimHal hal;
   hal.set_position(5000);
   Capture out;
@@ -104,14 +125,13 @@ static void test_home_move_strike() {
   CHECK(out.has(R"({"type":"telemetry","seq":0,"homed":true,"position":0,"queued":0})"));
   int64_t t0 = hal.now_us;
   char msg[200];
-  std::snprintf(msg, sizeof msg, R"({"type":"move_at","seq":2,"ch":0,"t_us":%lld,"target_steps":6400,"v_max_mm_s":500,"a_max_mm_s2":5000})", (long long)(t0 + 1000));
+  std::snprintf(msg, sizeof msg, R"({"type":"ring_at","seq":2,"ch":0,"t_us":%lld,"pitch":76,"vel":90})", (long long)(t0 + 400000));
   instruments.on_message(msg, t0);
-  std::snprintf(msg, sizeof msg, R"({"type":"strike_at","seq":3,"ch":0,"t_us":%lld,"pulse_us":20000})", (long long)(t0 + 400000));
-  instruments.on_message(msg, t0);
-  CHECK(out.has(R"("seq":2,"status":"ok")") && out.has(R"("seq":3,"status":"ok")"));
+  CHECK(out.has(R"("seq":2,"status":"ok")") && instruments.queued() == 2);  // a move and a strike
   run_until(instruments, hal, t0 + 500000);
-  CHECK(hal.events.size() == 1 && hal.events[0].a == 6400);
-  CHECK(hal.events[0].t_us >= t0 + 400000 && hal.events[0].t_us < t0 + 400200);
+  CHECK(hal.events.size() == 1 && hal.events[0].a == 5680);  // the bottle of E5
+  const int64_t fires = t0 + 400000 - 12000;  // it sounds 12 ms after the solenoid is told
+  CHECK(hal.events[0].t_us >= fires && hal.events[0].t_us < fires + 200);
   CHECK(instruments.stats().faults == 0);
 }
 
@@ -157,8 +177,8 @@ static void test_strike_before_arrival_is_refused() {
   Capture out;
   Instruments instruments(hal, out, kRig);
   instruments.on_message(R"({"type":"home","seq":1})", 0);
-  instruments.on_message(R"({"type":"move_at","seq":2,"ch":0,"t_us":1000,"target_steps":16880,"v_max_mm_s":500,"a_max_mm_s2":5000})", 0);
-  instruments.on_message(R"({"type":"strike_at","seq":3,"ch":0,"t_us":200000,"pulse_us":20000})", 0);
+  move_at(instruments, 1000, 16880);
+  strike_at(instruments, 200000);
   run_until(instruments, hal, 300000);
   CHECK(out.has("NOT_ARRIVED"));
   CHECK(hal.events.empty());
@@ -170,25 +190,16 @@ static Config with_distance_sensor() {
   return config;
 }
 
-static const char* const kMoveTo = R"({"type":"move_at","seq":%d,"ch":0,"t_us":%d,"target_steps":%d,"v_max_mm_s":500,"a_max_mm_s2":5000})";
-static const char* const kStrikeAt = R"({"type":"strike_at","seq":%d,"ch":0,"t_us":%d,"pulse_us":20000})";
-
-static void send(Instruments& instruments, const char* format, int seq, int t_us, int value = 0) {
-  char json[200];
-  std::snprintf(json, sizeof json, format, seq, t_us, value);
-  instruments.on_message(json, 0);
-}
-
 static void test_the_distance_sensor_refuses_a_strike_off_a_bottle() {
   SimHal hal;
   hal.bottles = {6400};
   Capture out;
   Instruments instruments(hal, out, kRig, with_distance_sensor());
   instruments.on_message(R"({"type":"home","seq":1})", 0);
-  send(instruments, kMoveTo, 2, 1000, 6400);  // under the bottle
-  send(instruments, kStrikeAt, 3, 1000000);
-  send(instruments, kMoveTo, 4, 1100000, 12000);  // under nothing
-  send(instruments, kStrikeAt, 5, 2100000);
+  move_at(instruments, 1000, 6400);  // under the bottle
+  strike_at(instruments, 1000000);
+  move_at(instruments, 1100000, 12000);  // under nothing
+  strike_at(instruments, 2100000);
   for (; hal.now_us <= 2200000; hal.now_us += 100) {  // the Hub keeps talking: no watchdog
     if (hal.now_us % 500000 == 0) instruments.on_message(R"({"type":"heartbeat","seq":0})", hal.now_us);
     instruments.poll(hal.now_us);
@@ -208,7 +219,7 @@ static void test_the_carriage_finds_its_bottles() {
   CHECK(instruments.finds_bottles() && instruments.finder().state() == BottleFinder::State::Idle);
   instruments.find_bottles(4, 0);
   CHECK(!instruments.at_rest());
-  send(instruments, kMoveTo, 2, 1000, 6400);  // waits: nothing moves the carriage meanwhile
+  move_at(instruments, 1000, 6400);  // waits: nothing moves the carriage meanwhile
   while (instruments.finder().finding() && hal.now_us < 30000000) instruments.poll(hal.now_us += 100);
   CHECK(instruments.queued() == 1 && hal.position() == 0);
   CHECK(instruments.finder().state() == BottleFinder::State::Found);
@@ -320,11 +331,12 @@ static void test_found_bottles_are_saved_and_played_by() {
     CHECK(near(carriage.instrument.notes[i].steps, kCarriageInstruments[0].notes[i].steps + 320, 80));
   const int32_t first = carriage.instrument.notes[0].steps;
   player.describe();
-  CHECK(out.sent.back().find("\"positions\":[" + std::to_string(first) + ",") != std::string::npos);
+  const size_t told = out.sent.size();
+  CHECK(out.sent[told - 8].find(R"("pitch":72,"home_ms":)") != std::string::npos);  // each bottle
   carriage.place(BottlePlaces{});  // none saved: as it was
   CHECK(carriage.instrument.notes[0].steps == first);
 
-  // Six stand there: saved, they are all the rig has, and no song takes it past the last.
+  // Six stand there: saved, they are all the rig has, and no song asks for a seventh.
   for (const char* wrong : {R"({"bottles":0})", R"({"bottles":9})", R"({"bottles":2.5})", "{}", "6"})
     CHECK(ask("POST", "/api/bottles/find", wrong).body ==
           R"({"error":"bottles is a whole number, 1-8"})");
@@ -333,14 +345,13 @@ static void test_found_bottles_are_saved_and_played_by() {
   CHECK(ask("POST", "/api/bottles").status == 200);
   carriage.place(settings.load().bottles);
   CHECK(carriage.instrument.note_count == 6);
-  const int32_t last = carriage.notes[5].steps;
-  Command move;
-  move.type = Type::MoveAt;
-  move.v_max_mm_s = 100, move.a_max_mm_s2 = 800;
-  move.target_steps = last;
-  CHECK(instruments.refusal(move).empty());
-  move.target_steps = last + 1;
-  CHECK(instruments.refusal(move) == "past the last bottle");
+  Command note;
+  note.type = Type::RingAt;
+  note.vel = 90;
+  note.pitch = 81;  // the sixth
+  CHECK(instruments.refusal(note).empty());
+  note.pitch = 83;
+  CHECK(instruments.refusal(note) == "no bottle sounds that note");
   // And back to eight.
   find(8, R"({"bottles":8})");
   CHECK(ask("POST", "/api/bottles").status == 200);
@@ -358,10 +369,10 @@ static void test_a_strike_before_the_sensor_reads_again_is_not_judged() {
   Capture out;
   Instruments instruments(hal, out, kRig, with_distance_sensor());
   instruments.on_message(R"({"type":"home","seq":1})", 0);
-  send(instruments, kMoveTo, 2, 1000, 12000);
+  move_at(instruments, 1000, 12000);
   run_until(instruments, hal, 1000);
   while (hal.is_moving()) instruments.poll(hal.now_us += 100);
-  send(instruments, kStrikeAt, 3, static_cast<int>(hal.now_us) + 1000);
+  strike_at(instruments, hal.now_us + 1000);
   run_until(instruments, hal, hal.now_us + 2000);
   CHECK(!out.has("OFF_BOTTLE") && hal.events.size() == 1);
 }
@@ -383,11 +394,11 @@ static void test_a_move_while_the_solenoid_strikes_is_refused() {
   Capture out;
   Instruments instruments(hal, out, kRig);
   instruments.on_message(R"({"type":"home","seq":1})", 0);
-  instruments.on_message(R"({"type":"strike_at","seq":2,"ch":0,"t_us":1000,"pulse_us":20000})", 0);
-  instruments.on_message(R"({"type":"move_at","seq":3,"ch":0,"t_us":1000,"target_steps":6400,"v_max_mm_s":500,"a_max_mm_s2":5000})", 0);
+  strike_at(instruments, 1000);
+  move_at(instruments, 1000, 6400);
   run_until(instruments, hal, 15000);  // inside the pulse
   CHECK(out.has("STRIKING") && !hal.is_moving() && hal.position() == 0);
-  instruments.on_message(R"({"type":"move_at","seq":4,"ch":0,"t_us":30000,"target_steps":6400,"v_max_mm_s":500,"a_max_mm_s2":5000})", hal.now_us);
+  move_at(instruments, 30000, 6400);
   run_until(instruments, hal, 35000);  // after it
   CHECK(hal.is_moving());
 }
@@ -406,17 +417,17 @@ static void test_safety_rules() {
   SimHal hal;
   Capture out;
   Instruments instruments(hal, out, kRig);
-  instruments.on_message(R"({"type":"strike_at","seq":1,"ch":0,"t_us":10,"pulse_us":20000})", 0);
+  strike_at(instruments, 10);
   run_until(instruments, hal, 1000);
   CHECK(out.has("NOT_HOMED"));
 
   instruments.on_message(R"({"type":"home","seq":2})", hal.now_us);
-  instruments.on_message(R"({"type":"move_at","seq":3,"ch":0,"t_us":2000,"target_steps":99999,"v_max_mm_s":500,"a_max_mm_s2":5000})", hal.now_us);
+  move_at(instruments, 2000, 99999);
   run_until(instruments, hal, 3000);
   CHECK(out.has("SOFT_LIMIT"));
 
   // Watchdog: a long move, then silence from the Hub.
-  instruments.on_message(R"({"type":"move_at","seq":4,"ch":0,"t_us":4000,"target_steps":16880,"v_max_mm_s":20,"a_max_mm_s2":5000})", hal.now_us);
+  move_at(instruments, 4000, 16880, 20, 5000);
   run_until(instruments, hal, 1200000);
   CHECK(out.has("WATCHDOG") && !hal.is_moving() && !instruments.homed());
 
@@ -433,11 +444,9 @@ static void test_duty_cycle_limit() {
   Capture out;
   Instruments instruments(hal, out, kRig);
   instruments.on_message(R"({"type":"home","seq":1})", 0);
-  char msg[160];
   // 50 ms pulses every 100 ms = 50% duty; the limit is 20% over 10 s (2 s on).
   for (int i = 0; i < 60; ++i) {
-    std::snprintf(msg, sizeof msg, R"({"type":"strike_at","seq":%d,"ch":0,"t_us":%d,"pulse_us":50000})", i + 2, 1000 + i * 100000);
-    instruments.on_message(msg, hal.now_us);
+    strike_at(instruments, 1000 + i * 100000, 50000);
   }
   for (; hal.now_us <= 6100000; hal.now_us += 100) {
     if (hal.now_us % 500000 == 0) instruments.on_message(R"({"type":"time_ping","seq":0,"t1":0})", hal.now_us);
@@ -454,13 +463,12 @@ static void test_duty_cannot_be_bypassed_with_short_pulses() {
   Capture out;
   Instruments instruments(hal, out, kRig);
   instruments.on_message(R"({"type":"home","seq":1})", 0);
-  char msg[160];
   int64_t fired_on_us = 0;
   for (int i = 0; i < 1000; ++i) {
     int64_t t = 1000 + i * 10000LL;
-    std::snprintf(msg, sizeof msg, R"({"type":"strike_at","seq":%d,"ch":0,"t_us":%lld,"pulse_us":5000})", i + 2, (long long)t);
     hal.now_us = t - 500;
-    instruments.on_message(msg, hal.now_us);
+    strike_at(instruments, t, 5000);
+    instruments.on_message(R"({"type":"heartbeat","seq":0})", hal.now_us);
     size_t before = hal.events.size();
     for (; hal.now_us <= t + 100; hal.now_us += 100) instruments.poll(hal.now_us);
     if (hal.events.size() > before) fired_on_us += 5000;
@@ -483,7 +491,7 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
           R"({"type":"hello","seq":0,"protocol":9,"device_id":"duet-rig-1","board":"esp32-classic",)"
           R"("profile":"bottles-v1","features":["wifi","play_button"],"channels":4})");
     CHECK(out.sent[1].find(R"({"type":"channel","seq":0,"ch":0,"kind":"carriage_striker")") == 0);
-    CHECK(out.sent[1].find(R"("travel_steps":18288)") != std::string::npos);
+    CHECK(out.sent[1].find(R"("latency_ms":12,)") != std::string::npos);
     CHECK(out.sent[1].find(R"("duty_limit":0.200)") != std::string::npos);
     CHECK(out.sent[2] == R"({"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144,"white_key_mm":23.5,"low":21,"high":108,"lights":true})");
     CHECK(out.sent[3] == R"({"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0})");
@@ -492,12 +500,8 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     // On a serial link the Hub asks for the greeting, and hears the same again.
     player.on_message(R"({"type":"greet","seq":0})", 0);
     CHECK(out.sent.size() == 10 && out.sent[5] == out.sent[0] && out.sent[9] == out.sent[4]);
-    // It said nothing of its carriage (no positions to give), and says nothing when asked.
-    CHECK(out.sent[1].find(R"("count":0,)") != std::string::npos);
-    player.on_message(R"({"type":"describe","seq":0})", 0);
-    CHECK(out.sent.size() == 10);
   }
-  {  // A build that gives its carriage's numbers says how many bottles, and gives them asked.
+  {  // A carriage's channel says how many bottles, and describe tells of each.
     const Channel said[] = {{ChannelKind::CarriageStriker, 0, &kCarriageInstruments[0]}};
     const Channels channels{said, 1};
     SimHal hal;
@@ -509,14 +513,13 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     player.greet();
     CHECK(out.sent[1].find(R"("count":8,)") != std::string::npos);
     player.on_message(R"({"type":"describe","seq":0})", 0);
-    CHECK(out.sent.back() ==
-          R"({"type":"carriage","seq":0,"ch":0,"v_max_mm_s":2000,"a_max_mm_s2":40000,)"
-          R"("settle_ms":15,"recovery_ms":60,"latency_ms":12,)"
-          R"("positions":[1200,3440,5680,7920,10160,12400,14640,16880]})");
+    CHECK(out.sent.size() == 2 + 8);
+    CHECK(out.sent.back() == R"({"type":"reach","seq":0,"ch":0,"pitch":84,"home_ms":183,)"
+                             R"("after_ms":[194,180,165,152,137,120,98,60]})");
   }
   for (const CarriageInstrument& plays : kCarriageInstruments) {  // each fits one message
     char text[kMaxMessage + 1];
-    CHECK(static_cast<size_t>(write_carriage(text, sizeof text, 0, plays)) <= kMaxMessage);
+    CHECK(static_cast<size_t>(write_reach(text, sizeof text, 0, plays, 0)) <= kMaxMessage);
   }
   // The longest hello possible (every feature, long names) still fits one message.
   char buf[kMaxMessage + 1];
@@ -573,14 +576,14 @@ static void test_a_repeated_command_runs_once() {
   Rig r;
   r.msg(R"({"type":"home","seq":1})");
   r.run_until(1000);
-  const char* strike = R"({"type":"strike_at","seq":2,"ch":0,"t_us":5000,"pulse_us":20000})";
+  const char* strike = R"({"type":"ring_at","seq":2,"ch":0,"t_us":900000,"pitch":72,"vel":90})";
   r.msg(strike);
   r.msg(strike);  // a resend
-  CHECK(r.instruments.queued() == 1);
+  CHECK(r.instruments.queued() == 2);  // one move, one strike
   int oks = 0;
   for (auto& s : r.out.sent) oks += s == R"({"type":"ack","seq":2,"status":"ok"})";
   CHECK(oks == 2);
-  r.run_until(20000);
+  r.run_until(950000);
   CHECK(r.strikes() == 1);
 
   r.msg(R"({"type":"play","seq":3,"slot":5})");  // refused: the answer is remembered too
@@ -590,8 +593,8 @@ static void test_a_repeated_command_runs_once() {
   CHECK(refusals == 2);
 
   r.msg(R"({"type":"greet","seq":0})");  // a new connection: seq 2 is a new command
-  r.msg(R"({"type":"strike_at","seq":2,"ch":0,"t_us":30000,"pulse_us":20000})");
-  r.run_until(60000);
+  r.msg(R"({"type":"ring_at","seq":2,"ch":0,"t_us":1100000,"pitch":72,"vel":90})");
+  r.run_until(1200000);
   CHECK(r.strikes() == 2);
 }
 
@@ -612,7 +615,7 @@ static void test_lost_steps_are_found() {
   Rig r;
   r.msg(R"({"type":"home","seq":1})");
   r.run_until(1000);
-  r.msg(R"({"type":"move_at","seq":2,"ch":0,"t_us":2000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})");
+  move_at(r.instruments, 2000, 6400);
   r.run_until(400000);
   CHECK(r.hal.position() == 6400 && !r.out.has("LOST_STEPS"));
   r.hal.slip = 300;  // the motor skipped 300 steps on the way out
@@ -627,20 +630,21 @@ static void test_lost_steps_are_found() {
   for (auto& s : r.out.sent) lost += s.find("LOST_STEPS") != std::string::npos;
   CHECK(lost == 1);
 
-  r.msg(R"({"type":"move_at","seq":5,"ch":0,"t_us":6100000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})");
+  r.msg(R"({"type":"heartbeat","seq":0})");
+  move_at(r.instruments, 6100000, 6400);
   r.run_until(6600000);
   r.hal.slip = 6400;  // jammed at home while the count says 6400
   r.run_until(6601000);
   CHECK(r.out.has(R"("code":"STALL")") && !r.instruments.homed());
-  r.msg(R"({"type":"strike_at","seq":6,"ch":0,"t_us":6700000,"pulse_us":20000})");
+  strike_at(r.instruments, 6700000);
   r.run_until(6800000);
   CHECK(r.strikes() == 0 && r.out.has("NOT_HOMED"));  // nothing strikes until homed again
 }
 
-// A tiny plan: move to 6400 steps at 0.1 s, strike at 0.5 s, light a key at 0.5 s.
+// A tiny plan: for the bottle of E5 (at 5680 steps) from 0.1 s, rung at 0.5 s, and a key lit.
 static const char* kPlan[] = {
-    R"({"type":"move_at","seq":0,"ch":0,"t_us":100000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})",
-    R"({"type":"strike_at","seq":1,"ch":0,"t_us":500000,"pulse_us":20000})",
+    R"({"type":"ready_at","seq":0,"ch":0,"t_us":100000,"pitch":76})",
+    R"({"type":"ring_at","seq":1,"ch":0,"t_us":500000,"pitch":76,"vel":90})",
     R"({"type":"led_frame_at","seq":2,"ch":1,"t_us":500000,"first":10,"count":2,"rgb":[255,255,255]})",
 };
 
@@ -673,9 +677,9 @@ static void test_upload_then_play_from_memory() {
   CHECK(r.instruments.homed() && !r.player.playing());  // homed by itself, played, finished
   CHECK(r.strikes() == 1);
   const SimEvent* s = r.first_strike();
-  CHECK(s && s->a == 6400);  // on the bottle the plan moved to
-  // The plan's t_us 0 is the lead after homing; the strike is at t_us 0.5 s.
-  int64_t due = homed_at + kPlayLeadUs + 500000;
+  CHECK(s && s->a == 5680);  // on the note's bottle
+  // The plan's t_us 0 is the lead after homing; the bottle sounds at t_us 0.5 s.
+  int64_t due = homed_at + kPlayLeadUs + 500000 - 12000;
   CHECK(s && s->t_us >= due && s->t_us <= due + 200);
   CHECK(!r.out.has("fault"));
 }
@@ -721,7 +725,7 @@ static void test_a_bad_plan_is_refused_whole() {
   Rig r;
   r.msg(R"({"type":"plan","seq":3,"slot":0,"lines":2})");
   r.msg(kPlan[0]);
-  r.msg(R"({"type":"strike_at","seq":1,"ch":0,"t_us":-5,"pulse_us":20000})");  // before the start
+  r.msg(R"({"type":"ring_at","seq":1,"ch":0,"t_us":-5,"pitch":72,"vel":90})");  // before the start
   CHECK(r.out.has(R"({"type":"ack","seq":3,"status":"error: bad plan line"})"));
   CHECK(!r.store.has(0));
   r.msg(R"({"type":"play","seq":4,"slot":0})");
@@ -740,8 +744,8 @@ static void test_a_stalled_upload_is_dropped() {
   CHECK(r.out.has(R"({"type":"ack","seq":3,"status":"error: upload stalled"})"));
   CHECK(!r.store.has(0));
   // Timed commands are live commands again, not plan lines.
-  r.msg(R"({"type":"strike_at","seq":4,"ch":0,"t_us":99999999,"pulse_us":20000})");
-  CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"ok"})") && r.instruments.queued() == 1);
+  r.msg(R"({"type":"ring_at","seq":4,"ch":0,"t_us":99999999,"pitch":72,"vel":90})");
+  CHECK(r.out.has(R"({"type":"ack","seq":4,"status":"ok"})") && r.instruments.queued() == 2);
 }
 
 static void test_the_button_plays_the_next_plan_and_stops() {
@@ -770,8 +774,8 @@ static void test_stop_clears_what_the_hub_queued() {
   r.run_until(500000);
   CHECK(r.instruments.homed());
   // A live performance: a move now and strikes later, from the Hub.
-  r.msg(R"({"type":"move_at","seq":2,"ch":0,"t_us":600000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})");
-  r.msg(R"({"type":"strike_at","seq":3,"ch":0,"t_us":2000000,"pulse_us":20000})");
+  move_at(r.instruments, 600000, 6400);
+  strike_at(r.instruments, 2000000);
   r.msg(R"({"type":"heartbeat","seq":0})");
   r.run_until(700000);
   CHECK(r.instruments.queued() == 1);
@@ -781,23 +785,42 @@ static void test_stop_clears_what_the_hub_queued() {
   CHECK(r.strikes() == 0);  // nothing more plays
 }
 
-static void test_no_watchdog_stop_while_playing_from_memory() {
-  // A slow move: 6400 steps at 10 mm/s (800 steps/s) takes 8 s.
-  Rig r;
-  r.msg(R"({"type":"plan","seq":1,"slot":0,"lines":1})");
-  r.msg(R"({"type":"move_at","seq":0,"ch":0,"t_us":0,"target_steps":6400,"v_max_mm_s":10.0,"a_max_mm_s2":5000.0})");
-  r.msg(R"({"type":"play","seq":2,"slot":0})");
-  r.run_until(3000000);  // seconds with no Hub message, the carriage moving all along
-  CHECK(r.hal.is_moving() && r.player.playing() && !r.out.has("WATCHDOG"));
-  r.run_until(10000000);
-  CHECK(!r.player.playing() && r.hal.position() == 6400 && r.instruments.homed());
+// A carriage of 10 mm/s and the rest as the rig's: it takes 7 s to E5, 71 mm from home.
+static CarriageInstrument a_slow_carriage() {
+  CarriageInstrument slow = kCarriageInstruments[0];
+  slow.v_max_mm_s = 10;
+  return slow;
+}
+
+static void test_a_slow_carriage_plays_from_memory_in_time() {
+  const CarriageInstrument slow = a_slow_carriage();
+  const Channel channels[] = {{ChannelKind::CarriageStriker, 0, &slow}};
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, {channels, 1});
+  MemorySetlist store;
+  Player player(instruments, store, out, Identity{"duet-rig-1", "native", "bottles-v1", 0, {channels, 1}});
+  auto run_until = [&](int64_t t_us) {
+    for (; hal.now_us <= t_us; hal.now_us += 50) player.poll(hal.now_us);
+  };
+  for (const char* json : {R"({"type":"plan","seq":1,"slot":0,"lines":1})",
+                           R"({"type":"ring_at","seq":0,"ch":0,"t_us":8000000,"pitch":76,"vel":90})",
+                           R"({"type":"play","seq":2,"slot":0})"})
+    player.on_message(json, hal.now_us);
+  run_until(4000000);  // seconds with no Hub message, the carriage moving all along
+  CHECK(hal.is_moving() && player.playing() && !out.has("WATCHDOG"));
+  run_until(10000000);
+  CHECK(!player.playing() && instruments.homed() && !out.has("fault"));
+  const int64_t due = kPlayLeadUs + 8000000 - 12000;  // homed at once; it left in time
+  CHECK(hal.events.size() == 1 && hal.events[0].a == 5680);
+  CHECK(hal.events[0].t_us >= due && hal.events[0].t_us <= due + 200);
 }
 
 static void test_playing_from_memory_keeps_the_rig_safe() {
   Rig r;
   upload(r, 0);
   r.msg(R"({"type":"play","seq":8,"slot":0})");
-  r.msg(R"({"type":"strike_at","seq":9,"ch":0,"t_us":1,"pulse_us":20000})");  // the Hub interrupts
+  r.msg(R"({"type":"ring_at","seq":9,"ch":0,"t_us":1,"pitch":72,"vel":90})");  // the Hub interrupts
   CHECK(r.out.has(R"({"type":"ack","seq":9,"status":"error: playing from memory"})"));
   r.msg(R"({"type":"play","seq":10,"slot":0})");
   CHECK(r.out.has(R"({"type":"ack","seq":10,"status":"error: already playing"})"));
@@ -811,9 +834,9 @@ static void test_commands_must_name_a_channel_of_their_kind() {
   SimHal hal;
   Capture out;
   Instruments instruments(hal, out, kRig);
-  instruments.on_message(R"({"type":"strike_at","seq":1,"t_us":5,"pulse_us":20000})", 0);  // no ch
+  instruments.on_message(R"({"type":"ring_at","seq":1,"t_us":5,"pitch":72,"vel":90})", 0);  // no ch
   CHECK(out.has(R"({"type":"ack","seq":1,"status":"error: cannot parse"})"));
-  instruments.on_message(R"({"type":"strike_at","seq":2,"ch":1,"t_us":5,"pulse_us":20000})", 0);
+  instruments.on_message(R"({"type":"ring_at","seq":2,"ch":1,"t_us":5,"pitch":72,"vel":90})", 0);
   CHECK(out.has(R"({"type":"ack","seq":2,"status":"error: no such channel"})"));  // a strip
   instruments.on_message(R"({"type":"led_frame_at","seq":3,"ch":7,"t_us":5,"first":0,"count":1,"rgb":[1,2,3]})", 0);
   CHECK(out.has(R"({"type":"ack","seq":3,"status":"error: no such channel"})"));
@@ -828,8 +851,8 @@ static const char* const kEveryCommand[] = {
     R"({"type":"heartbeat","seq":0})",
     R"({"type":"time_ping","seq":1,"t1":5})",
     R"({"type":"home","seq":2})",
-    R"({"type":"move_at","seq":3,"ch":0,"t_us":900000,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0})",
-    R"({"type":"strike_at","seq":4,"ch":0,"t_us":2000000,"pulse_us":20000})",
+    R"({"type":"ready_at","seq":3,"ch":0,"t_us":900000,"pitch":76})",
+    R"({"type":"ring_at","seq":4,"ch":0,"t_us":2000000,"pitch":76,"vel":90})",
     R"({"type":"led_frame_at","seq":5,"ch":1,"t_us":5,"first":0,"count":1,"rgb":[1,2,3]})",
     R"({"type":"led_frame_at","seq":6,"ch":0,"t_us":5,"first":0,"count":1,"rgb":[1,2,3]})",
     R"({"type":"note_at","seq":7,"ch":2,"t_us":5,"midi":0,"pitch":60,"vel":90})",
@@ -841,7 +864,7 @@ static const char* const kEveryCommand[] = {
     R"({"type":"bottle","seq":13,"ch":3,"t_us":5,"pitch":72})",
     R"({"type":"listen","seq":14,"ch":0,"on":true,"sound":false})",
     R"({"type":"estop","seq":15})",
-    R"({"type":"strike_at","seq":16,"ch":0,"t_us":3000000,"pulse_us":20000})",
+    R"({"type":"ring_at","seq":16,"ch":0,"t_us":3000000,"pitch":76,"vel":90})",
     R"({"type":"home","seq":17})",
     R"({"type":"plan","seq":18,"slot":1,"lines":2,"title":"x"})",
     R"({"type":"listen","seq":19,"ch":3,"on":false,"sound":false})",
@@ -952,7 +975,7 @@ static void test_midi_notes_off_and_estop_and_boards_without_midi() {
   instruments.on_message(R"({"type":"note_at","seq":4,"ch":2,"t_us":0,"midi":0,"pitch":99,"vel":200})", 0);
   CHECK(out.has(R"({"type":"ack","seq":4,"status":"error: cannot parse"})"));  // vel > 127
 
-  static constexpr Channel kNoMidi[] = {{ChannelKind::CarriageStriker, 0}};
+  static constexpr Channel kNoMidi[] = {{ChannelKind::CarriageStriker, 0, &kCarriageInstruments[0]}};
   SimHal hal2;
   Capture out2;
   Instruments plain(hal2, out2, Channels{kNoMidi, 1});
@@ -1194,7 +1217,7 @@ static void test_the_api_refuses_a_bad_plan_file_whole() {
   Panel panel(r.player, settings);
   CHECK(put(panel, "/api/setlist/1", plan_file("Old")).status == 200);
   std::string bad_line = plan_file("New") +
-                         R"({"type":"strike_at","seq":1,"ch":0,"t_us":-5,"pulse_us":20000})";
+                         R"({"type":"ring_at","seq":1,"ch":0,"t_us":-5,"pitch":72,"vel":90})";
   Response refused = put(panel, "/api/setlist/1", bad_line);
   CHECK(refused.status == 400 &&
         refused.body == R"({"error":"bad plan line 5: time before the start"})");
@@ -1630,8 +1653,6 @@ static const KeyboardInstrument& kPiano88 =
 static CarriageInstrument with_slow_carriage(CarriageInstrument bottles) {
   bottles.v_max_mm_s = 500.0;
   bottles.a_max_mm_s2 = 5000.0;
-  bottles.v_max_json = "500.0";
-  bottles.a_max_json = "5000.0";
   return bottles;
 }
 static const CarriageInstrument kSlowBottles = with_slow_carriage(kBottles);
@@ -1684,7 +1705,7 @@ static std::string plan_refusal(const MidiScore& s, const Channels& channels = k
 
 static void test_lite_counts_in_then_plays_in_time_order() {
   MidiScore s = duet_score(120, 3);
-  bot(s, 1, 1.0, 72);  // C5, the first bottle: a move from home, then a strike
+  bot(s, 1, 1.0, 72);  // C5, the first bottle
   PlanLines lines = plan(s);
   const std::vector<Command>& c = lines.commands;
   for (size_t i = 0; i < c.size(); ++i) {
@@ -1701,16 +1722,20 @@ static void test_lite_counts_in_then_plays_in_time_order() {
   CHECK(count_in.size() == 3);
   for (size_t i = 1; i < count_in.size(); ++i)
     CHECK(count_in[i].t_us - count_in[i - 1].t_us == 500000);
-  std::vector<Command> strikes = lines.of(Type::StrikeAt);
-  CHECK(strikes.size() == 1);
-  // Bar 1 beat 1 sounds a bar after the count-in starts; the strike fires 12 ms early.
-  CHECK(strikes[0].t_us - count_in[0].t_us == 1500000 - 12000);
-  CHECK(strikes[0].pulse_us == 24405);  // velocity 80 of 1..127 over 15..30 ms
-  // The carriage leaves home just in time: 15 mm, a triangular move, then 15 ms to settle.
-  std::vector<Command> moves = lines.of(Type::MoveAt);
-  CHECK(moves.size() == 1 && moves[0].target_steps == 1200);
-  CHECK(moves[0].v_max_mm_s == 500.0f && moves[0].a_max_mm_s2 == 5000.0f);
-  CHECK(strikes[0].t_us - moves[0].t_us == 124545);
+  std::vector<Command> rings = lines.of(Type::RingAt);
+  CHECK(rings.size() == 1);
+  CHECK(rings[0].t_us - count_in[0].t_us == 1500000);  // bar 1 beat 1, a bar after it starts
+  CHECK(rings[0].pitch == 72 && rings[0].vel == 80);
+}
+
+static void test_lite_gives_the_carriage_time_for_the_first_note() {
+  // With no count-in lit, the plan starts as the carriage must leave home: 15 mm, a
+  // triangular move, 15 ms to settle, and the strike sounds 12 ms after it fires: 137 ms.
+  MidiScore s = duet_score(120);
+  bot(s, 1, 1.0, 72);
+  static constexpr Channel kNoLeds[] = {{ChannelKind::CarriageStriker, 0, &kCarriageInstruments[0]}};
+  PlanLines lines = plan(s, Channels{kNoLeds, 1});
+  CHECK(lines.commands.size() == 1 && lines.commands[0].t_us == 137000);
 }
 
 static void test_lite_folds_notes_onto_bottles() {
@@ -1718,10 +1743,9 @@ static void test_lite_folds_notes_onto_bottles() {
   bot(s, 1, 1.0, 61);  // C#4: no bottle has a C#, so the nearest one, C5
   bot(s, 2, 1.0, 96);  // C7: the same pitch class an octave down, C6
   bot(s, 3, 1.0, 76);  // E5 is a bottle
-  std::vector<Command> moves = plan(s).of(Type::MoveAt);
-  CHECK(moves.size() == 3);
-  CHECK(moves[0].target_steps == 1200 && moves[1].target_steps == 16880);
-  CHECK(moves[2].target_steps == 5680);
+  std::vector<Command> rings = plan(s).of(Type::RingAt);
+  CHECK(rings.size() == 3);
+  CHECK(rings[0].pitch == 72 && rings[1].pitch == 84 && rings[2].pitch == 76);
 }
 
 static void test_lite_moves_a_too_fast_note_to_the_next_grid_point() {
@@ -1729,7 +1753,7 @@ static void test_lite_moves_a_too_fast_note_to_the_next_grid_point() {
   MidiScore s = duet_score(120);
   bot(s, 1, 1.0, 72);
   bot(s, 1, 1.5, 76);
-  std::vector<Command> strikes = plan(s).of(Type::StrikeAt);
+  std::vector<Command> strikes = plan(s).of(Type::RingAt);
   CHECK(strikes.size() == 2 && strikes[1].t_us - strikes[0].t_us == 375000);
 }
 
@@ -1740,8 +1764,8 @@ static void test_lite_drops_a_note_it_cannot_reach() {
   for (int beat = 1; beat <= 4; ++beat) bot(s, 1, beat, 72);
   bot(s, 1, 4.25, 84);
   PlanLines lines = plan(s);
-  CHECK(lines.of(Type::StrikeAt).size() == 4);
-  CHECK(lines.of(Type::MoveAt).size() == 1);  // only from home: it never goes to C6
+  CHECK(lines.of(Type::RingAt).size() == 4);
+  for (const Command& ring : lines.of(Type::RingAt)) CHECK(ring.pitch == 72);  // never C6
 }
 
 static void test_lite_drops_strikes_over_the_duty_limit() {
@@ -1749,10 +1773,10 @@ static void test_lite_drops_strikes_over_the_duty_limit() {
   // pulses of 30 ms.
   MidiScore s = duet_score(120);
   for (int i = 0; i < 120; ++i) bot(s, 1 + i / 16, 1 + (i % 16) * 0.25, 79, 127);
-  std::vector<Command> strikes = plan(s).of(Type::StrikeAt);
+  std::vector<Command> strikes = plan(s).of(Type::RingAt);
   CHECK(strikes.size() < 120);
   for (size_t i = 0; i < strikes.size(); ++i) {
-    CHECK(strikes[i].pulse_us == 30000);
+    CHECK(strikes[i].vel == 127);
     size_t in_window = 0;
     for (size_t j = i; j < strikes.size() && strikes[j].t_us - strikes[i].t_us < 10000000; ++j)
       ++in_window;
@@ -1767,7 +1791,7 @@ static void test_lite_slows_down_rather_than_drop_many_notes() {
   const uint8_t scale[] = {72, 74, 76, 77, 79, 81, 83, 84};
   for (int i = 0; i < 8; ++i) bot(s, 1 + i / 8, 1 + (i % 8) * 0.5, scale[i]);
   PlanLines lines = plan(s);
-  std::vector<Command> strikes = lines.of(Type::StrikeAt);
+  std::vector<Command> strikes = lines.of(Type::RingAt);
   CHECK(strikes.size() == 8);
   for (size_t i = 1; i < strikes.size(); ++i) {
     int64_t gap = strikes[i].t_us - strikes[i - 1].t_us;
@@ -1800,34 +1824,29 @@ static const char* const kEveryRepairPlan = R"({"type":"led_frame_at","seq":0,"t
 {"type":"led_frame_at","seq":6,"t_us":1500000,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
 {"type":"led_frame_at","seq":7,"t_us":1750000,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
 {"type":"led_frame_at","seq":8,"t_us":1750000,"first":78,"count":2,"rgb":[40,40,40],"ch":1}
-{"type":"move_at","seq":9,"t_us":1863455,"target_steps":1200,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":10,"t_us":1988000,"pulse_us":24405,"ch":0}
-{"type":"led_frame_at","seq":11,"t_us":2000000,"first":78,"count":2,"rgb":[0,0,0],"ch":1}
-{"type":"led_frame_at","seq":12,"t_us":2000000,"first":78,"count":2,"rgb":[255,255,255],"ch":1}
-{"type":"move_at","seq":13,"t_us":2135999,"target_steps":5680,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":14,"t_us":2363000,"pulse_us":24405,"ch":0}
-{"type":"led_frame_at","seq":15,"t_us":2500000,"first":78,"count":2,"rgb":[0,0,0],"ch":1}
-{"type":"led_frame_at","seq":16,"t_us":2500000,"first":86,"count":2,"rgb":[40,40,40],"ch":1}
-{"type":"move_at","seq":17,"t_us":2760999,"target_steps":10160,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":18,"t_us":2988000,"pulse_us":24405,"ch":0}
-{"type":"led_frame_at","seq":19,"t_us":3000000,"first":86,"count":2,"rgb":[0,0,0],"ch":1}
-{"type":"led_frame_at","seq":20,"t_us":3000000,"first":86,"count":2,"rgb":[255,255,255],"ch":1}
-{"type":"led_frame_at","seq":21,"t_us":3500000,"first":86,"count":2,"rgb":[0,0,0],"ch":1}
-{"type":"led_frame_at","seq":22,"t_us":3500000,"first":0,"count":3,"rgb":[40,40,40],"ch":1}
-{"type":"move_at","seq":23,"t_us":3704999,"target_steps":3440,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":24,"t_us":3988000,"pulse_us":30000,"ch":0}
-{"type":"led_frame_at","seq":25,"t_us":4000000,"first":0,"count":3,"rgb":[0,0,0],"ch":1}
-{"type":"led_frame_at","seq":26,"t_us":4000000,"first":0,"count":3,"rgb":[255,255,255],"ch":1}
-{"type":"led_frame_at","seq":27,"t_us":4500000,"first":0,"count":3,"rgb":[0,0,0],"ch":1}
-{"type":"move_at","seq":28,"t_us":5823333,"target_steps":1200,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":29,"t_us":5988000,"pulse_us":24405,"ch":0}
-{"type":"strike_at","seq":30,"t_us":6488000,"pulse_us":24405,"ch":0}
-{"type":"strike_at","seq":31,"t_us":6988000,"pulse_us":24405,"ch":0}
-{"type":"strike_at","seq":32,"t_us":7488000,"pulse_us":24405,"ch":0}
-{"type":"strike_at","seq":33,"t_us":7988000,"pulse_us":24405,"ch":0}
-{"type":"strike_at","seq":34,"t_us":8488000,"pulse_us":24405,"ch":0}
-{"type":"strike_at","seq":35,"t_us":8988000,"pulse_us":24405,"ch":0}
-{"type":"strike_at","seq":36,"t_us":9488000,"pulse_us":24405,"ch":0}
+{"type":"ring_at","seq":9,"t_us":2000000,"pitch":72,"vel":80,"ch":0}
+{"type":"led_frame_at","seq":10,"t_us":2000000,"first":78,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":11,"t_us":2000000,"first":78,"count":2,"rgb":[255,255,255],"ch":1}
+{"type":"ring_at","seq":12,"t_us":2375000,"pitch":76,"vel":80,"ch":0}
+{"type":"led_frame_at","seq":13,"t_us":2500000,"first":78,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":14,"t_us":2500000,"first":86,"count":2,"rgb":[40,40,40],"ch":1}
+{"type":"ring_at","seq":15,"t_us":3000000,"pitch":79,"vel":80,"ch":0}
+{"type":"led_frame_at","seq":16,"t_us":3000000,"first":86,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":17,"t_us":3000000,"first":86,"count":2,"rgb":[255,255,255],"ch":1}
+{"type":"led_frame_at","seq":18,"t_us":3500000,"first":86,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":19,"t_us":3500000,"first":0,"count":3,"rgb":[40,40,40],"ch":1}
+{"type":"ring_at","seq":20,"t_us":4000000,"pitch":74,"vel":127,"ch":0}
+{"type":"led_frame_at","seq":21,"t_us":4000000,"first":0,"count":3,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":22,"t_us":4000000,"first":0,"count":3,"rgb":[255,255,255],"ch":1}
+{"type":"led_frame_at","seq":23,"t_us":4500000,"first":0,"count":3,"rgb":[0,0,0],"ch":1}
+{"type":"ring_at","seq":24,"t_us":6000000,"pitch":72,"vel":80,"ch":0}
+{"type":"ring_at","seq":25,"t_us":6500000,"pitch":72,"vel":80,"ch":0}
+{"type":"ring_at","seq":26,"t_us":7000000,"pitch":72,"vel":80,"ch":0}
+{"type":"ring_at","seq":27,"t_us":7500000,"pitch":72,"vel":80,"ch":0}
+{"type":"ring_at","seq":28,"t_us":8000000,"pitch":72,"vel":80,"ch":0}
+{"type":"ring_at","seq":29,"t_us":8500000,"pitch":72,"vel":80,"ch":0}
+{"type":"ring_at","seq":30,"t_us":9000000,"pitch":72,"vel":80,"ch":0}
+{"type":"ring_at","seq":31,"t_us":9500000,"pitch":72,"vel":80,"ch":0}
 )";
 static const char* const kSlowerPlan = R"({"type":"led_frame_at","seq":0,"t_us":0,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
 {"type":"led_frame_at","seq":1,"t_us":205480,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
@@ -1837,26 +1856,18 @@ static const char* const kSlowerPlan = R"({"type":"led_frame_at","seq":0,"t_us":
 {"type":"led_frame_at","seq":5,"t_us":1027398,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
 {"type":"led_frame_at","seq":6,"t_us":1232877,"first":0,"count":176,"rgb":[0,80,255],"ch":1}
 {"type":"led_frame_at","seq":7,"t_us":1438357,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
-{"type":"move_at","seq":8,"t_us":1507291,"target_steps":1200,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":9,"t_us":1631836,"pulse_us":24405,"ch":0}
-{"type":"led_frame_at","seq":10,"t_us":1643836,"first":54,"count":2,"rgb":[40,40,40],"ch":1}
-{"type":"move_at","seq":11,"t_us":1672648,"target_steps":3440,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":12,"t_us":1837315,"pulse_us":24405,"ch":0}
-{"type":"move_at","seq":13,"t_us":1878128,"target_steps":5680,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":14,"t_us":2042795,"pulse_us":24405,"ch":0}
-{"type":"led_frame_at","seq":15,"t_us":2054795,"first":54,"count":2,"rgb":[0,0,0],"ch":1}
-{"type":"led_frame_at","seq":16,"t_us":2054795,"first":54,"count":2,"rgb":[255,255,255],"ch":1}
-{"type":"move_at","seq":17,"t_us":2083607,"target_steps":7920,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":18,"t_us":2248274,"pulse_us":24405,"ch":0}
-{"type":"move_at","seq":19,"t_us":2289087,"target_steps":10160,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":20,"t_us":2453754,"pulse_us":24405,"ch":0}
-{"type":"led_frame_at","seq":21,"t_us":2465754,"first":54,"count":2,"rgb":[0,0,0],"ch":1}
-{"type":"move_at","seq":22,"t_us":2494566,"target_steps":12400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":23,"t_us":2659233,"pulse_us":24405,"ch":0}
-{"type":"move_at","seq":24,"t_us":2700046,"target_steps":14640,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":25,"t_us":2864713,"pulse_us":24405,"ch":0}
-{"type":"move_at","seq":26,"t_us":2905525,"target_steps":16880,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0,"ch":0}
-{"type":"strike_at","seq":27,"t_us":3070192,"pulse_us":24405,"ch":0}
+{"type":"ring_at","seq":8,"t_us":1643836,"pitch":72,"vel":80,"ch":0}
+{"type":"led_frame_at","seq":9,"t_us":1643836,"first":54,"count":2,"rgb":[40,40,40],"ch":1}
+{"type":"ring_at","seq":10,"t_us":1849315,"pitch":74,"vel":80,"ch":0}
+{"type":"ring_at","seq":11,"t_us":2054795,"pitch":76,"vel":80,"ch":0}
+{"type":"led_frame_at","seq":12,"t_us":2054795,"first":54,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"led_frame_at","seq":13,"t_us":2054795,"first":54,"count":2,"rgb":[255,255,255],"ch":1}
+{"type":"ring_at","seq":14,"t_us":2260274,"pitch":77,"vel":80,"ch":0}
+{"type":"ring_at","seq":15,"t_us":2465754,"pitch":79,"vel":80,"ch":0}
+{"type":"led_frame_at","seq":16,"t_us":2465754,"first":54,"count":2,"rgb":[0,0,0],"ch":1}
+{"type":"ring_at","seq":17,"t_us":2671233,"pitch":81,"vel":80,"ch":0}
+{"type":"ring_at","seq":18,"t_us":2876713,"pitch":83,"vel":80,"ch":0}
+{"type":"ring_at","seq":19,"t_us":3082192,"pitch":84,"vel":80,"ch":0}
 )";
 
 static void test_lite_plans_as_pinned() {
@@ -1913,9 +1924,9 @@ static void test_lite_plans_only_the_parts_the_board_plays() {
   MidiScore s = duet_score(100);
   bot(s, 1, 1.0, 72);
   human(s, 1, 1.0, 109);  // off the keyboard: no matter with no strip to light it
-  static constexpr Channel kNoLeds[] = {{ChannelKind::CarriageStriker, 0}};
+  static constexpr Channel kNoLeds[] = {{ChannelKind::CarriageStriker, 0, &kCarriageInstruments[0]}};
   PlanLines bottles = plan(s, Channels{kNoLeds, 1});
-  CHECK(bottles.of(Type::LedFrameAt).empty() && !bottles.of(Type::StrikeAt).empty());
+  CHECK(bottles.of(Type::LedFrameAt).empty() && !bottles.of(Type::RingAt).empty());
   MidiScore t = duet_score(100);
   bot(t, 1, 1.0, 72);
   human(t, 1, 1.0, 60);
@@ -1934,7 +1945,7 @@ static void test_lite_refuses_what_the_rig_cannot_store_or_play() {
   bot(one, 1, 1.0, 72);
   CHECK(plan_refusal(one, Channels{kMidiOnly, 1}) ==
         "the rig has no channel for any part: they need carriage_striker, led_strip");
-  static constexpr Channel kNoLeds[] = {{ChannelKind::CarriageStriker, 0}};
+  static constexpr Channel kNoLeds[] = {{ChannelKind::CarriageStriker, 0, &kCarriageInstruments[0]}};
   CHECK(plan_refusal(duet_score(100), Channels{kNoLeds, 1}) == "the song has nothing to play");
   MidiScore long_one = duet_score(100);  // 6000 beats is an hour at 100 bpm
   bot(long_one, 1, 1.0, 72);
@@ -2288,28 +2299,73 @@ static void test_a_fault_stops_the_hardware_before_it_is_sent() {
   Instruments instruments(hal, out, kRig);
   instruments.on_message(R"({"type":"home","seq":1})", 0);
   run_until(instruments, hal, 1000);
-  instruments.on_message(R"({"type":"move_at","seq":2,"ch":0,"t_us":2000,"target_steps":16880,"v_max_mm_s":20,"a_max_mm_s2":5000})", hal.now_us);
+  move_at(instruments, 2000, 16880, 20, 5000);
   run_until(instruments, hal, 1200000);  // the Hub falls silent while the carriage moves
   CHECK(!out.moving_when_told);
 }
 
-static void test_moves_at_no_sensible_speed_are_refused() {
+// What a note asks of the carriage and striker (duet_carriage_plan) ---------------------
+
+static Command note_for(Type type, int64_t t_us, uint8_t pitch) {
+  Command c = timed(type);
+  c.t_us = t_us;
+  c.pitch = pitch;
+  c.vel = 127;
+  return c;
+}
+
+static void test_a_note_asked_too_late_sounds_as_soon_as_it_can() {
+  const CarriageInstrument& plays = kSlowBottles;
+  CarriagePlan plan;
+  Command out[CarriagePlan::kMostCommands];
+  // In good time: it leaves so as to arrive as the strike is due, 12 ms before it sounds.
+  CHECK(plan.commands_for(note_for(Type::RingAt, 2000000, 72), plays, 0, out) == 2);
+  CHECK(out[0].type == Type::MoveAt && out[0].target_steps == 1200 && out[0].v_max_mm_s == 500);
+  CHECK(out[1].type == Type::StrikeAt && out[1].t_us == 1988000 && out[1].pulse_us == 30000);
+  CHECK(out[1].t_us - out[0].t_us == 124545);
+  // The same bottle at once: when the solenoid has recovered. C6 then: after the pulse.
+  CHECK(plan.commands_for(note_for(Type::RingAt, 2000001, 72), plays, 0, out) == 1);
+  CHECK(out[0].t_us == 1988000 + 60000);
+  CHECK(plan.commands_for(note_for(Type::RingAt, 2100000, 84), plays, 0, out) == 2);
+  CHECK(out[0].t_us == 2048000 + 30000);
+  CHECK(out[1].t_us == out[0].t_us + 507000);  // 196 mm
+  // Asked after its time: it leaves now.
+  CHECK(plan.commands_for(note_for(Type::RingAt, 3000000, 72), plays, 9000000, out) == 2);
+  CHECK(out[0].t_us == 9000000 && out[1].t_us == 9507000);
+}
+
+static void test_the_carriage_gets_ready_for_a_note() {
+  CarriagePlan plan;
+  Command out[CarriagePlan::kMostCommands];
+  CHECK(plan.commands_for(note_for(Type::ReadyAt, 1000000, 76), kSlowBottles, 0, out) == 1);
+  CHECK(out[0].type == Type::MoveAt && out[0].t_us == 1000000 && out[0].target_steps == 5680);
+  CHECK(plan.commands_for(note_for(Type::ReadyAt, 1000000, 76), kSlowBottles, 0, out) == 0);
+  CHECK(plan.commands_for(note_for(Type::RingAt, 3000000, 76), kSlowBottles, 0, out) == 1);
+  plan.start_anew(5680);  // told to stop, about there: it moves, to stand there exactly
+  CHECK(plan.commands_for(note_for(Type::RingAt, 5000000, 76), kSlowBottles, 0, out) == 2);
+}
+
+static void test_a_ring_no_bottle_sounds_is_refused() {
   SimHal hal;
   Capture out;
   Instruments instruments(hal, out, kRig);
-  const char* moves[] = {
-      R"({"type":"move_at","seq":1,"ch":0,"t_us":9,"target_steps":10,"v_max_mm_s":1e39,"a_max_mm_s2":5000})",
-      R"({"type":"move_at","seq":2,"ch":0,"t_us":9,"target_steps":10,"v_max_mm_s":-5,"a_max_mm_s2":5000})",
-      R"({"type":"move_at","seq":3,"ch":0,"t_us":9,"target_steps":10,"v_max_mm_s":500,"a_max_mm_s2":0})",
-      R"({"type":"move_at","seq":4,"ch":0,"t_us":9,"target_steps":10,"v_max_mm_s":500,"a_max_mm_s2":1e9})",
-  };
-  for (const char* move : moves) instruments.on_message(move, 0);
-  for (int seq = 1; seq <= 4; ++seq) {
-    std::string refused = R"("seq":)" + std::to_string(seq) + R"(,"status":"error: speed out of range")";
-    CHECK(out.has(refused.c_str()));
-  }
-  instruments.on_message(R"({"type":"move_at","seq":5,"ch":0,"t_us":9,"target_steps":10,"v_max_mm_s":800,"a_max_mm_s2":8000})", 0);
-  CHECK(out.has(R"({"type":"ack","seq":5,"status":"ok"})") && instruments.queued() == 1);
+  instruments.on_message(R"({"type":"ring_at","seq":1,"ch":0,"t_us":9,"pitch":73,"vel":90})", 0);
+  CHECK(out.has(R"({"type":"ack","seq":1,"status":"error: no bottle sounds that note"})"));
+  CHECK(instruments.queued() == 0);
+}
+
+static void test_a_note_after_a_stop_is_played_from_wherever_the_carriage_is() {
+  Rig r;
+  r.msg(R"({"type":"home","seq":1})");
+  r.run_until(1000);
+  r.msg(R"({"type":"ring_at","seq":2,"ch":0,"t_us":400000,"pitch":84,"vel":90})");
+  while (!r.hal.is_moving()) r.run_until(r.hal.now_us);
+  r.run_until(r.hal.now_us + 50000);
+  r.msg(R"({"type":"stop","seq":3})");  // on its way
+  CHECK(r.hal.position() > 0 && r.hal.position() < 16880 && r.instruments.queued() == 0);
+  r.msg(R"({"type":"ring_at","seq":4,"ch":0,"t_us":800000,"pitch":74,"vel":90})");
+  r.run_until(900000);
+  CHECK(r.strikes() == 1 && r.first_strike()->a == 3440 && !r.out.has("fault"));
 }
 
 // A board with no carriage (a lights board) has nothing to home: a song plays at once.
@@ -2505,7 +2561,7 @@ static void test_the_demo_plays_again_after_the_carriage_slipped() {
 
 // A rig with a microphone on channel 1, and its ears.
 struct HearingRig {
-  static constexpr Channel kChannels[] = {{ChannelKind::CarriageStriker, 0},
+  static constexpr Channel kChannels[] = {{ChannelKind::CarriageStriker, 0, &kCarriageInstruments[0]},
                                           {ChannelKind::Microphone, kHearingRate}};
   SimHal hal;
   Capture out;
@@ -2709,7 +2765,7 @@ static void test_listening_is_refused_without_a_microphone() {
 
 static void test_a_timed_command_for_the_microphone_channel_is_refused() {
   HearingRig rig(0.1);
-  rig.instruments.on_message(R"({"type":"strike_at","seq":1,"ch":1,"t_us":9,"pulse_us":20000})", 0);
+  rig.instruments.on_message(R"({"type":"ring_at","seq":1,"ch":1,"t_us":9,"pitch":72,"vel":90})", 0);
   CHECK(rig.out.has(R"("seq":1,"status":"error: no such channel")"));
 }
 
@@ -2732,13 +2788,16 @@ int main() {
   test_midi_out_alone();
   test_the_carriage_and_striker_alone();
   test_a_fault_stops_the_hardware_before_it_is_sent();
-  test_moves_at_no_sensible_speed_are_refused();
+  test_a_note_asked_too_late_sounds_as_soon_as_it_can();
+  test_the_carriage_gets_ready_for_a_note();
+  test_a_ring_no_bottle_sounds_is_refused();
+  test_a_note_after_a_stop_is_played_from_wherever_the_carriage_is();
   test_a_board_with_no_carriage_never_homes();
   test_homing_silences_the_notes_left_sounding();
   test_an_estop_while_homing_ends_the_homing();
   test_nothing_sounds_while_the_carriage_homes();
   test_queue_orders_by_time();
-  test_home_move_strike();
+  test_a_bottle_rings_at_its_time();
   test_the_carriage_moves_as_the_stepper_driver_moves_it();
   test_homing_finds_the_sensor_when_a_stepper_would();
   test_leds_outside_the_strip_are_refused();
@@ -2767,7 +2826,7 @@ int main() {
   test_a_stalled_upload_is_dropped();
   test_the_button_plays_the_next_plan_and_stops();
   test_stop_clears_what_the_hub_queued();
-  test_no_watchdog_stop_while_playing_from_memory();
+  test_a_slow_carriage_plays_from_memory_in_time();
   test_playing_from_memory_keeps_the_rig_safe();
   test_the_api_reports_the_device_and_plays_its_setlist();
   test_requests_are_routed_alike_on_every_transport();
@@ -2793,6 +2852,7 @@ int main() {
   test_midi_one_track_is_split_by_skyline();
   test_midi_warns_of_what_a_score_cannot_hold();
   test_lite_counts_in_then_plays_in_time_order();
+  test_lite_gives_the_carriage_time_for_the_first_note();
   test_lite_folds_notes_onto_bottles();
   test_lite_moves_a_too_fast_note_to_the_next_grid_point();
   test_lite_drops_a_note_it_cannot_reach();
