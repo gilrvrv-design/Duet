@@ -5,7 +5,7 @@ let held = false;
 function busy(on) {
   held = on;
   for (const id of ["start", "ways"]) $(id).disabled = on;
-  for (const id of ["learn", "record", "forget"]) $(id).disabled = on || !keyboard;
+  for (const id of ["learn", "record", "forget", "again"]) $(id).disabled = on || !keyboard;
   for (const note of document.querySelectorAll(".needs-rig")) note.hidden = keyboard !== null;
   offerPianist();
 }
@@ -57,11 +57,11 @@ async function listenTo(chosen) {
   keyboard = null;
   busy(held);
   for (const id of ["kept", "learned-count", "asking", "recording-state"]) $(id).textContent = "";
-  $("learned").replaceChildren();
+  unlist();
   $("forget").hidden = $("downloaded").hidden = true;
   $("state").textContent = "";
   judging();
-  for (const key of $("piano").children) key.classList.remove("learned");
+  drawPiano(KEYS.piano);  // until a board says which keys its piano has
   const named = await micInputs(board);
   if (pianist !== chosen) return;
   inputs = named;
@@ -70,7 +70,7 @@ async function listenTo(chosen) {
   offerWay();
   offerSaving();
   $("choosing").hidden = $("test").hidden = false;
-  inView(60, true);  // the middle of the piano first
+  middleInView();
   if (pianist === "real") return showBoard();
   $("board").textContent = PIANISTS[pianist].says;
 }

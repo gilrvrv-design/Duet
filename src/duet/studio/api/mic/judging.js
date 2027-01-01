@@ -2,17 +2,20 @@
 // A note on the piano and in the list: heard, or judged where what was played is known.
 const MARKS = { right: (name) => `✓ ${name}`, wrong: (name) => `✗ ${name} not played`, missed: (name) => `${name} missed`, outside: (name) => `${name} outside this method's keys` };
 function show(item, pitch, result) {
+  if (pitch >= shown.low && pitch <= shown.high) light(pitch, result);  // a microphone may name a key the piano does not have
+  item.className = result ?? "";
+  item.textContent = result ? MARKS[result](nameOf(pitch)) : nameOf(pitch);
+  if (!item.isConnected) $("heard").prepend(item);
+  while ($("heard").children.length > LAST) $("heard").lastChild.remove();
+}
+function light(pitch, result) {
   const key = $("piano").querySelector(`[data-pitch="${pitch}"]`);
   key.classList.remove(...Object.keys(MARKS));
   key.classList.add("lit");
+  if (result) key.classList.add(result);
   clearTimeout(key.dim);
   key.dim = setTimeout(() => key.classList.remove("lit"), LIT_MS);
   if (pianist !== "screen") inView(pitch);  // not moved from under a finger
-  item.className = result ?? "";
-  item.textContent = result ? MARKS[result](nameOf(pitch)) : nameOf(pitch);
-  if (result) key.classList.add(result);
-  if (!item.isConnected) $("heard").prepend(item);
-  while ($("heard").children.length > LAST) $("heard").lastChild.remove();
 }
 function heard({ pitch, at_ms }) {
   if (pianist === "real") return show(el("li"), pitch);  // what was played is not known

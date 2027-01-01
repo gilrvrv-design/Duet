@@ -13,9 +13,9 @@ function drawWays() {
     return row;
   }));
 }
-// The keys a way hears, in words; and whether they are all of the piano's.
-const hearsAll = (way) => KEYS.heard[way][0] <= KEYS.piano.low && KEYS.heard[way][1] >= KEYS.piano.high;
-const keysOf = (way) => hearsAll(way) ? `all ${KEYS.piano.high - KEYS.piano.low + 1} keys`
+// The keys a way hears, in words; and whether they are all of the piano's drawn.
+const hearsAll = (way) => KEYS.heard[way][0] <= shown.low && KEYS.heard[way][1] >= shown.high;
+const keysOf = (way) => hearsAll(way) ? `all ${shown.high - shown.low + 1} keys`
   : `${KEYS.heard[way].map(nameOf).join(" to ")}${way === "hub" ? ", and the keys learned" : ""}`;
 // whether the way chosen listens for a key: with a piano's profile, a learned key wherever it is
 const listenedFor = (pitch) => (pitch >= KEYS.heard[hearing][0] && pitch <= KEYS.heard[hearing][1])

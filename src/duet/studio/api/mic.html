@@ -15,7 +15,7 @@
   .piano .key.black { position: absolute; top: 0; height: 62%; background: #24211d; border-color: #24211d; z-index: 1; }
   /* played by touch: keys wide enough for a finger, some octaves in view */
   #keys { position: relative; overflow: hidden; }
-  .piano.playable { width: 1872px; height: 170px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .piano.playable { width: calc(var(--whites) * 36px); min-width: 100%; height: 170px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   .piano.playable .key { cursor: pointer; }
   .piano .key.down { filter: brightness(.8); }
   .piano .key.unheard { background: #e4ded1; }
@@ -51,9 +51,13 @@
   .piano .key.asked { outline: 3px solid var(--accent); outline-offset: -3px; }
   .piano.by-profile .key.learned { box-shadow: inset 0 -8px 0 var(--accent); }
   ol.learned { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
-  ol.learned li { font: 500 13px "IBM Plex Mono", monospace; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
-  ol.learned li.learned { border-color: var(--accent); }
-  ol.learned li.unheard { color: var(--bad); }
+  ol.learned button { font: 500 13px "IBM Plex Mono", monospace; color: inherit; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; cursor: pointer; }
+  ol.learned button:disabled { cursor: default; }
+  ol.learned button.learned { border-color: var(--accent); }
+  ol.learned button.unheard { color: var(--bad); }
+  fieldset.again { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; }
+  fieldset.again legend { padding: 0; font-size: 14px; color: var(--muted); }
+  fieldset.again:disabled legend { display: none; }  /* not while one is learned */
   /* recording the script: the choice of bottles, and the download at the end */
   fieldset.choice { border: 0; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
   fieldset.choice legend { padding: 0; margin-bottom: 6px; font-weight: 500; }
@@ -118,7 +122,10 @@
       </div>
     </div>
     <p class="note" id="asking" role="status" aria-live="polite"></p>
-    <ol class="learned" id="learned" aria-label="Each key, as learned"></ol>
+    <fieldset class="again" id="again" hidden>
+      <legend>Tap a key to learn it on its own.</legend>
+      <ol class="learned" id="learned" aria-label="Each key, as learned"></ol>
+    </fieldset>
   </section>
 
   <section class="card" aria-labelledby="record-h" id="recording">
@@ -170,7 +177,7 @@ let learning = null;
 /*DUET_MIC_LEARNING*/
 /*DUET_MIC_RECORDING*/
 /*DUET_MIC_PIANISTS*/
-drawPiano();
+drawPiano(KEYS.piano);
 offerPianists();
 }
 </script>
