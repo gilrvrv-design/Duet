@@ -132,7 +132,7 @@ reported with the plan's number.
 | `play` | `slot` | no | `ack` | Homes, then plays the stored plan on its own (below) |
 | `stop` | — | no | `ack` | Stops playing: a stored plan, or the Hub's queued commands (a live performance stopped from the page). Clears the queue, stops the carriage, LEDs and MIDI notes off |
 | `greet` | — | no | `hello`, then the `channel`s | The Hub's first message on a serial link (below) |
-| `describe` | — | no | `carriage` | Asks for the carriage's own numbers. Sent only to a device whose carriage channel has a `count`: one without is not asked. No firmware has it yet: the Hub is ready for it |
+| `describe` | — | no | `carriage` | Asks for the carriage's own numbers. Sent only to a device whose carriage channel has a `count`: one without is not asked. The bench's firmware (`esp32-bench`) gives them |
 | `listen` | `ch`, `on`, `sound` (optional) | no | `ack`; `error` with no microphone wired, or no ears to name the notes | Starts (or stops) sending what the microphone hears: the notes, or with `sound` the sound itself (below) |
 | `expect` | `ch`, `t_us`, `pitches` (1–10) | yes | `ack`; `error: not listening` unless listening for notes | Wait mode: listens for these notes, pressed at `t_us` or later |
 | `bottle` | `ch`, `t_us`, `pitch` | yes | `ack`; `error: no bottle sounds that note` while listening for notes | A bottle another board strikes sounds `pitch` at `t_us`: not the pianist. Ignored unless listening for notes |
@@ -142,7 +142,7 @@ reported with the plan's number.
 | Type | Fields | When |
 |---|---|---|
 | `hello` | `protocol`, `device_id`, `board`, `profile`, `features` (list), `channels` (how many) | When a WebSocket connects; on a serial link, in answer to `greet` |
-| `channel` | `ch`, `kind`; a carriage: `count` (the notes whose positions it gives when asked, `describe`; no firmware sends it yet), `steps_per_mm`, `travel_steps`, `duty_limit`, `duty_window_us`, `max_pulse_us`; a strip: `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`, `lights` (left out if false); anything else: `count` | Right after `hello`, one per channel |
+| `channel` | `ch`, `kind`; a carriage: `count` (the notes whose positions it gives when asked, `describe`; 0: none), `steps_per_mm`, `travel_steps`, `duty_limit`, `duty_window_us`, `max_pulse_us`; a strip: `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`, `lights` (left out if false); anything else: `count` | Right after `hello`, one per channel |
 | `carriage` | `seq` 0, `ch`, `v_max_mm_s`, `a_max_mm_s2`, `settle_ms`, `recovery_ms`, `latency_ms`, `positions` (steps, one per note) | In answer to `describe`. The Hub fits songs to these numbers in place of its profile's; for a device that does not give them, it uses the profile's |
 | `ack` | `status`: `ok` or `error: …` | For every command except `heartbeat` and `time_ping`, and the lines of a plan upload (one ack after the last) |
 | `time_pong` | `t1`, `t2` (arrived), `t3` (left), device clock | Answer to `time_ping` |

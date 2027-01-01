@@ -161,7 +161,7 @@ class Hello(Message):
 class Channel(Message):
     """One thing the device drives. A carriage-striker channel carries the safety limits
     the firmware enforces, and the count of notes whose positions it gives when asked
-    (``Describe``; 0: none, as every firmware so far); an LED strip its number of
+    (``Describe``; 0: none); an LED strip its number of
     LEDs and where it lies over the keys, as the board is set up: the white key its first
     LED starts at, nudged so many mm right, its LEDs a metre, how wide the piano's white
     keys are, its lowest and highest keys (MIDI), and whether it takes ``LightAt``

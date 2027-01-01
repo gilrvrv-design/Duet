@@ -748,8 +748,8 @@ bottles-v1` and plays the same songs at the most the firmware allows (2 m/s, 100
 with next to no time for a strike. A piano needs no second file: its board
 describes itself (its keys and LED strip) when it connects. A bottle rig may do so too:
 songs are fitted to the speeds, strike times and bottle positions it gives
-(docs/device-protocol.md), and to the profile's where it gives none. No firmware gives
-them yet.
+(docs/device-protocol.md), and to the profile's where it gives none. The
+bench's firmware gives its speeds.
 
 ```yaml
 schema: duet-instrument/1

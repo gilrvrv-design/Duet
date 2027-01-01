@@ -69,7 +69,7 @@ class SimulatedDevice:
     device_id: str = "sim-1"
     protocol: int = PROTOCOL  # another value plays a device on an older firmware
     lights: bool = True  # False: on firmware whose strip takes only LED frames
-    describes: bool = False  # tells of its carriage when asked, as no firmware does yet
+    describes: bool = False  # tells of its carriage when asked, as the bench's firmware does
     carriage: Carriage | None = field(init=False)  # what it says of it, when asked
     rig: SimulatedRig = field(init=False)
     commands: int = 0

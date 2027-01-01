@@ -10,11 +10,13 @@ import pytest
 
 import native_device
 from duet.conductor.link.gateway import DeviceGateway
+from duet.conductor.link.limits import as_it_says
 from duet.conductor.link.lines import LineLink
 from duet.conductor.perform import RealClock, VirtualClock, lights_apart, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.listener.rig_ears import RigEars
 from duet.music.song import load_song
+from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.performers import in_use
 from duet.protocol import MICROPHONE, Bottle, LightAt
 from duet.rig_sim.rig import SimulatedRig
@@ -79,6 +81,32 @@ def test_two_firmware_boards_share_a_performance():
     assert sum(1 for line in rig_lines if STRIKE.match(line)) == 9
     assert not any(STRIKE.match(line) for line in light_lines)
     assert lit and not any(LED.match(line) for line in rig_lines)
+
+
+def test_the_bottle_board_plays_at_its_own_speed_beside_the_piano_s_board():
+    """The rig as it is built: the bench's bottle board, which says how fast its carriage
+    goes, and the piano's own board. The song is fitted to what the bottle board says, and
+    every bottle is struck, the carriage in place."""
+    bottles = native_device.start(binary=native_device.BOTTLES)
+    piano = native_device.start(binary=native_device.PIANO)
+    try:
+        with (
+            DeviceGateway(bottles.serial_url, timeout_s=10, profile=BOTTLES) as rig,
+            DeviceGateway(piano.serial_url, timeout_s=10) as lights,
+        ):
+            assert (rig.carriage.v_max_mm_s, rig.carriage.a_max_mm_s2) == (100, 800)
+            robot = as_it_says(BOTTLES, rig.carriage)
+            fitted, playing = for_the_rig(load_song(EXAMPLE), robot)
+            routes = lights_apart(fitted.song, rig, lights, playing)
+            perf = perform(fitted.song, routes, RealClock(), instruments=playing)
+            for gateway in (rig, lights):
+                gateway.wait_acked()
+            notes = sum(p.performer == "bot" for p in perf.planned)
+            assert eventually(lambda: sum(map(bool, map(STRIKE.match, rig.console))) == notes, 10)
+            assert rig.errors == lights.errors == [] and rig.faults == lights.faults == []
+            assert any(LED.match(line) for line in lights.console)
+    finally:
+        bottles.stop(), piano.stop()
 
 
 def test_a_board_on_a_usb_serial_port_speaks_lines():

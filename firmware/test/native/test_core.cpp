@@ -339,6 +339,31 @@ static void test_greeting_hello_then_channels_and_oversize_is_rejected() {
     // On a serial link the Hub asks for the greeting, and hears the same again.
     player.on_message(R"({"type":"greet","seq":0})", 0);
     CHECK(out.sent.size() == 10 && out.sent[5] == out.sent[0] && out.sent[9] == out.sent[4]);
+    // It said nothing of its carriage (no positions to give), and says nothing when asked.
+    CHECK(out.sent[1].find(R"("count":0,)") != std::string::npos);
+    player.on_message(R"({"type":"describe","seq":0})", 0);
+    CHECK(out.sent.size() == 10);
+  }
+  {  // A build that gives its carriage's numbers says how many bottles, and gives them asked.
+    const Channel said[] = {{ChannelKind::CarriageStriker, 0, &kCarriageInstruments[0]}};
+    const Channels channels{said, 1};
+    SimHal hal;
+    Capture out;
+    Instruments instruments(hal, out, channels);
+    MemorySetlist store;
+    Player player(instruments, store, out,
+                  Identity{"duet-rig-1", "esp32-classic", "bottles-v1", kWifi, channels});
+    player.greet();
+    CHECK(out.sent[1].find(R"("count":8,)") != std::string::npos);
+    player.on_message(R"({"type":"describe","seq":0})", 0);
+    CHECK(out.sent.back() ==
+          R"({"type":"carriage","seq":0,"ch":0,"v_max_mm_s":2000,"a_max_mm_s2":40000,)"
+          R"("settle_ms":15,"recovery_ms":60,"latency_ms":12,)"
+          R"("positions":[1200,3440,5680,7920,10160,12400,14640,16880]})");
+  }
+  for (const CarriageInstrument& plays : kCarriageInstruments) {  // each fits one message
+    char text[kMaxMessage + 1];
+    CHECK(static_cast<size_t>(write_carriage(text, sizeof text, 0, plays)) <= kMaxMessage);
   }
   // The longest hello possible (every feature, long names) still fits one message.
   char buf[kMaxMessage + 1];

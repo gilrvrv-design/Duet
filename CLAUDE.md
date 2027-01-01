@@ -111,11 +111,11 @@ The Pragmatic Programmer, applied:
 - Fly's own GitHub connection for `duet-p8mykg` should be off (Fly dashboard → the app →
   its GitHub deploys): `main` holds only checked code, but Fly's own deploy skips the
   check that the site then runs it. Not yet confirmed by the user.
-- Firmware, for later: the bottle rig giving its own numbers when asked (`describe`,
-  docs/device-protocol.md). The Hub is ready for it and uses the profile file's numbers
-  until then. To do: write it in the firmware (a first version is in the history, commit
-  a5d90d4), flash the bottle rig and check it on hardware, then measure its carriage and
-  store the measured numbers on the rig. The piano board needs no update.
+- Firmware, on the branch `feature/xylophone-firmware`: the bench's bottle board gives its
+  own numbers when asked (`describe`, docs/device-protocol.md): its speeds are the bench
+  sketches' (`firmware/src/rig_instrument.h`), its positions still the profile's
+  placeholders. To do: flash the bottle rig and check it on hardware, then measure its
+  carriage. The piano board needs no update.
 - Bug, firmware: the bottle rig's distance sensor should find the bottles, and does not. It
   only refuses a strike where it sees none (`OFF_BOTTLE`, `DUET_BOTTLE_SENSOR` builds). To
   do: after homing, sweep the rail, take each bottle's position from the sensor, check

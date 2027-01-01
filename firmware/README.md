@@ -20,7 +20,7 @@ its own. The names follow [components](../docs/design/components.md): the rig ru
 | `boards/esp32-classic/xylophone_pins.h`, `src/xylophone_rig.h` | The xylophone's pins on the DevKitC, and its facts on any board | compiled |
 | `src/main_demo.cpp`, `src/demo_song.h` | The xylophone demo (`xylophone-demo`): the hardware and the song for the core's `XylophoneDemo`, which homes and plays it through `CarriageStriker` | the demo and its song run on the simulated carriage in `make test`; the board build is compiled, also in CI |
 | `src/main_qemu.cpp` | The core in Espressif's QEMU emulator, with stubbed hardware (QEMU.md) | compiled; run by the full loop when QEMU is installed |
-| `host/duet_device.cpp` | The core as a Linux process, with stubbed hardware: the full-loop tests' device. Built three times: `build/duet_device` (with Orchestrator Lite), `build/duet_device_basic` (without) and `build/duet_device_piano` (as the piano's own board: no carriage, the SP805E's strip, `boards/sp805e/piano.h`) | the full loop, in `make check` |
+| `host/duet_device.cpp` | The core as a Linux process, with stubbed hardware: the full-loop tests' device. Built four times: `build/duet_device` (with Orchestrator Lite), `build/duet_device_basic` (without), `build/duet_device_piano` (as the piano's own board: no carriage, the SP805E's strip, `boards/sp805e/piano.h`) and `build/duet_device_bottles` (as the bench's bottle board: its carriage's own speeds) | the full loop, in `make check` |
 | `test/native/` | Unit tests, and `duet_core_cli` for the conformance suite | `make test` |
 
 The objects these files make, what each does, and the interfaces through which the same
@@ -34,7 +34,7 @@ core runs on the ESP32, in the simulator and on a PC:
 |---|---|---|
 | `esp32-classic` | ESP32 DevKitC, 4 MB flash: the rig as wired in the rig guide | wifi, flash, play_button, estop_button, web |
 | `esp32-classic-lite` | `esp32-classic` with Orchestrator Lite (`DUET_ORCHESTRATOR_LITE`) | as `esp32-classic`, and orchestrator-lite |
-| `esp32-bench` | `esp32-classic` with no emergency stop button wired yet (`DUET_NO_ESTOP_BUTTON`): the firmware claims none and leaves its pin alone; a stepper driver set to full steps (`DUET_DRIVER_MICROSTEPS=1`); and the distance sensor on the carriage (`DUET_BOTTLE_SENSOR`, a VL53L1X on SDA 16, SCL 17), so a strike off a bottle is refused, with MIDI out moved to GPIO 4 | wifi, flash, play_button, web |
+| `esp32-bench` | `esp32-classic` with no emergency stop button wired yet (`DUET_NO_ESTOP_BUTTON`): the firmware claims none and leaves its pin alone; a stepper driver set to full steps (`DUET_DRIVER_MICROSTEPS=1`); and the distance sensor on the carriage (`DUET_BOTTLE_SENSOR`, a VL53L1X on SDA 16, SCL 17), so a strike off a bottle is refused, with MIDI out moved to GPIO 4; it tells the Hub its carriage's speeds, those of the bench's sketches (`DUET_BENCH_CARRIAGE`) | wifi, flash, play_button, web |
 | `xylophone-demo` | The bench's xylophone alone (`src/main_demo.cpp`): it homes and plays a short built-in sequence, for showing and debugging it. Play button, or `p` in the Serial Monitor | none: no Wi-Fi, no Hub, no web app |
 | `esp32-lights` | `esp32-bench` without the distance sensor, named `duet-lights-1`: a second board that only lights the piano | as `esp32-bench` |
 | `piano-sp805e` | BTF-LIGHTING SP805E, the piano's controller: LED strip on IO16, microphone on IO36, play button on IO0, no carriage (`DUET_NO_CARRIAGE`, `DUET_MICROPHONE`), named `duet-piano-1` | wifi, flash, play_button, web |

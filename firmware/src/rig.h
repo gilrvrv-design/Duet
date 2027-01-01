@@ -5,6 +5,7 @@
 #include "duet_channels.hpp"
 #include "duet_config.hpp"
 #include "duet_hearing.hpp"
+#include "rig_instrument.h"
 #include "xylophone_rig.h"
 
 // Its name on the network (<id>.local) and to the Hub; a second board, such as the piano's
@@ -13,7 +14,6 @@
 #define DUET_DEVICE_ID "duet-rig-1"
 #endif
 constexpr const char* DEVICE_ID = DUET_DEVICE_ID;
-constexpr const char* PROFILE_ID = "bottles-v1";  // the instrument its carriage plays
 constexpr const char* KEYBOARD_ID = "piano-88";   // the keyboard under its LED strip
 constexpr uint16_t WS_PORT = 8765;   // the Hub's link
 constexpr uint16_t HTTP_PORT = 80;  // the web app and device API
@@ -38,7 +38,7 @@ constexpr int32_t MIC_RATE = 0;
 // (DUET_NO_CARRIAGE), the LED strip over the keys, MIDI out, the microphone by the piano.
 constexpr duet::Channel RIG_CHANNELS[] = {
 #ifndef DUET_NO_CARRIAGE
-    {duet::ChannelKind::CarriageStriker, 0},
+    {duet::ChannelKind::CarriageStriker, 0, SAID_OF_CARRIAGE},
 #endif
     {duet::ChannelKind::LedStrip, 0},  // its LEDs: the piano setup's (Config::piano)
     {duet::ChannelKind::MidiOut, 0},

@@ -20,6 +20,7 @@ FIRMWARE = ROOT / "firmware"
 BINARY = FIRMWARE / "build" / "duet_device"  # built with the optional Orchestrator Lite
 BASIC = FIRMWARE / "build" / "duet_device_basic"  # built without it
 PIANO = FIRMWARE / "build" / "duet_device_piano"  # built as the piano's own board (the SP805E's)
+BOTTLES = FIRMWARE / "build" / "duet_device_bottles"  # built as the bench's bottle board
 
 
 @dataclass
