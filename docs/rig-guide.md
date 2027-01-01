@@ -536,7 +536,7 @@ flowchart TD
     ok -->|"no: Duet-setup is back after 20 s"| wifi["Check the name and password;<br/>the ESP32 needs 2.4 GHz Wi-Fi"]
 ```
 
-The first time, the rig opens its own Wi-Fi network, `Duet-setup`: join it from a phone,
+The first time, the rig opens its own Wi-Fi network, `Duet-setup` (the bottle rig: `Duet-setup-bottles`): join it from a phone,
 choose your Wi-Fi on the setup page and save ([how Wi-Fi setup works](device-api.md#wi-fi-setup)).
 The rig's own page is then at `http://duet-rig-1.local`
 ([device API](device-api.md)).

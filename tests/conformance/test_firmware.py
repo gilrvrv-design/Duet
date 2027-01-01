@@ -15,6 +15,7 @@ from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.repair import repair_robot
 from duet.protocol import (
+    BOTTLES_SETUP_SSID,
     JOIN_TIMEOUT_MS,
     RIG_CHANNELS,
     RIG_LEDS,
@@ -258,7 +259,9 @@ def test_the_setup_network_is_the_one_the_firmware_opens():
     """The pages' Wi-Fi help names the network a board opens, and when (SETUP_SSID and
     JOIN_TIMEOUT_MS in firmware/src/rig.h)."""
     rig = (ROOT / "firmware" / "src" / "rig.h").read_text()
-    assert re.search(r'\bSETUP_SSID = "([^"]*)"', rig).group(1) == SETUP_SSID
+    assert re.search(r'define DUET_SETUP_SSID "([^"]*)"', rig).group(1) == SETUP_SSID
+    boards = (ROOT / "firmware" / "platformio.ini").read_text()
+    assert re.findall(r'-DDUET_SETUP_SSID="([^"]*)"', boards) == [BOTTLES_SETUP_SSID]
     assert int(re.search(r"\bJOIN_TIMEOUT_MS = (\d+)", rig).group(1)) == JOIN_TIMEOUT_MS
 
 

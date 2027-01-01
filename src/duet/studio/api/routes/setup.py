@@ -11,7 +11,7 @@ import segno
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
-from duet.protocol import JOIN_TIMEOUT_MS, PROTOCOL, SETUP_SSID
+from duet.protocol import BOTTLES_SETUP_SSID, JOIN_TIMEOUT_MS, PROTOCOL, SETUP_SSID
 from duet.studio.api.firmware_update import (
     BOARDS,
     INSTALL,
@@ -53,6 +53,7 @@ def board_commands() -> str:
 # The page's parts, the same for every request.
 PARTS = {
     "<!--DUET_SETUP_SSID-->": SETUP_SSID,
+    "<!--DUET_BOTTLES_SETUP_SSID-->": BOTTLES_SETUP_SSID,
     "<!--DUET_JOIN_SECONDS-->": str(JOIN_TIMEOUT_MS // 1000),
     "<!--DUET_JOIN_SETUP_QR-->": join_qr(),
     "<!--DUET_UPDATE_FIRMWARE_ID-->": SECTION_ID,

@@ -201,7 +201,8 @@ Boards that serve it report the `web` feature; QEMU's serial-only board does not
 ## Wi-Fi setup
 
 A board with nothing saved, or one that cannot join its saved network within 20 seconds,
-opens an open network called `Duet-setup`. On that network, every name leads to the
+opens an open network called `Duet-setup` (the bottle rig, `esp32-bench`:
+`Duet-setup-bottles`). On that network, every name leads to the
 board (a captive portal), so a phone shows the setup page by itself. The page puts the
 Wi-Fi form first while `network` is `setup`. The board keeps trying a saved network
 meanwhile, and closes `Duet-setup` once it has joined. The site's Setup page

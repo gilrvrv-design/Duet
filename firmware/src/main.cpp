@@ -332,7 +332,7 @@ void announce_link();
 void report_join_failure(WiFiEvent_t, WiFiEventInfo_t info);
 
 // Join the saved network, or (none saved, or it cannot be joined) open the setup network
-// "Duet-setup" for a phone to connect to. With a saved network the board keeps trying it
+// (SETUP_SSID) for a phone to connect to. With a saved network the board keeps trying it
 // meanwhile, and closes the setup network once it has joined (loop()).
 void start_network() {
   WiFi.setSleep(false);  // power saving adds tens of ms of latency
@@ -367,7 +367,7 @@ void report_join_failure(WiFiEvent_t, WiFiEventInfo_t info) {
   Serial.printf("duet: could not join the Wi-Fi: %s\n", why.c_str());
 }
 
-// The setup network "Duet-setup", beside the saved network if there is one (the board
+// The setup network (SETUP_SSID), beside the saved network if there is one (the board
 // keeps trying that meanwhile). Nothing happens if it is open already.
 void open_setup_network() {
   if (setup_network) return;

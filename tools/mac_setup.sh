@@ -69,7 +69,7 @@ if [ "$ACTION" = "upload" ]; then
     || echo "No USB serial port seen: try a data cable, or the board's USB driver (CH340 or CP2102)."
   pio run -e "$BOARD" -t upload
   echo
-  echo "Burnt. The first time, join the Wi-Fi network \"Duet-setup\" from a phone and open"
+  echo "Burnt. The first time, join its Wi-Fi network (\"Duet-setup\", the bottle rig's \"Duet-setup-bottles\") from a phone and open"
   echo "http://192.168.4.1 to choose the home Wi-Fi. Serial monitor: cd \"$root/firmware\" && pio device monitor"
 else
   step "Building $BOARD (the first build downloads the ESP32 tools: a few minutes)"

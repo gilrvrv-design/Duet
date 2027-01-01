@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from playwright.sync_api import expect
 
-from duet.protocol import JOIN_TIMEOUT_MS, PROTOCOL, SETUP_SSID
+from duet.protocol import BOTTLES_SETUP_SSID, JOIN_TIMEOUT_MS, PROTOCOL, SETUP_SSID
 from duet.studio.api.app import create_app
 from duet.studio.api.codecs import new_store
 from duet.studio.api.firmware_update import (
@@ -53,10 +53,10 @@ def test_the_page_shows_the_steps_and_the_code(hub, browser):
     expect(steps).to_have_count(4)
     seconds = JOIN_TIMEOUT_MS // 1000
     expect(steps.first).to_have_text(
-        f"Away from its saved Wi-Fi, the rig opens its own network, {SETUP_SSID}, "
-        f"after {seconds} s."
+        f"Away from its saved Wi-Fi, the rig opens its own network, {SETUP_SSID} "
+        f"(the bottle rig: {BOTTLES_SETUP_SSID}), after {seconds} s."
     )
-    expect(steps.nth(1)).to_contain_text("Scan to join it.")
+    expect(steps.nth(1)).to_contain_text(f"Scan to join {SETUP_SSID}")
     code = steps.nth(1).locator("svg")
     expect(code).to_be_visible()
     box = code.bounding_box()

@@ -17,7 +17,12 @@ constexpr const char* DEVICE_ID = DUET_DEVICE_ID;
 constexpr const char* KEYBOARD_ID = "piano-88";   // the keyboard under its LED strip
 constexpr uint16_t WS_PORT = 8765;   // the Hub's link
 constexpr uint16_t HTTP_PORT = 80;  // the web app and device API
-constexpr const char* SETUP_SSID = "Duet-setup";  // open; up only while no Wi-Fi is joined
+// Its setup network: open; up only while no Wi-Fi is joined. The bottle rig's has a name of
+// its own (env:esp32-bench), so a phone can tell it from the piano rig's.
+#ifndef DUET_SETUP_SSID
+#define DUET_SETUP_SSID "Duet-setup"
+#endif
+constexpr const char* SETUP_SSID = DUET_SETUP_SSID;
 constexpr uint32_t JOIN_TIMEOUT_MS = 20000;       // then the setup network opens too
 // The piano under the LED strip until a person sets it up on the board's page: the
 // board's own (DUET_PIANO in board.h), else 88 keys under 1.22 m of 144 LED/m strip.
