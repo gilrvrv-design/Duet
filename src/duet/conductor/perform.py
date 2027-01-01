@@ -24,14 +24,14 @@ from duet.music.timing import seconds_per_beat
 from duet.orchestrator.feasibility import max_speed_up
 from duet.orchestrator.performers import NO_OVERRIDES, Instruments, carriage_bots, people
 from duet.orchestrator.plan import Plan, PlannedNote, build_plan, human_onsets
-from duet.orchestrator.timelines import COUNT_IN_BARS, HOME_STEPS
+from duet.orchestrator.timelines import COUNT_IN_BARS
 from duet.protocol import (
     CHANNEL_KIND,
     Home,
     LightAt,
     Message,
-    MoveAt,
-    StrikeAt,
+    ReadyAt,
+    RingAt,
     message_time_us,
 )
 from duet.record import MODES, Expected, Mode, Record
@@ -109,7 +109,7 @@ class BackToBack:
     count-in and no glow at its end; where each bot's carriage is now, when it is to start
     (or as soon after as it can), and how long before that its first message is ready."""
 
-    start_steps: Mapping[str, int]  # bot part -> steps
+    start_on: Mapping[str, int]  # bot part -> the bottle it is at, by its note (home: none)
     start_us: int
     buffer_s: float
 
@@ -126,7 +126,7 @@ class Performance:
     waited_us: int = 0  # total time spent waiting for the pianist (wait mode)
     played: list = field(default_factory=list)  # what the pianist played, if heard
     final_rate: float = 1.0  # follow mode: clock time per score time at the end
-    end_steps: dict[str, int] = field(default_factory=dict)  # bot part -> carriage at the end
+    ends_on: dict[str, int] = field(default_factory=dict)  # bot part -> the last bottle's note
     beat_us: int = 0  # one beat at the song's tempo
     # When each of the pianist's notes was due (its index in ``planned`` -> clock time),
     # once known: as planned in play mode, when the bots began to wait for it in wait
@@ -272,8 +272,7 @@ def perform(
     watcher.planned(perf)
     watcher.timed(Timing(perf.start_us, 0, 1.0))
     _enter(perf, State.COUNT_IN)
-    start_steps = after.start_steps if after else {}
-    sender = _Sender(routes, plan, keys, perf, score, instruments, start_steps)
+    sender = _Sender(routes, plan, keys, perf)
     if keys is not None and mode == "follow":
         return _follow(perf, plan, score, instruments, sender, clock, keys, watcher)
     gates = (
@@ -295,7 +294,7 @@ def _prepared(
     _check_routes(score, routes, instruments)
     _enter(perf, State.PREPARING)
     plan = build_plan(
-        score, instruments=instruments, start_steps=after.start_steps if after else None,
+        score, instruments=instruments, start_on=after.start_on if after else None,
         count_in=after is None, show_next=show_next, finish=after is None,
     )  # fmt: skip
     _check_channels(plan, routes)  # before anything moves
@@ -378,15 +377,9 @@ def _schedule(
     preroll_s = max((t.preroll_s for t in plan.timelines.values()), default=0.0)
     earliest = clock.now_us() + round((buffer_s + max(count_in_s, preroll_s)) * 1_000_000)
     perf.start_us = max(after.start_us, earliest) if after else earliest
-    start_steps = after.start_steps if after else {}
     plan = plan.at(perf.start_us)
     perf.planned = plan.planned
-    perf.end_steps = {
-        part: timeline.commands[-1].target_steps
-        if timeline.commands
-        else start_steps.get(part, HOME_STEPS)
-        for part, timeline in plan.timelines.items()
-    }
+    perf.ends_on = {part: t.ends_on for part, t in plan.timelines.items() if t.notes}
     return plan
 
 
@@ -416,20 +409,20 @@ class _WaitGates:
             self.at_gate.setdefault(p.t_us, []).append(i)
         self.delay = 0  # how long the pianist has been waited for so far
         self.shifts: list[tuple[int, int]] = []  # (original gate time, delay from then on)
-        self.sounds = _strike_sounds(plan)
+        self.after_ring = _readied_after(plan)
         self.leads: dict[int, int] = {}  # sound time -> how long before it a strike fires
         for m in plan.messages:
-            if m.seq in self.sounds:
-                t = self.sounds[m.seq]
-                self.leads[t] = max(self.leads.get(t, 0), t - message_time_us(m))
+            if isinstance(m, RingAt):
+                latency = round(plan.timelines[plan.part_of[m.seq]].latency_s * 1_000_000)
+                self.leads[m.t_us] = max(self.leads.get(m.t_us, 0), latency)
 
     def heard_at(self, msg: Message) -> int:
-        """When a message is heard or seen: a strike fires its latency before its bottle
-        sounds, and waits with the note it sounds, not with the time it fires; a "next key"
-        light comes on just after the note it waits for is played."""
+        """When a message is heard or seen: the word to leave for a bottle waits with the
+        note the carriage leaves, if that is not heard yet; a "next key" light comes on just
+        after the note it waits for is played."""
         if msg.seq in self.lit_since:
             return self.lit_since[msg.seq] + 1
-        return self.sounds.get(msg.seq, message_time_us(msg))
+        return max(message_time_us(msg), self.after_ring.get(msg.seq, message_time_us(msg)))
 
     def in_order(self, messages: list[Message]) -> list[Message]:
         """Lights first among messages heard at the same time, so that a note's own cue
@@ -493,48 +486,21 @@ def stream(
 
 class _Sender:
     """Sends each message to its part's devices, and tells a listening key input when
-    each bot will sound, so a microphone can tell the instruments from the piano (FR-H2).
+    each bottle will sound, so a microphone can tell them from the piano (FR-H2)."""
 
-    A strike's pitch is the note the bot's carriage was last sent to: what will really
-    sound, whatever order or timing the messages are sent in."""
-
-    def __init__(self, routes, plan, keys, perf, score, instruments, start_steps) -> None:
+    def __init__(self, routes, plan, keys, perf) -> None:
         self.routes = routes
         self.part_of = plan.part_of
         self.perf = perf
         self.keys = keys
-        self.carriages: dict[str, _Carriage] = {}
-        for bot in carriage_bots(score, instruments):
-            robot = bot.profile
-            self.carriages[bot.part] = _Carriage(
-                pitch_at={
-                    n.steps: pitch for pitch, n in zip(robot.pitches, robot.notes, strict=True)
-                },
-                position=start_steps.get(bot.part, HOME_STEPS),
-                latency_us=round(robot.striker.latency_ms * 1000),
-            )
 
     def send(self, msg: Message) -> None:
         part = self.part_of[msg.seq]
         for device in self.routes[part]:
             send_to(device, msg)
         self.perf.sent += 1
-        carriage = self.carriages.get(part)
-        if carriage is None:
-            return
-        if isinstance(msg, MoveAt):
-            carriage.position = msg.target_steps
-        elif isinstance(msg, StrikeAt) and self.keys is not None:
-            pitch = carriage.pitch_at.get(carriage.position)
-            if pitch is not None:
-                self.keys.robot_strike(msg.t_us + carriage.latency_us, pitch)
-
-
-@dataclass
-class _Carriage:
-    pitch_at: dict[int, int]  # steps -> the note there
-    position: int
-    latency_us: int
+        if isinstance(msg, RingAt) and self.keys is not None:
+            self.keys.robot_strike(msg.t_us, msg.pitch)
 
 
 def _follow(perf, plan, score, instruments, sender, clock, keys, watcher) -> Performance:
@@ -582,58 +548,55 @@ def _follower(perf: Performance, score, instruments, keys) -> Follower:
 
 
 class _FollowTiming:
-    """When each command goes, through the follower's tempo. A move's travel time is
-    physical: it is timed back from its own strike, never scaled; a strike waits for
-    its carriage to arrive."""
+    """When each command goes, through the follower's tempo. The carriage's way to a bottle
+    is physical: it is timed back from when that bottle sounds, never scaled; a bottle
+    waits for the carriage to get there."""
 
     def __init__(self, plan: Plan, follower: Follower, clock: Clock) -> None:
         self.plan, self.follower, self.clock = plan, follower, clock
-        self.lead_of = _move_leads(plan)
-        self.arrival: dict[str, int] = {}  # part -> when its carriage reaches its target
+        self.lead_of = _ready_leads(plan)
+        self.soonest: dict[str, int] = {}  # part -> when its next bottle can sound
 
     def when(self, msg: Message) -> int:
-        if isinstance(msg, MoveAt):
-            strike_t, lead = self.lead_of[msg.seq]
-            return self.follower.due(strike_t, self.clock.now_us()) - lead
+        if isinstance(msg, ReadyAt):
+            ring_t, lead = self.lead_of[msg.seq]
+            return self.follower.due(ring_t, self.clock.now_us()) - lead
         t = self.follower.due(message_time_us(msg), self.clock.now_us())
-        if isinstance(msg, StrikeAt):
-            return max(t, self.arrival.get(self.plan.part_of[msg.seq], 0))
+        if isinstance(msg, RingAt):
+            return max(t, self.soonest.get(self.plan.part_of[msg.seq], 0))
         return t
 
     def sent(self, msg: Message, t: int) -> Message:
-        if isinstance(msg, MoveAt):
-            self.arrival[self.plan.part_of[msg.seq]] = t + self.lead_of[msg.seq][1]
+        if isinstance(msg, ReadyAt):
+            self.soonest[self.plan.part_of[msg.seq]] = t + self.lead_of[msg.seq][1]
         return replace(msg, t_us=t)
 
 
-def _move_leads(plan: Plan) -> dict[int, tuple[int, int]]:
-    """For each move: (time of the strike it serves, how long before it the move
-    starts). A move serves the next strike of the same bot."""
+def _ready_leads(plan: Plan) -> dict[int, tuple[int, int]]:
+    """For each word to leave for a bottle: (when that bottle sounds, how long before it
+    the carriage leaves). It serves the next bottle of the same bot."""
     leads, pending = {}, {}
     for msg in plan.messages:
         part = plan.part_of[msg.seq]
-        if isinstance(msg, MoveAt):
+        if isinstance(msg, ReadyAt):
             pending[part] = msg
-        elif isinstance(msg, StrikeAt) and part in pending:
-            move = pending.pop(part)
-            leads[move.seq] = (msg.t_us, msg.t_us - move.t_us)
+        elif isinstance(msg, RingAt) and part in pending:
+            ready = pending.pop(part)
+            leads[ready.seq] = (msg.t_us, msg.t_us - ready.t_us)
     return leads
 
 
-def _strike_sounds(plan: Plan) -> dict[int, int]:
-    """When each strike's bottle sounds (by the strike's seq): each carriage bot's planned
-    notes, in turn, as its strikes play them."""
-    notes: dict[str, list[int]] = {}
-    for n in plan.planned:
-        if n.performer == "bot":
-            notes.setdefault(n.part, []).append(n.t_us)
-    strikes: dict[str, list[int]] = {}
-    for m in plan.messages:
-        if isinstance(m, StrikeAt):
-            strikes.setdefault(plan.part_of[m.seq], []).append(m.seq)
-    return {
-        seq: t for part, seqs in strikes.items() for seq, t in zip(seqs, notes[part], strict=True)
-    }
+def _readied_after(plan: Plan) -> dict[int, int]:
+    """For each word to leave for a bottle: when the bottle the carriage leaves sounds."""
+    after: dict[int, int] = {}
+    rung: dict[str, int] = {}  # part -> when its last bottle sounds
+    for msg in plan.messages:
+        part = plan.part_of[msg.seq]
+        if isinstance(msg, RingAt):
+            rung[part] = msg.t_us
+        elif isinstance(msg, ReadyAt) and part in rung:
+            after[msg.seq] = rung[part]
+    return after
 
 
 def _shifted(p: PlannedNote, shifts: list[tuple[int, int]]) -> PlannedNote:

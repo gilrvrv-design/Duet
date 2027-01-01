@@ -135,10 +135,11 @@ have, `found` and `saved` the places
 in carriage steps from home, empty for none.
 
 Saved places stay when the power is off. Fewer bottles than the file has notes are its lowest
-notes, the lowest nearest home; the rig then has no others, and refuses a move past the last
-one (`past the last bottle`). The rig plays by them (its own MIDI planning too)
-and gives them to the Hub (`describe`, [protocol](device-protocol.md)), which fits songs to
-them. A song stored on the rig before was made for the old places: store it again. To tell
+notes, the lowest nearest home; the rig then has no others, and refuses them
+(`no bottle sounds that note`). The rig plays by the places (its own MIDI planning too), and
+keeps them to itself: the Hub is told which notes there are and how soon one can follow
+another (`describe`, [protocol](device-protocol.md)), and fits songs to that. A song stored on
+the rig before was fitted to the old places: store it again. To tell
 two bottles apart the sensor must see a gap between them; eight bottles on the 229 mm rail
 stand 28 mm apart, which has not been tried on the bench.
 
@@ -192,8 +193,8 @@ bottles.
 
 ```text
 {"title":"Rain on the Bottles"}
-{"type":"move_at","seq":0,"ch":0,"t_us":0,"target_steps":6400,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0}
-{"type":"strike_at","seq":1,"ch":0,"t_us":420000,"pulse_us":20000}
+{"type":"ring_at","seq":0,"t_us":66000,"pitch":72,"vel":90,"ch":0}
+{"type":"ring_at","seq":1,"t_us":780285,"pitch":76,"vel":90,"ch":0}
 ```
 
 The ESP32 streams the body into flash as it arrives (its web server's raw upload), so

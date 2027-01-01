@@ -6,11 +6,10 @@ The carriage follows a trapezoidal (or, for short moves, triangular) speed profi
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 from functools import lru_cache
 
 from duet.instruments.profile import Kinematics, RobotProfile
-from duet.music.pitch import midi_to_name
+from duet.instruments.reachability import Reachability
 
 
 def travel_time_s(distance_mm: float, v_max: float, a_max: float) -> float:
@@ -31,25 +30,6 @@ def move_time_s(from_steps: int, to_steps: int, kin: Kinematics) -> float:
     return travel_time_s(distance, kin.v_max_mm_s, kin.a_max_mm_s2) + kin.settle_ms / 1000
 
 
-@dataclass(frozen=True)
-class Reachability:
-    """Minimum time between consecutive strikes for every pair of bottles."""
-
-    pitches: tuple[int, ...]
-    seconds: tuple[tuple[float, ...], ...]
-
-    def min_interval(self, i: int, j: int) -> float:
-        return self.seconds[i][j]
-
-    def as_table(self) -> str:
-        """Plain-text table in milliseconds (docs/internals.md has one)."""
-        names = [midi_to_name(p) for p in self.pitches]
-        lines = ["from\\to " + " ".join(f"{n:>5}" for n in names)]
-        for name, row in zip(names, self.seconds, strict=True):
-            lines.append(f"{name:>7} " + " ".join(f"{round(s * 1000):>5}" for s in row))
-        return "\n".join(lines)
-
-
 def strike_interval_s(profile: RobotProfile, i: int, j: int) -> float:
     """Minimum time from a strike on bottle ``i`` to a strike on bottle ``j``.
 
@@ -68,8 +48,24 @@ def strike_gap_s(profile: RobotProfile, move_s: float) -> float:
     return max(profile.striker.recovery_ms / 1000, pulse + move_s)
 
 
+def _whole_ms(seconds: float) -> int:
+    """Rounded up, as the firmware rounds its own (whole_ms in duet_carriage_plan.cpp)."""
+    return math.ceil(seconds * 1000)
+
+
 @lru_cache(maxsize=32)  # profiles are immutable; planning asks for the same one often
 def reachability(profile: RobotProfile) -> Reachability:
-    n = len(profile.notes)
-    rows = tuple(tuple(strike_interval_s(profile, i, j) for j in range(n)) for i in range(n))
-    return Reachability(tuple(profile.pitches), rows)
+    """What the rig says of itself; worked out from the profile's numbers, as its firmware
+    does, for one that has not been asked."""
+    if profile.said is not None:
+        return profile.said
+    places, latency = range(len(profile.notes)), profile.striker.latency_ms
+    home = (
+        move_time_s(0, note.steps, profile.kinematics) + latency / 1000 for note in profile.notes
+    )
+    return Reachability(
+        tuple(profile.pitches),
+        tuple(tuple(_whole_ms(strike_interval_s(profile, i, j)) for j in places) for i in places),
+        tuple(_whole_ms(s) for s in home),
+        latency,
+    )

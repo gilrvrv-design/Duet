@@ -609,19 +609,19 @@ already due, so it runs at once. That makes hand testing easy, though it also co
 
 Every timed command names its channel (`"ch"`: 0 the carriage, 1 the LED strip); without it the
 rig refuses the line (`error: cannot parse`). Each answers `ack ok`: `home` then sends
-telemetry (homed, position 0), the move takes the carriage to G5, the strike rings G5,
+telemetry (homed, position 0), `ready_at` takes the carriage to G5, `ring_at` rings it,
 the first LED frame lights C4, and the last turns the strip off:
 
 ```json
 {"type":"home","seq":1}
-{"type":"move_at","seq":2,"t_us":0,"target_steps":26800,"v_max_mm_s":200,"a_max_mm_s2":2000,"ch":0}
-{"type":"strike_at","seq":3,"t_us":0,"pulse_us":20000,"ch":0}
+{"type":"ready_at","seq":2,"t_us":0,"pitch":79,"ch":0}
+{"type":"ring_at","seq":3,"t_us":0,"pitch":79,"vel":90,"ch":0}
 {"type":"led_frame_at","seq":4,"t_us":0,"first":78,"count":2,"rgb":[255,255,255],"ch":1}
 {"type":"led_frame_at","seq":5,"t_us":0,"first":0,"count":176,"rgb":[0,0,0],"ch":1}
 ```
 
-Wait for each move to finish before sending the strike, or it is refused with
-`NOT_ARRIVED`. Use slow speeds (200 mm/s) for first tests. Press the emergency-stop
+The speeds are the firmware's own: the bench's build (`esp32-bench`) is slow (100 mm/s), for
+first tests. Press the emergency-stop
 button once to check it: everything should stop and further commands answer
 `error: emergency stop` until you power-cycle.
 
@@ -657,7 +657,7 @@ sequenceDiagram
     Note over Hub: prints "connected to duet-rig-1 (…)"<br/>and "clock offset N us (+/- M us)"
     Hub->>Rig: home
     Rig-->>Hub: telemetry homed
-    Hub->>Rig: count-in lights, then moves and strikes, 500 ms ahead
+    Hub->>Rig: count-in lights, then each bottle's note, 500 ms ahead
     Note over Hub,Rig: heartbeats every 250 ms, resync every 2 s
     Note over Hub: prints the teacher's summary,<br/>e.g. "played N commands"
 ```
@@ -665,7 +665,9 @@ sequenceDiagram
 ## Calibration
 
 The profile's numbers are placeholders until you measure your rig. Calibration measures
-each bottle's real pitch, how long it rings, and the delay from strike command to sound.
+each bottle's real pitch and how long it rings, for the Hub to listen by, and the delay from
+strike to sound, which is the rig's to make up for: it strikes that much early, by its
+firmware's own number (`make -C firmware instruments`, then flash).
 
 Write the sweep (every bottle once per second), record the rig with a microphone while it
 plays it (`duet play sweep.json --device ws://…`), then measure the recording and use the
@@ -691,18 +693,18 @@ duet --robot calibrated.yaml play examples/rain-on-the-bottles.json --device ws:
 | `… -30 cents off: pour out a little water` | it sounds flat | pour a little out, then sweep again |
 | `bottle N now sounds G#5, not G5; it was renamed` | more than 50 cents off | retune it, or keep the new note: the profile already uses it |
 | `bottle N (C6) was not heard` | no strike in its window | check that bottle's position and the striker |
-| latency far above 20 ms | slow solenoid or a far microphone | put the microphone near the bottles; the profile now compensates |
+| latency far above 20 ms | slow solenoid or a far microphone | put the microphone near the bottles; then put it in `latency_ms` of the instrument file, and flash the firmware made with it |
 
 Each run writes a new version (`calibration.version`) with the date, so you can compare.
 Warnings start at 15 cents.
 
 ### Strike positions
 
-If a bottle sounds dull, the striker may be hitting off-centre. Jog the carriage over
-serial (`move_at` with `t_us: 0`) in small steps around that bottle, strike at each one,
-and note the position that rings best. Put that in `positions:` in the profile.
-`calibration.best_strike_positions()` does this choice for you from a list of
-(steps, loudness) measurements.
+If a bottle sounds dull, the striker may be hitting off-centre. A rig with a distance sensor
+finds the middle of each bottle itself ([Find bottles](device-api.md#the-bottles)). For one
+without, change that bottle's place in `positions:` in the instrument file, a little at a
+time, put it in the firmware (`make -C firmware instruments`, then flash), and keep the place
+that rings best.
 
 ## Troubleshooting
 
@@ -710,11 +712,11 @@ and note the position that rings best. Put that in `positions:` in the profile.
 |---|---|---|
 | The Hub does not connect (no `connected to …`) | Wi-Fi, or a name that does not resolve | serial monitor: did it join? same network as the Hub? try the IP instead of `.local` |
 | It does not home (`HOMING_TIMEOUT`) | the sensor or its wiring | the sensor's LED lights near steel; the 4.7 kΩ pull-up to 12 V and the 27k/10k divider into GPIO 33 (on the bench: the white wire on GPIO 33, and 5 V on the sensor's brown wire); the carriage moves toward the motor end |
-| `NOT_ARRIVED` faults | the carriage is slower than the profile says | belt tension and driver current, or lower `v_max` / `a_max` in the profile |
+| `NOT_ARRIVED` faults | the carriage is slower than the firmware has it | belt tension and driver current, or lower `v_max_mm_s` / `a_max_mm_s2` in the instrument file, and flash the firmware made with it |
 | `WATCHDOG` faults | Wi-Fi dropped for a second | move the router closer, or use USB serial |
 | `DUTY_CYCLE` faults | too many strikes in 10 s: the score is too dense | `duet repair` |
-| `SOFT_LIMIT` faults | a bottle position beyond travel | fix the positions in the profile |
-| All notes late or early by the same amount | the latency is off | recalibrate |
+| `SOFT_LIMIT` faults | a bottle position beyond travel | find the bottles again, or fix the positions in the instrument file |
+| All notes late or early by the same amount | the latency is off | measure it again (`duet calibrate`), put it in the instrument file, flash the firmware made with it |
 | Notes drift later or earlier over time | clock drift | check that resync runs (it is on by default) |
 | Lights over the wrong keys | the strip's offset | set `first_led_mm` in `piano-88.yaml` (`duet calibrate-lights`) |
 | Carriage moves twice as far as it should | TMC2209 in its default 1/8 mode | MS1 and MS2 tied to 3.3 V |

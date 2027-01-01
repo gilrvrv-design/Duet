@@ -25,6 +25,7 @@ from duet.instruments.instrument import (
     load_instrument_file,
     save_instrument_file,
 )
+from duet.instruments.reachability import Reachability
 from duet.music.pitch import cents_between, midi_to_hz
 from duet.music.song import DUO
 
@@ -87,6 +88,10 @@ class RobotProfile:
     @property
     def striker(self) -> Striker:
         return self.instrument.bot.striker
+
+    @property
+    def said(self) -> Reachability | None:
+        return self.instrument.bot.said
 
     @property
     def sound(self) -> Sound:

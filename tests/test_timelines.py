@@ -2,6 +2,7 @@ from dataclasses import replace
 
 import pytest
 
+from duet.instruments.kinematics import reachability
 from duet.instruments.lights import (
     calibration_frames,
     key_span_mm,
@@ -28,17 +29,25 @@ BOTTLES = robot_profile()
 PIANO = keyboard_profile()
 
 
-def test_the_carriage_timeline_moves_just_in_time():
+def test_the_carriage_timeline_says_when_to_leave_for_each_bottle():
     score = make_song(robot=[(1, 1, 1, "C5"), (1, 3, 1, "E5"), (2, 1, 1, "E5")])
     plan = carriage_timeline(score, BOTTLES, part="robot")
-    first, second, third = plan.commands
-    assert first.sound_s == 0 and first.fire_s == pytest.approx(-0.012)
-    assert first.move_start_s < first.fire_s
-    assert plan.preroll_s == pytest.approx(-first.move_start_s)
-    assert second.target_steps == 5680
-    assert second.move_start_s == pytest.approx(second.fire_s - second.move_s)
-    assert second.move_start_s > first.fire_s + first.pulse_us / 1e6
-    assert third.move_s == 0
+    first, second, third = plan.notes
+    table = reachability(BOTTLES)
+    assert first.sound_s == 0 and first.lead_s == table.home_ms[0] / 1000
+    assert plan.preroll_s == first.lead_s and plan.latency_s == pytest.approx(0.012)
+    assert (second.pitch, second.elsewhere) == (76, True)
+    assert second.lead_s == pytest.approx(table.jump_ms[0][2] / 1000 + plan.latency_s)
+    assert second.sound_s - second.lead_s > first.sound_s
+    assert not third.elsewhere and plan.ends_on == 76
+
+
+def test_the_carriage_starts_on_the_bottle_it_was_left_at():
+    score = make_song(robot=[(1, 1, 1, "E5")])
+    (note,) = carriage_timeline(score, BOTTLES, 76, part="robot").notes
+    assert not note.elsewhere
+    (note,) = carriage_timeline(score, BOTTLES, 84, part="robot").notes
+    assert note.elsewhere and note.lead_s < reachability(BOTTLES).home_ms[2] / 1000 + 0.2
 
 
 def test_the_carriage_timeline_refuses_infeasible_songs():

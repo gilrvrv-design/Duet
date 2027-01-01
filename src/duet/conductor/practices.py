@@ -20,13 +20,13 @@ from duet.conductor.recording import Take, record_live
 from duet.conductor.rigs import Greeting, PageDevice, Place, Rig
 from duet.errors import Problem
 from duet.instruments.profile import KeyboardProfile, RobotProfile, robot_profile
+from duet.instruments.reachability import Reachability
 from duet.listener.keyboard import Keyboards, MemoryKeyboards
 from duet.listener.listening import KeyInput, VirtualPianist, midi_keys
 from duet.listener.rig_ears import Hearing, PageSound, hearing_setting, hearings
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments
-from duet.protocol import Carriage
 from duet.record import Mode
 
 KEPT_RECORDING_S = 3600.0  # a recording's sound, to be downloaded: then forgotten
@@ -87,7 +87,7 @@ class Practices:
         self._greeted = threading.Condition(self._lock)
         # what each rig said of its carriage when last connected, by its link and the
         # profile it was connected as
-        self._carriages: dict[tuple[str, str], Carriage | None] = {}
+        self._carriages: dict[tuple[str, str], Reachability | None] = {}
 
     @property
     def for_rigs(self) -> list[str]:
@@ -303,7 +303,7 @@ class Practices:
                     work(BoardLinks(link, robot, practice.lights))
                 finally:
                     for rig in practice.gateways[:1]:  # none: it did not connect
-                        self._keep_carriage(practice.place, robot, rig.carriage)
+                        self._keep_carriage(practice.place, robot, rig.said)
 
         def run() -> None:
             self._after_greeting(practice)
@@ -365,14 +365,14 @@ class Practices:
         answered. What it says of its carriage is kept (``carriage_on``)."""
         greeting = self._greeting_of(rig, robot)
         if robot is not None:
-            self._keep_carriage(rig, robot, greeting[1].carriage)
+            self._keep_carriage(rig, robot, greeting[1].said)
         return greeting
 
-    def _keep_carriage(self, rig: Place, robot: RobotProfile, said: Carriage | None) -> None:
+    def _keep_carriage(self, rig: Place, robot: RobotProfile, said: Reachability | None) -> None:
         self._carriages[rig.link, robot.id] = said
 
     def carriage_on(self, rig: Rig, robot: RobotProfile) -> RobotProfile:
-        """``robot`` with the numbers ``rig`` gave for its carriage when last connected as it;
+        """``robot`` with the notes and times ``rig`` said it has when last connected as it;
         as its profile has them for a rig that gave none, or was not connected yet."""
         return as_it_says(robot, self._carriages.get((rig.link, robot.id)))
 

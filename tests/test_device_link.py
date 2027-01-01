@@ -12,18 +12,18 @@ import pytest
 from duet.clock import hub_now_us
 from duet.conductor.boards import BoardLinks, Boards
 from duet.conductor.link.clock import SyncSample, best_sync
-from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch
-from duet.conductor.link.limits import as_it_says, carriage_said
+from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismatch, OtherProtocol
+from duet.conductor.link.limits import as_it_says
 from duet.conductor.live import play_live
 from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.conductor.practices import Practices
 from duet.conductor.rigs import LinkedRig
 from duet.conductor.stopping import StoppableClock, Stopped
 from duet.conductor.watcher import Watcher
+from duet.instruments.kinematics import reachability
 from duet.instruments.lights import COLORS, StripLights
 from duet.instruments.profile import (
     VIRTUAL_XYLOPHONE,
-    RobotProfile,
     keyboard_profile,
     robot_profile,
 )
@@ -47,11 +47,12 @@ from duet.protocol import (
     Light,
     LightAt,
     Listen,
-    MoveAt,
     PlanUpload,
     Play,
+    Reach,
+    ReadyAt,
+    RingAt,
     Stop,
-    StrikeAt,
     Telemetry,
     TimePing,
     TimePong,
@@ -60,7 +61,7 @@ from duet.protocol import (
 from duet.rig_sim.rig import SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
 from duet.studio.cli.common import robot_on_device
-from helpers import EXAMPLE, ROOT, TWO_NOTES, eventually
+from helpers import EXAMPLE, TWO_NOTES, bottles_on_a_carriage, eventually
 from pinned import pinned
 
 
@@ -80,14 +81,15 @@ def test_offset_and_delay_maths():
     "msg",
     [
         Home(seq=1),
-        MoveAt(10, 6400, 500.0, 5000.0, seq=2, ch=0),
-        StrikeAt(20, 15000, seq=3, ch=0),
+        ReadyAt(10, 77, seq=2, ch=0),
+        RingAt(20, 72, 90, seq=3, ch=0),
         LedFrameAt(30, 4, 2, (255, 0, 0), seq=4, ch=1),
         LightAt(30, Light.PLAY, True, 60, seq=4, ch=1),
         LightAt(30, Light.COUNT_IN, False, seq=4, ch=1),
         Estop(),
         Hello(device_id="d", board="esp32-s3", profile="bottles-v1", features=("wifi", "flash")),
-        Channel(ch=0, kind="carriage_striker", steps_per_mm=80.0, travel_steps=48000),
+        Channel(ch=0, kind="carriage_striker", count=8, latency_ms=12.0),
+        Reach(ch=0, pitch=72, home_ms=52, after_ms=(60, 111)),
         Channel(ch=1, kind="led_strip", count=176),
         Channel(ch=1, kind="led_strip", count=176, lights=True),
         TimePing(5),
@@ -358,22 +360,15 @@ def test_a_device_with_other_limits_is_refused_at_connect(sim_device):
         DeviceGateway(url, profile=robot_profile()).connect()
 
 
-def slowed(robot: RobotProfile) -> RobotProfile:
-    """``robot`` with a slow carriage and a late striker, its bottles 40 steps further on."""
-    said = dataclasses.replace(
-        carriage_said(robot, 0), v_max_mm_s=100, a_max_mm_s2=1000, latency_ms=9,
-        positions=tuple(note.steps + 40 for note in robot.notes),
-    )  # fmt: skip
-    return as_it_says(robot, said)
+# A rig with a slow carriage, and the bottles as a Hub that asked it knows them.
+CRAWLING = bottles_on_a_carriage(100, 1000)
+SLOW = as_it_says(robot_profile(), reachability(CRAWLING))
 
 
-SLOW = slowed(robot_profile())
-
-
-@pytest.mark.parametrize("sim_device", [{"profile": SLOW, "describes": True}], indirect=True)
-def test_songs_are_fitted_to_the_numbers_a_rig_gives_for_itself(sim_device):
-    """Before it is greeted, its profile's numbers; after, its own. A song fitted to
-    others is not started on it, unless they were measured."""
+@pytest.mark.parametrize("sim_device", [{"profile": CRAWLING}], indirect=True)
+def test_songs_are_fitted_to_the_times_a_rig_gives_for_itself(sim_device):
+    """Before it is greeted, its profile's; after, its own. A song fitted to others is not
+    started on it."""
     _, url = sim_device
     practices, rig, profile = Practices({}), LinkedRig(url), robot_profile()
     assert practices.carriage_on(rig, profile) == profile
@@ -385,13 +380,12 @@ def test_songs_are_fitted_to_the_numbers_a_rig_gives_for_itself(sim_device):
         with pytest.raises(DeviceMismatch, match="start again"):
             BoardLinks(url, profile).check_fitted(connected)
         BoardLinks(url, SLOW).check_fitted(connected)
-        BoardLinks(url, profile, measured=True).check_fitted(connected)
-    other = robot_profile("glock-v1")  # another instrument: those numbers are not its
+    other = robot_profile("glock-v1")  # another instrument: those times are not its
     assert practices.carriage_on(rig, other) == other
 
 
-@pytest.mark.parametrize("sim_device", [{"profile": SLOW, "describes": True}], indirect=True)
-def test_a_practice_refused_for_a_rig_s_own_numbers_starts_the_next_time(sim_device):
+@pytest.mark.parametrize("sim_device", [{"profile": CRAWLING}], indirect=True)
+def test_a_practice_refused_for_a_rig_s_own_times_starts_the_next_time(sim_device):
     """A rig's own page starts one without greeting it first: the first one learns them."""
     _, url = sim_device
     practices, rig, profile = Practices({}), LinkedRig(url), robot_profile()
@@ -403,40 +397,50 @@ def test_a_practice_refused_for_a_rig_s_own_numbers_starts_the_next_time(sim_dev
     assert practices.carriage_on(rig, profile) == SLOW
 
 
-@pytest.mark.parametrize("sim_device", [{"profile": SLOW, "describes": True}], indirect=True)
-def test_the_command_line_plays_by_the_rig_s_own_numbers(sim_device):
-    """A calibrated file's numbers stand: a person measured them."""
+@pytest.mark.parametrize("sim_device", [{"profile": CRAWLING}], indirect=True)
+def test_the_command_line_plays_by_the_rig_s_own_times(sim_device):
     _, url = sim_device
-    asked = argparse.Namespace(robot="bottles-v1", device=url)
-    assert robot_on_device(asked) == SLOW
-    asked.robot = str(ROOT / "src/duet/instruments/profiles/bottles-v1.yaml")
-    assert robot_on_device(asked) == robot_profile()
+    assert robot_on_device(argparse.Namespace(robot="bottles-v1", device=url)) == SLOW
 
 
-def test_a_rig_on_an_older_firmware_is_played_by_its_profile(sim_device):
-    """It gives no numbers, so it is not asked for them, and nothing changes."""
+def test_a_song_fitted_to_the_profile_plays_on_a_rig_that_is_as_it_says(sim_device):
     _, url = sim_device
-    practices, rig, profile = Practices({}), LinkedRig(url), robot_profile()
-    _, board = practices.greet(rig, profile)
-    assert board.carriage is None and practices.carriage_on(rig, profile) == profile
-    with DeviceGateway(url, profile=profile) as connected:
-        BoardLinks(url, profile).check_fitted(connected)
+    with DeviceGateway(url, profile=robot_profile()) as connected:
+        BoardLinks(url, robot_profile()).check_fitted(connected)
+
+
+def test_a_rig_whose_firmware_does_not_say_what_it_can_play_is_to_be_updated(
+    sim_device, monkeypatch
+):
+    """It would not know the notes it is sent either."""
+    _, url = sim_device
+    monkeypatch.setattr(
+        "duet.rig_sim.server.carriage_channel", lambda robot, ch: Channel(ch, "carriage_striker")
+    )
+    with pytest.raises(OtherProtocol, match="update"):
+        DeviceGateway(url, profile=robot_profile()).connect()
 
 
 @pytest.mark.parametrize(
     "wrong",
     [
-        {"v_max_mm_s": 0},
-        {"positions": tuple(range(1000, 10_000, 1000))},
-        {"positions": (*(note.steps for note in robot_profile().notes[:-1]), 99_999)},
+        {"after_ms": (60,)},
+        {"after_ms": (-1,) * 8},
+        {"home_ms": "soon"},
+        {"pitch": 73},
     ],
-    ids=["no speed", "more bottles than notes", "a bottle past the rail"],
+    ids=["a time missing", "less than no time", "no number", "a note with no bottle"],
 )
-@pytest.mark.parametrize("sim_device", [{"describes": True}], indirect=True)
-def test_numbers_no_carriage_can_have_are_refused_at_connect(sim_device, wrong):
-    sim, url = sim_device
-    sim.carriage = dataclasses.replace(sim.carriage, **wrong)
-    with pytest.raises(DeviceMismatch, match="its carriage's numbers"):
+def test_an_answer_no_rig_can_play_by_is_refused_at_connect(sim_device, monkeypatch, wrong):
+    from duet.conductor.link.limits import reaches_of
+
+    def answer(robot, ch):
+        first, *rest = reaches_of(robot, ch)
+        return [replace(first, **wrong), *rest]
+
+    monkeypatch.setattr("duet.rig_sim.server.reaches_of", answer)
+    _, url = sim_device
+    with pytest.raises(DeviceMismatch, match="device sim-1|no bottle for C#5"):
         DeviceGateway(url, profile=robot_profile()).connect()
 
 
@@ -447,14 +451,14 @@ def test_a_real_board_is_not_driven_at_the_virtual_xylophone_s_speeds(sim_device
         DeviceGateway(url, profile=robot_profile(VIRTUAL_XYLOPHONE)).connect()
 
 
-def test_the_simulated_device_reports_the_firmware_limits():
-    from duet.conductor.link.limits import DeviceLimits, mismatches
+def test_the_simulated_device_reports_the_firmware_s_duty_limit():
+    from duet.conductor.link.limits import DutyLimit, mismatches
 
     hello, carriage, strip, midi, mic = SimulatedDevice().greeting()
     assert hello.board == "sim"
     assert hello.channels == 4 and strip.kind == "led_strip" and midi.kind == "midi_out"
     assert mic.kind == "microphone" and mic.count == 0  # none wired, as on the bench
-    assert mismatches(DeviceLimits.from_channel(carriage), robot_profile()) == []
+    assert mismatches(DutyLimit.from_channel(carriage), robot_profile()) == []
 
 
 @pytest.mark.parametrize("sim_device", [{"_lines": True}], indirect=True)
@@ -498,20 +502,20 @@ def test_a_repeated_command_runs_once_on_the_simulator_as_on_the_firmware():
     the same way and runs once; a Hub greeting starts a new count."""
     sim = SimulatedDevice()
     sim.handle(Home(seq=1))
-    strike = StrikeAt(10**12, 20_000, seq=2, ch=0)
+    strike = RingAt(10**12, 72, 90, seq=2, ch=0)
     assert [m for _, m in sim.handle(strike)] == [m for _, m in sim.handle(strike)]
-    assert len(sim.rig.received) == 1
+    assert sim.commands == 2  # the home and the one note
     refused = [m for _, m in sim.handle(Play(seq=3, slot=5))]
     assert [m for _, m in sim.handle(Play(seq=3, slot=5))] == refused
     sim.handle(Greet())
-    sim.handle(StrikeAt(2 * 10**12, 20_000, seq=2, ch=0))
-    assert len(sim.rig.received) == 2
+    sim.handle(RingAt(2 * 10**12, 72, 90, seq=2, ch=0))
+    assert sim.commands == 3
 
 
 def test_the_simulator_answers_greet_and_stop_as_the_firmware_does():
     sim = SimulatedDevice()
     assert [m for _, m in sim.handle(Greet())] == sim.greeting()  # no ack: the greeting
-    sim.rig.send(StrikeAt(10**12, 20_000, ch=0))
+    sim.rig.send(RingAt(10**12, 72, 90, ch=0))
     assert [m for _, m in sim.handle(Stop(seq=4))] == [Ack(seq=4)]
     assert sim.rig.received == []  # what was queued is dropped (protocol 5)
 
@@ -541,8 +545,8 @@ def test_titles_travel_as_utf8_as_the_firmware_reads_them():
 def test_the_simulator_refuses_an_upload_whole_as_the_firmware_does():
     sim = SimulatedDevice()
     assert sim.handle(PlanUpload(seq=3, slot=0, lines=2)) == []
-    assert sim.handle(StrikeAt(1_000, 20_000, ch=0)) == []  # a line of the plan, not played
-    (reply,) = sim.handle(StrikeAt(2_000, 20_000, ch=0))
+    assert sim.handle(RingAt(1_000, 72, 90, ch=0)) == []  # a line of the plan, not played
+    (reply,) = sim.handle(RingAt(2_000, 72, 90, ch=0))
     assert reply[1] == Ack(seq=3, status="error: not supported by the simulator")
     assert sim.rig.received == []
 
@@ -600,13 +604,13 @@ CONVERSATION = [
     TimePing(5, seq=1),
     Heartbeat(),
     Home(seq=2),
-    MoveAt(10, 6400, 500.0, 5000.0, seq=3, ch=0),  # before homing ends: early
-    StrikeAt(9_000_000_000, 12_000, seq=4, ch=0),
+    ReadyAt(10, 77, seq=3, ch=0),  # before homing ends: early
+    RingAt(9_000_000_000, 72, 90, seq=4, ch=0),
     Home(seq=2),  # sent again: answered as the first time
     LedFrameAt(9_000_100_000, 0, 3, (255, 255, 255), seq=5, ch=1),
     PlanUpload(slot=1, lines=2, title="x", seq=6),
-    StrikeAt(1, 12_000, seq=7, ch=0),  # the upload's lines
-    StrikeAt(2, 12_000, seq=8, ch=0),
+    RingAt(1, 72, 90, seq=7, ch=0),  # the upload's lines
+    RingAt(2, 72, 90, seq=8, ch=0),
     PlanUpload(slot=1, lines=0, seq=9),
     Play(slot=1, seq=10),
     Listen(ch=3, on=True, seq=11),
@@ -614,7 +618,7 @@ CONVERSATION = [
     Bottle(ch=3, t_us=5, pitch=72, seq=13),
     Stop(seq=14),
     Estop(seq=15),
-    StrikeAt(9_000_200_000, 12_000, seq=16, ch=0),
+    RingAt(9_000_200_000, 72, 90, seq=16, ch=0),
     Listen(ch=3, on=False, seq=17),
     Greet(),
     Home(seq=2),  # a new conversation: answered anew
@@ -652,11 +656,11 @@ def test_the_simulated_device_s_replies_are_as_pinned(monkeypatch):
 def test_a_refused_upload_takes_its_lines_and_is_answered_once_at_the_last():
     device = SimulatedDevice()
     assert device.handle(PlanUpload(slot=0, lines=3, seq=4)) == []
-    lines = [device.handle(StrikeAt(i, 12_000, seq=5 + i, ch=0)) for i in range(3)]
+    lines = [device.handle(RingAt(i, 72, 90, seq=5 + i, ch=0)) for i in range(3)]
     assert lines[:2] == [[], []] and [a.seq for _, a in lines[2]] == [4]
     assert "not supported" in lines[2][0][1].status
     assert not device.rig.received and device.commands == 0  # none reached the rig
-    assert [a.seq for _, a in device.handle(StrikeAt(9, 12_000, seq=8, ch=0))] == [8]  # run
+    assert [a.seq for _, a in device.handle(RingAt(9, 72, 90, seq=8, ch=0))] == [8]  # run
 
 
 def test_homing_is_answered_when_it_ends():

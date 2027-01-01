@@ -111,10 +111,11 @@ The Pragmatic Programmer, applied:
 - Fly's own GitHub connection for `duet-p8mykg` should be off (Fly dashboard → the app →
   its GitHub deploys): `main` holds only checked code, but Fly's own deploy skips the
   check that the site then runs it. Not yet confirmed by the user.
-- Firmware, on the branch `feature/xylophone-firmware`: the bench's bottle board gives the
-  Hub its own numbers (`describe`, docs/device-protocol.md): the bench sketches' speeds
-  (`firmware/src/rig_instrument.h`), and its bottles where it found them (Find bottles on
-  its page, docs/device-api.md#the-bottles). None of it has run on hardware. To do there:
+- Firmware, on the branch `feature/xylophone-firmware`: the bottle board works out its own
+  moves and strikes: the Hub sends only notes and times (`ring_at`, `ready_at`) and asks what
+  it has and how soon one can follow another (`describe`, docs/device-protocol.md). Where its
+  bottles are (Find bottles on its page, docs/device-api.md#the-bottles) and its speeds (the
+  bench sketches', `firmware/src/rig_instrument.h`) stay on the board. None of it has run on hardware. To do there:
   flash the bottle rig; find the bottles (can the sensor tell eight, 28 mm apart, from one
   another?); measure the carriage; check that a strike of at most 50 ms sounds through the
   relay (the bench sketches hold 80 ms). The piano board needs no update.

@@ -564,11 +564,13 @@ def test_the_page_shows_the_messages_the_hub_sends_the_rig_as_it_plays(hub, brow
     desk.get_by_role("button", name="Start").click()
     expect(desk.locator(".ln.out .ty").first).to_have_text("home")
     strike = desk.locator(".ln.out.k-strike").first
-    expect(strike).to_contain_text("strike_at", timeout=60_000)
-    expect(strike).to_contain_text(re.compile(r"pulse [\d.]+ ms"))
+    expect(strike).to_contain_text("ring_at", timeout=60_000)
+    expect(strike).to_contain_text(re.compile(r"[A-G]\d · vel \d+"))
     expect(strike).to_contain_text(re.compile(r"due \+0\.\d\d s"))
     expect(strike).to_have_class(re.compile(r"\backed\b"))
-    expect(desk.locator(".ln.out.k-move").first).to_contain_text(re.compile(r"move_at.*mm/s"))
+    expect(desk.locator(".ln.out.k-move").first).to_contain_text(
+        re.compile(r"ready_at.*to [A-G]\d")
+    )
     expect(desk.locator(".ln.in.k-strike").first).to_contain_text("strike")  # what it did
     expect(desk.locator("#log-count")).to_contain_text("heartbeats")
     assert desk.locator("#log li").count() <= 200
@@ -819,7 +821,7 @@ def test_a_strike_the_rig_refused_is_never_paired_with_the_next(hub, browser, mo
     dropped = []
 
     def tell(practice, msg, hub_us):
-        if msg.type == "move_at" and "move" not in dropped:
+        if msg.type == "ready_at" and "move" not in dropped:
             dropped.append("move")
         else:
             told(practice, msg, hub_us)
@@ -828,7 +830,7 @@ def test_a_strike_the_rig_refused_is_never_paired_with_the_next(hub, browser, mo
         if line.startswith("# strike") and "strike" not in dropped:
             dropped.append("strike")
             sent = [e["sent"]["message"] for e in practice.log if "sent" in e]
-            seq = next(m["seq"] for m in sent if m["type"] == "strike_at")
+            seq = next(m["seq"] for m in sent if m["type"] == "ring_at")
             practice.answered(Ack(seq=seq, status="error: queue full"), practice.clock.now_us())
         else:
             reported(practice, line, to_hub)

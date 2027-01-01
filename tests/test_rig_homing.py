@@ -9,7 +9,7 @@ from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
-from duet.protocol import Estop, Home, MoveAt, StrikeAt
+from duet.protocol import Estop, Home, ReadyAt, RingAt
 from duet.rig_sim.audio import MICROSTEPS, RATE, homing_hum
 from duet.rig_sim.rig import SimulatedRig, homing_travel_us
 from helpers import EXAMPLE
@@ -58,19 +58,18 @@ def test_a_home_sensor_that_never_triggers_stops_the_performance():
 def test_what_is_due_while_homing_is_reported():
     rig = SimulatedRig(BOTTLES, position=MIDDLE)
     rig.send(Home(seq=1))  # at 0: about 6 s to find home
-    rig.send(StrikeAt(1_000_000, 15_000, seq=2, ch=0))
+    rig.send(RingAt(1_000_000, 72, 90, seq=2, ch=0))
     rig.run()
-    assert rig.fault_codes == ["WHILE_HOMING"]
+    assert rig.fault_codes == ["WHILE_HOMING"] * 2  # the move and the strike
     assert rig.sounds == []
 
 
 def test_home_and_estop_drop_what_is_queued_as_the_firmware_does():
-    kin = BOTTLES.kinematics
     for stop in (Home, Estop):
         clock = VirtualClock()
         rig = SimulatedRig(BOTTLES, clock=clock)
         rig.send(Home(seq=1))
-        rig.send(MoveAt(2_000_000, 7_600, kin.v_max_mm_s, kin.a_max_mm_s2, seq=2, ch=0))
+        rig.send(ReadyAt(2_000_000, 77, seq=2, ch=0))
         clock.sleep_until(1_000_000)
         rig.send(stop(seq=3))  # before the move was due
         rig.run()

@@ -173,10 +173,10 @@ LITE_CASES = {
         track("pianist", (960, 1200, 109, 70), (480, 960, 127, 70)),  # the first in time counts
     ),
     # A gap that is the travel time give or take float noise: repair and check must agree
-    # it is enough (they once disagreed, and repair failed). C6 to C5 reaches top speed,
-    # so its time is a round number of seconds, as is the gap.
+    # it is enough (they once disagreed, and repair failed). C6 to C5 takes 204 ms, as is
+    # the gap.
     "gap-a-hair-short": midi(
-        [tempo(120)], track("robot", (0, 406, 84, 80), (406, 900, 72, 80)), ticks_per_beat=1000
+        [tempo(120)], track("robot", (0, 408, 84, 80), (408, 900, 72, 80)), ticks_per_beat=1000
     ),
     "only-the-pianist": midi(track("pianist", *run(0, 240, [60, 64, 67, 72]))),
     "only-the-bot": midi(track("robot", *run(0, 240, SCALE))),
@@ -245,7 +245,7 @@ def test_the_cases_cover_what_they_claim():
     strikes, _ = robot_strikes(read_midi(ALL["gap-a-hair-short"])[0], bottles, part="robot")
     (hair,) = strike_gaps(strikes, bottles)
     assert hair.gap_s < hair.needed_s and hair.gap_s == pytest.approx(hair.needed_s, abs=1e-15)
-    assert [c["type"] for c in hub(ALL["gap-a-hair-short"], "bottles-v1")].count("strike_at") == 2
+    assert [c["type"] for c in hub(ALL["gap-a-hair-short"], "bottles-v1")].count("ring_at") == 2
     assert f"at most {MAX_LINES}" in hub(ALL["too-many-commands"], "bottles-v1")["error"]
     kinds = [changes(f"random-duet-{seed}") for seed in range(60)]
     assert all(any(k in c for c in kinds) for k in ("fold", "shift", "drop", "tempo"))

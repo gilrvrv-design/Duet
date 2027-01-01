@@ -9,9 +9,9 @@ from duet.orchestrator.plan import human_onsets
 from duet.protocol import (
     LedFrameAt,
     LightAt,
-    MoveAt,
     NoteAt,
-    StrikeAt,
+    ReadyAt,
+    RingAt,
 )
 from duet.rig_sim.firmware import check
 from duet.studio.architecture import LATE_US
@@ -25,9 +25,7 @@ FOLLOW_US = 120_000  # sped up, the pianist's key and the bot's note due with it
 
 def nobody_listened(run: Run) -> list[dict]:
     record = run.practice.record
-    sent = sum(
-        isinstance(m, StrikeAt | MoveAt | LightAt | LedFrameAt | NoteAt) for _, m in run.sent
-    )
+    sent = sum(isinstance(m, RingAt | ReadyAt | LightAt | LedFrameAt | NoteAt) for _, m in run.sent)
     return [
         check("nobody listened", not record.played, f"{len(record.played)} keys heard"),
         check("teacher", record.sent == sent + run.practice.gateways[0].unlit, summary(record)),

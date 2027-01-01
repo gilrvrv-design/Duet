@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
@@ -13,13 +12,12 @@ from duet.orchestrator import midi_bot
 from duet.orchestrator.performers import NO_OVERRIDES, Bot, Instruments, performers
 from duet.orchestrator.timelines import (
     COUNT_IN_BARS,
-    HOME_STEPS,
     CarriageTimeline,
     LightCue,
     carriage_timeline,
     light_plan,
 )
-from duet.protocol import LightAt, Message, MoveAt, StrikeAt, message_time_us
+from duet.protocol import LightAt, Message, ReadyAt, RingAt, message_time_us
 
 
 @dataclass(frozen=True)
@@ -44,7 +42,8 @@ def human_onsets(planned: list[PlannedNote]) -> list[tuple[int, list[int]]]:
 
 @dataclass(frozen=True)
 class Plan:
-    """Everything a performance sends, in time order, and which part each message is for."""
+    """Everything a performance sends, in the order the devices are to act on it, and which
+    part each message is for."""
 
     messages: list[Message]
     part_of: dict[int, str]  # message seq -> part
@@ -69,24 +68,35 @@ class Plan:
         )
 
 
+@dataclass(frozen=True)
+class _Tagged:
+    """A message on its way into a plan."""
+
+    part: str
+    message: Message
+    acts_us: int  # when the device is to act on it: a bottle is struck before it sounds
+    lit_since: int | None = None
+
+
 def build_plan(
     score: Song,
     *,
     instruments: Instruments = NO_OVERRIDES,
-    start_steps: Mapping[str, int] | None = None,
+    start_on: Mapping[str, int] | None = None,
     count_in: bool = True,
     show_next: bool = False,
     finish: bool = True,
     stored: bool = False,
 ) -> Plan:
-    """Every part's messages: each bot part's moves and strikes, each human part's light
+    """Every part's messages: each bot part's bottles, each human part's light
     cues (the first human part's lights also count everyone in; with ``finish``, the last
     one's glow once the song has ended; with ``show_next``, each lights the next keys
-    too; ``stored``: lit as the rig's own planner lights a stored plan). ``start_steps``:
-    where each bot's carriage is now (default: home). Times count from bar 1 beat 1 at 0;
-    see :meth:`Plan.at`."""
-    start_steps = start_steps or {}
-    tagged: list[tuple[str, Message, int | None]] = []  # part, message, lit since
+    too; ``stored``: as the rig's own planner plans a song, to play from its memory: lit
+    as it lights them, and with no ``ready_at``, as each note's time is known). ``start_on``:
+    the bottle each bot's carriage is at now, by its note (default: home). Times count from
+    bar 1 beat 1 at 0; see :meth:`Plan.at`."""
+    start_on = start_on or {}
+    tagged: list[_Tagged] = []
     planned: list[PlannedNote] = []
     timelines: dict[str, CarriageTimeline] = {}
     counted_in = not count_in
@@ -95,22 +105,22 @@ def build_plan(
     for p in line_up:
         if isinstance(p, Bot) and not p.moves:
             messages, notes = _midi_part(score, p)
-            entries = [(m, None) for m in messages]
+            tagged += [_Tagged(p.part, m, message_time_us(m)) for m in messages]
         elif isinstance(p, Bot):
-            start = start_steps.get(p.part, HOME_STEPS)
-            timelines[p.part] = carriage_timeline(score, p.profile, start, part=p.part)
-            messages, notes = _carriage_part(p, timelines[p.part])
-            entries = [(m, None) for m in messages]
+            timeline = carriage_timeline(score, p.profile, start_on.get(p.part), part=p.part)
+            timelines[p.part] = timeline
+            tagged += _bottle_messages(p.part, timeline, stored)
+            notes = _bottle_notes(p.part, timeline)
         else:
             lights_for = _Lights(not counted_in, show_next, finish and p is last_human, stored)
             entries, notes = _light_part(score, p, lights_for)
             counted_in = True
-        tagged += [(p.part, m, since) for m, since in entries]
+            tagged += [_Tagged(p.part, m, message_time_us(m), since) for m, since in entries]
         planned += notes
-    tagged.sort(key=lambda pm: message_time_us(pm[1]))
-    messages = [replace(m, seq=i) for i, (_, m, _) in enumerate(tagged)]
-    part_of = {i: part for i, (part, _, _) in enumerate(tagged)}
-    lit_since = {i: since for i, (_, _, since) in enumerate(tagged) if since is not None}
+    tagged.sort(key=lambda t: t.acts_us)
+    messages = [replace(t.message, seq=i) for i, t in enumerate(tagged)]
+    part_of = {i: t.part for i, t in enumerate(tagged)}
+    lit_since = {i: t.lit_since for i, t in enumerate(tagged) if t.lit_since is not None}
     planned.sort(key=lambda n: (n.t_us, n.part))
     return Plan(messages, part_of, planned, timelines, lit_since, _keys_free(planned))
 
@@ -138,24 +148,26 @@ def _midi_part(score: Song, p: Bot) -> tuple[list[Message], list[PlannedNote]]:
     return midi_bot.messages(score, p.part, p.instrument, _us), _planned(score, p.part, "bot")
 
 
-def _carriage_part(p: Bot, timeline: CarriageTimeline) -> tuple[list[Message], list[PlannedNote]]:
-    """A bot on a carriage: a move to each bottle (where it has to move), then a strike;
-    each note is heard when its bottle sounds."""
-    robot = p.profile
-    kin = robot.kinematics
-    messages: list[Message] = []
-    planned = []
-    for cmd in timeline.commands:
-        fire = _us(cmd.fire_s)
-        if cmd.move_s > 0:
-            # Leave a whole number of microseconds ahead, rounded up: rounding the start and
-            # the strike apart could put the carriage a microsecond late (NOT_ARRIVED).
-            start = fire - math.ceil(cmd.move_s * 1_000_000)
-            messages.append(MoveAt(start, cmd.target_steps, kin.v_max_mm_s, kin.a_max_mm_s2))
-        messages.append(StrikeAt(fire, cmd.pulse_us))
-        pitch = robot.pitches[cmd.bottle]
-        planned.append(PlannedNote(p.part, "bot", _us(cmd.sound_s), _us(cmd.dur_s), pitch, cmd.bar))
-    return messages, planned
+def _bottle_messages(part: str, timeline: CarriageTimeline, stored: bool) -> list[_Tagged]:
+    """Each note's bottle to sound, after, unless ``stored``, the word to go there for it
+    (where the carriage is elsewhere). A note is acted on a little before it sounds, so
+    that the word to leave for the next never comes first."""
+    tagged = []
+    for note in timeline.notes:
+        sounds = _us(note.sound_s)
+        if note.elsewhere and not stored:
+            leaves = _us(note.sound_s - note.lead_s)
+            tagged.append(_Tagged(part, ReadyAt(leaves, note.pitch), leaves))
+        strikes = sounds if stored else _us(note.sound_s - timeline.latency_s)
+        tagged.append(_Tagged(part, RingAt(sounds, note.pitch, note.vel), strikes))
+    return tagged
+
+
+def _bottle_notes(part: str, timeline: CarriageTimeline) -> list[PlannedNote]:
+    return [
+        PlannedNote(part, "bot", _us(n.sound_s), _us(n.dur_s), n.pitch, n.bar)
+        for n in timeline.notes
+    ]
 
 
 @dataclass(frozen=True)

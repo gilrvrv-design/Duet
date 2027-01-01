@@ -108,7 +108,7 @@ flowchart LR
 | **Setlist** | Keep the plans a rig can play now (8 slots) | `duet_setlist.hpp`, `firmware/src/flash_setlist.h` |
 | **Conductor** | Run a plan in real time: prepare, count in, send ahead, wait for or follow the pianist, coordinate several rigs | `duet.conductor` (the link to the rigs: `duet.conductor.link`) |
 | **Player** | Play a plan on the rig's clock, streamed or from the setlist | `duet_player` |
-| **Instruments** | Make the sound and show the guide, within the hardware's limits | `duet_instruments` (the scheduler) and one class per instrument (`duet_carriage_striker`, `duet_led_strip.hpp`, `duet_midi_out.hpp`) on the rig; their descriptions in `duet.instruments` |
+| **Instruments** | Make the sound and show the guide, within the hardware's limits | `duet_instruments` (the scheduler) and one class per instrument (`duet_carriage_striker`, with `duet_carriage_plan` to work out a note's move and strike; `duet_led_strip.hpp`, `duet_midi_out.hpp`) on the rig; their descriptions in `duet.instruments` |
 | **Listener** | Hear the pianist: MIDI keys, the page's keys, or the board's microphone (one, on the piano's board), named on the board or on the Hub ([where](configuration.md#where-the-pianist-is-heard)) | `duet.listener`; on the board `duet_hearing` and `firmware/src/esp32_microphone.h` |
 | **Teacher** | Grade a performance, keep the skill model, choose the next lesson | `duet.teacher` |
 | **Rig panel** | The rig's page and device API | `duet_panel`, `firmware/web/` |

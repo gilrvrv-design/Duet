@@ -18,6 +18,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import Field, model_validator
 
+from duet.instruments.reachability import Reachability
 from duet.music.pitch import cents_between, midi_to_hz, midi_to_name
 from duet.music.song import FrozenModel, Pitch
 
@@ -90,6 +91,9 @@ class CarriageStriker(FrozenModel):
     positions: tuple[int, ...] = Field(min_length=1)  # carriage steps, one per note
     kinematics: Kinematics
     striker: Striker
+    # What its rig says it has and can do, which a song is fitted to; None, and always in a
+    # file: not asked, so worked out from the numbers above (duet.instruments.kinematics).
+    said: Reachability | None = Field(None, exclude=True)
 
     @model_validator(mode="after")
     def _check_positions(self) -> CarriageStriker:

@@ -6,6 +6,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "duet_bottles.hpp"
 #include "duet_config.hpp"
@@ -31,7 +32,7 @@ class CarriageStriker : public Instrument {
 
   const char* refuses(const Command& c, const Channel&) const override;  // a note it has no bottle for
   void run(const Command& c, int64_t now_us) override;  // a move, or a strike
-  void poll(int64_t now_us) override;                   // ends a strike's pulse
+  void poll(int64_t now_us) override;  // ends a strike's pulse, and then leaves if asked to
   Readiness check(int64_t now_us) override;  // homing, stalls, the distance sensor, finding
   bool busy() const override { return hal_.is_moving(); }
   bool at_rest() const override { return !homing_ && !finder_.finding() && !hal_.is_moving() && pulse_end_us_ < 0; }
@@ -58,6 +59,7 @@ class CarriageStriker : public Instrument {
   bool was_homed_ = false;  // homing from a trusted count: check it for lost steps
   int64_t homing_started_us_ = 0;
   int64_t pulse_end_us_ = -1;
+  std::optional<Command> leaves_;  // a move asked for during the pulse: once it ends
   int32_t target_steps_ = 0;
   Above above_ = Above::Unknown;
   BottleFinder finder_;

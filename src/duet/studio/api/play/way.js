@@ -27,8 +27,9 @@ function works(key, did, ms = LIT_MS, late = false) {  // late: ``did`` says how
 function holds(key, held) { part(key).held = held; showWay(); }
 function faulted(key, detail) { part(key).mark = { state: "failed", detail }; showWay(); }
 function clearWay(started) {  // a new practice: what the last one left to do is not shown
-  // the times each move and strike sent was due, in order, until the rig does it
-  Object.assign(way, { parts: {}, due: { move_at: [], strike_at: [] } });
+  // when the carriage was to leave, and the striker to fire, for each note sent, in order,
+  // until the rig does it
+  Object.assign(way, { parts: {}, due: { ready_at: [], ring_at: [] } });
   if (started && !heardBy()) part("piano").idle = "nobody is listened to";
   if (started && alone()) for (const key of ["carriage", "solenoid", "bottle"]) part(key).idle = "off: the piano plays alone";
   showWay();
@@ -53,10 +54,10 @@ function wentThrough(data) {  // one entry of the practice's stream, when the st
     const { message: m, hub_us, at_ms } = data.sent;
     if (m.type === "heartbeat" || m.type === "time_ping") return;
     if (!("t_us" in m)) return works("conductor", `sends ${m.type}`);
-    // A move or a strike sent after its time is the conductor's lateness, but in wait mode,
+    // A note's command sent after the rig's time to act on it is the conductor's lateness, but in wait mode,
     // where what answers the pianist's key is timed at the key: a moment ago. The rig is
     // late if it does one later than it was due, or than it was sent.
-    const due = at_ms + (m.t_us - hub_us) / 1000, after = at_ms - due, judged = m.type in way.due;
+    const due = at_ms + (m.t_us - hub_us - (m.type === "ring_at" ? stage.rig.latency_us : 0)) / 1000, after = at_ms - due, judged = m.type in way.due;
     const late = judged && practice.mode !== "wait" && after > WAY.late_ms;
     if (judged) way.due[m.type].push({ due: Math.max(due, at_ms) });
     works("conductor", late ? `sent ${m.type} ${inMs(after)} after its time` : `sends ${m.type}, due in ${((due - at_ms) / 1000).toFixed(2)} s`, LIT_MS, late);
@@ -75,11 +76,11 @@ function wentOnTheRig(r) {  // what the rig's hardware did, against when it was 
   if (r.kind === "move" && r.to < 0) holds("carriage", "homes: toward the sensor");  // the motor end
   else if (r.kind === "position") { holds("carriage", ""); works("carriage", "homed"); }
   else if (r.kind === "move") {
-    const sent = commandOf("move_at", r.done_ms), off = sent && r.done_ms - sent.due, late = off > WAY.late_ms;
+    const sent = commandOf("ready_at", r.done_ms), off = sent && r.done_ms - sent.due, late = off > WAY.late_ms;
     const where = r.to === 0 ? "home" : nameOf(bottleAt(r.to).midi);
     works("carriage", late ? `left for ${where} ${inMs(off)} late` : `to ${where}`, travel(r).total * 1000, late);
   } else if (r.kind === "strike") {
-    const sent = commandOf("strike_at", r.done_ms), off = sent && r.done_ms - sent.due, late = off > WAY.late_ms;
+    const sent = commandOf("ring_at", r.done_ms), off = sent && r.done_ms - sent.due, late = off > WAY.late_ms;
     const name = nameOf(bottleAt(r.position).midi);
     works("solenoid", late ? `struck ${name} ${inMs(off)} late` : `strikes ${name}`, LIT_MS, late);
     practice.later(stage.rig.latency_us / 1000,

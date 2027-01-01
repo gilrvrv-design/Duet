@@ -5,16 +5,17 @@ from __future__ import annotations
 
 from typing import Annotated, Literal, get_args
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from duet.conductor.link.gateway import DeviceFault, DeviceMismatch, OtherProtocol
 from duet.conductor.link.limits import strip_problem
 from duet.conductor.practices import Practices
 from duet.conductor.rigs import Rig
 from duet.instruments.profile import RobotProfile, keyboard_profile, robot_profile
+from duet.instruments.reachability import Reachability
 from duet.music.song import DUO
 from duet.orchestrator.planfile import Board
-from duet.protocol import LED_STRIP, SIMULATED_BOARDS, Carriage, Channel
+from duet.protocol import LED_STRIP, SIMULATED_BOARDS, Channel
 from duet.studio.api import firmware_update
 from duet.studio.api.context import AppContext, ServerRig
 from duet.studio.api.errors import Problem
@@ -92,14 +93,19 @@ class StripSetup(BaseModel):
 
 
 class CarriageSetup(BaseModel):
-    """A rig's own numbers for its carriage: its ``Carriage`` message's."""
+    """What a rig's carriage can play, as the rig says: ``Reachability``."""
 
-    v_max_mm_s: float
-    a_max_mm_s2: float
-    settle_ms: float
-    recovery_ms: float
+    pitches: tuple[int, ...] = Field(min_length=1)
+    jump_ms: tuple[tuple[int, ...], ...]
+    home_ms: tuple[int, ...]
     latency_ms: float
-    positions: tuple[int, ...]
+
+    @model_validator(mode="after")
+    def _a_time_for_each(self) -> CarriageSetup:
+        notes = len(self.pitches)
+        if {len(self.home_ms), len(self.jump_ms), *map(len, self.jump_ms)} != {notes}:
+            raise ValueError("give a time from each note, and from home, to each note")
+        return self
 
 
 class DescribedBoard(BaseModel):
@@ -108,18 +114,18 @@ class DescribedBoard(BaseModel):
 
     channels: dict[str, Annotated[int, Field(ge=0, le=255)]]
     strip: StripSetup | None = None
-    carriage: CarriageSetup | None = None  # its own numbers; none: its profile's
+    carriage: CarriageSetup | None = None  # none: as its profile has it
 
     def board(self, code: str) -> Board:
         """The board as it describes itself; a strip it cannot have is the problem
         ``code``."""
-        carriage = Carriage(**self.carriage.model_dump()) if self.carriage else None
+        said = Reachability(**self.carriage.model_dump()) if self.carriage else None
         if self.strip is None:
-            return Board(self.channels, carriage=carriage)
+            return Board(self.channels, said=said)
         strip = Channel(kind=LED_STRIP, **self.strip.model_dump())
         if problem := strip_problem(strip):
             raise Problem(code, problem)
-        return Board(self.channels, strip, carriage)
+        return Board(self.channels, strip, said)
 
 
 def board_view(board: Board) -> dict:
@@ -130,6 +136,6 @@ def board_view(board: Board) -> dict:
     if board.strip is not None:
         setup = {k: getattr(board.strip, k) for k in StripSetup.model_fields}
     carriage = None
-    if board.carriage is not None:
-        carriage = {k: getattr(board.carriage, k) for k in CarriageSetup.model_fields}
+    if board.said is not None:
+        carriage = {k: getattr(board.said, k) for k in CarriageSetup.model_fields}
     return {"channels": dict(board.channels), "strip": setup, "carriage": carriage}

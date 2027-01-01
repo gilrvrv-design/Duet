@@ -11,9 +11,9 @@ from duet.protocol import (
     Light,
     LightAt,
     Message,
-    MoveAt,
     NoteAt,
-    StrikeAt,
+    ReadyAt,
+    RingAt,
 )
 from duet.rig_sim.firmware import check
 from duet.studio.architecture import LATE_US
@@ -26,8 +26,9 @@ def hardware_checks(run: Run) -> list[dict]:
     time, at once), up to a stop; and the rig's own word (faults, refusals)."""
     gateway = run.practice.gateways[0]
     end = run.stopped_at
-    sent = due(run.sent, end)
+    sent = due(run.sent, end, round(run.robot.striker.latency_ms * 1000))
     strikes = run.reports("strike")
+    bottle_at = {b.steps: b.midi for b in run.robot.notes}
     struck, planned = struck_and_planned(run, strikes, end)
     homed = any(r["steps"] == 0 for r in run.reports("position"))
     told = any(isinstance(m, Home) for _, m in run.sent)
@@ -37,14 +38,14 @@ def hardware_checks(run: Run) -> list[dict]:
         check(
             "bottles struck", struck == planned, f"{len(struck)} strikes; planned {len(planned)}"
         ),
-        _same("strike times", sent, StrikeAt, strikes, lambda m: (), lambda r: ()),
+        _same("strike times", sent, RingAt, strikes, lambda m: (), lambda r: ()),
         _same(
             "carriage",
-            sent,
-            MoveAt,
+            _to_another_bottle(sent),
+            ReadyAt,
             [r for r in run.reports("move") if r["to"] >= 0],  # homing drives past the end
-            lambda m: m.target_steps,
-            lambda r: r["to"],
+            lambda m: m.pitch,
+            lambda r: bottle_at.get(r["to"]),
         ),
         _same(
             "LED frames",
@@ -68,11 +69,25 @@ def hardware_checks(run: Run) -> list[dict]:
     ]
 
 
-def due(sent: list[tuple[int, Message]], end: int | None) -> list[tuple[int, Message]]:
-    """The timed commands ``sent``, each with when it was due on the rig's clock (when it
-    arrived, if that was after its time), in that order, up to a stop at ``end``."""
-    timed = [(max(m.t_us, at), m) for at, m in sent if isinstance(m, TIMED)]
+def due(
+    sent: list[tuple[int, Message]], end: int | None, latency_us: int
+) -> list[tuple[int, Message]]:
+    """The timed commands ``sent``, each with when the rig was to act on it, by its clock (when
+    it arrived, if that was after its time), in that order, up to a stop at ``end``. A bottle
+    is struck ``latency_us`` before it sounds."""
+    timed = [
+        (max(m.t_us - (latency_us if isinstance(m, RingAt) else 0), at), m)
+        for at, m in sent
+        if isinstance(m, TIMED)
+    ]
     return [(t, m) for t, m in sorted(timed, key=lambda s: s[0]) if end is None or t < end]
+
+
+def _to_another_bottle(sent: list[tuple[int, Message]]) -> list[tuple[int, Message]]:
+    """Each word to leave ``sent`` that has the carriage move: not to where it is."""
+    readies = [(t, m) for t, m in sent if isinstance(m, ReadyAt)]
+    before = [None, *(m.pitch for _, m in readies)]
+    return [(t, m) for (t, m), at in zip(readies, before, strict=False) if m.pitch != at]
 
 
 def as_frames(

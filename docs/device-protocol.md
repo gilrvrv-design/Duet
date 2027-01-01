@@ -20,7 +20,7 @@ or of the wrong kind (`error: no such channel`).
 
 | Kind | Commands | Described with |
 |---|---|---|
-| `carriage_striker` | `move_at`, `strike_at` | the safety limits it enforces |
+| `carriage_striker` | `ring_at`, `ready_at` | `count`: its notes (bottles); `latency_ms`: from a strike until its bottle sounds; `duty_limit`, `duty_window_us`: the solenoid's limit it enforces; and, when asked, how soon one note can follow another (`describe`) |
 | `led_strip` | `light_at`, `led_frame_at` | `lights`: whether it takes `light_at` (below); `count`: its number of LEDs; `strip_key`: the white key (MIDI) whose left edge its first LED starts at, `nudge_mm` further right; `leds_per_m`; `white_key_mm`: the piano's white keys' width, its black keys and the gaps between keys' lights scaled with it; `low`, `high`: the piano's lowest and highest keys (MIDI) (as the board's page sets them up, `/api/piano`) |
 | `midi_out` | `note_at` | — (a MIDI out port, 31250 baud) |
 | `microphone` | `listen`, `expect`, `bottle` | `count`: its samples a second (0: none is wired) |
@@ -28,6 +28,13 @@ or of the wrong kind (`error: no such channel`).
 The Hub never assumes channel numbers: the conductor sends each message on the target
 device's channel of that message's kind. Today's boards have the carriage on 0, the
 strip on 1, MIDI out on 2 and the microphone on 3.
+
+**The bottles are the board's job.** The Hub says which note is to sound, and when
+(`ring_at`). Where the bottle stands, how fast the carriage goes, when it must leave, when
+the striker must fire and for how long is worked out on the board
+(`duet_carriage_plan.cpp`). What a planner needs of it the board says when asked: its notes,
+and the shortest time from each to each (`reach`). Firmware before this has no `count` in
+its carriage channel and would not know the notes: the Hub refuses it and says to update it.
 
 **The lights are the board's job.** The Hub says which key to light and what the light
 means (`light_at`); the board knows its strip, so it works out which LEDs are over the
@@ -55,7 +62,7 @@ flowchart LR
         ex["Instruments<br/>safety rules"]
         hw["Motor · solenoid · LEDs · MIDI out"]
     end
-    cond -->|"move_at · strike_at · note_at · light_at<br/>home · estop · plan · play · stop"| gw
+    cond -->|"ring_at · ready_at · note_at · light_at<br/>home · estop · plan · play · stop"| gw
     bg --> gw
     gw -->|"JSON messages<br/>(greet first on serial)"| parse
     parse -->|"timed"| q
@@ -86,12 +93,12 @@ whole conversation during bench work.
 Every message is a flat JSON object with a `type` and a `seq`:
 
 ```json
-{"type":"strike_at","seq":42,"ch":0,"t_us":987654321012,"pulse_us":22000}
+{"type":"ring_at","seq":42,"ch":0,"t_us":987654321012,"pitch":76,"vel":90}
 ```
 
 - **UTF-8.** Messages travel as UTF-8 JSON. The Hub writes text (a plan's title) as
   UTF-8, not `\u` escapes: the firmware refuses escaped surrogate pairs.
-- **No nesting**, except the `rgb` array. The firmware parser is a small flat-object
+- **No nesting**, except lists of numbers (`rgb`, `pitches`, `after_ms`). The firmware parser is a small flat-object
   reader with no JSON library.
 - **Integers for times**: microseconds, always on the **device's own clock** when on the
   wire. Inside the Hub, times are on the Hub clock; the gateway converts them.
@@ -120,8 +127,8 @@ reported with the plan's number.
 | Type | Fields | Timed? | Answer | What the device does |
 |---|---|---|---|---|
 | `home` | — | no | `ack`, then `telemetry` when homed | Clears the queue, drives toward the sensor, sets position 0 |
-| `move_at` | `ch`, `t_us`, `target_steps`, `v_max_mm_s`, `a_max_mm_s2` | yes | `ack` on receipt | At `t_us`, moves the carriage with a trapezoid profile |
-| `strike_at` | `ch`, `t_us`, `pulse_us` | yes | `ack` on receipt | At `t_us`, pulses the solenoid, if the carriage has arrived |
+| `ring_at` | `ch`, `t_us`, `pitch`, `vel` (1–127) | yes | `ack` on receipt; `error: no bottle sounds that note` | The bottle of `pitch` sounds at `t_us`, struck as hard as `vel`: the device works out the move and the strike |
+| `ready_at` | `ch`, `t_us`, `pitch` | yes | `ack` on receipt; `error: no bottle sounds that note` | At `t_us`, the carriage leaves for the bottle of `pitch`, to be there when its `ring_at` comes: a live performance does not always know that time yet (wait mode, follow mode). Sent after the `ring_at` of the note before |
 | `note_at` | `ch`, `t_us`, `midi` (MIDI channel 0–15), `pitch`, `vel` (0 = note off) | yes | `ack` on receipt | At `t_us`, sends the MIDI note on (or off). Needs no homing |
 | `light_at` | `ch`, `t_us`, `light` (`play`, `next`, `early`: a key's; `count_in`, `finish`, `your_turn`: the whole strip's), `on`, `key` (MIDI; only for a key's light) | yes | `ack` on receipt | At `t_us`, shows the light over the key, or the whole strip, or puts it out. Two keys that share an LED: it shows the one to play. A key past the strip's end stays dark |
 | `led_frame_at` | `ch`, `t_us`, `first`, `count`, `rgb` | yes | `ack` on receipt | At `t_us`, fills LEDs `first … first+count−1` with `rgb` and shows |
@@ -132,7 +139,7 @@ reported with the plan's number.
 | `play` | `slot` | no | `ack` | Homes, then plays the stored plan on its own (below) |
 | `stop` | — | no | `ack` | Stops playing: a stored plan, or the Hub's queued commands (a live performance stopped from the page). Clears the queue, stops the carriage, LEDs and MIDI notes off |
 | `greet` | — | no | `hello`, then the `channel`s | The Hub's first message on a serial link (below) |
-| `describe` | — | no | `carriage` | Asks for the carriage's own numbers. Sent only to a device whose carriage channel has a `count`: one without is not asked. The bench's firmware (`esp32-bench`) gives them, its bottles where it last found them ([device API](device-api.md#the-bottles)) |
+| `describe` | — | no | `reach`, one for each note | Asks the carriage what it can play. The bench's firmware (`esp32-bench`) has the notes of the bottles it last found ([device API](device-api.md#the-bottles)) |
 | `listen` | `ch`, `on`, `sound` (optional) | no | `ack`; `error` with no microphone wired, or no ears to name the notes | Starts (or stops) sending what the microphone hears: the notes, or with `sound` the sound itself (below) |
 | `expect` | `ch`, `t_us`, `pitches` (1–10) | yes | `ack`; `error: not listening` unless listening for notes | Wait mode: listens for these notes, pressed at `t_us` or later |
 | `bottle` | `ch`, `t_us`, `pitch` | yes | `ack`; `error: no bottle sounds that note` while listening for notes | A bottle another board strikes sounds `pitch` at `t_us`: not the pianist. Ignored unless listening for notes |
@@ -142,8 +149,8 @@ reported with the plan's number.
 | Type | Fields | When |
 |---|---|---|
 | `hello` | `protocol`, `device_id`, `board`, `profile`, `features` (list), `channels` (how many) | When a WebSocket connects; on a serial link, in answer to `greet` |
-| `channel` | `ch`, `kind`; a carriage: `count` (the notes whose positions it gives when asked, `describe`; 0: none), `steps_per_mm`, `travel_steps`, `duty_limit`, `duty_window_us`, `max_pulse_us`; a strip: `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`, `lights` (left out if false); anything else: `count` | Right after `hello`, one per channel |
-| `carriage` | `seq` 0, `ch`, `v_max_mm_s`, `a_max_mm_s2`, `settle_ms`, `recovery_ms`, `latency_ms`, `positions` (steps, one per bottle: the profile's lowest notes, all of them or fewer) | In answer to `describe`. The Hub fits songs to these numbers in place of its profile's; for a device that does not give them, it uses the profile's |
+| `channel` | `ch`, `kind`; a carriage: `count` (its notes), `latency_ms`, `duty_limit`, `duty_window_us`; a strip: `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`, `lights` (left out if false); anything else: `count` | Right after `hello`, one per channel |
+| `reach` | `seq` 0, `ch`, `pitch`, `home_ms`, `after_ms` | In answer to `describe`, one for each of its notes, lowest first: how soon `pitch` can sound from the home position, and after each of the notes, in the same order (whole ms, rounded up). The Hub fits songs to these |
 | `ack` | `status`: `ok` or `error: …` | For every command except `heartbeat` and `time_ping`, and the lines of a plan upload (one ack after the last) |
 | `time_pong` | `t1`, `t2` (arrived), `t3` (left), device clock | Answer to `time_ping` |
 | `telemetry` | `homed`, `position` (steps), `queued` | When homing ends; when position stops being trusted |
@@ -155,14 +162,16 @@ reported with the plan's number.
 
 ```json
 {"type":"hello","seq":0,"protocol":9,"device_id":"duet-rig-1","board":"esp32-classic","profile":"bottles-v1","features":["wifi","flash","play_button","estop_button","web"],"channels":3}
-{"type":"channel","seq":0,"ch":0,"kind":"carriage_striker","steps_per_mm":80.000,"travel_steps":18288,"duty_limit":0.200,"duty_window_us":10000000,"max_pulse_us":50000}
+{"type":"channel","seq":0,"ch":0,"kind":"carriage_striker","count":8,"latency_ms":12,"duty_limit":0.200,"duty_window_us":10000000}
 {"type":"channel","seq":0,"ch":1,"kind":"led_strip","count":176,"strip_key":21,"nudge_mm":0,"leds_per_m":144,"white_key_mm":23.5,"low":21,"high":108,"lights":true}
 {"type":"channel","seq":0,"ch":2,"kind":"midi_out","count":0}
 {"type":"home","seq":0}
 {"type":"ack","seq":0,"status":"ok"}
 {"type":"telemetry","seq":0,"homed":true,"position":0,"queued":0}
-{"type":"move_at","seq":7,"ch":0,"t_us":5012000345,"target_steps":26800,"v_max_mm_s":500.0,"a_max_mm_s2":5000.0}
-{"type":"strike_at","seq":8,"ch":0,"t_us":5012755345,"pulse_us":22000}
+{"type":"describe","seq":0}
+{"type":"reach","seq":0,"ch":0,"pitch":72,"home_ms":66,"after_ms":[60,98,120,137,152,165,180,194]}
+{"type":"ready_at","seq":7,"ch":0,"t_us":5012640345,"pitch":79}
+{"type":"ring_at","seq":8,"ch":0,"t_us":5012767345,"pitch":79,"vel":90}
 {"type":"light_at","seq":8,"ch":1,"t_us":5012767345,"light":"play","on":true,"key":67}
 {"type":"led_frame_at","seq":9,"ch":1,"t_us":5012767345,"first":93,"count":2,"rgb":[255,255,255]}
 {"type":"time_ping","seq":17,"t1":81234567}
@@ -176,9 +185,8 @@ reported with the plan's number.
 | Field | Unit | Notes |
 |---|---|---|
 | `t_us`, `t1`, `t2`, `t3` | µs, 64-bit | device clock on the wire (`esp_timer_get_time()`) |
-| `target_steps`, `position` | microsteps from home | `bottles-v1`: 80 steps per mm, 0 … 18 288 |
-| `v_max_mm_s`, `a_max_mm_s2` | mm/s, mm/s² | the device converts with its `steps_per_mm` |
-| `pulse_us` | µs | the Hub maps velocity 1–127 to 15–30 ms; the device caps at 50 ms |
+| `position` | microsteps from home | `bottles-v1`: 80 steps per mm, 0 … 18 288 |
+| `home_ms`, `after_ms`, `latency_ms` | ms | `latency_ms` may have a fraction |
 | `first`, `count` | LED index, LED count | 0 … 175 on the 88-key strip |
 | `rgb` | 0–255 each | the device also applies a global brightness limit |
 
@@ -192,9 +200,11 @@ sequenceDiagram
 
     H->>D: open WebSocket (on a serial link: send greet)
     D-->>H: hello {protocol 9, device_id, board, profile, features, channels 4}
-    D-->>H: channel {ch 0, carriage_striker, limits}
+    D-->>H: channel {ch 0, carriage_striker, count 8}
     D-->>H: channel {ch 1, led_strip, count 176}
     D-->>H: channel {ch 2, midi_out}
+    H->>D: describe
+    D-->>H: reach {ch 0, pitch 72, …}, one for each note
 
     rect rgb(235, 245, 255)
     Note over H,D: Clock sync: 16 pings, the fastest round trip wins
@@ -221,11 +231,9 @@ sequenceDiagram
     rect rgb(255, 248, 235)
     Note over H,D: Perform: each command 500 ms ahead of its time
     H->>D: light_at (count-in) …
-    H->>D: move_at {t_us: T − 767 ms}
+    H->>D: ring_at {t_us: T, pitch, vel}
     D-->>H: ack ok
-    H->>D: strike_at {t_us: T − 12 ms}
-    D-->>H: ack ok
-    Note right of D: queued, runs at t_us
+    Note right of D: queues the move and the strike,<br/>so that the bottle sounds at T
     end
 ```
 
@@ -304,9 +312,14 @@ stateDiagram-v2
 - Each loop the device runs every command whose `t_us` has passed. A command that is
   already late still runs, and counts as late if more than 5 ms behind.
 - `home` and `estop` clear the queue.
-- A `strike_at` only fires if the carriage is **not moving and is at the target of the
-  last `move_at`**. Otherwise it is refused with `NOT_ARRIVED`.
-- On a rig with a distance sensor on the carriage, a `strike_at` is also refused
+- A `ring_at` becomes a move, if the carriage is at another bottle, and a strike, when it
+  arrives: the move as late as it can be, the strike `latency_ms` before `t_us`. Notes are
+  planned in the **order they arrive**, each from where the one before leaves the carriage.
+  One asked for too soon after the last is struck as soon as it can be, and counts as late.
+- A move due while the solenoid is still on starts once it lets go.
+- A strike only fires if the carriage is **not moving and is where the last move sent it**.
+  Otherwise it is refused with `NOT_ARRIVED`.
+- On a rig with a distance sensor on the carriage, a strike is also refused
   (`OFF_BOTTLE`) when the sensor, reading since the carriage stopped, sees no bottle
   above it. A strike sooner after arriving than the sensor's next reading (about 20 ms)
   is not judged.
@@ -324,7 +337,7 @@ stateDiagram-v2
 | `error: no such channel` | A timed command for a channel the device does not have, or of the wrong kind; `home` on a device with no carriage | log it; it is a Hub bug |
 | `error: LEDs outside the strip` | An LED frame past the end of the device's strip | plan for the device's strip (its `channel` count) |
 | `error: the key is not on the piano` | A `light_at` for a key outside the piano's `low` to `high` | fit the part to the keys the board says; a practice does |
-| `error: speed out of range` | A `move_at` whose speed or acceleration is not above 0 and within the device's limits (2000 mm/s, 100000 mm/s²) | plan with the instrument profile's speeds, which are within them |
+| `error: no bottle sounds that note` | A `ring_at` or `ready_at` for a note the rig does not have | fit the part to the notes the rig says; a practice does |
 | `error: queue full` | 256 commands already waiting | send less far ahead |
 | `error: emergency stop` | The rig is latched in emergency stop | stop the performance; a person must power-cycle |
 | `error: playing from memory` | A live timed command or an upload while a stored plan plays | send `stop` first |
@@ -340,7 +353,7 @@ stateDiagram-v2
 ### What the gateway does with answers
 
 - The gateway refuses a device on another protocol version, then compares its
-  carriage channel's limits with the profile the Hub plans with and
+  carriage channel's duty limit and the notes it says it has with the profile the Hub plans with, and
   refuses to connect if they differ (`DeviceMismatch`): a song the Hub thinks playable
   would otherwise be refused mid-performance.
 - `board` and `features` say what this device can do beyond the core (feature names:
@@ -356,10 +369,9 @@ stateDiagram-v2
 | Code | Cause | Device action | Hub / person should |
 |---|---|---|---|
 | `NOT_HOMED` | A move or strike before homing | refuses it | send `home` and wait for telemetry |
-| `SOFT_LIMIT` | `target_steps` outside 0 … travel | refuses the move | fix the profile's bottle positions |
-| `STRIKING` | A move while the solenoid was still striking | refuses the move | a Hub bug: the planner waits for the pulse before moving |
-| `MOVE_OVERLAP` | A move began before the last one ended | starts the new move | the plan is too tight; check the profile's speed numbers |
-| `NOT_ARRIVED` | Strike while the carriage was still moving | skips the strike | recalibrate; the real carriage is slower than the profile says |
+| `SOFT_LIMIT` | A bottle beyond the rail | refuses the move | find the bottles again, or fix the instrument file's positions |
+| `MOVE_OVERLAP` | A move began before the last one ended | starts the new move | a firmware bug: it plans its own moves |
+| `NOT_ARRIVED` | Strike while the carriage was still moving | skips the strike | the carriage is slower than the firmware has it: check the belt and the motor, or lower its speed |
 | `OFF_BOTTLE` | Strike where the distance sensor sees no bottle above the carriage (rigs with that sensor) | skips the strike | find the bottles again on the rig's page |
 | `SENSOR_SILENT` | The distance sensor gave no reading for 1 s (reported once, until it reads again) | plays on, striking unchecked | check the sensor's wiring; the board restarts it by itself |
 | `DUTY_CYCLE` | Solenoid over 20% on-time in 10 s | skips the strike | the score is too dense; repair should have caught it |
@@ -384,7 +396,7 @@ sequenceDiagram
     participant H as Hub
     participant D as Device
     H->>D: plan {seq 41, slot 2, lines 40}
-    H->>D: move_at {t_us 0, ...} ... 40 timed lines (heartbeats may come between)
+    H->>D: ring_at {t_us …, ...} ... 40 timed lines (heartbeats may come between)
     D-->>H: ack {seq 41, ok}
     Note over H,D: later, with or without the Hub
     H->>D: play {slot 2}  (or: the play button)
@@ -400,6 +412,9 @@ Rules the device keeps:
   holds at most one"). If any line
   is bad, nothing is stored and the slot keeps its old plan. At most 4000 lines
   (`kMaxPlanLines`).
+- **Made for the rig as it was.** A plan holds notes, not places: it still plays after the
+  bottles are found again, but a slower carriage may then be late. Plans stored by firmware
+  before `ring_at` cannot be read (`PLAN_CORRUPT`): store them again.
 - **Playing.** Always homes first: a plan is made from the home position. Stored
   commands are queued half a second ahead, exactly as the Hub's conductor sends them,
   so every safety rule (homing, travel, duty cycle, e-stop) still applies. The device
@@ -419,7 +434,8 @@ These hold whatever the Hub sends; the faults they raise are in the
 [fault codes](#fault-codes).
 
 - Timed commands run in time order on the device's own clock; the Hub converts times.
-- Nothing moves before homing, and moves outside `0..travel_steps` are refused.
+- Nothing moves before homing, nor outside `0..travel_steps`, and the carriage never
+  moves while the solenoid is on.
 - A strike only fires when the carriage has arrived where the last move sent it, and
   each pulse is capped at 50 ms.
 - Solenoid on-time stays under 20% of any 10 s window.

@@ -15,7 +15,7 @@ from duet.orchestrator.difficulty import pianist_difficulty
 from duet.orchestrator.feasibility import check_robot
 from duet.orchestrator.performers import fitted_to_keys, in_use, repair_bots
 from duet.orchestrator.repair import repair_robot
-from duet.protocol import LedFrameAt, MoveAt, NoteAt, StrikeAt, parse_message
+from duet.protocol import LedFrameAt, NoteAt, ReadyAt, RingAt, parse_message
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 from duet.songwriter.variations import vary
@@ -137,10 +137,10 @@ def test_a_song_survives_midi(robot, pianist, tempo):
 times = st.integers(0, 2**53)
 messages = st.one_of(
     st.builds(
-        MoveAt, times, st.integers(0, 48_000), st.floats(1, 2000), st.floats(1, 20_000),
+        RingAt, times, st.integers(0, 127), st.integers(1, 127),
         seq=st.integers(0, 2**31), ch=st.just(0),
     ),
-    st.builds(StrikeAt, times, st.integers(0, 50_000), seq=st.integers(0, 2**31), ch=st.just(0)),
+    st.builds(ReadyAt, times, st.integers(0, 127), seq=st.integers(0, 2**31), ch=st.just(0)),
     st.builds(
         LedFrameAt, times, st.integers(0, 175), st.integers(1, 176),
         st.tuples(*[st.integers(0, 255)] * 3), seq=st.integers(0, 2**31), ch=st.just(1),

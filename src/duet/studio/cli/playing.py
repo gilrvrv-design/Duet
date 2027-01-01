@@ -28,8 +28,8 @@ from duet.orchestrator.performers import (
     in_use,
     performers,
 )
-from duet.orchestrator.timelines import HOME_STEPS
 from duet.record import PlayedNote, Record
+from duet.rig_sim.carriage_plan import HOME_STEPS
 from duet.rig_sim.play import DEFAULT_SOURCE, piano_part, play
 from duet.rig_sim.rig import SimulatedRig
 from duet.studio.cli.common import (
@@ -37,7 +37,6 @@ from duet.studio.cli.common import (
     SOURCE_NAMES,
     Commands,
     describe,
-    from_file,
     instruments_asked,
     keyboard_asked,
     live_keys,
@@ -197,7 +196,7 @@ def _play_on_device(score, robot, args, mode: str, keys) -> int:
         keys = Microphone(args.hearing or hearing_setting())
     try:
         perf = play_live(
-            score, BoardLinks(args.device, robot, args.lights, measured=from_file(args)),
+            score, BoardLinks(args.device, robot, args.lights),
             in_use(robot, keyboard_asked(args)), mode=mode, ears=keys,
             clock=StoppableClock(), watcher=_Said(),
         )  # fmt: skip

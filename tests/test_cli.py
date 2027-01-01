@@ -62,14 +62,12 @@ def planned(tmp_path, *options: str) -> list[dict]:
 
 @pytest.mark.parametrize("robot", ["bottles-v1", "glock-v1"])
 def test_a_midi_file_is_planned_for_the_robot_asked_for(robot, tmp_path):
-    """Its own positions, within its own limits: not the default bottles'."""
+    """The notes it has, not the default bottles'."""
     asked = robot_profile(robot)
-    carriage = asked.instrument.bot
-    at = {n.midi: p for n, p in zip(asked.notes, carriage.positions, strict=True)}
-    moves = [m for m in planned(tmp_path, "--robot", robot) if m["type"] == "move_at"]
+    has = {n.midi for n in asked.notes}
+    rung = [m["pitch"] for m in planned(tmp_path, "--robot", robot) if m["type"] == "ring_at"]
     pitches = map(name_to_midi, SCALE)  # one below the glockenspiel is played an octave up
-    assert [m["target_steps"] for m in moves] == [at[p if p in at else p + 12] for p in pitches]
-    assert {m["v_max_mm_s"] for m in moves} == {carriage.kinematics.v_max_mm_s}
+    assert rung == [p if p in has else p + 12 for p in pitches]
 
 
 def test_a_midi_file_is_planned_for_the_piano_asked_for(tmp_path):

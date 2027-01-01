@@ -49,14 +49,9 @@ class Commands(list[tuple[str, str, tuple[str, ...], Adds]]):
         return add
 
 
-def from_file(args) -> bool:
-    """Whether ``--robot`` is a calibrated profile file: a person's own measurements."""
-    return str(args.robot).endswith((".yaml", ".yml"))
-
-
 def robot_asked(args) -> RobotProfile:
     """``--robot`` is a built-in profile id or a calibrated profile file (.yaml)."""
-    if from_file(args):
+    if str(args.robot).endswith((".yaml", ".yml")):
         profile = load_profile_file(args.robot)
         if not isinstance(profile, RobotProfile):
             raise SystemExit(f"{args.robot} is not a robot profile")
@@ -65,13 +60,11 @@ def robot_asked(args) -> RobotProfile:
 
 
 def robot_on_device(args) -> RobotProfile:
-    """``--robot`` as the rig at ``--device`` plays it: with the numbers the rig gives for
-    itself, unless they were measured (a calibrated file), or it gives none."""
+    """``--robot`` as the rig at ``--device`` plays it: with the notes it says it has, and as
+    fast as it says."""
     robot = robot_asked(args)
-    if from_file(args):
-        return robot
     _, board = greeted(args.device, robot, CONNECT_TIMEOUT_S)
-    return as_it_says(robot, board.carriage)
+    return as_it_says(robot, board.said)
 
 
 def keyboard_asked(args) -> KeyboardProfile:

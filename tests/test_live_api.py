@@ -464,10 +464,10 @@ def test_a_page_follows_every_message_the_hub_sends_the_rig(client, device):
     assert [m["seq"] for m in commands] == sorted({m["seq"] for m in commands})  # once each
     gateway = client.app.state.ctx.live.get(started["id"]).gateways[0]
     assert [m["type"] for m in commands] == [m.type for _, m in gateway.sent]  # all of them
-    assert commands[0]["type"] == "home" and commands[-1]["type"] == "move_at"  # the park
-    assert {"strike_at", "move_at", "note_at"} <= {m["type"] for m in commands}  # listen: no lights
+    assert commands[0]["type"] == "home" and commands[-1]["type"] == "ready_at"  # the park
+    assert {"ring_at", "ready_at", "note_at"} <= {m["type"] for m in commands}  # listen: no lights
     assert {"heartbeat", "time_ping"} <= {m["type"] for m in told}
-    park = next(s for s in reversed(sent) if s["message"]["type"] == "move_at")
+    park = next(s for s in reversed(sent) if s["message"]["type"] == "ready_at")
     assert park["message"]["t_us"] - park["hub_us"] == pytest.approx(LOOKAHEAD_US, abs=20_000)
     acked = {m["reply"]["message"]["seq"] for m in messages if "reply" in m}
     assert {m["seq"] for m in commands} <= acked
@@ -499,7 +499,7 @@ def test_the_stream_carries_the_song_as_played_and_when(client, device):
     assert len(notes) == len(song["events"]) and notes[0]["at_ms"] == 0
     assert all(n["dur_ms"] > 0 for n in notes)
     before = messages[: messages.index({"planned": planned})]
-    assert not [m for m in before if "sent" in m and m["sent"]["message"]["type"] == "strike_at"]
+    assert not [m for m in before if "sent" in m and m["sent"]["message"]["type"] == "ring_at"]
     (timing,) = [m["timing"] for m in messages if "timing" in m]  # listen: in time throughout
     assert timing == {"at_ms": planned["start_ms"], "score_ms": 0, "rate": 1.0}
     struck = [m["rig"]["at_ms"] for m in messages if "rig" in m and m["rig"]["kind"] == "strike"]
@@ -725,26 +725,30 @@ def test_a_grade_a_late_key_changes_is_said_again():
 def test_the_stream_says_when_the_rig_did_each_thing(client, device):
     """Each hardware report, ``done_ms`` when the rig did it (its clock read on the Hub's):
     each strike when the Hub sent it to be done, and reported a moment later."""
-    messages = follow(client, practise(client, device, mode="play"))
+    started = practise(client, device, mode="play")
+    messages = follow(client, started)
+    latency_ms = client.app.state.ctx.live.get(started["id"]).gateways[0].said.latency_ms
     rig = [m["rig"] for m in messages if "rig" in m]
     assert all(-1 < r["at_ms"] - r["done_ms"] < 50 for r in rig)  # at_ms: whole ms
     due = [
-        s["at_ms"] + (s["message"]["t_us"] - s["hub_us"]) / 1000
+        s["at_ms"] + (s["message"]["t_us"] - s["hub_us"]) / 1000 - latency_ms
         for s in (m["sent"] for m in messages if "sent" in m)
-        if s["message"]["type"] == "strike_at"
+        if s["message"]["type"] == "ring_at"
     ]
     done = [r["done_ms"] for r in rig if r["kind"] == "strike"]
     assert done == pytest.approx(due, abs=LATE_US / 1000)
 
 
-def test_after_a_practice_the_carriage_is_parked_at_home(client, device):
+def test_after_a_practice_the_carriage_is_parked_near_home(client, device):
     """At full speed, once the song is over: the next practice's homing, a slow creep
     toward the sensor, then starts beside it rather than across the rail."""
     started = practise(client, device, mode="play", song_id=two_notes(client))
     assert until_over(client, started["id"])["state"] == "done"
     practice = client.app.state.ctx.live.get(started["id"])
     moves = [r for r in practice.rig if r["kind"] == "move"]
-    assert moves[-1]["to"] == 0 and moves[-1]["speed"] > 4000  # faster than homing
+    assert (
+        moves[-1]["to"] == robot_profile().notes[0].steps and moves[-1]["speed"] > 4000
+    )  # faster than homing
 
 
 def test_in_listen_mode_the_rig_plays_the_piano_part_too(client, device):

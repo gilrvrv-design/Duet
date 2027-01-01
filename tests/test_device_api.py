@@ -29,7 +29,7 @@ def test_info_is_what_the_hub_hears(device):
     assert status == 200
     assert info["hello"]["board"] == "native" and info["hello"]["protocol"] == PROTOCOL
     assert [c["kind"] for c in info["channels"]] == list(RIG_CHANNELS)
-    assert info["channels"][0]["travel_steps"] == 18288
+    assert info["channels"][0]["count"] == 8  # its bottles
     assert (info["state"], info["slot"], info["estopped"]) == ("idle", -1, False)
 
 

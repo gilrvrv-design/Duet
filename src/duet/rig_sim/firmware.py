@@ -108,13 +108,13 @@ def replay(
         if sandboxed:
             Path(scratch).chmod(0o755)  # for the sandbox's user, which is not this one
             read = {"/in/duet_core_cli": Path(cli)} | ({"/in/song.mid": song} if midi else {})
-            command = ["/in/duet_core_cli", "--replay", str(start_steps)]
+            command = ["/in/duet_core_cli", "--replay", str(start_steps), rig.profile.id]
             command += ["/in/song.mid"] if midi is not None else []
             status, out, err = contained(
                 command, view=View(read=read), limits=REPLAY_LIMITS, stdin=stdin
             )
         else:
-            command = [str(cli), "--replay", str(start_steps)]
+            command = [str(cli), "--replay", str(start_steps), rig.profile.id]
             command += [str(song)] if midi is not None else []
             try:
                 done = sandbox.run_trusted(command, REPLAY_LIMITS, stdin=stdin)

@@ -1,4 +1,4 @@
-"""Timelines for each part: a bot's carriage commands, a person's light cues (spec §5.3, §5.4).
+"""Timelines for each part: a bot's bottles, a person's light cues (spec §5.3, §5.4).
 
 All times are seconds from the first beat of bar 1. Count-in cues have negative times.
 """
@@ -8,14 +8,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from duet.instruments.kinematics import move_time_s, strike_gap_s
+from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
 from duet.music.song import Song
 from duet.music.timing import TimedEvent, onset_groups, seconds_per_beat, timed_events
 from duet.orchestrator.feasibility import check_robot, robot_strikes
 from duet.protocol import Light
 
-HOME_STEPS = 0
 COUNT_IN_BARS = 1  # the lights count everyone in for this many bars
 # A stored plan's dim light comes on this many beats before its note.
 EARLY_LIGHT_BEATS = 1.0
@@ -39,60 +38,61 @@ class InfeasibleSongError(PlanError):
 
 
 @dataclass(frozen=True)
-class RobotCommand:
+class BottleNote:
+    """A note of a bot's part, for its rig to play."""
+
     sound_s: float  # when the bottle should be heard
     dur_s: float  # the note's length as written
     bar: int  # the score's bar of the note
-    fire_s: float  # when to pulse the solenoid (sound time minus latency)
-    bottle: int
-    target_steps: int
-    pulse_us: int
-    move_start_s: float  # when the carriage leaves for this bottle
-    move_s: float  # travel and settle time (0 if it is already there)
+    pitch: int  # the bottle's own
+    vel: int
+    lead_s: float  # how long before it sounds the carriage is to leave for it
+    elsewhere: bool  # whether the carriage is not there already
 
 
 @dataclass(frozen=True)
 class CarriageTimeline:
-    commands: tuple[RobotCommand, ...]
-    preroll_s: float  # time needed before bar 1 to reach the first bottle from home
+    notes: tuple[BottleNote, ...]
+    latency_s: float  # from a strike until its bottle sounds
+
+    @property
+    def preroll_s(self) -> float:
+        """Time needed before bar 1 to reach the first bottle."""
+        return max(0.0, self.notes[0].lead_s - self.notes[0].sound_s) if self.notes else 0.0
+
+    @property
+    def ends_on(self) -> int | None:
+        """The bottle the carriage is left at, by its note; None: it plays nothing."""
+        return self.notes[-1].pitch if self.notes else None
 
 
 def carriage_timeline(
-    score: Song, profile: RobotProfile, start_steps: int = HOME_STEPS, *, part: str
+    score: Song, profile: RobotProfile, start_on: int | None = None, *, part: str
 ) -> CarriageTimeline:
-    """The carriage-striker's commands for a bot's ``part``. ``start_steps``: where the
-    carriage is now (home, or where the last piece ended)."""
+    """The notes of a bot's ``part``, each with how long before it the carriage is to leave.
+    ``start_on``: the bottle the carriage is at now, by its note (None: home)."""
     report = check_robot(score, profile, part=part)
     if not report.ok:
         raise InfeasibleSongError(report.feedback())
     strikes, _ = robot_strikes(score, profile, part=part)
-    latency = profile.striker.latency_ms / 1000
+    table = reachability(profile)
     spb = seconds_per_beat(score.meta.tempo_bpm)
-    commands = []
-    position, last_fire = start_steps, None
+    at = None if start_on is None else table.pitches.index(start_on)
+    notes = []
     for strike in strikes:
-        target = profile.notes[strike.bottle].steps
-        move = move_time_s(position, target, profile.kinematics)
-        fire = strike.time_s - latency
-        if last_fire is not None:  # later only where the plan allowed the carriage less time
-            fire = max(fire, last_fire + strike_gap_s(profile, move))
-        last_fire = fire
-        commands.append(
-            RobotCommand(
-                sound_s=fire + latency,
+        notes.append(
+            BottleNote(
+                sound_s=strike.time_s,
                 dur_s=score.events[strike.index].dur * spb,
                 bar=strike.bar,
-                fire_s=fire,
-                bottle=strike.bottle,
-                target_steps=target,
-                pulse_us=profile.striker.pulse_for_velocity(strike.vel),
-                move_start_s=fire - move,  # just in time: wait at the last bottle while it rings
-                move_s=move,
+                pitch=table.pitches[strike.bottle],
+                vel=strike.vel,
+                lead_s=table.lead_s(at, strike.bottle),
+                elsewhere=at != strike.bottle,
             )
         )
-        position = target
-    preroll = max(0.0, -commands[0].move_start_s) if commands else 0.0
-    return CarriageTimeline(tuple(commands), preroll)
+        at = strike.bottle
+    return CarriageTimeline(tuple(notes), table.latency_ms / 1000)
 
 
 @dataclass(frozen=True)

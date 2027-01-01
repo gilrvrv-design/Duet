@@ -1,7 +1,7 @@
 """Plan files: plans stored on the device (its setlist), to play without the Hub.
 
 The orchestrator does all the thinking once: it plans a song into the same timed
-commands the conductor would stream live (moves, strikes, LED frames, count-in
+commands the conductor would stream live (bottles to sound, LED frames, count-in
 included), with times counted from the start, and uploads them. The device homes, then plays them
 from its own clock (firmware/lib/duet_core/src/duet_player.hpp).
 """
@@ -15,6 +15,7 @@ from typing import Literal
 
 from duet.instruments.lights import led_frame
 from duet.instruments.profile import KeyboardProfile, RobotProfile
+from duet.instruments.reachability import Reachability
 from duet.music.song import Song
 from duet.orchestrator.fitting import on_the_keys
 from duet.orchestrator.performers import (
@@ -27,19 +28,18 @@ from duet.orchestrator.performers import (
     performers,
 )
 from duet.orchestrator.plan import Plan, build_plan
-from duet.orchestrator.timelines import PlanError
+from duet.orchestrator.timelines import CarriageTimeline, PlanError
 from duet.protocol import (
     CHANNEL_KIND,
     PIANO_CHANNELS,
     PIANO_STRIP,
     RIG_CHANNELS,
     TITLE_BYTES,
-    Carriage,
     Channel,
     LightAt,
     Message,
     NoteAt,
-    StrikeAt,
+    RingAt,
     message_time_us,
 )
 
@@ -52,12 +52,12 @@ MAX_PLAN_US = 3_600_000_000  # firmware kMaxPlanUs: nothing later than an hour
 class Board:
     """A board a plan file is for, as it describes itself (its greeting's channels, as its
     /api/info gives them): its channel of each kind, and its LED strip as it is set up
-    (None: the keyboard profile's strip), and its carriage's own numbers (None: the
-    profile's)."""
+    (None: the keyboard profile's strip), and what its carriage can play, as the rig says
+    (None: as the profile has it)."""
 
     channels: Mapping[str, int]
     strip: Channel | None = None
-    carriage: Carriage | None = None
+    said: Reachability | None = None
 
 
 RIG = Board(RIG_CHANNELS)  # the bottle rig: its strip is the keyboard profile's
@@ -98,8 +98,9 @@ def plan_file(
     keyboard: KeyboardProfile,
     board: Board,
 ) -> PlanFile:
-    """The commands a live performance would send, from the home position, shifted so
-    the first one is at t_us 0, for ``board``: on its channels, of the parts it has a
+    """The commands a live performance would send, from the home position, their times from
+    when the rig has something to do (the first light, or the carriage leaving home), for
+    ``board``: on its channels, of the parts it has a
     channel for (``on_the_board``), its light cues on its strip as it is set up (as the
     rig's own planner lights them), each person's part fitted onto its piano's keys (as a
     practice fits it, ``fitted_to_keys``). A song lives on one device, which has one
@@ -109,11 +110,19 @@ def plan_file(
     score = on_the_board(score, playing, board.channels)
     _one_carriage(score, playing)
     score, playing, _ = on_the_keys(score, playing, board.strip)
-    # lit as the rig's own planner lights a song it is sent (Orchestrator Lite): no finish
+    # as the rig's own planner plans a song it is sent (Orchestrator Lite): no finish
     plan = build_plan(score, instruments=playing, finish=False, stored=True)
     messages = _as_led_frames(plan, score, playing)
     _fits_the_device(messages)
-    return PlanFile(plan_title(score.meta.title), _from_zero(messages, board.channels))
+    carriages = [t for t in plan.timelines.values() if t.notes]
+    start = min([message_time_us(messages[0]), *map(_leaves_us, carriages)])
+    return PlanFile(plan_title(score.meta.title), _from(start, messages, board.channels))
+
+
+def _leaves_us(timeline: CarriageTimeline) -> int:
+    """When a carriage is to leave home for its first note."""
+    first = timeline.notes[0]
+    return round(first.sound_s * 1_000_000) - round(first.lead_s * 1000) * 1000
 
 
 def _as_led_frames(plan: Plan, score: Song, playing: Instruments) -> list[Message]:
@@ -144,12 +153,11 @@ def _fits_the_device(messages: list[Message]) -> None:
         raise PlanError("the plan lasts over an hour: a stored plan holds at most one")
 
 
-def _from_zero(messages: list[Message], channels: Mapping[str, int]) -> list[Message]:
-    """``messages`` shifted so the first is at t_us 0, numbered from 0, each on the
+def _from(start_us: int, messages: list[Message], channels: Mapping[str, int]) -> list[Message]:
+    """``messages`` with their times from ``start_us``, numbered from 0, each on the
     board's channel of its kind."""
-    first = message_time_us(messages[0])
     return [
-        replace(m, t_us=message_time_us(m) - first, seq=i, ch=channels[CHANNEL_KIND[type(m)]])
+        replace(m, t_us=message_time_us(m) - start_us, seq=i, ch=channels[CHANNEL_KIND[type(m)]])
         for i, m in enumerate(messages)
     ]
 
@@ -157,7 +165,7 @@ def _from_zero(messages: list[Message], channels: Mapping[str, int]) -> list[Mes
 def channel_kind(p: Performer) -> str:
     """The kind of channel a performer's commands play on: that of what it is sent
     (``CHANNEL_KIND``), a person's light cues, a carriage's strikes, or notes."""
-    sent = LightAt if isinstance(p, Human) else StrikeAt if p.moves else NoteAt
+    sent = LightAt if isinstance(p, Human) else RingAt if p.moves else NoteAt
     return CHANNEL_KIND[sent]
 
 

@@ -37,14 +37,14 @@ from duet.listener.rig_ears import HEARING, rig_keys
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.planfile import RIG, PlanFile, plan_file
-from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
     Estop,
     Greet,
     Heartbeat,
     Home,
-    MoveAt,
-    StrikeAt,
+    ReadyAt,
+    RingAt,
+    TimePing,
     parse_message,
 )
 from helpers import EXAMPLE, ROOT, eventually, free_port, open_link
@@ -151,7 +151,7 @@ def test_the_firmware_plays_a_score_on_time(device_url):
     try:
         assert gateway.hello.device_id == "duet-rig-1"  # the firmware's own hello
         assert gateway.hello.board in ("native", "qemu")
-        assert gateway.limits.travel_steps == 18288
+        assert gateway.said.pitches == tuple(b.midi for b in robot.notes)
         perf = perform(
             score,
             one_rig(score, [gateway]),
@@ -188,17 +188,14 @@ def test_the_firmware_latches_an_emergency_stop(device_url):
         gateway.close()
 
 
-def test_a_move_past_the_end_is_refused_and_the_music_goes_on(device_url):
+def test_a_note_it_has_no_bottle_for_is_refused_and_the_music_goes_on(device_url):
     gateway = connect(device_url)
     try:
         gateway.send(Home(seq=1))
         gateway.wait_ready(timeout_s=10)
-        soon = hub_now_us() + 100_000
-        gateway.send(MoveAt(soon, 999_999, 500.0, 5000.0, seq=2, ch=0))  # far beyond the travel
-        eventually(lambda: gateway.faults, 2, every_s=0.02)
-        assert [f.code for f in gateway.faults] == ["SOFT_LIMIT"]
-        gateway.send(Home(seq=3))  # a refused move is not fatal: the link carries on
-        gateway.wait_acked()
+        gateway.send(RingAt(hub_now_us() + 100_000, 73, 90, seq=2, ch=0))
+        eventually(lambda: gateway.errors, 2, every_s=0.02)
+        assert "no bottle sounds that note" in gateway.errors[0] and gateway.faults == []
     finally:
         gateway.close()
 
@@ -241,9 +238,11 @@ def test_the_firmware_stops_when_the_hub_goes_silent(device_url):
             hello = until("hello", timeout_s=GREET_RETRY_S)
         send(Home(seq=1))
         assert until("telemetry").homed
-        # A slow, long move on the device's own clock (no clock sync on a raw link):
-        # t_us 0 is in the past, so it starts at once.
-        send(MoveAt(0, 16_000, 50.0, 5000.0, seq=2, ch=0))
+        # Across the rail, on the device's own clock (no clock sync on a raw link), just
+        # before the Hub has been silent for a second: it is moving then.
+        send(TimePing(t1=0, seq=2))
+        now = until("time_pong").t3
+        send(ReadyAt(now + 950_000, 84, seq=3, ch=0))
         send(Heartbeat())
         started = time.monotonic()
         fault = until("fault")
@@ -265,21 +264,14 @@ def wait_for_strikes(gateway: DeviceGateway, count: int, timeout_s: float) -> li
 
 def check_song_timing(heard: list[tuple[int, int]], song) -> None:
     """Strikes on the right bottles, spaced exactly as the compiled song says."""
-    planned = [m for m in song.commands if isinstance(m, StrikeAt)]
+    planned = [m for m in song.commands if isinstance(m, RingAt)]
     assert len(heard) == len(planned)
-    moves = {}  # strike time -> the target of the move before it
-    target = None
-    for m in song.commands:
-        if isinstance(m, MoveAt):
-            target = m.target_steps
-        elif isinstance(m, StrikeAt):
-            moves[m.t_us] = target
+    steps_of = {b.midi: b.steps for b in robot_profile().notes}
     t0_device, t0_song = heard[0][0], planned[0].t_us
-    for (t_device, position), strike in zip(heard, planned, strict=True):
-        target = moves[strike.t_us]
-        assert position == (HOME_STEPS if target is None else target)  # the right bottle
-        error = abs((t_device - t0_device) - (strike.t_us - t0_song))
-        assert error < ONSET_TOLERANCE_US, f"strike {strike.seq} off by {error} us"
+    for (t_device, position), ring in zip(heard, planned, strict=True):
+        assert position == steps_of[ring.pitch]  # the right bottle
+        error = abs((t_device - t0_device) - (ring.t_us - t0_song))
+        assert error < ONSET_TOLERANCE_US, f"strike {ring.seq} off by {error} us"
 
 
 # Four bottles and two piano notes: enough to show a plan plays on the right bottles in
@@ -299,7 +291,7 @@ def short_plan():
 
 
 def planned_strikes(plan) -> int:
-    return sum(isinstance(m, StrikeAt) for m in plan.commands)
+    return sum(isinstance(m, RingAt) for m in plan.commands)
 
 
 def test_a_stored_song_plays_from_memory(device_url):
@@ -325,7 +317,7 @@ def test_bad_songs_and_plays_are_refused(device_url):
         gateway.close()
     gateway = connect(device_url)
     try:
-        bad = [StrikeAt(-1, 20000, ch=0)]  # before the song starts
+        bad = [RingAt(-1, 72, 90, ch=0)]  # before the song starts
         with pytest.raises(DeviceFault, match="bad plan line"):
             gateway.upload(0, PlanFile("bad", bad))
     finally:

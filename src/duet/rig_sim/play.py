@@ -8,15 +8,16 @@ from typing import Literal
 
 from duet.clock import Clock
 from duet.conductor.perform import Performance, VirtualClock, one_rig, perform
+from duet.instruments.kinematics import reachability
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.music.song import Duo, Song
 from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.plan import build_plan
 from duet.orchestrator.planfile import RIG, PlanFile, plan_file
-from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import PlanUpload, message_time_us
 from duet.record import PlayedNote
+from duet.rig_sim.carriage_plan import HOME_STEPS
 from duet.rig_sim.rig import SimulatedRig
 from duet.songwriter.midi_io import read_midi, song_to_midi_bytes
 
@@ -55,7 +56,8 @@ def piano_part(perf: Performance) -> tuple[list[PlayedNote], str]:
 
 # How the rig's player plays a plan from its memory (firmware duet_player.hpp, checked by
 # tests/conformance/test_firmware.py): it homes, then the plan's t_us 0 comes this long
-# after the carriage is home, and each command is queued this far ahead of its time.
+# after the carriage is home, and each command is queued this far, and the carriage's longest
+# way to a bottle, ahead of its time.
 PLAY_LEAD_US = 500_000
 PLAY_LOOKAHEAD_US = 500_000
 PRESSED_US = 0  # when the play button is pressed, in the simulations without the Hub
@@ -135,9 +137,10 @@ def from_memory(
     rig.home(PRESSED_US)  # the button: the player homes first (no message, so no Hub)
     homing = rig.homings[-1]
     base = homing.end_us + PLAY_LEAD_US
+    lookahead = PLAY_LOOKAHEAD_US + reachability(robot).longest_ms * 1000
     for m in plan.commands if homing.found else []:
         due = message_time_us(m) + base
-        rig.send(replace(m, t_us=due), at_us=max(homing.end_us, due - PLAY_LOOKAHEAD_US))
+        rig.send(replace(m, t_us=due), at_us=max(homing.end_us, due - lookahead))
     rig.run()
     whole = build_plan(score, instruments=in_use(robot, keyboard))
     bar_one = base - message_time_us(whole.messages[0])  # the plan starts at its first command

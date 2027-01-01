@@ -12,14 +12,13 @@ from typing import Protocol
 
 from duet.clock import Clock
 from duet.conductor.perform import BackToBack, Player, home_all, one_rig, perform, send_to
-from duet.instruments.kinematics import move_time_s
+from duet.instruments.kinematics import reachability
 from duet.instruments.profile import KeyboardProfile, RobotProfile
 from duet.listener.listening import KeyInput, listen_until
 from duet.music.song import COMMON_TIME, Song
 from duet.music.timing import seconds_per_beat
 from duet.orchestrator.performers import in_use, repair_bots
-from duet.orchestrator.timelines import HOME_STEPS
-from duet.protocol import Light, LightAt, MoveAt
+from duet.protocol import Light, LightAt, ReadyAt
 from duet.record import PlayedNote
 
 REPOSITION_LEAD_US = 20_000  # a move is sent this far ahead of when it should start
@@ -127,7 +126,7 @@ class _Duet:
     keys: KeyInput
     answers: Answers
     length: TurnLength
-    position: int = HOME_STEPS
+    at: int | None = None  # the bottle, by its note; None: home
 
     def play(self, number: int, start: int) -> Turn:
         """One turn: light the strip and listen to the pianist's phrase (moving the
@@ -137,9 +136,9 @@ class _Duet:
             send_to(device, LightAt(start, Light.YOUR_TURN, True))
             send_to(device, LightAt(end, Light.YOUR_TURN, False))
         self.keys.start_turn(number, start)  # a scripted pianist's cue
-        self.position = _listen_and_preposition(
+        self.at = _listen_and_preposition(
             self.keys, self.clock, start, end, self.answers, self.robot, self.devices,
-            self.position,
+            self.at,
         )  # fmt: skip
         answer = self.answers.answer(self.keys.played, start)
         reply_at = end if answer.song is None else self._play(answer.song, end)
@@ -156,36 +155,39 @@ class _Duet:
             one_rig(answer, self.devices),
             self.clock,
             instruments=playing,
-            after=BackToBack({bot: self.position}, end, REPLY_BUFFER_S),
+            after=BackToBack({bot: self.at} if self.at else {}, end, REPLY_BUFFER_S),
         )
-        self.position = perf.end_steps[bot]
+        self.at = perf.ends_on[bot]
         return perf.start_us
 
 
-def _listen_and_preposition(keys, clock, start, end, answers, robot, devices, position) -> int:
+def _listen_and_preposition(
+    keys, clock, start, end, answers, robot, devices, at: int | None
+) -> int | None:
     """Listen until the turn ends. Meanwhile move the carriage to where the answer will
-    probably start, so the robot can answer within a beat (FR-G1). Returns its position."""
-    kin = robot.kinematics
+    probably start, so the robot can answer within a beat (FR-G1). Returns its note then."""
+    table = reachability(robot)
     busy_until = 0
 
     def reposition() -> None:
-        nonlocal position, busy_until
+        nonlocal at, busy_until
         heard = [p.pitch for p in keys.played if p.t_us >= start]
         guess = answers.predict_first(heard)
         now = clock.now_us()
         if guess is None or now < busy_until:
             return
-        target = robot.notes[guess].steps
-        if target == position:
+        target = table.pitches[guess]
+        if target == at:
             return
         t = now + REPOSITION_LEAD_US
         for device in devices:
-            send_to(device, MoveAt(t, target, kin.v_max_mm_s, kin.a_max_mm_s2))
-        busy_until = t + round(move_time_s(position, target, kin) * 1_000_000)
-        position = target
+            send_to(device, ReadyAt(t, target))
+        takes_s = table.lead_s(None if at is None else table.pitches.index(at), guess)
+        busy_until = t + round(takes_s * 1_000_000)
+        at = target
 
     reposition()  # a recall answer is known before the pianist plays anything
     while clock.now_us() < end:
         if listen_until(keys, clock, end) and clock.now_us() < end:
             reposition()
-    return position
+    return at

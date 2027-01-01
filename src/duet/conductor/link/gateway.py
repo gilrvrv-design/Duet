@@ -28,10 +28,17 @@ from websockets.asyncio.client import ClientConnection, connect
 from duet.clock import hub_now_us
 from duet.conductor.link.clock import ClockSync, SyncSample, best_sync
 from duet.conductor.link.dialed import DIALED, DialedLink, DialedRigs, is_dialed
-from duet.conductor.link.limits import DeviceLimits, as_it_says, mismatches, strip_problem
+from duet.conductor.link.limits import (
+    DutyLimit,
+    as_it_says,
+    mismatches,
+    reachability_said,
+    strip_problem,
+)
 from duet.conductor.link.lines import LineLink
 from duet.instruments.lights import StripLights
 from duet.instruments.profile import RobotProfile, keyboard_profile
+from duet.instruments.reachability import Reachability
 from duet.orchestrator.performers import piano_under
 from duet.orchestrator.planfile import Board, PlanFile
 from duet.protocol import (
@@ -43,7 +50,6 @@ from duet.protocol import (
     TIMED_FROM_DEVICE,
     TIMED_TO_DEVICE,
     Ack,
-    Carriage,
     Channel,
     Describe,
     Fault,
@@ -55,6 +61,7 @@ from duet.protocol import (
     Message,
     PlanUpload,
     Play,
+    Reach,
     Stop,
     Telemetry,
     TimePing,
@@ -105,6 +112,19 @@ class OtherProtocol(ConnectionError):
         )
 
 
+class CarriageUntold(OtherProtocol):
+    """The rig's firmware is from before rigs said what they can play: its carriage takes
+    moves and strikes, which this Hub no longer sends."""
+
+    def __init__(self, hello: Hello) -> None:
+        self.old_firmware = True
+        ConnectionError.__init__(
+            self,
+            f"device {hello.device_id} does not say which notes it has: its firmware is older: "
+            "update it",
+        )
+
+
 class WebSocketLink(ClientConnection):
     """A rig over Wi-Fi (``ws://``): a WebSocket connection to it."""
 
@@ -132,9 +152,9 @@ class DeviceGateway:
         self.strip: Channel | None = None  # its LED strip, as the board is set up; or none
         # Its strip's lights, on firmware that takes only LED frames: worked out here
         self._strip_lights: StripLights | None = None
-        self.carriage: Carriage | None = None  # its own numbers, if it gives them
+        self.said: Reachability | None = None  # its notes and how soon each can be played
         self.mic_rate = 0  # its microphone's samples a second, from the greeting; 0: none
-        self.limits: DeviceLimits | None = None  # its carriage's, if it has one
+        self.duty: DutyLimit | None = None  # its solenoid's, if it has a carriage
         self.sync: ClockSync | None = None
         self.errors: list[str] = []
         self.faults: list[Fault] = []
@@ -243,10 +263,9 @@ class DeviceGateway:
         if self.strip is not None and not self.strip.lights:
             self._strip_lights = StripLights(piano_under(self.strip, keyboard_profile()))
         self.mic_rate = sum(c.count for c in described if c.kind == MICROPHONE)
-        carriages = [c for c in described if c.kind == CARRIAGE_STRIKER]
-        self.limits = DeviceLimits.from_channel(carriages[0]) if carriages else None
-        if carriages and carriages[0].count:
-            self.carriage = await asyncio.wait_for(self._described(), self.timeout_s)
+        if carriage := next((c for c in described if c.kind == CARRIAGE_STRIKER), None):
+            self.duty = DutyLimit.from_channel(carriage)
+            self.said = await asyncio.wait_for(self._described(carriage), self.timeout_s)
         self._check_profile()
         self._spawn(self._reader(), "reader")
 
@@ -271,14 +290,21 @@ class DeviceGateway:
         """Ask the device for its greeting."""
         await self._write(Greet())
 
-    async def _described(self) -> Carriage:
-        """The device's own numbers for its carriage. What it sends of itself before them
-        (telemetry, a fault) is passed over, as before its hello."""
+    async def _described(self, carriage: Channel) -> Reachability:
+        """The notes the rig has on its ``carriage`` channel, as it says when asked. What it
+        sends of itself before (telemetry, a fault) is passed over, as before its hello."""
+        if not carriage.count:
+            raise CarriageUntold(self.hello)
         await self._write(Describe())
-        msg = parse_message(await self._ws.recv())
-        while not isinstance(msg, Carriage):
+        reaches: list[Reach] = []
+        while len(reaches) < carriage.count:
             msg = parse_message(await self._ws.recv())
-        return msg
+            if isinstance(msg, Reach):
+                reaches.append(msg)
+        try:
+            return reachability_said(carriage, reaches)
+        except ValueError as exc:
+            raise DeviceMismatch(f"device {self.hello.device_id}: {exc}") from exc
 
     async def _expect(self, kind: type[Message]) -> Message:
         """The next message of the greeting, which must be ``kind``."""
@@ -301,14 +327,14 @@ class DeviceGateway:
         inst = self.profile.instrument
         if self.hello.profile != (inst.named_in_songs if emulated else inst.id):
             problems.append(f"profile: device {self.hello.profile}, Hub {self.profile.id}")
-        if self.limits is None:
+        if self.duty is None:
             problems.append("the device has no carriage to play this robot")
         else:
-            problems += mismatches(self.limits, self.profile)
+            problems += mismatches(self.duty, self.profile)
             try:
-                as_it_says(self.profile, self.carriage)
+                as_it_says(self.profile, self.said)
             except ValueError as exc:
-                problems.append(f"its carriage's numbers: {exc}")
+                problems.append(f"its notes: {exc}")
         if problems:
             raise DeviceMismatch("device and profile disagree: " + "; ".join(problems))
 
@@ -367,7 +393,7 @@ class DeviceGateway:
     @property
     def board(self) -> Board:
         """The board as its greeting describes it, for a plan file to be made for."""
-        return Board(self.channels, self.strip, self.carriage)
+        return Board(self.channels, self.strip, self.said)
 
     @property
     def console(self) -> list[str]:

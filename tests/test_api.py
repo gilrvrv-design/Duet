@@ -406,7 +406,7 @@ def test_a_song_becomes_a_plan_for_the_rig(client):
     assert reply.status_code == 200 and reply.headers["content-type"].startswith("text/plain")
     lines = [json.loads(line) for line in reply.text.splitlines()]
     assert lines[0] == {"title": "Rain on the Bottles"}  # a plan file (docs/device-api.md)
-    assert {line["type"] for line in lines[1:]} <= {"move_at", "strike_at", "led_frame_at"}
+    assert {line["type"] for line in lines[1:]} <= {"ring_at", "led_frame_at"}
     assert {line["ch"] for line in lines[1:]} == {0, 1}  # the rig's channels
 
     for rig, says in [

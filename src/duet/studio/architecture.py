@@ -81,7 +81,6 @@ LATE_US = 5_000
 FAULT_PART = {
     "NOT_HOMED": "carriage",
     "SOFT_LIMIT": "carriage",
-    "STRIKING": "carriage",
     "MOVE_OVERLAP": "carriage",
     "NOT_ARRIVED": "carriage",
     "OFF_BOTTLE": "solenoid",

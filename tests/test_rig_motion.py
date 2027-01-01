@@ -8,7 +8,7 @@ from duet.instruments.kinematics import move_time_s
 from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
-from duet.orchestrator.timelines import HOME_STEPS
+from duet.rig_sim.carriage_plan import HOME_STEPS
 from duet.rig_sim.rig import Move, SimulatedRig, homing_travel_us
 from helpers import EXAMPLE
 
@@ -56,4 +56,4 @@ def test_the_wire_log_holds_every_message_as_it_arrived():
     times = [t for t, _ in rig.wire]
     assert times == sorted(times)
     assert rig.wire[0][1].type == "home"
-    assert {m.type for _, m in rig.wire} >= {"home", "move_at", "strike_at", "light_at"}
+    assert {m.type for _, m in rig.wire} >= {"home", "ready_at", "ring_at", "light_at"}

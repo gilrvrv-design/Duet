@@ -9,7 +9,7 @@ from duet.listener.listening import VirtualPianist
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.plan import build_plan
-from duet.protocol import Home, Light, MoveAt, StrikeAt, message_time_us
+from duet.protocol import Home, Light, ReadyAt, RingAt, message_time_us
 from duet.rig_sim.rig import SimulatedRig
 from duet.studio.cli import main
 from helpers import EXAMPLE, make_song
@@ -22,12 +22,12 @@ def test_messages_are_sorted_numbered_and_serialisable():
     score = make_song(robot=[(1, 1, 1, "C5"), (1, 3, 1, "G5")], pianist=[(1, 1, 2, "C4")])
     plan = build_plan(score, instruments=in_use(BOTTLES, PIANO)).at(5_000_000)
     messages, planned = plan.messages, plan.planned
-    times = [message_time_us(m) for m in messages]
+    times = [message_time_us(m) for m in messages if not isinstance(m, RingAt)]
     assert times == sorted(times)
     assert [m.seq for m in messages] == list(range(len(messages)))
-    assert sum(isinstance(m, StrikeAt) for m in messages) == 2
-    assert sum(isinstance(m, MoveAt) for m in messages) == 2
-    assert '"type":"strike_at"' in next(m for m in messages if isinstance(m, StrikeAt)).to_json()
+    carriage = [(m.type, m.pitch) for m in messages if isinstance(m, RingAt | ReadyAt)]
+    assert carriage == [("ready_at", 72), ("ring_at", 72), ("ready_at", 79), ("ring_at", 79)]
+    assert '"type":"ring_at"' in next(m for m in messages if isinstance(m, RingAt)).to_json()
     assert [(p.part, p.pitch) for p in planned] == [("pianist", 60), ("robot", 72), ("robot", 79)]
 
 
@@ -79,17 +79,14 @@ def test_in_play_mode_each_key_is_heard_as_it_is_played():
 
 
 def test_simulator_catches_a_bad_plan():
+    """The rig is asked for a note it cannot reach in time: it strikes late, and says so."""
     rig = SimulatedRig(BOTTLES)
-    for msg in (
-        Home(),
-        MoveAt(0, 16880, 500, 5000, seq=1, ch=0),
-        StrikeAt(100_000, 20000, seq=2, ch=0),
-    ):
-        rig.send(msg)
+    rig.send(Home())
+    rig.send(RingAt(100_000, 84, 90, seq=1, ch=0), at_us=90_000)
     rig.run()
-    assert rig.fault_codes == ["NOT_ARRIVED"]
-    assert str(rig.faults[0]) == "t=100000: NOT_ARRIVED: strike before the carriage arrived"
-    assert rig.sounds == []
+    (sound,) = rig.sounds
+    assert rig.faults == [] and sound.pitch == 84
+    assert rig.late == [sound.t_us - 100_000] and rig.late[0] > 50_000
 
 
 def test_cli_check_play_convert_repair(tmp_path, capsys):

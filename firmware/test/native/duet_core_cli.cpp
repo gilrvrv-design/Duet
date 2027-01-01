@@ -318,9 +318,8 @@ int main(int argc, char** argv) {
   }
   if (inbox.empty()) return 0;
   int64_t start = first == INT64_MAX ? 0 : first - lookahead - 1000;
-  for (auto& m : inbox) m.first = m.first ? std::max(start, m.first - lookahead) : start;
-  std::stable_sort(inbox.begin(), inbox.end(),
-                   [](auto& a, auto& b) { return a.first < b.first; });
+  int64_t arrives = start;  // in the order sent, as on the link
+  for (auto& m : inbox) m.first = arrives = std::max(arrives, m.first - lookahead);
 
   SimHal hal;
   Print out;

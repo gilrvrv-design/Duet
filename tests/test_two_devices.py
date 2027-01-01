@@ -107,9 +107,9 @@ def test_the_bottle_board_plays_as_it_is_beside_the_piano_s_board(bottles_on_it)
             DeviceGateway(bottles.serial_url, timeout_s=10, profile=BOTTLES) as rig,
             DeviceGateway(piano.serial_url, timeout_s=10) as lights,
         ):
-            assert (rig.carriage.v_max_mm_s, rig.carriage.a_max_mm_s2) == (100, 800)
-            assert list(rig.carriage.positions) == places
-            robot = as_it_says(BOTTLES, rig.carriage)
+            assert rig.said.pitches == tuple(n.midi for n in BOTTLES.notes[:bottles_on_it])
+            assert rig.said.jump_ms[0][1] > 300  # 28 mm at 800 mm/s2, not its profile's 40000
+            robot = as_it_says(BOTTLES, rig.said)
             fitted, playing = for_the_rig(load_song(EXAMPLE), robot)
             routes = lights_apart(fitted.song, rig, lights, playing)
             perf = perform(fitted.song, routes, RealClock(), instruments=playing)

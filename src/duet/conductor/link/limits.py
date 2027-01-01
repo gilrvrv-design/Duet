@@ -1,10 +1,10 @@
-"""The safety limits a rig's firmware enforces, and checking them against a profile.
+"""What a rig says of itself when a Hub connects, and checking it against a profile.
 
-The firmware reports its limits in its carriage channel's message, right after ``hello``
-(firmware/lib/duet_core/src/duet_config.hpp).
-The Hub plans with an instrument profile. If they disagree, a song the Hub thinks is
-playable would be refused mid-song, so the gateway checks them at connect, and the
-conformance test checks the firmware's defaults against ``bottles-v1``.
+Its carriage channel's message, right after ``hello``, gives the solenoid's duty limit its
+firmware enforces; ``describe`` gives the notes it has and how soon one can follow another
+(``Reachability``), which songs are fitted to. A song planned with another duty limit
+would be refused part way, so the gateway checks it at connect, and the conformance test
+checks the firmware's against ``bottles-v1``.
 """
 
 from __future__ import annotations
@@ -12,12 +12,12 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from duet.instruments.kinematics import reachability
 from duet.instruments.profile import RobotProfile
-from duet.protocol import CARRIAGE_STRIKER, Carriage, Channel
+from duet.instruments.reachability import Reachability
+from duet.music.pitch import midi_to_name
+from duet.protocol import CARRIAGE_STRIKER, Channel, Reach
 
-# The firmware's per-pulse cap (Config::max_pulse_us). It is a device safety limit, not
-# a musical fact, so it is not in the profile; the conformance test keeps this in step.
-FIRMWARE_MAX_PULSE_US = 50_000
 STRIKE_HISTORY = 256  # firmware kDutySlots: strikes remembered for the duty limit
 # How the firmware homes (Config): toward the motor end at this speed and acceleration
 # until the home sensor triggers, and HOMING_TIMEOUT after this long without it.
@@ -31,87 +31,83 @@ WHITE_KEY_MM = (15, 30)  # kMinWhiteKeyMm, kMaxWhiteKeyMm
 
 
 @dataclass(frozen=True)
-class DeviceLimits:
-    steps_per_mm: float
-    travel_steps: int
+class DutyLimit:
+    """The solenoid is on for at most this share of any window so long."""
+
     duty_limit: float
     duty_window_us: int
-    max_pulse_us: int = FIRMWARE_MAX_PULSE_US
 
     @classmethod
-    def from_profile(cls, profile: RobotProfile) -> DeviceLimits:
-        return cls(
-            steps_per_mm=profile.kinematics.steps_per_mm,
-            travel_steps=profile.kinematics.travel_steps,
-            duty_limit=profile.striker.duty_limit,
-            duty_window_us=round(profile.striker.duty_window_s * 1_000_000),
-        )
+    def from_profile(cls, profile: RobotProfile) -> DutyLimit:
+        striker = profile.striker
+        return cls(striker.duty_limit, round(striker.duty_window_s * 1_000_000))
 
     @classmethod
-    def from_channel(cls, channel: Channel) -> DeviceLimits:
-        """A carriage-striker channel's limits, as the device described them."""
-        return cls(
-            channel.steps_per_mm,
-            channel.travel_steps,
-            channel.duty_limit,
-            channel.duty_window_us,
-            channel.max_pulse_us,
-        )
-
-    def to_channel(self, ch: int) -> Channel:
-        return Channel(
-            ch=ch,
-            kind=CARRIAGE_STRIKER,
-            steps_per_mm=self.steps_per_mm,
-            travel_steps=self.travel_steps,
-            duty_limit=self.duty_limit,
-            duty_window_us=self.duty_window_us,
-            max_pulse_us=self.max_pulse_us,
-        )
+    def from_channel(cls, channel: Channel) -> DutyLimit:
+        """A carriage-striker channel's, as the device described it."""
+        return cls(channel.duty_limit, channel.duty_window_us)
 
 
-def mismatches(device: DeviceLimits, profile: RobotProfile) -> list[str]:
-    """Where the device's limits differ from what the Hub plans with."""
-    expected = DeviceLimits.from_profile(profile)
+def mismatches(device: DutyLimit, profile: RobotProfile) -> list[str]:
+    """Where the device's duty limit differs from what the Hub plans with."""
+    expected = DutyLimit.from_profile(profile)
     problems = []
-    for name in ("steps_per_mm", "travel_steps", "duty_limit", "duty_window_us"):
+    for name in ("duty_limit", "duty_window_us"):
         got, want = getattr(device, name), getattr(expected, name)
         if abs(got - want) > 1e-6 * max(1.0, abs(want)):
             problems.append(f"{name}: device {got:g}, profile {profile.id} {want:g}")
     return problems
 
 
-def carriage_said(robot: RobotProfile, ch: int) -> Carriage:
-    """What a rig whose carriage is ``robot``, on channel ``ch``, says of it."""
-    return Carriage(
+def carriage_channel(robot: RobotProfile, ch: int) -> Channel:
+    """The carriage channel of a rig that is ``robot``."""
+    duty = DutyLimit.from_profile(robot)
+    return Channel(
         ch=ch,
-        v_max_mm_s=robot.kinematics.v_max_mm_s,
-        a_max_mm_s2=robot.kinematics.a_max_mm_s2,
-        settle_ms=robot.kinematics.settle_ms,
-        recovery_ms=robot.striker.recovery_ms,
+        kind=CARRIAGE_STRIKER,
+        count=len(robot.notes),
         latency_ms=robot.striker.latency_ms,
-        positions=tuple(note.steps for note in robot.notes),
+        duty_limit=duty.duty_limit,
+        duty_window_us=duty.duty_window_us,
     )
 
 
-def as_it_says(robot: RobotProfile, said: Carriage | None) -> RobotProfile:
-    """``robot`` with the numbers its rig gives for its carriage; as its profile has them
-    for a rig that gives none. One with fewer bottles than the profile has the profile's
-    lowest notes. ValueError for numbers no carriage can have."""
+def reaches_of(robot: RobotProfile, ch: int) -> list[Reach]:
+    """What a rig that is ``robot`` answers when asked to describe itself."""
+    table = reachability(robot)
+    return [
+        Reach(ch, pitch, table.home_ms[to], tuple(row[to] for row in table.jump_ms))
+        for to, pitch in enumerate(table.pitches)
+    ]
+
+
+def reachability_said(channel: Channel, reaches: list[Reach]) -> Reachability:
+    """What a rig's answers, one for each note its carriage ``channel`` counts, say
+    together. ValueError for answers that are no table."""
+    if any(len(r.after_ms) != len(reaches) for r in reaches):
+        raise ValueError("it does not say how soon each of its notes can follow each other")
+    if not all(type(ms) is int and ms >= 0 for r in reaches for ms in (r.home_ms, *r.after_ms)):
+        raise ValueError("the times between its notes are not in milliseconds")
+    return Reachability(
+        tuple(r.pitch for r in reaches),
+        tuple(zip(*(r.after_ms for r in reaches), strict=True)),
+        tuple(r.home_ms for r in reaches),
+        channel.latency_ms,
+    )
+
+
+def as_it_says(robot: RobotProfile, said: Reachability | None) -> RobotProfile:
+    """``robot`` with the notes its rig says it has, and as fast as it says; as its profile
+    has them for a rig that was not asked. ValueError for a note the profile has not."""
     if said is None:
         return robot
-    inst, bot = robot.instrument, robot.instrument.bot
-    kinematics = bot.kinematics.revised(
-        {
-            "v_max_mm_s": said.v_max_mm_s,
-            "a_max_mm_s2": said.a_max_mm_s2,
-            "settle_ms": said.settle_ms,
-        }
-    )
-    striker = bot.striker.revised({"recovery_ms": said.recovery_ms, "latency_ms": said.latency_ms})
-    notes = inst.notes[: len(said.positions)]
-    moved = {"positions": said.positions, "kinematics": kinematics, "striker": striker}
-    return RobotProfile(inst.revised({"notes": notes, "bot": bot.revised(moved)}))
+    inst = robot.instrument
+    places = {n.midi: (n, at) for n, at in zip(inst.notes, inst.bot.positions, strict=True)}
+    if unknown := [midi_to_name(p) for p in said.pitches if p not in places]:
+        raise ValueError(f"{robot.id} has no bottle for {', '.join(unknown)}")
+    notes, positions = zip(*(places[p] for p in said.pitches), strict=True)
+    bot = inst.bot.revised({"positions": positions, "said": said})
+    return RobotProfile(inst.revised({"notes": notes, "bot": bot}))
 
 
 def strip_problem(strip: Channel) -> str | None:

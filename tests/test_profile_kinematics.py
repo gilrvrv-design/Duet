@@ -84,10 +84,11 @@ def test_reachability_matrix():
     bottles = SLOW_BOTTLES
     matrix = reachability(bottles)
     assert matrix.min_interval(0, 0) == pytest.approx(0.06)
-    assert matrix.min_interval(0, 1) == pytest.approx(0.03 + 2 * (28 / 5000) ** 0.5 + 0.015)
+    assert matrix.min_interval(0, 1) == 0.195  # 30 + 149.7 + 15 ms, to the next whole one
     assert matrix.min_interval(0, 7) == pytest.approx(0.03 + 0.492 + 0.015)
     assert matrix.min_interval(3, 5) == matrix.min_interval(5, 3)
-    assert matrix.min_interval(0, 1) == strike_interval_s(bottles, 0, 1)
+    assert 0 <= matrix.min_interval(0, 1) - strike_interval_s(bottles, 0, 1) < 0.001
+    assert matrix.home_ms[0] == 137  # 109.5 + 15 ms to C5, and 12 until it sounds
     table = matrix.as_table()
     assert table.splitlines()[0].split()[1:] == ["C5", "D5", "E5", "F5", "G5", "A5", "B5", "C6"]
     assert "537" in table

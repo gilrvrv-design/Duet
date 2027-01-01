@@ -9,17 +9,18 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from duet.orchestrator.timelines import HOME_STEPS
+from duet.instruments.profile import VIRTUAL_XYLOPHONE
+from duet.rig_sim.carriage_plan import HOME_STEPS
 
 STOP_S = 5  # it is given this long to stop, then killed
 
 
 @contextmanager
-def simulated_rig(program: Path) -> Iterator[str]:
-    """A simulated rig of its own, its carriage at home (homing is quick then), while this
-    is open: its link."""
+def simulated_rig(program: Path, plays: str = VIRTUAL_XYLOPHONE) -> Iterator[str]:
+    """A simulated rig of its own, which ``plays`` that instrument, its carriage at home
+    (homing is quick then), while this is open: its link."""
     rig = subprocess.Popen(
-        [str(program), "--port", "0", "--start-steps", str(HOME_STEPS)],
+        [str(program), "--port", "0", "--start-steps", str(HOME_STEPS), "--carriage", plays],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,  # bytes: whatever it prints cannot fail to be read
     )

@@ -178,6 +178,9 @@ def test_a_person_playing_is_not_interrupted(hub):
 RECORDED = json.loads((ROOT / "tests/data/system-check-runs.json").read_text())
 
 
+LATENCY_US = 12_000  # the recorded rig's, from a strike until its bottle sounds
+
+
 def recorded_run(r: dict) -> Run:
     """A run as hardware_checks sees it, from its recording."""
     gateway = SimpleNamespace(
@@ -260,14 +263,15 @@ def test_the_hardware_checks_are_as_pinned():
 
 
 def test_commands_are_due_at_their_time_or_on_arrival_until_a_stop():
-    stopped = recorded_run(next(r for r in RECORDED if r["scenario"] == "stop"))
-    times = [t for t, _ in due(stopped.sent, stopped.stopped_at)]
-    assert times == sorted(times) and times[-1] < stopped.stopped_at
-    assert len(times) < sum(isinstance(m, TIMED) for _, m in stopped.sent)
+    played = recorded_run(RECORDED[0])
+    stop = played.sent[len(played.sent) // 2][0] + 1  # with that command on its way
+    times = [t for t, _ in due(played.sent, stop, LATENCY_US)]
+    assert times == sorted(times) and times[-1] < stop
+    assert len(times) < sum(isinstance(m, TIMED) and at < stop for at, m in played.sent)
     late = recorded_run(RECORDED[0])
     at, first = next((at, m) for at, m in late.sent if isinstance(m, TIMED))
     late.practice.gateways[0].sent.insert(0, (first.t_us + 7, first))  # arrived after its time
-    assert (first.t_us + 7, first) in due(late.sent, None)
+    assert (first.t_us + 7, first) in due(late.sent, None, LATENCY_US)
 
 
 def test_after_a_stop_only_the_strikes_it_got_to_were_planned():

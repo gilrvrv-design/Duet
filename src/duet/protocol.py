@@ -56,20 +56,25 @@ class Home(Message):
 
 
 @dataclass(frozen=True)
-class MoveAt(Message):
-    type: ClassVar[str] = "move_at"
+class RingAt(Message):
+    """The bottle of the note ``pitch`` sounds at ``t_us``, struck as hard as ``vel`` (1-127).
+    The rig works out the move and the strike."""
+
+    type: ClassVar[str] = "ring_at"
     t_us: int
-    target_steps: int
-    v_max_mm_s: float
-    a_max_mm_s2: float
+    pitch: int
+    vel: int
     ch: int | None = _CH
 
 
 @dataclass(frozen=True)
-class StrikeAt(Message):
-    type: ClassVar[str] = "strike_at"
+class ReadyAt(Message):
+    """The carriage leaves for the bottle of the note ``pitch`` at ``t_us``: for a note that
+    comes soon, but whose time is not known yet (the pianist is waited for)."""
+
+    type: ClassVar[str] = "ready_at"
     t_us: int
-    pulse_us: int
+    pitch: int
     ch: int | None = _CH
 
 
@@ -160,9 +165,9 @@ class Hello(Message):
 
 @dataclass(frozen=True)
 class Channel(Message):
-    """One thing the device drives. A carriage-striker channel carries the safety limits
-    the firmware enforces, and the count of notes whose positions it gives when asked
-    (``Describe``; 0: none); an LED strip its number of
+    """One thing the device drives. A carriage-striker channel carries the count of its
+    notes, which it describes when asked (``Describe``), how long a strike takes to sound,
+    and the solenoid's duty limit the firmware enforces; an LED strip its number of
     LEDs and where it lies over the keys, as the board is set up: the white key its first
     LED starts at, nudged so many mm right, its LEDs a metre, how wide the piano's white
     keys are, its lowest and highest keys (MIDI), and whether it takes ``LightAt``
@@ -173,11 +178,9 @@ class Channel(Message):
     ch: int = 0
     kind: str = ""  # CARRIAGE_STRIKER, LED_STRIP, MIDI_OUT or MICROPHONE
     count: int = 0
-    steps_per_mm: float = 0.0
-    travel_steps: int = 0
+    latency_ms: float = 0.0
     duty_limit: float = 0.0
     duty_window_us: int = 0
-    max_pulse_us: int = 0
     strip_key: int = 0
     nudge_mm: float = 0.0
     leds_per_m: float = 0.0
@@ -203,14 +206,7 @@ class Channel(Message):
 # a message.
 _ALWAYS = ("type", "seq", "ch", "kind")
 _CHANNEL_FIELDS = {
-    CARRIAGE_STRIKER: (
-        "count",
-        "steps_per_mm",
-        "travel_steps",
-        "duty_limit",
-        "duty_window_us",
-        "max_pulse_us",
-    ),
+    CARRIAGE_STRIKER: ("count", "latency_ms", "duty_limit", "duty_window_us"),
     LED_STRIP: ("count", "strip_key", "nudge_mm", "leds_per_m", "white_key_mm", "low", "high"),
 }
 
@@ -354,26 +350,24 @@ class Greet(Message):
 
 @dataclass(frozen=True)
 class Describe(Message):
-    """Ask a device for its ``Carriage``: one whose carriage channel counts the positions it
-    gives. One that counts none is not asked."""
+    """Ask a rig with a carriage what it has to play: a ``Reach`` for each of its notes, as
+    many as its channel counts."""
 
     type: ClassVar[str] = "describe"
 
 
 @dataclass(frozen=True)
-class Carriage(Message):
-    """The rig's own numbers for the carriage on channel ``ch``, which songs are fitted to
-    in place of its profile's: how fast it moves, how long it settles, how soon the striker
-    strikes again, how long a strike takes to sound, and where each note is, in steps."""
+class Reach(Message):
+    """One note the carriage on channel ``ch`` has, and how soon it can sound, in
+    milliseconds: from the home position (``home_ms``), and strike to strike after each of
+    the rig's notes, in the order they are described (``after_ms``). Songs are fitted to
+    these."""
 
-    type: ClassVar[str] = "carriage"
+    type: ClassVar[str] = "reach"
     ch: int = 0
-    v_max_mm_s: float = 0.0
-    a_max_mm_s2: float = 0.0
-    settle_ms: float = 0.0
-    recovery_ms: float = 0.0
-    latency_ms: float = 0.0
-    positions: tuple[int, ...] = ()
+    pitch: int = 0
+    home_ms: int = 0
+    after_ms: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -384,8 +378,8 @@ class Fault(Message):
 
 
 CHANNEL_KIND = {  # every timed message, and the kind of channel it plays on
-    MoveAt: CARRIAGE_STRIKER,
-    StrikeAt: CARRIAGE_STRIKER,
+    RingAt: CARRIAGE_STRIKER,
+    ReadyAt: CARRIAGE_STRIKER,
     LedFrameAt: LED_STRIP,
     LightAt: LED_STRIP,
     NoteAt: MIDI_OUT,
@@ -410,10 +404,12 @@ def parse_message(data: dict | str) -> Message:
         "rgb",
         "features",
         "pitches",
-        "positions",
+        "after_ms",
     ):  # JSON arrays are tuples in frozen messages
         if name in fields:
             fields[name] = tuple(fields[name])
+    if cls is Channel:  # older firmware gives more of its carriage than is asked for now
+        fields = {k: v for k, v in fields.items() if k in Channel.__dataclass_fields__}
     if "light" in fields:
         fields["light"] = Light(fields["light"])
     return cls(**fields)

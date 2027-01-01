@@ -269,9 +269,9 @@ def _plan(score: Song, robot: RobotProfile, described: BoardName | DescribedBoar
     for the physical rig."""
     board = BOARDS[described] if isinstance(described, str) else described.board("PLAN_INVALID")
     try:
-        robot = as_it_says(physical(robot), board.carriage)
+        robot = as_it_says(physical(robot), board.said)
     except ValueError as exc:
-        raise Problem("PLAN_INVALID", f"the rig's carriage: {exc}") from exc
+        raise Problem("PLAN_INVALID", f"the rig's notes: {exc}") from exc
     try:
         repaired, _ = for_the_rig(score, robot)
         plan = plan_file(repaired.song, robot, keyboard_profile(), board)

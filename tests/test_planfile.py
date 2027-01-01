@@ -34,7 +34,7 @@ def test_a_board_gets_only_the_parts_it_has_a_channel_for():
     lights = plan_file(rain, robot, keyboard, Board({"led_strip": 4})).commands
     assert lights and {(m.type, m.ch) for m in lights} == {("led_frame_at", 4)}
     bottles = plan_file(rain, robot, keyboard, Board({"carriage_striker": 0})).commands
-    assert {m.type for m in bottles} == {"move_at", "strike_at"}
+    assert {m.type for m in bottles} == {"ring_at"}
     whole = plan_file(rain, robot, keyboard, RIG).commands
     assert len(lights) + len(bottles) == len(whole)
 

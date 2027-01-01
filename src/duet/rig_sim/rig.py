@@ -2,8 +2,8 @@
 
 It does not trust the plan. It enforces the same safety rules as the firmware
 (``firmware/lib/duet_core``) and reports the same fault codes, so the conformance test can
-compare the two on bad command streams as well as good ones. It also knows where the
-bottles are, which the firmware does not, so it can tell a strike that misses a bottle.
+compare the two on bad command streams as well as good ones. Like the firmware, it is
+asked for notes, and works out its moves and strikes itself (``CarriagePlan``).
 
 Time passes as messages arrive: a timed message waits in the queue for its time, and an
 untimed one (home, e-stop) takes effect when it arrives, by the rig's clock, after what
@@ -30,13 +30,12 @@ from duet.conductor.link.limits import (
     HOMING_SPEED_STEPS_S,
     HOMING_TIMEOUT_US,
     STRIKE_HISTORY,
-    DeviceLimits,
+    DutyLimit,
 )
 from duet.conductor.perform import VirtualClock
 from duet.instruments.kinematics import move_time_s
 from duet.instruments.lights import OFF, StripLights, led_count
 from duet.instruments.profile import KeyboardProfile, RobotProfile, keyboard_profile
-from duet.orchestrator.timelines import HOME_STEPS
 from duet.protocol import (
     CHANNEL_KIND,
     RIG_CHANNELS,
@@ -45,10 +44,11 @@ from duet.protocol import (
     LedFrameAt,
     LightAt,
     Message,
-    MoveAt,
     NoteAt,
-    StrikeAt,
+    ReadyAt,
+    RingAt,
 )
+from duet.rig_sim.carriage_plan import HOME_STEPS, CarriagePlan, Fire, Leave
 
 
 @dataclass(frozen=True)
@@ -184,7 +184,6 @@ class SimulatedRig:
     performance. ``position`` is where the carriage stands before it is first homed."""
 
     profile: RobotProfile
-    limits: DeviceLimits | None = None  # default: what the profile says
     clock: Clock = field(default_factory=VirtualClock)
     home_sensor: bool = True  # False: it never triggers
     # under its LED strip; by default as the native board's piano setup (rig.h's PIANO)
@@ -197,17 +196,19 @@ class SimulatedRig:
     notes: list[NoteAt] = field(default_factory=list)  # MIDI out, on and off
     faults: list[SimFault] = field(default_factory=list)
     homings: list[Homing] = field(default_factory=list)
-    received: list[tuple[int, Message]] = field(default_factory=list)  # (due, message)
+    late: list[int] = field(default_factory=list)  # each late strike: by how long (us)
+    # what is to be done, as asked: (when, a message, or what a note asks of the carriage)
+    received: list[tuple[int, Message | Leave | Fire]] = field(default_factory=list)
     wire: list[tuple[int, Message]] = field(default_factory=list)  # (arrived, message)
     position: int = HOME_STEPS
-    target: int = HOME_STEPS
     arrives_us: int = 0
     homed: bool = False
     stopped: bool = False
     _strikes: deque = field(default_factory=lambda: deque(maxlen=STRIKE_HISTORY))
 
     def __post_init__(self) -> None:
-        self.limits = self.limits or DeviceLimits.from_profile(self.profile)
+        self.duty = DutyLimit.from_profile(self.profile)
+        self._plan = CarriagePlan(self.profile)
         self._lights = StripLights(self.keyboard)
 
     @property
@@ -221,7 +222,7 @@ class SimulatedRig:
 
     @property
     def struck(self) -> list[tuple[Strike, Sound]]:
-        """Each strike, and the sound it made (a strike away from a bottle is refused)."""
+        """Each strike, and the sound it made."""
         return list(zip(self.strikes, self.sounds, strict=True))
 
     @property
@@ -243,6 +244,9 @@ class SimulatedRig:
             raise ValueError(f"LEDs {msg.first}+{msg.count}; this rig's strip has {self.leds}")
         if isinstance(msg, LightAt) and msg.key and not self.keyboard.contains(msg.key):
             raise ValueError(f"key {msg.key} is not on this rig's piano")  # refused as well
+        if isinstance(msg, RingAt | ReadyAt):
+            self.received += [(c.t_us, c) for c in self._plan.commands_for(msg, now)]
+            return
         if kind is not None:  # timed: it waits in the queue for its time
             self.received.append((msg.t_us, msg))
             return
@@ -260,8 +264,13 @@ class SimulatedRig:
         for r in self.received:
             (due if until_us is None or r[0] < until_us else later).append(r)
         self.received = later
-        for t_us, msg in sorted(due, key=lambda r: (r[0], r[1].seq)):
-            self._execute(t_us, msg)
+        for t_us, asked in sorted(due, key=lambda r: r[0]):  # stable: as they came
+            self._execute(t_us, asked)
+
+    def stop(self) -> None:
+        """What is queued is dropped; the next note is reached from where the carriage is."""
+        self.received = []
+        self._plan.start_from(self.position)
 
     def carriage_at(self, t_us) -> np.ndarray:
         """Where the carriage was (steps) at times ``t_us`` (an array), from what it did
@@ -299,7 +308,7 @@ class SimulatedRig:
     def _fault(self, t_us: int, code: str, detail: str) -> None:
         self.faults.append(SimFault(t_us, code, detail))
 
-    def _execute(self, t_us: int, msg: Message) -> None:
+    def _execute(self, t_us: int, msg: Message | Leave | Fire) -> None:
         if isinstance(msg, Estop):
             self.stopped = True  # latched, like the firmware
             return
@@ -307,13 +316,13 @@ class SimulatedRig:
             return
         if isinstance(msg, Home):
             self.home(t_us)
-        elif isinstance(msg, MoveAt | StrikeAt) and t_us < self.arrives_us and self._homing():
+        elif isinstance(msg, Leave | Fire) and t_us < self.arrives_us and self._homing():
             # The firmware runs it late, once homed; here that is a Hub bug to report.
-            self._fault(t_us, "WHILE_HOMING", f"{msg.type} due while the carriage was homing")
-        elif isinstance(msg, MoveAt):
-            self._move(msg)
-        elif isinstance(msg, StrikeAt):
-            self._strike(msg)
+            self._fault(t_us, "WHILE_HOMING", "a note due while the carriage was homing")
+        elif isinstance(msg, Leave):
+            self._leave(msg)
+        elif isinstance(msg, Fire):
+            self._fire(msg)
         elif isinstance(msg, LightAt):
             if frame := self._lights.frame(msg):
                 self._show(frame)
@@ -333,6 +342,7 @@ class SimulatedRig:
         end = t_us + (travel if found else self.homing_timeout_us)
         self.homings.append(Homing(t_us, end, self.position, found))
         self.position = HOME_STEPS  # at the motor end, with the sensor or without it
+        self._plan.start_from(HOME_STEPS)
         self.arrives_us = end
         self.homed = found
         if not found:
@@ -341,49 +351,38 @@ class SimulatedRig:
     def _homing(self) -> bool:
         return bool(self.homings) and self.arrives_us == self.homings[-1].end_us
 
-    def _move(self, msg: MoveAt) -> None:
+    def _leave(self, move: Leave) -> None:
         if not self.homed:
-            return self._fault(msg.t_us, "NOT_HOMED", "move before homing")
-        if not 0 <= msg.target_steps <= self.limits.travel_steps:
-            return self._fault(msg.t_us, "SOFT_LIMIT", "target outside travel")
-        if self.strikes and msg.t_us < self.strikes[-1].t_us + self.strikes[-1].pulse_us:
-            return self._fault(msg.t_us, "STRIKING", "move while the solenoid strikes")
-        if msg.t_us < self.arrives_us:
-            self._fault(msg.t_us, "MOVE_OVERLAP", "move started before the last one ended")
+            return self._fault(move.t_us, "NOT_HOMED", "move before homing")
         kin = self.profile.kinematics
-        travel = move_time_s(self.position, msg.target_steps, kin)
-        if travel:
-            end = msg.t_us + round((travel - kin.settle_ms / 1000) * 1_000_000)
-            self.moves.append(Move(msg.t_us, end, self.position, msg.target_steps))
-        self.position = msg.target_steps
-        self.arrives_us = msg.t_us + round(travel * 1_000_000)
+        travel = move_time_s(self.position, move.to_steps, kin)
+        end = move.t_us + round((travel - kin.settle_ms / 1000) * 1_000_000)
+        self.moves.append(Move(move.t_us, end, self.position, move.to_steps))
+        self.position = move.to_steps
+        self.arrives_us = move.t_us + round(travel * 1_000_000)
+        return None
 
-    def _strike(self, msg: StrikeAt) -> None:
+    def _fire(self, strike: Fire) -> None:
         if not self.homed:
-            return self._fault(msg.t_us, "NOT_HOMED", "strike before homing")
-        if msg.t_us < self.arrives_us:
-            return self._fault(msg.t_us, "NOT_ARRIVED", "strike before the carriage arrived")
-        pulse = min(msg.pulse_us, self.limits.max_pulse_us)
-        if pulse <= 0:
-            return None
-        if not self._duty_allows(msg.t_us, pulse):
-            return self._fault(msg.t_us, "DUTY_CYCLE", "solenoid duty limit reached")
-        bottle = next((b for b in self.profile.notes if b.steps == self.position), None)
-        if bottle is None:
-            return self._fault(msg.t_us, "OFF_BOTTLE", "strike away from any bottle")
-        self.strikes.append(Strike(msg.t_us, pulse))
+            return self._fault(strike.t_us, "NOT_HOMED", "strike before homing")
+        if not self._duty_allows(strike.t_us, strike.pulse_us):
+            return self._fault(strike.t_us, "DUTY_CYCLE", "solenoid duty limit reached")
+        if strike.late_us:
+            self.late.append(strike.late_us)
+        bottle = next(b for b in self.profile.notes if b.steps == self.position)
+        self.strikes.append(Strike(strike.t_us, strike.pulse_us))
         latency = round(self.profile.striker.latency_ms * 1000)
-        self.sounds.append(Sound(msg.t_us + latency, bottle.midi))
+        self.sounds.append(Sound(strike.t_us + latency, bottle.midi))
         return None
 
     def _duty_allows(self, t_us: int, pulse_us: int) -> bool:
         """Same rule as CarriageStriker::duty_allows: on-time within the window, and refuse
         once the strike history is full of strikes still inside the window."""
-        window = self.limits.duty_window_us
+        window = self.duty.duty_window_us
         if len(self._strikes) == STRIKE_HISTORY and t_us - self._strikes[0][0] < window:
             return False
         on = pulse_us + sum(p for t, p in self._strikes if t_us - t < window)
-        if on > self.limits.duty_limit * window:
+        if on > self.duty.duty_limit * window:
             return False
         self._strikes.append((t_us, pulse_us))
         return True

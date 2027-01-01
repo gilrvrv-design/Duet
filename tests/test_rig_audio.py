@@ -5,7 +5,7 @@ import wave
 import numpy as np
 
 from duet.instruments.profile import robot_profile
-from duet.protocol import Home, MoveAt, StrikeAt
+from duet.protocol import Home, ReadyAt, RingAt
 from duet.record import PlayedNote
 from duet.rig_sim.audio import LEAD_S, MICROSTEPS, RATE, render, write_wav
 from duet.rig_sim.rig import SimulatedRig
@@ -13,6 +13,7 @@ from duet.rig_sim.rig import SimulatedRig
 PROFILE = robot_profile()
 E5 = PROFILE.notes[2]  # the third bottle
 MOVE_US, STRIKE_US = 100_000, 1_200_000
+SOUND_US = STRIKE_US + round(PROFILE.striker.latency_ms * 1000)
 
 
 def played(*messages) -> SimulatedRig:
@@ -24,12 +25,11 @@ def played(*messages) -> SimulatedRig:
 
 
 def to_e5(homed: bool = True) -> SimulatedRig:
-    kin = PROFILE.kinematics
     head = [Home(seq=1)] if homed else []
     return played(
         *head,
-        MoveAt(MOVE_US, E5.steps, kin.v_max_mm_s, kin.a_max_mm_s2, seq=2, ch=0),
-        StrikeAt(STRIKE_US, 15_000, seq=3, ch=0),
+        ReadyAt(MOVE_US, E5.midi, seq=2, ch=0),
+        RingAt(SOUND_US, E5.midi, 90, seq=3, ch=0),
     )
 
 
@@ -52,9 +52,8 @@ def seconds(t_us: int, rig: SimulatedRig) -> float:
 def test_a_struck_bottle_rings_at_its_measured_pitch_after_the_latency():
     rig = to_e5()
     samples = render(rig)
-    sound_us = STRIKE_US + round(PROFILE.striker.latency_ms * 1000)
-    assert [s.t_us for s in rig.sounds] == [sound_us]
-    at = seconds(sound_us, rig)
+    assert [s.t_us for s in rig.sounds] == [SOUND_US]
+    at = seconds(SOUND_US, rig)
     assert abs(loudest_hz(samples, at + 0.05, at + 0.35) - E5.hz) < 5
     quiet = samples[
         round((seconds(rig.moves[0].end_us, rig) + 0.05) * RATE) : round(
@@ -66,8 +65,8 @@ def test_a_struck_bottle_rings_at_its_measured_pitch_after_the_latency():
 
 def test_the_stepper_whines_at_its_full_step_rate_while_the_carriage_travels():
     kin = PROFILE.kinematics
-    far = PROFILE.notes[-1].steps  # far enough to reach the top speed on the way
-    rig = played(Home(seq=1), MoveAt(MOVE_US, far, kin.v_max_mm_s, kin.a_max_mm_s2, seq=2, ch=0))
+    far = PROFILE.notes[-1].midi  # far enough to reach the top speed on the way
+    rig = played(Home(seq=1), ReadyAt(MOVE_US, far, seq=2, ch=0))
     (move,) = rig.moves
     top_hz = kin.v_max_mm_s * kin.steps_per_mm / MICROSTEPS
     start, end = seconds(move.start_us, rig), seconds(move.end_us, rig)

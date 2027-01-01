@@ -91,7 +91,10 @@ flowchart LR
 ```
 
 The robot rules come from the **reachability matrix**: the minimum time between strikes
-on any two bottles, from the trapezoid motion model in `duet/instruments/kinematics.py`. It is
+on any two bottles. The rig says it of itself when a Hub connects (`describe`,
+[protocol](device-protocol.md)): where its bottles stand and how fast its carriage goes stay
+its own. For a rig not connected, it is worked out from the instrument file's numbers with the
+firmware's rules (the trapezoid motion model in `duet/instruments/kinematics.py`). It is
 the rig's, not the composer's: a duet is written for the instruments, and the rig that
 plays it repairs it (`orchestrator/fitting.py`). Only the orchestrator applies the rig's
 limits: the songwriter never calls its repair (`tests/test_architecture.py`), not even for
@@ -103,17 +106,17 @@ it plays.
 
 | from \ to | C5 | D5 | E5 | F5 | G5 | A5 | B5 | C6 |
 |---|---|---|---|---|---|---|---|---|
-| **C5** | 60 | 98 | 120 | 137 | 151 | 165 | 179 | 193 |
-| **D5** | 98 | 60 | 98 | 120 | 137 | 151 | 165 | 179 |
-| **E5** | 120 | 98 | 60 | 98 | 120 | 137 | 151 | 165 |
-| **F5** | 137 | 120 | 98 | 60 | 98 | 120 | 137 | 151 |
-| **G5** | 151 | 137 | 120 | 98 | 60 | 98 | 120 | 137 |
-| **A5** | 165 | 151 | 137 | 120 | 98 | 60 | 98 | 120 |
-| **B5** | 179 | 165 | 151 | 137 | 120 | 98 | 60 | 98 |
-| **C6** | 193 | 179 | 165 | 151 | 137 | 120 | 98 | 60 |
+| **C5** | 60 | 98 | 120 | 137 | 152 | 165 | 180 | 194 |
+| **D5** | 98 | 60 | 98 | 120 | 137 | 152 | 165 | 180 |
+| **E5** | 120 | 98 | 60 | 98 | 120 | 137 | 152 | 165 |
+| **F5** | 137 | 120 | 98 | 60 | 98 | 120 | 137 | 152 |
+| **G5** | 152 | 137 | 120 | 98 | 60 | 98 | 120 | 137 |
+| **A5** | 165 | 152 | 137 | 120 | 98 | 60 | 98 | 120 |
+| **B5** | 180 | 165 | 152 | 137 | 120 | 98 | 60 | 98 |
+| **C6** | 194 | 180 | 165 | 152 | 137 | 120 | 98 | 60 |
 
 The diagonal is the solenoid's recovery time. Off the diagonal: the 30 ms pulse, then
-travel, then 15 ms to settle. Regenerate with `reachability(robot_profile()).as_table()`.
+travel, then 15 ms to settle; rounded up to whole milliseconds. Regenerate with `reachability(robot_profile()).as_table()`.
 </details>
 
 ### Fitting the pianist's part onto the keys
@@ -160,7 +163,9 @@ is still refused when it goes past the 88 keys of the keyboard profile.
 
 ### How a strike is planned
 
-The carriage leaves **as late as possible**, so it waits at the last bottle while that
+The Hub says when a bottle is to sound (`ring_at`); the rig works out the rest
+(`duet_carriage_plan.cpp`, and `duet.rig_sim.carriage_plan` for the simulated rig). The
+carriage leaves **as late as possible**, so it waits at the last bottle while that
 bottle rings. The solenoid fires early by the strike-to-sound latency, so the sound lands
 on the beat.
 
@@ -170,7 +175,8 @@ on the beat.
 
 The conductor (`duet.conductor.perform`) takes the plan (`build_plan` in
 `duet.orchestrator.plan`) and streams its messages to the players ahead of time. Every
-part is played: each bot part's moves and strikes, each human part's light cues (the
+part is played: each bot part's notes (for a rig, each `ring_at` with a `ready_at` before it,
+so that the carriage sets off even when a waited-for note's time is not known yet), each human part's light cues (the
 first human part's lights also count everyone in, and the last one's flash the whole
 strip white three times once the song has ended, `Light.FINISH`, as KeyGlow's does; never after
 a stop, which clears the boards).
@@ -235,7 +241,7 @@ sequenceDiagram
         F-->>F: re-anchor at this note,<br/>blend the new tempo,<br/>cap by the robot's slack
         C->>F: when is the next command?
         F-->>C: clock time
-        C->>D: move_at / strike_at / light_at<br/>(150 ms ahead)
+        C->>D: ready_at / ring_at / light_at<br/>(150 ms ahead)
     end
 ```
 

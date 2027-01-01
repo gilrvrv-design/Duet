@@ -18,17 +18,17 @@
   <text x="20" y="200" font-weight="bold" fill="#222">Device runs</text>
   <text x="20" y="255" font-weight="bold" fill="#222">Heartbeats</text>
 
-  <!-- sends: move_at at 745, strike_at at 1488 -->
+  <!-- sends: ready_at at 733, ring_at at 1488 -->
   <path d="M 213.15 66 l 8 14 l -16 0 z" fill="#2563eb"/>
-  <text x="213.15" y="60" text-anchor="middle" fill="#1d4ed8" font-size="12">move_at sent (733)</text>
+  <text x="213.15" y="60" text-anchor="middle" fill="#1d4ed8" font-size="12">ready_at G5 sent (733)</text>
   <path d="M 628.4 66 l 8 14 l -16 0 z" fill="#d97706"/>
-  <text x="628.4" y="60" text-anchor="middle" fill="#b45309" font-size="12">strike_at sent (1488)</text>
+  <text x="628.4" y="60" text-anchor="middle" fill="#b45309" font-size="12">ring_at G5 sent (1488)</text>
 
   <!-- queue -->
   <rect x="213.15" y="122" width="275" height="14" rx="3" fill="#bfdbfe"/>
-  <text x="357" y="133" text-anchor="middle" fill="#1e3a8a" font-size="11">move_at waits in the queue</text>
+  <text x="357" y="133" text-anchor="middle" fill="#1e3a8a" font-size="11">the move waits in the queue</text>
   <rect x="628.4" y="142" width="275" height="14" rx="3" fill="#fde68a"/>
-  <text x="766" y="153" text-anchor="middle" fill="#92400e" font-size="11">strike_at waits in the queue</text>
+  <text x="766" y="153" text-anchor="middle" fill="#92400e" font-size="11">the strike waits in the queue</text>
 
   <!-- runs: travel 1245..2000, pulse 1988..2010 -->
   <rect x="488.15" y="185" width="415.25" height="22" rx="3" fill="#2563eb"/>
@@ -48,5 +48,5 @@
   <text x="918" y="100" fill="#dc2626" font-weight="bold">sound on</text>
   <text x="918" y="115" fill="#dc2626" font-weight="bold">the beat</text>
 
-  <text x="500" y="325" text-anchor="middle" fill="#666" font-size="12">Each command leaves the Hub 500 ms before it is due, is acknowledged on arrival, and runs at its own t_us on the device clock.</text>
+  <text x="500" y="325" text-anchor="middle" fill="#666" font-size="12">Each command leaves the Hub 500 ms before the rig acts on it and is acknowledged on arrival. The rig works out the move and the strike itself.</text>
 </svg>

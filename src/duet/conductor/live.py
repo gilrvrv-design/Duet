@@ -86,8 +86,8 @@ def play_live(
                 gateway.wait_acked()
             clock.sleep_until(clock.now_us() + RING_OUT_US)
             # the rig's one carriage, unless the song is the piano's alone (not homed)
-            for at_steps in perf.end_steps.values():
-                park(played.rig, links.robot, clock, at_steps)
+            for at in perf.ends_on.values():
+                park(played.rig, links.robot, clock, at)
                 perf.sent += 1  # the park: one more command the rig was sent
         except (Stopped, Interrupted, KeyboardInterrupt):
             played.silence()

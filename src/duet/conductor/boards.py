@@ -13,14 +13,13 @@ from duet.conductor.link.gateway import DeviceFault, DeviceGateway, DeviceMismat
 from duet.conductor.link.limits import as_it_says
 from duet.conductor.perform import LOOKAHEAD_US, Routes, lights_apart, one_rig, send_to
 from duet.conductor.watcher import Watcher
-from duet.instruments.kinematics import move_time_s
+from duet.instruments.kinematics import reachability
 from duet.instruments.lights import led_count
 from duet.instruments.profile import RobotProfile, keyboard_profile
 from duet.music.pitch import midi_to_name
 from duet.music.song import Song
 from duet.orchestrator.performers import Instruments, people, piano_under
-from duet.orchestrator.timelines import HOME_STEPS
-from duet.protocol import Light, LightAt, MoveAt
+from duet.protocol import Light, LightAt, ReadyAt
 
 
 @dataclass(frozen=True)
@@ -31,7 +30,6 @@ class BoardLinks:
     rig: str
     robot: RobotProfile
     lights: str | None = None
-    measured: bool = False  # robot's numbers were measured: they stand whatever the rig says
 
     def connected(self, devices: ExitStack, watcher: Watcher) -> Boards:
         """The boards, connected until ``devices`` closes; ``watcher`` is told of each as
@@ -45,12 +43,12 @@ class BoardLinks:
         return Boards(rig, lights)
 
     def check_fitted(self, rig: DeviceGateway) -> None:
-        """Refuses to play a song fitted to other numbers than ``rig``, connected, gives for
-        its carriage."""
-        if not self.measured and as_it_says(self.robot, rig.carriage) != self.robot:
+        """Refuses to play a song fitted to other notes, or other times between them, than
+        ``rig``, connected, says it has."""
+        if reachability(as_it_says(self.robot, rig.said)) != reachability(self.robot):
             raise DeviceMismatch(
-                "the rig's carriage has other numbers than the song was fitted to: start again, "
-                "and it is fitted to them"
+                "the rig has other notes, or other times between them, than the song was fitted "
+                "to: start again, and it is fitted to them"
             )
 
 
@@ -107,15 +105,18 @@ class Boards:
                 gateway.stop()
 
 
-def park(rig: DeviceGateway, robot: RobotProfile, clock: Clock, at_steps: int) -> None:
-    """Drive the carriage home at full speed once the song is over: the next practice's
-    homing, which creeps toward the sensor, then starts beside it, not across the rail.
-    Connected until it is there: a rig its Hub has left stops a moving carriage."""
-    kin = robot.kinematics
+def park(rig: DeviceGateway, robot: RobotProfile, clock: Clock, at: int) -> None:
+    """Send the carriage, at the bottle of the note ``at``, to the one nearest home once the
+    song is over: the next practice's homing, which creeps toward the sensor, then starts
+    near it, not across the rail. Connected until it is there: a rig its Hub has left
+    stops a moving carriage."""
+    table = reachability(robot)
+    near = table.nearest_home
     start = clock.now_us() + LOOKAHEAD_US
-    send_to(rig, MoveAt(start, HOME_STEPS, kin.v_max_mm_s, kin.a_max_mm_s2))
+    send_to(rig, ReadyAt(start, table.pitches[near]))
     rig.wait_acked()
-    clock.sleep_until(start + round(move_time_s(at_steps, HOME_STEPS, kin) * 1_000_000))
+    takes_s = table.min_interval(table.pitches.index(at), near)
+    clock.sleep_until(start + round(takes_s * 1_000_000))
 
 
 def light_key(board: DeviceGateway, pitch: int, clock: Clock) -> None:

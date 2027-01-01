@@ -9,8 +9,11 @@ import subprocess
 
 import pytest
 
+import native_device
+from duet.conductor.link.gateway import DeviceGateway
 from duet.conductor.perform import VirtualClock, one_rig, perform
-from duet.instruments.profile import VIRTUAL_XYLOPHONE, keyboard_profile, robot_profile
+from duet.instruments.kinematics import reachability
+from duet.instruments.profile import keyboard_profile, robot_profile
 from duet.music.song import load_song
 from duet.orchestrator.performers import in_use
 from duet.orchestrator.repair import repair_robot
@@ -21,8 +24,8 @@ from duet.protocol import (
     RIG_LEDS,
     SETUP_SSID,
     Home,
-    MoveAt,
-    StrikeAt,
+    ReadyAt,
+    RingAt,
 )
 from duet.rig_sim.rig import SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
@@ -47,13 +50,13 @@ class Recorder:
         """Nothing to home: ready at once."""
 
 
-def hub_messages(score, bottles=BOTTLES):
+def hub_messages(score):
     recorder = Recorder()
     perform(
         score,
         one_rig(score, [recorder]),
         VirtualClock(5_000_000),
-        instruments=in_use(bottles, keyboard_profile()),
+        instruments=in_use(BOTTLES, keyboard_profile()),
     )
     return recorder.messages
 
@@ -66,8 +69,8 @@ def run_firmware(cli, messages, *args) -> str:
     ).stdout
 
 
-def playable(robot=(), pianist=(), tempo=100, bottles=BOTTLES):
-    return repair_robot(make_song(robot, pianist, tempo), bottles, part="robot").song
+def playable(robot=(), pianist=(), tempo=100):
+    return repair_robot(make_song(robot, pianist, tempo), BOTTLES, part="robot").song
 
 
 @pytest.mark.parametrize(
@@ -102,39 +105,51 @@ def test_firmware_and_hub_agree(score, firmware_cli):
     assert events[-1]["event"] == "stats" and events[-1]["late"] == 0
 
 
-def test_firmware_refuses_a_strike_before_arrival(firmware_cli):
-    messages = [
-        Home(),
-        MoveAt(1_000_000, 16880, 500, 5000, seq=1, ch=0),
-        StrikeAt(1_100_000, 20000, seq=2, ch=0),
+def test_a_note_asked_for_too_late_sounds_as_soon_as_it_can(firmware_cli):
+    """The far bottle 20 ms after the near one, then the near one again at once: the
+    carriage gets there first, and the firmware and the model strike at the same times."""
+    near, far = BOTTLES.notes[0], BOTTLES.notes[-1]
+    messages = [Home()] + [
+        RingAt(1_000_000 + i * 20_000, note.midi, 90, seq=i + 1, ch=0)
+        for i, note in enumerate([near, far, near, near])
     ]
-    assert "NOT_ARRIVED" in run_firmware(firmware_cli, messages)
-
-
-def test_firmware_and_model_refuse_a_move_while_the_solenoid_strikes(firmware_cli):
-    robot = BOTTLES
-    first, second = (b.steps for b in robot.notes[:2])
-    messages = [Home(), MoveAt(500_000, first, 500, 5000, seq=1, ch=0),
-                StrikeAt(1_000_000, 20000, seq=2, ch=0),
-                MoveAt(1_010_000, second, 500, 5000, seq=3, ch=0)]  # fmt: skip
-    assert "STRIKING" in run_firmware(firmware_cli, messages)
-    rig = SimulatedRig(robot)
+    events = [json.loads(line) for line in run_firmware(firmware_cli, messages).splitlines()]
+    rig = SimulatedRig(BOTTLES)
     for msg in messages:
         rig.send(msg, at_us=0)
-    rig.run(until_us=2_000_000)
-    assert rig.fault_codes == ["STRIKING"]
-    assert [m.to_steps for m in rig.moves] == [first]  # the move to the second never began
+    rig.run()
+    assert rig.faults == [] and [e for e in events if e["event"] == "fault"] == []
+    strikes = [(e["t_us"], e["position"]) for e in events if e["event"] == "strike"]
+    assert [at for _, at in strikes] == [n.steps for n in (near, far, near, near)]
+    for (fired_us, _), strike in zip(strikes, rig.strikes, strict=True):
+        assert 0 <= fired_us - strike.t_us <= 100  # firmware ticks every 50 us
+    assert len(rig.late) == 3 and rig.late == sorted(rig.late)
+
+
+def test_a_carriage_told_to_be_ready_leaves_then(firmware_cli):
+    """Not just in time for the strike: the next note's time is not known yet."""
+    far = BOTTLES.notes[-1]
+    messages = [
+        Home(),
+        ReadyAt(1_000_000, far.midi, seq=1, ch=0),
+        RingAt(3_000_000, far.midi, 90, seq=2, ch=0),
+    ]
+    rig = SimulatedRig(BOTTLES)
+    for msg in messages:
+        rig.send(msg, at_us=0)
+    rig.run()
+    assert [(m.start_us, m.to_steps) for m in rig.moves] == [(1_000_000, far.steps)]
+    assert [s.t_us for s in rig.sounds] == [3_000_000] and rig.late == []
+    strikes = [json.loads(s) for s in run_firmware(firmware_cli, messages).splitlines()]
+    assert [e["position"] for e in strikes if e["event"] == "strike"] == [far.steps]
 
 
 def test_heartbeats_keep_the_watchdog_quiet(firmware_cli):
-    """Why the gateway sends heartbeats: without them, long moves trip the watchdog. On a
-    carriage at 150 mm/s, C5 to C6 takes longer than the watchdog's second (the move_at
-    commands carry its limits, and the firmware moves as they say)."""
-    crawling = bottles_on_a_carriage(150, 5000)
-    leaps = [(1, 1, 0.5, "C5"), (1, 3, 0.5, "C6"), (2, 3, 0.5, "C5")]
-    messages = hub_messages(playable(leaps, tempo=40, bottles=crawling), crawling)
-    assert "WATCHDOG" in run_firmware(firmware_cli, messages, "500000", "0")
-    assert "WATCHDOG" not in run_firmware(firmware_cli, messages, "500000", "250000")
+    """Why the gateway sends heartbeats: a note sent well ahead, then nothing for longer
+    than the watchdog's second, and the carriage is stopped as it moves."""
+    messages = [Home(), RingAt(3_000_000, BOTTLES.notes[-1].midi, 90, seq=1, ch=0)]
+    assert "WATCHDOG" in run_firmware(firmware_cli, messages, "2500000", "0")
+    assert "WATCHDOG" not in run_firmware(firmware_cli, messages, "2500000", "250000")
 
 
 def firmware_channels(cli) -> list:
@@ -154,22 +169,29 @@ def test_firmware_and_simulator_describe_the_same_channels(firmware_cli):
 
 
 def test_firmware_limits_match_the_profile(firmware_cli):
-    """The firmware's compiled-in limits (duet_config.hpp) and the profile the Hub plans
-    with (bottles-v1.yaml) describe the same rig."""
-    from duet.conductor.link.limits import FIRMWARE_MAX_PULSE_US, DeviceLimits, mismatches
+    """The firmware's duty limit (duet_config.hpp) is the one the Hub plans with
+    (bottles-v1.yaml)."""
+    from duet.conductor.link.limits import DutyLimit, mismatches
 
-    limits = DeviceLimits.from_channel(firmware_channels(firmware_cli)[0])
+    limits = DutyLimit.from_channel(firmware_channels(firmware_cli)[0])
     assert mismatches(limits, BOTTLES) == []
-    assert limits.max_pulse_us == FIRMWARE_MAX_PULSE_US
-    # the virtual xylophone asks for the fastest moves the firmware takes, on the same rig
-    virtual = robot_profile(VIRTUAL_XYLOPHONE)
-    config = (ROOT / "firmware/lib/duet_core/src/duet_config.hpp").read_text()
-    fastest = {n: float(v) for n, v in re.findall(r"float (max_\w+) = ([\d.]+)f;", config)}
-    assert mismatches(limits, virtual) == []
-    assert virtual.kinematics.v_max_mm_s == fastest["max_speed_mm_s"]
-    assert virtual.kinematics.a_max_mm_s2 == fastest["max_accel_mm_s2"]
     # A glockenspiel profile allows a higher duty limit than this firmware enforces.
     assert any("duty_limit" in m for m in mismatches(limits, robot_profile("glock-v1")))
+
+
+@pytest.mark.parametrize("binary", ["BINARY", "BOTTLES"])
+def test_a_board_says_how_soon_its_notes_can_follow_one_another(binary):
+    """The times the firmware works out of its carriage are the Hub's own, to the
+    millisecond, for the same numbers: those of bottles-v1, and the bench's slower ones."""
+    board = native_device.start(binary=getattr(native_device, binary))
+    try:
+        with DeviceGateway(board.serial_url, timeout_s=10, profile=BOTTLES) as gateway:
+            said = gateway.said
+    finally:
+        board.stop()
+    kin = BOTTLES.kinematics
+    speeds = (kin.v_max_mm_s, kin.a_max_mm_s2) if binary == "BINARY" else (100, 800)
+    assert said == reachability(bottles_on_a_carriage(*speeds))
 
 
 def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):
@@ -233,17 +255,11 @@ def fault_codes(output: str) -> list[str]:
 @pytest.mark.parametrize(
     "messages",
     [
-        [MoveAt(1_000_000, 6400, 500, 5000, seq=1, ch=0)],  # no home
-        [Home(), MoveAt(1_000_000, 99_999, 500, 5000, seq=1, ch=0)],  # beyond travel
-        [
-            Home(),
-            MoveAt(1_000_000, 16880, 500, 5000, seq=1, ch=0),
-            StrikeAt(1_100_000, 20000, seq=2, ch=0),
-        ],
-        [Home()] + [StrikeAt(1_000_000 + i * 10_000, 5000, seq=i + 1, ch=0) for i in range(1000)],
-        [Home()] + [StrikeAt(1_000_000 + i * 100_000, 50_000, seq=i + 1, ch=0) for i in range(60)],
+        [RingAt(1_000_000, 72, 90, seq=1, ch=0)],  # no home
+        [Home()] + [RingAt(1_000_000 + i * 60_000, 72, 1, seq=i + 1, ch=0) for i in range(300)],
+        [Home()] + [RingAt(1_000_000 + i * 60_000, 72, 127, seq=i + 1, ch=0) for i in range(90)],
     ],
-    ids=["not-homed", "soft-limit", "not-arrived", "short-pulse-duty", "long-pulse-duty"],
+    ids=["not-homed", "soft-strike-duty", "hard-strike-duty"],
 )
 def test_firmware_and_simulator_refuse_the_same_things(messages, firmware_cli):
     rig = SimulatedRig(BOTTLES)
@@ -251,8 +267,7 @@ def test_firmware_and_simulator_refuse_the_same_things(messages, firmware_cli):
         rig.send(m)
     rig.run()
     firmware = fault_codes(run_firmware(firmware_cli, messages))
-    hub = [c for c in rig.fault_codes if c != "OFF_BOTTLE"]  # this firmware has no distance sensor
-    assert firmware == hub and firmware  # each stream breaks a rule
+    assert firmware == rig.fault_codes and firmware  # each stream breaks a rule
 
 
 def test_the_setup_network_is_the_one_the_firmware_opens():

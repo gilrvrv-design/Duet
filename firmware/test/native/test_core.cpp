@@ -387,7 +387,7 @@ static void test_a_silent_distance_sensor_is_reported_once() {
   CHECK(reports == 1);
 }
 
-static void test_a_move_while_the_solenoid_strikes_is_refused() {
+static void test_a_move_waits_for_the_solenoid_to_let_go() {
   // Found by the fuzzer: a strike and a move due in the same poll started the carriage
   // with the hammer still out against the bottle.
   SimHal hal;
@@ -397,10 +397,9 @@ static void test_a_move_while_the_solenoid_strikes_is_refused() {
   strike_at(instruments, 1000);
   move_at(instruments, 1000, 6400);
   run_until(instruments, hal, 15000);  // inside the pulse
-  CHECK(out.has("STRIKING") && !hal.is_moving() && hal.position() == 0);
-  move_at(instruments, 30000, 6400);
+  CHECK(!hal.is_moving() && hal.position() == 0);
   run_until(instruments, hal, 35000);  // after it
-  CHECK(hal.is_moving());
+  CHECK(hal.is_moving() && !out.has("fault"));
 }
 
 static void test_a_command_at_the_earliest_time_runs_late_without_overflow() {
@@ -2808,7 +2807,7 @@ int main() {
   test_the_distance_sensor_refuses_a_strike_off_a_bottle();
   test_a_strike_before_the_sensor_reads_again_is_not_judged();
   test_a_silent_distance_sensor_is_reported_once();
-  test_a_move_while_the_solenoid_strikes_is_refused();
+  test_a_move_waits_for_the_solenoid_to_let_go();
   test_a_command_at_the_earliest_time_runs_late_without_overflow();
   test_safety_rules();
   test_duty_cycle_limit();

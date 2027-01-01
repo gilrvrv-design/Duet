@@ -666,7 +666,7 @@ def firmware_objects() -> str:
           namew=230)  # fmt: skip
     inst_end = y4 + klass_height(instruments, inner)
 
-    values = [("Command", "one parsed message: move_at, strike_at, light_at, …"),
+    values = [("Command", "one parsed message: ring_at, ready_at, light_at, …"),
               ("Channels", "the rig, the LED strip, MIDI out"),
               ("Config", "timings and limits"),
               ("Identity", "who the device is: the hello"),
@@ -712,8 +712,9 @@ def firmware_objects() -> str:
               ("quiet() · cancel()", "stop at once · a stopped song: nothing of it left showing"),
               ("distrust()", "after a fault: forget what may be wrong")]  # fmt: skip
     carriage = [("start_homing(now)", "drives to the home sensor"),
-                ("run: move_at", "moves, within the rail"),
-                ("run: strike_at", "strikes, once arrived"),
+                ("run: a move", "within the rail, once the striker lets go"),
+                ("run: a strike", "once arrived"),
+                ("refuses(note)", "a note it has no bottle for"),
                 ("fault OFF_BOTTLE", "no bottle seen: no strike"),
                 ("poll(now)", "ends a strike's pulse"),
                 ("check(now)", "homing, stalls, the bottle sensor"),

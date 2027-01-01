@@ -51,6 +51,8 @@ void CarriageStriker::poll(int64_t now_us) {
   if (pulse_end_us_ >= 0 && now_us >= pulse_end_us_) {
     hal_.solenoid(false);
     pulse_end_us_ = -1;
+    if (leaves_) move(*leaves_);
+    leaves_.reset();
   }
 }
 
@@ -127,7 +129,7 @@ void CarriageStriker::move(const Command& c) {
     return;
   }
   if (pulse_end_us_ >= 0) {  // the hammer is out against the bottle: moving would drag it
-    reporter_.fault("STRIKING", "move while the solenoid strikes");
+    leaves_ = c;
     return;
   }
   if (hal_.is_moving()) {
@@ -180,6 +182,7 @@ void CarriageStriker::quiet() {
   hal_.stop();
   hal_.solenoid(false);
   pulse_end_us_ = -1;
+  leaves_.reset();
   homing_ = false;  // an e-stop or a fault while homing: it is not homing any more
   finder_.stopped("it was stopped");
 }
