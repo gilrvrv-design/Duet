@@ -297,6 +297,9 @@ and tells it when each bottle sounds, so the bottles are not taken for the piani
 duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 --lights ws://duet-piano-1.local:8765 --wait --mic
 ```
 
+On the website: link both boards to it, and press **Open the Play page** on each board's own
+page, once, in the same browser. From then on, opened from either, the Play page plays on both.
+
 Where the notes are named in its sound, on the board or on the Hub, is the `DUET_HEARING`
 setting ([configuration](configuration.md#where-the-pianist-is-heard)).
 

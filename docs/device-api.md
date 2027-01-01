@@ -250,7 +250,12 @@ the practice can only play together.
 The rig's page links to the server's Play page with this board in the link's fragment
 (`#link=…&profile=…`, or `#lights=…` for a piano's own board; the browser never sends a
 fragment to a server). While the address carries it, reloads included, the Play page
-practises with the board; without it, the page is the plain Play page. On Start it asks the server (`POST /v1/live`) with the song, the
+practises with the board; without it, the page is the plain Play page. The page keeps the
+fragment in the browser, for the bottle rig and for the piano rig, so that one with a board
+of its own each plays a duet: each board's page opens the Play page once, and from then on,
+opened from either, the other joins when it answers (lights and microphone on the piano's,
+bottles on the rig's). One that is off changes nothing. A fragment holds the board's key to
+the server, so the browser then does too. On Start it asks the server (`POST /v1/live`) with the song, the
 `mode`, the `tempo`, how to reach the board, and as `input` the board's microphone
 (`rig_microphone` from `GET /v1/live/inputs`) when the fragment says it has one wired
 (`mic`). How to reach it is the `link` from `/api/info` (`ws://…` or `tcp://…`), or

@@ -11,20 +11,35 @@ let inputs = null;  // how the site names what hears the pianist (GET /v1/live/i
 // a board that opened this page to practise with it. The address says it: with the
 // fragment the page practises with the board, reload or not; without it, it is the plain
 // Play page.
-const { board, mic: boardMic } = boardGiven();
-$("mic-test").hidden = !boardMic;  // the microphone test, with this board
-$("mic-test-link").href = `/v1/mic${location.hash}`;
+const opened = boardGiven();
+// The piano rig ("lights") and the bottle rig ("link") each open this page from a page of
+// their own. The fragment each opened it with is kept, and the other one's goes with the
+// address's: a practice may play on both.
+const KEPT_BOARD = { link: "play.bottle-rig", lights: "play.piano-rig" };
+function otherBoard() {  // the fragment kept of the board the address does not name ("": none)
+  const given = Object.keys(KEPT_BOARD).filter((which) => which in opened.board);
+  if (given.length !== 1) return "";
+  kept.set(KEPT_BOARD[given[0]], location.hash);
+  return kept.get(KEPT_BOARD[given[0] === "link" ? "lights" : "link"], "");
+}
+const other = otherBoard();
+const { board, mic: boardMic } = boardGiven(`${location.hash}&${other.slice(1)}`);
+$("mic-test").hidden = !boardMic;  // the microphone test, with the board that has one
+$("mic-test-link").href = `/v1/mic${opened.mic ? location.hash : other}`;
 // Who plays each instrument. The piano: a person at the real piano (its light strip, a
-// board in the address, lights the keys; a board's microphone hears them), a person on the
+// board linked to this page, lights the keys; a board's microphone hears them), a person on the
 // screen's keys, or the virtual pianist (the site plays the part as a person's keys).
 // Each is heard, and graded, in every mode; a real piano only by a board's microphone, or
 // by its own MIDI (midi.js), which the site hears as the page's keys. The bottles
-// (choice.bottles, songs.js): the robot in the address, the bottles on screen (the site's
+// (choice.bottles, songs.js): the robot linked to this page, the bottles on screen (the site's
 // own rig), or off: the piano plays alone, a song with no bottles.
 const BOARD_PIANO = board.lights !== undefined, ROBOT = board.link !== undefined;
 const REAL_PIANO = BOARD_PIANO || boardMic;  // a real piano is lit or heard by a board
-const ADDRESS_BOTTLES = ROBOT ? "robot" : "virtual";  // the bottles a duet starts with
-let pianist = REAL_PIANO ? "real" : "screen";
+// What a practice starts with: the board in the address; the other joins once it answers
+// (joinOther), so one that is off holds nothing up.
+let firstBottles = opened.board.link ? "robot" : "virtual";
+let pianist = opened.board.lights || opened.mic ? "real" : "screen";
+let pianistChosen = false;  // whether by the person, here
 // The size of the site's piano, on screen or the virtual pianist's (a real piano has its
 // own keys), chosen on a switch over its keys: Fit (null), the keys around the pianist's
 // notes, the part as written; or one of the site's pianos (PIANOS: by keyboard profile,
@@ -52,16 +67,16 @@ $("piano-size").onkeydown = (e) => {  // a radio group's arrows: the size before
   next.click();
   next.focus();
 };
-choice.bottles = ADDRESS_BOTTLES;
+choice.bottles = firstBottles;
 const found = { lights: null, link: null };  // what each board said when asked (POST /v1/live/board)
 let ear = null;  // the MIDI keyboard that hears a real piano (its input's id; null: the board's microphone)
 const byMidi = () => pianist === "real" && keyboards.has(ear);
 const listened = () => pianist !== "real" || boardMic || byMidi();
-// The board a plan file is for: the one in the address, else the one chosen (the bottle
-// rig or the piano's own board). Sent as it describes itself once it has answered, else
+// The board a plan file is for: the one linked to this page, else (none, or both) the one
+// chosen (the bottle rig or the piano's own board). Sent as it describes itself once it has answered, else
 // by name: as the firmware builds it.
-$("plan-for").value = BOARD_PIANO ? "piano" : "rig";
-$("plan-for").hidden = BOARD_PIANO !== ROBOT;  // the address names one board
+$("plan-for").value = opened.board.lights ? "piano" : "rig";
+$("plan-for").hidden = BOARD_PIANO !== ROBOT;
 const planFor = () => found[$("plan-for").value === "piano" ? "lights" : "link"]?.board ?? $("plan-for").value;
 
 function practisedWith() {  // the boards a practice plays on, besides the site's own rig
@@ -100,7 +115,7 @@ function choosePianist(p) {  // the modes heard follow the pianist
 }
 function chooseEar(id) { ear = id; showChoices(); previewScore(); }
 for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => chooseMode(b.dataset.mode);
-for (const b of document.querySelectorAll("[data-pianist]")) b.onclick = () => choosePianist(b.dataset.pianist);
+for (const b of document.querySelectorAll("[data-pianist]")) b.onclick = () => { pianistChosen = true; choosePianist(b.dataset.pianist); };
 
 function pressed(selector, on) { for (const b of document.querySelectorAll(selector)) b.setAttribute("aria-pressed", on(b)); }
 function checked(selector, on) {  // a radio group's choice: the one checked is the one tabbed to
@@ -120,6 +135,7 @@ function showChoices() {
   showKeymap(keysWanted);
   $("heard-by").textContent = heardWords();
   $("detection").hidden = pianist !== "real";
+  if (stage) showRigLine();
   $("detection").replaceChildren("Pitch detection: ", Object.assign(document.createElement("b"), { textContent: detectionWords() }));
   showStatus();
   showSummary();
@@ -131,7 +147,7 @@ const WHY = {
   noRig: { tag: "not linked", title: "No bottle rig linked to this page." },
   unheard: { tag: "not heard", title: "The real piano is heard only by a rig's microphone or a MIDI keyboard, and neither is here." },
 };
-// What may be chosen: a real instrument only with its board in the address.
+// What may be chosen: a real instrument only with its board linked to this page.
 function choosable(on) {
   const held = on ? null : WHY.playing;
   for (const b of document.querySelectorAll("[data-pianist]")) {
@@ -176,8 +192,20 @@ async function checkBoards() {
       found[which] = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(a) });
     } catch (err) { found[which] = { error: err.message }; }
     showStatus();
+    if (!(which in opened.board)) await joinOther();
+    if ($("song").value) previewScore();  // on the keys of the boards as they answered
   }));
-  if ($("song").value) previewScore();  // on the keys of the boards as they answered
+}
+// The board not in the address, once it answers, plays too: unless the person chose
+// otherwise (the bottles on screen or off, another pianist), or a practice plays.
+async function joinOther() {
+  if (underWay()) return;
+  if (opened.board.link) {
+    if (found.lights.answers && !pianistChosen) choosePianist("real");
+  } else if (found.link.answers) {
+    firstBottles = "robot";
+    if (choice.bottles === "virtual" && bottlesOn() === "robot") await showMadeAs({ bottles: "robot" });
+  }
 }
 
 function heardWords() {  // what hears a pianist at the real piano, in words

@@ -168,7 +168,7 @@ $("song").onchange = () => { chooseSong($("song").value); toMelody(); return cho
 // the bottles (the bottle rig's or those on screen) a duet, with the bottles off the piano
 // alone; either way the pianist plays a tune (a duet's: its piano part's), by itself (hand
 // "none": Melody) or over a left hand from its accompaniment, where it has one,
-// at a level. Every song opens at Melody. Its first bottles are the address's (practice.js).
+// at a level. Every song opens at Melody. Its first bottles are practice.js's (firstBottles).
 const choice = { bottles: null, hand: "none" };
 const alone = () => choice.bottles === "off";  // the piano plays alone
 const realBottles = () => choice.bottles === "robot";
@@ -231,7 +231,7 @@ function showMaking() {
 // The bottles chosen: the song played with them, alone on the piano, or as the duet again.
 const KEPT_BOTTLES = "play.bottles";  // those last turned on: a duet asked for so is played with them
 // Never the bottle rig where those on screen were chosen, nor where this page has no rig.
-const bottlesOn = () => kept.get(KEPT_BOTTLES, null) === "virtual" ? "virtual" : ADDRESS_BOTTLES;
+const bottlesOn = () => kept.get(KEPT_BOTTLES, null) === "virtual" ? "virtual" : firstBottles;
 async function chooseBottles(bottles) {
   const was = alone();
   if (bottles === choice.bottles) return;

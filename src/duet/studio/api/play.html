@@ -535,6 +535,7 @@ const rigPath = (real) => `/v1/live/rig${real && board.profile ? `?profile=${enc
 // shown already: a choice made while the first was on its way has its own answer, and
 // the status says the rig shown, not the choice as it is when an answer comes back.
 let asks = 0, shownAsk = 0;
+let shownReal = false;  // whether the rig shown is the board's
 async function askRig(real) {
   const ask = ++asks;
   const rig = await api(rigPath(real));
@@ -542,12 +543,16 @@ async function askRig(real) {
 }
 function showRig(rig, real) {
   stage = rig;
+  shownReal = real;
   shelf = shelved(rig.rig);
   wake();
+  showRigLine();
+}
+function showRigLine() {  // the rig shown, and the boards that play
+  const boards = [pianist === "real" && board.lights, shownReal && board.link].filter(Boolean);
   $("status").className = "status on";
-  $("status").innerHTML = `Rig <b>${rig.profile}</b> · ${rig.rig.bottles.length} bottles`;
-  const with_ = board.lights ?? (real ? board.link : undefined);  // the boards that play
-  if (with_) $("status").innerHTML += ` · with <b>${esc(with_)}</b>`;
+  $("status").innerHTML = `Rig <b>${stage.profile}</b> · ${stage.rig.bottles.length} bottles`
+    + (boards.length ? ` · with ${boards.map((b) => `<b>${esc(b)}</b>`).join(" and ")}` : "");
 }
 checkBoards();
 // the rig, the inputs and the songs (a watcher lists none), asked together

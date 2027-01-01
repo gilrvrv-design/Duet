@@ -7,11 +7,13 @@ import io
 import json
 import os
 import re
+from urllib.parse import quote
 
 import httpx
 import pytest
 from playwright.sync_api import expect
 
+import native_device
 from duet.conductor.rigs import LinkedRig
 from duet.music.timing import timed_events
 from duet.songwriter.midi_io import piano_midi_file, song_to_midi_bytes
@@ -3377,3 +3379,103 @@ def test_no_word_on_the_score_covers_another(hub, browser, width):
         assert all(x >= gutter for kind, _, x, *_ in words if kind != "lane"), words
         assert not overlaps(words), overlaps(words)
     page.close()
+
+
+@pytest.fixture
+def bottle_board():
+    """The firmware as a Linux process, built as the bench's bottle board."""
+    board = native_device.start(binary=native_device.BOTTLES)
+    yield board
+    board.stop()
+
+
+def opened_from(hub, phone, fragment: str) -> None:
+    """The Play page, opened by a board's own page."""
+    phone.goto("about:blank")  # a fragment alone does not load the page again
+    phone.goto(f"{hub}/#{fragment}")
+
+
+def bottle_rig(link: str) -> str:
+    return f"link={quote(link, safe='')}&profile=bottles-v1"
+
+
+NO_BOARD = "tcp://127.0.0.1:9"  # where none answers
+
+
+@pytest.mark.parametrize("last", ["the piano rig", "the bottle rig"])
+def test_a_duet_plays_on_both_boards_once_each_has_opened_the_page(
+    hub, phone, piano_device, bottle_board, last
+):
+    """Each board's page opens the Play page with that board alone. From the second time on
+    both play, whichever opened it: the keys lit on the piano's, the bottles struck on the
+    other. The microphone test is the piano's, which has one."""
+    fragments = [
+        bottle_rig(bottle_board.serial_url),
+        f"lights={quote(piano_device.serial_url, safe='')}&mic=1",
+    ]
+    for fragment in fragments if last == "the piano rig" else reversed(fragments):
+        opened_from(hub, phone, fragment)
+        expect(phone.locator("#song-note")).to_contain_text("bars")
+    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    expect(phone.locator("#bottles-status")).to_contain_text("Bottle rig: found")
+    expect(choice(phone, "Piano", "Real")).to_have_attribute("aria-pressed", "true")
+    expect(choice(phone, "Bottles", "Bottle rig")).to_have_attribute("aria-pressed", "true")
+    expect(phone.locator("#status")).to_contain_text(
+        f"with {piano_device.serial_url} and {bottle_board.serial_url}"
+    )
+    expect(phone.locator("#mic-test-link")).to_have_attribute("href", f"/v1/mic#{fragments[1]}")
+    rain = phone.locator("#song option", has_text="Rain on the Bottles").get_attribute("value")
+    select_song(phone, rain)
+    choice(phone, "Mode", "Play along").click()
+    with phone.expect_response("**/v1/live") as started:
+        phone.get_by_role("button", name="Start").click()
+    assert started.value.status == 201, started.value.text()
+    expect(phone.locator("#play-note")).to_contain_text("Done.", timeout=40_000)
+
+    def shown(board, kind: str) -> list[str]:
+        lines = []
+        while line := board.next_line(0.1):
+            lines.append(line)
+        return [line for line in lines if line.startswith(f"# {kind} ")]
+
+    assert len(shown(bottle_board, "strike")) >= 8
+    assert any("rgb=255,255,255" in line for line in shown(piano_device, "led"))
+
+
+def test_a_bottle_rig_that_is_off_leaves_the_piano_rig_as_it_is(hub, phone, piano_device):
+    """The bottle rig opened the page once, and is off now: the piano's practice is with the
+    bottles on screen, as if it never had. The rig may still be chosen, and says it is not
+    found."""
+    piano = f"lights={quote(piano_device.serial_url, safe='')}"
+    opened_from(hub, phone, bottle_rig(NO_BOARD))
+    opened_from(hub, phone, piano)
+    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    with phone.expect_response("**/v1/live/board"):
+        phone.get_by_role("button", name="Check again").click()
+    expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
+    start = phone.get_by_role("button", name="Start")
+    expect(start).to_be_enabled()
+    sent = asked_to_practise(phone, start.click)
+    assert sent["lights"] == piano_device.serial_url and "link" not in sent
+    choice(phone, "Bottles", "Bottle rig").click()
+    expect(phone.locator("#bottles-status")).to_contain_text("Bottle rig: not found")
+
+
+def test_the_bottles_on_screen_once_chosen_stay_with_both_boards_linked(
+    hub, phone, piano_device, bottle_board
+):
+    opened_from(hub, phone, bottle_rig(bottle_board.serial_url))
+    choice(phone, "Bottles", "On screen").click()
+    opened_from(hub, phone, f"lights={quote(piano_device.serial_url, safe='')}")
+    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    phone.wait_for_load_state("networkidle")
+    expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
+    expect(choice(phone, "Bottles", "Bottle rig")).to_be_enabled()
+
+
+def test_the_plain_page_has_no_board_though_one_opened_it_before(hub, phone):
+    opened_from(hub, phone, bottle_rig(NO_BOARD))
+    opened_from(hub, phone, "")
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    expect(choice(phone, "Bottles", "Bottle rig")).to_be_disabled()
+    expect(choice(phone, "Piano", "Real")).to_be_disabled()
