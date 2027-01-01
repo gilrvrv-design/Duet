@@ -111,16 +111,13 @@ The Pragmatic Programmer, applied:
 - Fly's own GitHub connection for `duet-p8mykg` should be off (Fly dashboard → the app →
   its GitHub deploys): `main` holds only checked code, but Fly's own deploy skips the
   check that the site then runs it. Not yet confirmed by the user.
-- Firmware, on the branch `feature/xylophone-firmware`: the bench's bottle board gives its
-  own numbers when asked (`describe`, docs/device-protocol.md): its speeds are the bench
-  sketches' (`firmware/src/rig_instrument.h`), its positions still the profile's
-  placeholders. To do: flash the bottle rig and check it on hardware, then measure its
-  carriage. The piano board needs no update.
-- Bug, firmware: the bottle rig's distance sensor should find the bottles, and does not. It
-  only refuses a strike where it sees none (`OFF_BOTTLE`, `DUET_BOTTLE_SENSOR` builds). To
-  do: after homing, sweep the rail, take each bottle's position from the sensor, check
-  there are as many as the profile has, and play by those positions (they are what the rig
-  would give in `describe`, above). Check it on hardware.
+- Firmware, on the branch `feature/xylophone-firmware`: the bench's bottle board gives the
+  Hub its own numbers (`describe`, docs/device-protocol.md): the bench sketches' speeds
+  (`firmware/src/rig_instrument.h`), and its bottles where it found them (Find bottles on
+  its page, docs/device-api.md#the-bottles). None of it has run on hardware. To do there:
+  flash the bottle rig; find the bottles (can the sensor tell eight, 28 mm apart, from one
+  another?); measure the carriage; check that a strike of at most 50 ms sounds through the
+  relay (the bench sketches hold 80 ms). The piano board needs no update.
 - ChatGPT's arranging words are being tuned in the arrange lab (`/v1/arrange-lab`,
   docs/design/arranging.md step 6). The target is the duet ChatGPT wrote in the chat
   test, which sounds best: piano carries the tune over both hands across the keyboard,

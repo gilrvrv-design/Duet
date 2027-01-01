@@ -153,6 +153,7 @@ FIRMWARE_OBJECTS: tuple[FirmwareObject, ...] = tuple(
         ("MidiScore", "duet_midi.hpp", "values"),
         ("Instrument", "duet_instrument.hpp", "instruments"),
         ("CarriageStriker", "duet_carriage_striker.hpp", "instruments"),
+        ("BottleFinder", "duet_bottles.hpp", "instruments"),
         ("LedStrip", "duet_led_strip.hpp", "instruments"),
         ("MidiOut", "duet_midi_out.hpp", "instruments"),
         ("Keys", "duet_keys.hpp", "instruments"),

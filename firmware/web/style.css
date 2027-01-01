@@ -214,7 +214,12 @@ label.file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px;
 .keyboard .led { fill: var(--accent); }
 .keyboard rect.w, .keyboard rect.b { cursor: pointer; }  /* a tapped key is lit alone */
 .keyboard text { font-size: 7px; fill: #7b7b88; text-anchor: middle; pointer-events: none; }
+.rail { margin-top: 12px; }
+.rail svg { display: block; width: 100%; height: auto; }
+.rail .bar { fill: var(--raised); }
+.rail .bottle { fill: var(--accent); }
 .coverage { margin: 8px 0 0; font-size: 14px; }
+.coverage + .buttons { margin-top: 12px; }
 .warning { margin: 6px 0 0; color: var(--warn); font-size: 14px; }
 
 /* Forms: every row fits a phone's width */

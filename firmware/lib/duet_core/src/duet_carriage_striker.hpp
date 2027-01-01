@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "duet_bottles.hpp"
 #include "duet_config.hpp"
 #include "duet_hal.hpp"
 #include "duet_instrument.hpp"
@@ -20,6 +21,10 @@ class CarriageStriker : public Instrument {
   CarriageStriker(CarriageHal& hal, Reporter& reporter, const Config& config);
 
   void start_homing(int64_t now_us);  // toward the home sensor; done in check()
+  // Home, then along the rail and back, to find the bottles. Homing for anything else, or
+  // stopping, ends it.
+  void find_bottles(int64_t now_us);
+  const BottleFinder& finder() const { return finder_; }
   bool homed() const { return homed_; }
   bool homing() const { return homing_; }
   int32_t position() const { return hal_.position(); }
@@ -27,9 +32,9 @@ class CarriageStriker : public Instrument {
   const char* refuses(const Command& c, const Channel&) const override;  // a move's speed
   void run(const Command& c, int64_t now_us) override;  // move_at, strike_at
   void poll(int64_t now_us) override;                   // ends a strike's pulse
-  Readiness check(int64_t now_us) override;  // homing, stalls, and the distance sensor
+  Readiness check(int64_t now_us) override;  // homing, stalls, the distance sensor, finding
   bool busy() const override { return hal_.is_moving(); }
-  bool at_rest() const override { return !homing_ && !hal_.is_moving() && pulse_end_us_ < 0; }
+  bool at_rest() const override { return !homing_ && !finder_.finding() && !hal_.is_moving() && pulse_end_us_ < 0; }
   void quiet() override;  // stopped where it is; a homing is abandoned
   void cancel() override { quiet(); }
   void distrust() override;  // the count may be wrong: home before moving again
@@ -40,6 +45,7 @@ class CarriageStriker : public Instrument {
 
   void finish_homing();
   void watch_above(int64_t now_us);
+  void run_the_rail();  // while finding the bottles: on, when the carriage has arrived
   void move(const Command& c);
   void strike(const Command& c, int64_t now_us);
   bool duty_allows(int32_t pulse_us, int64_t now_us);
@@ -54,6 +60,7 @@ class CarriageStriker : public Instrument {
   int64_t pulse_end_us_ = -1;
   int32_t target_steps_ = 0;
   Above above_ = Above::Unknown;
+  BottleFinder finder_;
   int64_t last_reading_us_ = 0;
   bool sensor_silent_ = false;  // reported once, until it reads again
   int64_t duty_time_[kDutySlots] = {};

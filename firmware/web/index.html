@@ -63,6 +63,23 @@
     <div id="more">
       <h2 class="more-label">More</h2>
 
+      <details id="bottles" class="fold" hidden>
+        <summary><span class="ic" aria-hidden="true">⇄</span><span class="tx">
+          <span class="t">Bottles</span>
+          <span class="s">Where they stand along the rail</span></span></summary>
+        <div class="inside">
+          <p class="muted">The carriage runs the length of the rail and back, and its sensor
+            finds each bottle. To do again whenever a bottle is moved.</p>
+          <div id="rail" class="rail" role="img" aria-labelledby="bottles-note"></div>
+          <p id="bottles-note" class="coverage" role="status"></p>
+          <div class="buttons">
+            <button type="button" id="find-bottles">Find bottles</button>
+            <button type="button" id="save-bottles" disabled>Save the bottles</button>
+          </div>
+          <p id="bottles-message" class="msg" hidden></p>
+        </div>
+      </details>
+
       <details id="piano" class="fold" hidden>
         <summary><span class="ic" aria-hidden="true">♪</span><span class="tx">
           <span class="t">Piano and lights</span>

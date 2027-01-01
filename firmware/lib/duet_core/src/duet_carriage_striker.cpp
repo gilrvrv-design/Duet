@@ -10,7 +10,13 @@ CarriageStriker::CarriageStriker(CarriageHal& hal, Reporter& reporter, const Con
   for (size_t i = 0; i < kDutySlots; ++i) duty_time_[i] = INT64_MIN / 2;
 }
 
+void CarriageStriker::find_bottles(int64_t now_us) {
+  start_homing(now_us);
+  finder_.start();
+}
+
 void CarriageStriker::start_homing(int64_t now_us) {
+  finder_.stopped("something else was asked of the rig");
   above_ = Above::Unknown;
   was_homed_ = homed_;
   homed_ = false;
@@ -54,13 +60,21 @@ void CarriageStriker::watch_above(int64_t now_us) {
   if (hal_.distance_reading(mm)) {
     last_reading_us_ = now_us;
     sensor_silent_ = false;
-    if (!hal_.is_moving()) {
-      above_ = mm > 0 && mm < cfg_.bottle_near_mm ? Above::Bottle : Above::Nothing;
-    }
+    const bool bottle = mm > 0 && mm < cfg_.bottle_near_mm;
+    finder_.reading(bottle, hal_.position());
+    if (!hal_.is_moving()) above_ = bottle ? Above::Bottle : Above::Nothing;
   } else if (cfg_.bottle_near_mm > 0 && !sensor_silent_ &&
              now_us - last_reading_us_ > cfg_.sensor_silent_us) {
     sensor_silent_ = true;
     reporter_.fault("SENSOR_SILENT", "the distance sensor gives no readings");
+  }
+}
+
+void CarriageStriker::run_the_rail() {
+  if (hal_.is_moving()) return;
+  above_ = Above::Unknown;
+  if (auto next = finder_.arrived(hal_.position(), cfg_.travel_steps)) {
+    hal_.move_to(*next, cfg_.homing_speed_steps_s, cfg_.homing_accel_steps_s2);
   }
 }
 
@@ -72,12 +86,18 @@ Readiness CarriageStriker::check(int64_t now_us) {
     } else if (now_us - homing_started_us_ > cfg_.homing_timeout_us) {
       hal_.stop();
       homing_ = false;
+      finder_.stopped("the home sensor never saw the carriage");
       reporter_.fault("HOMING_TIMEOUT", "home sensor never triggered");
     }
     return Readiness::Wait;
   }
   if (homed_ && hal_.home_sensor() && hal_.position() > cfg_.home_window_steps) {
+    finder_.stopped("the carriage was held up on the way");
     reporter_.halt("STALL", "the home sensor sees the carriage where its count is far from home");
+  }
+  if (finder_.finding()) {
+    run_the_rail();
+    return Readiness::Wait;
   }
   return Readiness::Ready;
 }
@@ -162,6 +182,7 @@ void CarriageStriker::quiet() {
   hal_.solenoid(false);
   pulse_end_us_ = -1;
   homing_ = false;  // an e-stop or a fault while homing: it is not homing any more
+  finder_.stopped("it was stopped");
 }
 
 void CarriageStriker::distrust() { homed_ = false; }

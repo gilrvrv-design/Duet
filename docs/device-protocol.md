@@ -132,7 +132,7 @@ reported with the plan's number.
 | `play` | `slot` | no | `ack` | Homes, then plays the stored plan on its own (below) |
 | `stop` | — | no | `ack` | Stops playing: a stored plan, or the Hub's queued commands (a live performance stopped from the page). Clears the queue, stops the carriage, LEDs and MIDI notes off |
 | `greet` | — | no | `hello`, then the `channel`s | The Hub's first message on a serial link (below) |
-| `describe` | — | no | `carriage` | Asks for the carriage's own numbers. Sent only to a device whose carriage channel has a `count`: one without is not asked. The bench's firmware (`esp32-bench`) gives them |
+| `describe` | — | no | `carriage` | Asks for the carriage's own numbers. Sent only to a device whose carriage channel has a `count`: one without is not asked. The bench's firmware (`esp32-bench`) gives them, its bottles where it last found them ([device API](device-api.md#the-bottles)) |
 | `listen` | `ch`, `on`, `sound` (optional) | no | `ack`; `error` with no microphone wired, or no ears to name the notes | Starts (or stops) sending what the microphone hears: the notes, or with `sound` the sound itself (below) |
 | `expect` | `ch`, `t_us`, `pitches` (1–10) | yes | `ack`; `error: not listening` unless listening for notes | Wait mode: listens for these notes, pressed at `t_us` or later |
 | `bottle` | `ch`, `t_us`, `pitch` | yes | `ack`; `error: no bottle sounds that note` while listening for notes | A bottle another board strikes sounds `pitch` at `t_us`: not the pianist. Ignored unless listening for notes |
@@ -360,7 +360,7 @@ stateDiagram-v2
 | `STRIKING` | A move while the solenoid was still striking | refuses the move | a Hub bug: the planner waits for the pulse before moving |
 | `MOVE_OVERLAP` | A move began before the last one ended | starts the new move | the plan is too tight; check the profile's speed numbers |
 | `NOT_ARRIVED` | Strike while the carriage was still moving | skips the strike | recalibrate; the real carriage is slower than the profile says |
-| `OFF_BOTTLE` | Strike where the distance sensor sees no bottle above the carriage (rigs with that sensor) | skips the strike | check the bottle positions in the profile, and that no bottle has moved |
+| `OFF_BOTTLE` | Strike where the distance sensor sees no bottle above the carriage (rigs with that sensor) | skips the strike | find the bottles again on the rig's page |
 | `SENSOR_SILENT` | The distance sensor gave no reading for 1 s (reported once, until it reads again) | plays on, striking unchecked | check the sensor's wiring; the board restarts it by itself |
 | `DUTY_CYCLE` | Solenoid over 20% on-time in 10 s | skips the strike | the score is too dense; repair should have caught it |
 | `WATCHDOG` | 1 s with no message while moving or holding a MIDI note | stops, silences MIDI, clears the queue, un-homes | check Wi-Fi; re-home and restart |

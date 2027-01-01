@@ -26,7 +26,7 @@ from helpers import EXAMPLE, eventually
 BOTTLES = robot_profile()
 INSTRUMENTS = in_use(BOTTLES, keyboard_profile())
 LED = re.compile(r"^# led t_us=(-?\d+) first=(\d+) count=(\d+) rgb=(\d+),(\d+),(\d+)")
-STRIKE = re.compile(r"^# strike ")
+STRIKE = re.compile(r"^# strike t_us=-?\d+ position=(-?\d+)")
 
 
 def test_the_bots_play_on_the_rig_and_the_lights_show_on_the_piano_s_board():
@@ -83,18 +83,25 @@ def test_two_firmware_boards_share_a_performance():
     assert lit and not any(LED.match(line) for line in rig_lines)
 
 
-def test_the_bottle_board_plays_at_its_own_speed_beside_the_piano_s_board():
+def test_the_bottle_board_plays_as_it_is_beside_the_piano_s_board():
     """The rig as it is built: the bench's bottle board, which says how fast its carriage
-    goes, and the piano's own board. The song is fitted to what the bottle board says, and
-    every bottle is struck, the carriage in place."""
+    goes and where it found its bottles, and the piano's own board. The song is fitted to
+    what the bottle board says, and every bottle is struck where it stands."""
     bottles = native_device.start(binary=native_device.BOTTLES)
     piano = native_device.start(binary=native_device.PIANO)
     try:
+        assert bottles.api("POST", "/api/bottles/find") == (200, {"ok": True})
+        assert eventually(lambda: bottles.bottles()["state"] == "found", 20)
+        assert bottles.api("POST", "/api/bottles") == (200, {"ok": True, "restart": True})
+        places = bottles.bottles()["saved"]
+        stand = [note.steps + 400 for note in BOTTLES.notes]  # where the device has them
+        assert all(abs(at - real) < 80 for at, real in zip(places, stand, strict=True))  # 1 mm
         with (
             DeviceGateway(bottles.serial_url, timeout_s=10, profile=BOTTLES) as rig,
             DeviceGateway(piano.serial_url, timeout_s=10) as lights,
         ):
             assert (rig.carriage.v_max_mm_s, rig.carriage.a_max_mm_s2) == (100, 800)
+            assert list(rig.carriage.positions) == places
             robot = as_it_says(BOTTLES, rig.carriage)
             fitted, playing = for_the_rig(load_song(EXAMPLE), robot)
             routes = lights_apart(fitted.song, rig, lights, playing)
@@ -102,7 +109,9 @@ def test_the_bottle_board_plays_at_its_own_speed_beside_the_piano_s_board():
             for gateway in (rig, lights):
                 gateway.wait_acked()
             notes = sum(p.performer == "bot" for p in perf.planned)
-            assert eventually(lambda: sum(map(bool, map(STRIKE.match, rig.console))) == notes, 10)
+            struck = lambda: [int(m[1]) for m in map(STRIKE.match, rig.console) if m]  # noqa: E731
+            assert eventually(lambda: len(struck()) == notes, 10)
+            assert set(struck()) <= set(places)
             assert rig.errors == lights.errors == [] and rig.faults == lights.faults == []
             assert any(LED.match(line) for line in lights.console)
     finally:

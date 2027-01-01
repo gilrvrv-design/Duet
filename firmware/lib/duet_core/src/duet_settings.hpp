@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "duet_bottles.hpp"
 #include "duet_piano.hpp"
 
 namespace duet {
@@ -24,6 +25,7 @@ struct Settings {
   std::string dial;
   std::string dial_key;
   PianoSetup piano;  // checked by piano_problem, saved apart from the rest (/api/piano)
+  BottlePlaces bottles;  // where the rig found its bottles (/api/bottles); none until then
 
   bool has_wifi() const { return !wifi_ssid.empty(); }
 };

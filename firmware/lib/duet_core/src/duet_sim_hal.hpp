@@ -71,7 +71,7 @@ class SimHal : public Hal {
   // kReadingUs, a bottle within kBottleHalfSteps of its middle.
   std::vector<int32_t> bottles;  // their middles, in steps; empty: no sensor
   static constexpr int64_t kReadingUs = 20000;
-  static constexpr int32_t kBottleHalfSteps = 1200;  // 15 mm
+  static constexpr int32_t kBottleHalfSteps = 800;  // 10 mm: eight on the rail stand 28 mm apart
   static constexpr int32_t kBottleMm = 120;          // how far above the carriage a bottle is
   // The microphone: it hears `heard`, at `mic_rate` a second from when it starts.
   int32_t mic_rate = 0;

@@ -72,6 +72,10 @@ void Player::greet() {
   write_greeting(id_, instruments_.config(), [this](const char* json, int) { sink_.send(json); });
 }
 
+const CarriageInstrument& Player::bottles() const {
+  return *id_.channels.items[id_.channels.first(ChannelKind::CarriageStriker)].plays;
+}
+
 void Player::describe() {
   const int ch = id_.channels.first(ChannelKind::CarriageStriker);
   if (ch < 0 || !id_.channels.items[ch].plays) return;  // it gives none, as its greeting said
@@ -107,6 +111,7 @@ const char* refusal_text(Refusal why) {
   switch (why) {
     case Refusal::None: return "ok";
     case Refusal::AlreadyPlaying: return "already playing";
+    case Refusal::FindingBottles: return "finding the bottles";
     case Refusal::NoPlan: return "no plan in that slot";
     case Refusal::EmergencyStop: return "emergency stop";
     case Refusal::Busy: return "another plan is being stored";
@@ -132,6 +137,14 @@ Refusal Player::calibrate_lights(const PianoSetup& piano) {
 Refusal Player::light_key(const PianoSetup& piano, int midi) {
   if (!at_rest()) return Refusal::AlreadyPlaying;
   instruments_.light_key(piano, midi);
+  return Refusal::None;
+}
+
+Refusal Player::find_bottles(int64_t now_us) {
+  if (estopped()) return Refusal::EmergencyStop;
+  if (finder().finding()) return Refusal::FindingBottles;
+  if (!at_rest()) return Refusal::AlreadyPlaying;
+  instruments_.find_bottles(now_us);
   return Refusal::None;
 }
 
@@ -233,11 +246,13 @@ Refusal Player::request_play(int slot, int64_t now_us) {
   if (playing()) return Refusal::AlreadyPlaying;
   if (!store_.has(slot)) return Refusal::NoPlan;
   if (instruments_.estopped()) return Refusal::EmergencyStop;
+  if (finder().finding()) return Refusal::FindingBottles;
   play(slot, now_us);
   return Refusal::None;
 }
 
 const char* Player::state_name() const {
+  if (finder().finding()) return "finding";
   return state_ == State::Idle ? "idle" : state_ == State::Homing ? "homing" : "playing";
 }
 
@@ -313,7 +328,7 @@ void Player::button(int64_t now_us) {
   for (int i = 1; i <= kSetlistSlots; ++i) {  // the next stored song after the last one
     int slot = (slot_ + i + kSetlistSlots) % kSetlistSlots;
     if (store_.has(slot)) {
-      request_play(slot, now_us);  // refused only under an emergency stop
+      request_play(slot, now_us);  // refused under an emergency stop, or finding the bottles
       return;
     }
   }

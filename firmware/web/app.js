@@ -28,7 +28,7 @@ const CHANNELS = {
 const NO_MICROPHONE = "No microphone to hear the pianist";
 // A channel is there; a microphone with no samples a second is not wired.
 const wired = (c) => c.kind !== "microphone" || c.count > 0;
-const STATES = { idle: "Ready", homing: "Getting ready…", playing: "Playing" };
+const STATES = { idle: "Ready", homing: "Getting ready…", finding: "Finding the bottles…", playing: "Playing" };
 
 // What the page knows, as last heard.
 const state = {
@@ -179,7 +179,7 @@ function showState(info) {
       : STATES[info.state];
   $("stop").hidden = !busy;
   for (const li of $("songs").children) {
-    li.toggleAttribute("data-playing", busy && Number(li.dataset.slot) === info.slot);
+    li.toggleAttribute("data-playing", info.state !== "idle" && info.state !== "finding" && Number(li.dataset.slot) === info.slot);
     li.querySelector("button").disabled = busy || info.estopped;
   }
 }
@@ -253,6 +253,7 @@ async function refresh() {
   if (state.info?.network !== info.network) placeSettings(info.network === "setup");
   state.info = info;
   showState(info);
+  if (info.bottles) showBottles(info);
   showDial(info.dial);
   showPractise();
 }
@@ -751,6 +752,56 @@ async function savePiano(event) {
   say("piano-message", "Saved. The rig is restarting with the new strip.", "ok");
 }
 
+// The bottles (docs/device-api.md, "The bottles"), on a board whose carriage has a distance
+// sensor: found along the rail when asked, then saved.
+
+// Where they stand, as found just now or else as saved: what the rail shows, and in words.
+function bottlesNote({ state: now, why, needed, found, saved }) {
+  if (now === "finding") return "Finding the bottles…";
+  if (now === "failed") return `Not found: ${why}.`;
+  if (now === "found" && found.length !== needed)
+    return `Found ${found.length} of the ${needed} bottles.`;
+  if (now === "found" && String(found) !== String(saved))
+    return `Found all ${needed} bottles. Save to play by them.`;
+  return saved.length ? `${needed} bottles, as last found.` : "Not found yet.";
+}
+
+function showBottles(info) {
+  const { state: now, needed, found, saved } = info.bottles;
+  const travel = info.channels.find((c) => c.kind === "carriage_striker").travel_steps;
+  $("bottles").hidden = false;
+  $("rail").replaceChildren(railFigure(now === "found" ? found : saved, travel));
+  $("bottles-note").textContent = bottlesNote(info.bottles);
+  $("find-bottles").disabled = info.state !== "idle" || info.estopped;
+  $("save-bottles").disabled =
+    info.state !== "idle" || found.length !== needed || String(found) === String(saved);
+}
+
+// The rail, its home end at the left, a bottle over each place.
+function railFigure(places, travel) {
+  const W = 300, H = 34, EDGE = 12;
+  const figure = svg("svg", { viewBox: `0 0 ${W} ${H}` });
+  figure.append(svg("rect", { class: "bar", x: 0, y: H - 6, width: W, height: 4, rx: 2 }));
+  for (const steps of places) {
+    const x = EDGE + (steps / travel) * (W - 2 * EDGE);
+    figure.append(svg("rect", { class: "bottle", x: x - 8, y: 4, width: 16, height: 20, rx: 5 }));
+  }
+  return figure;
+}
+
+async function saveBottles() {
+  try {
+    await device("POST", "/api/bottles");
+  } catch (failure) {
+    say("bottles-message", `Not saved: ${failure.message}.`);
+    return;
+  }
+  const again = Object.keys(state.titles).length
+    ? " The songs in the setlist were made for the old places: store them again."
+    : "";
+  say("bottles-message", `Saved. The rig is restarting.${again}`, "ok");
+}
+
 // The page ------------------------------------------------------------------------
 
 // Runs ``task`` now and again ``ms`` after each run ends, so runs never pile up.
@@ -767,6 +818,8 @@ $("song-file").addEventListener("change", (event) => loadFile(event.target));
 $("wifi-ssid").addEventListener("input", showPasswordHint);
 $("servers").addEventListener("input", () => showDialChoices());
 $("dial").addEventListener("change", showDialKey);
+$("find-bottles").addEventListener("click", () => command("/api/bottles/find", "bottles-message"));
+$("save-bottles").addEventListener("click", saveBottles);
 $("piano-form").addEventListener("input", pianoChanged);
 $("piano-form").addEventListener("submit", savePiano);
 $("calibrate").addEventListener("click", calibrate);

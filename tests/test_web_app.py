@@ -7,7 +7,7 @@ from duet.instruments.profile import keyboard_profile
 from duet.music.song import load_song
 from duet.songwriter.midi_io import song_to_midi_bytes
 from duet.studio.cli import main
-from helpers import EXAMPLE, unfold
+from helpers import EXAMPLE, eventually, unfold
 
 
 def poll(page: Page) -> None:
@@ -500,3 +500,41 @@ def test_a_message_shows_by_the_button_that_caused_it(page, device):
     play.click()
     setlist = page.locator("#setlist")
     expect(setlist.get_by_role("alert")).to_have_text("The rig refused: emergency stop.")
+
+
+# The bottles, on a board whose carriage has a distance sensor ----------------------------
+
+
+def test_the_bottles_are_found_and_saved_from_the_page(page, bottle_device):
+    """The carriage runs the rail; then the rig plays by the places it found, and its Hub
+    is given them (test_two_devices.py)."""
+    bottle_device.store_example(0)
+    page.goto(bottle_device.http_url)
+    unfold(page, "Bottles")
+    note, save = page.locator("#bottles-note"), page.get_by_role("button", name="Save the bottles")
+    expect(note).to_have_text("Not found yet.")
+    expect(save).to_be_disabled()
+    page.get_by_role("button", name="Find bottles").click()
+    expect(page.locator("#state")).to_have_text("Finding the bottles…")
+    expect(page.locator("#songs li[data-playing]")).to_have_count(0)
+    page.get_by_role("button", name="Stop", exact=True).click()
+    expect(note).to_have_text("Not found: it was stopped.")
+    page.get_by_role("button", name="Find bottles").click()
+    assert eventually(lambda: bottle_device.bottles()["state"] == "found", 20)
+    poll(page)
+    expect(note).to_have_text("Found all 8 bottles. Save to play by them.")
+    expect(page.locator("#rail .bottle")).to_have_count(8)
+    save.click()
+    expect(page.locator("#bottles-message")).to_have_text(
+        "Saved. The rig is restarting. The songs in the setlist were made for the old "
+        "places: store them again."
+    )
+    poll(page)
+    expect(note).to_have_text("8 bottles, as last found.")
+    assert page.evaluate("document.documentElement.scrollWidth") == 390
+
+
+def test_a_board_with_no_distance_sensor_offers_no_finding(page, device):
+    page.goto(device.http_url)
+    expect(page.locator("#piano")).to_be_attached()
+    expect(page.locator("#bottles")).to_be_hidden()

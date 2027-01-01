@@ -445,9 +445,11 @@ void report_memory() {
                 ESP.getFreeHeap() / 1024, lowest / 1024, ESP.getMaxAllocHeap() / 1024);
 }
 
-// The board's own hardware, set up for `piano`: the ears, the carriage and the strip, the
+// The board's own hardware, set up as saved (its piano, where its bottles stand): the ears, the carriage and the strip, the
 // buttons, and the setlist in flash.
-void start_hardware(const duet::PianoSetup& piano) {
+void start_hardware(const duet::Settings& saved) {
+  const duet::PianoSetup& piano = saved.piano;
+  rig_carriage.place(saved.bottles);
 #ifdef DUET_MICROPHONE
   // The ears take their work space only while the board listens (duet::Hearing::start).
   instruments.install_ears(*new duet::Hearing(RIG_INSTRUMENT));
@@ -500,7 +502,7 @@ void setup() {
 #ifdef DEBUG_ESP_PORT
   Serial.setDebugOutput(true);  // the dial-debug build: the libraries' [E] lines too
 #endif
-  start_hardware(settings.load().piano);  // the piano as the board's page set it up
+  start_hardware(settings.load());
   start_hub_link();
   start_web();
   report_memory();

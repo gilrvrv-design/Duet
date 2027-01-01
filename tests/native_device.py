@@ -64,6 +64,10 @@ class NativeDevice:
         except urllib.error.HTTPError as refused:
             return refused.code, json.load(refused)
 
+    def bottles(self) -> dict:
+        """What the board says of finding its bottles."""
+        return self.api("GET", "/api/info")[1]["bottles"]
+
     def store(self, slot: int, song: PlanFile) -> None:
         """Store a song through the device API, as the web app does."""
         assert self.api("PUT", f"/api/setlist/{slot}", song.text()) == (200, {"ok": True})

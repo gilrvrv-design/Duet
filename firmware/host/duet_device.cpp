@@ -12,7 +12,7 @@
 //
 // Wi-Fi settings are kept in RAM. With none saved the device reports its setup network,
 // as an ESP32 does on first boot; saving a network stands for the restart that joins it,
-// and saving the piano for the restart that starts the strip as saved.
+// and saving the piano, or the bottles' places, for the restart that takes them up.
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -30,6 +30,7 @@
 #include <ctime>
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "board.h"  // boards/native
 #include "identity.h"
@@ -195,6 +196,7 @@ struct Device {
     static duet::Hearing ears(RIG_INSTRUMENT);  // what the simulated microphone hears
     instruments.install_ears(ears);
     panel.set_network(duet::Network::Setup);  // nothing saved yet
+    if (instruments.finds_bottles()) hal.bottles = standing_bottles();
 #ifdef DUET_ORCHESTRATOR_LITE
     panel.install_orchestrator(orchestrator);
 #endif
@@ -204,13 +206,23 @@ struct Device {
   void restart() {
     panel.set_network(duet::Network::Station);
     instruments.set_piano(settings.load().piano);
+    rig_carriage.place(settings.load().bottles);
 #ifdef DUET_ORCHESTRATOR_LITE
     piano_keys = duet::piano_keyboard(settings.load().piano);
 #endif
   }
 
+  // The simulated rail's bottles: each a little further along than the file has it, as on
+  // a real rig, and still over the striker there.
+  static std::vector<int32_t> standing_bottles() {
+    std::vector<int32_t> middles;
+    for (size_t i = 0; i < RIG_INSTRUMENT.note_count; ++i)
+      middles.push_back(RIG_INSTRUMENT.notes[i].steps + 400);  // 5 mm
+    return middles;
+  }
+
   static duet::Config configured(duet::MemorySettingsStore& saved) {
-    duet::Config config;
+    duet::Config config = rig_config();
     config.piano = saved.load().piano;
     return config;
   }

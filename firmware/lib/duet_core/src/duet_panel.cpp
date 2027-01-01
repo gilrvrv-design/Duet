@@ -100,6 +100,22 @@ const char* read_piano(const char* body, PianoSetup& p) {
   return piano_fields(f, p);
 }
 
+const char* finder_state(BottleFinder::State state) {
+  switch (state) {
+    case BottleFinder::State::Idle: return "idle";
+    case BottleFinder::State::Finding: return "finding";
+    case BottleFinder::State::Found: return "found";
+    case BottleFinder::State::Failed: return "failed";
+  }
+  return "";
+}
+
+std::string steps_json(const BottlePlaces& places) {
+  std::string list = "[";
+  for (int32_t i = 0; i < places.count; ++i) list += (i ? "," : "") + std::to_string(places.steps[i]);
+  return list + "]";
+}
+
 // Whether a web page other than the rig's own sent the request.
 bool another_page(const Caller& caller) {
   return !caller.origin.empty() && caller.origin != "http://" + caller.host;
@@ -140,6 +156,7 @@ Response Panel::handle(const char* method, const char* path, const char* body,
   }
   if (std::strcmp(path, "/api/settings") == 0) return settings_route(r);
   if (std::strncmp(path, "/api/piano", 10) == 0) return piano_route(r);
+  if (std::strncmp(path, "/api/bottles", 12) == 0) return bottles_route(r);
   if (std::strcmp(path, "/api/stop") == 0) {
     if (auto no = r.only("POST")) return *no;
     player_.stop();
@@ -297,7 +314,9 @@ Response Panel::info(const Caller& caller, int64_t now_us) {
                 "],\"state\":\"%s\",\"slot\":%d,\"estopped\":%s,\"network\":\"%s\"",
                 player_.state_name(), player_.slot(), player_.estopped() ? "true" : "false",
                 network_ == Network::Setup ? "setup" : "station");
-  return {200, body + buf + ",\"link\":" + json_string(link_) + dial_view(caller, now_us) + "}"};
+  std::string bottles = player_.finds_bottles() ? ",\"bottles\":" + bottles_view() : "";
+  return {200, body + buf + bottles + ",\"link\":" + json_string(link_) +
+                   dial_view(caller, now_us) + "}"};
 }
 
 std::optional<Response> Panel::pin_refusal(const std::string& pin, int64_t now_us) {
@@ -350,6 +369,43 @@ Response Panel::save_settings(const char* body) {
                 next.dial != old.dial || next.dial_key != old.dial_key;
   if (!rejoin) return kOk;
   return {200, "{\"ok\":true,\"restart\":true}", true};
+}
+
+Response Panel::bottles_route(const Request& r) {
+  bool find = std::strcmp(r.path, "/api/bottles/find") == 0;
+  if (!find && std::strcmp(r.path, "/api/bottles") != 0) return refused(404, "no such path");
+  if (!player_.finds_bottles()) return refused(404, "this board has no distance sensor");
+  if (auto no = r.only("POST")) return *no;
+  if (find) {
+    Refusal why = player_.find_bottles(r.now_us);
+    return why == Refusal::None ? kOk : refused(why);
+  }
+  if (auto no = pin_refusal(r.caller.pin, r.now_us)) return *no;
+  return save_bottles();
+}
+
+std::string Panel::bottles_view() const {
+  const BottleFinder& finder = player_.finder();
+  return std::string("{\"state\":\"") + finder_state(finder.state()) +
+         "\",\"why\":" + json_string(finder.why()) +
+         ",\"needed\":" + std::to_string(player_.bottles().note_count) +
+         ",\"found\":" + steps_json(finder.found()) +
+         ",\"saved\":" + steps_json(settings_.load().bottles) + "}";
+}
+
+Response Panel::save_bottles() {
+  const BottlePlaces& found = player_.finder().found();
+  const int needed = static_cast<int>(player_.bottles().note_count);
+  if (player_.finder().state() != BottleFinder::State::Found)
+    return refused(409, "the bottles have not been found yet");
+  if (found.count != needed)
+    return refused(409, "found " + std::to_string(found.count) + " bottles, not " +
+                            std::to_string(needed));
+  if (!player_.at_rest()) return refused(Refusal::AlreadyPlaying);  // it would restart mid-song
+  Settings s = settings_.load();
+  s.bottles = found;
+  if (!settings_.save(s)) return refused(500, "the bottles' places could not be stored");
+  return {200, "{\"ok\":true,\"restart\":true}", true};  // the Hub links again, and asks anew
 }
 
 Response Panel::piano_route(const Request& r) {

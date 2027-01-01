@@ -73,13 +73,15 @@ for people: it shows what the device is, and it plays the plans stored on it.
 | `POST /api/piano/calibrate` | Light every C the strip reaches, middle C white: the saved setup, or the body's fields tried over it without saving. `409` while playing. |
 | `POST /api/piano/light` | `{"midi":60,..}`: only that key (white or black, `low`-`high`) lit white, for the saved setup or the body's other fields tried over it without saving. Answers its LEDs, `{"first":20,"count":2}`, counted from the strip's left (count 0: the strip does not reach it). `409` while playing. |
 | `POST /api/piano/lights-off` | The calibration's lights, or the key's, off |
+| `POST /api/bottles/find` | On a board with a distance sensor: find the bottles along the rail (below). `409` while the rig plays or finds them already. |
+| `POST /api/bottles` | Save the places just found. `{"ok":true,"restart":true}`, and the board restarts to play by them. `409` unless it found as many bottles as its instrument has notes. |
 | `POST /api/piano/keys` | `{"low":21,"keys":[[0,0],..,[0,1],..]}`: each key's LEDs from the piano's lowest key up, `[first, count]` (count 0: the strip does not reach it), for the saved setup or the body's fields over it. The page draws its keyboard by it. |
 
 ### The PIN
 
 Anyone on the rig's network can use its page. A PIN (4-8 digits, set in the settings)
 keeps changes to whoever knows it: once one is set, `POST /api/settings`,
-`POST /api/piano`, `PUT /api/setlist/<k>` (and `/midi`) and `DELETE /api/setlist/<k>` need it in an
+`POST /api/piano`, `POST /api/bottles`, `PUT /api/setlist/<k>` (and `/midi`) and `DELETE /api/setlist/<k>` need it in an
 `X-Duet-PIN` header, and answer `403` without it or with a wrong one. Playing, stopping
 and the emergency stop never need it, nor lighting the calibration
 (`/api/piano/calibrate`) or one key (`/api/piano/light`) and turning them off: they save nothing, and a playing rig refuses the calibration. After five wrong PINs in a row, changes are refused
@@ -114,6 +116,26 @@ white or black, is lit alone, and the page says how many LEDs it has; it stays l
 lit again after each change, until another is tapped, Calibrate is pressed or the lights
 go off.
 When each C sits over its key, save.
+
+### The bottles
+
+On a board whose carriage has a distance sensor (`esp32-bench`), the page has a Bottles
+part. Find bottles homes the carriage, then runs it the length of the rail and back at the
+homing speed, about ten seconds, striking nothing. A bottle stands in the middle of where
+the sensor sees it (two readings in a row must agree), and its place is the middle of the
+two runs, as a reading is a little old by the time it is taken. The runs must see the same
+bottles, each within 10 mm. Stop, the emergency stop, or a song from the Hub ends it.
+
+`GET /api/info` has the state on such a board: `"bottles":{"state":..,"why":..,"needed":8,
+"found":[..],"saved":[..]}`: `state` is `idle`, `finding`, `found` or `failed` (`why` says
+why, in words), `needed` how many notes its instrument has, `found` and `saved` the places
+in carriage steps from home, empty for none.
+
+Saved places stay when the power is off. The rig plays by them (its own MIDI planning too)
+and gives them to the Hub (`describe`, [protocol](device-protocol.md)), which fits songs to
+them. A song stored on the rig before was made for the old places: store it again. To tell
+two bottles apart the sensor must see a gap between them; eight bottles on the 229 mm rail
+stand 28 mm apart, which has not been tried on the bench.
 
 ### Other sites' pages
 

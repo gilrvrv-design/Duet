@@ -8,6 +8,9 @@ constexpr uint32_t PLAY_DEBOUNCE_MS = 30;
 // The distance sensor on the carriage, looking up (VL53L1X), on a board built with
 // DUET_BOTTLE_SENSOR: nearer than this is a bottle. 0: the board has no such sensor.
 #ifdef DUET_BOTTLE_SENSOR
+#ifndef DUET_BENCH_CARRIAGE
+#error "a rig that finds its bottles must tell the Hub where they are: DUET_BENCH_CARRIAGE"
+#endif
 constexpr int32_t BOTTLE_NEAR_MM = 200;
 #else
 constexpr int32_t BOTTLE_NEAR_MM = 0;

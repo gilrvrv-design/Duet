@@ -29,6 +29,7 @@ constexpr int64_t kUploadTimeoutUs = 2000000;  // an upload that stalls this lon
 enum class Refusal : uint8_t {
   None,
   AlreadyPlaying,
+  FindingBottles,  // the carriage is on its way along the rail
   NoPlan,          // no plan in that slot
   EmergencyStop,
   Busy,            // another plan is being stored
@@ -81,6 +82,11 @@ class Player {
   Refusal calibrate_lights(const PianoSetup& piano);
   Refusal light_key(const PianoSetup& piano, int midi);  // one key, as calibrate_lights
   void lights_off() { instruments_.lights_off(); }
+  // The carriage finds where its bottles stand, on a board that can, while nothing plays.
+  bool finds_bottles() const { return instruments_.finds_bottles(); }
+  Refusal find_bottles(int64_t now_us);
+  const BottleFinder& finder() const { return instruments_.finder(); }
+  const CarriageInstrument& bottles() const;  // what such a board's carriage plays
 
   // Storing a plan, from the Hub (the plan message) or the device API (a plan file), one
   // at a time: begin_plan, plan_line for each command, then end_plan or abort_plan. A
@@ -96,7 +102,7 @@ class Player {
   bool playing() const { return state_ != State::Idle; }
   bool at_rest() const { return !playing() && instruments_.at_rest(); }  // nothing moving or queued
   bool estopped() const { return instruments_.estopped(); }
-  const char* state_name() const;  // "idle", "homing" or "playing"
+  const char* state_name() const;  // "idle", "homing", "playing" or "finding" (bottles)
   int slot() const { return slot_; }  // the plan playing or last played; -1 before any
   const Setlist& setlist() const { return store_; }
   const Config& config() const { return instruments_.config(); }

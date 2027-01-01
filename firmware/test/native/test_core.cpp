@@ -197,6 +197,120 @@ static void test_the_distance_sensor_refuses_a_strike_off_a_bottle() {
   CHECK(hal.events.size() == 1 && hal.events[0].a == 6400);
 }
 
+static bool near(int32_t a, int32_t b, int32_t by) { return std::abs(a - b) <= by; }
+
+static void test_the_carriage_finds_its_bottles() {
+  SimHal hal;
+  hal.set_position(3000);
+  hal.bottles = {400, 6400, 12400, 17600};  // the outer two reach past the rail's ends
+  Capture out;
+  Instruments instruments(hal, out, kRig, with_distance_sensor());
+  CHECK(instruments.finds_bottles() && instruments.finder().state() == BottleFinder::State::Idle);
+  instruments.find_bottles(0);
+  CHECK(!instruments.at_rest());
+  send(instruments, kMoveTo, 2, 1000, 6400);  // waits: nothing moves the carriage meanwhile
+  while (instruments.finder().finding() && hal.now_us < 30000000) instruments.poll(hal.now_us += 100);
+  CHECK(instruments.queued() == 1 && hal.position() == 0);
+  CHECK(instruments.finder().state() == BottleFinder::State::Found);
+  CHECK(instruments.homed() && hal.now_us > 9000000);  // the rail twice at 4000 steps/s
+  const BottlePlaces& found = instruments.finder().found();
+  CHECK(found.count == 4);
+  CHECK(near(found.steps[1], 6400, 80) && near(found.steps[2], 12400, 80));  // 1 mm
+  // Those at the rail's ends are seen only in part: their middle is of that part.
+  CHECK(near(found.steps[0], 1200 / 2, 80) && near(found.steps[3], (16800 + 18288) / 2, 80));
+  CHECK(hal.events.empty() && !out.has("fault"));  // nothing struck
+}
+
+static void test_finding_the_bottles_ends_when_stopped_or_held_up() {
+  for (int how = 0; how < 3; ++how) {
+    SimHal hal;
+    hal.bottles = {6400};
+    Capture out;
+    Instruments instruments(hal, out, kRig, with_distance_sensor());
+    instruments.find_bottles(0);
+    run_until(instruments, hal, 2000000);
+    CHECK(instruments.finder().finding() && hal.is_moving());
+    if (how == 0) instruments.cancel();
+    if (how == 1) instruments.estop();
+    if (how == 2) hal.slip = hal.position();  // jammed at the motor end: the sensor sees it
+    run_until(instruments, hal, 2100000);
+    CHECK(instruments.finder().state() == BottleFinder::State::Failed && !hal.is_moving());
+    CHECK(instruments.finder().found().count == 0 && out.has("STALL") == (how == 2));
+    CHECK(std::string(instruments.finder().why()) ==
+          (how == 2 ? "the carriage was held up on the way" : "it was stopped"));
+  }
+}
+
+static BottleFinder after_runs(const BottlePlaces& out, const BottlePlaces& back) {
+  constexpr int32_t kEnd = 18288, kStep = 80;
+  auto over = [](const BottlePlaces& b, int32_t at) {
+    for (int32_t i = 0; i < b.count; ++i)
+      if (std::abs(at - b.steps[i]) <= 1000) return true;
+    return false;
+  };
+  BottleFinder finder;
+  finder.start();
+  finder.reading(true, 5000);  // while homing: not counted
+  CHECK(finder.arrived(0, kEnd) == kEnd);
+  for (int32_t at = 0; at <= kEnd; at += kStep) finder.reading(over(out, at), at);
+  finder.reading(true, 9000);  // one stray reading, either way, changes nothing
+  CHECK(finder.arrived(kEnd, kEnd) == 0);
+  for (int32_t at = kEnd; at >= 0; at -= kStep) finder.reading(over(back, at), at);
+  CHECK(!finder.arrived(0, kEnd));
+  return finder;
+}
+
+static void test_the_two_runs_along_the_rail_must_agree() {
+  BottleFinder both = after_runs({2, {4300, 9300}}, {2, {4100, 9100}});  // the sensor's lag
+  CHECK(both.state() == BottleFinder::State::Found && both.found().count == 2);
+  CHECK(near(both.found().steps[0], 4200, 40) && near(both.found().steps[1], 9200, 40));
+  CHECK(after_runs({2, {4000, 9000}}, {1, {4000}}).state() == BottleFinder::State::Failed);
+  CHECK(after_runs({2, {4000, 9000}}, {2, {4000, 10000}}).state() == BottleFinder::State::Failed);
+  CHECK(after_runs({}, {}).found().count == 0);
+}
+
+static void test_found_bottles_are_saved_and_played_by() {
+  PlacedCarriage carriage(kCarriageInstruments[0]);
+  const Channel channels[] = {{ChannelKind::CarriageStriker, 0, &carriage.instrument}};
+  const Channels board{channels, 1};
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, board, with_distance_sensor());
+  MemorySetlist store;
+  Player player(instruments, store, out, Identity{"duet-rig-1", "b", "bottles-v1", 0, board});
+  MemorySettingsStore settings;
+  Panel panel(player, settings);
+  auto ask = [&](const char* method, const char* path) {
+    return panel.handle(method, path, "", Caller{}, hal.now_us);
+  };
+  auto find = [&](size_t bottles) {
+    hal.bottles.clear();
+    for (size_t i = 0; i < bottles; ++i)
+      hal.bottles.push_back(carriage.instrument.notes[i].steps + 320);
+    CHECK(ask("POST", "/api/bottles/find").status == 200);
+    CHECK(ask("GET", "/api/info").body.find(R"("state":"finding")") != std::string::npos);
+    CHECK(ask("POST", "/api/bottles/find").body == R"({"error":"finding the bottles"})");
+    while (!player.at_rest()) player.poll(hal.now_us += 100);
+  };
+  CHECK(ask("GET", "/api/bottles").status == 405 && ask("POST", "/api/bottles/x").status == 404);
+  CHECK(ask("POST", "/api/bottles").body == R"({"error":"the bottles have not been found yet"})");
+  find(7);
+  CHECK(ask("POST", "/api/bottles").body == R"({"error":"found 7 bottles, not 8"})");
+  find(8);
+  Response saved = ask("POST", "/api/bottles");
+  CHECK(saved.status == 200 && saved.restart);
+  carriage.place(settings.load().bottles);  // as at power-on
+  for (size_t i = 0; i < 8; ++i)
+    CHECK(near(carriage.instrument.notes[i].steps, kCarriageInstruments[0].notes[i].steps + 320, 80));
+  const int32_t first = carriage.instrument.notes[0].steps;
+  player.describe();
+  CHECK(out.sent.back().find("\"positions\":[" + std::to_string(first) + ",") != std::string::npos);
+  carriage.place(BottlePlaces{});  // none saved: as it was
+  CHECK(carriage.instrument.notes[0].steps == first);
+  player.estop(hal.now_us);
+  CHECK(ask("POST", "/api/bottles/find").body == R"({"error":"emergency stop"})");
+}
+
 static void test_a_strike_before_the_sensor_reads_again_is_not_judged() {
   // The carriage arrives under nothing and strikes at once, sooner than the sensor's
   // next reading: what it saw on the way says nothing about where it stopped.
@@ -912,6 +1026,7 @@ static const Asked kEveryRoute[] = {
     {"POST", "/api/piano/light", R"({"midi":60,"leds":0})", "", "", 400, R"({"error":"a strip has 1-600 LEDs"})"},
     {"POST", "/api/piano/light", R"({"midi":61})", "", "", 200, R"({"first":..)"},
     {"POST", "/api/piano/tune", "", "", "", 404, R"({"error":"no such path"})"},
+    {"POST", "/api/bottles/find", "", "", "", 404, R"({"error":"this board has no distance sensor"})"},
     {"GET", "/api/stop", "", "", "", 405, R"({"error":"use POST"})"},
     {"POST", "/api/stop", "", "", "", 200, R"({"ok":true})"},
     {"GET", "/api/setlist/2/play", "", "", "", 405, R"({"error":"use POST"})"},
@@ -2561,6 +2676,10 @@ static void test_a_timed_command_for_the_microphone_channel_is_refused() {
 
 int main() {
   test_parse();
+  test_the_carriage_finds_its_bottles();
+  test_finding_the_bottles_ends_when_stopped_or_held_up();
+  test_the_two_runs_along_the_rail_must_agree();
+  test_found_bottles_are_saved_and_played_by();
   test_a_coarser_driver_keeps_the_protocols_count();
   test_the_led_strip_alone();
   test_a_light_is_shown_by_the_piano_as_it_is_set_up();

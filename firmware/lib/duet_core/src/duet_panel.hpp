@@ -38,6 +38,12 @@
 //   POST /api/piano/keys          {"low":36,"keys":[[0,1],[1,1],..]}: each key's LEDs from
 //                                 the low one up, [first, count] (count 0: the strip does
 //                                 not reach it), for the saved setup or the body's over it
+//   POST /api/bottles/find        on a board with a distance sensor: the carriage runs the
+//                                 rail and back to find its bottles. /api/info then has
+//                                 "bottles":{"state":"idle"|"finding"|"found"|"failed",
+//                                 "why":"..","needed":8,"found":[steps,..],"saved":[..]}
+//   POST /api/bottles             save what was found: {"ok":true,"restart":true}, and the
+//                                 board restarts to play by it
 //
 // A request from a web page other than the rig's own (its Origin header is not
 // http://<its Host>) is refused, 403: another site's page in a browser on the rig's
@@ -147,10 +153,14 @@ class Panel {
   Response settings_route(const Request& r);
   Response piano_route(const Request& r);  // /api/piano and the paths under it
 
+  Response bottles_route(const Request& r);  // /api/bottles and the path under it
+
   void upload_line();
   void upload_failed(int status, const char* why);
   Response info(const Caller& caller, int64_t now_us);
   std::string dial_view(const Caller& caller, int64_t now_us);
+  std::string bottles_view() const;
+  Response save_bottles();
   Response setlist() const;
   Response settings() const;
   Response save_settings(const char* body);

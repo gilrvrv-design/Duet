@@ -749,7 +749,7 @@ with next to no time for a strike. A piano needs no second file: its board
 describes itself (its keys and LED strip) when it connects. A bottle rig may do so too:
 songs are fitted to the speeds, strike times and bottle positions it gives
 (docs/device-protocol.md), and to the profile's where it gives none. The
-bench's firmware gives its speeds.
+bench's firmware gives its speeds, and its bottles' places once it has found them.
 
 ```yaml
 schema: duet-instrument/1

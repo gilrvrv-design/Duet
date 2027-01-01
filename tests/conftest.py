@@ -41,6 +41,17 @@ def basic_device():
 
 
 @pytest.fixture
+def bottle_device():
+    """The firmware as a Linux process, built as the bench's bottle board: its carriage's
+    speeds and its distance sensor."""
+    running = native_device.start(binary=native_device.BOTTLES)
+    try:
+        yield running
+    finally:
+        running.stop()
+
+
+@pytest.fixture
 def piano_device():
     """The firmware as a Linux process, built as the piano's own board: the SP805E's
     channels (no carriage) and its strip until a person sets it up."""
