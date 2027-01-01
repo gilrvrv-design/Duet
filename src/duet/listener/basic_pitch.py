@@ -27,7 +27,7 @@ from typing import Protocol
 
 import numpy as np
 
-from duet.listener.listening import POLL_US, MicrophoneKeys, Presses, first_played
+from duet.listener.listening import OVERTONES, POLL_US, MicrophoneKeys, Presses, first_played
 from duet.listener.mic import MIN_GAP_US, RobotSound
 from duet.music.pitch import midi_to_hz
 from duet.record import PlayedNote
@@ -48,7 +48,6 @@ SOUNDS = 0.45  # and to be sounding just after;
 CLEARLY = 0.7  # this likely to be starting, and no overtone,
 FAINT = 0.25  # it need only sound this much: a short or soft note
 SURE = 0.8  # the same to be starting, where it may be an overtone or a note ringing on
-OVERTONES = (12, 19, 24)  # semitones above a note: its 2nd, 3rd and 4th
 TOGETHER = 3  # frames within which two starts are one press
 RINGS = 0.3  # how likely a key is to be sounding, if it still rings,
 BEFORE = (12, 8)  # so many frames before its start: nearer, the model already hears it

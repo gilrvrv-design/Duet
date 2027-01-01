@@ -18,6 +18,8 @@ from duet.clock import Clock
 from duet.music.timing import seconds_per_beat
 from duet.record import Expected, PlayedNote
 
+Onset = tuple[int, frozenset[int]]  # a time, and the keys pressed or due then
+
 
 class KeyInput(Protocol):
     played: list[PlayedNote]
@@ -28,12 +30,11 @@ class KeyInput(Protocol):
     # its wait (None: never, it answers only when waited for, as a simulated pianist).
     asked_every_us: ClassVar[int | None] = None
 
-    def counts_from(self, answered_us: int, due_us: int, freed_us: int) -> int:
-        """Wait mode: from when a key is the next note's, however early: after the key that
-        answered the note before, at ``answered_us`` (never this note's too). The next note
-        is due at ``due_us``; ``freed_us``: when the last note on its own key ends as
-        written."""
-        return answered_us + 1
+    def counts_from(self, answered: Onset, due: Onset, freed_us: int) -> int:
+        """Wait mode: from when a key is the next note's (``due``), however early: after
+        the keys that ``answered`` the note before (never this note's too). ``freed_us``:
+        when the last note on its own key ends as written."""
+        return answered[0] + 1
 
     def pressed(self, pitches: frozenset[int], since_us: int, clock: Clock) -> int | None:
         """Wait mode: when the last of ``pitches``, which ``listen_for`` named, was pressed
@@ -101,9 +102,15 @@ class Presses:
 
 
 POLL_US = 10_000  # how often a microphone is asked what it heard
-# How long a key's attack may be taken for a press of another key whose overtones it shares
-# (an octave and a fifth away): measured on piano samples, 64 ms.
+OVERTONES = (12, 19, 24)  # semitones above a note: its 2nd, 3rd and 4th
+# How long a key's attack may be taken for another press of it, or of a key that is its
+# overtone or has it as one: measured on piano samples, 64 ms, an octave and a fifth away.
 ATTACK_US = 100_000
+
+
+def sound_alike(some: Iterable[int], others: frozenset[int]) -> bool:
+    """Whether the attack of a key of ``some`` may be taken for one of ``others``."""
+    return any(abs(a - b) in (0, *OVERTONES) for a in some for b in others)
 
 
 class MicrophoneKeys(KeyInput):
@@ -132,12 +139,15 @@ class MicrophoneKeys(KeyInput):
     def next_event_us(self, clock: Clock) -> int:
         return clock.now_us() + POLL_US
 
-    def counts_from(self, answered_us: int, due_us: int, freed_us: int) -> int:
-        """Not before the attack of the key that answered is over (``ATTACK_US``) or the
-        note is due, which may sound as another key's; nor before the last note on its own
-        key has ended, which may be heard as pressed again."""
-        attacked = min(answered_us + ATTACK_US, due_us)
-        return max(answered_us + 1, attacked, freed_us)
+    def counts_from(self, answered: Onset, due: Onset, freed_us: int) -> int:
+        """From the key that answered, as two keys pressed in quick succession may be heard
+        at one moment. One that may sound as this note's (``sound_alike``): not before its
+        attack is over (``ATTACK_US``) or the note is due. Nor before the last note on its
+        own key has ended, which may be heard as pressed again."""
+        (answered_us, last), (due_us, pitches) = answered, due
+        if sound_alike(last, pitches):
+            answered_us = max(answered_us + 1, min(answered_us + ATTACK_US, due_us))
+        return max(answered_us, freed_us)
 
     def listen_for(self, pitches: frozenset[int], since_us: int) -> None:
         self._waiting = (frozenset(pitches), since_us)

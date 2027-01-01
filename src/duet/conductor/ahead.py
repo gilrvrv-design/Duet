@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 
 from duet.clock import Clock
-from duet.listener.listening import KeyInput
+from duet.listener.listening import KeyInput, Onset
 
 
 class NotesHeard:
@@ -25,13 +25,13 @@ class NotesHeard:
         self,
         keys: KeyInput,
         clock: Clock,
-        onsets: Sequence[tuple[int, frozenset[int]]],
+        onsets: Sequence[Onset],
         freed: Mapping[int, int],
         shifted: Callable[[int], int],
     ) -> None:
         self.keys, self.clock, self.freed, self.shifted = keys, clock, freed, shifted
         self._unheard = list(onsets)  # the first of them is the one listened for
-        self._answered = clock.now_us()  # when the key that answered the last was pressed
+        self._answered: Onset = (clock.now_us(), frozenset())  # the last note, when pressed
         self._since: int | None = None  # from when a key counts; None: not yet listened for
         self._ahead: list[tuple[int, int]] = []  # heard, not taken yet: (since, when)
 
@@ -68,14 +68,16 @@ class NotesHeard:
 
     def _heard(self, pressed_us: int) -> None:
         """The note listened for was played at ``pressed_us``."""
-        self._unheard.pop(0)
+        _, pitches = self._unheard.pop(0)
         self._ahead.append((self._since, pressed_us))
-        self._answered, self._since = pressed_us, None
+        self._answered, self._since = (pressed_us, pitches), None
 
     def _listen(self) -> None:
         """Have the keys listened for the next note, if they are not."""
         if self._since is None and self._unheard:
             t, pitches = self._unheard[0]
             freed_us = self.shifted(self.freed.get(t, 0))
-            self._since = self.keys.counts_from(self._answered, self.shifted(t), freed_us)
+            self._since = self.keys.counts_from(
+                self._answered, (self.shifted(t), pitches), freed_us
+            )
             self.keys.listen_for(pitches, self._since)

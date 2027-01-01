@@ -305,6 +305,25 @@ class HeardPianist(EarlyPianist):
     counts_from = MicrophoneKeys.counts_from
 
 
+@pytest.mark.parametrize(
+    "last, due, from_ms",
+    [
+        ({60}, {64}, 1000),  # no attack of C4 is taken for E4
+        ({60}, {41}, 1100),  # F2's 3rd overtone is C4
+        ({60}, {72}, 1100),  # C5 is C4's 2nd
+        ({60, 64}, {67, 71}, 1000),
+        ({60, 64}, {67, 76}, 1100),
+        (set(), {60}, 1000),  # the first note
+    ],
+)
+def test_by_microphone_a_key_that_sounds_as_the_last_counts_once_its_attack_is_over(
+    last, due, from_ms
+):
+    answered = (1_000_000, frozenset(last))
+    since = MicrophoneKeys().counts_from(answered, (2_000_000, frozenset(due)), 0)
+    assert since == from_ms * 1000
+
+
 def test_wait_mode_by_microphone_takes_a_key_for_the_next_note_only_once_one_has_ended():
     """By microphone, the first C4 still sounding may be heard as pressed again: the
     second takes a key only from when the first ends as written, its own start here."""
