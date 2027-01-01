@@ -1,5 +1,11 @@
 """The device API over HTTP, on the native device: what the web app asks the rig."""
 
+import json
+
+from fastapi.testclient import TestClient
+
+from duet.conductor.link.gateway import DeviceGateway
+from duet.instruments.profile import robot_profile
 from duet.music.song import load_song
 from duet.protocol import (
     LED_STRIP,
@@ -10,6 +16,9 @@ from duet.protocol import (
     parse_message,
 )
 from duet.songwriter.midi_io import song_to_midi_bytes
+from duet.studio.api.app import create_app
+from duet.studio.api.codecs import new_store
+from duet.studio.api.rig import board_view
 from helpers import EXAMPLE, eventually
 
 
@@ -33,10 +42,29 @@ def test_info_is_what_the_hub_hears(device):
     assert (info["state"], info["slot"], info["estopped"]) == ("idle", -1, False)
 
 
+def test_a_plan_file_can_be_made_from_what_a_rig_says_of_itself(bottle_device):
+    """Its carriage is slower than the instrument's file has it: info says how slow."""
+    info = bottle_device.api("GET", "/api/info")[1]
+    with DeviceGateway(bottle_device.serial_url, profile=robot_profile()) as gateway:
+        assert info["carriage"] == json.loads(json.dumps(board_view(gateway.board)["carriage"]))
+    board = {
+        "channels": {c["kind"]: c["ch"] for c in info["channels"]},
+        "carriage": info["carriage"],
+    }
+    song = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+    client = TestClient(create_app(store=new_store()))
+    plan = client.post("/v1/songs/plan", json={"song": song, "board": board})
+    assert plan.status_code == 200, plan.text
+    assert bottle_device.api("PUT", "/api/setlist/0", plan.text) == (200, {"ok": True})
+    assert plan.text != client.post("/v1/songs/plan", json={"song": song}).text
+
+
 def test_the_piano_board_is_described_as_the_hub_has_it(piano_device):
     """The piano's own board, built as the SP805E is: its channels and its strip as the
     Hub plans for them (PIANO_CHANNELS, PIANO_STRIP)."""
-    channels = piano_device.api("GET", "/api/info")[1]["channels"]
+    info = piano_device.api("GET", "/api/info")[1]
+    assert "carriage" not in info
+    channels = info["channels"]
     assert {c["kind"]: c["ch"] for c in channels} == PIANO_CHANNELS
     assert [parse_message(c) for c in channels if c["kind"] == LED_STRIP] == [PIANO_STRIP]
 

@@ -2505,6 +2505,26 @@ static void test_bottles_asked_for_while_the_carriage_homes_ring_once_it_has() {
   CHECK(taken == kQueueSize / CarriagePlan::kMostCommands);
 }
 
+// The next note's ready_at is when the carriage may leave, a little before the bottle it
+// leaves is to sound: planned by time, the carriage would leave without striking it.
+static void test_bottles_that_waited_for_homing_are_planned_as_they_came() {
+  SimHal hal;
+  hal.set_position(2000);
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  for (const char* json : {R"({"type":"home","seq":1})",
+                           R"({"type":"ring_at","seq":2,"ch":0,"t_us":2000000,"pitch":79,"vel":90})",
+                           R"({"type":"ready_at","seq":3,"ch":0,"t_us":1998000,"pitch":76})",
+                           R"({"type":"ring_at","seq":4,"ch":0,"t_us":2300000,"pitch":76,"vel":90})"})
+    instruments.on_message(json, 0);
+  for (; hal.now_us <= 2400000; hal.now_us += 100) {
+    instruments.keepalive(hal.now_us);
+    instruments.poll(hal.now_us);
+  }
+  CHECK(!out.has("fault") && hal.events.size() == 2 && instruments.stats().late == 0);
+  CHECK(hal.events[0].a == bottle_of(kCarriageInstruments[0], 79)->steps);
+}
+
 static void test_homing_forgets_a_move_waiting_for_the_hammer() {
   SimHal hal;
   Capture out;
@@ -2930,6 +2950,7 @@ int main() {
   test_a_dense_song_plays_from_memory_to_its_end();
   test_a_song_too_fast_for_the_carriage_is_told_once();
   test_bottles_asked_for_while_the_carriage_homes_ring_once_it_has();
+  test_bottles_that_waited_for_homing_are_planned_as_they_came();
   test_homing_forgets_a_move_waiting_for_the_hammer();
   test_playing_from_memory_keeps_the_rig_safe();
   test_the_api_reports_the_device_and_plays_its_setlist();

@@ -90,10 +90,17 @@
     light.title = answer?.detail ?? "checking…";
     return light;
   }
+  async function boardAnswer(which) {
+    try {
+      const r = await fetch("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(boardAsk(board, which)), signal: AbortSignal.timeout(ASK_MS) });
+      const said = await r.json();
+      return r.ok ? said : { answers: false, detail: said.detail };  // refused: its key, say
+    } catch {
+      return { answers: false, off: true, detail: "this site could not ask it" };
+    }
+  }
   async function askBoard(which) {
-    const r = await fetch("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(boardAsk(board, which)) });
-    const said = await r.json();
-    const answer = r.ok ? said : { answers: false, detail: said.detail };  // refused: its key, say
+    const answer = await boardAnswer(which);
     answers.set(which, answer);
     document.dispatchEvent(new CustomEvent(BOARD_ASKED, { detail: { which, answer } }));
   }

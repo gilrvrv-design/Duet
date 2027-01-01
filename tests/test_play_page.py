@@ -3541,6 +3541,89 @@ def test_a_bottle_rig_turned_on_later_joins_the_piano_rig(hub, phone, piano_devi
     expect(choice(phone, "Bottles", "Bottle rig")).to_have_attribute("aria-pressed", "true")
 
 
+def dialed_rigs(phone) -> dict:
+    """Answers, by link, of the boards that dialed in, for the page to hear; to change."""
+    channels = {"rig://duet-piano-1": {"led_strip": 0},
+                "rig://duet-rig-1": {"carriage_striker": 0, "led_strip": 1}}  # fmt: skip
+    said = {
+        link: {"answers": True, "detail": "on", "board": {"channels": has, "strip": None}}
+        for link, has in channels.items()
+    }
+    phone.route(
+        "**/v1/live/board", lambda r: r.fulfill(json=said[r.request.post_data_json["link"]])
+    )
+    return said
+
+
+PIANO_DIALED = "lights=rig%3A%2F%2Fduet-piano-1&lights_key=k"
+OFF = {"answers": False, "off": True, "detail": "timed out"}
+
+
+def test_the_bottles_on_screen_chosen_again_are_left_by_a_rig_that_answers_later(hub, phone):
+    """A tap on the choice already made is a choice too: Start must not move a carriage."""
+    said = dialed_rigs(phone)
+    on = said["rig://duet-rig-1"]
+    opened_from(hub, phone, bottle_rig("rig://duet-rig-1"))
+    said["rig://duet-rig-1"] = OFF
+    opened_from(hub, phone, PIANO_DIALED)
+    bar = phone.locator(".duet-status .ds-rig")
+    expect(bar).to_have_text("Piano rigBottle rig off")
+    choice(phone, "Bottles", "On screen").click()
+    said["rig://duet-rig-1"] = on
+    asked_again(phone)
+    expect(bar).to_have_text("Piano rigBottle rig")
+    phone.wait_for_load_state("networkidle")
+    expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
+
+
+def test_a_bottle_rig_that_first_answered_during_a_practice_joins_with_its_score(hub, phone):
+    """It joins once the practice is over, and the score is planned again, for its speed."""
+    said = dialed_rigs(phone)
+    on = said["rig://duet-rig-1"]
+    opened_from(hub, phone, bottle_rig("rig://duet-rig-1"))
+    said["rig://duet-rig-1"] = OFF
+    opened_from(hub, phone, PIANO_DIALED)
+    bar = phone.locator(".duet-status .ds-rig")
+    expect(bar).to_have_text("Piano rigBottle rig off")
+    phone.evaluate("playing(true)")  # as while a practice plays
+    said["rig://duet-rig-1"] = on
+    asked_again(phone)
+    expect(bar).to_have_text("Piano rigBottle rig")
+    expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
+    phone.evaluate("playing(false)")
+    with phone.expect_request("**/v1/live/planned") as planned:
+        asked_again(phone)
+    assert planned.value.post_data_json["profile"] == "bottles-v1"
+    expect(choice(phone, "Bottles", "Bottle rig")).to_have_attribute("aria-pressed", "true")
+
+
+def test_a_plan_file_waits_for_the_linked_bottle_rig_to_say_how_fast_it_is(hub, phone):
+    dialed_rigs(phone)["rig://duet-rig-1"] = OFF
+    opened_from(hub, phone, bottle_rig("rig://duet-rig-1"))
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    more(phone)
+    phone.get_by_role("button", name="Save plan file").click()
+    expect(phone.locator("#try-note")).to_contain_text("The bottle rig has not answered yet.")
+
+
+def test_a_board_not_practised_with_for_two_days_is_forgotten(hub, phone):
+    """What is kept of it holds its key."""
+    dialed_rigs(phone)
+    opened_from(hub, phone, bottle_rig("rig://duet-rig-1"))
+    for days, kept in [(1.9, True), (1.9, True), (2.1, False)]:  # used meanwhile: kept on
+        phone.evaluate(
+            """(days) => {
+              const rig = JSON.parse(localStorage.getItem("duet.bottle-rig"));
+              rig.used -= days * 86400000;
+              localStorage.setItem("duet.bottle-rig", JSON.stringify(rig));
+            }""",
+            days,
+        )
+        opened_from(hub, phone, PIANO_DIALED if kept else "")
+        found = phone.evaluate("localStorage.getItem('duet.bottle-rig')")
+        assert (found is not None) == kept
+
+
 def test_the_bottles_on_screen_once_chosen_stay_with_both_boards_linked(
     hub, phone, piano_device, bottle_board
 ):

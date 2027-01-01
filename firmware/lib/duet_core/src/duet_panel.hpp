@@ -6,7 +6,8 @@
 //   GET  /api/info                {"hello":{..},"channels":[{..},..],"state":..,"slot":..,
 //                                  "estopped":..,"network":"station"|"setup","link":..}:
 //                                  hello and channels as the Hub hears them; link: how a
-//                                  Hub reaches the rig (ws://ip:port or tcp://ip:port)
+//                                  Hub reaches the rig (ws://ip:port or tcp://ip:port);
+//                                  with a carriage, "carriage": what it plays and how soon
 //   GET  /api/setlist               {"slots":8,"plans":[{"slot":k,"title":".."},..]}
 //   PUT  /api/setlist/<k>           store a song in slot k. The body is a song file: its
 //                                 title line {"title":".."}, then one timed command per

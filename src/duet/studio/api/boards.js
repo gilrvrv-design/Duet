@@ -13,13 +13,25 @@ function boardGiven(fragment = location.hash) {
 }
 
 // Each board opens the site from a page of its own. The fragment each opened it with is
-// kept, and the other one's goes with the address's: a practice may play on both.
+// kept, and the other one's goes with the address's: a practice may play on both. It holds
+// the board's key, so one not practised with for two days is forgotten, by any page.
 const KEPT_BOARD = { link: "duet.bottle-rig", lights: "duet.piano-rig" };
+const KEEP_BOARD_MS = 2 * 24 * 60 * 60 * 1000;
+const keepBoard = (which, fragment) => kept.set(KEPT_BOARD[which], { fragment, used: Date.now() });
+function keptBoard(which) {  // its fragment ("": none)
+  const { fragment = "", used = 0 } = kept.get(KEPT_BOARD[which], {});
+  if (Date.now() - used < KEEP_BOARD_MS) return fragment;
+  kept.forget(KEPT_BOARD[which]);
+  return "";
+}
 function otherBoard(opened) {  // the fragment kept of the board the address does not name ("": none)
+  const fragments = Object.fromEntries(Object.keys(KEPT_BOARD).map((which) => [which, keptBoard(which)]));
   const given = Object.keys(KEPT_BOARD).filter((which) => which in opened.board);
   if (given.length !== 1) return "";
-  kept.set(KEPT_BOARD[given[0]], location.hash);
-  return kept.get(KEPT_BOARD[given[0] === "link" ? "lights" : "link"], "");
+  const other = given[0] === "link" ? "lights" : "link";
+  keepBoard(given[0], location.hash);
+  if (fragments[other]) keepBoard(other, fragments[other]);
+  return fragments[other];
 }
 // The boards linked to this page, as boardGiven gives one: the address's (``opened``) and
 // the other one kept. ``micAt``: the fragment of the one whose microphone hears the pianist.

@@ -133,6 +133,25 @@ std::string steps_json(const BottlePlaces& places) {
   return list + "]";
 }
 
+// What its carriage plays and how soon, as the Hub takes it for a plan file (the `carriage`
+// of POST /v1/songs/plan): the times `describe` gives, strike to strike [from][to].
+std::string carriage_json(const CarriageInstrument& plays) {
+  std::string pitches, home, jumps;
+  for (size_t at = 0; at < plays.note_count; ++at) {
+    const char* comma = at ? "," : "";
+    pitches += comma + std::to_string(plays.notes[at].midi);
+    home += comma + std::to_string(home_ms(plays, at));
+    jumps += std::string(comma) + "[";
+    for (size_t to = 0; to < plays.note_count; ++to)
+      jumps += (to ? "," : "") + std::to_string(jump_ms(plays, at, to));
+    jumps += "]";
+  }
+  char latency[32];
+  std::snprintf(latency, sizeof latency, "%g", plays.latency_ms);
+  return "{\"pitches\":[" + pitches + "],\"jump_ms\":[" + jumps + "],\"home_ms\":[" + home +
+         "],\"latency_ms\":" + latency + "}";
+}
+
 // Whether a web page other than the rig's own sent the request.
 bool another_page(const Caller& caller) {
   return !caller.origin.empty() && caller.origin != "http://" + caller.host;
@@ -326,9 +345,12 @@ Response Panel::info(const Caller& caller, int64_t now_us) {
     if (ch < 0) body = std::string("{\"hello\":") + json + ",\"channels\":[";
     else body += (ch ? "," : "") + std::string(json);
   });
+  body += "]";
+  if (player_.identity().channels.any(ChannelKind::CarriageStriker))
+    body += ",\"carriage\":" + carriage_json(player_.bottles());
   char buf[kMaxMessage + 1];
   std::snprintf(buf, sizeof buf,
-                "],\"state\":\"%s\",\"slot\":%d,\"estopped\":%s,\"network\":\"%s\"",
+                ",\"state\":\"%s\",\"slot\":%d,\"estopped\":%s,\"network\":\"%s\"",
                 player_.state_name(), player_.slot(), player_.estopped() ? "true" : "false",
                 network_ == Network::Setup ? "setup" : "station");
   std::string bottles = player_.finds_bottles() ? ",\"bottles\":" + bottles_view() : "";

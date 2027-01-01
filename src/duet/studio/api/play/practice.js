@@ -67,7 +67,12 @@ const listened = () => pianist !== "real" || boardMic || byMidi();
 // by name: as the firmware builds it.
 $("plan-for").value = opened.board.lights ? "piano" : "rig";
 $("plan-for").hidden = BOARD_PIANO !== ROBOT;
-const planFor = () => found[$("plan-for").value === "piano" ? "lights" : "link"]?.board ?? $("plan-for").value;
+function planFor() {
+  const name = $("plan-for").value, described = found[name === "piano" ? "lights" : "link"]?.board;
+  // its carriage's speed is its own: by the instrument's file, the bottles could come late
+  if (name === "rig" && ROBOT && !described) throw new Error("The bottle rig has not answered yet. A plan file needs to know how fast its carriage is.");
+  return described ?? name;
+}
 
 function practisedWith() {  // the boards a practice plays on, besides the site's own rig
   const bottles = realBottles() ? { link: board.link, rig_key: board.rig_key, profile: board.profile } : {};
@@ -183,21 +188,23 @@ document.addEventListener(BOARD_ASKED, async ({ detail: { which, answer } }) => 
   const before = found[which]?.board;  // as it described itself: it holds while it plays, or is off
   found[which] = { board: before, ...answer };
   showStatus();
-  if (!(which in opened.board)) await joinOther();
-  // on the keys of the board as it is now; else the score stays, with how a practice went
+  const joined = !(which in opened.board) && await joinOther();
+  // for the boards as they are now; else the score stays, with how a practice went
   const described = JSON.stringify(found[which].board) !== JSON.stringify(before);
-  if (described && $("song").value && !underWay()) previewScore();
+  if ((joined || described) && $("song").value && !underWay()) previewScore();
 });
 // The board not in the address, once it answers, plays too: unless the person chose
-// otherwise (the bottles on screen or off, another pianist), or a practice plays.
+// otherwise (the bottles on screen or off, another pianist), or a practice plays. Gives
+// whether the song is now played on other bottles.
 async function joinOther() {
-  if (underWay()) return;
+  if (underWay()) return false;
   if (opened.board.link) {
     if (found.lights?.answers && !pianistChosen && pianist !== "real") choosePianist("real");
   } else if (found.link?.answers) {
     firstBottles = "robot";
-    if (choice.bottles === "virtual" && bottlesOn() === "robot") await showMadeAs({ bottles: "robot" });
+    if (choice.bottles === "virtual" && bottlesOn() === "robot") return showMadeAs({ bottles: "robot" });
   }
+  return false;
 }
 
 function heardWords() {  // what hears a pianist at the real piano, in words

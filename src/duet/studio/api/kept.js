@@ -5,4 +5,5 @@
 const kept = {
   get(key, otherwise) { try { return JSON.parse(localStorage.getItem(key)) ?? otherwise; } catch { return otherwise; } },
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } },
+  forget(key) { try { localStorage.removeItem(key); } catch { /* it keeps nothing */ } },
 };

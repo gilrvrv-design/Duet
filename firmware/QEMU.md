@@ -22,6 +22,10 @@ firmware/build/duet_device --port 5555 &
 duet play examples/rain-on-the-bottles.json --device tcp://127.0.0.1:5555
 ```
 
+It plays as the physical rig, `bottles-v1`; with `--carriage bottles-virtual`, as the
+virtual xylophone, and says so in its greeting: the Hub must be told the same
+(`DUET_RIG_PROFILE`, `--robot`). The QEMU build is always `bottles-v1`.
+
 ## The QEMU device
 
 [Espressif's QEMU](https://github.com/espressif/qemu) emulates the ESP32's CPU, clock,

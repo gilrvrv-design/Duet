@@ -46,7 +46,6 @@ from duet.protocol import (
     LED_STRIP,
     MICROPHONE,
     PROTOCOL,
-    SIMULATED_BOARDS,
     TIMED_FROM_DEVICE,
     TIMED_TO_DEVICE,
     Ack,
@@ -322,11 +321,7 @@ class DeviceGateway:
         if self.duty is not None and self.said is None:
             raise CarriageUntold(self.hello)
         problems = []
-        # the virtual xylophone's speeds are only for an emulated board: a real motor would
-        # be driven at the most its firmware takes
-        emulated = self.hello.board in SIMULATED_BOARDS
-        inst = self.profile.instrument
-        if self.hello.profile != (inst.named_in_songs if emulated else inst.id):
+        if self.hello.profile != self.profile.id:
             problems.append(f"profile: device {self.hello.profile}, Hub {self.profile.id}")
         if self.duty is None:
             problems.append("the device has no carriage to play this robot")

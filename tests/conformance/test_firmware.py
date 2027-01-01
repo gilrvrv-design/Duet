@@ -10,7 +10,7 @@ import subprocess
 import pytest
 
 import native_device
-from duet.conductor.link.gateway import DeviceGateway
+from duet.conductor.link.gateway import DeviceGateway, DeviceMismatch
 from duet.conductor.perform import VirtualClock, one_rig, perform
 from duet.instruments.kinematics import reachability
 from duet.instruments.profile import keyboard_profile, robot_profile
@@ -27,6 +27,7 @@ from duet.protocol import (
     ReadyAt,
     RingAt,
 )
+from duet.rig_sim.program import simulated_rig
 from duet.rig_sim.rig import SimulatedRig
 from duet.rig_sim.server import SimulatedDevice
 from helpers import EXAMPLE, ROOT, bottles_on_a_carriage, make_song
@@ -192,6 +193,18 @@ def test_a_board_says_how_soon_its_notes_can_follow_one_another(binary):
     kin = BOTTLES.kinematics
     speeds = (kin.v_max_mm_s, kin.a_max_mm_s2) if binary == "BINARY" else (100, 800)
     assert said == reachability(bottles_on_a_carriage(*speeds))
+
+
+def test_an_emulator_says_which_instrument_it_plays():
+    """The virtual xylophone's pulses are shorter: one that plays as the physical rig would
+    lose notes the Hub counts on."""
+    virtual = robot_profile("bottles-virtual")
+    native_device.build()
+    with simulated_rig(native_device.BINARY) as link, DeviceGateway(link, profile=virtual) as rig:
+        assert rig.said == reachability(virtual)
+    refused = pytest.raises(DeviceMismatch, match="device bottles-v1, Hub bottles-virtual")
+    with simulated_rig(native_device.BINARY, plays="bottles-v1") as link, refused:
+        DeviceGateway(link, profile=virtual).connect()
 
 
 def test_firmware_and_hub_agree_on_the_constants_the_hub_mirrors(firmware_cli):

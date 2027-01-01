@@ -475,8 +475,8 @@ def test_an_answer_no_rig_can_play_by_is_refused_at_connect(sim_device, monkeypa
 
 
 def test_a_real_board_is_not_driven_at_the_virtual_xylophone_s_speeds(sim_device):
-    """Only an emulated board, which says it is the physical rig, plays as the virtual one."""
-    _, url = sim_device  # a board that is no emulator, as far as its hello says
+    """A board is played as the instrument it says it plays."""
+    _, url = sim_device
     with pytest.raises(DeviceMismatch, match="device bottles-v1, Hub bottles-virtual"):
         DeviceGateway(url, profile=robot_profile(VIRTUAL_XYLOPHONE)).connect()
 

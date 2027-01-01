@@ -125,8 +125,8 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   void forget_queued();  // and where the notes queued would have taken the carriage
   bool queue(const Command& c, int64_t now_us);  // what `c` asks for; false if there is no room
   void plan(const Command& note, int64_t now_us);  // a bottle's: its move and strike, queued
-  // The bottles' notes that came while the carriage got ready: only then is it known from
-  // when it can leave for them.
+  // The bottles' notes that came while the carriage got ready, in the order they came: only
+  // then is it known from when it can leave for them.
   void plan_waiting(int64_t now_us);
   void empty_queue();
   // A message answered whatever the state, an emergency stop's too (a heartbeat, the

@@ -38,12 +38,13 @@ class CommandQueue {
 
   void clear() { size_ = 0; }
 
-  // Takes out the first in time order that is `wanted`, into `out`; false if none is.
+  // Takes out the one that came first (the lowest seq) of those `wanted`, into `out`; false
+  // if none is.
   template <typename Wanted>
-  bool take_first(Wanted wanted, Command& out) {
+  bool take_earliest_sent(Wanted wanted, Command& out) {
     size_t first = size_;
     for (size_t i = 0; i < size_; ++i)
-      if (wanted(items_[i]) && (first == size_ || before(items_[i], items_[first]))) first = i;
+      if (wanted(items_[i]) && (first == size_ || items_[i].seq < items_[first].seq)) first = i;
     if (first == size_) return false;
     out = items_[first];
     items_[first] = items_[--size_];

@@ -191,7 +191,7 @@ void Instruments::plan(const Command& c, int64_t now_us) {
 void Instruments::plan_waiting(int64_t now_us) {
   Command note;
   for (; waiting_ > 0; --waiting_) {
-    queue_.take_first([](const Command& c) { return c.bottle_note(); }, note);
+    queue_.take_earliest_sent([](const Command& c) { return c.bottle_note(); }, note);
     plan(note, now_us);
   }
 }

@@ -178,6 +178,14 @@ struct Console {
   }
 };
 
+// The board's identity, the instrument its carriage plays here (--carriage) named in it: the
+// Hub plays it as no other.
+duet::Identity simulated_identity() {
+  duet::Identity identity = IDENTITY;
+  identity.profile = RIG_INSTRUMENT.id;
+  return identity;
+}
+
 // The firmware's objects, wired as the ESP32's sketch wires them: the stubbed hardware,
 // the instruments and their player, its setlist and settings in RAM, and the device API
 // (with the optional Orchestrator Lite).
@@ -188,7 +196,7 @@ struct Device {
   duet::Config config = configured(settings);
   duet::Instruments instruments{hal, sink, BOARD_CHANNELS, config};
   duet::MemorySetlist setlist;
-  duet::Player player{instruments, setlist, sink, IDENTITY};
+  duet::Player player{instruments, setlist, sink, simulated_identity()};
   duet::Panel panel{player, settings};
 #ifdef DUET_ORCHESTRATOR_LITE
   duet::KeyboardInstrument piano_keys = duet::piano_keyboard(config.piano);

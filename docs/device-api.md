@@ -58,7 +58,7 @@ for people: it shows what the device is, and it plays the plans stored on it.
 
 | Request | Answer |
 |---|---|
-| `GET /api/info` | `{"hello":{..},"channels":[..],"state":"idle"\|"homing"\|"playing","slot":k,"estopped":bool,"network":"station"\|"setup","link":"..","dial":{..}}`. `hello` and `channels` are the messages the Hub hears on connecting. `slot` is the plan playing or last played (-1 before any). `network` is `setup` while the board serves its setup network. `link` is how a Hub reaches the rig: `ws://<its address>:8765` on the ESP32, the serial link's `tcp://` address on the native device. `dial` is the link to the server the rig dials ("Dialing a server"): `{"state":"off"\|"dialing"\|"connected","server":..,"link":"rig://<device id>","key":..}`, with `key` only for a caller who could change the settings (no PIN set, or the right one in `X-Duet-PIN`). |
+| `GET /api/info` | `{"hello":{..},"channels":[..],"state":"idle"\|"homing"\|"playing","slot":k,"estopped":bool,"network":"station"\|"setup","link":"..","dial":{..}}`, and on a board with a carriage `"carriage":{"pitches":[..],"jump_ms":[[..],..],"home_ms":[..],"latency_ms":..}`, what it plays and how soon, as `POST /v1/songs/plan` takes it. `hello` and `channels` are the messages the Hub hears on connecting. `slot` is the plan playing or last played (-1 before any). `network` is `setup` while the board serves its setup network. `link` is how a Hub reaches the rig: `ws://<its address>:8765` on the ESP32, the serial link's `tcp://` address on the native device. `dial` is the link to the server the rig dials ("Dialing a server"): `{"state":"off"\|"dialing"\|"connected","server":..,"link":"rig://<device id>","key":..}`, with `key` only for a caller who could change the settings (no PIN set, or the right one in `X-Duet-PIN`). |
 | `GET /api/setlist` | `{"slots":8,"plans":[{"slot":k,"title":".."},..]}`: the slots that hold a plan, and its title |
 | `PUT /api/setlist/<k>` | Store a plan in slot *k*. The body is a plan file (below). A bad line refuses the whole plan, `400 {"error":"bad plan line 12: <why>"}` (the first bad line, and why: `no LED strip on channel 1`, `LEDs 0-175, this strip has 60`, `time before the start`, `line too long`), and the old plan stays. |
 | `PUT /api/setlist/<k>/midi?title=..` | On a board with Orchestrator Lite: plan a MIDI file (the body) into slot *k*, as the Hub would (above). Answers `{"ok":true,"warnings":[..]}` (what the import ignored), or why not (below). |
@@ -258,7 +258,8 @@ bottles on the rig's). One that is off changes nothing. The status bar asks each
 (`POST /v1/live/board`) and shows a light for it, as the Play page's choices do: every 15 s
 one that dialed in; one at its own address (`ws://`), which goes to the last Hub that
 connects, only until it has answered, so that no other Hub's performance is cut off. A fragment holds the board's key to
-the server, so the browser then does too. On Start it asks the server (`POST /v1/live`) with the song, the
+the server, so the browser then does too: a board not practised with for two days is
+forgotten there. On Start it asks the server (`POST /v1/live`) with the song, the
 `mode`, the `tempo`, how to reach the board, and as `input` the board's microphone
 (`rig_microphone` from `GET /v1/live/inputs`) when the fragment says it has one wired
 (`mic`). How to reach it is the `link` from `/api/info` (`ws://…` or `tcp://…`), or

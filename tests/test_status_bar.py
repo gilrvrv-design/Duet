@@ -175,6 +175,31 @@ def test_a_board_in_the_address_goes_with_every_link(hub, browser):
     page.close()
 
 
+def test_a_board_that_cannot_be_asked_about_is_no_fault_of_the_site_s(hub, browser):
+    """A proxy's own page for an answer, or none at all: that board's light is off, the
+    other's is on, and the site answers."""
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    failures = [
+        lambda route: route.fulfill(status=502, body="<html>Bad gateway</html>"),
+        lambda route: route.abort(),
+    ]
+
+    def answered(route) -> None:
+        if "piano" in route.request.post_data_json["link"]:
+            route.fulfill(json={"answers": True, "detail": "on", "board": None})
+        else:
+            failures[0](route)
+
+    page.route("**/v1/live/board", answered)
+    while failures:
+        page.goto("about:blank")
+        page.goto(f"{hub}/v1/how#lights=rig://piano-1&lights_key=k&link=rig://rig-1&rig_key=k")
+        expect(page.locator(".duet-status .ds-rig")).to_have_text("Piano rigBottle rig off")
+        expect(page.locator(".duet-status [data-light=on]")).to_have_text("Piano rig")
+        failures.pop(0)
+    page.close()
+
+
 def test_a_page_whose_script_fails_says_so(hub, browser):
     """Shown under the nav bar, on every page; nothing shown on a page that works."""
     page = browser.new_page(viewport={"width": 1280, "height": 800})

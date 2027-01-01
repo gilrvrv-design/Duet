@@ -234,9 +234,10 @@ const KEPT_BOTTLES = "play.bottles";  // those last turned on: a duet asked for 
 const bottlesOn = () => kept.get(KEPT_BOTTLES, null) === "virtual" ? "virtual" : firstBottles;
 async function chooseBottles(bottles) {
   const was = alone();
-  if (bottles === choice.bottles) return;
-  // Those on screen kept at once, the rig once it answers: a page left meanwhile, on screen
+  // Those on screen kept at once, the rig once it answers: a page left meanwhile, on screen.
+  // Chosen already, too: now it is the person's choice, which a rig that answers later leaves.
   if (bottles === "virtual") kept.set(KEPT_BOTTLES, bottles);
+  if (bottles === choice.bottles) return;
   if (!await showMadeAs({ bottles })) return;
   if (bottles === "robot") kept.set(KEPT_BOTTLES, bottles);
   if (alone() !== was) {
