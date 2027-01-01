@@ -3527,6 +3527,36 @@ def test_a_board_at_its_own_address_is_not_asked_again_once_it_answered(hub, pho
     expect_lit(phone, "Piano", "Real")
 
 
+def test_a_board_at_its_own_address_is_asked_only_where_it_is_practised_with(hub, phone):
+    """Another page carries it in its address, and would take it from a Hub that plays."""
+    asked = []
+    phone.route("**/v1/live/board", lambda r: (asked.append(r.request.url), r.abort()))
+    board = f"#{bottle_rig('ws://192.168.1.9:8765')}"
+    for path in ("/v1/how", "/v1/setup"):
+        phone.goto(f"{hub}{path}{board}")
+        expect(phone.locator(".duet-status .ds-rig")).not_to_have_text("checking the rig…")
+        phone.wait_for_load_state("networkidle")
+        expect(phone.locator(".duet-status .ds-board")).to_have_count(0)
+    assert not asked
+    opened_from(hub, phone, board[1:])
+    expect(phone.locator(".duet-status .ds-rig")).to_have_text("Bottle rig off")
+    assert asked
+
+
+def test_a_board_that_is_updated_is_seen_without_a_reload(hub, phone):
+    """One at its own address too: not ready, it is asked again."""
+    link = "ws://192.168.1.9:8765"
+    said = {"answers": False, "update": "/v1/setup", "detail": "older"}
+    phone.route("**/v1/live/board", lambda r: r.fulfill(json=said))
+    opened_from(hub, phone, bottle_rig(link))
+    light = phone.locator(".duet-status .ds-board")
+    expect(light).to_have_text("Bottle rig needs an update")
+    said = {"answers": True, "detail": "on", "board": None}
+    asked_again(phone)
+    expect(light).to_have_text("Bottle rig")
+    expect(light).to_have_attribute("data-light", "on")
+
+
 def test_a_bottle_rig_turned_on_later_joins_the_piano_rig(hub, phone, piano_device, bottle_board):
     opened_from(hub, phone, bottle_rig(bottle_board.serial_url))
     off = {"answers": False, "off": True, "detail": "timed out"}

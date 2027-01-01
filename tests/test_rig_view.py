@@ -24,7 +24,7 @@ from duet.rig_sim.play import piano_part
 from duet.rig_sim.rig import Homing, LedFrame, SimFault, Sound
 from duet.rig_sim.view import compared_views, first_and_last, view_data
 from duet.studio.cli import main
-from helpers import EXAMPLE
+from helpers import EXAMPLE, ROOT
 from pinned import pinned
 
 
@@ -104,6 +104,16 @@ def test_the_page_animates_the_rig_and_the_strip(view):
         assert page.locator("#sound").inner_text() == "Sound off"
         browser.close()
     assert not errors
+
+
+def test_a_calibrated_robot_is_not_compared_with_the_firmware_s_own_numbers(tmp_path, firmware_cli):
+    built_in = (ROOT / "src/duet/instruments/profiles/bottles-v1.yaml").read_text("utf-8")
+    calibrated = tmp_path / "cal.yaml"
+    calibrated.write_text(built_in.replace("latency_ms: 12", "latency_ms: 25", 1), "utf-8")
+    args = ["--robot", str(calibrated), "play", str(EXAMPLE), "--sim"]
+    args += ["--view", str(tmp_path / "v.html"), "--firmware", str(firmware_cli)]
+    with pytest.raises(SystemExit, match="not this file's: put them in .*bottles-v1.yaml"):
+        main(args)
 
 
 def test_the_page_can_carry_the_firmware_editor(view):

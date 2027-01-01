@@ -158,6 +158,19 @@ def test_where_the_microphone_is_heard_needs_the_microphone(capsys):
     assert main(["jam", "--hearing", "hub"]) == 2  # the simulated rig has no microphone
 
 
+def test_a_plan_is_made_for_the_rig_asked(tmp_path, bottle_device, capsys):
+    """The bench's carriage is slower than its instrument's file has it."""
+    by_file, for_it = tmp_path / "file.plan", tmp_path / "rig.plan"
+    assert main(["plan", str(EXAMPLE), "-o", str(by_file)]) == 0
+    assert "for a slower rig, add --device" in capsys.readouterr().out
+    link = bottle_device.serial_url
+    assert main(["plan", str(EXAMPLE), "-o", str(for_it), "--device", link]) == 0
+    assert "--device" not in capsys.readouterr().out
+    text = for_it.read_text(encoding="utf-8")
+    assert text != by_file.read_text(encoding="utf-8")
+    assert bottle_device.api("PUT", "/api/setlist/0", text) == (200, {"ok": True})
+
+
 # The parser, pinned: its commands, and what real command lines parse to.
 COMMAND_LINES = [
     "check examples/rain-on-the-bottles.json",

@@ -25,6 +25,7 @@ from duet.listener.rig_ears import HEARING
 from duet.music.song import Duo, Song, load_song
 from duet.orchestrator.fitting import for_the_rig
 from duet.orchestrator.performers import Instruments, carriage_bots, in_use
+from duet.orchestrator.planfile import Board
 from duet.rig_sim.play import SOURCES
 from duet.songwriter.midi_io import read_midi, save_midi
 
@@ -59,12 +60,31 @@ def robot_asked(args) -> RobotProfile:
     return robot_profile(args.robot)
 
 
-def robot_on_device(args) -> RobotProfile:
+def rig_on_device(args) -> tuple[RobotProfile, Board]:
     """``--robot`` as the rig at ``--device`` plays it: with the notes it says it has, and as
-    fast as it says."""
+    fast as it says; and that board, as it describes itself."""
     robot = robot_asked(args)
     _, board = greeted(args.device, robot, CONNECT_TIMEOUT_S)
-    return as_it_says(robot, board.said)
+    return as_it_says(robot, board.said), board
+
+
+def robot_on_device(args) -> RobotProfile:
+    return rig_on_device(args)[0]
+
+
+def check_compiled_in(robot: RobotProfile) -> None:
+    """Refuses a ``robot`` the firmware core would play by other numbers: it has those of the
+    built-in instrument files, not a calibrated file's."""
+    try:
+        built_in = robot_profile(robot.id)
+    except KeyError:
+        raise SystemExit(f"the firmware core has no instrument {robot.id}") from None
+    if (robot.instrument.bot, robot.pitches) != (built_in.instrument.bot, built_in.pitches):
+        raise SystemExit(
+            f"the firmware core plays {robot.id} by the numbers compiled into it, not this "
+            f"file's: put them in src/duet/instruments/profiles/{robot.id}.yaml, then run "
+            "make -C firmware instruments build/duet_core_cli"
+        )
 
 
 def keyboard_asked(args) -> KeyboardProfile:

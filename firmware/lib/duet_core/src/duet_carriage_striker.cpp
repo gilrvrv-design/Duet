@@ -146,7 +146,8 @@ void CarriageStriker::strike(const Command& c, int64_t now_us) {
     reporter_.fault("NOT_HOMED", "strike before homing");
     return;
   }
-  if (hal_.is_moving() || hal_.position() != target_steps_) {
+  // a move that waits for the hammer is to another bottle than the one it stands at
+  if (leaves_ || hal_.is_moving() || hal_.position() != target_steps_) {
     reporter_.fault("NOT_ARRIVED", "strike before the carriage arrived");
     return;
   }

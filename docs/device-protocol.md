@@ -318,7 +318,8 @@ stateDiagram-v2
   One asked for too soon after the last is struck as soon as it can be, and counts as late.
   One that comes while the carriage homes is planned once it has.
 - A move due while the solenoid is still on starts once it lets go.
-- A strike only fires if the carriage is **not moving and is where the last move sent it**.
+- A strike only fires if the carriage is **not moving and is where the last move sent it**,
+  with no move still waiting for the solenoid.
   Otherwise it is refused with `NOT_ARRIVED`.
 - On a rig with a distance sensor on the carriage, a strike is also refused
   (`OFF_BOTTLE`) when the sensor, reading since the carriage stopped, sees no bottle

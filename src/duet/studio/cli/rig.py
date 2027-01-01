@@ -29,6 +29,7 @@ from duet.studio.cli.common import (
     describe,
     keyboard_asked,
     read_song,
+    rig_on_device,
     robot_asked,
     robot_on_device,
     song_asked,
@@ -43,14 +44,17 @@ commands = Commands()
 
 def cmd_plan(args) -> int:
     """Write a plan file: the song made playable and planned for the rig, for its web
-    page to load with no server (docs/device-api.md, "Plan files")."""
-    robot = robot_asked(args)
-    plan = plan_file(song_asked(args, robot), robot, keyboard_asked(args), RIG)
+    page to load with no server (docs/device-api.md, "Plan files"). With ``--device``, for
+    that rig as it describes itself."""
+    robot, board = rig_on_device(args) if args.device else (robot_asked(args), RIG)
+    plan = plan_file(song_asked(args, robot), robot, keyboard_asked(args), board)
     Path(args.out).write_text(plan.text(), encoding="utf-8")
     print(
         f"wrote {plan.title!r} to {args.out}: {len(plan.commands)} commands, "
         f"{plan.duration_s:.1f} s; load it on the rig's page"
     )
+    if not args.device:
+        print(f"planned as fast as {robot.id} goes: for a slower rig, add --device <its link>")
     return 0
 
 
@@ -284,6 +288,7 @@ def _add_calibrate_lights(p: argparse.ArgumentParser) -> None:
 @commands.command("plan", "write a plan file for the rig's page to load", "source")
 def _add_plan(p: argparse.ArgumentParser) -> None:
     p.add_argument("-o", "--out", required=True, help="the plan file to write (say rain.plan)")
+    p.add_argument("--device", help=f"plan it for this rig, asked now: {LINK_HELP}")
     p.set_defaults(func=cmd_plan)
 
 

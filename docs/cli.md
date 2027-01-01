@@ -73,8 +73,11 @@ Or write a plan file, and load it from the rig's own page (`http://duet-rig-1.lo
 a plan file"), with no Hub or server running:
 
 ```bash
-duet plan examples/rain-on-the-bottles.json -o rain.plan
+duet plan examples/rain-on-the-bottles.json -o rain.plan --device ws://duet-rig-1.local:8765
 ```
+
+`--device` asks the rig how fast its carriage is, and its notes; without it the plan is made
+by the instrument's file, and a slower carriage (the bench's) plays it late.
 
 The Play page's "Save plan file" (under "More") writes the same file for the song it shows, planned for
 one board (`POST /v1/songs/plan`): the board that opened the page, as it describes itself,

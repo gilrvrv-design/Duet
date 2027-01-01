@@ -36,6 +36,7 @@ from duet.studio.cli.common import (
     SOURCE_HELP,
     SOURCE_NAMES,
     Commands,
+    check_compiled_in,
     describe,
     instruments_asked,
     keyboard_asked,
@@ -139,6 +140,7 @@ def _views(played, keyboard, mode: str, args) -> tuple[list[dict], bool]:
     from duet.rig_sim.firmware import replay
     from duet.rig_sim.view import compared_views
 
+    check_compiled_in(rig.profile)
     core = replay(rig, args.carriage, args.firmware, played.inputs, played.midi)
     name = "the ESP32 firmware core"
     checks, views = compared_views(rig, core, perf, score, keyboard, mode, name, args.source)

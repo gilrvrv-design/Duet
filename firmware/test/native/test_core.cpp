@@ -2525,6 +2525,33 @@ static void test_bottles_that_waited_for_homing_are_planned_as_they_came() {
   CHECK(hal.events[0].a == bottle_of(kCarriageInstruments[0], 79)->steps);
 }
 
+// The loop held (a web answer, a write to flash) past three bottles: those it is too late for
+// are skipped, each said, and none is struck in another's place.
+static void test_a_loop_held_up_strikes_no_other_bottle() {
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  for (const char* json : {R"({"type":"home","seq":1})",
+                           R"({"type":"ring_at","seq":2,"ch":0,"t_us":1000000,"pitch":72,"vel":90})",
+                           R"({"type":"ring_at","seq":3,"ch":0,"t_us":1110000,"pitch":74,"vel":90})",
+                           R"({"type":"ring_at","seq":4,"ch":0,"t_us":1220000,"pitch":76,"vel":90})",
+                           R"({"type":"ring_at","seq":5,"ch":0,"t_us":1500000,"pitch":76,"vel":90})"})
+    instruments.on_message(json, 0);
+  auto play_to = [&](int64_t end_us) {
+    for (; hal.now_us < end_us; hal.now_us += 50) {
+      instruments.keepalive(hal.now_us);
+      instruments.poll(hal.now_us);
+    }
+  };
+  play_to(987900);
+  hal.now_us += 115000;
+  play_to(1600000);
+  CHECK(out.has("NOT_ARRIVED"));
+  CHECK(hal.events.size() == 2);
+  CHECK(hal.events.front().a == bottle_of(kCarriageInstruments[0], 72)->steps);
+  CHECK(hal.events.back().a == bottle_of(kCarriageInstruments[0], 76)->steps);
+}
+
 static void test_homing_forgets_a_move_waiting_for_the_hammer() {
   SimHal hal;
   Capture out;
@@ -2951,6 +2978,7 @@ int main() {
   test_a_song_too_fast_for_the_carriage_is_told_once();
   test_bottles_asked_for_while_the_carriage_homes_ring_once_it_has();
   test_bottles_that_waited_for_homing_are_planned_as_they_came();
+  test_a_loop_held_up_strikes_no_other_bottle();
   test_homing_forgets_a_move_waiting_for_the_hammer();
   test_playing_from_memory_keeps_the_rig_safe();
   test_the_api_reports_the_device_and_plays_its_setlist();
