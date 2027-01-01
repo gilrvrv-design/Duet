@@ -98,10 +98,12 @@ def reachability_said(channel: Channel, reaches: list[Reach]) -> Reachability:
 
 def as_it_says(robot: RobotProfile, said: Reachability | None) -> RobotProfile:
     """``robot`` with the notes its rig says it has, and as fast as it says; as its profile
-    has them for a rig that was not asked. ValueError for a note the profile has not."""
+    has them for a rig that was not asked. ValueError for a note the profile has not. What
+    another rig, or this one before, said of itself no longer counts."""
     if said is None:
         return robot
-    inst = robot.instrument
+    profiled = robot.profiled or robot
+    inst = profiled.instrument
     places = {n.midi: (n, at) for n, at in zip(inst.notes, inst.bot.positions, strict=True)}
     if unknown := [midi_to_name(p) for p in said.pitches if p not in places]:
         raise ValueError(
@@ -111,7 +113,7 @@ def as_it_says(robot: RobotProfile, said: Reachability | None) -> RobotProfile:
         )
     notes, positions = zip(*(places[p] for p in said.pitches), strict=True)
     bot = inst.bot.revised({"positions": positions, "said": said})
-    return RobotProfile(inst.revised({"notes": notes, "bot": bot}))
+    return RobotProfile(inst.revised({"notes": notes, "bot": bot}), profiled)
 
 
 def strip_problem(strip: Channel) -> str | None:

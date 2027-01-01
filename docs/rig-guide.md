@@ -581,6 +581,9 @@ gives the same commands (`duet.studio.api.routes.setup`).
 7. On Play, opened from the rig's own page, the rig's light is green. With firmware of
    another protocol than the Hub's it stays grey, and a line under it says so.
 
+A bottle rig that stored songs with firmware from before it said which bottles it has cannot
+play them any more (`PLAN_CORRUPT`): store them again.
+
 A board that restarts over and over (it ran other sketches before): run its command only up
 to `&&`, with `erase` in place of `upload`, then the whole command as it was. Erasing clears
 its Wi-Fi: connect it again through `Duet-setup`.

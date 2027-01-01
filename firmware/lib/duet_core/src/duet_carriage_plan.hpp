@@ -41,11 +41,15 @@ class CarriagePlan {
   size_t commands_for(const Command& note, const CarriageInstrument& plays, int64_t now_us,
                       Command (&out)[kMostCommands]);
 
+  // How long after it was to fire the last strike does: 0 when it is in time.
+  int64_t behind_us() const { return behind_us_; }
+
  private:
   int32_t at_ = 0;                  // where what is planned so far leaves the carriage
   bool there_ = true;               // exactly
   int64_t free_us_ = INT64_MIN;     // and from when it may leave again
   int64_t strikes_us_ = INT64_MIN;  // and from when the solenoid, recovered, may strike
+  int64_t behind_us_ = 0;
 };
 
 }  // namespace duet

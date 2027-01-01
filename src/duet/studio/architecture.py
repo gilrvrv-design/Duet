@@ -92,6 +92,7 @@ FAULT_PART = {
     "STALL": "carriage",
     "PLAN_CORRUPT": "conductor",  # the rig's own player, in the Conductor's place
     "PLAY_FAILED": "conductor",
+    "PLAYS_LATE": "conductor",
 }
 
 

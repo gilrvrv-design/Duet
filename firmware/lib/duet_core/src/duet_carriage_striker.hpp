@@ -28,6 +28,7 @@ class CarriageStriker : public Instrument {
   const BottleFinder& finder() const { return finder_; }
   bool homed() const { return homed_; }
   bool homing() const { return homing_; }
+  bool getting_ready() const { return homing_ || finder_.finding(); }  // it plays nothing yet
   int32_t position() const { return hal_.position(); }
 
   const char* refuses(const Command& c, const Channel&) const override;  // a note it has no bottle for
@@ -35,7 +36,7 @@ class CarriageStriker : public Instrument {
   void poll(int64_t now_us) override;  // ends a strike's pulse, and then leaves if asked to
   Readiness check(int64_t now_us) override;  // homing, stalls, the distance sensor, finding
   bool busy() const override { return hal_.is_moving(); }
-  bool at_rest() const override { return !homing_ && !finder_.finding() && !hal_.is_moving() && pulse_end_us_ < 0; }
+  bool at_rest() const override { return !getting_ready() && !hal_.is_moving() && pulse_end_us_ < 0; }
   void quiet() override;  // stopped where it is; a homing is abandoned
   void cancel() override { quiet(); }
   void distrust() override;  // the count may be wrong: home before moving again
@@ -45,6 +46,7 @@ class CarriageStriker : public Instrument {
   enum class Above { Unknown, Bottle, Nothing };
 
   void finish_homing();
+  void let_go();  // the hammer back, and no move left waiting for it
   void watch_above(int64_t now_us);
   void run_the_rail();  // while finding the bottles: on, when this leg is done
   void move(const Command& c);

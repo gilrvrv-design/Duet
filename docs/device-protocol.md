@@ -316,6 +316,7 @@ stateDiagram-v2
   arrives: the move as late as it can be, the strike `latency_ms` before `t_us`. Notes are
   planned in the **order they arrive**, each from where the one before leaves the carriage.
   One asked for too soon after the last is struck as soon as it can be, and counts as late.
+  One that comes while the carriage homes is planned once it has.
 - A move due while the solenoid is still on starts once it lets go.
 - A strike only fires if the carriage is **not moving and is where the last move sent it**.
   Otherwise it is refused with `NOT_ARRIVED`.
@@ -379,7 +380,8 @@ stateDiagram-v2
 | `HOMING_TIMEOUT` | The sensor never triggered within 20 s | stops | check the sensor wiring and its distance to the carriage |
 | `LOST_STEPS` | Homing found the sensor more than 1 mm (80 steps) from where the count put it: the motor skipped or the carriage jammed since the last homing; the detail says how far | recounts from the sensor and plays on | if it recurs, check the belt tension and the motor current, or lower the profile's speed |
 | `STALL` | The home sensor sees the carriage while its count is more than 10 mm (800 steps) from home | stops, clears the queue, un-homes | free the carriage, then re-home |
-| `PLAN_CORRUPT` | A stored plan line cannot be read back | stops playing | upload the plan again |
+| `PLAN_CORRUPT` | A stored plan line cannot be read back | stops playing | store the song again: firmware from before `ring_at` stored it, or the file is damaged |
+| `PLAYS_LATE` | A stored song asks for a bottle sooner than the carriage can be there (reported once a song) | plays on, the bottles late | store the song again, made for this rig |
 | `PLAY_FAILED` | A stored command was refused (e-stop, or not for this board) | stops playing | check the e-stop; upload the song again |
 
 ## Play from the setlist
@@ -413,7 +415,7 @@ Rules the device keeps:
   is bad, nothing is stored and the slot keeps its old plan. At most 4000 lines
   (`kMaxPlanLines`).
 - **Made for the rig as it was.** A plan holds notes, not places: it still plays after the
-  bottles are found again, but a slower carriage may then be late. Plans stored by firmware
+  bottles are found again, but a slower carriage may then be late (`PLAYS_LATE`). Plans stored by firmware
   before `ring_at` cannot be read (`PLAN_CORRUPT`): store them again.
 - **Playing.** Always homes first: a plan is made from the home position. Stored
   commands are queued half a second ahead, exactly as the Hub's conductor sends them,

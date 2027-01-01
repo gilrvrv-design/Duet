@@ -146,7 +146,7 @@ void Instruments::sound(const int16_t* samples, size_t n, int64_t first_us) {
 }
 
 void Instruments::start_homing(int64_t now_us) {
-  queue_.clear();  // with it, the note-offs of the notes sounding: silence them instead
+  empty_queue();  // with it, the note-offs of the notes sounding: silence them instead
   carriage_plan_.start_from_home();
   if (midi_.busy()) midi_.quiet();
   if (channels_.any(ChannelKind::CarriageStriker)) carriage_.start_homing(now_us);
@@ -165,20 +165,44 @@ bool Instruments::submit(const Command& c, int64_t now_us) {
 }
 
 bool Instruments::has_room(const Command& c) const {
-  return queue_.size() + (c.bottle_note() ? CarriagePlan::kMostCommands : 1) <= kQueueSize;
+  // one that waits is in the queue once, and leaves room for what it will ask for
+  const size_t taken = queue_.size() + waiting_ * (CarriagePlan::kMostCommands - 1);
+  return taken + (c.bottle_note() ? CarriagePlan::kMostCommands : 1) <= kQueueSize;
 }
 
 bool Instruments::queue(const Command& c, int64_t now_us) {
   if (!has_room(c)) return false;
   if (!c.bottle_note()) return queue_.push(c);
-  Command asked[CarriagePlan::kMostCommands];
-  const size_t n = carriage_plan_.commands_for(c, *channels_.items[c.ch].plays, now_us, asked);
-  for (size_t i = 0; i < n; ++i) queue_.push(asked[i]);
+  if (waiting_ > 0 || carriage_.getting_ready()) {
+    ++waiting_;
+    return queue_.push(c);
+  }
+  plan(c, now_us);
   return true;
 }
 
-void Instruments::forget_queued() {
+void Instruments::plan(const Command& c, int64_t now_us) {
+  Command asked[CarriagePlan::kMostCommands];
+  const size_t n = carriage_plan_.commands_for(c, *channels_.items[c.ch].plays, now_us, asked);
+  for (size_t i = 0; i < n; ++i) queue_.push(asked[i]);
+  if (c.type == Type::RingAt && behind_us() > cfg_.late_tolerance_us) ++stats_.late;
+}
+
+void Instruments::plan_waiting(int64_t now_us) {
+  Command note;
+  for (; waiting_ > 0; --waiting_) {
+    queue_.take_first([](const Command& c) { return c.bottle_note(); }, note);
+    plan(note, now_us);
+  }
+}
+
+void Instruments::empty_queue() {
   queue_.clear();
+  waiting_ = 0;
+}
+
+void Instruments::forget_queued() {
+  empty_queue();
   carriage_plan_.start_anew(carriage_.position());
 }
 
@@ -238,6 +262,7 @@ void Instruments::play(int64_t now_us) {
     halt("WATCHDOG", "hub silent while playing");
     return;
   }
+  plan_waiting(now_us);
   while (!queue_.empty() && queue_.top().t_us <= now_us) {
     Command c = queue_.pop();
     if (c.t_us < now_us - cfg_.late_tolerance_us) ++stats_.late;  // any t_us: no overflow

@@ -12,12 +12,8 @@ class CommandQueue {
  public:
   bool push(const Command& c) {
     if (size_ == N) return false;
-    size_t i = size_++;
-    items_[i] = c;
-    while (i > 0 && before(items_[i], items_[(i - 1) / 2])) {  // sift up
-      swap(i, (i - 1) / 2);
-      i = (i - 1) / 2;
-    }
+    items_[size_++] = c;
+    sift_up(size_ - 1);
     return true;
   }
 
@@ -42,9 +38,25 @@ class CommandQueue {
 
   void clear() { size_ = 0; }
 
+  // Takes out the first in time order that is `wanted`, into `out`; false if none is.
+  template <typename Wanted>
+  bool take_first(Wanted wanted, Command& out) {
+    size_t first = size_;
+    for (size_t i = 0; i < size_; ++i)
+      if (wanted(items_[i]) && (first == size_ || before(items_[i], items_[first]))) first = i;
+    if (first == size_) return false;
+    out = items_[first];
+    items_[first] = items_[--size_];
+    for (size_t i = 1; i < size_; ++i) sift_up(i);  // any order, made a heap again
+    return true;
+  }
+
  private:
   static bool before(const Command& a, const Command& b) {
     return a.t_us < b.t_us || (a.t_us == b.t_us && a.seq < b.seq);
+  }
+  void sift_up(size_t i) {
+    for (; i > 0 && before(items_[i], items_[(i - 1) / 2]); i = (i - 1) / 2) swap(i, (i - 1) / 2);
   }
   void swap(size_t a, size_t b) {
     Command t = items_[a];

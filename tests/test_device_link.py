@@ -399,6 +399,23 @@ def test_a_practice_refused_for_a_rig_s_own_times_starts_the_next_time(sim_devic
     assert practices.carriage_on(rig, profile) == SLOW
 
 
+def test_a_practice_on_a_rig_given_more_bottles_starts_the_next_time(sim_device):
+    """Its bottles were found again since it was greeted: two more than it had."""
+    _, url = sim_device
+    practices, rig, profile = Practices({}), LinkedRig(url), robot_profile()
+    inst = profile.instrument
+    bot = inst.bot.revised({"positions": inst.bot.positions[:-2]})
+    fewer = RobotProfile(inst.revised({"notes": inst.notes[:-2], "bot": bot}))
+    practices._keep_carriage(rig, profile, reachability(fewer))
+    robot = practices.carriage_on(rig, profile)
+    assert robot.pitches == fewer.pitches
+    song = for_the_rig(load_song(EXAMPLE), robot)[0].song
+    practice = practices.start(song, rig, robot, in_use(robot, keyboard_profile()), "play", None)
+    practices._threads[practice.id].join(10)
+    assert practice.state == "failed" and "start again" in practice.detail
+    assert practices.carriage_on(rig, profile).pitches == profile.pitches
+
+
 @pytest.mark.parametrize("sim_device", [{"profile": CRAWLING}], indirect=True)
 def test_the_command_line_plays_by_the_rig_s_own_times(sim_device):
     _, url = sim_device
@@ -430,6 +447,8 @@ def test_a_rig_whose_firmware_does_not_say_what_it_can_play_is_to_be_updated(
     )
     with pytest.raises(OtherProtocol, match="update"):
         DeviceGateway(url, profile=robot_profile()).connect()
+    with DeviceGateway(url) as lights:  # connected only to light the keys: it need not
+        assert lights.said is None
 
 
 @pytest.mark.parametrize(

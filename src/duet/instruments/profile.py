@@ -9,7 +9,7 @@ human who follows an LED strip.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
@@ -66,6 +66,8 @@ class Bottle:
 @dataclass(frozen=True)
 class RobotProfile:
     instrument: Instrument
+    # as its profile has it, where a rig's own notes and times were put in since
+    profiled: RobotProfile | None = field(default=None, compare=False, repr=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.instrument.bot, CarriageStriker):

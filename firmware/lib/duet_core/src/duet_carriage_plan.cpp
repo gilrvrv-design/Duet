@@ -96,6 +96,7 @@ size_t CarriagePlan::commands_for(const Command& note, const CarriageInstrument&
   Command& strike = out[n++] = note;
   strike.type = Type::StrikeAt;
   strike.t_us = std::max({fires_at(note, plays), free_us_, strikes_us_, now_us});
+  behind_us_ = strike.t_us - fires_at(note, plays);
   strike.pulse_us = pulse_us(plays, note.vel);
   free_us_ = strike.t_us + strike.pulse_us;
   strikes_us_ = strike.t_us + whole_us(plays.recovery_ms);

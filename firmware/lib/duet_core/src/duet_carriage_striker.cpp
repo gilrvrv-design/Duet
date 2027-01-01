@@ -19,6 +19,7 @@ void CarriageStriker::find_bottles(int32_t wanted, int64_t now_us) {
 
 void CarriageStriker::start_homing(int64_t now_us) {
   finder_.stopped("something else was asked of the rig");
+  let_go();
   above_ = Above::Unknown;
   was_homed_ = homed_;
   homed_ = false;
@@ -178,11 +179,15 @@ bool CarriageStriker::duty_allows(int32_t pulse_us, int64_t now_us) {
   return true;
 }
 
-void CarriageStriker::quiet() {
-  hal_.stop();
+void CarriageStriker::let_go() {
   hal_.solenoid(false);
   pulse_end_us_ = -1;
   leaves_.reset();
+}
+
+void CarriageStriker::quiet() {
+  hal_.stop();
+  let_go();
   homing_ = false;  // an e-stop or a fault while homing: it is not homing any more
   finder_.stopped("it was stopped");
 }

@@ -276,6 +276,7 @@ void Player::start_plan(int64_t now_us) {
   // A note of the bottles must be known before the carriage is to leave for it.
   lookahead_us_ = kPlayLookaheadUs + (instruments_.has(ChannelKind::CarriageStriker) ? longest_jump_us(bottles()) : 0);
   have_next_ = false;
+  told_late_ = false;
   feed(now_us);
 }
 
@@ -286,7 +287,7 @@ void Player::feed(int64_t now_us) {
       if (!store_.next(line, sizeof line)) return;  // the whole song is queued
       if (!parse(line, next_) || !next_.timed()) {
         stop();
-        instruments_.fault("PLAN_CORRUPT", "a stored plan line cannot be read");
+        instruments_.fault("PLAN_CORRUPT", "a stored plan cannot be read: store the song again");
         return;
       }
       next_.t_us += base_us_;
@@ -299,8 +300,15 @@ void Player::feed(int64_t now_us) {
       instruments_.fault("PLAY_FAILED", "a stored command was refused");
       return;
     }
+    if (next_.type == Type::RingAt) tell_if_late();
     have_next_ = false;
   }
+}
+
+void Player::tell_if_late() {
+  if (told_late_ || instruments_.behind_us() <= config().late_tolerance_us) return;
+  told_late_ = true;
+  instruments_.fault("PLAYS_LATE", "the carriage is too slow for this song: store it again");
 }
 
 void Player::poll(int64_t now_us) {

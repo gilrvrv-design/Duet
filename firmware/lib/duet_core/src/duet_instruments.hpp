@@ -43,7 +43,9 @@ class Sink {
 
 struct Stats {  // for the conformance CLI (tests/conformance/test_firmware.py)
   uint32_t executed = 0;
-  uint32_t late = 0;  // run later than Config::late_tolerance_us after their time
+  // run later than Config::late_tolerance_us after their time, or, a bottle's note, planned
+  // to sound that late: the carriage cannot be there sooner
+  uint32_t late = 0;
   uint32_t faults = 0;
 };
 
@@ -76,6 +78,8 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   // the Hub. Every safety rule still applies once a command is queued.
   bool submit(const Command& c, int64_t now_us);  // queue a timed command; false if refused
   bool has_room(const Command& c) const;  // whether the queue has, for what a timed command asks
+  // How long after its time the bottle planned last sounds.
+  int64_t behind_us() const { return carriage_plan_.behind_us(); }
   // a timed command for one of the board's channels that its instrument can play
   bool accepts(const Command& c) const { return refusal(c).empty(); }
   // Why it is not, for the person who made the plan ("no LED strip on channel 1");
@@ -120,6 +124,11 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   void quiet();  // nothing more queued; each instrument quiet
   void forget_queued();  // and where the notes queued would have taken the carriage
   bool queue(const Command& c, int64_t now_us);  // what `c` asks for; false if there is no room
+  void plan(const Command& note, int64_t now_us);  // a bottle's: its move and strike, queued
+  // The bottles' notes that came while the carriage got ready: only then is it known from
+  // when it can leave for them.
+  void plan_waiting(int64_t now_us);
+  void empty_queue();
   // A message answered whatever the state, an emergency stop's too (a heartbeat, the
   // clock, the stop itself, hearing): true if `c` was one, and is answered.
   bool answered_always(const Command& c, int64_t now_us);
@@ -147,6 +156,7 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   size_t present_count_ = 0;
   CarriagePlan carriage_plan_;
   CommandQueue<kQueueSize> queue_;
+  size_t waiting_ = 0;  // of the queued: bottles' notes still to be planned (plan_waiting)
   bool estopped_ = false;
   int64_t last_message_us_ = 0;
   Stats stats_;

@@ -815,6 +815,26 @@ static void test_a_slow_carriage_plays_from_memory_in_time() {
   CHECK(hal.events[0].t_us >= due && hal.events[0].t_us <= due + 200);
 }
 
+// A song made for a faster carriage: the bottles come late, and the rig says so, once.
+static void test_a_song_too_fast_for_the_carriage_is_told_once() {
+  const CarriageInstrument slow = a_slow_carriage();
+  const Channel channels[] = {{ChannelKind::CarriageStriker, 0, &slow}};
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, {channels, 1});
+  MemorySetlist store;
+  Player player(instruments, store, out, Identity{"duet-rig-1", "native", "bottles-v1", 0, {channels, 1}});
+  for (const char* json : {R"({"type":"plan","seq":1,"slot":0,"lines":3})",
+                           R"({"type":"ring_at","seq":0,"ch":0,"t_us":8000000,"pitch":76,"vel":90})",
+                           R"({"type":"ring_at","seq":1,"ch":0,"t_us":8100000,"pitch":72,"vel":90})",
+                           R"({"type":"ring_at","seq":2,"ch":0,"t_us":8200000,"pitch":76,"vel":90})",
+                           R"({"type":"play","seq":2,"slot":0})"})
+    player.on_message(json, hal.now_us);
+  for (; hal.now_us <= 30000000; hal.now_us += 50) player.poll(hal.now_us);
+  CHECK(!player.playing() && hal.events.size() == 3);  // all struck
+  CHECK(out.has("PLAYS_LATE") && instruments.stats().faults == 1 && instruments.stats().late == 2);
+}
+
 // More lights within the slow carriage's lookahead than the queue holds: the song waits for
 // room, and every light and the bottle after them still come.
 static void test_a_dense_song_plays_from_memory_to_its_end() {
@@ -2454,6 +2474,52 @@ static void test_nothing_sounds_while_the_carriage_homes() {
   CHECK(midi_count(hal, 0x90 << 8 | 62) == 0 && midi_count(hal, 0xB0 << 8 | 123) == 1);
 }
 
+// The bench test of docs/rig-guide.md, pasted in one go.
+static void test_bottles_asked_for_while_the_carriage_homes_ring_once_it_has() {
+  SimHal hal;
+  hal.set_position(10000);  // seconds from home
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  for (const char* json : {R"({"type":"home","seq":1})",
+                           R"({"type":"ready_at","seq":2,"ch":0,"t_us":0,"pitch":79})",
+                           R"({"type":"ring_at","seq":3,"ch":0,"t_us":0,"pitch":79,"vel":90})",
+                           R"({"type":"ring_at","seq":4,"ch":0,"t_us":0,"pitch":76,"vel":90})"})
+    instruments.on_message(json, 0);
+  CHECK(instruments.homing() && instruments.queued() == 3);
+  while (!instruments.homed()) {
+    instruments.poll(hal.now_us);
+    hal.now_us += 100;
+  }
+  instruments.on_message(R"({"type":"heartbeat","seq":0})", hal.now_us);
+  run_until(instruments, hal, hal.now_us + 900000);
+  CHECK(!out.has("fault") && hal.events.size() == 2);
+  CHECK(hal.events[0].a == bottle_of(kCarriageInstruments[0], 79)->steps);
+  CHECK(hal.events[1].a == bottle_of(kCarriageInstruments[0], 76)->steps);
+
+  // What waits leaves room for the move and the strike each asks for.
+  instruments.on_message(R"({"type":"home","seq":5})", hal.now_us);
+  Command ring;
+  CHECK(parse(R"({"type":"ring_at","seq":6,"ch":0,"t_us":0,"pitch":79,"vel":90})", ring));
+  size_t taken = 0;
+  while (instruments.submit(ring, hal.now_us)) ++taken;
+  CHECK(taken == kQueueSize / CarriagePlan::kMostCommands);
+}
+
+static void test_homing_forgets_a_move_waiting_for_the_hammer() {
+  SimHal hal;
+  Capture out;
+  Instruments instruments(hal, out, kRig);
+  instruments.on_message(R"({"type":"home","seq":1})", 0);
+  run_until(instruments, hal, 1000);
+  CHECK(instruments.homed());
+  strike_at(instruments, 2000);
+  move_at(instruments, 3000, 6400);  // during the pulse
+  run_until(instruments, hal, 4000);
+  instruments.start_homing(hal.now_us);  // the play button
+  run_until(instruments, hal, 100000);
+  CHECK(instruments.homed() && hal.position() == 0 && !hal.is_moving() && !out.has("fault"));
+}
+
 void test_a_coarser_driver_keeps_the_protocols_count() {
   // A 1/16 driver: the count is the driver's own.
   DriverSteps fine(16);
@@ -2862,6 +2928,9 @@ int main() {
   test_stop_clears_what_the_hub_queued();
   test_a_slow_carriage_plays_from_memory_in_time();
   test_a_dense_song_plays_from_memory_to_its_end();
+  test_a_song_too_fast_for_the_carriage_is_told_once();
+  test_bottles_asked_for_while_the_carriage_homes_ring_once_it_has();
+  test_homing_forgets_a_move_waiting_for_the_hammer();
   test_playing_from_memory_keeps_the_rig_safe();
   test_the_api_reports_the_device_and_plays_its_setlist();
   test_requests_are_routed_alike_on_every_transport();

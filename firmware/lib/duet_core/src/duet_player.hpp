@@ -126,6 +126,7 @@ class Player {
   void play(int slot, int64_t now_us);
   void start_plan(int64_t now_us);
   void feed(int64_t now_us);
+  void tell_if_late();  // once a song: it was made for a faster carriage
   void ack(int64_t seq, Refusal why);  // "ok", or "error: <why>"
 
   Instruments& instruments_;
@@ -147,6 +148,7 @@ class Player {
   int64_t base_us_ = 0;  // device time of the plan's t_us 0
   int64_t lookahead_us_ = 0;  // how far ahead its commands are queued
   bool have_next_ = false;
+  bool told_late_ = false;
   Command next_;
 };
 

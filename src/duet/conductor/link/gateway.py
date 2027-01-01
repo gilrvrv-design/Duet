@@ -265,7 +265,8 @@ class DeviceGateway:
         self.mic_rate = sum(c.count for c in described if c.kind == MICROPHONE)
         if carriage := next((c for c in described if c.kind == CARRIAGE_STRIKER), None):
             self.duty = DutyLimit.from_channel(carriage)
-            self.said = await asyncio.wait_for(self._described(carriage), self.timeout_s)
+            if carriage.count:
+                self.said = await asyncio.wait_for(self._described(carriage), self.timeout_s)
         self._check_profile()
         self._spawn(self._reader(), "reader")
 
@@ -293,8 +294,6 @@ class DeviceGateway:
     async def _described(self, carriage: Channel) -> Reachability:
         """The notes the rig has on its ``carriage`` channel, as it says when asked. What it
         sends of itself before (telemetry, a fault) is passed over, as before its hello."""
-        if not carriage.count:
-            raise CarriageUntold(self.hello)
         await self._write(Describe())
         reaches: list[Reach] = []
         while len(reaches) < carriage.count:
@@ -320,6 +319,8 @@ class DeviceGateway:
     def _check_profile(self) -> None:
         if self.profile is None:
             return
+        if self.duty is not None and self.said is None:
+            raise CarriageUntold(self.hello)
         problems = []
         # the virtual xylophone's speeds are only for an emulated board: a real motor would
         # be driven at the most its firmware takes
