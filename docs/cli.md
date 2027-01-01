@@ -290,7 +290,7 @@ One-time setup, in the browser:
 
 ## The transcription service on Fly
 
-The live site's server (`fly.toml`, a 1 GB machine) does not run SheetSage2 itself: it
+The live site's server (`fly.toml`, a 2 GB machine) does not run SheetSage2 itself: it
 sends each recording to the transcription service, a second Fly app
 (`fly.transcriber.toml`, `Dockerfile.transcriber`) on a performance-4x machine with
 8 GB, reached at `DUET_TRANSCRIBER_URL` (set in `fly.toml`) over Fly's private network

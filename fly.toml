@@ -25,7 +25,7 @@ primary_region = "iad"  # where the machine and its volume are
   #   fly ssh console -C "setpriv --reuid=duet --regid=duet --init-groups /app/.venv/bin/python -c 'from duet.rig_sim import sandbox; print(sandbox.unavailable() or sandbox.describe())'"
   # (it prints who sandboxed code runs as, or why it cannot start). A lab job holds the
   # machine up to 30 minutes (one at a time): up to 768 MB for the compiler, 384 MB for a
-  # program, on this 1 GB machine.
+  # program, on this 2 GB machine.
   DUET_FIRMWARE_LAB = "1"
   # Recordings to MIDI: the transcription service, the app fly.transcriber.toml deploys,
   # over Fly's private network (Flycast); it starts on the first recording.
@@ -43,6 +43,8 @@ primary_region = "iad"  # where the machine and its volume are
   auto_start_machines = true
   min_machines_running = 0
 
+# A processor of its own: a shared one is held to 6% once it has spent its saved-up time,
+# and Basic Pitch, which listens all the while, then answers many seconds late.
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "1gb"
+  size = "performance-1x"
+  memory = "2gb"  # the least it comes with
