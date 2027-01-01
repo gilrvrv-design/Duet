@@ -7,11 +7,12 @@ import io
 import json
 import os
 import re
+from functools import partial
 from urllib.parse import quote
 
 import httpx
 import pytest
-from playwright.sync_api import expect
+from playwright.sync_api import Route, expect
 
 import native_device
 from duet.conductor.rigs import LinkedRig
@@ -319,7 +320,7 @@ def test_a_rig_that_does_not_answer_says_so_with_its_card_folded(hub, phone):
     expect(status).to_have_class(re.compile(r"\bbad\b"))
     phone.get_by_role("button", name="Who plays", exact=True).click()
     expect(phone.locator("[data-pianist=real]")).to_be_hidden()
-    expect(status.get_by_role("button", name="Check again")).to_be_visible()
+    expect(status).to_be_visible()
 
 
 def test_cards_folded_before_the_songs_come_name_what_is_chosen_once_they_have(hub, phone):
@@ -2475,7 +2476,7 @@ def test_a_plan_file_is_for_the_board_chosen_or_the_one_that_opened_the_page(
 
     phone.goto(f"{hub}/#lights={piano_device.serial_url}")
     phone.reload()  # the address's fragment alone does not load the page again
-    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    expect_lit(phone, "Piano", "Real")
     expect(phone.get_by_role("button", name="Save plan file")).to_be_visible()
     expect(choose).to_be_hidden()
     sent, plan = saved_plan()
@@ -2504,7 +2505,7 @@ def test_the_score_says_how_the_part_was_fitted_onto_a_smaller_piano(hub, phone,
     assert piano_device.api("POST", "/api/piano", piano)[0] == 200
     phone.goto(f"{hub}/#lights={piano_device.serial_url}")
     phone.reload()  # the address's fragment alone does not load the page again
-    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    expect_lit(phone, "Piano", "Real")
     brahms = phone.locator("#song option", has_text="Brahms' Lullaby").get_attribute("value")
     with phone.expect_request(lambda r: r.url.endswith("/v1/live/planned")) as asked:
         select_song(phone, brahms)
@@ -2528,7 +2529,7 @@ def test_a_real_piano_shows_its_board_s_keys_at_every_level(hub, phone, piano_de
     )
     phone.goto(f"{hub}/#lights={piano_device.serial_url}")
     phone.reload()  # the address's fragment alone does not load the page again
-    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    expect_lit(phone, "Piano", "Real")
     select_made(phone, "The Entertainer")
     expect(phone.locator("#piano-part")).to_have_attribute("data-levels", "4")
     planned_ok = lambda r: r.url.endswith("/v1/live/planned") and r.ok  # noqa: E731
@@ -2669,7 +2670,7 @@ def test_a_real_piano_has_no_choice_of_size(hub, phone, piano_device):
     line of the keys shown; on screen, the switch and the line."""
     phone.goto(f"{hub}/#lights={piano_device.serial_url}")
     phone.reload()  # the address's fragment alone does not load the page again
-    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    expect_lit(phone, "Piano", "Real")
     expect(choice(phone, "Piano", "Real")).to_have_attribute("aria-pressed", "true")
     expect(phone.get_by_role("radiogroup", name="Keys shown")).to_be_hidden()
     expect(phone.locator("#keys-range")).to_be_hidden()
@@ -2926,6 +2927,12 @@ def asked_to_practise(page, start) -> dict:
 def choice(page, instrument: str, which: str):
     """One of the buttons saying who plays the piano or the bottles."""
     return page.get_by_role("group", name=instrument).get_by_role("button", name=which)
+
+
+def expect_lit(page, instrument: str, which: str, light: str = "on"):
+    """The light on that button: whether its board answers."""
+    word = choice(page, instrument, which).locator(".word")
+    expect(word).to_have_attribute("data-light", light)
 
 
 def test_without_a_board_a_person_plays_on_screen_with_the_bottles_on_screen(hub, phone):
@@ -3234,7 +3241,7 @@ def test_a_midi_keyboard_is_heard_while_the_piano_s_board_lights_the_keys(hub, p
     phone.on("websocket", lambda ws: ws.on("framereceived", lambda f: frames.append(f)))
     phone.add_init_script(MIDI_KEYBOARD)
     phone.goto(f"{hub}/#lights={piano_device.serial_url}")
-    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    expect_lit(phone, "Piano", "Real")
     select_song(phone, song["id"])
     choice(phone, "Mode", "Wait").click()
     phone.get_by_role("button", name="Start").click()
@@ -3416,8 +3423,8 @@ def test_a_duet_plays_on_both_boards_once_each_has_opened_the_page(
     for fragment in fragments if last == "the piano rig" else reversed(fragments):
         opened_from(hub, phone, fragment)
         expect(phone.locator("#song-note")).to_contain_text("bars")
-    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
-    expect(phone.locator("#bottles-status")).to_contain_text("Bottle rig: found")
+    expect_lit(phone, "Piano", "Real")
+    expect_lit(phone, "Bottles", "Bottle rig")
     expect(choice(phone, "Piano", "Real")).to_have_attribute("aria-pressed", "true")
     expect(choice(phone, "Bottles", "Bottle rig")).to_have_attribute("aria-pressed", "true")
     expect(phone.locator("#status")).to_contain_text(
@@ -3449,16 +3456,70 @@ def test_a_bottle_rig_that_is_off_leaves_the_piano_rig_as_it_is(hub, phone, pian
     piano = f"lights={quote(piano_device.serial_url, safe='')}"
     opened_from(hub, phone, bottle_rig(NO_BOARD))
     opened_from(hub, phone, piano)
-    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
-    with phone.expect_response("**/v1/live/board"):
-        phone.get_by_role("button", name="Check again").click()
+    expect_lit(phone, "Piano", "Real")
+    bar = phone.locator(".duet-status .ds-rig")
+    expect(bar).to_have_text("Piano rigBottle rig off")
     expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
     start = phone.get_by_role("button", name="Start")
     expect(start).to_be_enabled()
     sent = asked_to_practise(phone, start.click)
     assert sent["lights"] == piano_device.serial_url and "link" not in sent
+    expect_lit(phone, "Bottles", "Bottle rig", "off")
+    expect(phone.locator("#bottles-status")).to_be_empty()
     choice(phone, "Bottles", "Bottle rig").click()
     expect(phone.locator("#bottles-status")).to_contain_text("Bottle rig: not found")
+
+
+def asked_again(page) -> None:
+    """The boards asked now, as when the page comes back into view."""
+    with page.expect_response("**/v1/live/board"):
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+
+
+def test_the_lights_follow_a_board_turned_off_and_on(hub, phone, piano_device):
+    """In the status bar and on its button, without a reload; the score stays as it is, with
+    how the last practice went. One with old firmware is not called off."""
+    opened_from(hub, phone, f"lights={quote(piano_device.serial_url, safe='')}")
+    light = phone.locator(".duet-status .ds-board")
+    expect(light).to_have_text("Piano rig")
+    expect(light).to_have_attribute("data-light", "on")
+    expect_lit(phone, "Piano", "Real")
+    expect(phone.locator("#piano-status")).to_be_empty()
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    phone.wait_for_load_state("networkidle")
+    planned = []
+    phone.on("request", lambda r: planned.append(r.url) if "/planned" in r.url else None)
+    for said, word, lit in [
+        ({"answers": False, "off": True, "detail": "timed out"}, "Piano rig off", "off"),
+        ({"answers": None, "detail": "busy: Rain"}, "Piano rig", "on"),
+        ({"answers": False, "update": "/v1/setup", "detail": "older"},
+         "Piano rig needs an update", "off"),
+    ]:  # fmt: skip
+        phone.route("**/v1/live/board", partial(Route.fulfill, json=said))
+        asked_again(phone)
+        expect(light).to_have_text(word)
+        expect(light).to_have_attribute("data-light", lit)
+        expect_lit(phone, "Piano", "Real", lit)
+        phone.unroute("**/v1/live/board")
+    expect(phone.locator("#piano-status")).to_contain_text("Update its firmware")
+    asked_again(phone)
+    expect_lit(phone, "Piano", "Real")
+    expect(phone.locator("#piano-status")).to_be_empty()
+    assert not planned
+
+
+def test_a_bottle_rig_turned_on_later_joins_the_piano_rig(hub, phone, piano_device, bottle_board):
+    opened_from(hub, phone, bottle_rig(bottle_board.serial_url))
+    off = {"answers": False, "off": True, "detail": "timed out"}
+    link = bottle_board.serial_url
+    phone.route("**/v1/live/board", lambda r: r.fulfill(json=off)
+                if r.request.post_data_json["link"] == link else r.continue_())  # fmt: skip
+    opened_from(hub, phone, f"lights={quote(piano_device.serial_url, safe='')}")
+    expect(phone.locator(".duet-status .ds-rig")).to_have_text("Piano rigBottle rig off")
+    expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
+    phone.unroute("**/v1/live/board")
+    asked_again(phone)
+    expect(choice(phone, "Bottles", "Bottle rig")).to_have_attribute("aria-pressed", "true")
 
 
 def test_the_bottles_on_screen_once_chosen_stay_with_both_boards_linked(
@@ -3467,7 +3528,7 @@ def test_the_bottles_on_screen_once_chosen_stay_with_both_boards_linked(
     opened_from(hub, phone, bottle_rig(bottle_board.serial_url))
     choice(phone, "Bottles", "On screen").click()
     opened_from(hub, phone, f"lights={quote(piano_device.serial_url, safe='')}")
-    expect(phone.locator("#piano-status")).to_contain_text("Piano rig: found")
+    expect_lit(phone, "Piano", "Real")
     phone.wait_for_load_state("networkidle")
     expect(choice(phone, "Bottles", "On screen")).to_have_attribute("aria-pressed", "true")
     expect(choice(phone, "Bottles", "Bottle rig")).to_be_enabled()

@@ -72,8 +72,8 @@ def test_the_server_calls_stop_once_quiet(monkeypatch):
 
 
 def test_the_status_bar_s_poll_does_not_keep_it_up(monkeypatch):
-    """An open page's status bar asks GET /v1/deployed every few seconds by itself: the
-    server stops all the same."""
+    """An open page's status bar asks GET /v1/deployed, and each board linked to the page,
+    every few seconds by itself: the server stops all the same."""
     from fastapi.testclient import TestClient
 
     from duet.studio.api.app import create_app
@@ -82,4 +82,10 @@ def test_the_status_bar_s_poll_does_not_keep_it_up(monkeypatch):
     stopped = threading.Event()
     app = create_app(store=new_store(), live_inputs={}, idle_stop=stopped.set)
     with TestClient(app) as client:
-        assert eventually(lambda: client.get("/v1/deployed").is_success and stopped.is_set(), 5)
+        board = {"link": "tcp://127.0.0.1:9"}
+
+        def polled() -> bool:
+            asked = client.get("/v1/deployed"), client.post("/v1/live/board", json=board)
+            return all(r.is_success for r in asked)
+
+        assert eventually(lambda: polled() and stopped.is_set(), 5)

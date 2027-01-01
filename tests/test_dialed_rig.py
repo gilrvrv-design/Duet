@@ -120,7 +120,8 @@ def test_the_server_says_whether_a_dialed_board_answers_and_what_firmware_it_run
         found = ask({"link": "rig://rig-b", "key": KEY}).json()
         assert found["answers"] is True and found["detail"].endswith(f"rig-b, protocol {PROTOCOL}")
         missing = ask({"link": "rig://rig-a", "key": KEY}).json()
-        assert missing == {"answers": False, "detail": "rig rig-a is not connected to this site"}
+        why = "rig rig-a is not connected to this site"
+        assert missing == {"answers": False, "off": True, "detail": why}
         assert ask({"link": "rig://rig-b", "key": "wrong"}).json()["code"] == "RIG_KEY_INVALID"
     piano.hang_up()
 
@@ -206,3 +207,22 @@ def test_a_site_no_rig_may_dial_says_so():
     served = Served(create_app(store=new_store(), examples_dir=ROOT / "examples", live_inputs={}))
     assert httpx.get(f"{served.url}/v1/deployed").json()["linked"] is None
     served.stop()
+
+
+def test_a_page_opened_from_a_board_has_its_light_on_every_page(server, browser):
+    """The bar names the board of the address in place of how many rigs are linked; one whose
+    key is refused is not called off."""
+    rig = dialed(server, "rig-b")
+    page = browser.new_page()
+    page.goto(f"{server.url}/v1/how#lights=rig%3A%2F%2Frig-b&lights_key={KEY}")
+    light = page.locator(".duet-status .ds-board")
+    expect(light).to_have_text("Piano rig")
+    expect(light).to_have_attribute("data-light", "on")
+    page.goto("about:blank")
+    page.goto(f"{server.url}/v1/how#lights=rig%3A%2F%2Frig-b&lights_key=wrong")
+    expect(light).to_have_text("Piano rig not ready")
+    page.goto("about:blank")
+    page.goto(f"{server.url}/v1/how")
+    expect(page.locator(".duet-status .ds-rig")).to_have_text("rig linked")
+    page.close()
+    rig.hang_up()

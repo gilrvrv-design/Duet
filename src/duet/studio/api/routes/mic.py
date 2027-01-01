@@ -82,7 +82,7 @@ def mic_html() -> str:
         # the sound: the bottles a recording with bottles sounds; the piano: the one on the
         # page, and its keys' names
         **rig_scripts(),
-        **shared_scripts("piano", "calls", "kept", "hearing"),
+        **shared_scripts("piano", "calls", "kept", "boards", "hearing"),
         **own_scripts("mic", MIC_SCRIPTS),
         KEYS_PLACEHOLDER: json.dumps(keys()),
         SCRIPT_PLACEHOLDER: json.dumps(script()),

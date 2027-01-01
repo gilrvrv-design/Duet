@@ -298,7 +298,8 @@ duet play examples/rain-on-the-bottles.json --device ws://duet-rig-1.local:8765 
 ```
 
 On the website: link both boards to it, and press **Open the Play page** on each board's own
-page, once, in the same browser. From then on, opened from either, the Play page plays on both.
+page, once, in the same browser. From then on, opened from either, the Play page plays on both. Each has a light, in the status bar and on
+its button under **Who plays**: green while it answers, grey when it is off.
 
 Where the notes are named in its sound, on the board or on the Hub, is the `DUET_HEARING`
 setting ([configuration](configuration.md#where-the-pianist-is-heard)).
@@ -576,8 +577,8 @@ gives the same commands (`duet.studio.api.routes.setup`).
    half a minute: press the board's reset button.
 6. That IP address, after `http://` in a browser on the same Wi-Fi, opens the rig's own
    page. Ctrl+C stops showing what the rig says; the rig keeps running.
-7. On Play, the rig's line says "found" with the Hub's protocol, as the status bar
-   (and `GET /v1/deployed`) shows it.
+7. On Play, opened from the rig's own page, the rig's light is green. With firmware of
+   another protocol than the Hub's it stays grey, and a line under it says so.
 
 A board that restarts over and over (it ran other sketches before): run its command only up
 to `&&`, with `erase` in place of `upload`, then the whole command as it was. Erasing clears

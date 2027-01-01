@@ -57,6 +57,7 @@ def test_a_rig_on_other_firmware_is_answered_with_where_to_update_it(old_rig):
     assert f"speaks protocol {PROTOCOL - 1}" in answer["detail"]
     assert "its firmware is older: update it" in answer["detail"]
     assert answer["update"] == LINK
+    assert "off" not in answer  # it is on
 
 
 def test_a_rig_on_newer_firmware_is_answered_with_the_hub_to_update(newer_rig):

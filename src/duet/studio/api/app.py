@@ -63,6 +63,9 @@ from duet.studio.api.transcriber import transcriber_from_env
 from duet.studio.jobs import JobRunner
 from duet.teacher.grading import graded_for_good
 
+# What an open page's status bar asks by itself, which is no use of the server (idle.py).
+UNWATCHED = frozenset({system.DEPLOYED, live.BOARD})
+
 COMPOSE_PER_HOUR = 20  # DUET_COMPOSE_PER_HOUR: compositions an hour, at most
 
 
@@ -150,7 +153,7 @@ def create_app(
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
-    app.add_middleware(TrackActivity, activity=activity, unwatched=frozenset({system.DEPLOYED}))
+    app.add_middleware(TrackActivity, activity=activity, unwatched=UNWATCHED)
     app.add_middleware(LimitBody)
     app.state.ctx = ctx
     _answer_problems(app)

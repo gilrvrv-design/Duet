@@ -45,7 +45,7 @@
         <ul class="boards"><!--DUET_BOARD_COMMANDS--></ul></li>
       <li>A good upload ends with <code><!--DUET_UPLOADED--></code>. The board then restarts on its saved Wi-Fi, and the computer shows what it says: <code><!--DUET_ONLINE--></code>. Not there after half a minute: press the board's reset button.</li>
       <li>That IP address, after <code>http://</code> in a browser on the same Wi-Fi, opens the rig's own page. Ctrl+C stops showing what the rig says; the rig keeps running.</li>
-      <li>On Play, the rig's line says “found” with protocol <!--DUET_PROTOCOL-->: the Hub's, as the status bar shows.</li>
+      <li>On Play, opened from the rig's own page, the rig's light is green. With other firmware than the Hub's (protocol <!--DUET_PROTOCOL-->) it stays grey, and a line under it says so.</li>
     </ol>
     <p class="muted">A board that restarts over and over (it ran other sketches before): run its command only up to <code>&amp;&amp;</code>, with <code>erase</code> in place of <code>upload</code>, then the whole command as it was. Erasing clears its Wi-Fi: <a href="#rig-wifi">connect it again</a>.</p>
     <h3>Example: the piano rig, from a Mac</h3>

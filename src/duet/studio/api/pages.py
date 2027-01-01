@@ -53,16 +53,19 @@ def nav(current: str) -> str:
 def with_status_bar(html: str) -> str:
     """The page ``html`` with the status bar at its top, and the source's link put in."""
     bar = _text("status_bar.html")
+    for placeholder, script in shared_scripts("kept", "boards").items():
+        bar = bar.replace(placeholder, script)
     html = STATUS_BAR_AT.sub(lambda at: at.group(0) + bar, html, count=1)
     return html.replace(duet.REPO_PLACEHOLDER, duet.REPO_URL)
 
 
 # The scripts pages share, each a file of its name: ``piano`` (``piano.load()`` and
 # ``piano.press(pitch, vel)``: recordings played through the rig's sound; and its keys'
-# names), ``calls`` (the calls to the Hub, a problem and a practice's state in words, and
-# the board a page was given), ``kept`` (what a page keeps in the browser between visits)
-# and ``hearing`` (the ways a microphone hears the piano, in words, and the one chosen).
-Shared = Literal["piano", "calls", "kept", "hearing"]
+# names), ``calls`` (the calls to the Hub, a problem and a practice's state in words),
+# ``kept`` (what a page keeps in the browser between visits), ``boards`` (the boards a page
+# is linked to) and ``hearing`` (the ways a microphone hears the piano, in words, and the
+# one chosen).
+Shared = Literal["piano", "calls", "kept", "boards", "hearing"]
 
 
 def shared_scripts(*names: Shared) -> dict[str, str]:

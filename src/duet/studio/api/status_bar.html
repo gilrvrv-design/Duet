@@ -4,6 +4,8 @@
      left open does not keep a server awake that stops when nobody uses it), and again
      whenever the page comes back into view. Amber when the rig or the server does not
      answer. Not shown in a frame (the system check's stage): the page around it has it.
+     On a page linked to boards (boards.js) it has a light for each in the rig's place, each
+     asked as often, and tells the page what each answered (BOARD_ASKED).
      Its own colours, the same in both themes; the mono font is whichever the page loads. -->
 <style>
   body:has(> .duet-status) { margin: 0; }
@@ -20,7 +22,14 @@
   .duet-status:not([data-known]) :is(.ds-hub, .ds-commit, .ds-protocol) { visibility: hidden; }
   .duet-status[data-state="warn"]:not([data-known]) :is(.ds-hub, .ds-commit, .ds-protocol) { display: none; }
   .duet-status .ds-rig { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
-  .duet-status .ds-rig::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ds-dot); flex: none; }
+  .duet-status .ds-rig.boards { gap: 3px 14px; }
+  .duet-status .ds-board { display: inline-flex; align-items: center; gap: 6px; }
+  .duet-status .ds-board:not([data-light="on"]) { color: var(--ds-dim); }
+  .duet-status .ds-rig:not(.boards)::before, [data-light]::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .duet-status .ds-rig::before { background: var(--ds-dot); }
+  /* a board's light, here and on the page's own choices */
+  [data-light]::before { background: #6f675b; }
+  [data-light="on"]::before { background: #3fd1b4; box-shadow: 0 0 0 3px rgb(63 209 180 / .18); }
   .duet-status[data-state="ok"] .ds-rig::before { box-shadow: 0 0 0 3px rgb(63 209 180 / .18); }
   .duet-status[data-state="warn"] .ds-rig::before { box-shadow: 0 0 0 3px rgb(255 178 62 / .25); }
   .duet-status .ds-dim { color: var(--ds-dim); }
@@ -39,6 +48,8 @@
 </div>
 <script>
 (() => {
+/*DUET_KEPT*/
+/*DUET_BOARDS*/
   const bar = document.currentScript.previousElementSibling;
   if (window.self !== window.top) { bar.remove(); return; }
   const EVERY_MS = 15000, UNUSED_MS = 10 * 60 * 1000, ASK_MS = 8000;
@@ -67,6 +78,25 @@
     return linked > 0 ? ["ok", linked === 1 ? "rig linked" : `${linked} rigs linked`, `linked to this site; the site's own ${own}`]
       : ["none", "no rig linked", `no real rig is linked to this site now (a rig that is on dials in); the site's own ${own}`];
   }
+  // The boards linked to this page, each with what it last answered (undefined: not yet).
+  const { board } = linkedBoards();
+  const NAMES = { lights: "Piano rig", link: "Bottle rig" };
+  const answers = new Map(Object.keys(NAMES).filter((which) => which in board).map((which) => [which, undefined]));
+  function boardLight(which) {
+    const light = document.createElement("span"), answer = answers.get(which);
+    light.className = "ds-board";
+    light.dataset.light = lit(answer);
+    light.textContent = NAMES[which] + (answer?.answers !== false ? "" : answer.update ? " needs an update" : answer.off ? " off" : " not ready");
+    light.title = answer?.detail ?? "checking…";
+    return light;
+  }
+  async function askBoard(which) {
+    const r = await fetch("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(boardAsk(board, which)) });
+    const said = await r.json();
+    const answer = r.ok ? said : { answers: false, detail: said.detail };  // refused: its key, say
+    answers.set(which, answer);
+    document.dispatchEvent(new CustomEvent(BOARD_ASKED, { detail: { which, answer } }));
+  }
   function show(serverAnswers) {
     const rig = facts?.rig;
     // the site's own rig not answering is a fault wherever rigs dial in or not
@@ -77,8 +107,11 @@
       : rig.answers === true ? ["ok", `${rig.simulated ? "simulated rig" : "rig"} answers`, rig.simulated ? `${rig.detail}: the site's own rig, a program; a real rig is checked on Setup and Play` : rig.detail]
       : ["ok", "rig playing", rig.detail]);
     bar.dataset.state = state;
-    part("rig").textContent = text;
-    part("rig").title = detail || "";
+    const boards = state !== "warn" && answers.size > 0;  // a fault of the site's comes first
+    part("rig").classList.toggle("boards", boards);
+    if (boards) part("rig").replaceChildren(...[...answers.keys()].map(boardLight));
+    else part("rig").textContent = text;
+    part("rig").title = boards ? "" : detail || "";
     if (!facts) return;
     bar.dataset.known = "";
     labelled("hub", "Hub", facts.version);
@@ -101,6 +134,7 @@
       if (!r.ok) throw new Error(r.statusText);
       facts = await r.json();
       show(true);
+      await Promise.all([...answers.keys()].map(async (which) => { await askBoard(which); show(true); }));
     } catch {
       show(false);
     }

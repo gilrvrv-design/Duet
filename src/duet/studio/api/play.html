@@ -187,7 +187,6 @@ button.go{background:var(--accent);border-color:var(--accent);color:#fff;box-sha
 .note{font-size:14px;color:var(--muted);margin:8px 0 0}
 .note:empty{display:none}
 .note.bad{color:var(--fault)}
-.note.good{color:var(--you)}
 .note button{font-size:12px;min-height:28px;padding:0 10px;margin-left:6px}
 /* a set of controls in one look: one height, one radius, one type size (the song's and
    the plan file's) */
@@ -257,6 +256,7 @@ h2.step{margin:0 0 12px;font-size:15px}
 /* Difficulty: the levels the song has, Melody alone across, two or three in one row */
 #piano-part[data-levels="1"]{grid-template-columns:minmax(0,1fr)}
 #piano-part[data-levels="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.word[data-light]::before{margin-right:8px;vertical-align:1px}
 .modes.ears{grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:6px}
 .modes.ears button{display:block;line-height:var(--choice);overflow:hidden;text-overflow:ellipsis}
 aside .modes{margin-top:0}
@@ -424,13 +424,13 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
         <div class="fold-head"><h2 class="step" id="who-h"><span>2</span>Who plays</h2><span class="fold-sum" id="who-sum"></span><button class="change" aria-label="Who plays" aria-expanded="true"></button></div>
         <div class="fold-body">
         <span class="label" id="piano-is">Piano</span>
-        <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real">Real</button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual<small>pianist</small></button></div>
+        <div class="modes" role="group" aria-labelledby="piano-is"><button data-pianist="real"><span class="word">Real</span></button><button data-pianist="screen">On screen</button><button data-pianist="virtual">Virtual<small>pianist</small></button></div>
         <div class="modes ears" role="group" aria-label="Heard by" id="ears" hidden></div>
         <p class="note" id="piano-status"></p>
         <p class="note" id="mic-test" hidden><a id="mic-test-link" href="/v1/mic">Test the microphone</a>, and save how it listens.</p>
         <p class="note" id="detection"></p>
         <span class="label who-next" id="bottles-is">Bottles</span>
-        <div class="modes" role="group" aria-labelledby="bottles-is"><button data-bottles="robot">Bottle rig</button><button data-bottles="virtual">On screen</button><button data-bottles="off">Off<small>piano solo</small></button></div>
+        <div class="modes" role="group" aria-labelledby="bottles-is"><button data-bottles="robot"><span class="word">Bottle rig</span></button><button data-bottles="virtual">On screen</button><button data-bottles="off">Off<small>piano solo</small></button></div>
         <p class="note" id="bottles-status"></p>
         </div>
       </section>
@@ -493,6 +493,7 @@ footer{margin-top:22px;font-size:12px;color:var(--muted)}
 /*DUET_PIANO*/
 /*DUET_CALLS*/
 /*DUET_KEPT*/
+/*DUET_BOARDS*/
 /*DUET_HEARING*/
 
 {
@@ -554,7 +555,6 @@ function showRigLine() {  // the rig shown, and the boards that play
   $("status").innerHTML = `Rig <b>${stage.profile}</b> · ${stage.rig.bottles.length} bottles`
     + (boards.length ? ` · with ${boards.map((b) => `<b>${esc(b)}</b>`).join(" and ")}` : "");
 }
-checkBoards();
 // the rig, the inputs and the songs (a watcher lists none), asked together
 const songs = watching.has("watch") ? null : api("/v1/songs?limit=100");
 Promise.all([askRig(realBottles()), micInputs(board), songs]).then(async ([, named, listed]) => {

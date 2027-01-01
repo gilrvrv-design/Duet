@@ -48,6 +48,7 @@ from duet.teacher.grading import graded_record, summary
 
 router = APIRouter()
 
+BOARD = "/v1/live/board"  # whether a board answers: the status bar asks every few seconds
 
 BOARD_LINK = r"(ws|tcp)://[^\s/]+:\d+|rig://[A-Za-z0-9-]+"  # a board on a network, or dialed in
 
@@ -390,7 +391,7 @@ def _carriage(ctx: Ctx, boards: BoardsIn) -> RobotProfile:
     return ctx.live.carriage_on(LinkedRig(boards.link), robot)
 
 
-@router.post("/v1/live/board")
+@router.post(BOARD)
 def board_answers(ctx: Ctx, board: BoardIn):
     """Whether a board answers this server and who its firmware says it is, before a
     practice plays on it."""

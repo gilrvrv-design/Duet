@@ -11,21 +11,11 @@ let inputs = null;  // how the site names what hears the pianist (GET /v1/live/i
 // a board that opened this page to practise with it. The address says it: with the
 // fragment the page practises with the board, reload or not; without it, it is the plain
 // Play page.
-const opened = boardGiven();
-// The piano rig ("lights") and the bottle rig ("link") each open this page from a page of
-// their own. The fragment each opened it with is kept, and the other one's goes with the
-// address's: a practice may play on both.
-const KEPT_BOARD = { link: "play.bottle-rig", lights: "play.piano-rig" };
-function otherBoard() {  // the fragment kept of the board the address does not name ("": none)
-  const given = Object.keys(KEPT_BOARD).filter((which) => which in opened.board);
-  if (given.length !== 1) return "";
-  kept.set(KEPT_BOARD[given[0]], location.hash);
-  return kept.get(KEPT_BOARD[given[0] === "link" ? "lights" : "link"], "");
-}
-const other = otherBoard();
-const { board, mic: boardMic } = boardGiven(`${location.hash}&${other.slice(1)}`);
+// It may be linked to both the piano rig and the bottle rig (boards.js): ``opened`` is the
+// one in the address.
+const { board, mic: boardMic, opened, micAt } = linkedBoards();
 $("mic-test").hidden = !boardMic;  // the microphone test, with the board that has one
-$("mic-test-link").href = `/v1/mic${opened.mic ? location.hash : other}`;
+$("mic-test-link").href = `/v1/mic${micAt}`;
 // Who plays each instrument. The piano: a person at the real piano (its light strip, a
 // board linked to this page, lights the keys; a board's microphone hears them), a person on the
 // screen's keys, or the virtual pianist (the site plays the part as a person's keys).
@@ -164,45 +154,47 @@ function choosable(on) {
   for (const b of document.querySelectorAll("[data-size]")) unavailable(b, held);
 }
 
-// one line under each instrument played on a board: whether the board answers
-function foundWords(name, answer) {
-  if (answer === null) return `${name}: checking…`;
-  if (answer.error) return `${name}: ${answer.error}`;
-  return `${name}: ${answer.answers ? "found" : answer.answers === false ? "not found" : "not asked"} (${answer.detail}).`;
+// Whether each board linked to this page answers, as the status bar asks: a light on its
+// button, and a line under it only where the board chosen cannot play, saying why.
+function showLight(button, linked, answer) {
+  const word = document.querySelector(`${button} .word`);
+  if (!linked) return;
+  word.dataset.light = lit(answer);
+  word.title = answer?.detail ?? "checking…";
 }
 function statusLine(id, text, answer) {
   const line = $(id);
-  line.className = `note ${answer?.answers ? "good" : answer && answer.answers !== null ? "bad" : ""}`;
+  line.className = `note ${answer ? "bad" : ""}`;
   line.textContent = text;
   if (answer?.update) line.append(" ", updateLink(answer));
-  if (answer) { const again = document.createElement("button"); again.textContent = "Check again"; again.onclick = checkBoards; line.append(again); }
+}
+function boardLine(id, name, answer) {
+  if (answer?.answers !== false) return statusLine(id, "");
+  statusLine(id, `${name}: ${answer.off ? "not found" : "not ready"} (${answer.detail}).`, answer);
 }
 function showStatus() {
+  showLight("[data-pianist=real]", BOARD_PIANO, found.lights);
+  showLight("[data-bottles=robot]", ROBOT, found.link);
   if (pianist === "real" && !BOARD_PIANO) statusLine("piano-status", "No piano rig connected.");
-  else if (pianist === "real") statusLine("piano-status", foundWords("Piano rig", found.lights), found.lights ?? undefined);
-  else statusLine("piano-status", "");
-  if (realBottles()) statusLine("bottles-status", foundWords("Bottle rig", found.link), found.link ?? undefined);
-  else statusLine("bottles-status", "");
+  else boardLine("piano-status", "Piano rig", pianist === "real" ? found.lights : null);
+  boardLine("bottles-status", "Bottle rig", realBottles() ? found.link : null);
 }
-async function checkBoards() {
-  const ask = { lights: BOARD_PIANO && boardAsk(board, "lights"), link: ROBOT && boardAsk(board, "link") };
-  await Promise.all(Object.entries(ask).filter(([, a]) => a).map(async ([which, a]) => {
-    found[which] = null; showStatus();
-    try {
-      found[which] = await api("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(a) });
-    } catch (err) { found[which] = { error: err.message }; }
-    showStatus();
-    if (!(which in opened.board)) await joinOther();
-    if ($("song").value) previewScore();  // on the keys of the boards as they answered
-  }));
-}
+document.addEventListener(BOARD_ASKED, async ({ detail: { which, answer } }) => {
+  const before = found[which]?.board;  // as it described itself: it holds while it plays, or is off
+  found[which] = { board: before, ...answer };
+  showStatus();
+  if (!(which in opened.board)) await joinOther();
+  // on the keys of the board as it is now; else the score stays, with how a practice went
+  const described = JSON.stringify(found[which].board) !== JSON.stringify(before);
+  if (described && $("song").value && !underWay()) previewScore();
+});
 // The board not in the address, once it answers, plays too: unless the person chose
 // otherwise (the bottles on screen or off, another pianist), or a practice plays.
 async function joinOther() {
   if (underWay()) return;
   if (opened.board.link) {
-    if (found.lights.answers && !pianistChosen) choosePianist("real");
-  } else if (found.link.answers) {
+    if (found.lights?.answers && !pianistChosen && pianist !== "real") choosePianist("real");
+  } else if (found.link?.answers) {
     firstBottles = "robot";
     if (choice.bottles === "virtual" && bottlesOn() === "robot") await showMadeAs({ bottles: "robot" });
   }

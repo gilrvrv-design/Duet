@@ -237,7 +237,7 @@ def test_the_board_opens_the_play_page_to_practise_with_it(page, browser, device
     play.goto(board_link(page, device, repertoire))
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")
     assert play.url.startswith(f"{repertoire}/#")  # the address says it practises with the board
-    expect(play.locator("#bottles-status")).to_contain_text("Bottle rig: found (")
+    expect(play.locator("[data-bottles=robot] .word")).to_have_attribute("data-light", "on")
     expect(play.locator("#heard-by")).to_have_text("Heard by the bottle rig’s microphone.")
     play.reload()
     expect(play.locator("#status")).to_contain_text(f"with {expect_info['link']}")

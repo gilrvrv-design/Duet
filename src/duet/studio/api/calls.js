@@ -74,22 +74,6 @@ function practiceText(practice, words = PRACTICE_WORDS) {
   return words[practice.state] + (practice.state === "failed" ? ` ${practice.detail}` : "");
 }
 
-// The board that opened a page (its own page's "Open the piano on the server"), as the
-// address's fragment says: how the server reaches it (link, rig_key and profile for a rig
-// with a carriage; lights and lights_key for a piano's own board), and mic when its
-// microphone hears the pianist. An address without a fragment gives no board.
-function boardGiven(fragment = location.hash) {
-  const given = new URLSearchParams(fragment.slice(1));
-  const fields = ["link", "rig_key", "profile", "lights", "lights_key"].filter((k) => given.has(k));
-  return { board: Object.fromEntries(fields.map((k) => [k, given.get(k)])), mic: given.has("mic") };
-}
-// What POST /v1/live/board asks about the board ``which`` of those given: the piano's own
-// board ("lights") or the rig's ("link").
-function boardAsk(board, which) {
-  return which === "lights" ? { link: board.lights, key: board.lights_key }
-    : { link: board.link, key: board.rig_key, profile: board.profile };
-}
-
 // Why a choice cannot be made: a tag on its button, and all of it in its title.
 const NO_PIANO_RIG = { tag: "not linked", title: "No piano rig linked to this page." };
 function unavailable(button, why) {  // a choice off, saying why (null: on)

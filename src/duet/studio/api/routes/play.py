@@ -48,7 +48,7 @@ def play_html() -> str:
         "/",
         {
             **rig_scripts(),
-            **shared_scripts("piano", "calls", "kept", "hearing"),
+            **shared_scripts("piano", "calls", "kept", "boards", "hearing"),
             **own_scripts("play", PLAY_SCRIPTS),
             WAY_PLACEHOLDER: json.dumps(WAY),  # in way.js: put in after it
             PIANOS_PLACEHOLDER: json.dumps(site_pianos()),  # in practice.js: likewise
