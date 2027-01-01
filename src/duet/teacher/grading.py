@@ -10,6 +10,7 @@ from duet.record import Expected, PlayedNote, Record
 
 HIT_MS = 100
 WINDOW_MS = 300
+TOGETHER_MS = 50  # keys this close were played together: the right one among them is right
 
 
 @dataclass(frozen=True)
@@ -108,7 +109,8 @@ def grade(
 
     Each note takes the nearest right key within the window (wait mode: the first from
     when the rig took keys as its), each key once. A wrong key
-    played while the note was due (from ``hit_ms`` before it until its right key, or
+    played while the note was due (from ``hit_ms`` before it until ``TOGETHER_MS`` before
+    its right key, as a microphone may hear a key's octave just before the key, or
     ``hit_ms`` after it with none; in wait mode, from ``hit_ms`` before a right key that
     came early) makes it wrong; else the right key makes it a hit, or
     early or late; with neither it is missed. Keys left over are extras."""
@@ -139,9 +141,10 @@ def _counts(t_us: int, exp: Expected, strict: Strictness) -> bool:
 
 def _wrong_key(unused, exp: Expected, match, strict: Strictness) -> PlayedNote | None:
     """The first wrong key (another pitch) played while ``exp`` was due, before its right
-    key; or with no window (wait mode), as near before a right key that came early."""
+    key and not together with it; or with no window (wait mode), as near before a right key
+    that came early."""
     hit_us = strict.hit_ms * 1000
-    until = exp.t_us + hit_us if match is None else match.t_us
+    until = exp.t_us + hit_us if match is None else match.t_us - TOGETHER_MS * 1000
     since = exp.t_us - hit_us
     if strict.window_ms is None and match is not None and match.t_us < exp.t_us:
         since = max(match.t_us - hit_us, exp.from_us)

@@ -53,6 +53,20 @@ def test_a_wrong_key_while_a_note_is_due_makes_it_wrong_even_if_the_right_one_fo
     assert [p.pitch for p in report.extras] == [64]
 
 
+@pytest.mark.parametrize("mode", ["wait", "play", "follow"])
+def test_a_key_heard_with_its_octave_is_right_whichever_comes_first(mode):
+    """Basic Pitch may name A3 and A4 when A3 alone is played, the octave a moment before."""
+    note, strict = [Expected(1_000_000, 57, 1, from_us=0)], strictness(mode, 500_000)
+    for octave_ms in (-40, -11, 11):
+        report = grade(note, played((1060, 57), (1060 + octave_ms, 69)), strict)
+        assert [g.result for g in report.grades] == ["hit"]
+        assert [p.pitch for p in report.extras] == [69]
+    apart = grade(note, played((1060, 57), (1009, 69)), strict)  # before it, not with it
+    assert [g.result for g in apart.grades] == ["wrong"]
+    alone = grade(note, played((1060, 69)), strict)  # the octave is no answer for the key
+    assert [g.result for g in alone.grades] == ["wrong"]
+
+
 def test_in_wait_mode_a_wrong_key_before_a_right_one_far_ahead_makes_it_wrong():
     """The note takes its key from long before it is due: a wrong key just before it is as
     wrong as one just before the note; one before the key could be the note's is not."""
