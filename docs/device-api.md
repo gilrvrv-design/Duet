@@ -73,8 +73,8 @@ for people: it shows what the device is, and it plays the plans stored on it.
 | `POST /api/piano/calibrate` | Light every C the strip reaches, middle C white: the saved setup, or the body's fields tried over it without saving. `409` while playing. |
 | `POST /api/piano/light` | `{"midi":60,..}`: only that key (white or black, `low`-`high`) lit white, for the saved setup or the body's other fields tried over it without saving. Answers its LEDs, `{"first":20,"count":2}`, counted from the strip's left (count 0: the strip does not reach it). `409` while playing. |
 | `POST /api/piano/lights-off` | The calibration's lights, or the key's, off |
-| `POST /api/bottles/find` | On a board with a distance sensor: find the bottles along the rail (below). `409` while the rig plays or finds them already. |
-| `POST /api/bottles` | Save the places just found. `{"ok":true,"restart":true}`, and the board restarts to play by them. `409` unless it found as many bottles as its instrument has notes. |
+| `POST /api/bottles/find` | On a board with a distance sensor: find the bottles along the rail, `{"bottles":6}` of them (below; none sent: as many as before). `409` while the rig plays or finds them already. |
+| `POST /api/bottles` | Save the places just found. `{"ok":true,"restart":true}`, and the board restarts to play by them. `409` unless it found as many bottles as it was told of. |
 | `POST /api/piano/keys` | `{"low":21,"keys":[[0,0],..,[0,1],..]}`: each key's LEDs from the piano's lowest key up, `[first, count]` (count 0: the strip does not reach it), for the saved setup or the body's fields over it. The page draws its keyboard by it. |
 
 ### The PIN
@@ -120,18 +120,23 @@ When each C sits over its key, save.
 ### The bottles
 
 On a board whose carriage has a distance sensor (`esp32-bench`), the page has a Bottles
-part. Find bottles homes the carriage, then runs it the length of the rail and back at the
-homing speed, about ten seconds, striking nothing. A bottle stands in the middle of where
+part. Find bottles is told how many stand there (`{"bottles":6}`; 1 up to the instrument
+file's notes), homes the carriage, then runs it along the rail at the homing speed until it
+has passed that many, and back: ten seconds at most, striking nothing. Seeing fewer, it goes
+to the rail's far end as the firmware has it (`travel_steps`). A bottle stands in the middle of where
 the sensor sees it (two readings in a row must agree), and its place is the middle of the
 two runs, as a reading is a little old by the time it is taken. The runs must see the same
 bottles, each within 10 mm. Stop, the emergency stop, or a song from the Hub ends it.
 
 `GET /api/info` has the state on such a board: `"bottles":{"state":..,"why":..,"needed":8,
-"found":[..],"saved":[..]}`: `state` is `idle`, `finding`, `found` or `failed` (`why` says
-why, in words), `needed` how many notes its instrument has, `found` and `saved` the places
+"most":8,"found":[..],"saved":[..]}`: `state` is `idle`, `finding`, `found` or `failed` (`why` says
+why, in words), `needed` how many bottles it looks for, `most` how many it can
+have, `found` and `saved` the places
 in carriage steps from home, empty for none.
 
-Saved places stay when the power is off. The rig plays by them (its own MIDI planning too)
+Saved places stay when the power is off. Fewer bottles than the file has notes are its lowest
+notes, the lowest nearest home; the rig then has no others, and refuses a move past the last
+one (`past the last bottle`). The rig plays by them (its own MIDI planning too)
 and gives them to the Hub (`describe`, [protocol](device-protocol.md)), which fits songs to
 them. A song stored on the rig before was made for the old places: store it again. To tell
 two bottles apart the sensor must see a gap between them; eight bottles on the 229 mm rail

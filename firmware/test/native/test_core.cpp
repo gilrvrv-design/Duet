@@ -206,7 +206,7 @@ static void test_the_carriage_finds_its_bottles() {
   Capture out;
   Instruments instruments(hal, out, kRig, with_distance_sensor());
   CHECK(instruments.finds_bottles() && instruments.finder().state() == BottleFinder::State::Idle);
-  instruments.find_bottles(0);
+  instruments.find_bottles(4, 0);
   CHECK(!instruments.at_rest());
   send(instruments, kMoveTo, 2, 1000, 6400);  // waits: nothing moves the carriage meanwhile
   while (instruments.finder().finding() && hal.now_us < 30000000) instruments.poll(hal.now_us += 100);
@@ -221,13 +221,30 @@ static void test_the_carriage_finds_its_bottles() {
   CHECK(hal.events.empty() && !out.has("fault"));  // nothing struck
 }
 
+// It turns back once it has passed as many as it was told of: the rail may end there.
+static void test_the_carriage_goes_no_further_than_its_last_bottle() {
+  SimHal hal;
+  hal.bottles = {2000, 5000, 7200};  // the third begins 600 steps after the second ends
+  Capture out;
+  Instruments instruments(hal, out, kRig, with_distance_sensor());
+  instruments.find_bottles(2, 0);
+  int32_t furthest = 0;
+  while (instruments.finder().finding() && hal.now_us < 30000000) {
+    instruments.poll(hal.now_us += 100);
+    furthest = std::max(furthest, hal.position());
+  }
+  const BottlePlaces& found = instruments.finder().found();
+  CHECK(found.count == 2 && near(found.steps[0], 2000, 80) && near(found.steps[1], 5000, 80));
+  CHECK(furthest < 6500 && hal.position() == 0);
+}
+
 static void test_finding_the_bottles_ends_when_stopped_or_held_up() {
   for (int how = 0; how < 3; ++how) {
     SimHal hal;
-    hal.bottles = {6400};
+    hal.bottles = {12400};
     Capture out;
     Instruments instruments(hal, out, kRig, with_distance_sensor());
-    instruments.find_bottles(0);
+    instruments.find_bottles(1, 0);
     run_until(instruments, hal, 2000000);
     CHECK(instruments.finder().finding() && hal.is_moving());
     if (how == 0) instruments.cancel();
@@ -249,7 +266,7 @@ static BottleFinder after_runs(const BottlePlaces& out, const BottlePlaces& back
     return false;
   };
   BottleFinder finder;
-  finder.start();
+  finder.start(3);
   finder.reading(true, 5000);  // while homing: not counted
   CHECK(finder.arrived(0, kEnd) == kEnd);
   for (int32_t at = 0; at <= kEnd; at += kStep) finder.reading(over(out, at), at);
@@ -280,14 +297,13 @@ static void test_found_bottles_are_saved_and_played_by() {
   Player player(instruments, store, out, Identity{"duet-rig-1", "b", "bottles-v1", 0, board});
   MemorySettingsStore settings;
   Panel panel(player, settings);
-  auto ask = [&](const char* method, const char* path) {
-    return panel.handle(method, path, "", Caller{}, hal.now_us);
+  auto ask = [&](const char* method, const char* path, const char* body = "") {
+    return panel.handle(method, path, body, Caller{}, hal.now_us);
   };
-  auto find = [&](size_t bottles) {
+  auto find = [&](size_t bottles, const char* body = "") {
     hal.bottles.clear();
-    for (size_t i = 0; i < bottles; ++i)
-      hal.bottles.push_back(carriage.instrument.notes[i].steps + 320);
-    CHECK(ask("POST", "/api/bottles/find").status == 200);
+    for (size_t i = 0; i < bottles; ++i) hal.bottles.push_back(carriage.notes[i].steps + 320);
+    CHECK(ask("POST", "/api/bottles/find", body).status == 200);
     CHECK(ask("GET", "/api/info").body.find(R"("state":"finding")") != std::string::npos);
     CHECK(ask("POST", "/api/bottles/find").body == R"({"error":"finding the bottles"})");
     while (!player.at_rest()) player.poll(hal.now_us += 100);
@@ -307,6 +323,29 @@ static void test_found_bottles_are_saved_and_played_by() {
   CHECK(out.sent.back().find("\"positions\":[" + std::to_string(first) + ",") != std::string::npos);
   carriage.place(BottlePlaces{});  // none saved: as it was
   CHECK(carriage.instrument.notes[0].steps == first);
+
+  // Six stand there: saved, they are all the rig has, and no song takes it past the last.
+  for (const char* wrong : {R"({"bottles":0})", R"({"bottles":9})", R"({"bottles":2.5})", "{}", "6"})
+    CHECK(ask("POST", "/api/bottles/find", wrong).body ==
+          R"({"error":"bottles is a whole number, 1-8"})");
+  find(6, R"({"bottles":6})");
+  CHECK(ask("GET", "/api/info").body.find(R"("needed":6,"most":8)") != std::string::npos);
+  CHECK(ask("POST", "/api/bottles").status == 200);
+  carriage.place(settings.load().bottles);
+  CHECK(carriage.instrument.note_count == 6);
+  const int32_t last = carriage.notes[5].steps;
+  Command move;
+  move.type = Type::MoveAt;
+  move.v_max_mm_s = 100, move.a_max_mm_s2 = 800;
+  move.target_steps = last;
+  CHECK(instruments.refusal(move).empty());
+  move.target_steps = last + 1;
+  CHECK(instruments.refusal(move) == "past the last bottle");
+  // And back to eight.
+  find(8, R"({"bottles":8})");
+  CHECK(ask("POST", "/api/bottles").status == 200);
+  carriage.place(settings.load().bottles);
+  CHECK(carriage.instrument.note_count == 8);
   player.estop(hal.now_us);
   CHECK(ask("POST", "/api/bottles/find").body == R"({"error":"emergency stop"})");
 }
@@ -2677,6 +2716,7 @@ static void test_a_timed_command_for_the_microphone_channel_is_refused() {
 int main() {
   test_parse();
   test_the_carriage_finds_its_bottles();
+  test_the_carriage_goes_no_further_than_its_last_bottle();
   test_finding_the_bottles_ends_when_stopped_or_held_up();
   test_the_two_runs_along_the_rail_must_agree();
   test_found_bottles_are_saved_and_played_by();

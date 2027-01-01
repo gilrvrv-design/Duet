@@ -427,10 +427,10 @@ def test_a_rig_on_an_older_firmware_is_played_by_its_profile(sim_device):
     "wrong",
     [
         {"v_max_mm_s": 0},
-        {"positions": (1200,)},
+        {"positions": tuple(range(1000, 10_000, 1000))},
         {"positions": (*(note.steps for note in robot_profile().notes[:-1]), 99_999)},
     ],
-    ids=["no speed", "one bottle", "a bottle past the rail"],
+    ids=["no speed", "more bottles than notes", "a bottle past the rail"],
 )
 @pytest.mark.parametrize("sim_device", [{"describes": True}], indirect=True)
 def test_numbers_no_carriage_can_have_are_refused_at_connect(sim_device, wrong):

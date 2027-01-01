@@ -82,7 +82,7 @@ class Instruments : private Reporter, private HeardSink, private SoundSink {
   void start_homing(int64_t now_us);
   // On a board with a distance sensor: the carriage finds where its bottles stand.
   bool finds_bottles() const { return has(ChannelKind::CarriageStriker) && cfg_.bottle_near_mm > 0; }
-  void find_bottles(int64_t now_us) { carriage_.find_bottles(now_us); }
+  void find_bottles(int32_t wanted, int64_t now_us) { carriage_.find_bottles(wanted, now_us); }
   const BottleFinder& finder() const { return carriage_.finder(); }
   void cancel();  // quiet, LEDs off, homing abandoned: a stopped song or performance
   void estop();   // quiet, and latched until power-off: nothing more plays

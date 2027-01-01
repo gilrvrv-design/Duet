@@ -68,8 +68,11 @@
           <span class="t">Bottles</span>
           <span class="s">Where they stand along the rail</span></span></summary>
         <div class="inside">
-          <p class="muted">The carriage runs the length of the rail and back, and its sensor
-            finds each bottle. To do again whenever a bottle is moved.</p>
+          <p class="muted">The carriage runs along the rail until its sensor has passed this many
+            bottles, and back. Once saved, no song takes it past the last one. To do again
+            whenever a bottle is moved, added or taken away.</p>
+          <label for="bottle-count">Bottles on the rail</label>
+          <input id="bottle-count" type="number" inputmode="numeric" min="1">
           <div id="rail" class="rail" role="img" aria-labelledby="bottles-note"></div>
           <p id="bottles-note" class="coverage" role="status"></p>
           <div class="buttons">

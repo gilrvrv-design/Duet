@@ -531,6 +531,22 @@ def test_the_bottles_are_found_and_saved_from_the_page(page, bottle_device):
     )
     poll(page)
     expect(note).to_have_text("8 bottles, as last found.")
+    how_many = page.get_by_label("Bottles on the rail")
+    expect(how_many).to_have_value("8")
+    how_many.fill("9")
+    page.get_by_role("button", name="Find bottles").click()
+    expect(page.locator("#bottles-message")).to_have_text(
+        "The rig refused: bottles is a whole number, 1-8."
+    )
+    how_many.fill("6")
+    page.get_by_role("button", name="Find bottles").click()
+    assert eventually(lambda: bottle_device.bottles()["state"] == "found", 20)
+    poll(page)
+    expect(note).to_have_text("Found all 6 bottles. Save to play by them.")
+    save.click()
+    poll(page)
+    expect(note).to_have_text("6 bottles, as last found.")
+    expect(page.locator("#rail .bottle")).to_have_count(6)
     assert page.evaluate("document.documentElement.scrollWidth") == 390
 
 

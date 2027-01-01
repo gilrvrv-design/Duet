@@ -84,7 +84,7 @@ class Player {
   void lights_off() { instruments_.lights_off(); }
   // The carriage finds where its bottles stand, on a board that can, while nothing plays.
   bool finds_bottles() const { return instruments_.finds_bottles(); }
-  Refusal find_bottles(int64_t now_us);
+  Refusal find_bottles(int32_t wanted, int64_t now_us);
   const BottleFinder& finder() const { return instruments_.finder(); }
   const CarriageInstrument& bottles() const;  // what such a board's carriage plays
 

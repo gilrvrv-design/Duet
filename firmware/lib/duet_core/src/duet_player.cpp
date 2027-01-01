@@ -140,11 +140,11 @@ Refusal Player::light_key(const PianoSetup& piano, int midi) {
   return Refusal::None;
 }
 
-Refusal Player::find_bottles(int64_t now_us) {
+Refusal Player::find_bottles(int32_t wanted, int64_t now_us) {
   if (estopped()) return Refusal::EmergencyStop;
   if (finder().finding()) return Refusal::FindingBottles;
   if (!at_rest()) return Refusal::AlreadyPlaying;
-  instruments_.find_bottles(now_us);
+  instruments_.find_bottles(wanted, now_us);
   return Refusal::None;
 }
 

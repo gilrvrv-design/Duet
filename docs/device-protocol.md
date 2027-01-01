@@ -143,7 +143,7 @@ reported with the plan's number.
 |---|---|---|
 | `hello` | `protocol`, `device_id`, `board`, `profile`, `features` (list), `channels` (how many) | When a WebSocket connects; on a serial link, in answer to `greet` |
 | `channel` | `ch`, `kind`; a carriage: `count` (the notes whose positions it gives when asked, `describe`; 0: none), `steps_per_mm`, `travel_steps`, `duty_limit`, `duty_window_us`, `max_pulse_us`; a strip: `count`, `strip_key`, `nudge_mm`, `leds_per_m`, `white_key_mm`, `low`, `high`, `lights` (left out if false); anything else: `count` | Right after `hello`, one per channel |
-| `carriage` | `seq` 0, `ch`, `v_max_mm_s`, `a_max_mm_s2`, `settle_ms`, `recovery_ms`, `latency_ms`, `positions` (steps, one per note) | In answer to `describe`. The Hub fits songs to these numbers in place of its profile's; for a device that does not give them, it uses the profile's |
+| `carriage` | `seq` 0, `ch`, `v_max_mm_s`, `a_max_mm_s2`, `settle_ms`, `recovery_ms`, `latency_ms`, `positions` (steps, one per bottle: the profile's lowest notes, all of them or fewer) | In answer to `describe`. The Hub fits songs to these numbers in place of its profile's; for a device that does not give them, it uses the profile's |
 | `ack` | `status`: `ok` or `error: …` | For every command except `heartbeat` and `time_ping`, and the lines of a plan upload (one ack after the last) |
 | `time_pong` | `t1`, `t2` (arrived), `t3` (left), device clock | Answer to `time_ping` |
 | `telemetry` | `homed`, `position` (steps), `queued` | When homing ends; when position stops being trusted |

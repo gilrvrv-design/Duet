@@ -83,18 +83,25 @@ def test_two_firmware_boards_share_a_performance():
     assert lit and not any(LED.match(line) for line in rig_lines)
 
 
-def test_the_bottle_board_plays_as_it_is_beside_the_piano_s_board():
+@pytest.mark.parametrize("bottles_on_it", [8, 6])
+def test_the_bottle_board_plays_as_it_is_beside_the_piano_s_board(bottles_on_it):
     """The rig as it is built: the bench's bottle board, which says how fast its carriage
-    goes and where it found its bottles, and the piano's own board. The song is fitted to
-    what the bottle board says, and every bottle is struck where it stands."""
+    goes, how many bottles it has and where it found them, and the piano's own board. The
+    song is fitted to what the bottle board says, and every bottle is struck where it
+    stands."""
     bottles = native_device.start(binary=native_device.BOTTLES)
     piano = native_device.start(binary=native_device.PIANO)
     try:
-        assert bottles.api("POST", "/api/bottles/find") == (200, {"ok": True})
+        assert bottles.api("POST", "/api/bottles/find", {"bottles": bottles_on_it}) == (
+            200,
+            {"ok": True},
+        )
         assert eventually(lambda: bottles.bottles()["state"] == "found", 20)
         assert bottles.api("POST", "/api/bottles") == (200, {"ok": True, "restart": True})
         places = bottles.bottles()["saved"]
-        stand = [note.steps + 400 for note in BOTTLES.notes]  # where the device has them
+        stand = [
+            note.steps + 400 for note in BOTTLES.notes[:bottles_on_it]
+        ]  # where the device has them
         assert all(abs(at - real) < 80 for at, real in zip(places, stand, strict=True))  # 1 mm
         with (
             DeviceGateway(bottles.serial_url, timeout_s=10, profile=BOTTLES) as rig,
@@ -108,9 +115,9 @@ def test_the_bottle_board_plays_as_it_is_beside_the_piano_s_board():
             perf = perform(fitted.song, routes, RealClock(), instruments=playing)
             for gateway in (rig, lights):
                 gateway.wait_acked()
-            notes = sum(p.performer == "bot" for p in perf.planned)
+            planned = sum(p.performer == "bot" for p in perf.planned)
             struck = lambda: [int(m[1]) for m in map(STRIKE.match, rig.console) if m]  # noqa: E731
-            assert eventually(lambda: len(struck()) == notes, 10)
+            assert eventually(lambda: len(struck()) == planned, 10)
             assert set(struck()) <= set(places)
             assert rig.errors == lights.errors == [] and rig.faults == lights.faults == []
             assert any(LED.match(line) for line in lights.console)

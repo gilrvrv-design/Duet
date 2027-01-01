@@ -10,9 +10,9 @@ CarriageStriker::CarriageStriker(CarriageHal& hal, Reporter& reporter, const Con
   for (size_t i = 0; i < kDutySlots; ++i) duty_time_[i] = INT64_MIN / 2;
 }
 
-void CarriageStriker::find_bottles(int64_t now_us) {
+void CarriageStriker::find_bottles(int32_t wanted, int64_t now_us) {
   start_homing(now_us);
-  finder_.start();
+  finder_.start(wanted);
 }
 
 void CarriageStriker::start_homing(int64_t now_us) {
@@ -71,7 +71,7 @@ void CarriageStriker::watch_above(int64_t now_us) {
 }
 
 void CarriageStriker::run_the_rail() {
-  if (hal_.is_moving()) return;
+  if (hal_.is_moving() && !finder_.passed_all()) return;
   above_ = Above::Unknown;
   if (auto next = finder_.arrived(hal_.position(), cfg_.travel_steps)) {
     hal_.move_to(*next, cfg_.homing_speed_steps_s, cfg_.homing_accel_steps_s2);
@@ -102,7 +102,11 @@ Readiness CarriageStriker::check(int64_t now_us) {
   return Readiness::Ready;
 }
 
-const char* CarriageStriker::refuses(const Command& c, const Channel&) const {
+const char* CarriageStriker::refuses(const Command& c, const Channel& channel) const {
+  // Past the last bottle there is nothing to play, and the rail may end.
+  if (c.type == Type::MoveAt && channel.plays &&
+      c.target_steps > channel.plays->notes[channel.plays->note_count - 1].steps)
+    return "past the last bottle";
   // Written so that a speed that is not a number (NaN) is refused too.
   bool sensible = c.type != Type::MoveAt ||
                   (c.v_max_mm_s > 0 && c.v_max_mm_s <= cfg_.max_speed_mm_s &&

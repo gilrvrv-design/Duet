@@ -158,9 +158,9 @@ function songLabel(slot) {
 // The rig --------------------------------------------------------------------------
 
 // A command from a button; says why if the rig refuses it, at ``where``.
-async function command(path, where) {
+async function command(path, where, body) {
   try {
-    await device("POST", path);
+    await device("POST", path, body);
     say(where, "");
   } catch (failure) {
     say(where, `The rig refused: ${failure.message}.`);
@@ -767,9 +767,13 @@ function bottlesNote({ state: now, why, needed, found, saved }) {
 }
 
 function showBottles(info) {
-  const { state: now, needed, found, saved } = info.bottles;
+  const { state: now, needed, most, found, saved } = info.bottles;
   const travel = info.channels.find((c) => c.kind === "carriage_striker").travel_steps;
-  $("bottles").hidden = false;
+  if ($("bottles").hidden) {  // the first time: from then on it is the person's to change
+    $("bottle-count").value = needed;
+    $("bottle-count").max = most;
+    $("bottles").hidden = false;
+  }
   $("rail").replaceChildren(railFigure(now === "found" ? found : saved, travel));
   $("bottles-note").textContent = bottlesNote(info.bottles);
   $("find-bottles").disabled = info.state !== "idle" || info.estopped;
@@ -787,6 +791,11 @@ function railFigure(places, travel) {
     figure.append(svg("rect", { class: "bottle", x: x - 8, y: 4, width: 16, height: 20, rx: 5 }));
   }
   return figure;
+}
+
+function findBottles() {
+  const bottles = Number($("bottle-count").value);
+  return command("/api/bottles/find", "bottles-message", asJson({ bottles }));
 }
 
 async function saveBottles() {
@@ -818,7 +827,7 @@ $("song-file").addEventListener("change", (event) => loadFile(event.target));
 $("wifi-ssid").addEventListener("input", showPasswordHint);
 $("servers").addEventListener("input", () => showDialChoices());
 $("dial").addEventListener("change", showDialKey);
-$("find-bottles").addEventListener("click", () => command("/api/bottles/find", "bottles-message"));
+$("find-bottles").addEventListener("click", findBottles);
 $("save-bottles").addEventListener("click", saveBottles);
 $("piano-form").addEventListener("input", pianoChanged);
 $("piano-form").addEventListener("submit", savePiano);

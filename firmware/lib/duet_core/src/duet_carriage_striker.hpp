@@ -21,15 +21,15 @@ class CarriageStriker : public Instrument {
   CarriageStriker(CarriageHal& hal, Reporter& reporter, const Config& config);
 
   void start_homing(int64_t now_us);  // toward the home sensor; done in check()
-  // Home, then along the rail and back, to find the bottles. Homing for anything else, or
+  // Home, then along the rail and back, to find the `wanted` bottles. Homing for anything else, or
   // stopping, ends it.
-  void find_bottles(int64_t now_us);
+  void find_bottles(int32_t wanted, int64_t now_us);
   const BottleFinder& finder() const { return finder_; }
   bool homed() const { return homed_; }
   bool homing() const { return homing_; }
   int32_t position() const { return hal_.position(); }
 
-  const char* refuses(const Command& c, const Channel&) const override;  // a move's speed
+  const char* refuses(const Command& c, const Channel&) const override;  // a move's speed, its end
   void run(const Command& c, int64_t now_us) override;  // move_at, strike_at
   void poll(int64_t now_us) override;                   // ends a strike's pulse
   Readiness check(int64_t now_us) override;  // homing, stalls, the distance sensor, finding
@@ -45,7 +45,7 @@ class CarriageStriker : public Instrument {
 
   void finish_homing();
   void watch_above(int64_t now_us);
-  void run_the_rail();  // while finding the bottles: on, when the carriage has arrived
+  void run_the_rail();  // while finding the bottles: on, when this leg is done
   void move(const Command& c);
   void strike(const Command& c, int64_t now_us);
   bool duty_allows(int32_t pulse_us, int64_t now_us);

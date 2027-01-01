@@ -10,6 +10,7 @@
 #include <tuple>
 #include <utility>
 
+#include "duet_instrument_data.hpp"
 #include "duet_json.hpp"
 #include "duet_keys.hpp"
 #include "duet_midi.hpp"  // kMaxMidiBytes only: Orchestrator Lite is linked only if installed
@@ -98,6 +99,22 @@ const char* read_piano(const char* body, PianoSetup& p) {
   JsonObject f;
   if (!read_object(body, f)) return kNotAnObject;
   return piano_fields(f, p);
+}
+
+// How many bottles the instrument can have: the notes its file has.
+int32_t most_bottles(const CarriageInstrument& bottles) {
+  const int filed = instrument_index(kCarriageInstruments, bottles.id);
+  return static_cast<int32_t>(kCarriageInstruments[filed].note_count);
+}
+
+// The body's one field, `name`, a whole number from 1 to `most`; false if it is not.
+bool read_count(const char* body, const char* name, int32_t most, int32_t& count) {
+  JsonObject f;
+  if (!read_object(body, f) || !f.numbers.count(name)) return false;
+  const double n = f.numbers[name];
+  if (n != std::floor(n) || n < 1 || n > most) return false;
+  count = static_cast<int32_t>(n);
+  return true;
 }
 
 const char* finder_state(BottleFinder::State state) {
@@ -376,26 +393,41 @@ Response Panel::bottles_route(const Request& r) {
   if (!find && std::strcmp(r.path, "/api/bottles") != 0) return refused(404, "no such path");
   if (!player_.finds_bottles()) return refused(404, "this board has no distance sensor");
   if (auto no = r.only("POST")) return *no;
-  if (find) {
-    Refusal why = player_.find_bottles(r.now_us);
-    return why == Refusal::None ? kOk : refused(why);
-  }
+  if (find) return find_bottles(r);
   if (auto no = pin_refusal(r.caller.pin, r.now_us)) return *no;
   return save_bottles();
+}
+
+Response Panel::find_bottles(const Request& r) {
+  const int32_t most = most_bottles(player_.bottles());
+  int32_t wanted = bottles_wanted();
+  if (*r.body && !read_count(r.body, "bottles", most, wanted))
+    return refused(400, "bottles is a whole number, 1-" + std::to_string(most));
+  Refusal why = player_.find_bottles(wanted, r.now_us);
+  return why == Refusal::None ? kOk : refused(why);
+}
+
+// As many as were looked for last; until then, as many as the rig plays.
+int32_t Panel::bottles_wanted() const {
+  const BottleFinder& finder = player_.finder();
+  return finder.state() == BottleFinder::State::Idle
+             ? static_cast<int32_t>(player_.bottles().note_count)
+             : finder.wanted();
 }
 
 std::string Panel::bottles_view() const {
   const BottleFinder& finder = player_.finder();
   return std::string("{\"state\":\"") + finder_state(finder.state()) +
          "\",\"why\":" + json_string(finder.why()) +
-         ",\"needed\":" + std::to_string(player_.bottles().note_count) +
+         ",\"needed\":" + std::to_string(bottles_wanted()) +
+         ",\"most\":" + std::to_string(most_bottles(player_.bottles())) +
          ",\"found\":" + steps_json(finder.found()) +
          ",\"saved\":" + steps_json(settings_.load().bottles) + "}";
 }
 
 Response Panel::save_bottles() {
   const BottlePlaces& found = player_.finder().found();
-  const int needed = static_cast<int>(player_.bottles().note_count);
+  const int32_t needed = bottles_wanted();
   if (player_.finder().state() != BottleFinder::State::Found)
     return refused(409, "the bottles have not been found yet");
   if (found.count != needed)

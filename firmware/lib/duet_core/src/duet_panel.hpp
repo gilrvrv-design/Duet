@@ -38,10 +38,11 @@
 //   POST /api/piano/keys          {"low":36,"keys":[[0,1],[1,1],..]}: each key's LEDs from
 //                                 the low one up, [first, count] (count 0: the strip does
 //                                 not reach it), for the saved setup or the body's over it
-//   POST /api/bottles/find        on a board with a distance sensor: the carriage runs the
-//                                 rail and back to find its bottles. /api/info then has
+//   POST /api/bottles/find        on a board with a distance sensor: the carriage runs
+//                                 along the rail until it has passed {"bottles":6} (none
+//                                 sent: as many as before), and back. /api/info then has
 //                                 "bottles":{"state":"idle"|"finding"|"found"|"failed",
-//                                 "why":"..","needed":8,"found":[steps,..],"saved":[..]}
+//                                 "why":"..","needed":6,"most":8,"found":[steps,..],"saved":[..]}
 //   POST /api/bottles             save what was found: {"ok":true,"restart":true}, and the
 //                                 board restarts to play by it
 //
@@ -159,6 +160,8 @@ class Panel {
   void upload_failed(int status, const char* why);
   Response info(const Caller& caller, int64_t now_us);
   std::string dial_view(const Caller& caller, int64_t now_us);
+  Response find_bottles(const Request& r);
+  int32_t bottles_wanted() const;
   std::string bottles_view() const;
   Response save_bottles();
   Response setlist() const;

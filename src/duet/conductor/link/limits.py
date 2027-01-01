@@ -96,8 +96,8 @@ def carriage_said(robot: RobotProfile, ch: int) -> Carriage:
 
 def as_it_says(robot: RobotProfile, said: Carriage | None) -> RobotProfile:
     """``robot`` with the numbers its rig gives for its carriage; as its profile has them
-    for a rig that gives none. ValueError for numbers no carriage can
-    have."""
+    for a rig that gives none. One with fewer bottles than the profile has the profile's
+    lowest notes. ValueError for numbers no carriage can have."""
     if said is None:
         return robot
     inst, bot = robot.instrument, robot.instrument.bot
@@ -109,8 +109,9 @@ def as_it_says(robot: RobotProfile, said: Carriage | None) -> RobotProfile:
         }
     )
     striker = bot.striker.revised({"recovery_ms": said.recovery_ms, "latency_ms": said.latency_ms})
+    notes = inst.notes[: len(said.positions)]
     moved = {"positions": said.positions, "kinematics": kinematics, "striker": striker}
-    return RobotProfile(inst.revised({"bot": bot.revised(moved)}))
+    return RobotProfile(inst.revised({"notes": notes, "bot": bot.revised(moved)}))
 
 
 def strip_problem(strip: Channel) -> str | None:
