@@ -1,5 +1,5 @@
-"""Compile the instruments the rig and its Orchestrator Lite play into the firmware, from the Hub's own
-instrument files, read and checked by the Hub's own loader (defaults included):
+"""Compile the instruments the rig and its Orchestrator Lite play into the firmware, from the
+Hub's own instrument files, read and checked by the Hub's own loader (defaults included):
 
     python3 tools/embed_instruments.py <profiles dir> <output header>
 
