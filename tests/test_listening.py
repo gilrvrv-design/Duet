@@ -57,7 +57,7 @@ def test_a_wrong_key_while_a_note_is_due_makes_it_wrong_even_if_the_right_one_fo
 def test_a_key_heard_with_its_octave_is_right_whichever_comes_first(mode):
     """Basic Pitch may name A3 and A4 when A3 alone is played, the octave a moment before."""
     note, strict = [Expected(1_000_000, 57, 1, from_us=0)], strictness(mode, 500_000)
-    for octave_ms in (-40, -11, 11):
+    for octave_ms in (-50, -11, 11):
         report = grade(note, played((1060, 57), (1060 + octave_ms, 69)), strict)
         assert [g.result for g in report.grades] == ["hit"]
         assert [p.pitch for p in report.extras] == [69]
@@ -65,6 +65,21 @@ def test_a_key_heard_with_its_octave_is_right_whichever_comes_first(mode):
     assert [g.result for g in apart.grades] == ["wrong"]
     alone = grade(note, played((1060, 69)), strict)  # the octave is no answer for the key
     assert [g.result for g in alone.grades] == ["wrong"]
+
+
+@pytest.mark.parametrize("octave_ms", [-20, 20])
+@pytest.mark.parametrize("mode", ["wait", "play", "follow"])
+def test_a_key_s_octave_is_not_the_next_note_s_wrong_key_either(mode, octave_ms):
+    notes = expected((1000, 57, 1), (1250, 60, 1))
+    heard = played((1010 + octave_ms, 69), (1010, 57), (1260, 60))
+    report = grade(notes, heard, strictness(mode, 500_000))
+    assert [g.result for g in report.grades] == ["hit", "hit"]
+    assert [p.pitch for p in report.extras] == [69]
+
+
+def test_a_wrong_key_in_a_chord_is_the_wrong_one_of_the_key_not_played():
+    report = grade(expected((0, 60, 1), (0, 64, 1)), played((10, 60), (15, 65)))
+    assert [g.result for g in report.grades] == ["hit", "wrong"]
 
 
 def test_in_wait_mode_a_wrong_key_before_a_right_one_far_ahead_makes_it_wrong():

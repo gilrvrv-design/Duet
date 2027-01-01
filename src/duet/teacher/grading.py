@@ -109,11 +109,12 @@ def grade(
 
     Each note takes the nearest right key within the window (wait mode: the first from
     when the rig took keys as its), each key once. A wrong key
-    played while the note was due (from ``hit_ms`` before it until ``TOGETHER_MS`` before
-    its right key, as a microphone may hear a key's octave just before the key, or
+    played while the note was due (from ``hit_ms`` before it until its right key, or
     ``hit_ms`` after it with none; in wait mode, from ``hit_ms`` before a right key that
     came early) makes it wrong; else the right key makes it a hit, or
-    early or late; with neither it is missed. Keys left over are extras."""
+    early or late; with neither it is missed. A key played together with a right one is no
+    wrong key (a microphone may hear a key's octave with it), but for a key of the same
+    chord not played. Keys left over are extras."""
     notes = sorted(expected, key=lambda e: (e.t_us, e.pitch))
     unused = sorted(played, key=lambda p: p.t_us)
     matched: dict[int, PlayedNote] = {}
@@ -122,10 +123,15 @@ def grade(
         if match is not None:
             matched[i] = match
             unused.remove(match)
+    beside = {  # each key left -> when the notes whose right key it was played with are due
+        p: {notes[i].t_us for i, m in matched.items() if _together(p, m)} for p in unused
+    }
     grades = []
     for i, exp in enumerate(notes):
         match = matched.get(i)
-        wrong = _wrong_key(unused, exp, match, strict)
+        own_chord = {exp.t_us} if match is None else set()
+        apart = [p for p in unused if beside[p] <= own_chord]
+        wrong = _wrong_key(apart, exp, match, strict)
         if wrong is not None:
             unused.remove(wrong)
         grades.append(_graded(exp, match, wrong, strict))
@@ -139,12 +145,15 @@ def _counts(t_us: int, exp: Expected, strict: Strictness) -> bool:
     return abs(t_us - exp.t_us) <= strict.window_ms * 1000
 
 
+def _together(a: PlayedNote, b: PlayedNote) -> bool:
+    return abs(a.t_us - b.t_us) <= TOGETHER_MS * 1000
+
+
 def _wrong_key(unused, exp: Expected, match, strict: Strictness) -> PlayedNote | None:
     """The first wrong key (another pitch) played while ``exp`` was due, before its right
-    key and not together with it; or with no window (wait mode), as near before a right key
-    that came early."""
+    key; or with no window (wait mode), as near before a right key that came early."""
     hit_us = strict.hit_ms * 1000
-    until = exp.t_us + hit_us if match is None else match.t_us - TOGETHER_MS * 1000
+    until = exp.t_us + hit_us if match is None else match.t_us
     since = exp.t_us - hit_us
     if strict.window_ms is None and match is not None and match.t_us < exp.t_us:
         since = max(match.t_us - hit_us, exp.from_us)

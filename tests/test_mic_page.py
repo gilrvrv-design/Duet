@@ -473,6 +473,45 @@ def test_a_key_not_heard_is_said_and_learned_again_on_its_own(
         server.stop()
 
 
+def test_a_board_that_does_not_say_its_piano_has_the_site_s(device, piano_device, phone):
+    def unsaid(route):
+        answer = route.fetch().json()
+        answer["board"]["strip"] |= {"leds_per_m": 0, "low": 0, "high": 0}
+        route.fulfill(json=answer)
+
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
+    try:
+        phone.route("**/v1/live/board", unsaid)
+        phone.goto(server.url + linked_by(piano_device))
+        expect(phone.get_by_role("button", name="Learn this keyboard")).to_be_enabled()
+        expect(phone.locator("#piano .key")).to_have_count(88)
+    finally:
+        server.stop()
+
+
+def test_nothing_else_is_begun_until_what_was_learned_is_shown(
+    device, piano_device, phone, monkeypatch
+):
+    monkeypatch.setattr("duet.conductor.practices.LEARN_S", 1.0)
+    server = LibraryServer(rig=ServerRig(LinkedRig(device.serial_url), "bottles-v1"))
+    try:
+        phone.goto(server.url + linked_by(piano_device))
+        learn = phone.get_by_role("button", name="Learn this keyboard")
+        expect(phone.locator("#kept")).to_contain_text("Nothing learned")
+        held = []
+        phone.route("**/v1/mic/keyboards/*", lambda route: held.append(route))
+        learn.click()
+        phone.get_by_role("button", name="Stop learning").click()
+        with phone.expect_request("**/v1/mic/keyboards/*"):
+            pass
+        expect(learn).to_be_disabled()
+        expect(phone.get_by_role("button", name="Virtual")).to_be_disabled()
+        held[0].continue_()
+        expect(learn).to_be_enabled()
+    finally:
+        server.stop()
+
+
 def test_a_note_heard_off_the_board_s_piano_is_listed_and_lights_no_key(
     device, piano_device, phone
 ):

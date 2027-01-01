@@ -1,10 +1,10 @@
 // Learning the keyboard ---------------------------------------------------------------
-// The keys to learn: the board's piano, as it is set up (else the site's 88 keys), lowest
-// first.
+// The keys to learn: the board's piano, as it is set up (the site's 88 keys, if it does not
+// say how), lowest first.
 function keysToLearn(answer) {
   const strip = answer.board.strip, P = KEYS.piano;
-  const low = strip ? strip.low : P.low, high = strip ? strip.high : P.high;
-  return Array.from({ length: Math.max(0, high - low + 1) }, (_, i) => low + i);
+  const { low, high } = strip?.leds_per_m ? strip : P;  // 0: it does not say
+  return Array.from({ length: high - low + 1 }, (_, i) => low + i);
 }
 
 // The board answered: its own piano's keys are drawn, and can be learned.
@@ -106,13 +106,16 @@ async function learnNext() {
   };
 }
 
-// learning over: what is kept now, and the test to try it with
+// learning over, once what is kept now is shown: and the test to try it with
 async function doneLearning(said = true) {
   const { unheard } = learning;
-  learning = null;
-  learningOn(false);
   for (const key of $("piano").querySelectorAll(".asked")) key.classList.remove("asked");
-  showKept(await api(`/v1/mic/keyboards/${encodeURIComponent(keyboard.device_id)}`));
+  try {
+    showKept(await api(`/v1/mic/keyboards/${encodeURIComponent(keyboard.device_id)}`));
+  } finally {
+    learning = null;
+    learningOn(false);
+  }
   if (said) $("asking").textContent = unheard ? `Done: ${count(unheard, "key")} not heard.` : "Done. Start listening above to try it.";
 }
 
