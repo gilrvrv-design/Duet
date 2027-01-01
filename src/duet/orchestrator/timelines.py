@@ -78,20 +78,23 @@ def carriage_timeline(
     table = reachability(profile)
     spb = seconds_per_beat(score.meta.tempo_bpm)
     at = None if start_on is None else table.pitches.index(start_on)
+    waits = at is not None  # at a bottle, since before the part
+    pulse_s = profile.striker.pulse_us[1] / 1_000_000
     notes = []
     for strike in strikes:
+        to = strike.bottle
         notes.append(
             BottleNote(
                 sound_s=strike.time_s,
                 dur_s=score.events[strike.index].dur * spb,
                 bar=strike.bar,
-                pitch=table.pitches[strike.bottle],
+                pitch=table.pitches[to],
                 vel=strike.vel,
-                lead_s=table.lead_s(at, strike.bottle),
-                elsewhere=at != strike.bottle,
+                lead_s=table.way_s(at, to, pulse_s) if waits else table.lead_s(at, to),
+                elsewhere=at != to,
             )
         )
-        at = strike.bottle
+        at, waits = to, False
     return CarriageTimeline(tuple(notes), table.latency_ms / 1000)
 
 

@@ -67,8 +67,10 @@ const listened = () => pianist !== "real" || boardMic || byMidi();
 // by name: as the firmware builds it.
 $("plan-for").value = opened.board.lights ? "piano" : "rig";
 $("plan-for").hidden = BOARD_PIANO !== ROBOT;
-function planFor() {
-  const name = $("plan-for").value, described = found[name === "piano" ? "lights" : "link"]?.board;
+async function planFor() {
+  const name = $("plan-for").value, which = name === "piano" ? "lights" : "link";
+  if (which in board) await askBoard(board, which);  // its bottles or strip may have been set up since
+  const described = found[which]?.board;
   // its carriage's speed is its own: by the instrument's file, the bottles could come late
   if (name === "rig" && ROBOT && !described) throw new Error("The bottle rig has not answered yet. A plan file needs to know how fast its carriage is.");
   return described ?? name;
@@ -339,6 +341,8 @@ class Practice {
     this.heard = 0;  // the entries of its stream heard, over every time it was opened
     this.over = false;  // whether its stream said it ended
     this.cut = false;  // whether it ended before the song did
+    this.failed = false;  // whether that was a fault, a board's say
+    this.boards = [];  // those it plays on, of the ones linked to this page
     this.zero = Infinity;
     this.playout = mode === "wait" ? 0 : PLAYOUT_MS;
     this.timings = [];  // {at_ms, score_ms, rate}: from a moment on its clock, a score time and a rate
@@ -347,10 +351,13 @@ class Practice {
   get shown() { return this === practice; }
   async start(asked) {  // the site plays it, or a problem is thrown
     await stopLeft();
+    this.boards = Object.keys(KEPT_BOARD).filter((which) => which in asked);
     const body = JSON.stringify({ ...asked, mode: this.mode });
     this.id = (await api("/v1/live", { method: "POST", headers: { "Content-Type": "application/json" }, body })).id;
     shows(this.id);
+    this.boards.forEach(practisesWith);
   }
+  askBoards() { for (const which of this.boards) askBoard(board, which); }  // one of them may be off
   stop() { return api(`/v1/live/${this.id}/stop`, { method: "POST" }); }
   now() { return performance.now() - this.zero; }  // its clock
   msTo(at_ms) { return this.zero + at_ms - performance.now(); }  // how long until a moment on it
@@ -393,6 +400,7 @@ class Practice {
       wake();
       playing(false);
       $("log-card").classList.remove("live");
+      if (this.failed) this.askBoards();
     };
   }
 }
@@ -407,7 +415,8 @@ function told(p, data) {  // one entry of a practice's stream, to each view, at 
   if (data.sent || data.reply || data.rig) logWire(data);
   if (!data.practice) return;
   showPractice(data.practice);
-  p.cut = ["stopped", "failed"].includes(data.practice.state);
+  p.failed = data.practice.state === "failed";
+  p.cut = p.failed || data.practice.state === "stopped";
   if (p.cut) liftPianist();
 }
 function lost() {
@@ -438,6 +447,7 @@ async function request(p) {  // whether the site plays it, saying why not
   } catch (err) {
     $("play-note").className = "note bad";
     $("play-note").textContent = problemText(err);
+    p.askBoards();
     return false;
   }
 }

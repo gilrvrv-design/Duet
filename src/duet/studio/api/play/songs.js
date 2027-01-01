@@ -148,7 +148,7 @@ let shown = null;
 $("save-plan-file").onclick = async () => {
   try {
     const plan = await fetch("/v1/songs/plan", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ song: shown, profile: stage.profile, board: planFor() }) });
+      body: JSON.stringify({ song: shown, profile: stage.profile, board: await planFor() }) });
     if (!plan.ok) await answered(plan);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(await plan.blob());

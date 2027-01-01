@@ -1,8 +1,10 @@
 from dataclasses import replace
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
-from duet.instruments.kinematics import reachability
+from duet.instruments.kinematics import move_time_s, reachability
 from duet.instruments.lights import (
     calibration_frames,
     key_span_mm,
@@ -46,8 +48,23 @@ def test_the_carriage_starts_on_the_bottle_it_was_left_at():
     score = make_song(robot=[(1, 1, 1, "E5")])
     (note,) = carriage_timeline(score, BOTTLES, 76, part="robot").notes
     assert not note.elsewhere
+    assert note.lead_s == BOTTLES.striker.latency_ms / 1000  # nothing was struck to recover from
     (note,) = carriage_timeline(score, BOTTLES, 84, part="robot").notes
-    assert note.elsewhere and note.lead_s < reachability(BOTTLES).home_ms[2] / 1000 + 0.2
+    way = move_time_s(*(BOTTLES.notes[BOTTLES.pitches.index(p)].steps for p in (84, 76)),
+                      BOTTLES.kinematics)  # fmt: skip
+    way_and_strike = way + BOTTLES.striker.latency_ms / 1000
+    assert note.elsewhere and way_and_strike <= note.lead_s < way_and_strike + 0.001
+
+
+@given(rig=st.sampled_from(["bottles-v1", "glock-v1", "bottles-virtual"]), data=st.data())
+def test_a_waiting_carriage_is_given_its_whole_way(rig, data):
+    """Never less than the move takes, whichever of the recovery and the pulse is longer."""
+    robot = robot_profile(rig)
+    places = st.integers(0, len(robot.notes) - 1)
+    at, to = data.draw(places), data.draw(places)
+    way = move_time_s(robot.notes[at].steps, robot.notes[to].steps, robot.kinematics)
+    given_s = reachability(robot).way_s(at, to, robot.striker.pulse_us[1] / 1_000_000)
+    assert given_s >= way + robot.striker.latency_ms / 1000 - 1e-9
 
 
 def test_the_carriage_timeline_refuses_infeasible_songs():

@@ -3636,11 +3636,65 @@ def test_a_plan_file_waits_for_the_linked_bottle_rig_to_say_how_fast_it_is(hub, 
     expect(phone.locator("#try-note")).to_contain_text("The bottle rig has not answered yet.")
 
 
+def test_a_plan_file_is_for_the_rig_as_it_is_now(hub, phone):
+    """One at its own address is not asked again by itself: its bottles may have been found
+    again since it answered, or it may be off."""
+    link = "ws://192.168.1.9:8765"
+    said = {"answers": True, "detail": "on", "board": {"channels": {"carriage_striker": 0}}}
+    phone.route("**/v1/live/board", lambda r: r.fulfill(json=said))
+    phone.route("**/v1/songs/plan", lambda r: r.fulfill(body="{}"))
+    opened_from(hub, phone, bottle_rig(link))
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    expect_lit(phone, "Bottles", "Bottle rig")
+    said = said | {"board": {"channels": {"carriage_striker": 3}}}
+    more(phone)
+    with phone.expect_request("**/v1/songs/plan") as asking:
+        phone.get_by_role("button", name="Save plan file").click()
+    assert asking.value.post_data_json["board"] == said["board"]
+    said = OFF
+    with phone.expect_request("**/v1/songs/plan"):
+        phone.get_by_role("button", name="Save plan file").click()
+    expect(phone.locator(".duet-status .ds-board")).to_have_text("Bottle rig off")
+
+
+def test_a_board_is_asked_again_when_a_practice_on_it_fails(hub, phone):
+    """Its light goes out though it is at its own address."""
+    said = {"answers": True, "detail": "on", "board": None}
+    phone.route("**/v1/live/board", lambda r: r.fulfill(json=said))
+    opened_from(hub, phone, bottle_rig("ws://192.168.1.9:8765"))
+    expect(phone.locator("#song-note")).to_contain_text("bars")
+    expect_lit(phone, "Bottles", "Bottle rig")
+    bar = phone.locator(".duet-status .ds-board")
+    start = phone.get_by_role("button", name="Start")
+    refused = {"code": "DEVICE_UNREACHABLE", "detail": "no rig there", "status": 502}
+    phone.route("**/v1/live", lambda r: r.fulfill(status=502, json=refused))
+    said, on = OFF, said
+    start.click()  # it cannot even start
+    expect(bar).to_have_text("Bottle rig off")
+    said = on
+    asked_again(phone)
+    expect(bar).to_have_text("Bottle rig")
+    started = {"id": "p1", "state": "starting"}
+    phone.route("**/v1/live", lambda r: r.fulfill(status=201, json=started))
+
+    def fails(ws) -> None:
+        ws.send(json.dumps({"practice": started | {"state": "failed", "detail": "link lost"}}))
+        ws.close()
+
+    phone.route_web_socket("**/v1/live/p1/stream*", fails)
+    said = OFF
+    start.click()
+    expect(bar).to_have_text("Bottle rig off")
+
+
 def test_a_board_not_practised_with_for_two_days_is_forgotten(hub, phone):
-    """What is kept of it holds its key."""
+    """What is kept of it holds its key. Opening the page from the other board is no use of it."""
     dialed_rigs(phone)
+    practises = "practisesWith('link')"  # as a practice on it does, once it starts
     opened_from(hub, phone, bottle_rig("rig://duet-rig-1"))
-    for days, kept in [(1.9, True), (1.9, True), (2.1, False)]:  # used meanwhile: kept on
+    for days, kept in [(1.9, True), (1.9, True), (1.5, False)]:
+        if days == 1.9:
+            phone.evaluate(practises)
         phone.evaluate(
             """(days) => {
               const rig = JSON.parse(localStorage.getItem("duet.bottle-rig"));
@@ -3649,7 +3703,7 @@ def test_a_board_not_practised_with_for_two_days_is_forgotten(hub, phone):
             }""",
             days,
         )
-        opened_from(hub, phone, PIANO_DIALED if kept else "")
+        opened_from(hub, phone, PIANO_DIALED)
         found = phone.evaluate("localStorage.getItem('duet.bottle-rig')")
         assert (found is not None) == kept
 

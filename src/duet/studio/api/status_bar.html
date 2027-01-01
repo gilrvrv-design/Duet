@@ -5,7 +5,7 @@
      whenever the page comes back into view. Amber when the rig or the server does not
      answer. Not shown in a frame (the system check's stage): the page around it has it.
      On a page linked to boards (boards.js) it has a light for each it may ask (askedHere) in the
-     rig's place, each asked as often (askedAgain), and tells the page what each answered (BOARD_ASKED).
+     rig's place, each asked as often (askedAgain), and hears what each answered (BOARD_ASKED).
      Its own colours, the same in both themes; the mono font is whichever the page loads. -->
 <style>
   body:has(> .duet-status) { margin: 0; }
@@ -52,7 +52,7 @@
 /*DUET_BOARDS*/
   const bar = document.currentScript.previousElementSibling;
   if (window.self !== window.top) { bar.remove(); return; }
-  const EVERY_MS = 15000, UNUSED_MS = 10 * 60 * 1000, ASK_MS = 8000;
+  const EVERY_MS = 15000, UNUSED_MS = 10 * 60 * 1000;
   const REPO = "<!--DUET_REPO-->/commit/";
   const part = (name) => bar.querySelector(".ds-" + name);
   let facts = null, timer = 0, used = Date.now();
@@ -91,20 +91,10 @@
     light.title = answer?.detail ?? "checking…";
     return light;
   }
-  async function boardAnswer(which) {
-    try {
-      const r = await fetch("/v1/live/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(boardAsk(board, which)), signal: AbortSignal.timeout(ASK_MS) });
-      const said = await r.json();
-      return r.ok ? said : { answers: false, detail: said.detail };  // refused: its key, say
-    } catch {
-      return { answers: false, off: true, detail: "this site could not ask it" };
-    }
-  }
-  async function askBoard(which) {
-    const answer = await boardAnswer(which);
+  document.addEventListener(BOARD_ASKED, ({ detail: { which, answer } }) => {
     answers.set(which, answer);
-    document.dispatchEvent(new CustomEvent(BOARD_ASKED, { detail: { which, answer } }));
-  }
+    show(true);
+  });
   function show(serverAnswers) {
     const rig = facts?.rig;
     // the site's own rig not answering is a fault wherever rigs dial in or not
@@ -143,7 +133,7 @@
       facts = await r.json();
       show(true);
       const due = [...answers.keys()].filter((which) => askedAgain(board[which], answers.get(which)));
-      await Promise.all(due.map(async (which) => { await askBoard(which); show(true); }));
+      await Promise.all(due.map((which) => askBoard(board, which)));
     } catch {
       show(false);
     }

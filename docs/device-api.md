@@ -258,8 +258,9 @@ bottles on the rig's). One that is off changes nothing. The status bar asks each
 (`POST /v1/live/board`) and shows a light for it, as the Play page's choices do: every 15 s
 one that dialed in; one at its own address (`ws://`), which goes to the last Hub that
 connects, only on the pages that practise with it (Play and Microphone) and only until it
-is ready, so that no other Hub's performance is cut off. A fragment holds the board's key to
-the server, so the browser then does too: a board not practised with for two days is
+is ready, so that no other Hub's performance is cut off; the Play page asks it once more
+when a plan file is saved for it, and when a practice on it fails. A fragment holds the board's key to
+the server, so the browser then does too: a board whose page has not opened the site, and that no practice played on, for two days is
 forgotten there. On Start it asks the server (`POST /v1/live`) with the song, the
 `mode`, the `tempo`, how to reach the board, and as `input` the board's microphone
 (`rig_microphone` from `GET /v1/live/inputs`) when the fragment says it has one wired

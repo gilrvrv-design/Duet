@@ -26,6 +26,7 @@ from duet.studio.cli.common import (
     SOURCE_HELP,
     SOURCE_NAMES,
     Commands,
+    check_compiled_in,
     describe,
     keyboard_asked,
     read_song,
@@ -121,6 +122,8 @@ def cmd_firmware_test(args) -> int:
     if args.example and args.files:
         print("give your files or --example, not both", file=sys.stderr)
         return 2
+    robot = robot_asked(args)
+    check_compiled_in(robot)
     if args.example:
         print(f"{args.example}: {EXAMPLES[args.example].what}", file=sys.stderr)
     files = (
@@ -133,7 +136,7 @@ def cmd_firmware_test(args) -> int:
         source=args.source,
         mode="wait" if args.wait else "play",
         carriage=args.carriage,
-        robot=robot_asked(args),
+        robot=robot,
         keyboard=keyboard_asked(args),
     )
     report = try_firmware(

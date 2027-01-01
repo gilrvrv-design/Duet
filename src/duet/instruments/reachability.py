@@ -35,6 +35,12 @@ class Reachability:
             return self.home_ms[to] / 1000
         return self.min_interval(at, to) + self.latency_ms / 1000
 
+    def way_s(self, at: int, to: int, pulse_s: float) -> float:
+        """``lead_s`` for a carriage that waits at the bottle ``at`` with nothing just struck:
+        no strike's recovery to sit out, nor its pulse (``pulse_s`` at most)."""
+        latency_s = self.latency_ms / 1000
+        return latency_s if at == to else self.min_interval(at, to) - pulse_s + latency_s
+
     @property
     def nearest_home(self) -> int:
         """The bottle reached soonest from home."""

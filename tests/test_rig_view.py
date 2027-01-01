@@ -114,6 +114,8 @@ def test_a_calibrated_robot_is_not_compared_with_the_firmware_s_own_numbers(tmp_
     args += ["--view", str(tmp_path / "v.html"), "--firmware", str(firmware_cli)]
     with pytest.raises(SystemExit, match="not this file's: put them in .*bottles-v1.yaml"):
         main(args)
+    with pytest.raises(SystemExit, match="not this file's"):
+        main(["--robot", str(calibrated), "firmware-test", "--example", "faster-homing"])
 
 
 def test_the_page_can_carry_the_firmware_editor(view):
